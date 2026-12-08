@@ -1,0 +1,22 @@
+{
+  "name": "tiffin-app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bridge": "node scripts/build-bridge.mjs",
+    "check": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "e2e": "node tests/play.e2e.mjs",
+    "dev": "wrangler dev --port 8787",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261010.1",
+    "@types/node": "^22.20.7",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2",
+    "vite": "^8.3.4",
+    "vitest": "5.0.3",
+    "wrangler": "4.149.0"
+  }
+}

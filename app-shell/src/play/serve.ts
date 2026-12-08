@@ -1,0 +1,80 @@
+/*
+ * How a page plays: sandboxed, inside the app, with no way out but the bridge. Ported from Campsite (worker/html.ts).
+ *
+ * A page is served with a Content-Security-Policy sandbox and no allow-same-origin, so it runs with no origin of its
+ * own: it cannot read the app's cookies or storage, open a window or move the top page. It may load scripts, styles
+ * and fonts from a few public libraries and nothing else it can talk to (no http(s) in connect-src). A link it shows
+ * leaves only through the app (src/play/bridge.ts), which is where tiffin keeps the one way out to a store.
+ */
+
+/** Where a page may load scripts, styles and fonts from. Agent-made HTML often uses these. */
+export const SCRIPT_HOSTS = ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'unpkg.com', 'cdn.tailwindcss.com', 'esm.sh'] as const;
+const CDNS = SCRIPT_HOSTS.map((h) => 'https://' + h).join(' ');
+
+/*
+ * The mark on a page a model wrote. The server sets it after the model has answered, so the model cannot leave it
+ * off. Such a page was written by something that had read what anyone may have written and holds the person's own
+ * data, so it plays with no picture or sound from the web except a clip's thumbnail and the photos the server itself
+ * read for it (pictureHosts).
+ */
+export const MODEL_PAGE = '<meta name="tiffin-page" content="model">';
+const MARK = /<meta name="tiffin-page" content="model"(?: data-pictures="([^"]*)")?>/gi;
+export const modelPage = (html: string): boolean => /<meta name="tiffin-page" content="model"/i.test(html);
+
+/** Hosts a fetch must not reach: loopback, private and link-local ranges, and any IP literal of IPv6. */
+export function privateHost(host: string): boolean {
+  const h = host.toLowerCase();
+  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.internal') || h.startsWith('[')) return true;
+  return /^(0\.|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(h);
+}
+
+/** The sites whose pictures a model's page may show: those of photos the server read for it. Twelve at most, https, public. */
+export function pictureHosts(urls: readonly unknown[]): string[] {
+  const hosts = new Set<string>();
+  for (const u of urls) {
+    try { const x = new URL(String(u)); if (x.protocol === 'https:' && /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(x.hostname) && !privateHost(x.hostname)) hosts.add(x.hostname); } catch { /* not an address */ }
+    if (hosts.size >= 12) break;
+  }
+  return [...hosts];
+}
+/** The mark as the server writes it, naming those sites. */
+export const modelMark = (pictures: readonly string[] = []): string => (pictures.length ? `<meta name="tiffin-page" content="model" data-pictures="${pictureHosts(pictures.map((h) => 'https://' + h)).join(' ')}">` : MODEL_PAGE);
+/** A page without any mark: what a model wrote is cleared of its own before the server sets one. */
+export const unmarked = (html: string): string => html.replace(MARK, '');
+/** The sites the page's mark names. Only the first mark counts: the server's. */
+export function picturesOf(html: string): string[] {
+  const m = new RegExp(MARK.source, 'i').exec(html);
+  return m?.[1] ? pictureHosts(m[1].split(' ').map((h) => 'https://' + h)) : [];
+}
+/** The page with the server's mark, once, ahead of anything the page itself says. */
+export function marked(html: string, pictures: readonly string[] = []): string {
+  const bare = unmarked(html), head = bare.match(/<head\b[^>]*>/i);
+  return head ? bare.replace(head[0], () => head[0] + modelMark(pictures)) : modelMark(pictures) + bare;
+}
+
+/**
+ * Headers for a page served to play. `appOrigin`: the only page that may frame it. `model`: the page carries the
+ * model mark (true: no pictures from the web but a clip's thumbnail; a list: also those sites).
+ */
+export function playHeaders(appOrigin: string, model: boolean | readonly string[] = false): Headers {
+  const pictures = Array.isArray(model) ? pictureHosts(model.map((h) => 'https://' + h)).map((h) => ' https://' + h).join('') : '';
+  return new Headers({
+    'content-type': 'text/html; charset=utf-8',
+    'cache-control': 'private, max-age=60',
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'no-referrer',
+    'content-security-policy': [
+      'sandbox allow-scripts allow-pointer-lock',
+      "default-src 'none'",
+      `script-src 'unsafe-inline' 'unsafe-eval' blob: ${CDNS}`,
+      `style-src 'unsafe-inline' ${CDNS} https://fonts.googleapis.com`,
+      `font-src data: ${CDNS} https://fonts.gstatic.com`,
+      // A page may unpack its own embedded files and show images or video; it still cannot call any server.
+      'connect-src blob: data:',
+      model ? 'img-src data: blob: https://i.ytimg.com' + pictures : 'img-src data: blob: https:',
+      model ? 'media-src data: blob:' : 'media-src data: blob: https:',
+      'worker-src blob:',
+      `frame-ancestors ${appOrigin}`,
+    ].join('; '),
+  });
+}

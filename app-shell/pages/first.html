@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Low tide, first light</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #36414F; color: #F7F5EF; font-family: ui-serif, Georgia, serif; overflow: hidden; }
+  .face { position: absolute; inset: 0; transition: opacity .6s ease; }
+  .face.back { opacity: 0; visibility: hidden; background: #F7F5EF; color: #36414F; padding: 12vh 9vw; box-sizing: border-box; }
+  body.turned .face.front { opacity: 0; }
+  body.turned .face.back { opacity: 1; visibility: visible; }
+  .sky { position: absolute; inset: 0; background: linear-gradient(#36414F, #7B8B9E 55%, #9CAAB8); }
+  .glow { position: absolute; inset: 0; background: linear-gradient(transparent 40%, #F5B864 75%, #E89B48); opacity: var(--dawn, 0); }
+  .sun { position: absolute; left: 50%; width: 22vmin; height: 22vmin; margin-left: -11vmin; border-radius: 50%; background: #F5B864; top: calc(78% - var(--dawn, 0) * 22%); box-shadow: 0 0 12vmin #E89B48; }
+  .sea { position: absolute; left: 0; right: 0; bottom: 0; height: 26%; background: #36414F; }
+  .sea i { position: absolute; left: 10%; right: 10%; height: 1px; background: #9CAAB8; opacity: .5; }
+  h1 { position: absolute; left: 9vw; bottom: 30%; margin: 0; font-weight: 400; font-size: 7vmin; letter-spacing: -.02em; opacity: var(--dawn, 0); }
+  .back h2 { margin: 0 0 4vh; font-weight: 400; font-size: 6vmin; }
+  .back ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 3vh; font-size: 4vmin; }
+  .back a { color: #C85A32; }
+</style>
+</head>
+<body>
+  <section class="face front">
+    <div class="sky"></div><div class="glow"></div><div class="sun"></div>
+    <div class="sea"><i style="top:20%"></i><i style="top:45%"></i><i style="top:70%"></i></div>
+    <h1>Low tide, first light</h1>
+  </section>
+  <section class="face back" aria-hidden="true">
+    <h2>Next low tide</h2>
+    <ol>
+      <li>First light, 0.4 m</li>
+      <li>Spring low, 0.3 m</li>
+      <li><a href="https://tidesandcurrents.noaa.gov/">Tide tables</a></li>
+    </ol>
+  </section>
+<script>
+  // The page keeps its own time and tells it (tiffinTime); the bridge holds it under a hand and turns it at the end.
+  var d = 8, t = 0, held = false, last = 0, back = document.querySelector('.face.back');
+  function show() {
+    document.body.style.setProperty('--dawn', Math.min(1, t / (d * .8)).toFixed(3));
+    var turned = t >= d;
+    document.body.classList.toggle('turned', turned);
+    back.setAttribute('aria-hidden', turned ? 'false' : 'true');
+    if (window.tiffinTime) window.tiffinTime(t, d);
+  }
+  function frame(now) {
+    if (last && !held && t < d) { t = Math.min(d, t + (now - last) / 1000); show(); }
+    last = now; requestAnimationFrame(frame);
+  }
+  addEventListener('tiffinhold', function () { held = true; });
+  addEventListener('tiffinresume', function () { held = false; });
+  addEventListener('tiffinseek', function (e) { t = Math.max(0, e.detail.t); show(); });
+  show(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
