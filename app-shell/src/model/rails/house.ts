@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { RailDown, type Rail, type Reply, type Sent } from '../ask.js';
+import { RailDown, type Attached, type Rail, type Reply, type Sent } from '../ask.js';
 
 /*
  * The house rail: tiffin's own Claude key, for people who have not connected a plan or whose plan cannot answer now.
@@ -23,6 +23,11 @@ async function spend(env: HouseEnv, person: string, now = Date.now()): Promise<v
   if ((await count(env.DB!, 'all', d)) > Number(env.HOUSE_PER_DAY ?? PER_DAY)) throw new RailDown('HOUSE_FULL');
 }
 
+/** An attachment as Claude reads it: a PDF as a document, anything else as an image. */
+const block = (f: Attached): Anthropic.Beta.BetaContentBlockParam => f.type === 'application/pdf'
+  ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: f.data } }
+  : { type: 'image', source: { type: 'base64', media_type: f.type as Anthropic.Beta.BetaBase64ImageSource['media_type'], data: f.data } };
+
 /** tiffin's key, for one person: null where this deployment has none. Every way it fails is a RailDown with its code. */
 export function houseRail(env: HouseEnv, person: string): Rail | undefined {
   if (!houseOn(env)) return undefined;
@@ -37,7 +42,7 @@ export function houseRail(env: HouseEnv, person: string): Rail | undefined {
           max_tokens: Math.max(q.maxTokens, 4000),
           output_config: { effort: q.tier === 'top' ? 'high' : 'low' },
           system: q.system,
-          messages: [{ role: 'user', content: q.user }],
+          messages: [{ role: 'user', content: q.files?.length ? [...q.files.map(block), { type: 'text', text: q.user }] : q.user }],
           // A refusal on a safety classifier is re-run on the fallback the API picks for its category.
           betas: ['server-side-fallback-2026-07-01'],
           fallbacks: 'default',

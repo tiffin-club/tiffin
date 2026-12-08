@@ -16,6 +16,9 @@ import { fence, fenceName, framed, type Part } from '../safety/outside.js';
 
 export type Tier = 'data' | 'top';
 
+/** A photo or a document the person attached: its type and its bytes in base64. What it shows is material, like the rest. */
+export interface Attached { readonly type: string; readonly data: string; readonly name?: string }
+
 export interface Ask {
   readonly tier: Tier;
   /** A constant of this repository: nothing read or typed is ever joined into it. */
@@ -26,10 +29,12 @@ export interface Ask {
   readonly own?: readonly string[];
   readonly maxTokens: number;
   readonly json?: boolean;
+  /** Sent beside the fenced text, as images or documents the model looks at. */
+  readonly files?: readonly Attached[];
 }
 
 /** A call as it leaves: the instructions whole, what it reads inside its fence. */
-export interface Sent { readonly tier: Tier; readonly system: string; readonly user: string; readonly maxTokens: number; readonly json?: boolean }
+export interface Sent { readonly tier: Tier; readonly system: string; readonly user: string; readonly maxTokens: number; readonly json?: boolean; readonly files?: readonly Attached[] }
 
 export interface Reply { readonly text: string; readonly model?: string; readonly tokens?: { readonly in: number; readonly out: number } }
 
@@ -61,7 +66,7 @@ export function dressed(q: Pick<Ask, 'system' | 'user' | 'own'>): { told: string
 
 export async function ask(rails: Rails, q0: Ask): Promise<Answer> {
   const d = dressed(q0);
-  const q: Sent = { tier: q0.tier, system: d.system, user: d.user, maxTokens: q0.maxTokens, ...(q0.json ? { json: true } : {}) };
+  const q: Sent = { tier: q0.tier, system: d.system, user: d.user, maxTokens: q0.maxTokens, ...(q0.json ? { json: true } : {}), ...(q0.files?.length ? { files: q0.files } : {}) };
   const { reply, rail } = await routed(rails, q);
   // Data comes back with the reciting strings emptied; a page that tells its instructions comes back empty, which a
   // caller takes as a page that did not arrive.

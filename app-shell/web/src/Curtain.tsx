@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
-import { Back, GoogleG, Up } from './icons.js';
+import type { Attachment } from './api.js';
+import { Composer } from './Composer.js';
+import { Back, Clip, GoogleG } from './icons.js';
 
 export type CurtainState = 'closed' | 'peek' | 'open';
 
@@ -8,7 +10,9 @@ export interface Choice { label: string; kind: 'solid' | 'quiet'; icon?: 'google
 /** One step of the talk: what the agent says on reaching it, and what can be answered. */
 export interface Step { lines: string[]; choices?: Choice[]; body?: JSX.Element; ask?: string; foldAfter?: number }
 /** The talk so far: each step reached, with the answer given to it. A step of free talk carries its own lines. */
-export interface Turn { step: string; answer?: string; lines?: string[]; waiting?: boolean }
+export interface Turn { step: string; answer?: string; shown?: Shown[]; lines?: string[]; waiting?: boolean }
+/** What the person sent along with an answer, as it shows in the talk. */
+export interface Shown { url: string; type: string; name: string }
 export const linesOf = (t: Turn, steps: Record<string, Step>): string[] => t.lines ?? steps[t.step]?.lines ?? [];
 
 /**
@@ -17,15 +21,39 @@ export const linesOf = (t: Turn, steps: Record<string, Step>): string[] => t.lin
  * is pushed to exactly its edge and moves on as the talk grows. A way back is always at its top left: one step of
  * the talk back, or, at the first step, the curtain folds.
  */
-export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBottom }: {
+export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBottom, onApps, onRefuse }: {
   state: CurtainState; steps: Record<string, Step>; turns: Turn[];
-  onState: (s: CurtainState) => void; onAnswer: (c: Choice | string) => void; onBack: () => void; onBottom: (px: number) => void;
+  onState: (s: CurtainState) => void; onAnswer: (c: Choice | string, files?: Attachment[]) => void; onBack: () => void; onBottom: (px: number) => void;
+  onApps: () => void; onRefuse: (why: 'file' | 'mic') => void;
 }): JSX.Element {
   const body = useRef<HTMLDivElement>(null);
   const talk = useRef<HTMLDivElement>(null);
-  const [draft, setDraft] = useState('');
   const last = turns[turns.length - 1];
   const now = last ? steps[last.step] : undefined;
+  const said = last ? linesOf(last, steps) : [];
+
+  /*
+   * The agent talks the way a person texts: on reaching a step it writes for a moment, then its lines come one by one,
+   * each after a short pause; what can be answered comes after its last line. Opening the curtain on a talk already
+   * said shows it whole.
+   */
+  const [told, setTold] = useState(Infinity);
+  const seen = useRef({ n: turns.length, step: last?.step, waiting: Boolean(last?.waiting) });
+  useLayoutEffect(() => {
+    const was = seen.current;
+    seen.current = { n: turns.length, step: last?.step, waiting: Boolean(last?.waiting) };
+    const reached = turns.length > was.n || (turns.length === was.n && turns.length > 1 && last?.step !== was.step);
+    const replied = was.waiting && !last?.waiting;
+    if (!(reached || replied) || state === 'closed' || matchMedia('(prefers-reduced-motion: reduce)').matches) { setTold(Infinity); return; }
+    let k = replied ? 1 : 0;
+    setTold(k);
+    if (k >= said.length) return;
+    let t = 0;
+    const next = (): void => { k += 1; setTold(k); if (k < said.length) t = window.setTimeout(next, BETWEEN); };
+    t = window.setTimeout(next, replied ? BETWEEN : FIRST);
+    return () => clearTimeout(t);
+  }, [turns.length, last?.step, last?.waiting]);
+  const telling = told < said.length;
 
   useLayoutEffect(() => {
     const el = body.current;
@@ -53,8 +81,6 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     return () => clearTimeout(t);
   }, [state, last?.step, now?.foldAfter]);
 
-  const send = (): void => { const t = draft.trim(); if (!t) return; setDraft(''); onAnswer(t); };
-
   return <div className="curtain" data-state={state} aria-hidden={state === 'closed'}>
     <div className="curtain-body" ref={body} role="dialog" aria-label="Your tiffin agent">
       <div className="col curtain-top">
@@ -66,18 +92,16 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
         {/* Leaning in, it shows only the first words of where the talk stands. */}
         {state === 'peek' && last
           ? <Said lines={linesOf(last, steps).slice(0, 1)} />
-          : turns.map((t, i) => <Said key={i + t.step} lines={linesOf(t, steps)} answer={t.answer} waiting={t.waiting} />)}
-        {state !== 'peek' && now?.choices && !last?.answer && !last?.waiting && <div className="choices">
+          : turns.map((t, i) => {
+            const end = i === turns.length - 1;
+            return <Said key={i + t.step} lines={end ? said.slice(0, told) : linesOf(t, steps)} answer={t.answer} shown={t.shown} writing={end && (Boolean(t.waiting) || telling)} />;
+          })}
+        {state !== 'peek' && !telling && now?.choices && !last?.answer && !last?.waiting && <div className="choices">
           {now.choices.map((c) => <button key={c.label} className={'btn tap ' + c.kind} type="button" onClick={() => onAnswer(c)}>{c.icon === 'google' && <GoogleG />}{c.label}</button>)}
         </div>}
-        {state !== 'peek' && !last?.answer && now?.body}
+        {state !== 'peek' && !telling && !last?.answer && now?.body}
       </div></div>
-      {state === 'open' && now?.ask && !last?.answer && <form className="col" onSubmit={(e) => { e.preventDefault(); send(); }}>
-        <div className="ask">
-          <input type="text" enterKeyHint="send" aria-label={now.ask} placeholder={now.ask} value={draft} onChange={(e) => setDraft(e.target.value)} />
-          <button className="tap" type="submit" aria-label="Send" data-on={draft.trim() ? '' : undefined}><Up /></button>
-        </div>
-      </form>}
+      {state === 'open' && now?.ask && !last?.answer && <Composer placeholder={now.ask} busy={Boolean(last?.waiting)} onSend={(text, files) => onAnswer(text, files)} onApps={onApps} onRefuse={onRefuse} />}
       <button className="grip" type="button" aria-label="Fold" tabIndex={state === 'open' ? 0 : -1} aria-hidden={state !== 'open'} onClick={() => onState('closed')}><i /></button>
     </div>
     <svg className="canopy" viewBox="0 0 390 28" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H390Q195 56 0 0Z" /></svg>
@@ -85,10 +109,21 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
   </div>;
 }
 
-function Said({ lines, answer, waiting }: { lines: string[]; answer?: string; waiting?: boolean }): JSX.Element {
+/** A moment of writing before the first line, and between one line and the next. */
+const FIRST = 520, BETWEEN = 640;
+
+/** One turn: the agent's lines as a group of bubbles on the left, then what the person sent, on the right. */
+function Said({ lines, answer, shown, writing }: { lines: string[]; answer?: string; shown?: Shown[]; writing?: boolean }): JSX.Element {
   return <>
-    {waiting && <p className="say typing" aria-label="Writing"><i /><i /><i /></p>}
-    {lines.map((l, i) => <p key={i} className="say" style={{ margin: 0, animationDelay: `${i * 160}ms` }}>{l}</p>)}
-    {answer && <p className="say me" style={{ margin: 0 }}>{answer}</p>}
+    {(lines.length > 0 || writing) && <div className="from-agent">
+      {lines.map((l, i) => <p key={i} className="say">{l}</p>)}
+      {writing && <p className="say typing" aria-label="Writing"><i /><i /><i /></p>}
+    </div>}
+    {(answer || shown?.length) && <div className="from-me">
+      {shown?.length ? <div className="shown">{shown.map((f) => f.type === 'application/pdf'
+        ? <span key={f.url} className="doc"><Clip /><span>{f.name}</span></span>
+        : <img key={f.url} src={f.url} alt={f.name} />)}</div> : null}
+      {answer && <p className="say me">{answer}</p>}
+    </div>}
   </>;
 }

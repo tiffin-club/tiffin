@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { account } from '../src/account/auth.js';
-import { rails, talkOf, TALK } from '../src/model/talk.js';
+import { filesOf, rails, talkOf, TALK } from '../src/model/talk.js';
 import { open, seal } from '../src/model/vault.js';
 import { d1 } from './d1.js';
 
@@ -42,6 +42,10 @@ function net(answer: (url: string, init: RequestInit) => Response | Promise<Resp
   return calls;
 }
 const claude = (text: string, stop = 'end_turn') => Response.json({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [{ type: 'text', text }], stop_reason: stop, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 } });
+/** A real JPEG's first bytes, and a PDF's: what the app sends once it has shrunk a photo. */
+const JPEG = btoa(String.fromCharCode(0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1));
+const PDF = btoa('%PDF-1.7\n%âãÏÓ\n');
+const PHOTO = { said: [{ who: 'agent', text: 'Say more' }, { who: 'me', text: 'What is this dish?', att: 2 }], files: [{ type: 'image/jpeg', data: JPEG, name: 'IMG_0001.jpg' }, { type: 'application/pdf', data: PDF, name: 'menu <1>.pdf' }] };
 const SAID = { said: [{ who: 'agent', text: 'Hi, I’m your tiffin agent.' }, { who: 'me', text: 'What would you put in a page on ramen?' }] };
 
 afterEach(() => vi.unstubAllGlobals());
@@ -95,6 +99,34 @@ describe('the talk in the curtain', () => {
     }
   });
 
+  it('shows a photo and a document to Claude beside the fenced words', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => claude('A bowl of khao soi.'));
+    expect(await (await s.go('/api/talk', { method: 'POST', body: PHOTO })).json()).toEqual({ text: 'A bowl of khao soi.', rail: 'house' });
+    const content = (calls[0]!.body as { messages: { content: { type: string; source?: { media_type: string; data: string }; text?: string }[] }[] }).messages[0]!.content;
+    expect(content.map((c) => c.type)).toEqual(['image', 'document', 'text']);
+    expect(content[0]!.source).toEqual({ type: 'base64', media_type: 'image/jpeg', data: JPEG });
+    expect(content[1]!.source).toMatchObject({ media_type: 'application/pdf', data: PDF });
+    expect(content[2]!.text).toContain('Them: What is this dish? [2 attachments]');
+  });
+
+  it('refuses what is not a photo or a PDF, more than three, or a file that is not what it says', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => claude('no'));
+    const img = PHOTO.files[0]!;
+    for (const files of [[{ ...img, type: 'image/svg+xml' }], [img, img, img, img], [{ ...img, data: PDF }], [{ ...img, data: JPEG + '<' }], [{ ...img, data: 'A'.repeat(5_000_004) }], 'x']) {
+      const r = await s.go('/api/talk', { method: 'POST', body: { ...PHOTO, files } });
+      expect([r.status, await r.json()]).toEqual([400, { error: 'FILE_REFUSED' }]);
+    }
+    expect(calls).toHaveLength(0);
+    expect(filesOf({ files: [{ ...PHOTO.files[1]!, name: '../../etc/passwd' }] })).toEqual([{ type: 'application/pdf', data: PDF, name: '....etcpasswd' }]);
+    expect(filesOf({})).toEqual([]);
+  });
+
+  it('a line sent with only a photo still counts as the person speaking', () => {
+    expect(talkOf({ said: [{ who: 'agent', text: 'Hi' }, { who: 'me', text: '', att: 1 }] })).toBe('You: Hi\nThem: [an attachment]');
+  });
+
   it('sends the last turns only, each cut short, and only when the person spoke last', () => {
     expect(talkOf({ said: [{ who: 'agent', text: 'Hi' }, { who: 'me', text: 'a' }, { who: 'me', text: 'b' }] })).toBe('You: Hi\nThem: a\nThem: b');
     expect(talkOf({ said: [{ who: 'me', text: 'a' }, { who: 'agent', text: 'b' }] })).toBeNull();
@@ -124,6 +156,16 @@ describe('a ChatGPT plan as the rail', () => {
     expect(calls[0]!.headers.get('authorization')).toBe('Bearer at-1');
     expect(calls[0]!.body).toMatchObject({ model: 'gpt-5.5-mini', store: false, stream: true });
     expect(s.raw.prepare("SELECT n FROM spend WHERE key = 'all'").get()).toBeUndefined();
+  });
+
+  it('shows the plan the same attachments, inline', async () => {
+    const s = await connected();
+    const calls = net(() => sse({ type: 'response.output_text.delta', delta: 'Khao soi.' }, { type: 'response.completed', response: {} }));
+    expect((await (await s.go('/api/talk', { method: 'POST', body: PHOTO })).json() as { rail: string }).rail).toBe('plan');
+    const content = (calls[0]!.body as { input: { content: { type: string; image_url?: string; file_data?: string; filename?: string }[] }[] }).input[0]!.content;
+    expect(content.map((c) => c.type)).toEqual(['input_text', 'input_image', 'input_file']);
+    expect(content[1]!.image_url).toBe('data:image/jpeg;base64,' + JPEG);
+    expect(content[2]).toMatchObject({ filename: 'menu 1.pdf', file_data: 'data:application/pdf;base64,' + PDF });
   });
 
   it('a used-up plan hands the turn to the house key; set aside, the plan is not asked at all', async () => {

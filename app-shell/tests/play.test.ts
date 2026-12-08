@@ -76,13 +76,17 @@ describe('the app serves it', () => {
     expect((await get('/wordmark.png', 'image')).headers.get('x-content-type-options')).toBe('nosniff');
     expect((await get('/somewhere', 'document')).status).toBe(302);
   });
-  it('the app page and the manifest keep the public hardening: HSTS, no framing, no sniffing, no device access', async () => {
-    for (const r of [await get('/', 'document'), await get('/manifest.webmanifest', 'manifest')]) {
+  it('the app page and the manifest keep the public hardening: HSTS, no framing, no sniffing, no device access but the app hearing the person', async () => {
+    const [app, manifest] = [await get('/', 'document'), await get('/manifest.webmanifest', 'manifest')];
+    for (const r of [app, manifest]) {
       expect(r.headers.get('strict-transport-security')).toBe('max-age=31536000; includeSubDomains; preload');
       expect(r.headers.get('x-frame-options')).toBe('DENY');
       expect(r.headers.get('x-content-type-options')).toBe('nosniff');
-      expect(r.headers.get('permissions-policy')).toBe('camera=(), microphone=(), geolocation=(), payment=()');
     }
+    // Speaking to the agent: the app's own page may use the microphone; nothing it frames may, and nothing may use the camera.
+    expect(app.headers.get('permissions-policy')).toBe('camera=(), microphone=(self), geolocation=(), payment=()');
+    expect(manifest.headers.get('permissions-policy')).toBe('camera=(), microphone=(), geolocation=(), payment=()');
+    expect(app.headers.get('content-security-policy')).toContain("img-src 'self' data: blob: ");
     // A page is framed by the app, so it is not denied framing; HSTS still holds.
     const page = await get('/play/first');
     expect(page.headers.get('strict-transport-security')).toContain('max-age=31536000');
