@@ -22,7 +22,7 @@ export interface Item {
 export interface Kit { logo?: string; color?: string; banners: string[]; /** The logo inline, so the page may read its colors. */ logoData?: string }
 export interface Store { origin: string; host: string; name: string; mark: string; kit: Kit; items: Item[]; videos: string[]; channel?: string }
 
-const MAX_ITEMS = 12, MAX_BYTES = 3_000_000, UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1 tiffin';
+const MAX_ITEMS = 20, MAX_BYTES = 3_000_000, UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1 tiffin';
 
 /** The part of a host that names the store: m.yarn-a.com and www.yarn-a.com are both yarn-a.com. */
 export const base = (host: string): string => host.toLowerCase().replace(/^(www|m|shop|store)\./, '');
@@ -59,7 +59,8 @@ function picture(raw: unknown, store: string, at: string): string | null {
 export type Seen = { store: { mark: string; host: string } } | { item: { name: string; image: string } };
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
-const MAX_LOGO = 150_000;
+// What was read is kept in R2, so the logo may be a real one, not a thumbnail.
+const MAX_LOGO = 400_000;
 /** A small picture as a data: address, or nothing. */
 async function inline(get: Fetch, url: string): Promise<string | null> {
   try {
