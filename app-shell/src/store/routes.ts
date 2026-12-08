@@ -1,7 +1,7 @@
 import { personOf } from '../account/auth.js';
 import { withBridge } from '../play/bridge.js';
 import { playHeaders } from '../play/serve.js';
-import { cover, pictureSites, product } from './pages.js';
+import { pictureSites, storePage } from './pages.js';
 import { base, readStore, storeUrl, type Fetch, type Seen, type Store } from './read.js';
 
 /*
@@ -19,9 +19,10 @@ export const tiffinId = (host: string): string => base(host).replace(/[^a-z0-9]+
 const day = (): string => new Date().toISOString().slice(0, 10);
 
 interface Row { id: string; name: string; data: string; made_by: string | null }
+/** A store tiffin is one page (CONTEXT.md): its front sells the brand in motion, its back is the storefront. */
 const pagesOf = (r: Row): PageInfo[] => {
   const s = JSON.parse(r.data) as Store;
-  return [{ id: `t-${r.id}-0`, title: base(s.host), tiffin: s.mark, color: '#121110', likes: 0 }, ...s.items.map((it, n) => ({ id: `t-${r.id}-${n + 1}`, title: it.name, tiffin: s.mark, color: '#1b1917', likes: 0 }))];
+  return [{ id: `t-${r.id}`, title: base(s.host), tiffin: s.mark, color: '#121110', likes: 0 }];
 };
 
 /** Answers the store routes; null for anything else. `house`: the pages a person sees when there is nothing else. */
@@ -39,19 +40,18 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     return json({ pages: mine && made.length ? made : [...made, ...house] });
   }
 
-  const play = path.match(/^\/play\/t-([a-z0-9-]{1,48})-(\d{1,2})$/);
+  const play = path.match(/^\/play\/t-([a-z0-9-]{1,48})$/);
   if (play) {
     if (!env.DB) return new Response('Not found', { status: 404 });
     const row = await env.DB.prepare('SELECT id, name, data, made_by FROM tiffins WHERE id = ?').bind(play[1]!).first<Row>();
-    const s = row ? JSON.parse(row.data) as Store : null, n = Number(play[2]);
-    const item = s && n > 0 ? s.items[n - 1] : undefined;
-    if (!s || (n > 0 && !item)) return new Response('Not found', { status: 404 });
+    if (!row) return new Response('Not found', { status: 404 });
     // A page plays inside the app only; the answer depends on how it was asked for.
     if (request.headers.get('sec-fetch-dest') === 'document') return new Response(null, { status: 302, headers: { location: url.origin + '/', vary: 'Sec-Fetch-Dest' } });
-    // It may show pictures only from the store's own sites, and a clip's thumbnail.
+    const s = JSON.parse(row.data) as Store;
+    // It may show pictures only from the store's own sites, and clips' thumbnails.
     const headers = playHeaders(url.origin, pictureSites(s));
     headers.set('vary', 'Sec-Fetch-Dest');
-    return new Response(withBridge(item ? product(s, item) : cover(s)), { headers });
+    return new Response(withBridge(storePage(s)), { headers });
   }
 
   if (path === '/api/make' && request.method === 'POST') {
@@ -73,7 +73,7 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
       // One tiffin per store: making it again refreshes what was read; whoever made it first keeps it in their Mine.
       await env.DB!.prepare('INSERT INTO tiffins (id, origin, name, made_by, data, made_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET origin = excluded.origin, name = excluded.name, data = excluded.data, made_at = excluded.made_at, made_by = COALESCE(tiffins.made_by, excluded.made_by)')
         .bind(id, s.origin, s.mark, p.id, JSON.stringify(s), Date.now()).run();
-      return [{ tiffin: { id, name: s.mark, pages: s.items.length + 1 } }, 200];
+      return [{ tiffin: { id, name: s.mark } }, 200];
     };
     if (!/application\/x-ndjson/.test(request.headers.get('accept') ?? '')) { const [body, status] = await make(); return json(body, status); }
     const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
