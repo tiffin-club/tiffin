@@ -209,6 +209,10 @@ export async function readStore(at: URL, get: Fetch = fetch, seen: (e: Seen) => 
     }
   }
   const channel = ([] as unknown[]).concat(org?.sameAs ?? []).map(String).find((s) => /^https:\/\/(www\.)?youtube\.com\//.test(s));
+  // A picture more than one product carries (a notice, a size chart) is the store's boilerplate, not a scene.
+  const carried = new Map<string, number>();
+  for (const it of items) for (const u of it.scenes) carried.set(u, (carried.get(u) ?? 0) + 1);
+  for (const it of items) it.scenes = it.scenes.filter((u) => carried.get(u) === 1);
   const kit = kitOf(home, at.toString(), store);
   const logoData = kit.logo ? await inline(get, kit.logo) : null;
   return { origin: at.origin, host: at.hostname, name, mark: markOf(name), kit: logoData ? { ...kit, logoData } : kit, items, videos: [...new Set(videos)].slice(0, 6), ...(channel ? { channel } : {}) };

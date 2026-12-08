@@ -1,61 +1,353 @@
 import type { Item, Store } from './read.js';
 
 /*
- * A store's tiffin as pages: a cover, then one page per product. Every page has two faces. A product's front is its
- * photograph, edge to edge, with its colours and the way to buy; its back is what a person wants to know before buying
- * (what it is, every colour and whether it is in, what buyers rated it, the store's own clip). The cover's front lays
- * the store's photos down row by row, the way a piece is made, and its back is the whole tiffin at a glance.
+ * A store tiffin is one page with two faces (CONTEXT.md).
  *
- * Pages follow the house page protocol (pages/first.html): each keeps its own time, tells it (tiffinTime), and turns
- * to its back at the end; the app can hold it, seek it, or turn it (src/play/bridge.ts). Room is left for what the app
- * lays over every page: its header at the top, its rail at the right, the page's name at the foot.
+ * Front face: the brand sold in motion, a promotional film of sixteen seconds drawn from the store's own pictures. A
+ * thread draws itself and the logo comes up; the products turn on a stage in depth; the camera moves through the
+ * store's photos of them in use; the logo locks up over a wall of everything it sells. Every frame is a function of
+ * the page's time, so the app can hold it, scrub it and turn it.
+ *
+ * Back face: still, but it works like a small app, made to the brand kit (its logo, and its color read from the logo).
+ * A lead product that tilts under the finger, a shelf of every product, a sheet per product (its gallery, colors as
+ * the store states them, Buy), the store's photos in use, its clips, its own banners.
+ *
+ * Pages follow the house page protocol (pages/first.html): the page keeps its own time, reports it (tiffinTime), and
+ * turns to its back at the end; the app can hold, seek or turn it (src/play/bridge.ts). Text stays clear of what the
+ * app lays over every page: its header at the top, its rail at the right, the page's name at the foot.
  */
 
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 export const money = (n: number | null, currency: string): string => n === null ? '' : new Intl.NumberFormat('en-US', { style: 'currency', currency, maximumFractionDigits: /^(KRW|JPY|VND|IDR|CLP|TWD)$/.test(currency) ? 0 : 2 }).format(n);
 const thumb = (id: string): string => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
 const watch = (id: string): string => `https://www.youtube.com/watch?v=${id}`;
-/** A clip: its thumbnail as a background, so one that cannot load leaves a plain card, never a broken picture. */
-const clipCard = (id: string, cls = 'clip'): string => `<a class="${cls}" href="${esc(watch(id))}" aria-label="Watch on YouTube"><b style="background-image:url('${thumb(id)}')"></b><i></i></a>`;
-const CLIP_CSS = `
-  .clip { position: relative; display: block; margin: 0 0 24px; border-radius: 16px; overflow: hidden; aspect-ratio: 16 / 9; background: #e8e3db; }
-  .clip b, .reel b { position: absolute; inset: 0; background: center / cover no-repeat; }
-  .clip i, .reel i { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 24px; background: rgba(18,17,16,.72); }
-  .clip i::after, .reel i::after { content: ''; position: absolute; left: 19px; top: 15px; border: 9px solid transparent; border-left: 13px solid var(--ink); border-right: 0; }`;
+const site = (s: Store): string => s.host.replace(/^(www|m)\./, '');
 
-/** The hosts a store's pages show pictures from (for the page's policy). */
-export const pictureSites = (s: Store): string[] => [...new Set(s.items.flatMap((i) => [...i.images, ...i.colours.map((c) => c.image ?? '')]).filter(Boolean).map((u) => new URL(u).hostname))];
+/** The hosts a store's page shows pictures from (for the page's policy). */
+export const pictureSites = (s: Store): string[] => [...new Set([
+  ...s.items.flatMap((i) => [...i.images, ...(i.scenes ?? []), ...i.colours.map((c) => c.image ?? '')]),
+  ...(s.kit?.banners ?? []), s.kit?.logo ?? '',
+].filter(Boolean).map((u) => new URL(u).hostname))];
 
-const HEAD = (title: string, css: string): string => `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>${esc(title)}</title>
-<style>
-  :root { --ease: cubic-bezier(.22, 1, .36, 1); --ink: #f3efe8; --paper: #f4f1ec; --char: #1b1917; --mute: #8a847a; }
+/** Film length, in seconds. */
+const D = 16;
+
+/** The products the film turns on its stage: enough cards to make a ring, the store's order kept. */
+function stage(items: Item[]): Item[] {
+  const lit = items.filter((i) => i.images.length);
+  if (!lit.length) return [];
+  const ring = lit.slice(0, 8);
+  while (ring.length < 6) ring.push(...lit.slice(0, 6 - ring.length));
+  return ring;
+}
+
+/**
+ * Photographs of the products beyond their packshots: each product's own gallery first (reliably photographs), then
+ * the store's pictures of them in use (which can carry text); one per product before any second.
+ */
+function scenes(items: Item[]): string[] {
+  const rounds = [items.map((i) => i.images[1]), items.map((i) => i.scenes?.[0]), items.map((i) => i.images[2]), items.flatMap((i) => i.scenes?.slice(1) ?? [])];
+  return [...new Set(rounds.flat().filter((u): u is string => Boolean(u)))].slice(0, 8);
+}
+
+/** The piece the storefront leads with: in stock, then the most rated, then the most colors. */
+const leadOf = (items: Item[]): Item | undefined => [...items].filter((i) => i.images.length)
+  .sort((a, b) => Number(b.available) - Number(a.available) || (b.rating?.count ?? 0) - (a.rating?.count ?? 0) || b.colours.length - a.colours.length)[0];
+
+const LOGO = (s: Store, cls: string): string => s.kit?.logoData
+  ? `<img class="${cls}" src="${esc(s.kit.logoData)}" alt="${esc(s.mark)}">`
+  : `<span class="${cls} word">${esc(s.mark.slice(0, 1))}</span>`;
+
+const CSS = `
+  :root { --ease: cubic-bezier(.22, 1, .36, 1); --ink: #f3efe8; --paper: #f4f1ec; --char: #1b1917; --mute: #8a847a; --line: rgba(27,25,23,.08); --brand: #1b1917; --on-brand: #f4f1ec; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: #121110; color: var(--ink); overflow: hidden; -webkit-font-smoothing: antialiased;
     font: 15px/22px -apple-system, 'SF Pro Text', 'Apple SD Gothic Neo', 'Pretendard', system-ui, sans-serif; }
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
   a { color: inherit; text-decoration: none; }
+  img { display: block; }
+  .tab { font-variant-numeric: tabular-nums; }
   .face { position: absolute; inset: 0; transition: opacity 480ms var(--ease), transform 480ms var(--ease); }
-  .face.back { opacity: 0; visibility: hidden; transform: translateX(12px); background: var(--paper); color: var(--char); overflow-y: auto; scrollbar-width: none; padding: 96px 80px 128px 24px; }
+  .face.back { opacity: 0; visibility: hidden; transform: translateX(12px); background: var(--paper); color: var(--char); overflow-y: auto; scrollbar-width: none; }
   .face.back::-webkit-scrollbar { display: none; }
   body.turned .face.front { opacity: 0; transform: translateX(-12px); }
   body.turned .face.back { opacity: 1; visibility: visible; transform: none; }
-  .from { margin: 0 0 8px; font-size: 13px; line-height: 20px; color: var(--mute); }
-  .go { display: inline-flex; align-items: center; justify-content: center; height: 48px; padding: 0 24px; border-radius: 24px; background: var(--ink); color: var(--char); font-weight: 600; font-size: 15px; transition: transform 140ms var(--ease); }
-  .go:active { transform: scale(.97); }
-  .tab { font-variant-numeric: tabular-nums; }
-${css}
-</style>
-</head>
-<body>`;
 
-/** The page's clock: the house protocol, the same on every page. */
-const CLOCK = (d: number): string => `<script>
-  var d = ${d}, t = 0, held = false, last = 0, back = document.querySelector('.face.back');
+  /* Front: four scenes, each a layer; tick() sets every value from the time. */
+  .scene { position: absolute; inset: 0; overflow: hidden; }
+  .a { background: var(--paper); }
+  .a svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .a path { fill: none; stroke: var(--brand); stroke-width: 3; stroke-linecap: round; }
+  .a .mark-logo { position: absolute; left: 50%; top: 32%; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 28px; object-fit: contain; background: #fff; }
+  .word { display: grid; place-items: center; font-size: 48px; font-weight: 500; color: var(--brand); background: #fff; }
+  .a h1 { position: absolute; left: 24px; right: 24px; top: calc(32% + 80px); margin: 0; text-align: center; color: var(--char); font-size: 44px; line-height: 1.04; font-weight: 500; letter-spacing: -.03em; }
+  .a h1 span { display: inline-block; }
+  .a p { position: absolute; left: 24px; right: 24px; top: calc(32% + 140px); margin: 0; text-align: center; color: var(--mute); font-size: 13px; line-height: 20px; }
+  .b { background: #121110; perspective: 900px; }
+  .ring { position: absolute; left: 50%; top: 40%; width: 0; height: 0; transform-style: preserve-3d; }
+  .card { position: absolute; left: -90px; top: -120px; width: 180px; height: 240px; border-radius: 16px; overflow: hidden; backface-visibility: hidden; background: #1b1917; }
+  .card img { width: 100%; height: 100%; object-fit: cover; }
+  .card i { position: absolute; inset: 0; background: #121110; }
+  .floor { position: absolute; left: 20%; right: 20%; top: calc(40% + 156px); height: 20px; border-radius: 50%; background: rgba(0,0,0,.6); filter: blur(12px); }
+  .caption { position: absolute; left: 24px; right: 96px; bottom: 168px; }
+  .caption b { display: block; font-size: 22px; line-height: 28px; font-weight: 500; letter-spacing: -.01em; }
+  .caption span { display: block; margin-top: 4px; font-size: 15px; color: rgba(243,239,232,.64); }
+  .caption.swap { animation: swap 420ms var(--ease) both; }
+  @keyframes swap { from { opacity: 0; transform: translateY(10px); } }
+  .c { background: #121110; perspective: 800px; }
+  .rig { position: absolute; inset: 0; transform-style: preserve-3d; }
+  .plane { position: absolute; border-radius: 16px; overflow: hidden; background: #1b1917; box-shadow: 0 24px 48px rgba(0,0,0,.4); }
+  .plane img { width: 100%; height: 100%; object-fit: cover; }
+  .plane.p0 { left: 24px; top: 104px; width: 248px; height: 320px; }
+  .plane.p1 { right: 24px; top: 300px; width: 196px; height: 248px; }
+  .plane.p2 { left: 48px; top: 480px; width: 176px; height: 208px; }
+  .d { background: #121110; perspective: 1000px; }
+  .wall { position: absolute; left: -35%; top: -10%; width: 170%; display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; transform-origin: 50% 40%; }
+  .wall img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; }
+  .d .scrim { position: absolute; inset: 0; background: rgba(18,17,16,.62); }
+  .lock { position: absolute; left: 24px; right: 24px; top: 28%; display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; }
+  .lock .mark-logo { width: 88px; height: 88px; border-radius: 24px; object-fit: contain; }
+  .lock h2 { margin: 0; font-size: 48px; line-height: 1.02; font-weight: 500; letter-spacing: -.03em; }
+  .lock p { margin: 0; font-size: 15px; color: rgba(243,239,232,.72); }
+  .lock .n { display: inline-flex; height: 32px; align-items: center; padding: 0 12px; border-radius: 16px; background: var(--brand); color: var(--on-brand); font-size: 13px; }
+
+  /* Back: the storefront. Room for the app's header (top), rail (right) and the page's name (foot). */
+  .store { padding: 96px 80px 160px 24px; }
+  .top { display: flex; align-items: center; gap: 12px; margin: 0 0 24px; }
+  .top .mark-logo { width: 44px; height: 44px; border-radius: 12px; object-fit: contain; background: #fff; box-shadow: 0 0 0 1px var(--line); font-size: 22px; }
+  .top b { display: block; font-size: 17px; line-height: 22px; font-weight: 600; }
+  .top a { display: block; font-size: 13px; line-height: 18px; color: var(--mute); }
+  .lead { display: block; width: 100%; position: relative; border-radius: 20px; overflow: hidden; aspect-ratio: 4 / 5; background: #e8e3db; text-align: left;
+    box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 16px 32px rgba(27,25,23,.14); transition: transform 180ms var(--ease); touch-action: pan-y; }
+  .lead img { width: 100%; height: 100%; object-fit: cover; }
+  .lead .tag { position: absolute; left: 12px; right: 12px; bottom: 12px; padding: 12px 16px; border-radius: 14px; background: rgba(244,241,236,.94); color: var(--char); }
+  .lead .tag b { display: block; font-size: 15px; line-height: 20px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lead .tag em { display: block; font-style: normal; font-size: 13px; line-height: 18px; color: var(--mute); }
+  h3 { margin: 32px 0 12px; font-size: 13px; line-height: 16px; font-weight: 500; color: var(--mute); }
+  .shelf { display: flex; gap: 12px; margin: 0 -80px 0 -24px; padding: 4px 80px 16px 24px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 24px; scrollbar-width: none; touch-action: pan-x; }
+  .shelf::-webkit-scrollbar { display: none; }
+  .piece { flex: none; width: 136px; scroll-snap-align: start; text-align: left; }
+  .piece .ph { display: block; position: relative; width: 136px; height: 168px; border-radius: 16px; overflow: hidden; background: #e8e3db; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 8px 20px rgba(27,25,23,.10); transition: transform 140ms var(--ease); }
+  .piece img { width: 100%; height: 100%; object-fit: cover; }
+  .piece b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 8px; font-size: 13px; line-height: 18px; font-weight: 400; color: var(--char); }
+  .piece em { display: block; margin-top: 2px; font-style: normal; font-size: 13px; line-height: 18px; color: var(--char); font-weight: 500; }
+  .piece[data-out] img { opacity: .44; }
+  .piece[data-out] em { color: var(--mute); }
+  .uses { columns: 2; column-gap: 8px; }
+  .uses img { width: 100%; margin: 0 0 8px; border-radius: 12px; break-inside: avoid; background: #e8e3db; }
+  .uses img.tall { display: none; }
+  .clips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .clip { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #e8e3db; }
+  .clip b { position: absolute; inset: 0; background: center / cover no-repeat; }
+  .clip i { position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 18px; background: rgba(18,17,16,.72); }
+  .clip i::after { content: ''; position: absolute; left: 14px; top: 11px; border: 7px solid transparent; border-left: 10px solid var(--ink); border-right: 0; }
+  .news { display: flex; gap: 8px; margin: 0 -80px 0 -24px; padding: 0 80px 0 24px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x; }
+  .news::-webkit-scrollbar { display: none; }
+  .news img { flex: none; height: 160px; width: auto; max-width: 280px; border-radius: 12px; scroll-snap-align: start; background: #e8e3db; }
+  .visit { display: flex; align-items: center; justify-content: center; height: 48px; margin-top: 32px; border-radius: 24px; box-shadow: inset 0 0 0 1px rgba(27,25,23,.16); font-weight: 500; }
+  .go { display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 20px; border-radius: 22px; background: var(--brand); color: var(--on-brand); font-weight: 600; transition: transform 140ms var(--ease); }
+  .go:active, .piece:active .ph { transform: scale(.97); }
+
+  /* A product's sheet, over the storefront. */
+  .sheet { position: fixed; inset: 0; z-index: 2; visibility: hidden; }
+  .sheet .veil { position: absolute; inset: 0; background: rgba(18,17,16,.4); opacity: 0; transition: opacity 240ms var(--ease); }
+  .sheet .in { position: absolute; left: 0; right: 0; bottom: 0; max-height: 82%; overflow-y: auto; padding: 8px 80px 136px 24px; border-radius: 24px 24px 0 0; background: var(--paper); transform: translateY(100%); transition: transform 360ms var(--ease); scrollbar-width: none; }
+  .sheet.on { visibility: visible; }
+  .sheet.on .veil { opacity: 1; }
+  .sheet.on .in { transform: none; }
+  .grip { display: block; width: 36px; height: 4px; margin: 0 auto 12px; border-radius: 2px; background: rgba(27,25,23,.2); }
+  .gallery { display: flex; gap: 8px; margin: 0 -80px 16px -24px; padding: 0 80px 0 24px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x; }
+  .gallery::-webkit-scrollbar { display: none; }
+  .gallery img { flex: none; width: 240px; height: 280px; object-fit: cover; border-radius: 16px; scroll-snap-align: start; background: #e8e3db; }
+  .sheet h4 { margin: 0 0 4px; font-size: 20px; line-height: 26px; font-weight: 500; }
+  .facts { display: flex; gap: 12px; margin: 0 0 16px; font-size: 15px; }
+  .facts span + span { color: var(--mute); }
+  .about { margin: 0 0 16px; font-size: 14px; line-height: 22px; color: #3d3833; }
+  .colors { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; padding: 0; list-style: none; }
+  .colors li { padding: 6px 12px; border-radius: 16px; background: #e8e3db; font-size: 13px; line-height: 20px; }
+  .colors li[data-out] { color: var(--mute); text-decoration: line-through; background: transparent; box-shadow: inset 0 0 0 1px rgba(27,25,23,.12); }
+  .gone { color: var(--mute); font-size: 15px; }
+`;
+
+/** One product's sheet: its gallery, what the store says of it, its colors, and Buy if it is in stock. */
+const sheet = (it: Item, n: number): string => `<div class="sheet" id="s${n}" aria-hidden="true">
+    <div class="veil" data-close></div>
+    <div class="in" role="dialog" aria-label="${esc(it.name)}">
+      <i class="grip"></i>
+      <div class="gallery">${it.images.map((u) => `<img src="${esc(u)}" alt="" loading="lazy">`).join('')}</div>
+      <h4>${esc(it.name)}</h4>
+      <p class="facts"><span class="tab">${esc(money(it.price, it.currency))}</span>${it.rating ? `<span class="tab">★ ${it.rating.value.toFixed(1)} · ${it.rating.count}</span>` : ''}</p>
+      ${it.about ? `<p class="about">${esc(it.about)}</p>` : ''}
+      ${it.colours.length ? `<ul class="colors">${it.colours.slice(0, 24).map((c) => `<li${c.available ? '' : ' data-out'}>${esc(c.name)}</li>`).join('')}</ul>` : ''}
+      ${it.available ? `<a class="go" href="${esc(it.url)}">Buy</a>` : '<p class="gone">Sold out</p>'}
+    </div>
+  </div>`;
+
+export function storePage(s: Store): string {
+  const ring = stage(s.items), shots = scenes(s.items), lead = leadOf(s.items);
+  const wall = s.items.flatMap((i) => i.images.slice(0, 1));
+  while (wall.length && wall.length < 35) wall.push(...wall.slice(0, 35 - wall.length));
+  const letters = [...s.mark].map((c) => `<span>${c === ' ' ? '&nbsp;' : esc(c)}</span>`).join('');
+  const clips = s.videos.slice(0, 4);
+  // A store's stated color, checked as a color before it is written into the page's script.
+  const stated = s.kit?.color && /^#[0-9a-f]{3,6}$/i.test(s.kit.color) ? s.kit.color : null;
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>${esc(s.mark)}</title>
+<style>${CSS}</style>
+</head>
+<body>
+  <section class="face front" aria-label="${esc(s.mark)}, in motion">
+    <div class="scene d">
+      <div class="wall">${wall.map((u) => `<img src="${esc(u)}" alt="">`).join('')}</div>
+      <div class="scrim"></div>
+      <div class="lock">${LOGO(s, 'mark-logo')}<h2>${esc(s.mark)}</h2><p>${esc(site(s))}</p><span class="n tab">${s.items.length} pieces</span></div>
+    </div>
+    <div class="scene c"><div class="rig">${shots.slice(0, 3).map((u, i) => `<div class="plane p${i}"><img src="${esc(u)}" alt=""></div>`).join('')}</div></div>
+    <div class="scene b">
+      <div class="floor"></div>
+      <div class="ring">${ring.map((it) => `<div class="card"><img src="${esc(it.images[0]!)}" alt=""><i></i></div>`).join('')}</div>
+      <div class="caption"><b></b><span class="tab"></span></div>
+      <div hidden>${ring.map((it) => `<p data-name="${esc(it.name)}" data-price="${esc(money(it.price, it.currency))}"></p>`).join('')}</div>
+    </div>
+    <div class="scene a">
+      <svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path pathLength="1" d="M-20 600 C 60 500, 120 700, 190 600 S 300 420, 250 520 S 150 690, 260 700 S 380 610, 420 640"/></svg>
+      ${LOGO(s, 'mark-logo')}
+      <h1 aria-label="${esc(s.mark)}">${letters}</h1>
+      <p>${esc(site(s))}</p>
+    </div>
+  </section>
+
+  <section class="face back" aria-hidden="true">
+    <div class="store">
+      <div class="top">${LOGO(s, 'mark-logo')}<div><b>${esc(s.mark)}</b><a href="${esc(s.origin)}">${esc(site(s))}</a></div></div>
+      ${lead ? `<button class="lead" type="button" data-open="${s.items.indexOf(lead)}" aria-label="${esc(lead.name)}">
+        <img src="${esc(lead.images[0] ?? '')}" alt="">
+        <span class="tag"><b>${esc(lead.name)}</b><em class="tab">${esc(money(lead.price, lead.currency))}</em></span>
+      </button>` : ''}
+      <h3>Pieces</h3>
+      <div class="shelf">${s.items.map((it, n) => `<button class="piece" type="button" data-open="${n}"${it.available ? '' : ' data-out'}><span class="ph"><img src="${esc(it.images[0] ?? '')}" alt="" loading="lazy"></span><b>${esc(it.name)}</b><em class="tab">${esc(it.available ? money(it.price, it.currency) : 'Sold out')}</em></button>`).join('')}</div>
+      ${shots.length ? `<h3>In use</h3><div class="uses">${shots.map((u) => `<img src="${esc(u)}" alt="" loading="lazy">`).join('')}</div>` : ''}
+      ${clips.length ? `<h3>Watch</h3><div class="clips">${clips.map((id) => `<a class="clip" href="${esc(watch(id))}" aria-label="Watch on YouTube"><b style="background-image:url('${thumb(id)}')"></b><i></i></a>`).join('')}</div>` : ''}
+      ${s.kit?.banners.length ? `<h3>From the store</h3><div class="news">${s.kit.banners.map((u) => `<img src="${esc(u)}" alt="" loading="lazy">`).join('')}</div>` : ''}
+      <a class="visit" href="${esc(s.origin)}">Visit ${esc(site(s))}</a>
+    </div>
+    ${s.items.map(sheet).join('')}
+  </section>
+<script>
+  // The brand's color, read from its logo (carried inline, so it may be read); the store's stated color first.
+  (function () {
+    var root = document.documentElement.style, stated = ${JSON.stringify(stated)};
+    function use(r, g, b) {
+      root.setProperty('--brand', 'rgb(' + r + ',' + g + ',' + b + ')');
+      root.setProperty('--on-brand', (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.6 ? '#1b1917' : '#f4f1ec');
+    }
+    if (stated) { var h = stated.slice(1); if (h.length === 3) h = h.replace(/./g, '$&$&'); use(parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)); return; }
+    var logo = document.querySelector('img.mark-logo');
+    if (!logo || logo.src.indexOf('data:') !== 0) return;
+    function read() {
+      try {
+        var c = document.createElement('canvas'); c.width = c.height = 32;
+        var x = c.getContext('2d'); x.drawImage(logo, 0, 0, 32, 32);
+        var px = x.getImageData(0, 0, 32, 32).data, bins = {}, best = null;
+        for (var i = 0; i < px.length; i += 4) {
+          var r = px[i], g = px[i + 1], b = px[i + 2], a = px[i + 3], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+          if (a < 200 || mx - mn < 40 || mx < 50 || mn > 230) continue;
+          var k = (r >> 5) + ',' + (g >> 5) + ',' + (b >> 5), e = bins[k] || (bins[k] = [0, 0, 0, 0]);
+          e[0] += r; e[1] += g; e[2] += b; e[3]++;
+          if (!best || e[3] > bins[best][3]) best = k;
+        }
+        if (best) { var w = bins[best]; use(Math.round(w[0] / w[3]), Math.round(w[1] / w[3]), Math.round(w[2] / w[3])); }
+      } catch (_) {}
+    }
+    if (logo.complete) read(); else logo.addEventListener('load', read);
+  })();
+
+  // The film: every value from the time t (seconds), so it plays, holds and scrubs the same.
+  var A = document.querySelector('.a'), B = document.querySelector('.b'), C = document.querySelector('.c'), Dd = document.querySelector('.d');
+  var thread = A.querySelector('path'), aLogo = A.querySelector('.mark-logo'), aLetters = A.querySelectorAll('h1 span'), aSite = A.querySelector('p');
+  var cards = B.querySelectorAll('.card'), shades = B.querySelectorAll('.card i'), ring = B.querySelector('.ring'), said = B.querySelectorAll('[data-name]');
+  var cap = B.querySelector('.caption'), capName = cap.querySelector('b'), capPrice = cap.querySelector('span');
+  var rig = C.querySelector('.rig'), planes = C.querySelectorAll('.plane'), wall = Dd.querySelector('.wall'), lock = Dd.querySelector('.lock');
+  var N = cards.length, R = N ? Math.round(90 / Math.tan(Math.PI / N) * 1.18) : 0, front = -1;
+  thread.style.strokeDasharray = '1';
+  function seg(t, a, b) { return Math.min(1, Math.max(0, (t - a) / (b - a))); }
+  function out3(x) { return 1 - Math.pow(1 - x, 3); }
+  function inout(x) { return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
+  function vis(el, o, tf) { el.style.opacity = o; el.style.visibility = o > 0.001 ? 'visible' : 'hidden'; if (tf !== undefined) el.style.transform = tf; }
+  window.tick = function (t) {
+    // A: the thread draws itself; the logo comes up; the name rises letter by letter.
+    var aOut = out3(seg(t, 2.6, 3.3));
+    vis(A, 1 - aOut, 'scale(' + (1 + aOut * .12) + ')');
+    thread.style.strokeDashoffset = String(1 - inout(seg(t, 0, 2)));
+    var l = out3(seg(t, .7, 1.5));
+    aLogo.style.opacity = l; aLogo.style.transform = 'translateY(' + (1 - l) * 16 + 'px) scale(' + (.86 + .14 * l) + ')';
+    for (var i = 0; i < aLetters.length; i++) { var p = out3(seg(t, 1.2 + i * .05, 1.8 + i * .05)); aLetters[i].style.opacity = p; aLetters[i].style.transform = 'translateY(' + (1 - p) * 24 + 'px)'; }
+    aSite.style.opacity = out3(seg(t, 1.9, 2.4));
+
+    // B: the products turn on a stage; the one in front is named.
+    var bIn = out3(seg(t, 2.8, 3.6)), bOut = out3(seg(t, 8.6, 9.3));
+    vis(B, bIn * (1 - bOut));
+    if (N && bIn > 0 && bOut < 1) {
+      var spin = -Math.max(0, t - 2.8) * (360 / N) / .8 - (1 - bIn) * 40;
+      ring.style.transform = 'translateZ(' + (-R - 140 + bIn * 140 + bOut * 260) + 'px) rotateX(-8deg) rotateY(' + spin + 'deg)';
+      var bestF = -2, bestI = 0;
+      for (var j = 0; j < N; j++) {
+        var ang = j * 360 / N, f = Math.cos((ang + spin) * Math.PI / 180);
+        cards[j].style.transform = 'rotateY(' + ang + 'deg) translateZ(' + R + 'px)';
+        shades[j].style.opacity = (0.82 * (1 - f) / 2).toFixed(3);
+        if (f > bestF) { bestF = f; bestI = j; }
+      }
+      if (bestI !== front) {
+        front = bestI;
+        capName.textContent = said[bestI].getAttribute('data-name'); capPrice.textContent = said[bestI].getAttribute('data-price');
+        cap.classList.remove('swap'); void cap.offsetWidth; cap.classList.add('swap');
+      }
+      cap.style.opacity = out3(seg(t, 3.4, 3.9)) * (1 - bOut);
+    }
+
+    // C: the camera moves through the store's photos of its pieces in use.
+    var cIn = out3(seg(t, 9, 9.6)), cOut = out3(seg(t, 12.4, 13));
+    vis(C, cIn * (1 - cOut));
+    var e = inout(seg(t, 9, 13));
+    rig.style.transform = 'translateZ(' + (-220 + 300 * e) + 'px) rotateY(' + (10 - 18 * e) + 'deg) rotateX(' + (4 - 6 * e) + 'deg)';
+    for (var k = 0; k < planes.length; k++) {
+      var q = out3(seg(t, 9.2 + k * .55, 9.9 + k * .55));
+      planes[k].style.opacity = q; planes[k].style.transform = 'translateZ(' + (k * 120 - (1 - q) * 160) + 'px)';
+    }
+
+    // D: the logo locks up over a wall of everything the store sells.
+    vis(Dd, out3(seg(t, 12.6, 13.3)));
+    wall.style.transform = 'rotateX(40deg) rotateZ(-20deg) translateY(' + (40 - Math.max(0, t - 12.6) * 36) + 'px)';
+    var m = out3(seg(t, 13.2, 14));
+    lock.style.opacity = m; lock.style.transform = 'translateY(' + (1 - m) * 20 + 'px) scale(' + (.96 + .04 * m) + ')';
+  };
+
+  // The back: a lead that tilts under the finger, sheets that open from the shelf, in-use photos that fit.
+  var lead = document.querySelector('.lead');
+  if (lead) {
+    lead.addEventListener('pointermove', function (ev) {
+      var r = lead.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width - .5, y = (ev.clientY - r.top) / r.height - .5;
+      lead.style.transform = 'perspective(800px) rotateY(' + (x * 10) + 'deg) rotateX(' + (-y * 10) + 'deg)';
+    });
+    ['pointerleave', 'pointerup', 'pointercancel'].forEach(function (n) { lead.addEventListener(n, function () { lead.style.transform = ''; }); });
+  }
+  function sheetOf(n, on) {
+    var el = document.getElementById('s' + n); if (!el) return;
+    el.classList.toggle('on', on); el.setAttribute('aria-hidden', on ? 'false' : 'true');
+  }
+  document.querySelectorAll('[data-open]').forEach(function (b) { b.addEventListener('click', function () { sheetOf(b.getAttribute('data-open'), true); }); });
+  document.querySelectorAll('[data-close]').forEach(function (v) { v.addEventListener('click', function () { sheetOf(v.parentElement.id.slice(1), false); }); });
+  document.querySelectorAll('.uses img').forEach(function (im) {
+    function fit() { if (im.naturalHeight > im.naturalWidth * 1.6) im.classList.add('tall'); }
+    if (im.complete) fit(); else im.addEventListener('load', fit);
+  });
+</script>
+<script>
+  var d = ${D}, t = 0, held = false, last = 0, back = document.querySelector('.face.back');
   function show() {
     document.body.style.setProperty('--t', (t / d).toFixed(4));
     var turned = t >= d;
@@ -75,118 +367,4 @@ const CLOCK = (d: number): string => `<script>
 </script>
 </body>
 </html>`;
-
-/** The cover: the store's photos laid row by row, the store's name over them; behind it, every piece at a glance. */
-export function cover(s: Store): string {
-  const tiles = s.items.flatMap((i) => i.images.slice(0, 1)).slice(0, 12);
-  while (tiles.length && tiles.length < 12) tiles.push(...tiles.slice(0, 12 - tiles.length));
-  // Row by row, each row the other way from the last, as a piece is knitted.
-  const order = tiles.map((_, i) => { const r = Math.floor(i / 3), c = i % 3; return r * 3 + (r % 2 ? 2 - c : c); });
-  const css = `
-  .mosaic { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(4, 1fr); gap: 2px; }
-  .mosaic img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transform: scale(1.04); transition: opacity 600ms var(--ease), transform 900ms var(--ease); }
-  .mosaic img.in { opacity: 1; transform: none; }
-  .scrim { position: absolute; inset: 0; background: rgba(18,17,16,.56); opacity: 0; transition: opacity 900ms var(--ease); }
-  .name { position: absolute; left: 24px; right: 24px; top: 40%; margin: 0; font-size: 56px; line-height: 1.02; font-weight: 500; letter-spacing: -.03em; opacity: 0; transform: translateY(12px); transition: opacity 700ms var(--ease), transform 700ms var(--ease); overflow-wrap: anywhere; }
-  body.named .scrim, body.named .name { opacity: 1; transform: none; }
-  .back h1 { margin: 0 0 20px; font-size: 28px; line-height: 1.15; font-weight: 500; letter-spacing: -.01em; }
-  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 12px; margin: 0 0 24px; padding: 0; list-style: none; }
-  .grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; display: block; background: #e8e3db; }
-  .grid span { display: block; margin-top: 8px; font-size: 13px; line-height: 16px; color: var(--char); }
-  .grid li[data-out] img { opacity: .4; }
-  .foot { display: flex; align-items: center; gap: 12px; }
-  .reel { position: relative; flex: none; width: 96px; height: 48px; border-radius: 24px; overflow: hidden; background: #e8e3db; }
-  .reel i { transform: scale(.75); }
-${CLIP_CSS}`;
-  return `${HEAD(s.mark, css)}
-  <section class="face front">
-    <div class="mosaic">${tiles.map((u, i) => `<img src="${esc(u)}" alt="" data-at="${order.indexOf(i)}">`).join('')}</div>
-    <div class="scrim"></div>
-    <h1 class="name">${esc(s.mark)}</h1>
-  </section>
-  <section class="face back" aria-hidden="true">
-    <p class="from">${esc(s.name)}</p>
-    <h1>${esc(s.mark)}</h1>
-    <ul class="grid">${s.items.slice(0, 9).map((i) => `<li${i.available ? '' : ' data-out'}><a href="${esc(i.url)}"><img src="${esc(i.images[0]!)}" alt="${esc(i.name)}"><span class="tab">${esc(money(i.price, i.currency))}</span></a></li>`).join('')}</ul>
-    <div class="foot"><a class="go" href="${esc(s.origin)}">${esc(s.host.replace(/^(www|m)\./, ''))}</a>${s.videos[0] ? clipCard(s.videos[0], 'reel') : ''}</div>
-  </section>
-<script>
-  var tiles = document.querySelectorAll('.mosaic img');
-  window.tick = function (t) {
-    for (var i = 0; i < tiles.length; i++) tiles[i].classList.toggle('in', t > .15 + Number(tiles[i].dataset.at) * .2);
-    document.body.classList.toggle('named', t > 2.6);
-  };
-</script>
-${CLOCK(6)}`;
-}
-
-/** A product: its photograph and the way to buy; behind it, what it is, every colour, what buyers said, the clip. */
-export function product(s: Store, it: Item): string {
-  const clip = it.clip ?? s.videos[0];
-  const shots = (it.colours.length ? it.colours.map((c) => c.image).filter((u): u is string => Boolean(u)) : []).length ? [it.images[0]!, ...it.colours.map((c) => c.image).filter((u): u is string => Boolean(u))] : it.images;
-  const photos = [...new Set(shots)].slice(0, 12);
-  // A colour shows its own photo only when the store gives each colour one; many stores reuse the product's photo.
-  const ownPhotos = new Set(it.colours.map((c) => c.image).filter(Boolean)).size > 1;
-  const swatches = ownPhotos ? it.colours.filter((c) => c.image).slice(0, 6) : [];
-  const more = ownPhotos ? it.colours.filter((c) => c.image).length - swatches.length : 0;
-  const price = money(it.price, it.currency);
-  const css = `
-  .photo { position: absolute; inset: 0; background: #1b1917; }
-  .photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(calc(1.06 - var(--t, 0) * .06)); transition: opacity 480ms var(--ease); }
-  .photo img.on { opacity: 1; }
-  .veil { position: absolute; left: 0; right: 0; bottom: 0; height: 56%; background: linear-gradient(rgba(18,17,16,0), rgba(18,17,16,.72)); }
-  .buy { position: absolute; left: 24px; right: 24px; bottom: 120px; display: flex; flex-direction: column; gap: 16px; opacity: 0; transform: translateY(12px); transition: opacity 600ms var(--ease) 200ms, transform 600ms var(--ease) 200ms; }
-  body.ready .buy { opacity: 1; transform: none; }
-  .swatches { display: flex; gap: 8px; }
-  .swatches button { width: 36px; height: 36px; border-radius: 18px; overflow: hidden; box-shadow: 0 0 0 1px rgba(243,239,232,.24); transition: box-shadow 160ms var(--ease); }
-  .swatches button[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--ink); }
-  .swatches img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .count { margin: 0; font-size: 13px; line-height: 20px; color: rgba(243,239,232,.72); }
-  .swatches .n { height: 36px; display: grid; place-items: center; padding: 0 4px; font-size: 13px; color: rgba(243,239,232,.72); }
-  .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-  .price { font-size: 24px; line-height: 28px; font-weight: 500; letter-spacing: -.01em; }
-  .price[data-out] { color: rgba(243,239,232,.56); }
-  .back h1 { margin: 0 0 8px; font-size: 24px; line-height: 30px; font-weight: 500; letter-spacing: -.01em; }
-  .facts { display: flex; gap: 12px; margin: 0 0 20px; font-size: 15px; color: var(--char); }
-  .facts span + span { color: var(--mute); }
-  .about { margin: 0 0 24px; font-size: 15px; line-height: 24px; color: #3d3833; }
-  .colours { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 8px; margin: 0 0 24px; padding: 0; list-style: none; }
-  .colours img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; display: block; background: #e8e3db; }
-  .colours span { display: block; margin-top: 4px; font-size: 12px; line-height: 16px; color: #3d3833; overflow-wrap: anywhere; }
-  .colours li[data-out] img { opacity: .36; }
-  .colours li[data-out] span { color: var(--mute); text-decoration: line-through; }
-  .colours.names { display: flex; flex-wrap: wrap; gap: 8px; }
-  .colours.names span { margin: 0; padding: 6px 12px; border-radius: 16px; background: #e8e3db; font-size: 13px; line-height: 20px; }
-${CLIP_CSS}
-  .buyrow { margin: 0 0 24px; }
-  .back .go { background: var(--char); color: var(--paper); }`;
-  return `${HEAD(it.name, css)}
-  <section class="face front">
-    <div class="photo">${photos.map((u, i) => `<img src="${esc(u)}" alt="${i ? '' : esc(it.name)}"${i ? '' : ' class="on"'}>`).join('')}</div>
-    <div class="veil"></div>
-    <div class="buy">
-      ${swatches.length > 1 ? `<div class="swatches">${swatches.map((c) => `<button type="button" aria-label="${esc(c.name)}" aria-pressed="false" data-src="${esc(c.image!)}"><img src="${esc(c.image!)}" alt=""></button>`).join('')}${more > 0 ? `<span class="n tab">+${more}</span>` : ''}</div>` : it.colours.length > 1 ? `<p class="count tab">${it.colours.length} colors</p>` : ''}
-      <div class="row"><span class="price tab"${it.available ? '' : ' data-out'}>${esc(price)}</span>${it.available ? `<a class="go" href="${esc(it.url)}">Buy</a>` : ''}</div>
-    </div>
-  </section>
-  <section class="face back" aria-hidden="true">
-    <p class="from">${esc(s.mark)}</p>
-    <h1>${esc(it.name)}</h1>
-    <p class="facts"><span class="tab">${esc(price)}</span>${it.rating ? `<span class="tab">★ ${it.rating.value.toFixed(1)} · ${it.rating.count}</span>` : ''}</p>
-    ${it.about ? `<p class="about">${esc(it.about)}</p>` : ''}
-    ${it.available ? `<p class="buyrow"><a class="go" href="${esc(it.url)}">Buy</a></p>` : ''}
-    ${it.colours.length ? `<ul class="colours${ownPhotos ? '' : ' names'}">${it.colours.slice(0, 24).map((c) => `<li${c.available ? '' : ' data-out'}>${ownPhotos && c.image ? `<img src="${esc(c.image)}" alt="">` : ''}<span>${esc(c.name)}</span></li>`).join('')}</ul>` : ''}
-    ${clip ? clipCard(clip) : ''}
-  </section>
-<script>
-  var photos = document.querySelectorAll('.photo img');
-  document.querySelectorAll('.swatches button').forEach(function (b) {
-    b.addEventListener('click', function () {
-      document.querySelectorAll('.swatches button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
-      photos.forEach(function (p) { p.classList.toggle('on', p.getAttribute('src') === b.dataset.src); });
-    });
-  });
-  window.tick = function (t) { document.body.classList.toggle('ready', t > .2); };
-</script>
-${CLOCK(9)}`;
 }

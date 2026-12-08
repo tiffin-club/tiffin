@@ -24,7 +24,7 @@ const SHOP: Record<string, string> = {
     ] })}</head><body><img src="//m.knit.example/web/product/extra/big/2.jpg"><img src="//m.knit.example/web/product/small/1s.jpg">
     <div class="cont"><img src="/web/upload/NNEditor/2026/mobile/scene1.jpg"><img src="/web/upload/NNEditor/2026/mobile/scene2.jpg"></div></body></html>`,
   'https://m.knit.example/product/detail.html?product_no=102': `<html><head>${ld({ '@context': 'https://schema.org', '@graph': [{ '@type': 'Product', name: 'Hook "4/0" & co <img src=x onerror=alert(1)>', image: '//yarna.cafe24.com/web/hook.jpg', offers: { '@type': 'Offer', priceCurrency: 'KRW', price: '7400', availability: 'https://schema.org/OutOfStock' } }] })}</head>
-    <body><a href="https://youtu.be/abcdefghijk">how to</a></body></html>`,
+    <body><a href="https://youtu.be/abcdefghijk">how to</a><img src="/web/upload/NNEditor/2026/mobile/scene1.jpg"></body></html>`,
 };
 /** The store's logo: a picture, small enough to carry inline. */
 const LOGO = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
@@ -80,7 +80,9 @@ describe('a store, read as it answers for itself', () => {
       banners: ['https://yarna.cafe24.com/web/upload/banner2/mohair_m1.jpg', 'https://m.knit.example/web/upload/landing/linen.jpg'],
     });
     expect(s.items[0]!.images).toEqual(['https://m.knit.example/web/product/big/1.jpg', 'https://m.knit.example/web/product/extra/big/2.jpg']);
-    expect(s.items[0]!.scenes).toEqual(['https://m.knit.example/web/upload/NNEditor/2026/mobile/scene1.jpg', 'https://m.knit.example/web/upload/NNEditor/2026/mobile/scene2.jpg']);
+    // A picture every product carries (a store's notice, its size chart) is the store's boilerplate, not a scene.
+    expect(s.items[0]!.scenes).toEqual(['https://m.knit.example/web/upload/NNEditor/2026/mobile/scene2.jpg']);
+    expect(s.items[1]!.scenes).toEqual([]);
   });
 
   it('never leaves the store: other sites and private addresses are not read', async () => {
@@ -95,14 +97,14 @@ describe('a store, read as it answers for itself', () => {
 describe('a store becomes a tiffin', () => {
   it('is made by someone signed in, one per store, and shows in their Mine and in the Lounge', async () => {
     const s = await signedIn();
-    expect(await (await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } })).json()).toEqual({ tiffin: { id: 'knit-example', name: 'KNIT-A', pages: 3 } });
+    expect(await (await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } })).json()).toEqual({ tiffin: { id: 'knit-example', name: 'KNIT-A' } });
     await s.go('/api/make', { method: 'POST', body: { url: 'https://www.knit.example/' } }).catch(() => null);
     expect(s.raw.prepare('SELECT COUNT(*) AS n FROM tiffins').get()).toEqual({ n: 1 });
     const mine = (await (await s.go('/api/feed?tab=mine')).json()) as { pages: { id: string; title: string; tiffin: string }[] };
-    expect(mine.pages.map((p) => p.id)).toEqual(['t-knit-example-0', 't-knit-example-1', 't-knit-example-2']);
-    expect(mine.pages[1]).toMatchObject({ title: 'Silk Mohair 20g', tiffin: 'KNIT-A' });
+    // A store tiffin is one page (CONTEXT.md): the products live on its back, not on pages of their own.
+    expect(mine.pages).toEqual([expect.objectContaining({ id: 't-knit-example', tiffin: 'KNIT-A' })]);
     const lounge = (await (await s.go('/api/feed')).json()) as { pages: { id: string }[] };
-    expect(lounge.pages.map((p) => p.id)).toEqual(['t-knit-example-0', 't-knit-example-1', 't-knit-example-2', 'first']);
+    expect(lounge.pages.map((p) => p.id)).toEqual(['t-knit-example', 'first']);
   });
 
   it('streams what it reads when asked: the store, each product photo, then the outcome', async () => {
@@ -114,25 +116,29 @@ describe('a store becomes a tiffin', () => {
       { store: { mark: 'KNIT-A', host: 'm.knit.example' } },
       { item: { name: 'Silk Mohair 20g', image: 'https://m.knit.example/web/product/big/1.jpg' } },
       { item: { name: 'Hook "4/0" & co', image: 'https://yarna.cafe24.com/web/hook.jpg' } },
-      { tiffin: { id: 'knit-example', name: 'KNIT-A', pages: 3 } },
+      { tiffin: { id: 'knit-example', name: 'KNIT-A' } },
     ]);
   });
 
-  it('plays its pages framed by the app only, with pictures only from the store, and nothing it read runs', async () => {
+  it('plays as one page, framed by the app only, with pictures only from the store, and nothing it read runs', async () => {
     const s = await signedIn();
     await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } });
-    const r = await s.go('/play/t-knit-example-2');
+    const r = await s.go('/play/t-knit-example');
     const csp = r.headers.get('content-security-policy')!;
     expect(csp).toContain('img-src data: blob: https://i.ytimg.com https://m.knit.example https://yarna.cafe24.com;');
     expect(csp).toContain(`frame-ancestors ${ORIGIN}`);
     const html = await r.text();
+    expect(html).toContain('<section class="face front"');
+    expect(html).toContain('<section class="face back"');
     expect(html).toContain('Hook &quot;4/0&quot; &amp; co');
     expect(html).not.toContain('onerror');
     expect(html).toContain('₩7,400');
-    expect(html).not.toContain('class="go"'); // sold out: no way to buy
-    expect(await (await s.go('/play/t-knit-example-1')).text()).toContain('href="https://knit.example/product/mohair/101/">Buy</a>');
-    expect((await s.go('/play/t-knit-example-9')).status).toBe(404);
-    expect((await s.go('/play/t-knit-example-0')).status).toBe(200);
+    // Buy goes to the product's own page, and only for what is in stock.
+    expect(html).toContain('href="https://knit.example/product/mohair/101/"');
+    expect(html).not.toContain('href="https://m.knit.example/product/detail.html?product_no=102"');
+    expect(html).toContain('data:image/png;base64,iVBORw0KGgoBAgM=');
+    expect((await s.go('/play/t-knit-example-1')).status).toBe(404);
+    expect((await s.go('/play/t-nothing-here')).status).toBe(404);
   });
 
   it('refuses what is not a store address, a store with no products, and too many makes in a day', async () => {

@@ -29,7 +29,7 @@ export interface Said { who: 'me' | 'agent'; text: string; att?: number }
 export interface Attachment { name: string; type: string; data: string; url: string }
 export type Talked = { text: string; rail: 'plan' | 'house'; error?: undefined } | { error: string; text?: undefined };
 
-export type Made = { tiffin: { id: string; name: string; pages: number }; error?: undefined } | { error: string; tiffin?: undefined };
+export type Made = { tiffin: { id: string; name: string }; error?: undefined } | { error: string; tiffin?: undefined };
 
 export const api = {
   /** Makes a store's tiffin; `seen` hears each product's photo as the store is read. */
