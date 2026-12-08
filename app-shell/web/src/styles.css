@@ -200,3 +200,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .tile[aria-pressed='true'] { background: var(--t1); color: #141414; }
 .tile:last-child { grid-column: span 3; }
 .face-me { width: 28px; height: 28px; border-radius: 14px; object-fit: cover; display: grid; place-items: center; background: var(--raised); font-size: 13px; font-weight: 500; }
+
+/* A store's photos, joining the talk as they are read (Curtain.tsx Loom). */
+.loom { display: grid; grid-template-columns: repeat(4, 64px); grid-auto-rows: 64px; gap: 4px; padding: 4px; border-radius: 16px; background: var(--raised); width: max-content; }
+.loom:not(.on) { position: absolute; visibility: hidden; }
+.loom.on { animation: rise 320ms var(--ease) both; }
+.loom img.wait { position: absolute; width: 1px; height: 1px; visibility: hidden; }
+.loom + .say { border-top-left-radius: 8px; }
+.loom img { width: 64px; height: 64px; object-fit: cover; border-radius: 12px; }
+.loom img.in { animation: lay 240ms var(--ease) both; }
+@keyframes lay { from { opacity: .24; transform: scale(.92); } }

@@ -32,10 +32,24 @@ export type Talked = { text: string; rail: 'plan' | 'house'; error?: undefined }
 export type Made = { tiffin: { id: string; name: string; pages: number }; error?: undefined } | { error: string; tiffin?: undefined };
 
 export const api = {
-  make: async (url: string): Promise<Made> => {
-    const r = await fetch('/api/make', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body: JSON.stringify({ url }) }).catch(() => null);
+  /** Makes a store's tiffin; `seen` hears each product's photo as the store is read. */
+  make: async (url: string, seen: (image: string) => void = () => {}): Promise<Made> => {
+    const r = await fetch('/api/make', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', accept: 'application/x-ndjson', 'x-tiffin': '1' }, body: JSON.stringify({ url }) }).catch(() => null);
     if (!r) return { error: 'OFFLINE' };
-    return (await r.json().catch(() => ({ error: 'STORE_UNREACHABLE' }))) as Made;
+    if (!r.body || !/ndjson/.test(r.headers.get('content-type') ?? '')) return (await r.json().catch(() => ({ error: 'STORE_UNREACHABLE' }))) as Made;
+    const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+    let rest = '', out: Made = { error: 'STORE_UNREACHABLE' };
+    for (;;) {
+      const { value, done } = await reader.read().catch(() => ({ value: undefined, done: true }));
+      const lines = (rest + (value ?? '')).split('\n');
+      rest = done ? '' : lines.pop()!;
+      for (const l of lines.filter(Boolean)) {
+        const e = JSON.parse(l) as { item?: { image: string } } & Made;
+        if (e.item) seen(e.item.image);
+        else if (e.tiffin || e.error) out = e;
+      }
+      if (done) return out;
+    }
   },
   me: async (): Promise<Me> => (await fetch('/api/me', { credentials: 'same-origin' })).json() as Promise<Me>,
   testIn: () => post<{ ok: boolean }>('/auth/test'),

@@ -33,9 +33,10 @@ async function signedIn() {
   const env = { DB: db, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' };
   const jar = new Map<string, string>();
   const { get } = net();
-  const go = async (path: string, init: { method?: string; body?: unknown } = {}): Promise<Response> => {
+  const go = async (path: string, init: { method?: string; body?: unknown; stream?: boolean } = {}): Promise<Response> => {
     const headers = new Headers({ cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') });
     if (init.method === 'POST') headers.set('x-tiffin', '1');
+    if (init.stream) headers.set('accept', 'application/x-ndjson');
     const req = new Request(ORIGIN + path, { method: init.method ?? 'GET', headers, ...(init.body ? { body: JSON.stringify(init.body) } : {}) });
     const r = (await account(req, env as never)) ?? (await stores(req, env, [{ id: 'first', title: 'House', tiffin: 'From tiffin', color: '#000', likes: 0 }], get))!;
     for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const [k, v] = kv!.split('='); if (v) jar.set(k!, v); else jar.delete(k!); }
@@ -81,6 +82,19 @@ describe('a store becomes a tiffin', () => {
     expect(mine.pages[1]).toMatchObject({ title: 'Silk Mohair 20g', tiffin: 'KNIT-A' });
     const lounge = (await (await s.go('/api/feed')).json()) as { pages: { id: string }[] };
     expect(lounge.pages.map((p) => p.id)).toEqual(['t-knit-example-0', 't-knit-example-1', 't-knit-example-2', 'first']);
+  });
+
+  it('streams what it reads when asked: the store, each product photo, then the outcome', async () => {
+    const s = await signedIn();
+    const r = await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' }, stream: true });
+    expect(r.headers.get('content-type')).toBe('application/x-ndjson');
+    const lines = (await r.text()).trim().split('\n').map((l) => JSON.parse(l));
+    expect(lines).toEqual([
+      { store: { mark: 'KNIT-A', host: 'm.knit.example' } },
+      { item: { name: 'Silk Mohair 20g', image: 'https://m.knit.example/web/product/big/1.jpg' } },
+      { item: { name: 'Hook "4/0" & co', image: 'https://yarna.cafe24.com/web/hook.jpg' } },
+      { tiffin: { id: 'knit-example', name: 'KNIT-A', pages: 3 } },
+    ]);
   });
 
   it('plays its pages framed by the app only, with pictures only from the store, and nothing it read runs', async () => {

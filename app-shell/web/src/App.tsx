@@ -186,9 +186,11 @@ export function App(): JSX.Element {
     // A store's address: the agent makes it a tiffin instead of talking about it.
     const store = !files.length ? storeIn(text) : null;
     if (store) {
-      void api.make(store).then((r) => {
-        const turn: Turn = r.tiffin ? { step: 'made', lines: [`${r.tiffin.name} is ready, ${r.tiffin.pages} pages.`] } : { step: 'talk', lines: [STUMBLE[r.error] ?? 'I lost that one. Say it again?'] };
-        setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? turn : x)));
+      // Each product's photo joins the talk as it is read: the tiffin is seen being made, row by row.
+      const pics: string[] = [];
+      const onLast = (f: (x: Turn) => Turn): void => setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? f(x) : x)));
+      void api.make(store, (image) => { pics.push(image); onLast((x) => ({ ...x, pics: [...pics] })); }).then((r) => {
+        onLast(() => (r.tiffin ? { step: 'made', pics, lines: [`${r.tiffin.name} is ready.`] } : { step: 'talk', lines: [STUMBLE[r.error] ?? 'I lost that one. Say it again?'] }));
       });
       return;
     }

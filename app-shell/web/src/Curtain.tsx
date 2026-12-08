@@ -10,7 +10,7 @@ export interface Choice { label: string; kind: 'solid' | 'quiet'; icon?: 'google
 /** One step of the talk: what the agent says on reaching it, and what can be answered. */
 export interface Step { lines: string[]; choices?: Choice[]; body?: JSX.Element; ask?: string; foldAfter?: number }
 /** The talk so far: each step reached, with the answer given to it. A step of free talk carries its own lines. */
-export interface Turn { step: string; answer?: string; shown?: Shown[]; lines?: string[]; waiting?: boolean }
+export interface Turn { step: string; answer?: string; shown?: Shown[]; lines?: string[]; waiting?: boolean; pics?: string[] }
 /** What the person sent along with an answer, as it shows in the talk. */
 export interface Shown { url: string; type: string; name: string }
 export const linesOf = (t: Turn, steps: Record<string, Step>): string[] => t.lines ?? steps[t.step]?.lines ?? [];
@@ -94,7 +94,8 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
           ? <Said lines={linesOf(last, steps).slice(0, 1)} />
           : turns.map((t, i) => {
             const end = i === turns.length - 1;
-            return <Said key={i + t.step} lines={end ? said.slice(0, told) : linesOf(t, steps)} answer={t.answer} shown={t.shown} writing={end && (Boolean(t.waiting) || telling)} />;
+            // A turn being made keeps its place when it is done, so its photos stay laid.
+            return <Said key={i + (t.pics ? 'pics' : t.step)} lines={end ? said.slice(0, told) : linesOf(t, steps)} answer={t.answer} shown={t.shown} pics={t.pics} writing={end && (Boolean(t.waiting) || telling)} />;
           })}
         {state !== 'peek' && !telling && now?.choices && !last?.answer && !last?.waiting && <div className="choices">
           {now.choices.map((c) => <button key={c.label} className={'btn tap ' + c.kind} type="button" onClick={() => onAnswer(c)}>{c.icon === 'google' && <GoogleG />}{c.label}</button>)}
@@ -109,13 +110,28 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
   </div>;
 }
 
+/**
+ * A store's photos as they are read, laid four to a row, each row the other way from the last, as a piece is knitted.
+ * A photo takes its place only once it has loaded, in the order they load, so nothing ever stands empty.
+ */
+const ROW = 4;
+function Loom({ pics }: { pics: string[] }): JSX.Element {
+  const [laid, setLaid] = useState<string[]>([]);
+  return <div className={'loom' + (laid.length ? ' on' : '')}>{pics.slice(0, 12).map((u) => {
+    const k = laid.indexOf(u), r = Math.floor(k / ROW), c = k % ROW;
+    return <img key={u} src={u} alt="" className={k < 0 ? 'wait' : 'in'} style={k < 0 ? undefined : { gridRow: r + 1, gridColumn: (r % 2 ? ROW - 1 - c : c) + 1 }}
+      onLoad={() => setLaid((l) => (l.includes(u) ? l : [...l, u]))} />;
+  })}</div>;
+}
+
 /** A moment of writing before the first line, and between one line and the next. */
 const FIRST = 520, BETWEEN = 640;
 
 /** One turn: the agent's lines as a group of bubbles on the left, then what the person sent, on the right. */
-function Said({ lines, answer, shown, writing }: { lines: string[]; answer?: string; shown?: Shown[]; writing?: boolean }): JSX.Element {
+function Said({ lines, answer, shown, pics, writing }: { lines: string[]; answer?: string; shown?: Shown[]; pics?: string[]; writing?: boolean }): JSX.Element {
   return <>
-    {(lines.length > 0 || writing) && <div className="from-agent">
+    {(lines.length > 0 || writing || pics?.length) && <div className="from-agent">
+      {pics?.length ? <Loom pics={pics} /> : null}
       {lines.map((l, i) => <p key={i} className="say">{l}</p>)}
       {writing && <p className="say typing" aria-label="Writing"><i /><i /><i /></p>}
     </div>}

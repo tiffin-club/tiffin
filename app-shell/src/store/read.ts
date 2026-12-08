@@ -49,6 +49,8 @@ function picture(raw: unknown, store: string, at: string): string | null {
   } catch { return null; }
 }
 
+/** What reading has found so far, as it finds it: the store's name, then each product. */
+export type Seen = { store: { mark: string; host: string } } | { item: { name: string; image: string } };
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 async function page(get: Fetch, url: string): Promise<string | null> {
@@ -142,10 +144,13 @@ export function markOf(name: string): string {
 }
 
 /** Reads a store from its address: its name, up to twelve products from its own pages, and the clips it shows. */
-export async function readStore(at: URL, get: Fetch = fetch): Promise<Store | null> {
+export async function readStore(at: URL, get: Fetch = fetch, seen: (e: Seen) => void = () => {}): Promise<Store | null> {
   const store = base(at.hostname);
   const home = await page(get, at.toString());
   if (!home) return null;
+  const org = jsonld(home).find((o) => isType(o, 'Organization'));
+  const name = text(meta(home, 'og:site_name') ?? org?.name ?? store, 60);
+  seen({ store: { mark: markOf(name), host: at.hostname } });
   const links = productLinks(home, at.toString(), store);
   const items: Item[] = [];
   let videos = clips(home);
@@ -155,12 +160,10 @@ export async function readStore(at: URL, get: Fetch = fetch): Promise<Store | nu
       if (!g || items.length >= MAX_ITEMS) continue;
       const it = itemOf(g.h, g.u, store);
       const own = clips(g.h);
-      if (it && it.images.length) items.push(own[0] ? { ...it, clip: own[0] } : it);
+      if (it && it.images.length) { items.push(own[0] ? { ...it, clip: own[0] } : it); seen({ item: { name: it.name, image: it.images[0]! } }); }
       videos = [...videos, ...own];
     }
   }
-  const org = jsonld(home).find((o) => isType(o, 'Organization'));
-  const name = text(meta(home, 'og:site_name') ?? org?.name ?? store, 60);
   const channel = ([] as unknown[]).concat(org?.sameAs ?? []).map(String).find((s) => /^https:\/\/(www\.)?youtube\.com\//.test(s));
   return { origin: at.origin, host: at.hostname, name, mark: markOf(name), items, videos: [...new Set(videos)].slice(0, 6), ...(channel ? { channel } : {}) };
 }
