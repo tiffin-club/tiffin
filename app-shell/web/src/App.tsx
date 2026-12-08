@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type JSX } from 'react';
-import { api, feed, type Me, type PageInfo } from './api.js';
+import { api, feed, type Me, type PageInfo, type Rail as Rails, type Said } from './api.js';
 import { Agree, TOPICS, Topics } from './Join.js';
 import { Wheels } from './Wheels.js';
-import { Curtain, type Choice, type CurtainState, type Step, type Turn } from './Curtain.js';
+import { Curtain, linesOf, type Choice, type CurtainState, type Step, type Turn } from './Curtain.js';
 import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
 import { Pages } from './Pages.js';
@@ -15,8 +15,27 @@ const PEEK_PUSH = 72;
 /** A page shared as /?p={id} opens on that page. Back from Google, the address says how it went; it is read once. */
 const query = new URLSearchParams(location.search);
 const sharedPage = query.get('p');
-const arrival = { join: query.get('join') === '1', ok: query.get('auth') === 'ok', error: query.get('auth_error'), young: query.get('age') === 'no' };
-if (arrival.join || arrival.ok || arrival.error || arrival.young) history.replaceState(null, '', sharedPage ? `/?p=${sharedPage}` : '/');
+const arrival = { join: query.get('join') === '1', ok: query.get('auth') === 'ok', error: query.get('auth_error'), young: query.get('age') === 'no', chatgpt: query.get('chatgpt') };
+if (arrival.join || arrival.ok || arrival.error || arrival.young || arrival.chatgpt) history.replaceState(null, '', sharedPage ? `/?p=${sharedPage}` : '/');
+
+/** Back from OpenAI: what the person is told, once. */
+const CHATGPT: Record<string, { title: string; line?: string }> = {
+  first: { title: 'ChatGPT connected', line: 'Your agent now runs on your ChatGPT plan' },
+  ok: { title: 'ChatGPT connected' },
+  DENIED: { title: 'ChatGPT was not connected' },
+  NO_PLAN: { title: 'No ChatGPT plan to share', line: 'Your agent stays on tiffin' },
+  OFF: { title: 'ChatGPT can’t be connected here yet' },
+};
+/** When the agent cannot answer, it says why in its own voice: never a code, never a stand-in reply. */
+const STUMBLE: Record<string, string> = {
+  HOUSE_LIMIT: 'That’s all the talk I have in me today. Connect your ChatGPT and we can keep going.',
+  HOUSE_FULL: 'I’m talked out for now. Try me again a little later.',
+  MODEL_BUSY: 'Too many voices at once. Say that again in a moment.',
+  MODEL_OFF: 'I can’t talk here yet.',
+  MODEL_REFUSED: 'That one I’ll leave alone.',
+  SIGN_IN: 'Sign in and we can talk.',
+  OFFLINE: 'You seem to be offline. Say it again once you’re back.',
+};
 const firstName = (name: string): string => name.split(/\s+/)[0] || 'there';
 
 export function App(): JSX.Element {
@@ -32,6 +51,7 @@ export function App(): JSX.Element {
   const [notes, setNotes] = useState<Note[]>([]);
   const [flip, setFlip] = useState(0);
   const [started, setStarted] = useState(false);
+  const [rail, setRail] = useState<Rails | null>(null);
 
   useEffect(() => {
     feed().then((ps) => {
@@ -54,6 +74,10 @@ export function App(): JSX.Element {
    */
   const steps = useMemo<Record<string, Step>>(() => {
     const name = firstName(me?.person?.name ?? me?.joining?.name ?? '');
+    // A plan that can be connected, or one OpenAI signed out, is one tap away; a working one needs nothing.
+    const plan = rail?.chatgpt;
+    const planChoice: Choice[] = !plan ? [] : !plan.connected ? [{ label: 'Use my ChatGPT', kind: 'quiet', href: '/auth/chatgpt/start' }]
+      : plan.status === 'reconnect' ? [{ label: 'Reconnect ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }] : [];
     const signIn: Choice[] = me?.google ? [{ label: 'Continue with Google', kind: 'solid', icon: 'google', href: '/auth/google/start' }]
       : me?.test ? [{ label: 'Continue as a test person', kind: 'solid', go: 'test' }] : [];
     return {
@@ -74,11 +98,15 @@ export function App(): JSX.Element {
         body: <Topics start={me?.person?.topics ?? []} onDone={async (t) => { await api.about(t); setMe(await api.me()); advance(t.length ? TOPICS.filter(([k]) => t.includes(k)).map(([, l]) => l).join(', ') : 'Rather not say', 'ready'); }} />,
       },
       ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.', 'New pages come as they happen.'], foldAfter: 2200 },
-      home: { lines: [`${name}, your tiffin is on.`], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }] },
-      you: { lines: [me?.person?.name ?? '', me?.person?.email ?? ''], choices: [{ label: 'Sign out', kind: 'quiet', go: 'out' }] },
+      home: { lines: [`${name}, your tiffin is on.`], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Ask me anything' },
+      you: { lines: [me?.person?.name ?? '', me?.person?.email ?? ''], choices: [...planChoice, ...(rail?.chatgpt?.connected ? [{ label: 'Disconnect ChatGPT', kind: 'quiet', go: 'unplug' } satisfies Choice] : []), { label: 'Sign out', kind: 'quiet', go: 'out' }] },
+      unplug: { lines: ['ChatGPT is disconnected. I’ll run on tiffin.'], foldAfter: 1800 },
+      talk: { lines: [], ask: 'Say more' },
       out: { lines: ['Signed out. The pages stay.'], foldAfter: 1400 },
     };
-  }, [me]);
+  }, [me, rail]);
+  // What the agent runs on is asked once someone is signed in.
+  useEffect(() => { if (me?.person) void api.rail().then(setRail); else setRail(null); }, [me?.person?.email]);
 
   useEffect(() => {
     void api.me().then((m) => {
@@ -88,6 +116,7 @@ export function App(): JSX.Element {
       if (arrival.error) { notify({ title: 'Google sign-in did not finish' }); begin('hello', false); return; }
       if (m.person) begin('home', false);
       if (arrival.ok && m.person) notify({ title: 'Signed in', line: m.person.email });
+      if (arrival.chatgpt && m.person) notify(CHATGPT[arrival.chatgpt] ?? { title: 'ChatGPT did not connect' });
     }).catch(() => undefined);
   }, []);
 
@@ -113,17 +142,29 @@ export function App(): JSX.Element {
   }, [curtain]);
 
   const answer = (c: Choice | string): void => {
-    if (typeof c === 'string') return; // typed talk reaches the agent with the model rail
+    if (typeof c === 'string') { talk(c); return; }
     if (c.href) { location.href = c.href; return; }
     if (c.go === 'test') { advance(c.label, 'test'); void api.testIn().then(async () => { setMe(await api.me()); setTurns((t) => [...t.slice(0, -1), { step: 'born' }]); }); return; }
+    if (c.go === 'unplug') { advance(c.label, 'unplug'); void api.plan({ off: true }).then(() => api.rail()).then(setRail); return; }
     if (c.go === 'out') { advance(c.label, 'out'); void api.out().then(async () => setMe(await api.me())); return; }
     if (c.go) advance(c.label, c.go);
     else setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, answer: c.label } : x)));
     if (c.fold) setCurtain('closed');
   };
+  // Typed talk: the person's line shows at once, the agent's comes when it is written. What was said goes along.
+  const talk = (text: string): void => {
+    const now: Turn[] = turns.map((x, i) => (i === turns.length - 1 ? { ...x, answer: text } : x));
+    const said: Said[] = now.flatMap((x) => [...linesOf(x, steps).map((l) => ({ who: 'agent' as const, text: l })), ...(x.answer ? [{ who: 'me' as const, text: x.answer }] : [])]);
+    setTurns([...now, { step: 'talk', lines: [], waiting: true }]);
+    void api.talk(said).then((r) => {
+      const lines = r.text !== undefined ? [r.text] : [STUMBLE[r.error] ?? 'I lost that one. Say it again?'];
+      setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines } : x)));
+      if (r.error === 'HOUSE_LIMIT' || r.error === 'MODEL_OFF') void api.rail().then(setRail);
+    });
+  };
   const back = (): void => {
     if (turns.length <= 1) { setCurtain('closed'); return; }
-    setTurns((t) => t.slice(0, -1).map((x, i, a) => (i === a.length - 1 ? { step: x.step } : x)));
+    setTurns((t) => t.slice(0, -1).map((x, i, a) => (i === a.length - 1 ? { step: x.step, ...(x.lines ? { lines: x.lines } : {}) } : x)));
   };
   // Folding after the talk ended starts it over next time it opens.
   useEffect(() => {

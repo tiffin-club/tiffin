@@ -7,8 +7,9 @@ export type CurtainState = 'closed' | 'peek' | 'open';
 export interface Choice { label: string; kind: 'solid' | 'quiet'; icon?: 'google'; go?: string; href?: string; fold?: boolean }
 /** One step of the talk: what the agent says on reaching it, and what can be answered. */
 export interface Step { lines: string[]; choices?: Choice[]; body?: JSX.Element; ask?: string; foldAfter?: number }
-/** The talk so far: each step reached, with the answer given to it. */
-export interface Turn { step: string; answer?: string }
+/** The talk so far: each step reached, with the answer given to it. A step of free talk carries its own lines. */
+export interface Turn { step: string; answer?: string; lines?: string[]; waiting?: boolean }
+export const linesOf = (t: Turn, steps: Record<string, Step>): string[] => t.lines ?? steps[t.step]?.lines ?? [];
 
 /**
  * The curtain, an umbrella: it drops and spreads at once, its canopy edge flattening as it opens (styles.css). It is
@@ -64,14 +65,14 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
       <div className="talk col" ref={talk}><div className="talk-in" ref={inner}>
         {/* Leaning in, it shows only the first words of where the talk stands. */}
         {state === 'peek' && last
-          ? <Said lines={(steps[last.step]?.lines ?? []).slice(0, 1)} />
-          : turns.map((t, i) => <Said key={i + t.step} lines={steps[t.step]?.lines ?? []} answer={t.answer} />)}
-        {state !== 'peek' && now?.choices && !last?.answer && <div className="choices">
+          ? <Said lines={linesOf(last, steps).slice(0, 1)} />
+          : turns.map((t, i) => <Said key={i + t.step} lines={linesOf(t, steps)} answer={t.answer} waiting={t.waiting} />)}
+        {state !== 'peek' && now?.choices && !last?.answer && !last?.waiting && <div className="choices">
           {now.choices.map((c) => <button key={c.label} className={'btn tap ' + c.kind} type="button" onClick={() => onAnswer(c)}>{c.icon === 'google' && <GoogleG />}{c.label}</button>)}
         </div>}
         {state !== 'peek' && !last?.answer && now?.body}
       </div></div>
-      {state === 'open' && now?.ask && <form className="col" onSubmit={(e) => { e.preventDefault(); send(); }}>
+      {state === 'open' && now?.ask && !last?.answer && <form className="col" onSubmit={(e) => { e.preventDefault(); send(); }}>
         <div className="ask">
           <input type="text" enterKeyHint="send" aria-label={now.ask} placeholder={now.ask} value={draft} onChange={(e) => setDraft(e.target.value)} />
           <button className="tap" type="submit" aria-label="Send" data-on={draft.trim() ? '' : undefined}><Up /></button>
@@ -84,8 +85,9 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
   </div>;
 }
 
-function Said({ lines, answer }: { lines: string[]; answer?: string }): JSX.Element {
+function Said({ lines, answer, waiting }: { lines: string[]; answer?: string; waiting?: boolean }): JSX.Element {
   return <>
+    {waiting && <p className="say typing" aria-label="Writing"><i /><i /><i /></p>}
     {lines.map((l, i) => <p key={i} className="say" style={{ margin: 0, animationDelay: `${i * 160}ms` }}>{l}</p>)}
     {answer && <p className="say me" style={{ margin: 0 }}>{answer}</p>}
   </>;

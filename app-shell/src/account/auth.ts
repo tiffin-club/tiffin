@@ -58,7 +58,7 @@ interface Pending { verifier: string; nonce: string; device: string }
 /** Answers the sign-in and account routes; null for anything else. */
 export async function account(request: Request, env: AccountEnv): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname;
-  if (!/^\/(auth\/|api\/(me|age|join|about)$)/.test(path)) return null;
+  if (!/^\/(auth\/(google\/(start|callback)|test|logout)|api\/(me|age|join|about))$/.test(path)) return null;
   const db = env.DB;
   if (!db) return json({ error: 'NOT_HERE' }, 404);
   // A write must come from the app itself: a custom header a form on another site cannot send.

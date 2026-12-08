@@ -1,0 +1,166 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { account } from '../src/account/auth.js';
+import { rails, talkOf, TALK } from '../src/model/talk.js';
+import { open, seal } from '../src/model/vault.js';
+import { d1 } from './d1.js';
+
+const ORIGIN = 'https://staging.tiffin.club';
+const SECRET = btoa(String.fromCharCode(...new Uint8Array(32).map((_, i) => i + 1)));
+type Env = Record<string, unknown> & { DB: D1Database };
+
+/** A signed-in browser on a fresh database: the whole way in, through the staging test person. */
+async function signedIn(extra: Record<string, unknown> = {}) {
+  const { db, raw } = d1();
+  const env: Env = { DB: db, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase', ...extra };
+  const jar = new Map<string, string>();
+  const go = async (path: string, init: { method?: string; body?: unknown; header?: boolean } = {}): Promise<Response> => {
+    const headers = new Headers({ cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') });
+    if (init.method === 'POST' && init.header !== false) headers.set('x-tiffin', '1');
+    const req = new Request(ORIGIN + path, { method: init.method ?? 'GET', headers, ...(init.body ? { body: JSON.stringify(init.body) } : {}) });
+    const r = (await account(req, env as never)) ?? (await rails(req, env as never))!;
+    for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const [k, v] = kv!.split('='); if (v) jar.set(k!, v); else jar.delete(k!); }
+    return r;
+  };
+  await go('/api/me');
+  await go('/auth/test', { method: 'POST' });
+  await go('/api/age', { method: 'POST', body: { year: 1990 } });
+  await go('/api/join', { method: 'POST', body: {} });
+  await go('/api/about', { method: 'POST', body: { topics: ['food', 'travel'] } });
+  const person = (raw.prepare('SELECT id FROM people').get() as { id: string }).id;
+  return { env, go, raw, person, jar };
+}
+
+/** The network as the worker meets it: every call recorded, each answered by the given hand. */
+function net(answer: (url: string, init: RequestInit) => Response | Promise<Response>) {
+  const calls: { url: string; body: unknown; headers: Headers }[] = [];
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init: RequestInit = {}) => {
+    const url = input instanceof Request ? input.url : String(input);
+    const body = typeof init.body === 'string' ? JSON.parse(init.body) : null;
+    calls.push({ url, body, headers: new Headers(init.headers) });
+    return answer(url, init);
+  });
+  return calls;
+}
+const claude = (text: string, stop = 'end_turn') => Response.json({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [{ type: 'text', text }], stop_reason: stop, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 } });
+const SAID = { said: [{ who: 'agent', text: 'Hi, I’m your tiffin agent.' }, { who: 'me', text: 'What would you put in a page on ramen?' }] };
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('the talk in the curtain', () => {
+  it('is only for someone signed in, and only from the app itself', async () => {
+    const { db } = d1();
+    const r = await rails(new Request(ORIGIN + '/api/talk', { method: 'POST', headers: { 'x-tiffin': '1' }, body: JSON.stringify(SAID) }), { DB: db });
+    expect(r!.status).toBe(401);
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    expect((await s.go('/api/talk', { method: 'POST', body: SAID, header: false })).status).toBe(403);
+  });
+
+  it('runs on the house Claude key: the current Opus at low effort, refusals re-run on the fallback, the person and their words as fenced material', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => claude('Broth first, then the noodle, then who makes it best near you.'));
+    const r = await s.go('/api/talk', { method: 'POST', body: SAID });
+    expect(await r.json()).toEqual({ text: 'Broth first, then the noodle, then who makes it best near you.', rail: 'house' });
+    const sent = calls[0]!;
+    expect(sent.url).toMatch(/^https:\/\/api\.anthropic\.com\/v1\/messages/);
+    expect(sent.headers.get('anthropic-beta')).toContain('server-side-fallback-2026-07-01');
+    expect(sent.body).toMatchObject({ model: 'claude-opus-5-5', fallbacks: 'default', output_config: { effort: 'low' } });
+    // The instructions are the constant; who the person is and what they said go fenced, as material.
+    const body = sent.body as { system: string; messages: { content: string }[] };
+    expect(body.system.startsWith(TALK)).toBe(true);
+    expect(body.system).not.toContain('food');
+    expect(body.messages[0]!.content).toContain('food, travel');
+    expect(body.messages[0]!.content).toContain('Them: What would you put in a page on ramen?');
+  });
+
+  it('counts the house key per person per day, and says so plainly when the share is used', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', HOUSE_PER_PERSON: '2' });
+    net(() => claude('Sure.'));
+    expect((await s.go('/api/talk', { method: 'POST', body: SAID })).status).toBe(200);
+    expect((await s.go('/api/talk', { method: 'POST', body: SAID })).status).toBe(200);
+    const r = await s.go('/api/talk', { method: 'POST', body: SAID });
+    expect([r.status, await r.json()]).toEqual([429, { error: 'HOUSE_LIMIT' }]);
+  });
+
+  it('never stands in for a reply: no rail, a busy provider, a refused key or a refusal each come back as a code', async () => {
+    const none = await signedIn();
+    expect(await (await none.go('/api/talk', { method: 'POST', body: SAID })).json()).toEqual({ error: 'MODEL_OFF' });
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    for (const [answer, why] of [
+      [() => Response.json({ type: 'error', error: { type: 'rate_limit_error', message: 'slow down' } }, { status: 429 }), 'MODEL_BUSY'],
+      [() => Response.json({ type: 'error', error: { type: 'authentication_error', message: 'bad key' } }, { status: 401 }), 'MODEL_OFF'],
+      [() => claude('', 'refusal'), 'MODEL_REFUSED'],
+    ] as const) {
+      net(answer);
+      expect(await (await s.go('/api/talk', { method: 'POST', body: SAID })).json()).toEqual({ error: why });
+    }
+  });
+
+  it('sends the last turns only, each cut short, and only when the person spoke last', () => {
+    expect(talkOf({ said: [{ who: 'agent', text: 'Hi' }, { who: 'me', text: 'a' }, { who: 'me', text: 'b' }] })).toBe('You: Hi\nThem: a\nThem: b');
+    expect(talkOf({ said: [{ who: 'me', text: 'a' }, { who: 'agent', text: 'b' }] })).toBeNull();
+    expect(talkOf({ said: [{ who: 'me', text: 'x'.repeat(5000) }] })).toHaveLength(6 + 1200);
+    expect(talkOf({ said: Array.from({ length: 40 }, (_, i) => ({ who: 'me', text: String(i) })) })!.split('\n')).toHaveLength(16);
+    expect(talkOf({})).toBeNull();
+  });
+});
+
+describe('a ChatGPT plan as the rail', () => {
+  const PLAN = { OPENAI_SIWC_CLIENT_ID: 'app_test', VAULT_SECRET: SECRET, ANTHROPIC_API_KEY: 'sk-ant-test' };
+  async function connected() {
+    const s = await signedIn(PLAN);
+    const env = { VAULT_SECRET: SECRET };
+    s.raw.prepare("INSERT INTO plans (person_id, sub, email, access_enc, refresh_enc, expires_at, models, connected_at) VALUES (?, 'oa_1', 'p@example.com', ?, ?, ?, ?, ?)")
+      .run(s.person, JSON.stringify(await seal(env, s.person, 'chatgpt:access', 'at-1')), JSON.stringify(await seal(env, s.person, 'chatgpt:refresh', 'rt-1')), Date.now() + 3_600_000, JSON.stringify(['gpt-5.5', 'gpt-5.5-mini']), Date.now());
+    return s;
+  }
+  const sse = (...events: object[]) => new Response(events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } });
+
+  it('comes before the house key once connected, and its token goes only to OpenAI', async () => {
+    const s = await connected();
+    const calls = net(() => sse({ type: 'response.output_text.delta', delta: 'Tonkotsu, ' }, { type: 'response.output_text.delta', delta: 'then shoyu.' }, { type: 'response.completed', response: {} }));
+    expect(await (await s.go('/api/talk', { method: 'POST', body: SAID })).json()).toEqual({ text: 'Tonkotsu, then shoyu.', rail: 'plan' });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toBe('https://api.openai.com/v1/responses');
+    expect(calls[0]!.headers.get('authorization')).toBe('Bearer at-1');
+    expect(calls[0]!.body).toMatchObject({ model: 'gpt-5.5-mini', store: false, stream: true });
+    expect(s.raw.prepare("SELECT n FROM spend WHERE key = 'all'").get()).toBeUndefined();
+  });
+
+  it('a used-up plan hands the turn to the house key; set aside, the plan is not asked at all', async () => {
+    const s = await connected();
+    net((url) => url.includes('openai') ? Response.json({ error: { code: 'subscription_sharing_usage_limit_exceeded' } }, { status: 429 }) : claude('Here.'));
+    expect(await (await s.go('/api/talk', { method: 'POST', body: SAID })).json()).toEqual({ text: 'Here.', rail: 'house' });
+    expect(await (await s.go('/api/plan', { method: 'POST', body: { use: false } })).json()).toEqual({ chatgpt: { connected: true, email: 'p@example.com', status: 'ok', active: false } });
+    const calls = net(() => claude('Here.'));
+    expect((await (await s.go('/api/talk', { method: 'POST', body: SAID })).json() as { rail: string }).rail).toBe('house');
+    expect(calls.every((c) => !c.url.includes('openai'))).toBe(true);
+  });
+
+  it('a session OpenAI ended waits for one tap to reconnect, and the house key answers meanwhile', async () => {
+    const s = await connected();
+    net((url) => url.includes('openai') ? Response.json({ error: { code: 'chatpass_v2_scope_not_authorized' } }, { status: 403 }) : claude('Here.'));
+    expect((await (await s.go('/api/talk', { method: 'POST', body: SAID })).json() as { rail: string }).rail).toBe('house');
+    expect(await (await s.go('/api/rail')).json()).toMatchObject({ chatgpt: { status: 'reconnect' } });
+  });
+
+  it('a callback link carried to another browser connects nothing', async () => {
+    const a = await connected();
+    a.raw.prepare("INSERT INTO held (key, value, expires_at) VALUES ('cgstate:s1', ?, ?)").run(JSON.stringify({ person: 'g_someone_else', verifier: 'v', nonce: 'n' }), Date.now() + 60_000);
+    const r = await a.go('/auth/chatgpt/callback?state=s1&code=c');
+    expect(r.headers.get('location')).toBe(ORIGIN + '/?chatgpt=STATE_INVALID');
+  });
+
+  it('is off without a client or the vault, and says so on the way back', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    expect((await s.go('/auth/chatgpt/start')).headers.get('location')).toBe(ORIGIN + '/?chatgpt=OFF');
+    expect(await (await s.go('/api/rail')).json()).toEqual({ chatgpt: null, house: true });
+  });
+
+  it('sealed tokens open only for their own person and purpose', async () => {
+    const env = { VAULT_SECRET: SECRET };
+    const box = await seal(env, 'g_a', 'chatgpt:access', 'secret-token');
+    expect(await open(env, 'g_a', 'chatgpt:access', box)).toBe('secret-token');
+    expect(await open(env, 'g_b', 'chatgpt:access', box)).toBeNull();
+    expect(await open(env, 'g_a', 'chatgpt:refresh', box)).toBeNull();
+  });
+});

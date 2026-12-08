@@ -21,6 +21,11 @@ const post = async <T>(path: string, body: unknown = {}): Promise<T> => {
   return (await r.json()) as T;
 };
 
+export interface PlanView { connected: boolean; email?: string; status?: 'ok' | 'reconnect'; active?: boolean }
+export interface Rail { chatgpt: PlanView | null; house: boolean }
+export interface Said { who: 'me' | 'agent'; text: string }
+export type Talked = { text: string; rail: 'plan' | 'house'; error?: undefined } | { error: string; text?: undefined };
+
 export const api = {
   me: async (): Promise<Me> => (await fetch('/api/me', { credentials: 'same-origin' })).json() as Promise<Me>,
   testIn: () => post<{ ok: boolean }>('/auth/test'),
@@ -28,4 +33,11 @@ export const api = {
   join: (personal: boolean) => post<{ ok?: boolean; error?: string }>('/api/join', { personal }),
   about: (topics: string[]) => post<{ ok: boolean; topics: string[] }>('/api/about', { topics }),
   out: () => post<{ ok: boolean }>('/auth/logout'),
+  rail: async (): Promise<Rail | null> => { const r = await fetch('/api/rail', { credentials: 'same-origin' }); return r.ok ? r.json() as Promise<Rail> : null; },
+  plan: (b: { use?: boolean; off?: boolean }) => post<{ chatgpt: PlanView | null }>('/api/plan', b),
+  talk: async (said: Said[]): Promise<Talked> => {
+    const r = await fetch('/api/talk', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body: JSON.stringify({ said }) }).catch(() => null);
+    if (!r) return { error: 'OFFLINE' };
+    return (await r.json().catch(() => ({ error: 'MODEL_FAILED' }))) as Talked;
+  },
 };
