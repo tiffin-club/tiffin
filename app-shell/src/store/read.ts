@@ -7,7 +7,8 @@ import { privateHost } from '../play/serve.js';
  * nothing is guessed. Links and pictures are kept only on the store's own sites.
  */
 
-export interface Colour { name: string; image?: string; available: boolean }
+/** One way the store sells a product (a colour, a size): its name and price as the store states them, its photograph where it has one. */
+export interface Colour { name: string; image?: string; available: boolean; price?: number | null }
 export interface Item {
   name: string; url: string; price: number | null; currency: string; available: boolean;
   /** Photos of the product itself: the store's structured data first, then its gallery. */
@@ -48,6 +49,7 @@ function own(raw: unknown, store: string, at: string): string | null {
 }
 /** One of the store's photos: on its own site, or where its shop builder keeps them. */
 function picture(raw: unknown, store: string, at: string): string | null {
+  if (typeof raw !== 'string' || !raw.trim()) return null;
   try {
     const u = new URL(String(raw).replace(/^\/\//, 'https://'), at);
     if (u.protocol === 'http:') u.protocol = 'https:';
@@ -148,7 +150,16 @@ export function itemOf(html: string, at: string, store: string): Item | null {
   const ours = (list: unknown[]): string[] => [...new Set(list.map((u) => picture(u, store, at)).filter((u): u is string => Boolean(u)))];
   const images = ours([...imagesOf(root.image), ...variants.flatMap((v) => imagesOf(v.image)), ...shown.filter((u) => GALLERY.test(u))]).slice(0, 8);
   const scenes = ours(shown.filter((u) => SCENE.test(u) && PHOTO.test(u))).filter((u) => !images.includes(u)).slice(0, 6);
-  const colours = group ? variants.map((v) => ({ name: text(v.color ?? v.name, 40), image: picture(imagesOf(v.image)[0], store, at) ?? undefined, available: offerOf(v.offers).available })).filter((c) => c.name).slice(0, 24) : [];
+  // A variant named only by its whole name (Cafe24: "Product name Option") is named by what follows the product's name.
+  const productName = text(root.name, 200);
+  const optionName = (v: Record<string, unknown>): string => {
+    const raw = text(v.color ?? v.size ?? v.name, 200);
+    const rest = raw.startsWith(productName) ? raw.slice(productName.length).replace(/^[\s:·,/-]+/, '') : raw;
+    return text(rest || raw, 40);
+  };
+  const named = new Set<string>();
+  const colours = group ? variants.map((v) => ({ name: optionName(v), image: picture(imagesOf(v.image)[0], store, at) ?? undefined, available: offerOf(v.offers).available, price: offerOf(v.offers).price }))
+    .filter((c) => c.name && !named.has(c.name) && named.add(c.name)).slice(0, 24) : [];
   const r = (root.aggregateRating ?? first.aggregateRating) as { ratingValue?: unknown; reviewCount?: unknown } | undefined;
   const rating = r && Number(r.reviewCount) > 0 ? { value: Math.round(Number(r.ratingValue) * 10) / 10, count: Number(r.reviewCount) } : undefined;
   const price = group ? Math.min(...variants.map((v) => offerOf(v.offers).price ?? Infinity)) : offer.price;

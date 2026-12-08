@@ -13,13 +13,13 @@ stands on its own.
 _Avoid_: magazine, camp, feed
 
 **Page**:
-One playable unit with two faces: a front that plays and a back that stays. It is never a slide in a sequence that
-someone flips through to read.
+One playable unit, enjoyed on one screen without scrolling. Some have two faces: a front that plays and a back that
+stays. It is never a slide in a sequence that someone flips through to read.
 _Avoid_: vista, post, slide, card
 
 **Front face**:
 The playing side of a page: a promotional motion graphic with depth and timing. It is watched and can be scrubbed.
-_Avoid_: cover, hero, intro
+_Avoid_: hero, intro
 
 **Back face**:
 The standing side of a page: a still composition that works like a mini app, made to the brand kit. Things can be tapped
@@ -41,8 +41,18 @@ A brand's own shop on the web, read as it describes itself. Products, prices, st
 _Avoid_: mall, shop page, merchant
 
 **Store tiffin**:
-The tiffin made from a store: one page whose front sells the brand in motion and whose back is the storefront.
-_Avoid_: brand page, product pages
+The tiffin made from a store: its cover, then a product page for each product chosen for it.
+_Avoid_: brand page, storefront
+
+**Cover**:
+The first page of a store tiffin: the brand sold in motion, from the store's own pictures. It ends on the brand's
+lockup and stays there.
+_Avoid_: intro, splash
+
+**Product page**:
+One product on one screen, made to be bought from: its photographs, its price, its options as the store sells them,
+and Buy. Choosing an option changes the price, the stock and the photograph; a tap makes the photograph grow.
+_Avoid_: product detail page, PDP, listing
 
 **Product**:
 One thing a store sells, with its prices, colors and stock as the store states them.

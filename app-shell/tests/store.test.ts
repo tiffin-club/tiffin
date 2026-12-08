@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { account } from '../src/account/auth.js';
-import { markOf, readStore, storeUrl } from '../src/store/read.js';
+import { itemOf, markOf, readStore, storeUrl } from '../src/store/read.js';
 import { stores } from '../src/store/routes.js';
 import { d1 } from './d1.js';
 
@@ -76,7 +76,7 @@ describe('a store, read as it answers for itself', () => {
     expect(s.items).toHaveLength(2);
     const [mohair, hook] = s.items;
     expect(mohair).toMatchObject({ name: 'Silk Mohair 20g', url: 'https://knit.example/product/mohair/101/', price: 16000, currency: 'KRW', available: true, about: 'Fine, light mohair.', rating: { value: 5, count: 3 } });
-    expect(mohair!.colours).toEqual([{ name: '1 Cream', image: 'https://m.knit.example/web/product/big/1.jpg', available: true }, { name: '2 Ash', available: false }]);
+    expect(mohair!.colours).toEqual([{ name: '1 Cream', image: 'https://m.knit.example/web/product/big/1.jpg', available: true, price: 16000 }, { name: '2 Ash', available: false, price: 16000 }]);
     expect(hook).toMatchObject({ price: 7400, available: false, images: ['https://yarna.cafe24.com/web/hook.jpg'], clip: 'abcdefghijk' });
     expect(s.videos).toEqual(['WMYuFo6T6E8', 'abcdefghijk']);
   });
@@ -95,6 +95,17 @@ describe('a store, read as it answers for itself', () => {
     expect(s.items[1]!.scenes).toEqual([]);
   });
 
+  it('names an option by what follows the product’s name, once each, with its own price', () => {
+    const html = `<script type="application/ld+json">${JSON.stringify({ '@type': 'ProductGroup', name: 'Twist Lace Tips [7504]', hasVariant: [
+      { '@type': 'Product', name: 'Twist Lace Tips [7504] 2.0mm', offers: { price: 15500, priceCurrency: 'KRW' } },
+      { '@type': 'Product', name: 'Twist Lace Tips [7504] 2.0mm', offers: { price: 15500, priceCurrency: 'KRW' } },
+      { '@type': 'Product', name: 'Twist Lace Tips [7504] 3.5mm', offers: { price: 16500, priceCurrency: 'KRW', availability: 'https://schema.org/SoldOut' } },
+    ] })}</script>`;
+    expect(itemOf(html, 'https://m.knit.example/p', 'knit.example')!.colours).toEqual([
+      { name: '2.0mm', available: true, price: 15500 }, { name: '3.5mm', available: false, price: 16500 },
+    ]);
+  });
+
   it('never leaves the store: other sites and private addresses are not read', async () => {
     const { get, asked } = net();
     await readStore(new URL('https://m.knit.example/'), get);
@@ -111,10 +122,14 @@ describe('a store becomes a tiffin', () => {
     await s.go('/api/make', { method: 'POST', body: { url: 'https://www.knit.example/' } }).catch(() => null);
     expect(s.raw.prepare('SELECT COUNT(*) AS n FROM tiffins').get()).toEqual({ n: 1 });
     const mine = (await (await s.go('/api/feed?tab=mine')).json()) as { pages: { id: string; title: string; tiffin: string }[] };
-    // A store tiffin is one page (CONTEXT.md): the products live on its back, not on pages of their own.
-    expect(mine.pages).toEqual([expect.objectContaining({ id: 't-knit-example', tiffin: 'KNIT-A' })]);
+    // A store tiffin is its cover, then a page per product (CONTEXT.md): what is in stock first.
+    expect(mine.pages).toEqual([
+      expect.objectContaining({ id: 't-knit-example', tiffin: 'KNIT-A' }),
+      expect.objectContaining({ id: 't-knit-example.1', title: 'Silk Mohair 20g', tiffin: 'KNIT-A' }),
+      expect.objectContaining({ id: 't-knit-example.2', title: 'Hook "4/0" & co', tiffin: 'KNIT-A' }),
+    ]);
     const lounge = (await (await s.go('/api/feed')).json()) as { pages: { id: string }[] };
-    expect(lounge.pages.map((p) => p.id)).toEqual(['t-knit-example', 'first']);
+    expect(lounge.pages.map((p) => p.id)).toEqual(['t-knit-example', 't-knit-example.1', 't-knit-example.2', 'first']);
   });
 
   it('streams what it reads when asked: the store, each product photo, then the outcome', async () => {
@@ -130,41 +145,45 @@ describe('a store becomes a tiffin', () => {
     ]);
   });
 
-  it('plays as one page, framed by the app only, with pictures only from the store, and nothing it read runs', async () => {
+  it('plays its cover and a page per product, framed by the app only, with pictures only from the store, and nothing it read runs', async () => {
     const s = await signedIn();
     await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } });
     const r = await s.go('/play/t-knit-example');
     const csp = r.headers.get('content-security-policy')!;
     expect(csp).toContain('img-src data: blob: https://i.ytimg.com https://m.knit.example https://yarna.cafe24.com;');
     expect(csp).toContain(`frame-ancestors ${ORIGIN}`);
-    const html = await r.text();
-    expect(html).toContain('<section class="face front"');
-    expect(html).toContain('<section class="face back"');
-    expect(html).toContain('Hook &quot;4/0&quot; &amp; co');
-    expect(html).not.toContain('onerror');
-    expect(html).toContain('₩7,400');
-    // Buy goes to the product's own page, and only for what is in stock.
-    expect(html).toContain('href="https://knit.example/product/mohair/101/"');
-    expect(html).not.toContain('href="https://m.knit.example/product/detail.html?product_no=102"');
-    expect(html).toContain('data:image/png;base64,iVBORw0KGgoBAgM=');
-    // The back shows every product once and each opens its own sheet: the featured one is not repeated in the index.
-    const opens = [...html.matchAll(/data-open="(\d+)"/g)].map((m) => m[1]);
-    expect(opens.length).toBeGreaterThan(1);
-    expect(new Set(opens).size).toBe(opens.length);
-    expect([...html.matchAll(/class="sheet" id="s\d+"/g)].length).toBe(opens.length);
-    expect((await s.go('/play/t-knit-example-1')).status).toBe(404);
-    expect((await s.go('/play/t-nothing-here')).status).toBe(404);
+    const cover = await r.text();
+    expect(cover).toContain('<section class="face front"');
+    expect(cover).not.toContain('class="face back"');
+    expect(cover).toContain('data:image/png;base64,iVBORw0KGgoBAgM=');
+
+    // A product page: its photographs, its price, its options as the store sells them, Buy at the product's own page.
+    const mohair = await (await s.go('/play/t-knit-example.1')).text();
+    expect(mohair).toContain('₩16,000');
+    expect(mohair).toContain('src="https://m.knit.example/web/product/big/1.jpg"');
+    expect(mohair).toMatch(/data-o="0" aria-pressed="true">.*1 Cream<\/button>/);
+    expect(mohair).toMatch(/data-o="1" aria-pressed="false" data-out>2 Ash<\/button>/);
+    expect(mohair).toContain('<a class="buy" href="https://knit.example/product/mohair/101/">Buy');
+    // What is sold out says so and cannot be bought; what it read is shown as text, never run.
+    const hook = await (await s.go('/play/t-knit-example.2')).text();
+    expect(hook).toContain('Hook &quot;4/0&quot; &amp; co');
+    expect(hook).not.toContain('onerror');
+    expect(hook).toContain('₩7,400');
+    expect(hook).toContain('aria-disabled="true">Sold out');
+    expect(hook).toContain('<a class="watch" href="https://www.youtube.com/watch?v=abcdefghijk">');
+    for (const none of ['/play/t-knit-example.3', '/play/t-knit-example-1', '/play/t-nothing-here']) expect((await s.go(none)).status).toBe(404);
   });
 
-  it('keeps what it read whole in R2 when there is one, and only its name in D1', async () => {
+  it('keeps what it read whole in R2 when there is one, and only its index in D1', async () => {
     const { r2, kept } = bucket();
     const s = await signedIn(r2);
     await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } });
     expect(JSON.parse(kept.get('tiffins/knit-example.json')!).items).toHaveLength(2);
     const row = s.raw.prepare('SELECT data FROM tiffins').get() as { data: string };
-    expect(row.data).not.toContain('Silk Mohair');
+    // D1 keeps the index: the store's name and its pages' names, never what was read.
+    expect(JSON.parse(row.data)).toEqual({ host: 'm.knit.example', mark: 'KNIT-A', at: 'tiffins/knit-example.json', pieces: ['Silk Mohair 20g', 'Hook "4/0" & co'] });
     expect(((await (await s.go('/api/feed?tab=mine')).json()) as { pages: unknown[] }).pages[0]).toMatchObject({ id: 't-knit-example', tiffin: 'KNIT-A' });
-    expect(await (await s.go('/play/t-knit-example')).text()).toContain('₩7,400');
+    expect(await (await s.go('/play/t-knit-example.2')).text()).toContain('₩7,400');
   });
 
   it('refuses what is not a store address, a store with no products, and too many makes in a day', async () => {
