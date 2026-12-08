@@ -31,6 +31,11 @@ describe('staging is closed to anyone without its phrase', () => {
       expect((await worker.fetch(ask(p), env)).status).not.toBe(401);
     }
   });
+  it('says which commit it runs, to anyone, so a release can promote what staging verified', async () => {
+    const r = await worker.fetch(ask('/api/health'), { ...env, RELEASE: 'abc1234' } as never);
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ ok: true, release: 'abc1234' });
+  });
   it('the test sign-in exists only behind a gate and never on the production origin', () => {
     expect(testLoginOn(env)).toBe(true);
     expect(testLoginOn({ APP_ORIGIN: 'https://staging.tiffin.club' })).toBe(false);

@@ -1,4 +1,5 @@
 name = "tiffin-app"
+account_id = "694f1b84cf94081d209cff8c612d51fc"
 main = "src/worker.ts"
 compatibility_date = "2025-11-01"
 workers_dev = false
@@ -17,9 +18,24 @@ directory = "./dist"
 binding = "ASSETS"
 run_worker_first = true
 
+# Production: app.tiffin.club on tiffin's own data (never Campsite's). Secrets as staging's, less STAGING_PASS: with no
+# phrase the gate is open and the test sign-in is off. Released only by promoting what staging runs (release.yml).
 [[routes]]
 pattern = "app.tiffin.club"
 custom_domain = true
+
+[vars]
+APP_ORIGIN = "https://app.tiffin.club"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tiffin"
+database_id = "5ac0f5d7-b4aa-4dbd-bf36-70eb75eb8e23"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "R2"
+bucket_name = "tiffin"
 
 # staging.tiffin.club runs this same app as the staging twin, on its own data. Secrets set by the owner: STAGING_PASS
 # (the gate, src/gate.ts), ANTHROPIC_API_KEY (the house rail, src/model/rails/house.ts), GOOGLE_CLIENT_ID and
