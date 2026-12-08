@@ -30,3 +30,4 @@ export const Camera = (): JSX.Element => <I><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1
 export const Clip = (): JSX.Element => <I><path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8" /></I>;
 export const Plug = (): JSX.Element => <I><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4" /></I>;
 export const Close = (): JSX.Element => <I size={14}><path d="M6 6l12 12M18 6L6 18" /></I>;
+export const Stop = (): JSX.Element => <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor" /></svg>;

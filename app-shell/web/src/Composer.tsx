@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
 import type { Attachment } from './api.js';
-import { Camera, Clip, Close, Mic, Photo, Plug, Plus, Up } from './icons.js';
+import { Camera, Clip, Close, Mic, Photo, Plug, Plus, Stop, Up } from './icons.js';
 
 /** How many go with one line, the longest edge a photo is shrunk to (what a model reads), and the largest a file may be. */
 const MAX = 3, EDGE = 1568, RAW = 3_600_000;
@@ -37,14 +37,21 @@ interface Hearing {
   lang: string; interimResults: boolean; continuous: boolean;
   start(): void; stop(): void;
   onresult: ((e: { results: Heard }) => void) | null; onend: (() => void) | null; onerror: ((e: { error: string }) => void) | null;
+  abort(): void;
 }
 const Speech = (globalThis as { SpeechRecognition?: new () => Hearing; webkitSpeechRecognition?: new () => Hearing }).SpeechRecognition
   ?? (globalThis as { webkitSpeechRecognition?: new () => Hearing }).webkitSpeechRecognition;
 
+interface Hold { rec: Hearing; base: string; words: string; then: 'keep' | 'send' | 'drop'; levels: number[]; quit?: () => void }
+/** How many bars the hearing line holds; the newest is on the right and the older ones move left. */
+const BARS = 48;
+/** iPhone and iPad give the microphone to speech recognition alone; there the line moves with the words as they arrive. */
+const sharedMic = !/iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
+
 /**
  * Where the person talks back: + for a photo, the camera, a file or an app; the words; then the microphone, which
- * becomes the send button once there is something to send. Speaking writes into the line as it is heard; nothing is
- * sent until the person sends it.
+ * becomes the send button once there is something to send. While it hears, the line becomes a cancel, a live line of
+ * how loud they are, a stop that keeps the words to edit, and send.
  */
 export function Composer({ placeholder, busy, onSend, onApps, onRefuse }: {
   placeholder: string; busy: boolean;
@@ -54,10 +61,13 @@ export function Composer({ placeholder, busy, onSend, onApps, onRefuse }: {
   const [files, setFiles] = useState<Attachment[]>([]);
   const [menu, setMenu] = useState(false);
   const [hearing, setHearing] = useState(false);
-  const rec = useRef<Hearing | null>(null);
+  const [heard, setHeard] = useState('');
   const form = useRef<HTMLFormElement>(null);
-  const field = useRef<HTMLInputElement>(null);
+  const wave = useRef<HTMLSpanElement>(null);
   const pick = { photos: useRef<HTMLInputElement>(null), camera: useRef<HTMLInputElement>(null), file: useRef<HTMLInputElement>(null) };
+  // What one hearing holds: the recognizer, the meter, the words so far, and what to do with them when it ends.
+  const h = useRef<Hold | null>(null);
+  const latest = useRef({ files, onSend }); latest.current = { files, onSend };
 
   // The menu folds at a tap anywhere else, or Escape.
   useEffect(() => {
@@ -68,7 +78,7 @@ export function Composer({ placeholder, busy, onSend, onApps, onRefuse }: {
     document.addEventListener('keydown', key, true);
     return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', key, true); };
   }, [menu]);
-  useEffect(() => () => rec.current?.stop(), []);
+  useEffect(() => () => { if (h.current) { h.current.then = 'drop'; h.current.rec.abort(); h.current.quit?.(); } }, []);
 
   const add = async (list: FileList | null): Promise<void> => {
     const room = MAX - files.length;
@@ -79,29 +89,84 @@ export function Composer({ placeholder, busy, onSend, onApps, onRefuse }: {
   };
   const open = (which: keyof typeof pick): void => { setMenu(false); pick[which].current?.click(); };
 
+  /** The line of bars: each one's height is how loud a moment was. Painted straight to the bars, not through React. */
+  const paint = (levels: number[]): void => {
+    const bars = wave.current?.children;
+    if (!bars) return;
+    for (let i = 0; i < bars.length; i++) (bars[i] as HTMLElement).style.transform = `scaleY(${1 + (levels[i] ?? 0) * 5})`;
+  };
+  const push = (level: number): void => {
+    const now = h.current;
+    if (!now) return;
+    now.levels.shift(); now.levels.push(Math.min(1, level));
+    paint(now.levels);
+  };
+  /** How loud, from the microphone itself where it can be shared with the recognizer. */
+  const meter = async (): Promise<void> => {
+    if (!sharedMic || !navigator.mediaDevices?.getUserMedia) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      if (!h.current) { stream.getTracks().forEach((t) => t.stop()); return; }
+      const ac = new AudioContext(), an = ac.createAnalyser();
+      an.fftSize = 1024;
+      ac.createMediaStreamSource(stream).connect(an);
+      const buf = new Uint8Array(an.fftSize);
+      let raf = 0, last = 0;
+      const tick = (t: number): void => {
+        if (t - last > 64) {
+          an.getByteTimeDomainData(buf);
+          let sum = 0;
+          for (const v of buf) sum += ((v - 128) / 128) ** 2;
+          push(Math.sqrt(sum / buf.length) * 6);
+          last = t;
+        }
+        raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+      h.current.quit = () => { cancelAnimationFrame(raf); stream.getTracks().forEach((t) => t.stop()); void ac.close(); };
+    } catch { /* no meter: the line still moves with the words */ }
+  };
+
   const hear = (): void => {
-    if (hearing) { rec.current?.stop(); return; }
-    if (!Speech) return;
-    const r = new Speech();
-    const base = draft.trim();
-    r.lang = navigator.language?.startsWith('en') ? navigator.language : 'en-US';
-    r.interimResults = true;
-    r.continuous = true;
-    r.onresult = (e) => {
+    if (!Speech || h.current) return;
+    const rec = new Speech();
+    const now: Hold = { rec, base: draft.trim(), words: '', then: 'keep', levels: Array<number>(BARS).fill(0) };
+    rec.lang = navigator.language?.startsWith('en') ? navigator.language : 'en-US';
+    rec.interimResults = true;
+    rec.continuous = true;
+    rec.onresult = (e) => {
       let t = '';
       for (let i = 0; i < e.results.length; i++) t += e.results[i]![0]!.transcript;
-      setDraft([base, t.trim()].filter(Boolean).join(' '));
+      const grew = t.trim().length - now.words.length;
+      now.words = t.trim();
+      setHeard(now.words);
+      if (!now.quit && grew > 0) push(0.3 + Math.min(0.7, grew / 12));
     };
-    r.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') onRefuse('mic'); };
-    r.onend = () => { setHearing(false); rec.current = null; };
-    rec.current = r;
-    try { r.start(); setHearing(true); } catch { rec.current = null; }
+    rec.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') onRefuse('mic'); };
+    rec.onend = () => {
+      now.quit?.();
+      h.current = null;
+      setHearing(false); setHeard('');
+      const text = [now.base, now.words].filter(Boolean).join(' ');
+      if (now.then === 'drop') return;
+      if (now.then === 'send' && (text || latest.current.files.length)) { latest.current.onSend(text, latest.current.files); setDraft(''); setFiles([]); return; }
+      setDraft(text);
+    };
+    h.current = now;
+    try { rec.start(); setMenu(false); setHearing(true); void meter(); } catch { h.current = null; }
+  };
+  /** Cancel drops what was heard; stop keeps it in the line to edit; send sends it as soon as the last words are in. */
+  const end = (then: 'keep' | 'send' | 'drop'): void => {
+    const now = h.current;
+    if (!now) return;
+    now.then = then;
+    if (then === 'drop') now.rec.abort(); else now.rec.stop();
   };
 
   const ready = Boolean(draft.trim() || files.length);
   const send = (): void => {
+    if (hearing) { if (!busy) end('send'); return; }
     if (!ready || busy) return;
-    rec.current?.stop();
     onSend(draft.trim(), files);
     setDraft(''); setFiles([]);
   };
@@ -109,25 +174,33 @@ export function Composer({ placeholder, busy, onSend, onApps, onRefuse }: {
   // The menu opens in place above the line, so the curtain grows to hold it, as it does with the talk.
   return <form className="col compose-wrap" ref={form} onSubmit={(e) => { e.preventDefault(); send(); }}>
     {menu && <div className="adds" role="menu" aria-label="Add">
-      <button className="tap" type="button" role="menuitem" onClick={() => open('photos')}><Photo />Photos</button>
-      <button className="tap" type="button" role="menuitem" onClick={() => open('camera')}><Camera />Camera</button>
-      <button className="tap" type="button" role="menuitem" onClick={() => open('file')}><Clip />Files</button>
-      <button className="tap" type="button" role="menuitem" onClick={() => { setMenu(false); onApps(); }}><Plug />Connected apps</button>
+      <button className="tap" type="button" role="menuitem" onClick={() => open('photos')}><Photo /><span>Photos</span></button>
+      <button className="tap" type="button" role="menuitem" onClick={() => open('camera')}><Camera /><span>Camera</span></button>
+      <button className="tap" type="button" role="menuitem" onClick={() => open('file')}><Clip /><span>Files</span></button>
+      <button className="tap" type="button" role="menuitem" aria-label="Connected apps" onClick={() => { setMenu(false); onApps(); }}><Plug /><span>Apps</span></button>
     </div>}
-    <div className="compose">
+    <div className="compose" data-hearing={hearing ? '' : undefined}>
       {files.length > 0 && <div className="attached">
         {files.map((f) => <span key={f.url} className="att">
           {f.type === 'application/pdf' ? <span className="doc"><Clip /><span>{f.name}</span></span> : <img src={f.url} alt={f.name} />}
           <button className="x tap" type="button" aria-label={'Remove ' + f.name} onClick={() => setFiles((fs) => fs.filter((x) => x !== f))}><Close /></button>
         </span>)}
       </div>}
-      <div className="compose-row">
-        <button className="icon tap plus" type="button" aria-label="Add" aria-haspopup="menu" aria-expanded={menu} disabled={files.length >= MAX} onClick={() => setMenu((m) => !m)}><Plus /></button>
-        <input ref={field} type="text" enterKeyHint="send" aria-label={placeholder} placeholder={hearing ? 'Listening' : placeholder} value={draft} onChange={(e) => setDraft(e.target.value)} />
-        {hearing || (!ready && Speech)
-          ? <button className="icon tap hear" type="button" aria-label={hearing ? 'Stop listening' : 'Speak'} aria-pressed={hearing} onClick={hear}><Mic /></button>
-          : <button className="icon tap go" type="submit" aria-label="Send" disabled={!ready || busy}><Up /></button>}
-      </div>
+      {hearing && heard && <p className="heard" aria-live="polite"><span>{[draft.trim(), heard].filter(Boolean).join(' ')}</span></p>}
+      {hearing
+        ? <div className="compose-row">
+          <button className="icon tap quiet" type="button" aria-label="Cancel" onClick={() => end('drop')}><Close /></button>
+          <span className="wave" ref={wave} aria-hidden="true">{Array.from({ length: BARS }, (_, i) => <i key={i} />)}</span>
+          <button className="icon tap quiet" type="button" aria-label="Stop listening" onClick={() => end('keep')}><Stop /></button>
+          <button className="icon tap go" type="submit" aria-label="Send" disabled={busy}><Up /></button>
+        </div>
+        : <div className="compose-row">
+          <button className="icon tap plus" type="button" aria-label="Add" aria-haspopup="menu" aria-expanded={menu} disabled={files.length >= MAX} onClick={() => setMenu((m) => !m)}><Plus /></button>
+          <input type="text" enterKeyHint="send" aria-label={placeholder} placeholder={placeholder} value={draft} onChange={(e) => setDraft(e.target.value)} />
+          {!ready && Speech
+            ? <button className="icon tap hear" type="button" aria-label="Speak" onClick={hear}><Mic /></button>
+            : <button className="icon tap go" type="submit" aria-label="Send" disabled={!ready || busy}><Up /></button>}
+        </div>}
     </div>
     <input ref={pick.photos} hidden type="file" accept="image/*" multiple onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
     <input ref={pick.camera} hidden type="file" accept="image/*" capture="environment" onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
