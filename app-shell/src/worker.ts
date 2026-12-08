@@ -5,6 +5,7 @@ import { withBridge } from './play/bridge.js';
 import { playHeaders } from './play/serve.js';
 import { SHELL_CSP } from './shell.js';
 import { gate, type GateEnv } from './gate.js';
+import { account, type AccountEnv } from './account/auth.js';
 
 /*
  * tiffin-app on app.tiffin.club: the app page (built from web/ into dist/, served as static files), the pages it
@@ -26,7 +27,7 @@ const HSTS = { 'strict-transport-security': 'max-age=31536000; includeSubDomains
 const PUBLIC = { ...HSTS, 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()' };
 
 /** What the worker is given. Production sets none of the staging names. */
-export interface Env extends GateEnv { APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ANTHROPIC_API_KEY?: string; ASSETS: Fetcher }
+export interface Env extends GateEnv, AccountEnv { APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ANTHROPIC_API_KEY?: string; ASSETS: Fetcher }
 
 /** A static file of the app with the public hardening; the hashed build files are kept for a year. */
 async function asset(request: Request, env: Env, path: string, extra: Record<string, string> = {}): Promise<Response> {
@@ -40,6 +41,11 @@ async function asset(request: Request, env: Env, path: string, extra: Record<str
 export async function handle(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   if (url.pathname === '/manifest.webmanifest') return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=300', ...PUBLIC } });
+  const answered = await account(request, env);
+  if (answered) {
+    for (const [k, v] of Object.entries(PUBLIC)) answered.headers.set(k, v);
+    return answered;
+  }
   if (url.pathname === '/api/feed') {
     const pages = HOUSE.pages.map((id) => ({ id, title: PAGES[id]!.title, color: PAGES[id]!.color, tiffin: HOUSE.title, likes: 0 }));
     return Response.json({ pages }, { headers: { 'cache-control': 'no-store', ...PUBLIC } });

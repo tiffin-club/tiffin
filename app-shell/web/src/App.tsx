@@ -1,29 +1,23 @@
-import { useCallback, useEffect, useState, type JSX } from 'react';
-import { feed, type PageInfo } from './api.js';
+import { useCallback, useEffect, useMemo, useState, type JSX } from 'react';
+import { api, feed, type Me, type PageInfo } from './api.js';
+import { Agree, TOPICS, Topics } from './Join.js';
+import { Wheels } from './Wheels.js';
 import { Curtain, type Choice, type CurtainState, type Step, type Turn } from './Curtain.js';
 import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
 import { Pages } from './Pages.js';
 import { Info, Rail } from './Rail.js';
 
-/*
- * The talk before a person has signed in. The agent opens by saying who it is and what it keeps, never with a
- * question about the person; signing in or just watching are the two answers.
- */
-const STEPS: Record<string, Step> = {
-  hello: {
-    lines: ['Hi, I’m your tiffin agent.', 'I keep a tiffin of pages on what you follow, and bring the new ones as they happen.'],
-    choices: [{ label: 'Continue with Google', kind: 'solid', icon: 'google', href: '/auth/google' }, { label: 'Just watch', kind: 'quiet', go: 'watch' }],
-  },
-  watch: { lines: ['Enjoy the pages. Pull me down whenever you want a tiffin of your own.'], foldAfter: 1600 },
-};
-
 /** How long after the first page is in that the agent leans in, and how long it waits there before stepping back. */
 const LEAN_IN = 2800, LEAN_OUT = 9000;
 const PEEK_PUSH = 72;
 
-/** A page shared as /?p={id} opens on that page. */
-const sharedPage = new URLSearchParams(location.search).get('p');
+/** A page shared as /?p={id} opens on that page. Back from Google, the address says how it went; it is read once. */
+const query = new URLSearchParams(location.search);
+const sharedPage = query.get('p');
+const arrival = { join: query.get('join') === '1', ok: query.get('auth') === 'ok', error: query.get('auth_error'), young: query.get('age') === 'no' };
+if (arrival.join || arrival.ok || arrival.error || arrival.young) history.replaceState(null, '', sharedPage ? `/?p=${sharedPage}` : '/');
+const firstName = (name: string): string => name.split(/\s+/)[0] || 'there';
 
 export function App(): JSX.Element {
   const [pages, setPages] = useState<PageInfo[]>([]);
@@ -32,6 +26,7 @@ export function App(): JSX.Element {
   const [curtain, setCurtain] = useState<CurtainState>('closed');
   const [bottom, setBottom] = useState(0);
   const [turns, setTurns] = useState<Turn[]>([{ step: 'hello' }]);
+  const [me, setMe] = useState<Me | null>(null);
   const [waiting, setWaiting] = useState(true);
   const [liked, setLiked] = useState<Record<string, boolean>>({});
   const [notes, setNotes] = useState<Note[]>([]);
@@ -47,6 +42,54 @@ export function App(): JSX.Element {
   }, []);
 
   const notify = useCallback((n: Omit<Note, 'id'>) => setNotes((q) => [...q, { ...n, id: Date.now() + Math.random() }]), []);
+
+  // Where the talk goes forward: the answer shown (if any), then the next step.
+  const advance = (answer: string | undefined, go: string): void => setTurns((t) => [...t.map((x, i) => (i === t.length - 1 ? { ...x, answer } : x)), { step: go }]);
+  const begin = (step: string, open = true): void => { setTurns([{ step }]); if (open) setCurtain('open'); };
+
+  /*
+   * The talk. Before signing in, the agent says who it is and what it keeps, never a question about the person.
+   * After Google: the birth date, then the agreement, then what they would like more of; each answer is a tap or a
+   * roll, never a form to fill. Every step has the way back at the curtain's top left.
+   */
+  const steps = useMemo<Record<string, Step>>(() => {
+    const name = firstName(me?.person?.name ?? me?.joining?.name ?? '');
+    const signIn: Choice[] = me?.google ? [{ label: 'Continue with Google', kind: 'solid', icon: 'google', href: '/auth/google/start' }]
+      : me?.test ? [{ label: 'Continue as a test person', kind: 'solid', go: 'test' }] : [];
+    return {
+      hello: { lines: ['Hi, I’m your tiffin agent.', 'I keep a tiffin of pages on what you follow, and bring the new ones as they happen.'], choices: [...signIn, { label: 'Just watch', kind: 'quiet', go: 'watch' }] },
+      watch: { lines: ['Enjoy the pages. Pull me down whenever you want a tiffin of your own.'], foldAfter: 1600 },
+      test: { lines: ['One moment.'] },
+      born: {
+        lines: [`Good to meet you, ${name}.`, 'When were you born?'],
+        body: <Wheels onDone={async (b) => { const r = await api.age(b); setMe(await api.me()); advance(undefined, r.ok ? 'agree' : 'young'); }} />,
+      },
+      young: { lines: ['Accounts open at a later age where you are.', 'The pages are still yours to watch.'], choices: [{ label: 'Keep watching', kind: 'quiet', fold: true }] },
+      agree: {
+        lines: ['And the part every service asks for.'],
+        body: <Agree onLater={() => setCurtain('closed')} onAgree={async (personal) => { const r = await api.join(personal); if (!r.ok) { begin('hello'); return; } setMe(await api.me()); advance('Agreed', 'about'); }} />,
+      },
+      about: {
+        lines: [`Your tiffin is yours now, ${name}.`, 'What would you like more of?'],
+        body: <Topics start={me?.person?.topics ?? []} onDone={async (t) => { await api.about(t); setMe(await api.me()); advance(t.length ? TOPICS.filter(([k]) => t.includes(k)).map(([, l]) => l).join(', ') : 'Rather not say', 'ready'); }} />,
+      },
+      ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.', 'New pages come as they happen.'], foldAfter: 2200 },
+      home: { lines: [`${name}, your tiffin is on.`], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }] },
+      you: { lines: [me?.person?.name ?? '', me?.person?.email ?? ''], choices: [{ label: 'Sign out', kind: 'quiet', go: 'out' }] },
+      out: { lines: ['Signed out. The pages stay.'], foldAfter: 1400 },
+    };
+  }, [me]);
+
+  useEffect(() => {
+    void api.me().then((m) => {
+      setMe(m);
+      if (arrival.young || m.age === 'no' && m.joining === null && arrival.join) { begin('young'); return; }
+      if ((arrival.join || m.joining) && !m.person) { begin(m.age === 'ok' ? 'agree' : 'born'); return; }
+      if (arrival.error) { notify({ title: 'Google sign-in did not finish' }); begin('hello', false); return; }
+      if (m.person) begin('home', false);
+      if (arrival.ok && m.person) notify({ title: 'Signed in', line: m.person.email });
+    }).catch(() => undefined);
+  }, []);
 
   // The mark leaves once the first page is in; then the agent leans in, once, with its first words.
   const first = useCallback(() => {
@@ -70,12 +113,12 @@ export function App(): JSX.Element {
   }, [curtain]);
 
   const answer = (c: Choice | string): void => {
-    if (typeof c === 'string') return; // typed talk reaches the agent once a person has signed in
+    if (typeof c === 'string') return; // typed talk reaches the agent with the model rail
     if (c.href) { location.href = c.href; return; }
-    setTurns((t) => {
-      const done = t.map((x, i) => (i === t.length - 1 ? { ...x, answer: c.label } : x));
-      return c.go ? [...done, { step: c.go }] : done;
-    });
+    if (c.go === 'test') { advance(c.label, 'test'); void api.testIn().then(async () => { setMe(await api.me()); setTurns((t) => [...t.slice(0, -1), { step: 'born' }]); }); return; }
+    if (c.go === 'out') { advance(c.label, 'out'); void api.out().then(async () => setMe(await api.me())); return; }
+    if (c.go) advance(c.label, c.go);
+    else setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, answer: c.label } : x)));
     if (c.fold) setCurtain('closed');
   };
   const back = (): void => {
@@ -83,7 +126,10 @@ export function App(): JSX.Element {
     setTurns((t) => t.slice(0, -1).map((x, i, a) => (i === a.length - 1 ? { step: x.step } : x)));
   };
   // Folding after the talk ended starts it over next time it opens.
-  useEffect(() => { if (curtain === 'closed' && turns.length > 1 && STEPS[turns[turns.length - 1]!.step]?.foldAfter) setTurns([{ step: 'hello' }]); }, [curtain]);
+  useEffect(() => {
+    const now = turns[turns.length - 1]?.step ?? '';
+    if (curtain === 'closed' && (steps[now]?.foldAfter || now === 'young')) setTurns([{ step: me?.person ? 'home' : 'hello' }]);
+  }, [curtain]);
 
   const page = pages[at];
   const share = async (): Promise<void> => {
@@ -105,12 +151,12 @@ export function App(): JSX.Element {
   return <div className="app">
     <div className="scene" data-behind={open ? '' : undefined} inert={open} style={{ transform: pushed, borderRadius: curtain === 'closed' ? 0 : 24 }}>
       {pages.length > 0 && <Pages pages={pages} at={at} onAt={setAt} covered={open} onFirst={first} flip={flip} />}
-      <Header tab={tab} onTab={setTab} waiting={waiting && curtain === 'closed'} onAgent={() => setCurtain('open')} onPerson={() => setCurtain('open')} />
+      <Header tab={tab} onTab={setTab} waiting={waiting && curtain === 'closed'} me={me} onAgent={() => setCurtain('open')} onPerson={() => { if (me?.person) begin('you'); else setCurtain('open'); }} />
       {page && <Rail page={page} liked={Boolean(liked[page.id])} onLike={like} onShare={() => void share()} onMore={() => setFlip((f) => f + 1)} />}
       <Info pages={pages} at={at} />
     </div>
     {open && <button className="curtain-back" type="button" aria-label="Back to the page" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
-    <Curtain state={curtain} steps={STEPS} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom} />
+    <Curtain state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom} />
     <Notice note={notes[0] ?? null} onDone={() => setNotes((q) => q.slice(1))} />
   </div>;
 }
