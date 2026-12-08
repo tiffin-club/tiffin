@@ -70,3 +70,41 @@ Campsite→Tiffin · Camp→Tiffin · Vista→Page · Camp Agent→Tiffin Agent
 | Version | `d010b6fa-20a2-43cf-9de5-471236b9c1f4` | |
 
 Source: `holding/` in this repo. Deploy: `cd holding && wrangler deploy`.
+
+## Infra share decision (2026-12-08 owner concern: ERD tangle)
+
+**Verdict: share the platform account & code lineage; do NOT share live data planes until cutover.**
+
+Canon ERD (`campsite-duo/04_erd_prd`, ownership always `workspace_id`):
+`users → workspaces → channels → runs → vistas → revisions → feed_entries` (+ R2 artifacts, Runtime DO).
+
+| Layer | Share Campsite ↔ Tiffin? | Why |
+|---|---|---|
+| CF **account** / billing | YES | Same owner ops; already true |
+| GitHub **org** / monorepo | YES (target) | Investor face; one product lineage |
+| Worker **script** (holding) | Separate (`tiffin-web`) | Already done; no app DB |
+| Worker **script** (app) | Dual-domain OK *or* twin name | Code can be one; routes/env must be explicit |
+| D1 **database** | NO until cutover | Same tables + two products = ERD/semantic tangle, migration risk |
+| R2 **bucket** | Prefer separate or hard prefix | Artifact paths embed ws/ch/vista; cross-write is silent corruption |
+| Durable Objects namespace | NO until cutover | Runtime alarms/leases are not multi-tenant-safe across brands by accident |
+| OAuth client / cookies | Dual redirect, separate cookie host | Session on `.campsite.ing` ≠ `.tiffin.club` |
+| UI names Camp/Vista | Alias only | Keep DB columns; expose Tiffin/Page in API/UI |
+| New magazine concepts (edition, commerce page) | **Additive** tables | Do not overload `vistas` with two meanings in one row type without a discriminant |
+
+### What “ERD tangle” actually means here
+
+1. **Name tangle** — renaming tables mid-flight while campsite.ing is live (avoid).
+2. **Meaning tangle** — one `vistas` row is both old Camp Vista and new magazine Page with different lifecycle (editions, flip, checkout) without `kind`/mapping.
+3. **Plane tangle** — staging experiments writing into prod D1/R2 because bindings were copied.
+
+### Recommended topology
+
+```
+CF Account (shared)
+├── campsite.ing          → campsite-web*     → D1_campsite + R2_campsite + DO_campsite
+├── tiffin.club (holding) → tiffin-web        → (no app DB)
+└── staging.tiffin.club   → tiffin-web-staging→ D1_tiffin_stg + R2_tiffin_stg + DO_tiffin_stg
+         ↑ same migrations / same ERD shape, different bindings
+```
+
+Cutover = point DNS + attach prod bindings to the proven Tiffin plane (or promote staging DB), not “flip a brand flag inside one shared D1”.
