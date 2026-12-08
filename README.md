@@ -1,15 +1,15 @@
-# TIFFIN
+# tiffin.club
 
 **The living magazine.**
 
 AI-edited personal and brand magazines — curated continuously, made to be shared.
 
-> Product pivot from Campsite (`campsite.ing`) → TIFFIN (`tiffin.club`).
+> Product pivot: `campsite.ing` → **`tiffin.club`**
 > Live production traffic remains on Campsite until domain + deploy cutover is proven.
 
 ## Brand vocabulary (user-facing)
 
-| Legacy (Campsite) | TIFFIN |
+| Legacy (Campsite) | tiffin.club |
 |---|---|
 | Campsite (app) | Tiffin |
 | Camp | Tiffin |
@@ -29,8 +29,8 @@ Internal data model may keep Camp/Vista IDs during migration.
 
 ## Status
 
-- Org: https://github.com/tiffin-club
-- Domain `tiffin.club`: **not registered yet** (as of 2026-12-08)
+- Org: https://github.com/tiffin-club (display: **tiffin.club**)
+- Domain **tiffin.club**: registration in progress
 - Production still: `campsite.ing` / Workers `campsite-web*`
 
 ## Do not
