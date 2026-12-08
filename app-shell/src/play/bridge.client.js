@@ -38,8 +38,9 @@
     }
   });
 
-  // Drag: a clearly vertical drag that scrolled nothing, on an element the work does not claim, is the app's page turn.
-  var sy, sx, sc, claimed, axis, dy, pts, lx = 0, ly = 0;
+  // Drag: a clearly sideways drag (the page turn) or vertical drag (the next tiffin) that scrolled nothing, on an element
+  // the work does not claim, is the app's. Sideways drags carry dx, vertical ones dy.
+  var sy, sx, sc, claimed, axis, dy, dx, pts, lx = 0, ly = 0;
   function scrolls(t) {
     var s = [];
     for (var e = t; e && e.nodeType === 1; e = e.parentElement) {
@@ -75,6 +76,7 @@
   addEventListener("touchstart", function(e) {
     if (e.touches.length !== 1) {
       if (axis === "y") say({ tiffin: "release", dy: 0, v: 0 });
+      if (axis === "x") say({ tiffin: "release", dx: 0, v: 0 });
       sy = null;
       return;
     }
@@ -83,6 +85,7 @@
     sy = y(t);
     axis = null;
     dy = 0;
+    dx = 0;
     lx = 0;
     ly = 0;
     pts = [[e.timeStamp, sy]];
@@ -96,33 +99,37 @@
     var t = e.touches[0], ddx = x(t) - sx, ddy = y(t) - sy, now = e.timeStamp;
     lx = ddx;
     ly = ddy;
-    if (axis == null && (Math.abs(ddx) > 10 || Math.abs(ddy) > 10)) axis = Math.abs(ddy) > 1.5 * Math.abs(ddx) && !canScroll(e.target, -ddy) && !claimed ? "y" : "no";
-    if (axis === "y" && (claimed || moved())) {
+    if (axis == null && (Math.abs(ddx) > 10 || Math.abs(ddy) > 10)) {
+      axis = claimed ? "no" : Math.abs(ddy) > 1.5 * Math.abs(ddx) ? (canScroll(e.target, -ddy) ? "no" : "y") : Math.abs(ddx) > 1.5 * Math.abs(ddy) ? (canScrollX(e.target, -ddx) ? "no" : "x") : "no";
+      if (axis === "x") pts = [[e.timeStamp, sx]];
+    }
+    if ((axis === "y" || axis === "x") && (claimed || moved())) {
+      say(axis === "y" ? { tiffin: "release", dy: 0, v: 0 } : { tiffin: "release", dx: 0, v: 0 });
       axis = "no";
-      say({ tiffin: "release", dy: 0, v: 0 });
       return;
     }
-    if (axis !== "y") return;
+    if (axis !== "y" && axis !== "x") return;
     if (e.cancelable) e.preventDefault();
-    dy = ddy;
-    pts.push([now, y(t)]);
+    pts.push([now, axis === "y" ? y(t) : x(t)]);
     while (pts.length > 2 && now - pts[0][0] > 100) pts.shift();
-    say({ tiffin: "drag", dy, at: performance.timeOrigin + e.timeStamp });
+    if (axis === "y") { dy = ddy; say({ tiffin: "drag", dy, at: performance.timeOrigin + e.timeStamp }); }
+    else { dx = ddx; say({ tiffin: "drag", dx, at: performance.timeOrigin + e.timeStamp }); }
   }, { passive: false });
   function end(e) {
     if (sy == null) return;
     sy = null;
-    if (axis !== "y") {
+    if (axis !== "y" && axis !== "x") {
       axis = null;
       return;
     }
-    axis = null;
     var a = pts[0], b = pts[pts.length - 1], v = e.timeStamp - b[0] > 160 ? 0 : (b[1] - a[1]) / Math.max(16, b[0] - a[0]);
-    say({ tiffin: "release", dy, v });
+    say(axis === "y" ? { tiffin: "release", dy, v } : { tiffin: "release", dx, v });
+    axis = null;
   }
   addEventListener("touchend", end, { passive: true, capture: true });
   addEventListener("touchcancel", function() {
     if (axis === "y") say({ tiffin: "release", dy: 0, v: 0 });
+    if (axis === "x") say({ tiffin: "release", dx: 0, v: 0 });
     sy = null;
     axis = null;
   }, { passive: true, capture: true });
@@ -165,13 +172,21 @@
     return !!d && d.scrollHeight > innerHeight + 1 && (delta > 0 ? d.scrollTop + innerHeight < d.scrollHeight - 1 : d.scrollTop > 0);
   }
 
+  function canScrollX(t, delta) {
+    for (var e = t; e && e.nodeType === 1; e = e.parentElement) {
+      var o = getComputedStyle(e).overflowX;
+      if ((o === "auto" || o === "scroll") && e.scrollWidth > e.clientWidth + 1 && (delta > 0 ? e.scrollLeft + e.clientWidth < e.scrollWidth - 1 : e.scrollLeft > 0)) return true;
+    }
+    return false;
+  }
+
   // Keys and wheel the work did not use.
   addEventListener("keydown", function(e) {
     var k = e.key, t = e.target;
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || faking) return;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     if (window.tiffinInside && k !== "Escape") return;
-    if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Escape", "j", "k"].indexOf(k) > -1) say({ tiffin: "key", key: k });
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Escape", "j", "k"].indexOf(k) > -1) say({ tiffin: "key", key: k });
   });
   addEventListener("wheel", function(e) {
     if (e.defaultPrevented || window.tiffinInside || e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX) || canScroll(e.target, e.deltaY)) return;

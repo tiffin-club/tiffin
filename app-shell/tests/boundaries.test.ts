@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { transformSync } from 'esbuild';
 
 const SRC = new URL('../src/', import.meta.url).pathname;
-const sources = (dir: string): string[] => readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? sources(p) : /\.ts$/.test(f) && !f.endsWith('.d.ts') ? [p] : []; });
+const sources = (dir: string, kind = /\.ts$/): string[] => readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? sources(p, kind) : kind.test(f) && !f.endsWith('.d.ts') ? [p] : []; });
 /** A source file as it runs: its strings, without its comments. */
 const running = (path: string): string => transformSync(readFileSync(path, 'utf8'), { loader: 'ts', minifyWhitespace: true, legalComments: 'none' }).code;
 const all = sources(SRC).map((p) => [p.slice(SRC.length), running(p)] as const);
@@ -24,6 +24,9 @@ describe('what a visitor is served stands alone', () => {
     const named = all.filter(([, code]) => /campsite/i.test(code)).map(([p]) => p);
     expect(named).toEqual([]);
     expect(readFileSync(new URL('../src/play/bridge.client.js', import.meta.url), 'utf8').replace(/\/\/[^\n]*/g, '')).not.toMatch(/campsite/i);
-    expect(readFileSync(new URL('../pages/first.html', import.meta.url), 'utf8')).not.toMatch(/campsite/i);
+    for (const f of readdirSync(new URL('../pages/', import.meta.url))) expect(readFileSync(new URL('../pages/' + f, import.meta.url), 'utf8')).not.toMatch(/campsite/i);
+    const web = sources(new URL('../web/src/', import.meta.url).pathname, /\.(tsx?|css)$/);
+    expect(web.length).toBeGreaterThan(5);
+    expect(web.filter((p) => /campsite/i.test(readFileSync(p, 'utf8').replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '')))).toEqual([]);
   });
 });

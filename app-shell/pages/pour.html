@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The pour-over, slowly</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #EFE6D8; color: #2A1E16; font-family: ui-serif, Georgia, serif; overflow: hidden; }
+  .face { position: absolute; inset: 0; transition: opacity .6s ease; }
+  .face.back { opacity: 0; visibility: hidden; background: #2A1E16; color: #EFE6D8; padding: 14vh 9vw; box-sizing: border-box; }
+  body.turned .face.front { opacity: 0; }
+  body.turned .face.back { opacity: 1; visibility: visible; }
+  .cup { position: absolute; left: 50%; top: 50%; width: 46vmin; height: 46vmin; margin: -23vmin 0 0 -23vmin; border-radius: 50%; background: #F7F1E7; box-shadow: inset 0 0 0 2.4vmin #E2D5C2; overflow: hidden; }
+  .coffee { position: absolute; inset: 2.4vmin; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #6B4127 0, #3B2416 70%); transform: scale(var(--k, 0)); }
+  .ring { position: absolute; left: 50%; top: 50%; border-radius: 50%; border: 1px solid rgba(239,230,216,.5); transform: translate(-50%, -50%); }
+  h1 { position: absolute; left: 0; right: 0; bottom: 14vh; margin: 0; text-align: center; font-weight: 400; font-size: 6.4vmin; letter-spacing: -.01em; opacity: var(--k, 0); }
+  .back h2 { margin: 0 0 4vh; font-weight: 400; font-size: 6vmin; }
+  .back dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2.4vh 6vw; font-size: 4vmin; }
+  .back dt { color: #C9B89F; }
+  .back dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .back a { color: #E8B16A; }
+</style>
+</head>
+<body>
+  <section class="face front">
+    <div class="cup"><div class="coffee"></div><i class="ring" style="width:20vmin;height:20vmin"></i><i class="ring" style="width:30vmin;height:30vmin"></i></div>
+    <h1>The pour-over, slowly</h1>
+  </section>
+  <section class="face back" aria-hidden="true">
+    <h2>One cup</h2>
+    <dl>
+      <dt>Coffee</dt><dd>15 g, medium-fine</dd>
+      <dt>Water</dt><dd>250 g, just off the boil</dd>
+      <dt>Bloom</dt><dd>30 s, twice its weight</dd>
+      <dt>More</dt><dd><a href="https://sca.coffee/research">Brewing research</a></dd>
+    </dl>
+  </section>
+<script>
+  var d = 6, t = 0, held = false, last = 0, back = document.querySelector('.face.back');
+  function show() {
+    document.body.style.setProperty('--k', Math.min(1, t / (d * .8)).toFixed(3));
+    var turned = t >= d;
+    document.body.classList.toggle('turned', turned);
+    back.setAttribute('aria-hidden', turned ? 'false' : 'true');
+    if (window.tiffinTime) window.tiffinTime(t, d);
+  }
+  // A frame off screen gets no frames; when it comes back, time goes on from where it was, not by the gap.
+  function frame(now) {
+    if (last && !held && t < d) { t = Math.min(d, t + Math.min(.1, (now - last) / 1000)); show(); }
+    last = now; requestAnimationFrame(frame);
+  }
+  addEventListener('tiffinhold', function () { held = true; });
+  addEventListener('tiffinresume', function () { held = false; });
+  addEventListener('tiffinseek', function (e) { t = Math.max(0, e.detail.t); show(); });
+  show(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
