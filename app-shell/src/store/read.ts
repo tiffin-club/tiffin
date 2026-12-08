@@ -10,11 +10,17 @@ import { privateHost } from '../play/serve.js';
 export interface Colour { name: string; image?: string; available: boolean }
 export interface Item {
   name: string; url: string; price: number | null; currency: string; available: boolean;
-  images: string[]; colours: Colour[]; about: string; rating?: { value: number; count: number };
+  /** Photos of the product itself: the store's structured data first, then its gallery. */
+  images: string[];
+  /** The store's own photos of it in use, from its description. */
+  scenes: string[];
+  colours: Colour[]; about: string; rating?: { value: number; count: number };
   /** A clip the product's own page shows. */
   clip?: string;
 }
-export interface Store { origin: string; host: string; name: string; mark: string; items: Item[]; videos: string[]; channel?: string }
+/** How the store presents itself (CONTEXT.md: brand kit), as its own pages show it. */
+export interface Kit { logo?: string; color?: string; banners: string[]; /** The logo inline, so the page may read its colors. */ logoData?: string }
+export interface Store { origin: string; host: string; name: string; mark: string; kit: Kit; items: Item[]; videos: string[]; channel?: string }
 
 const MAX_ITEMS = 12, MAX_BYTES = 3_000_000, UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1 tiffin';
 
@@ -53,6 +59,21 @@ function picture(raw: unknown, store: string, at: string): string | null {
 export type Seen = { store: { mark: string; host: string } } | { item: { name: string; image: string } };
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
+const MAX_LOGO = 150_000;
+/** A small picture as a data: address, or nothing. */
+async function inline(get: Fetch, url: string): Promise<string | null> {
+  try {
+    const r = await get(url, { headers: { 'user-agent': UA, accept: 'image/*' }, signal: AbortSignal.timeout(8_000) });
+    const type = r.headers.get('content-type') ?? '';
+    if (!r.ok || !/^image\/(png|jpeg|webp|gif)$/.test(type)) return null;
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    if (bytes.length > MAX_LOGO) return null;
+    let bin = '';
+    for (const b of bytes) bin += String.fromCharCode(b);
+    return `data:${type};base64,${btoa(bin)}`;
+  } catch { return null; }
+}
+
 async function page(get: Fetch, url: string): Promise<string | null> {
   try {
     const r = await get(url, { headers: { 'user-agent': UA, accept: 'text/html' }, redirect: 'follow', signal: AbortSignal.timeout(8_000) });
@@ -86,6 +107,25 @@ const meta = (html: string, key: string): string | null => {
 /** YouTube clips a page embeds or links to. */
 export const clips = (html: string): string[] => [...new Set([...html.matchAll(/(?:youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?v=|shorts\/)|youtu\.be\/)([\w-]{11})/g)].map((m) => m[1]!))];
 
+/** Every picture a page shows, in order. */
+const pictures = (html: string): string[] => [...html.matchAll(/<img\b[^>]*?\s(?:ec-data-src|data-src|src)=["']([^"']+)["']/gi)].map((m) => m[1]!.replace(/&amp;/g, '&'));
+const PHOTO = /\.(jpe?g|webp)(\?|$)/i;
+/** A product's gallery: Cafe24's big and extra photos, Shopify's product photos. */
+const GALLERY = /\/product\/(big|extra\/big)\/|cdn\.shopify\.com\/.+\/products\//i;
+/** Photos placed in a product's description by the store's editor: the product in use. */
+const SCENE = /\/(NNEditor|SmartEditor|editor)\/|cdn\.shopify\.com\/s\/files\/.+\/files\//i;
+/** Wide pictures on a front page that sell: banners, slides, landing visuals. */
+const BANNER = /\/(banner\d*|slides?|main|visual|hero|landing)\//i;
+
+/** A store's brand kit from its front page: its logo, its color, its banners. */
+function kitOf(home: string, at: string, store: string): Kit {
+  const org = jsonld(home).find((o) => isType(o, 'Organization'));
+  const logo = picture(imagesOf(org?.logo)[0] ?? home.match(/(?:class|id)=["'][^"']*\blogo\b[^"']*["'][^>]*>\s*(?:<a\b[^>]*>\s*)?<img\b[^>]*?\ssrc=["']([^"']+)["']/i)?.[1] ?? pictures(home).find((u) => /\/logo\//i.test(u)), store, at);
+  const color = meta(home, 'theme-color')?.trim().toLowerCase();
+  const banners = [...new Set(pictures(home).filter((u) => BANNER.test(u) && PHOTO.test(u) && !/logo|icon|bg/i.test(u)).map((u) => picture(u, store, at)).filter((u): u is string => Boolean(u)))].slice(0, 8);
+  return { ...(logo ? { logo } : {}), ...(color && /^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(color) ? { color } : {}), banners };
+}
+
 interface Offer { price: number | null; currency: string; available: boolean; url?: string }
 function offerOf(v: unknown): Offer {
   const o = (Array.isArray(v) ? v[0] : v) as Record<string, unknown> | undefined;
@@ -103,7 +143,10 @@ export function itemOf(html: string, at: string, store: string): Item | null {
   const variants = (group ? ([] as unknown[]).concat(group.hasVariant ?? []) : [single]) as Record<string, unknown>[];
   const first = variants[0] ?? root;
   const offer = offerOf(first.offers ?? root.offers);
-  const images = [...new Set([...imagesOf(root.image), ...variants.flatMap((v) => imagesOf(v.image))].map((u) => picture(u, store, at)).filter((u): u is string => Boolean(u)))].slice(0, 8);
+  const shown = pictures(html);
+  const ours = (list: unknown[]): string[] => [...new Set(list.map((u) => picture(u, store, at)).filter((u): u is string => Boolean(u)))];
+  const images = ours([...imagesOf(root.image), ...variants.flatMap((v) => imagesOf(v.image)), ...shown.filter((u) => GALLERY.test(u))]).slice(0, 8);
+  const scenes = ours(shown.filter((u) => SCENE.test(u) && PHOTO.test(u))).filter((u) => !images.includes(u)).slice(0, 6);
   const colours = group ? variants.map((v) => ({ name: text(v.color ?? v.name, 40), image: picture(imagesOf(v.image)[0], store, at) ?? undefined, available: offerOf(v.offers).available })).filter((c) => c.name).slice(0, 24) : [];
   const r = (root.aggregateRating ?? first.aggregateRating) as { ratingValue?: unknown; reviewCount?: unknown } | undefined;
   const rating = r && Number(r.reviewCount) > 0 ? { value: Math.round(Number(r.ratingValue) * 10) / 10, count: Number(r.reviewCount) } : undefined;
@@ -115,6 +158,7 @@ export function itemOf(html: string, at: string, store: string): Item | null {
     currency: offer.currency,
     available: group ? colours.some((c) => c.available) : offer.available,
     images: images.length ? images : [picture(meta(html, 'og:image'), store, at)].filter((u): u is string => Boolean(u)),
+    scenes,
     colours,
     about: text(root.description ?? first.description ?? meta(html, 'og:description'), 400),
     ...(rating && Number.isFinite(rating.value) ? { rating } : {}),
@@ -165,5 +209,7 @@ export async function readStore(at: URL, get: Fetch = fetch, seen: (e: Seen) => 
     }
   }
   const channel = ([] as unknown[]).concat(org?.sameAs ?? []).map(String).find((s) => /^https:\/\/(www\.)?youtube\.com\//.test(s));
-  return { origin: at.origin, host: at.hostname, name, mark: markOf(name), items, videos: [...new Set(videos)].slice(0, 6), ...(channel ? { channel } : {}) };
+  const kit = kitOf(home, at.toString(), store);
+  const logoData = kit.logo ? await inline(get, kit.logo) : null;
+  return { origin: at.origin, host: at.hostname, name, mark: markOf(name), kit: logoData ? { ...kit, logoData } : kit, items, videos: [...new Set(videos)].slice(0, 6), ...(channel ? { channel } : {}) };
 }
