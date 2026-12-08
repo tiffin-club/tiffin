@@ -8,6 +8,7 @@ import { gate, type GateEnv } from './gate.js';
 import { account, type AccountEnv } from './account/auth.js';
 import { rails, type TalkEnv } from './model/talk.js';
 import { stores } from './store/routes.js';
+import { connector } from './connector/routes.js';
 
 /*
  * tiffin-app on app.tiffin.club: the app page (built from web/ into dist/, served as static files), the pages it
@@ -43,7 +44,7 @@ async function asset(request: Request, env: Env, path: string, extra: Record<str
 export async function handle(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   if (url.pathname === '/manifest.webmanifest') return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=300', ...PUBLIC } });
-  const answered = (await account(request, env)) ?? (await rails(request, env));
+  const answered = (await account(request, env)) ?? (await rails(request, env)) ?? (await connector(request, env));
   if (answered) {
     for (const [k, v] of Object.entries(PUBLIC)) answered.headers.set(k, v);
     return answered;
