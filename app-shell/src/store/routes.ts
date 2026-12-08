@@ -10,7 +10,7 @@ import { base, readStore, storeUrl, type Fetch, type Seen, type Store } from './
  * makes it again. Lounge shows every store's tiffin; Mine shows the ones you made. The pages are drawn from what was
  * read each time they are asked for, so a better page design reaches every tiffin at once.
  */
-export interface StoreEnv { DB?: D1Database; APP_ORIGIN?: string }
+export interface StoreEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string }
 export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number }
 
 const MAKES_PER_DAY = 12;
@@ -19,11 +19,29 @@ export const tiffinId = (host: string): string => base(host).replace(/[^a-z0-9]+
 const day = (): string => new Date().toISOString().slice(0, 10);
 
 interface Row { id: string; name: string; data: string; made_by: string | null }
+/** What D1 keeps of a store when R2 keeps the whole of it: enough to list it. */
+type Index = Pick<Store, 'host' | 'mark'> & { at: string };
 /** A store tiffin is one page (CONTEXT.md): its front sells the brand in motion, its back is the storefront. */
 const pagesOf = (r: Row): PageInfo[] => {
-  const s = JSON.parse(r.data) as Store;
+  const s = JSON.parse(r.data) as Index;
   return [{ id: `t-${r.id}`, title: base(s.host), tiffin: s.mark, color: '#121110', likes: 0 }];
 };
+/*
+ * What was read, whole. With R2 it is kept there, so its size (a brand's logo carried inline, every product and every
+ * picture) never limits the page; D1 keeps the index. Without R2 (a local walk), D1 keeps it all.
+ */
+const keyOf = (id: string): string => `tiffins/${id}.json`;
+async function keep(env: StoreEnv, id: string, s: Store): Promise<string> {
+  if (!env.R2) return JSON.stringify(s);
+  await env.R2.put(keyOf(id), JSON.stringify(s), { httpMetadata: { contentType: 'application/json' } });
+  return JSON.stringify({ host: s.host, mark: s.mark, at: keyOf(id) } satisfies Index);
+}
+async function storeOf(env: StoreEnv, r: Row): Promise<Store | null> {
+  const d = JSON.parse(r.data) as Store | Index;
+  if (!('at' in d)) return d;
+  const o = await env.R2?.get(d.at);
+  return o ? (JSON.parse(await o.text()) as Store) : null;
+}
 
 /** Answers the store routes; null for anything else. `house`: the pages a person sees when there is nothing else. */
 export async function stores(request: Request, env: StoreEnv, house: PageInfo[], get: Fetch = fetch): Promise<Response | null> {
@@ -47,7 +65,8 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     if (!row) return new Response('Not found', { status: 404 });
     // A page plays inside the app only; the answer depends on how it was asked for.
     if (request.headers.get('sec-fetch-dest') === 'document') return new Response(null, { status: 302, headers: { location: url.origin + '/', vary: 'Sec-Fetch-Dest' } });
-    const s = JSON.parse(row.data) as Store;
+    const s = await storeOf(env, row);
+    if (!s) return new Response('Not found', { status: 404 });
     // It may show pictures only from the store's own sites, and clips' thumbnails.
     const headers = playHeaders(url.origin, pictureSites(s));
     headers.set('vary', 'Sec-Fetch-Dest');
@@ -72,7 +91,7 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
       const id = tiffinId(at.hostname);
       // One tiffin per store: making it again refreshes what was read; whoever made it first keeps it in their Mine.
       await env.DB!.prepare('INSERT INTO tiffins (id, origin, name, made_by, data, made_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET origin = excluded.origin, name = excluded.name, data = excluded.data, made_at = excluded.made_at, made_by = COALESCE(tiffins.made_by, excluded.made_by)')
-        .bind(id, s.origin, s.mark, p.id, JSON.stringify(s), Date.now()).run();
+        .bind(id, s.origin, s.mark, p.id, await keep(env, id, s), Date.now()).run();
       return [{ tiffin: { id, name: s.mark } }, 200];
     };
     if (!/application\/x-ndjson/.test(request.headers.get('accept') ?? '')) { const [body, status] = await make(); return json(body, status); }

@@ -38,9 +38,19 @@ const net = (pages = SHOP) => {
   return { get, asked };
 };
 
-async function signedIn() {
+/** An R2 bucket that keeps objects in memory. */
+const bucket = () => {
+  const kept = new Map<string, string>();
+  const r2 = {
+    put: async (k: string, v: string) => { kept.set(k, v); return {}; },
+    get: async (k: string) => (kept.has(k) ? { text: async () => kept.get(k)! } : null),
+  };
+  return { r2: r2 as unknown as R2Bucket, kept };
+};
+
+async function signedIn(r2?: R2Bucket) {
   const { db, raw } = d1();
-  const env = { DB: db, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' };
+  const env = { DB: db, R2: r2, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' };
   const jar = new Map<string, string>();
   const { get } = net();
   const go = async (path: string, init: { method?: string; body?: unknown; stream?: boolean } = {}): Promise<Response> => {
@@ -144,6 +154,17 @@ describe('a store becomes a tiffin', () => {
     expect([...html.matchAll(/class="sheet" id="s\d+"/g)].length).toBe(opens.length);
     expect((await s.go('/play/t-knit-example-1')).status).toBe(404);
     expect((await s.go('/play/t-nothing-here')).status).toBe(404);
+  });
+
+  it('keeps what it read whole in R2 when there is one, and only its name in D1', async () => {
+    const { r2, kept } = bucket();
+    const s = await signedIn(r2);
+    await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } });
+    expect(JSON.parse(kept.get('tiffins/knit-example.json')!).items).toHaveLength(2);
+    const row = s.raw.prepare('SELECT data FROM tiffins').get() as { data: string };
+    expect(row.data).not.toContain('Silk Mohair');
+    expect(((await (await s.go('/api/feed?tab=mine')).json()) as { pages: unknown[] }).pages[0]).toMatchObject({ id: 't-knit-example', tiffin: 'KNIT-A' });
+    expect(await (await s.go('/play/t-knit-example')).text()).toContain('₩7,400');
   });
 
   it('refuses what is not a store address, a store with no products, and too many makes in a day', async () => {
