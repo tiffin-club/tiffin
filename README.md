@@ -6,16 +6,22 @@ AI-edited personal and brand magazines — curated continuously, made to be shar
 
 > Product pivot: `campsite.ing` → **`tiffin.club`**
 
-## Brand
+## Live now
 
-See [`brand/`](./brand/) — monochrome wordmark (owner lock).
+- https://tiffin.club — brand holding (Worker `tiffin-web`)
+- https://www.tiffin.club — same
 
-## Status (2026-12-08)
+Production app remains on `campsite.ing` until cutover.
 
-- Org: https://github.com/tiffin-club (display **tiffin.club**)
-- Domain **tiffin.club**: registered on Cloudflare Registrar (Active)
-- Production app still: `campsite.ing` until cutover
+## Repo layout
 
-## Pivot checklist
+- `brand/` — wordmark assets
+- `holding/` — Cloudflare Worker holding page (`wrangler deploy`)
+- `docs/PIVOT-CHECKLIST.md` — full pivot inventory
 
-[`docs/PIVOT-CHECKLIST.md`](./docs/PIVOT-CHECKLIST.md)
+## Deploy holding
+
+```bash
+cd holding
+wrangler deploy
+```

@@ -36,7 +36,7 @@ Campsite→Tiffin · Camp→Tiffin · Vista→Page · Camp Agent→Tiffin Agent
 
 ### P0 Identity
 - [x] Org + domain + logo
-- [ ] Holding page on tiffin.club (not prod app)
+- [x] Holding page on tiffin.club via Worker `tiffin-web` (apex + www)
 - [ ] Org 2FA required
 - [ ] GitHub Team before private env-secret transfers
 
@@ -58,3 +58,15 @@ Campsite→Tiffin · Camp→Tiffin · Vista→Page · Camp Agent→Tiffin Agent
 - Break live campsite.ing
 - Transfer Campsite repo before Team/env plan
 - Drop dual-run early
+
+
+## Live surfaces (2026-12-08)
+
+| Host | Worker | Status |
+|---|---|---|
+| https://tiffin.club | `tiffin-web` | holding 200 |
+| https://www.tiffin.club | `tiffin-web` | holding 200 |
+| https://tiffin-web.campsite-r55.workers.dev | `tiffin-web` | holding 200 |
+| Version | `d010b6fa-20a2-43cf-9de5-471236b9c1f4` | |
+
+Source: `holding/` in this repo. Deploy: `cd holding && wrangler deploy`.
