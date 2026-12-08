@@ -25,7 +25,7 @@ It does **not** share product UI, auth, data plane, or public messaging with Cam
 ## Repo layout
 
 - `holding/` → Worker `tiffin-web` (public marketing)
-- `app-shell/` → Worker `tiffin-app` (public app origin)
+- `app-shell/` → Worker `tiffin-app` (public app origin): plays pages sandboxed, with the bridge and the model-call safety layer. `npm install`, then `npm test`, `npm run check`, `npm run e2e`
 - `staging-shell/` → Worker `tiffin-staging`
 - `brand/` — wordmark
 - `docs/` — host topology, pivot notes, GitHub status

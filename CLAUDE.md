@@ -102,3 +102,9 @@ Secrets: Cloudflare + local env files only (mode 0600). Never in git, chat dumps
 - Campsite rules in `ReliOptic/Campsite` / `campsite-duo` still govern that codebase.
 - Tiffin sessions do not silently “rename Campsite in place” on shared prod data.
 - Porting code: copy with clear history; dual-run staging on `staging.tiffin.club` before any DNS cutover of the app.
+
+
+## Claude Code cloud
+
+Use cloud environment named **Tiffin** (repo `tiffin-club/tiffin`). Recipe: `docs/CLAUDE-CLOUD-ENV.md`.  
+Do not run Tiffin product work in the **Campsite** cloud environment.
