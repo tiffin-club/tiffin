@@ -6,7 +6,7 @@ export type CurtainState = 'closed' | 'peek' | 'open';
 /** A choice the agent offers: a step to go to, an address to open, or folding the curtain. */
 export interface Choice { label: string; kind: 'solid' | 'quiet'; icon?: 'google'; go?: string; href?: string; fold?: boolean }
 /** One step of the talk: what the agent says on reaching it, and what can be answered. */
-export interface Step { lines: string[]; choices?: Choice[]; ask?: string; foldAfter?: number }
+export interface Step { lines: string[]; choices?: Choice[]; body?: JSX.Element; ask?: string; foldAfter?: number }
 /** The talk so far: each step reached, with the answer given to it. */
 export interface Turn { step: string; answer?: string }
 
@@ -35,8 +35,17 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  // The newest line is always in sight.
-  useEffect(() => { talk.current?.scrollTo({ top: talk.current.scrollHeight, behavior: 'smooth' }); }, [turns, state]);
+  // The newest line and what it asks for are always in sight: whenever the talk grows, it follows to its end.
+  const inner = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = talk.current, content = inner.current;
+    if (!el || !content) return;
+    const end = (): void => el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    const ro = new ResizeObserver(end);
+    ro.observe(content);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   useEffect(() => {
     if (state !== 'open' || !now?.foldAfter) return;
     const t = setTimeout(() => onState('closed'), now.foldAfter);
@@ -52,7 +61,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
         <img src="/wordmark.png" alt="" width="42" height="18" />
         <span className="spacer" />
       </div>
-      <div className="talk col" ref={talk}>
+      <div className="talk col" ref={talk}><div className="talk-in" ref={inner}>
         {/* Leaning in, it shows only the first words of where the talk stands. */}
         {state === 'peek' && last
           ? <Said lines={(steps[last.step]?.lines ?? []).slice(0, 1)} />
@@ -60,7 +69,8 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
         {state !== 'peek' && now?.choices && !last?.answer && <div className="choices">
           {now.choices.map((c) => <button key={c.label} className={'btn tap ' + c.kind} type="button" onClick={() => onAnswer(c)}>{c.icon === 'google' && <GoogleG />}{c.label}</button>)}
         </div>}
-      </div>
+        {state !== 'peek' && !last?.answer && now?.body}
+      </div></div>
       {state === 'open' && now?.ask && <form className="col" onSubmit={(e) => { e.preventDefault(); send(); }}>
         <div className="ask">
           <input type="text" enterKeyHint="send" aria-label={now.ask} placeholder={now.ask} value={draft} onChange={(e) => setDraft(e.target.value)} />
