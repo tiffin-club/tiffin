@@ -2,7 +2,7 @@ import { personOf } from '../account/auth.js';
 import { withBridge } from '../play/bridge.js';
 import { playHeaders } from '../play/serve.js';
 import { cover, pictureSites, product } from './pages.js';
-import { base, readStore, storeUrl, type Fetch, type Store } from './read.js';
+import { base, readStore, storeUrl, type Fetch, type Seen, type Store } from './read.js';
 
 /*
  * Tiffins made from stores (owner 2026-12-08: a brand's own mall becomes a tiffin). Anyone signed in can make one by
@@ -63,14 +63,27 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     if (!at) return json({ error: 'BAD_URL' }, 400);
     const n = (await env.DB.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind('make:' + p.id, day()).first<{ n: number }>())?.n ?? 0;
     if (n > MAKES_PER_DAY) return json({ error: 'MAKE_LIMIT' }, 429);
-    const s = await readStore(at, get);
-    if (!s) return json({ error: 'STORE_UNREACHABLE' }, 502);
-    if (!s.items.length) return json({ error: 'NO_PRODUCTS' }, 422);
-    const id = tiffinId(at.hostname);
-    // One tiffin per store: making it again refreshes what was read; whoever made it first keeps it in their Mine.
-    await env.DB.prepare('INSERT INTO tiffins (id, origin, name, made_by, data, made_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET origin = excluded.origin, name = excluded.name, data = excluded.data, made_at = excluded.made_at, made_by = COALESCE(tiffins.made_by, excluded.made_by)')
-      .bind(id, s.origin, s.mark, p.id, JSON.stringify(s), Date.now()).run();
-    return json({ tiffin: { id, name: s.mark, pages: s.items.length + 1 } });
+    // Asked for as a stream, the store's name and each product go out as they are read, so the person watches the
+    // tiffin being made instead of waiting; the last line is the outcome. Otherwise the outcome alone.
+    const make = async (seen?: (e: Seen) => void): Promise<[unknown, number]> => {
+      const s = await readStore(at, get, seen);
+      if (!s) return [{ error: 'STORE_UNREACHABLE' }, 502];
+      if (!s.items.length) return [{ error: 'NO_PRODUCTS' }, 422];
+      const id = tiffinId(at.hostname);
+      // One tiffin per store: making it again refreshes what was read; whoever made it first keeps it in their Mine.
+      await env.DB!.prepare('INSERT INTO tiffins (id, origin, name, made_by, data, made_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET origin = excluded.origin, name = excluded.name, data = excluded.data, made_at = excluded.made_at, made_by = COALESCE(tiffins.made_by, excluded.made_by)')
+        .bind(id, s.origin, s.mark, p.id, JSON.stringify(s), Date.now()).run();
+      return [{ tiffin: { id, name: s.mark, pages: s.items.length + 1 } }, 200];
+    };
+    if (!/application\/x-ndjson/.test(request.headers.get('accept') ?? '')) { const [body, status] = await make(); return json(body, status); }
+    const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+    const w = writable.getWriter(), line = (o: unknown): Promise<void> => w.write(new TextEncoder().encode(JSON.stringify(o) + '\n'));
+    void (async () => {
+      try { const [body] = await make((e) => void line(e)); await line(body); }
+      catch { await line({ error: 'STORE_UNREACHABLE' }).catch(() => {}); }
+      finally { await w.close().catch(() => {}); }
+    })();
+    return new Response(readable, { headers: { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' } });
   }
   return null;
 }
