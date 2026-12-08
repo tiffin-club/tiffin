@@ -40,7 +40,6 @@ export function Pages({ pages, at, onAt, covered, onFirst, flip }: { pages: Page
       const w = innerWidth;
       if (m.tiffin === 'time' && m.d && m.d > 0 && line.current) line.current.style.transform = `scaleX(${Math.min(1, (m.t ?? 0) / m.d)})`;
       else if (m.tiffin === 'tap') { paused.current = !paused.current; tell({ tiffin: 'pause', on: paused.current }); }
-      else if (m.tiffin === 'open' && /^https:\/\//.test(String(m.url))) window.open(String(m.url), '_blank', 'noopener');
       else if (m.tiffin === 'drag' && typeof m.dx === 'number') {
         // At the first or last page the drag gives a little, then stops.
         const edge = (m.dx > 0 && at === 0) || (m.dx < 0 && at === pages.length - 1);
