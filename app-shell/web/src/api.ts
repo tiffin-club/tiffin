@@ -1,8 +1,8 @@
 /** What the app asks the worker for. */
 export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number }
 
-export async function feed(): Promise<PageInfo[]> {
-  const r = await fetch('/api/feed', { credentials: 'same-origin' });
+export async function feed(tab: 'lounge' | 'mine' = 'lounge'): Promise<PageInfo[]> {
+  const r = await fetch('/api/feed?tab=' + tab, { credentials: 'same-origin' });
   if (!r.ok) throw new Error('feed ' + r.status);
   return ((await r.json()) as { pages: PageInfo[] }).pages;
 }
@@ -29,7 +29,14 @@ export interface Said { who: 'me' | 'agent'; text: string; att?: number }
 export interface Attachment { name: string; type: string; data: string; url: string }
 export type Talked = { text: string; rail: 'plan' | 'house'; error?: undefined } | { error: string; text?: undefined };
 
+export type Made = { tiffin: { id: string; name: string; pages: number }; error?: undefined } | { error: string; tiffin?: undefined };
+
 export const api = {
+  make: async (url: string): Promise<Made> => {
+    const r = await fetch('/api/make', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body: JSON.stringify({ url }) }).catch(() => null);
+    if (!r) return { error: 'OFFLINE' };
+    return (await r.json().catch(() => ({ error: 'STORE_UNREACHABLE' }))) as Made;
+  },
   me: async (): Promise<Me> => (await fetch('/api/me', { credentials: 'same-origin' })).json() as Promise<Me>,
   testIn: () => post<{ ok: boolean }>('/auth/test'),
   age: (born: { year: number; month?: number; day?: number }) => post<{ ok: boolean }>('/api/age', born),

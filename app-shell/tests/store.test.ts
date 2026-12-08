@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { account } from '../src/account/auth.js';
+import { markOf, readStore, storeUrl } from '../src/store/read.js';
+import { stores } from '../src/store/routes.js';
+import { d1 } from './d1.js';
+
+const ORIGIN = 'https://staging.tiffin.club';
+const ld = (o: object): string => `<script type="application/ld+json">${JSON.stringify(o)}</script>`;
+
+/** A Cafe24-shaped store: a front page leading to two products, each describing itself in JSON-LD. */
+const SHOP: Record<string, string> = {
+  'https://m.knit.example/': `<html><head><meta property="og:site_name" content="뜨개실 쇼핑몰 니트(KNIT-A)">
+    ${ld({ '@context': 'https://schema.org', '@type': 'Organization', name: 'knit', sameAs: ['https://www.youtube.com/channel/UC1', 'https://www.instagram.com/knit'] })}</head>
+    <body><a href="/product/모헤어/101/category/1/display/2/">a</a><a href="/product/모헤어/101/category/9/">again</a>
+    <a href="/product/detail.html?product_no=102">b</a><a href="https://elsewhere.example/product/x/7/">not theirs</a>
+    <iframe src="https://www.youtube.com/embed/WMYuFo6T6E8?si=x"></iframe></body></html>`,
+  'https://m.knit.example/product/detail.html?product_no=101': `<html><head>${ld({ '@context': 'https://schema.org', '@type': 'ProductGroup', '@id': 'https://knit.example/product/mohair/101/', name: 'Silk Mohair 20g', variesBy: ['color'],
+    hasVariant: [
+      { '@type': 'Product', name: 'Silk Mohair 1 Cream', image: ['https://m.knit.example/web/product/big/1.jpg'], description: 'Fine, light mohair.', color: '1 Cream', offers: { '@type': 'Offer', priceCurrency: 'KRW', price: 16000, availability: 'https://schema.org/InStock' }, aggregateRating: { '@type': 'AggregateRating', ratingValue: 5, reviewCount: 3 } },
+      { '@type': 'Product', name: 'Silk Mohair 2 Ash', image: ['https://tracker.example/2.jpg'], color: '2 Ash', offers: { '@type': 'Offer', priceCurrency: 'KRW', price: 16000, availability: 'https://schema.org/OutOfStock' } },
+    ] })}</head><body></body></html>`,
+  'https://m.knit.example/product/detail.html?product_no=102': `<html><head>${ld({ '@context': 'https://schema.org', '@graph': [{ '@type': 'Product', name: 'Hook "4/0" & co <img src=x onerror=alert(1)>', image: '//yarna.cafe24.com/web/hook.jpg', offers: { '@type': 'Offer', priceCurrency: 'KRW', price: '7400', availability: 'https://schema.org/OutOfStock' } }] })}</head>
+    <body><a href="https://youtu.be/abcdefghijk">how to</a></body></html>`,
+};
+const net = (pages = SHOP) => {
+  const asked: string[] = [];
+  const get = async (u: string): Promise<Response> => { asked.push(u); const h = pages[u]; return h ? new Response(h, { headers: { 'content-type': 'text/html' } }) : new Response('no', { status: 404 }); };
+  return { get, asked };
+};
+
+async function signedIn() {
+  const { db, raw } = d1();
+  const env = { DB: db, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' };
+  const jar = new Map<string, string>();
+  const { get } = net();
+  const go = async (path: string, init: { method?: string; body?: unknown } = {}): Promise<Response> => {
+    const headers = new Headers({ cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') });
+    if (init.method === 'POST') headers.set('x-tiffin', '1');
+    const req = new Request(ORIGIN + path, { method: init.method ?? 'GET', headers, ...(init.body ? { body: JSON.stringify(init.body) } : {}) });
+    const r = (await account(req, env as never)) ?? (await stores(req, env, [{ id: 'first', title: 'House', tiffin: 'From tiffin', color: '#000', likes: 0 }], get))!;
+    for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const [k, v] = kv!.split('='); if (v) jar.set(k!, v); else jar.delete(k!); }
+    return r;
+  };
+  await go('/api/me');
+  await go('/auth/test', { method: 'POST' });
+  await go('/api/age', { method: 'POST', body: { year: 1990 } });
+  await go('/api/join', { method: 'POST', body: {} });
+  return { go, raw };
+}
+
+describe('a store, read as it answers for itself', () => {
+  it('takes each product from its own JSON-LD: price, colours and stock as given, photos only from the store', async () => {
+    const s = (await readStore(new URL('https://m.knit.example/'), net().get))!;
+    expect(s).toMatchObject({ host: 'm.knit.example', name: '뜨개실 쇼핑몰 니트(KNIT-A)', mark: 'KNIT-A', channel: 'https://www.youtube.com/channel/UC1' });
+    expect(s.items).toHaveLength(2);
+    const [mohair, hook] = s.items;
+    expect(mohair).toMatchObject({ name: 'Silk Mohair 20g', url: 'https://knit.example/product/mohair/101/', price: 16000, currency: 'KRW', available: true, about: 'Fine, light mohair.', rating: { value: 5, count: 3 } });
+    expect(mohair!.colours).toEqual([{ name: '1 Cream', image: 'https://m.knit.example/web/product/big/1.jpg', available: true }, { name: '2 Ash', available: false }]);
+    expect(mohair!.images).toEqual(['https://m.knit.example/web/product/big/1.jpg']);
+    expect(hook).toMatchObject({ price: 7400, available: false, images: ['https://yarna.cafe24.com/web/hook.jpg'], clip: 'abcdefghijk' });
+    expect(s.videos).toEqual(['WMYuFo6T6E8', 'abcdefghijk']);
+  });
+
+  it('never leaves the store: other sites and private addresses are not read', async () => {
+    const { get, asked } = net();
+    await readStore(new URL('https://m.knit.example/'), get);
+    expect(asked.every((u) => new URL(u).hostname === 'm.knit.example')).toBe(true);
+    for (const bad of ['http://knit.example', 'https://127.0.0.1/', 'https://localhost/', 'https://user:pw@knit.example/', 'https://knit.example:8443/', 'javascript:alert(1)', 'knit']) expect(storeUrl(bad)).toBeNull();
+    expect(markOf('Hello Store')).toBe('Hello Store');
+  });
+});
+
+describe('a store becomes a tiffin', () => {
+  it('is made by someone signed in, one per store, and shows in their Mine and in the Lounge', async () => {
+    const s = await signedIn();
+    expect(await (await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } })).json()).toEqual({ tiffin: { id: 'knit-example', name: 'KNIT-A', pages: 3 } });
+    await s.go('/api/make', { method: 'POST', body: { url: 'https://www.knit.example/' } }).catch(() => null);
+    expect(s.raw.prepare('SELECT COUNT(*) AS n FROM tiffins').get()).toEqual({ n: 1 });
+    const mine = (await (await s.go('/api/feed?tab=mine')).json()) as { pages: { id: string; title: string; tiffin: string }[] };
+    expect(mine.pages.map((p) => p.id)).toEqual(['t-knit-example-0', 't-knit-example-1', 't-knit-example-2']);
+    expect(mine.pages[1]).toMatchObject({ title: 'Silk Mohair 20g', tiffin: 'KNIT-A' });
+    const lounge = (await (await s.go('/api/feed')).json()) as { pages: { id: string }[] };
+    expect(lounge.pages.map((p) => p.id)).toEqual(['t-knit-example-0', 't-knit-example-1', 't-knit-example-2', 'first']);
+  });
+
+  it('plays its pages framed by the app only, with pictures only from the store, and nothing it read runs', async () => {
+    const s = await signedIn();
+    await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } });
+    const r = await s.go('/play/t-knit-example-2');
+    const csp = r.headers.get('content-security-policy')!;
+    expect(csp).toContain('img-src data: blob: https://i.ytimg.com https://m.knit.example https://yarna.cafe24.com;');
+    expect(csp).toContain(`frame-ancestors ${ORIGIN}`);
+    const html = await r.text();
+    expect(html).toContain('Hook &quot;4/0&quot; &amp; co');
+    expect(html).not.toContain('onerror');
+    expect(html).toContain('₩7,400');
+    expect(html).not.toContain('class="go"'); // sold out: no way to buy
+    expect(await (await s.go('/play/t-knit-example-1')).text()).toContain('href="https://knit.example/product/mohair/101/">Buy</a>');
+    expect((await s.go('/play/t-knit-example-9')).status).toBe(404);
+    expect((await s.go('/play/t-knit-example-0')).status).toBe(200);
+  });
+
+  it('refuses what is not a store address, a store with no products, and too many makes in a day', async () => {
+    const s = await signedIn();
+    expect((await s.go('/api/make', { method: 'POST', body: { url: 'http://knit.example' } })).status).toBe(400);
+    const r = await s.go('/api/make', { method: 'POST', body: { url: 'https://nothing.example/' } });
+    expect([r.status, await r.json()]).toEqual([502, { error: 'STORE_UNREACHABLE' }]);
+    for (let i = 0; i < 11; i++) await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } });
+    expect((await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } })).status).toBe(429);
+  });
+});
