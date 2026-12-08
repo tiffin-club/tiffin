@@ -1,0 +1,76 @@
+# Tiffin Google OAuth / SSO (Campsite-parallel)
+
+## Goal
+
+Same pattern as Campsite (`tidal-datum-408505` / Campsite Web + optional Agent client), for **Tiffin** public hosts only.
+
+| Campsite | Tiffin |
+|---|---|
+| Project **Campsite** `tidal-datum-408505` | Project **Tiffin** `tiffin-club-58df75` (number `1087748055993`) |
+| `https://campsite.ing` | `https://tiffin.club` |
+| `https://app` N/A (same site) | `https://app.tiffin.club` |
+| `https://staging.campsite.ing` | `https://staging.tiffin.club` |
+| Callback `/auth/google/callback` | same path on app + staging |
+| Branding `/about` `/privacy` `/terms` | live on tiffin.club |
+| Support email support@ / owner | `ckiwon7@gmail.com` (until support@tiffin.club is GCP-ready) |
+
+**Do not** put Tiffin OAuth clients only on Campsite project long-term — product identity is independent. New project already created.
+
+## Created (CLI)
+
+- [x] GCP project **Tiffin** id `tiffin-club-58df75`, number `1087748055993`
+- [x] Billing linked (`01C507-4787CE-76FC2D`)
+- [x] APIs enabled: IAM, People, CRM, IAP (IAP OAuth Admin API **cannot** create brands on non-org projects — use Console Auth Platform UI)
+- [x] Public branding URLs live:
+  - https://tiffin.club/about
+  - https://tiffin.club/privacy
+  - https://tiffin.club/terms
+- [x] OAuth route stubs on app/staging:
+  - `GET /auth/google/start` → 501 JSON stub
+  - `GET /auth/google/callback` → 501 JSON stub (redirect URI reserved)
+
+## Owner / agent next (Console — needs interactive GCP login)
+
+Open: https://console.cloud.google.com/auth/overview?project=tiffin-club-58df75
+
+1. **OAuth consent / Branding**
+   - App name: `Tiffin`
+   - User type: External
+   - Homepage: `https://tiffin.club/about`
+   - Privacy: `https://tiffin.club/privacy`
+   - Terms: `https://tiffin.club/terms`
+   - Authorized domains: `tiffin.club`
+   - Support email: `ckiwon7@gmail.com` (or `support@tiffin.club` when verified)
+   - Audience: Testing first, then Production when ready (mirror Campsite gate discipline)
+
+2. **Clients (Web application)** — create two like Campsite:
+   - **Tiffin Web**
+     - JS origins: `https://app.tiffin.club`, `https://staging.tiffin.club` (and apex if needed)
+     - Redirect URIs:
+       - `https://app.tiffin.club/auth/google/callback`
+       - `https://staging.tiffin.club/auth/google/callback`
+   - **Tiffin Agent (Workspace MCP)** optional later — AI-agent option ON, same redirects when MCP lands
+
+3. **Scopes (phase 1 SSO only)**  
+   - `openid`, `email`, `profile`  
+   - Do **not** add Gmail/Calendar/Tasks readonly until verification plan exists (Campsite lesson).
+
+4. **Secrets**
+   - Client secret → GitHub env `staging` / `production` as `GOOGLE_CLIENT_SECRET` (and ID as var/secret)
+   - Never commit secrets; never paste into chat/Drive
+   - Wrangler: `wrangler secret put GOOGLE_CLIENT_SECRET` on `tiffin-app` / `tiffin-staging` when app wired
+
+5. **Search Console**  
+   - Domain `tiffin.club` already has a site verification TXT; keep for branding ownership.
+
+## Blocked this session
+
+- Interactive Google Cloud Console login (passkey / password challenge for ckiwon7 and support@tiffin.club) — agent could not complete step-up auth.
+- OAuth client ID/secret creation therefore pending Console UI after you unlock GCP once.
+
+## Verify after client exists
+
+```bash
+curl -sS 'https://app.tiffin.club/auth/google/start'   # becomes 302 when wired
+curl -sSI 'https://tiffin.club/privacy' | head
+```
