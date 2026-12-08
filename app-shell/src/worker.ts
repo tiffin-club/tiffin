@@ -11,9 +11,13 @@ const PAGES: Readonly<Record<string, string>> = { first };
 
 const MANIFEST = JSON.stringify({ name: 'tiffin', short_name: 'tiffin', description: 'The concierge curator', start_url: '/', display: 'standalone', background_color: '#0A0A0A', theme_color: '#0A0A0A', lang: 'en' });
 
+/** The hardening every public tiffin worker carries (docs/SECURITY-HARDENING.md). Pages are framed by the app, so they skip the framing deny. */
+const HSTS = { 'strict-transport-security': 'max-age=31536000; includeSubDomains; preload' };
+const PUBLIC = { ...HSTS, 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()' };
+
 export async function handle(request: Request): Promise<Response> {
   const url = new URL(request.url);
-  if (url.pathname === '/manifest.webmanifest') return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=300' } });
+  if (url.pathname === '/manifest.webmanifest') return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=300', ...PUBLIC } });
   const play = url.pathname.match(/^\/play\/([a-z0-9-]{1,64})$/);
   if (play) {
     const html = PAGES[play[1]!];
@@ -23,10 +27,11 @@ export async function handle(request: Request): Promise<Response> {
     if (request.headers.get('sec-fetch-dest') === 'document') return new Response(null, { status: 302, headers: { location: url.origin + '/', vary: 'Sec-Fetch-Dest' } });
     const headers = playHeaders(url.origin);
     headers.set('vary', 'Sec-Fetch-Dest');
+    headers.set('strict-transport-security', HSTS['strict-transport-security']);
     return new Response(withBridge(html), { headers });
   }
   if (url.pathname !== '/') return Response.redirect(url.origin + '/', 302);
-  return new Response(SHELL, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': SHELL_CSP, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' } });
+  return new Response(SHELL, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': SHELL_CSP, 'referrer-policy': 'no-referrer', ...PUBLIC } });
 }
 
 export default { fetch: handle } satisfies ExportedHandler;
