@@ -1,6 +1,6 @@
 # tiffin.club
 
-**The living magazine.**
+**The concierge curator.**
 
 Public brand surface for **unspecified third-party visitors** — marketing, investor home, and reserved app/staging hosts.
 

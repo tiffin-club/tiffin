@@ -7,7 +7,7 @@ This repository is the Tiffin brand + edge surface + future app monorepo seed un
 
 - **User-facing noun:** Tiffin (the magazine unit people send, subscribe to, publish).
 - **Page:** what Vista was (one consumable unit inside a Tiffin).
-- **Tagline:** The living magazine. Curated for you. Published continuously. Made to be shared.
+- **Tagline:** The concierge curator. Curated for you. Published continuously. Made to be shared.
 - **Public hosts on `*.tiffin.club` are a third-party-facing Tiffin surface**, fully independent of Campsite in product identity and visitor messaging.
 - **Do not break** unrelated Campsite production (`campsite.ing`) if you touch shared CF account tooling — but never present Tiffin pages as Campsite.
 - **This repo today:** public brand holding, host topology, Claude/dev harness, then Tiffin app twin.
