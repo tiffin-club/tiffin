@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { withBridge } from '../src/play/bridge.js';
 import { marked, MODEL_PAGE, modelPage, pictureHosts, picturesOf, playHeaders } from '../src/play/serve.js';
 import { handle } from '../src/worker.js';
+import { ASSETS } from './assets.js';
 
 describe('a page plays sandboxed, with no way out but the bridge', () => {
   it('has no origin of its own, can call no server, and may be framed by the app alone', () => {
@@ -39,7 +40,7 @@ describe('a page plays sandboxed, with no way out but the bridge', () => {
 });
 
 describe('the app serves it', () => {
-  const get = (path: string, dest = 'iframe'): Promise<Response> => handle(new Request('https://app.tiffin.club' + path, { headers: { 'sec-fetch-dest': dest } }));
+  const get = (path: string, dest = 'iframe'): Promise<Response> => handle(new Request('https://app.tiffin.club' + path, { headers: { 'sec-fetch-dest': dest } }), { ASSETS });
   it('plays a page framed by the app, with the bridge and the sandbox', async () => {
     const r = await get('/play/first');
     expect(r.status).toBe(200);
@@ -56,8 +57,24 @@ describe('the app serves it', () => {
   it('a page it does not hold is not found, and the app page frames only its own pages', async () => {
     expect((await get('/play/nope')).status).toBe(404);
     const app = await get('/', 'document');
-    expect(app.headers.get('content-security-policy')).toContain("frame-src 'self'");
-    expect(await app.text()).toContain('src="/play/first"');
+    const csp = app.headers.get('content-security-policy')!;
+    expect(csp).toContain("frame-src 'self'");
+    expect(csp).toContain("script-src 'self';");
+    expect(app.headers.get('content-type')).toContain('text/html');
+    expect(await app.text()).toContain('id="root"');
+  });
+  it('the app asks for its pages, and every page it is given plays', async () => {
+    const { pages } = await (await get('/api/feed', 'empty')).json() as { pages: { id: string; title: string; color: string }[] };
+    expect(pages.length).toBeGreaterThan(1);
+    for (const p of pages) {
+      expect(p.color).toMatch(/^#[0-9A-F]{6}$/i);
+      expect((await get('/play/' + p.id)).status).toBe(200);
+    }
+  });
+  it('the build files are kept for a year; an address it does not know goes to the app', async () => {
+    expect((await get('/assets/index-abc.js', 'script')).headers.get('cache-control')).toContain('immutable');
+    expect((await get('/wordmark.png', 'image')).headers.get('x-content-type-options')).toBe('nosniff');
+    expect((await get('/somewhere', 'document')).status).toBe(302);
   });
   it('the app page and the manifest keep the public hardening: HSTS, no framing, no sniffing, no device access', async () => {
     for (const r of [await get('/', 'document'), await get('/manifest.webmanifest', 'manifest')]) {

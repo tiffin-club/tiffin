@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ridge line, last light</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1E2430; color: #F4EFE6; font-family: ui-sans-serif, -apple-system, system-ui, sans-serif; overflow: hidden; }
+  .face { position: absolute; inset: 0; transition: opacity .6s ease; }
+  .face.back { opacity: 0; visibility: hidden; background: #F4EFE6; color: #1E2430; padding: 14vh 9vw; box-sizing: border-box; }
+  body.turned .face.front { opacity: 0; }
+  body.turned .face.back { opacity: 1; visibility: visible; }
+  .sky { position: absolute; inset: 0; background: linear-gradient(#2B3445, #B9785A 70%, #E7A86B); }
+  .ridge { position: absolute; left: -5%; right: -5%; bottom: 0; transform: translateY(calc((1 - var(--k, 0)) * var(--rise))); }
+  .ridge svg { display: block; width: 100%; height: auto; }
+  h1 { position: absolute; left: 9vw; top: 16vh; margin: 0; font-weight: 500; font-size: 8vmin; letter-spacing: -.02em; line-height: 1.05; opacity: var(--k, 0); max-width: 70vw; }
+  .back h2 { margin: 0 0 4vh; font-weight: 500; font-size: 6vmin; letter-spacing: -.01em; }
+  .back ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 2.4vh; font-size: 4vmin; }
+  .back a { color: #A4502E; }
+</style>
+</head>
+<body>
+  <section class="face front">
+    <div class="sky"></div>
+    <div class="ridge" style="--rise: 30vh"><svg viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M0 40V22l12-8 9 6 14-12 11 9 8-4 13 10 10-7 11 6 12-5v23z" fill="#5A4A52"/></svg></div>
+    <div class="ridge" style="--rise: 18vh"><svg viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M0 40V28l9-5 12 7 10-9 15 10 9-6 12 8 13-11 10 7 10-3v22z" fill="#3A3540"/></svg></div>
+    <div class="ridge" style="--rise: 8vh"><svg viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M0 40V33l14-6 11 5 13-8 12 9 10-4 15 6 11-7 14 5v17z" fill="#1E2430"/></svg></div>
+    <h1>Ridge line, last light</h1>
+  </section>
+  <section class="face back" aria-hidden="true">
+    <h2>Before the last light</h2>
+    <ol>
+      <li>A headlamp, even for a short loop</li>
+      <li>Water for every hour out</li>
+      <li>Turn back at the time you set</li>
+      <li><a href="https://www.nps.gov/subjects/trails/index.htm">Trail conditions</a></li>
+    </ol>
+  </section>
+<script>
+  var d = 7, t = 0, held = false, last = 0, back = document.querySelector('.face.back');
+  function show() {
+    document.body.style.setProperty('--k', Math.min(1, t / (d * .8)).toFixed(3));
+    var turned = t >= d;
+    document.body.classList.toggle('turned', turned);
+    back.setAttribute('aria-hidden', turned ? 'false' : 'true');
+    if (window.tiffinTime) window.tiffinTime(t, d);
+  }
+  // A frame off screen gets no frames; when it comes back, time goes on from where it was, not by the gap.
+  function frame(now) {
+    if (last && !held && t < d) { t = Math.min(d, t + Math.min(.1, (now - last) / 1000)); show(); }
+    last = now; requestAnimationFrame(frame);
+  }
+  addEventListener('tiffinhold', function () { held = true; });
+  addEventListener('tiffinresume', function () { held = false; });
+  addEventListener('tiffinseek', function (e) { t = Math.max(0, e.detail.t); show(); });
+  show(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

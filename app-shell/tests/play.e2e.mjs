@@ -1,4 +1,4 @@
-// The app plays a page in a real browser: run the worker (wrangler dev) and drive it with Playwright.
+// The app plays a page in a real browser: build the app, run the worker (wrangler dev) and drive it with Playwright.
 //   npm run e2e            (SHOTS=<dir> to keep screenshots)
 // Checks what the unit tests cannot: the bridge runs inside the sandbox, reports time, holds and turns the page,
 // and a link the page shows leaves only through the app.
@@ -14,17 +14,17 @@ const fail = (m) => { throw new Error(m); };
 const browser = await chromium.launch();
 try {
   await up();
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true });
   const app = await ctx.newPage();
   const seen = [];
   await app.exposeFunction('__seen', (m) => seen.push(m));
   await app.addInitScript(() => addEventListener('message', (e) => { if (e.data && e.data.tiffin) window.__seen(e.data); }));
   await app.goto(BASE + '/');
-  const frame = app.frameLocator('#page');
+  const frame = app.frameLocator('iframe[title="Low tide, first light"]');
   await frame.locator('h1').waitFor();
 
   // 1. It plays: the bridge reports time, and the app draws it as a line.
-  await app.waitForFunction(() => /scaleX\(0\.[1-9]/.test(document.getElementById('line').style.transform), null, { timeout: 8000 });
+  await app.waitForFunction(() => /scaleX\(0\.[1-9]/.test(document.querySelector('.line').style.transform), null, { timeout: 8000 });
   if (!seen.some((m) => m.tiffin === 'time' && m.d === 8)) fail('no time from the bridge');
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/1-front.png` });
 
@@ -50,7 +50,18 @@ try {
   if (!(await inside.evaluate(() => location.pathname)).endsWith('/play/first')) fail('the page frame navigated');
   console.log('popup:', popup.url() || '(opening)');
 
-  // 4. Opened by itself, a page is sent to the app.
+  // 4. A sideways drag on the page turns it, and the next page starts from its front.
+  const box = await app.locator('iframe[title="Low tide, first light"]').boundingBox();
+  const cdp = await ctx.newCDPSession(app);
+  const touch = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: box.height / 2 }] });
+  await touch('touchStart', 320); for (const x of [300, 260, 200, 140, 90]) { await touch('touchMove', x); await app.waitForTimeout(16); } await touch('touchEnd');
+  await app.waitForFunction(() => document.querySelector('.info .title')?.textContent === 'Ridge line, last light', null, { timeout: 4000 });
+  await app.waitForTimeout(500);
+  const ridge = app.frames().find((f) => f.url().endsWith('/play/ridge'));
+  if (await ridge.evaluate(() => document.body.classList.contains('turned'))) fail('the next page came on stage already turned');
+  if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/3-turned.png` });
+
+  // 5. Opened by itself, a page is sent to the app.
   const alone = await ctx.newPage();
   await alone.goto(BASE + '/play/first');
   if (new URL(alone.url()).pathname !== '/') fail('page played on its own at ' + alone.url());

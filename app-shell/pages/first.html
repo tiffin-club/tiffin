@@ -45,8 +45,9 @@
     back.setAttribute('aria-hidden', turned ? 'false' : 'true');
     if (window.tiffinTime) window.tiffinTime(t, d);
   }
+  // A frame off screen gets no frames; when it comes back, time goes on from where it was, not by the gap.
   function frame(now) {
-    if (last && !held && t < d) { t = Math.min(d, t + (now - last) / 1000); show(); }
+    if (last && !held && t < d) { t = Math.min(d, t + Math.min(.1, (now - last) / 1000)); show(); }
     last = now; requestAnimationFrame(frame);
   }
   addEventListener('tiffinhold', function () { held = true; });

@@ -10,6 +10,13 @@ type = "Text"
 globs = ["**/*.html"]
 fallthrough = true
 
+# The app page, built from web/ by Vite (npm run build). The worker runs first on every request, so the staging gate
+# holds for the static files too.
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = true
+
 [[routes]]
 pattern = "app.tiffin.club"
 custom_domain = true

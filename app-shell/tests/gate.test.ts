@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import worker from '../src/worker.js';
 import { same, testLoginOn } from '../src/gate.js';
+import { ASSETS } from './assets.js';
 
 const ask = (path: string, init: RequestInit = {}) => new Request('https://staging.tiffin.club' + path, init);
-const env = { STAGING_PASS: 'river stone lantern', APP_ORIGIN: 'https://staging.tiffin.club' };
+const env = { STAGING_PASS: 'river stone lantern', APP_ORIGIN: 'https://staging.tiffin.club', ASSETS };
 
 describe('staging is closed to anyone without its phrase', () => {
   it('production, which has no phrase, is not gated', async () => {
-    const r = await worker.fetch(ask('/'), {});
+    const r = await worker.fetch(ask('/'), { ASSETS });
     expect(r.status).toBe(200);
   });
   it('without the cookie the app and its pages answer with the door', async () => {
-    for (const p of ['/', '/play/first', '/api/me']) expect((await worker.fetch(ask(p), env)).status).toBe(401);
+    for (const p of ['/', '/play/first', '/api/feed', '/assets/index-abc.js']) expect((await worker.fetch(ask(p), env)).status).toBe(401);
   });
   it('a wrong phrase stays at the door; the right one sets a cookie that opens everything', async () => {
     const wrong = await worker.fetch(ask('/gate', { method: 'POST', body: new URLSearchParams({ pass: 'river stone' }) }), env);

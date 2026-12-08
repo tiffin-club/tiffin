@@ -1,0 +1,130 @@
+/*
+ * tiffin's app. Graphite neutrals, one warm accent, one easing. Content keeps to a column with room on both sides:
+ * nothing runs edge to edge but the page being played.
+ */
+:root {
+  --deep: #0f0f10; --page: #141415; --card: #19191b; --raised: #232325;
+  --t1: #ededed; --t2: #a1a1a6; --t3: #85858b; --line: rgba(237, 237, 237, .08);
+  --accent: #e8b16a; --heart: #e5484d;
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --umbrella: 440ms;
+  --safe-top: max(8px, env(safe-area-inset-top)); --safe-bottom: max(8px, env(safe-area-inset-bottom));
+  --col: 400px; --gutter: 24px;
+  --font: ui-sans-serif, -apple-system, 'SF Pro Text', system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body, #root { margin: 0; height: 100%; background: var(--deep); color: var(--t1); font: 15px/22px var(--font); overscroll-behavior: none; }
+button, input { font: inherit; color: inherit; }
+button { border: 0; background: none; padding: 0; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tap { transition: transform 140ms var(--ease), opacity 140ms var(--ease), background-color 140ms var(--ease); }
+.tap:active { transform: scale(.97); opacity: .86; }
+
+.app { position: fixed; inset: 0; overflow: clip; background: var(--deep); }
+
+/* The scene: everything but the curtain. A curtain pushes it down to its own bottom edge. */
+.scene { position: absolute; inset: 0; overflow: hidden; background: var(--deep); transform-origin: 50% 0; transition: transform var(--umbrella) var(--ease), border-radius var(--umbrella) var(--ease); }
+.scene[data-behind]::after { content: ''; position: absolute; inset: 0; background: rgba(0, 0, 0, .44); pointer-events: none; animation: fade var(--umbrella) var(--ease); }
+.scene[data-behind] .header, .scene[data-behind] .rail, .scene[data-behind] .info { opacity: 0; pointer-events: none; }
+@keyframes fade { from { opacity: 0; } }
+
+/* Pages, side by side: a page turns sideways. */
+.pages { position: absolute; inset: 0; }
+.pages iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--deep); }
+.pages[data-settle] iframe { transition: transform 360ms var(--ease); }
+.line { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(237, 237, 237, .72); transform-origin: left; transform: scaleX(0); pointer-events: none; z-index: 4; }
+
+/* Header: the mark, the two tabs, the agent and the person. */
+.header { position: absolute; z-index: 10; left: 12px; right: 12px; top: calc(var(--safe-top) + 4px); height: 44px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; transition: opacity 200ms var(--ease); pointer-events: none; }
+.header > * { pointer-events: auto; }
+.header .mark { justify-self: start; height: 44px; padding: 0 8px; display: grid; place-items: center; }
+.header .mark img { height: 20px; width: auto; display: block; }
+.header .end { justify-self: end; display: flex; gap: 4px; }
+.round { position: relative; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 22px; color: var(--t1); }
+.round:hover { background: rgba(237, 237, 237, .08); }
+.round .dot { position: absolute; top: 10px; right: 10px; width: 8px; height: 8px; border-radius: 4px; background: var(--accent); box-shadow: 0 0 0 2px rgba(15, 15, 16, .6); }
+.tabs { position: relative; display: flex; padding: 4px; border-radius: 22px; background: rgba(20, 20, 21, .56); box-shadow: inset 0 0 0 1px var(--line); }
+.tabs button { position: relative; z-index: 1; width: 88px; height: 36px; border-radius: 18px; font-size: 15px; font-weight: 500; color: var(--t2); transition: color 300ms var(--ease); }
+.tabs button[aria-selected='true'] { color: #141414; }
+.tabs .thumb { position: absolute; left: 4px; top: 4px; width: 88px; height: 36px; border-radius: 18px; background: var(--t1); transition: transform 300ms var(--ease); }
+.tabs[data-tab='publish'] .thumb { transform: translateX(88px); }
+
+/* The rail beside a page, and what the page is, at its foot. */
+.rail { position: absolute; z-index: 5; right: 12px; top: calc(61.8% - 96px); display: flex; flex-direction: column; align-items: center; gap: 4px; transition: opacity 200ms var(--ease); }
+.rail button { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; background: rgba(12, 13, 16, .28); color: #fff; }
+.rail button:hover { background: rgba(12, 13, 16, .44); }
+.rail span { height: 16px; margin-bottom: 8px; font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
+.shade { position: absolute; z-index: 4; left: 0; right: 0; top: 0; height: 128px; background: linear-gradient(rgba(0, 0, 0, .28), rgba(0, 0, 0, 0)); pointer-events: none; transition: opacity 200ms var(--ease); }
+.scene[data-behind] .shade { opacity: 0; }
+.foot { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; height: 160px; background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, .32)); pointer-events: none; transition: opacity 200ms var(--ease); }
+.scene[data-behind] .foot { opacity: 0; }
+.info { position: absolute; z-index: 5; left: 16px; right: 88px; bottom: calc(var(--safe-bottom) + 16px); display: flex; flex-direction: column; gap: 8px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); transition: opacity 200ms var(--ease); pointer-events: none; }
+.info .from { font-size: 13px; line-height: 20px; color: rgba(255, 255, 255, .8); }
+.info .title { font-size: 16px; line-height: 22px; font-weight: 500; max-width: 32ch; }
+.info .dots { display: flex; gap: 4px; }
+.info .dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .36); transition: width 300ms var(--ease), background-color 300ms var(--ease); }
+.info .dots i[data-on] { width: 16px; background: #fff; }
+
+/*
+ * The curtain: an umbrella. Closed, it is folded narrow above the screen; it drops and spreads at once, its canopy
+ * edge flattening as it opens, and the scene below is pushed down to its edge. It grows with the talk.
+ */
+.curtain { position: absolute; z-index: 20; left: 0; right: 0; top: 0; transform-origin: 50% 0; transition: transform var(--umbrella) var(--ease); pointer-events: none; }
+.curtain > * { pointer-events: auto; }
+.curtain[data-state='closed'] { transform: translateY(calc(-100% - 8px)) scaleX(.88); }
+.curtain[data-state='closed'] > * { pointer-events: none; }
+.curtain[data-state='peek'] { transform: translateY(calc(-100% + 100px)) scaleX(.96); }
+.curtain[data-state='open'] { transform: none; }
+.canopy { display: block; width: 100%; height: 28px; transform-origin: 50% 0; transition: transform var(--umbrella) var(--ease); }
+.canopy path { fill: var(--card); }
+.curtain[data-state='open'] .canopy { transform: scaleY(.36); }
+.curtain-body { background: var(--card); padding: calc(var(--safe-top) + 4px) 0 4px; max-height: calc(100vh - 168px); max-height: calc(100dvh - 168px); display: flex; flex-direction: column; }
+.col { width: 100%; max-width: calc(var(--col) + var(--gutter) * 2); margin: 0 auto; padding: 0 var(--gutter); }
+.curtain-top { flex: none; height: 44px; display: flex; align-items: center; justify-content: space-between; margin-left: -12px; }
+.curtain-top img { height: 18px; width: auto; opacity: .9; }
+.curtain-top .spacer { width: 44px; }
+.talk { flex: 1 1 auto; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 8px; padding-top: 8px; padding-bottom: 16px; }
+.talk::-webkit-scrollbar { display: none; }
+.say { max-width: 34ch; font-size: 16px; line-height: 24px; color: var(--t1); animation: rise 360ms var(--ease) both; }
+.say + .say { margin-top: -4px; }
+.say.me { align-self: flex-end; max-width: 78%; padding: 8px 16px; border-radius: 20px; background: var(--raised); margin-top: 8px; }
+.say.me + .say:not(.me) { margin-top: 12px; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; animation: rise 360ms var(--ease) 120ms both; }
+.btn { height: 44px; padding: 0 20px; border-radius: 22px; display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 500; }
+.btn.solid { background: var(--t1); color: #141414; }
+.btn.solid:hover { background: #fff; }
+.btn.quiet { background: var(--raised); color: var(--t1); box-shadow: inset 0 0 0 1px var(--line); }
+.btn.quiet:hover { background: #2a2a2d; }
+.ask { flex: none; display: flex; align-items: center; gap: 8px; height: 44px; padding: 4px 4px 4px 16px; border-radius: 22px; background: var(--raised); margin: 8px 0 4px; }
+.ask input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font-size: 16px; }
+.ask input::placeholder { color: var(--t3); }
+.ask button { width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; background: rgba(237, 237, 237, .1); color: var(--t3); }
+.ask button[data-on] { background: var(--t1); color: #141414; }
+.grip { flex: none; align-self: center; width: 96px; height: 24px; display: grid; place-items: center; }
+.grip i { width: 36px; height: 4px; border-radius: 2px; background: var(--t3); transition: transform 300ms var(--ease), background-color 300ms var(--ease); }
+.grip:hover i { background: var(--t2); }
+.curtain[data-state='peek'] .grip { pointer-events: none; }
+.curtain[data-state='peek'] .grip i { transform: scaleX(1.4); background: var(--accent); }
+.curtain[data-state='peek'] .ask, .curtain[data-state='peek'] .choices, .curtain[data-state='peek'] .curtain-top { visibility: hidden; }
+.peek-hit { position: absolute; left: 0; right: 0; bottom: 0; height: 104px; z-index: 2; }
+.curtain-back { position: absolute; z-index: 15; left: 0; right: 0; bottom: 0; }
+
+/* A notice drops from the top as a small dark pill that opens into a card, then folds back. */
+.notice { position: absolute; z-index: 60; left: 50%; top: calc(var(--safe-top) + 4px); width: min(360px, calc(100% - 32px)); transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 24px; background: #000; color: var(--t1); box-shadow: 0 8px 24px rgba(0, 0, 0, .32); text-align: left; animation: notice-in 520ms var(--ease) both; }
+.notice[data-leaving] { animation: notice-out 360ms var(--ease) both; }
+.notice .swatch { flex: none; width: 32px; height: 32px; border-radius: 8px; }
+.notice b { display: block; font-weight: 500; font-size: 14px; line-height: 20px; }
+.notice span { display: block; font-size: 13px; line-height: 20px; color: var(--t2); }
+@keyframes notice-in { 0% { opacity: 0; transform: translate(-50%, -16px) scale(.42, .6); border-radius: 18px; } 60% { opacity: 1; } 100% { opacity: 1; transform: translateX(-50%); } }
+@keyframes notice-out { to { opacity: 0; transform: translate(-50%, -12px) scale(.42, .6); } }
+
+@media (min-width: 720px) {
+  .rail { right: 24px; }
+  .info { left: 32px; bottom: 32px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --umbrella: 1ms; }
+  .say, .choices, .notice { animation: none; }
+}
