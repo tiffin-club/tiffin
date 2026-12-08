@@ -7,6 +7,7 @@ import { SHELL_CSP, SHELL_PERMISSIONS } from './shell.js';
 import { gate, type GateEnv } from './gate.js';
 import { account, type AccountEnv } from './account/auth.js';
 import { rails, type TalkEnv } from './model/talk.js';
+import { stores } from './store/routes.js';
 
 /*
  * tiffin-app on app.tiffin.club: the app page (built from web/ into dist/, served as static files), the pages it
@@ -47,9 +48,11 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     for (const [k, v] of Object.entries(PUBLIC)) answered.headers.set(k, v);
     return answered;
   }
-  if (url.pathname === '/api/feed') {
-    const pages = HOUSE.pages.map((id) => ({ id, title: PAGES[id]!.title, color: PAGES[id]!.color, tiffin: HOUSE.title, likes: 0 }));
-    return Response.json({ pages }, { headers: { 'cache-control': 'no-store', ...PUBLIC } });
+  const house = HOUSE.pages.map((id) => ({ id, title: PAGES[id]!.title, color: PAGES[id]!.color, tiffin: HOUSE.title, likes: 0 }));
+  const made = await stores(request, env, house);
+  if (made) {
+    for (const [k, v] of Object.entries(url.pathname.startsWith('/play/') ? HSTS : PUBLIC)) made.headers.set(k, v);
+    return made;
   }
   const play = url.pathname.match(/^\/play\/([a-z0-9-]{1,64})$/);
   if (play) {

@@ -1,0 +1,166 @@
+import { privateHost } from '../play/serve.js';
+
+/*
+ * A store, read as it answers for itself. Every figure on a store's tiffin (name, price, colours, whether it is in
+ * stock) comes from the structured data the store publishes on its own product pages (schema.org JSON-LD, which
+ * Cafe24, Shopify and most shop builders emit) and is kept as read: nothing is typed by whoever made the tiffin, and
+ * nothing is guessed. Links and pictures are kept only on the store's own sites.
+ */
+
+export interface Colour { name: string; image?: string; available: boolean }
+export interface Item {
+  name: string; url: string; price: number | null; currency: string; available: boolean;
+  images: string[]; colours: Colour[]; about: string; rating?: { value: number; count: number };
+  /** A clip the product's own page shows. */
+  clip?: string;
+}
+export interface Store { origin: string; host: string; name: string; mark: string; items: Item[]; videos: string[]; channel?: string }
+
+const MAX_ITEMS = 12, MAX_BYTES = 3_000_000, UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1 tiffin';
+
+/** The part of a host that names the store: m.yarn-a.com and www.yarn-a.com are both yarn-a.com. */
+export const base = (host: string): string => host.toLowerCase().replace(/^(www|m|shop|store)\./, '');
+/** Picture hosts the shop builders serve a store's own photos from. */
+const BUILDER_PICTURES = /(^|\.)(cdn\.shopify\.com|cafe24\.com|cafe24img\.com|imweb\.me|sixshop\.kr)$/;
+
+/** A store address someone typed: https, public, and nothing but where it points. */
+export function storeUrl(raw: unknown): URL | null {
+  try {
+    const u = new URL(String(raw ?? '').trim());
+    if (u.protocol !== 'https:' || u.username || u.password || u.port || privateHost(u.hostname) || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(u.hostname)) return null;
+    return u;
+  } catch { return null; }
+}
+
+/** One of the store's own addresses (its site, any subdomain), as https. */
+function own(raw: unknown, store: string, at: string): string | null {
+  try {
+    const u = new URL(String(raw), at);
+    if (u.protocol === 'http:') u.protocol = 'https:';
+    return u.protocol === 'https:' && base(u.hostname) === store ? u.toString() : null;
+  } catch { return null; }
+}
+/** One of the store's photos: on its own site, or where its shop builder keeps them. */
+function picture(raw: unknown, store: string, at: string): string | null {
+  try {
+    const u = new URL(String(raw).replace(/^\/\//, 'https://'), at);
+    if (u.protocol === 'http:') u.protocol = 'https:';
+    return u.protocol === 'https:' && (base(u.hostname) === store || BUILDER_PICTURES.test(u.hostname)) ? u.toString() : null;
+  } catch { return null; }
+}
+
+export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+
+async function page(get: Fetch, url: string): Promise<string | null> {
+  try {
+    const r = await get(url, { headers: { 'user-agent': UA, accept: 'text/html' }, redirect: 'follow', signal: AbortSignal.timeout(8_000) });
+    if (!r.ok || !/html/i.test(r.headers.get('content-type') ?? 'text/html')) return null;
+    const text = await r.text();
+    return text.length > MAX_BYTES ? text.slice(0, MAX_BYTES) : text;
+  } catch { return null; }
+}
+
+/** Every JSON-LD object on a page, @graph opened. */
+export function jsonld(html: string): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = [];
+  const walk = (v: unknown): void => {
+    if (Array.isArray(v)) { v.forEach(walk); return; }
+    if (!v || typeof v !== 'object') return;
+    const o = v as Record<string, unknown>;
+    out.push(o);
+    if (o['@graph']) walk(o['@graph']);
+  };
+  for (const m of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    try { walk(JSON.parse(m[1]!.trim())); } catch { /* a store's broken block is left out */ }
+  }
+  return out;
+}
+const isType = (o: Record<string, unknown>, t: string): boolean => ([] as unknown[]).concat(o['@type']).includes(t);
+const text = (v: unknown, n: number): string => String(v ?? '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const meta = (html: string, key: string): string | null => {
+  const m = html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${key}["'][^>]+content=["']([^"']*)["']`, 'i')) ?? html.match(new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]+(?:property|name)=["']${key}["']`, 'i'));
+  return m ? m[1]! : null;
+};
+/** YouTube clips a page embeds or links to. */
+export const clips = (html: string): string[] => [...new Set([...html.matchAll(/(?:youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?v=|shorts\/)|youtu\.be\/)([\w-]{11})/g)].map((m) => m[1]!))];
+
+interface Offer { price: number | null; currency: string; available: boolean; url?: string }
+function offerOf(v: unknown): Offer {
+  const o = (Array.isArray(v) ? v[0] : v) as Record<string, unknown> | undefined;
+  const p = Number(o?.price ?? o?.lowPrice);
+  return { price: Number.isFinite(p) && p >= 0 ? p : null, currency: /^[A-Z]{3}$/.test(String(o?.priceCurrency)) ? String(o!.priceCurrency) : 'USD', available: !/OutOfStock|SoldOut|Discontinued/i.test(String(o?.availability ?? '')), ...(o?.url ? { url: String(o.url) } : {}) };
+}
+const imagesOf = (v: unknown): unknown[] => ([] as unknown[]).concat(v ?? []).map((x) => (x && typeof x === 'object' ? (x as { url?: unknown }).url : x));
+
+/** The product a product page describes, from its JSON-LD: a single product, or a group of variants by colour. */
+export function itemOf(html: string, at: string, store: string): Item | null {
+  const ld = jsonld(html);
+  const group = ld.find((o) => isType(o, 'ProductGroup')), single = ld.find((o) => isType(o, 'Product'));
+  const root = group ?? single;
+  if (!root || !text(root.name, 200)) return null;
+  const variants = (group ? ([] as unknown[]).concat(group.hasVariant ?? []) : [single]) as Record<string, unknown>[];
+  const first = variants[0] ?? root;
+  const offer = offerOf(first.offers ?? root.offers);
+  const images = [...new Set([...imagesOf(root.image), ...variants.flatMap((v) => imagesOf(v.image))].map((u) => picture(u, store, at)).filter((u): u is string => Boolean(u)))].slice(0, 8);
+  const colours = group ? variants.map((v) => ({ name: text(v.color ?? v.name, 40), image: picture(imagesOf(v.image)[0], store, at) ?? undefined, available: offerOf(v.offers).available })).filter((c) => c.name).slice(0, 24) : [];
+  const r = (root.aggregateRating ?? first.aggregateRating) as { ratingValue?: unknown; reviewCount?: unknown } | undefined;
+  const rating = r && Number(r.reviewCount) > 0 ? { value: Math.round(Number(r.ratingValue) * 10) / 10, count: Number(r.reviewCount) } : undefined;
+  const price = group ? Math.min(...variants.map((v) => offerOf(v.offers).price ?? Infinity)) : offer.price;
+  return {
+    name: text(root.name, 120),
+    url: own(root.url ?? (root['@id'] && String(root['@id']).startsWith('http') ? root['@id'] : null) ?? offer.url ?? at, store, at) ?? at,
+    price: Number.isFinite(price) ? price : null,
+    currency: offer.currency,
+    available: group ? colours.some((c) => c.available) : offer.available,
+    images: images.length ? images : [picture(meta(html, 'og:image'), store, at)].filter((u): u is string => Boolean(u)),
+    colours,
+    about: text(root.description ?? first.description ?? meta(html, 'og:description'), 400),
+    ...(rating && Number.isFinite(rating.value) ? { rating } : {}),
+  };
+}
+
+/** The product pages a store's front page leads to, in its own order: Cafe24 and Shopify shapes. */
+export function productLinks(html: string, at: string, store: string): string[] {
+  const seen = new Set<string>(), out: string[] = [];
+  for (const m of html.matchAll(/href=["']([^"']+)["']/gi)) {
+    const raw = m[1]!.replace(/&amp;/g, '&');
+    let key: string | null = null, url: string | null = null;
+    const cafe = raw.match(/\/product\/(?:[^/]+\/)?(\d+)(?:\/|$)/) ?? raw.match(/product_no=(\d+)/);
+    const shop = raw.match(/\/products\/([a-z0-9][a-z0-9-]*)/i);
+    if (cafe) { key = 'c' + cafe[1]; url = own(`/product/detail.html?product_no=${cafe[1]}`, store, at); }
+    else if (shop) { key = 's' + shop[1]!.toLowerCase(); url = own(`/products/${shop[1]}`, store, at); }
+    if (!key || !url || seen.has(key)) continue;
+    seen.add(key); out.push(url);
+  }
+  return out;
+}
+
+/** The short name a store goes by: the Latin name it puts in brackets ("야나(YARN-A)" → YARN-A), or its name. */
+export function markOf(name: string): string {
+  const m = name.match(/\(([A-Za-z0-9][A-Za-z0-9 .&'-]{1,24})\)/);
+  return m ? m[1]!.trim() : name.replace(/^.*쇼핑몰\s*/, '').trim() || name;
+}
+
+/** Reads a store from its address: its name, up to twelve products from its own pages, and the clips it shows. */
+export async function readStore(at: URL, get: Fetch = fetch): Promise<Store | null> {
+  const store = base(at.hostname);
+  const home = await page(get, at.toString());
+  if (!home) return null;
+  const links = productLinks(home, at.toString(), store);
+  const items: Item[] = [];
+  let videos = clips(home);
+  for (let i = 0; i < links.length && items.length < MAX_ITEMS; i += 4) {
+    const got = await Promise.all(links.slice(i, i + 4).map(async (u) => { const h = await page(get, u); return h ? { h, u } : null; }));
+    for (const g of got) {
+      if (!g || items.length >= MAX_ITEMS) continue;
+      const it = itemOf(g.h, g.u, store);
+      const own = clips(g.h);
+      if (it && it.images.length) items.push(own[0] ? { ...it, clip: own[0] } : it);
+      videos = [...videos, ...own];
+    }
+  }
+  const org = jsonld(home).find((o) => isType(o, 'Organization'));
+  const name = text(meta(home, 'og:site_name') ?? org?.name ?? store, 60);
+  const channel = ([] as unknown[]).concat(org?.sameAs ?? []).map(String).find((s) => /^https:\/\/(www\.)?youtube\.com\//.test(s));
+  return { origin: at.origin, host: at.hostname, name, mark: markOf(name), items, videos: [...new Set(videos)].slice(0, 6), ...(channel ? { channel } : {}) };
+}

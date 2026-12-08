@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type JSX } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { api, feed, type Attachment, type Me, type PageInfo, type Rail as Rails, type Said } from './api.js';
 import { Agree, TOPICS, Topics } from './Join.js';
 import { Wheels } from './Wheels.js';
@@ -36,6 +36,15 @@ const STUMBLE: Record<string, string> = {
   SIGN_IN: 'Sign in and we can talk.',
   OFFLINE: 'You seem to be offline. Say it again once you’re back.',
   FILE_REFUSED: 'I can look at photos and PDFs, up to three at a time.',
+  BAD_URL: 'That address doesn’t look like a store.',
+  STORE_UNREACHABLE: 'That store didn’t answer. Is the address right?',
+  NO_PRODUCTS: 'I couldn’t find products there. Try the store’s front page.',
+  MAKE_LIMIT: 'That’s all the tiffins I can make today.',
+};
+/** A store's address in what someone said: a link, or a bare domain on its own. */
+const storeIn = (text: string): string | null => {
+  const link = text.match(/https?:\/\/[^\s]+/i)?.[0] ?? (/^(www\.|m\.)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(\/\S*)?$/i.test(text.trim()) ? text.trim() : null);
+  return link ? link.replace(/^http:\/\//i, 'https://').replace(/^(?!https:\/\/)/i, 'https://') : null;
 };
 const firstName = (name: string): string => name.split(/\s+/)[0] || 'there';
 
@@ -54,13 +63,17 @@ export function App(): JSX.Element {
   const [started, setStarted] = useState(false);
   const [rail, setRail] = useState<Rails | null>(null);
 
+  // The pages of the tab: Lounge is every store's tiffin; Mine is the ones you made. A shared page opens where it is.
+  const [fresh, setFresh] = useState(0);
+  const opened = useRef(false);
   useEffect(() => {
-    feed().then((ps) => {
+    feed(tab).then((ps) => {
       setPages(ps);
-      const i = sharedPage ? ps.findIndex((p) => p.id === sharedPage) : -1;
-      if (i > 0) setAt(i);
+      const i = !opened.current && sharedPage ? ps.findIndex((p) => p.id === sharedPage) : -1;
+      opened.current = true;
+      setAt(i > 0 ? i : 0);
     }, () => notify({ title: 'Pages did not load', line: 'Pull down to try again' }));
-  }, []);
+  }, [tab, fresh, me?.person?.email]);
 
   const notify = useCallback((n: Omit<Note, 'id'>) => setNotes((q) => [...q, { ...n, id: Date.now() + Math.random() }]), []);
 
@@ -99,10 +112,11 @@ export function App(): JSX.Element {
         body: <Topics start={me?.person?.topics ?? []} onDone={async (t) => { await api.about(t); setMe(await api.me()); advance(t.length ? TOPICS.filter(([k]) => t.includes(k)).map(([, l]) => l).join(', ') : 'Rather not say', 'ready'); }} />,
       },
       ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.', 'New pages come as they happen.'], foldAfter: 2200 },
-      home: { lines: [`${name}, your tiffin is on.`], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Ask me anything' },
+      home: { lines: [`${name}, your tiffin is on.`, 'Send me a store’s link and I’ll make it a tiffin.'], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Ask me anything' },
       you: { lines: [me?.person?.name ?? '', me?.person?.email ?? ''], choices: [...planChoice, ...(rail?.chatgpt?.connected ? [{ label: 'Disconnect ChatGPT', kind: 'quiet', go: 'unplug' } satisfies Choice] : []), { label: 'Sign out', kind: 'quiet', go: 'out' }] },
       unplug: { lines: ['ChatGPT is disconnected. I’ll run on tiffin.'], foldAfter: 1800 },
       talk: { lines: [], ask: 'Say more' },
+      made: { lines: [], choices: [{ label: 'Open', kind: 'solid', go: 'open-made' }], ask: 'Say more' },
       // Connected apps, from the talk's + menu. ChatGPT is the one there is so far.
       apps: {
         lines: [!plan ? 'Nothing can be connected here yet.' : !plan.connected ? 'Connect ChatGPT and I’ll run on your plan.' : plan.status === 'reconnect' ? 'ChatGPT needs one more tap.' : 'I’m running on your ChatGPT.'],
@@ -153,6 +167,7 @@ export function App(): JSX.Element {
     if (c.href) { location.href = c.href; return; }
     if (c.go === 'test') { advance(c.label, 'test'); void api.testIn().then(async () => { setMe(await api.me()); setTurns((t) => [...t.slice(0, -1), { step: 'born' }]); }); return; }
     if (c.go === 'unplug') { advance(c.label, 'unplug'); void api.plan({ off: true }).then(() => api.rail()).then(setRail); return; }
+    if (c.go === 'open-made') { setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, answer: c.label } : x))); setTab('mine'); setFresh((f) => f + 1); setCurtain('closed'); return; }
     if (c.go === 'out') { advance(c.label, 'out'); void api.out().then(async () => setMe(await api.me())); return; }
     if (c.go) advance(c.label, c.go);
     else setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, answer: c.label } : x)));
@@ -168,6 +183,15 @@ export function App(): JSX.Element {
       ...(x.answer || x.shown?.length ? [{ who: 'me' as const, text: x.answer ?? '', ...(x.shown?.length ? { att: x.shown.length } : {}) }] : []),
     ]);
     setTurns([...now, { step: 'talk', lines: [], waiting: true }]);
+    // A store's address: the agent makes it a tiffin instead of talking about it.
+    const store = !files.length ? storeIn(text) : null;
+    if (store) {
+      void api.make(store).then((r) => {
+        const turn: Turn = r.tiffin ? { step: 'made', lines: [`${r.tiffin.name} is ready, ${r.tiffin.pages} pages.`] } : { step: 'talk', lines: [STUMBLE[r.error] ?? 'I lost that one. Say it again?'] };
+        setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? turn : x)));
+      });
+      return;
+    }
     void api.talk(said, files).then((r) => {
       const lines = r.text !== undefined ? r.text.split(/\n{2,}/).map((l) => l.trim()).filter(Boolean).slice(0, 4) : [STUMBLE[r.error] ?? 'I lost that one. Say it again?'];
       setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines } : x)));
