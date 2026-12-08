@@ -4,7 +4,7 @@ compatibility_date = "2025-11-01"
 workers_dev = true
 preview_urls = false
 
-# Brand holding surface for tiffin.club — not Campsite prod.
+# Marketing / brand / investor home
 [[routes]]
 pattern = "tiffin.club"
 custom_domain = true

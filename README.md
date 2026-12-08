@@ -2,26 +2,20 @@
 
 **The living magazine.**
 
-AI-edited personal and brand magazines — curated continuously, made to be shared.
+## Live hosts
 
-> Product pivot: `campsite.ing` → **`tiffin.club`**
+| Host | Role |
+|---|---|
+| https://tiffin.club | Brand / marketing home |
+| https://www.tiffin.club | 301 → apex |
+| https://app.tiffin.club | PWA app shell (slot) |
+| https://staging.tiffin.club | Staging twin (slot) |
 
-## Live now
+Production product app remains on **campsite.ing** until cutover.
 
-- https://tiffin.club — brand holding (Worker `tiffin-web`)
-- https://www.tiffin.club — same
+## Repo
 
-Production app remains on `campsite.ing` until cutover.
-
-## Repo layout
-
-- `brand/` — wordmark assets
-- `holding/` — Cloudflare Worker holding page (`wrangler deploy`)
-- `docs/PIVOT-CHECKLIST.md` — full pivot inventory
-
-## Deploy holding
-
-```bash
-cd holding
-wrangler deploy
-```
+- `holding/` → Worker `tiffin-web`
+- `app-shell/` → Worker `tiffin-app`
+- `staging-shell/` → Worker `tiffin-staging`
+- `brand/` · `docs/HOST-TOPOLOGY.md` · `docs/PIVOT-CHECKLIST.md`

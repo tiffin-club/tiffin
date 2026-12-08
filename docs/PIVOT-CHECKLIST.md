@@ -108,3 +108,14 @@ CF Account (shared)
 ```
 
 Cutover = point DNS + attach prod bindings to the proven Tiffin plane (or promote staging DB), not “flip a brand flag inside one shared D1”.
+
+## Host topology (accepted 2026-12-08)
+
+| Host | Worker | Role |
+|---|---|---|
+| https://tiffin.club | `tiffin-web` | Marketing home |
+| https://www.tiffin.club | `tiffin-web` | 301 → apex |
+| https://app.tiffin.club | `tiffin-app` | PWA shell slot |
+| https://staging.tiffin.club | `tiffin-staging` | Staging slot |
+
+See `docs/HOST-TOPOLOGY.md`.

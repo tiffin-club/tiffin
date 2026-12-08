@@ -1,0 +1,10 @@
+name = "tiffin-staging"
+main = "src/worker.js"
+compatibility_date = "2025-11-01"
+workers_dev = true
+preview_urls = false
+
+# Staging twin origin — dedicated data plane later (not campsite D1)
+[[routes]]
+pattern = "staging.tiffin.club"
+custom_domain = true
