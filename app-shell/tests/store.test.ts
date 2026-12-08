@@ -137,6 +137,11 @@ describe('a store becomes a tiffin', () => {
     expect(html).toContain('href="https://knit.example/product/mohair/101/"');
     expect(html).not.toContain('href="https://m.knit.example/product/detail.html?product_no=102"');
     expect(html).toContain('data:image/png;base64,iVBORw0KGgoBAgM=');
+    // The back shows every product once and each opens its own sheet: the featured one is not repeated in the index.
+    const opens = [...html.matchAll(/data-open="(\d+)"/g)].map((m) => m[1]);
+    expect(opens.length).toBeGreaterThan(1);
+    expect(new Set(opens).size).toBe(opens.length);
+    expect([...html.matchAll(/class="sheet" id="s\d+"/g)].length).toBe(opens.length);
     expect((await s.go('/play/t-knit-example-1')).status).toBe(404);
     expect((await s.go('/play/t-nothing-here')).status).toBe(404);
   });
