@@ -20,3 +20,13 @@ export const Canopy = ({ size = 22 }: { size?: number }): JSX.Element =>
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13.5C4.6 8.6 8 6 12 6s7.4 2.6 9 7.5c-2.2-1-4.4-1.2-6.2-.6-.9-.9-1.8-1.3-2.8-1.3s-1.9.4-2.8 1.3C7.4 12.3 5.2 12.5 3 13.5z" fill="currentColor" /><path d="M12 12.2V19a1.6 1.6 0 0 1-3.2 0" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>;
 export const GoogleG = (): JSX.Element =>
   <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.2c0-.7-.1-1.3-.2-1.9H12v3.6h5.1a4.4 4.4 0 0 1-1.9 2.9v2.4h3.1c1.8-1.7 2.7-4.1 2.7-7z" fill="#4285F4" /><path d="M12 21.5c2.6 0 4.7-.9 6.3-2.3l-3.1-2.4c-.9.6-1.9.9-3.2.9-2.5 0-4.6-1.7-5.3-3.9H3.5v2.5A9.5 9.5 0 0 0 12 21.5z" fill="#34A853" /><path d="M6.7 13.8a5.7 5.7 0 0 1 0-3.6V7.7H3.5a9.5 9.5 0 0 0 0 8.6z" fill="#FBBC05" /><path d="M12 6.3c1.4 0 2.6.5 3.6 1.4l2.7-2.7A9.5 9.5 0 0 0 3.5 7.7l3.2 2.5C7.4 8 9.5 6.3 12 6.3z" fill="#EA4335" /></svg>;
+/* The talk's own: add, hear, and what can be added. */
+const I = ({ size = 20, children }: { size?: number; children: JSX.Element | JSX.Element[] }): JSX.Element =>
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}>{children}</svg>;
+export const Plus = (): JSX.Element => <I><path d="M12 5v14M5 12h14" /></I>;
+export const Mic = (): JSX.Element => <I><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></I>;
+export const Photo = (): JSX.Element => <I><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="1.6" /><path d="M21 16l-5-5-9 9" /></I>;
+export const Camera = (): JSX.Element => <I><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13" r="3.5" /></I>;
+export const Clip = (): JSX.Element => <I><path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8" /></I>;
+export const Plug = (): JSX.Element => <I><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4" /></I>;
+export const Close = (): JSX.Element => <I size={14}><path d="M6 6l12 12M18 6L6 18" /></I>;

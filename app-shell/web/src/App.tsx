@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type JSX } from 'react';
-import { api, feed, type Me, type PageInfo, type Rail as Rails, type Said } from './api.js';
+import { api, feed, type Attachment, type Me, type PageInfo, type Rail as Rails, type Said } from './api.js';
 import { Agree, TOPICS, Topics } from './Join.js';
 import { Wheels } from './Wheels.js';
 import { Curtain, linesOf, type Choice, type CurtainState, type Step, type Turn } from './Curtain.js';
@@ -35,13 +35,14 @@ const STUMBLE: Record<string, string> = {
   MODEL_REFUSED: 'That one I’ll leave alone.',
   SIGN_IN: 'Sign in and we can talk.',
   OFFLINE: 'You seem to be offline. Say it again once you’re back.',
+  FILE_REFUSED: 'I can look at photos and PDFs, up to three at a time.',
 };
 const firstName = (name: string): string => name.split(/\s+/)[0] || 'there';
 
 export function App(): JSX.Element {
   const [pages, setPages] = useState<PageInfo[]>([]);
   const [at, setAt] = useState(0);
-  const [tab, setTab] = useState<Tab>('tiffin');
+  const [tab, setTab] = useState<Tab>('mine');
   const [curtain, setCurtain] = useState<CurtainState>('closed');
   const [bottom, setBottom] = useState(0);
   const [turns, setTurns] = useState<Turn[]>([{ step: 'hello' }]);
@@ -102,6 +103,12 @@ export function App(): JSX.Element {
       you: { lines: [me?.person?.name ?? '', me?.person?.email ?? ''], choices: [...planChoice, ...(rail?.chatgpt?.connected ? [{ label: 'Disconnect ChatGPT', kind: 'quiet', go: 'unplug' } satisfies Choice] : []), { label: 'Sign out', kind: 'quiet', go: 'out' }] },
       unplug: { lines: ['ChatGPT is disconnected. I’ll run on tiffin.'], foldAfter: 1800 },
       talk: { lines: [], ask: 'Say more' },
+      // Connected apps, from the talk's + menu. ChatGPT is the one there is so far.
+      apps: {
+        lines: [!plan ? 'Nothing can be connected here yet.' : !plan.connected ? 'Connect ChatGPT and I’ll run on your plan.' : plan.status === 'reconnect' ? 'ChatGPT needs one more tap.' : 'I’m running on your ChatGPT.'],
+        choices: [...planChoice, ...(plan?.connected ? [{ label: 'Disconnect ChatGPT', kind: 'quiet', go: 'unplug' } satisfies Choice] : [])],
+        ask: 'Say more',
+      },
       out: { lines: ['Signed out. The pages stay.'], foldAfter: 1400 },
     };
   }, [me, rail]);
@@ -141,8 +148,8 @@ export function App(): JSX.Element {
     return () => removeEventListener('keydown', on);
   }, [curtain]);
 
-  const answer = (c: Choice | string): void => {
-    if (typeof c === 'string') { talk(c); return; }
+  const answer = (c: Choice | string, files: Attachment[] = []): void => {
+    if (typeof c === 'string') { talk(c, files); return; }
     if (c.href) { location.href = c.href; return; }
     if (c.go === 'test') { advance(c.label, 'test'); void api.testIn().then(async () => { setMe(await api.me()); setTurns((t) => [...t.slice(0, -1), { step: 'born' }]); }); return; }
     if (c.go === 'unplug') { advance(c.label, 'unplug'); void api.plan({ off: true }).then(() => api.rail()).then(setRail); return; }
@@ -151,13 +158,18 @@ export function App(): JSX.Element {
     else setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, answer: c.label } : x)));
     if (c.fold) setCurtain('closed');
   };
-  // Typed talk: the person's line shows at once, the agent's comes when it is written. What was said goes along.
-  const talk = (text: string): void => {
-    const now: Turn[] = turns.map((x, i) => (i === turns.length - 1 ? { ...x, answer: text } : x));
-    const said: Said[] = now.flatMap((x) => [...linesOf(x, steps).map((l) => ({ who: 'agent' as const, text: l })), ...(x.answer ? [{ who: 'me' as const, text: x.answer }] : [])]);
+  // Typed or spoken talk: the person's line and what they attached show at once, the agent's comes when it is
+  // written, a paragraph to a bubble. What was said goes along; earlier attachments only as a count.
+  const talk = (text: string, files: Attachment[]): void => {
+    const shown = files.map(({ url, type, name }) => ({ url, type, name }));
+    const now: Turn[] = turns.map((x, i) => (i === turns.length - 1 ? { ...x, ...(text ? { answer: text } : {}), ...(shown.length ? { shown } : {}) } : x));
+    const said: Said[] = now.flatMap((x) => [
+      ...linesOf(x, steps).map((l) => ({ who: 'agent' as const, text: l })),
+      ...(x.answer || x.shown?.length ? [{ who: 'me' as const, text: x.answer ?? '', ...(x.shown?.length ? { att: x.shown.length } : {}) }] : []),
+    ]);
     setTurns([...now, { step: 'talk', lines: [], waiting: true }]);
-    void api.talk(said).then((r) => {
-      const lines = r.text !== undefined ? [r.text] : [STUMBLE[r.error] ?? 'I lost that one. Say it again?'];
+    void api.talk(said, files).then((r) => {
+      const lines = r.text !== undefined ? r.text.split(/\n{2,}/).map((l) => l.trim()).filter(Boolean).slice(0, 4) : [STUMBLE[r.error] ?? 'I lost that one. Say it again?'];
       setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines } : x)));
       if (r.error === 'HOUSE_LIMIT' || r.error === 'MODEL_OFF') void api.rail().then(setRail);
     });
@@ -197,7 +209,9 @@ export function App(): JSX.Element {
       <Info pages={pages} at={at} />
     </div>
     {open && <button className="curtain-back" type="button" aria-label="Back to the page" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
-    <Curtain state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom} />
+    <Curtain state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom}
+      onApps={() => advance(undefined, 'apps')}
+      onRefuse={(why) => notify(why === 'mic' ? { title: 'The microphone is off for tiffin' } : { title: 'That one can’t go along', line: 'Photos, or PDFs up to 3 MB, three at a time' })} />
     <Notice note={notes[0] ?? null} onDone={() => setNotes((q) => q.slice(1))} />
   </div>;
 }

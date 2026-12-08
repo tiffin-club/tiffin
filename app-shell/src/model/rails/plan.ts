@@ -1,4 +1,4 @@
-import { RailDown, type Rail, type Reply, type Sent } from '../ask.js';
+import { RailDown, type Attached, type Rail, type Reply, type Sent } from '../ask.js';
 
 /*
  * A person's ChatGPT plan as the model (ported from Campsite agents/providers.ts planModels/planChat): the Responses API
@@ -25,13 +25,18 @@ export function planFailure(status: number, code: string): RailDown {
   return new RailDown('MODEL_FAILED');
 }
 
+/** An attachment as the Responses API reads it, inline as a data address. */
+const part = (f: Attached): object => f.type === 'application/pdf'
+  ? { type: 'input_file', filename: f.name ?? 'attachment.pdf', file_data: `data:${f.type};base64,${f.data}` }
+  : { type: 'input_image', image_url: `data:${f.type};base64,${f.data}` };
+
 /** One answer on the plan. The route takes no token cap and no system message: the instructions go as `instructions`. */
-export async function planChat(token: string, model: string, system: string, user: string, ep: Endpoints = {}): Promise<string> {
+export async function planChat(token: string, model: string, system: string, user: string, ep: Endpoints = {}, files: readonly Attached[] = []): Promise<string> {
   let r: Response;
   try {
     r = await fetch(planBase(ep) + '/responses', {
       method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json', accept: 'text/event-stream' },
-      body: JSON.stringify({ model, instructions: system, input: [{ role: 'user', content: user }], store: false, stream: true }), signal: AbortSignal.timeout(60_000),
+      body: JSON.stringify({ model, instructions: system, input: [{ role: 'user', content: files.length ? [{ type: 'input_text', text: user }, ...files.map(part)] : user }], store: false, stream: true }), signal: AbortSignal.timeout(60_000),
     });
   } catch {
     console.error(JSON.stringify({ level: 'warn', event: 'model_call_failed', rail: 'chatgpt', status: 0 }));
@@ -87,7 +92,7 @@ export function planRail(src: PlanSource, ep: Endpoints = {}): Rail {
       const make = src.models[0] ?? 'gpt-5';
       const model = q.tier === 'data' ? src.models.find((m) => /mini/.test(m)) ?? make : make;
       try {
-        return { text: await planChat(await src.token(), model, q.system, q.user, ep), model };
+        return { text: await planChat(await src.token(), model, q.system, q.user, ep, q.files), model };
       } catch (e) {
         if (e instanceof RailDown && e.code === 'CHATGPT_RECONNECT') await src.ended();
         throw e;

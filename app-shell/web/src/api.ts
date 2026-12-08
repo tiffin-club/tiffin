@@ -23,7 +23,10 @@ const post = async <T>(path: string, body: unknown = {}): Promise<T> => {
 
 export interface PlanView { connected: boolean; email?: string; status?: 'ok' | 'reconnect'; active?: boolean }
 export interface Rail { chatgpt: PlanView | null; house: boolean }
-export interface Said { who: 'me' | 'agent'; text: string }
+/** One line of the talk; `att` counts what the person attached to it. */
+export interface Said { who: 'me' | 'agent'; text: string; att?: number }
+/** A photo or document ready to go: its bytes in base64, and an address of its own for the thumbnail. */
+export interface Attachment { name: string; type: string; data: string; url: string }
 export type Talked = { text: string; rail: 'plan' | 'house'; error?: undefined } | { error: string; text?: undefined };
 
 export const api = {
@@ -35,8 +38,9 @@ export const api = {
   out: () => post<{ ok: boolean }>('/auth/logout'),
   rail: async (): Promise<Rail | null> => { const r = await fetch('/api/rail', { credentials: 'same-origin' }); return r.ok ? r.json() as Promise<Rail> : null; },
   plan: (b: { use?: boolean; off?: boolean }) => post<{ chatgpt: PlanView | null }>('/api/plan', b),
-  talk: async (said: Said[]): Promise<Talked> => {
-    const r = await fetch('/api/talk', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body: JSON.stringify({ said }) }).catch(() => null);
+  talk: async (said: Said[], files: Attachment[] = []): Promise<Talked> => {
+    const body = JSON.stringify({ said, ...(files.length ? { files: files.map(({ name, type, data }) => ({ name, type, data })) } : {}) });
+    const r = await fetch('/api/talk', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body }).catch(() => null);
     if (!r) return { error: 'OFFLINE' };
     return (await r.json().catch(() => ({ error: 'MODEL_FAILED' }))) as Talked;
   },
