@@ -8,7 +8,7 @@
 | D1 | `tiffin` | `5ac0f5d7-b4aa-4dbd-bf36-70eb75eb8e23` |
 | R2 | `tiffin-staging` | name binding |
 | R2 | `tiffin` | name binding |
-| API token name | `tiffin-staging-deploy` | (value only in GH secret / local `.secrets/`) |
+| API token name | `tiffin-deploy-r2-final` | (value only in GH secret / local `.secrets/`) |
 | Account ID | | `694f1b84cf94081d209cff8c612d51fc` |
 | Zone | `tiffin.club` only on token zone policy | |
 
