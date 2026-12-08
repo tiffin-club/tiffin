@@ -54,11 +54,11 @@ describe('the app serves it', () => {
     expect(r.status).toBe(302);
     expect(r.headers.get('location')).toBe('https://app.tiffin.club/');
   });
-  it('a page it does not hold is not found, and the app page frames only its own pages', async () => {
+  it('a page it does not hold is not found, and the app page frames its own pages and the three players only', async () => {
     expect((await get('/play/nope')).status).toBe(404);
     const app = await get('/', 'document');
     const csp = app.headers.get('content-security-policy')!;
-    expect(csp).toContain("frame-src 'self'");
+    expect(csp).toContain("frame-src 'self' https://www.youtube-nocookie.com https://open.spotify.com https://embed.music.apple.com;");
     expect(csp).toContain("script-src 'self';");
     expect(app.headers.get('content-type')).toContain('text/html');
     expect(await app.text()).toContain('id="root"');

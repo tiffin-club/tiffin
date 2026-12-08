@@ -233,3 +233,50 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .mcp-said { position: absolute; left: 0; right: 0; bottom: 0; height: 32px; display: grid; place-items: center; background: var(--deep); font-size: 13px; color: var(--t1); pointer-events: none; transition: opacity 160ms var(--ease); }
 .mcp-said:empty { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .mcp-icon { transition: none; } }
+
+/* The player curtain (Player.tsx, from Campsite's): it comes down from the top and the app steps down under it. */
+.out { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 16px; }
+.out-veil { position: absolute; inset: 0; background: rgba(0, 0, 0, .72); }
+.out-link { position: relative; display: flex; align-items: center; gap: 16px; padding: 12px 12px 12px 20px; border-radius: 16px; background: var(--card); color: var(--t1); font-size: 14px; max-width: 100%; }
+.out-link span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t2); }
+.out-link a { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 20px; background: var(--t1); color: var(--deep); text-decoration: none; font-weight: 500; }
+.pcurtain { position: fixed; z-index: 70; left: 0; right: 0; top: 0; padding: calc(var(--safe-top) + 8px) 12px 0; background: #0b0b0c; border-radius: 0 0 28px 28px; box-shadow: 0 8px 24px rgba(0, 0, 0, .4); transform-origin: 50% 0;
+  transition: translate 420ms var(--ease), scale 420ms var(--ease), opacity 300ms var(--ease) 120ms, border-radius 420ms var(--ease); animation: pc-drop 440ms var(--ease) backwards; }
+.pc-stage { position: relative; max-width: 560px; margin: 0 auto; }
+.pc-frame { position: relative; border-radius: 16px; overflow: hidden; background: #000; aspect-ratio: 16 / 9; isolation: isolate; }
+.pcurtain[data-kind='spotify'] .pc-frame, .pcurtain[data-kind='apple'] .pc-frame { aspect-ratio: auto; height: 152px; background: transparent; border-radius: 12px; }
+.pc-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: inherit; }
+.pc-out { display: grid; place-items: center; height: 72px; border-radius: 16px; background: var(--raised); color: var(--t1); font-weight: 500; text-decoration: none; }
+.pc-grip { display: grid; place-items: center; height: 28px; margin: 0 auto; width: 140px; touch-action: none; cursor: grab; }
+.pc-grip i { width: 40px; height: 4px; border-radius: 2px; background: rgba(237, 237, 237, .32); }
+.pcurtain[data-away='true'] { translate: 0 -60%; scale: .22 .3; opacity: 0; border-radius: 0 0 60px 60px; box-shadow: none; pointer-events: none; }
+.pcurtain[data-away='false'] { opacity: 1; }
+.pc-catch { position: fixed; z-index: 69; left: 0; right: 0; bottom: 0; top: var(--player-h, 0px); background: transparent; }
+.pc-tab { position: fixed; z-index: 71; top: 0; left: calc(50% - 28px); width: 56px; height: 24px; border-radius: 0 0 12px 12px; background: #000; display: grid; place-items: center; animation: pc-tab 300ms var(--ease) 300ms backwards; }
+.pc-tab::after { content: ''; position: absolute; inset: -8px -12px -12px; }
+.pc-isle { position: fixed; z-index: 71; top: 0; left: 50%; width: 200px; margin-left: -100px; height: 12px; background: transparent; }
+.pc-eq { display: flex; align-items: flex-end; gap: 4px; height: 12px; }
+.pc-eq i { width: 3px; height: 100%; border-radius: 2px; background: var(--t1); transform-origin: bottom; animation: pc-eq 1s ease-in-out infinite; }
+.pc-eq i:nth-child(2) { animation-delay: -.35s; } .pc-eq i:nth-child(3) { animation-delay: -.7s; }
+body[data-ptab] .header { translate: 0 24px; transition: opacity 200ms var(--ease), translate 300ms var(--ease); }
+body[data-player] .scene { translate: 0 var(--player-h, 0px); transition: transform var(--umbrella) var(--ease), border-radius var(--umbrella) var(--ease), translate 420ms var(--ease); }
+.pc-full { position: absolute; z-index: 2; right: 4px; bottom: 4px; width: 44px; height: 44px; display: grid; place-items: center; color: #fff; opacity: 0; transition: opacity 160ms var(--ease); }
+.pc-full[data-shown='true'] { opacity: 1; }
+.pcurtain[data-full='true'] { z-index: 90; inset: 0; transform-origin: 50% 50%; padding: 0; border-radius: 0; background: #000; box-shadow: none; translate: none; scale: none; opacity: 1; animation: pc-turn 380ms var(--ease); }
+.pcurtain[data-full='true'] .pc-stage { max-width: none; height: 100%; }
+.pcurtain[data-full='true'] .pc-frame { aspect-ratio: auto; height: 100%; border-radius: 0; }
+.pcurtain[data-full='true'] .pc-grip { display: none; }
+.pcurtain[data-full='true'] .pc-full { right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); }
+@media (orientation: portrait) {
+  .pcurtain[data-full='true'] { inset: auto; left: 50%; top: 50%; width: 100dvh; height: 100dvw; translate: -50% -50%; rotate: 90deg; animation-name: pc-turn-side; }
+  .pcurtain[data-full='true'] .pc-full { right: 8px; bottom: 8px; }
+}
+.pcurtain[data-full='true']:fullscreen { inset: 0; width: 100%; height: 100%; translate: none; rotate: none; }
+body[data-player-full] { overflow: hidden; }
+@keyframes pc-drop { from { translate: 0 -100%; } }
+@keyframes pc-tab { from { scale: 1.6 .2; opacity: 0; } }
+@keyframes pc-eq { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+@keyframes pc-turn { from { scale: .6; opacity: 0; } }
+@keyframes pc-turn-side { from { rotate: 0deg; scale: .5; } }
+@media (orientation: landscape) and (max-height: 520px) { .pc-stage { max-width: 46vh; } }
+@media (prefers-reduced-motion: reduce) { .pcurtain { animation: none; } .pcurtain[data-away='true'] { scale: 1; translate: 0 calc(-100% - 20px); } .pc-eq i { animation: none; } }

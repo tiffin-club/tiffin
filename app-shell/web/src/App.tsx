@@ -7,6 +7,7 @@ import { Curtain, linesOf, type Choice, type CurtainState, type Step, type Turn 
 import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
 import { Pages } from './Pages.js';
+import { Player } from './Player.js';
 import { Info, Rail } from './Rail.js';
 
 /** How long after the first page is in that the agent leans in, and how long it waits there before stepping back. */
@@ -242,5 +243,6 @@ export function App(): JSX.Element {
       onApps={() => advance(undefined, 'apps')}
       onRefuse={(why) => notify(why === 'mic' ? { title: 'The microphone is off for tiffin' } : { title: 'That one can’t go along', line: 'Photos, or PDFs up to 3 MB, three at a time' })} />
     <Notice note={notes[0] ?? null} onDone={() => setNotes((q) => q.slice(1))} />
+    <Player />
   </div>;
 }
