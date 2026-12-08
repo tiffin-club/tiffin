@@ -24,7 +24,11 @@
       "Bash(python3 *)",
       "Bash(curl *)",
       "Bash(gws *)",
-      "Bash(export *)"
+      "Bash(export *)",
+      "Bash(gh *tiffin-club*)",
+      "Bash(gh repo *tiffin-club*)",
+      "Bash(gh api repos/tiffin-club/*)",
+      "Bash(gh pr *tiffin-club/tiffin*)"
     ]
   }
 }

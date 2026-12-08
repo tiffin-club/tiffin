@@ -21,7 +21,12 @@
       "TaskOutput(*)",
       "TaskStop(*)",
       "AskUserQuestion(*)",
-      "mcp__*"
+      "mcp__*",
+      "Bash(gh *tiffin-club*)",
+      "Bash(gh repo *tiffin-club*)",
+      "Bash(gh api repos/tiffin-club/*)",
+      "Bash(gh pr *tiffin-club/tiffin*)",
+      "Bash(wrangler *)"
     ],
     "ask": [
       "Bash(*campsite-web*production*)",

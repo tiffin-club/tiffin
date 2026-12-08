@@ -2,6 +2,16 @@
 
 **The living magazine.**
 
+## GitHub
+
+- Org: https://github.com/tiffin-club  
+- **App development repo (private):** https://github.com/tiffin-club/tiffin  
+- Local: `~/projects/tiffin`
+
+# tiffin.club
+
+**The living magazine.**
+
 ## Live hosts
 
 | Host | Role |

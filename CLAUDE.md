@@ -11,6 +11,24 @@ This repository is the Tiffin brand + edge surface + future app monorepo seed un
 - **Live product app** until cutover remains on **campsite.ing** / `campsite-web*`. Do not break it.
 - **This repo today:** brand holding, host topology, Claude/dev harness, then app twin.
 
+
+## GitHub (org + app-dev repo)
+
+| | |
+|---|---|
+| Org | [`tiffin-club`](https://github.com/tiffin-club) (display **tiffin.club**, Free) |
+| **App development repo** | **[`tiffin-club/tiffin`](https://github.com/tiffin-club/tiffin)** — **private** |
+| Org profile | [`tiffin-club/.github`](https://github.com/tiffin-club/.github) — public |
+| Default branch | `main` |
+| Local checkout | `~/projects/tiffin` → `origin https://github.com/tiffin-club/tiffin.git` |
+| Members (now) | `ReliOptic` |
+
+**There is no separate `tiffin-app` repository.** App work, edge Workers, brand, and Claude Code config all live in **`tiffin-club/tiffin`** (monorepo seed).
+
+Do not open parallel personal forks under `ReliOptic/` for Tiffin product work unless the owner asks. Prefer PRs on `tiffin-club/tiffin`.
+
+Campsite code remains under `ReliOptic/Campsite` / `ReliOptic/campsite-duo` until a deliberate transfer.
+
 ## Host topology (locked)
 
 | Host | Worker | Role |
