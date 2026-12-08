@@ -54,6 +54,15 @@ One product on one screen, made to be bought from: its photographs, its price, i
 and Buy. Choosing an option changes the price, the stock and the photograph; a tap makes the photograph grow.
 _Avoid_: product detail page, PDP, listing
 
+**Lead**:
+The product whose page comes first after the cover. The person who makes the tiffin picks it.
+_Avoid_: hero, featured product
+
+**Publishing**:
+Putting a made store tiffin out with its lead and a number of product pages. Each publishing is counted by the pages
+it carries; that count is what tiffin is paid by.
+_Avoid_: export, post
+
 **Product**:
 One thing a store sells, with its prices, colors and stock as the store states them.
 _Avoid_: item, listing, SKU

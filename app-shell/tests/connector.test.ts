@@ -79,7 +79,11 @@ describe('tiffin as an MCP server an AI app connects to', () => {
 
     const call = async (body: unknown) => (await app('/mcp', { json: body, token: t.access_token })).json() as Promise<{ result: { tools?: { name: string }[]; content?: { text: string }[]; isError?: boolean } }>;
     expect((await call(rpc('tools/list'))).result.tools!.map((x) => x.name)).toEqual(['make_tiffin', 'my_tiffins']);
-    expect((await call(rpc('tools/call', { name: 'make_tiffin', arguments: { url: 'https://m.knit.example/' } }))).result.content![0]!.text).toBe(`KNIT-A is ready in tiffin: ${ORIGIN}/?p=t-knit-example`);
+    // Without a choice (or with one the store does not sell), the best product leads; the app is told which could lead.
+    const made = `KNIT-A is ready in tiffin, 1 product page led by Silk Mohair: ${ORIGIN}/?p=t-knit-example\nProducts that could lead: Silk Mohair`;
+    expect((await call(rpc('tools/call', { name: 'make_tiffin', arguments: { url: 'https://m.knit.example/' } }))).result.content![0]!.text).toBe(made);
+    expect((await call(rpc('tools/call', { name: 'make_tiffin', arguments: { url: 'https://m.knit.example/', lead: 'Nothing', pages: 1 } }))).result.content![0]!.text).toBe(made);
+    expect((await call(rpc('tools/call', { name: 'make_tiffin', arguments: { url: 'https://m.knit.example/', pages: 4 } }))).result.isError).toBe(true);
     expect((await call(rpc('tools/call', { name: 'my_tiffins', arguments: {} }))).result.content![0]!.text).toContain('KNIT-A');
     expect((await call(rpc('tools/call', { name: 'make_tiffin', arguments: { url: 'http://localhost/' } }))).result.isError).toBe(true);
 

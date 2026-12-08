@@ -1,5 +1,5 @@
 import { storeUrl, type Fetch } from '../store/read.js';
-import { makeTiffin, spendMake, type StoreEnv } from '../store/routes.js';
+import { makeTiffin, publishTiffin, spendMake, type StoreEnv } from '../store/routes.js';
 import { bearer } from './oauth.js';
 
 /*
@@ -12,8 +12,12 @@ const VERSION = '2025-06-18';
 const TOOLS = [
   {
     name: 'make_tiffin',
-    description: 'Make a tiffin from a brand\'s own online store. Give the store\'s address; tiffin reads its products, prices, photos and logo from the store itself and makes one playable page: a motion graphic on the front, the storefront on the back. Making it again refreshes it. Returns the tiffin\'s name and where to open it.',
-    inputSchema: { type: 'object', properties: { url: { type: 'string', description: 'The store\'s address, such as https://m.yarn-a.com/' } }, required: ['url'], additionalProperties: false },
+    description: 'Make a tiffin from a brand\'s own online store. Give the store\'s address; tiffin reads its products, prices, photos and logo from the store itself and publishes a cover in motion, then a page per product, each built to be bought from. Ask the person which product should lead and how many product pages (1, 3 or 6) before calling; without them the best product leads three pages. Making it again refreshes it. Returns the tiffin\'s name, the products that could lead, and where to open it.',
+    inputSchema: { type: 'object', properties: {
+      url: { type: 'string', description: 'The store\'s address, such as https://m.yarn-a.com/' },
+      lead: { type: 'string', description: 'The product to lead with, by its name as the store gives it' },
+      pages: { type: 'integer', enum: [1, 3, 6], description: 'How many product pages after the cover' },
+    }, required: ['url'], additionalProperties: false },
     annotations: { title: 'Make a tiffin from a store', readOnlyHint: false, destructiveHint: false, openWorldHint: true },
   },
   {
@@ -30,6 +34,7 @@ const SAID: Record<string, string> = {
   STORE_UNREACHABLE: 'The store did not answer. Try again in a little while.',
   NO_PRODUCTS: 'No products were found on that store\'s pages. tiffin reads stores that describe their products (schema.org Product).',
   MAKE_LIMIT: 'Enough tiffins made for today. Try again tomorrow.',
+  BAD_PAGES: 'A tiffin is published with 1, 3 or 6 product pages.',
 };
 
 type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; params?: { name?: string; arguments?: Record<string, unknown>; protocolVersion?: string } };
@@ -49,7 +54,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
     switch (m.method) {
       case 'initialize':
         return ok(m.id, { protocolVersion: m.params?.protocolVersion ?? VERSION, capabilities: { tools: {} }, serverInfo: { name: 'tiffin', version: '1' },
-          instructions: 'tiffin makes a brand\'s own store into a tiffin: one playable page people send and subscribe to. Use make_tiffin with the store\'s address.' });
+          instructions: 'tiffin makes a brand\'s own store into a tiffin: a cover in motion and a page per product, which people send and subscribe to. Use make_tiffin with the store\'s address.' });
       case 'ping': return ok(m.id, {});
       case 'tools/list': return ok(m.id, { tools: TOOLS });
       case 'tools/call': {
@@ -64,7 +69,10 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           if (!(await spendMake(env.DB!, who.person))) return ok(m.id, text(SAID.MAKE_LIMIT!, true));
           const [made] = await makeTiffin(env, who.person, at, get);
           if ('error' in made) return ok(m.id, text(SAID[made.error] ?? made.error, true));
-          return ok(m.id, text(`${made.tiffin.name} is ready in tiffin: ${origin}/?p=t-${made.tiffin.id}`));
+          const lead = typeof args.lead === 'string' && made.leads.some((l) => l.name === args.lead) ? args.lead : made.leads[0]!.name;
+          const [out] = await publishTiffin(env, who.person, made.tiffin.id, lead, args.pages ?? 3);
+          if ('error' in out) return ok(m.id, text(SAID[out.error] ?? out.error, true));
+          return ok(m.id, text(`${made.tiffin.name} is ready in tiffin, ${out.pages} product page${out.pages === 1 ? '' : 's'} led by ${lead}: ${origin}/?p=t-${made.tiffin.id}\nProducts that could lead: ${made.leads.map((l) => l.name).join('; ')}`));
         }
         return err(m.id, -32602, 'Unknown tool');
       }

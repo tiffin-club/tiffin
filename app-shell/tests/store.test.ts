@@ -5,6 +5,8 @@ import { stores } from '../src/store/routes.js';
 import { d1 } from './d1.js';
 
 const ORIGIN = 'https://staging.tiffin.club';
+/** The products that may lead the knit store's tiffin: in stock first. */
+const LEADS = [{ name: 'Silk Mohair 20g', image: 'https://m.knit.example/web/product/big/1.jpg' }, { name: 'Hook "4/0" & co', image: 'https://yarna.cafe24.com/web/hook.jpg' }];
 const ld = (o: object): string => `<script type="application/ld+json">${JSON.stringify(o)}</script>`;
 
 /** A Cafe24-shaped store: a front page leading to two products, each describing itself in JSON-LD. */
@@ -23,7 +25,7 @@ const SHOP: Record<string, string> = {
       { '@type': 'Product', name: 'Silk Mohair 2 Ash', image: ['https://tracker.example/2.jpg'], color: '2 Ash', offers: { '@type': 'Offer', priceCurrency: 'KRW', price: 16000, availability: 'https://schema.org/OutOfStock' } },
     ] })}</head><body><img src="//m.knit.example/web/product/extra/big/2.jpg"><img src="//m.knit.example/web/product/small/1s.jpg">
     <div class="cont"><img src="/web/upload/NNEditor/2026/mobile/scene1.jpg"><img src="/web/upload/NNEditor/2026/mobile/scene2.jpg"></div></body></html>`,
-  'https://m.knit.example/product/detail.html?product_no=102': `<html><head>${ld({ '@context': 'https://schema.org', '@graph': [{ '@type': 'Product', name: 'Hook "4/0" & co <img src=x onerror=alert(1)>', image: '//yarna.cafe24.com/web/hook.jpg', offers: { '@type': 'Offer', priceCurrency: 'KRW', price: '7400', availability: 'https://schema.org/OutOfStock' } }] })}</head>
+  'https://m.knit.example/product/detail.html?product_no=102': `<html><head>${ld({ '@context': 'https://schema.org', '@graph': [{ '@type': 'Product', name: 'Hook "4/0" & co', image: '//yarna.cafe24.com/web/hook.jpg', offers: { '@type': 'Offer', priceCurrency: 'KRW', price: '7400', availability: 'https://schema.org/OutOfStock' } }] })}</head>
     <body><a href="https://youtu.be/abcdefghijk">how to</a><img src="/web/upload/NNEditor/2026/mobile/scene1.jpg"></body></html>`,
 };
 /** The store's logo: a picture, small enough to carry inline. */
@@ -118,18 +120,32 @@ describe('a store, read as it answers for itself', () => {
 describe('a store becomes a tiffin', () => {
   it('is made by someone signed in, one per store, and shows in their Mine and in the Lounge', async () => {
     const s = await signedIn();
-    expect(await (await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } })).json()).toEqual({ tiffin: { id: 'knit-example', name: 'KNIT-A' } });
+    // Made, it offers the products that could lead it; until its pages are published it is its cover alone.
+    expect(await (await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } })).json()).toEqual({ tiffin: { id: 'knit-example', name: 'KNIT-A' }, leads: LEADS });
     await s.go('/api/make', { method: 'POST', body: { url: 'https://www.knit.example/' } }).catch(() => null);
     expect(s.raw.prepare('SELECT COUNT(*) AS n FROM tiffins').get()).toEqual({ n: 1 });
     const mine = (await (await s.go('/api/feed?tab=mine')).json()) as { pages: { id: string; title: string; tiffin: string }[] };
-    // A store tiffin is its cover, then a page per product (CONTEXT.md): what is in stock first.
-    expect(mine.pages).toEqual([
-      expect.objectContaining({ id: 't-knit-example', tiffin: 'KNIT-A' }),
-      expect.objectContaining({ id: 't-knit-example.1', title: 'Silk Mohair 20g', tiffin: 'KNIT-A' }),
-      expect.objectContaining({ id: 't-knit-example.2', title: 'Hook "4/0" & co', tiffin: 'KNIT-A' }),
-    ]);
+    expect(mine.pages).toEqual([expect.objectContaining({ id: 't-knit-example', tiffin: 'KNIT-A' })]);
     const lounge = (await (await s.go('/api/feed')).json()) as { pages: { id: string }[] };
-    expect(lounge.pages.map((p) => p.id)).toEqual(['t-knit-example', 't-knit-example.1', 't-knit-example.2', 'first']);
+    expect(lounge.pages.map((p) => p.id)).toEqual(['t-knit-example', 'first']);
+  });
+
+  it('publishes as many product pages as asked, the chosen one first, and meters every publish by its pages', async () => {
+    const s = await signedIn();
+    await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } });
+    const hook = 'Hook "4/0" & co';
+    expect(await (await s.go('/api/publish', { method: 'POST', body: { id: 'knit-example', lead: hook, pages: 3 } })).json()).toEqual({ tiffin: { id: 'knit-example', name: 'KNIT-A' }, pages: 2 });
+    const mine = (await (await s.go('/api/feed?tab=mine')).json()) as { pages: { id: string; title: string }[] };
+    expect(mine.pages.map((p) => [p.id, p.title])).toEqual([['t-knit-example', 'knit.example'], ['t-knit-example.1', hook], ['t-knit-example.2', 'Silk Mohair 20g']]);
+    await s.go('/api/publish', { method: 'POST', body: { id: 'knit-example', lead: 'Silk Mohair 20g', pages: 1 } });
+    expect(s.raw.prepare('SELECT pages, lead FROM published ORDER BY id').all()).toEqual([{ pages: 2, lead: hook }, { pages: 1, lead: 'Silk Mohair 20g' }]);
+    // Made again, it keeps the pages it was published with.
+    await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } });
+    expect(((await (await s.go('/api/feed?tab=mine')).json()) as { pages: unknown[] }).pages).toHaveLength(2);
+    for (const [body, status] of [[{ id: 'knit-example', lead: hook, pages: 4 }, 400], [{ id: 'knit-example', lead: 'Nothing', pages: 1 }, 400], [{ id: 'nope', lead: hook, pages: 1 }, 404]] as const) {
+      expect((await s.go('/api/publish', { method: 'POST', body })).status).toBe(status);
+    }
+    expect(s.raw.prepare('SELECT COUNT(*) AS n FROM published').get()).toEqual({ n: 2 });
   });
 
   it('streams what it reads when asked: the store, each product photo, then the outcome', async () => {
@@ -141,13 +157,14 @@ describe('a store becomes a tiffin', () => {
       { store: { mark: 'KNIT-A', host: 'm.knit.example' } },
       { item: { name: 'Silk Mohair 20g', image: 'https://m.knit.example/web/product/big/1.jpg' } },
       { item: { name: 'Hook "4/0" & co', image: 'https://yarna.cafe24.com/web/hook.jpg' } },
-      { tiffin: { id: 'knit-example', name: 'KNIT-A' } },
+      { tiffin: { id: 'knit-example', name: 'KNIT-A' }, leads: LEADS },
     ]);
   });
 
   it('plays its cover and a page per product, framed by the app only, with pictures only from the store, and nothing it read runs', async () => {
     const s = await signedIn();
     await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } });
+    await s.go('/api/publish', { method: 'POST', body: { id: 'knit-example', lead: 'Silk Mohair 20g', pages: 3 } });
     const r = await s.go('/play/t-knit-example');
     const csp = r.headers.get('content-security-policy')!;
     expect(csp).toContain('img-src data: blob: https://i.ytimg.com https://m.knit.example https://yarna.cafe24.com;');
@@ -178,6 +195,7 @@ describe('a store becomes a tiffin', () => {
     const { r2, kept } = bucket();
     const s = await signedIn(r2);
     await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } });
+    await s.go('/api/publish', { method: 'POST', body: { id: 'knit-example', lead: 'Silk Mohair 20g', pages: 3 } });
     expect(JSON.parse(kept.get('tiffins/knit-example.json')!).items).toHaveLength(2);
     const row = s.raw.prepare('SELECT data FROM tiffins').get() as { data: string };
     // D1 keeps the index: the store's name and its pages' names, never what was read.

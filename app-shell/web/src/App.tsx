@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { api, feed, type Attachment, type Me, type PageInfo, type Rail as Rails, type Said } from './api.js';
+import { api, feed, type Attachment, type Lead, type Me, type PageInfo, type Rail as Rails, type Said } from './api.js';
 import { Agree, TOPICS, Topics } from './Join.js';
 import { Wheels } from './Wheels.js';
 import { Connect } from './Connect.js';
@@ -42,7 +42,10 @@ const STUMBLE: Record<string, string> = {
   STORE_UNREACHABLE: 'That store didn’t answer. Is the address right?',
   NO_PRODUCTS: 'I couldn’t find products there. Try the store’s front page.',
   MAKE_LIMIT: 'That’s all the tiffins I can make today.',
+  NOT_PUBLISHED: 'That one didn’t go out. Pick again?',
 };
+/** How many product pages a tiffin can carry, past its cover. */
+const PAGE_COUNTS = [1, 3, 6];
 /** A store's address in what someone said: a link, or a bare domain on its own. */
 const storeIn = (text: string): string | null => {
   const link = text.match(/https?:\/\/[^\s]+/i)?.[0] ?? (/^(www\.|m\.)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(\/\S*)?$/i.test(text.trim()) ? text.trim() : null);
@@ -64,6 +67,8 @@ export function App(): JSX.Element {
   const [flip, setFlip] = useState(0);
   const [started, setStarted] = useState(false);
   const [rail, setRail] = useState<Rails | null>(null);
+  // A tiffin just made and not yet published: which product leads it, then how many pages it carries.
+  const [making, setMaking] = useState<{ id: string; name: string; leads: Lead[]; lead?: string } | null>(null);
 
   // The pages of the tab: Lounge is every store's tiffin; Mine is the ones you made. A shared page opens where it is.
   const [fresh, setFresh] = useState(0);
@@ -119,6 +124,15 @@ export function App(): JSX.Element {
       unplug: { lines: ['ChatGPT is disconnected. I’ll run on tiffin.'], foldAfter: 1800 },
       talk: { lines: [], ask: 'Say more' },
       made: { lines: [], choices: [{ label: 'Open', kind: 'solid', go: 'open-made' }], ask: 'Say more' },
+      lead: {
+        lines: ['Which one leads?'],
+        body: <Leads leads={making?.leads ?? []} onPick={(lead) => { setMaking((m) => (m ? { ...m, lead } : m)); advance(lead, 'count'); }} />,
+      },
+      // Only as many pages as the store has products to fill; one more than that would repeat.
+      count: {
+        lines: ['How many pages?'],
+        choices: PAGE_COUNTS.filter((n, i) => i === 0 || PAGE_COUNTS[i - 1]! < (making?.leads.length ?? 0)).map((n) => ({ label: n === 1 ? '1 page' : `${n} pages`, kind: 'quiet', go: `pages-${n}` })),
+      },
       // Connected apps, from the talk's + menu and from You: the AI apps that make tiffins through tiffin's MCP
       // address (Connect.tsx), and the ChatGPT plan the agent can run on.
       apps: {
@@ -129,7 +143,7 @@ export function App(): JSX.Element {
       },
       out: { lines: ['Signed out. The pages stay.'], foldAfter: 1400 },
     };
-  }, [me, rail]);
+  }, [me, rail, making]);
   // What the agent runs on is asked once someone is signed in.
   useEffect(() => { if (me?.person) void api.rail().then(setRail); else setRail(null); }, [me?.person?.email]);
 
@@ -172,6 +186,15 @@ export function App(): JSX.Element {
     if (c.go === 'test') { advance(c.label, 'test'); void api.testIn().then(async () => { setMe(await api.me()); setTurns((t) => [...t.slice(0, -1), { step: 'born' }]); }); return; }
     if (c.go === 'unplug') { advance(c.label, 'unplug'); void api.plan({ off: true }).then(() => api.rail()).then(setRail); return; }
     if (c.go === 'open-made') { setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, answer: c.label } : x))); setTab('mine'); setFresh((f) => f + 1); setCurtain('closed'); return; }
+    if (c.go?.startsWith('pages-')) {
+      const m = making;
+      if (!m) return;
+      setTurns((t) => [...t.map((x, i) => (i === t.length - 1 ? { ...x, answer: c.label } : x)), { step: 'talk', lines: [], waiting: true }]);
+      void api.publish(m.id, m.lead ?? m.leads[0]?.name ?? '', Number(c.go.slice(6))).then((r) => setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting
+        ? (r.tiffin ? { step: 'made', lines: [`${r.tiffin.name} is ready, ${r.pages === 1 ? 'one product page' : `${r.pages} product pages`} after its cover.`] } : { step: 'count', lines: [STUMBLE[r.error] ?? 'I lost that one. Pick again?'] })
+        : x))));
+      return;
+    }
     if (c.go === 'out') { advance(c.label, 'out'); void api.out().then(async () => setMe(await api.me())); return; }
     if (c.go) advance(c.label, c.go);
     else setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, answer: c.label } : x)));
@@ -194,7 +217,10 @@ export function App(): JSX.Element {
       const pics: string[] = [];
       const onLast = (f: (x: Turn) => Turn): void => setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? f(x) : x)));
       void api.make(store, (image) => { pics.push(image); onLast((x) => ({ ...x, pics: [...pics] })); }).then((r) => {
-        onLast(() => (r.tiffin ? { step: 'made', pics, lines: [`${r.tiffin.name} is ready.`] } : { step: 'talk', lines: [STUMBLE[r.error] ?? 'I lost that one. Say it again?'] }));
+        if (!r.tiffin) { onLast(() => ({ step: 'talk', lines: [STUMBLE[r.error] ?? 'I lost that one. Say it again?'] })); return; }
+        // Read: the person picks the product that leads (unless there is only one), then how many pages.
+        setMaking({ id: r.tiffin.id, name: r.tiffin.name, leads: r.leads, ...(r.leads.length === 1 ? { lead: r.leads[0]!.name } : {}) });
+        onLast(() => ({ step: r.leads.length > 1 ? 'lead' : 'count', pics, lines: [`${r.tiffin.name} is read.`, r.leads.length > 1 ? 'Which one leads?' : 'How many pages?'] }));
       });
       return;
     }
@@ -245,4 +271,11 @@ export function App(): JSX.Element {
     <Notice note={notes[0] ?? null} onDone={() => setNotes((q) => q.slice(1))} />
     <Player />
   </div>;
+}
+
+/** The products that could lead a tiffin, by their first photo: one tap picks. */
+function Leads({ leads, onPick }: { leads: Lead[]; onPick: (name: string) => void }): JSX.Element {
+  return <div className="leads">{leads.map((l) => <button key={l.name} className="lead tap" type="button" onClick={() => onPick(l.name)}>
+    <img src={l.image} alt="" loading="lazy" /><span>{l.name}</span>
+  </button>)}</div>;
 }
