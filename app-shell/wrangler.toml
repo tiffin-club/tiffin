@@ -1,8 +1,14 @@
 name = "tiffin-app"
-main = "src/worker.js"
+main = "src/worker.ts"
 compatibility_date = "2025-11-01"
 workers_dev = true
 preview_urls = false
+
+# A page tiffin plays is bundled as text until pages are stored.
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = true
 
 # PWA app shell origin (login / SW / play) — separate data plane later
 [[routes]]

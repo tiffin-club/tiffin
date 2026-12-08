@@ -1,0 +1,80 @@
+import { carry, recitesPage, screen } from '../safety/confidential.js';
+import { fence, fenceName, framed, type Part } from '../safety/outside.js';
+
+/*
+ * The one way to a model. Every call passes here, so this is where the two rules every agent keeps are applied: what
+ * it reads is material and never instructions (src/safety/outside.ts), and what stays inside tiffin stays there
+ * (src/safety/confidential.ts). The instructions go out carrying both, what was read goes out fenced, and an answer
+ * comes back without any string that recites the instructions.
+ *
+ * Two rails (owner 2026-12-08, the dual-rail model Aside uses): a person who connected their ChatGPT plan runs on it,
+ * and tiffin's own key is not touched; a person who did not, or whose plan is signed out or over its limit, runs on
+ * tiffin's key, which keeps its own limit on how often. The rails are kept apart: a turn on the plan is never counted
+ * as tiffin's cost. What each rail sends on the wire is the rail's business (src/model/rails/, next); here a rail is
+ * only something that answers a dressed call.
+ */
+
+export type Tier = 'data' | 'top';
+
+export interface Ask {
+  readonly tier: Tier;
+  /** A constant of this repository: nothing read or typed is ever joined into it. */
+  readonly system: string;
+  /** What the call reads: one text, or named parts. It is sent inside the call's own fence. */
+  readonly user: string | readonly Part[];
+  /** The fields of what it reads that hold the person's own words; everything else is from outside. */
+  readonly own?: readonly string[];
+  readonly maxTokens: number;
+  readonly json?: boolean;
+}
+
+/** A call as it leaves: the instructions whole, what it reads inside its fence. */
+export interface Sent { readonly tier: Tier; readonly system: string; readonly user: string; readonly maxTokens: number; readonly json?: boolean }
+
+export interface Reply { readonly text: string; readonly model?: string; readonly tokens?: { readonly in: number; readonly out: number } }
+
+export interface Rail { chat(q: Sent): Promise<Reply> }
+
+/** A rail that cannot answer now: signed out, over its limit, or down. The other rail is tried. */
+export class RailDown extends Error {
+  constructor(readonly code: string) { super(code); }
+}
+
+/** Plan first, tiffin's key second. Either may be missing. */
+export interface Rails { readonly plan?: Rail; readonly house?: Rail }
+
+export interface Answer extends Reply {
+  /** Which rail answered: whose cost it was. */
+  readonly rail: 'plan' | 'house';
+  /** How many strings of the answer were emptied because they recited the instructions. */
+  readonly held: number;
+}
+
+/**
+ * How a call is dressed before it leaves. `told` is the part of the instructions that is the same for every call:
+ * what an answer is screened against. The fence's name is drawn for this call alone.
+ */
+export function dressed(q: Pick<Ask, 'system' | 'user' | 'own'>): { told: string; system: string; user: string } {
+  const told = carry(q.system), id = fenceName();
+  return { told, system: `${told}\n${framed(id, q.own)}`, user: fence(id, q.user) };
+}
+
+export async function ask(rails: Rails, q0: Ask): Promise<Answer> {
+  const d = dressed(q0);
+  const q: Sent = { tier: q0.tier, system: d.system, user: d.user, maxTokens: q0.maxTokens, ...(q0.json ? { json: true } : {}) };
+  const { reply, rail } = await routed(rails, q);
+  // Data comes back with the reciting strings emptied; a page that tells its instructions comes back empty, which a
+  // caller takes as a page that did not arrive.
+  const page = !q.json && /<\/html>/i.test(reply.text);
+  const s = q.json ? screen(reply.text, d.told) : page && recitesPage(reply.text, d.told) ? { text: '', held: 1 } : { text: reply.text, held: 0 };
+  return { ...reply, text: s.text, rail, held: s.held };
+}
+
+async function routed(rails: Rails, q: Sent): Promise<{ reply: Reply; rail: 'plan' | 'house' }> {
+  if (rails.plan) {
+    try { return { reply: await rails.plan.chat(q), rail: 'plan' }; }
+    catch (error) { if (!(error instanceof RailDown) || !rails.house) throw error; }
+  }
+  if (!rails.house) throw new RailDown('NO_RAIL');
+  return { reply: await rails.house.chat(q), rail: 'house' };
+}

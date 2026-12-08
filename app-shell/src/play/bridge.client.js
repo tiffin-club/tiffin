@@ -1,0 +1,452 @@
+// The bridge: added to every page tiffin plays (src/play/bridge.ts says what it reports and why).
+// Plain ES2020 in one function, no imports: it runs inside other people's pages.
+// Ported from Campsite's bridge, keeping what playback, the page turn, the one way out (links) and offers need.
+// Left out until a feature here needs them: soundtrack, data and store, touch keys, pointing, blocks.
+(function() {
+
+  // Web Storage: the play origin's sandbox gives a work no origin, so touching localStorage throws and a page made
+  // elsewhere stops on its first line. It gets a store of the same shape that keeps what it holds for this visit.
+  ["localStorage", "sessionStorage"].forEach(function(n) {
+    try {
+      window[n].length;
+    } catch (_) {
+      var m = /* @__PURE__ */ new Map();
+      try {
+        Object.defineProperty(window, n, { configurable: true, value: {
+          getItem: function(k) {
+            return m.has(String(k)) ? m.get(String(k)) : null;
+          },
+          setItem: function(k, v) {
+            m.set(String(k), String(v));
+          },
+          removeItem: function(k) {
+            m.delete(String(k));
+          },
+          clear: function() {
+            m.clear();
+          },
+          key: function(i) {
+            var k = Array.from(m.keys())[i];
+            return k === void 0 ? null : k;
+          },
+          get length() {
+            return m.size;
+          }
+        } });
+      } catch (_2) {
+      }
+    }
+  });
+
+  // Drag: a clearly vertical drag that scrolled nothing, on an element the work does not claim, is the app's page turn.
+  var sy, sx, sc, claimed, axis, dy, pts, lx = 0, ly = 0;
+  function scrolls(t) {
+    var s = [];
+    for (var e = t; e && e.nodeType === 1; e = e.parentElement) {
+      if (e.scrollHeight > e.clientHeight + 1) s.push([e, e.scrollTop]);
+    }
+    var d = document.scrollingElement;
+    if (d) s.push([d, d.scrollTop]);
+    return s;
+  }
+  function owns(t) {
+    for (var e = t; e && e.nodeType === 1; e = e.parentElement) {
+      var a = getComputedStyle(e).touchAction;
+      if (a === "none" || a.indexOf("pan-x") === 0 || a === "pinch-zoom") return true;
+    }
+    return false;
+  }
+  function moved() {
+    for (var i = 0; i < sc.length; i++) if (sc[i][0].scrollTop !== sc[i][1]) return true;
+    return false;
+  }
+  function say(m) {
+    try {
+      parent.postMessage(m, "*");
+    } catch (_) {
+    }
+  }
+  function y(t) {
+    return t.screenY || t.clientY;
+  }
+  function x(t) {
+    return t.screenX || t.clientX;
+  }
+  addEventListener("touchstart", function(e) {
+    if (e.touches.length !== 1) {
+      if (axis === "y") say({ tiffin: "release", dy: 0, v: 0 });
+      sy = null;
+      return;
+    }
+    var t = e.touches[0];
+    sx = x(t);
+    sy = y(t);
+    axis = null;
+    dy = 0;
+    lx = 0;
+    ly = 0;
+    pts = [[e.timeStamp, sy]];
+    sc = scrolls(e.target);
+    claimed = owns(e.target);
+    say({ tiffin: "touch", kit: !!window.tiffinKit });
+  }, { passive: true, capture: true });
+  addEventListener("touchmove", function(e) {
+    if (sy == null || window.tiffinInside) return;
+    if (e.defaultPrevented) claimed = true;
+    var t = e.touches[0], ddx = x(t) - sx, ddy = y(t) - sy, now = e.timeStamp;
+    lx = ddx;
+    ly = ddy;
+    if (axis == null && (Math.abs(ddx) > 10 || Math.abs(ddy) > 10)) axis = Math.abs(ddy) > 1.5 * Math.abs(ddx) && !canScroll(e.target, -ddy) && !claimed ? "y" : "no";
+    if (axis === "y" && (claimed || moved())) {
+      axis = "no";
+      say({ tiffin: "release", dy: 0, v: 0 });
+      return;
+    }
+    if (axis !== "y") return;
+    if (e.cancelable) e.preventDefault();
+    dy = ddy;
+    pts.push([now, y(t)]);
+    while (pts.length > 2 && now - pts[0][0] > 100) pts.shift();
+    say({ tiffin: "drag", dy, at: performance.timeOrigin + e.timeStamp });
+  }, { passive: false });
+  function end(e) {
+    if (sy == null) return;
+    sy = null;
+    if (axis !== "y") {
+      axis = null;
+      return;
+    }
+    axis = null;
+    var a = pts[0], b = pts[pts.length - 1], v = e.timeStamp - b[0] > 160 ? 0 : (b[1] - a[1]) / Math.max(16, b[0] - a[0]);
+    say({ tiffin: "release", dy, v });
+  }
+  addEventListener("touchend", end, { passive: true, capture: true });
+  addEventListener("touchcancel", function() {
+    if (axis === "y") say({ tiffin: "release", dy: 0, v: 0 });
+    sy = null;
+    axis = null;
+  }, { passive: true, capture: true });
+
+  // Touch and a moving mouse: the app only hears that they happened.
+  addEventListener("pointerdown", function(e) {
+    if (e.pointerType !== "touch") say({ tiffin: "touch" });
+  }, true);
+  // Esc the work did not use (it calls preventDefault when it closes something of its own): the app's to leave full screen.
+  addEventListener("keydown", function(e) {
+    if (e.key === "Escape") setTimeout(function() { if (!e.defaultPrevented) say({ tiffin: "escape" }); });
+  });
+  var eg = 0;
+  addEventListener("pointermove", function(e) {
+    if (e.pointerType !== "mouse") return;
+    var n = Date.now();
+    if (n - eg < 500) return;
+    eg = n;
+    say({ tiffin: "mouse" });
+  }, { passive: true, capture: true });
+
+  // Links: an https link leaves through the app, never from the sandboxed frame.
+  addEventListener("click", function(e) {
+    if (e.defaultPrevented || e.button) return;
+    var a = e.target && e.target.closest && e.target.closest("a[href]");
+    if (!a) return;
+    var h = a.href;
+    if (!/^https:/.test(h) || (a.getAttribute("href") || "").charAt(0) === "#") return;
+    e.preventDefault();
+    say({ tiffin: "open", url: h });
+  });
+
+  // Can anything under t scroll further in the direction of delta?
+  function canScroll(t, delta) {
+    for (var e = t; e && e.nodeType === 1; e = e.parentElement) {
+      var o = getComputedStyle(e).overflowY;
+      if ((o === "auto" || o === "scroll") && e.scrollHeight > e.clientHeight + 1 && (delta > 0 ? e.scrollTop + e.clientHeight < e.scrollHeight - 1 : e.scrollTop > 0)) return true;
+    }
+    var d = document.scrollingElement;
+    return !!d && d.scrollHeight > innerHeight + 1 && (delta > 0 ? d.scrollTop + innerHeight < d.scrollHeight - 1 : d.scrollTop > 0);
+  }
+
+  // Keys and wheel the work did not use.
+  addEventListener("keydown", function(e) {
+    var k = e.key, t = e.target;
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || faking) return;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    if (window.tiffinInside && k !== "Escape") return;
+    if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Escape", "j", "k"].indexOf(k) > -1) say({ tiffin: "key", key: k });
+  });
+  addEventListener("wheel", function(e) {
+    if (e.defaultPrevented || window.tiffinInside || e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX) || canScroll(e.target, e.deltaY)) return;
+    say({ tiffin: "wheel", dy: e.deltaY * (e.deltaMode === 1 ? 16 : 1) });
+  }, { passive: true });
+
+  // The work's timeline. A touch holds the story; 3.5 s after the hand leaves it goes on, or is sent to its end.
+  var T = { api: false, t: 0, d: 0 };
+  window.tiffinTime = function(t, d) {
+    if (typeof t !== "number" || typeof d !== "number" || !(d > 0) || !isFinite(d)) return;
+    T.api = true;
+    T.t = Math.max(0, Math.min(t, d));
+    T.d = d;
+    say({ tiffin: "time", t: T.t, d });
+  };
+  var L = { held: false, k: 0 };
+  function front() {
+    var b = document.querySelector(".face.back");
+    if (!b) return T.t < T.d - 0.05;
+    var c = getComputedStyle(b);
+    return c.visibility === "hidden" || c.display === "none" || b.getAttribute("aria-hidden") === "true";
+  }
+  function seekEnd() {
+    dispatchEvent(new CustomEvent("tiffinseek", { detail: { t: T.d + 0.01 } }));
+  }
+  function hold() {
+    if (!T.api || !(T.d > 0) || window.tiffinInside || !front()) return;
+    clearTimeout(L.k);
+    if (L.held) return;
+    L.held = true;
+    dispatchEvent(new CustomEvent("tiffinhold", { detail: { t: T.t } }));
+    say({ tiffin: "hold", on: true });
+  }
+  function goOn() {
+    L.held = false;
+    say({ tiffin: "hold", on: false });
+    if (window.tiffinInside || !front()) return;
+    var t0 = T.t;
+    if (t0 >= T.d - 0.05) {
+      seekEnd();
+      return;
+    }
+    dispatchEvent(new CustomEvent("tiffinresume", { detail: { t: t0 } }));
+    setTimeout(function() {
+      if (!L.held && front() && T.t <= t0 + 0.05) seekEnd();
+    }, 800);
+  }
+  function letgo() {
+    if (!L.held || L.paused) return;
+    clearTimeout(L.k);
+    L.k = setTimeout(goOn, 3500);
+  }
+  // The app's pause ({tiffin:'pause', on}, a tap on the work): the story holds until the app says go on.
+  addEventListener("message", function(e) {
+    if (e.source !== parent || !e.data || e.data.tiffin !== "pause") return;
+    var was = L.paused;
+    L.paused = e.data.on === true;
+    if (!L.paused && !was) return;
+    clearTimeout(L.k);
+    if (T.api) {
+      if (L.paused) hold();
+      else if (L.held) goOn();
+      return;
+    }
+    var m = media();
+    if (m) {
+      if (L.paused) m.pause();
+      else m.play().catch(function() {
+      });
+      return;
+    }
+    var a = anims();
+    if (a) for (var i = 0; i < a.a.length; i++) if (L.paused) a.a[i].pause();
+      else if (a.a[i].playState === "paused") a.a[i].play();
+  });
+  addEventListener("message", function(e) {
+    if (e.source !== parent || !e.data || e.data.tiffin !== "flip" || !T.api || !(T.d > 0)) return;
+    clearTimeout(L.k);
+    L.held = false;
+    if (front()) {
+      L.f = T.t;
+      seekEnd();
+    } else dispatchEvent(new CustomEvent("tiffinseek", { detail: { t: Math.min(typeof L.f === "number" ? L.f : T.d, T.d - 0.01) } }));
+  });
+  addEventListener("pointerdown", hold, true);
+  addEventListener("pointerup", letgo, true);
+  addEventListener("pointercancel", letgo, true);
+
+  // Without tiffinTime, a playing <video>/<audio> or a finite animation tells where the work is.
+  function media() {
+    var m = document.querySelectorAll("video,audio"), b = null;
+    for (var i = 0; i < m.length; i++) {
+      var e = m[i];
+      if (isFinite(e.duration) && e.duration > 0 && (!b || !e.paused)) b = e;
+    }
+    return b;
+  }
+  function anims() {
+    if (!document.getAnimations) return null;
+    var a = document.getAnimations(), f = [], end2 = 0;
+    for (var i = 0; i < a.length; i++) {
+      if (window.CSSTransition && a[i] instanceof CSSTransition) continue;
+      var c = a[i].effect && a[i].effect.getComputedTiming && a[i].effect.getComputedTiming();
+      if (c && isFinite(c.endTime) && c.endTime >= 3e3) {
+        f.push(a[i]);
+        end2 = Math.max(end2, (a[i].startTime || 0) + c.endTime);
+      }
+    }
+    return f.length ? { a: f, end: end2 } : null;
+  }
+  setInterval(function() {
+    if (T.api || document.hidden) return;
+    var m = media();
+    if (m) {
+      say({ tiffin: "time", t: m.currentTime, d: m.duration });
+      return;
+    }
+    var a = anims();
+    if (!a) return;
+    var t = 0;
+    for (var i = 0; i < a.a.length; i++) t = Math.max(t, (a.a[i].startTime || 0) + (a.a[i].currentTime || 0));
+    say({ tiffin: "time", t: Math.min(t, a.end) / 1e3, d: a.end / 1e3 });
+  }, 250);
+  addEventListener("message", function(e) {
+    if (e.source !== parent || !e.data || e.data.tiffin !== "seek" || typeof e.data.t !== "number") return;
+    var t = e.data.t;
+    if (T.api) {
+      dispatchEvent(new CustomEvent("tiffinseek", { detail: { t } }));
+      return;
+    }
+    var m = media();
+    if (m) {
+      m.currentTime = t;
+      return;
+    }
+    var a = anims();
+    if (a) for (var i = 0; i < a.a.length; i++) a.a[i].currentTime = Math.max(0, t * 1e3 - (a.a[i].startTime || 0));
+  });
+  // Offers: rows of stores that will not sell to this person go; the rest point at their checkout.
+  (function() {
+    var O = null, asked = 0, mo = null;
+    function key(h) {
+      try {
+        var u = new URL(h, location.href);
+        return u.protocol === "https:" ? u.origin + u.pathname.replace(/\/+$/, "") : "";
+      } catch (_) {
+        return "";
+      }
+    }
+    function host(h) {
+      try {
+        return new URL(h).hostname.replace(/^www\./, "");
+      } catch (_) {
+        return "";
+      }
+    }
+    function hide(e) {
+      if (e && !e.hasAttribute("data-tiffin-gone")) {
+        e.setAttribute("data-tiffin-gone", "");
+        e.style.setProperty("display", "none", "important");
+      }
+    }
+    function row(a) {
+      for (var e = a; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+        if (e.matches("li,tr,[data-tiffin-offer]")) return e;
+        var p = e.parentElement;
+        if (!p) break;
+        var n = 0, c = p.children;
+        for (var i = 0; i < c.length; i++) if (c[i].tagName === e.tagName && c[i].className === e.className) n++;
+        if (n >= 3) return e;
+      }
+      return null;
+    }
+    function block(a) {
+      var e = a;
+      for (var p = a.parentElement; p && p !== document.body; p = p.parentElement) {
+        if (p.querySelectorAll('a[href^="https:"]').length > 1 || p.querySelector("img,svg,canvas,video,picture")) break;
+        e = p;
+      }
+      return e;
+    }
+    function apply() {
+      if (!O) return;
+      var gone = {}, i;
+      for (i = 0; i < O.out.length; i++) gone[O.out[i]] = 1;
+      var as = document.querySelectorAll("a[href]");
+      for (i = 0; i < as.length; i++) {
+        var a = as[i], k = key(a.href);
+        if (!k) continue;
+        if (gone[k]) {
+          hide(row(a) || block(a));
+          continue;
+        }
+        var m = k.match(/^https:\/\/(?:www\.)?([^/]+)\/cart$/);
+        if (m && O.carts[m[1]]) {
+          if (a.href !== O.carts[m[1]]) a.href = O.carts[m[1]];
+          continue;
+        }
+        var c = O.checkout[k];
+        if (c && a.href !== c) {
+          var h = host(a.href);
+          a.href = c;
+          if (h && (a.textContent || "").trim().replace(/^www\./, "") === h && !a.querySelector("*")) a.textContent = "Checkout";
+        }
+      }
+    }
+    function ask() {
+      if (asked || !document.querySelector('a[href^="https:"],meta[name="tiffin-action"]')) return;
+      asked = 1;
+      say({ tiffin: "offers" });
+    }
+    addEventListener("message", function(e) {
+      if (e.source !== parent || !e.data || e.data.tiffin !== "offersof") return;
+      var d = e.data;
+      O = { out: Array.isArray(d.out) ? d.out.map(String) : [], checkout: d.checkout && typeof d.checkout === "object" ? d.checkout : {}, carts: {} };
+      if (d.carts && typeof d.carts === "object") for (var o in d.carts) {
+        var ch = host(o);
+        if (ch && typeof d.carts[o] === "string") O.carts[ch] = d.carts[o];
+      }
+      apply();
+      if (!mo && window.MutationObserver) {
+        var q = 0;
+        mo = new MutationObserver(function() {
+          if (q) return;
+          q = 1;
+          setTimeout(function() {
+            q = 0;
+            apply();
+          }, 120);
+        });
+        mo.observe(document.documentElement, { childList: true, subtree: true });
+      }
+      dispatchEvent(new CustomEvent("tiffinoffers", { detail: { out: O.out.slice(), checkout: O.checkout, carts: d.carts && typeof d.carts === "object" ? d.carts : {} } }));
+    });
+    if (document.readyState === "complete") setTimeout(ask, 300);
+    else addEventListener("load", function() {
+      setTimeout(ask, 300);
+    });
+  })();
+
+  // Taps on what does nothing in the work: the bridge notes every tap listener the work adds, so it knows.
+  var keyed = [], faking = false;
+  var TAPS = { click: 1, pointerdown: 1, pointerup: 1, mousedown: 1, mouseup: 1, touchstart: 1, touchend: 1 }, heard = /* @__PURE__ */ new WeakSet(), wide = false, ADD = EventTarget.prototype.addEventListener;
+  (function() {
+    var add = ADD;
+    EventTarget.prototype.addEventListener = function(t, f, o) {
+      if (t === "keydown" || t === "keyup") keyed.push(this);
+      if (TAPS[t]) {
+        if (this === window || this === document || this === document.documentElement || this === document.body) wide = true;
+        else try {
+          heard.add(this);
+        } catch (_) {
+        }
+      }
+      return add.call(this, t, f, o);
+    };
+  })();
+  var LIVE = "a,button,input,select,textarea,label,summary,video,audio,canvas,iframe,[role=button],[role=link],[role=slider],[role=tab],[contenteditable],[tabindex],[onclick]";
+  function inert(t) {
+    if (wide || window.tiffinKit || window.tiffinInside) return false;
+    for (var e = t; e && e.nodeType === 1; e = e.parentElement) {
+      if (e === document.body || e === document.documentElement) break;
+      if (heard.has(e) || e.onclick || e.onpointerdown || e.onmousedown || e.ontouchstart) return false;
+      if (e.matches && e.matches(LIVE)) return false;
+      var c = getComputedStyle(e);
+      if (c.cursor === "pointer" || c.touchAction === "none") return false;
+    }
+    var b = document.body;
+    return !(b && (b.onclick || b.onpointerdown || b.ontouchstart || heard.has(b)));
+  }
+  ADD.call(window, "click", function(e) {
+    // A still tap on a 3D work not yet entered is the way in: the app answers 'enter'. A drag never clicks.
+    if (window.tiffinKit && !window.tiffinInside && !e.button) return say({ tiffin: "knock" });
+    if (e.defaultPrevented || e.button || !e.isTrusted) return;
+    if (inert(e.target)) say({ tiffin: "tap" });
+  });
+
+})();
