@@ -1,7 +1,8 @@
 import { personOf } from '../account/auth.js';
 import { withBridge } from '../play/bridge.js';
 import { playHeaders } from '../play/serve.js';
-import { pictureSites, storePage } from './pages.js';
+import { coverPage, pictureSites } from './pages.js';
+import { piecePage, piecesOf } from './piece.js';
 import { base, readStore, storeUrl, type Fetch, type Seen, type Store } from './read.js';
 
 /*
@@ -20,11 +21,16 @@ const day = (): string => new Date().toISOString().slice(0, 10);
 
 interface Row { id: string; name: string; data: string; made_by: string | null }
 /** What D1 keeps of a store when R2 keeps the whole of it: enough to list it. */
-type Index = Pick<Store, 'host' | 'mark'> & { at: string };
-/** A store tiffin is one page (CONTEXT.md): its front sells the brand in motion, its back is the storefront. */
+type Index = Pick<Store, 'host' | 'mark'> & { at: string; pieces?: string[] };
+/**
+ * A store tiffin is its cover, then a page per chosen product (owner 12-08: pages people enjoy and buy from, bundled).
+ * Page ids: t-{tiffin} for the cover, t-{tiffin}.{n} for the n-th product page.
+ */
 const pagesOf = (r: Row): PageInfo[] => {
   const s = JSON.parse(r.data) as Index;
-  return [{ id: `t-${r.id}`, title: base(s.host), tiffin: s.mark, color: '#121110', likes: 0 }];
+  const pieces = s.pieces ?? [];
+  return [{ id: `t-${r.id}`, title: base(s.host), tiffin: s.mark, color: '#121110', likes: 0 },
+    ...pieces.map((name, i) => ({ id: `t-${r.id}.${i + 1}`, title: name, tiffin: s.mark, color: '#121110', likes: 0 }))];
 };
 /*
  * What was read, whole. With R2 it is kept there, so its size (a brand's logo carried inline, every product and every
@@ -32,12 +38,12 @@ const pagesOf = (r: Row): PageInfo[] => {
  */
 const keyOf = (id: string): string => `tiffins/${id}.json`;
 async function keep(env: StoreEnv, id: string, s: Store): Promise<string> {
-  if (!env.R2) return JSON.stringify(s);
+  if (!env.R2) return JSON.stringify({ ...s, pieces: piecesOf(s.items).map((it) => it.name) });
   await env.R2.put(keyOf(id), JSON.stringify(s), { httpMetadata: { contentType: 'application/json' } });
-  return JSON.stringify({ host: s.host, mark: s.mark, at: keyOf(id) } satisfies Index);
+  return JSON.stringify({ host: s.host, mark: s.mark, at: keyOf(id), pieces: piecesOf(s.items).map((it) => it.name) } satisfies Index);
 }
 async function storeOf(env: StoreEnv, r: Row): Promise<Store | null> {
-  const d = JSON.parse(r.data) as Store | Index;
+  const d = JSON.parse(r.data) as (Store & { pieces?: string[] }) | Index;
   if (!('at' in d)) return d;
   const o = await env.R2?.get(d.at);
   return o ? (JSON.parse(await o.text()) as Store) : null;
@@ -76,7 +82,7 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     return json({ pages: mine && made.length ? made : [...made, ...house] });
   }
 
-  const play = path.match(/^\/play\/t-([a-z0-9-]{1,48})$/);
+  const play = path.match(/^\/play\/t-([a-z0-9-]{1,48})(?:\.([1-9]\d?))?$/);
   if (play) {
     if (!env.DB) return new Response('Not found', { status: 404 });
     const row = await env.DB.prepare('SELECT id, name, data, made_by FROM tiffins WHERE id = ?').bind(play[1]!).first<Row>();
@@ -88,7 +94,9 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     // It may show pictures only from the store's own sites, and clips' thumbnails.
     const headers = playHeaders(url.origin, pictureSites(s));
     headers.set('vary', 'Sec-Fetch-Dest');
-    return new Response(withBridge(storePage(s)), { headers });
+    if (!play[2]) return new Response(withBridge(coverPage(s)), { headers });
+    const it = piecesOf(s.items)[Number(play[2]) - 1];
+    return it ? new Response(withBridge(piecePage(s, it)), { headers }) : new Response('Not found', { status: 404 });
   }
 
   if (path === '/api/make' && request.method === 'POST') {
