@@ -2,6 +2,7 @@ import first from '../pages/first.html';
 import { withBridge } from './play/bridge.js';
 import { playHeaders } from './play/serve.js';
 import { SHELL, SHELL_CSP } from './shell.js';
+import { gate, type GateEnv } from './gate.js';
 
 /*
  * tiffin-app on app.tiffin.club: the app page, and the pages it plays. Pages are bundled here until they are stored;
@@ -34,4 +35,11 @@ export async function handle(request: Request): Promise<Response> {
   return new Response(SHELL, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': SHELL_CSP, 'referrer-policy': 'no-referrer', ...PUBLIC } });
 }
 
-export default { fetch: handle } satisfies ExportedHandler;
+/** What the worker is given. Production sets none of the staging names. */
+export interface Env extends GateEnv { APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ANTHROPIC_API_KEY?: string }
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    return (await gate(request, env)) ?? handle(request);
+  },
+} satisfies ExportedHandler<Env>;

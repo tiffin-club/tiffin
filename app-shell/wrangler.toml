@@ -13,3 +13,23 @@ fallthrough = true
 [[routes]]
 pattern = "app.tiffin.club"
 custom_domain = true
+
+# staging.tiffin.club runs this same app as the staging twin, on its own data. Secrets set by the owner: STAGING_PASS
+# (the gate, src/gate.ts) and ANTHROPIC_API_KEY (tiffin's own model rail). Deploy: wrangler deploy --env staging
+[env.staging]
+name = "tiffin-staging"
+account_id = "694f1b84cf94081d209cff8c612d51fc"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "staging.tiffin.club", custom_domain = true }]
+vars = { APP_ORIGIN = "https://staging.tiffin.club" }
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "tiffin-staging"
+database_id = "c5b1876d-64ad-4d3a-a615-5308e183a6a4"
+migrations_dir = "migrations"
+
+[[env.staging.r2_buckets]]
+binding = "R2"
+bucket_name = "tiffin-staging"
