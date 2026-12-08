@@ -19,3 +19,12 @@ Production product app remains on **campsite.ing** until cutover.
 - `app-shell/` → Worker `tiffin-app`
 - `staging-shell/` → Worker `tiffin-staging`
 - `brand/` · `docs/HOST-TOPOLOGY.md` · `docs/PIVOT-CHECKLIST.md`
+
+
+## Claude Code
+
+Open this directory (or `~/projects/tiffin`) in Claude Code.
+
+- Rules: `CLAUDE.md`
+- Permissions: `.claude/settings.json` + `.claude/settings.local.json` (broad allow for development)
+- Hooks: secrets-only outbound guard (does not Campsite-style block internal product text)

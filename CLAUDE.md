@@ -1,0 +1,85 @@
+# Tiffin (tiffin.club) — agent rules
+
+Product pivot from Campsite (`campsite.ing`) → **tiffin.club**.  
+This repository is the Tiffin brand + edge surface + future app monorepo seed under org `tiffin-club`.
+
+## Product goal
+
+- **User-facing noun:** Tiffin (the magazine unit people send, subscribe to, publish).
+- **Page:** what Vista was (one consumable unit inside a Tiffin).
+- **Tagline:** The living magazine. Curated for you. Published continuously. Made to be shared.
+- **Live product app** until cutover remains on **campsite.ing** / `campsite-web*`. Do not break it.
+- **This repo today:** brand holding, host topology, Claude/dev harness, then app twin.
+
+## Host topology (locked)
+
+| Host | Worker | Role |
+|---|---|---|
+| `tiffin.club` | `tiffin-web` | Marketing / brand / investor home |
+| `www.tiffin.club` | `tiffin-web` | 301 → apex |
+| `app.tiffin.club` | `tiffin-app` | PWA shell origin (login / SW / play) |
+| `staging.tiffin.club` | `tiffin-staging` | Staging twin slot |
+
+Deploy:
+
+```bash
+cd holding && wrangler deploy
+cd ../app-shell && wrangler deploy
+cd ../staging-shell && wrangler deploy
+```
+
+## Infra / ERD (do not tangle)
+
+Share: Cloudflare **account**, code lineage, migration *shape*.  
+Do **not** share until cutover: Campsite prod **D1 / R2 / DO** bindings.
+
+Canon Campsite ERD ownership is `workspace_id` (`users → workspaces → channels → runs → vistas → revisions → feed_entries`).  
+For Tiffin UX, keep internal names if needed; expose **Tiffin / Page** in UI/API. New magazine concepts = **additive** tables, not dual meaning on one row type.
+
+Recommended twin:
+
+```
+campsite.ing     → campsite-web*      → D1_campsite + R2_campsite
+tiffin.club      → tiffin-web         → no app DB (marketing)
+app.tiffin.club  → tiffin-app         → future dedicated plane
+staging.tiffin.club → tiffin-staging  → D1_tiffin_stg + R2_tiffin_stg (when product lands)
+```
+
+## Working style
+
+1. **Say it before you build** when the request is ambiguous or a simpler path exists.
+2. **Least code that does it.** No drive-by refactors.
+3. **Done means checked** on the real host (`tiffin.club` / `app` / `staging`), not only “deploy said ok”.
+4. Prefer reversible choices; report what you chose. Ask the owner only for: production cutover of the Campsite app, paid spend over trivial registrar/dev, irreversible remote deletes, security incidents.
+5. Korean when talking to the owner; English ok in code/commits.
+
+## Permissions / autonomy
+
+This project is configured for **open local development** (broad allow rules in `.claude/settings*.json`).  
+Use that freedom to ship; do not use it to:
+
+- Write Campsite **production** D1/R2 or redeploy `campsite-web` production without explicit owner ask
+- Print or commit secrets, tokens, API keys
+- Force-push `main` or delete the GitHub org / domain registration
+
+Secrets: Cloudflare + local env files only (mode 0600). Never in git, chat dumps, or screenshots.
+
+## Commits
+
+- Subject: `type(scope): why`
+- One slice per PR when the monorepo grows
+- Co-author trailer with the model name when Claude authors the commit
+
+## Repo map (now)
+
+- `holding/` — Worker `tiffin-web`
+- `app-shell/` — Worker `tiffin-app`
+- `staging-shell/` — Worker `tiffin-staging`
+- `brand/` — wordmark assets
+- `docs/HOST-TOPOLOGY.md`, `docs/PIVOT-CHECKLIST.md`
+
+## Relationship to Campsite
+
+- Campsite rules in `ReliOptic/Campsite` / `campsite-duo` still govern that codebase.
+- Tiffin sessions do not silently “rename Campsite in place” on shared prod data.
+- Porting code: copy with clear history; dual-run staging on `staging.tiffin.club` before any DNS cutover of the app.

@@ -1,0 +1,63 @@
+{
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "allow": [
+      "Bash(*)",
+      "Read(*)",
+      "Edit(*)",
+      "Write(*)",
+      "Glob(*)",
+      "Grep(*)",
+      "WebFetch(*)",
+      "WebSearch",
+      "Agent(*)",
+      "Skill(*)",
+      "NotebookEdit(*)",
+      "TodoWrite(*)",
+      "TaskUpdate(*)",
+      "TaskList(*)",
+      "TaskGet(*)",
+      "TaskCreate(*)",
+      "TaskOutput(*)",
+      "TaskStop(*)",
+      "AskUserQuestion(*)",
+      "mcp__*"
+    ],
+    "ask": [
+      "Bash(*campsite-web*production*)",
+      "Bash(*wrangler deploy*campsite-web*)",
+      "Bash(*--env production*)",
+      "Bash(*CAMPSITE_DEPLOY_ENV=production*)"
+    ],
+    "deny": [
+      "Bash(*rm -rf / *)",
+      "Bash(*rm -rf ~*)",
+      "Bash(*rm -rf $HOME*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__.*|WebSearch|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/outbound.mjs\"",
+            "timeout": 15,
+            "statusMessage": "Checking secrets leaving the session"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh\""
+          }
+        ]
+      }
+    ]
+  }
+}
