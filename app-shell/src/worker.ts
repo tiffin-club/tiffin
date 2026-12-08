@@ -30,7 +30,7 @@ const HSTS = { 'strict-transport-security': 'max-age=31536000; includeSubDomains
 const PUBLIC = { ...HSTS, 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()' };
 
 /** What the worker is given. Production sets none of the staging names. */
-export interface Env extends GateEnv, AccountEnv, TalkEnv { APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher }
+export interface Env extends GateEnv, AccountEnv, TalkEnv { APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string }
 
 /** A static file of the app with the public hardening; the hashed build files are kept for a year. */
 async function asset(request: Request, env: Env, path: string, extra: Record<string, string> = {}): Promise<Response> {
@@ -43,6 +43,7 @@ async function asset(request: Request, env: Env, path: string, extra: Record<str
 
 export async function handle(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
+  if (url.pathname === '/api/health') return Response.json({ ok: true, release: env.RELEASE ?? null }, { headers: { 'cache-control': 'no-store', ...PUBLIC } });
   if (url.pathname === '/manifest.webmanifest') return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=300', ...PUBLIC } });
   const answered = (await account(request, env)) ?? (await rails(request, env)) ?? (await connector(request, env));
   if (answered) {

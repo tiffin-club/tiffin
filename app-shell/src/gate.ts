@@ -5,12 +5,12 @@
  * secret, so there the gate is open and nothing here runs.
  *
  * Doors an outside app must reach without a person's cookie stay open: the MCP server, its OAuth endpoints and the
- * sign-in callbacks, and OpenAI's account security notice.
+ * sign-in callbacks, OpenAI's account security notice, and the health check that names the running commit.
  */
 export interface GateEnv { STAGING_PASS?: string }
 
 const COOKIE = 'tf_gate';
-const OPEN = [/^\/mcp(\/|$)/, /^\/\.well-known\//, /^\/oauth\//, /^\/auth\/[a-z]+\/callback$/, /^\/auth\/chatgpt\/logout$/, /^\/manifest\.webmanifest$/];
+const OPEN = [/^\/api\/health$/, /^\/mcp(\/|$)/, /^\/\.well-known\//, /^\/oauth\//, /^\/auth\/[a-z]+\/callback$/, /^\/auth\/chatgpt\/logout$/, /^\/manifest\.webmanifest$/];
 
 const enc = new TextEncoder();
 async function mark(pass: string): Promise<string> {
