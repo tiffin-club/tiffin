@@ -2,34 +2,49 @@
 
 **The living magazine.**
 
+Public brand surface for **unspecified third-party visitors** — marketing, investor home, and reserved app/staging hosts.
+
+This project is **fully independent of `campsite.ing`**.  
+It does **not** share product UI, auth, data plane, or public messaging with Campsite. What people open on `*.tiffin.club` is Tiffin only.
+
+## Public hosts
+
+| Host | Role | Audience |
+|---|---|---|
+| https://tiffin.club | Brand / marketing / investor home | Anyone |
+| https://www.tiffin.club | 301 → apex | Anyone |
+| https://app.tiffin.club | PWA app shell origin (slot → product) | End users (when shipped) |
+| https://staging.tiffin.club | Staging twin slot | Internal / gated later |
+
 ## GitHub
 
 - Org: https://github.com/tiffin-club  
 - **App development repo (private):** https://github.com/tiffin-club/tiffin  
 - Local: `~/projects/tiffin`
 
-# tiffin.club
+## Repo layout
 
-**The living magazine.**
-
-## Live hosts
-
-| Host | Role |
-|---|---|
-| https://tiffin.club | Brand / marketing home |
-| https://www.tiffin.club | 301 → apex |
-| https://app.tiffin.club | PWA app shell (slot) |
-| https://staging.tiffin.club | Staging twin (slot) |
-
-Production product app remains on **campsite.ing** until cutover.
-
-## Repo
-
-- `holding/` → Worker `tiffin-web`
-- `app-shell/` → Worker `tiffin-app`
+- `holding/` → Worker `tiffin-web` (public marketing)
+- `app-shell/` → Worker `tiffin-app` (public app origin)
 - `staging-shell/` → Worker `tiffin-staging`
-- `brand/` · `docs/HOST-TOPOLOGY.md` · `docs/PIVOT-CHECKLIST.md`
+- `brand/` — wordmark
+- `docs/` — host topology, pivot notes, GitHub status
+- `.claude/` — Claude Code project env
 
+## Deploy
+
+```bash
+cd holding && wrangler deploy
+cd ../app-shell && wrangler deploy
+cd ../staging-shell && wrangler deploy
+```
+
+## Independence (non-negotiable for public copy)
+
+- **Do not** tell visitors that Tiffin “runs on Campsite” or is a Campsite rename page.
+- **Do not** put Campsite product chrome, login, MCP, or data on these public hosts by accident.
+- Internal engineering may still *port* code or dual-run infrastructure later; that is **ops**, not public product identity.
+- Any remaining Campsite systems are a **separate product/stack**. Public Tiffin pages stand alone.
 
 ## Claude Code
 
@@ -37,4 +52,4 @@ Open this directory (or `~/projects/tiffin`) in Claude Code.
 
 - Rules: `CLAUDE.md`
 - Permissions: `.claude/settings.json` + `.claude/settings.local.json` (broad allow for development)
-- Hooks: secrets-only outbound guard (does not Campsite-style block internal product text)
+- Hooks: secrets-only outbound guard
