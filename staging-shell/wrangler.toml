@@ -3,7 +3,17 @@ main = "src/worker.js"
 compatibility_date = "2025-11-01"
 workers_dev = false
 preview_urls = false
+account_id = "694f1b84cf94081d209cff8c612d51fc"
 
 [[routes]]
 pattern = "staging.tiffin.club"
 custom_domain = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tiffin-staging"
+database_id = "c5b1876d-64ad-4d3a-a615-5308e183a6a4"
+
+[[r2_buckets]]
+binding = "R2"
+bucket_name = "tiffin-staging"

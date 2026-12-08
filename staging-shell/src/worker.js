@@ -1,19 +1,39 @@
-/** tiffin-staging */
-const HTML = '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8" />\n<meta name="viewport" content="width=device-width, initial-scale=1" />\n<title>Tiffin Staging</title>\n<meta name="robots" content="noindex,nofollow" />\n<meta name="theme-color" content="#111111" />\n<style>\n  :root { --ink:#111; --bg:#F3F1EC; --muted:#666; --line:#DDD8CE; }\n  * { box-sizing:border-box; } html,body { height:100%; margin:0; }\n  body { font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif; background:var(--bg); color:var(--ink); display:grid; place-items:center; padding:24px; }\n  main { max-width:32rem; }\n  .tag { display:inline-block; border:1px solid var(--line); border-radius:999px; padding:6px 10px; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); margin-bottom:16px; }\n  h1 { font-size:clamp(26px,5vw,36px); margin:0 0 12px; letter-spacing:-.02em; }\n  p { color:var(--muted); line-height:1.55; margin:0 0 18px; }\n  ul { margin:0; padding-left:1.1rem; color:var(--muted); line-height:1.6; }\n  a { color:inherit; }\n</style>\n</head>\n<body>\n  <main>\n    <div class="tag">staging.tiffin.club</div>\n    <h1>Staging slot</h1>\n    <p>Tiffin staging twin. Dedicated data plane later — not Campsite production bindings. Public product identity is Tiffin only.</p>\n    <ul>\n      <li>PWA origin: <a href="https://app.tiffin.club">app.tiffin.club</a></li>\n      <li>Brand home: <a href="https://tiffin.club">tiffin.club</a></li>\n    </ul>\n  </main>\n</body>\n</html>';
+/** tiffin-staging — PWA origin + OAuth route stubs */
+const HTML = '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Tiffin App</title>\n<meta name="theme-color" content="#0A0A0A"/>\n<link rel="manifest" href="/manifest.webmanifest"/>\n<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0A0A0A;color:#FAFAF8;font-family:ui-sans-serif,system-ui,sans-serif;padding:24px;text-align:center}a{color:inherit}.m{color:#A3A3A3;font-size:14px;line-height:1.5}</style></head>\n<body><main><div class="m">staging.tiffin.club</div><h1 style="font-weight:560;letter-spacing:-.03em">Staging shell</h1>\n<p class="m">Google SSO callback routes are reserved. Product runtime ships here independently of Campsite.</p>\n<p class="m"><a href="https://tiffin.club">tiffin.club</a> · <a href="/auth/google/start">Start Google sign-in (stub)</a></p>\n</main></body></html>';
+const MANIFEST = '{"name":"Tiffin","short_name":"Tiffin","start_url":"/","display":"standalone","background_color":"#0A0A0A","theme_color":"#0A0A0A"}';
 const SEC = {
         "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
         "x-content-type-options": "nosniff",
         "referrer-policy": "strict-origin-when-cross-origin",
         "x-frame-options": "DENY",
         "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=()",
-        "content-security-policy": "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; font-src 'none'; script-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
-        "cache-control": "no-store",
+        "content-security-policy": "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
         "x-tiffin-surface": "staging-slot",
-        "x-robots-tag": "noindex"
+        "cache-control": "public, max-age=120",
 };
 export default {
   async fetch(request) {
     const url = new URL(request.url);
+    if (url.pathname === "/manifest.webmanifest" || url.pathname === "/manifest.json") {
+      return new Response(MANIFEST, { headers: { "content-type": "application/manifest+json; charset=utf-8", ...SEC } });
+    }
+    if (url.pathname === "/auth/google/start") {
+      return new Response(JSON.stringify({
+        ok: false,
+        status: "oauth_not_wired",
+        message: "Configure GOOGLE_CLIENT_ID/SECRET on tiffin-staging then implement PKCE start",
+        expectedCallback: "https://staging.tiffin.club/auth/google/callback",
+        stagingCallback: "https://staging.tiffin.club/auth/google/callback",
+      }, null, 2), { status: 501, headers: { "content-type": "application/json; charset=utf-8", ...SEC } });
+    }
+    if (url.pathname === "/auth/google/callback") {
+      return new Response(JSON.stringify({
+        ok: false,
+        status: "oauth_callback_stub",
+        message: "OAuth client redirect URI is reserved; app handler not deployed yet",
+        query: Object.fromEntries(url.searchParams),
+      }, null, 2), { status: 501, headers: { "content-type": "application/json; charset=utf-8", ...SEC } });
+    }
     if (url.pathname !== "/" && url.pathname !== "/index.html") {
       return Response.redirect(url.origin + "/", 302);
     }

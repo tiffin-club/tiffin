@@ -108,3 +108,10 @@ Secrets: Cloudflare + local env files only (mode 0600). Never in git, chat dumps
 
 Use cloud environment named **Tiffin** (repo `tiffin-club/tiffin`). Recipe: `docs/CLAUDE-CLOUD-ENV.md`.  
 Do not run Tiffin product work in the **Campsite** cloud environment.
+
+
+## Google OAuth / SSO
+
+Parallel to Campsite GCP OAuth. Project **Tiffin** `tiffin-club-58df75`.  
+Public branding pages on tiffin.club; callbacks on app/staging.  
+Full checklist: `docs/GOOGLE-OAUTH.md`. Do not reuse Campsite client IDs on Tiffin hosts.
