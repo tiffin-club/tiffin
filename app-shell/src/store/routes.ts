@@ -43,6 +43,24 @@ async function storeOf(env: StoreEnv, r: Row): Promise<Store | null> {
   return o ? (JSON.parse(await o.text()) as Store) : null;
 }
 
+/** Counts one make against the person's day; false once the day's makes are spent. */
+export async function spendMake(db: D1Database, personId: string): Promise<boolean> {
+  const n = (await db.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind('make:' + personId, day()).first<{ n: number }>())?.n ?? 0;
+  return n <= MAKES_PER_DAY;
+}
+
+/** Reads the store and keeps its tiffin for the person, the way the app and the connector both make one. */
+export async function makeTiffin(env: StoreEnv, personId: string, at: URL, get: Fetch, seen?: (e: Seen) => void): Promise<[{ tiffin: { id: string; name: string } } | { error: string }, number]> {
+  const s = await readStore(at, get, seen);
+  if (!s) return [{ error: 'STORE_UNREACHABLE' }, 502];
+  if (!s.items.length) return [{ error: 'NO_PRODUCTS' }, 422];
+  const id = tiffinId(at.hostname);
+  // One tiffin per store: making it again refreshes what was read; whoever made it first keeps it in their Mine.
+  await env.DB!.prepare('INSERT INTO tiffins (id, origin, name, made_by, data, made_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET origin = excluded.origin, name = excluded.name, data = excluded.data, made_at = excluded.made_at, made_by = COALESCE(tiffins.made_by, excluded.made_by)')
+    .bind(id, s.origin, s.mark, personId, await keep(env, id, s), Date.now()).run();
+  return [{ tiffin: { id, name: s.mark } }, 200];
+}
+
 /** Answers the store routes; null for anything else. `house`: the pages a person sees when there is nothing else. */
 export async function stores(request: Request, env: StoreEnv, house: PageInfo[], get: Fetch = fetch): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname;
@@ -80,20 +98,10 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     if (!p) return json({ error: 'SIGN_IN' }, 401);
     const at = storeUrl(((await request.json().catch(() => ({}))) as { url?: unknown }).url);
     if (!at) return json({ error: 'BAD_URL' }, 400);
-    const n = (await env.DB.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind('make:' + p.id, day()).first<{ n: number }>())?.n ?? 0;
-    if (n > MAKES_PER_DAY) return json({ error: 'MAKE_LIMIT' }, 429);
+    if (!(await spendMake(env.DB, p.id))) return json({ error: 'MAKE_LIMIT' }, 429);
     // Asked for as a stream, the store's name and each product go out as they are read, so the person watches the
     // tiffin being made instead of waiting; the last line is the outcome. Otherwise the outcome alone.
-    const make = async (seen?: (e: Seen) => void): Promise<[unknown, number]> => {
-      const s = await readStore(at, get, seen);
-      if (!s) return [{ error: 'STORE_UNREACHABLE' }, 502];
-      if (!s.items.length) return [{ error: 'NO_PRODUCTS' }, 422];
-      const id = tiffinId(at.hostname);
-      // One tiffin per store: making it again refreshes what was read; whoever made it first keeps it in their Mine.
-      await env.DB!.prepare('INSERT INTO tiffins (id, origin, name, made_by, data, made_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET origin = excluded.origin, name = excluded.name, data = excluded.data, made_at = excluded.made_at, made_by = COALESCE(tiffins.made_by, excluded.made_by)')
-        .bind(id, s.origin, s.mark, p.id, await keep(env, id, s), Date.now()).run();
-      return [{ tiffin: { id, name: s.mark } }, 200];
-    };
+    const make = (seen?: (e: Seen) => void): Promise<[unknown, number]> => makeTiffin(env, p.id, at, get, seen);
     if (!/application\/x-ndjson/.test(request.headers.get('accept') ?? '')) { const [body, status] = await make(); return json(body, status); }
     const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
     const w = writable.getWriter(), line = (o: unknown): Promise<void> => w.write(new TextEncoder().encode(JSON.stringify(o) + '\n'));

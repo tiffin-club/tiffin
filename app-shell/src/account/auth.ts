@@ -34,6 +34,23 @@ const back = (env: AccountEnv, query: string, cookies: string[] = []): Response 
 const googleOn = (env: AccountEnv): boolean => Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
 const redirectUri = (env: AccountEnv): string => (env.APP_ORIGIN ?? '') + '/auth/google/callback';
 
+/** This browser's device id, and the cookie that sets it when it had none. */
+export function deviceCookie(request: Request): { device: string; set: string[] } {
+  const had = cookieOf(request, DEV);
+  if (had) return { device: had, set: [] };
+  const device = randomId(18);
+  return { device, set: [bake(DEV, device, 365 * 86_400)] };
+}
+
+/*
+ * Where someone goes once they are in, when they started signing in on the way somewhere (an AI app asking to connect,
+ * src/connector/oauth.ts): held for their device, taken once. Only an address on this origin.
+ */
+const thenOf = async (db: D1Database, device: string): Promise<string | null> => {
+  const t = await take<string>(db, 'then:' + device);
+  return t && /^\/oauth\/authorize\?ask=[A-Za-z0-9_-]+$/.test(t) ? t : null;
+};
+
 /** The person signed in on this request, if any. */
 export async function personOf(request: Request, db: D1Database, now = Date.now()): Promise<Person | null> {
   const token = cookieOf(request, SESS);
@@ -130,7 +147,8 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
     const id = 'g_' + claims.sub, now = Date.now();
     await db.prepare('INSERT INTO people (id, email, name, picture, created_at, agreed_at, personal) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET email = excluded.email, name = excluded.name, picture = excluded.picture, agreed_at = excluded.agreed_at, personal = excluded.personal')
       .bind(id, claims.email, claims.name, claims.picture, now, now, b.personal === true ? 1 : 0).run();
-    return json({ ok: true }, 200, [await signIn(db, id)]);
+    const then = await thenOf(db, device);
+    return json({ ok: true, ...(then ? { then } : {}) }, 200, [await signIn(db, id)]);
   }
 
   if (path === '/api/about' && request.method === 'POST') {
@@ -156,7 +174,9 @@ async function arrive(db: D1Database, env: AccountEnv, claims: GoogleClaims, dev
   const known = await db.prepare('SELECT id FROM people WHERE id = ?').bind(id).first();
   if (known) {
     await db.prepare('UPDATE people SET email = ?, name = ?, picture = ? WHERE id = ?').bind(claims.email, claims.name, claims.picture, id).run();
-    return back(env, 'auth=ok', [await signIn(db, id)]);
+    const cookie = await signIn(db, id), then = await thenOf(db, device);
+    if (then) return new Response(null, { status: 302, headers: { location: (env.APP_ORIGIN ?? '') + then, 'cache-control': 'no-store', 'set-cookie': cookie } });
+    return back(env, 'auth=ok', [cookie]);
   }
   await hold(db, 'join:' + device, claims, JOIN_S);
   return back(env, 'join=1');

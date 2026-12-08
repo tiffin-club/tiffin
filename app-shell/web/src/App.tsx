@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'rea
 import { api, feed, type Attachment, type Me, type PageInfo, type Rail as Rails, type Said } from './api.js';
 import { Agree, TOPICS, Topics } from './Join.js';
 import { Wheels } from './Wheels.js';
+import { Connect } from './Connect.js';
 import { Curtain, linesOf, type Choice, type CurtainState, type Step, type Turn } from './Curtain.js';
 import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
@@ -105,7 +106,7 @@ export function App(): JSX.Element {
       young: { lines: ['Accounts open at a later age where you are.', 'The pages are still yours to watch.'], choices: [{ label: 'Keep watching', kind: 'quiet', fold: true }] },
       agree: {
         lines: ['And the part every service asks for.'],
-        body: <Agree onLater={() => setCurtain('closed')} onAgree={async (personal) => { const r = await api.join(personal); if (!r.ok) { begin('hello'); return; } setMe(await api.me()); advance('Agreed', 'about'); }} />,
+        body: <Agree onLater={() => setCurtain('closed')} onAgree={async (personal) => { const r = await api.join(personal); if (!r.ok) { begin('hello'); return; } if (r.then) { location.assign(r.then); return; } setMe(await api.me()); advance('Agreed', 'about'); }} />,
       },
       about: {
         lines: [`Your tiffin is yours now, ${name}.`, 'What would you like more of?'],
@@ -113,13 +114,15 @@ export function App(): JSX.Element {
       },
       ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.', 'New pages come as they happen.'], foldAfter: 2200 },
       home: { lines: [`${name}, your tiffin is on.`, 'Send me a store’s link and I’ll make it a tiffin.'], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Ask me anything' },
-      you: { lines: [me?.person?.name ?? '', me?.person?.email ?? ''], choices: [...planChoice, ...(rail?.chatgpt?.connected ? [{ label: 'Disconnect ChatGPT', kind: 'quiet', go: 'unplug' } satisfies Choice] : []), { label: 'Sign out', kind: 'quiet', go: 'out' }] },
+      you: { lines: [me?.person?.name ?? '', me?.person?.email ?? ''], choices: [{ label: 'Connect an AI app', kind: 'quiet', go: 'apps' }, ...planChoice, ...(rail?.chatgpt?.connected ? [{ label: 'Disconnect ChatGPT', kind: 'quiet', go: 'unplug' } satisfies Choice] : []), { label: 'Sign out', kind: 'quiet', go: 'out' }] },
       unplug: { lines: ['ChatGPT is disconnected. I’ll run on tiffin.'], foldAfter: 1800 },
       talk: { lines: [], ask: 'Say more' },
       made: { lines: [], choices: [{ label: 'Open', kind: 'solid', go: 'open-made' }], ask: 'Say more' },
-      // Connected apps, from the talk's + menu. ChatGPT is the one there is so far.
+      // Connected apps, from the talk's + menu and from You: the AI apps that make tiffins through tiffin's MCP
+      // address (Connect.tsx), and the ChatGPT plan the agent can run on.
       apps: {
-        lines: [!plan ? 'Nothing can be connected here yet.' : !plan.connected ? 'Connect ChatGPT and I’ll run on your plan.' : plan.status === 'reconnect' ? 'ChatGPT needs one more tap.' : 'I’m running on your ChatGPT.'],
+        lines: ['Connect your AI app and it makes tiffins for you.'],
+        body: <Connect />,
         choices: [...planChoice, ...(plan?.connected ? [{ label: 'Disconnect ChatGPT', kind: 'quiet', go: 'unplug' } satisfies Choice] : [])],
         ask: 'Say more',
       },
