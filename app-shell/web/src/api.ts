@@ -29,7 +29,10 @@ export interface Said { who: 'me' | 'agent'; text: string; att?: number }
 export interface Attachment { name: string; type: string; data: string; url: string }
 export type Talked = { text: string; rail: 'plan' | 'house'; error?: undefined } | { error: string; text?: undefined };
 
-export type Made = { tiffin: { id: string; name: string }; error?: undefined } | { error: string; tiffin?: undefined };
+/** A product that could lead the tiffin: its first photo is what the person picks by. */
+export interface Lead { name: string; image: string }
+export type Made = { tiffin: { id: string; name: string }; leads: Lead[]; error?: undefined } | { error: string; tiffin?: undefined };
+export type Published = { tiffin: { id: string; name: string }; pages: number; error?: undefined } | { error: string; tiffin?: undefined };
 
 export const api = {
   /** Makes a store's tiffin; `seen` hears each product's photo as the store is read. */
@@ -51,6 +54,8 @@ export const api = {
       if (done) return out;
     }
   },
+  /** Publishes a made tiffin: the product that leads, and how many product pages; each one published is counted. */
+  publish: (id: string, lead: string, pages: number) => post<Published>('/api/publish', { id, lead, pages }).catch((): Published => ({ error: 'NOT_PUBLISHED' })),
   me: async (): Promise<Me> => (await fetch('/api/me', { credentials: 'same-origin' })).json() as Promise<Me>,
   testIn: () => post<{ ok: boolean }>('/auth/test'),
   age: (born: { year: number; month?: number; day?: number }) => post<{ ok: boolean }>('/api/age', born),
