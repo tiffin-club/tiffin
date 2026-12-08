@@ -9,22 +9,32 @@ const ld = (o: object): string => `<script type="application/ld+json">${JSON.str
 
 /** A Cafe24-shaped store: a front page leading to two products, each describing itself in JSON-LD. */
 const SHOP: Record<string, string> = {
-  'https://m.knit.example/': `<html><head><meta property="og:site_name" content="뜨개실 쇼핑몰 니트(KNIT-A)">
+  'https://m.knit.example/': `<html><head><meta property="og:site_name" content="뜨개실 쇼핑몰 니트(KNIT-A)"><meta name="theme-color" content="#B5462F">
     ${ld({ '@context': 'https://schema.org', '@type': 'Organization', name: 'knit', sameAs: ['https://www.youtube.com/channel/UC1', 'https://www.instagram.com/knit'] })}</head>
-    <body><a href="/product/모헤어/101/category/1/display/2/">a</a><a href="/product/모헤어/101/category/9/">again</a>
+    <body><h1 class="logo"><a href="/"><img src="/web/upload/logo/logo_new.jpg"></a></h1>
+    <div class="swiper-slide"><img src="https://yarna.cafe24.com/web/upload/banner2/mohair_m1.jpg"></div><img src="/web/upload/landing/linen.jpg">
+    <img src="/web/upload/banner/instalogo2.png"><img src="/web/upload/icon_1.png"><img src="https://tracker.example/banner/ad.jpg">
+    <a href="/product/모헤어/101/category/1/display/2/">a</a><a href="/product/모헤어/101/category/9/">again</a>
     <a href="/product/detail.html?product_no=102">b</a><a href="https://elsewhere.example/product/x/7/">not theirs</a>
     <iframe src="https://www.youtube.com/embed/WMYuFo6T6E8?si=x"></iframe></body></html>`,
   'https://m.knit.example/product/detail.html?product_no=101': `<html><head>${ld({ '@context': 'https://schema.org', '@type': 'ProductGroup', '@id': 'https://knit.example/product/mohair/101/', name: 'Silk Mohair 20g', variesBy: ['color'],
     hasVariant: [
       { '@type': 'Product', name: 'Silk Mohair 1 Cream', image: ['https://m.knit.example/web/product/big/1.jpg'], description: 'Fine, light mohair.', color: '1 Cream', offers: { '@type': 'Offer', priceCurrency: 'KRW', price: 16000, availability: 'https://schema.org/InStock' }, aggregateRating: { '@type': 'AggregateRating', ratingValue: 5, reviewCount: 3 } },
       { '@type': 'Product', name: 'Silk Mohair 2 Ash', image: ['https://tracker.example/2.jpg'], color: '2 Ash', offers: { '@type': 'Offer', priceCurrency: 'KRW', price: 16000, availability: 'https://schema.org/OutOfStock' } },
-    ] })}</head><body></body></html>`,
+    ] })}</head><body><img src="//m.knit.example/web/product/extra/big/2.jpg"><img src="//m.knit.example/web/product/small/1s.jpg">
+    <div class="cont"><img src="/web/upload/NNEditor/2026/mobile/scene1.jpg"><img src="/web/upload/NNEditor/2026/mobile/scene2.jpg"></div></body></html>`,
   'https://m.knit.example/product/detail.html?product_no=102': `<html><head>${ld({ '@context': 'https://schema.org', '@graph': [{ '@type': 'Product', name: 'Hook "4/0" & co <img src=x onerror=alert(1)>', image: '//yarna.cafe24.com/web/hook.jpg', offers: { '@type': 'Offer', priceCurrency: 'KRW', price: '7400', availability: 'https://schema.org/OutOfStock' } }] })}</head>
     <body><a href="https://youtu.be/abcdefghijk">how to</a></body></html>`,
 };
+/** The store's logo: a picture, small enough to carry inline. */
+const LOGO = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
 const net = (pages = SHOP) => {
   const asked: string[] = [];
-  const get = async (u: string): Promise<Response> => { asked.push(u); const h = pages[u]; return h ? new Response(h, { headers: { 'content-type': 'text/html' } }) : new Response('no', { status: 404 }); };
+  const get = async (u: string): Promise<Response> => {
+    asked.push(u);
+    if (u === 'https://m.knit.example/web/upload/logo/logo_new.jpg') return new Response(LOGO, { headers: { 'content-type': 'image/png' } });
+    const h = pages[u]; return h ? new Response(h, { headers: { 'content-type': 'text/html' } }) : new Response('no', { status: 404 });
+  };
   return { get, asked };
 };
 
@@ -57,9 +67,20 @@ describe('a store, read as it answers for itself', () => {
     const [mohair, hook] = s.items;
     expect(mohair).toMatchObject({ name: 'Silk Mohair 20g', url: 'https://knit.example/product/mohair/101/', price: 16000, currency: 'KRW', available: true, about: 'Fine, light mohair.', rating: { value: 5, count: 3 } });
     expect(mohair!.colours).toEqual([{ name: '1 Cream', image: 'https://m.knit.example/web/product/big/1.jpg', available: true }, { name: '2 Ash', available: false }]);
-    expect(mohair!.images).toEqual(['https://m.knit.example/web/product/big/1.jpg']);
     expect(hook).toMatchObject({ price: 7400, available: false, images: ['https://yarna.cafe24.com/web/hook.jpg'], clip: 'abcdefghijk' });
     expect(s.videos).toEqual(['WMYuFo6T6E8', 'abcdefghijk']);
+  });
+
+  it('reads the brand kit and every picture the store shows: logo, color, banners, gallery and scenes', async () => {
+    const s = (await readStore(new URL('https://m.knit.example/'), net().get))!;
+    expect(s.kit).toEqual({
+      logo: 'https://m.knit.example/web/upload/logo/logo_new.jpg', color: '#b5462f',
+      // Carried inline, so the page can read the brand's colors from it (the store's pictures refuse other sites' reading).
+      logoData: 'data:image/png;base64,iVBORw0KGgoBAgM=',
+      banners: ['https://yarna.cafe24.com/web/upload/banner2/mohair_m1.jpg', 'https://m.knit.example/web/upload/landing/linen.jpg'],
+    });
+    expect(s.items[0]!.images).toEqual(['https://m.knit.example/web/product/big/1.jpg', 'https://m.knit.example/web/product/extra/big/2.jpg']);
+    expect(s.items[0]!.scenes).toEqual(['https://m.knit.example/web/upload/NNEditor/2026/mobile/scene1.jpg', 'https://m.knit.example/web/upload/NNEditor/2026/mobile/scene2.jpg']);
   });
 
   it('never leaves the store: other sites and private addresses are not read', async () => {
