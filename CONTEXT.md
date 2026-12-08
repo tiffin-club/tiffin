@@ -1,0 +1,80 @@
+# tiffin
+
+tiffin is the concierge curator: an app where curated, playable pages are made, sent and subscribed to. A brand's own
+store can become one.
+
+## Language
+
+### What people see
+
+**Tiffin**:
+A curated set of pages under one name, the unit people send, subscribe to and publish. Its pages are few and each one
+stands on its own.
+_Avoid_: magazine, camp, feed
+
+**Page**:
+One playable unit with two faces: a front that plays and a back that stays. It is never a slide in a sequence that
+someone flips through to read.
+_Avoid_: vista, post, slide, card
+
+**Front face**:
+The playing side of a page: a promotional motion graphic with depth and timing. It is watched and can be scrubbed.
+_Avoid_: cover, hero, intro
+
+**Back face**:
+The standing side of a page: a still composition that works like a mini app, made to the brand kit. Things can be tapped
+on it, but nothing plays.
+_Avoid_: details page, description, about
+
+**Lounge**:
+The tab that holds everyone's tiffins.
+_Avoid_: Discover, explore
+
+**Mine**:
+The tab that holds the tiffins a person made or asked for. It opens first.
+_Avoid_: On demand, my feed
+
+### Stores and brands
+
+**Store**:
+A brand's own shop on the web, read as it describes itself. Products, prices, stock and links come only from it.
+_Avoid_: mall, shop page, merchant
+
+**Store tiffin**:
+The tiffin made from a store: one page whose front sells the brand in motion and whose back is the storefront.
+_Avoid_: brand page, product pages
+
+**Product**:
+One thing a store sells, with its prices, colors and stock as the store states them.
+_Avoid_: item, listing, SKU
+
+**Brand kit**:
+How a store presents itself: its logo, colors, type, photography and clips. A store tiffin is built from it.
+_Avoid_: theme, skin, style
+
+**C-side**:
+What consumers see and make about a brand outside its store, such as clips, reviews and searches. It is gathered to
+enrich a page.
+_Avoid_: UGC, social proof
+
+**Verified brand**:
+A store whose owner has proved it is theirs. Only a verified brand gets checkout.
+_Avoid_: official store, partner
+
+### Commerce
+
+**Checkout handoff**:
+Sending a person, with their choices in a cart, to the store's own checkout. tiffin never takes the payment.
+_Avoid_: payment, purchase flow
+
+**Matched order**:
+An order at a store that tiffin's handoff led to. It is the only thing tiffin charges for.
+_Avoid_: conversion, sale
+
+**Market**:
+A country, as tiffin's commerce sees it: its checkout protocol, consumer sources, rules and keys.
+_Avoid_: region, locale
+
+**Pack**:
+The part of tiffin that differs by market. Everything else is the same everywhere.
+_Avoid_: extension, plugin, country module
