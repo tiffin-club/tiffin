@@ -33,8 +33,8 @@ export function Tiffins({ pages, on, onPick }: { pages: PageInfo[]; on: string |
   const tiffins = pages.filter((p, i) => pages.findIndex((q) => q.tiffin === p.tiffin) === i);
   if (!tiffins.length) return null;
   return <nav className="tiffins" aria-label="Your tiffins">
-    {tiffins.map((p) => <button key={p.tiffin} className="tap disk" type="button" aria-label={p.tiffin} title={p.tiffin} aria-pressed={on === p.tiffin} style={{ background: p.color }} onClick={() => onPick(p.tiffin)}>
-      {[...p.tiffin.trim()][0]?.toUpperCase() ?? ''}
+    {tiffins.map((p) => <button key={p.tiffin} className="tap disk" type="button" aria-label={p.tiffin} title={p.tiffin} aria-pressed={on === p.tiffin} style={{ background: p.color }} onClick={(e) => { onPick(p.tiffin); e.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }}>
+      <b>{[...p.tiffin.trim()][0]?.toUpperCase() ?? ''}</b><span aria-hidden>{p.tiffin}</span>
     </button>)}
   </nav>;
 }
