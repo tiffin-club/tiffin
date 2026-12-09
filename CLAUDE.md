@@ -86,7 +86,8 @@ Secrets: Cloudflare + local env files only (mode 0600). Never in git, chat dumps
 ## Commits
 
 - Subject: `type(scope): why`
-- One slice per PR when the monorepo grows
+- One task per PR; the PR title is that subject. CI `pr` labels it `type:*` / `area:*` and refuses it unless it is
+  one canonical task with a filled `## Grill`, and `feat`/`fix` carry a test — the rule is `tools/pr/rules.mjs`, not this line
 - Co-author trailer with the model name when Claude authors the commit
 
 ## Repo map (now)
@@ -95,6 +96,7 @@ Secrets: Cloudflare + local env files only (mode 0600). Never in git, chat dumps
 - `app-shell/` — Worker `tiffin-app`
 - `staging-shell/` — Worker `tiffin-staging`
 - `brand/` — wordmark assets
+- `tools/pr/` — what a PR is (task, labels, grill, canon scopes), run by `.github/workflows/pr.yml`
 - `plugins/tiffin/` — Claude plugin (tiffin MCP + make-tiffin skill); marketplace at `.claude-plugin/marketplace.json`
 - `docs/HOST-TOPOLOGY.md`, `docs/PIVOT-CHECKLIST.md`
 
