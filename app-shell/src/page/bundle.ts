@@ -3,7 +3,8 @@ import { withBridge } from '../play/bridge.js';
 import { playHeaders, privateHost } from '../play/serve.js';
 import type { Fetch } from '../store/read.js';
 import { say, tiffinFor } from '../track/align.js';
-import { kept } from '../track/upkeep.js';
+import { dataFaults, htmlFaults, shapeFaults, type Fault } from '../track/character.js';
+import { kept, storedUpkeep } from '../track/upkeep.js';
 
 /*
  * The page runtime (owner 12-09). A page the curator makes is a bundle: its own index.html, its own files (pictures,
@@ -57,6 +58,25 @@ const text = (v: unknown, max: number): string | null => {
   const s = v.replace(/\s+/g, ' ').trim();
   return s && [...s].length <= max ? s : null;
 };
+
+const INLINE_EXT: Readonly<Record<string, string>> = { 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'video/mp4': 'mp4', 'video/webm': 'webm' };
+
+/**
+ * Files written into the html as data: addresses, taken out into assets (owner 12-09: an agent sent a 3.4 MB album page
+ * with its twelve photos inline and had to split it by hand). Each distinct file becomes inline-N.ext, once.
+ */
+export function liftInline(html: string): { html: string; assets: { name: string; base64: string }[] } {
+  const seen = new Map<string, string>(), assets: { name: string; base64: string }[] = [];
+  const out = html.replace(/data:([a-z]+\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+?)(?=["')\s>])/gi, (all, type: string, b64: string) => {
+    const ext = INLINE_EXT[type.toLowerCase()];
+    if (!ext) return all;
+    const data = b64.replace(/\s+/g, '');
+    let name = seen.get(data);
+    if (!name) { name = `inline-${assets.length + 1}.${ext}`; seen.set(data, name); assets.push({ name, base64: data }); }
+    return 'assets/' + name;
+  });
+  return { html: out, assets };
+}
 
 /** JSON that can stand inside a <script>: nothing in it can end the script or the line. */
 const scriptJson = (v: unknown): string => JSON.stringify(v ?? null).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, (c) => '\\u' + c.charCodeAt(0).toString(16));
@@ -114,7 +134,7 @@ async function spendPage(db: D1Database, personId: string): Promise<boolean> {
  * Publishes a page in one call: checks it, brings its files home, keeps it in R2 and its card in D1. Nothing is kept
  * when any part of it is refused.
  */
-export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch, by = 'person'): Promise<[Manifest | { error: string }, number]> {
+export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch, by = 'person'): Promise<[Manifest | { error: string; faults?: Fault[] }, number]> {
   // Every page is published into one of the person's tiffins: by its id, or by its subject (found or made).
   const tiffin = await tiffinFor(env.DB, personId, b.tiffin !== undefined ? { id: b.tiffin } : { subject: b.subject, field: b.field });
   if ('error' in tiffin) return [tiffin.error === 'NOT_FOUND' ? { error: 'NO_TIFFIN' } : { error: 'BAD_TIFFIN' }, 400];
@@ -122,9 +142,13 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (!title) return [{ error: 'BAD_TITLE' }, 400];
   const subtitle = b.subtitle === undefined || b.subtitle === null ? null : text(b.subtitle, 120);
   if (b.subtitle !== undefined && b.subtitle !== null && !subtitle) return [{ error: 'BAD_SUBTITLE' }, 400];
-  if (typeof b.html !== 'string' || !b.html.trim() || b.html.length > MAX_HTML) return [{ error: 'BAD_HTML' }, 400];
-  const list = b.assets === undefined ? [] : b.assets;
-  if (!Array.isArray(list) || list.length > MAX_ASSETS) return [{ error: 'BAD_ASSET' }, 400];
+  if (typeof b.html !== 'string' || b.html.length > MAX_HTML + MAX_ALL * 1.4) return [{ error: 'BAD_HTML' }, 400];
+  const lifted = liftInline(b.html), html = lifted.html;
+  if (!html.trim() || html.length > MAX_HTML) return [{ error: 'BAD_HTML' }, 400];
+  const given = b.assets === undefined ? [] : b.assets;
+  if (!Array.isArray(given)) return [{ error: 'BAD_ASSET' }, 400];
+  const list = [...given, ...lifted.assets];
+  if (list.length > MAX_ASSETS) return [{ error: 'BAD_ASSET' }, 400];
   // Names are checked before anything is fetched, and none twice.
   const names = list.map((a) => (a && typeof a === 'object' ? (a as { name?: unknown }).name : undefined));
   if (names.some((n) => !kindOf(n)) || new Set(names).size !== names.length) return [{ error: 'BAD_ASSET' }, 400];
@@ -133,6 +157,10 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const color = typeof b.color === 'string' && /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : '#121110';
   const data = JSON.stringify(b.data ?? null);
   if (data.length > MAX_HTML) return [{ error: 'BAD_DATA' }, 400];
+  // Held to its tiffin's character, whichever agent made it (src/track/character.ts): what fails goes back to fix.
+  const character = tiffin.upkeep?.character ?? null;
+  const faults = [...htmlFaults(html, character), ...(character ? dataFaults(character, b.data ?? null, tiffin.upkeep!.sources) : [])];
+  if (faults.length) return [{ error: 'CHECK_FAILED', faults }, 422];
 
   const got = await Promise.all(list.map((a) => bring(a, get)));
   const bad = got.find((g): g is { error: string } => 'error' in g);
@@ -147,7 +175,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     env.R2.put(key(id, 'data.json'), data, { httpMetadata: { contentType: 'application/json' } }),
   ]);
   // The html goes last: a page is playable only once everything it names is there.
-  await env.R2.put(key(id, 'index.html'), b.html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
+  await env.R2.put(key(id, 'index.html'), html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
   await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(id, tiffin.id, personId, title, subtitle, cover, color, now, now).run();
   await revise(env, id, data, by, now);
@@ -166,12 +194,16 @@ async function revise(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, id: string, dat
 }
 
 /** Gives a page new data without making it again. Only its maker may. */
-export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, data: unknown, by = 'person'): Promise<[Manifest | { error: string }, number]> {
+export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, data: unknown, by = 'person'): Promise<[Manifest | { error: string; faults?: Fault[] }, number]> {
   const row = await rowOf(env.DB, id);
   if (!row) return [{ error: 'NOT_FOUND' }, 404];
   if (row.made_by !== personId) return [{ error: 'NOT_YOURS' }, 403];
   const json = JSON.stringify(data ?? null);
   if (json.length > MAX_HTML) return [{ error: 'BAD_DATA' }, 400];
+  // New data keeps the shape the page was made for, and its tiffin's character (src/track/character.ts).
+  const upkeep = storedUpkeep((await env.DB.prepare('SELECT upkeep FROM tracks WHERE id = ?').bind(row.track_id).first<{ upkeep: string | null }>())?.upkeep ?? null);
+  const faults = [...shapeFaults(await dataOf(env.R2, id), data ?? null), ...(upkeep?.character ? dataFaults(upkeep.character, data ?? null, upkeep.sources) : [])];
+  if (faults.length) return [{ error: 'CHECK_FAILED', faults }, 422];
   await env.R2.put(key(id, 'data.json'), json, { httpMetadata: { contentType: 'application/json' } });
   const now = Math.max(Date.now(), row.updated_at);
   await env.DB.prepare('UPDATE pages SET updated_at = ? WHERE id = ?').bind(now, id).run();

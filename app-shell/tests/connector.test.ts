@@ -66,7 +66,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     const consent = await (await browser(then)).text();
     expect(consent).toContain('Claude wants to make tiffins for you');
     expect(consent).toContain('Keep what you track');
-    expect(consent).toContain('Publish pages into your tiffin');
+    expect(consent).toContain('Publish pages into your own Mine, seen by no one else unless you share a link');
     expect(consent).toContain('claude.ai');
     const csrf = consent.match(/name="csrf" value="([^"]+)"/)![1]!;
     const allowed = await browser('/oauth/authorize', { method: 'POST', form: { csrf, decision: 'allow' } });
@@ -88,7 +88,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     const page = (await call(rpc('tools/call', { name: 'publish_page', arguments: { subject: 'Banff trip', title: 'Banff, this week', html: '<html><head></head><body>Banff</body></html>', assets: [{ name: 'dot.png', base64: 'iVBORw0KGgo=' }], cover: 'dot.png', data: { n: 1 } } }))).result;
     expect(page.isError).toBeUndefined();
     const pg = page.content![0]!.text.match(/id: (pg_[a-z0-9]+)/)![1]!;
-    expect(page.content![0]!.text).toContain(`Banff, this week is in their tiffin: ${ORIGIN}/?p=${pg}`);
+    expect(page.content![0]!.text).toContain(`Banff, this week is in their Mine, seen by no one else unless they share the link: ${ORIGIN}/?p=${pg}`);
     expect((await call(rpc('tools/call', { name: 'set_page_data', arguments: { id: pg, data: { n: 2 } } }))).result.content![0]!.text).toContain('up to date');
     expect((await call(rpc('tools/call', { name: 'publish_page', arguments: { subject: 'Banff trip', title: 'x', html: '<p>', assets: [{ name: 'three.js', url: 'https://x.example/three.js' }] } }))).result.isError).toBe(true);
     // The whole loop through the worker, as the person's app does it: the page plays framed with its data set, its
