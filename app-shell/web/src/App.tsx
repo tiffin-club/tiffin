@@ -16,6 +16,7 @@ import { Curtain, linesOf, type Choice, type CurtainState, type Making, type Ste
 import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
 import { Pages } from './Pages.js';
+import { Kept } from './Kept.js';
 import { Player } from './Player.js';
 import { Info, Rail, Tiffins } from './Rail.js';
 
@@ -70,7 +71,6 @@ const STUMBLE: Record<string, string> = {
   CHECK_FAILED: 'The first page didn’t hold up, so I kept it back. Ask me again later.',
 };
 /** A few names as a sentence says them: a, b and c. */
-const listOf = (xs: string[]): string => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const firstName = (name: string): string => name.split(/\s+/)[0] || 'there';
 const OPENS = 'tiffin.opens', NEXT = 'tiffin.next', SEEN = 'tiffin.runs.seen';
 
@@ -207,7 +207,7 @@ export function App(): JSX.Element {
       'hermes-lost': { lines: ['It never came. Run this again?', `curl -fsSL ${location.origin}/hermes/install.sh | sh`], choices: [{ label: 'Copy', kind: 'quiet', copy: `curl -fsSL ${location.origin}/hermes/install.sh | sh` }, { label: 'Later', kind: 'quiet', go: 'ready' }] },
       plan: { lines: [plan?.connected ? 'OpenAI signed me out of your ChatGPT.' : 'Shall I run on your ChatGPT?'], choices: [{ label: plan?.connected ? 'Reconnect ChatGPT' : 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }, { label: 'Not now', kind: 'quiet', go: 'ready' }] },
       ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.', 'New pages come as they happen.'], foldAfter: 2200 },
-      home: { lines: [`${name}, your tiffin is on.`, kept.length ? `I’m keeping ${listOf(kept.slice(0, 3).map((t) => t.subject))} for you.` : 'Tell me what you keep checking, and I’ll keep it for you.'], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Ask me anything' },
+      home: { lines: [`${name}, your tiffin is on.`, ...(kept.length ? [] : ['Tell me what you keep checking, and I’ll keep it for you.'])], ...(kept.length ? { body: <Kept tracks={kept} onOpen={openKept} /> } : {}), choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Ask me anything' },
       unplug: { lines: ['ChatGPT is disconnected. I’ll run on tiffin.'], foldAfter: 1800 },
       link: { lines: [`Connect ${linking?.host ?? 'Hermes'}?`, linking?.code ?? ''], choices: [{ label: 'Connect', kind: 'solid', go: 'link-yes' }, { label: 'Not now', kind: 'quiet', go: 'link-no' }] },
       linked: { lines: [`${linking?.host ?? 'Hermes'} is here.`], ask: 'Say something' },
@@ -475,6 +475,8 @@ export function App(): JSX.Element {
    */
   const curtainNow = useRef(curtain);
   curtainNow.current = curtain;
+  // A kept tiffin opens on Mine, on its own rail; the curtain lifts off it.
+  const openKept = (t: Track): void => { setChannel(t.subject); setAt(0); setTab('mine'); setFresh((f) => f + 1); setCurtain('closed'); };
   const openPage = useCallback((id: string) => { opening.current = id; setTab('mine'); setFresh((f) => f + 1); setCurtain('closed'); }, []);
   const makePage = (id: number, make: MakeAsk, said: Said[]): void => {
     const on = (f: (m: Making) => Making): void => setTurns((t) => t.map((x) => (x.making?.id === id ? { ...x, making: f(x.making) } : x)));

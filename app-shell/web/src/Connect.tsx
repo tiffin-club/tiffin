@@ -71,8 +71,8 @@ export function Connect(): JSX.Element {
  * and lifts it; a tap on the lifted app opens it. Left alone, it settles back and turns again. Reduced motion: still.
  */
 const STEP = 76;
-type DialItem = { id: string; on: boolean; stale?: boolean; hit: boolean; face: JSX.Element };
-function Dial({ count, item, label, go }: { count: number; item: (i: number) => DialItem; label: (i: number) => string; go: (i: number) => void }): JSX.Element {
+export type DialItem = { id: string; on: boolean; stale?: boolean; hit: boolean; face: JSX.Element };
+export function Dial({ count, item, label, go }: { count: number; item: (i: number) => DialItem; label: (i: number) => string; go: (i: number) => void }): JSX.Element {
   const ring = useRef<HTMLDivElement>(null), track = useRef<HTMLDivElement>(null);
   const swept = useRef(0), pos = useRef(0), vel = useRef(0), target = useRef<number | null>(null), drag = useRef<{ x: number; t: number; moved: number } | null>(null);
   const [armed, setArmed] = useState<number | null>(null);

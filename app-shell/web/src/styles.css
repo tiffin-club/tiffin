@@ -308,6 +308,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .mcp-row[data-armed] .mcp-icon { opacity: .36; }
 .mcp-row[data-armed] .mcp-icon[data-armed] { opacity: 1; transform: scale(1.32); color: var(--t1); }
 .mcp-row[data-armed] .mcp-icon[data-on='true'][data-armed] { color: var(--accent); }
+.kept-face { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; width: 64px; font-size: 12px; line-height: 15px; text-align: center; overflow-wrap: anywhere; }
 .mcp-url { align-self: center; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--t3); font: inherit; }
 .mcp-url code { font: 400 13px ui-monospace, SFMono-Regular, Menlo, monospace; }
 .mcp-said { position: absolute; left: 0; right: 0; bottom: 0; height: 32px; display: grid; place-items: center; background: var(--card); font-size: 13px; color: var(--t1); pointer-events: none; transition: opacity 160ms var(--ease); }
