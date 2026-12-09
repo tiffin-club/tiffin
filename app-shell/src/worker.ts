@@ -8,6 +8,7 @@ import { twin, type GateEnv } from './gate.js';
 import { account, type AccountEnv } from './account/auth.js';
 import { rails, type TalkEnv } from './model/talk.js';
 import { stores } from './store/routes.js';
+import { pages } from './page/make.js';
 import { connector } from './connector/routes.js';
 import { youtube } from './out/youtube.js';
 
@@ -50,6 +51,11 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   if (answered) {
     for (const [k, v] of Object.entries(PUBLIC)) answered.headers.set(k, v);
     return answered;
+  }
+  const page = await pages(request, env);
+  if (page) {
+    for (const [k, v] of Object.entries(url.pathname.startsWith('/play/') ? HSTS : PUBLIC)) page.headers.set(k, v);
+    return page;
   }
   const house = HOUSE.pages.map((id) => ({ id, title: PAGES[id]!.title, color: PAGES[id]!.color, tiffin: HOUSE.title, likes: 0 }));
   const made = await stores(request, env, house);

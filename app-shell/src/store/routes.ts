@@ -5,6 +5,7 @@ import { coverPage, pictureSites } from './pages.js';
 import { TEST_DOMAIN } from '../gate.js';
 import { chosen, leadsOf, PAGE_COUNTS, piecePage } from './piece.js';
 import { base, readStore, storeUrl, type Fetch, type Seen, type Store } from './read.js';
+import { madePages } from '../page/make.js';
 
 /*
  * Tiffins made from stores (owner 2026-12-08: a brand's own mall becomes a tiffin). Anyone signed in can make one by
@@ -115,7 +116,8 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     const rows = mine
       ? (p ? (await env.DB.prepare('SELECT id, name, data, made_by FROM tiffins WHERE made_by = ? ORDER BY made_at DESC LIMIT 6').bind(p.id).all<Row>()).results : [])
       : (await env.DB.prepare('SELECT id, name, data, made_by FROM tiffins ORDER BY made_at DESC LIMIT 12').all<Row>()).results;
-    const made = rows.flatMap(pagesOf);
+    // Mine: the pages the person's talk made, newest first, then the store tiffins they made.
+    const made = [...(mine && p ? await madePages(env.DB, p) : []), ...rows.flatMap(pagesOf)];
     return json({ pages: mine && made.length ? made : [...made, ...house] });
   }
 

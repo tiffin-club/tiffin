@@ -57,3 +57,18 @@ export function offersOf(reply: string): Offered {
   const fits = offers.length === 3 && offers.every((o) => o && [...o].length <= 40) && new Set(offers.map((o) => o.toLowerCase())).size === 3;
   return fits ? { text, offers: offers as [string, string, string] } : { text };
 }
+
+/** The sign the talk puts before a brief: the reply's last line, by itself. */
+export const BRIEF = '▸';
+/** A reply as the app takes it when it names a page to make: what is said, and the page's brief, if any. */
+export interface Briefed { text: string; brief?: string }
+
+/** Takes the brief off the end of a reply: one line of what the page will hold, cut to 300 characters. */
+export function briefOf(reply: string): Briefed {
+  const lines = reply.trim().split('\n');
+  const tail = lines[lines.length - 1]?.trim() ?? '';
+  if (!tail.startsWith(BRIEF)) return { text: reply.trim() };
+  const text = lines.slice(0, -1).join('\n').trim();
+  const brief = [...tail.slice(BRIEF.length).replace(/\s+/g, ' ').trim()].slice(0, 300).join('');
+  return brief ? { text, brief } : { text };
+}

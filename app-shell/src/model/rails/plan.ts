@@ -31,12 +31,12 @@ const part = (f: Attached): object => f.type === 'application/pdf'
   : { type: 'input_image', image_url: `data:${f.type};base64,${f.data}` };
 
 /** One answer on the plan. The route takes no token cap and no system message: the instructions go as `instructions`. */
-export async function planChat(token: string, model: string, system: string, user: string, ep: Endpoints = {}, files: readonly Attached[] = []): Promise<string> {
+export async function planChat(token: string, model: string, system: string, user: string, ep: Endpoints = {}, files: readonly Attached[] = [], ms = 60_000): Promise<string> {
   let r: Response;
   try {
     r = await fetch(planBase(ep) + '/responses', {
       method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json', accept: 'text/event-stream' },
-      body: JSON.stringify({ model, instructions: system, input: [{ role: 'user', content: files.length ? [{ type: 'input_text', text: user }, ...files.map(part)] : user }], store: false, stream: true }), signal: AbortSignal.timeout(60_000),
+      body: JSON.stringify({ model, instructions: system, input: [{ role: 'user', content: files.length ? [{ type: 'input_text', text: user }, ...files.map(part)] : user }], store: false, stream: true }), signal: AbortSignal.timeout(ms),
     });
   } catch {
     console.error(JSON.stringify({ level: 'warn', event: 'model_call_failed', rail: 'chatgpt', status: 0 }));
@@ -92,7 +92,8 @@ export function planRail(src: PlanSource, ep: Endpoints = {}): Rail {
       const make = src.models[0] ?? 'gpt-5';
       const model = q.tier === 'data' ? src.models.find((m) => /mini/.test(m)) ?? make : make;
       try {
-        return { text: await planChat(await src.token(), model, q.system, q.user, ep, q.files), model };
+        // A making call writes a whole page: it is given minutes. The plan's route has no search; the page keeps to what is known.
+        return { text: await planChat(await src.token(), model, q.system, q.user, ep, q.files, q.tier === 'top' ? 600_000 : 60_000), model };
       } catch (e) {
         if (e instanceof RailDown && e.code === 'CHATGPT_RECONNECT') await src.ended();
         throw e;

@@ -43,6 +43,7 @@ const STUMBLE: Record<string, string> = {
   NO_PRODUCTS: 'I couldn’t find products there. Try the store’s front page.',
   MAKE_LIMIT: 'That’s all the tiffins I can make today.',
   NOT_PUBLISHED: 'That one didn’t go out. Pick again?',
+  PAGE_FAILED: 'That page didn’t come together. Ask me again?',
 };
 /** How many product pages a tiffin can carry, past its cover. */
 const PAGE_COUNTS = [1, 3, 6];
@@ -70,11 +71,14 @@ export function App(): JSX.Element {
   // The pages of the tab: Lounge is every store's tiffin; Mine is the ones you made. A shared page opens where it is.
   const [fresh, setFresh] = useState(0);
   const opened = useRef(false);
+  // A page to land on once the feed has it: one just made, asked for from its notice.
+  const want = useRef<string | null>(null);
   useEffect(() => {
     feed(tab).then((ps) => {
       setPages(ps);
-      const i = !opened.current && sharedPage ? ps.findIndex((p) => p.id === sharedPage) : -1;
+      const i = ps.findIndex((p) => p.id === (want.current ?? (!opened.current ? sharedPage : null)));
       opened.current = true;
+      want.current = null;
       setAt(i > 0 ? i : 0);
     }, () => notify({ title: 'Pages did not load', line: 'Pull down to try again' }));
   }, [tab, fresh, me?.person?.email]);
@@ -219,6 +223,17 @@ export function App(): JSX.Element {
       ];
       setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines, ...(choices.length ? { choices } : {}) } : x)));
       if (r.error === 'HOUSE_LIMIT' || r.error === 'MODEL_OFF') void api.rail().then(setRail);
+      // The talk named a page: it is made now, from the talk as it stands, while the person looks around.
+      if (r.make) makePage(r.make, [...said, ...lines.map((l) => ({ who: 'agent' as const, text: l }))]);
+    });
+  };
+  // A page made from the talk lands in Mine and drops in as a notice; a tap opens it there. What is playing is left
+  // where it is until then.
+  const makePage = (brief: string, said: Said[]): void => {
+    void api.page(brief, said).then((r) => {
+      if (!r.page) { notify({ title: STUMBLE[r.error] ?? STUMBLE.PAGE_FAILED! }); return; }
+      const { id, title, color } = r.page;
+      notify({ title, color, onTap: () => { want.current = id; setTab('mine'); setFresh((f) => f + 1); setCurtain('closed'); } });
     });
   };
   // A store's tiffin, asked for: each product's photo joins the talk as it is read, so it is seen being made, row by row.

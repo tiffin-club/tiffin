@@ -104,6 +104,11 @@ Three angles on a field the agent puts in front of a person, always beside a way
 field, who is then curated for.
 _Avoid_: suggestion chips, quick replies, buttons
 
+**Brief**:
+One line the agent writes in the talk naming what a page will hold. The page is made from it, by the model, looked
+up and written whole; nothing of a page is written in tiffin's code, and none stands in when making fails.
+_Avoid_: prompt, request, topic
+
 **Pulse**:
 How a person is answering, warm, flat or quiet, read from their own lines. It decides whether the agent goes deeper,
 changes the angle, or stops asking and offers. A talk the person stops answering has failed.

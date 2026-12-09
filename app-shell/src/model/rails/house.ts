@@ -34,19 +34,35 @@ export function houseRail(env: HouseEnv, person: string): Rail | undefined {
   return {
     async chat(q: Sent): Promise<Reply> {
       await spend(env, person);
-      const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY!, maxRetries: 1, timeout: 120_000, ...(env.MODEL_API_BASE ? { baseURL: env.MODEL_API_BASE.replace(/\/$/, '') + '/anthropic' } : {}) });
-      let r: Anthropic.Beta.BetaMessage;
+      // A making call looks things up and writes a whole page: it is given minutes, not seconds.
+      const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY!, maxRetries: 1, timeout: q.tier === 'top' ? 600_000 : 120_000, ...(env.MODEL_API_BASE ? { baseURL: env.MODEL_API_BASE.replace(/\/$/, '') + '/anthropic' } : {}) });
+      const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content: q.files?.length ? [...q.files.map(block), { type: 'text', text: q.user }] : q.user }];
+      const said: string[] = [], read = new Set<string>();
+      let r: Anthropic.Beta.BetaMessage | undefined, container: string | undefined, tokens = { in: 0, out: 0 };
       try {
-        r = await client.beta.messages.create({
-          model: MODEL,
-          max_tokens: Math.max(q.maxTokens, 4000),
-          output_config: { effort: q.tier === 'top' ? 'high' : 'low' },
-          system: q.system,
-          messages: [{ role: 'user', content: q.files?.length ? [...q.files.map(block), { type: 'text', text: q.user }] : q.user }],
-          // A refusal on a safety classifier is re-run on the fallback the API picks for its category.
-          betas: ['server-side-fallback-2026-07-01'],
-          fallbacks: 'default',
-        });
+        // A turn the search paused is sent back as it came, in the same container, and goes on; three times at most.
+        for (let resumed = 0; ; resumed++) {
+          r = await client.beta.messages.create({
+            model: MODEL,
+            max_tokens: Math.max(q.maxTokens, 4000),
+            output_config: { effort: q.tier === 'top' ? 'high' : 'low' },
+            system: q.system,
+            messages,
+            ...(q.search ? { tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 6 }] } : {}),
+            ...(container ? { container } : {}),
+            // A refusal on a safety classifier is re-run on the fallback the API picks for its category.
+            betas: ['server-side-fallback-2026-07-01'],
+            fallbacks: 'default',
+          });
+          if (r.container?.id) container = r.container.id;
+          tokens = { in: tokens.in + r.usage.input_tokens, out: tokens.out + r.usage.output_tokens };
+          for (const b of r.content) {
+            if (b.type === 'text') said.push(b.text);
+            else if (b.type === 'web_search_tool_result' && Array.isArray(b.content)) for (const x of b.content) read.add(x.url);
+          }
+          if (r.stop_reason !== 'pause_turn' || resumed >= 3) break;
+          messages.push({ role: 'assistant', content: r.content as Anthropic.Beta.BetaContentBlockParam[] });
+        }
       } catch (e) {
         const status = e instanceof Anthropic.APIError ? e.status ?? 0 : 0;
         console.error(JSON.stringify({ level: 'warn', event: 'model_call_failed', rail: 'house', status }));
@@ -55,9 +71,9 @@ export function houseRail(env: HouseEnv, person: string): Rail | undefined {
         throw new RailDown('MODEL_FAILED');
       }
       if (r.stop_reason === 'refusal') throw new RailDown('MODEL_REFUSED');
-      const text = r.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('').trim();
+      const text = said.join('').trim();
       if (!text) throw new RailDown('MODEL_FAILED');
-      return { text, model: r.model, tokens: { in: r.usage.input_tokens, out: r.usage.output_tokens } };
+      return { text, model: r.model, tokens, ...(read.size ? { read: [...read] } : {}) };
     },
   };
 }
