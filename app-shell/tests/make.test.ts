@@ -266,6 +266,18 @@ describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a firs
     expect(JSON.parse(w.kept.get(`pages/${two.page}/data.json`)!)).toMatchObject({ since: 'Since Monday: CoWoS capacity added.' });
   });
 
+  it('writes the brief at medium effort with room to finish: its thinking is spent on today\'s data, not a page', async () => {
+    // Measured 12-09 on staging's runs: at high effort a page's answer was about a quarter of the tokens it spent (26,878 out
+    // for 18,794 characters), at 120 tokens a second. A brief is data from articles already read and events already picked.
+    const w = await world();
+    const m = model({ sources: [] }, [{ title: 'Chips', data: { ...TODAYS, asOf: TODAY, items: [item(), item({ title: 'B' }), item({ title: 'C' })] } }]);
+    await makeTiffin(w.env, { id: 'p1', topics: [] }, { subject: 'AI chip supply chain', character: 'tracking' }, m.rails, web.get);
+    const write = m.sent.find((q) => q.system.startsWith(BRIEF.split('\n')[0]!))!;
+    expect(write).toMatchObject({ tier: 'top', effort: 'medium' });
+    // Thinking counts against the cap: a brief cut off mid-answer is written again from the start.
+    expect(write.maxTokens).toBeGreaterThanOrEqual(32_000);
+  });
+
   it('makes the page from the sources\' words alone where there is no C-Side', async () => {
     const w = await world();
     const m = model({ sources: [] }, [{ title: 'Chips', html: PAGE, data: { ...TODAYS, asOf: TODAY, items: [item(), item({ title: 'B' }), item({ title: 'C' })] } }]);
