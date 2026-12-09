@@ -146,7 +146,7 @@ export function App(): JSX.Element {
 
   /*
    * The talk. Before signing in, the agent says who it is and what it keeps, never a question about the person.
-   * After Google: the birth date, then the agreement, then what they would like more of; each answer is a tap or a
+   * After Google: the birth date (theirs to skip), then the agreement, then what they would like more of; each answer is a tap or a
    * roll, never a form to fill. Every step has the way back at the curtain's top left.
    */
   const steps = useMemo<Record<string, Step>>(() => {
@@ -163,7 +163,7 @@ export function App(): JSX.Element {
       test: { lines: ['One moment.'] },
       born: {
         lines: [`Good to meet you, ${name}.`, 'When were you born?'],
-        body: <Wheels onDone={async (b) => { const r = await api.age(b); setMe(await api.me()); advance(undefined, r.ok ? 'agree' : 'young'); }} />,
+        body: <Wheels onDone={async (b) => { const r = await api.age(b); setMe(await api.me()); advance(undefined, r.ok ? 'agree' : 'young'); }} onSkip={() => advance(undefined, 'agree')} />,
       },
       young: { lines: ['Accounts open at a later age where you are.', 'The pages are still yours to watch.'], choices: [{ label: 'Keep watching', kind: 'quiet', fold: true }] },
       agree: {
