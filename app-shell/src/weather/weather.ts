@@ -88,7 +88,22 @@ export async function readWeather(p: Place, get: Fetch = fetch): Promise<Weather
   } catch { return null; }
 }
 
+/**
+ * The hour the front travels to: the first hour rain is most likely, when it is at least even odds' worth (30%);
+ * otherwise the hour furthest from now in temperature. Never now itself, so the front always goes somewhere.
+ */
+export function momentOf(w: Weather): number {
+  const hs = w.hours.slice(1);
+  if (!hs.length) return 0;
+  const wet = Math.max(...hs.map((h) => h.rain));
+  if (wet >= 30) return 1 + hs.findIndex((h) => h.rain === wet);
+  const far = Math.max(...hs.map((h) => Math.abs(h.temp - w.now)));
+  return 1 + hs.findIndex((h) => Math.abs(h.temp - w.now) === far);
+}
+
 const esc = (s: string): string => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+/** How long the front plays, in seconds: a tiffin page's front runs 12 to 24 (src/page/make.ts). */
+const D = 14;
 const WORD: Record<Kind, string> = { clear: 'Clear', cloud: 'Cloudy', fog: 'Fog', rain: 'Rain', snow: 'Snow', storm: 'Thunder' };
 /** The sky behind the numbers, by kind and by day or night. */
 const SKY: Record<Kind, [string, string]> = {
@@ -125,6 +140,11 @@ function weatherLayer(k: Kind, day: boolean): string {
 export function weatherPage(p: Place, w: Weather, readAt: number = Date.now()): string {
   const [top, bottom] = w.day || w.kind !== 'clear' ? SKY[w.kind] : NIGHT;
   const deg = `°${p.unit}`, speed = p.unit === 'F' ? 'mph' : 'km/h';
+  // The next hours as a line: x across the band, y by temperature (warmer is higher), in percent of the band.
+  const temps = w.hours.map((h) => h.temp), warm = Math.max(...temps), cold = Math.min(...temps), n = Math.max(1, w.hours.length - 1);
+  const pts = w.hours.map((h, i): [number, number] => [Math.round((i / n) * 1000) / 10, Math.round((15 + ((warm - h.temp) / (warm - cold || 1)) * 60) * 10) / 10]);
+  const curve = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ');
+  const moment = momentOf(w);
   const back = p.here
     ? `<div class="hours">${w.hours.map((h) => `<div class="hour"><span>${esc(h.at.slice(0, 2))}</span>${icon(h.kind)}<b>${h.temp}°</b><small>${h.rain ? h.rain + '%' : ''}</small></div>`).join('')}</div>
       <dl class="facts"><div><dt>Feels like</dt><dd>${w.feels}°</dd></div><div><dt>Wind</dt><dd>${w.wind} ${speed}</dd></div><div><dt>UV</dt><dd>${w.uv}</dd></div><div><dt>Sunrise</dt><dd>${esc(w.sunrise)}</dd></div><div><dt>Sunset</dt><dd>${esc(w.sunset)}</dd></div></dl>`
@@ -160,6 +180,15 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now()): 
   .facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(22vmin, 1fr)); gap: 3vh 4vw; }
   .facts dt { font-size: 3vmin; opacity: .7; } .facts dd { margin: .6vh 0 0; font-size: 5.4vmin; font-weight: 500; }
   .locate { align-self: flex-start; display: inline-flex; align-items: center; gap: 2vmin; border: 0; border-radius: 999px; padding: 2vh 5vmin; font: 600 4vmin/1 inherit; color: #141414; background: #fff; cursor: pointer; }
+  .day { position: absolute; left: 8vw; right: calc(72px + 6vw); top: calc(19vh + 46vmin); height: 24vh; }
+  .day svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .day path { fill: none; stroke: #ffffffcc; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .tick { position: absolute; width: 0; height: 0; opacity: 0; font-style: normal; }
+  .tick::before { content: ''; position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: #fff; }
+  .tick b { position: absolute; left: 0; bottom: 1.4vh; transform: translateX(-50%); font-size: 3.2vmin; font-weight: 500; }
+  .tick span { position: absolute; left: 0; top: calc(24vh * (1 - var(--y, 0)) + 1.6vh); transform: translateX(-50%); font-size: 2.8vmin; opacity: .7; }
+  .mark { position: absolute; width: 4.4vmin; height: 4.4vmin; margin: -2.2vmin 0 0 -2.2vmin; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.6vmin #ffffff33; opacity: 0; }
+  body.held .face * { animation-play-state: paused; }
   @media (prefers-reduced-motion: reduce) { .sun, .clouds i, .fall i { animation: none; } }
 </style></head>
 <body>
@@ -167,27 +196,46 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now()): 
     ${weatherLayer(w.kind, w.day)}
     <div class="place">${esc(p.name)}</div>
     <div class="temp"><span id="t">${w.now}</span><sup>${deg}</sup></div>
-    <div class="line"><span>${WORD[w.kind]}</span><span>H ${w.hi}°</span><span>L ${w.lo}°</span></div>
+    <div class="line"><span id="w">${WORD[w.kind]}</span><span>H ${w.hi}°</span><span>L ${w.lo}°</span></div>
+    <div class="day">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path id="c" d="${curve}"/></svg>
+      ${pts.map(([x, y], i) => `<i class="tick" style="left:${x}%;top:${y}%;--y:${y / 100}">${i === moment ? `<b>${w.hours[i]!.temp}°</b>` : ''}${i % 3 === 0 || i === moment ? `<span>${esc(w.hours[i]!.at.slice(0, 2))}</span>` : ''}</i>`).join('')}
+      <i class="mark" id="m"></i>
+    </div>
   </section>
   <section class="face back" aria-hidden="true">
     <h2>${esc(p.name)}<small>${w.now}${deg} · ${WORD[w.kind]}</small></h2>
     ${back}
   </section>
 <script>
-  // The page keeps its own time (tiffinTime): the temperature rises to what it is, then the page turns to stand.
-  var d = 5, t = 0, held = false, last = 0, now = ${w.now}, back = document.querySelector('.back'), num = document.getElementById('t');
+  // The page keeps its own time (tiffinTime). 0-2.5 s: the sky, and the temperature rising to what it is. 2.5-6.5 s:
+  // the next hours drawn as a line. 7-10.5 s: the mark travels to the hour that matters (momentOf) and the number and
+  // the sky's word follow it; it rests there, comes back to now by 13.5 s, and at ${D} s the page turns to stand.
+  var d = ${D}, t = 0, held = false, last = 0, now = ${w.now}, M = ${moment}, back = document.querySelector('.back'), num = document.getElementById('t');
+  var P = ${JSON.stringify(pts)}, H = ${JSON.stringify([w.now, ...w.hours.slice(1).map((h) => h.temp)])}, W = ${JSON.stringify(w.hours.map((h) => WORD[h.kind]))};
+  W[0] = ${JSON.stringify(WORD[w.kind])};
+  var svg = document.querySelector('.day svg'), mark = document.getElementById('m'), word = document.getElementById('w'), ticks = document.querySelectorAll('.tick');
+  function c01(x) { return Math.max(0, Math.min(1, x)); }
+  function ease(x) { x = c01(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
+  function at(a, f) { var i = Math.floor(f), j = Math.min(a.length - 1, i + 1), u = f - i; return a[i] + (a[j] - a[i]) * u; }
   function show() {
-    var k = Math.min(1, t / (d * .5)), e = 1 - Math.pow(1 - k, 3);
-    num.textContent = String(Math.round(now * e));
-    document.body.style.setProperty('--k', Math.min(1, t / (d * .4)).toFixed(3));
+    var rise = 1 - Math.pow(1 - c01(t / 2.5), 3), draw = ease((t - 2.5) / 4);
+    var f = t < 7 ? 0 : t < 10.5 ? M * ease((t - 7) / 3.5) : t < 12 ? M : M * (1 - ease((t - 12) / 1.5));
+    num.textContent = String(Math.round(t < 2.5 ? now * rise : at(H, f)));
+    word.textContent = W[Math.round(f)] || W[0];
+    document.body.style.setProperty('--k', c01(t / 2).toFixed(3));
+    if (svg) svg.style.clipPath = 'inset(-10% ' + ((1 - draw) * 100).toFixed(2) + '% -10% -10%)';
+    for (var i = 0; i < ticks.length; i++) ticks[i].style.opacity = String(c01(draw * (P.length - 1) - i + 1) * (Math.round(f) === i && f > 0 ? 1 : .75));
+    if (mark && P.length) { mark.style.left = at(P.map(function (p) { return p[0]; }), f) + '%'; mark.style.top = at(P.map(function (p) { return p[1]; }), f) + '%'; mark.style.opacity = String(c01((t - 6) / .6)); }
     var turned = t >= d;
     document.body.classList.toggle('turned', turned);
+    document.body.classList.toggle('held', held);
     back.setAttribute('aria-hidden', turned ? 'false' : 'true');
     if (window.tiffinTime) window.tiffinTime(t, d);
   }
   function frame(ms) { if (last && !held && t < d) { t = Math.min(d, t + Math.min(.1, (ms - last) / 1000)); show(); } last = ms; requestAnimationFrame(frame); }
-  addEventListener('tiffinhold', function () { held = true; });
-  addEventListener('tiffinresume', function () { held = false; });
+  addEventListener('tiffinhold', function () { held = true; show(); });
+  addEventListener('tiffinresume', function () { held = false; show(); });
   addEventListener('tiffinseek', function (e) { t = Math.max(0, e.detail.t); show(); });
   // Where the person is is asked by the app, on its own page; the page only says it was asked for.
   var ask = document.querySelector('[data-locate]');
