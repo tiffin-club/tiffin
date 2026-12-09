@@ -1,10 +1,8 @@
 /*
- * The first talk after Google asks one thing at a time (owner 12-09): an answered question does not stay piled
- * above the next one, which read as being questioned. The turns are kept, so the way back still works.
+ * The first talk after Google keeps every question with the person's answer under it (owner 12-09), so it reads as
+ * a talk going on, not as questions piled up unanswered.
  */
-export const ONE_AT_A_TIME: readonly string[] = ['born', 'young', 'agree', 'about', 'ready'];
-
-export const inView = <T extends { step: string }>(turns: T[]): T[] => {
-  const last = turns.at(-1);
-  return last && ONE_AT_A_TIME.includes(last.step) ? [last] : turns;
-};
+export const bornSaid = (b: { year: number; month?: number; day?: number }): string =>
+  b.month && b.day
+    ? new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(Date.UTC(b.year, b.month - 1, b.day))
+    : String(b.year);

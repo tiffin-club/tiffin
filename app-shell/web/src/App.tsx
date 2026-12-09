@@ -5,6 +5,7 @@ import { api, type HermesView, feed, type Attachment, type Lead, type Marks, typ
 import { More } from './More.js';
 import { Profile, type Opens } from './Profile.js';
 import { Agree, TOPICS, Topics } from './Join.js';
+import { bornSaid } from './onboard.js';
 import { Wheels } from './Wheels.js';
 import { Connect } from './Connect.js';
 import { Curtain, linesOf, type Choice, type CurtainState, type Making, type Step, type Turn } from './Curtain.js';
@@ -163,7 +164,7 @@ export function App(): JSX.Element {
       test: { lines: ['One moment.'] },
       born: {
         lines: [`Good to meet you, ${name}.`, 'When were you born?'],
-        body: <Wheels onDone={async (b) => { const r = await api.age(b); setMe(await api.me()); advance(undefined, r.ok ? 'agree' : 'young'); }} onSkip={() => advance(undefined, 'agree')} />,
+        body: <Wheels onDone={async (b) => { const r = await api.age(b); setMe(await api.me()); advance(bornSaid(b), r.ok ? 'agree' : 'young'); }} onSkip={() => advance('Rather not say', 'agree')} />,
       },
       young: { lines: ['Accounts open at a later age where you are.', 'The pages are still yours to watch.'], choices: [{ label: 'Keep watching', kind: 'quiet', fold: true }] },
       agree: {
