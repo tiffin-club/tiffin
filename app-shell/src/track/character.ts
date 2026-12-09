@@ -31,7 +31,7 @@ export const CONTRACTS: Record<Character, Contract> = {
     is: 'An industry or interest someone follows every day: what moved, from where, and why it matters to them.',
     needs: ['feed', 'api', 'mcp'],
     capabilities: [],
-    data: '{"asOf":"YYYY-MM-DD","lede":"today\'s main change, one sentence, as reported","context":"what is going on, two sentences, from what was read","since":"what moved since the last page, or exactly \\"first\\" when there is none","parts":["the subject\'s parts in the order they connect, 3 to 8"],"items":[{"title":"what happened","area":"one of parts","weight":3,"at":"YYYY-MM-DD","source":"https://… (on an agreed source\'s site)","also":["https://… other reports of the same event"],"context":"what the article reports beyond its headline","facts":["numbers, names and dates as the article gives them"],"why":"what it may mean for this person","sure":false}]}',
+    data: '{"asOf":"YYYY-MM-DD","lede":"today\'s main change, one sentence, as reported","context":"what is going on, two sentences, from what was read","since":"what moved since the last page, or exactly \\"first\\" when there is none","parts":["the subject\'s parts in the order they connect, 3 to 8"],"blocks":[],"items":[{"title":"what happened","area":"one of parts","weight":3,"at":"YYYY-MM-DD","source":"https://… (on an agreed source\'s site)","also":["https://… other reports of the same event"],"context":"what the article reports beyond its headline","facts":["numbers, names and dates as the article gives them"],"why":"what it may mean for this person","sure":false}]} blocks (at most four, [] when the sources give none today; never a block with nothing behind it): {"type":"hero_match","home":"…","away":"…","competition":"…","status":"upcoming|live|final","score":{"home":0,"away":0},"at":"YYYY-MM-DD","source":"https://…"} | {"type":"standings_mini","title":"…","rows":[{"name":"…","played":0,"points":0,"mine":true}] (4 to 6),"source":"https://…"} | {"type":"metric_strip","metrics":[{"label":"…","value":"…","delta":"…"}] (2 to 4),"source":"https://…"}',
   },
   travel: {
     is: 'A place someone is going to or exploring: what to see, the weather there, and what changes before and while they are there.',
@@ -72,6 +72,33 @@ function sameSite(a: string, b: string): boolean {
   return x === y || x.endsWith('.' + y) || y.endsWith('.' + x);
 }
 
+const BLOCKS = ['hero_match', 'standings_mini', 'metric_strip'] as const;
+const words = (v: unknown, max: number): boolean => typeof v === 'string' && !!v.trim() && [...v.trim()].length <= max;
+const count = (v: unknown): boolean => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 9999;
+
+/** What a block of a tracking brief breaks: a known type, what that type needs, and a source on an agreed site. */
+function blockFaults(b: unknown, at: string, hosts: readonly string[]): Fault[] {
+  if (!obj(b) || !BLOCKS.includes(b.type as never)) return [fault('SHALLOW', `${at}.type`, `a block is one of ${BLOCKS.join(', ')}`)];
+  const out: Fault[] = [];
+  let host: string | null = null;
+  try { const u = new URL(String(b.source)); host = u.protocol === 'https:' ? u.hostname : null; } catch { /* no source */ }
+  if (!host || !hosts.some((h) => sameSite(host!, h))) out.push(fault('UNSOURCED', `${at}.source`, 'name the https address on an agreed source it came from'));
+  if (b.type === 'hero_match') {
+    if (!words(b.home, 40) || !words(b.away, 40)) out.push(fault('SHALLOW', `${at}.home`, 'name both sides'));
+    if (!['upcoming', 'live', 'final'].includes(String(b.status))) out.push(fault('SHALLOW', `${at}.status`, 'status is upcoming, live or final'));
+    const sc = b.score;
+    if (b.status !== 'upcoming' && !(obj(sc) && count(sc.home) && count(sc.away))) out.push(fault('SHALLOW', `${at}.score`, 'a match under way or played has its score: {home, away}'));
+    if (dayOf(b.at) === null) out.push(fault('STALE', `${at}.at`, 'say the day of the match, as YYYY-MM-DD'));
+  } else if (b.type === 'standings_mini') {
+    const rows = Array.isArray(b.rows) ? b.rows : [];
+    if (rows.length < 4 || rows.length > 6 || !rows.every((r) => obj(r) && words(r.name, 40) && count(r.played) && count(r.points))) out.push(fault('SHALLOW', `${at}.rows`, 'four to six rows, each {name, played, points}'));
+  } else {
+    const ms = Array.isArray(b.metrics) ? b.metrics : [];
+    if (ms.length < 2 || ms.length > 4 || !ms.every((m) => obj(m) && words(m.label, 28) && words(m.value, 16) && (m.delta === undefined || words(m.delta, 16)))) out.push(fault('SHALLOW', `${at}.metrics`, 'two to four metrics, each {label, value, delta?} as the source gives them'));
+  }
+  return out;
+}
+
 /** What a page's data breaks of its tiffin's character. `now` decides what is in the future. */
 export function dataFaults(character: Character, data: unknown, sources: readonly Source[], now = Date.now()): Fault[] {
   const out: Fault[] = [];
@@ -109,6 +136,10 @@ export function dataFaults(character: Character, data: unknown, sources: readonl
     if (!len(data.since)) out.push(fault('SHALLOW', 'since', 'say what moved since the last page, or "first"'));
     const parts = Array.isArray(data.parts) ? data.parts.filter((p): p is string => typeof p === 'string' && !!p.trim()) : [];
     if (parts.length < 3 || parts.length > 8) out.push(fault('SHALLOW', 'parts', 'name the subject\'s parts in the order they connect, 3 to 8'));
+    if (data.blocks !== undefined) {
+      if (!Array.isArray(data.blocks) || data.blocks.length > 4) out.push(fault('SHALLOW', 'blocks', 'blocks are at most four'));
+      else data.blocks.forEach((b, i) => out.push(...blockFaults(b, `blocks.${i}`, hosts)));
+    }
     items.forEach((it, i) => {
       if (!obj(it)) return;
       if (parts.length && !parts.includes(String(it.area))) out.push(fault('SHALLOW', `items.${i}.area`, 'place it on one of parts'));
@@ -134,6 +165,7 @@ export function shapeFaults(was: unknown, now: unknown, at = 'data'): Fault[] {
   if (was === null || was === undefined) return [];
   if (KIND(was) !== KIND(now)) return [fault('SHAPE_CHANGED', at, `was ${KIND(was)}, now ${KIND(now)}: keep the shape the page was made for`)];
   if (Array.isArray(was)) {
+    if (at.endsWith('.blocks')) return [];
     const first = was.find((x) => x !== null && x !== undefined);
     return first === undefined ? [] : (now as unknown[]).flatMap((x, i) => shapeFaults(first, x, `${at}.${i}`));
   }

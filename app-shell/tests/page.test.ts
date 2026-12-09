@@ -116,6 +116,19 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect([...w.kept.keys()].filter((k) => k.includes('/assets/'))).toHaveLength(12);
   });
 
+  it('plays with its tiffin\'s kit in the data, whatever the data says, and keeps none of it', async () => {
+    const w = await world(), go = await w.someone();
+    const m = await published(w, go);
+    const kit = { ground: '#141416', surface: '#F4EFE6', ink: '#F4EFE6', accent: '#D91E2A', accentSoft: '#3A1A1E', fontDisplay: 'Oswald', badgeLabel: 'FCS', crestUrl: null };
+    w.raw.prepare('UPDATE tracks SET kit = ? WHERE id = ?').run(JSON.stringify({ palette: ['#111111', '#eeeeee'], type: { display: 'A', text: 'B' }, motif: 'm', ...kit }), m.tiffin);
+    // An agent that writes its own kit into the data is not heard: the data is kept without it.
+    expect((await go(`/api/pages/${m.id}/data`, { method: 'PATCH', body: { n: 8, kit: { ...kit, accent: '#000000' } } })).status).toBe(200);
+    expect(JSON.parse(new TextDecoder().decode(w.kept.get(`pages/${m.id}/data.json`)!.bytes))).toEqual({ n: 8 });
+    const html = await (await go(`/play/${m.id}`, { dest: 'iframe' })).text();
+    expect(html).toContain(`"kit":${JSON.stringify(kit)}`);
+    expect(html).not.toContain('#000000');
+  });
+
   it('plays with its data already in it, from its own files only', async () => {
     const w = await world(), go = await w.someone();
     const m = await published(w, go);

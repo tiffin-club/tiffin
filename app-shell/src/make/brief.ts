@@ -12,11 +12,11 @@
  */
 import { MOTION_CSS, MOTION_JS } from './motion.js';
 
-export interface Labels { parts: string; first: string; since: string; meaning: string; reading: string; unsure: string; sources: string; also: string; events: string; asOf: string; locale: string }
+export interface Labels { parts: string; first: string; since: string; meaning: string; reading: string; unsure: string; sources: string; also: string; events: string; asOf: string; locale: string; score: string }
 
 export const LABELS: Record<'ko' | 'en', Labels> = {
-  ko: { parts: '어디가 움직였나', first: '첫 브리핑 · 비교할 이전 기록이 없습니다', since: '지난 브리핑 대비', meaning: '의미', reading: '해석', unsure: '확인되지 않음', sources: '출처', also: '같은 사건', events: '건', asOf: '기준', locale: 'ko-KR' },
-  en: { parts: 'Where it moved', first: 'First briefing · nothing earlier to compare', since: 'Since the last briefing', meaning: 'What it means', reading: 'Our reading', unsure: 'not confirmed', sources: 'Sources', also: 'Also reported', events: 'events', asOf: 'as of', locale: 'en-GB' },
+  ko: { parts: '어디가 움직였나', first: '첫 브리핑 · 비교할 이전 기록이 없습니다', since: '지난 브리핑 대비', meaning: '의미', reading: '해석', unsure: '확인되지 않음', sources: '출처', also: '같은 사건', events: '건', asOf: '기준', locale: 'ko-KR', score: '스코어 보기' },
+  en: { parts: 'Where it moved', first: 'First briefing · nothing earlier to compare', since: 'Since the last briefing', meaning: 'What it means', reading: 'Our reading', unsure: 'not confirmed', sources: 'Sources', also: 'Also reported', events: 'events', asOf: 'as of', locale: 'en-GB', score: 'Show the score' },
 };
 
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -43,7 +43,9 @@ export function briefPage(subject: string, lang = 'en'): string {
 
   /* The cover */
   .cover { position: absolute; top: var(--top); bottom: var(--bottom); left: var(--side); right: calc(var(--right) + 8px); display: flex; flex-direction: column; justify-content: space-between; gap: 18px; }
-  .mast { padding-top: 12px; border-top: 2px solid var(--ink); display: grid; gap: 12px; }
+  .mast { padding-top: 12px; border-top: 2px solid var(--top-line, var(--ink)); display: grid; gap: 12px; }
+  .badge { display: inline-grid; place-items: center; align-self: center; min-width: 26px; height: 26px; padding: 0 6px; box-sizing: border-box; border-radius: 6px; background: var(--mark); color: var(--surface, var(--paper)); font: 700 11.5px/1 var(--sans); letter-spacing: .05em; overflow: hidden; }
+  .badge img { display: block; width: 26px; height: 26px; object-fit: contain; }
   .story { display: flex; flex-direction: column; gap: 18px; }
   .chain { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 0; font-size: 13px; line-height: 1.5; color: var(--mute); }
   .chain li { white-space: nowrap; }
@@ -51,14 +53,43 @@ export function briefPage(subject: string, lang = 'en'): string {
   .chain li:not(:last-child)::after { content: "→"; margin: 0 .45em; color: #BDB5A5; font-weight: 400; }
   .chain li.hit { color: var(--ink); font-weight: 650; }
   .chain sup { font-family: var(--serif); font-size: 10.5px; font-weight: 600; color: var(--mark); margin-left: 2px; letter-spacing: .04em; }
-  .lede { margin: 0; font-weight: 700; font-size: clamp(27px, 7.6vw, 58px); line-height: 1.24; letter-spacing: -.025em; max-width: 17em; text-wrap: balance; }
+  .lede { margin: 0; font-family: var(--display, var(--sans)); font-weight: 700; font-size: clamp(27px, 7.6vw, 58px); line-height: 1.24; letter-spacing: -.025em; max-width: 17em; text-wrap: balance; }
   .context { margin: 0; font-size: clamp(15px, 3.9vw, 19px); line-height: 1.62; color: var(--soft); max-width: 36em; text-wrap: pretty; }
   .toc { list-style: none; margin: 4px 0 0; padding: 14px 0 0; border-top: 1px solid var(--ink); display: grid; gap: 10px; }
   .toc li { display: grid; grid-template-columns: 1.7em 1fr; align-items: baseline; font-size: 15px; line-height: 1.38; font-weight: 560; }
   .toc li small { display: block; font-size: 11.5px; font-weight: 500; color: var(--mute); letter-spacing: .02em; margin-bottom: 1px; }
   .toc li .num { font-size: 15px; color: var(--mute); }
   .toc li.w3 .num { color: var(--mark); }
+  .toc li.w3 { background: var(--accent-soft, transparent); }
   .set, .toc li { opacity: 0; }
+
+  /* Blocks: what the sources gave in the shape of the thing: a match, a table, numbers. Words only from the data. */
+  .deck { display: grid; gap: 12px; margin: 0; }
+  .blk { border: 1px solid var(--rule); border-radius: 12px; padding: 13px 15px 14px; background: color-mix(in srgb, var(--ink) 5%, var(--paper)); display: grid; gap: 10px; }
+  .blk .k { font-size: 12px; letter-spacing: .03em; color: var(--mute); display: flex; gap: 0 .8em; flex-wrap: wrap; }
+  .match .row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
+  .match .team { font-family: var(--display, var(--sans)); font-weight: 700; font-size: clamp(17px, 4.8vw, 25px); line-height: 1.2; letter-spacing: -.01em; }
+  .match .team:last-child { text-align: right; }
+  .match .mid { font-family: var(--serif); font-size: 26px; font-variant-numeric: lining-nums tabular-nums; min-width: 76px; text-align: center; color: var(--mute); }
+  .veil { appearance: none; border: 0; cursor: pointer; width: 76px; height: 34px; border-radius: 17px; background: var(--accent-soft, var(--rule)); color: var(--ink); font: inherit; font-family: var(--serif); font-size: 24px; font-variant-numeric: lining-nums tabular-nums; padding: 0; transition: background var(--t-base) var(--ease-out), transform var(--t-fast) var(--ease-out); }
+  .veil:active { transform: scale(.94); }
+  .veil span { opacity: 0; transition: opacity var(--t-base) var(--ease-out); }
+  .veil[aria-pressed="true"] { background: transparent; width: auto; min-width: 76px; }
+  .veil[aria-pressed="true"] span { opacity: 1; }
+  .table { display: grid; gap: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .table .r { display: grid; grid-template-columns: 1.6em 1fr 2.4em 2.6em; gap: 6px; padding: 6px 4px; border-top: 1px solid var(--rule); align-items: baseline; }
+  .table .r:first-child { border-top: 0; }
+  .table .r.mine { background: var(--accent-soft, transparent); font-weight: 700; border-radius: 6px; }
+  .table .r span:nth-child(n+3) { text-align: right; color: var(--mute); }
+  .table .r span:last-child { color: var(--ink); font-weight: 650; }
+  .strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 12px; }
+  .strip .m .num { font-size: 28px; line-height: 1.1; font-weight: 700; display: block; }
+  .strip .m small { display: block; font-size: 12px; color: var(--mute); margin-top: 2px; }
+  .strip .m em { font-style: normal; font-size: 12.5px; color: var(--mark); font-weight: 650; }
+  .story .deck { margin-top: 2px; }
+  .has-deck .toc li:nth-child(n+4) { display: none; }
+  @media (min-width: 880px) { .story .deck { grid-column: 1; } .has-deck .toc li:nth-child(n+4) { display: grid; } }
+  @media (max-height: 790px) and (max-width: 879px) { .has-deck .toc { display: none; } }
   body.turned .read article:nth-of-type(-n+8) { animation: rise var(--t-slow) var(--ease-out) both; animation-delay: calc(var(--i, 0) * var(--stagger)); }
 
   /* The reader */
@@ -69,7 +100,7 @@ export function briefPage(subject: string, lang = 'en'): string {
   .wrap { display: grid; grid-template-columns: minmax(0, 660px); column-gap: 64px; }
   .side { display: none; }
   .read header { padding: 10px 0 22px; border-bottom: 1px solid var(--ink); }
-  .read header h1 { margin: 14px 0 0; font-size: clamp(22px, 5.6vw, 34px); line-height: 1.3; letter-spacing: -.02em; font-weight: 700; text-wrap: balance; }
+  .read header h1 { margin: 14px 0 0; font-family: var(--display, var(--sans)); font-size: clamp(22px, 5.6vw, 34px); line-height: 1.3; letter-spacing: -.02em; font-weight: 700; text-wrap: balance; }
   .read header p { margin: 12px 0 0; font-size: 15px; line-height: 1.65; color: var(--soft); }
   .since { margin-top: 16px !important; padding-top: 12px; border-top: 1px solid var(--rule); font-size: 13.5px !important; color: var(--mute) !important; }
   .since b { color: var(--ink); font-weight: 600; margin-right: .5em; }
@@ -132,10 +163,11 @@ export function briefPage(subject: string, lang = 'en'): string {
 </style></head>
 <body>
   <section class="face front" aria-label="${esc(subject)}"><div class="cover">
-    <div class="mast set"><div class="kicker"><b>${esc(subject)}</b><span data-day></span><span data-status></span></div><ol class="chain" data-chain></ol></div>
+    <div class="mast set"><div class="kicker"><span class="badge" data-badge hidden></span><b>${esc(subject)}</b><span data-day></span><span data-status></span></div><ol class="chain" data-chain></ol></div>
     <div class="story">
       <h1 class="lede set" data-lede></h1>
       <p class="context set" data-context></p>
+      <div class="deck set" data-deck></div>
       <ol class="toc" data-toc></ol>
     </div>
   </div></section>
@@ -153,6 +185,49 @@ export function briefPage(subject: string, lang = 'en'): string {
   // Heaviest first; among equals, a fresh one first, then the order written.
   items = items.map(function (it, i) { return { it: it, i: i }; }).sort(function (a, b) { return weight(b.it) - weight(a.it) || (b.it.fresh ? 1 : 0) - (a.it.fresh ? 1 : 0) || a.i - b.i; }).map(function (x) { return x.it; });
   var first = !data.since || data.since === 'first';
+
+  // The tiffin's kit (tiffin puts it into the data when it serves the page, src/make/briefkit.ts): colors, display face,
+  // the badge. Each value is checked again here; a page with no kit keeps the paper it has.
+  (function (K) {
+    var HEX = /^#[0-9a-f]{6}$/i, root = document.documentElement.style;
+    if (!K || ['ground', 'surface', 'ink', 'accent', 'accentSoft'].some(function (c) { return typeof K[c] !== 'string' || !HEX.test(K[c]); })) return;
+    root.setProperty('--paper', K.ground); root.setProperty('--surface', K.surface); root.setProperty('--ink', K.ink);
+    root.setProperty('--mark', K.accent); root.setProperty('--top-line', K.accent); root.setProperty('--accent-soft', K.accentSoft);
+    root.setProperty('--soft', 'color-mix(in srgb, ' + K.ink + ' 82%, ' + K.ground + ')'); root.setProperty('--mute', 'color-mix(in srgb, ' + K.ink + ' 56%, ' + K.ground + ')');
+    root.setProperty('--rule', 'color-mix(in srgb, ' + K.ink + ' 18%, ' + K.ground + ')');
+    if (typeof K.fontDisplay === 'string' && /^[A-Za-z0-9 ]{1,40}$/.test(K.fontDisplay)) root.setProperty('--display', '"' + K.fontDisplay + '", var(--sans)');
+    var b = document.querySelector('[data-badge]');
+    if (typeof K.crestUrl === 'string' && /^assets\\/[a-z0-9_-]+\\.(png|jpe?g|webp|gif|avif)$/i.test(K.crestUrl)) { var img = el('img'); img.src = K.crestUrl; img.alt = ''; b.appendChild(img); }
+    else b.textContent = String(K.badgeLabel || '').slice(0, 4);
+    b.hidden = false;
+  })(data.kit);
+
+  // Blocks: each is data the sources gave, drawn as its own module; words are set as text, never as markup.
+  var blocks = (Array.isArray(data.blocks) ? data.blocks : []).filter(function (b) { return b && typeof b === 'object' && !Array.isArray(b); }).slice(0, 4);
+  function block(b) {
+    var d = el('div', 'blk ' + (b.type === 'hero_match' ? 'match' : b.type === 'standings_mini' ? 'standings' : 'metrics')); d.setAttribute('data-block', String(b.type));
+    if (b.type === 'hero_match') {
+      var k = el('div', 'k'); if (b.competition) k.appendChild(el('span', '', b.competition)); if (b.at) k.appendChild(el('span', '', day(b.at))); d.appendChild(k);
+      var row = el('div', 'row'); row.appendChild(el('span', 'team', b.home));
+      var sc = b.score && typeof b.score === 'object' ? b.score : null, mid;
+      if (sc && b.status !== 'upcoming') {
+        // The score stays behind a tap: a result is not pushed at someone who has not looked yet.
+        mid = el('button', 'veil'); mid.type = 'button'; mid.setAttribute('aria-label', L.score); mid.setAttribute('aria-pressed', 'false');
+        mid.appendChild(el('span', '', sc.home + ' – ' + sc.away));
+        mid.addEventListener('click', function () { mid.setAttribute('aria-pressed', mid.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); });
+      } else mid = el('span', 'mid', 'vs');
+      row.appendChild(mid); row.appendChild(el('span', 'team', b.away)); d.appendChild(row);
+    } else if (b.type === 'standings_mini') {
+      if (b.title) d.appendChild(el('div', 'k', b.title));
+      var t = el('div', 'table'); (Array.isArray(b.rows) ? b.rows : []).slice(0, 6).forEach(function (r, i) { var tr = el('div', 'r' + (r.mine === true ? ' mine' : '')); tr.appendChild(el('span', '', i + 1)); tr.appendChild(el('span', '', r.name)); tr.appendChild(el('span', '', r.played)); tr.appendChild(el('span', '', r.points)); t.appendChild(tr); }); d.appendChild(t);
+    } else {
+      var st = el('div', 'strip'); (Array.isArray(b.metrics) ? b.metrics : []).slice(0, 4).forEach(function (m) { var c = el('div', 'm'); c.appendChild(el('span', 'num', m.value)); c.appendChild(el('small', '', m.label)); if (m.delta) c.appendChild(el('em', '', m.delta)); st.appendChild(c); }); d.appendChild(st);
+    }
+    return d;
+  }
+  var KNOWN = { hero_match: 1, standings_mini: 1, metric_strip: 1 };
+  blocks = blocks.filter(function (b) { return KNOWN[b.type] === 1; });
+  if (blocks.length) { document.body.classList.add('has-deck'); document.querySelector('[data-deck]').appendChild(block(blocks[0])); } else document.querySelector('[data-deck]').remove();
 
   // The cover.
   // The subject's parts in the order they connect, each marked with the events that touched it today.
@@ -181,6 +256,7 @@ export function briefPage(subject: string, lang = 'en'): string {
   var s = el('p', 'since');
   if (first) s.textContent = L.first; else { s.appendChild(el('b', '', L.since)); s.appendChild(document.createTextNode(String(data.since))); }
   head.appendChild(s); col.appendChild(head);
+  if (blocks.length) { var deck = el('div', 'deck'); deck.style.marginTop = '18px'; blocks.forEach(function (b) { deck.appendChild(block(b)); }); col.appendChild(deck); }
   items.forEach(function (it, i) {
     var a = el('article', 'w' + weight(it) + (it.fresh ? ' fresh' : '')), body = el('div'); a.id = 'e' + (i + 1);
     a.appendChild(el('span', 'num', i + 1));
@@ -210,7 +286,8 @@ export function briefPage(subject: string, lang = 'en'): string {
     M.reveal([document.querySelector('.mast')], t, { start: 0 });
     M.reveal([document.querySelector('.lede')], t, { start: .12 });
     M.reveal([document.querySelector('.context')], t, { start: .3 });
-    M.reveal(document.querySelectorAll('.toc li'), t, { start: .46, step: .05, dur: .5, rise: 8 });
+    M.reveal(document.querySelectorAll('.cover .deck'), t, { start: .38 });
+    M.reveal(document.querySelectorAll('.toc li'), t, { start: .5, step: .05, dur: .5, rise: 8 });
     var turned = t >= D; document.body.classList.toggle('turned', turned); back.setAttribute('aria-hidden', turned ? 'false' : 'true');
     if (window.tiffinTime) window.tiffinTime(t, D);
   }
