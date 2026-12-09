@@ -32,6 +32,11 @@ describe('a track: what a person keeps coming back to', () => {
     for (const bad of ['', '   ', 3, null, 'x'.repeat(81)]) expect(subjectOf(bad)).toBeNull();
   });
 
+  it('is named for what it is about, never for who made it; the rest of the name is the maker\'s', () => {
+    for (const maker of ['tiffin', 'From tiffin', 'by Tiffin', 'made by tiffin', 'from  TIFFIN ']) expect(subjectOf(maker)).toBeNull();
+    for (const own of ['Weather', '날씨', 'From Russia with Love', 'Knit happens 🧶', 'tiffin club 뉴스 말고 뜨개질']) expect(subjectOf(own)).toBe(own);
+  });
+
   it('is kept once and counted each time it is asked for again; daily unless the person says otherwise', async () => {
     const p = await person();
     const keep = async (body: unknown) => (await p.go('/api/track', { method: 'POST', body })).json() as Promise<{ track: { subject: string; field: string | null; cadence: string; asked: number } }>;

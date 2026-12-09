@@ -19,7 +19,7 @@ async function person() {
     const init: RequestInit = { method: body === undefined ? 'GET' : 'POST', headers: { 'x-tiffin': '1', 'content-type': type, cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') } };
     if (body !== undefined) init.body = body instanceof Uint8Array ? body : JSON.stringify(body);
     const req = new Request(ORIGIN + path, init);
-    const r = (await account(req, env)) ?? (await profile(req, env)) ?? (await marks(req, env)) ?? (await stores(req, env, [{ id: 'weather', title: 'Seoul', tiffin: 'From tiffin', color: '#000', likes: 0 }]))!;
+    const r = (await account(req, env)) ?? (await profile(req, env)) ?? (await marks(req, env)) ?? (await stores(req, env, [{ id: 'weather', title: 'Seoul', tiffin: 'Weather', color: '#000', likes: 0 }]))!;
     for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const [k, v] = kv!.split('='); if (v) jar.set(k!, v); else jar.delete(k!); }
     return r;
   };

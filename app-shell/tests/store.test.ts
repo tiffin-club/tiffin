@@ -61,7 +61,7 @@ async function signedIn(r2?: R2Bucket, shared = d1()) {
     if (init.method === 'POST') headers.set('x-tiffin', '1');
     if (init.stream) headers.set('accept', 'application/x-ndjson');
     const req = new Request(ORIGIN + path, { method: init.method ?? 'GET', headers, ...(init.body ? { body: JSON.stringify(init.body) } : {}) });
-    const r = (await account(req, env as never)) ?? (await stores(req, env, [{ id: 'first', title: 'House', tiffin: 'From tiffin', color: '#000', likes: 0 }], get))!;
+    const r = (await account(req, env as never)) ?? (await stores(req, env, [{ id: 'first', title: 'House', tiffin: 'Weather', color: '#000', likes: 0 }], get))!;
     for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const [k, v] = kv!.split('='); if (v) jar.set(k!, v); else jar.delete(k!); }
     return r;
   };

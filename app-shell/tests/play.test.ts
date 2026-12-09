@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { withBridge } from '../src/play/bridge.js';
 import { marked, MODEL_PAGE, modelPage, pictureHosts, picturesOf, playHeaders } from '../src/play/serve.js';
 import { handle } from '../src/worker.js';
+import { subjectOf } from '../src/track/track.js';
 import { ASSETS, METEO } from './assets.js';
 
 describe('a page plays sandboxed, with no way out but the bridge', () => {
@@ -66,8 +67,11 @@ describe('the app serves it', () => {
     expect(await app.text()).toContain('id="root"');
   });
   it('the app asks for its pages, and every page it is given plays', async () => {
-    const { pages } = await (await get('/api/feed', 'empty')).json() as { pages: { id: string; title: string; color: string }[] };
+    const { pages } = await (await get('/api/feed', 'empty')).json() as { pages: { id: string; title: string; tiffin: string; color: string }[] };
     expect(pages.length).toBeGreaterThan(0);
+    // tiffin's own tiffin follows the same rule as everyone's: it says what it is about (owner 12-09: "from tiffin 아님").
+    for (const p of pages) expect(subjectOf(p.tiffin)).toBe(p.tiffin);
+    expect(pages[0]!.tiffin).toBe('Weather');
     for (const p of pages) {
       expect(p.color).toMatch(/^#[0-9A-F]{6}$/i);
       expect((await get('/play/' + p.id)).status).toBe(200);
