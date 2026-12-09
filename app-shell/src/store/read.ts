@@ -229,3 +229,16 @@ export async function readStore(at: URL, get: Fetch = fetch, seen: (e: Seen) => 
   const logoData = kit.logo ? await inline(get, kit.logo) : null;
   return { origin: at.origin, host: at.hostname, name, mark: markOf(name), kit: logoData ? { ...kit, logoData } : kit, items, videos: [...new Set(videos)].slice(0, 6), ...(channel ? { channel } : {}) };
 }
+
+/** What a store's front page says it is, read in one call: enough for the agent to see what field it belongs to. */
+export interface Glance { host: string; name: string; about: string }
+
+/** One look at a store's front page: its name and how it describes itself. null when it does not answer. */
+export async function glance(at: URL, get: Fetch = fetch): Promise<Glance | null> {
+  const home = await page(get, at.toString());
+  if (!home) return null;
+  const title = home.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
+  const name = text(meta(home, 'og:site_name') ?? meta(home, 'og:title') ?? title ?? base(at.hostname), 60);
+  const about = [meta(home, 'og:description'), meta(home, 'description'), meta(home, 'keywords'), title].map((v) => text(v, 200)).filter(Boolean);
+  return { host: at.hostname, name, about: [...new Set(about)].join(' / ').slice(0, 400) };
+}

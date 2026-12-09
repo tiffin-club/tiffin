@@ -6,11 +6,11 @@ import { Back, Clip, GoogleG } from './icons.js';
 export type CurtainState = 'closed' | 'peek' | 'open';
 
 /** A choice the agent offers: a step to go to, an address to open, or folding the curtain. */
-export interface Choice { label: string; kind: 'solid' | 'quiet'; icon?: 'google'; go?: string; href?: string; fold?: boolean }
+export interface Choice { label: string; kind: 'solid' | 'quiet'; icon?: 'google'; go?: string; href?: string; fold?: boolean; /** Said back to the agent as the person's line. */ say?: boolean; /** A store's address to make its tiffin from. */ make?: string }
 /** One step of the talk: what the agent says on reaching it, and what can be answered. */
 export interface Step { lines: string[]; choices?: Choice[]; body?: JSX.Element; ask?: string; foldAfter?: number }
 /** The talk so far: each step reached, with the answer given to it. A step of free talk carries its own lines. */
-export interface Turn { step: string; answer?: string; shown?: Shown[]; lines?: string[]; waiting?: boolean; pics?: string[] }
+export interface Turn { step: string; answer?: string; shown?: Shown[]; lines?: string[]; waiting?: boolean; pics?: string[]; /** What the agent offered with its own lines. */ choices?: Choice[] }
 /** What the person sent along with an answer, as it shows in the talk. */
 export interface Shown { url: string; type: string; name: string }
 export const linesOf = (t: Turn, steps: Record<string, Step>): string[] => t.lines ?? steps[t.step]?.lines ?? [];
@@ -29,7 +29,8 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
   const body = useRef<HTMLDivElement>(null);
   const talk = useRef<HTMLDivElement>(null);
   const last = turns[turns.length - 1];
-  const now = last ? steps[last.step] : undefined;
+  const step = last ? steps[last.step] : undefined;
+  const now = last?.choices ? { ...step, lines: step?.lines ?? [], choices: last.choices } : step;
   const said = last ? linesOf(last, steps) : [];
 
   /*

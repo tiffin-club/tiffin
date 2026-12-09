@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { account } from '../src/account/auth.js';
-import { filesOf, rails, talkOf, TALK } from '../src/model/talk.js';
+import { filesOf, rails, talkOf, TALK, talkFor } from '../src/model/talk.js';
+import { mannerOf } from '../src/market/packs.js';
 import { open, seal } from '../src/model/vault.js';
 import { d1 } from './d1.js';
 
@@ -13,10 +14,11 @@ async function signedIn(extra: Record<string, unknown> = {}) {
   const { db, raw } = d1();
   const env: Env = { DB: db, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase', ...extra };
   const jar = new Map<string, string>();
-  const go = async (path: string, init: { method?: string; body?: unknown; header?: boolean } = {}): Promise<Response> => {
+  const go = async (path: string, init: { method?: string; body?: unknown; header?: boolean; country?: string } = {}): Promise<Response> => {
     const headers = new Headers({ cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') });
     if (init.method === 'POST' && init.header !== false) headers.set('x-tiffin', '1');
     const req = new Request(ORIGIN + path, { method: init.method ?? 'GET', headers, ...(init.body ? { body: JSON.stringify(init.body) } : {}) });
+    if (init.country) Object.defineProperty(req, 'cf', { value: { country: init.country } });
     const r = (await account(req, env as never)) ?? (await rails(req, env as never))!;
     for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const [k, v] = kv!.split('='); if (v) jar.set(k!, v); else jar.delete(k!); }
     return r;
@@ -204,5 +206,42 @@ describe('a ChatGPT plan as the rail', () => {
     expect(await open(env, 'g_a', 'chatgpt:access', box)).toBe('secret-token');
     expect(await open(env, 'g_b', 'chatgpt:access', box)).toBeNull();
     expect(await open(env, 'g_a', 'chatgpt:refresh', box)).toBeNull();
+  });
+});
+
+describe('a store link opens its field, in the way the person’s country talks', () => {
+  const YARN = '<html><head><title>YARN-A 얀에이</title><meta property="og:site_name" content="얀에이(YARN-A)"><meta name="description" content="뜨개실, 니팅 키트, 대바늘 코바늘 전문 쇼핑몰"></head><body></body></html>';
+  const asked = (body: unknown): string => (body as { messages: { content: string }[] }).messages[0]!.content;
+
+  it('looks once at what the store says it is and talks about the field, with three offers, the way out and the store a tap away', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net((url) => url.startsWith('https://m.yarn-a.com')
+      ? new Response(YARN, { headers: { 'content-type': 'text/html' } })
+      : claude('뜨개질에 관심이 많으시군요. 어떤 쪽부터 담아 볼까요?\n» 요즘 뜨개 트렌드 | 뜨개 유튜버 | 해외 니터들'));
+    const r = await s.go('/api/talk', { method: 'POST', country: 'KR', body: { said: [{ who: 'agent', text: 'Hi' }, { who: 'me', text: 'm.yarn-a.com' }] } });
+    expect(await r.json()).toEqual({
+      text: '뜨개질에 관심이 많으시군요. 어떤 쪽부터 담아 볼까요?',
+      offers: ['요즘 뜨개 트렌드', '뜨개 유튜버', '해외 니터들'],
+      unsure: '잘 몰라요, 골라 주세요',
+      store: { url: 'https://m.yarn-a.com/', name: '얀에이(YARN-A)' },
+      rail: 'house',
+    });
+    // Only the front page is read: no product pages before the person has said what they want.
+    expect(calls.filter((c) => c.url.includes('yarn-a.com'))).toHaveLength(1);
+    const model = calls.find((c) => c.url.includes('anthropic'))!.body as { system: string };
+    expect(asked(model)).toContain('뜨개실, 니팅 키트');
+    expect(model.system.startsWith(talkFor(mannerOf('KR')))).toBe(true);
+    expect(model.system).toContain('해요체');
+  });
+
+  it('talks plainly where it does not know the country, and drops an offer that is not three', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => claude('Ramen it is.\n» Broth | Noodles'));
+    const r = await s.go('/api/talk', { method: 'POST', country: 'JP', body: SAID });
+    expect(await r.json()).toEqual({ text: 'Ramen it is.', rail: 'house' });
+    const model = calls[0]!.body as { system: string };
+    expect(model.system).toContain('plain, simple English');
+    expect(model.system).not.toContain('해요체');
+    expect(asked(model)).toContain('warm');
   });
 });

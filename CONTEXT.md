@@ -85,6 +85,26 @@ _Avoid_: conversion, sale
 A country, as tiffin's commerce sees it: its checkout protocol, consumer sources, rules and keys.
 _Avoid_: region, locale
 
+**Field**:
+What a person's interest belongs to, as opposed to where they found it: a yarn store's field is knitting. A store's
+link opens talk about its field first; the store's own tiffin stays one tap away.
+_Avoid_: category, niche, vertical
+
+**Offer**:
+Three angles on a field the agent puts in front of a person, always beside a way out for someone who does not know the
+field, who is then curated for.
+_Avoid_: suggestion chips, quick replies, buttons
+
+**Pulse**:
+How a person is answering, warm, flat or quiet, read from their own lines. It decides whether the agent goes deeper,
+changes the angle, or stops asking and offers. A talk the person stops answering has failed.
+_Avoid_: engagement score, sentiment
+
+**Manner**:
+How talk goes in a market: its language and register, how much is said outright, what silence means. It is part of
+the market's pack.
+_Avoid_: tone, persona, localisation
+
 **Pack**:
 The part of tiffin that differs by market. Everything else is the same everywhere.
 _Avoid_: extension, plugin, country module

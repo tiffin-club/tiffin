@@ -27,7 +27,7 @@ export interface Rail { chatgpt: PlanView | null; house: boolean }
 export interface Said { who: 'me' | 'agent'; text: string; att?: number }
 /** A photo or document ready to go: its bytes in base64, and an address of its own for the thumbnail. */
 export interface Attachment { name: string; type: string; data: string; url: string }
-export type Talked = { text: string; rail: 'plan' | 'house'; error?: undefined } | { error: string; text?: undefined };
+export type Talked = { text: string; rail: 'plan' | 'house'; offers?: string[]; unsure?: string; store?: { url: string; name: string }; error?: undefined } | { error: string; text?: undefined; offers?: undefined; unsure?: undefined; store?: undefined };
 
 export type Made = { tiffin: { id: string; name: string }; error?: undefined } | { error: string; tiffin?: undefined };
 
