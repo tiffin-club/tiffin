@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { useViewportHeal } from './viewport.js';
 import { paintTop } from './top.js';
+import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf } from './hermes.js';
 import { backFromPlan, talkFor, usesNext, type Uses } from './who.js';
 import { joined, offered, paragraphs, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
@@ -200,12 +201,16 @@ export function App(): JSX.Element {
       app: { lines: ['Add me to it, and it makes tiffins with you.'], body: <Connect />, choices: [{ label: 'Done', kind: 'solid', go: 'ready' }] },
       hermes: { lines: ['Run this where your Hermes lives, and point me at its QR.', 'Or tell me the four letters under it.'], ...(curtain === 'open' ? { body: <Scan onFound={scanned} /> } : {}), choices: [{ label: 'Copy the line', kind: 'quiet', copy: `curl -fsSL ${location.origin}/hermes/install.sh | sh` }, { label: 'Later', kind: 'quiet', go: 'ready' }], ask: 'Four letters' },
       'hermes-on': { lines: [], foldAfter: 2600 },
+      // Approved, but its gateway has not asked yet: it loads the plugin on a restart.
+      'hermes-wake': { lines: ['Restart its gateway, and I’ll hear it.'], choices: [{ label: 'Copy the line', kind: 'quiet', copy: 'hermes gateway restart' }] },
+      'hermes-lost': { lines: ['It never came. Run the line again?'], choices: [{ label: 'Copy the line', kind: 'quiet', copy: `curl -fsSL ${location.origin}/hermes/install.sh | sh` }, { label: 'Later', kind: 'quiet', go: 'ready' }] },
       plan: { lines: [plan?.connected ? 'OpenAI signed me out of your ChatGPT.' : 'Shall I run on your ChatGPT?'], choices: [{ label: plan?.connected ? 'Reconnect ChatGPT' : 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }, { label: 'Not now', kind: 'quiet', go: 'ready' }] },
       ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.', 'New pages come as they happen.'], foldAfter: 2200 },
       home: { lines: [`${name}, your tiffin is on.`, kept.length ? `I’m keeping ${listOf(kept.slice(0, 3).map((t) => t.subject))} for you.` : 'Tell me what you keep checking, and I’ll keep it for you.'], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Ask me anything' },
       unplug: { lines: ['ChatGPT is disconnected. I’ll run on tiffin.'], foldAfter: 1800 },
       link: { lines: [`Connect ${linking?.host ?? 'Hermes'}?`, linking?.code ?? ''], choices: [{ label: 'Connect', kind: 'solid', go: 'link-yes' }, { label: 'Not now', kind: 'quiet', go: 'link-no' }] },
       linked: { lines: [`${linking?.host ?? 'Hermes'} is here.`], ask: 'Say something' },
+      'link-gone': { lines: ['That QR has expired.'], foldAfter: 1800 },
       unlinked: { lines: ['Not connected.'], foldAfter: 1600 },
       talk: { lines: [], ask: 'Say more' },
       align: { lines: asking?.waiting ? [`${asking.subject} — ${asking.waiting}`] : [], ask: 'Answer' },
@@ -362,21 +367,32 @@ export function App(): JSX.Element {
     return () => removeEventListener('keydown', on);
   }, [curtain]);
 
-  /** The machine takes its seat when it next asks (every two seconds): the talk turns to it once it has. */
+  /*
+   * The talk waits, writing, until the approved machine's gateway asks for words (hermes.ts): only then is it here.
+   * Still asleep after a restart's worth, it is asked for one and the talk keeps listening; never come, it says so.
+   */
   const seated = async (host: string): Promise<void> => {
-    for (let i = 0; i < 15; i++) {
+    const say = (turn: Turn): void => setTurns((t) => [...t.slice(0, -1), turn]);
+    for (let i = 1; i <= GIVE_UP_AFTER; i++) {
       const h = await api.hermes();
-      if (h?.seats.some((s) => s.name === host)) { setHermes(h); return; }
-      await new Promise((r) => setTimeout(r, 2000));
+      const at = arrivalOf(h, host);
+      if (at === 'live') {
+        setHermes(h);
+        setTurns((t) => [...(t[t.length - 1]?.waiting ? t.slice(0, -1) : t), { step: 'linked', lines: [`${host} is here.`] }]);
+        return;
+      }
+      if (i === NUDGE_AFTER && at === 'asleep') say({ step: 'hermes-wake' });
+      await new Promise((r) => setTimeout(r, LOOK_MS));
     }
+    setTurns((t) => [...(t[t.length - 1]?.waiting ? t.slice(0, -1) : t), { step: 'hermes-lost' }]);
   };
   /** The four letters a Hermes terminal shows, said in the talk: wrong ones are asked again, in the agent's voice. */
   const sayLetters = (text: string): void => {
     setTurns((t) => [...t.map((x, i) => (i === t.length - 1 ? { ...x, answer: text } : x)), { step: 'talk', lines: [], waiting: true }]);
     void api.hermesCode(text).then((r) => {
       const again = r.error === 'TOO_MANY' ? 'That’s enough tries for today.' : r.error === 'OFFLINE' ? 'You seem to be offline. Say them again once you’re back.' : 'Those letters don’t match. Check them again?';
-      if (r.ok && r.name) void seated(r.name);
-      setTurns((t) => [...t.slice(0, -1), r.ok ? { step: 'hermes-on', lines: [`${r.name ?? 'Hermes'} is here.`, 'Talk to it in this curtain.'] } : { step: 'hermes', lines: [again] }]);
+      if (r.ok && r.name) { void seated(r.name); return; }
+      setTurns((t) => [...t.slice(0, -1), { step: 'hermes', lines: [again] }]);
     });
   };
   const answer = (c: Choice | string, files: Attachment[] = []): void => {
@@ -396,10 +412,10 @@ export function App(): JSX.Element {
     if (c.go === 'test') { advance(c.label, 'test'); void api.testIn().then(async () => { setMe(await api.me()); setTurns((t) => [...t.slice(0, -1), { step: 'born' }]); }); return; }
     if ((c.go === 'link-yes' || c.go === 'link-no') && linking) {
       const yes = c.go === 'link-yes';
-      advance(c.label, yes ? 'linked' : 'unlinked');
-      // The machine takes its seat when it next asks (every two seconds): the talk turns to it once it has.
+      if (yes) setTurns((t) => [...t.map((x, i) => (i === t.length - 1 ? { ...x, answer: c.label } : x)), { step: 'talk', lines: [], waiting: true }]);
+      else advance(c.label, 'unlinked');
       void api.hermesAnswer(linking.link, yes).then((ok) => {
-        if (!ok) { notify({ title: 'That QR has expired' }); return; }
+        if (!ok) { notify({ title: 'That QR has expired' }); if (yes) setTurns((t) => [...t.slice(0, -1), { step: 'link-gone', lines: ['That QR has expired.'] }]); return; }
         if (yes) void seated(linking.host);
       });
       return;
