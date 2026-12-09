@@ -237,3 +237,60 @@ describe('the plugin as served', () => {
     expect(readFileSync(new URL('../src/hermes/files.ts', import.meta.url), 'utf8')).toBe(built());
   });
 });
+
+describe('the plugin as Hermes loads it', () => {
+  // Hermes 12-09: the gateway log said PlatformEntry took no `dotf_url`, so tiffin never registered: no poll, a grey seat.
+  it('registers on a core whose PlatformEntry lacks a field the plugin offers', async () => {
+    const { spawnSync } = await import('node:child_process');
+    const { fileURLToPath } = await import('node:url');
+    const py = String.raw`
+import sys, types, dataclasses, json
+from dataclasses import dataclass
+from typing import Any, Callable, Optional
+def mod(name, **kw):
+    m = types.ModuleType(name); m.__dict__.update(kw); sys.modules[name] = m; return m
+mod('gateway'); mod('gateway.platforms')
+mod('gateway.config', Platform=lambda s: s, PlatformConfig=object)
+mod('gateway.platforms.base', BasePlatformAdapter=type('B', (), {'__init__': lambda self, **k: None}), SendResult=type('S', (), {}))
+mod('gateway.platforms.event', MessageEvent=object, MessageType=object)
+mod('gateway.platforms.helpers', MessageDeduplicator=object)
+mod('gateway.platforms._shared', extra_or_secret=lambda *a, **k: '', get_scoped_secret=lambda *a, **k: '', seed_extra_from_env=lambda *a, **k: {}, send_error=lambda *a, **k: {})
+@dataclass
+class PlatformEntry:
+    name: str
+    label: str
+    adapter_factory: Callable
+    check_fn: Callable
+    validate_config: Optional[Callable] = None
+    is_connected: Optional[Callable] = None
+    required_env: Any = None
+    install_hint: str = ''
+    env_enablement_fn: Optional[Callable] = None
+    setup_fn: Optional[Callable] = None
+    cron_deliver_env_var: str = ''
+    standalone_sender_fn: Optional[Callable] = None
+    allowed_users_env: str = ''
+    allow_all_env: str = ''
+    max_message_length: int = 0
+    emoji: str = ''
+    pii_safe: bool = False
+    allow_update_command: bool = True
+    platform_hint: str = ''
+    dashboard_description: str = ''
+mod('gateway.platform_registry', PlatformEntry=PlatformEntry)
+seen = []
+class Ctx:
+    def register_platform(self, **kw): seen.append(PlatformEntry(**kw))
+    def register_tool(self, **kw): pass
+sys.path.insert(0, sys.argv[1])
+import tiffin
+tiffin.register(Ctx())
+print(json.dumps([e.name for e in seen]))
+`;
+    const dir = fileURLToPath(new URL('../../plugins/hermes/', import.meta.url));
+    const r = spawnSync('python3', ['-I', '-B', '-c', py, dir], { encoding: 'utf8' });
+    expect(r.stderr).not.toMatch(/Traceback/);
+    expect(r.stderr).toContain('does not take dotf_url');
+    expect(JSON.parse(r.stdout)).toEqual(['tiffin']);
+  });
+});

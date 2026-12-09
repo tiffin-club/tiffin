@@ -439,13 +439,17 @@ def register(ctx) -> None:
         max_message_length=MAX_MESSAGE_LENGTH, emoji="🍱", pii_safe=True, allow_update_command=False,
         platform_hint=HINT,
     )
-    try:  # newer cores parse "tiffin:<target>" targets with this; older ones do not know the field
+    fields["target_ref_syntax_fn"] = _target_ref  # newer cores parse "tiffin:<target>" targets with this
+    try:  # a core takes only the fields its PlatformEntry has: offer those, so a renamed or newer field cannot stop tiffin loading
         import dataclasses
         from gateway.platform_registry import PlatformEntry
-        if "target_ref_syntax_fn" in {f.name for f in dataclasses.fields(PlatformEntry)}:
-            fields["target_ref_syntax_fn"] = _target_ref
+        known = {f.name for f in dataclasses.fields(PlatformEntry)}
+        dropped = sorted(k for k in fields if k not in known)
+        fields = {k: v for k, v in fields.items() if k in known}
+        if dropped:
+            logger.warning("[tiffin] this Hermes does not take %s; registered without", ", ".join(dropped))
     except Exception:
-        pass
+        fields.pop("target_ref_syntax_fn", None)  # a core that cannot be asked is an older one
     ctx.register_platform(**fields)
     # One tool, only where tiffin is the platform: the guide, so pages follow tiffin's rules as they change.
     if hasattr(ctx, "register_tool"):
