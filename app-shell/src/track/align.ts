@@ -1,5 +1,6 @@
 import { personOf } from '../account/auth.js';
 import { CADENCES, keyOf, subjectOf, type Cadence } from './track.js';
+import { nextKeep, storedUpkeep, upkeepOf, type Upkeep } from './upkeep.js';
 
 /*
  * A tiffin is the curator's board for one of a person's tracks (owner 12-09: like a channel, its pages like threads).
@@ -9,7 +10,13 @@ import { CADENCES, keyOf, subjectOf, type Cadence } from './track.js';
  * Whichever agent keeps it next (tiffin's own, or the person's Claude, ChatGPT, Gemini…) reads that and goes on.
  */
 export interface AlignEnv { DB?: D1Database }
-export interface Tiffin { id: string; subject: string; field: string | null; cadence: Cadence; upkeep: string | null }
+/** A tiffin with its upkeep contract, who kept it last, and when tiffin's agent keeps it next (null: not agreed yet). */
+export interface Tiffin { id: string; subject: string; field: string | null; cadence: Cadence; upkeep: Upkeep | null; keptBy: string | null; keptAt: number | null; next: number | null }
+type TiffinRow = Omit<Tiffin, 'upkeep' | 'keptBy' | 'keptAt' | 'next'> & { upkeep: string | null; kept_by: string | null; kept_at: number | null };
+const tiffinOf = ({ kept_by, kept_at, ...r }: TiffinRow): Tiffin => {
+  const upkeep = storedUpkeep(r.upkeep);
+  return { ...r, upkeep, keptBy: kept_by, keptAt: kept_at, next: nextKeep({ upkeep, cadence: r.cadence, keptAt: kept_at }) };
+};
 export interface Line { who: 'curator' | 'person'; text: string; page: string | null; state: string | null; at: number }
 
 const MAX_LINE = 1000;
@@ -19,7 +26,7 @@ const line = (v: unknown): string | null => {
   return s && s.length <= MAX_LINE ? s : null;
 };
 const newId = (): string => 'tr_' + Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => b.toString(36).padStart(2, '0')).join('');
-const COLS = 'id, subject, field, cadence, upkeep';
+const COLS = 'id, subject, field, cadence, upkeep, kept_by, kept_at';
 
 /**
  * The person's tiffin, by its id or by its subject (found however it is written, or made). Making a page into a
@@ -27,7 +34,8 @@ const COLS = 'id, subject, field, cadence, upkeep';
  */
 export async function tiffinFor(db: D1Database, personId: string, by: { id?: unknown; subject?: unknown; field?: unknown }): Promise<Tiffin | { error: string }> {
   if (typeof by.id === 'string' && by.id) {
-    return (await db.prepare(`SELECT ${COLS} FROM tracks WHERE id = ? AND person_id = ?`).bind(by.id, personId).first<Tiffin>()) ?? { error: 'NOT_FOUND' };
+    const r = await db.prepare(`SELECT ${COLS} FROM tracks WHERE id = ? AND person_id = ?`).bind(by.id, personId).first<TiffinRow>();
+    return r ? tiffinOf(r) : { error: 'NOT_FOUND' };
   }
   const subject = subjectOf(by.subject);
   if (!subject) return { error: 'BAD_SUBJECT' };
@@ -35,7 +43,7 @@ export async function tiffinFor(db: D1Database, personId: string, by: { id?: unk
   const now = Date.now();
   await db.prepare('INSERT INTO tracks (id, person_id, key, subject, field, made_at, asked_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (person_id, key) DO NOTHING')
     .bind(newId(), personId, keyOf(subject), subject, field, now, now).run();
-  return (await db.prepare(`SELECT ${COLS} FROM tracks WHERE person_id = ? AND key = ?`).bind(personId, keyOf(subject)).first<Tiffin>())!;
+  return tiffinOf((await db.prepare(`SELECT ${COLS} FROM tracks WHERE person_id = ? AND key = ?`).bind(personId, keyOf(subject)).first<TiffinRow>())!);
 }
 
 /** Adds a line to a tiffin's alignment. The tiffin must be the person's. */
@@ -51,15 +59,16 @@ export async function align(db: D1Database, personId: string, b: { tiffin?: unkn
   const t = await tiffinFor(db, personId, b.tiffin !== undefined ? { id: b.tiffin } : { subject: b.subject });
   if ('error' in t) return t;
   const ask = b.ask === undefined ? undefined : line(b.ask);
-  const upkeep = b.upkeep === undefined ? undefined : line(b.upkeep);
-  if (ask === null || upkeep === null) return { error: 'BAD_TEXT' };
+  if (ask === null) return { error: 'BAD_TEXT' };
+  const upkeep = b.upkeep === undefined ? undefined : upkeepOf(b.upkeep);
+  if (upkeep && 'error' in upkeep) return upkeep;
   if (b.cadence !== undefined && !CADENCES.includes(b.cadence as Cadence)) return { error: 'BAD_CADENCE' };
   if (ask === undefined && upkeep === undefined && b.cadence === undefined) return { error: 'BAD_TEXT' };
   if (upkeep !== undefined || b.cadence !== undefined) {
-    await db.prepare('UPDATE tracks SET upkeep = COALESCE(?, upkeep), cadence = COALESCE(?, cadence) WHERE id = ?').bind(upkeep ?? null, (b.cadence as string | undefined) ?? null, t.id).run();
+    await db.prepare('UPDATE tracks SET upkeep = COALESCE(?, upkeep), cadence = COALESCE(?, cadence) WHERE id = ?').bind(upkeep ? JSON.stringify(upkeep) : null, (b.cadence as string | undefined) ?? null, t.id).run();
   }
   if (ask) await say(db, t.id, 'curator', ask);
-  return { ...t, ...(upkeep ? { upkeep } : {}), ...(b.cadence ? { cadence: b.cadence as Cadence } : {}) };
+  return (await tiffinFor(db, personId, { id: t.id })) as Tiffin;
 }
 
 /** A tiffin's alignment, oldest first (the last 50 lines); empty for a tiffin that is not the person's. */
@@ -71,10 +80,11 @@ export async function alignmentOf(db: D1Database, personId: string, trackId: str
 
 /** The person's tiffins, latest first: how each is kept, how many pages it has, and the curator's question waiting, if any. */
 export async function tiffinsOf(db: D1Database, personId: string): Promise<(Tiffin & { asked: number; pages: number; waiting: string | null })[]> {
-  return (await db.prepare(`SELECT t.id, t.subject, t.field, t.cadence, t.upkeep, t.asked,
+  return (await db.prepare(`SELECT t.id, t.subject, t.field, t.cadence, t.upkeep, t.kept_by, t.kept_at, t.asked,
       (SELECT COUNT(*) FROM pages p WHERE p.track_id = t.id) AS pages,
       (SELECT CASE WHEN a.who = 'curator' THEN a.text END FROM alignment a WHERE a.track_id = t.id ORDER BY a.id DESC LIMIT 1) AS waiting
-    FROM tracks t WHERE t.person_id = ? ORDER BY t.asked_at DESC, t.rowid DESC`).bind(personId).all<Tiffin & { asked: number; pages: number; waiting: string | null }>()).results;
+    FROM tracks t WHERE t.person_id = ? ORDER BY t.asked_at DESC, t.rowid DESC`).bind(personId).all<TiffinRow & { asked: number; pages: number; waiting: string | null }>()).results
+    .map((r) => ({ ...tiffinOf(r), asked: r.asked, pages: r.pages, waiting: r.waiting }));
 }
 
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });

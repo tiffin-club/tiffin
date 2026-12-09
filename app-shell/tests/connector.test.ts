@@ -111,18 +111,19 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     const tr = mine.tiffins[0]!.id;
     expect((await browser(`/api/tiffins/${tr}/align`, { method: 'POST', json: { text: 'One page that keeps up' } })).status).toBe(200);
     expect((await browser(`/api/pages/${pg}/feedback`, { method: 'POST', json: { note: 'More quiet lakes', state: { day: 2 } } })).status).toBe(200);
-    expect(await told('align', { tiffin: tr, upkeep: 'One page, its data kept up daily; quiet lakes first.' })).toContain('kept: One page, its data kept up daily');
+    expect(await told('align', { tiffin: tr, upkeep: { grows: 'one', watch: ['quiet lakes'], note: 'One page, its data kept up daily.' } }))
+      .toMatch(/kept: grows one; watch quiet lakes; One page, its data kept up daily\. \(keeper: tiffin; last kept by app:Claude at .+Z; tiffin keeps it next at .+Z\)$/);
     const thread = await told('alignment', { tiffin: tr });
-    expect(thread).toContain('Banff trip (' + tr + '), daily. Kept: One page, its data kept up daily; quiet lakes first.');
+    expect(thread).toContain('Banff trip (' + tr + '), daily. Kept: grows one; watch quiet lakes; One page, its data kept up daily. (keeper: tiffin; last kept by app:Claude');
     expect(thread).toMatch(/curator: "One page that keeps up, or a new page each morning\?"\n.+person: "One page that keeps up"\n.+person on pg_[a-z0-9]+: "More quiet lakes" where the page stood \{"day":2\}$/);
     expect(await told('tiffin_pages', { tiffin: 'banff trip' })).toContain(`Banff, this week (${pg})`);
-    expect(await told('my_tracks', {})).toContain(`Banff trip (${tr}): daily, asked for 1 time, 1 page, kept: One page`);
+    expect(await told('my_tracks', {})).toContain(`Banff trip (${tr}): daily, asked for 1 time, 1 page, kept: grows one`);
     expect((await call(rpc('tools/call', { name: 'alignment', arguments: { tiffin: 'Nowhere' } }))).result.isError).toBe(true);
     const said = async (name: string, args: Record<string, unknown> = {}) => (await call(rpc('tools/call', { name, arguments: args }))).result;
     expect((await said('keep_track', { subject: 'Lotte Giants', field: 'baseball' })).content![0]!.text).toBe('tiffin keeps Lotte Giants for this person, daily.');
     expect((await said('keep_track', { subject: 'lotte giants' })).content![0]!.text).toBe('tiffin keeps Lotte Giants for this person, daily. Asked for 2 times.');
     expect((await said('keep_track', { subject: '' })).isError).toBe(true);
-    expect((await said('my_tracks')).content![0]!.text).toMatch(/^Lotte Giants \(tr_[a-z0-9]+\), baseball: daily, asked for 2 times, 0 pages, kept: not agreed yet\n/);
+    expect((await said('my_tracks')).content![0]!.text).toMatch(/^Lotte Giants \(tr_[a-z0-9]+\), baseball: daily, asked for 2 times, 0 pages, kept: not agreed yet: ask them with align, then record the upkeep\.\n/);
     // Without a choice (or with one the store does not sell), the best product leads; the app is told which could lead.
     const made = `KNIT-A is ready in tiffin, 1 product page led by Silk Mohair: ${ORIGIN}/?p=t-knit-example\nProducts that could lead: Silk Mohair`;
     expect((await call(rpc('tools/call', { name: 'make_tiffin', arguments: { url: 'https://m.knit.example/' } }))).result.content![0]!.text).toBe(made);

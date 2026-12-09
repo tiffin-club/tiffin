@@ -3,6 +3,7 @@ import { withBridge } from '../play/bridge.js';
 import { playHeaders, privateHost } from '../play/serve.js';
 import type { Fetch } from '../store/read.js';
 import { say, tiffinFor } from '../track/align.js';
+import { kept } from '../track/upkeep.js';
 
 /*
  * The page runtime (owner 12-09). A page the curator makes is a bundle: its own index.html, its own files (pictures,
@@ -113,7 +114,7 @@ async function spendPage(db: D1Database, personId: string): Promise<boolean> {
  * Publishes a page in one call: checks it, brings its files home, keeps it in R2 and its card in D1. Nothing is kept
  * when any part of it is refused.
  */
-export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch): Promise<[Manifest | { error: string }, number]> {
+export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch, by = 'person'): Promise<[Manifest | { error: string }, number]> {
   // Every page is published into one of the person's tiffins: by its id, or by its subject (found or made).
   const tiffin = await tiffinFor(env.DB, personId, b.tiffin !== undefined ? { id: b.tiffin } : { subject: b.subject, field: b.field });
   if ('error' in tiffin) return [tiffin.error === 'NOT_FOUND' ? { error: 'NO_TIFFIN' } : { error: 'BAD_TIFFIN' }, 400];
@@ -149,11 +150,12 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   await env.R2.put(key(id, 'index.html'), b.html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
   await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(id, tiffin.id, personId, title, subtitle, cover, color, now, now).run();
+  await kept(env.DB, tiffin.id, by, now);
   return [manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover, color, updated_at: now }, env.APP_ORIGIN ?? ''), 200];
 }
 
 /** Gives a page new data without making it again. Only its maker may. */
-export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, data: unknown): Promise<[Manifest | { error: string }, number]> {
+export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, data: unknown, by = 'person'): Promise<[Manifest | { error: string }, number]> {
   const row = await rowOf(env.DB, id);
   if (!row) return [{ error: 'NOT_FOUND' }, 404];
   if (row.made_by !== personId) return [{ error: 'NOT_YOURS' }, 403];
@@ -162,6 +164,7 @@ export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
   await env.R2.put(key(id, 'data.json'), json, { httpMetadata: { contentType: 'application/json' } });
   const now = Math.max(Date.now(), row.updated_at);
   await env.DB.prepare('UPDATE pages SET updated_at = ? WHERE id = ?').bind(now, id).run();
+  await kept(env.DB, row.track_id, by, now);
   return [manifestOf({ ...row, updated_at: now }, env.APP_ORIGIN ?? ''), 200];
 }
 

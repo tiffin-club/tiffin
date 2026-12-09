@@ -3,7 +3,7 @@ import { makeTiffin, publishTiffin, spendMake, type StoreEnv } from '../store/ro
 import { keepTrack } from '../track/track.js';
 import { bearer } from './oauth.js';
 import { pagesIn, patchData, publishPage } from '../page/bundle.js';
-import { align, alignmentOf, tiffinFor, tiffinsOf } from '../track/align.js';
+import { align, alignmentOf, tiffinFor, tiffinsOf, type Tiffin } from '../track/align.js';
 import { quoted } from '../safety/outside.js';
 
 /*
@@ -88,7 +88,12 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: {
       tiffin: { type: 'string', description: 'The tiffin\'s id, tr_..., or its subject' },
       ask: { type: 'string', description: 'One question to the person, at most 1000 characters' },
-      upkeep: { type: 'string', description: 'How this tiffin is kept, as agreed, at most 1000 characters' },
+      upkeep: { type: 'object', description: 'How this tiffin is kept, as agreed with the person: the contract every agent that keeps it follows. tiffin\'s own agent keeps it on its cadence whoever made it.',
+        properties: {
+          grows: { type: 'string', enum: ['one', 'catalog', 'both'], description: 'one: one page kept up to date; catalog: a page added each time; both' },
+          watch: { type: 'array', minItems: 1, maxItems: 5, items: { type: 'string', maxLength: 80 }, description: 'What to watch for, as the person put it' },
+          note: { type: 'string', maxLength: 1000, description: 'Anything else agreed, for the next agent' },
+        }, required: ['grows', 'watch', 'note'], additionalProperties: false },
       cadence: { type: 'string', enum: ['daily', 'weekly'] },
     }, required: ['tiffin'], additionalProperties: false },
     annotations: { title: 'Align a tiffin', readOnlyHint: false, destructiveHint: false, openWorldHint: false },
@@ -117,10 +122,16 @@ const SAID: Record<string, string> = {
   NOT_FOUND: 'There is no such page.',
   NO_TIFFIN: 'This person has no such tiffin. Give its id (tr_...) as my_tracks lists it, or its subject.',
   BAD_TIFFIN: 'Say which tiffin: its id (tr_...) or its subject, in a few words.',
-  BAD_TEXT: 'Give a question or an upkeep of at most 1000 characters.',
+  BAD_TEXT: 'Give a question of at most 1000 characters, an upkeep, or a cadence.',
+  BAD_UPKEEP: 'An upkeep is {grows: one | catalog | both, watch: one to five things of at most 80 characters, note: at most 1000 characters}.',
   NOT_YOURS: 'Only the person a page was made for can change it.',
   NOT_HERE: 'Pages cannot be kept here.',
 };
+
+/** A tiffin's upkeep contract, who kept it last and when tiffin keeps it next, in a line an agent can follow. */
+const at = (ms: number): string => new Date(ms).toISOString().slice(0, 16) + 'Z';
+const keptLine = (t: Tiffin): string => !t.upkeep ? 'not agreed yet: ask them with align, then record the upkeep.'
+  : `grows ${t.upkeep.grows}; watch ${t.upkeep.watch.join(', ')}; ${t.upkeep.note} (keeper: ${t.upkeep.keeper}${t.keptBy ? `; last kept by ${t.keptBy} at ${at(t.keptAt!)}` : ''}; tiffin keeps it next at ${at(t.next!)})`;
 
 type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; params?: { name?: string; arguments?: Record<string, unknown>; protocolVersion?: string } };
 const ok = (id: Rpc['id'], result: unknown): unknown => ({ jsonrpc: '2.0', id, result });
@@ -133,6 +144,8 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
   const who = await bearer(request, env.DB!);
   if (!who) return Response.json({ error: 'invalid_token' }, { status: 401, headers: { 'www-authenticate': `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"` } });
   const body = await request.json().catch(() => null) as Rpc | Rpc[] | null;
+  // Who keeps a tiffin through this call, stamped on it (src/track/upkeep.ts): the app, by the name it registered.
+  const by = 'app:' + ((await env.DB!.prepare('SELECT name FROM apps WHERE id = ?').bind(who.app).first<{ name: string }>())?.name ?? 'unknown');
   if (!body) return Response.json(err(null, -32700, 'Parse error'), { status: 400 });
   const one = async (m: Rpc): Promise<unknown | null> => {
     if (m.id === undefined) return null; // a notification: nothing to answer
@@ -152,7 +165,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         }
         if (name === 'my_tracks') {
           const ts = await tiffinsOf(env.DB!, who.person);
-          return ok(m.id, text(ts.length ? ts.map((t) => `${t.subject} (${t.id})${t.field ? `, ${t.field}` : ''}: ${t.cadence}, asked for ${t.asked} time${t.asked === 1 ? '' : 's'}, ${t.pages} page${t.pages === 1 ? '' : 's'}, kept: ${t.upkeep ?? 'not agreed yet'}${t.waiting ? `; waiting for their answer to: "${quoted(t.waiting, 300)}"` : ''}`).join('\n') : 'Nothing kept yet. Hand tiffin what the person keeps coming back to with keep_track.'));
+          return ok(m.id, text(ts.length ? ts.map((t) => `${t.subject} (${t.id})${t.field ? `, ${t.field}` : ''}: ${t.cadence}, asked for ${t.asked} time${t.asked === 1 ? '' : 's'}, ${t.pages} page${t.pages === 1 ? '' : 's'}, kept: ${keptLine(t)}${t.waiting ? `; waiting for their answer to: "${quoted(t.waiting, 300)}"` : ''}`).join('\n') : 'Nothing kept yet. Hand tiffin what the person keeps coming back to with keep_track.'));
         }
         if (name === 'my_tiffins') {
           const rows = (await env.DB!.prepare('SELECT id, name FROM tiffins WHERE made_by = ? ORDER BY made_at DESC LIMIT 20').bind(who.person).all<{ id: string; name: string }>()).results;
@@ -176,7 +189,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           if (name === 'align') {
             const t = await align(env.DB!, who.person, { ...(by.id ? { tiffin: by.id } : { subject: by.subject }), ask: args.ask, upkeep: args.upkeep, cadence: args.cadence });
             if ('error' in t) return ok(m.id, text(SAID[t.error] ?? t.error, true));
-            return ok(m.id, text(`${t.subject} (${t.id}): ${args.ask ? 'asked; they answer in tiffin. ' : ''}${t.cadence}${t.upkeep ? `, kept: ${t.upkeep}` : ''}`));
+            return ok(m.id, text(`${t.subject} (${t.id}): ${args.ask ? 'asked; they answer in tiffin. ' : ''}${t.cadence}, kept: ${keptLine(t)}`));
           }
           // Reading never makes a tiffin.
           const t = by.id ? await tiffinFor(env.DB!, who.person, by) : (await tiffinsOf(env.DB!, who.person)).find((x) => x.subject.toLowerCase() === String(by.subject ?? '').trim().toLowerCase()) ?? { error: 'NOT_FOUND' };
@@ -186,13 +199,13 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
             return ok(m.id, text(ps.length ? ps.map((p) => `${p.title} (${p.id}), data ${new Date(p.updatedAt).toISOString().slice(0, 16)}Z: ${p.appUrl}`).join('\n') : `No pages in ${t.subject} yet.`));
           }
           const lines = await alignmentOf(env.DB!, who.person, t.id);
-          return ok(m.id, text([`${t.subject} (${t.id}), ${t.cadence}. Kept: ${t.upkeep ?? 'not agreed yet: ask them with align.'}`,
+          return ok(m.id, text([`${t.subject} (${t.id}), ${t.cadence}. Kept: ${keptLine(t)}`,
             ...lines.map((l) => `${new Date(l.at).toISOString().slice(0, 16)}Z ${l.who}${l.page ? ` on ${l.page}` : ''}: "${quoted(l.text, 1000)}"${l.state ? ` where the page stood ${quoted(l.state, 2000)}` : ''}`)].join('\n')));
         }
         if (name === 'publish_page' || name === 'set_page_data') {
           if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
           const at = { ...env, DB: env.DB!, R2: env.R2 };
-          const [out] = name === 'publish_page' ? await publishPage(at, who.person, args, get) : await patchData(at, who.person, String(args.id ?? ''), args.data);
+          const [out] = name === 'publish_page' ? await publishPage(at, who.person, args, get, by) : await patchData(at, who.person, String(args.id ?? ''), args.data, by);
           if ('error' in out) return ok(m.id, text(SAID[out.error] ?? out.error, true));
           return ok(m.id, text(`${out.title} is ${name === 'publish_page' ? 'in their tiffin' : 'up to date'}: ${out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}${out.cover ? `\ncover: ${out.cover}` : ''}`));
         }

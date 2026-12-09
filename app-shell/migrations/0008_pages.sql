@@ -2,8 +2,11 @@
 -- curator makes belongs to one tiffin and is shared on its own. Its files and data are kept in R2 under pages/{id}/
 -- (index.html, assets/, data.json); D1 keeps what a feed card needs, and what was said and done on it.
 
--- How the curator keeps this tiffin, as agreed with the person (new pages, the same page updated, both; what to watch).
+-- How the curator keeps this tiffin, as agreed with the person: the upkeep contract as JSON (src/track/upkeep.ts).
 ALTER TABLE tracks ADD COLUMN upkeep TEXT;
+-- Who kept it last ('tiffin', 'app:{name}', 'person') and when (ms): tiffin's agent keeps it a cadence after that.
+ALTER TABLE tracks ADD COLUMN kept_by TEXT;
+ALTER TABLE tracks ADD COLUMN kept_at INTEGER;
 
 CREATE TABLE pages (
   id TEXT PRIMARY KEY,

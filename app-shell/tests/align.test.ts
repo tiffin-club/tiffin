@@ -48,14 +48,16 @@ describe('a tiffin is aligned with its person: the curator asks, the person answ
     expect((await p.go(`/api/tiffins/${t.id}/align`, { method: 'POST', body: { text: 'One page that keeps up, and tell me when the lakes thaw' } })).status).toBe(200);
     expect(((await (await p.go('/api/tiffins')).json()) as { tiffins: { waiting: string | null }[] }).tiffins[0]!.waiting).toBeNull();
 
-    await align(p.shared.db, p.id, { tiffin: t.id, upkeep: 'One page kept up daily; a new page when a lake thaws.', cadence: 'daily' });
+    await align(p.shared.db, p.id, { tiffin: t.id, upkeep: { grows: 'one', watch: ['lake thaw'], note: 'One page kept up daily; a new page when a lake thaws.' }, cadence: 'daily' });
     const thread = await alignmentOf(p.shared.db, p.id, t.id);
     expect(thread.map((l) => [l.who, l.text])).toEqual([
       ['curator', 'New pages each morning, or one page that keeps up?'],
       ['person', 'One page that keeps up, and tell me when the lakes thaw'],
     ]);
-    const shown = ((await (await p.go(`/api/tiffins/${t.id}/align`)).json()) as { upkeep: string; cadence: string; lines: unknown[] });
-    expect(shown).toMatchObject({ upkeep: 'One page kept up daily; a new page when a lake thaws.', cadence: 'daily' });
+    const shown = ((await (await p.go(`/api/tiffins/${t.id}/align`)).json()) as { upkeep: unknown; cadence: string; next: number | null; lines: unknown[] });
+    expect(shown).toMatchObject({ upkeep: { keeper: 'tiffin', ...{ grows: 'one', watch: ['lake thaw'], note: 'One page kept up daily; a new page when a lake thaws.' } }, cadence: 'daily' });
+    // Agreed and never kept: tiffin's agent keeps it now.
+    expect(shown.next).toBeLessThanOrEqual(Date.now());
     expect(shown.lines).toHaveLength(2);
   });
 
@@ -73,7 +75,7 @@ describe('a tiffin is aligned with its person: the curator asks, the person answ
     const p = await person();
     const t = (await tiffinFor(p.shared.db, p.id, { subject: 'Banff trip' })) as { id: string };
     expect(await align(p.shared.db, p.id, { tiffin: t.id, ask: ' ' })).toEqual({ error: 'BAD_TEXT' });
-    expect(await align(p.shared.db, p.id, { tiffin: t.id, upkeep: 'x'.repeat(1001) })).toEqual({ error: 'BAD_TEXT' });
+    expect(await align(p.shared.db, p.id, { tiffin: t.id, upkeep: 'keep it up' })).toEqual({ error: 'BAD_UPKEEP' });
     expect(await align(p.shared.db, p.id, { tiffin: t.id, cadence: 'hourly' })).toEqual({ error: 'BAD_CADENCE' });
     expect((await p.go(`/api/tiffins/${t.id}/align`, { method: 'POST', body: { text: '' } })).status).toBe(400);
     expect(await tiffinsOf(p.shared.db, p.id)).toHaveLength(1);

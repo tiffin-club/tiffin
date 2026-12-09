@@ -51,7 +51,9 @@ asks, the person answers in the app or from inside a page. Whichever agent keeps
 _Avoid_: settings, preferences, chat
 
 **Upkeep**:
-How the curator keeps a tiffin, as agreed in its alignment, written down so the next agent goes on the same way.
+How the curator keeps a tiffin, as agreed in its alignment: how it grows (one page kept up, a catalog, both), what to
+watch, and a note. It is one contract every agent follows (src/track/upkeep.ts). Whoever made the tiffin, tiffin's
+own agent keeps it on its cadence, from the last time anyone kept it.
 _Avoid_: rule, schedule, config
 
 **Page data**:
