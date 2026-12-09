@@ -65,7 +65,9 @@ catalog, or both. That is judged by the agent and agreed with the person (alignm
 stands on its own, and is what people usually share. What other apps call a mini app, tiffin
 calls a tiffin, and each screen of it a page. Its name says what it is about (Weather, 날씨), never who made it
 (not "From tiffin"); the wording beyond that is the maker's (`subjectOf`, src/track/track.ts).
-_Avoid_: magazine, camp, feed, mini app
+It has no connection to a lunch box, at weight zero: never in a word, never in a picture (not 🍱), not even asked what
+tiffin is, which is answered with what it does (src/model/persona.ts).
+_Avoid_: magazine, camp, feed, mini app, lunch box, bento, 도시락
 
 **Page**:
 One playable unit, enjoyed on one screen without scrolling. Some have two faces: a front that plays and a back that
