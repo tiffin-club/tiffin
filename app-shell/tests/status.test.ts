@@ -20,3 +20,30 @@ describe('the band under the status bar', () => {
     expect(s).not.toMatch(/pointer-events: none/);
   });
 });
+
+/*
+ * The fog over the top of a light page (owner 12-09, "still blurred, like fog"). Campsite's final fix, after #126, #135
+ * and #162: nothing of the app washes the top of the work (its 130 px dark gradient read as a grey haze on a light page),
+ * the controls up there carry their own dark disc instead, and the browser's own bar (theme-color) takes the same colour
+ * as the band under the status bar (tone.ts there).
+ */
+const header = readFileSync(new URL('../web/src/Header.tsx', import.meta.url), 'utf8');
+
+describe('the top of a page', () => {
+  it('has no wash of the app over it', () => {
+    expect(header).not.toMatch(/className="shade"/);
+    expect(rule('.shade')).toBe('');
+  });
+  it('keeps the header readable on a light page: each control on its own dark disc', () => {
+    expect(rule('.header .mark')).toMatch(/background: rgba\(12, 13, 16/);
+    expect(rule('.header .round')).toMatch(/background: rgba\(12, 13, 16/);
+  });
+  it('gives the browser bar the colour the page shows at its top', async () => {
+    const { paintTop } = await import('../web/src/top.js');
+    let theme = '#0f0f10';
+    const meta = { setAttribute: (_: string, v: string) => { theme = v; } };
+    const doc = { body: {}, querySelector: () => meta };
+    paintTop(doc, () => 'rgb(243, 238, 230)');
+    expect(theme).toBe('rgb(243, 238, 230)');
+  });
+});
