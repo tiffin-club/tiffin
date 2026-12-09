@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
 import type { Attachment } from './api.js';
+import { pasted } from './pasted.js';
 import { Camera, Clip, Close, Mic, Photo, Plug, Plus, Stop, Up } from './icons.js';
 
 /** How many go with one line, the longest edge a photo is shrunk to (what a model reads), and the largest a file may be. */
@@ -84,7 +85,7 @@ export function Composer({ placeholder, busy, onSend, onApps, onRefuse }: {
   }, [menu]);
   useEffect(() => () => { if (h.current) { h.current.then = 'drop'; h.current.rec.abort(); h.current.quit?.(); } }, []);
 
-  const add = async (list: FileList | null): Promise<void> => {
+  const add = async (list: FileList | File[] | null): Promise<void> => {
     const room = MAX - files.length;
     const got = await Promise.all([...(list ?? [])].slice(0, room).map(prepare));
     const ok = got.filter((a): a is Attachment => a !== null);
@@ -200,7 +201,8 @@ export function Composer({ placeholder, busy, onSend, onApps, onRefuse }: {
         </div>
         : <div className="compose-row">
           <button className="icon tap plus" type="button" aria-label="Add" aria-haspopup="menu" aria-expanded={menu} disabled={files.length >= MAX} onClick={() => setMenu((m) => !m)}><Plus /></button>
-          <input type="text" enterKeyHint="send" aria-label={placeholder} placeholder={placeholder} value={draft} onChange={(e) => setDraft(e.target.value)} />
+          <input type="text" enterKeyHint="send" aria-label={placeholder} placeholder={placeholder} value={draft} onChange={(e) => setDraft(e.target.value)}
+            onPaste={(e) => { const p = pasted(e.clipboardData); if (!p.files.length) return; if (!p.keepText) e.preventDefault(); void add(p.files); }} />
           {!ready && Speech
             ? <button className="icon tap hear" type="button" aria-label="Speak" onClick={hear}><Mic /></button>
             : <button className="icon tap go" type="submit" aria-label="Send" disabled={!ready || busy}><Up /></button>}
