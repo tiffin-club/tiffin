@@ -20,21 +20,20 @@ export const usesNext = (uses: Uses, plan: Plan): 'plan' | 'app' | 'hermes' | 'r
 export const backFromPlan = (chatgpt: string | null, fromPlanStep: boolean): 'ready' | null => (chatgpt && fromPlanStep ? 'ready' : null);
 
 /**
- * Google, found by getting to know the person (owner 12-09): never a button, never straight at them. After the topics the
- * agent is easy company first (morning or night; plain, never a counselor), then asks the one light thing that matters (what they check first when
- * they pick up the phone); only an answer that Google can serve gets the connection, with that answer as its reason.
+ * Google, found by onboarding (owner 12-09: "너무 다짜고짜", "굳이 말 걸듯이 하는 게 아니라"). The first things asked are
+ * only a word each (Date of birth, Interests), because a wheel or a set of topics needs no talk. Once those few are done
+ * the onboarding begins, with the one light question that matters; only an answer that Google can serve gets the
+ * connection, with that answer as its reason.
  */
 export type Keeps = 'calendar' | 'mail';
-export type Day = 'morning' | 'night';
 type Offered = readonly ('calendar' | 'gmail')[];
-export const DAYS: readonly Day[] = ['morning', 'night'];
-/** The agent's answer to morning or night: one plain line about when it will have things ready, never a feeling, never advice. */
-export const dayWord = (day: Day): string => (day === 'morning' ? 'Then I’ll have it ready before you’re up.' : 'Then I’ll have it waiting when you are.');
 /** The places Google can serve, as this deployment can read them: Gmail only where its scope is on. */
 export const keepsAsked = (offered: Offered): Keeps[] => [...(offered.includes('calendar') ? ['calendar' as const] : []), ...(offered.includes('gmail') ? ['mail' as const] : [])];
 /** What Google is asked for once that answer is given: only what the answer named. */
 export const connectFor = (keeps: Keeps): 'calendar' | 'gmail' => (keeps === 'mail' ? 'gmail' : 'calendar');
-/** After the topics: the getting-to-know only where there is a Google to be found for; else straight on to the AI they use. */
-export const afterAbout = (offered: Offered): 'day' | 'model' => (keepsAsked(offered).length ? 'day' : 'model');
+/** After the interests: the onboarding only where there is a Google to be found for; else straight on to the AI they use. */
+export const afterAbout = (offered: Offered): 'first' | 'model' => (keepsAsked(offered).length ? 'first' : 'model');
 /** Back from Google: someone a reason step sent goes on at model, whatever Google said (the notice says how it went). */
 export const backFromWorkspace = (workspace: string | null, fromWhy: boolean): 'model' | null => (workspace && fromWhy ? 'model' : null);
+/** The first steps are a word each: what the wheel or the topics already say. */
+export const WORDS = { born: 'Date of birth', about: 'Interests' } as const;

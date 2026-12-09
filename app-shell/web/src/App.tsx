@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { useViewportHeal } from './viewport.js';
 import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf } from './hermes.js';
-import { afterAbout, backFromPlan, backFromWorkspace, connectFor, DAYS, dayWord, keepsAsked, talkFor, usesNext, type Day, type Keeps, type Uses } from './who.js';
+import { afterAbout, backFromPlan, backFromWorkspace, connectFor, keepsAsked, talkFor, usesNext, WORDS, type Keeps, type Uses } from './who.js';
 import { joined, offered, paragraphs, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said, type WorkspaceView } from './api.js';
 import { More } from './More.js';
@@ -180,10 +180,6 @@ export function App(): JSX.Element {
     // Google is found by getting to know them (who.ts): the day, the first thing they check, then one connection with its reason.
     const offered = ws?.offered ?? [];
     const connect = (k: Keeps): Choice[] => [{ label: 'Connect Google', kind: 'solid', icon: 'google', href: `/auth/workspace/start?connect=${connectFor(k)}` }, { label: 'Not now', kind: 'quiet', go: 'model' }];
-    const first = (day: Day): Step => ({
-      lines: [dayWord(day), 'What do you check first when you pick up your phone?'],
-      choices: [...keepsAsked(offered).map((k): Choice => ({ label: k === 'mail' ? 'My inbox' : 'My calendar', kind: 'quiet', go: `why-${k}` })), { label: 'The weather', kind: 'quiet', go: 'model' }, { label: 'The news', kind: 'quiet', go: 'model' }, { label: 'Nothing yet', kind: 'quiet', go: 'model' }],
-    });
     const signIn: Choice[] = me?.google ? [{ label: 'Continue with Google', kind: 'solid', icon: 'google', href: '/auth/google/start' }]
       : me?.test ? [{ label: 'Continue as a test person', kind: 'solid', go: 'test' }] : [];
     return {
@@ -191,7 +187,7 @@ export function App(): JSX.Element {
       watch: { lines: ['Enjoy the pages. Pull me down whenever you want a tiffin of your own.'], foldAfter: 1600 },
       test: { lines: ['One moment.'] },
       born: {
-        lines: [`Good to meet you, ${name}.`, 'When were you born?'],
+        lines: [WORDS.born],
         body: <Wheels onDone={async (b) => { const r = await api.age(b); setMe(await api.me()); advance(bornSaid(b), r.ok ? 'agree' : 'young'); }} onSkip={() => advance('Skip', 'agree')} />,
       },
       young: { lines: ['Accounts open at a later age where you are.', 'The pages are still yours to watch.'], choices: [{ label: 'Keep watching', kind: 'quiet', fold: true }] },
@@ -200,7 +196,7 @@ export function App(): JSX.Element {
         body: <Agree onAgree={async () => { const r = await api.join(false); if (!r.ok) { begin('hello'); return; } if (r.then) { location.assign(r.then); return; } setMe(await api.me()); advance('Agreed', 'about'); }} />,
       },
       about: {
-        lines: [`Your tiffin is yours now, ${name}.`, 'What would you like more of? Your first pages start there.'],
+        lines: [WORDS.about],
         body: <Topics start={me?.person?.topics ?? []} onDone={async (t) => { await api.about(t); setMe(await api.me()); advance(t.length ? TOPICS.filter(([k]) => t.includes(k)).map(([, l]) => l).join(', ') : 'Rather not say', afterAbout(offered)); }} />,
       },
       // The interview that connects the AI they use (owner 12-09): asked, then each answer leads to its own connection.
@@ -216,8 +212,8 @@ export function App(): JSX.Element {
       plan: { lines: [plan?.connected ? 'OpenAI signed me out of your ChatGPT.' : 'Shall I run on your ChatGPT?'], choices: [{ label: plan?.connected ? 'Reconnect ChatGPT' : 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }, { label: 'Not now', kind: 'quiet', go: 'ready' }] },
       ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.', 'New pages come as they happen.'], foldAfter: 2200 },
       home: { lines: [`${name}, your tiffin is on.`, kept.length ? `I’m keeping ${listOf(kept.slice(0, 3).map((t) => t.subject))} for you.` : keeps.length ? 'These keep coming back.' : 'Tell me what you keep checking, and I’ll keep it for you.'], choices: [...(kept.length ? [] : keeps.map((label): Choice => ({ label, kind: 'quiet', say: true }))), { label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Ask me anything' },
-      day: { lines: [`Morning or night, ${name}?`], choices: DAYS.map((d): Choice => ({ label: d[0]!.toUpperCase() + d.slice(1), kind: 'quiet', go: `day-${d}` })) },
-      ...Object.fromEntries(DAYS.map((d) => [`day-${d}`, first(d)])),
+      // The onboarding proper, after the word-only steps: the one light question, its answer the reason for what follows.
+      first: { lines: ['What do you check first when you pick up your phone?'], choices: [...keepsAsked(offered).map((k): Choice => ({ label: k === 'mail' ? 'My inbox' : 'My calendar', kind: 'quiet', go: `why-${k}` })), { label: 'The weather', kind: 'quiet', go: 'model' }, { label: 'The news', kind: 'quiet', go: 'model' }, { label: 'Nothing yet', kind: 'quiet', go: 'model' }] },
       'why-calendar': { lines: ['Then I could be the one who looks, and tell you only what changed.', 'I only read it, never write.'], choices: connect('calendar') },
       'why-mail': { lines: ['Then I could be the one who looks, and tell you only what matters.', 'I only read it, never write.'], choices: connect('mail') },
       unplug: { lines: ['ChatGPT is disconnected. I’ll run on tiffin.'], foldAfter: 1800 },

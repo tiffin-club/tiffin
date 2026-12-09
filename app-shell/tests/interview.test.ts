@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afterAbout, backFromPlan, backFromWorkspace, connectFor, DAYS, dayWord, keepsAsked, talkFor, usesNext } from '../web/src/who.js';
+import { afterAbout, backFromPlan, backFromWorkspace, connectFor, keepsAsked, talkFor, usesNext, WORDS } from '../web/src/who.js';
 
 /*
  * Owner 12-09: "온보딩 모델 연결로 이어지는 과정이 매끄럽지가 않아 없는듯", then "큐알을 찍을 수가 없네 모델연결 자연스럽게
@@ -31,18 +31,18 @@ describe('joining runs into an interview that connects the AI they use', () => {
 });
 
 /*
- * Owner 12-09: "너무 다짜고짜", "아이스 브레이킹하고 자연스러운 경험으로 하나씩 정말 온보딩". Google is found by getting to
- * know the person: easy company first, one light question, and only then the connection that answer is the reason for.
+ * Owner 12-09: "너무 다짜고짜", "굳이 말 거는 게 아니라 사람들은 생일 휠이 뜨면 알고 관심이 뜨면 안다. date of birth /
+ * interest 이렇게 단어로만 써두고 몇 개 한 다음에 온보딩하자". The first steps are a word each; the onboarding that finds
+ * Google comes after them.
  */
-describe('Google is found by getting to know the person, one small step at a time', () => {
-  it('after the topics comes the day, but only where there is a Google to be found for', () => {
-    expect(afterAbout(['calendar'])).toBe('day');
-    expect(afterAbout(['calendar', 'gmail'])).toBe('day');
-    expect(afterAbout([])).toBe('model');
+describe('the first steps are a word each, and Google is found by the onboarding that follows', () => {
+  it('the wheel and the topics say nothing but what they are', () => {
+    expect(WORDS).toEqual({ born: 'Date of birth', about: 'Interests' });
   });
-  it('morning or night is answered in one plain line about when it will be ready: no feelings, no advice, no counseling', () => {
-    expect(new Set(DAYS.map(dayWord)).size).toBe(2);
-    for (const d of DAYS) expect(dayWord(d)).not.toMatch(/\?|should|try|feel|carry|take .* off/i);
+  it('after the interests the onboarding begins, but only where there is a Google to be found for', () => {
+    expect(afterAbout(['calendar'])).toBe('first');
+    expect(afterAbout(['calendar', 'gmail'])).toBe('first');
+    expect(afterAbout([])).toBe('model');
   });
   it('the first thing they check can be the calendar, or the inbox only where Gmail is on', () => {
     expect(keepsAsked(['calendar'])).toEqual(['calendar']);
@@ -58,7 +58,7 @@ describe('Google is found by getting to know the person, one small step at a tim
     expect(backFromWorkspace('ok', false)).toBe(null);
     expect(backFromWorkspace(null, true)).toBe(null);
   });
-  it('the getting-to-know needs a person', () => {
-    for (const step of ['day', 'day-morning', 'day-night', 'why-calendar', 'why-mail']) expect(talkFor(step, false)).toBe('hello');
+  it('the onboarding needs a person', () => {
+    for (const step of ['first', 'why-calendar', 'why-mail']) expect(talkFor(step, false)).toBe('hello');
   });
 });
