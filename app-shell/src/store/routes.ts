@@ -1,4 +1,5 @@
 import { personOf } from '../account/auth.js';
+import { pagesOf as ownPages } from '../page/bundle.js';
 import { withBridge } from '../play/bridge.js';
 import { playHeaders } from '../play/serve.js';
 import { coverPage, pictureSites } from './pages.js';
@@ -116,7 +117,8 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     const rows = mine
       ? (p ? (await env.DB.prepare('SELECT id, name, data, made_by FROM tiffins WHERE made_by = ? ORDER BY made_at DESC LIMIT 6').bind(p.id).all<Row>()).results : [])
       : (await env.DB.prepare('SELECT id, name, data, made_by FROM tiffins ORDER BY made_at DESC LIMIT 12').all<Row>()).results;
-    const made = rows.flatMap(pagesOf);
+    // Mine leads with the pages the curator made for this person, then the stores they made into tiffins.
+    const made = [...(p ? await ownPages(env.DB, p.id) : []), ...rows.flatMap(pagesOf)];
     return json({ pages: mine && made.length ? made : [...made, ...house] });
   }
 

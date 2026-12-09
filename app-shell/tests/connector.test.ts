@@ -20,7 +20,9 @@ const get = async (u: string): Promise<Response> => STORE[u] ? new Response(STOR
 /** A browser on staging (cookies kept, through the whole worker), and an AI app talking to the same routes without them. */
 function world() {
   const { db, raw } = d1();
-  const env = { DB: db, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' };
+  const kept = new Map<string, unknown>();
+  const r2 = { put: async (k: string, v: unknown) => { kept.set(k, v); return {}; }, get: async (k: string) => (kept.has(k) ? { text: async () => String(kept.get(k)) } : null) } as unknown as R2Bucket;
+  const env = { DB: db, R2: r2, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' };
   const jar = new Map<string, string>();
   const ask = async (req: Request): Promise<Response> => (await account(req, env as never)) ?? (await connector(req, env, get))!;
   const browser = async (path: string, init: { method?: string; json?: unknown; form?: Record<string, string> } = {}): Promise<Response> => {
@@ -64,6 +66,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     const consent = await (await browser(then)).text();
     expect(consent).toContain('Claude wants to make tiffins for you');
     expect(consent).toContain('Keep what you track');
+    expect(consent).toContain('Publish pages into your tiffin');
     expect(consent).toContain('claude.ai');
     const csrf = consent.match(/name="csrf" value="([^"]+)"/)![1]!;
     const allowed = await browser('/oauth/authorize', { method: 'POST', form: { csrf, decision: 'allow' } });
@@ -80,7 +83,14 @@ describe('tiffin as an MCP server an AI app connects to', () => {
 
     const call = async (body: unknown) => (await app('/mcp', { json: body, token: t.access_token })).json() as Promise<{ result: { tools?: { name: string }[]; content?: { text: string }[]; isError?: boolean } }>;
     // What a person tracks comes first; a store's tiffin is an add-on.
-    expect((await call(rpc('tools/list'))).result.tools!.map((x) => x.name)).toEqual(['keep_track', 'my_tracks', 'make_tiffin', 'my_tiffins']);
+    expect((await call(rpc('tools/list'))).result.tools!.map((x) => x.name)).toEqual(['keep_track', 'my_tracks', 'make_tiffin', 'my_tiffins', 'publish_page', 'set_page_data']);
+    // The curator's pages: an app publishes one into the person's tiffin, then keeps its data current.
+    const page = (await call(rpc('tools/call', { name: 'publish_page', arguments: { title: 'Banff, this week', html: '<html><head></head><body>Banff</body></html>', assets: [{ name: 'dot.png', base64: 'iVBORw0KGgo=' }], cover: 'dot.png', data: { n: 1 } } }))).result;
+    expect(page.isError).toBeUndefined();
+    const pg = page.content![0]!.text.match(/id: (pg_[a-z0-9]+)/)![1]!;
+    expect(page.content![0]!.text).toContain(`Banff, this week is in their tiffin: ${ORIGIN}/?p=${pg}`);
+    expect((await call(rpc('tools/call', { name: 'set_page_data', arguments: { id: pg, data: { n: 2 } } }))).result.content![0]!.text).toContain('up to date');
+    expect((await call(rpc('tools/call', { name: 'publish_page', arguments: { title: 'x', html: '<p>', assets: [{ name: 'three.js', url: 'https://x.example/three.js' }] } }))).result.isError).toBe(true);
     const said = async (name: string, args: Record<string, unknown> = {}) => (await call(rpc('tools/call', { name, arguments: args }))).result;
     expect((await said('keep_track', { subject: 'Lotte Giants', field: 'baseball' })).content![0]!.text).toBe('tiffin keeps Lotte Giants for this person, daily.');
     expect((await said('keep_track', { subject: 'lotte giants' })).content![0]!.text).toBe('tiffin keeps Lotte Giants for this person, daily. Asked for 2 times.');

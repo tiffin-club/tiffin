@@ -1,4 +1,5 @@
 import { tracks } from './track/track.js';
+import { pages } from './page/bundle.js';
 import first from '../pages/first.html';
 import pour from '../pages/pour.html';
 import ridge from '../pages/ridge.html';
@@ -53,7 +54,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     return answered;
   }
   const house = HOUSE.pages.map((id) => ({ id, title: PAGES[id]!.title, color: PAGES[id]!.color, tiffin: HOUSE.title, likes: 0 }));
-  const made = await stores(request, env, house);
+  const made = (await pages(request, env)) ?? (await stores(request, env, house));
   if (made) {
     for (const [k, v] of Object.entries(url.pathname.startsWith('/play/') ? HSTS : PUBLIC)) made.headers.set(k, v);
     return made;

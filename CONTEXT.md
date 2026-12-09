@@ -24,13 +24,15 @@ _Avoid_: assistant, bot, chatbot
 
 **Tiffin**:
 The curator's board for one track, or one store: a few pages under one name that keep coming as it moves. It is the
-unit people send, subscribe to and publish. Each page stands on its own.
-_Avoid_: magazine, camp, feed
+unit people send, subscribe to and publish. Each page stands on its own. What other apps call a mini app, tiffin
+calls a tiffin, and each screen of it a page.
+_Avoid_: magazine, camp, feed, mini app
 
 **Page**:
 One playable unit, enjoyed on one screen without scrolling. Some have two faces: a front that plays and a back that
-stays. It is never a slide in a sequence that someone flips through to read.
-_Avoid_: vista, post, slide, card
+stays. It is never a slide in a sequence that someone flips through to read. The curator makes it as a bundle: its
+own html, its own files brought home when it is made, and its data, kept apart so it can change.
+_Avoid_: vista, post, slide, card, mini app
 
 **Front face**:
 The playing side of a page: a promotional motion graphic with depth and timing. It is watched and can be scrubbed.
@@ -40,6 +42,15 @@ _Avoid_: hero, intro
 The standing side of a page: a still composition that works like a mini app, made to the brand kit. Things can be tapped
 on it, but nothing plays.
 _Avoid_: details page, description, about
+
+**Page data**:
+What a page shows that will change (a score, a price, a forecast). It is in the page from the first frame, and the
+curator can change it without making the page again.
+_Avoid_: state, props, payload
+
+**Feedback**:
+What a person tells the curator from inside a page, with where the page stood. The next page is made from it.
+_Avoid_: comment, review, report
 
 **Lounge**:
 The tab that holds everyone's tiffins.

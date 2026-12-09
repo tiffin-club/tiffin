@@ -1,0 +1,251 @@
+import { personOf } from '../account/auth.js';
+import { withBridge } from '../play/bridge.js';
+import { playHeaders, privateHost } from '../play/serve.js';
+import type { Fetch } from '../store/read.js';
+
+/*
+ * The page runtime (owner 12-09). A page the curator makes is a bundle: its own index.html, its own files (pictures,
+ * clips, fonts, data) and its data, kept in R2 under pages/{id}/. It is made once and then plays straight from there,
+ * the way a static site does: nothing is built, and no server stands between the edge and the page.
+ *
+ * - Its pictures are brought home when it is made, never linked: a page plays with no other site to reach, so it is
+ *   never broken by someone else's server, and it shows only what was checked when it was made.
+ * - Its data is in it from the first frame (window.__INITIAL_DATA__), read from data.json as it is served, so the data
+ *   can change without the page being made again (PATCH .../data).
+ * - What a person does on it is kept per person (load / action), and what they tell the curator from inside it goes
+ *   back to the curator (feedback). A page reaches these only through the bridge, by way of the app, which knows who
+ *   the person is; the page itself still cannot call any server.
+ * - Libraries come from the CDNs every page may use (src/play/serve.ts), never as a page's own files: Pickle's maker
+ *   spent minutes checking a 590 KB engine uploaded with one page (owner's screenshots, 12-09).
+ */
+export interface PageEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string }
+
+/** The card a feed shows before the page is opened. */
+export interface Manifest { id: string; title: string; subtitle: string | null; cover: string | null; appUrl: string; updatedAt: number }
+
+const MAX_HTML = 2 * 1024 * 1024;
+const MAX_ASSET = 8 * 1024 * 1024;
+const MAX_ASSETS = 40;
+const MAX_ALL = 24 * 1024 * 1024;
+const MAX_STATE = 16 * 1024;
+const MAX_NOTE = 2000;
+const PAGES_PER_DAY = 40;
+
+/** What a page may carry as its own files, by extension. Scripts and SVG are not among them: both can run. */
+const KINDS: Readonly<Record<string, string>> = {
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif',
+  mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg',
+  woff2: 'font/woff2', woff: 'font/woff', json: 'application/json',
+};
+const NAME = /^[a-z0-9][a-z0-9_-]{0,55}\.([a-z0-9]{2,5})$/i;
+const ID = 'pg_[a-z0-9]{12,32}';
+
+/** The type an asset name is served with, or null when a page may not carry it. */
+export function kindOf(name: unknown): string | null {
+  if (typeof name !== 'string') return null;
+  const m = NAME.exec(name);
+  return m ? KINDS[m[1]!.toLowerCase()] ?? null : null;
+}
+
+const key = (id: string, file: string): string => `pages/${id}/${file}`;
+const newId = (): string => 'pg_' + Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => b.toString(36).padStart(2, '0')).join('');
+const text = (v: unknown, max: number): string | null => {
+  if (typeof v !== 'string') return null;
+  const s = v.replace(/\s+/g, ' ').trim();
+  return s && [...s].length <= max ? s : null;
+};
+
+/** JSON that can stand inside a <script>: nothing in it can end the script or the line. */
+const scriptJson = (v: unknown): string => JSON.stringify(v ?? null).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, (c) => '\\u' + c.charCodeAt(0).toString(16));
+
+/** The page with its data set before anything of its own runs. */
+export function withInitialData(html: string, data: unknown, at = ''): string {
+  const put = `${at ? `<base href="${at}">` : ''}<script>window.__INITIAL_DATA__=${scriptJson(data)}</script>`;
+  const head = html.match(/<head\b[^>]*>/i);
+  if (head && head.index !== undefined) { const i = head.index + head[0].length; return html.slice(0, i) + put + html.slice(i); }
+  const root = html.match(/<html\b[^>]*>/i) ?? html.match(/<!doctype[^>]*>/i);
+  if (root && root.index !== undefined) { const i = root.index + root[0].length; return html.slice(0, i) + put + html.slice(i); }
+  return put + html;
+}
+
+type Asset = { name: string; type: string; bytes: Uint8Array };
+type Got = Asset | { error: string };
+
+/** One of the page's files, read from where the maker found it, or taken as given. */
+async function bring(a: unknown, get: Fetch): Promise<Got> {
+  const o = (a && typeof a === 'object' ? a : {}) as { name?: unknown; url?: unknown; base64?: unknown };
+  const type = kindOf(o.name);
+  if (!type) return { error: 'BAD_ASSET' };
+  const name = String(o.name);
+  if (typeof o.base64 === 'string') {
+    let bytes: Uint8Array;
+    try { bytes = Uint8Array.from(atob(o.base64), (c) => c.charCodeAt(0)); } catch { return { error: 'BAD_ASSET' }; }
+    return bytes.length > MAX_ASSET ? { error: 'ASSET_TOO_BIG' } : { name, type, bytes };
+  }
+  let url: URL;
+  try { url = new URL(String(o.url)); } catch { return { error: 'BAD_ASSET' }; }
+  if (url.protocol !== 'https:' || url.username || url.password || privateHost(url.hostname)) return { error: 'BAD_ASSET' };
+  let r: Response;
+  try { r = await get(url.href, { headers: { accept: type + ',*/*;q=0.5' } }); } catch { return { error: 'ASSET_UNREADABLE' }; }
+  const got = (r.headers.get('content-type') ?? '').toLowerCase();
+  const major = type.split('/')[0]!;
+  if (!r.ok || got.startsWith('text/html') || (['image', 'video', 'audio'].includes(major) && !got.startsWith(major + '/'))) return { error: 'ASSET_UNREADABLE' };
+  if (Number(r.headers.get('content-length') ?? 0) > MAX_ASSET) return { error: 'ASSET_TOO_BIG' };
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  return bytes.length > MAX_ASSET ? { error: 'ASSET_TOO_BIG' } : { name, type, bytes };
+}
+
+interface Row { id: string; made_by: string | null; title: string; subtitle: string | null; cover: string | null; color: string; updated_at: number }
+const manifestOf = (r: Row, origin: string): Manifest => ({
+  id: r.id, title: r.title, subtitle: r.subtitle, cover: r.cover ? `${origin}/play/${r.id}/assets/${r.cover}` : null, appUrl: `${origin}/?p=${r.id}`, updatedAt: r.updated_at,
+});
+const rowOf = (db: D1Database, id: string): Promise<Row | null> => db.prepare('SELECT id, made_by, title, subtitle, cover, color, updated_at FROM pages WHERE id = ?').bind(id).first<Row>();
+
+/** Counts one page against the person's day; false once the day's pages are spent. */
+async function spendPage(db: D1Database, personId: string): Promise<boolean> {
+  const n = (await db.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind('page:' + personId, new Date().toISOString().slice(0, 10)).first<{ n: number }>())?.n ?? 0;
+  return n <= PAGES_PER_DAY;
+}
+
+/**
+ * Publishes a page in one call: checks it, brings its files home, keeps it in R2 and its card in D1. Nothing is kept
+ * when any part of it is refused.
+ */
+export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch): Promise<[Manifest | { error: string }, number]> {
+  const title = text(b.title, 80);
+  if (!title) return [{ error: 'BAD_TITLE' }, 400];
+  const subtitle = b.subtitle === undefined || b.subtitle === null ? null : text(b.subtitle, 120);
+  if (b.subtitle !== undefined && b.subtitle !== null && !subtitle) return [{ error: 'BAD_SUBTITLE' }, 400];
+  if (typeof b.html !== 'string' || !b.html.trim() || b.html.length > MAX_HTML) return [{ error: 'BAD_HTML' }, 400];
+  const list = b.assets === undefined ? [] : b.assets;
+  if (!Array.isArray(list) || list.length > MAX_ASSETS) return [{ error: 'BAD_ASSET' }, 400];
+  // Names are checked before anything is fetched, and none twice.
+  const names = list.map((a) => (a && typeof a === 'object' ? (a as { name?: unknown }).name : undefined));
+  if (names.some((n) => !kindOf(n)) || new Set(names).size !== names.length) return [{ error: 'BAD_ASSET' }, 400];
+  const cover = b.cover === undefined || b.cover === null ? null : String(b.cover);
+  if (cover !== null && !names.includes(cover)) return [{ error: 'BAD_COVER' }, 400];
+  const color = typeof b.color === 'string' && /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : '#121110';
+  const data = JSON.stringify(b.data ?? null);
+  if (data.length > MAX_HTML) return [{ error: 'BAD_DATA' }, 400];
+
+  const got = await Promise.all(list.map((a) => bring(a, get)));
+  const bad = got.find((g): g is { error: string } => 'error' in g);
+  if (bad) return [bad, 400];
+  const assets = got as Asset[];
+  if (assets.reduce((n, a) => n + a.bytes.length, 0) > MAX_ALL) return [{ error: 'ASSET_TOO_BIG' }, 400];
+  if (!(await spendPage(env.DB, personId))) return [{ error: 'PAGE_LIMIT' }, 429];
+
+  const id = newId(), now = Date.now();
+  await Promise.all([
+    ...assets.map((a) => env.R2.put(key(id, 'assets/' + a.name), a.bytes, { httpMetadata: { contentType: a.type } })),
+    env.R2.put(key(id, 'data.json'), data, { httpMetadata: { contentType: 'application/json' } }),
+  ]);
+  // The html goes last: a page is playable only once everything it names is there.
+  await env.R2.put(key(id, 'index.html'), b.html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
+  await env.DB.prepare('INSERT INTO pages (id, made_by, title, subtitle, cover, color, made_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, personId, title, subtitle, cover, color, now, now).run();
+  return [manifestOf({ id, made_by: personId, title, subtitle, cover, color, updated_at: now }, env.APP_ORIGIN ?? ''), 200];
+}
+
+/** Gives a page new data without making it again. Only its maker may. */
+export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, data: unknown): Promise<[Manifest | { error: string }, number]> {
+  const row = await rowOf(env.DB, id);
+  if (!row) return [{ error: 'NOT_FOUND' }, 404];
+  if (row.made_by !== personId) return [{ error: 'NOT_YOURS' }, 403];
+  const json = JSON.stringify(data ?? null);
+  if (json.length > MAX_HTML) return [{ error: 'BAD_DATA' }, 400];
+  await env.R2.put(key(id, 'data.json'), json, { httpMetadata: { contentType: 'application/json' } });
+  const now = Math.max(Date.now(), row.updated_at);
+  await env.DB.prepare('UPDATE pages SET updated_at = ? WHERE id = ?').bind(now, id).run();
+  return [manifestOf({ ...row, updated_at: now }, env.APP_ORIGIN ?? ''), 200];
+}
+
+async function dataOf(r2: R2Bucket, id: string): Promise<unknown> {
+  const o = await r2.get(key(id, 'data.json'));
+  return o ? JSON.parse(await o.text()) : null;
+}
+const plainObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** A person's own pages, newest first, as the Mine feed lists them. */
+export async function pagesOf(db: D1Database, personId: string): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number }[]> {
+  const rows = (await db.prepare('SELECT id, title, subtitle, color FROM pages WHERE made_by = ? ORDER BY made_at DESC, rowid DESC LIMIT 12').bind(personId).all<{ id: string; title: string; subtitle: string | null; color: string }>()).results;
+  return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subtitle ?? r.title, color: r.color, likes: 0 }));
+}
+
+const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
+
+/** The page routes: playing a bundle and its files, and what the app asks about a page. Null for anything else. */
+export async function pages(request: Request, env: PageEnv, get: Fetch = fetch): Promise<Response | null> {
+  const url = new URL(request.url), path = url.pathname, method = request.method;
+  const play = path.match(new RegExp(`^/play/(${ID})(?:/assets/([^/]+))?$`));
+  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback))?)?$`));
+  if (!play && !api) return null;
+  if (!env.DB || !env.R2) return play ? new Response('Not found', { status: 404 }) : json({ error: 'NOT_HERE' }, 404);
+  const store = { ...env, DB: env.DB, R2: env.R2 };
+
+  if (play) {
+    const id = play[1]!;
+    if (play[2] !== undefined) {
+      const type = kindOf(play[2]);
+      const o = type ? await env.R2.get(key(id, 'assets/' + play[2])) : null;
+      if (!o) return new Response('Not found', { status: 404 });
+      return new Response(o.body, { headers: {
+        'content-type': type!, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff',
+        // Opened by itself it runs nothing; a sandboxed page (no origin) may still read it as a font or a picture.
+        'content-security-policy': "sandbox; default-src 'none'", 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin',
+      } });
+    }
+    // A page plays inside the app only: opened by itself, it is sent to the app.
+    if (request.headers.get('sec-fetch-dest') === 'document') return new Response(null, { status: 302, headers: { location: url.origin + '/', vary: 'Sec-Fetch-Dest' } });
+    const [html, data] = await Promise.all([env.R2.get(key(id, 'index.html')), dataOf(env.R2, id)]);
+    if (!html) return new Response('Not found', { status: 404 });
+    const headers = playHeaders(url.origin, { own: `${url.origin}/play/${id}/assets/` });
+    headers.set('vary', 'Sec-Fetch-Dest');
+    headers.set('cache-control', 'no-cache');
+    return new Response(withBridge(withInitialData(await html.text(), data, `/play/${id}/`)), { headers });
+  }
+
+  const id = api![1], what = api![2];
+  if (id && !what && method === 'GET') {
+    const row = await rowOf(env.DB, id);
+    return row ? json(manifestOf(row, env.APP_ORIGIN ?? url.origin)) : json({ error: 'NOT_FOUND' }, 404);
+  }
+  const writes = method !== 'GET';
+  if (writes && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
+  const p = await personOf(request, env.DB);
+  if (!p) return json({ error: 'SIGN_IN' }, 401);
+  const body = writes ? await request.json().catch(() => undefined) : undefined;
+
+  if (!id && method === 'POST') {
+    const [out, status] = await publishPage(store, p.id, plainObject(body) ? body : {}, get);
+    return json(out, status);
+  }
+  if (!id) return json({ error: 'NOT_FOUND' }, 404);
+  if (what === 'data' && method === 'PATCH') { const [out, status] = await patchData(store, p.id, id, body); return json(out, status); }
+  if (!(await rowOf(env.DB, id))) return json({ error: 'NOT_FOUND' }, 404);
+
+  if (what === 'load' && method === 'GET') {
+    const s = await env.DB.prepare('SELECT state FROM page_state WHERE page_id = ? AND person_id = ?').bind(id, p.id).first<{ state: string }>();
+    return json({ data: await dataOf(env.R2, id), mine: s ? JSON.parse(s.state) : {} });
+  }
+  if (what === 'action' && method === 'POST') {
+    const set = plainObject(body) ? body.set : undefined;
+    if (!plainObject(set)) return json({ error: 'BAD_ACTION' }, 400);
+    const s = await env.DB.prepare('SELECT state FROM page_state WHERE page_id = ? AND person_id = ?').bind(id, p.id).first<{ state: string }>();
+    const next = JSON.stringify({ ...(s ? JSON.parse(s.state) as Record<string, unknown> : {}), ...set });
+    if (next.length > MAX_STATE) return json({ error: 'STATE_TOO_BIG' }, 413);
+    await env.DB.prepare('INSERT INTO page_state (page_id, person_id, state, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT (page_id, person_id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at')
+      .bind(id, p.id, next, Date.now()).run();
+    return json({ mine: JSON.parse(next) });
+  }
+  if (what === 'feedback' && method === 'POST') {
+    const b = plainObject(body) ? body : {};
+    const note = typeof b.note === 'string' ? b.note.trim() : '';
+    if (!note || note.length > MAX_NOTE) return json({ error: 'BAD_NOTE' }, 400);
+    const state = b.state === undefined ? null : JSON.stringify(b.state);
+    if (state && state.length > MAX_STATE) return json({ error: 'STATE_TOO_BIG' }, 413);
+    await env.DB.prepare('INSERT INTO page_feedback (page_id, person_id, note, state, made_at) VALUES (?, ?, ?, ?, ?)').bind(id, p.id, note, state, Date.now()).run();
+    return json({ ok: true });
+  }
+  return json({ error: 'NOT_FOUND' }, 404);
+}

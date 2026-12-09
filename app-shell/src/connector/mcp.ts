@@ -2,13 +2,14 @@ import { storeUrl, type Fetch } from '../store/read.js';
 import { makeTiffin, publishTiffin, spendMake, type StoreEnv } from '../store/routes.js';
 import { keepTrack, tracksOf } from '../track/track.js';
 import { bearer } from './oauth.js';
+import { patchData, publishPage } from '../page/bundle.js';
 
 /*
  * tiffin's MCP server (Streamable HTTP, answered as plain JSON). An AI app the person connected hands tiffin what the
  * person keeps coming back to, and tiffin keeps it (owner 12-09: that is tiffin's core). Making a tiffin from a store
  * is the add-on. No more than the consent screen promised.
  */
-export interface McpEnv extends StoreEnv { DB?: D1Database; APP_ORIGIN?: string }
+export interface McpEnv extends StoreEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string }
 
 const VERSION = '2025-06-18';
 const TOOLS = [
@@ -44,6 +45,27 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { title: 'My tiffins', readOnlyHint: true, openWorldHint: false },
   },
+  {
+    name: 'publish_page',
+    description: 'Publish a page you made for this person into their tiffin, where it plays full screen on their phone. A page is one screen, no scrolling: a front that plays (motion, the wow) and a back that stays and works like a small app on the subject. Give its whole html; its pictures, clips and fonts as assets (an https address tiffin fetches once, now, or base64), named like lake.jpg, and referenced in the html as assets/lake.jpg. It plays sandboxed: it cannot reach any server or any picture that is not one of its assets; libraries load from cdn.jsdelivr.net, unpkg.com, cdnjs.cloudflare.com or esm.sh, never as assets. Its data is in window.__INITIAL_DATA__ from the first frame and can change later with set_page_data. In the page, tiffin.load() gives {data, mine}, tiffin.action({key: value}) keeps what the person did, and tiffin.feedback(note, state) hands what they said back to you for the next page. Returns the page\'s card and where to open it.',
+    inputSchema: { type: 'object', properties: {
+      title: { type: 'string', description: 'The page\'s title, at most 80 characters' },
+      subtitle: { type: 'string', description: 'One line under it, at most 120 characters' },
+      html: { type: 'string', description: 'The whole page, one html document, at most 2 MB' },
+      assets: { type: 'array', maxItems: 40, items: { type: 'object', properties: { name: { type: 'string' }, url: { type: 'string' }, base64: { type: 'string' } }, required: ['name'], additionalProperties: false },
+        description: 'Its own files (jpg png webp gif avif mp4 webm mp3 m4a ogg woff woff2 json), 8 MB each, 24 MB together' },
+      data: { description: 'Its data, any JSON: what the page shows that will change' },
+      cover: { type: 'string', description: 'The asset its card shows, by name' },
+      color: { type: 'string', description: 'Its ground colour while it loads, as #rrggbb' },
+    }, required: ['title', 'html'], additionalProperties: false },
+    annotations: { title: 'Publish a page', readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+  },
+  {
+    name: 'set_page_data',
+    description: 'Give a page you published new data, without making it again: the page reads it as window.__INITIAL_DATA__ the next time it opens. Use it when what the page is about moves (a score, a price, a forecast).',
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The page\'s id, pg_...' }, data: { description: 'Its whole new data' } }, required: ['id', 'data'], additionalProperties: false },
+    annotations: { title: 'Update a page\'s data', readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  },
 ] as const;
 
 /** What a failed make means, in words an app can pass on. */
@@ -56,6 +78,18 @@ const SAID: Record<string, string> = {
   BAD_SUBJECT: 'Give what the person tracks in a few words (at most 80 characters).',
   BAD_FIELD: 'Give the field in a few words (at most 80 characters).',
   BAD_CADENCE: 'Cadence is daily or weekly.',
+  BAD_TITLE: 'Give the page a title of at most 80 characters.',
+  BAD_SUBTITLE: 'The subtitle is one line of at most 120 characters.',
+  BAD_HTML: 'Give the whole page as one html document of at most 2 MB.',
+  BAD_DATA: 'The data must be JSON of at most 2 MB.',
+  BAD_ASSET: 'Each asset needs a plain file name with one of the extensions listed (no scripts, no SVG, no folders), named once, and an https address or base64.',
+  ASSET_UNREADABLE: 'An asset could not be read as what its name says. Give an address that answers with the picture, clip or font itself.',
+  ASSET_TOO_BIG: 'An asset is over 8 MB, or all of them over 24 MB.',
+  BAD_COVER: 'The cover must be one of the assets, by name.',
+  PAGE_LIMIT: 'Enough pages published for today. Try again tomorrow.',
+  NOT_FOUND: 'There is no such page.',
+  NOT_YOURS: 'Only the person a page was made for can change it.',
+  NOT_HERE: 'Pages cannot be kept here.',
 };
 
 type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; params?: { name?: string; arguments?: Record<string, unknown>; protocolVersion?: string } };
@@ -75,7 +109,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
     switch (m.method) {
       case 'initialize':
         return ok(m.id, { protocolVersion: m.params?.protocolVersion ?? VERSION, capabilities: { tools: {} }, serverInfo: { name: 'tiffin', version: '1' },
-          instructions: 'tiffin keeps what a person tracks again and again, and its curator brings them pages as it moves. When the person comes back to the same thing, hand it to tiffin with keep_track. A brand\'s own store can also become a tiffin, with make_tiffin.' });
+          instructions: 'tiffin keeps what a person tracks again and again, and its curator brings them pages as it moves. When the person comes back to the same thing, hand it to tiffin with keep_track. Make them pages on it and publish them with publish_page; keep their data current with set_page_data. A brand\'s own store can also become a tiffin, with make_tiffin.' });
       case 'ping': return ok(m.id, {});
       case 'tools/list': return ok(m.id, { tools: TOOLS });
       case 'tools/call': {
@@ -106,6 +140,13 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const [out] = await publishTiffin(env, who.person, made.tiffin.id, lead, args.pages ?? 3);
           if ('error' in out) return ok(m.id, text(SAID[out.error] ?? out.error, true));
           return ok(m.id, text(`${made.tiffin.name} is ready in tiffin, ${out.pages} product page${out.pages === 1 ? '' : 's'} led by ${lead}: ${origin}/?p=t-${made.tiffin.id}\nProducts that could lead: ${made.leads.map((l) => l.name).join('; ')}`));
+        }
+        if (name === 'publish_page' || name === 'set_page_data') {
+          if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
+          const at = { ...env, DB: env.DB!, R2: env.R2 };
+          const [out] = name === 'publish_page' ? await publishPage(at, who.person, args, get) : await patchData(at, who.person, String(args.id ?? ''), args.data);
+          if ('error' in out) return ok(m.id, text(SAID[out.error] ?? out.error, true));
+          return ok(m.id, text(`${out.title} is ${name === 'publish_page' ? 'in their tiffin' : 'up to date'}: ${out.appUrl}\nid: ${out.id}${out.cover ? `\ncover: ${out.cover}` : ''}`));
         }
         return err(m.id, -32602, 'Unknown tool');
       }
