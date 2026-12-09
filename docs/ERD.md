@@ -25,6 +25,8 @@ Lineage. Campsite had two ERDs:
 erDiagram
   people ||--o{ sessions : "signs in"
   people ||--o| plans : "ChatGPT plan"
+  people ||--o{ hermes_seats : "own Hermes, by QR"
+  people ||--o{ hermes_lines : "talk with their Hermes"
   people ||--o{ tracks : "keeps (a tiffin)"
   tracks ||--o{ pages : holds
   tracks ||--o{ alignment : "agreed with its person"
@@ -51,6 +53,8 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `sessions` | `token_hash`, `person_id`, `expires_at` | a sign-in |
 | `held` | `key`, `value`, `expires_at` | a short-lived answer: sign-in state, OAuth codes, the keeper's wait after a failure |
 | `plans` | `person_id`, `sub`, `email`, `sid`, `access_enc`, `refresh_enc`, `expires_at`, `models`, `status`, `use`, `connected_at` | a person's ChatGPT plan, sealed |
+| `hermes_seats` | `hash`, `person_id`, `name`, `seen_at`, `typing_at`, `made_at` | a Hermes Agent connected by QR: its token's hash, the machine's name |
+| `hermes_lines` | `n`, `person_id`, `who`, `seat`, `text`, `page_id`, `next`, `at` | the talk between a person and their Hermes; `n` is the cursor Hermes reads after |
 | `spend` | `key`, `day`, `n` | a counter per day: house-rail calls, makes, pages |
 | `tracks` | `id`, `person_id`, `key`, `subject`, `field`, `cadence`, `asked`, `made_at`, `asked_at`, `upkeep`, `kept_by`, `kept_at`, `kit`, `seen` | a tiffin: one subject a person keeps coming back to, how it is kept (upkeep: character and sources), what the keeper last saw of each source, and its brand kit |
 | `pages` | `id`, `track_id`, `made_by`, `title`, `subtitle`, `cover`, `color`, `made_at`, `updated_at` | a page, a bundle in R2 |
@@ -59,7 +63,7 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `alignment` | `id`, `track_id`, `who`, `text`, `page_id`, `state`, `made_at` | a line between the curator and the person about one tiffin |
 | `marks` | `page_id`, `person_id`, `kind`, `at` | a like, favorite or report |
 | `runs` | `id`, `person_id`, `kind`, `lock`, `track_id`, `asked`, `state`, `stop`, `steps`, `tiffin`, `page_id`, `code`, `rules`, `release`, `started_at`, `ended_at` | one piece of model work, made outside the request that asked for it |
-| `run_cost` | `run_id`, `rail`, `model`, `tokens_in`, `tokens_out`, `searches`, `cost_micros`, `at` | what one model call of a run cost tiffin |
+| `run_cost` | `run_id`, `rail`, `model`, `tokens_in`, `tokens_out`, `searches`, `cost_micros`, `at`, `cache_read`, `cache_write` | what one model call of a run cost tiffin, its input split into fresh, read from the prompt cache and written to it |
 | `tiffins` | `id`, `origin`, `name`, `made_by`, `verified`, `data`, `made_at` | a store's tiffin |
 | `published` | `id`, `tiffin_id`, `person_id`, `pages`, `lead`, `at` | a publish of a store tiffin: the meter brands are billed from |
 | `apps` | `id`, `name`, `redirects`, `made_at` | an AI app connected over MCP |

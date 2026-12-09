@@ -31,7 +31,8 @@ export const STOP_LOOK_MS = 3_000;
 const STEPS_KEPT = 12, WRITE_MS = 1_500;
 
 /** Claude Opus 5.5 as the house rail bills it: US dollars per million tokens, and per search. */
-const PRICE = { in: 4, out: 20, search: 0.01 };
+/** Dollars per million tokens (cache: a read at a tenth of input, a five-minute write at 1.25 times), and per search. */
+const PRICE = { in: 4, out: 20, cacheRead: 0.4, cacheWrite: 5, search: 0.01 };
 
 const id = (): string => 'run_' + Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(36).padStart(2, '0')).join('');
 
@@ -132,7 +133,7 @@ export function stopWatch(db: D1Database, runId: string, every = STOP_LOOK_MS): 
 export function costOf(rail: Answer['rail'], r: Reply): number {
   if (rail === 'plan') return 0;
   const t = r.tokens ?? { in: 0, out: 0 };
-  return Math.round(t.in * PRICE.in + t.out * PRICE.out + (r.searches ?? 0) * PRICE.search * 1_000_000);
+  return Math.round(t.in * PRICE.in + t.out * PRICE.out + (t.cacheRead ?? 0) * PRICE.cacheRead + (t.cacheWrite ?? 0) * PRICE.cacheWrite + (r.searches ?? 0) * PRICE.search * 1_000_000);
 }
 
 /**
@@ -145,8 +146,8 @@ export function metered(db: D1Database, runId: string, rails: Rails, stop?: Abor
       const signal = stop && own ? AbortSignal.any([stop, own]) : stop ?? own;
       if (signal?.aborted) throw new Stopped();
       const r = await rail.chat(q, hear, signal);
-      await db.prepare('INSERT INTO run_cost (run_id, rail, model, tokens_in, tokens_out, searches, cost_micros, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-        .bind(runId, name, r.model ?? '', r.tokens?.in ?? 0, r.tokens?.out ?? 0, r.searches ?? 0, costOf(name, r), Date.now()).run().catch(() => undefined);
+      await db.prepare('INSERT INTO run_cost (run_id, rail, model, tokens_in, tokens_out, cache_read, cache_write, searches, cost_micros, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(runId, name, r.model ?? '', r.tokens?.in ?? 0, r.tokens?.out ?? 0, r.tokens?.cacheRead ?? 0, r.tokens?.cacheWrite ?? 0, r.searches ?? 0, costOf(name, r), Date.now()).run().catch(() => undefined);
       return r;
     },
   };

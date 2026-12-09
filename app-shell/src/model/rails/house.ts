@@ -40,7 +40,7 @@ export function houseRail(env: HouseEnv, person: string): Rail | undefined {
       const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY!, maxRetries: 1, timeout: q.tier === 'top' ? 600_000 : 120_000, ...(env.MODEL_API_BASE ? { baseURL: env.MODEL_API_BASE.replace(/\/$/, '') + '/anthropic' } : {}) });
       const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content: q.files?.length ? [...q.files.map(block), { type: 'text', text: q.user }] : q.user }];
       const said: string[] = [], read = new Set<string>();
-      let r: Anthropic.Beta.BetaMessage | undefined, container: string | undefined, tokens = { in: 0, out: 0 }, searches = 0;
+      let r: Anthropic.Beta.BetaMessage | undefined, container: string | undefined, tokens = { in: 0, out: 0, cacheRead: 0, cacheWrite: 0 }, searches = 0;
       try {
         // A turn the search paused is sent back as it came, in the same container, and goes on; three times at most.
         for (let resumed = 0; ; resumed++) {
@@ -52,6 +52,9 @@ export function houseRail(env: HouseEnv, person: string): Rail | undefined {
             messages,
             ...(q.search ? { tools: [{ type: 'web_search_20260318' as const, name: 'web_search' as const, max_uses: 4 }] } : {}),
             ...(container ? { container } : {}),
+            // The search loop reads its whole turn again at each step, and a paused turn is sent again: what was read
+            // already comes from the prompt cache (owner 12-09: one page cost $9.90 without it).
+            cache_control: { type: 'ephemeral' as const },
             // A refusal on a safety classifier is re-run on the fallback the API picks for its category.
             betas: ['server-side-fallback-2026-07-01'],
             fallbacks: 'default' as const,
@@ -59,7 +62,8 @@ export function houseRail(env: HouseEnv, person: string): Rail | undefined {
           // A making call streams, so what the model does is heard as it does it; a quick call answers at once.
           r = q.tier === 'top' ? await heard(client.beta.messages.stream(params, { signal: stop }), hear) : await client.beta.messages.create(params, { signal: stop });
           if (r.container?.id) container = r.container.id;
-          tokens = { in: tokens.in + r.usage.input_tokens, out: tokens.out + r.usage.output_tokens };
+          const u = r.usage;
+          tokens = { in: tokens.in + u.input_tokens, out: tokens.out + u.output_tokens, cacheRead: tokens.cacheRead + (u.cache_read_input_tokens ?? 0), cacheWrite: tokens.cacheWrite + (u.cache_creation_input_tokens ?? 0) };
           searches += r.usage.server_tool_use?.web_search_requests ?? r.content.filter((b) => b.type === 'server_tool_use' && b.name === 'web_search').length;
           for (const b of r.content) {
             if (b.type === 'text') said.push(b.text);

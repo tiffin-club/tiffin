@@ -1,0 +1,454 @@
+"""tiffin platform adapter for Hermes Agent: long poll in, HTTPS POST out.
+
+The person talks to their Hermes in tiffin (on their phone), in the curtain over their pages. This adapter asks tiffin
+for the person's new words (``GET /api/channel/updates``, a long poll) and posts Hermes's answers back
+(``POST /api/channel``). A whole HTML page in an answer, or an ``.html`` file Hermes sends (``MEDIA:/path/page.html``),
+becomes a page in the person's Hermes tiffin and stands in the talk as a link. Cron jobs with ``deliver: tiffin`` land
+in the same talk.
+
+Outbound only: nothing has to reach the machine Hermes runs on.
+
+Identity: one token speaks for one person's seat, and only that person writes to it, so the sender is a fixed name,
+``owner``, never anything a message says about itself. The token is the trust boundary; Hermes keeps it with its other
+secrets.
+
+config.yaml ``gateway.platforms.tiffin.extra``: ``url`` (default https://hermes.tiffin.club), ``token``.
+Env: TIFFIN_TOKEN, TIFFIN_URL, TIFFIN_HOME_CHANNEL, TIFFIN_ALLOWED_USERS, TIFFIN_ALLOW_ALL_USERS.
+"""
+
+import asyncio
+import logging
+import os
+import re
+import time
+import uuid
+from datetime import datetime, UTC
+from typing import Any, Optional
+
+try:
+    import httpx
+    HTTPX_AVAILABLE = True
+except ImportError:  # pragma: no cover - httpx ships with Hermes
+    HTTPX_AVAILABLE = False
+    httpx = None  # type: ignore[assignment]
+
+from gateway.config import Platform, PlatformConfig
+from gateway.platforms.base import BasePlatformAdapter, SendResult
+from gateway.platforms.event import MessageEvent, MessageType
+from gateway.platforms.helpers import MessageDeduplicator
+from .link import is_safe_origin
+from gateway.platforms._shared import (
+    extra_or_secret as _extra_or_secret, get_scoped_secret as _get_scoped_secret,
+    seed_extra_from_env as _seed_extra_from_env, send_error,
+)
+
+logger = logging.getLogger(__name__)
+
+DEFAULT_URL = "https://hermes.tiffin.club"
+MAX_MESSAGE_LENGTH = 4000  # tiffin keeps an answer up to 4000 characters
+MAX_PAGE_BYTES = 16 * 1024 * 1024
+WAIT_SECONDS = 25  # tiffin holds a poll up to 25 s
+RECONNECT_BACKOFF = [2, 5, 10, 30, 60]
+_HTML_DOC = re.compile(r"^\s*(<!doctype html|<html[\s>])", re.IGNORECASE)
+_HTML_FENCE = re.compile(r"^\s*```html\s*\n(.*?)\n```\s*$", re.IGNORECASE | re.DOTALL)
+_TOKEN = re.compile(r"^tf_[A-Za-z0-9_-]{20,64}$")
+
+
+
+# Hermes's own status lines (a skill saved, a restart, a background job) are not the conversation.
+# Newer gateways flag them in metadata; the patterns cover gateways from before the flag.
+_NOTICES = (
+    re.compile(r"^\s*💾\s*Self-improvement review:", re.IGNORECASE),
+    re.compile(r"^\s*💾\s+Skill\s+['\"].+?['\"]\s+(?:created|updated|improved|patched)", re.IGNORECASE),
+    re.compile(r"^\s*📬\s*No home channel", re.IGNORECASE),
+    re.compile(r"^\s*⏳\s+Working\s+—\s+\d+\s+min", re.IGNORECASE),
+    re.compile(r"^\s*\[Background process\s+\S+\s+", re.IGNORECASE),
+    re.compile(r"^\s*(?:✅|❌)\s+Hermes update\s+", re.IGNORECASE),
+    re.compile(r"^\s*♻️?\s+Gateway\s+(?:restarted|online)", re.IGNORECASE),
+    re.compile(r"^\s*⚠️?\s+Hermes is (?:shutting down|restarting)", re.IGNORECASE),
+)
+
+
+def is_notice(content: str, metadata: Optional[dict[str, Any]] = None) -> bool:
+    """True for a gateway status line, which the talk in tiffin does not show."""
+    if metadata and (metadata.get("non_conversational") or metadata.get("non_conversational_history")):
+        return True
+    return any(p.match(content or "") for p in _NOTICES)
+
+
+class _Fatal(Exception):
+    """The token was refused: retrying cannot help."""
+
+
+def _url(extra: dict) -> str:
+    return (_extra_or_secret(extra, "url", "TIFFIN_URL", DEFAULT_URL) or DEFAULT_URL).rstrip("/")
+
+
+def _token(extra: dict) -> str:
+    return (_extra_or_secret(extra, "token", "TIFFIN_TOKEN") or "").strip()
+
+
+def _headers(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}", "User-Agent": "tiffin-hermes/0.1.0"}
+
+
+def page_of(content: str) -> Optional[str]:
+    """The HTML page an answer consists of (a whole document, bare or in one ```html fence), else None."""
+    text = content or ""
+    fenced = _HTML_FENCE.match(text)
+    if fenced:
+        text = fenced.group(1)
+    return text if _HTML_DOC.match(text) and "</html>" in text.lower() else None
+
+
+def text_of(message: dict) -> str:
+    """What Hermes reads for one tiffin message: the person's words."""
+    return str(message.get("text") or "").strip()
+
+
+def check_requirements() -> bool:
+    return HTTPX_AVAILABLE and bool(_TOKEN.match((_get_scoped_secret("TIFFIN_TOKEN", "") or "").strip()))
+
+
+def validate_config(config) -> bool:
+    return bool(_TOKEN.match(_token(getattr(config, "extra", {}) or {})))
+
+
+def is_connected(config) -> bool:
+    return bool(_get_scoped_secret("TIFFIN_TOKEN") or (getattr(config, "extra", {}) or {}).get("token"))
+
+
+class TiffinAdapter(BasePlatformAdapter):
+    """tiffin: the person's talk in, the same talk (and pages in their Hermes tiffin) out."""
+
+    MAX_MESSAGE_LENGTH = MAX_MESSAGE_LENGTH
+    serial_receive_loop = True  # the poll loop awaits each message before asking again
+
+    def __init__(self, config: PlatformConfig, **kwargs):
+        super().__init__(config=config, platform=Platform("tiffin"))
+        extra = config.extra or {}
+        self._base = _url(extra)
+        self._token = _token(extra)
+        self._seat = "Hermes"
+        self._tiffin = "Hermes"
+        self._cursor = ""
+        self._poll_task: Optional[asyncio.Task] = None
+        self._http: Optional["httpx.AsyncClient"] = None
+        self._dedup = MessageDeduplicator(max_size=1000, ttl_seconds=600)
+
+    @property
+    def name(self) -> str:
+        return "tiffin"
+
+    # -- Connection ---------------------------------------------------------
+
+    async def connect(self, *, is_reconnect: bool = False) -> bool:
+        if not HTTPX_AVAILABLE:
+            self._set_fatal_error("httpx_missing", "httpx is not installed", retryable=False)
+            return False
+        if not _TOKEN.match(self._token):
+            self._set_fatal_error("config_missing", "TIFFIN_TOKEN is not set: run hermes gateway setup and pick tiffin", retryable=False)
+            return False
+        if not is_safe_origin(self._base):
+            self._set_fatal_error("config_insecure", "TIFFIN_URL must be https:// (plain http only to localhost): the token would travel in the clear", retryable=False)
+            return False
+        if not self._acquire_platform_lock("tiffin", self._token, f"tiffin at {self._base}"):
+            return False
+        self._http = httpx.AsyncClient(timeout=httpx.Timeout(connect=15.0, read=WAIT_SECONDS + 20.0, write=30.0, pool=15.0))
+        try:
+            me = await self._http.get(f"{self._base}/api/channel/me", headers=_headers(self._token))
+            if me.status_code == 401:
+                await self._close_http()
+                self._release_platform_lock()
+                self._set_fatal_error("tiffin_unauthorized", "tiffin refused the token: run hermes gateway setup and pick tiffin to connect again", retryable=False)
+                return False
+            me.raise_for_status()
+            info = me.json()
+            self._seat = str(info.get("name") or "Hermes")
+            self._tiffin = str(info.get("tiffin") or "Hermes")
+            # The first poll gives the cursor: what was said before Hermes came is not replayed.
+            first = await self._http.get(f"{self._base}/api/channel/updates", headers=_headers(self._token), params={"wait": 0})
+            first.raise_for_status()
+            self._cursor = str(first.json().get("cursor") or "")
+        except Exception as e:
+            await self._close_http()
+            self._release_platform_lock()
+            self._set_fatal_error("connect_failed", f"tiffin did not answer: {e}", retryable=True)
+            return False
+        self._poll_task = asyncio.create_task(self._poll_forever())
+        self._mark_connected()
+        self._wire_plugin_handlers(None)
+        logger.info("[tiffin] connected as %s at %s", self._seat, self._base)
+        return True
+
+    async def disconnect(self) -> None:
+        self._running = False
+        self._mark_disconnected()
+        if self._poll_task:
+            self._poll_task.cancel()
+            try:
+                await self._poll_task
+            except (asyncio.CancelledError, Exception):
+                pass
+            self._poll_task = None
+        await self._close_http()
+        try:
+            self._release_platform_lock()
+        except Exception:
+            pass
+
+    async def _close_http(self) -> None:
+        if self._http:
+            try:
+                await self._http.aclose()
+            except Exception:
+                pass
+            self._http = None
+
+    # -- Inbound ------------------------------------------------------------
+
+    async def _poll_forever(self) -> None:
+        backoff = 0
+        while self._running:
+            started = time.monotonic()
+            try:
+                await self._poll_once()
+                backoff = 0
+                continue
+            except asyncio.CancelledError:
+                return
+            except _Fatal:
+                self._set_fatal_error("tiffin_unauthorized", "tiffin no longer accepts this token (a new QR was approved, or the person disconnected this Hermes)", retryable=False)
+                await self._notify_fatal_error()
+                return
+            except Exception as e:
+                if not self._running:
+                    return
+                logger.warning("[tiffin] poll failed: %s", e)
+            if time.monotonic() - started > 60:
+                backoff = 0
+            await asyncio.sleep(RECONNECT_BACKOFF[min(backoff, len(RECONNECT_BACKOFF) - 1)])
+            backoff += 1
+
+    async def _poll_once(self) -> None:
+        assert self._http is not None
+        r = await self._http.get(f"{self._base}/api/channel/updates", headers=_headers(self._token),
+                                 params={"after": self._cursor, "wait": WAIT_SECONDS})
+        if r.status_code == 401:
+            raise _Fatal()
+        r.raise_for_status()
+        data = r.json()
+        for message in data.get("messages") or []:
+            await self._dispatch(message)
+        if data.get("cursor"):
+            self._cursor = str(data["cursor"])
+
+    async def _dispatch(self, message: dict) -> None:
+        msg_id = str(message.get("id") or uuid.uuid4().hex)
+        if self._dedup.is_duplicate(msg_id):
+            return
+        text = text_of(message)
+        if not text:
+            return
+        sender = "owner"
+        source = self.build_source(chat_id="tiffin", chat_name=self._tiffin, chat_type="dm",
+                                   user_id=sender, user_name=sender, message_id=msg_id)
+        try:
+            at = datetime.fromisoformat(str(message.get("at")).replace("Z", "+00:00"))
+        except (TypeError, ValueError):
+            at = datetime.now(tz=UTC)
+        event = MessageEvent(text=text, message_type=MessageType.TEXT, source=source, message_id=msg_id,
+                             raw_message=message, timestamp=at)
+        await self.handle_message(event)
+
+    # -- Outbound -----------------------------------------------------------
+
+    async def _post(self, **kwargs) -> "httpx.Response":
+        if not self._http:
+            raise RuntimeError("not connected")
+        return await self._http.post(f"{self._base}/api/channel", headers={**_headers(self._token), **kwargs.pop("headers", {})}, **kwargs)
+
+    @staticmethod
+    def _result(r) -> SendResult:
+        if r.status_code < 300:
+            data = r.json()
+            return SendResult(success=True, message_id=str(data.get("id") or data.get("page") or uuid.uuid4().hex))
+        retry = r.status_code >= 500
+        return SendResult(success=False, error=f"tiffin HTTP {r.status_code}: {r.text[:200]}", retryable=retry)
+
+    async def send(self, chat_id: str, content: str, reply_to: Optional[str] = None,
+                   metadata: Optional[dict[str, Any]] = None) -> SendResult:
+        if is_notice(content, metadata):
+            return SendResult(success=True, message_id=uuid.uuid4().hex)
+        try:
+            page = page_of(content)
+            if page is not None:
+                return self._result(await self._post(content=page.encode("utf-8"), headers={"Content-Type": "text/html; charset=utf-8"}))
+            return self._result(await self._post(json={"text": content[:MAX_MESSAGE_LENGTH]}))
+        except Exception as e:
+            return SendResult(success=False, error=str(e), retryable=True)
+
+    async def send_document(self, chat_id: str, file_path: str, caption: Optional[str] = None,
+                            file_name: Optional[str] = None, reply_to: Optional[str] = None,
+                            metadata: Optional[dict[str, Any]] = None, **kwargs) -> SendResult:
+        """An .html file becomes a page in the person's Hermes tiffin; any other file is not something tiffin plays."""
+        path = str(file_path or "")
+        if not path.lower().endswith((".html", ".htm")):
+            return await super().send_document(chat_id, file_path, caption=caption, file_name=file_name,
+                                               reply_to=reply_to, metadata=metadata, **kwargs)
+        try:
+            if os.path.getsize(path) > MAX_PAGE_BYTES:
+                return SendResult(success=False, error="The page is over 16 MB")
+            with open(path, "rb") as f:
+                body = f.read()
+            title = (caption or "").strip().splitlines()[0][:80] if caption else ""
+            headers = {"Content-Type": "text/html; charset=utf-8", **({"X-Title": title.encode("ascii", "ignore").decode()} if title else {})}
+            return self._result(await self._post(content=body, headers=headers))
+        except Exception as e:
+            return SendResult(success=False, error=str(e), retryable=True)
+
+    async def send_typing(self, chat_id: str, metadata=None) -> None:
+        try:
+            if self._http:
+                await self._http.post(f"{self._base}/api/channel/typing", headers=_headers(self._token), json={"on": True})
+        except Exception:
+            pass
+
+    async def stop_typing(self, chat_id: str) -> None:
+        try:
+            if self._http:
+                await self._http.post(f"{self._base}/api/channel/typing", headers=_headers(self._token), json={"on": False})
+        except Exception:
+            pass
+
+    async def get_chat_info(self, chat_id: str) -> dict[str, Any]:
+        return {"name": self._tiffin, "type": "dm"}
+
+
+# -- Registration ---------------------------------------------------------------
+
+
+def _env_enablement() -> dict | None:
+    """Seeds ``extra`` from the profile's env; the home channel is the person's talk, so ``deliver: tiffin`` has a target."""
+    token = (_get_scoped_secret("TIFFIN_TOKEN", "") or "").strip()
+    if not token:
+        return None
+    seed = _seed_extra_from_env((("TIFFIN_URL", "url", lambda v: v.rstrip("/")),),
+                                home_env="TIFFIN_HOME_CHANNEL", home_default="")
+    return {"token": token, **seed}
+
+
+async def _standalone_send(pconfig, chat_id: str, message: str, *, thread_id: Optional[str] = None,
+                           media_files: Optional[list[str]] = None, force_document: bool = False) -> dict[str, Any]:
+    """Cron delivery when the gateway is not running in this process: one POST to the talk."""
+    if not HTTPX_AVAILABLE:
+        return send_error("tiffin standalone send: httpx not installed", nothing_sent=True)
+    extra = getattr(pconfig, "extra", {}) or {}
+    token = _token(extra)
+    if not _TOKEN.match(token):
+        return send_error("tiffin standalone send: TIFFIN_TOKEN not configured", nothing_sent=True)
+    base = _url(extra)
+    if not is_safe_origin(base):
+        return send_error("tiffin standalone send: TIFFIN_URL must be https:// (plain http only to localhost)", nothing_sent=True)
+    page = page_of(message)
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            if page is not None:
+                r = await client.post(f"{base}/api/channel", content=page.encode("utf-8"),
+                                      headers={**_headers(token), "Content-Type": "text/html; charset=utf-8"})
+            else:
+                r = await client.post(f"{base}/api/channel", json={"text": message[:MAX_MESSAGE_LENGTH]}, headers=_headers(token))
+        if r.status_code >= 300:
+            return send_error(f"tiffin HTTP {r.status_code}: {r.text[:200]}")
+        data = r.json()
+        return {"success": True, "platform": "tiffin", "chat_id": chat_id, "message_id": str(data.get("id") or data.get("page") or "")}
+    except Exception as e:
+        return send_error(f"tiffin standalone send failed: {e}", nothing_sent=True)
+
+
+HINT = (
+    "You are talking with the person in tiffin, on their phone: tiffin keeps a small magazine of playable pages on "
+    "what they follow. Answer in plain short text. When something is better seen than read (a board, a timeline, a "
+    "chart, a guide to a place, a game), make one complete self-contained HTML page (inline CSS and JS, phone portrait "
+    "first) and send it with MEDIA:/path/to/page.html, or answer with the whole page alone. It goes in their Hermes "
+    "tiffin and shows in the talk as a link. Before each page, call the tiffin_guide tool and follow it. Never put a "
+    "key or a secret in a page. When it helps, end an answer with up to three short things the person might say next, "
+    "each on its own line starting with \">> \" (they show as taps)."
+)
+
+
+def tiffin_guide(args: dict | None = None, **_kw) -> str:
+    """The tool: tiffin's guide for making pages, read fresh each time (it changes without a plugin update)."""
+    token = (_get_scoped_secret("TIFFIN_TOKEN", "") or "").strip()
+    base = (_get_scoped_secret("TIFFIN_URL", "") or DEFAULT_URL).rstrip("/")
+    if not _TOKEN.match(token):
+        return "tiffin is not connected: run hermes gateway setup and pick tiffin."
+    if not is_safe_origin(base):
+        return "TIFFIN_URL must be https:// (plain http only to localhost)."
+    try:
+        with httpx.Client(timeout=20.0) as client:
+            r = client.get(f"{base}/api/channel/guide", headers=_headers(token))
+        if r.status_code >= 300:
+            return f"tiffin HTTP {r.status_code}: the guide could not be read."
+        return str(r.json().get("text") or "")
+    except Exception as e:
+        return f"tiffin guide unavailable: {e}"
+
+
+GUIDE_SCHEMA = {
+    "name": "tiffin_guide",
+    "description": "tiffin's guide for making a page for the person's tiffin. Call it before each page you make for tiffin.",
+    "parameters": {"type": "object", "properties": {}},
+}
+
+
+def interactive_setup() -> None:
+    """``hermes gateway setup`` → tiffin: a QR to scan with the phone, approved there; nothing to type or paste."""
+    from hermes_cli.cli_output import print_success, print_warning
+    from hermes_cli.gateway_setup_wizard import confirm_reconfigure, print_setup_header, save_env_values
+    from . import link
+    print_setup_header("tiffin")
+    if not confirm_reconfigure("tiffin", "TIFFIN_TOKEN"):
+        return
+    got = link.connect(_get_scoped_secret("TIFFIN_URL"))
+    if not got:
+        print_warning("tiffin is not connected.")
+        return
+    save_env_values(**link.env_lines(got))
+    print_success(f"tiffin connected ({got['name']})")
+
+
+def _target_ref(ref: str):
+    """``tiffin:<anything>`` names the person's talk to deliver to."""
+    ref = ref.strip()
+    return (ref, None) if ref else None
+
+
+def register(ctx) -> None:
+    """Plugin entry point, called by the Hermes plugin system at startup."""
+    fields = dict(
+        name="tiffin", label="tiffin", adapter_factory=lambda cfg: TiffinAdapter(cfg),
+        dashboard_description="Talk to Hermes in tiffin; pages it makes play there, in your Hermes tiffin.",
+        dotf_url="https://hermes.tiffin.club/hermes/install.sh",
+        check_fn=check_requirements, validate_config=validate_config, is_connected=is_connected,
+        required_env=["TIFFIN_TOKEN"], install_hint="pip install httpx   # already a Hermes dependency",
+        env_enablement_fn=_env_enablement, setup_fn=interactive_setup,
+        cron_deliver_env_var="TIFFIN_HOME_CHANNEL",
+        standalone_sender_fn=_standalone_send,
+        allowed_users_env="TIFFIN_ALLOWED_USERS", allow_all_env="TIFFIN_ALLOW_ALL_USERS",
+        max_message_length=MAX_MESSAGE_LENGTH, emoji="🍱", pii_safe=True, allow_update_command=False,
+        platform_hint=HINT,
+    )
+    try:  # newer cores parse "tiffin:<target>" targets with this; older ones do not know the field
+        import dataclasses
+        from gateway.platform_registry import PlatformEntry
+        if "target_ref_syntax_fn" in {f.name for f in dataclasses.fields(PlatformEntry)}:
+            fields["target_ref_syntax_fn"] = _target_ref
+    except Exception:
+        pass
+    ctx.register_platform(**fields)
+    # One tool, only where tiffin is the platform: the guide, so pages follow tiffin's rules as they change.
+    if hasattr(ctx, "register_tool"):
+        ctx.register_tool(name="tiffin_guide", toolset="tiffin", schema=GUIDE_SCHEMA, handler=tiffin_guide,
+                          check_fn=check_requirements, description=GUIDE_SCHEMA["description"], emoji="🍱",
+                          default_platforms=("tiffin",))

@@ -10,7 +10,8 @@
     "e2e": "vite build && node tests/play.e2e.mjs",
     "dev": "vite build && wrangler dev --port 8787",
     "deploy": "vite build && wrangler deploy",
-    "build": "vite build"
+    "build": "vite build",
+    "hermes": "node scripts/hermes-files.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261010.1",
@@ -26,6 +27,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",
+    "qrcode-generator": "^2.0.4",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   }

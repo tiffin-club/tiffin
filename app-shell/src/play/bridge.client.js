@@ -487,6 +487,41 @@
     delete asked[d.n];
     if (d.ok) a[0](d.body); else a[1](new Error(d.body && d.body.error || "refused"));
   });
+  // Tone: the colour at the top of the page as it shows now, so the app paints the band under the status bar in it
+  // (iOS blurs that band and mixes it with what is there: one flat colour of the page's own shows as nothing).
+  // The first element at the top that is really shown (a face faded to nothing is not), then up to a colour.
+  function shown(e) {
+    for (; e && e.nodeType === 1; e = e.parentElement) {
+      var s = getComputedStyle(e);
+      if (s.visibility === "hidden" || s.display === "none" || +s.opacity < 0.05) return false;
+    }
+    return true;
+  }
+  function tone() {
+    var all = document.elementsFromPoint ? document.elementsFromPoint(innerWidth / 2, 2) : [document.elementFromPoint(innerWidth / 2, 2)];
+    for (var i = 0; i < all.length; i++) {
+      if (!all[i] || !shown(all[i])) continue;
+      for (var e = all[i]; e && e.nodeType === 1; e = e.parentElement) {
+        var c = getComputedStyle(e).backgroundColor;
+        if (c && c !== "transparent" && !/rgba\(.*,\s*0\)$/.test(c)) return c;
+      }
+    }
+    return "rgb(255, 255, 255)";
+  }
+  var told = "";
+  function sayTone(again) {
+    var c = tone();
+    if (again || c !== told) { told = c; say({ tiffin: "tone", c: c }); }
+  }
+  addEventListener("load", function() {
+    sayTone(true);
+    setTimeout(function() { sayTone(true); }, 600);
+    setTimeout(function() { sayTone(true); }, 2000);
+    try { new MutationObserver(function() { setTimeout(sayTone, 400); setTimeout(sayTone, 900); }).observe(document.body, { attributes: true, attributeFilter: ["class"] }); } catch (_) {}
+  });
+  ADD.call(window, "message", function(e) {
+    if (e.source === parent && e.data && e.data.tiffin === "seek") setTimeout(function() { sayTone(true); }, 50);
+  });
   window.tiffin = {
     load: function() { return ask("load"); },
     action: function(set) { return ask("action", { set: set }); },
