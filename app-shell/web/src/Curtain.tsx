@@ -61,7 +61,8 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     t = window.setTimeout(next, replied ? BETWEEN : FIRST);
     return () => clearTimeout(t);
   }, [turns.length, last?.step, last?.waiting]);
-  const telling = told < said.length;
+  // A reply coming as it is written is in sight already: it is not being told, so what it draws shows as it comes.
+  const telling = told < said.length && !last?.streamed;
 
   useLayoutEffect(() => {
     const el = body.current;
@@ -104,7 +105,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
             const end = i === turns.length - 1;
             // A turn being made keeps its place when it is done, so its photos stay laid.
             return <Said key={i + (t.pics ? 'pics' : t.step)} lines={end && !t.streamed ? said.slice(0, told) : linesOf(t, steps)} answer={t.answer} shown={t.shown} pics={t.pics} writing={end && ((Boolean(t.waiting) && !(t.streamed && t.lines?.length)) || telling)}
-              card={t.making && !(end && telling) ? <MakingCard making={t.making} onOpen={onOpen} onStop={onStop} /> : t.visual && !(end && telling) ? <Visual html={t.visual} /> : undefined} />;
+              card={t.making && !(end && telling) ? <MakingCard making={t.making} onOpen={onOpen} onStop={onStop} /> : t.visual && !(end && telling) ? <Visual html={t.visual} done={!t.waiting} /> : undefined} />;
           })}
         {state !== 'peek' && !telling && now?.choices && !last?.answer && !last?.waiting && <div className="choices">
           {now.choices.map((c) => <button key={c.label} className={'btn tap ' + c.kind} type="button" onClick={() => onAnswer(c)}>{c.icon === 'google' && <GoogleG />}{c.label}</button>)}
@@ -155,13 +156,22 @@ function Said({ lines, answer, shown, pics, writing, card }: { lines: string[]; 
 }
 
 /**
- * A visual the agent drew: its own sandboxed frame (/play/visual), handed the html once it has loaded. The frame says
- * how tall it is and the bubble grows to it; a link tapped in it opens outside, as a page's does.
+ * A visual the agent drew: its own sandboxed frame (/play/visual). It is handed the html as it is written, each new
+ * piece once (or all of it again when what came before changed), and told when it is whole, so it draws while the
+ * reply is coming. The frame says how tall it is and the card grows to it; a link tapped in it opens outside.
  */
 const VISUAL_LOW = 64, VISUAL_HIGH = 560;
-function Visual({ html }: { html: string }): JSX.Element {
-  const frame = useRef<HTMLIFrameElement>(null), given = useRef(false);
-  const [h, setH] = useState(160);
+function Visual({ html, done }: { html: string; done: boolean }): JSX.Element {
+  const frame = useRef<HTMLIFrameElement>(null), loaded = useRef(false), sent = useRef(''), closed = useRef(false);
+  const [h, setH] = useState(done ? 160 : VISUAL_LOW);
+  const give = (): void => {
+    const w = frame.current?.contentWindow;
+    if (!loaded.current || !w || (closed.current && html === sent.current)) return;
+    const fresh = closed.current || !html.startsWith(sent.current), d = fresh ? html : html.slice(sent.current.length);
+    if (d || fresh || done) w.postMessage({ tiffin: 'visual', d, ...(fresh ? { fresh: true } : {}), ...(done ? { end: true } : {}) }, '*');
+    sent.current = html; closed.current = done;
+  };
+  useEffect(give, [html, done]);
   useEffect(() => {
     const on = (e: MessageEvent): void => {
       const m = e.data as { tiffin?: unknown; h?: unknown; url?: unknown } | null;
@@ -173,8 +183,8 @@ function Visual({ html }: { html: string }): JSX.Element {
     return () => removeEventListener('message', on);
   }, []);
   return <iframe ref={frame} className="visual" src="/play/visual" title="Visual" sandbox="allow-scripts" style={{ height: h }}
-    // Written in, the frame loads once more: it is handed the visual once.
-    onLoad={() => { if (given.current) return; given.current = true; frame.current?.contentWindow?.postMessage({ tiffin: 'visual', html }, '*'); }} />;
+    // Closed once whole, the frame loads once more: only its first load starts the handing.
+    onLoad={() => { if (loaded.current) return; loaded.current = true; give(); }} />;
 }
 
 const clock = (ms: number): string => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };

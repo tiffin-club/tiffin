@@ -22,18 +22,34 @@ export function visualOf(reply: string): { text: string; visual?: string } {
   return visual && visual.length <= VISUAL_MAX ? { text, visual } : { text };
 }
 
+/**
+ * What is written of a visual so far, as the reply comes (owner 12-09: fast): nothing before its fence, and never a
+ * last line that may yet be its closing fence. It is always the start of the visual the whole reply ends with.
+ */
+export function drawingOf(partial: string): string {
+  const at = partial.match(OPEN);
+  if (!at || at.index === undefined) return '';
+  let rest = partial.slice(at.index + at[0].length);
+  const end = rest.search(/(^|\n)[ \t]*```[ \t]*(\n|$)/);
+  if (end >= 0) rest = rest.slice(0, end);
+  else if (/(^|\n)[ \t]*`*[ \t]*$/.test(rest)) rest = rest.slice(0, Math.max(0, rest.lastIndexOf('\n')));
+  return rest.trim().slice(0, VISUAL_MAX);
+}
+
 /** What every visual stands on: the app's type and colours, so a fragment needs none of its own to sit in the talk. */
 const BASE = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
   + '<style>:root{color-scheme:dark}html,body{margin:0;background:transparent;color:#ededed;font:15px/1.45 ui-sans-serif,-apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%}'
   + 'body{padding:12px}a{color:#e8b16a}button{font:inherit;color:inherit}*{box-sizing:border-box}</style></head><body>';
 
 /**
- * The frame: it waits for the app to hand it the visual, writes it in, then says how tall it is whenever that changes,
- * and sends an https link out through the app (a sandboxed frame cannot leave). Only the app's own messages are taken.
+ * The frame: the app hands it the visual piece by piece as it is written ({d}; {fresh} starts it again; {end} closes
+ * it), and the frame writes each piece in at once, so it draws while the reply is still coming. It says how tall it
+ * is whenever that changes, and sends an https link out through the app (a sandboxed frame cannot leave). Only the
+ * app's own messages are taken.
  */
 export const VISUAL_FRAME = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><script>
 (function () {
-  var up = parent, h = 0, ro = null, BASE = ${JSON.stringify(BASE)};
+  var up = parent, h = 0, ro = null, writing = false, BASE = ${JSON.stringify(BASE)};
   function size() { var b = document.body; if (!b) return; var n = Math.ceil(b.getBoundingClientRect().height); if (n > 0 && n !== h) { h = n; up.postMessage({ tiffin: 'visual-size', h: n }, '*'); } }
   function click(e) {
     if (e.defaultPrevented || e.button) return;
@@ -42,18 +58,21 @@ export const VISUAL_FRAME = `<!doctype html><html><head><meta charset="utf-8"><m
     e.preventDefault();
     up.postMessage({ tiffin: 'open', url: a.href }, '*');
   }
-  function on(e) {
-    var m = e.data;
-    if (e.source !== up || !m || m.tiffin !== 'visual' || typeof m.html !== 'string') return;
+  function start() {
     document.open();
     addEventListener('message', on);
     addEventListener('click', click);
-    document.write(BASE + m.html);
-    document.close();
+    document.write(BASE);
+    writing = true;
     if (ro) ro.disconnect();
     ro = new ResizeObserver(size);
     ro.observe(document.body);
-    size();
+  }
+  function on(e) {
+    var m = e.data;
+    if (e.source !== up || !m || m.tiffin !== 'visual') return;
+    if (typeof m.d === 'string') { if (m.fresh || !writing) start(); document.write(m.d); size(); }
+    if (m.end && writing) { document.close(); writing = false; size(); }
   }
   addEventListener('message', on);
 })();
