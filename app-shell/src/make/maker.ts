@@ -8,6 +8,8 @@ import { align } from '../track/align.js';
 import { CHARACTERS, CONTRACTS, FRESH, type Character, type Fault } from '../track/character.js';
 import { readSource, sourcesOf, type Fetch, type Source } from '../track/sources.js';
 import { keepTrack } from '../track/track.js';
+import { capture, type CSideEnv } from './capture.js';
+import { seeWords, sitesToSee } from './see.js';
 
 /*
  * tiffin's own agent making a tiffin in the app (owner 12-09: "인앱 에이전트로도 만들 수 있긴 해야합니다", and the first two
@@ -21,7 +23,7 @@ import { keepTrack } from '../track/track.js';
  * 3. Making: the model makes the first page from what the sources said. It is checked like any agent's page; what
  *    fails goes back to it as faults, at most TRIES times. A page that would disappoint never lands.
  */
-export interface MakeEnv extends PageEnv { DB?: D1Database; R2?: R2Bucket }
+export interface MakeEnv extends PageEnv, CSideEnv { DB?: D1Database; R2?: R2Bucket }
 export interface Made { tiffin: string; page: string; appUrl: string; tries: number; sources: number }
 
 export const TRIES = 3;
@@ -30,11 +32,12 @@ export const TRIES = 3;
 export const MAKE = [
   'You are tiffin\'s curator, making the first page of a person\'s tiffin. A tiffin is a board of playable one-screen pages on one subject, kept up to date by tiffin from the sources in the material.',
   'The material holds the subject, its character ("character": what this sort of tiffin is for and the shape of its page data), what the person likes, today, and what each agreed source says now ("source 1"…).',
+  'It may also hold what was seen when the articles and pages the sources point to were opened in a browser ("seen 1"…), and the photographs captured there ("pictures": each file, what it shows, where from). Read what was seen for depth: the numbers, names and reasons a headline leaves out. A fact from a seen page is cited by the source address it was reached from.',
   'Make one page: a complete html document for a phone screen (height 100dvh, no scrolling, safe-area padding). It has two faces. The front plays: a motion graphic of about eight seconds that earns the open, driving window.tiffinTime(t, d) as it plays. The back (an element with class "face back", shown when body has class "turned") stays still and works like a small app on the subject: the facts, each with where it came from, and taps that do something.',
   'The app lays its header over the top 96 pixels, its rail over the right 72 and the page\'s name and the tiffins over the bottom 150: no text goes under them, on either face. Keep side margins; only backgrounds run edge to edge. Nothing scrolls: html and body hide overflow.',
   'Everything that will change goes in the data, and the page reads it from window.__INITIAL_DATA__ on its first frame and draws only from it, so tiffin can keep it up without making the page again. Data follows the character\'s shape exactly.',
   'Every fact comes from the sources: name its address in "source". What is not in the sources is not known: leave it out rather than guess. "why" says in one sentence why it matters to this person.',
-  'Links are full https addresses. Buttons call functions the page defines. No pictures from the web, no fonts but system ones, scripts only from ' + SCRIPT_HOSTS.join(', ') + '. Anything to buy or book says "sponsored": true or false.',
+  'Links are full https addresses. Buttons call functions the page defines. Photographs only from "pictures", by their names (such as assets/web-1.jpg), large, as the page\'s main material where they carry the story, and say what each shows; never link, draw or invent a photograph you were not given. No fonts but system ones, scripts only from ' + SCRIPT_HOSTS.join(', ') + '. Anything to buy or book says "sponsored": true or false.',
   'When "faults" is in the material, your last page was refused for them: make it again with every one fixed.',
   'Answer with JSON only: {"title":"…","subtitle":"…","html":"<!doctype html>…","data":{…}}.',
 ].join('\n');
@@ -115,12 +118,19 @@ export async function makeTiffin(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & Mak
   } });
   if ('error' in t || !t.upkeep) return { error: 'error' in t ? t.error : 'BAD_UPKEEP' };
   const { read, seen } = await readSources(db, { id: t.id, upkeep: t.upkeep }, get, now);
+  // What the sources point to, seen in C-Side: its words for depth, its photographs for the page (src/make/see.ts).
+  const sites = sitesToSee(read), box = `make-${t.id}-${now}`;
+  for (const s of sites) tell({ step: 'read', title: new URL(s.url).hostname.replace(/^www\./, ''), url: s.url });
+  const [looked, pictures] = await Promise.all([seeWords(env, box, sites), capture(env, box, sites.map((s) => s.url))]);
+  if (pictures.length) tell({ step: 'pictures', n: pictures.length });
   const parts: Part[] = [
     { name: 'subject', text: b.subject + (place ? ` (${place.name}, ${place.country}; lat ${place.lat.toFixed(2)}, lon ${place.lon.toFixed(2)})` : '') },
     { name: 'character', text: `${b.character}: ${CONTRACTS[b.character].is}\nPage data: ${CONTRACTS[b.character].data}\n${FRESH}` },
     { name: 'likes', text: person.topics.join(', ') || 'not told yet' },
     { name: 'today', text: new Date(now).toISOString().slice(0, 10) },
     ...read.map((r, i) => ({ name: `source ${i + 1}`, text: `${r.source.kind} ${r.source.url} (gives ${r.source.gives.join(', ')})\n${r.text ?? '(did not answer now)'}` })),
+    ...looked.map((x, i) => ({ name: `seen ${i + 1}`, text: `${x.title} <${x.url}>, reached from ${x.from}\n${x.text}` })),
+    ...(pictures.length ? [{ name: 'pictures', text: pictures.map((p) => `${p.name} (${p.w}×${p.h}): ${p.alt || 'no caption'} (from ${new URL(p.from).hostname})`).join('\n') }] : []),
   ];
   let faults: Fault[] = [];
   for (let tries = 1; tries <= TRIES; tries++) {
@@ -128,8 +138,11 @@ export async function makeTiffin(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & Mak
     tell({ step: 'write', chars: a.text.length });
     const p = parse<{ title?: unknown; subtitle?: unknown; html?: unknown; data?: unknown }>(a.text);
     if (!p || typeof p.html !== 'string') { faults = [{ code: 'SHALLOW', at: 'answer', says: 'answer with the JSON asked for, html included' }]; continue; }
+    // Photographs were captured for it: a page that shows none of them gives up what was seen.
+    const used = pictures.filter((x) => (p.html as string).includes('assets/' + x.name));
+    if (pictures.length && !used.length) { faults = [{ code: 'SHALLOW', at: 'pictures', says: 'show the photographs that carry the story, by their names in "pictures"' }]; continue; }
     tell({ step: 'check' });
-    const [out] = await publishPage(env, person.id, { tiffin: t.id, title: p.title, subtitle: p.subtitle ?? null, html: p.html, data: p.data ?? null }, get, 'tiffin');
+    const [out] = await publishPage(env, person.id, { tiffin: t.id, title: p.title, subtitle: p.subtitle ?? null, html: p.html, data: p.data ?? null, ...(used.length ? { assets: used.map((x) => ({ name: x.name, base64: x.base64 })), cover: used[0]!.name } : {}) }, get, 'tiffin');
     if (!('error' in out)) {
       await db.prepare('UPDATE tracks SET seen = ? WHERE id = ?').bind(JSON.stringify(seen), t.id).run();
       return { tiffin: t.id, page: out.id, appUrl: out.appUrl, tries, sources: sources.length };

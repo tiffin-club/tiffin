@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { useViewportHeal } from './viewport.js';
+import { paintTop } from './top.js';
 import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf } from './hermes.js';
 import { backFromPlan, talkFor, usesNext, type Uses } from './who.js';
 import { joined, offered, paragraphs, WIN } from './talked.js';
@@ -90,6 +91,15 @@ export function App(): JSX.Element {
   const gave = useRef<Attachment[]>([]);
   const [curtain, setCurtain] = useState<CurtainState>('closed');
   useViewportHeal();
+  // The browser's bar follows body's colour (top.ts): repainted when html's --tone, a curtain, the player or the profile changes it.
+  useEffect(() => {
+    const paint = (): void => paintTop(document, (b) => getComputedStyle(b).backgroundColor);
+    const o = new MutationObserver(paint);
+    o.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
+    o.observe(document.body, { attributes: true, attributeFilter: ['data-curtain', 'data-player-open', 'data-profile'] });
+    paint();
+    return () => o.disconnect();
+  }, []);
   // What is under the status bar takes the colour of what is on top there (styles.css, .status-strip).
   useEffect(() => { document.body.toggleAttribute('data-curtain', curtain !== 'closed'); }, [curtain]);
   useEffect(() => { document.body.toggleAttribute('data-profile', profile); }, [profile]);

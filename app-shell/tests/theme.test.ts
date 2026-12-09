@@ -2,17 +2,17 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 /*
- * Light mode (owner 12-09). The app follows the phone's own setting: no switch to find, nothing to say. Colours are
- * tokens; the light set replaces them under prefers-color-scheme. What sits over a page or a camera (the header, the
+ * Light mode (owner 12-09). It starts from the phone's own setting and the profile's switch can change it (look.ts). Colours are
+ * tokens; the light set replaces them under html[data-look='light']. What sits over a page or a camera (the header, the
  * notice, the player) is made for dark whatever the phone says, so those keep the dark set.
  */
 const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
-const light = css.match(/@media \(prefers-color-scheme: light\) \{([\s\S]*?)\n\}/)?.[1] ?? '';
+const light = css.match(/^:root\[data-look='light'\] \{[\s\S]*?\n\}\n(?::root\[data-look='light'\] [^\n]*\n)+/m)?.[0] ?? '';
 const darkRule = css.match(/^([^{}\n]*)\{[^}]*--deep: #0f0f10[^}]*\}/m)?.[1] ?? '';
 
 describe('light mode', () => {
-  it('replaces the surface and ink tokens when the phone is light', () => {
+  it('replaces the surface and ink tokens when the look is light', () => {
     for (const t of ['--deep', '--page', '--card', '--raised', '--t1', '--t2', '--t3', '--ink', '--on-t1', '--accent', '--line', '--knob', '--well', '--red']) {
       expect(light, t).toMatch(new RegExp(`${t}:`));
     }
@@ -31,9 +31,9 @@ describe('light mode', () => {
   });
 
   it('paints the opening and the status bar for both', () => {
-    expect(html).toMatch(/<meta name="theme-color" content="#0f0f10" media="\(prefers-color-scheme: dark\)">/);
-    expect(html).toMatch(/<meta name="theme-color" content="#[0-9a-f]{6}" media="\(prefers-color-scheme: light\)">/);
-    expect(html).toMatch(/@media \(prefers-color-scheme: light\)[^}]*#opening/);
+    expect(html).toMatch(/<meta name="theme-color" content="#0f0f10">/);
+    expect(html).toMatch(/'#f2f2f7' : '#0f0f10'/);
+    expect(html).toMatch(/html\[data-look='light'\][^}]*#opening/);
   });
 
   it('is Apple\'s grouped light: system grey ground, white groups', () => {
@@ -44,7 +44,7 @@ describe('light mode', () => {
   it('gives the switch a white knob that casts a shadow, not an ink one', () => {
     expect(css).toMatch(/\.switch::after[^}]*background: var\(--knob\)/);
     expect(css).toMatch(/\.pf-switch i[^}]*background: var\(--knob\)/);
-    expect(light).toMatch(/\.switch::after, \.pf-switch i \{ box-shadow/);
+    expect(light).toMatch(/\.switch::after, :root\[data-look='light'\] \.pf-switch i \{ box-shadow/);
   });
 
   it('turns the wordmark dark where it sits on a light card', () => {
