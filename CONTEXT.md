@@ -43,6 +43,12 @@ page may show. They become the page's own files when it is made (src/make/captur
 has none and is drawn with type, CSS and SVG.
 _Avoid_: scrape, hotlink, stock photo
 
+**Watch**:
+What the curator does with a YouTube clip: it reads what the clip says by time, from its captions, and keeps stills of its
+picture at the seconds it chooses, by playing the clip in C-Side (src/make/watch.ts). A still is a capture. No video is
+made or kept.
+_Avoid_: download, rip, transcribe
+
 **Hermes**:
 A person's own Hermes Agent, on their machine, talking with them through tiffin: connected by a QR its terminal
 shows, it hears what they say in the curtain and answers there; the pages it sends go in their Hermes tiffin.
