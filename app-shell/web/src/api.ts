@@ -124,10 +124,31 @@ export const api = {
   /** A Hermes's QR: the machine and the four letters its terminal shows, or null once it is gone. */
   hermesLink: async (link: string): Promise<{ host: string; code: string } | null> => { const r = await fetch(`/api/hermes/link/${link}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<{ host: string; code: string }> : null; },
   hermesAnswer: (link: string, approve: boolean): Promise<boolean> => post<{ ok?: boolean }>(`/api/hermes/link/${link}`, { approve }).then((r) => Boolean(r.ok), () => false),
-  talk: async (said: Said[], files: Attachment[] = []): Promise<Talked> => {
-    const body = JSON.stringify({ said, ...(files.length ? { files: files.map(({ name, type, data }) => ({ name, type, data })) } : {}) });
+  /** One turn of the talk; with `hear`, the reply is heard as it is written (what may show so far), then comes whole. */
+  talk: async (said: Said[], files: Attachment[] = [], hear?: (shown: string) => void): Promise<Talked> => {
+    const body = JSON.stringify({ said, ...(files.length ? { files: files.map(({ name, type, data }) => ({ name, type, data })) } : {}), ...(hear ? { stream: true } : {}) });
     const r = await fetch('/api/talk', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body }).catch(() => null);
     if (!r) return { error: 'OFFLINE' };
-    return (await r.json().catch(() => ({ error: 'MODEL_FAILED' }))) as Talked;
+    if (!hear || !r.ok || !r.body || !/ndjson/.test(r.headers.get('content-type') ?? '')) return (await r.json().catch(() => ({ error: 'MODEL_FAILED' }))) as Talked;
+    const read = r.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buf = '', shown = '';
+    try {
+      for (;;) {
+        const { value, done } = await read.read();
+        if (done) break;
+        buf += value;
+        let at: number;
+        while ((at = buf.indexOf('\n')) >= 0) {
+          const l = buf.slice(0, at); buf = buf.slice(at + 1);
+          let m: { d?: string; v?: string; done?: Talked; error?: string };
+          try { m = JSON.parse(l); } catch { continue; }
+          if (m.done) return m.done;
+          if (m.error) return { error: m.error };
+          shown = typeof m.v === 'string' ? m.v : shown + (m.d ?? '');
+          hear(shown);
+        }
+      }
+    } catch { return { error: 'OFFLINE' }; }
+    return { error: 'MODEL_FAILED' };
   },
 };

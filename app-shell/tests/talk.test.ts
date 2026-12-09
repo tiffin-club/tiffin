@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { account } from '../src/account/auth.js';
 import { filesOf, GLANCES_PER_DAY, rails, talkOf, TALK, talkFor } from '../src/model/talk.js';
+import { shownOf } from '../src/model/craft.js';
 import { mannerOf } from '../src/market/packs.js';
 import { open, seal } from '../src/model/vault.js';
 import { d1 } from './d1.js';
@@ -51,6 +52,50 @@ const PHOTO = { said: [{ who: 'agent', text: 'Say more' }, { who: 'me', text: 'W
 const SAID = { said: [{ who: 'agent', text: 'Hi, I’m your tiffin agent.' }, { who: 'me', text: 'What would you put in a page on ramen?' }] };
 
 afterEach(() => vi.unstubAllGlobals());
+
+/** Claude's answer as a stream of server-sent events, its text in the pieces given. */
+const claudeStream = (pieces: string[]) => {
+  const ev = (type: string, data: object) => `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
+  const body = [
+    ev('message_start', { message: { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 0 } } }),
+    ev('content_block_start', { index: 0, content_block: { type: 'text', text: '' } }),
+    ...pieces.map((text) => ev('content_block_delta', { index: 0, delta: { type: 'text_delta', text } })),
+    ev('content_block_stop', { index: 0 }),
+    ev('message_delta', { delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 5 } }),
+    ev('message_stop', {}),
+  ].join('');
+  return new Response(body, { headers: { 'content-type': 'text/event-stream' } });
+};
+const linesOfStream = async (r: Response) => (await r.text()).trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
+
+describe('the talk, heard as it is written (owner 12-09: as fast as ChatGPT)', () => {
+  it('shows what is said as it comes, never a line that starts something or offers, and then the answer whole', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => claudeStream(['You: Broth', ' first.\n\nThen the', ' noodle.\n', '▸ Ramen — broth', ' and noodle near you']));
+    const r = await s.go('/api/talk', { method: 'POST', body: { ...SAID, stream: true } });
+    expect(r.headers.get('content-type')).toMatch(/ndjson/);
+    const got = await linesOfStream(r);
+    const shown = got.filter((m) => 'd' in m || 'v' in m).reduce((a, m) => (typeof m.v === 'string' ? m.v : a + String(m.d)), '');
+    expect(shown).toBe('Broth first.\n\nThen the noodle.');
+    expect(got.some((m) => JSON.stringify(m).includes('▸'))).toBe(false);
+    expect(got.at(-1)).toEqual({ done: { text: 'Broth first.\n\nThen the noodle.', make: { into: 'Ramen', brief: 'broth and noodle near you' }, rail: 'house' } });
+  });
+
+  it('ends on the same codes when no reply comes', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => Response.json({ type: 'error', error: { type: 'rate_limit_error', message: 'slow down' } }, { status: 429 }));
+    expect(await linesOfStream(await s.go('/api/talk', { method: 'POST', body: { ...SAID, stream: true } }))).toEqual([{ error: 'MODEL_BUSY', status: 429 }]);
+  });
+
+  it('holds a line until it is plain it is said, not a sign', () => {
+    expect(shownOf('You')).toBe('');
+    expect(shownOf('You: Hi')).toBe('Hi');
+    expect(shownOf('Sure.\n')).toBe('Sure.');
+    expect(shownOf('Sure.\n⊕ track')).toBe('Sure.');
+    expect(shownOf('Sure.\n» a | b')).toBe('Sure.');
+    expect(shownOf('Sure.\nAnd')).toBe('Sure.\nAnd');
+  });
+});
 
 describe('the talk in the curtain', () => {
   it('is only for someone signed in, and only from the app itself', async () => {
