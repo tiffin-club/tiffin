@@ -13,7 +13,7 @@ import { dataSoFar, itemsOf } from './early.js';
 import { briefPage } from './brief.js';
 import { briefKitOf, readKit } from './briefkit.js';
 import { linesOf, pickEvents, toOpen, type Event } from './pick.js';
-import { seeWords, sitesToSee } from './see.js';
+import { readArticles, sitesToSee } from './see.js';
 
 /*
  * tiffin's own agent making a tiffin in the app (owner 12-09: "인앱 에이전트로도 만들 수 있긴 해야합니다", and the first two
@@ -187,7 +187,7 @@ export async function makeTiffin(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & Mak
   for (const s of sites) tell({ step: 'read', title: s.event || new URL(s.url).hostname.replace(/^www\./, ''), url: s.url });
   // Photographs only where they carry the story: a place's, for travel. A news article's photograph is the outlet's
   // own (owner 12-09: photographs are not the point), so a tracking page is made from words.
-  const [looked, pictures] = await Promise.all([seeWords(env, box, sites), b.character === 'travel' ? capture(env, box, sites.map((s) => s.url)) : Promise.resolve([])]);
+  const [looked, pictures] = await Promise.all([readArticles(env, box, sites, get), b.character === 'travel' ? capture(env, box, sites.map((s) => s.url)) : Promise.resolve([])]);
   if (pictures.length) tell({ step: 'pictures', n: pictures.length });
   const parts: Part[] = [
     { name: 'subject', text: b.subject + (place ? ` (${place.name}, ${place.country}; lat ${place.lat.toFixed(2)}, lon ${place.lon.toFixed(2)})` : '') },
