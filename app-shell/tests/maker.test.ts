@@ -91,7 +91,8 @@ ${kit ? `<script type="application/json" id="tiffin-kit">${JSON.stringify(kit)}<
 <section class="face back"><a href="https://www.ravelry.com/patterns/popular">Popular now</a> <a href="https://evil.example/steal">more</a></section>
 <script>var d = 12, t = 0; addEventListener('tiffinseek', function (e) { t = e.detail.t; window.tiffinTime && window.tiffinTime(t, d); });</script></body></html>`;
 const SAID = [{ who: 'agent', text: 'I see knitting.' }, { who: 'me', text: 'What people abroad do', tap: true }];
-const ASKED = { brief: 'What knitters abroad are making this winter', into: 'Knitting abroad', said: SAID };
+// As the app sends it: the talk with the agent's reply that named the page at its end.
+const ASKED = { brief: 'What knitters abroad are making this winter', into: 'Knitting abroad', said: [...SAID, { who: 'agent', text: 'Abroad it is.' }] };
 
 type View = { id: string; state: string; code: string; steps: Record<string, unknown>[]; tiffin: { name: string; fresh: boolean } | null; page: { id: string; title: string; tiffin: string } | null; link: string | null };
 /** Asks for a page: the run, as the answer gives it. */
@@ -177,12 +178,15 @@ describe('making a page is a run', () => {
     expect(s.raw.prepare('SELECT rail, model, tokens_in, tokens_out, searches, cost_micros FROM run_cost').all()).toEqual([{ rail: 'house', model: 'claude-opus-5-5', tokens_in: 10, tokens_out: 5, searches: 1, cost_micros: 10 * 4 + 5 * 20 + 10_000 }]);
 
     // The model got the playbook as its instructions; the brief, the talk and the tiffin as fenced material.
-    const sent = calls[0]!.body as { system: string; stream: boolean; messages: { content: string }[]; tools: { type: string }[] };
+    const sent = calls[0]!.body as { system: string; stream: boolean; messages: { content: string }[]; tools: { type: string }[]; cache_control: unknown };
     expect(sent.system.startsWith(PLAYBOOK)).toBe(true);
+    // The search loop reads its turn again at each step: what it read already comes from the prompt cache.
+    expect(sent.cache_control).toEqual({ type: 'ephemeral' });
     expect(sent.stream).toBe(true);
     expect(sent.tools.map((t) => t.type)).toEqual(['web_search_20260318']);
     expect(sent.messages[0]!.content).toContain('What knitters abroad are making this winter');
     expect(sent.messages[0]!.content).toContain('Them: What people abroad do');
+    expect(sent.messages[0]!.content).toContain('You: Abroad it is.');
     expect(sent.messages[0]!.content).toContain('Knitting abroad');
   });
 

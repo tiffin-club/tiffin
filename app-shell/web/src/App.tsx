@@ -11,7 +11,7 @@ import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
 import { Pages } from './Pages.js';
 import { Player } from './Player.js';
-import { Info, Rail } from './Rail.js';
+import { Info, Rail, Tiffins } from './Rail.js';
 
 /** How long after the first page is in that the agent leans in, and how long it waits there before stepping back. */
 const LEAN_IN = 2800, LEAN_OUT = 9000;
@@ -60,7 +60,11 @@ const firstName = (name: string): string => name.split(/\s+/)[0] || 'there';
 const OPENS = 'tiffin.opens', NEXT = 'tiffin.next', SEEN = 'tiffin.runs.seen';
 
 export function App(): JSX.Element {
-  const [pages, setPages] = useState<PageInfo[]>([]);
+  // Every page of the tab, and the tiffin picked on Mine's rail (null: all of them). A tiffin is a channel: picked,
+  // only its pages turn (owner 12-09: what Campsite's camp rail gave).
+  const [all, setAll] = useState<PageInfo[]>([]);
+  const [channel, setChannel] = useState<string | null>(null);
+  const pages = useMemo(() => (channel ? all.filter((p) => p.tiffin === channel) : all), [all, channel]);
   const [at, setAt] = useState(0);
   // Settings kept on this device (Profile.tsx): where the app opens, and whether a page that ended goes on to the next.
   const [opensOn, setOpensOn] = useState<Opens>(() => (localStorage.getItem(OPENS) === 'lounge' ? 'lounge' : 'mine'));
@@ -100,9 +104,13 @@ export function App(): JSX.Element {
   // A page to land on once the feed has it: one just made, asked for from its notice.
   useEffect(() => {
     feed(tab).then((ps) => {
-      setPages(ps);
+      setAll(ps);
       const want = opening.current ?? (!opened.current ? sharedPage : null);
-      const i = want ? ps.findIndex((p) => p.id === want) : -1;
+      // A page asked for opens among all of them; a tiffin that has no page left lets go of the rail.
+      const keep = !want && channel && ps.some((p) => p.tiffin === channel) ? channel : null;
+      setChannel(keep);
+      const shown = keep ? ps.filter((p) => p.tiffin === keep) : ps;
+      const i = want ? shown.findIndex((p) => p.id === want) : -1;
       opened.current = true; opening.current = null;
       setAt(i > 0 ? i : 0);
     }, () => notify({ title: 'Pages did not load', line: 'Pull down to try again' }));
@@ -308,14 +316,21 @@ export function App(): JSX.Element {
       if (curtainNow.current !== 'open' || !card) notify({ title: p.title, line: p.tiffin, color: p.color, onTap: () => openPage(p.id) });
     } else card?.({ failed: STUMBLE[v.code] ?? STUMBLE.PAGE_FAILED! });
   };
-  // Opened again: runs still making are watched to their end, and a page made while the app was closed drops in once.
+  /** A run still making when the app opened again: its card comes back in the talk, ticking, with its stop, to its end. */
+  const follow = (v: RunView): void => {
+    const id = Date.now() + Math.random();
+    const on = (f: (m: Making) => Making): void => setTurns((t) => t.map((x) => (x.making?.id === id ? { ...x, making: f(x.making) } : x)));
+    setTurns((t) => [...t, { step: 'talk', lines: [], making: { id, run: v.id, from: v.startedAt, steps: v.steps, ...(v.tiffin ? { tiffin: v.tiffin } : {}) } }]);
+    void api.watch(v.id, (w) => on((m) => ({ ...m, steps: w.steps, ...(w.tiffin ? { tiffin: w.tiffin } : {}) }))).then((e) => ended(e, (made) => on((m) => ({ ...m, ...made }))));
+  };
+  // Opened again: runs still making come back as their cards, and a page made while the app was closed drops in once.
   useEffect(() => {
     if (!me?.person) return;
     const since = Number(localStorage.getItem(SEEN) ?? 0);
     localStorage.setItem(SEEN, String(Date.now()));
     void api.runs().then((runs) => {
       for (const v of runs) {
-        if (v.state === 'making') void api.watch(v.id, () => {}).then((e) => ended(e));
+        if (v.state === 'making') follow(v);
         else if ((v.endedAt ?? 0) > since) ended(v);
       }
     });
@@ -372,7 +387,8 @@ export function App(): JSX.Element {
       {pages.length > 0 && <Pages pages={pages} at={at} onAt={setAt} covered={open || more || profile} onFirst={first} flip={flip} autoNext={autoNext} />}
       <Header tab={tab} onTab={setTab} waiting={waiting && curtain === 'closed'} me={me} onAgent={() => setCurtain('open')} onPerson={() => { if (me?.person) setProfile(true); else setCurtain('open'); }} />
       {page && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onMore={() => setMore(true)} />}
-      <Info pages={pages} at={at} />
+      {tab === 'mine' && <Tiffins pages={all} on={channel} onPick={(t) => { setChannel((c) => (c === t ? null : t)); setAt(0); }} />}
+      <Info pages={pages} at={at} railed={tab === 'mine' && all.length > 0} />
     </div>
     {open && <button className="curtain-back" type="button" aria-label="Back to the page" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
     <Curtain state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom}

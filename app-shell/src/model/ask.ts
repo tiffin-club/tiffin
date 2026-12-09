@@ -41,7 +41,8 @@ export interface Sent { readonly tier: Tier; readonly system: string; readonly u
 export interface Reply {
   readonly text: string;
   readonly model?: string;
-  readonly tokens?: { readonly in: number; readonly out: number };
+  /** in: input read fresh; cacheRead and cacheWrite: input read from and written to the prompt cache. */
+  readonly tokens?: { readonly in: number; readonly out: number; readonly cacheRead?: number; readonly cacheWrite?: number };
   /** How many web searches the call made. */
   readonly searches?: number;
   /** The pages the model's search read: the only addresses its answer may carry. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { account } from '../src/account/auth.js';
-import { FIND, MAKE, TRIES, findSources, makeTiffin } from '../src/make/maker.js';
+import { FIND, MAKE, TRIES, findSources, makeTiffin, placeNamed } from '../src/make/maker.js';
 import type { Rail, Rails, Sent } from '../src/model/ask.js';
 import { makeOf } from '../src/model/craft.js';
 import { tiffinFor } from '../src/track/align.js';
@@ -95,6 +95,15 @@ describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a firs
     expect(out).toMatchObject({ error: 'CHECK_FAILED', faults: expect.arrayContaining([expect.objectContaining({ code: 'SHALLOW' })]) });
     expect(m.sent.filter((q) => q.system.startsWith(MAKE.split('\n')[0]!))).toHaveLength(TRIES);
     expect(w.shared.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
+  });
+
+  it('finds a place named in the person\'s language, and reads tiffin\'s own feed again when it did not answer once', async () => {
+    expect((await placeNamed('리스본', async (u) => { web.asked.push(u); return Response.json({ results: [{ name: '리스본', latitude: 38.72, longitude: -9.15, country: '포르투갈' }] }); }, 'ko-KR'))!.lat).toBe(38.72);
+    expect(web.asked.at(-1)).toContain('language=ko');
+    let busy = 1;
+    const flaky = async (u: string): Promise<Response> => (u.startsWith('https://news.google.com/') && busy-- > 0 ? new Response('', { status: 503 }) : web.get(u));
+    const s = await findSources('tracking', 'AI chip supply chain', null, model({ sources: [] }, []).rails, flaky, 'ko');
+    expect(s!.map((x) => x.url)).toEqual(['https://news.google.com/rss/search?q=AI%20chip%20supply%20chain&hl=ko']);
   });
 
   it('makes a travel tiffin from the place\'s own forecast, and its page may ask where the person is', async () => {

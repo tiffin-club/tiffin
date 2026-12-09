@@ -81,6 +81,14 @@ body[data-player-open] { background: #0b0b0c; }
 .info .dots { display: flex; gap: 4px; }
 .info .dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .36); transition: width 300ms var(--ease), background-color 300ms var(--ease); }
 .info .dots i[data-on] { width: 16px; background: #fff; }
+.info[data-railed] { bottom: calc(var(--safe-bottom) + 82px); }
+/* Mine's tiffins (Rail.tsx Tiffins): a glass pill of disks at the foot, the picked one ringed, as Campsite's camp rail. */
+.tiffins { position: absolute; z-index: 6; left: 12px; right: 12px; bottom: calc(var(--safe-bottom) + 10px); height: 56px; border-radius: 28px; background: rgba(30, 32, 38, .6); backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6); box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .16); display: flex; align-items: center; justify-content: safe center; gap: 10px; padding: 0 12px; overflow-x: auto; scrollbar-width: none; transition: opacity 200ms var(--ease); }
+.tiffins::-webkit-scrollbar { display: none; }
+.tiffins .disk { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 15px; font-weight: 600; text-shadow: 0 1px 2px rgba(0, 0, 0, .4); box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .24); transition: box-shadow 200ms var(--ease), transform 200ms var(--ease); }
+.tiffins .disk[aria-pressed='true'] { box-shadow: 0 0 0 2px rgba(30, 32, 38, .9), 0 0 0 4px #fff; }
+.tiffins .disk:active { transform: scale(.94); }
+.scene[data-behind] .tiffins { opacity: 0; pointer-events: none; }
 
 /*
  * The curtain: an umbrella. Closed, it is folded narrow above the screen; it drops and spreads at once, its canopy
@@ -185,6 +193,8 @@ body[data-player-open] { background: #0b0b0c; }
 @media (min-width: 720px) {
   .rail { right: 24px; }
   .info { left: 32px; bottom: 32px; }
+  .info[data-railed] { bottom: 98px; }
+  .tiffins { left: 24px; right: auto; max-width: calc(100% - 48px); bottom: 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { --umbrella: 1ms; }

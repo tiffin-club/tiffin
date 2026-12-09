@@ -15,12 +15,26 @@ export function Rail({ page, liked, onLike, onShare, onMore }: { page: PageInfo;
 }
 
 /** What is playing, at the page's foot: its tiffin, its title, and where it sits among the pages. */
-export function Info({ pages, at }: { pages: PageInfo[]; at: number }): JSX.Element | null {
+export function Info({ pages, at, railed = false }: { pages: PageInfo[]; at: number; railed?: boolean }): JSX.Element | null {
   const p = pages[at];
   if (!p) return null;
-  return <><i className="foot" aria-hidden="true" /><div className="info" aria-live="polite">
+  return <><i className="foot" aria-hidden="true" /><div className="info" data-railed={railed ? '' : undefined} aria-live="polite">
     <span className="from">{p.tiffin}</span>
     <span className="title">{p.title}</span>
     {pages.length > 1 && <span className="dots" aria-hidden="true">{pages.map((q, i) => <i key={q.id} data-on={i === at ? '' : undefined} />)}</span>}
   </div></>;
+}
+
+/**
+ * Mine's tiffins, as Campsite's camp rail had its camps: a disk each, in its first page's color, the newest first. A tap
+ * turns only that tiffin's pages; the same tap again turns all of them. The name is the page's foot (Info), not a label.
+ */
+export function Tiffins({ pages, on, onPick }: { pages: PageInfo[]; on: string | null; onPick: (tiffin: string) => void }): JSX.Element | null {
+  const tiffins = pages.filter((p, i) => pages.findIndex((q) => q.tiffin === p.tiffin) === i);
+  if (!tiffins.length) return null;
+  return <nav className="tiffins" aria-label="Your tiffins">
+    {tiffins.map((p) => <button key={p.tiffin} className="tap disk" type="button" aria-label={p.tiffin} title={p.tiffin} aria-pressed={on === p.tiffin} style={{ background: p.color }} onClick={() => onPick(p.tiffin)}>
+      {[...p.tiffin.trim()][0]?.toUpperCase() ?? ''}
+    </button>)}
+  </nav>;
 }

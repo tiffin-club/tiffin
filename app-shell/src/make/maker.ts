@@ -47,8 +47,10 @@ export const FIND = [
 ].join('\n');
 
 /** A place, as Open-Meteo's geocoder finds it (no key). */
-export async function placeNamed(name: string, get: Fetch): Promise<{ name: string; lat: number; lon: number; country: string } | null> {
-  const r = await get(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1&format=json`, { headers: { accept: 'application/json' } }).catch(() => null);
+export async function placeNamed(name: string, get: Fetch, lang = 'en'): Promise<{ name: string; lat: number; lon: number; country: string } | null> {
+  // The language the person talks in: the geocoder finds "리스본" only when asked in Korean.
+  const language = lang.toLowerCase().slice(0, 2).replace(/[^a-z]/g, '') || 'en';
+  const r = await get(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1&language=${language}&format=json`, { headers: { accept: 'application/json' } }).catch(() => null);
   const hit = r?.ok ? ((await r.json().catch(() => null)) as { results?: { name: string; latitude: number; longitude: number; country?: string }[] } | null)?.results?.[0] : null;
   return hit ? { name: hit.name, lat: hit.latitude, lon: hit.longitude, country: hit.country ?? '' } : null;
 }
@@ -79,7 +81,9 @@ export async function findSources(character: Character, subject: string, at: { l
   for (const raw of [...known, ...(Array.isArray(named) ? named.slice(0, 4) : [])]) {
     const s = sourcesOf([raw]);
     if ('error' in s || !s[0] || proven.some((p) => p.url === s[0]!.url)) continue;
-    const r = await readSource(s[0], {}, get);
+    // tiffin's own sources are sound: one read that did not answer (a busy feed) is tried once more.
+    let r = await readSource(s[0], {}, get);
+    if (!r.text && known.some((k) => k.url === s[0]!.url)) r = await readSource(s[0], {}, get);
     if (r.text) proven.push(s[0]);
     if (proven.length === 5) break;
   }
@@ -98,7 +102,7 @@ export async function makeTiffin(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & Mak
   const [tracked] = await keepTrack(db, person.id, { subject: b.subject });
   if ('error' in tracked) return tracked;
   tell({ step: 'tiffin', name: tracked.track.subject, fresh: tracked.track.asked === 1 });
-  const place = b.character === 'travel' ? await placeNamed(b.subject, get) : null;
+  const place = b.character === 'travel' ? await placeNamed(b.subject, get, b.lang) : null;
   if (b.character === 'travel' && !place) return { error: 'NO_PLACE' };
   const sources = await findSources(b.character, b.subject, place, rails, get, b.lang);
   if (!sources) return { error: 'NO_SOURCES' };
