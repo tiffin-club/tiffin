@@ -91,7 +91,8 @@ Secrets: Cloudflare + local env files only (mode 0600). Never in git, chat dumps
 ## Commits
 
 - Subject: `type(scope): why`
-- One slice per PR when the monorepo grows
+- **One task, one PR** (owner 12-09). However many asks come in one message, each gets its own branch, PR and merge; never two tasks in one PR (as #48 bundled the curtain with the status-bar blur).
+- The loop, Matt Pocock style, per task: grill the design yourself → PR with the decisions and the failing test first → code until green → check on the real host → squash-merge. Then the next task.
 - Co-author trailer with the model name when Claude authors the commit
 
 ## Repo map (now)
