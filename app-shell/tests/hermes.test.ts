@@ -216,6 +216,9 @@ describe('what Hermes reads and installs', () => {
     const text = await sh.text();
     expect(text).toContain(`ORIGIN="${ORIGIN}"`);
     expect(text).not.toContain('__TIFFIN_ORIGIN__');
+    // A running gateway is nudged to start the platform live (Hermes's reconcile-platforms); a restart is asked only after.
+    expect(text.indexOf('config set TIFFIN_HOME_CHANNEL')).toBeGreaterThan(0);
+    expect(text.indexOf('config set TIFFIN_HOME_CHANNEL')).toBeLessThan(text.indexOf('gateway restart ||'));
     for (const f of ['plugin.yaml', '__init__.py', 'adapter.py', 'link.py']) expect(hermesFiles(ORIGIN, '/hermes/tiffin/' + f)?.status, f).toBe(200);
     expect(hermesFiles(ORIGIN, '/hermes/tiffin/../../etc/passwd')).toBeNull();
   });
