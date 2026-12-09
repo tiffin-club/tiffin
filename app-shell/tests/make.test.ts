@@ -74,6 +74,28 @@ describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a firs
     expect(web.asked).not.toContain('https://x.example/?api_key=1');
   });
 
+  it('reads tiffin\'s own feed while the model names more, and every named source at once, so the wait is the slowest and not the sum', async () => {
+    const at: string[] = [];
+    const get = async (u: string): Promise<Response> => {
+      at.push('ask ' + u);
+      // Each answer comes a moment later: a source asked only after another has answered is not at once.
+      await new Promise((r) => setTimeout(r, 25));
+      at.push('answered ' + u);
+      return web.get(u);
+    };
+    const rail: Rail = { chat: async () => {
+      // The model names its sources only after a moment; tiffin's feed must already have been asked for by then.
+      await new Promise((r) => setTimeout(r, 10));
+      at.push('model answers');
+      return { text: JSON.stringify({ sources: [{ kind: 'feed', url: 'https://semi.example/rss', gives: ['fab news'] }, { kind: 'feed', url: 'https://made-up.example/rss', gives: ['rumours'] }] }) };
+    } };
+    const s = await findSources('tracking', 'AI chips', null, { house: rail }, get);
+    expect(s!.map((x) => x.url)).toEqual(['https://news.google.com/rss/search?q=AI%20chips&hl=en', 'https://semi.example/rss']);
+    expect(at.indexOf('ask https://news.google.com/rss/search?q=AI%20chips&hl=en')).toBeLessThan(at.indexOf('model answers'));
+    // Both named sources were asked before either of them answered.
+    expect(at.indexOf('ask https://made-up.example/rss')).toBeLessThan(at.indexOf('answered https://semi.example/rss'));
+  });
+
   it('makes a tracking tiffin, sending a page that would disappoint back with its faults until it holds up', async () => {
     const w = await world();
     const m = model({ sources: [] }, [

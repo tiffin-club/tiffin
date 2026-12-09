@@ -76,21 +76,29 @@ const parse = <T>(text: string): T | null => { try { return JSON.parse(text.repl
  */
 export async function findSources(character: Character, subject: string, at: { lat: number; lon: number } | null, rails: Rails, get: Fetch, lang = 'en'): Promise<Source[] | null> {
   const known = knownSources(character, subject, at, lang);
+  // What tiffin brings is read while the model names more, and what the model names is read all at once: the wait is
+  // the slowest of them, not their sum (each read has its own time limit, READ_MS in src/track/sources.ts).
+  const taken = new Set<string>();
+  const candidates = (raw: readonly unknown[], own: boolean): { s: Source; own: boolean }[] => raw.flatMap((r) => {
+    const s = sourcesOf([r]);
+    if ('error' in s || !s[0] || taken.has(s[0].url)) return [];
+    taken.add(s[0].url);
+    return [{ s: s[0], own }];
+  });
+  const prove = async ({ s, own }: { s: Source; own: boolean }): Promise<Source | null> => {
+    let r = await readSource(s, {}, get);
+    // tiffin's own sources are sound: one read that did not answer (a busy feed) is tried once more.
+    if (!r.text && own) r = await readSource(s, {}, get);
+    return r.text ? s : null;
+  };
+  const ownProofs = Promise.all(candidates(known, true).map(prove));
   let named: unknown[] = [];
   try {
     const a = await ask(rails, { tier: 'data', system: FIND, user: [{ name: 'subject', text: subject }, { name: 'character', text: CONTRACTS[character].is }], maxTokens: 2000, json: true });
     named = parse<{ sources?: unknown[] }>(a.text)?.sources ?? [];
   } catch { /* tiffin's own sources still stand */ }
-  const proven: Source[] = [];
-  for (const raw of [...known, ...(Array.isArray(named) ? named.slice(0, 4) : [])]) {
-    const s = sourcesOf([raw]);
-    if ('error' in s || !s[0] || proven.some((p) => p.url === s[0]!.url)) continue;
-    // tiffin's own sources are sound: one read that did not answer (a busy feed) is tried once more.
-    let r = await readSource(s[0], {}, get);
-    if (!r.text && known.some((k) => k.url === s[0]!.url)) r = await readSource(s[0], {}, get);
-    if (r.text) proven.push(s[0]);
-    if (proven.length === 5) break;
-  }
+  const namedProofs = Promise.all(candidates(Array.isArray(named) ? named.slice(0, 4) : [], false).map(prove));
+  const proven = [...(await ownProofs), ...(await namedProofs)].filter((s): s is Source => s !== null).slice(0, 5);
   const ok = sourcesOf(proven);
   if ('error' in ok) {
     // Too many pages: keep the structured ones and the first two pages.

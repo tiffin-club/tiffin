@@ -66,8 +66,8 @@ type Decision = { pages?: { id?: unknown; data?: unknown }[]; add?: { title?: un
 /** Reads a tiffin's sources by their rules, cheapest kind first (src/track/sources.ts), against what it saw last time. */
 export async function readSources(db: D1Database, t: { id: string; upkeep: { sources: Read['source'][] } }, get: Fetch, now: number): Promise<{ read: Read[]; seen: Seen }> {
   const seen = storedSeen((await db.prepare('SELECT seen FROM tracks WHERE id = ?').bind(t.id).first<{ seen: string | null }>())?.seen ?? null);
-  const read: Read[] = [];
-  for (const s of t.upkeep.sources) read.push(await readSource(s, seen[s.url], get, now));
+  // All at once: one slow source holds up only itself (each read has its own limit, READ_MS).
+  const read = await Promise.all(t.upkeep.sources.map((s) => readSource(s, seen[s.url], get, now)));
   return { read, seen: Object.fromEntries(read.map((r) => [r.source.url, r.mark])) };
 }
 
