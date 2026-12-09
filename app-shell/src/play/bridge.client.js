@@ -514,11 +514,12 @@
         if (g && !/rgba\(.*,\s*0\)$/.test(g[0])) return g[0];
       }
     }
-    return "rgb(255, 255, 255)";
+    return "";
   }
   var told = "";
   function sayTone(again) {
     var c = tone();
+    if (!c) return;
     if (again || c !== told) { told = c; say({ tiffin: "tone", c: c }); }
   }
   addEventListener("load", function() {

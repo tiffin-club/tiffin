@@ -71,3 +71,22 @@ describe('no wide transparent box at the top edge', () => {
     expect(css).toMatch(/^\.curtain-top > \* \{ height: 44px; \}/m);
   });
 });
+
+/*
+ * Full-bleed under the status bar (owner 12-09, IMG_2271: a light band and a blur over the weather page's dark sky). The
+ * band is only as good as the colour it is told: it takes the page's own colour the moment the page is on stage, and the
+ * bridge refines that from what it sees at the top. The bridge never answers "white" for what it could not find: that
+ * painted a pale band over a dark page.
+ */
+const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
+const bridge = readFileSync(new URL('../src/play/bridge.client.js', import.meta.url), 'utf8');
+
+describe('the band carries the page, edge to edge', () => {
+  it('starts from the page\u2019s own colour as it comes on stage', () => {
+    expect(pages).toMatch(/useEffect\(\(\) => \{ if \(current\) onTone\?\.\(current\.color\); \}, \[current\?\.id\]\)/);
+  });
+  it('says nothing, not white, when the bridge finds no colour at the top', () => {
+    expect(bridge).not.toMatch(/return "rgb\(255, 255, 255\)"/);
+    expect(bridge).toMatch(/if \(c\) \{ told = c;|if \(!c\) return;/);
+  });
+});
