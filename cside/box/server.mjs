@@ -4,7 +4,7 @@
  * It runs only Campsite's own code (the page-side strings in worker/agents/siteqa.ts, brandSeen.ts, pages.ts): no
  * model-written script runs here (that was check-sandbox, option B).
  *
- *   POST /load  { loads: [{ html | url, viewport, net, ua?, stub?, settleMs?, steps: [step] }] }
+ *   POST /load  { loads: [{ html | url, viewport, net, ua?, stub?, settleMs?, settle?: 'words', openMs?, steps: [step] }] }
  *               every load in its own context, in parallel; one load gives many outputs:
  *               step = { eval: string } | { seek: number } | { shot: { qualities: number[], maxChars: number } } | { text: number }
  *                    | { frames: { at: [seconds] } }  stills of a YouTube watch page's player, at those seconds: [{ t, type, b64 }]
@@ -14,7 +14,9 @@
  *   GET  /stats { aliveMs, cpuMs, peakMb }  what this box used since it started, for the run's ledger line
  *   GET  /health
  * Settling: no fixed sleep. A work settles when it says it has drawn (window.__campsiteDrawn) or its frames go quiet; a web
- * page when its network has been idle for a moment. Both are capped (settleMs), and the time it took is returned.
+ * page when its network has been idle for a moment and its words have stopped changing, or (settle 'words', an article
+ * read for its words) once its words have stopped changing (settle.mjs). Both are capped (settleMs), and the time it took
+ * is returned. A site that does not open in openMs (3–15 s, default 15) is given up.
  * Networks: work  = its own data plus scripts, styles and fonts from hosts.ts (as siteqa); public = public https only,
  * no pictures, media or fonts (as pages.ts and brandSeen.ts); open = public https, everything (a capture).
  */
@@ -24,6 +26,7 @@ import { execFile } from 'node:child_process';
 import { chromium } from 'playwright-core';
 import { withStub, STUB, allowedHost } from './page.mjs';
 import { FIND_JS, SCROLL_JS, pickPictures } from './pictures.mjs';
+import { webSettled } from './settle.mjs';
 
 const PORT = +(process.env.PORT || 8080), T0 = performance.now(), TICK = 100, MAX_BODY = 6_000_000, MAX_LOADS = 8;
 const PRIVATE = /^(localhost|.*\.local|.*\.internal|metadata\.google\.internal)$|^\d+\.\d+\.\d+\.\d+$|^\[|:/i;
@@ -58,7 +61,7 @@ const getBrowser = async () => {
 const frames = (page) => page.evaluate('new Promise(function(r){requestAnimationFrame(function(){requestAnimationFrame(function(){r(true)})})})').catch(() => false);
 
 /** Waits until the page has settled, never longer than cap; says what settled it. */
-async function settle(page, kind, cap, inflight) {
+async function settle(page, kind, cap, inflight, words = false) {
   const t = performance.now(), end = t + cap;
   if (kind === 'work') {
     let calls = -1;
@@ -82,7 +85,7 @@ async function settle(page, kind, cap, inflight) {
       const n = await page.evaluate('(document.body && document.body.innerText.length) || 0').catch(() => size);
       if (n !== size) { size = n; sameSince = now; }
     }
-    if (now - quietSince >= 500 && now - sameSince >= 750 && size > 0) return { by: 'idle', ms: Math.round(now - t) };
+    if (webSettled({ now, quietSince, sameSince, size, words })) return { by: 'idle', ms: Math.round(now - t) };
     await new Promise((r) => setTimeout(r, 50));
   }
   return { by: 'cap', ms: cap };
@@ -141,10 +144,10 @@ async function one(b, l) {
     page.on('pageerror', (e) => errors.push(String(e.message ?? e).slice(0, 160)));
     page.on('console', (m) => { if (m.type() === 'error' && !/favicon|ERR_BLOCKED|ERR_FAILED|net::/i.test(m.text())) errors.push(m.text().slice(0, 160)); });
     if (typeof l.html === 'string') await page.setContent(l.stub ? withStub(l.html) : l.html, { waitUntil: 'load', timeout: 20_000 });
-    else if (typeof l.url === 'string' && publicHttps(l.url)) await page.goto(l.url, { waitUntil: 'domcontentloaded', timeout: 15_000 });
+    else if (typeof l.url === 'string' && publicHttps(l.url)) await page.goto(l.url, { waitUntil: 'domcontentloaded', timeout: Math.min(15_000, Math.max(3000, +l.openMs || 15_000)) });
     else throw new Error('html or a public https url');
     const loadMs = Math.round(performance.now() - t0);
-    const settled = await settle(page, l.net === 'work' ? 'work' : 'web', Math.min(8000, Math.max(200, +l.settleMs || 3000)), inflight);
+    const settled = await settle(page, l.net === 'work' ? 'work' : 'web', Math.min(8000, Math.max(200, +l.settleMs || 3000)), inflight, l.settle === 'words');
     const outputs = [];
     for (const s of l.steps ?? []) {
       if (typeof s.eval === 'string') outputs.push(await page.evaluate(s.eval));

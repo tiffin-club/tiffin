@@ -55,6 +55,23 @@ async function world(character: 'tracking' | 'travel' = 'tracking') {
 }
 const codes = (r: [unknown, number]) => ((r[0] as { faults?: { code: string }[] }).faults ?? []).map((f) => f.code);
 
+describe('a page that still holds the words of a template is sent back (placeholder text left on the page)', () => {
+  const srcs = [{ kind: 'feed' as const, url: 'https://fab.example/rss', gives: ['fabs'] }];
+  const at = (data: unknown) => dataFaults('tracking', data, srcs).map((f) => `${f.code} ${f.at}`);
+  it('refuses a title that is only a kind of thing and a number, filler text, and a title said twice', () => {
+    expect(at({ ...good, items: [item({ title: 'Event 1 happened today' }), ...good.items.slice(1)] })).toEqual(['PLACEHOLDER items.0.title']);
+    expect(at({ ...good, items: [item({ title: 'Item 2' }), ...good.items.slice(1)] })).toEqual(['PLACEHOLDER items.0.title']);
+    expect(at({ ...good, lede: 'Lorem ipsum dolor sit amet' })).toEqual(['PLACEHOLDER lede']);
+    expect(at({ ...good, items: [item({ why: 'TBD, to be written later on' }), ...good.items.slice(1)] })).toEqual(['PLACEHOLDER items.0.why']);
+    expect(at({ ...good, items: [good.items[0], good.items[0], good.items[2]] })).toEqual(['PLACEHOLDER items.1.title']);
+    tested.add('PLACEHOLDER');
+  });
+  it('lets real words through, numbers and "today" among them', () => {
+    expect(at({ ...good, items: [item({ title: 'TSMC says 2 fabs happened to open today in Arizona' }), ...good.items.slice(1)] })).toEqual([]);
+    expect(at({ ...good, items: [item({ title: 'Event rules change at the Tour de France' }), ...good.items.slice(1)] })).toEqual([]);
+  });
+});
+
 describe('a tracking page is a brief, not a list of headlines (owner 12-09)', () => {
   const srcs = [{ kind: 'feed' as const, url: 'https://fab.example/rss', gives: ['fabs'] }];
   const at = (data: unknown) => dataFaults('tracking', data, srcs).map((f) => `${f.code} ${f.at}`);

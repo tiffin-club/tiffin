@@ -61,6 +61,9 @@ describe('the talk asks tiffin to make what the agent agreed to keep', () => {
     // The subject is the tiffin's name: it says what it is about, never who made it (owner 12-09). The agent is told so.
     expect(TALK).toContain('never who made it');
     expect(makeOf('On it.\n⊕ tracking: From tiffin')).toEqual({ text: 'On it.' });
+    // …and short enough for Mine's rail (owner 12-09).
+    expect(TALK).toContain('at most 24 letters, 12 in Korean');
+    expect(makeOf('On it.\n⊕ tracking: Universal Commerce Protocol (UCP)')).toEqual({ text: 'On it.' });
     expect(makeOf('On it.\n⊕ tracking: 뜨개질 요즘')).toMatchObject({ make: { subject: '뜨개질 요즘' } });
     expect(makeOf('Just talk.')).toEqual({ text: 'Just talk.' });
   });
@@ -264,6 +267,18 @@ describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a firs
     expect(writes[0]!.user).not.toContain('SEMI');
     expect(writes[1]!.user).toContain('SEMI');
     expect(JSON.parse(w.kept.get(`pages/${two.page}/data.json`)!)).toMatchObject({ since: 'Since Monday: CoWoS capacity added.' });
+  });
+
+  it('writes the brief at medium effort with room to finish: its thinking is spent on today\'s data, not a page', async () => {
+    // Measured 12-09 on staging's runs: at high effort a page's answer was about a quarter of the tokens it spent (26,878 out
+    // for 18,794 characters), at 120 tokens a second. A brief is data from articles already read and events already picked.
+    const w = await world();
+    const m = model({ sources: [] }, [{ title: 'Chips', data: { ...TODAYS, asOf: TODAY, items: [item(), item({ title: 'B' }), item({ title: 'C' })] } }]);
+    await makeTiffin(w.env, { id: 'p1', topics: [] }, { subject: 'AI chip supply chain', character: 'tracking' }, m.rails, web.get);
+    const write = m.sent.find((q) => q.system.startsWith(BRIEF.split('\n')[0]!))!;
+    expect(write).toMatchObject({ tier: 'top', effort: 'medium' });
+    // Thinking counts against the cap: a brief cut off mid-answer is written again from the start.
+    expect(write.maxTokens).toBeGreaterThanOrEqual(32_000);
   });
 
   it('makes the page from the sources\' words alone where there is no C-Side', async () => {
