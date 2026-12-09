@@ -104,8 +104,9 @@ body[data-player-open] { background: #0b0b0c; }
 .curtain > * { pointer-events: auto; }
 .curtain[data-state='closed'] { transform: translateY(calc(-100% - 8px)) scaleX(.88); transition-duration: 600ms; }
 .curtain[data-state='closed'] > * { pointer-events: none; }
-/* Leaning in (owner 12-09: gentler): only its lip shows, with the grip breathing in the accent; no words, a small push. */
-.curtain[data-state='peek'] { transform: translateY(calc(-100% + var(--safe-top) + 52px)) scaleX(.98); transition-duration: 720ms; }
+/* Leaning in (owner 12-09: gentler): only its lip shows, with the grip breathing in the accent; no words, a small push.
+   Full width: a narrower lip let the page show through at both sides (owner 12-09). */
+.curtain[data-state='peek'] { transform: translateY(calc(-100% + var(--safe-top) + 52px)); transition-duration: 720ms; }
 .curtain[data-state='peek'] .talk { visibility: hidden; }
 .curtain[data-state='peek'] .grip i { animation: breathe 2.4s ease-in-out infinite; }
 @keyframes breathe { 0%, 100% { transform: scaleX(1); opacity: .7; } 50% { transform: scaleX(1.5); opacity: 1; } }
