@@ -5,7 +5,7 @@ This repository is the Tiffin brand + edge surface + future app monorepo seed un
 
 ## Product goal
 
-- **User-facing noun:** Tiffin (the magazine unit people send, subscribe to, publish).
+- **User-facing noun:** Tiffin (the curator's board for one track: pages that keep coming, shared one page at a time). Terms: `CONTEXT.md`.
 - **Page:** what Vista was (one consumable unit inside a Tiffin).
 - **Tagline:** The concierge curator. Curated for you. Published continuously. Made to be shared.
 - **Public hosts on `*.tiffin.club` are a third-party-facing Tiffin surface**, fully independent of Campsite in product identity and visitor messaging.
@@ -58,7 +58,7 @@ Do **not** share until cutover: Campsite prod **D1 / R2 / DO** bindings.
 **Canonical ERD: [`docs/ERD.md`](docs/ERD.md)**, held to `app-shell/migrations/` by `app-shell/tests/erd.test.ts`. A PR that adds a table or a column updates it in the same PR.  
 Spine: `people → tracks (a tiffin) → pages`, with `runs → run_cost` for model work made outside the request (queue `RUNS`, one open run per lock, STALE after 20 min, stop, cost per call).  
 The old Campsite Core ERD (`users → workspaces → channels → runs → vistas → revisions → feed_entries`) was retired with `campsite-core` (Campsite #4, #196) and is not canon. Campsite's live ERD is `next/docs/erd-account-do.md`; its lessons are carried over in `docs/campsite-ledger/backend-review.md`.  
-For Tiffin UX, keep internal names if needed; expose **Tiffin / Page** in UI/API. New magazine concepts = **additive** tables, not dual meaning on one row type.
+For Tiffin UX, keep internal names if needed; expose **Tiffin / Page** in UI/API. New tiffin concepts = **additive** tables, not dual meaning on one row type.
 
 Recommended twin:
 
