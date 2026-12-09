@@ -1,14 +1,15 @@
-import { ask, type Rails } from '../model/ask.js';
+import { ask, type Heard, type Rails } from '../model/ask.js';
 import { publishPage, type PageEnv } from '../page/bundle.js';
 import { SCRIPT_HOSTS } from '../play/serve.js';
 import type { Part } from '../safety/outside.js';
 import { readSources } from '../keep/keeper.js';
 import type { Step } from '../run/runs.js';
 import { align } from '../track/align.js';
-import { CHARACTERS, CONTRACTS, FRESH, type Character, type Fault } from '../track/character.js';
+import { CHARACTERS, CONTRACTS, FRESH, dataFaults, type Character, type Fault } from '../track/character.js';
 import { readSource, sourcesOf, type Fetch, type Source } from '../track/sources.js';
 import { keepTrack } from '../track/track.js';
 import { capture, type CSideEnv } from './capture.js';
+import { dataSoFar, itemsOf } from './early.js';
 import { seeWords, sitesToSee } from './see.js';
 
 /*
@@ -39,7 +40,7 @@ export const MAKE = [
   'Every fact comes from the sources: name its address in "source". What is not in the sources is not known: leave it out rather than guess. "why" says in one sentence why it matters to this person.',
   'Links are full https addresses. Buttons call functions the page defines. Photographs only from "pictures", by their names (such as assets/web-1.jpg), large, as the page\'s main material where they carry the story, and say what each shows; never link, draw or invent a photograph you were not given. No fonts but system ones, scripts only from ' + SCRIPT_HOSTS.join(', ') + '. Anything to buy or book says "sponsored": true or false.',
   'When "faults" is in the material, your last page was refused for them: make it again with every one fixed.',
-  'Answer with JSON only: {"title":"…","subtitle":"…","html":"<!doctype html>…","data":{…}}.',
+  'Answer with JSON only, its keys in this order: {"data":{…},"title":"…","subtitle":"…","html":"<!doctype html>…"}. Write "data" first and whole: the person sees its items while the page is still being written, and the page draws from that same data.',
 ].join('\n');
 
 /** What the model may add to the sources tiffin brings, before they are proven. */
@@ -108,6 +109,26 @@ export async function findSources(character: Character, subject: string, at: { l
   return CONTRACTS[character].needs.some((k) => ok.some((s) => s.kind === k)) ? ok : null;
 }
 
+/**
+ * What a streamed make answer tells the card: the model's own steps as they are, how much is written, and, once the
+ * data at its head has closed and `passes` says it holds, the items on it (src/make/early.ts).
+ */
+export function listening(tell: (s: Step) => void, passes: (data: unknown) => boolean): (h: Heard) => void {
+  let text = '', told = 0, tried = 0, done = false;
+  return (h) => {
+    if (h.step === 'unsay') { text = ''; told = 0; tried = 0; return; }
+    if (h.step !== 'say') { tell(h); return; }
+    text += h.d;
+    if (text.length - told >= 2000) { told = text.length; tell({ step: 'write', chars: told }); }
+    if (done || text.length - tried < 400 || text.length > 30_000) return;
+    tried = text.length;
+    const data = dataSoFar(text);
+    if (data === undefined) return;
+    done = true;
+    if (passes(data)) for (const x of itemsOf(data)) tell({ step: 'item', ...x });
+  };
+}
+
 /** Makes a tiffin of one character for a person, in the app: its sources, its upkeep, its first page. */
 export async function makeTiffin(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & MakeEnv, person: { id: string; topics: string[] }, b: { subject: string; character: Character; lang?: string }, rails: Rails, get: Fetch, now = Date.now(), tell: (s: Step) => void = () => {}): Promise<Made | { error: string; faults?: Fault[] }> {
   const db = env.DB;
@@ -140,10 +161,12 @@ export async function makeTiffin(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & Mak
     ...looked.map((x, i) => ({ name: `seen ${i + 1}`, text: `${x.title} <${x.url}>, reached from ${x.from}\n${x.text}` })),
     ...(pictures.length ? [{ name: 'pictures', text: pictures.map((p) => `${p.name} (${p.w}×${p.h}): ${p.alt || 'no caption'} (from ${new URL(p.from).hostname})`).join('\n') }] : []),
   ];
-  let faults: Fault[] = [];
+  let faults: Fault[] = [], shown = false;
   for (let tries = 1; tries <= TRIES; tries++) {
-    // The card hears the page being written as it is (the longest wait of the make), not only once it is done.
-    const a = await ask(rails, { tier: 'top', system: MAKE, user: faults.length ? [...parts, { name: 'faults', text: JSON.stringify(faults) }] : parts, own: ['likes'], maxTokens: 32_000, json: true }, tell);
+    // The card hears the page being written as it is (the longest wait of the make), and the first items as soon as the
+    // data is whole and passes the contract: never a draft shown as done (src/make/early.ts).
+    const hear = listening(tell, (data) => !shown && !dataFaults(b.character, data, sources).length && (shown = true));
+    const a = await ask(rails, { tier: 'top', system: MAKE, user: faults.length ? [...parts, { name: 'faults', text: JSON.stringify(faults) }] : parts, own: ['likes'], maxTokens: 32_000, json: true, stream: true }, hear);
     tell({ step: 'write', chars: a.text.length });
     const p = parse<{ title?: unknown; subtitle?: unknown; html?: unknown; data?: unknown }>(a.text);
     if (!p || typeof p.html !== 'string') { faults = [{ code: 'SHALLOW', at: 'answer', says: 'answer with the JSON asked for, html included' }]; continue; }

@@ -98,4 +98,16 @@ describe('a run says where its time goes', () => {
     expect(Object.keys(t.marks()).sort()).toEqual(['read', 'write']);
     expect(t.marks().write!).toBeGreaterThanOrEqual(t.marks().read!);
   });
+
+  it('keeps the first items of a make while a long write pushes the other steps out', async () => {
+    const w = await world();
+    const { row } = await openRun(w.env.DB, { person: 'p1', kind: 'make', lock: 'make:p1', asked: {}, rules: 'r' });
+    const t = teller(w.env.DB, row.id);
+    t.tell({ step: 'item', title: 'HBM4 orders double', url: 'https://a.example/1' });
+    for (let i = 0; i < 40; i++) t.tell({ step: 'write', chars: i * 2000 });
+    await t.flush();
+    const steps = JSON.parse((w.raw.prepare('SELECT steps FROM runs WHERE id = ?').get(row.id) as { steps: string }).steps) as { step: string }[];
+    expect(steps.filter((x) => x.step === 'item')).toHaveLength(1);
+    expect(steps.filter((x) => x.step === 'write')).toHaveLength(12);
+  });
 });
