@@ -1,4 +1,5 @@
-import type { HermesView } from './api.js';
+/** The seats as /api/hermes gives them (api.ts's HermesView); not imported, so the worker's tests can read this file. */
+interface Seats { seats: { name: string; live: boolean }[] }
 
 /*
  * Whether a Hermes that was just approved has come (owner 12-09: "헤르메스 연동된거냐 안된듯?"). Approving only lets the
@@ -8,7 +9,7 @@ import type { HermesView } from './api.js';
  */
 export type Arrival = 'live' | 'asleep' | 'none';
 
-export function arrivalOf(view: HermesView | null, host: string): Arrival {
+export function arrivalOf(view: Seats | null, host: string): Arrival {
   const seat = view?.seats.find((s) => s.name === host);
   return !seat ? 'none' : seat.live ? 'live' : 'asleep';
 }
