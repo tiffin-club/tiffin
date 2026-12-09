@@ -15,9 +15,9 @@
 }
 /* The tones (tone.ts): four darks, each the same four steps of light, graphite the default. A chip wears its own by data-tone. */
 [data-tone='graphite'] { --deep: #0f0f10; --page: #141415; --card: #19191b; --raised: #232325; }
-[data-tone='espresso'] { --deep: #12100e; --page: #181513; --card: #211e1b; --raised: #2d2925; }
+[data-tone='espresso'] { --deep: #14100c; --page: #1b1410; --card: #251e17; --raised: #33291f; }
 [data-tone='navy'] { --deep: #0d1019; --page: #121622; --card: #1a1f2e; --raised: #252b3d; }
-[data-tone='aubergine'] { --deep: #120f16; --page: #181319; --card: #231d29; --raised: #2e2736; }
+[data-tone='aubergine'] { --deep: #120d18; --page: #1a0f1d; --card: #23182e; --raised: #2e213c; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body, #root { margin: 0; height: 100%; background: var(--deep); color: var(--t1); font: 15px/22px var(--font); overscroll-behavior: none; }
 button, input { font: inherit; color: inherit; }
