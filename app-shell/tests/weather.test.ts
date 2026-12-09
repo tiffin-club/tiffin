@@ -1,0 +1,68 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { kindOf, placeOf, readWeather, weatherPage, type Weather } from '../src/weather/weather.js';
+import { handle } from '../src/worker.js';
+import { ASSETS, METEO } from './assets.js';
+
+const asked: string[] = [];
+const meteo = async (u: RequestInfo | URL): Promise<Response> => { asked.push(String(u)); return Response.json(METEO); };
+
+describe('the weather a person sees first', () => {
+  it('is the capital of their country until they say where they are, and then only roughly where', () => {
+    expect(placeOf('KR')).toMatchObject({ name: 'Seoul', lat: 37.57, lon: 126.98, unit: 'C', here: false });
+    expect(placeOf('US')).toMatchObject({ name: 'Washington', unit: 'F' });
+    expect(placeOf('kr', '37.123456,127.98765')).toMatchObject({ lat: 37.12, lon: 127.99, here: true, unit: 'C' });
+    for (const bad of ['91,0', '0,181', 'x,y', '1,2,3', '']) expect(placeOf('KR', bad).here).toBe(false);
+    // A country it has no capital for still opens on a real place.
+    expect(placeOf('ZZ').name).toBeTruthy();
+  });
+  it('is read from Open-Meteo for that place, in its unit, today and the next twelve hours', async () => {
+    asked.length = 0;
+    const w = (await readWeather(placeOf('US'), meteo))!;
+    expect(asked[0]).toMatch(/^https:\/\/api\.open-meteo\.com\/v1\/forecast\?/);
+    expect(asked[0]).toContain('latitude=38.9');
+    expect(asked[0]).toContain('temperature_unit=fahrenheit');
+    expect(w).toMatchObject({ now: 2, feels: -2, kind: 'cloud', day: true, hi: 6, lo: -3, wind: 11, uv: 2, sunrise: '07:33', sunset: '17:14' });
+    expect(w.hours).toHaveLength(12);
+    expect(w.hours[6]).toMatchObject({ kind: 'rain', rain: 48 });
+    expect(await readWeather(placeOf('KR'), async () => new Response('no', { status: 500 }))).toBeNull();
+    expect(await readWeather(placeOf('KR'), async () => { throw new Error('offline'); })).toBeNull();
+  });
+  it('names each sky from its WMO code', () => {
+    expect([0, 1, 3, 45, 53, 63, 75, 81, 86, 95].map(kindOf)).toEqual(['clear', 'clear', 'cloud', 'fog', 'rain', 'rain', 'snow', 'rain', 'snow', 'storm']);
+  });
+  it('plays as a page: the capital asks for where the person is; where they are, it shows the hours', async () => {
+    const w = (await readWeather(placeOf('KR'), meteo)) as Weather;
+    const capital = weatherPage(placeOf('KR'), w), here = weatherPage(placeOf('KR', '37.5,127'), w);
+    expect(capital).toContain('Seoul');
+    expect(capital).toContain('tiffinTime');
+    expect(capital).toContain('class="locate"');
+    expect(here).not.toContain('class="locate"');
+    expect((here.match(/class="hour"/g) ?? []).length).toBe(12);
+    // Nothing on it reaches the web: every picture is drawn.
+    expect(capital).not.toMatch(/https?:\/\//);
+  });
+});
+
+describe('the app serves it first', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const get = (path: string, country = 'KR'): Promise<Response> => {
+    const r = new Request('https://app.tiffin.club' + path, { headers: { 'sec-fetch-dest': 'iframe' } });
+    Object.defineProperty(r, 'cf', { value: { country } });
+    return handle(r, { ASSETS });
+  };
+  it('the first page of the feed is the weather where the person is, and nothing made up follows it', async () => {
+    const { pages } = await (await get('/api/feed')).json() as { pages: { id: string; title: string }[] };
+    expect(pages).toEqual([expect.objectContaining({ id: 'weather', title: 'Seoul' })]);
+  });
+  it('plays the weather sandboxed, from the place asked for; without an answer it says nothing made up', async () => {
+    vi.stubGlobal('fetch', meteo);
+    asked.length = 0;
+    const r = await get('/play/weather?at=35.1,129.04');
+    expect(r.status).toBe(200);
+    expect(r.headers.get('content-security-policy')).toContain('sandbox allow-scripts');
+    expect(asked[0]).toContain('latitude=35.1');
+    expect(await r.text()).toContain('tiffin:"open"');
+    vi.stubGlobal('fetch', async () => new Response('', { status: 503 }));
+    expect((await get('/play/weather')).status).toBe(503);
+  });
+});

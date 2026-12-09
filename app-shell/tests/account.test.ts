@@ -67,6 +67,18 @@ describe('the way in: Google, then the birth date, then the agreement', () => {
     expect((await me(b)).person).toBeNull();
     expect((await b.go('/api/about', { method: 'POST', body: { topics: ['food'] } })).status).toBe(401);
   });
+  it('telling topics is the opt-in: the agreement alone shapes nothing, topics told shape the first pages', async () => {
+    const { db, raw } = d1(), b = browser(staging(db));
+    await b.go('/auth/test', { method: 'POST' });
+    await b.go('/api/age', { method: 'POST', body: ADULT });
+    expect((await b.go('/api/join', { method: 'POST', body: {} })).status).toBe(200);
+    const personal = () => (raw.prepare('SELECT personal FROM people').get() as { personal: number }).personal;
+    expect(personal()).toBe(0);
+    await b.go('/api/about', { method: 'POST', body: { topics: ['food'] } });
+    expect(personal()).toBe(1);
+    await b.go('/api/about', { method: 'POST', body: { topics: [] } });
+    expect(personal()).toBe(0);
+  });
   it('a write without the app\'s own header is refused; production has no test sign-in', async () => {
     const { db } = d1();
     expect((await browser(staging(db)).go('/auth/test', { method: 'POST', header: false })).status).toBe(403);

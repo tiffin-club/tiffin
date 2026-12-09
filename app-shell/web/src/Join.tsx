@@ -1,19 +1,17 @@
 import { useState, type JSX } from 'react';
 
-/** The Terms and the Privacy Policy, and an unticked choice to let what they tell shape their first pages (Campsite Welcome.tsx). */
-export function Agree({ onAgree, onLater }: { onAgree: (personal: boolean) => Promise<void>; onLater: () => void }): JSX.Element {
-  const [personal, setPersonal] = useState(false);
+/*
+ * The agreement, said in the talk (owner 12-09: the card of rows did not read as talk, and without it tiffin cannot be
+ * used, so there is one way on: Agree). The papers are links inside the agent's own bubble; the way out is the
+ * curtain's Back. Shaping pages from what a person tells is not asked here: telling topics next is the opt-in.
+ */
+export function Agree({ onAgree }: { onAgree: () => Promise<void> }): JSX.Element {
   const [busy, setBusy] = useState(false);
   return <div className="form">
-    <div className="rows">
-      <a className="row" href="https://tiffin.club/terms" target="_blank" rel="noopener">Terms<span aria-hidden="true">↗</span></a>
-      <a className="row" href="https://tiffin.club/privacy" target="_blank" rel="noopener">Privacy Policy<span aria-hidden="true">↗</span></a>
-      <button className="row" type="button" role="switch" aria-checked={personal} onClick={() => setPersonal((p) => !p)}>Shape my first pages from what I tell<i className="switch" aria-hidden="true" /></button>
+    <div className="from-agent">
+      <p className="say">You agree to the <a href="https://tiffin.club/terms" target="_blank" rel="noopener">Terms</a> and the <a href="https://tiffin.club/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
     </div>
-    <div className="choices">
-      <button className="btn solid tap" type="button" disabled={busy} onClick={() => { setBusy(true); void onAgree(personal).catch(() => setBusy(false)); }}>Agree</button>
-      <button className="btn quiet tap" type="button" onClick={onLater}>Not now</button>
-    </div>
+    <button className="btn solid tap" type="button" disabled={busy} onClick={() => { setBusy(true); void onAgree().catch(() => setBusy(false)); }}>Agree</button>
   </div>;
 }
 

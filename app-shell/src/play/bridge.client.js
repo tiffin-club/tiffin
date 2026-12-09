@@ -269,7 +269,7 @@
     if (front()) {
       L.f = T.t;
       seekEnd();
-    } else dispatchEvent(new CustomEvent("tiffinseek", { detail: { t: Math.min(typeof L.f === "number" ? L.f : T.d, T.d - 0.01) } }));
+    } else dispatchEvent(new CustomEvent("tiffinseek", { detail: { t: typeof L.f === "number" && L.f < T.d - 0.5 ? L.f : 0 } }));
   });
   addEventListener("pointerdown", hold, true);
   addEventListener("pointerup", letgo, true);

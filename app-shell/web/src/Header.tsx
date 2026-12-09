@@ -3,7 +3,7 @@ import type { Me } from './api.js';
 import { Canopy, Person } from './icons.js';
 
 /** Lounge: the pages people share. Mine: the person's own tiffin. Reading left to right, the shared room, then your own. */
-export type Tab = 'lounge' | 'mine';
+export type Tab = 'lounge' | 'mine' | 'like' | 'favorite';
 
 /** The mark, the two tabs truly in the middle, then the agent (a dot while it has something to say) and the person. */
 export function Header({ tab, onTab, onAgent, onPerson, waiting, me }: { tab: Tab; onTab: (t: Tab) => void; onAgent: () => void; onPerson: () => void; waiting: boolean; me: Me | null }): JSX.Element {

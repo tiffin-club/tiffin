@@ -79,6 +79,16 @@ _Avoid_: Discover, explore
 The tab that holds the tiffins of what a person tracks, and those they made. It opens first.
 _Avoid_: On demand, my feed
 
+**Weather page**:
+The page tiffin itself plays before a person has tiffins of their own: today's weather in their country's capital, and
+once they say where they are, the next hours there. Always read live; tiffin never plays a made-up page.
+_Avoid_: house tiffin, demo page, sample
+
+**Mark**:
+What a signed-in person leaves on a page: a like, a favorite, or a report. A like or favorite can be taken back; a
+report cannot.
+_Avoid_: reaction, flag, bookmark
+
 ### Stores and brands (an add-on)
 
 **Store**:

@@ -8,3 +8,12 @@ export const ASSETS = {
     return new Response('Not found', { status: 404 });
   },
 } as unknown as Fetcher;
+
+/** What Open-Meteo answers, in its own shape (open-meteo.com/en/docs), cut to what tiffin asks for. */
+const hours = Array.from({ length: 12 }, (_, i) => `2026-12-09T${String(9 + i).padStart(2, '0')}:00`);
+export const METEO = {
+  timezone: 'Asia/Seoul',
+  current: { time: '2026-12-09T09:15', temperature_2m: 1.6, apparent_temperature: -2.4, weather_code: 3, is_day: 1, wind_speed_10m: 11.2 },
+  hourly: { time: hours, temperature_2m: hours.map((_, i) => 1 + i * .5), weather_code: hours.map((_, i) => (i < 6 ? 3 : 61)), precipitation_probability: hours.map((_, i) => i * 8) },
+  daily: { time: ['2026-12-09'], temperature_2m_max: [6.4], temperature_2m_min: [-3.1], sunrise: ['2026-12-09T07:33'], sunset: ['2026-12-09T17:14'], uv_index_max: [1.9] },
+};

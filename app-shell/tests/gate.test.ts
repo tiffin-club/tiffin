@@ -1,14 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import worker from '../src/worker.js';
 import { testLoginOn } from '../src/gate.js';
-import { ASSETS } from './assets.js';
+import { ASSETS, METEO } from './assets.js';
 
 const ask = (path: string, init: RequestInit = {}) => new Request('https://staging.tiffin.club' + path, init);
 const env = { STAGING_PASS: 'river stone lantern', APP_ORIGIN: 'https://staging.tiffin.club', GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret', ASSETS };
 
 describe('staging opens like production, signed in with Google', () => {
+  afterEach(() => vi.unstubAllGlobals());
   it('the app and its pages answer without a phrase, kept out of search engines', async () => {
-    for (const p of ['/', '/play/first']) {
+    vi.stubGlobal('fetch', async () => Response.json(METEO));
+    for (const p of ['/', '/play/weather']) {
       const r = await worker.fetch(ask(p), env);
       expect(r.status).toBe(200);
       expect(r.headers.get('x-robots-tag')).toBe('noindex');

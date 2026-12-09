@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState, type JSX } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
+import { START_YEAR, startRow, ticks, yearsBack } from './wheel.js';
 
 /*
  * The birth date on wheels, ported from Campsite (Age.tsx; owner 12-07: rolling, not typing; no Month/Day/Year words,
- * no empty row). The wheels start on January 1 of this year, a date that cannot pass, and Continue lights only once
- * the year has been rolled, so a careless tap sends nothing. A month or day never touched is not sent: the server
- * then reads the year alone, the safe way.
+ * no empty row). Owner 12-09: the year wheel rests on 2000, and a roll is a ratchet: every row it passes clicks, a
+ * short tick heard and, where the phone can, felt, and the row coming into the window gives a small kick. Continue
+ * lights once a wheel has been rolled by hand, so a careless tap sends nothing. A month or day never touched is not
+ * sent: the server then reads the year alone, the safe way.
  */
 const ROW = 44;
 type Part = 'year' | 'month' | 'day';
@@ -15,15 +17,31 @@ const ORDER: Part[] = (() => {
 })();
 const MONTHS = Array.from({ length: 12 }, (_, i) => new Intl.DateTimeFormat('en-US', { month: 'short' }).format(new Date(2000, i, 1)));
 
-/** One rolling column. A pick is the row it comes to rest on after the person rolls it. */
-function Wheel({ name, items, onPick }: { name: string; items: string[]; onPick: (i: number) => void }): JSX.Element {
+/** The ratchet's click: a few milliseconds of a high, quickly dying tone, and a 4 ms buzz where vibration exists. */
+let audio: AudioContext | null = null;
+const wake = (): void => {
+  try { audio ??= new AudioContext(); if (audio.state === 'suspended') void audio.resume(); } catch { audio = null; }
+};
+const click = (): void => {
+  navigator.vibrate?.(4);
+  if (!audio || audio.state !== 'running') return;
+  const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
+  o.type = 'triangle'; o.frequency.setValueAtTime(2400, t); o.frequency.exponentialRampToValueAtTime(900, t + .012);
+  g.gain.setValueAtTime(.06, t); g.gain.exponentialRampToValueAtTime(.0001, t + .018);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .02);
+};
+
+/** One rolling column. A pick is the row it comes to rest on; `hand` says whether the person rolled it there. */
+function Wheel({ name, items, start, onPick }: { name: string; items: string[]; start: number; onPick: (i: number, hand: boolean) => void }): JSX.Element {
   const ref = useRef<HTMLDivElement>(null);
   const pick = useRef(onPick); pick.current = onPick;
-  const [at, setAt] = useState(0);
+  const [at, setAt] = useState(start);
   const goal = useRef<number | null>(null);
+  const hand = useRef(false);
+  useLayoutEffect(() => { ref.current!.scrollTop = start * ROW; }, []);
   useEffect(() => {
     const el = ref.current!;
-    let frame = 0, rest = 0;
+    let frame = 0, rest = 0, last = el.scrollTop;
     const paint = (): void => {
       frame = 0;
       const mid = el.scrollTop + el.clientHeight / 2;
@@ -32,15 +50,27 @@ function Wheel({ name, items, onPick }: { name: string; items: string[]; onPick:
         c.style.transform = `rotateX(${Math.max(-70, Math.min(70, -d * 22))}deg)`;
         c.style.opacity = String(Math.max(0, 1 - Math.abs(d) * .32));
       }
+      // The ratchet: a click for the rows passed, and the row now in the window kicks.
+      if (hand.current && ticks(last, el.scrollTop, ROW)) {
+        click();
+        const row = el.children[Math.round(el.scrollTop / ROW)] as HTMLElement | undefined;
+        row?.animate([{ scale: 1.12 }, { scale: 1 }], { duration: 140, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      }
+      last = el.scrollTop;
     };
     const scroll = (): void => {
       if (!frame) frame = requestAnimationFrame(paint);
       clearTimeout(rest);
-      rest = window.setTimeout(() => { const i = Math.round(el.scrollTop / ROW); goal.current = null; setAt(i); pick.current(i); }, 80);
+      rest = window.setTimeout(() => { const i = Math.round(el.scrollTop / ROW); goal.current = null; setAt(i); pick.current(i, hand.current); }, 80);
     };
+    const touched = (): void => { hand.current = true; wake(); };
     paint();
     el.addEventListener('scroll', scroll, { passive: true });
-    return () => { el.removeEventListener('scroll', scroll); cancelAnimationFrame(frame); clearTimeout(rest); };
+    for (const e of ['pointerdown', 'wheel', 'keydown', 'touchstart'] as const) el.addEventListener(e, touched, { passive: true });
+    return () => {
+      el.removeEventListener('scroll', scroll); cancelAnimationFrame(frame); clearTimeout(rest);
+      for (const e of ['pointerdown', 'wheel', 'keydown', 'touchstart'] as const) el.removeEventListener(e, touched);
+    };
   }, [items.length]);
   const step = (by: number): void => {
     const el = ref.current!;
@@ -56,26 +86,28 @@ function Wheel({ name, items, onPick }: { name: string; items: string[]; onPick:
 export function Wheels({ onDone }: { onDone: (born: { year: number; month?: number; day?: number }) => Promise<void> }): JSX.Element {
   const [busy, setBusy] = useState(false);
   const now = new Date().getFullYear();
-  const years = Array.from({ length: 101 }, (_, i) => String(now - i));
-  const [pick, setPick] = useState<Record<Part, number>>({ year: -1, month: -1, day: -1 });
-  const year = now - Math.max(0, pick.year), month = Math.max(0, pick.month) + 1, days = new Date(year, month, 0).getDate();
-  const day = Math.min(Math.max(0, pick.day) + 1, days);
-  const rolled = pick.year > 0;
-  const dated = pick.month >= 0 && pick.day >= 0;
-  const columns: Record<Part, { name: string; items: string[] }> = {
-    year: { name: 'Year', items: years },
-    month: { name: 'Month', items: MONTHS },
-    day: { name: 'Day', items: Array.from({ length: days }, (_, i) => String(i + 1)) },
+  const years = yearsBack(now), yearRow = startRow(years, START_YEAR);
+  const [pick, setPick] = useState<Record<Part, number>>({ year: yearRow, month: 0, day: 0 });
+  const [rolled, setRolled] = useState<Record<Part, boolean>>({ year: false, month: false, day: false });
+  const year = Number(years[pick.year] ?? now), month = pick.month + 1, days = new Date(year, month, 0).getDate();
+  const day = Math.min(pick.day + 1, days);
+  const ready = rolled.year || rolled.month || rolled.day;
+  const dated = rolled.month && rolled.day;
+  const columns: Record<Part, { name: string; items: string[]; start: number }> = {
+    year: { name: 'Year', items: years, start: yearRow },
+    month: { name: 'Month', items: MONTHS, start: 0 },
+    day: { name: 'Day', items: Array.from({ length: days }, (_, i) => String(i + 1)), start: 0 },
   };
   const send = (): void => {
-    if (busy || !rolled) return;
+    if (busy || !ready) return;
     setBusy(true);
     void onDone(dated ? { year, month, day } : { year }).catch(() => setBusy(false));
   };
   return <div className="form">
     <div className="wheels" aria-busy={busy}>
-      {ORDER.map((p) => <Wheel key={p} name={columns[p].name} items={columns[p].items} onPick={(i) => setPick((o) => ({ ...o, [p]: i }))} />)}
+      {ORDER.map((p) => <Wheel key={p} name={columns[p].name} items={columns[p].items} start={columns[p].start}
+        onPick={(i, hand) => { setPick((o) => ({ ...o, [p]: i })); if (hand) setRolled((r) => (r[p] ? r : { ...r, [p]: true })); }} />)}
     </div>
-    <button className="btn solid tap" type="button" disabled={!rolled || busy} onClick={send}>Continue</button>
+    <button className="btn solid tap" type="button" disabled={!ready || busy} onClick={send}>Continue</button>
   </div>;
 }
