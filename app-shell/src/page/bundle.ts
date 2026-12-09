@@ -59,6 +59,25 @@ const text = (v: unknown, max: number): string | null => {
   return s && [...s].length <= max ? s : null;
 };
 
+const INLINE_EXT: Readonly<Record<string, string>> = { 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'video/mp4': 'mp4', 'video/webm': 'webm' };
+
+/**
+ * Files written into the html as data: addresses, taken out into assets (owner 12-09: an agent sent a 3.4 MB album page
+ * with its twelve photos inline and had to split it by hand). Each distinct file becomes inline-N.ext, once.
+ */
+export function liftInline(html: string): { html: string; assets: { name: string; base64: string }[] } {
+  const seen = new Map<string, string>(), assets: { name: string; base64: string }[] = [];
+  const out = html.replace(/data:([a-z]+\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+?)(?=["')\s>])/gi, (all, type: string, b64: string) => {
+    const ext = INLINE_EXT[type.toLowerCase()];
+    if (!ext) return all;
+    const data = b64.replace(/\s+/g, '');
+    let name = seen.get(data);
+    if (!name) { name = `inline-${assets.length + 1}.${ext}`; seen.set(data, name); assets.push({ name, base64: data }); }
+    return 'assets/' + name;
+  });
+  return { html: out, assets };
+}
+
 /** JSON that can stand inside a <script>: nothing in it can end the script or the line. */
 const scriptJson = (v: unknown): string => JSON.stringify(v ?? null).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, (c) => '\\u' + c.charCodeAt(0).toString(16));
 
@@ -123,9 +142,13 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (!title) return [{ error: 'BAD_TITLE' }, 400];
   const subtitle = b.subtitle === undefined || b.subtitle === null ? null : text(b.subtitle, 120);
   if (b.subtitle !== undefined && b.subtitle !== null && !subtitle) return [{ error: 'BAD_SUBTITLE' }, 400];
-  if (typeof b.html !== 'string' || !b.html.trim() || b.html.length > MAX_HTML) return [{ error: 'BAD_HTML' }, 400];
-  const list = b.assets === undefined ? [] : b.assets;
-  if (!Array.isArray(list) || list.length > MAX_ASSETS) return [{ error: 'BAD_ASSET' }, 400];
+  if (typeof b.html !== 'string' || b.html.length > MAX_HTML + MAX_ALL * 1.4) return [{ error: 'BAD_HTML' }, 400];
+  const lifted = liftInline(b.html), html = lifted.html;
+  if (!html.trim() || html.length > MAX_HTML) return [{ error: 'BAD_HTML' }, 400];
+  const given = b.assets === undefined ? [] : b.assets;
+  if (!Array.isArray(given)) return [{ error: 'BAD_ASSET' }, 400];
+  const list = [...given, ...lifted.assets];
+  if (list.length > MAX_ASSETS) return [{ error: 'BAD_ASSET' }, 400];
   // Names are checked before anything is fetched, and none twice.
   const names = list.map((a) => (a && typeof a === 'object' ? (a as { name?: unknown }).name : undefined));
   if (names.some((n) => !kindOf(n)) || new Set(names).size !== names.length) return [{ error: 'BAD_ASSET' }, 400];
@@ -136,7 +159,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (data.length > MAX_HTML) return [{ error: 'BAD_DATA' }, 400];
   // Held to its tiffin's character, whichever agent made it (src/track/character.ts): what fails goes back to fix.
   const character = tiffin.upkeep?.character ?? null;
-  const faults = [...htmlFaults(b.html, character), ...(character ? dataFaults(character, b.data ?? null, tiffin.upkeep!.sources) : [])];
+  const faults = [...htmlFaults(html, character), ...(character ? dataFaults(character, b.data ?? null, tiffin.upkeep!.sources) : [])];
   if (faults.length) return [{ error: 'CHECK_FAILED', faults }, 422];
 
   const got = await Promise.all(list.map((a) => bring(a, get)));
@@ -152,7 +175,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     env.R2.put(key(id, 'data.json'), data, { httpMetadata: { contentType: 'application/json' } }),
   ]);
   // The html goes last: a page is playable only once everything it names is there.
-  await env.R2.put(key(id, 'index.html'), b.html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
+  await env.R2.put(key(id, 'index.html'), html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
   await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(id, tiffin.id, personId, title, subtitle, cover, color, now, now).run();
   await kept(env.DB, tiffin.id, by, now);

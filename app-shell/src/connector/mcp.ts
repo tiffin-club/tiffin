@@ -49,20 +49,21 @@ const TOOLS = [
   },
   {
     name: 'publish_page',
-    description: 'Publish a page you made for this person into one of their tiffins (by tiffin id or subject; a page belongs to one tiffin, like a thread in a channel, and is shared on its own), where it plays full screen on their phone. A page is one screen, no scrolling: a front that plays (motion, the wow) and a back that stays and works like a small app on the subject. Give its whole html; its pictures, clips and fonts as assets (an https address tiffin fetches once, now, or base64), named like lake.jpg, and referenced in the html as assets/lake.jpg. It plays sandboxed: it cannot reach any server or any picture that is not one of its assets; libraries load from cdn.jsdelivr.net, unpkg.com, cdnjs.cloudflare.com or esm.sh, never as assets. Its data is in window.__INITIAL_DATA__ from the first frame and can change later with set_page_data. In the page, tiffin.load() gives {data, mine}, tiffin.action({key: value}) keeps what the person did, and tiffin.feedback(note, state) adds what they said to the tiffin\'s alignment (read it with alignment). Returns the page\'s card and where to open it.',
+    description: 'Publish a page you made for this person into one of their tiffins (by tiffin id or subject; a page belongs to one tiffin, like a thread in a channel, and is shared on its own), where it plays full screen on their phone. A page is one screen, no scrolling: a front that plays (motion, the wow) and a back that stays and works like a small app on the subject. Give its whole html; its pictures, clips and fonts as assets (an https address tiffin fetches once, now, or base64), named like lake.jpg, and referenced in the html as assets/lake.jpg. It plays sandboxed: it cannot reach any server or any picture that is not one of its assets; libraries load from cdn.jsdelivr.net, unpkg.com, cdnjs.cloudflare.com or esm.sh, never as assets. Its data is in window.__INITIAL_DATA__ from the first frame and can change later with set_page_data. In the page, tiffin.load() gives {data, mine}, tiffin.action({key: value}) keeps what the person did, and tiffin.feedback(note, state) adds what they said to the tiffin\'s alignment (read it with alignment). It goes into the person\'s own Mine only: it is listed nowhere else, and nobody else sees it unless the person shares its link. Each call makes a new page; it never replaces or changes one already published (use set_page_data for that). Pictures written into the html as data: addresses are taken out into assets for you. Returns the page\'s card and where to open it.',
     inputSchema: { type: 'object', properties: {
       tiffin: { type: 'string', description: 'The tiffin it goes into, by id (tr_...); or give subject' },
       subject: { type: 'string', description: 'The tiffin it goes into, by subject (found, or made); such as "Banff trip"' },
       title: { type: 'string', description: 'The page\'s title, at most 80 characters' },
       subtitle: { type: 'string', description: 'One line under it, at most 120 characters' },
-      html: { type: 'string', description: 'The whole page, one html document, at most 2 MB' },
+      html: { type: 'string', description: 'The whole page, one html document, at most 2 MB once any data: pictures in it are taken out into assets' },
       assets: { type: 'array', maxItems: 40, items: { type: 'object', properties: { name: { type: 'string' }, url: { type: 'string' }, base64: { type: 'string' } }, required: ['name'], additionalProperties: false },
         description: 'Its own files (jpg png webp gif avif mp4 webm mp3 m4a ogg woff woff2 json), 8 MB each, 24 MB together' },
       data: { description: 'Its data, any JSON: what the page shows that will change' },
       cover: { type: 'string', description: 'The asset its card shows, by name' },
       color: { type: 'string', description: 'Its ground colour while it loads, as #rrggbb' },
     }, required: ['title', 'html'], additionalProperties: false },
-    annotations: { title: 'Publish a page', readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    // Not open-world: the page stays in tiffin, in the person's own Mine. Assets are only fetched in, once.
+    annotations: { title: 'Publish a page to my Mine', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
   {
     name: 'set_page_data',
@@ -120,7 +121,7 @@ const SAID: Record<string, string> = {
   BAD_CADENCE: 'Cadence is daily or weekly.',
   BAD_TITLE: 'Give the page a title of at most 80 characters.',
   BAD_SUBTITLE: 'The subtitle is one line of at most 120 characters.',
-  BAD_HTML: 'Give the whole page as one html document of at most 2 MB.',
+  BAD_HTML: 'Give the whole page as one html document of at most 2 MB, once data: pictures in it are taken out into assets (that is done for you).',
   BAD_DATA: 'The data must be JSON of at most 2 MB.',
   BAD_ASSET: 'Each asset needs a plain file name with one of the extensions listed (no scripts, no SVG, no folders), named once, and an https address or base64.',
   ASSET_UNREADABLE: 'An asset could not be read as what its name says. Give an address that answers with the picture, clip or font itself.',
@@ -216,7 +217,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const at = { ...env, DB: env.DB!, R2: env.R2 };
           const [out] = name === 'publish_page' ? await publishPage(at, who.person, args, get, by) : await patchData(at, who.person, String(args.id ?? ''), args.data, by);
           if ('error' in out) return ok(m.id, text([SAID[out.error] ?? out.error, ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`)].join('\n'), true));
-          return ok(m.id, text(`${out.title} is ${name === 'publish_page' ? 'in their tiffin' : 'up to date'}: ${out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}${out.cover ? `\ncover: ${out.cover}` : ''}`));
+          return ok(m.id, text(`${out.title} is ${name === 'publish_page' ? 'in their Mine, seen by no one else unless they share the link' : 'up to date'}: ${out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}${out.cover ? `\ncover: ${out.cover}` : ''}`));
         }
         return err(m.id, -32602, 'Unknown tool');
       }

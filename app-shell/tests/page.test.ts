@@ -97,6 +97,24 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect((await go(`/play/${m.id}/assets/none.jpg`, { dest: 'image' })).status).toBe(404);
   });
 
+  it('takes pictures written into the html as data: addresses out into its own files, each once', async () => {
+    const w = await world(), go = await w.someone();
+    const b64 = btoa(String.fromCharCode(...JPEG)), photo = `data:image/jpeg;base64,${b64}`;
+    // An album page of twelve photos inline, as an agent sent it (12-09): far over 2 MB as html, fine as files.
+    const big = (i: number) => btoa(String.fromCharCode(...JPEG) + String.fromCharCode(i).repeat(240_000));
+    const html = `<!doctype html><html><body><img src="${photo}"><div style="background:url('${photo}')"></div>${Array.from({ length: 11 }, (_, i) => `<img src="data:image/jpeg;base64,${big(i)}">`).join('')}</body></html>`;
+    expect(html.length).toBeGreaterThan(2 * 1024 * 1024);
+    const r = await go('/api/pages', { method: 'POST', body: { subject: 'Music editions', title: 'Day01', html } });
+    expect(r.status).toBe(200);
+    const m = (await r.json()) as Manifest;
+    const kept = new TextDecoder().decode(w.kept.get(`pages/${m.id}/index.html`)!.bytes);
+    expect(kept).not.toContain('data:image');
+    expect(kept).toContain('<img src="assets/inline-1.jpg">');
+    expect(kept).toContain("url('assets/inline-1.jpg')");
+    expect(new Uint8Array(w.kept.get(`pages/${m.id}/assets/inline-1.jpg`)!.bytes)).toEqual(JPEG);
+    expect([...w.kept.keys()].filter((k) => k.includes('/assets/'))).toHaveLength(12);
+  });
+
   it('plays with its data already in it, from its own files only', async () => {
     const w = await world(), go = await w.someone();
     const m = await published(w, go);
