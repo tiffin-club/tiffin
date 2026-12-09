@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest';
  * person had asked for. You is a door either way: signed out, the profile opens with the way in on top and only what
  * needs no person (how the app opens, the papers); what is a person's own is not there.
  */
+// The profile reads the phone's look when it renders; a render here has no phone.
+Object.assign(globalThis, { localStorage: { getItem: () => null }, matchMedia: () => ({ matches: false }) });
 // The page is a component of the web build (its own tsconfig); here it is only rendered, so it is loaded by address.
 const { Profile } = (await import(/* @vite-ignore */ new URL('../web/src/Profile.tsx', import.meta.url).href)) as { Profile: unknown };
 const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
