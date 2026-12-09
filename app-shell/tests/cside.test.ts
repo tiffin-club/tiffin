@@ -27,4 +27,20 @@ describe('C-Side, the box that reads a site as it is drawn', () => {
     expect(src).toMatch(/path !== '\/load' && path !== '\/captions'/);
     expect(src).not.toMatch(/env\.[A-Z_]+(?<!CSIDE)\b/);
   });
+
+  it('carries in its image every module the box imports: a box that cannot start gives every make nothing, in silence', () => {
+    const docker = at('box/Dockerfile'), copied = new Set<string>();
+    for (const m of docker.matchAll(/^COPY (?!--from)(.+) \.\/$/gm)) for (const f of m[1]!.split(/\s+/)) copied.add(f);
+    const has = (f: string): boolean => copied.has(f) || [...copied].some((c) => c.includes('*') && new RegExp('^' + c.replace(/\./g, '\\.').replace(/\*/g, '[^/]*') + '$').test(f));
+    const seen = new Set<string>(), todo = ['server.mjs'];
+    while (todo.length) {
+      const f = todo.pop()!;
+      if (seen.has(f)) continue;
+      seen.add(f);
+      expect(has(f), `${f} is imported by the box but not copied into its image`).toBe(true);
+      for (const m of at('box/' + f).matchAll(/from '\.\/([\w.-]+\.mjs)'/g)) todo.push(m[1]!);
+    }
+    expect(seen.has('pictures.mjs')).toBe(true);
+  });
 });
+
