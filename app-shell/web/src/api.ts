@@ -29,6 +29,8 @@ export interface Track { id: string; subject: string; field: string | null; cade
 export interface TiffinView { id: string; subject: string; cadence: 'daily' | 'weekly'; upkeep: string | null; pages: number; waiting: string | null }
 
 export interface PlanView { connected: boolean; email?: string; status?: 'ok' | 'reconnect'; active?: boolean }
+/** The person's Google Workspace, read-only (src/workspace/workspace.ts): never a token. */
+export interface WorkspaceView { connected: boolean; email?: string; sources: ('calendar' | 'gmail')[]; offered: ('calendar' | 'gmail')[] }
 export interface Rail { chatgpt: PlanView | null; house: boolean }
 /** The person's own Hermes Agents (src/hermes/gateway.ts): each machine connected by QR, and how to install one. */
 export interface HermesView { seats: { name: string; live: boolean; working: boolean }[] }
@@ -117,6 +119,10 @@ export const api = {
   marks: async (): Promise<Marks> => (await fetch('/api/marks', { credentials: 'same-origin' })).json() as Promise<Marks>,
   mark: (page: string, kind: keyof Marks, on: boolean) => post<{ ok: boolean }>('/api/mark', { page, kind, on }),
   rail: async (): Promise<Rail | null> => { const r = await fetch('/api/rail', { credentials: 'same-origin' }); return r.ok ? r.json() as Promise<Rail> : null; },
+  workspace: async (): Promise<WorkspaceView | null> => { const r = await fetch('/api/workspace', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<WorkspaceView> : null; },
+  workspaceOff: () => post<WorkspaceView>('/api/workspace', { off: true }),
+  /** What comes round on their calendar: titles that repeat. */
+  keeps: async (): Promise<string[]> => { const r = await fetch('/api/workspace/keeps', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { keeps: string[] }).keeps : []; },
   plan: (b: { use?: boolean; off?: boolean }) => post<{ chatgpt: PlanView | null }>('/api/plan', b),
   hermes: async (): Promise<HermesView | null> => { const r = await fetch('/api/hermes', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<HermesView> : null; },
   hermesLines: async (after: number): Promise<{ lines: HermesLine[]; working: boolean; cursor: number }> => (await fetch(`/api/hermes/lines?after=${after}`, { credentials: 'same-origin' })).json() as Promise<{ lines: HermesLine[]; working: boolean; cursor: number }>,

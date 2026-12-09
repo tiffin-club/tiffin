@@ -245,3 +245,15 @@ export function mail(env: WorkspaceEnv, person: string, query: string, sinceMs: 
     return withinBudget(found.map(({ m }, i) => ({ id: m.id!, subject: clip(m.subject, 160), from: senderOf(m.sender ?? '', m.addressDisplayNames), at: Number.isNaN(when(m)) ? '' : new Date(when(m)).toISOString(), snippet: clip(m.snippet, 300), ...(texts[i] ? { body: texts[i] } : {}), ...(m.viewUrl ? { link: m.viewUrl } : {}) })));
   });
 }
+
+/** What comes round on a calendar: titles that appear at least twice (case and spacing aside), most often first, at most three. */
+export function recurring(items: readonly CalendarItem[]): string[] {
+  const seen = new Map<string, { title: string; n: number }>();
+  for (const { title } of items) {
+    const key = title.toLowerCase().replace(/\s+/g, ' ').trim();
+    if (!key || title === '(no title)') continue;
+    const was = seen.get(key);
+    seen.set(key, { title: was?.title ?? title.trim(), n: (was?.n ?? 0) + 1 });
+  }
+  return [...seen.values()].filter((x) => x.n >= 2).sort((a, b) => b.n - a.n).slice(0, 3).map((x) => x.title);
+}

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { workspace } from '../src/workspace/routes.js';
-import { calendar, forgetMcpRefusal, mail, offered, sourcesOf, withinBudget, bodyText, workspaceView, type WorkspaceEnv } from '../src/workspace/workspace.js';
+import { calendar, forgetMcpRefusal, mail, offered, sourcesOf, withinBudget, bodyText, workspaceView, recurring, type WorkspaceEnv } from '../src/workspace/workspace.js';
 import { answerIn, callTool, McpError, resultOf } from '../src/workspace/mcp.js';
 import { seal } from '../src/model/vault.js';
 import { hold } from '../src/account/held.js';
@@ -143,5 +143,17 @@ describe('google workspace: reading', () => {
     const calls = f.mock.calls.length;
     await expect(calendar(e, 'p1', 0)).rejects.toMatchObject({ code: 'WORKSPACE_MCP_REFUSED' });
     expect(f.mock.calls.length).toBe(calls);
+  });
+});
+
+describe('google workspace: what keeps coming back', () => {
+  const at = (title: string, day: number) => ({ id: title + day, title, start: `2026-12-${String(day).padStart(2, '0')}T09:00:00Z`, end: '', guests: 0 });
+  it('a title that comes round at least twice is a candidate, most often first; one-offs and untitled are not', () => {
+    const items = [at('Standup', 1), at('Piano', 2), at('Standup', 3), at('Standup', 4), at('Piano', 9), at('Dentist', 5), at('(no title)', 6), at('(no title)', 7)];
+    expect(recurring(items)).toEqual(['Standup', 'Piano']);
+  });
+  it('is at most three, and the same title in another case or with spaces counts once', () => {
+    const items = ['a', 'b', 'c', 'd'].flatMap((t) => [at(t + ' x', 1), at(t.toUpperCase() + ' X ', 2)]);
+    expect(recurring(items)).toHaveLength(3);
   });
 });

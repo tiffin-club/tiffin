@@ -3,7 +3,7 @@ import { useViewportHeal } from './viewport.js';
 import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf } from './hermes.js';
 import { backFromPlan, talkFor, usesNext, type Uses } from './who.js';
 import { joined, offered, paragraphs, WIN } from './talked.js';
-import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
+import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said, type WorkspaceView } from './api.js';
 import { More } from './More.js';
 import { Profile, type Opens } from './Profile.js';
 import { Agree, TOPICS, Topics } from './Join.js';
@@ -25,8 +25,8 @@ const PEEK_PUSH = 40;
 /** A page shared as /?p={id} opens on that page. Back from Google, the address says how it went; it is read once. */
 const query = new URLSearchParams(location.search);
 const sharedPage = query.get('p');
-const arrival = { join: query.get('join') === '1', ok: query.get('auth') === 'ok', error: query.get('auth_error'), young: query.get('age') === 'no', chatgpt: query.get('chatgpt') };
-if (arrival.join || arrival.ok || arrival.error || arrival.young || arrival.chatgpt) history.replaceState(null, '', sharedPage ? `/?p=${sharedPage}` : '/');
+const arrival = { join: query.get('join') === '1', ok: query.get('auth') === 'ok', error: query.get('auth_error'), young: query.get('age') === 'no', chatgpt: query.get('chatgpt'), workspace: query.get('workspace') };
+if (arrival.join || arrival.ok || arrival.error || arrival.young || arrival.chatgpt || arrival.workspace) history.replaceState(null, '', sharedPage ? `/?p=${sharedPage}` : '/');
 /** A Hermes's QR opened the app (src/hermes/gateway.ts): kept ten minutes, so it survives the sign-in on the way (Campsite #361). */
 const LINK = 'hermes-link';
 {
@@ -38,6 +38,14 @@ const FROM_PLAN = 'tiffin:from-plan';
 const linkHeld = (): string | null => { try { const h = JSON.parse(sessionStorage.getItem(LINK) ?? 'null') as { link: string; until: number } | null; return h && h.until > Date.now() ? h.link : null; } catch { return null; } };
 
 /** Back from OpenAI: what the person is told, once. */
+const WORKSPACE: Record<string, { title: string; line?: string }> = {
+  ok: { title: 'Google connected', line: 'Read-only' },
+  DENIED: { title: 'Google was not connected' },
+  NONE: { title: 'Nothing was allowed on Google' },
+  OTHER_ACCOUNT: { title: 'Use the Google account you signed in with' },
+  NO_OFFLINE: { title: 'Google did not allow background access', line: 'Try again' },
+  OFF: { title: 'Google can’t be connected here yet' },
+};
 const CHATGPT: Record<string, { title: string; line?: string }> = {
   first: { title: 'ChatGPT connected', line: 'Your agent now runs on your ChatGPT plan' },
   ok: { title: 'ChatGPT connected' },
@@ -106,6 +114,9 @@ export function App(): JSX.Element {
   const [flip, setFlip] = useState(0);
   const [started, setStarted] = useState(false);
   const [rail, setRail] = useState<Rails | null>(null);
+  // Their Google Workspace, and what comes round on its calendar: the agent's first guess at what they keep.
+  const [ws, setWs] = useState<WorkspaceView | null>(null);
+  const [keeps, setKeeps] = useState<string[]>([]);
   // The person's own Hermes (src/hermes/gateway.ts): its seats, and a QR waiting for their yes.
   const [hermes, setHermes] = useState<HermesView | null>(null);
   const [linking, setLinking] = useState<{ link: string; host: string; code: string } | null>(null);
@@ -165,6 +176,8 @@ export function App(): JSX.Element {
     const plan = rail?.chatgpt;
     const planChoice: Choice[] = !plan ? [] : !plan.connected ? [{ label: 'Use my ChatGPT', kind: 'quiet', href: '/auth/chatgpt/start' }]
       : plan.status === 'reconnect' ? [{ label: 'Reconnect ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }] : [];
+    // Google for their calendar, once, until it is connected; where the server cannot connect it, nothing is shown.
+    const googleChoice: Choice[] = ws && !ws.connected && ws.offered.length ? [{ label: 'Connect Google', kind: 'quiet', icon: 'google', href: `/auth/workspace/start?connect=${ws.offered.join(',')}` }] : [];
     const signIn: Choice[] = me?.google ? [{ label: 'Continue with Google', kind: 'solid', icon: 'google', href: '/auth/google/start' }]
       : me?.test ? [{ label: 'Continue as a test person', kind: 'solid', go: 'test' }] : [];
     return {
@@ -196,7 +209,7 @@ export function App(): JSX.Element {
       'hermes-lost': { lines: ['It never came. Run the line again?'], choices: [{ label: 'Copy the line', kind: 'quiet', copy: `curl -fsSL ${location.origin}/hermes/install.sh | sh` }, { label: 'Later', kind: 'quiet', go: 'ready' }] },
       plan: { lines: [plan?.connected ? 'OpenAI signed me out of your ChatGPT.' : 'Shall I run on your ChatGPT?'], choices: [{ label: plan?.connected ? 'Reconnect ChatGPT' : 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }, { label: 'Not now', kind: 'quiet', go: 'ready' }] },
       ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.', 'New pages come as they happen.'], foldAfter: 2200 },
-      home: { lines: [`${name}, your tiffin is on.`, kept.length ? `I’m keeping ${listOf(kept.slice(0, 3).map((t) => t.subject))} for you.` : 'Tell me what you keep checking, and I’ll keep it for you.'], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Ask me anything' },
+      home: { lines: [`${name}, your tiffin is on.`, kept.length ? `I’m keeping ${listOf(kept.slice(0, 3).map((t) => t.subject))} for you.` : keeps.length ? 'These keep coming back.' : 'Tell me what you keep checking, and I’ll keep it for you.'], choices: [...(kept.length ? [] : keeps.map((label): Choice => ({ label, kind: 'quiet', say: true }))), { label: 'What I like', kind: 'quiet', go: 'about' }, ...googleChoice, ...planChoice], ask: 'Ask me anything' },
       unplug: { lines: ['ChatGPT is disconnected. I’ll run on tiffin.'], foldAfter: 1800 },
       link: { lines: [`Connect ${linking?.host ?? 'Hermes'}?`, linking?.code ?? ''], choices: [{ label: 'Connect', kind: 'solid', go: 'link-yes' }, { label: 'Not now', kind: 'quiet', go: 'link-no' }] },
       linked: { lines: [`${linking?.host ?? 'Hermes'} is here.`], ask: 'Say something' },
@@ -224,9 +237,13 @@ export function App(): JSX.Element {
         ask: 'Say more',
       },
     };
-  }, [me, rail, making, kept, asking, linking, curtain]);
+  }, [me, rail, ws, keeps, making, kept, asking, linking, curtain]);
   // What the agent runs on is asked once someone is signed in.
   useEffect(() => { if (me?.person) void api.rail().then(setRail); else setRail(null); }, [me?.person?.email]);
+  useEffect(() => {
+    if (!me?.person) { setWs(null); setKeeps([]); return; }
+    void api.workspace().then((w) => { setWs(w); if (w?.sources.includes('calendar')) void api.keeps().then(setKeeps); else setKeeps([]); });
+  }, [me?.person?.email]);
   useEffect(() => { if (me?.person) void api.hermes().then(setHermes); else setHermes(null); }, [me?.person?.email, curtain]);
   // A QR waiting for a yes is asked first, once someone is signed in.
   useEffect(() => {
@@ -333,6 +350,7 @@ export function App(): JSX.Element {
       else if (m.person) begin('home', false);
       if (arrival.ok && m.person) notify({ title: 'Signed in', line: m.person.email });
       if (arrival.chatgpt && m.person) notify(CHATGPT[arrival.chatgpt] ?? { title: 'ChatGPT did not connect' });
+      if (arrival.workspace && m.person) notify(WORKSPACE[arrival.workspace] ?? { title: 'Google did not connect' });
     }).catch(() => undefined);
   }, []);
 
