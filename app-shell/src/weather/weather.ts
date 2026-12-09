@@ -119,9 +119,10 @@ function weatherLayer(k: Kind, day: boolean): string {
 /**
  * The page. Front: the sky moving, the temperature rising to what it is, the place and the day's high and low. Back,
  * where it stands: at the capital, the way to say where they are (the app asks the device; the page only asks the
- * app); where they are, the next twelve hours, feels-like, wind, UV, sunrise and sunset.
+ * app); where they are, the next twelve hours, feels-like, wind, UV, sunrise and sunset. It knows when it was read
+ * (readAt): left open past half an hour, it reads the weather again the next time it is seen (owner 12-09: not fixed).
  */
-export function weatherPage(p: Place, w: Weather): string {
+export function weatherPage(p: Place, w: Weather, readAt: number = Date.now()): string {
   const [top, bottom] = w.day || w.kind !== 'clear' ? SKY[w.kind] : NIGHT;
   const deg = `°${p.unit}`, speed = p.unit === 'F' ? 'mph' : 'km/h';
   const back = p.here
@@ -191,6 +192,11 @@ export function weatherPage(p: Place, w: Weather): string {
   // Where the person is is asked by the app, on its own page; the page only says it was asked for.
   var ask = document.querySelector('[data-locate]');
   if (ask) ask.addEventListener('click', function () { parent.postMessage({ tiffin: 'locate' }, '*'); });
+  // Never kept past half an hour: seen again after that (the app brought back, or left open), the page is read again.
+  var READ = ${readAt}, STALE = 30 * 60 * 1000;
+  function fresh() { if (!document.hidden && Date.now() - READ > STALE) location.reload(); }
+  document.addEventListener('visibilitychange', fresh);
+  setInterval(fresh, 60 * 1000);
   show(); requestAnimationFrame(frame);
 </script>
 </body></html>`;
