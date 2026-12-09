@@ -40,7 +40,7 @@ const STUMBLE: Record<string, string> = {
   MODEL_REFUSED: 'That one I’ll leave alone.',
   SIGN_IN: 'Sign in and we can talk.',
   OFFLINE: 'You seem to be offline. Say it again once you’re back.',
-  FILE_REFUSED: 'I can look at photos and PDFs, up to three at a time.',
+  FILE_REFUSED: 'I can take photos, PDFs and html pages, up to three at a time.',
   BAD_URL: 'That address doesn’t look like a store.',
   STORE_UNREACHABLE: 'That store didn’t answer. Is the address right?',
   NO_PRODUCTS: 'I couldn’t find products there. Try the store’s front page.',
@@ -69,6 +69,7 @@ export function App(): JSX.Element {
   const [profile, setProfile] = useState(false);
   // A tiffin asked for by name (Profile ▸ Tiffins): its cover is where the feed opens once it has loaded.
   const opening = useRef<string | null>(null);
+  const gave = useRef<Attachment[]>([]);
   const [curtain, setCurtain] = useState<CurtainState>('closed');
   useViewportHeal();
   // What is under the status bar takes the colour of what is on top there (styles.css, .status-strip).
@@ -268,6 +269,8 @@ export function App(): JSX.Element {
       ...(x.answer || x.shown?.length ? [{ who: 'me' as const, text: x.answer ?? '', ...(x.shown?.length ? { att: x.shown.length } : {}), ...(x.tapped ? { tap: true } : {}) }] : []),
     ]);
     setTurns([...now, { step: 'talk', lines: [], waiting: true }]);
+    // What a page would be made from, if the talk names one: the last things the person attached.
+    if (files.length) gave.current = files;
     void api.talk(said, files).then((r) => {
       const lines = r.text !== undefined ? r.text.split(/\n{2,}/).map((l) => l.trim()).filter(Boolean).slice(0, 4) : [STUMBLE[r.error] ?? 'I lost that one. Say it again?'];
       // A store's link is talked about as its field first; its own tiffin stays one tap away (owner 2026-12-09).
@@ -293,7 +296,9 @@ export function App(): JSX.Element {
   const openPage = useCallback((id: string) => { opening.current = id; setTab('mine'); setFresh((f) => f + 1); setCurtain('closed'); }, []);
   const makePage = (id: number, make: MakeAsk, said: Said[]): void => {
     const on = (f: (m: Making) => Making): void => setTurns((t) => t.map((x) => (x.making?.id === id ? { ...x, making: f(x.making) } : x)));
-    void api.page(make, said).then(async (r) => {
+    const files = gave.current;
+    gave.current = [];
+    void api.page(make, said, files).then(async (r) => {
       if ('error' in r) { on((m) => ({ ...m, failed: STUMBLE[r.error] ?? STUMBLE.PAGE_FAILED! })); return; }
       // The run is made on the server: the card follows it, and a closed app finds it again (runs, below).
       const v = await api.watch(r.id, (v) => on((m) => ({ ...m, run: v.id, from: v.startedAt, steps: v.steps, ...(v.tiffin ? { tiffin: v.tiffin } : {}) })));

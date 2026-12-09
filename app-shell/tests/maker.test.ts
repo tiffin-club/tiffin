@@ -341,3 +341,57 @@ describe('a tiffin kept from the talk, every day, in the app alone', () => {
     expect((await asked(s, { keep: { character: 'tracking', subject: ' ' } }))[0]).toBe(400);
   });
 });
+
+describe('a page from what the person gives (owner 12-09: an album page made elsewhere had no way in from the app)', () => {
+  const b64 = (s: string) => Buffer.from(s).toString('base64');
+  const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]).toString('base64');
+  const ALBUM = `<!doctype html><html><head><title>Day01 · Soft Stone Morning</title><meta name="theme-color" content="#1b1a17"></head><body><img src="data:image/jpeg;base64,${JPEG}"><a href="https://suno.com/playlist/x">Playlist</a><p>secret liner notes</p></body></html>`;
+  const own = { brief: 'Day01 · Soft Stone Morning, their own page', into: 'Music editions', said: [{ who: 'me', text: 'Put this in tiffin', att: 1 }], files: [{ type: 'text/html', name: 'day01.html', data: b64(ALBUM) }] };
+
+  it('the talk names their page by its title and never sends it to the model', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => once('Your album goes in as it is.\n▸ Music editions — Day01 · Soft Stone Morning, their own page'));
+    const r = await s.go('/api/talk', { method: 'POST', body: { said: own.said, files: own.files } });
+    expect(await r.json()).toMatchObject({ make: { into: 'Music editions', brief: 'Day01 · Soft Stone Morning, their own page' } });
+    const sent = JSON.stringify(calls[0]!.body);
+    expect(sent).toContain('day01.html: Day01 · Soft Stone Morning');
+    expect(sent).not.toContain('secret liner notes');
+    expect(sent).not.toContain(b64(ALBUM).slice(0, 40));
+  });
+
+  it('their own page goes in as it is: no model, inline pictures become its files, what was held is let go', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => streamed([text(page('never'))]));
+    const v = await made(s, own);
+    expect(v).toMatchObject({ state: 'made', page: { title: 'Day01 · Soft Stone Morning', tiffin: 'Music editions' } });
+    expect(calls).toHaveLength(0);
+    const html = s.kept.get(`pages/${v.page!.id}/index.html`)!;
+    expect(html).toContain('<img src="assets/inline-1.jpg">');
+    expect(html).toContain('secret liner notes');
+    expect([...s.kept.keys()].filter((k) => k.startsWith('runs/'))).toEqual([]);
+  });
+
+  it('their page is refused where a tap would do nothing, and nothing is kept', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => streamed([text(page('never'))]));
+    const v = await made(s, { ...own, files: [{ type: 'text/html', name: 'x.html', data: b64('<!doctype html><button onclick="play()">Play</button>') }] });
+    expect(v).toMatchObject({ state: 'failed', code: 'CHECK_FAILED', page: null });
+    expect(s.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
+  });
+
+  it('from their photos, the model sees them and the page shows them as its own files', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => streamed([text(page('Morning walk').replace('<h1>', '<img src="assets/photo-1.jpg"><h1>'))]));
+    const v = await made(s, { brief: 'A page of their morning walk', into: 'Walks', said: SAID, files: [{ type: 'image/jpeg', name: 'a.jpg', data: JPEG }] });
+    expect(v).toMatchObject({ state: 'made', page: { title: 'Morning walk' } });
+    const content = (calls[0]!.body as { messages: { content: { type: string; text?: string }[] }[] }).messages[0]!.content;
+    expect(content[0]!.type).toBe('image');
+    expect(content.at(-1)!.text).toContain('assets/photo-1.jpg');
+    expect(s.kept.has(`pages/${v.page!.id}/assets/photo-1.jpg`)).toBe(true);
+  });
+
+  it('refuses a file that is not what it says', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    expect(await asked(s, { ...own, files: [{ type: 'text/html', name: 'x.html', data: b64('MZ not a page') }] })).toEqual([400, { error: 'FILE_REFUSED' }]);
+  });
+});

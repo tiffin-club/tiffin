@@ -54,8 +54,10 @@ export type Published = { tiffin: { id: string; name: string }; pages: number; e
 
 export const api = {
   /** Asks for the page a brief names, into a tiffin: the run that makes it, or why not (with the run already making one). */
-  page: async (make: MakeAsk, said: Said[]): Promise<RunView | { error: string; run?: string }> => {
-    const r = await fetch('/api/runs', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body: JSON.stringify({ ...make, said }) }).catch(() => null);
+  page: async (make: MakeAsk, said: Said[], files: Attachment[] = []): Promise<RunView | { error: string; run?: string }> => {
+    // A page goes with what the person attached for it: their own page, photos or documents.
+    const body = JSON.stringify({ ...make, said, ...('brief' in make && files.length ? { files: files.map(({ name, type, data }) => ({ name, type, data })) } : {}) });
+    const r = await fetch('/api/runs', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body }).catch(() => null);
     return r ? (await r.json().catch(() => ({ error: 'PAGE_FAILED' }))) as RunView | { error: string } : { error: 'OFFLINE' };
   },
   /** Watches a run until it ends, telling each look; the run as it ended. A lost connection only waits for the next look. */

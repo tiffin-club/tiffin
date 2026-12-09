@@ -15,7 +15,7 @@ Lineage. Campsite had two ERDs:
 | Store | What |
 |---|---|
 | D1 `DB` (`tiffin`, `tiffin-staging`) | every table below |
-| R2 `R2` (`tiffin`, `tiffin-staging`) | `pages/{id}/index.html`, `pages/{id}/assets/*`, `pages/{id}/data.json`, `pages/{id}/data/{sha256}.json` (each version of a page's data), `photos/*` |
+| R2 `R2` (`tiffin`, `tiffin-staging`) | `pages/{id}/index.html`, `pages/{id}/assets/*`, `pages/{id}/data.json`, `pages/{id}/data/{sha256}.json` (each version of a page's data), `photos/*`, `runs/{token}/{n}` (what the person attached for a make run, as base64; let go when the run ends) |
 | Queue `RUNS` (`tiffin-runs`, `tiffin-runs-staging`) | `{ run }`: one run per message; the run's row is the truth |
 | Cron, every 30 minutes | hands each tiffin due for keeping to the queue as a keep run (`src/keep/keeper.ts`) |
 
