@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
-import type { Attachment } from './api.js';
+import type { Attachment, MakingStep } from './api.js';
 import { Composer } from './Composer.js';
 import { Back, Clip, GoogleG } from './icons.js';
 
@@ -10,7 +10,12 @@ export interface Choice { label: string; kind: 'solid' | 'quiet'; icon?: 'google
 /** One step of the talk: what the agent says on reaching it, and what can be answered. */
 export interface Step { lines: string[]; choices?: Choice[]; body?: JSX.Element; ask?: string; foldAfter?: number }
 /** The talk so far: each step reached, with the answer given to it. A step of free talk carries its own lines. */
-export interface Turn { step: string; answer?: string; shown?: Shown[]; lines?: string[]; waiting?: boolean; pics?: string[]; /** The answer was tapped from an offer. */ tapped?: boolean; /** What the agent offered with its own lines. */ choices?: Choice[] }
+export interface Turn { step: string; answer?: string; shown?: Shown[]; lines?: string[]; waiting?: boolean; pics?: string[]; /** The answer was tapped from an offer. */ tapped?: boolean; /** What the agent offered with its own lines. */ choices?: Choice[]; /** A page this turn set making. */ making?: Making }
+/**
+ * A page being made from the talk, as its card shows it: when it began, the tiffin it goes in, each step so far; then
+ * the page and its link, and how long it took, or why it did not come.
+ */
+export interface Making { id: number; from: number; /** The run making it, once the server took the ask. */ run?: string; tiffin?: { name: string; fresh: boolean }; steps: MakingStep[]; made?: { id: string; title: string; color: string; link: string; took: number }; failed?: string }
 /** What the person sent along with an answer, as it shows in the talk. */
 export interface Shown { url: string; type: string; name: string }
 export const linesOf = (t: Turn, steps: Record<string, Step>): string[] => t.lines ?? steps[t.step]?.lines ?? [];
@@ -21,10 +26,10 @@ export const linesOf = (t: Turn, steps: Record<string, Step>): string[] => t.lin
  * is pushed to exactly its edge and moves on as the talk grows. A way back is always at its top left: one step of
  * the talk back, or, at the first step, the curtain folds.
  */
-export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBottom, onApps, onRefuse }: {
+export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBottom, onApps, onRefuse, onOpen, onStop }: {
   state: CurtainState; steps: Record<string, Step>; turns: Turn[];
   onState: (s: CurtainState) => void; onAnswer: (c: Choice | string, files?: Attachment[]) => void; onBack: () => void; onBottom: (px: number) => void;
-  onApps: () => void; onRefuse: (why: 'file' | 'mic') => void;
+  onApps: () => void; onRefuse: (why: 'file' | 'mic') => void; onOpen: (page: string) => void; onStop: (run: string) => void;
 }): JSX.Element {
   const body = useRef<HTMLDivElement>(null);
   const talk = useRef<HTMLDivElement>(null);
@@ -96,7 +101,8 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
           : turns.map((t, i) => {
             const end = i === turns.length - 1;
             // A turn being made keeps its place when it is done, so its photos stay laid.
-            return <Said key={i + (t.pics ? 'pics' : t.step)} lines={end ? said.slice(0, told) : linesOf(t, steps)} answer={t.answer} shown={t.shown} pics={t.pics} writing={end && (Boolean(t.waiting) || telling)} />;
+            return <Said key={i + (t.pics ? 'pics' : t.step)} lines={end ? said.slice(0, told) : linesOf(t, steps)} answer={t.answer} shown={t.shown} pics={t.pics} writing={end && (Boolean(t.waiting) || telling)}
+              card={t.making && !(end && telling) ? <MakingCard making={t.making} onOpen={onOpen} onStop={onStop} /> : undefined} />;
           })}
         {state !== 'peek' && !telling && now?.choices && !last?.answer && !last?.waiting && <div className="choices">
           {now.choices.map((c) => <button key={c.label} className={'btn tap ' + c.kind} type="button" onClick={() => onAnswer(c)}>{c.icon === 'google' && <GoogleG />}{c.label}</button>)}
@@ -129,12 +135,13 @@ function Loom({ pics }: { pics: string[] }): JSX.Element {
 const FIRST = 520, BETWEEN = 640;
 
 /** One turn: the agent's lines as a group of bubbles on the left, then what the person sent, on the right. */
-function Said({ lines, answer, shown, pics, writing }: { lines: string[]; answer?: string; shown?: Shown[]; pics?: string[]; writing?: boolean }): JSX.Element {
+function Said({ lines, answer, shown, pics, writing, card }: { lines: string[]; answer?: string; shown?: Shown[]; pics?: string[]; writing?: boolean; card?: JSX.Element }): JSX.Element {
   return <>
-    {(lines.length > 0 || writing || pics?.length) && <div className="from-agent">
+    {(lines.length > 0 || writing || pics?.length || card) && <div className="from-agent">
       {pics?.length ? <Loom pics={pics} /> : null}
       {lines.map((l, i) => <p key={i} className="say">{l}</p>)}
       {writing && <p className="say typing" aria-label="Writing"><i /><i /><i /></p>}
+      {card}
     </div>}
     {(answer || shown?.length) && <div className="from-me">
       {shown?.length ? <div className="shown">{shown.map((f) => f.type === 'application/pdf'
@@ -144,3 +151,41 @@ function Said({ lines, answer, shown, pics, writing }: { lines: string[]; answer
     </div>}
   </>;
 }
+
+const clock = (ms: number): string => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const host = (url: string): string => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
+
+/**
+ * The making, as one card: the tiffin it goes in and the time it has taken, ticking; under them the last few things
+ * the model did (a search, a page read) and what it is doing now. When the page is in, the card is its link.
+ */
+function MakingCard({ making, onOpen, onStop }: { making: Making; onOpen: (page: string) => void; onStop: (run: string) => void }): JSX.Element {
+  const [now, setNow] = useState(Date.now());
+  const going = !making.made && !making.failed;
+  useEffect(() => {
+    if (!going) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [going]);
+  const m = making.made;
+  if (m) {
+    return <a className="making made tap" href={m.link} onClick={(e) => { e.preventDefault(); onOpen(m.id); }}>
+      <i className="swatch" style={{ background: m.color }} aria-hidden="true" />
+      <span className="made-text"><b>{m.title}</b><span>{making.tiffin?.name}</span><span className="url">{m.link.replace(/^https?:\/\//, '')}</span></span>
+      <span className="clock tab">{clock(m.took)}</span>
+    </a>;
+  }
+  const seen = making.steps.filter((x) => x.step === 'search' || x.step === 'read').slice(-3);
+  const wrote = [...making.steps].reverse().find((x) => x.step === 'write');
+  const checking = making.steps.some((x) => x.step === 'check');
+  const doing = checking ? 'Checking the page' : wrote && wrote.step === 'write' ? `Writing · ${(wrote.chars / 1000).toFixed(1)}k` : seen.length ? 'Reading' : 'Starting';
+  return <div className="making" role="status" aria-live="polite" data-failed={making.failed ? '' : undefined}>
+    <div className="making-top"><b>{making.tiffin ? making.tiffin.name : ' '}</b>{making.tiffin?.fresh && <span className="new">new</span>}<span className="clock tab">{clock(now - making.from)}</span>
+      {going && making.run && <button className="stop tap" type="button" aria-label="Stop making this page" onClick={() => onStop(making.run!)}><i aria-hidden="true" /></button>}</div>
+    {making.failed ? <p className="making-row">{making.failed}</p> : <>
+      {seen.map((x, i) => <p key={i} className="making-row">{x.step === 'search' ? <><SearchMark />{x.query}</> : x.step === 'read' ? <><span className="site">{host(x.url)}</span>{x.title}</> : null}</p>)}
+      <p className="making-row now"><i aria-hidden="true" />{doing}</p>
+    </>}
+  </div>;
+}
+const SearchMark = (): JSX.Element => <svg className="mark-s" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" /></svg>;

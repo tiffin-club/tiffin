@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { RailDown, type Attached, type Rail, type Reply, type Sent } from '../ask.js';
+import type { BetaMessageStream } from '@anthropic-ai/sdk/lib/BetaMessageStream';
+import { RailDown, Stopped, type Attached, type Heard, type Rail, type Reply, type Sent } from '../ask.js';
 
 /*
  * The house rail: tiffin's own Claude key, for people who have not connected a plan or whose plan cannot answer now.
@@ -32,22 +33,43 @@ const block = (f: Attached): Anthropic.Beta.BetaContentBlockParam => f.type === 
 export function houseRail(env: HouseEnv, person: string): Rail | undefined {
   if (!houseOn(env)) return undefined;
   return {
-    async chat(q: Sent): Promise<Reply> {
+    async chat(q: Sent, hear?: (h: Heard) => void, stop?: AbortSignal): Promise<Reply> {
+      if (stop?.aborted) throw new Stopped();
       await spend(env, person);
-      const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY!, maxRetries: 1, timeout: 120_000, ...(env.MODEL_API_BASE ? { baseURL: env.MODEL_API_BASE.replace(/\/$/, '') + '/anthropic' } : {}) });
-      let r: Anthropic.Beta.BetaMessage;
+      // A making call looks things up and writes a whole page: it is given minutes, not seconds.
+      const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY!, maxRetries: 1, timeout: q.tier === 'top' ? 600_000 : 120_000, ...(env.MODEL_API_BASE ? { baseURL: env.MODEL_API_BASE.replace(/\/$/, '') + '/anthropic' } : {}) });
+      const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content: q.files?.length ? [...q.files.map(block), { type: 'text', text: q.user }] : q.user }];
+      const said: string[] = [], read = new Set<string>();
+      let r: Anthropic.Beta.BetaMessage | undefined, container: string | undefined, tokens = { in: 0, out: 0 }, searches = 0;
       try {
-        r = await client.beta.messages.create({
-          model: MODEL,
-          max_tokens: Math.max(q.maxTokens, 4000),
-          output_config: { effort: q.tier === 'top' ? 'high' : 'low' },
-          system: q.system,
-          messages: [{ role: 'user', content: q.files?.length ? [...q.files.map(block), { type: 'text', text: q.user }] : q.user }],
-          // A refusal on a safety classifier is re-run on the fallback the API picks for its category.
-          betas: ['server-side-fallback-2026-07-01'],
-          fallbacks: 'default',
-        });
+        // A turn the search paused is sent back as it came, in the same container, and goes on; three times at most.
+        for (let resumed = 0; ; resumed++) {
+          const params = {
+            model: MODEL,
+            max_tokens: Math.max(q.maxTokens, 4000),
+            output_config: { effort: q.tier === 'top' ? 'high' as const : 'low' as const },
+            system: q.system,
+            messages,
+            ...(q.search ? { tools: [{ type: 'web_search_20260318' as const, name: 'web_search' as const, max_uses: 4 }] } : {}),
+            ...(container ? { container } : {}),
+            // A refusal on a safety classifier is re-run on the fallback the API picks for its category.
+            betas: ['server-side-fallback-2026-07-01'],
+            fallbacks: 'default' as const,
+          };
+          // A making call streams, so what the model does is heard as it does it; a quick call answers at once.
+          r = q.tier === 'top' ? await heard(client.beta.messages.stream(params, { signal: stop }), hear) : await client.beta.messages.create(params, { signal: stop });
+          if (r.container?.id) container = r.container.id;
+          tokens = { in: tokens.in + r.usage.input_tokens, out: tokens.out + r.usage.output_tokens };
+          searches += r.usage.server_tool_use?.web_search_requests ?? r.content.filter((b) => b.type === 'server_tool_use' && b.name === 'web_search').length;
+          for (const b of r.content) {
+            if (b.type === 'text') said.push(b.text);
+            else if (b.type === 'web_search_tool_result' && Array.isArray(b.content)) for (const x of b.content) read.add(x.url);
+          }
+          if (r.stop_reason !== 'pause_turn' || resumed >= 3) break;
+          messages.push({ role: 'assistant', content: r.content as Anthropic.Beta.BetaContentBlockParam[] });
+        }
       } catch (e) {
+        if (stop?.aborted) throw new Stopped();
         const status = e instanceof Anthropic.APIError ? e.status ?? 0 : 0;
         console.error(JSON.stringify({ level: 'warn', event: 'model_call_failed', rail: 'house', status }));
         if (e instanceof Anthropic.RateLimitError || status === 529) throw new RailDown('MODEL_BUSY');
@@ -55,9 +77,23 @@ export function houseRail(env: HouseEnv, person: string): Rail | undefined {
         throw new RailDown('MODEL_FAILED');
       }
       if (r.stop_reason === 'refusal') throw new RailDown('MODEL_REFUSED');
-      const text = r.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('').trim();
+      const text = said.join('').trim();
       if (!text) throw new RailDown('MODEL_FAILED');
-      return { text, model: r.model, tokens: { in: r.usage.input_tokens, out: r.usage.output_tokens } };
+      return { text, model: r.model, tokens, searches, ...(read.size ? { read: [...read] } : {}) };
     },
   };
+}
+
+/** A streamed answer, told step by step as its blocks close: each search, each page it read, and every so often how much is written. */
+async function heard(stream: BetaMessageStream, hear?: (h: Heard) => void): Promise<Anthropic.Beta.BetaMessage> {
+  if (hear) {
+    let chars = 0, told = 0;
+    stream.on('contentBlock', (b: Anthropic.Beta.BetaContentBlock) => {
+      if (b.type === 'server_tool_use' && b.name === 'web_search') hear({ step: 'search', query: String((b.input as { query?: unknown } | null)?.query ?? '').slice(0, 200) });
+      else if (b.type === 'web_search_tool_result' && Array.isArray(b.content)) for (const x of b.content) hear({ step: 'read', title: x.title.slice(0, 120), url: x.url });
+      else if (b.type === 'text' && chars > told) { told = chars; hear({ step: 'write', chars }); }
+    });
+    stream.on('text', (d: string) => { chars += d.length; if (chars - told >= 2000) { told = chars; hear({ step: 'write', chars }); } });
+  }
+  return stream.finalMessage();
 }

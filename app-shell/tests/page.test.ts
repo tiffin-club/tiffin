@@ -80,7 +80,8 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect(m.updatedAt).toBeGreaterThan(0);
     // It went into the person's tiffin on that subject, made for it.
     expect(m.tiffin).toBe((w.raw.prepare("SELECT id FROM tracks WHERE subject = 'Banff trip'").get() as { id: string }).id);
-    expect([...w.kept.keys()].sort()).toEqual([`pages/${m.id}/assets/lake.jpg`, `pages/${m.id}/data.json`, `pages/${m.id}/index.html`]);
+    // Besides each version of its data, kept by its hash (tests/runs.test.ts).
+    expect([...w.kept.keys()].filter((k) => !k.includes('/data/')).sort()).toEqual([`pages/${m.id}/assets/lake.jpg`, `pages/${m.id}/data.json`, `pages/${m.id}/index.html`]);
     expect((await (await go(`/api/pages/${m.id}`)).json())).toEqual(m);
   });
 

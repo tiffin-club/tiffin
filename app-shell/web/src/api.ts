@@ -33,7 +33,15 @@ export interface Rail { chatgpt: PlanView | null; house: boolean }
 export interface Said { who: 'me' | 'agent'; text: string; att?: number; /** Tapped from an offer, not typed. */ tap?: boolean }
 /** A photo or document ready to go: its bytes in base64, and an address of its own for the thumbnail. */
 export interface Attachment { name: string; type: string; data: string; url: string }
-export type Talked = { text: string; rail: 'plan' | 'house'; offers?: string[]; unsure?: string; store?: { url: string; name: string }; error?: undefined } | { error: string; text?: undefined; offers?: undefined; unsure?: undefined; store?: undefined };
+export type Talked = { text: string; rail: 'plan' | 'house'; offers?: string[]; unsure?: string; store?: { url: string; name: string }; /** A page the talk named, and the tiffin it goes in: it is made next. */ make?: { brief: string; into?: string }; error?: undefined } | { error: string; text?: undefined; offers?: undefined; unsure?: undefined; store?: undefined; make?: undefined };
+/** What the making does, as it does it. */
+export type MakingStep = { step: 'tiffin'; name: string; fresh: boolean } | { step: 'search'; query: string } | { step: 'read'; title: string; url: string } | { step: 'write'; chars: number } | { step: 'check' };
+/** A page being made, as its run stands (src/run/runs.ts RunView): it is made on the server, the app only watches. */
+export interface RunView {
+  id: string; kind: 'make' | 'keep'; state: 'making' | 'made' | 'failed' | 'stopped'; steps: MakingStep[]; tiffin: { name: string; fresh: boolean } | null; code: string;
+  startedAt: number; endedAt: number | null; page: { id: string; title: string; color: string; tiffin: string } | null; link: string | null;
+}
+const WATCH_MS = 1000;
 
 /** A product that could lead the tiffin: its first photo is what the person picks by. */
 /** The pages a person liked, kept as favorites and reported, by id. */
@@ -43,7 +51,23 @@ export type Made = { tiffin: { id: string; name: string }; leads: Lead[]; pages:
 export type Published = { tiffin: { id: string; name: string }; pages: number; error?: undefined } | { error: string; tiffin?: undefined };
 
 export const api = {
-  /** Makes a store's tiffin; `seen` hears each product's photo as the store is read. */
+  /** Asks for the page a brief names, into a tiffin: the run that makes it, or why not (with the run already making one). */
+  page: async (brief: string, into: string | undefined, said: Said[]): Promise<RunView | { error: string; run?: string }> => {
+    const r = await fetch('/api/runs', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body: JSON.stringify({ brief, into, said }) }).catch(() => null);
+    return r ? (await r.json().catch(() => ({ error: 'PAGE_FAILED' }))) as RunView | { error: string } : { error: 'OFFLINE' };
+  },
+  /** Watches a run until it ends, telling each look; the run as it ended. A lost connection only waits for the next look. */
+  watch: async (id: string, look: (v: RunView) => void): Promise<RunView> => {
+    for (;;) {
+      const r = await fetch('/api/runs/' + id, { credentials: 'same-origin' }).catch(() => null);
+      const v = r?.ok ? await r.json().catch(() => null) as RunView | null : null;
+      if (v) { look(v); if (v.state !== 'making') return v; }
+      await new Promise((ok) => setTimeout(ok, WATCH_MS));
+    }
+  },
+  stop: (id: string) => post<RunView>(`/api/runs/${id}/stop`, {}).catch(() => null),
+  /** The person's runs of the last hour: what the app picks up again when it opens. */
+  runs: async (): Promise<RunView[]> => { const r = await fetch('/api/runs', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { runs: RunView[] }).runs : []; },
   make: async (url: string, seen: (image: string) => void = () => {}): Promise<Made> => {
     const r = await fetch('/api/make', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', accept: 'application/x-ndjson', 'x-tiffin': '1' }, body: JSON.stringify({ url }) }).catch(() => null);
     if (!r) return { error: 'OFFLINE' };

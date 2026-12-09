@@ -35,6 +35,18 @@ migrations_dir = "migrations"
 binding = "R2"
 bucket_name = "tiffin"
 
+# Runs (src/run/runs.ts): a request writes the run and hands it here; this worker makes it, one run a message, with
+# its own fifteen minutes. Never retried: a run that failed says so on its row. The release makes the queue if missing.
+[[queues.producers]]
+binding = "RUNS"
+queue = "tiffin-runs"
+
+[[queues.consumers]]
+queue = "tiffin-runs"
+max_batch_size = 1
+max_batch_timeout = 0
+max_retries = 0
+
 # staging.tiffin.club runs this same app as the staging twin, on its own data. Secrets set by the owner: STAGING_PASS
 # (marks a twin; opens nothing, src/gate.ts), ANTHROPIC_API_KEY (the house rail, src/model/rails/house.ts), GOOGLE_CLIENT_ID and
 # GOOGLE_CLIENT_SECRET (sign-in), and for a person's own ChatGPT plan OPENAI_SIWC_CLIENT_ID (+ _SECRET if confidential)
@@ -57,3 +69,13 @@ migrations_dir = "migrations"
 [[env.staging.r2_buckets]]
 binding = "R2"
 bucket_name = "tiffin-staging"
+
+[[env.staging.queues.producers]]
+binding = "RUNS"
+queue = "tiffin-runs-staging"
+
+[[env.staging.queues.consumers]]
+queue = "tiffin-runs-staging"
+max_batch_size = 1
+max_batch_timeout = 0
+max_retries = 0
