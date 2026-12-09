@@ -502,8 +502,11 @@
     for (var i = 0; i < all.length; i++) {
       if (!all[i] || !shown(all[i])) continue;
       for (var e = all[i]; e && e.nodeType === 1; e = e.parentElement) {
-        var c = getComputedStyle(e).backgroundColor;
+        var st = getComputedStyle(e), c = st.backgroundColor;
         if (c && c !== "transparent" && !/rgba\(.*,\s*0\)$/.test(c)) return c;
+        // A gradient's first stop is its top: what stands under the status bar.
+        var g = /gradient\(/.test(st.backgroundImage) && st.backgroundImage.match(/rgba?\([^)]*\)/);
+        if (g && !/rgba\(.*,\s*0\)$/.test(g[0])) return g[0];
       }
     }
     return "rgb(255, 255, 255)";

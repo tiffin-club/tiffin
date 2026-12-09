@@ -36,9 +36,11 @@ html, body { position: fixed; inset: 0; overflow: hidden; width: 100%; }
    the page's own colour has nothing to blur or mix. body carries the colour of what is on top: the talk's card under an
    open curtain, the player's black under the player. Where the window starts below the status bar the band is 0 tall. */
 .status-strip { position: fixed; z-index: 2147483000; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background-color: inherit; pointer-events: none; }
-body { background: var(--tone, var(--deep)); }
-body[data-curtain] { background: var(--card); }
-body[data-player-open] { background: #0b0b0c; }
+/* iOS 26 tints that layer from html's background as well as body's (Campsite tone.ts paints both): html left in the
+   opening's black mixed it grey and its blur ran down over the header (owner 12-09, home-screen app). */
+html, body { background: var(--tone, var(--deep)); }
+html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
+html:has(> body[data-player-open]), body[data-player-open] { background: #0b0b0c; }
 
 /* The scene: everything but the curtain. A curtain pushes it down to its own bottom edge. */
 .scene { position: absolute; inset: 0; overflow: hidden; background: var(--deep); transform-origin: 50% 0; will-change: transform; transition: transform var(--umbrella) var(--ease), border-radius var(--umbrella) var(--ease); }

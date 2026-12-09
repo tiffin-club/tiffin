@@ -87,7 +87,7 @@ export function App(): JSX.Element {
   useEffect(() => { document.body.toggleAttribute('data-curtain', curtain !== 'closed'); }, [curtain]);
   // The page playing says its colour at the top (bridge, tone): the band under the status bar takes it, so iOS's blur
   // of that band shows as nothing over the header (Campsite tone.ts, owner 12-01 and 12-09).
-  const tone = useCallback((c: string) => document.body.style.setProperty('--tone', c), []);
+  const tone = useCallback((c: string) => document.documentElement.style.setProperty('--tone', c), []);
   const [bottom, setBottom] = useState(0);
   const [turns, setTurns] = useState<Turn[]>([{ step: 'hello' }]);
   const [me, setMe] = useState<Me | null>(null);
