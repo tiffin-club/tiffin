@@ -47,6 +47,24 @@ export function placeOf(country: string, at?: string | null): Place {
   return { name, lat, lon, unit, here: false };
 }
 
+/**
+ * The name of where the person is (owner 12-09: the city, not "Here"), from OpenStreetMap's reverse geocoder
+ * (nominatim.openstreetmap.org, no key; its policy asks for light use and caching: Cloudflare keeps each answer a week,
+ * and the place is already rounded to about a kilometre). Null for the capital, which has its name, or when it does
+ * not answer: the page then says "Here".
+ */
+export async function cityOf(p: Place, get: Fetch = fetch): Promise<string | null> {
+  if (!p.here) return null;
+  const q = new URLSearchParams({ format: 'jsonv2', lat: String(p.lat), lon: String(p.lon), zoom: '10', 'accept-language': 'en' });
+  try {
+    const res = await get('https://nominatim.openstreetmap.org/reverse?' + q.toString(), { headers: { accept: 'application/json', 'user-agent': 'tiffin.club weather' }, cf: { cacheTtl: 7 * 86400, cacheEverything: true } } as RequestInit);
+    if (!res.ok) return null;
+    const a = ((await res.json()) as { address?: Record<string, string> }).address ?? {};
+    const name = a.city ?? a.town ?? a.village ?? a.municipality ?? a.county ?? null;
+    return name ? name.slice(0, 40) : null;
+  } catch { return null; }
+}
+
 /** The sky a WMO weather code names (open-meteo.com/en/docs, "WMO Weather interpretation codes"). */
 export function kindOf(code: number): Kind {
   if (code <= 2) return 'clear';

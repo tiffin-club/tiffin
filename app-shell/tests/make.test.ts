@@ -3,6 +3,7 @@ import { account } from '../src/account/auth.js';
 import { FIND, MAKE, TRIES, findSources, makeTiffin, placeNamed } from '../src/make/maker.js';
 import type { Rail, Rails, Sent } from '../src/model/ask.js';
 import { makeOf } from '../src/model/craft.js';
+import { TALK } from '../src/model/talk.js';
 import { tiffinFor } from '../src/track/align.js';
 import { d1 } from './d1.js';
 
@@ -52,6 +53,10 @@ describe('the talk asks tiffin to make what the agent agreed to keep', () => {
     expect(makeOf('I will watch HBM and fabs for you, every morning.\n⊕ tracking: AI chip supply chain')).toEqual({ text: 'I will watch HBM and fabs for you, every morning.', make: { character: 'tracking', subject: 'AI chip supply chain' } });
     expect(makeOf('Lisbon in March, then.\n⊕ Travel: Lisbon')).toMatchObject({ make: { character: 'travel', subject: 'Lisbon' } });
     expect(makeOf('Nice.\n⊕ shopping: shoes')).toEqual({ text: 'Nice.' });
+    // The subject is the tiffin's name: it says what it is about, never who made it (owner 12-09). The agent is told so.
+    expect(TALK).toContain('never who made it');
+    expect(makeOf('On it.\n⊕ tracking: From tiffin')).toEqual({ text: 'On it.' });
+    expect(makeOf('On it.\n⊕ tracking: 뜨개질 요즘')).toMatchObject({ make: { subject: '뜨개질 요즘' } });
     expect(makeOf('Just talk.')).toEqual({ text: 'Just talk.' });
   });
 });

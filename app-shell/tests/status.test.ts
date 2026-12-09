@@ -47,3 +47,10 @@ describe('the top of a page', () => {
     expect(theme).toBe('rgb(243, 238, 230)');
   });
 });
+
+describe('the band under the profile', () => {
+  it('carries the profile’s deep colour, not the page’s tone behind it', () => {
+    expect(css).toMatch(/body\[data-profile\] \{ background: var\(--deep\); \}/);
+    expect(readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8')).toMatch(/toggleAttribute\('data-profile', profile\)/);
+  });
+});

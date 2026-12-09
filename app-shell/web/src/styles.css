@@ -43,6 +43,8 @@ html, body { position: fixed; inset: 0; overflow: hidden; width: 100%; }
 html, body { background: var(--tone, var(--deep)); }
 html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 html:has(> body[data-player-open]), body[data-player-open] { background: #0b0b0c; }
+/* The profile covers the page in the deep colour; the band must carry that, not the page's tone behind it (owner 12-09, IMG_2258: Hermes). */
+html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 
 /* The scene: everything but the curtain. A curtain pushes it down to its own bottom edge. */
 .scene { position: absolute; inset: 0; overflow: hidden; background: var(--deep); transform-origin: 50% 0; will-change: transform; transition: transform var(--umbrella) var(--ease), border-radius var(--umbrella) var(--ease); }

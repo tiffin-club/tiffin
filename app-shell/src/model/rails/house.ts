@@ -9,7 +9,9 @@ import { RailDown, Stopped, type Attached, type Heard, type Rail, type Reply, ty
  */
 export interface HouseEnv { DB?: D1Database; ANTHROPIC_API_KEY?: string; MODEL_API_BASE?: string; HOUSE_PER_PERSON?: string; HOUSE_PER_DAY?: string }
 
-export const MODEL = 'claude-opus-5-5';
+import { LATEST } from '../family.js';
+
+export const MODEL = LATEST.opus;
 const PER_PERSON = 60, PER_DAY = 3000;
 
 export const houseOn = (env: HouseEnv): boolean => Boolean(env.ANTHROPIC_API_KEY && env.DB);
@@ -37,7 +39,7 @@ export function houseRail(env: HouseEnv, person: string): Rail | undefined {
       if (stop?.aborted) throw new Stopped();
       await spend(env, person);
       // A making call looks things up and writes a whole page: it is given minutes, not seconds.
-      const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY!, maxRetries: 1, timeout: q.tier === 'top' ? 600_000 : 120_000, ...(env.MODEL_API_BASE ? { baseURL: env.MODEL_API_BASE.replace(/\/$/, '') + '/anthropic' } : {}) });
+      const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY!, maxRetries: 1, timeout: q.tier === 'top' ? 600_000 : q.tier === 'scout' ? 300_000 : 120_000, ...(env.MODEL_API_BASE ? { baseURL: env.MODEL_API_BASE.replace(/\/$/, '') + '/anthropic' } : {}) });
       const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content: q.files?.length ? [...q.files.map(block), { type: 'text', text: q.user }] : q.user }];
       const said: string[] = [], read = new Set<string>();
       let r: Anthropic.Beta.BetaMessage | undefined, container: string | undefined, tokens = { in: 0, out: 0, cacheRead: 0, cacheWrite: 0 }, searches = 0;
@@ -45,7 +47,7 @@ export function houseRail(env: HouseEnv, person: string): Rail | undefined {
         // A turn the search paused is sent back as it came, in the same container, and goes on; three times at most.
         for (let resumed = 0; ; resumed++) {
           const params = {
-            model: MODEL,
+            model: q.tier === 'scout' ? LATEST.haiku : MODEL,
             max_tokens: Math.max(q.maxTokens, 4000),
             output_config: { effort: q.tier === 'top' ? 'high' as const : 'low' as const },
             system: q.system,
@@ -60,7 +62,7 @@ export function houseRail(env: HouseEnv, person: string): Rail | undefined {
             fallbacks: 'default' as const,
           };
           // A making call streams, so what the model does is heard as it does it, and so does a talk, word by word.
-          r = q.tier === 'top' || q.stream ? await heard(client.beta.messages.stream(params, { signal: stop }), hear, q.stream) : await client.beta.messages.create(params, { signal: stop });
+          r = q.tier !== 'data' || q.stream ? await heard(client.beta.messages.stream(params, { signal: stop }), hear, q.stream) : await client.beta.messages.create(params, { signal: stop });
           if (r.container?.id) container = r.container.id;
           const u = r.usage;
           tokens = { in: tokens.in + u.input_tokens, out: tokens.out + u.output_tokens, cacheRead: tokens.cacheRead + (u.cache_read_input_tokens ?? 0), cacheWrite: tokens.cacheWrite + (u.cache_creation_input_tokens ?? 0) };

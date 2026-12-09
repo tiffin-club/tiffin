@@ -257,7 +257,8 @@ function MakingCard({ making, onOpen, onStop }: { making: Making; onOpen: (page:
   const seen = making.steps.filter((x) => x.step === 'search' || x.step === 'read').slice(-3);
   const wrote = [...making.steps].reverse().find((x) => x.step === 'write');
   const checking = making.steps.some((x) => x.step === 'check');
-  const doing = checking ? 'Checking the page' : wrote && wrote.step === 'write' ? `Writing · ${(wrote.chars / 1000).toFixed(1)}k` : seen.length ? 'Reading' : 'Starting';
+  const pictured = making.steps.some((x) => x.step === 'pictures');
+  const doing = checking ? 'Checking the page' : wrote && wrote.step === 'write' ? `Writing · ${(wrote.chars / 1000).toFixed(1)}k` : pictured ? 'Capturing pictures' : seen.length ? 'Reading' : 'Starting';
   return <div className="making" role="status" aria-live="polite" data-failed={making.failed ? '' : undefined}>
     <div className="making-top"><b>{making.tiffin ? making.tiffin.name : ' '}</b>{making.tiffin?.fresh && <span className="new">new</span>}<span className="clock tab">{clock(now - making.from)}</span>
       {going && making.run && <button className="stop tap" type="button" aria-label="Stop making this page" onClick={() => onStop(making.run!)}><i aria-hidden="true" /></button>}</div>

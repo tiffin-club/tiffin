@@ -6,6 +6,7 @@ import type { Fetch } from '../store/read.js';
 import { say, tiffinFor } from '../track/align.js';
 import { dataFaults, htmlFaults, shapeFaults, type Fault } from '../track/character.js';
 import { kept, storedUpkeep } from '../track/upkeep.js';
+import { take } from '../make/held.js';
 
 /*
  * The page runtime (owner 12-09). A page the curator makes is a bundle: its own index.html, its own files (pictures,
@@ -148,7 +149,16 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (!html.trim() || html.length > MAX_HTML) return [{ error: 'BAD_HTML' }, 400];
   const given = b.assets === undefined ? [] : b.assets;
   if (!Array.isArray(given)) return [{ error: 'BAD_ASSET' }, 400];
-  const list = [...given, ...lifted.assets];
+  // An asset may be a picture a connected agent captured and holds (look_at_page, watch_video): taken in by its id.
+  const resolved: unknown[] = [];
+  for (const a of given) {
+    const id = a && typeof a === 'object' ? (a as { capture?: unknown }).capture : undefined;
+    if (id === undefined) { resolved.push(a); continue; }
+    const got = await take(env.R2, personId, id);
+    if (!got) return [{ error: 'CAPTURE_GONE' }, 400];
+    resolved.push({ name: (a as { name?: unknown }).name, base64: btoa(Array.from(got.bytes, (c) => String.fromCharCode(c)).join('')) });
+  }
+  const list = [...resolved, ...lifted.assets];
   if (list.length > MAX_ASSETS) return [{ error: 'BAD_ASSET' }, 400];
   // Names are checked before anything is fetched, and none twice.
   const names = list.map((a) => (a && typeof a === 'object' ? (a as { name?: unknown }).name : undefined));

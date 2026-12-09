@@ -1,3 +1,4 @@
+import type { CSideEnv } from './make/capture.js';
 import { tracks } from './track/track.js';
 import { pages } from './page/bundle.js';
 import { tiffins } from './track/align.js';
@@ -18,7 +19,7 @@ import { youtube } from './out/youtube.js';
 import { marks } from './marks/marks.js';
 import { profile } from './account/profile.js';
 import { countryOf } from './account/age.js';
-import { placeOf, readWeather, weatherPage } from './weather/weather.js';
+import { cityOf, placeOf, readWeather, weatherPage } from './weather/weather.js';
 import { gateway, hermesFiles } from './hermes/gateway.js';
 
 /*
@@ -40,7 +41,7 @@ const HSTS = { 'strict-transport-security': 'max-age=31536000; includeSubDomains
 const PUBLIC = { ...HSTS, 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()' };
 
 /** What the worker is given. Production sets none of the staging names. */
-export interface Env extends GateEnv, AccountEnv, TalkEnv, RunsEnv { APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string }
+export interface Env extends GateEnv, AccountEnv, TalkEnv, RunsEnv, CSideEnv { APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string }
 
 /** A static file of the app with the public hardening; the hashed build files are kept for a year. */
 async function asset(request: Request, env: Env, path: string, extra: Record<string, string> = {}): Promise<Response> {
@@ -74,8 +75,9 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     // A page plays inside the app only: opened by itself, it is sent to the app.
     // The answer depends on how it was asked for, so a copy cached for the frame is never reused for a tab.
     if (request.headers.get('sec-fetch-dest') === 'document') return new Response(null, { status: 302, headers: { location: url.origin + '/', vary: 'Sec-Fetch-Dest' } });
-    const place = placeOf(countryOf(request), url.searchParams.get('at'));
-    const w = await readWeather(place);
+    const at = placeOf(countryOf(request), url.searchParams.get('at'));
+    const [w, city] = await Promise.all([readWeather(at), cityOf(at)]);
+    const place = city ? { ...at, name: city } : at;
     if (!w) return new Response('', { status: 503, headers: { 'cache-control': 'no-store', ...HSTS } });
     const headers = playHeaders(url.origin);
     headers.set('vary', 'Sec-Fetch-Dest');

@@ -7,6 +7,8 @@
  *   POST /load  { loads: [{ html | url, viewport, net, ua?, stub?, settleMs?, steps: [step] }] }
  *               every load in its own context, in parallel; one load gives many outputs:
  *               step = { eval: string } | { seek: number } | { shot: { qualities: number[], maxChars: number } } | { text: number }
+ *                    | { frames: { at: [seconds] } }  stills of a YouTube watch page's player, at those seconds: [{ t, type, b64 }]
+ *                    | { pictures: { max } }  the photographs the page shows, as received: [{ src, alt, w, h, type, b64 }]
  *   POST /captions { ids: [youtubeId] }  what each clip says, by time, from its own captions (watch/captions.py):
  *               { clips: [{ id, lang, lines: [[seconds, text]] }] }, a clip without captions or refused gives no lines
  *   GET  /stats { aliveMs, cpuMs, peakMb }  what this box used since it started, for the run's ledger line
@@ -21,6 +23,7 @@ import fs from 'node:fs';
 import { execFile } from 'node:child_process';
 import { chromium } from 'playwright-core';
 import { withStub, STUB, allowedHost } from './page.mjs';
+import { FIND_JS, SCROLL_JS, pickPictures } from './pictures.mjs';
 
 const PORT = +(process.env.PORT || 8080), T0 = performance.now(), TICK = 100, MAX_BODY = 6_000_000, MAX_LOADS = 8;
 const PRIVATE = /^(localhost|.*\.local|.*\.internal|metadata\.google\.internal)$|^\d+\.\d+\.\d+\.\d+$|^\[|:/i;
@@ -85,6 +88,29 @@ async function settle(page, kind, cap, inflight) {
   return { by: 'cap', ms: cap };
 }
 
+/**
+ * Stills of a YouTube clip (the watch skill's missing half: YouTube refuses the media itself to a cloud box, so the clip is
+ * played in the browser and its picture is kept, as a person's screenshot would): pause the player, seek to each second
+ * asked, wait for the frame, keep the player's picture. Never more than eight; a frame that does not come is left out.
+ */
+async function stills(page, o) {
+  if (!/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}/.test(page.url())) return [];
+  const at = (Array.isArray(o.at) ? o.at : []).map(Number).filter((t) => t >= 0 && t < 36000).slice(0, 8);
+  const video = await page.waitForSelector('video', { timeout: 10_000 }).catch(() => null);
+  if (!video) return [];
+  // An advertisement plays first on some clips: wait it out, never longer than a few seconds.
+  await page.waitForFunction("!document.querySelector('.ad-showing')", undefined, { timeout: 8000 }).catch(() => undefined);
+  await page.evaluate("(function () { var v = document.querySelector('video'); v.muted = true; v.pause(); })()").catch(() => undefined);
+  const out = [];
+  for (const t of at) {
+    const seeked = await page.evaluate(`new Promise(function (done) { var v = document.querySelector('video'), to = setTimeout(function () { done(false); }, 6000); v.addEventListener('seeked', function () { clearTimeout(to); requestAnimationFrame(function () { done(true); }); }, { once: true }); v.currentTime = ${t}; })`).catch(() => false);
+    if (!seeked) continue;
+    const buf = await video.screenshot({ type: 'jpeg', quality: 78, timeout: 8000 }).catch(() => null);
+    if (buf && buf.length > 5000 && buf.length < 900_000) out.push({ t, type: 'image/jpeg', b64: buf.toString('base64') });
+  }
+  return out;
+}
+
 async function one(b, l) {
   const t0 = performance.now();
   const { width = 390, height = 844, deviceScaleFactor = 1, isMobile = false, hasTouch = false } = l.viewport ?? {};
@@ -104,6 +130,11 @@ async function one(b, l) {
     });
     if (l.stub) await context.addInitScript(STUB);
     const page = await context.newPage();
+    // What the browser received as pictures, by address, for a step that captures them.
+    const received = new Map();
+    if ((l.steps ?? []).some((s) => s.pictures)) page.on('response', async (r) => {
+      try { const t = (r.headers()['content-type'] ?? '').split(';')[0].trim(); if (r.request().resourceType() === 'image' && r.ok() && received.size < 80) received.set(r.url(), { type: t, bytes: await r.body() }); } catch { /* a redirect or a body that is gone */ }
+    });
     page.on('request', () => { inflight.n += 1; });
     page.on('requestfinished', () => { inflight.n = Math.max(0, inflight.n - 1); });
     page.on('requestfailed', () => { inflight.n = Math.max(0, inflight.n - 1); });
@@ -122,6 +153,15 @@ async function one(b, l) {
         let got = null;
         for (const q of s.shot.qualities ?? [72]) { const b64 = (await page.screenshot({ type: 'jpeg', quality: q })).toString('base64'); if (b64.length < (s.shot.maxChars ?? 800_000)) { got = b64; break; } }
         outputs.push(got);
+      } else if (s.frames) {
+        outputs.push(await stills(page, s.frames));
+      } else if (s.pictures) {
+        // A picture of the page as it is drawn (net 'open' only): scroll it so lazy ones load, then keep the best.
+        await page.evaluate(SCROLL_JS).catch(() => undefined);
+        await new Promise((r) => setTimeout(r, 400));
+        const found = await page.evaluate(FIND_JS).catch(() => []);
+        const get = async (u) => { if (!publicHttps(u)) return null; const x = await context.request.get(u, { timeout: 8000, headers: { referer: page.url() } }); return x.ok() ? { type: (x.headers()['content-type'] ?? '').split(';')[0].trim(), bytes: await x.body() } : null; };
+        outputs.push(await pickPictures(found, (u) => received.get(u), get, { max: Math.min(8, +s.pictures.max || 6) }));
       } else if (typeof s.text === 'number') outputs.push(await page.evaluate(`({ title: document.title || '', text: ((document.body && document.body.innerText) || '').slice(0, ${Math.min(100_000, +s.text)}) })`));
       else outputs.push(null);
     }

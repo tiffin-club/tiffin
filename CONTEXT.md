@@ -28,8 +28,26 @@ _Avoid_: assistant, bot, chatbot
 **Visual**:
 A small working screen the curator draws in the talk when a thing is clearer seen than said: a calendar whose days
 open, a comparison, a sum worked out (src/model/visual.ts). It lives only in that reply; it plays sandboxed like a
-page, with no network and no picture from the web. It is not a page and is not kept in a tiffin.
+page, with no network and no picture from the web. It is not a page and is not kept in a tiffin, but a page made while it is still fresh in the talk is built on it, and a
+page's back face takes the same forms (src/page/make.ts).
 _Avoid_: widget, artifact, chart (it is any of these)
+
+**Scout**:
+The curator's lookup before a page is made: on the cheapest current model family (the latest Haiku, src/model/family.ts),
+it searches the web for the page's subject and finds the pages that show it. It never writes the page.
+_Avoid_: crawler, researcher, scraper
+
+**Capture**:
+The photographs C-Side keeps from the pages the scout found, as its browser received them, and the only web pictures a
+page may show. They become the page's own files when it is made (src/make/capture.ts). Where C-Side is not bound, a page
+has none and is drawn with type, CSS and SVG.
+_Avoid_: scrape, hotlink, stock photo
+
+**Watch**:
+What the curator does with a YouTube clip: it reads what the clip says by time, from its captions, and keeps stills of its
+picture at the seconds it chooses, by playing the clip in C-Side (src/make/watch.ts). A still is a capture. No video is
+made or kept.
+_Avoid_: download, rip, transcribe
 
 **Hermes**:
 A person's own Hermes Agent, on their machine, talking with them through tiffin: connected by a QR its terminal
@@ -56,8 +74,9 @@ The playing side of a page: a promotional motion graphic with depth and timing. 
 _Avoid_: hero, intro
 
 **Back face**:
-The standing side of a page: a still composition that works like a mini app, made to the brand kit. Things can be tapped
-on it, but nothing plays.
+The standing side of a page: a still composition that works like a mini app, made to the brand kit. Things can be tapped,
+turned or thrown on it, and what it does answers a touch; nothing on it plays by itself. Where the subject is held or
+thrown (dice, a yut set, a product), it is a real 3D object the finger moves, and what it lands on picks what comes next.
 _Avoid_: details page, description, about
 
 **Alignment**:

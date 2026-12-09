@@ -123,6 +123,14 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     expect((await said('keep_track', { subject: 'Lotte Giants', field: 'baseball' })).content![0]!.text).toBe('tiffin keeps Lotte Giants for this person, daily.');
     expect((await said('keep_track', { subject: 'lotte giants' })).content![0]!.text).toBe('tiffin keeps Lotte Giants for this person, daily. Asked for 2 times.');
     expect((await said('keep_track', { subject: '' })).isError).toBe(true);
+    // A tiffin's name says what it is about, never who made it (owner 12-09): the app is told before it names one, and told why when it is refused.
+    const tools = (await call(rpc('tools/list'))).result.tools as unknown as { inputSchema: { properties: Record<string, { description?: string }> } }[];
+    const named = tools.flatMap((t) => t.inputSchema.properties.subject?.description ?? []);
+    expect(named.length).toBe(2);
+    for (const d of named) expect(d).toContain('never who made it');
+    const refused = await said('keep_track', { subject: 'From tiffin' });
+    expect(refused.isError).toBe(true);
+    expect(refused.content![0]!.text).toContain('never who made it');
     expect((await said('my_tracks')).content![0]!.text).toMatch(/^Lotte Giants \(tr_[a-z0-9]+\), baseball: daily, asked for 2 times, 0 pages, kept: not agreed yet: ask them with align, then record the upkeep\.\n/);
     // Without a choice (or with one the store does not sell), the best product leads; the app is told which could lead.
     const made = `KNIT-A is ready in tiffin, 1 product page led by Silk Mohair: ${ORIGIN}/?p=t-knit-example\nProducts that could lead: Silk Mohair`;
