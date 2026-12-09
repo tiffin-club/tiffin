@@ -63,6 +63,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
 
     const consent = await (await browser(then)).text();
     expect(consent).toContain('Claude wants to make tiffins for you');
+    expect(consent).toContain('Keep what you track');
     expect(consent).toContain('claude.ai');
     const csrf = consent.match(/name="csrf" value="([^"]+)"/)![1]!;
     const allowed = await browser('/oauth/authorize', { method: 'POST', form: { csrf, decision: 'allow' } });
@@ -78,7 +79,13 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     expect((await app('/oauth/token', { form: swap })).status).toBe(400);
 
     const call = async (body: unknown) => (await app('/mcp', { json: body, token: t.access_token })).json() as Promise<{ result: { tools?: { name: string }[]; content?: { text: string }[]; isError?: boolean } }>;
-    expect((await call(rpc('tools/list'))).result.tools!.map((x) => x.name)).toEqual(['make_tiffin', 'my_tiffins']);
+    // What a person tracks comes first; a store's tiffin is an add-on.
+    expect((await call(rpc('tools/list'))).result.tools!.map((x) => x.name)).toEqual(['keep_track', 'my_tracks', 'make_tiffin', 'my_tiffins']);
+    const said = async (name: string, args: Record<string, unknown> = {}) => (await call(rpc('tools/call', { name, arguments: args }))).result;
+    expect((await said('keep_track', { subject: 'Lotte Giants', field: 'baseball' })).content![0]!.text).toBe('tiffin keeps Lotte Giants for this person, daily.');
+    expect((await said('keep_track', { subject: 'lotte giants' })).content![0]!.text).toBe('tiffin keeps Lotte Giants for this person, daily. Asked for 2 times.');
+    expect((await said('keep_track', { subject: '' })).isError).toBe(true);
+    expect((await said('my_tracks')).content![0]!.text).toBe('Lotte Giants (baseball): daily, asked for 2 times');
     // Without a choice (or with one the store does not sell), the best product leads; the app is told which could lead.
     const made = `KNIT-A is ready in tiffin, 1 product page led by Silk Mohair: ${ORIGIN}/?p=t-knit-example\nProducts that could lead: Silk Mohair`;
     expect((await call(rpc('tools/call', { name: 'make_tiffin', arguments: { url: 'https://m.knit.example/' } }))).result.content![0]!.text).toBe(made);

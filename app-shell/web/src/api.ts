@@ -21,6 +21,9 @@ const post = async <T>(path: string, body: unknown = {}): Promise<T> => {
   return (await r.json()) as T;
 };
 
+/** Something the person keeps coming back to; tiffin keeps it and brings pages on it. */
+export interface Track { id: string; subject: string; field: string | null; cadence: 'daily' | 'weekly'; asked: number }
+
 export interface PlanView { connected: boolean; email?: string; status?: 'ok' | 'reconnect'; active?: boolean }
 export interface Rail { chatgpt: PlanView | null; house: boolean }
 /** One line of the talk; `att` counts what the person attached to it. */
@@ -62,6 +65,8 @@ export const api = {
   join: (personal: boolean) => post<{ ok?: boolean; error?: string; then?: string }>('/api/join', { personal }),
   about: (topics: string[]) => post<{ ok: boolean; topics: string[] }>('/api/about', { topics }),
   out: () => post<{ ok: boolean }>('/auth/logout'),
+  /** What tiffin keeps for the person, the one asked for last first. */
+  tracks: async (): Promise<Track[]> => { const r = await fetch('/api/tracks', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { tracks: Track[] }).tracks : []; },
   rail: async (): Promise<Rail | null> => { const r = await fetch('/api/rail', { credentials: 'same-origin' }); return r.ok ? r.json() as Promise<Rail> : null; },
   plan: (b: { use?: boolean; off?: boolean }) => post<{ chatgpt: PlanView | null }>('/api/plan', b),
   talk: async (said: Said[], files: Attachment[] = []): Promise<Talked> => {

@@ -1,6 +1,7 @@
 # tiffin plugin
 
-Claude Code (and Cowork) plugin: the tiffin MCP server plus a skill for making a store into a tiffin.
+Claude Code (and Cowork) plugin: the tiffin MCP server, a `keep-track` skill (hand tiffin what you keep coming back
+to) and a `make-tiffin` skill (a store as a tiffin, the add-on).
 
 Install from this repository:
 
