@@ -19,7 +19,7 @@ const get = async (u: string): Promise<Response> => STORE[u] ? new Response(STOR
 
 /** A browser on staging (cookies kept, through the whole worker), and an AI app talking to the same routes without them. */
 function world() {
-  const { db } = d1();
+  const { db, raw } = d1();
   const env = { DB: db, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' };
   const jar = new Map<string, string>();
   const ask = async (req: Request): Promise<Response> => (await account(req, env as never)) ?? (await connector(req, env, get))!;
@@ -36,7 +36,7 @@ function world() {
     headers: { ...(init.token ? { authorization: 'Bearer ' + init.token } : {}), ...(init.json ? { 'content-type': 'application/json' } : {}) },
     body: init.form ? new URLSearchParams(init.form) : JSON.stringify(init.json ?? {}),
   }));
-  return { browser, app };
+  return { browser, app, raw };
 }
 
 const rpc = (method: string, params?: unknown, id = 1) => ({ jsonrpc: '2.0', id, method, ...(params ? { params } : {}) });
@@ -49,7 +49,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
   });
 
   it('connects an app once the person signs in and allows it, then makes tiffins for them', async () => {
-    const { browser, app } = world();
+    const w = world(); const { browser, app } = w;
     const reg = await (await app('/oauth/register', { json: { redirect_uris: [BACK], client_name: 'Claude' } })).json() as { client_id: string };
     const q = new URLSearchParams({ response_type: 'code', client_id: reg.client_id, redirect_uri: BACK, code_challenge: await challengeOf(VERIFIER), code_challenge_method: 'S256', state: 's1' });
 
@@ -86,6 +86,13 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     expect((await call(rpc('tools/call', { name: 'make_tiffin', arguments: { url: 'https://m.knit.example/', pages: 4 } }))).result.isError).toBe(true);
     expect((await call(rpc('tools/call', { name: 'my_tiffins', arguments: {} }))).result.content![0]!.text).toContain('KNIT-A');
     expect((await call(rpc('tools/call', { name: 'make_tiffin', arguments: { url: 'http://localhost/' } }))).result.isError).toBe(true);
+    // A store someone else holds is refreshed, never published again by this app.
+    w.raw.prepare("INSERT INTO people (id, email, created_at) VALUES ('g_brand', 'brand@knit.example', 0)").run();
+    w.raw.prepare("UPDATE tiffins SET made_by = 'g_brand'").run();
+    const published = w.raw.prepare('SELECT COUNT(*) AS n FROM published').get();
+    expect((await call(rpc('tools/call', { name: 'make_tiffin', arguments: { url: 'https://m.knit.example/', pages: 1 } }))).result.content![0]!.text)
+      .toBe(`KNIT-A is already in tiffin, made by someone else: ${ORIGIN}/?p=t-knit-example`);
+    expect(w.raw.prepare('SELECT COUNT(*) AS n FROM published').get()).toEqual(published);
 
     // The app shows the person which apps they connected.
     expect(await (await browser('/api/connectors')).json()).toEqual({ apps: [{ name: 'Claude', live: true }] });

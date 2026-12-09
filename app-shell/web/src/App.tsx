@@ -63,6 +63,8 @@ export function App(): JSX.Element {
   const [started, setStarted] = useState(false);
   const [rail, setRail] = useState<Rails | null>(null);
   // A tiffin just made and not yet published: which product leads it, then how many pages it carries.
+  // Where Open goes once a tiffin is made: Mine, or the Lounge for a store someone else holds.
+  const [openIn, setOpenIn] = useState<Tab>('mine');
   const [making, setMaking] = useState<{ id: string; name: string; leads: Lead[]; lead?: string } | null>(null);
 
   // The pages of the tab: Lounge is every store's tiffin; Mine is the ones you made. A shared page opens where it is.
@@ -182,7 +184,7 @@ export function App(): JSX.Element {
     if (c.href) { location.href = c.href; return; }
     if (c.go === 'test') { advance(c.label, 'test'); void api.testIn().then(async () => { setMe(await api.me()); setTurns((t) => [...t.slice(0, -1), { step: 'born' }]); }); return; }
     if (c.go === 'unplug') { advance(c.label, 'unplug'); void api.plan({ off: true }).then(() => api.rail()).then(setRail); return; }
-    if (c.go === 'open-made') { setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, answer: c.label } : x))); setTab('mine'); setFresh((f) => f + 1); setCurtain('closed'); return; }
+    if (c.go === 'open-made') { setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, answer: c.label } : x))); setTab(openIn); setFresh((f) => f + 1); setCurtain('closed'); return; }
     if (c.go?.startsWith('pages-')) {
       const m = making;
       if (!m) return;
@@ -226,6 +228,9 @@ export function App(): JSX.Element {
     const onLast = (f: (x: Turn) => Turn): void => setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? f(x) : x)));
     void api.make(store, (image) => { pics.push(image); onLast((x) => ({ ...x, pics: [...pics] })); }).then((r) => {
       if (!r.tiffin) { onLast(() => ({ step: 'talk', lines: [STUMBLE[r.error] ?? 'I lost that one. Say it again?'] })); return; }
+      // Someone else holds this store's tiffin: it is there to open, not to publish again.
+      setOpenIn(r.yours ? 'mine' : 'lounge');
+      if (!r.yours) { onLast(() => ({ step: 'made', pics, lines: [`${r.tiffin.name} is already in tiffin.`] })); return; }
       // Read: the person picks the product that leads (unless there is only one), then how many pages.
       setMaking({ id: r.tiffin.id, name: r.tiffin.name, leads: r.leads, ...(r.leads.length === 1 ? { lead: r.leads[0]!.name } : {}) });
       onLast(() => ({ step: r.leads.length > 1 ? 'lead' : 'count', pics, lines: [`${r.tiffin.name} is read.`, r.leads.length > 1 ? 'Which one leads?' : 'How many pages?'] }));

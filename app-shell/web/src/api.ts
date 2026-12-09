@@ -31,7 +31,7 @@ export type Talked = { text: string; rail: 'plan' | 'house'; offers?: string[]; 
 
 /** A product that could lead the tiffin: its first photo is what the person picks by. */
 export interface Lead { name: string; image: string }
-export type Made = { tiffin: { id: string; name: string }; leads: Lead[]; error?: undefined } | { error: string; tiffin?: undefined };
+export type Made = { tiffin: { id: string; name: string }; leads: Lead[]; yours: boolean; error?: undefined } | { error: string; tiffin?: undefined };
 export type Published = { tiffin: { id: string; name: string }; pages: number; error?: undefined } | { error: string; tiffin?: undefined };
 
 export const api = {
