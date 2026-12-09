@@ -3,7 +3,7 @@ import type { Rail, Rails, Sent } from '../src/model/ask.js';
 import { RailDown } from '../src/model/ask.js';
 import { publishPage } from '../src/page/bundle.js';
 import { align, alignmentOf, tiffinFor } from '../src/track/align.js';
-import { dueTiffins, keepDue, KEEP } from '../src/keep/keeper.js';
+import { dueTiffins, keepDue, KEEP, readSources } from '../src/keep/keeper.js';
 import { d1 } from './d1.js';
 import worker from '../src/worker.js';
 
@@ -127,5 +127,22 @@ describe('the keeper: tiffin\'s own agent keeps every tiffin on its agreed upkee
     await Promise.all(waits);
     // No rail in this deployment: the keeping failed, and the tiffin waits before the next try.
     expect(w.shared.raw.prepare('SELECT key FROM held').all()).toEqual([{ key: 'keep:' + w.tiffin }]);
+  });
+});
+
+describe('the sources a tiffin keeps are read all at once', () => {
+  it('asks every source before any has answered, and keeps them in the order agreed', async () => {
+    const w = await world();
+    const at: string[] = [];
+    const get = async (u: string): Promise<Response> => {
+      at.push('ask ' + u);
+      await new Promise((r) => setTimeout(r, u.includes('slow') ? 40 : 5));
+      at.push('answered ' + u);
+      return new Response('<rss><channel><item><title>T</title><link>https://x.example/t</link></item></channel></rss>');
+    };
+    const sources = [{ kind: 'feed' as const, url: 'https://slow.example/rss', gives: ['a'] }, { kind: 'feed' as const, url: 'https://quick.example/rss', gives: ['b'] }];
+    const { read } = await readSources(w.shared.db, { id: 'none', upkeep: { sources } }, get, Date.now());
+    expect(read.map((r) => r.source.url)).toEqual(['https://slow.example/rss', 'https://quick.example/rss']);
+    expect(at.indexOf('ask https://quick.example/rss')).toBeLessThan(at.indexOf('answered https://slow.example/rss'));
   });
 });
