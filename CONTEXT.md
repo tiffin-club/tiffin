@@ -100,6 +100,12 @@ What a page shows that will change (a score, a price, a forecast). It is in the 
 curator can change it without making the page again.
 _Avoid_: state, props, payload
 
+**Fresh**:
+An item of a page's data that came in since its person last looked. The app marks it for them when it serves the
+page; a page shows it by place, weight or motion, never with a word like "new". Someone who never looked sees nothing
+fresh.
+_Avoid_: new, updated, unread, badge
+
 **Feedback**:
 What a tiffin's person tells the curator from inside a page, with where the page stood. It joins the tiffin's
 alignment.

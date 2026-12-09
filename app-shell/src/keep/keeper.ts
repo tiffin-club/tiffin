@@ -7,7 +7,7 @@ import { noNewSites, quoted, withoutUnread, type Part } from '../safety/outside.
 import { readSource, storedSeen, type Fetch, type Read, type Seen } from '../track/sources.js';
 import type { Fault } from '../track/character.js';
 import { align, alignmentOf, tiffinFor } from '../track/align.js';
-import { CONTRACTS } from '../track/character.js';
+import { CONTRACTS, FRESH } from '../track/character.js';
 import { kept } from '../track/upkeep.js';
 import { end, metered, openRun, rulesOf, send, stopWatch, type Row, type RunsEnv } from '../run/runs.js';
 
@@ -99,7 +99,7 @@ export async function keepTiffin(env: Required<Pick<KeepEnv, 'DB' | 'R2'>> & Kee
     const unchanged = read.map((r, i) => ({ r, i })).filter((x) => x.r.same).map((x) => `source ${x.i + 1}`);
     const parts: Part[] = [
       { name: 'upkeep', text: JSON.stringify({ subject: t.subject, cadence: t.cadence, grows: upkeep.grows, watch: upkeep.watch, note: upkeep.note, ...(upkeep.character ? { character: upkeep.character } : {}) }) },
-      ...(upkeep.character ? [{ name: 'character', text: `${CONTRACTS[upkeep.character].is}\nPage data: ${CONTRACTS[upkeep.character].data}` }] : []),
+      ...(upkeep.character ? [{ name: 'character', text: `${CONTRACTS[upkeep.character].is}\nPage data: ${CONTRACTS[upkeep.character].data}\n${FRESH}` }] : []),
       { name: 'alignment', text: lines.slice(-20).map((l) => `${l.who}${l.page ? ` on ${l.page}` : ''}: ${quoted(l.text, 1000)}`).join('\n') || '(nothing said yet)' },
       { name: 'pages', text: JSON.stringify(datas).slice(0, 40_000) },
       ...(unchanged.length ? [{ name: 'unchanged', text: unchanged.join(', ') }] : []),

@@ -31,6 +31,7 @@ erDiagram
   tracks ||--o{ pages : holds
   tracks ||--o{ alignment : "agreed with its person"
   pages ||--o{ page_state : "per person"
+  pages ||--o{ page_seen : "per person"
   pages ||--o{ page_revisions : "data versions"
   people ||--o{ marks : "like / favorite / report"
   people ||--o{ runs : "asked for or kept for"
@@ -59,6 +60,7 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `tracks` | `id`, `person_id`, `key`, `subject`, `field`, `cadence`, `asked`, `made_at`, `asked_at`, `upkeep`, `kept_by`, `kept_at`, `kit`, `seen` | a tiffin: one subject a person keeps coming back to, how it is kept (upkeep: character and sources), what the keeper last saw of each source, and its brand kit |
 | `pages` | `id`, `track_id`, `made_by`, `title`, `subtitle`, `cover`, `color`, `made_at`, `updated_at` | a page, a bundle in R2 |
 | `page_state` | `page_id`, `person_id`, `state`, `updated_at` | what one person did on one page |
+| `page_seen` | `page_id`, `person_id`, `items`, `at` | what one person last saw of one page: its items then, so what came in since is fresh |
 | `page_revisions` | `id`, `page_id`, `sha`, `by`, `at` | one version of a page's data, by content hash |
 | `alignment` | `id`, `track_id`, `who`, `text`, `page_id`, `state`, `made_at` | a line between the curator and the person about one tiffin |
 | `marks` | `page_id`, `person_id`, `kind`, `at` | a like, favorite or report |
