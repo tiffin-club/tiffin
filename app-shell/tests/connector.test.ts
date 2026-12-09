@@ -21,7 +21,7 @@ const get = async (u: string): Promise<Response> => STORE[u] ? new Response(STOR
 function world() {
   const { db, raw } = d1();
   const kept = new Map<string, unknown>();
-  const r2 = { put: async (k: string, v: unknown) => { kept.set(k, v); return {}; }, get: async (k: string) => (kept.has(k) ? { text: async () => String(kept.get(k)) } : null) } as unknown as R2Bucket;
+  const r2 = { put: async (k: string, v: unknown) => { kept.set(k, v); return {}; }, get: async (k: string) => (kept.has(k) ? { text: async () => String(kept.get(k)), body: new Blob([kept.get(k) as string]).stream() } : null) } as unknown as R2Bucket;
   const env = { DB: db, R2: r2, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' };
   const jar = new Map<string, string>();
   const ask = async (req: Request): Promise<Response> => (await account(req, env as never)) ?? (await connector(req, env, get))!;
@@ -83,7 +83,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
 
     const call = async (body: unknown) => (await app('/mcp', { json: body, token: t.access_token })).json() as Promise<{ result: { tools?: { name: string }[]; content?: { text: string }[]; isError?: boolean } }>;
     // What a person tracks comes first; a store's tiffin is an add-on.
-    expect((await call(rpc('tools/list'))).result.tools!.map((x) => x.name)).toEqual(['keep_track', 'my_tracks', 'make_tiffin', 'my_tiffins', 'publish_page', 'set_page_data']);
+    expect((await call(rpc('tools/list'))).result.tools!.map((x) => x.name)).toEqual(['keep_track', 'my_tracks', 'make_tiffin', 'my_tiffins', 'publish_page', 'set_page_data', 'page_feedback']);
     // The curator's pages: an app publishes one into the person's tiffin, then keeps its data current.
     const page = (await call(rpc('tools/call', { name: 'publish_page', arguments: { title: 'Banff, this week', html: '<html><head></head><body>Banff</body></html>', assets: [{ name: 'dot.png', base64: 'iVBORw0KGgo=' }], cover: 'dot.png', data: { n: 1 } } }))).result;
     expect(page.isError).toBeUndefined();
@@ -91,6 +91,21 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     expect(page.content![0]!.text).toContain(`Banff, this week is in their tiffin: ${ORIGIN}/?p=${pg}`);
     expect((await call(rpc('tools/call', { name: 'set_page_data', arguments: { id: pg, data: { n: 2 } } }))).result.content![0]!.text).toContain('up to date');
     expect((await call(rpc('tools/call', { name: 'publish_page', arguments: { title: 'x', html: '<p>', assets: [{ name: 'three.js', url: 'https://x.example/three.js' }] } }))).result.isError).toBe(true);
+    // The whole loop through the worker, as the person's app does it: the page plays framed with its data set, its
+    // own picture is served, what they keep stays theirs, and what they say comes back to the app that made the page.
+    const play = await browser(`/play/${pg}`);
+    expect(play.status).toBe(200);
+    expect(play.headers.get('x-frame-options')).toBeNull();
+    expect(play.headers.get('content-security-policy')).toContain(`img-src data: blob: ${ORIGIN}/play/${pg}/assets/`);
+    expect(await play.text()).toContain('window.__INITIAL_DATA__={"n":2}');
+    expect((await browser(`/play/${pg}/assets/dot.png`)).headers.get('content-type')).toBe('image/png');
+    expect((await browser(`/api/pages/${pg}`)).headers.get('x-frame-options')).toBe('DENY');
+    expect((await browser(`/api/pages/${pg}/action`, { method: 'POST', json: { set: { saved: ['Moraine'] } } })).status).toBe(200);
+    expect(await (await browser(`/api/pages/${pg}/load`)).json()).toEqual({ data: { n: 2 }, mine: { saved: ['Moraine'] } });
+    expect((await call(rpc('tools/call', { name: 'page_feedback', arguments: {} }))).result.content![0]!.text).toBe('Nothing said on their pages yet.');
+    expect((await browser(`/api/pages/${pg}/feedback`, { method: 'POST', json: { note: 'More quiet lakes', state: { day: 2 } } })).status).toBe(200);
+    expect((await call(rpc('tools/call', { name: 'page_feedback', arguments: {} }))).result.content![0]!.text).toMatch(new RegExp(`^Banff, this week \\(${pg}\\), .+: "More quiet lakes" where the page stood \\{"day":2\\}$`));
+    expect((await call(rpc('tools/call', { name: 'page_feedback', arguments: { id: pg } }))).result.content![0]!.text).toContain('More quiet lakes');
     const said = async (name: string, args: Record<string, unknown> = {}) => (await call(rpc('tools/call', { name, arguments: args }))).result;
     expect((await said('keep_track', { subject: 'Lotte Giants', field: 'baseball' })).content![0]!.text).toBe('tiffin keeps Lotte Giants for this person, daily.');
     expect((await said('keep_track', { subject: 'lotte giants' })).content![0]!.text).toBe('tiffin keeps Lotte Giants for this person, daily. Asked for 2 times.');

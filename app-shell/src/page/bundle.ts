@@ -172,6 +172,12 @@ export async function pagesOf(db: D1Database, personId: string): Promise<{ id: s
   return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subtitle ?? r.title, color: r.color, likes: 0 }));
 }
 
+/** What people said from inside the pages this person made, newest first: what the next page is made from. */
+export async function feedbackOn(db: D1Database, personId: string, pageId?: string): Promise<{ page: string; title: string; note: string; state: string | null; at: number }[]> {
+  return (await db.prepare(`SELECT f.page_id AS page, p.title, f.note, f.state, f.made_at AS at FROM page_feedback f JOIN pages p ON p.id = f.page_id
+    WHERE p.made_by = ?${pageId ? ' AND p.id = ?' : ''} ORDER BY f.made_at DESC, f.id DESC LIMIT 30`).bind(...(pageId ? [personId, pageId] : [personId])).all<{ page: string; title: string; note: string; state: string | null; at: number }>()).results;
+}
+
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
 /** The page routes: playing a bundle and its files, and what the app asks about a page. Null for anything else. */
