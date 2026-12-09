@@ -269,7 +269,7 @@
     if (front()) {
       L.f = T.t;
       seekEnd();
-    } else dispatchEvent(new CustomEvent("tiffinseek", { detail: { t: Math.min(typeof L.f === "number" ? L.f : T.d, T.d - 0.01) } }));
+    } else dispatchEvent(new CustomEvent("tiffinseek", { detail: { t: typeof L.f === "number" && L.f < T.d - 0.5 ? L.f : 0 } }));
   });
   addEventListener("pointerdown", hold, true);
   addEventListener("pointerup", letgo, true);
@@ -463,5 +463,34 @@
     if (e.defaultPrevented || e.button || !e.isTrusted) return;
     if (inert(e.target)) say({ tiffin: "tap" });
   });
+
+  // The page runtime (src/page/bundle.ts): a page keeps what the person did on it, and tells the curator what they
+  // said, through the app, which knows who they are. window.__INITIAL_DATA__ is its data from the first frame.
+  //   tiffin.load()                 -> {data, mine}: its data as it is now, and what this person kept on it
+  //   tiffin.action({key: value})   -> {mine}: keeps those keys for this person, between visits
+  //   tiffin.feedback(note, state)  -> {ok}: hands the curator what the person said, and where the page stood
+  var asked = {}, n = 0;
+  function ask(op, body) {
+    return new Promise(function(done, fail) {
+      var k = ++n;
+      asked[k] = [done, fail];
+      say({ tiffin: "ask", n: k, op: op, body: body });
+      setTimeout(function() {
+        if (asked[k]) { delete asked[k]; fail(new Error("tiffin did not answer")); }
+      }, 15e3);
+    });
+  }
+  ADD.call(window, "message", function(e) {
+    var d = e.data;
+    if (e.source !== parent || !d || d.tiffin !== "answer" || !asked[d.n]) return;
+    var a = asked[d.n];
+    delete asked[d.n];
+    if (d.ok) a[0](d.body); else a[1](new Error(d.body && d.body.error || "refused"));
+  });
+  window.tiffin = {
+    load: function() { return ask("load"); },
+    action: function(set) { return ask("action", { set: set }); },
+    feedback: function(note, state) { return ask("feedback", { note: note, state: state }); }
+  };
 
 })();

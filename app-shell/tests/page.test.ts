@@ -1,0 +1,218 @@
+import { describe, expect, it } from 'vitest';
+import { account } from '../src/account/auth.js';
+import { forgetPages, pages, withInitialData } from '../src/page/bundle.js';
+import { stores } from '../src/store/routes.js';
+import { d1 } from './d1.js';
+
+const ORIGIN = 'https://staging.tiffin.club';
+const HTML = '<!doctype html><html><head><title>Banff</title></head><body><img src="assets/lake.jpg"><script>document.title = String(window.__INITIAL_DATA__.n)</script></body></html>';
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
+
+/** An R2 bucket in memory that keeps bytes and their content type. */
+function bucket() {
+  const kept = new Map<string, { bytes: Uint8Array; type: string }>();
+  const bytesOf = async (v: unknown): Promise<Uint8Array> => typeof v === 'string' ? new TextEncoder().encode(v) : v instanceof Uint8Array ? v : new Uint8Array(v as ArrayBuffer);
+  const r2 = {
+    put: async (k: string, v: unknown, o?: { httpMetadata?: { contentType?: string } }) => { kept.set(k, { bytes: await bytesOf(v), type: o?.httpMetadata?.contentType ?? '' }); return {}; },
+    list: async (o: { prefix: string }) => ({ objects: [...kept.keys()].filter((k) => k.startsWith(o.prefix)).map((key) => ({ key })), truncated: false }),
+    delete: async (ks: string | string[]) => { for (const k of [ks].flat()) kept.delete(k); },
+    get: async (k: string) => {
+      const o = kept.get(k);
+      return o ? { body: new Blob([o.bytes]).stream(), text: async () => new TextDecoder().decode(o.bytes), arrayBuffer: async () => o.bytes.slice().buffer, httpMetadata: { contentType: o.type } } : null;
+    },
+  };
+  return { r2: r2 as unknown as R2Bucket, kept };
+}
+
+/** The web as a page's maker found it: a photo, a page that is not a photo, and a photo too big to keep. */
+function web() {
+  const asked: string[] = [];
+  const get = async (input: string): Promise<Response> => {
+    const u = input;
+    asked.push(u);
+    if (u === 'https://img.example/lake.jpg') return new Response(JPEG, { headers: { 'content-type': 'image/jpeg' } });
+    if (u === 'https://img.example/page.html') return new Response('<html>', { headers: { 'content-type': 'text/html' } });
+    if (u === 'https://img.example/huge.jpg') return new Response(new Uint8Array(9 * 1024 * 1024), { headers: { 'content-type': 'image/jpeg' } });
+    return new Response('no', { status: 404 });
+  };
+  return { get, asked };
+}
+
+/** Two people signed in on staging, sharing one D1 and one bucket; each speaks to the app as the app does. */
+async function world() {
+  const shared = d1(), { r2, kept } = bucket(), net = web();
+  const env = { DB: shared.db, R2: r2, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' };
+  const someone = async () => {
+    const jar = new Map<string, string>();
+    const go = async (path: string, init: { method?: string; body?: unknown; dest?: string; plain?: boolean } = {}): Promise<Response> => {
+      const headers = new Headers({ cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') });
+      if (init.method && init.method !== 'GET' && !init.plain) headers.set('x-tiffin', '1');
+      if (init.dest) headers.set('sec-fetch-dest', init.dest);
+      const req = new Request(ORIGIN + path, { method: init.method ?? 'GET', headers, ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}) });
+      const r = (await account(req, env as never)) ?? (await pages(req, env, net.get)) ?? (await stores(req, env, []))!;
+      for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const [k, v] = kv!.split('='); if (v) jar.set(k!, v); else jar.delete(k!); }
+      return r;
+    };
+    await go('/api/me');
+    await go('/auth/test', { method: 'POST' });
+    await go('/api/age', { method: 'POST', body: { year: 1990 } });
+    await go('/api/join', { method: 'POST', body: {} });
+    return go;
+  };
+  return { someone, kept, net, raw: shared.raw, env };
+}
+
+type Manifest = { id: string; tiffin: string; title: string; subtitle: string | null; cover: string | null; appUrl: string; updatedAt: number };
+const BANFF = { subject: 'Banff trip', title: 'Banff, this week', subtitle: 'Lakes, trails and tables', html: HTML, assets: [{ name: 'lake.jpg', url: 'https://img.example/lake.jpg' }], data: { n: 7 }, cover: 'lake.jpg' };
+
+async function published(w: Awaited<ReturnType<typeof world>>, go: Awaited<ReturnType<Awaited<ReturnType<typeof world>>['someone']>>) {
+  const r = await go('/api/pages', { method: 'POST', body: BANFF });
+  expect(r.status).toBe(200);
+  return (await r.json()) as Manifest;
+}
+
+describe('a page is a bundle: its own html, its own files, its own data', () => {
+  it('is published in one call and answers with the card a feed shows', async () => {
+    const w = await world(), go = await w.someone();
+    const m = await published(w, go);
+    expect(m.id).toMatch(/^pg_[a-z0-9]{12,}$/);
+    expect(m).toMatchObject({ title: 'Banff, this week', subtitle: 'Lakes, trails and tables', cover: `${ORIGIN}/play/${m.id}/assets/lake.jpg`, appUrl: `${ORIGIN}/?p=${m.id}` });
+    expect(m.updatedAt).toBeGreaterThan(0);
+    // It went into the person's tiffin on that subject, made for it.
+    expect(m.tiffin).toBe((w.raw.prepare("SELECT id FROM tracks WHERE subject = 'Banff trip'").get() as { id: string }).id);
+    // Besides each version of its data, kept by its hash (tests/runs.test.ts).
+    expect([...w.kept.keys()].filter((k) => !k.includes('/data/')).sort()).toEqual([`pages/${m.id}/assets/lake.jpg`, `pages/${m.id}/data.json`, `pages/${m.id}/index.html`]);
+    expect((await (await go(`/api/pages/${m.id}`)).json())).toEqual(m);
+  });
+
+  it('brings the pictures home when it is made, so playing it never reaches another site', async () => {
+    const w = await world(), go = await w.someone();
+    const m = await published(w, go);
+    expect(w.net.asked).toEqual(['https://img.example/lake.jpg']);
+    const a = await go(`/play/${m.id}/assets/lake.jpg`, { dest: 'image' });
+    expect(a.status).toBe(200);
+    expect(a.headers.get('content-type')).toBe('image/jpeg');
+    expect(a.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(new Uint8Array(await a.arrayBuffer())).toEqual(JPEG);
+    expect(w.net.asked).toHaveLength(1);
+    expect((await go(`/play/${m.id}/assets/none.jpg`, { dest: 'image' })).status).toBe(404);
+  });
+
+  it('plays with its data already in it, from its own files only', async () => {
+    const w = await world(), go = await w.someone();
+    const m = await published(w, go);
+    const r = await go(`/play/${m.id}`, { dest: 'iframe' });
+    expect(r.status).toBe(200);
+    const html = await r.text();
+    expect(html).toContain('window.__INITIAL_DATA__={"n":7}');
+    expect(html).toContain(`<base href="/play/${m.id}/">`);
+    expect(html.indexOf('__INITIAL_DATA__')).toBeLessThan(html.indexOf('<title>'));
+    const csp = r.headers.get('content-security-policy')!;
+    expect(csp).toContain('sandbox allow-scripts');
+    expect(csp).toContain(`img-src data: blob: ${ORIGIN}/play/${m.id}/assets/`);
+    expect(csp).toContain(`media-src data: blob: ${ORIGIN}/play/${m.id}/assets/`);
+    expect(csp).not.toMatch(/img-src[^;]* https:(;|\s|$)/);
+    expect(csp).toContain('connect-src blob: data:');
+    // Opened by itself, it is sent to the app.
+    expect((await go(`/play/${m.id}`, { dest: 'document' })).status).toBe(302);
+    expect((await go('/play/pg_nothinghere00')).status).toBe(404);
+  });
+
+  it('keeps data that says it ends a script from ending one', () => {
+    const out = withInitialData('<html><head></head><body></body></html>', { t: '</script><script>alert(1)</script>', u: '\u2028' });
+    expect(out).not.toContain('</script><script>alert(1)');
+    expect(out).toContain('\\u003c/script');
+    expect(out).toContain('\\u2028');
+  });
+
+  it('refuses what a page must not carry, and keeps nothing of it', async () => {
+    const w = await world(), go = await w.someone();
+    const bad = async (body: unknown) => { const r = await go('/api/pages', { method: 'POST', body }); return [r.status, ((await r.json()) as { error: string }).error]; };
+    // Libraries come from the CDNs every page may use, never as a page's own files (a 590 KB engine per page is slow to check).
+    expect(await bad({ ...BANFF, assets: [{ name: 'three.js', url: 'https://img.example/lake.jpg' }], cover: 'three.js' })).toEqual([400, 'BAD_ASSET']);
+    expect(await bad({ ...BANFF, assets: [{ name: '../x.jpg', url: 'https://img.example/lake.jpg' }], cover: '../x.jpg' })).toEqual([400, 'BAD_ASSET']);
+    expect(await bad({ ...BANFF, assets: [{ name: 'a.jpg', url: 'http://img.example/lake.jpg' }], cover: 'a.jpg' })).toEqual([400, 'BAD_ASSET']);
+    expect(await bad({ ...BANFF, assets: [{ name: 'a.jpg', url: 'https://10.0.0.1/lake.jpg' }], cover: 'a.jpg' })).toEqual([400, 'BAD_ASSET']);
+    expect(await bad({ ...BANFF, assets: [{ name: 'a.jpg', url: 'https://img.example/page.html' }], cover: 'a.jpg' })).toEqual([400, 'ASSET_UNREADABLE']);
+    expect(await bad({ ...BANFF, assets: [{ name: 'a.jpg', url: 'https://img.example/gone.jpg' }], cover: 'a.jpg' })).toEqual([400, 'ASSET_UNREADABLE']);
+    expect(await bad({ ...BANFF, assets: [{ name: 'a.jpg', url: 'https://img.example/huge.jpg' }], cover: 'a.jpg' })).toEqual([400, 'ASSET_TOO_BIG']);
+    expect(await bad({ ...BANFF, cover: 'other.jpg' })).toEqual([400, 'BAD_COVER']);
+    expect(await bad({ ...BANFF, title: '' })).toEqual([400, 'BAD_TITLE']);
+    expect(await bad({ ...BANFF, html: '' })).toEqual([400, 'BAD_HTML']);
+    expect(await bad({ ...BANFF, html: 'x'.repeat(2 * 1024 * 1024 + 1) })).toEqual([400, 'BAD_HTML']);
+    expect(w.kept.size).toBe(0);
+    expect((await go('/api/pages', { method: 'POST', body: BANFF, plain: true })).status).toBe(403);
+  });
+
+  it('takes its data again without its html: only data.json changes, and only its maker may change it', async () => {
+    const w = await world(), go = await w.someone(), other = await w.someone();
+    const m = await published(w, go);
+    const html = w.kept.get(`pages/${m.id}/index.html`)!.bytes;
+    expect((await other(`/api/pages/${m.id}/data`, { method: 'PATCH', body: { n: 9 } })).status).toBe(403);
+    const r = await go(`/api/pages/${m.id}/data`, { method: 'PATCH', body: { n: 8 } });
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as Manifest).updatedAt).toBeGreaterThanOrEqual(m.updatedAt);
+    expect(w.kept.get(`pages/${m.id}/index.html`)!.bytes).toBe(html);
+    expect(await (await go(`/play/${m.id}`, { dest: 'iframe' })).text()).toContain('window.__INITIAL_DATA__={"n":8}');
+  });
+
+  it('keeps what each person did on it between visits, theirs alone', async () => {
+    const w = await world(), go = await w.someone(), other = await w.someone();
+    const m = await published(w, go);
+    const load = async (g: typeof go) => (await (await g(`/api/pages/${m.id}/load`)).json()) as { data: unknown; mine: Record<string, unknown> };
+    expect(await load(go)).toEqual({ data: { n: 7 }, mine: {} });
+    expect((await go(`/api/pages/${m.id}/action`, { method: 'POST', body: { set: { saved: ['Lake Louise'] } } })).status).toBe(200);
+    await go(`/api/pages/${m.id}/action`, { method: 'POST', body: { set: { day: 2 } } });
+    expect((await load(go)).mine).toEqual({ saved: ['Lake Louise'], day: 2 });
+    expect((await load(other)).mine).toEqual({});
+    expect((await go(`/api/pages/${m.id}/action`, { method: 'POST', body: { set: { big: 'x'.repeat(17 * 1024) } } })).status).toBe(413);
+    expect((await go(`/api/pages/${m.id}/action`, { method: 'POST', body: { set: 'no' } })).status).toBe(400);
+  });
+
+  it('takes what its person says from inside it into the tiffin\'s alignment, with where the page stood; not from someone it was shared with', async () => {
+    const w = await world(), go = await w.someone(), other = await w.someone();
+    const m = await published(w, go);
+    expect((await go(`/api/pages/${m.id}/feedback`, { method: 'POST', body: { note: 'More quiet lakes, fewer crowds', state: { day: 2 } } })).status).toBe(200);
+    expect((await go(`/api/pages/${m.id}/feedback`, { method: 'POST', body: { note: '' } })).status).toBe(400);
+    expect((await other(`/api/pages/${m.id}/feedback`, { method: 'POST', body: { note: 'mine' } })).status).toBe(403);
+    expect(w.raw.prepare('SELECT track_id, who, text, page_id, state FROM alignment').all()).toEqual([{ track_id: m.tiffin, who: 'person', text: 'More quiet lakes, fewer crowds', page_id: m.id, state: '{"day":2}' }]);
+  });
+
+  it('goes into a tiffin that is the person\'s, by id, and a second page into the same subject joins it', async () => {
+    const w = await world(), go = await w.someone(), other = await w.someone();
+    const m = await published(w, go);
+    const again = (await (await go('/api/pages', { method: 'POST', body: { ...BANFF, subject: undefined, tiffin: m.tiffin } })).json()) as Manifest;
+    expect(again.tiffin).toBe(m.tiffin);
+    expect(((await (await go('/api/pages', { method: 'POST', body: { ...BANFF, subject: 'banff  TRIP' } })).json()) as Manifest).tiffin).toBe(m.tiffin);
+    expect(await (await other('/api/pages', { method: 'POST', body: { ...BANFF, subject: undefined, tiffin: m.tiffin } })).json()).toEqual({ error: 'NO_TIFFIN' });
+    expect(await (await go('/api/pages', { method: 'POST', body: { ...BANFF, subject: undefined } })).json()).toEqual({ error: 'BAD_TIFFIN' });
+  });
+
+  it('forgets every bundle of a person when their data goes', async () => {
+    const w = await world(), go = await w.someone();
+    const m = await published(w, go);
+    const who = (w.raw.prepare('SELECT made_by FROM pages WHERE id = ?').get(m.id) as { made_by: string }).made_by;
+    expect(await forgetPages(w.env, who)).toBe(1);
+    expect([...w.kept.keys()]).toEqual([]);
+    expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
+    expect((await go(`/play/${m.id}`, { dest: 'iframe' })).status).toBe(404);
+  });
+
+  it('is in its maker\'s Mine, and nobody else\'s', async () => {
+    const w = await world(), go = await w.someone(), other = await w.someone();
+    const m = await published(w, go);
+    const mine = async (g: typeof go) => ((await (await g('/api/feed?tab=mine')).json()) as { pages: { id: string; title: string }[] }).pages;
+    expect((await mine(go))[0]).toMatchObject({ id: m.id, title: 'Banff, this week', tiffin: 'Banff trip' });
+    expect((await mine(other)).some((p) => p.id === m.id)).toBe(false);
+  });
+
+  it('asks a person to sign in before it keeps anything of theirs', async () => {
+    const w = await world(), go = await w.someone();
+    const m = await published(w, go);
+    for (const path of ['/api/pages', `/api/pages/${m.id}/action`, `/api/pages/${m.id}/feedback`]) {
+      const r = await pages(new Request(ORIGIN + path, { method: 'POST', headers: { 'x-tiffin': '1' }, body: '{}' }), w.env, w.net.get);
+      expect(r?.status).toBe(401);
+    }
+    expect((await pages(new Request(ORIGIN + `/api/pages/${m.id}/load`), w.env, w.net.get))?.status).toBe(401);
+  });
+});

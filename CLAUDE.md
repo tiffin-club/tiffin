@@ -52,7 +52,9 @@ cd ../staging-shell && wrangler deploy
 Share: Cloudflare **account**, code lineage, migration *shape*.  
 Do **not** share until cutover: Campsite prod **D1 / R2 / DO** bindings.
 
-Canon Campsite ERD ownership is `workspace_id` (`users → workspaces → channels → runs → vistas → revisions → feed_entries`).  
+**Canonical ERD: [`docs/ERD.md`](docs/ERD.md)**, held to `app-shell/migrations/` by `app-shell/tests/erd.test.ts`. A PR that adds a table or a column updates it in the same PR.  
+Spine: `people → tracks (a tiffin) → pages`, with `runs → run_cost` for model work made outside the request (queue `RUNS`, one open run per lock, STALE after 20 min, stop, cost per call).  
+The old Campsite Core ERD (`users → workspaces → channels → runs → vistas → revisions → feed_entries`) was retired with `campsite-core` (Campsite #4, #196) and is not canon. Campsite's live ERD is `next/docs/erd-account-do.md`; its lessons are carried over in `docs/campsite-ledger/backend-review.md`.  
 For Tiffin UX, keep internal names if needed; expose **Tiffin / Page** in UI/API. New magazine concepts = **additive** tables, not dual meaning on one row type.
 
 Recommended twin:

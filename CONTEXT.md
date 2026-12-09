@@ -23,14 +23,18 @@ connected.
 _Avoid_: assistant, bot, chatbot
 
 **Tiffin**:
-The curator's board for one track, or one store: a few pages under one name that keep coming as it moves. It is the
-unit people send, subscribe to and publish. Each page stands on its own.
-_Avoid_: magazine, camp, feed
+The curator's board for one track, or one store: pages under one name that keep coming as it moves, the way threads
+sit in a channel. How it grows depends on its subject: one page kept up to date, a page added at a time like a
+catalog, or both. That is judged by the agent and agreed with the person (alignment), never fixed in code. Each page
+stands on its own, and is what people usually share. What other apps call a mini app, tiffin
+calls a tiffin, and each screen of it a page.
+_Avoid_: magazine, camp, feed, mini app
 
 **Page**:
 One playable unit, enjoyed on one screen without scrolling. Some have two faces: a front that plays and a back that
-stays. It is never a slide in a sequence that someone flips through to read.
-_Avoid_: vista, post, slide, card
+stays. It is never a slide in a sequence that someone flips through to read. The curator makes it as a bundle: its
+own html, its own files brought home when it is made, and its data, kept apart so it can change.
+_Avoid_: vista, post, slide, card, mini app
 
 **Front face**:
 The playing side of a page: a promotional motion graphic with depth and timing. It is watched and can be scrubbed.
@@ -41,6 +45,32 @@ The standing side of a page: a still composition that works like a mini app, mad
 on it, but nothing plays.
 _Avoid_: details page, description, about
 
+**Alignment**:
+The talk between the curator and a tiffin's person about how it is kept and what they want to see: the curator
+asks, the person answers in the app or from inside a page. Whichever agent keeps the tiffin next reads it first.
+_Avoid_: settings, preferences, chat
+
+**Upkeep**:
+How the curator keeps a tiffin, as agreed in its alignment: how it grows (one page kept up, a catalog, both), what to
+watch, and a note. It is one contract every agent follows (src/track/upkeep.ts). Whoever made the tiffin, tiffin's
+own agent keeps it on its cadence, from the last time anyone kept it.
+_Avoid_: rule, schedule, config
+
+**Keeper**:
+tiffin's own agent keeping a tiffin on its upkeep while the person is away: it reads only the sources they agreed to,
+then updates a page's data, adds a page where the tiffin grows, asks them, or does nothing.
+_Avoid_: cron job, bot, worker
+
+**Page data**:
+What a page shows that will change (a score, a price, a forecast). It is in the page from the first frame, and the
+curator can change it without making the page again.
+_Avoid_: state, props, payload
+
+**Feedback**:
+What a tiffin's person tells the curator from inside a page, with where the page stood. It joins the tiffin's
+alignment.
+_Avoid_: comment, review, report
+
 **Lounge**:
 The tab that holds everyone's tiffins.
 _Avoid_: Discover, explore
@@ -48,6 +78,16 @@ _Avoid_: Discover, explore
 **Mine**:
 The tab that holds the tiffins of what a person tracks, and those they made. It opens first.
 _Avoid_: On demand, my feed
+
+**Weather page**:
+The page tiffin itself plays before a person has tiffins of their own: today's weather in their country's capital, and
+once they say where they are, the next hours there. Always read live; tiffin never plays a made-up page.
+_Avoid_: house tiffin, demo page, sample
+
+**Mark**:
+What a signed-in person leaves on a page: a like, a favorite, or a report. A like or favorite can be taken back; a
+report cannot.
+_Avoid_: reaction, flag, bookmark
 
 ### Stores and brands (an add-on)
 
@@ -83,8 +123,15 @@ One thing a store sells, with its prices, colors and stock as the store states t
 _Avoid_: item, listing, SKU
 
 **Brand kit**:
-How a store presents itself: its logo, colors, type, photography and clips. A store tiffin is built from it.
+How a tiffin presents itself: its colors, type, motif and pictures. A store tiffin's is the store's own: its logo,
+colors, photography and clips. Any other tiffin's is set by the first page made into it. Every page is made to its
+tiffin's kit.
 _Avoid_: theme, skin, style
+
+**Playbook**:
+How every page is made, the same for every tiffin: one screen, two faces, its own time, looked up before it is
+written. A page is its tiffin's brand kit put through the playbook.
+_Avoid_: template, prompt, recipe
 
 **C-side**:
 What consumers see and make about a brand outside its store, such as clips, reviews and searches. It is gathered to
@@ -118,6 +165,23 @@ _Avoid_: category, niche, vertical
 Three angles on a field the agent puts in front of a person, always beside a way out for someone who does not know the
 field, who is then curated for.
 _Avoid_: suggestion chips, quick replies, buttons
+
+**Brief**:
+One line the agent writes in the talk naming what a page will hold and the tiffin it goes in. The page is made from
+it, by the model, looked up and written whole; nothing of a page is written in tiffin's code, and none stands in when
+making fails.
+_Avoid_: prompt, request, topic
+
+**Run**:
+One piece of model work for a person, made away from the app: a page made from a brief, or a tiffin kept on its
+upkeep. It is asked for, then made on its own; the app only watches it. A person has one page being made at a time,
+can stop it, and finds it again after closing the app. What it cost is written with it.
+_Avoid_: job, task, generation
+
+**Making card**:
+What the agent shows while a page is made: the tiffin it goes in, the time it has taken, and each step as it happens
+(a search, a page read, the writing), read from the page's run. When the page is in, the card is its link.
+_Avoid_: loading, progress bar, spinner
 
 **Pulse**:
 How a person is answering, warm, flat or quiet, read from their own lines. It decides whether the agent goes deeper,

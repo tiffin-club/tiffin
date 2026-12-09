@@ -1,4 +1,5 @@
 import { personOf } from '../account/auth.js';
+import { pagesOf as ownPages } from '../page/bundle.js';
 import { withBridge } from '../play/bridge.js';
 import { playHeaders } from '../play/serve.js';
 import { coverPage, pictureSites } from './pages.js';
@@ -111,13 +112,25 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
 
   if (path === '/api/feed' && request.method === 'GET') {
     if (!env.DB) return json({ pages: house });
-    const mine = url.searchParams.get('tab') === 'mine';
-    const p = mine ? await personOf(request, env.DB) : null;
+    const tab = url.searchParams.get('tab'), mine = tab === 'mine';
+    // Liked and Favorites (the profile's rows) are the pages the person marked so, newest mark first.
+    const marked = tab === 'like' || tab === 'favorite' ? tab : null;
+    const p = mine || marked ? await personOf(request, env.DB) : null;
     const rows = mine
       ? (p ? (await env.DB.prepare('SELECT id, name, data, made_by FROM tiffins WHERE made_by = ? ORDER BY made_at DESC LIMIT 6').bind(p.id).all<Row>()).results : [])
-      : (await env.DB.prepare('SELECT id, name, data, made_by FROM tiffins ORDER BY made_at DESC LIMIT 12').all<Row>()).results;
-    const made = rows.flatMap(pagesOf);
-    return json({ pages: mine && made.length ? made : [...made, ...house] });
+      : (await env.DB.prepare(`SELECT id, name, data, made_by FROM tiffins ORDER BY made_at DESC LIMIT ${marked ? 200 : 12}`).all<Row>()).results;
+    // Mine leads with the pages the curator made for this person, then the stores they made into tiffins.
+    const made = [...(p ? await ownPages(env.DB, p.id) : []), ...rows.flatMap(pagesOf)];
+    let pages = mine && made.length ? made : [...made, ...house];
+    if (marked) {
+      const ids = p ? (await env.DB.prepare('SELECT page_id FROM marks WHERE person_id = ? AND kind = ? ORDER BY at DESC').bind(p.id, marked).all<{ page_id: string }>()).results.map((r) => r.page_id) : [];
+      pages = ids.flatMap((id) => pages.filter((x) => x.id === id));
+    }
+    // Each page's likes from everyone but the asker, whose own like the app adds (src/marks/marks.ts).
+    const asker = p ?? await personOf(request, env.DB);
+    const counts = pages.length ? (await env.DB.prepare(`SELECT page_id, COUNT(*) AS n FROM marks WHERE kind = 'like' AND person_id != ? AND page_id IN (${pages.map(() => '?').join(',')}) GROUP BY page_id`)
+      .bind(asker?.id ?? '', ...pages.map((x) => x.id)).all<{ page_id: string; n: number }>()).results : [];
+    return json({ pages: pages.map((x) => ({ ...x, likes: counts.find((c) => c.page_id === x.id)?.n ?? 0 })) });
   }
 
   const play = path.match(/^\/play\/t-([a-z0-9-]{1,48})(?:\.([1-9]\d?))?$/);
