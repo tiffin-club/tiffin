@@ -8,6 +8,7 @@ import { countryOf } from '../account/age.js';
 import { mannerOf, type Manner } from '../market/packs.js';
 import { glance, storeUrl, type Fetch, type Glance } from '../store/read.js';
 import { drawingOf, VISUAL_WAYS, visualOf } from './visual.js';
+import { PERSONA } from './persona.js';
 import { keepLine, linesAfter, winOf, type Shows } from './lines.js';
 import { cueIn, googleOf, missionText, stageOf, type Place } from '../workspace/mission.js';
 import { missionOpen, offered as googleOffered, workspaceLater, type WorkspaceEnv } from '../workspace/workspace.js';
@@ -41,7 +42,7 @@ export const TALK = [
 /** The whole of what the agent is told for a person of one market: still a constant of this repository, one per market. */
 /** What the model is told when the agent speaks first: nothing was said to it, it has just been connected. */
 const WAKE = '(nothing yet: they have just finished setting up, and you speak first, from what they like)';
-export const talkFor = (manner: Manner): string => [TALK, ...VISUAL_WAYS, ...CRAFT, ...manner.ways].join('\n');
+export const talkFor = (manner: Manner): string => [TALK, ...PERSONA, ...VISUAL_WAYS, ...CRAFT, ...manner.ways].join('\n');
 
 /** What can be attached to a line, how many, and how large (base64 characters: a phone photo the app has shrunk is far under). */
 const KINDS = /^(image\/(jpeg|png|webp|gif)|application\/pdf|text\/html)$/;

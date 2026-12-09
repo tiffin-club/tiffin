@@ -23,6 +23,10 @@ connected. In the talk it makes tracking and travel tiffins itself (src/make/mak
 first, the upkeep agreed, then a first page that passes the checks or is not made.
 It also puts in what the person gives it: a page of their own goes in as it is, and their photos become the files of
 a page it makes.
+Its character is code (src/model/persona.ts): the curator who picks what is worth three minutes today, the maintainer who
+keeps each tiffin up from one issue to the next, the concierge who looks first and asks only where the judgement is the
+person's. It never speaks as a call centre. Connecting their Google is its first mission, asked once after three turns of
+talk and a sign of their week (src/workspace/mission.ts).
 _Avoid_: assistant, bot, chatbot
 
 **Visual**:
