@@ -29,11 +29,17 @@ export interface TiffinView { id: string; subject: string; cadence: 'daily' | 'w
 
 export interface PlanView { connected: boolean; email?: string; status?: 'ok' | 'reconnect'; active?: boolean }
 export interface Rail { chatgpt: PlanView | null; house: boolean }
+/** The person's own Hermes Agents (src/hermes/gateway.ts): each machine connected by QR, and how to install one. */
+export interface HermesView { seats: { name: string; live: boolean; working: boolean }[]; install: string }
+/** One line of the talk with Hermes; a page it sent comes as its card. */
+export interface HermesLine { n: number; who: 'me' | 'hermes'; seat: string | null; text: string; at: number; next?: string[]; page?: { id: string; title: string; color: string; link: string } }
 /** One line of the talk; `att` counts what the person attached to it. */
 export interface Said { who: 'me' | 'agent'; text: string; att?: number; /** Tapped from an offer, not typed. */ tap?: boolean }
 /** A photo or document ready to go: its bytes in base64, and an address of its own for the thumbnail. */
 export interface Attachment { name: string; type: string; data: string; url: string }
-export type Talked = { text: string; rail: 'plan' | 'house'; offers?: string[]; unsure?: string; store?: { url: string; name: string }; /** A page the talk named, and the tiffin it goes in: it is made next. */ make?: { brief: string; into?: string }; error?: undefined } | { error: string; text?: undefined; offers?: undefined; unsure?: undefined; store?: undefined; make?: undefined };
+export type ToMake = { character: 'tracking' | 'travel'; subject: string };
+export type MakeAsk = { brief: string; into?: string } | { keep: ToMake };
+export type Talked = { text: string; rail: 'plan' | 'house'; offers?: string[]; unsure?: string; store?: { url: string; name: string }; /** What the talk asked tiffin to make next: a page into a tiffin, or a tiffin kept from now on (tracking, travel). */ make?: MakeAsk; /** A small working screen drawn in the talk, as html (src/model/visual.ts). */ visual?: string; error?: undefined } | { error: string; text?: undefined; offers?: undefined; unsure?: undefined; store?: undefined; make?: undefined; visual?: undefined };
 /** What the making does, as it does it. */
 export type MakingStep = { step: 'tiffin'; name: string; fresh: boolean } | { step: 'search'; query: string } | { step: 'read'; title: string; url: string } | { step: 'write'; chars: number } | { step: 'check' };
 /** A page being made, as its run stands (src/run/runs.ts RunView): it is made on the server, the app only watches. */
@@ -52,8 +58,10 @@ export type Published = { tiffin: { id: string; name: string }; pages: number; e
 
 export const api = {
   /** Asks for the page a brief names, into a tiffin: the run that makes it, or why not (with the run already making one). */
-  page: async (brief: string, into: string | undefined, said: Said[]): Promise<RunView | { error: string; run?: string }> => {
-    const r = await fetch('/api/runs', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body: JSON.stringify({ brief, into, said }) }).catch(() => null);
+  page: async (make: MakeAsk, said: Said[], files: Attachment[] = []): Promise<RunView | { error: string; run?: string }> => {
+    // A page goes with what the person attached for it: their own page, photos or documents.
+    const body = JSON.stringify({ ...make, said, ...('brief' in make && files.length ? { files: files.map(({ name, type, data }) => ({ name, type, data })) } : {}) });
+    const r = await fetch('/api/runs', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body }).catch(() => null);
     return r ? (await r.json().catch(() => ({ error: 'PAGE_FAILED' }))) as RunView | { error: string } : { error: 'OFFLINE' };
   },
   /** Watches a run until it ends, telling each look; the run as it ended. A lost connection only waits for the next look. */
@@ -109,10 +117,40 @@ export const api = {
   mark: (page: string, kind: keyof Marks, on: boolean) => post<{ ok: boolean }>('/api/mark', { page, kind, on }),
   rail: async (): Promise<Rail | null> => { const r = await fetch('/api/rail', { credentials: 'same-origin' }); return r.ok ? r.json() as Promise<Rail> : null; },
   plan: (b: { use?: boolean; off?: boolean }) => post<{ chatgpt: PlanView | null }>('/api/plan', b),
-  talk: async (said: Said[], files: Attachment[] = []): Promise<Talked> => {
-    const body = JSON.stringify({ said, ...(files.length ? { files: files.map(({ name, type, data }) => ({ name, type, data })) } : {}) });
+  hermes: async (): Promise<HermesView | null> => { const r = await fetch('/api/hermes', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<HermesView> : null; },
+  hermesLines: async (after: number): Promise<{ lines: HermesLine[]; working: boolean; cursor: number }> => (await fetch(`/api/hermes/lines?after=${after}`, { credentials: 'same-origin' })).json() as Promise<{ lines: HermesLine[]; working: boolean; cursor: number }>,
+  hermesSay: (text: string): Promise<boolean> => post<{ n?: number }>('/api/hermes/say', { text }).then((r) => Boolean(r.n), () => false),
+  hermesOff: (name: string) => post<{ ok: boolean }>('/api/hermes/off', { name }),
+  /** A Hermes's QR: the machine and the four letters its terminal shows, or null once it is gone. */
+  hermesLink: async (link: string): Promise<{ host: string; code: string } | null> => { const r = await fetch(`/api/hermes/link/${link}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<{ host: string; code: string }> : null; },
+  hermesAnswer: (link: string, approve: boolean): Promise<boolean> => post<{ ok?: boolean }>(`/api/hermes/link/${link}`, { approve }).then((r) => Boolean(r.ok), () => false),
+  /** One turn of the talk; with `hear`, the reply is heard as it is written (what may show so far), then comes whole. */
+  talk: async (said: Said[], files: Attachment[] = [], hear?: (shown: string, drawn: string) => void): Promise<Talked> => {
+    const body = JSON.stringify({ said, ...(files.length ? { files: files.map(({ name, type, data }) => ({ name, type, data })) } : {}), ...(hear ? { stream: true } : {}) });
     const r = await fetch('/api/talk', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body }).catch(() => null);
     if (!r) return { error: 'OFFLINE' };
-    return (await r.json().catch(() => ({ error: 'MODEL_FAILED' }))) as Talked;
+    if (!hear || !r.ok || !r.body || !/ndjson/.test(r.headers.get('content-type') ?? '')) return (await r.json().catch(() => ({ error: 'MODEL_FAILED' }))) as Talked;
+    const read = r.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buf = '', shown = '', drawn = '';
+    try {
+      for (;;) {
+        const { value, done } = await read.read();
+        if (done) break;
+        buf += value;
+        let at: number;
+        while ((at = buf.indexOf('\n')) >= 0) {
+          const l = buf.slice(0, at); buf = buf.slice(at + 1);
+          let m: { d?: string; v?: string; w?: string; wv?: string; done?: Talked; error?: string };
+          try { m = JSON.parse(l); } catch { continue; }
+          if (m.done) return m.done;
+          if (m.error) return { error: m.error };
+          // The words, and apart from them a visual as it is written (src/model/visual.ts drawingOf).
+          shown = typeof m.v === 'string' ? m.v : shown + (m.d ?? '');
+          drawn = typeof m.wv === 'string' ? m.wv : drawn + (m.w ?? '');
+          hear(shown, drawn);
+        }
+      }
+    } catch { return { error: 'OFFLINE' }; }
+    return { error: 'MODEL_FAILED' };
   },
 };

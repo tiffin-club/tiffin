@@ -6,6 +6,7 @@ import { making, runMake } from './page/make.js';
 import { runOf, type RunMsg, type RunsEnv } from './run/runs.js';
 import { withBridge } from './play/bridge.js';
 import { playHeaders } from './play/serve.js';
+import { visualFrame } from './model/visual.js';
 import { SHELL_CSP, SHELL_PERMISSIONS } from './shell.js';
 import { twin, type GateEnv } from './gate.js';
 import { account, type AccountEnv } from './account/auth.js';
@@ -17,6 +18,7 @@ import { marks } from './marks/marks.js';
 import { profile } from './account/profile.js';
 import { countryOf } from './account/age.js';
 import { placeOf, readWeather, weatherPage } from './weather/weather.js';
+import { gateway, hermesFiles } from './hermes/gateway.js';
 
 /*
  * tiffin-app on app.tiffin.club: the app page (built from web/ into dist/, served as static files), the pages it
@@ -26,7 +28,10 @@ import { placeOf, readWeather, weatherPage } from './weather/weather.js';
 const HOUSE = 'From tiffin';
 const WEATHER_COLOR = '#59677A';
 
-const MANIFEST = JSON.stringify({ name: 'tiffin', short_name: 'tiffin', description: 'The concierge curator', start_url: '/', display: 'standalone', background_color: '#0f0f10', theme_color: '#0f0f10', lang: 'en' });
+const MANIFEST = JSON.stringify({ name: 'tiffin', short_name: 'tiffin', description: 'The concierge curator', start_url: '/', display: 'standalone', background_color: '#0f0f10', theme_color: '#0f0f10', lang: 'en',
+  // The icon on a home screen: the mark on the app's own dark, small enough to sit inside a maskable icon's circle.
+  icons: ['192', '512'].flatMap((n) => ['any', 'maskable'].map((purpose) => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose }))) });
+const MARKS = new Set(['/wordmark.png', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png']);
 
 /** The hardening every public tiffin worker carries (docs/SECURITY-HARDENING.md). Pages are framed by the app, so they skip the framing deny. */
 const HSTS = { 'strict-transport-security': 'max-age=31536000; includeSubDomains; preload' };
@@ -48,7 +53,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   if (url.pathname === '/api/health') return Response.json({ ok: true, release: env.RELEASE ?? null }, { headers: { 'cache-control': 'no-store', ...PUBLIC } });
   if (url.pathname === '/manifest.webmanifest') return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=300', ...PUBLIC } });
-  const answered = (await account(request, env)) ?? (await rails(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await making(request, env)) ?? (await marks(request, env)) ?? (await profile(request, env)) ?? (await youtube(request));
+  const answered = (await account(request, env)) ?? (await rails(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await making(request, env)) ?? (await marks(request, env)) ?? (await profile(request, env)) ?? (await gateway(request, env)) ?? (await youtube(request));
   if (answered) {
     for (const [k, v] of Object.entries(PUBLIC)) answered.headers.set(k, v);
     return answered;
@@ -72,8 +77,15 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     headers.set('strict-transport-security', HSTS['strict-transport-security']);
     return new Response(withBridge(weatherPage(place, w)), { headers });
   }
+  if (url.pathname === '/play/visual') {
+    const r = visualFrame(request, url.origin);
+    r.headers.set('strict-transport-security', HSTS['strict-transport-security']);
+    return r;
+  }
   if (url.pathname.startsWith('/play/')) return new Response('Not found', { status: 404 });
-  if (url.pathname.startsWith('/assets/') || url.pathname === '/wordmark.png') return asset(request, env, url.pathname);
+  // The Hermes plugin and its installer (src/hermes/gateway.ts): curl -fsSL <origin>/hermes/install.sh | sh
+  if (url.pathname.startsWith('/hermes/')) return hermesFiles(env.APP_ORIGIN ?? url.origin, url.pathname) ?? new Response('Not found', { status: 404 });
+  if (url.pathname.startsWith('/assets/') || MARKS.has(url.pathname)) return asset(request, env, url.pathname);
   if (url.pathname !== '/') return Response.redirect(url.origin + '/', 302);
   return asset(request, env, '/', { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': SHELL_CSP, 'referrer-policy': 'no-referrer', 'permissions-policy': SHELL_PERMISSIONS });
 }

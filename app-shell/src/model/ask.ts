@@ -33,15 +33,18 @@ export interface Ask {
   readonly files?: readonly Attached[];
   /** The model may look things up on the web first (a rail that cannot, answers without). */
   readonly search?: boolean;
+  /** The words are heard as they are written (Heard 'say'), so a talk shows its answer as it comes. */
+  readonly stream?: boolean;
 }
 
 /** A call as it leaves: the instructions whole, what it reads inside its fence. */
-export interface Sent { readonly tier: Tier; readonly system: string; readonly user: string; readonly maxTokens: number; readonly json?: boolean; readonly files?: readonly Attached[]; readonly search?: boolean }
+export interface Sent { readonly tier: Tier; readonly system: string; readonly user: string; readonly maxTokens: number; readonly json?: boolean; readonly files?: readonly Attached[]; readonly search?: boolean; readonly stream?: boolean }
 
 export interface Reply {
   readonly text: string;
   readonly model?: string;
-  readonly tokens?: { readonly in: number; readonly out: number };
+  /** in: input read fresh; cacheRead and cacheWrite: input read from and written to the prompt cache. */
+  readonly tokens?: { readonly in: number; readonly out: number; readonly cacheRead?: number; readonly cacheWrite?: number };
   /** How many web searches the call made. */
   readonly searches?: number;
   /** The pages the model's search read: the only addresses its answer may carry. */
@@ -49,7 +52,9 @@ export interface Reply {
 }
 
 /** What a rail heard the model do while it worked, as it happened: a search, a page it read, how much it has written. */
-export type Heard = { step: 'search'; query: string } | { step: 'read'; title: string; url: string } | { step: 'write'; chars: number };
+export type Heard = { step: 'search'; query: string } | { step: 'read'; title: string; url: string } | { step: 'write'; chars: number }
+  /** Words as they are written, for a call that streams; 'unsay' takes back what a rail that then failed had said. */
+  | { step: 'say'; d: string } | { step: 'unsay' };
 
 /** A rail answers a dressed call; `stop` ends it where the person asked a run to stop (src/run/runs.ts). */
 export interface Rail { chat(q: Sent, hear?: (h: Heard) => void, stop?: AbortSignal): Promise<Reply> }
@@ -85,7 +90,7 @@ export function dressed(q: Pick<Ask, 'system' | 'user' | 'own'>): { told: string
 
 export async function ask(rails: Rails, q0: Ask, hear?: (h: Heard) => void, stop?: AbortSignal): Promise<Answer> {
   const d = dressed(q0);
-  const q: Sent = { tier: q0.tier, system: d.system, user: d.user, maxTokens: q0.maxTokens, ...(q0.json ? { json: true } : {}), ...(q0.files?.length ? { files: q0.files } : {}), ...(q0.search ? { search: true } : {}) };
+  const q: Sent = { tier: q0.tier, system: d.system, user: d.user, maxTokens: q0.maxTokens, ...(q0.json ? { json: true } : {}), ...(q0.files?.length ? { files: q0.files } : {}), ...(q0.search ? { search: true } : {}), ...(q0.stream ? { stream: true } : {}) };
   const { reply, rail } = await routed(rails, q, hear, stop);
   // Data comes back with the reciting strings emptied; a page that tells its instructions comes back empty, which a
   // caller takes as a page that did not arrive.
@@ -97,7 +102,7 @@ export async function ask(rails: Rails, q0: Ask, hear?: (h: Heard) => void, stop
 async function routed(rails: Rails, q: Sent, hear?: (h: Heard) => void, stop?: AbortSignal): Promise<{ reply: Reply; rail: 'plan' | 'house' }> {
   if (rails.plan) {
     try { return { reply: await rails.plan.chat(q, hear, stop), rail: 'plan' }; }
-    catch (error) { if (!(error instanceof RailDown) || !rails.house) throw error; }
+    catch (error) { if (!(error instanceof RailDown) || !rails.house) throw error; if (q.stream) hear?.({ step: 'unsay' }); }
   }
   if (!rails.house) throw new RailDown('NO_RAIL');
   return { reply: await rails.house.chat(q, hear, stop), rail: 'house' };

@@ -65,6 +65,8 @@ describe('the keeper’s runs', () => {
   it('a turn on the person’s own plan costs tiffin nothing', () => {
     expect(costOf('plan', { text: 'x', tokens: { in: 1_000_000, out: 1_000_000 }, searches: 4 })).toBe(0);
     expect(costOf('house', { text: 'x', tokens: { in: 1_000_000, out: 0 } })).toBe(4_000_000);
+    // Read from the prompt cache at a tenth of input; written to it at 1.25 times.
+    expect(costOf('house', { text: 'x', tokens: { in: 0, out: 0, cacheRead: 1_000_000, cacheWrite: 1_000_000 } })).toBe(400_000 + 5_000_000);
   });
 });
 

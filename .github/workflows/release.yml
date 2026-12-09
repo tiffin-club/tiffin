@@ -87,6 +87,26 @@ jobs:
           for i in 1 2 3 4 5 6; do GOT=$(curl -fsS "$HOST/api/health" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).release||""))' || true); [ "$GOT" = "$SHA" ] && break; sleep 10; done
           [ "$GOT" = "$SHA" ] || { echo "::error::$HOST runs '$GOT', not $SHA"; exit 1; }
           echo "$HOST runs \`$SHA\`" >> "$GITHUB_STEP_SUMMARY"
+      # hermes.tiffin.club rides with staging: the same commit, on staging's data (migrated above), with its own runs
+      # queue and staging's secrets (wrangler.toml [env.hermes]). A Hermes left behind fails the release (tests/release.test.ts).
+      - name: hermes.tiffin.club with staging
+        if: env.TARGET == 'staging'
+        env:
+          STAGING_PASS: ${{ secrets.STAGING_PASS }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          VAULT_SECRET: ${{ secrets.VAULT_SECRET }}
+        run: |
+          npx wrangler queues info tiffin-runs-hermes >/dev/null 2>&1 || npx wrangler queues create tiffin-runs-hermes || echo "::warning::could not make the queue tiffin-runs-hermes"
+          npx wrangler deploy --env hermes --var RELEASE:$(git rev-parse HEAD)
+          node -e 'const k=["STAGING_PASS","ANTHROPIC_API_KEY","GOOGLE_CLIENT_ID","GOOGLE_CLIENT_SECRET","VAULT_SECRET"];const o=Object.fromEntries(k.filter(n=>process.env[n]).map(n=>[n,process.env[n]]));require("fs").writeFileSync(process.env.RUNNER_TEMP+"/h.json",JSON.stringify(o))'
+          if [ "$(cat "$RUNNER_TEMP/h.json")" != "{}" ]; then npx wrangler secret bulk "$RUNNER_TEMP/h.json" --env hermes; fi
+          rm -f "$RUNNER_TEMP/h.json"
+          SHA=$(git rev-parse HEAD)
+          for i in 1 2 3 4 5 6; do GOT=$(curl -fsS https://hermes.tiffin.club/api/health -H 'accept: application/json' | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).release||"")}catch{console.log("")}})' || true); [ "$GOT" = "$SHA" ] && break; sleep 10; done
+          [ "$GOT" = "$SHA" ] || { echo "::error::hermes.tiffin.club runs '$GOT', not $SHA: staging and Hermes ship together (app-shell/tests/release.test.ts)"; exit 1; }
+          echo "https://hermes.tiffin.club runs \`$SHA\`" >> "$GITHUB_STEP_SUMMARY"
       - name: tiffin.club with production
         if: env.TARGET == 'production'
         working-directory: holding

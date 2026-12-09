@@ -1,0 +1,38 @@
+name: tiffin-platform
+label: tiffin
+kind: platform
+version: 0.1.0
+requires_hermes: ">=0.22.5"
+description: >
+  tiffin gateway for Hermes Agent. The person talks to their Hermes in tiffin
+  on their phone; Hermes answers there, and the pages it makes (HTML) go in
+  their Hermes tiffin, a small magazine of playable pages. Connect in
+  `hermes gateway setup`: the terminal shows a QR, the phone approves,
+  nothing is typed. Outbound only: the adapter asks tiffin for new words
+  (long poll) and posts its answers, so nothing has to reach the machine
+  Hermes runs on. Only httpx (already a Hermes dependency).
+author: tiffin
+provides_tools:
+  - tiffin_guide
+requires_env:
+  - name: TIFFIN_TOKEN
+    description: "This Hermes's token (tf_...). Set by `hermes gateway setup` once the phone approves the QR."
+    prompt: "tiffin token"
+    password: true
+optional_env:
+  - name: TIFFIN_URL
+    description: "tiffin address (default https://hermes.tiffin.club)"
+    prompt: "tiffin address"
+    password: false
+  - name: TIFFIN_HOME_CHANNEL
+    description: "Where cron jobs deliver (set by setup)"
+    prompt: "Home channel (or empty)"
+    password: false
+  - name: TIFFIN_ALLOWED_USERS
+    description: "Allowlist (owner). The token already limits the talk to the person who approved it."
+    prompt: "Allowed senders (comma-separated)"
+    password: false
+  - name: TIFFIN_ALLOW_ALL_USERS
+    description: "Answer every message in the talk (only the person who approved can write there)"
+    prompt: "Allow all senders? (true/false)"
+    password: false

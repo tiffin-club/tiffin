@@ -41,6 +41,23 @@ describe('the weather a person sees first', () => {
     // Nothing on it reaches the web: every picture is drawn.
     expect(capital).not.toMatch(/https?:\/\//);
   });
+  it('is never kept past half an hour: left open, it reads the weather again when it is next seen', async () => {
+    const w = (await readWeather(placeOf('KR'), meteo)) as Weather;
+    const at = Date.UTC(2026, 11, 9, 0, 0);
+    const html = weatherPage(placeOf('KR'), w, at);
+    const script = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
+    const run = (now: number, hidden = false): { reloaded: boolean } => {
+      const out = { reloaded: false }, on: Record<string, () => void> = {}, el = { textContent: '', setAttribute() {}, addEventListener() {} };
+      const doc = { hidden, querySelector: (q: string) => (q === '[data-locate]' ? null : el), getElementById: () => el, body: { style: { setProperty() {} }, classList: { toggle() {} } }, addEventListener: (k: string, f: () => void) => { on[k] = f; } };
+      new Function('window', 'document', 'addEventListener', 'requestAnimationFrame', 'setInterval', 'Date', 'location', 'parent', script)(
+        {}, doc, (k: string, f: () => void) => { on[k] = f; }, () => 0, () => 0, { now: () => now }, { reload: () => { out.reloaded = true; } }, { postMessage() {} });
+      on.visibilitychange?.();
+      return out;
+    };
+    expect(run(at + 10 * 60_000).reloaded).toBe(false);
+    expect(run(at + 31 * 60_000).reloaded).toBe(true);
+    expect(run(at + 31 * 60_000, true).reloaded).toBe(false);
+  });
 });
 
 describe('the app serves it first', () => {

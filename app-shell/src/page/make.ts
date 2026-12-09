@@ -1,12 +1,14 @@
 import { personOf } from '../account/auth.js';
-import { ask, RailDown, Stopped, type Rails } from '../model/ask.js';
-import { talkOf, type TalkEnv } from '../model/talk.js';
+import { ask, RailDown, Stopped, type Attached, type Rails } from '../model/ask.js';
+import { filesOf, htmlOf, talkOf, titleOf, type TalkEnv } from '../model/talk.js';
 import { railsOf, type KeepEnv } from '../keep/keeper.js';
 import { SCRIPT_HOSTS } from '../play/serve.js';
 import type { Part } from '../safety/outside.js';
 import { noNewSites, plain } from '../safety/outside.js';
 import { spendMake } from '../store/routes.js';
-import { keyOf } from '../track/track.js';
+import { keyOf, subjectOf } from '../track/track.js';
+import { CHARACTERS, type Character } from '../track/character.js';
+import { MAKE, makeTiffin } from '../make/maker.js';
 import { askStop, end, metered, openRun, recentRuns, rulesOf, runOf, send, stopWatch, teller, viewOf, type Row, type RunsEnv, type Step } from '../run/runs.js';
 import { publishPage, pagesIn, type PageEnv } from './bundle.js';
 import { kitIn, type TiffinKit } from './kit.js';
@@ -36,7 +38,8 @@ export const PLAYBOOK = [
   `It is self-contained: styles and scripts inline. Libraries only from ${SCRIPT_HOSTS.join(', ')}, fonts only from Google Fonts. It plays sandboxed with no network: any fetch fails, and no picture or video from the web shows. Draw everything with type, CSS, SVG or canvas.`,
   'It has two faces. <section class="face front"> plays: a motion piece with depth and timing, 12 to 24 seconds long, every value drawn from the time so it can be held and scrubbed; its first three seconds are the moment that makes the person stay. <section class="face back"> stands still: a composition that works like a small app, what to read, watch or open next, each with a link (https) to a page your search found.',
   'It keeps its own time: t in seconds and its length d. Each animation frame moves t on, unless held, and calls window.tiffinTime(t, d) when there is one. It listens for the window events tiffinhold (stop), tiffinresume (go on) and tiffinseek (jump to event.detail.t). When t reaches d the body takes the class turned: the front fades and the back shows.',
-  'The app lays its header over the top 96 pixels, its rail over the right 72 and the page\'s name over the bottom 120: no text goes under them. Keep side margins; only backgrounds run edge to edge. Nothing scrolls: html and body hide overflow.',
+  'The app lays its header over the top 96 pixels, its rail over the right 72 and the page\'s name and the tiffins over the bottom 150: no text goes under them. Keep side margins; only backgrounds run edge to edge. Nothing scrolls: html and body hide overflow.',
+  'When the material has "photos", they are the person\'s own, sent with this call, and this page\'s own files: show them by those names (such as assets/photo-1.jpg) where they serve the page; they are the only pictures it may show. Their documents, also sent, are material like the rest.',
   'Set type with care and leave room. One idea at a time. No bullet lists of facts, no emoji, no placeholder text, no words about tiffin or about how the page was made.',
 ].join('\n');
 
@@ -55,7 +58,47 @@ export function pageIn(answer: string): string | null {
 }
 
 /** What a make run was asked: kept on its row, so the consumer needs nothing else. */
-export interface MakeAsk { brief: string; into: string; talk: string; name: string; likes: string[] }
+export interface MakeAsk { brief: string; into: string; talk: string; name: string; likes: string[]; keep?: { character: Character; subject: string; lang: string }; files?: Held[] }
+
+/**
+ * What the person attached, held in R2 for the run (a row cannot carry it): their own page, photos or documents
+ * (owner 12-09: an album page made elsewhere had no way in from the app). Kept as base64 under runs/, gone once the
+ * run has used them.
+ */
+export interface Held { name: string; type: string; key: string }
+const heldKey = (token: string, i: number): string => `runs/${token}/${i}`;
+
+async function hold(r2: R2Bucket, files: Attached[]): Promise<Held[]> {
+  const token = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(36).padStart(2, '0')).join('');
+  return Promise.all(files.map(async (f, i) => {
+    const key = heldKey(token, i);
+    await r2.put(key, f.data, { httpMetadata: { contentType: 'text/plain' } });
+    return { name: f.name ?? `file-${i + 1}`, type: f.type, key };
+  }));
+}
+async function held(r2: R2Bucket, files: Held[] = []): Promise<Attached[]> {
+  const got = await Promise.all(files.map(async (f) => ({ type: f.type, name: f.name, data: (await (await r2.get(f.key))?.text()) ?? '' })));
+  return got.filter((f) => f.data);
+}
+const letGo = (r2: R2Bucket, files: Held[] = []): Promise<unknown> => (files.length ? r2.delete(files.map((f) => f.key)).catch(() => undefined) : Promise.resolve());
+const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
+
+/**
+ * Makes the tiffin a make run asks to keep (⊕ in the talk): src/make/maker.ts finds and proves its sources, agrees its
+ * upkeep and character, and makes its first page; the keeper goes on from there every day. The page's id, or a code.
+ */
+async function keepAsked(env: MakeEnv, run: Row, rails: Rails, tell: (s: Step) => void): Promise<{ page: string } | { code: string }> {
+  const a = JSON.parse(run.asked) as MakeAsk, k = a.keep!;
+  try {
+    const out = await makeTiffin({ ...env, DB: env.DB!, R2: env.R2! }, { id: run.person_id, topics: a.likes }, k, rails, fetch, Date.now(), tell);
+    return 'error' in out ? { code: out.error } : { page: out.page };
+  } catch (e) {
+    if (e instanceof Stopped) return { code: 'STOPPED' };
+    if (e instanceof RailDown) return { code: e.code === 'NO_RAIL' ? 'MODEL_OFF' : e.code };
+    console.error(JSON.stringify({ level: 'error', event: 'keep.make.failed', message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' }));
+    return { code: 'MODEL_FAILED' };
+  }
+}
 
 /** The tiffin a page goes in: one of the person's, matched however its name is written, or a new one by that name. */
 interface Place { id: string | null; subject: string; kit: TiffinKit | null; pages: string[] }
@@ -74,16 +117,33 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
   const a = JSON.parse(run.asked) as MakeAsk;
   const place = await placeFor(env, run.person_id, a.into || a.brief.slice(0, 60));
   tell({ step: 'tiffin', name: place.subject, fresh: place.id === null });
+  const files = await held(env.R2!, a.files);
+  const into = place.id ? { tiffin: place.id } : { subject: place.subject };
+
+  // Their own page goes in as it is: no model reads it, its inline pictures become its files, and it passes the checks.
+  const own = files.find((f) => f.type === 'text/html');
+  if (own) {
+    tell({ step: 'check' });
+    const html = htmlOf(own.data);
+    const title = titleOf(html) || own.name?.replace(/\.html?$/i, '').slice(0, 60) || a.brief.slice(0, 60);
+    const color = html.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{6})["']/i)?.[1] ?? '#121110';
+    const [out] = await publishPage({ ...env, DB: env.DB!, R2: env.R2! }, run.person_id, { ...into, title, html, color }, fetch, 'person');
+    return 'error' in out ? { code: out.error } : { page: out.id };
+  }
+
+  // Their photos are the page's own files; the model sees them, and their documents, beside the material.
+  const photos = files.filter((f) => EXT[f.type]).map((f, i) => ({ name: `photo-${i + 1}.${EXT[f.type]}`, base64: f.data }));
   const material: Part[] = [
     { name: 'name', text: a.name || 'there' },
     { name: 'likes', text: a.likes.join(', ') || 'not told yet' },
     { name: 'talk', text: a.talk || 'none' },
     { name: 'brief', text: a.brief },
     { name: 'tiffin', text: tiffinPart(place) },
+    ...(photos.length ? [{ name: 'photos', text: photos.map((p) => 'assets/' + p.name).join(', ') }] : []),
   ];
   let said;
   try {
-    said = await ask(rails, { tier: 'top', search: true, system: PLAYBOOK, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], user: material }, tell);
+    said = await ask(rails, { tier: 'top', search: true, system: PLAYBOOK, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], user: material, ...(files.length ? { files } : {}) }, tell);
   } catch (e) {
     if (e instanceof Stopped) return { code: 'STOPPED' };
     if (e instanceof RailDown) return { code: e.code === 'NO_RAIL' ? 'MODEL_OFF' : e.code };
@@ -100,7 +160,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
   const html = noNewSites(found, '', [...(said.read ?? []), ...ALSO]);
   const title = [...plain(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').replace(/\s+/g, ' ').trim() || a.brief].slice(0, 60).join('');
   const color = html.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{6})["']/i)?.[1] ?? '#121110';
-  const [out] = await publishPage({ ...env, DB: env.DB!, R2: env.R2! }, run.person_id, { ...(place.id ? { tiffin: place.id } : { subject: place.subject }), title, html, color }, fetch, 'tiffin');
+  const [out] = await publishPage({ ...env, DB: env.DB!, R2: env.R2! }, run.person_id, { ...into, title, html, color, ...(photos.length ? { assets: photos, cover: photos[0]!.name } : {}) }, fetch, 'tiffin');
   if ('error' in out) return { code: out.error };
   // The first kit a page brings becomes its tiffin's.
   const kit = kitIn(html);
@@ -113,11 +173,13 @@ export async function runMake(env: MakeEnv, run: Row): Promise<void> {
   const db = env.DB!, t = teller(db, run.id), watch = stopWatch(db, run.id);
   let out: { page: string } | { code: string };
   try {
-    out = await makePage(env, run, metered(db, run.id, await railsOf(env, run.person_id), watch.signal), t.tell);
+    const rails = metered(db, run.id, await railsOf(env, run.person_id), watch.signal);
+    out = await ((JSON.parse(run.asked) as MakeAsk).keep ? keepAsked : makePage)(env, run, rails, t.tell);
   } catch {
     out = { code: 'PAGE_FAILED' };
   } finally {
     watch.done();
+    await letGo(env.R2!, (JSON.parse(run.asked) as MakeAsk).files);
   }
   await t.flush();
   await end(db, run.id, 'page' in out ? { state: 'made', page: out.page } : { state: out.code === 'STOPPED' ? 'stopped' : 'failed', code: out.code });
@@ -143,18 +205,30 @@ export async function making(request: Request, env: MakeEnv): Promise<Response |
   if (request.method === 'GET') return json({ runs: await Promise.all((await recentRuns(env.DB, p.id)).map((r) => viewOf(env.DB!, r, origin))) });
   if (request.method !== 'POST') return json({ error: 'NOT_FOUND' }, 404);
 
-  const body = await request.json().catch(() => null) as { brief?: unknown; into?: unknown } | null;
+  const body = await request.json().catch(() => null) as { brief?: unknown; into?: unknown; keep?: { character?: unknown; subject?: unknown } } | null;
   const line = (v: unknown, n: number): string => [...String(v ?? '').replace(/\s+/g, ' ').trim()].slice(0, n).join('');
-  const brief = line(body?.brief, 300), into = line(body?.into, 60);
+  // A page into a tiffin ({brief, into}), or a tiffin kept from now on ({keep: {character, subject}}).
+  let keep: MakeAsk['keep'];
+  if (body?.keep !== undefined) {
+    const subject = subjectOf(body.keep?.subject);
+    if (!subject) return json({ error: 'BAD_SUBJECT' }, 400);
+    if (!CHARACTERS.includes(body.keep?.character as Character)) return json({ error: 'BAD_CHARACTER' }, 400);
+    keep = { character: body.keep!.character as Character, subject, lang: (request.headers.get('accept-language') ?? 'en').split(',')[0]!.trim().slice(0, 12) || 'en' };
+  }
+  const brief = keep ? keep.subject : line(body?.brief, 300), into = keep ? '' : line(body?.into, 60);
   if (!brief) return json({ error: 'NO_BRIEF' }, 400);
   if (!env.RUNS || !env.R2) return json({ error: 'NOT_HERE' }, 404);
   const rails = await railsOf(env, p.id);
   if (!rails.plan && !rails.house) return json({ error: 'MODEL_OFF' }, 503);
-  const asked: MakeAsk = { brief, into, talk: talkOf(body) ?? '', name: p.name.split(/\s+/)[0] ?? '', likes: p.topics };
-  const { row, fresh } = await openRun(env.DB, { person: p.id, kind: 'make', lock: 'make:' + p.id, asked, rules: await rulesOf(PLAYBOOK), release: env.RELEASE ?? null });
+  const files = keep ? [] : filesOf(body);
+  if (!files) return json({ error: 'FILE_REFUSED' }, 400);
+  const kept = files.length ? await hold(env.R2, files) : [];
+  const asked: MakeAsk = { brief, into, talk: talkOf(body, false) ?? '', name: p.name.split(/\s+/)[0] ?? '', likes: p.topics, ...(keep ? { keep } : {}), ...(kept.length ? { files: kept } : {}) };
+  const { row, fresh } = await openRun(env.DB, { person: p.id, kind: 'make', lock: 'make:' + p.id, asked, rules: await rulesOf(keep ? MAKE : PLAYBOOK), release: env.RELEASE ?? null });
   // A second tap on the same ask is the run already making it; another ask waits until it ends.
+  if (!fresh) await letGo(env.R2, kept);
   if (!fresh) return (JSON.parse(row.asked) as MakeAsk).brief === brief ? json(await viewOf(env.DB, row, origin), 202) : json({ error: 'MAKING', run: row.id }, 409);
-  if (!(await spendMake(env.DB, p.id))) { await end(env.DB, row.id, { state: 'failed', code: 'MAKE_LIMIT' }); return json({ error: 'MAKE_LIMIT' }, 429); }
-  if (!(await send(env, row))) return json({ error: 'QUEUE_DOWN' }, 503);
+  if (!(await spendMake(env.DB, p.id))) { await end(env.DB, row.id, { state: 'failed', code: 'MAKE_LIMIT' }); await letGo(env.R2, kept); return json({ error: 'MAKE_LIMIT' }, 429); }
+  if (!(await send(env, row))) { await letGo(env.R2, kept); return json({ error: 'QUEUE_DOWN' }, 503); }
   return json(await viewOf(env.DB, row, origin), 202);
 }

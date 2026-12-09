@@ -269,7 +269,12 @@
     if (front()) {
       L.f = T.t;
       seekEnd();
-    } else dispatchEvent(new CustomEvent("tiffinseek", { detail: { t: typeof L.f === "number" && L.f < T.d - 0.5 ? L.f : 0 } }));
+    } else {
+      // Back to the front: it plays again from where it was turned, unless the app holds it (covered by a sheet).
+      var f = typeof L.f === "number" && L.f < T.d - 0.5 ? L.f : 0;
+      dispatchEvent(new CustomEvent("tiffinseek", { detail: { t: f } }));
+      if (!L.paused) dispatchEvent(new CustomEvent("tiffinresume", { detail: { t: f } }));
+    }
   });
   addEventListener("pointerdown", hold, true);
   addEventListener("pointerup", letgo, true);
@@ -486,6 +491,44 @@
     var a = asked[d.n];
     delete asked[d.n];
     if (d.ok) a[0](d.body); else a[1](new Error(d.body && d.body.error || "refused"));
+  });
+  // Tone: the colour at the top of the page as it shows now, so the app paints the band under the status bar in it
+  // (iOS blurs that band and mixes it with what is there: one flat colour of the page's own shows as nothing).
+  // The first element at the top that is really shown (a face faded to nothing is not), then up to a colour.
+  function shown(e) {
+    for (; e && e.nodeType === 1; e = e.parentElement) {
+      var s = getComputedStyle(e);
+      if (s.visibility === "hidden" || s.display === "none" || +s.opacity < 0.05) return false;
+    }
+    return true;
+  }
+  function tone() {
+    var all = document.elementsFromPoint ? document.elementsFromPoint(innerWidth / 2, 2) : [document.elementFromPoint(innerWidth / 2, 2)];
+    for (var i = 0; i < all.length; i++) {
+      if (!all[i] || !shown(all[i])) continue;
+      for (var e = all[i]; e && e.nodeType === 1; e = e.parentElement) {
+        var st = getComputedStyle(e), c = st.backgroundColor;
+        if (c && c !== "transparent" && !/rgba\(.*,\s*0\)$/.test(c)) return c;
+        // A gradient's first stop is its top: what stands under the status bar.
+        var g = /gradient\(/.test(st.backgroundImage) && st.backgroundImage.match(/rgba?\([^)]*\)/);
+        if (g && !/rgba\(.*,\s*0\)$/.test(g[0])) return g[0];
+      }
+    }
+    return "rgb(255, 255, 255)";
+  }
+  var told = "";
+  function sayTone(again) {
+    var c = tone();
+    if (again || c !== told) { told = c; say({ tiffin: "tone", c: c }); }
+  }
+  addEventListener("load", function() {
+    sayTone(true);
+    setTimeout(function() { sayTone(true); }, 600);
+    setTimeout(function() { sayTone(true); }, 2000);
+    try { new MutationObserver(function() { setTimeout(sayTone, 400); setTimeout(sayTone, 900); }).observe(document.body, { attributes: true, attributeFilter: ["class"] }); } catch (_) {}
+  });
+  ADD.call(window, "message", function(e) {
+    if (e.source === parent && e.data && e.data.tiffin === "seek") setTimeout(function() { sayTone(true); }, 50);
   });
   window.tiffin = {
     load: function() { return ask("load"); },

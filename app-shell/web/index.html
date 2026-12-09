@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="tiffin">
 <link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>
   /* The mark first, drawn before any script, gone the moment the first page is in (owner: never an empty first second). */
   html, body { margin: 0; height: 100%; background: #0f0f10; }
@@ -19,6 +20,8 @@
 </head>
 <body>
 <div id="opening"><img src="/wordmark.png" alt="tiffin" width="120" height="52"></div>
+<!-- The status bar band (styles.css, .status-strip): the page's own colour under the status bar. -->
+<div class="status-strip" aria-hidden="true"></div>
 <div id="root"></div>
 <script type="module" src="/src/main.tsx"></script>
 </body>

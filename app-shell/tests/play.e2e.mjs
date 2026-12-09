@@ -69,6 +69,19 @@ try {
   if (!(await inside.evaluate(() => location.pathname)).endsWith('/play/first')) fail('the page frame navigated');
   console.log('popup:', popup.url() || '(opening)');
 
+  // 3b. A tap turns the page (owner 12-09: "터치되어야해"): on the back it comes to the front and plays again; on the
+  //     front it turns to the back.
+  const turned = () => inside.evaluate(() => document.body.classList.contains('turned'));
+  await frame.locator('.face.back h2').tap();
+  await app.waitForTimeout(400);
+  if (await turned()) fail('a tap on the back did not bring the front');
+  const t0 = seen.filter((m) => m.tiffin === 'time').length;
+  await app.waitForTimeout(800);
+  if (seen.filter((m) => m.tiffin === 'time').length <= t0 + 3) fail('the front came back held, not playing');
+  await frame.locator('.face.front h1').tap();
+  await app.waitForTimeout(400);
+  if (!(await turned())) fail('a tap on the front did not turn it to the back');
+
   // 4. A sideways drag on the page turns it, and the next page starts from its front.
   const box = await app.locator('iframe[title="Low tide, first light"]').boundingBox();
   const cdp = await ctx.newCDPSession(app);
@@ -130,6 +143,34 @@ try {
   }
   if (!answered) fail('the answer did not join the tiffin\'s alignment');
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/4-aligned.png` });
+
+  // 5. The home-screen app on an iPhone drawn under the status bar (as in Campsite, IMG_1834/1873): iOS reports an 874 pt
+  //    screen as 812 and cuts position:fixed there. The shell is laid out at the screen's height, the rail sits on the real
+  //    bottom edge, and only a flat band in the colour of what is on top lies under the status bar.
+  const SCREEN = 874, REPORTED = 812;
+  const home = await browser.newContext({ viewport: { width: 402, height: REPORTED }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+  await fixtures(home);
+  const ph = await home.newPage();
+  await ph.addInitScript((h) => {
+    Object.defineProperty(navigator, 'standalone', { get: () => true });
+    Object.defineProperty(screen, 'height', { get: () => h }); Object.defineProperty(screen, 'width', { get: () => 402 });
+    addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '.vp-probe{height:62px!important}.status-strip{height:62px!important}'; document.head.append(s); });
+  }, SCREEN);
+  await ph.goto(BASE + '/');
+  await ph.locator('.rail').waitFor(); await ph.waitForTimeout(400);
+  const shell = await ph.evaluate(() => ({ mode: document.documentElement.dataset.shell, pos: [document.documentElement, document.body, document.querySelector('.app')].map((e) => getComputedStyle(e).position), h: document.querySelector('.app').getBoundingClientRect().height }));
+  if (shell.mode !== 'screen' || shell.pos.includes('fixed')) fail('the home-screen shell is still fixed: ' + JSON.stringify(shell));
+  if (Math.abs(shell.h - SCREEN) > 1) fail(`the shell is not the screen's height (${shell.h})`);
+  const info = await ph.locator('.info').boundingBox();
+  if (SCREEN - (info.y + info.height) > 40) fail(`an empty band under the page info (${SCREEN - (info.y + info.height)} pt)`);
+  if (await ph.evaluate(() => window.scrollY) !== 0) fail('the home-screen page scrolled');
+  const band = () => ph.evaluate(() => { const s = document.querySelector('.status-strip'), r = s.getBoundingClientRect(); return { h: r.height, w: r.width, bg: getComputedStyle(s).backgroundColor, page: getComputedStyle(document.body).backgroundColor }; });
+  const b1 = await band();
+  if (b1.h !== 62 || b1.w !== 402 || b1.bg !== b1.page || b1.bg !== 'rgb(15, 15, 16)') fail('no flat band in the page colour under the status bar: ' + JSON.stringify(b1));
+  await ph.getByRole('button', { name: 'Talk to your tiffin agent' }).click(); await ph.waitForTimeout(600);
+  const b2 = await band();
+  if (b2.bg !== 'rgb(25, 25, 27)') fail('under an open curtain the band is not the curtain colour: ' + JSON.stringify(b2));
+  if (process.env.SHOTS) await ph.screenshot({ path: `${process.env.SHOTS}/5-home-screen.png` });
   console.log('e2e ok', JSON.stringify(probe));
 } finally {
   await browser.close();

@@ -23,8 +23,29 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 
 .app { position: fixed; inset: 0; overflow: clip; background: var(--deep); }
 
+/* iPhone home-screen app (from Campsite, owner 11-23..12-01, measured). The page itself never scrolls, so the fixed app
+   cannot slide up and leave a band. Where iOS reports the page one status bar short and cuts position:fixed there
+   (data-shell="screen", viewport.ts), the shell is laid out in the page at the screen's height instead. */
+html, body { position: fixed; inset: 0; overflow: hidden; width: 100%; }
+:root[data-shell='screen'], :root[data-shell='screen'] body, :root[data-shell='screen'] #root { position: relative; inset: auto; height: var(--screen-h); overflow: hidden; }
+:root[data-shell='screen'] .app, :root[data-shell='screen'] .out, :root[data-shell='screen'] .pf, :root[data-shell='screen'] .veil, :root[data-shell='screen'] .pf-veil { position: absolute; top: 0; left: 0; right: 0; bottom: auto; height: var(--screen-h); }
+:root[data-shell='screen'] .sheet, :root[data-shell='screen'] .pf-sheet { position: absolute; }
+
+/* Under the status bar. A phone that draws the page there (safe top 62) gets iOS 26's own layer over it, above every
+   web layer: it blurs what is there and mixes it about half and half with the page's background colour. A flat band in
+   the page's own colour has nothing to blur or mix. body carries the colour of what is on top: the talk's card under an
+   open curtain, the player's black under the player. Where the window starts below the status bar the band is 0 tall.
+   It takes touches (nothing of the app lies under the status bar): iOS finds the top edge's element by hit-testing,
+   and a band it cannot hit leaves the page there to its blur (owner 12-09; tests/status.test.ts). */
+.status-strip { position: fixed; z-index: 2147483000; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background-color: inherit; }
+/* iOS 26 tints that layer from html's background as well as body's (Campsite tone.ts paints both): html left in the
+   opening's black mixed it grey and its blur ran down over the header (owner 12-09, home-screen app). */
+html, body { background: var(--tone, var(--deep)); }
+html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
+html:has(> body[data-player-open]), body[data-player-open] { background: #0b0b0c; }
+
 /* The scene: everything but the curtain. A curtain pushes it down to its own bottom edge. */
-.scene { position: absolute; inset: 0; overflow: hidden; background: var(--deep); transform-origin: 50% 0; transition: transform var(--umbrella) var(--ease), border-radius var(--umbrella) var(--ease); }
+.scene { position: absolute; inset: 0; overflow: hidden; background: var(--deep); transform-origin: 50% 0; will-change: transform; transition: transform var(--umbrella) var(--ease), border-radius var(--umbrella) var(--ease); }
 .scene[data-behind]::after { content: ''; position: absolute; inset: 0; background: rgba(0, 0, 0, .44); pointer-events: none; animation: fade var(--umbrella) var(--ease); }
 .scene[data-behind] .header, .scene[data-behind] .rail, .scene[data-behind] .info { opacity: 0; pointer-events: none; }
 @keyframes fade { from { opacity: 0; } }
@@ -65,6 +86,19 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .info .dots { display: flex; gap: 4px; }
 .info .dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .36); transition: width 300ms var(--ease), background-color 300ms var(--ease); }
 .info .dots i[data-on] { width: 16px; background: #fff; }
+.info[data-railed] { bottom: calc(var(--safe-bottom) + 82px); }
+/* Mine's tiffins (Rail.tsx Tiffins): a glass pill of disks at the foot, the picked one ringed, as Campsite's camp rail. */
+.tiffins { position: absolute; z-index: 6; left: 12px; right: 12px; bottom: calc(var(--safe-bottom) + 10px); height: 56px; border-radius: 28px; background: rgba(30, 32, 38, .6); backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6); box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .16); display: flex; align-items: center; justify-content: safe center; gap: 10px; padding: 0 12px; overflow-x: auto; scrollbar-width: none; transition: opacity 200ms var(--ease); }
+.tiffins::-webkit-scrollbar { display: none; }
+.tiffins .disk { flex: none; height: 40px; max-width: 40px; border-radius: 20px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; color: #fff; font-size: 15px; font-weight: 600; text-shadow: 0 1px 2px rgba(0, 0, 0, .4); box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .24); transition: max-width 420ms var(--ease), box-shadow 200ms var(--ease), transform 200ms var(--ease); }
+.tiffins .disk b { flex: none; width: 40px; text-align: center; font-weight: 600; transition: width 420ms var(--ease), opacity 200ms var(--ease); }
+.tiffins .disk span { padding-right: 16px; font-weight: 500; opacity: 0; transition: opacity 240ms var(--ease); }
+/* The one picked opens from a disk into a band that holds its name. */
+.tiffins .disk[aria-pressed='true'] { max-width: 220px; box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .4); }
+.tiffins .disk[aria-pressed='true'] b { width: 18px; opacity: 0; }
+.tiffins .disk[aria-pressed='true'] span { min-width: 0; padding-right: 18px; overflow: hidden; text-overflow: ellipsis; opacity: 1; transition-delay: 140ms; }
+.tiffins .disk:active { transform: scale(.94); }
+.scene[data-behind] .tiffins { opacity: 0; pointer-events: none; }
 
 /*
  * The curtain: an umbrella. Closed, it is folded narrow above the screen; it drops and spreads at once, its canopy
@@ -72,13 +106,19 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
  */
 .curtain { position: absolute; z-index: 20; left: 0; right: 0; top: 0; transform-origin: 50% 0; transition: transform var(--umbrella) var(--ease); pointer-events: none; }
 .curtain > * { pointer-events: auto; }
-.curtain[data-state='closed'] { transform: translateY(calc(-100% - 8px)) scaleX(.88); }
+.curtain[data-state='closed'] { transform: translateY(calc(-100% - 8px)) scaleX(.88); transition-duration: 600ms; }
 .curtain[data-state='closed'] > * { pointer-events: none; }
-.curtain[data-state='peek'] { transform: translateY(calc(-100% + 100px)) scaleX(.96); }
+/* Leaning in (owner 12-09: gentler): only its lip shows, with the grip breathing in the accent; no words, a small push.
+   Full width: a narrower lip let the page show through at both sides (owner 12-09). */
+.curtain[data-state='peek'] { transform: translateY(calc(-100% + var(--safe-top) + 52px)); transition-duration: 720ms; }
+.curtain[data-state='peek'] .talk { visibility: hidden; }
+.curtain[data-state='peek'] .grip i { animation: breathe 2.4s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { transform: scaleX(1); opacity: .7; } 50% { transform: scaleX(1.5); opacity: 1; } }
 .curtain[data-state='open'] { transform: none; }
 .canopy { display: block; width: 100%; height: 28px; transform-origin: 50% 0; transition: transform var(--umbrella) var(--ease); }
 .canopy path { fill: var(--card); }
-.curtain[data-state='open'] .canopy { transform: scaleY(.36); }
+/* Leaning in, its edge is as flat as open: the full arc reached over the header (owner 12-09: it must not cover the rest). */
+.curtain[data-state='open'] .canopy, .curtain[data-state='peek'] .canopy { transform: scaleY(.36); }
 .curtain-body { background: var(--card); padding: calc(var(--safe-top) + 4px) 0 4px; max-height: calc(100vh - 168px); max-height: calc(100dvh - 168px); display: flex; flex-direction: column; }
 .col { width: 100%; max-width: calc(var(--col) + var(--gutter) * 2); margin: 0 auto; padding: 0 var(--gutter); }
 .curtain-top { flex: none; height: 44px; display: flex; align-items: center; justify-content: space-between; margin-left: -12px; }
@@ -98,6 +138,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes sent { from { opacity: 0; transform: translate(12px, 8px) scale(.96); } }
 /* The agent writing: a live state, so it moves until the words come. */
+/* A visual the agent drew: a card the width of the talk that grows to what it holds. */
+.visual { display: block; width: 100%; border: 0; border-radius: 20px; background: var(--raised); color-scheme: dark; transition: height 240ms var(--ease); animation: rise 320ms var(--ease) both; }
 .say.typing { display: flex; gap: 4px; align-items: center; height: 44px; padding: 0 16px; }
 .say.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--t2); animation: writing 1200ms var(--ease) infinite both; }
 .say.typing i:nth-child(2) { animation-delay: 160ms; }
@@ -113,6 +155,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .btn.solid:hover { background: #fff; }
 .btn.quiet { background: none; color: var(--t1); box-shadow: inset 0 0 0 1px rgba(237, 237, 237, .18); }
 .btn.quiet:hover { background: rgba(237, 237, 237, .06); }
+.btn.skip { height: 32px; padding: 0 12px; margin-top: -8px; font-size: 13px; font-weight: 400; color: var(--t2); }
 
 /* Where the person talks back: + then the words then the microphone, which turns into send. */
 .compose-wrap { position: relative; flex: none; padding-top: 4px; padding-bottom: 8px; }
@@ -152,7 +195,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .grip i { width: 36px; height: 4px; border-radius: 2px; background: var(--t3); transition: transform 300ms var(--ease), background-color 300ms var(--ease); }
 .grip:hover i { background: var(--t2); }
 .curtain[data-state='peek'] .grip { pointer-events: none; }
-.curtain[data-state='peek'] .grip i { transform: scaleX(1.4); background: var(--accent); }
+.curtain[data-state='peek'] .grip i { background: var(--accent); }
 .curtain[data-state='peek'] .compose-wrap, .curtain[data-state='peek'] .choices, .curtain[data-state='peek'] .curtain-top { visibility: hidden; }
 .peek-hit { position: absolute; left: 0; right: 0; bottom: 0; height: 104px; z-index: 2; }
 .curtain-back { position: absolute; z-index: 15; left: 0; right: 0; bottom: 0; }
@@ -169,11 +212,15 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 @media (min-width: 720px) {
   .rail { right: 24px; }
   .info { left: 32px; bottom: 32px; }
+  .info[data-railed] { bottom: 98px; }
+  .tiffins { left: 24px; right: auto; max-width: calc(100% - 48px); bottom: 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { --umbrella: 1ms; }
   .say, .choices, .notice, .shown, .att, .adds, .heard { animation: none; }
   .wave i { transition: none; }
+  .tiffins .disk, .tiffins .disk b, .tiffins .disk span { transition: none; }
+  .curtain[data-state='peek'] .grip i { animation: none; }
 }
 
 /* The answers a step asks for, inside the talk's column. */
@@ -184,7 +231,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .from-agent:has(+ .form > .from-agent:first-child) .say:last-child { border-bottom-left-radius: 8px; }
 .form > .choices { padding-top: 0; animation: none; }
 .btn:disabled { opacity: .36; cursor: default; }
-.wheels { position: relative; width: 100%; max-width: 320px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: 220px; border-radius: 20px; background: var(--deep); perspective: 600px; }
+.wheels { position: relative; width: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: 220px; border-radius: 20px; background: var(--deep); perspective: 600px; }
 .wheels::before { content: ''; position: absolute; left: 8px; right: 8px; top: 88px; height: 44px; border-radius: 12px; background: var(--raised); pointer-events: none; }
 .wheel { position: relative; height: 220px; overflow-y: auto; scroll-snap-type: y mandatory; padding: 88px 0; scrollbar-width: none; overscroll-behavior: contain; outline: none; transform-style: preserve-3d; -webkit-mask-image: linear-gradient(transparent, #000 32%, #000 68%, transparent); mask-image: linear-gradient(transparent, #000 32%, #000 68%, transparent); }
 .wheel::-webkit-scrollbar { display: none; }
@@ -203,7 +250,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .tile { height: 48px; padding: 0 8px; border-radius: 12px; background: var(--raised); font-size: 14px; font-weight: 500; white-space: nowrap; transition: background-color 160ms var(--ease), color 160ms var(--ease); }
 .tile:hover { background: #2a2a2d; }
 .tile[aria-pressed='true'] { background: var(--t1); color: #141414; }
-.tile:last-child { grid-column: span 3; }
 .face-me { width: 28px; height: 28px; border-radius: 14px; object-fit: cover; display: grid; place-items: center; background: var(--raised); font-size: 13px; font-weight: 500; }
 
 /* A store's photos, joining the talk as they are read (Curtain.tsx Loom). */
@@ -388,3 +434,8 @@ body[data-player-full] { overflow: hidden; }
 .pf-cancel { font-weight: 500; box-shadow: inset 0 0 0 1px #3a3a3e; }
 .tabs[data-tab='like'] .thumb, .tabs[data-tab='favorite'] .thumb { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .pf, .pf-sheet, .ghost, .pf-photo.pulse { animation: none; } }
+.pf-cmd { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 12px 16px; border-radius: 14px; background: var(--raised); color: var(--t1); text-align: left; }
+.pf-cmd code { flex: 1; min-width: 0; font-size: 13px; line-height: 1.4; word-break: break-all; color: var(--t2); }
+.pf-live { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--t3); opacity: .5; }
+.pf-live[data-on] { background: #6fd48b; opacity: 1; }
+.pf-off { flex: none; color: #ff8f80; font-size: 14px; padding: 8px 0 8px 12px; }

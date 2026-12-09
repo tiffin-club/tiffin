@@ -38,6 +38,7 @@ Campsite code remains under `ReliOptic/Campsite` / `ReliOptic/campsite-duo` unti
 | `www.tiffin.club` | `tiffin-web` | 301 → apex |
 | `app.tiffin.club` | `tiffin-app` | PWA shell origin (login / SW / play) |
 | `staging.tiffin.club` | `tiffin-staging` | Staging twin slot |
+| `hermes.tiffin.club` | `tiffin-hermes` | Owner's Hermes space on staging data, released with staging |
 
 Deploy:
 
@@ -46,6 +47,8 @@ cd holding && wrangler deploy
 cd ../app-shell && wrangler deploy
 cd ../staging-shell && wrangler deploy
 ```
+
+**Staging and Hermes always ship together** (owner 12-09): the same commit, on staging's data. A merge to `main` releases both (`.github/workflows/release.yml`); by hand, `cd app-shell && npm run deploy:staging`. Never `wrangler deploy --env staging` alone. Held by `app-shell/tests/release.test.ts`.
 
 ## Infra / ERD (do not tangle)
 
@@ -88,8 +91,10 @@ Secrets: Cloudflare + local env files only (mode 0600). Never in git, chat dumps
 ## Commits
 
 - Subject: `type(scope): why`
-- One task per PR; the PR title is that subject. CI `pr` labels it `type:*` / `area:*` and refuses it unless it is
-  one canonical task with a filled `## Grill`, and `feat`/`fix` carry a test — the rule is `tools/pr/rules.mjs`, not this line
+- **One task, one PR** (owner 12-09). However many asks come in one message, each gets its own branch, PR and merge; never two tasks in one PR (as #48 bundled the curtain with the status-bar blur).
+- The loop, Matt Pocock style, per task: grill the design yourself → PR with the decisions and the failing test first → code until green → check on the real host → squash-merge. Then the next task.
+- CI `pr` labels each PR `type:*` / `area:*` from its title and refuses it unless it is one canonical task with a filled
+  `## Grill`, and `feat`/`fix` carry a test — the rule is `tools/pr/rules.mjs`, not these lines
 - Co-author trailer with the model name when Claude authors the commit
 
 ## Repo map (now)

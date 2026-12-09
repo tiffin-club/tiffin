@@ -6,10 +6,13 @@
     "bridge": "node scripts/build-bridge.mjs",
     "check": "tsc -p tsconfig.json && tsc -p tsconfig.web.json",
     "test": "vitest run",
+    "eval": "vitest run --config vitest.eval.config.ts",
     "e2e": "vite build && node tests/play.e2e.mjs",
     "dev": "vite build && wrangler dev --port 8787",
     "deploy": "vite build && wrangler deploy",
-    "build": "vite build"
+    "deploy:staging": "vite build && wrangler deploy --env staging --var RELEASE:$(git rev-parse HEAD) && wrangler deploy --env hermes --var RELEASE:$(git rev-parse HEAD)",
+    "build": "vite build",
+    "hermes": "node scripts/hermes-files.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261010.1",
@@ -25,6 +28,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",
+    "qrcode-generator": "^2.0.4",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   }

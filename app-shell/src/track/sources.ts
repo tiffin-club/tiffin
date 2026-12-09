@@ -1,0 +1,202 @@
+import { privateHost } from '../play/serve.js';
+import { plain } from '../safety/outside.js';
+
+/*
+ * Where a tiffin's facts come from, and the rules for reading them (owner 12-09: "어디서 소스를 받는지 … 규칙과 규율").
+ * The first fetch of a subject is acquisition: an agent browser, the person's AI app or tiffin's own agent finds the
+ * sources. Keeping it is maintenance, and it runs on what was agreed here, never on browsing again:
+ *
+ * 1. Every source says what it is (kind) and what it gives. The kinds are read in this order, cheapest first:
+ *    api (public JSON, only the paths it picks), feed (RSS, Atom or JSON Feed, only items not seen before), page (the
+ *    words of an html page). A page is the last resort: at most two in a tiffin.
+ * 2. https only, on a public host, with no name or password in the address and no key, token or secret in its query:
+ *    a contract is read by every agent that keeps the tiffin, so nothing private goes in it.
+ * 3. Asked as the keeper (USER_AGENT), conditionally (If-None-Match, If-Modified-Since), within READ_MS, at most
+ *    MAX_BODY bytes. A page is read only where its site's robots.txt lets it be.
+ * 4. What was read is marked (Seen). A source that answers 304, says the same, or brings no new item is unchanged,
+ *    and when every source is unchanged the keeper does not ask a model at all: cost follows change, not cadence.
+ */
+export const KINDS = ['api', 'feed', 'page'] as const;
+export type Kind = (typeof KINDS)[number];
+export interface Source { kind: Kind; url: string; gives: string[]; pick?: string[] }
+/** What the keeper marked of a source the last time it read it. */
+export interface Mark { etag?: string; modified?: string; hash?: string; items?: string[]; robots?: { ok: boolean; at: number } }
+export type Seen = Record<string, Mark>;
+export interface Read { source: Source; text: string | null; same: boolean; mark: Mark }
+
+export const MAX_SOURCES = 5, MAX_PAGES = 2, READ_MS = 8000, MAX_BODY = 400_000, TEXT_CHARS = 12_000;
+export const USER_AGENT = 'tiffin-keeper/1 (+https://tiffin.club)';
+const ORDER: Record<Kind, number> = { api: 0, feed: 1, page: 2 };
+const SECRET = /^(api[-_]?key|key|token|access[-_]?token|secret|password|pass|sig|signature|auth|session)$/i;
+const ROBOTS_MS = 7 * 24 * 3600_000, ITEMS = 10, KEEP_ITEMS = 60;
+
+/** A source address as the contract keeps it, or null when it breaks rule 2. */
+export function addressOf(raw: unknown): string | null {
+  let u: URL;
+  try { u = new URL(String(raw).trim()); } catch { return null; }
+  if (u.protocol !== 'https:' || u.username || u.password || privateHost(u.hostname)) return null;
+  if ([...u.searchParams.keys()].some((k) => SECRET.test(k))) return null;
+  return u.href;
+}
+
+const phrase = (v: unknown, max: number): string | null => {
+  const s = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '';
+  return s && [...s].length <= max ? s : null;
+};
+
+/** One source as agreed. An address alone is a page that gives its words (how sources were first agreed). */
+export function sourceOf(raw: unknown): Source | null {
+  if (typeof raw === 'string') { const url = addressOf(raw); return url ? { kind: 'page', url, gives: ['its words'] } : null; }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const o = raw as { kind?: unknown; url?: unknown; gives?: unknown; pick?: unknown };
+  if (!KINDS.includes(o.kind as Kind)) return null;
+  const url = addressOf(o.url);
+  if (!url || !Array.isArray(o.gives) || o.gives.length < 1 || o.gives.length > 3) return null;
+  const gives = o.gives.map((g) => phrase(g, 60));
+  if (gives.some((g) => !g)) return null;
+  const s: Source = { kind: o.kind as Kind, url, gives: gives as string[] };
+  if (o.pick !== undefined) {
+    if (s.kind !== 'api' || !Array.isArray(o.pick) || o.pick.length < 1 || o.pick.length > 10) return null;
+    if (o.pick.some((p) => typeof p !== 'string' || !/^[\w-]+(\.[\w-]+){0,7}$/.test(p))) return null;
+    s.pick = o.pick as string[];
+  }
+  return s;
+}
+
+/** A tiffin's sources as agreed, cheapest kind first, or why they break the rules. */
+export function sourcesOf(raw: unknown): Source[] | { error: string } {
+  const list = raw === undefined ? [] : raw;
+  if (!Array.isArray(list) || list.length > MAX_SOURCES) return { error: `at most ${MAX_SOURCES} sources` };
+  const out: Source[] = [];
+  for (const r of list) {
+    const s = sourceOf(r);
+    if (!s) return { error: 'a source is {kind: api | feed | page, url: a public https address with no key in it, gives: one to three things it gives, pick: for an api, the JSON paths to read}' };
+    if (out.some((o) => o.url === s.url)) return { error: 'a source is named twice' };
+    out.push(s);
+  }
+  if (out.filter((s) => s.kind === 'page').length > MAX_PAGES) return { error: `at most ${MAX_PAGES} pages: a page is read only when nothing structured gives the same` };
+  return out.sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
+}
+
+export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+
+async function hashOf(text: string): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+  return Array.from(d.slice(0, 12), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+const ask = (url: string, get: Fetch, headers: Record<string, string>): Promise<Response | null> =>
+  get(url, { headers: { 'user-agent': USER_AGENT, ...headers }, signal: AbortSignal.timeout(READ_MS) }).catch(() => null);
+
+const body = async (r: Response): Promise<string> => (await r.text().catch(() => '')).slice(0, MAX_BODY);
+
+/** Whether a site's robots.txt lets the keeper read a path (rule 3): for tiffin by name, else for everyone. */
+export function robotsAllow(robots: string, path: string): boolean {
+  const groups: { agents: string[]; rules: { allow: boolean; path: string }[] }[] = [];
+  let cur: (typeof groups)[number] | null = null, lastWasAgent = false;
+  for (const raw of robots.split(/\r?\n/)) {
+    const line = raw.replace(/#.*/, '').trim();
+    const m = line.match(/^([a-z-]+)\s*:\s*(.*)$/i);
+    if (!m) continue;
+    const [, k, v] = m as unknown as [string, string, string];
+    if (/^user-agent$/i.test(k)) {
+      if (!cur || !lastWasAgent) groups.push(cur = { agents: [], rules: [] });
+      cur.agents.push(v.toLowerCase()); lastWasAgent = true;
+    } else {
+      lastWasAgent = false;
+      if (cur && /^(allow|disallow)$/i.test(k) && v) cur.rules.push({ allow: /^allow$/i.test(k), path: v });
+    }
+  }
+  const g = groups.find((x) => x.agents.some((a) => a.startsWith('tiffin'))) ?? groups.find((x) => x.agents.includes('*'));
+  if (!g) return true;
+  // The longest rule that matches wins; allow wins a tie.
+  let best: { allow: boolean; len: number } = { allow: true, len: -1 };
+  for (const r of g.rules) {
+    const re = new RegExp('^' + r.path.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\\\$$/, '$'));
+    if (re.test(path) && (r.path.length > best.len || (r.path.length === best.len && r.allow))) best = { allow: r.allow, len: r.path.length };
+  }
+  return best.allow;
+}
+
+/** The value at a dot path of a JSON value (numbers index arrays). */
+function at(v: unknown, path: string): unknown {
+  return path.split('.').reduce<unknown>((o, k) => (o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined), v);
+}
+
+const decode = (s: string): string => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+const tag = (xml: string, name: string): string => decode(xml.match(new RegExp(`<${name}\\b[^>]*>([\\s\\S]*?)<\\/${name}>`, 'i'))?.[1] ?? '');
+
+/** The items of an RSS, Atom or JSON feed, newest as the feed orders them. */
+export function itemsOf(text: string): { title: string; link: string; at: string }[] {
+  const t = text.trim();
+  if (t.startsWith('{')) {
+    try {
+      const items = (JSON.parse(t) as { items?: { title?: unknown; url?: unknown; id?: unknown; date_published?: unknown }[] }).items;
+      return (Array.isArray(items) ? items : []).map((i) => ({ title: String(i.title ?? ''), link: String(i.url ?? i.id ?? ''), at: String(i.date_published ?? '') }));
+    } catch { return []; }
+  }
+  const blocks = t.match(/<item\b[\s\S]*?<\/item>/gi) ?? t.match(/<entry\b[\s\S]*?<\/entry>/gi) ?? [];
+  return blocks.map((b) => ({
+    title: tag(b, 'title'),
+    link: tag(b, 'link') || (b.match(/<link\b[^>]*href=["']([^"']+)["']/i)?.[1] ?? ''),
+    at: tag(b, 'pubDate') || tag(b, 'updated') || tag(b, 'published') || tag(b, 'dc:date'),
+  }));
+}
+
+const words = (html: string): string => decode(html.replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' '));
+
+/**
+ * Reads one source by its rules, against what was marked last time. `text` is what is new (null when nothing could be
+ * read); `same` says nothing changed since the mark.
+ */
+export async function readSource(s: Source, mark: Mark = {}, get: Fetch, now = Date.now()): Promise<Read> {
+  const none = (m: Mark = mark): Read => ({ source: s, text: null, same: false, mark: m });
+  if (!addressOf(s.url)) return none();
+  let next: Mark = { ...mark };
+  if (s.kind === 'page') {
+    if (!next.robots || now - next.robots.at > ROBOTS_MS) {
+      const u = new URL(s.url), r = await ask(`${u.origin}/robots.txt`, get, { accept: 'text/plain' });
+      next.robots = { ok: r?.ok ? robotsAllow(await body(r), u.pathname + u.search) : true, at: now };
+    }
+    if (!next.robots.ok) return none(next);
+  }
+  const cond: Record<string, string> = {};
+  if (mark.etag) cond['if-none-match'] = mark.etag;
+  if (mark.modified) cond['if-modified-since'] = mark.modified;
+  const accept = s.kind === 'api' ? 'application/json' : s.kind === 'feed' ? 'application/rss+xml,application/atom+xml,application/feed+json,application/xml;q=0.9' : 'text/html';
+  const r = await ask(s.url, get, { accept, ...cond });
+  if (r?.status === 304) return { source: s, text: null, same: true, mark: next };
+  if (!r?.ok) return none(next);
+  const etag = r.headers.get('etag'), modified = r.headers.get('last-modified');
+  next = { ...next, ...(etag ? { etag } : {}), ...(modified ? { modified } : {}) };
+  const raw = await body(r);
+  let text: string;
+  if (s.kind === 'feed') {
+    const items = itemsOf(raw).filter((i) => i.title || i.link);
+    const known = new Set(mark.items ?? []);
+    const fresh = items.filter((i) => !known.has(i.link || i.title)).slice(0, ITEMS);
+    next.items = [...items.map((i) => i.link || i.title), ...(mark.items ?? [])].filter((k, i, all) => all.indexOf(k) === i).slice(0, KEEP_ITEMS);
+    if (!fresh.length) return { source: s, text: null, same: items.length > 0, mark: next };
+    text = fresh.map((i) => `${i.at ? i.at + ' ' : ''}${i.title}${i.link ? ' <' + i.link + '>' : ''}`).join('\n');
+  } else if (s.kind === 'api') {
+    let v: unknown;
+    try { v = JSON.parse(raw); } catch { return none(next); }
+    text = JSON.stringify(s.pick ? Object.fromEntries(s.pick.map((p) => [p, at(v, p) ?? null])) : v);
+  } else {
+    text = words(raw);
+  }
+  text = plain(text).slice(0, TEXT_CHARS).trim();
+  if (!text) return none(next);
+  if (s.kind !== 'feed') {
+    const hash = await hashOf(text);
+    next.hash = hash;
+    if (mark.hash === hash) return { source: s, text: null, same: true, mark: next };
+  }
+  return { source: s, text, same: false, mark: next };
+}
+
+/** The seen marks as stored (JSON), or none. */
+export function storedSeen(json: string | null): Seen {
+  if (!json) return {};
+  try { const v = JSON.parse(json) as unknown; return v && typeof v === 'object' && !Array.isArray(v) ? (v as Seen) : {}; } catch { return {}; }
+}

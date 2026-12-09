@@ -75,3 +75,33 @@ export function briefOf(reply: string): Briefed {
   const into = at > 0 ? cut(line.slice(0, at), 60) : '', brief = cut(at > 0 ? line.slice(at + 2) : line, 300);
   return brief ? { text, ...(into ? { into } : {}), brief } : { text };
 }
+
+/** What the talk asked tiffin to make: a tiffin of one character on one subject, from the reply's ⊕ line. */
+export interface ToMake { character: 'tracking' | 'travel'; subject: string }
+
+/** Takes the make line off a reply: ⊕ tracking: AI chips, or ⊕ travel: Lisbon. A line that does not fit is dropped. */
+export function makeOf(reply: string): { text: string; make?: ToMake } {
+  const lines = reply.trim().split('\n');
+  const i = lines.findIndex((l) => l.trim().startsWith('⊕'));
+  if (i < 0) return { text: reply.trim() };
+  const m = lines[i]!.trim().match(/^⊕\s*(tracking|travel)\s*:\s*(.+)$/i);
+  const text = lines.filter((_, j) => j !== i).join('\n').trim();
+  const subject = m?.[2]!.replace(/\s+/g, ' ').trim();
+  return m && subject && [...subject].length <= 80 ? { text, make: { character: m[1]!.toLowerCase() as ToMake['character'], subject } } : { text };
+}
+
+/**
+ * What of a reply still being written may show: what is said, without the lines that start something (⊕, ▸) or offer
+ * (»), and without a line until it is plain it is not one of them. The finished reply is read by the functions above.
+ */
+export function shownOf(partial: string): string {
+  // A visual is drawn, never shown as words: what follows its fence is not said.
+  const s = partial.replace(/^\s+/, '').replace(/(^|\n)[ \t]*`[\s\S]*$/, '');
+  if ('You:'.startsWith(s.slice(0, 4)) && s.length < 4) return '';
+  const lines = s.replace(/^You:\s*/, '').split('\n');
+  const open = lines.pop() ?? '';
+  const sign = (l: string): boolean => /^[⊕▸»]/.test(l.trim());
+  const kept = lines.filter((l) => !sign(l));
+  if (open.trim() && !sign(open)) kept.push(open);
+  return kept.join('\n').trimEnd();
+}

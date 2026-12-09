@@ -15,7 +15,7 @@ Lineage. Campsite had two ERDs:
 | Store | What |
 |---|---|
 | D1 `DB` (`tiffin`, `tiffin-staging`) | every table below |
-| R2 `R2` (`tiffin`, `tiffin-staging`) | `pages/{id}/index.html`, `pages/{id}/assets/*`, `pages/{id}/data.json`, `pages/{id}/data/{sha256}.json` (each version of a page's data), `photos/*` |
+| R2 `R2` (`tiffin`, `tiffin-staging`) | `pages/{id}/index.html`, `pages/{id}/assets/*`, `pages/{id}/data.json`, `pages/{id}/data/{sha256}.json` (each version of a page's data), `photos/*`, `runs/{token}/{n}` (what the person attached for a make run, as base64; let go when the run ends) |
 | Queue `RUNS` (`tiffin-runs`, `tiffin-runs-staging`) | `{ run }`: one run per message; the run's row is the truth |
 | Cron, every 30 minutes | hands each tiffin due for keeping to the queue as a keep run (`src/keep/keeper.ts`) |
 
@@ -25,6 +25,8 @@ Lineage. Campsite had two ERDs:
 erDiagram
   people ||--o{ sessions : "signs in"
   people ||--o| plans : "ChatGPT plan"
+  people ||--o{ hermes_seats : "own Hermes, by QR"
+  people ||--o{ hermes_lines : "talk with their Hermes"
   people ||--o{ tracks : "keeps (a tiffin)"
   tracks ||--o{ pages : holds
   tracks ||--o{ alignment : "agreed with its person"
@@ -51,15 +53,17 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `sessions` | `token_hash`, `person_id`, `expires_at` | a sign-in |
 | `held` | `key`, `value`, `expires_at` | a short-lived answer: sign-in state, OAuth codes, the keeper's wait after a failure |
 | `plans` | `person_id`, `sub`, `email`, `sid`, `access_enc`, `refresh_enc`, `expires_at`, `models`, `status`, `use`, `connected_at` | a person's ChatGPT plan, sealed |
+| `hermes_seats` | `hash`, `person_id`, `name`, `seen_at`, `typing_at`, `made_at` | a Hermes Agent connected by QR: its token's hash, the machine's name |
+| `hermes_lines` | `n`, `person_id`, `who`, `seat`, `text`, `page_id`, `next`, `at` | the talk between a person and their Hermes; `n` is the cursor Hermes reads after |
 | `spend` | `key`, `day`, `n` | a counter per day: house-rail calls, makes, pages |
-| `tracks` | `id`, `person_id`, `key`, `subject`, `field`, `cadence`, `asked`, `made_at`, `asked_at`, `upkeep`, `kept_by`, `kept_at`, `kit` | a tiffin: one subject a person keeps coming back to, how it is kept, and its brand kit |
+| `tracks` | `id`, `person_id`, `key`, `subject`, `field`, `cadence`, `asked`, `made_at`, `asked_at`, `upkeep`, `kept_by`, `kept_at`, `kit`, `seen` | a tiffin: one subject a person keeps coming back to, how it is kept (upkeep: character and sources), what the keeper last saw of each source, and its brand kit |
 | `pages` | `id`, `track_id`, `made_by`, `title`, `subtitle`, `cover`, `color`, `made_at`, `updated_at` | a page, a bundle in R2 |
 | `page_state` | `page_id`, `person_id`, `state`, `updated_at` | what one person did on one page |
 | `page_revisions` | `id`, `page_id`, `sha`, `by`, `at` | one version of a page's data, by content hash |
 | `alignment` | `id`, `track_id`, `who`, `text`, `page_id`, `state`, `made_at` | a line between the curator and the person about one tiffin |
 | `marks` | `page_id`, `person_id`, `kind`, `at` | a like, favorite or report |
 | `runs` | `id`, `person_id`, `kind`, `lock`, `track_id`, `asked`, `state`, `stop`, `steps`, `tiffin`, `page_id`, `code`, `rules`, `release`, `started_at`, `ended_at` | one piece of model work, made outside the request that asked for it |
-| `run_cost` | `run_id`, `rail`, `model`, `tokens_in`, `tokens_out`, `searches`, `cost_micros`, `at` | what one model call of a run cost tiffin |
+| `run_cost` | `run_id`, `rail`, `model`, `tokens_in`, `tokens_out`, `searches`, `cost_micros`, `at`, `cache_read`, `cache_write` | what one model call of a run cost tiffin, its input split into fresh, read from the prompt cache and written to it |
 | `tiffins` | `id`, `origin`, `name`, `made_by`, `verified`, `data`, `made_at` | a store's tiffin |
 | `published` | `id`, `tiffin_id`, `person_id`, `pages`, `lead`, `at` | a publish of a store tiffin: the meter brands are billed from |
 | `apps` | `id`, `name`, `redirects`, `made_at` | an AI app connected over MCP |
@@ -70,8 +74,8 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 How a page is made, or a tiffin is kept (`src/run/runs.ts`; Campsite #160 → #263 → #314 → #315 → #546 → #539 → #595):
 
 1. **Open.** The request, or the cron for a keep, opens a `runs` row on a `lock`:
-   - `make:{person}` for a page made from the talk;
-   - `keep:{track}` for a keeping.
+   - `make:{person}` for what the talk asked: a page into a tiffin (▸), or a tiffin kept from now on (⊕ tracking or travel: its sources proven, its upkeep agreed, its first page, `src/make/maker.ts`);
+   - `keep:{track}` for a keeping. A keeping whose sources said nothing new since `tracks.seen` asks no model.
 
    The `runs_open` unique index allows one open run per lock:
    - The same ask again is the open run.
@@ -83,7 +87,7 @@ How a page is made, or a tiffin is kept (`src/run/runs.ts`; Campsite #160 → #2
    - Each model call's tokens and cost go into `run_cost`. A call on the person's own plan costs tiffin 0.
    - It looks at `stop` every 3 s. When the person asks it to stop, it ends the model call.
 4. **End.** The run ends, once, as `made` (with `page_id`), `failed` (with `code`) or `stopped`.
-   - `rules` names the instructions it ran under (sha256 of `PLAYBOOK` or `KEEP`).
+   - `rules` names the instructions it ran under (sha256 of `PLAYBOOK`, `MAKE` or `KEEP`).
    - `release` names the commit that ran it.
 
 The app only reads the row (`GET /api/runs/:id`). Closing the app loses nothing, and on opening it picks up the person's runs from the last hour (`GET /api/runs`).
