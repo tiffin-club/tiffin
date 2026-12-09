@@ -39,6 +39,17 @@ describe('the umbrella that waits', () => {
     expect(frames('turn')).toMatch(/rotateY\(360deg\)/);
   });
 
+  it('is drawn small, in the dots’ own bubble: it stands in for them and does not grow the talk', () => {
+    expect(block('.say.typing')).toMatch(/height: 44px/);
+    expect(block('.brolly')).toMatch(/scale: \.5\d?;/);
+    expect(block('.brolly')).toMatch(/margin: -\d+px/);
+  });
+
+  it('takes its ink from the theme, so it is seen on a dark bubble and on a light one', () => {
+    expect(block('.brolly i::before')).toMatch(/var\(--t1\)/);
+    expect(block('.brolly .shaft')).toMatch(/var\(--t2\)/);
+  });
+
   it('folds shut and opens again, each rib narrowing as it closes', () => {
     const f = frames('fold');
     const hinges = [...f.matchAll(/rotateX\((\d+)deg\) scaleX\(([\d.]+)\)/g)].map((m) => [Number(m[1]), Number(m[2])] as const);
