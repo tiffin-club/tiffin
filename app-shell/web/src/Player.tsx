@@ -5,7 +5,7 @@ import { outOf, playerSrc, playtimeOf, type Media } from './out.js';
 /*
  * Links out of a page (ported from Campsite next/web/src/Outlink.tsx, as its PRs #96–#353 left it). A page runs
  * sandboxed with no popups, so its bridge asks the app: postMessage({tiffin:'open', url}), only for a person's tap.
- *   - A YouTube video, a playlist, Spotify and Apple Music play in the app's own player curtain. It comes down from the
+ *   - A YouTube video, a playlist, Spotify, Apple Music and SoundCloud play in the app's own player curtain. It comes down from the
  *     top and the whole app steps down under it, still in use (owner 12-02). It plays at once: the person tapped to
  *     watch. It keeps playing from page to page. A tap on the app below, or a pull on its grip, lifts it away and the
  *     app comes back up while the episode goes on; the tab left at the top brings it back. A YouTube address's start (&t=) is where it starts. Media streams from its owner; tiffin keeps none.
@@ -16,7 +16,7 @@ import { outOf, playerSrc, playtimeOf, type Media } from './out.js';
  * Only messages from the app's own frames count, and only https addresses.
  */
 
-const NAME = { video: 'YouTube', youtube: 'YouTube', spotify: 'Spotify', apple: 'Apple Music' } as const;
+const NAME = { video: 'YouTube', youtube: 'YouTube', spotify: 'Spotify', apple: 'Apple Music', soundcloud: 'SoundCloud' } as const;
 const CORNER_MS = 3000;
 /** An iPhone with a Dynamic Island, by its screen's height in points: nothing is drawn under the island. */
 const ISLAND = typeof navigator !== 'undefined' && /iPhone/.test(navigator.userAgent) && [852, 874, 912, 932, 956].includes(Math.max(screen.width, screen.height));
@@ -27,6 +27,11 @@ type Lockable = ScreenOrientation & { lock?: (o: string) => Promise<void>; unloc
 function yt(w: Window, func: string): void {
   const m = func === 'listening' ? { event: 'listening', id: 1, channel: 'widget' } : { event: 'command', func, args: [] };
   w.postMessage(JSON.stringify(m), 'https://www.youtube-nocookie.com');
+}
+
+/** A command to a SoundCloud widget through its widget API. */
+function sc(w: Window, method: string, value?: string): void {
+  w.postMessage(JSON.stringify(value ? { method, value } : { method }), 'https://w.soundcloud.com');
 }
 
 /** Listens for pages asking to open something: plays it in the player curtain, or opens the in-app browser. */
@@ -135,14 +140,19 @@ export function Player(): JSX.Element | null {
   const name = media.kind === 'video' ? NAME.video : NAME[media.from];
   const shown = media.kind === 'audio' || media.embed === true;
   // The person tapped to watch, so it plays at once (owner 12-02): YouTube by its own autoplay and a playVideo command,
-  // then unmuted; Spotify by its embed's play command. Where the phone answers the unmute by pausing, it plays on muted.
+  // then unmuted; Spotify and SoundCloud by their embeds' play commands. Where the phone answers the unmute by pausing, it plays on muted.
   const started = (): void => {
     const w = player.current?.contentWindow; if (!w) return;
     if (media.kind === 'video' || media.from === 'youtube') {
       yt(w, 'listening'); yt(w, 'playVideo');
       for (const ms of [250, 900]) setTimeout(() => { const f = player.current?.contentWindow; if (f) { unmuted.current = Date.now(); yt(f, 'unMute'); } }, ms);
       if (media.kind === 'video') flash();
-    } else if (media.from === 'spotify') for (const ms of [300, 1200]) setTimeout(() => player.current?.contentWindow?.postMessage({ command: 'play' }, 'https://open.spotify.com'), ms);
+    } else if (media.from === 'soundcloud') for (const ms of [300, 1200]) setTimeout(() => {
+      const f = player.current?.contentWindow; if (!f) return;
+      for (const ev of ['play', 'pause', 'finish', 'playProgress']) sc(f, 'addEventListener', ev);
+      sc(f, 'play');
+    }, ms);
+    else if (media.from === 'spotify') for (const ms of [300, 1200]) setTimeout(() => player.current?.contentWindow?.postMessage({ command: 'play' }, 'https://open.spotify.com'), ms);
   };
   // The grip at the curtain's foot lifts it away (a pull up or a tap); the tab left at the top brings it back.
   const down = (e: RPointerEvent): void => { pull.current = e.clientY; (e.currentTarget as Element).setPointerCapture?.(e.pointerId); };

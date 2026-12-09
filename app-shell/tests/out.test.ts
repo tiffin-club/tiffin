@@ -16,6 +16,18 @@ describe('where a link from a page leads', () => {
     expect(outOf('https://open.spotify.com/episode/4rOoJ6Egrf8K2IrywzwOMk')).toMatchObject({ kind: 'audio', from: 'spotify', src: 'https://open.spotify.com/embed/episode/4rOoJ6Egrf8K2IrywzwOMk' });
     expect(outOf('https://music.apple.com/us/album/x/123?i=456')).toMatchObject({ kind: 'audio', from: 'apple', h: 175 });
   });
+  it('a SoundCloud track or set plays in the player, from the widget at once', () => {
+    const t = outOf('https://soundcloud.com/forss/flickermood');
+    expect(t).toMatchObject({ kind: 'audio', from: 'soundcloud', src: 'https://w.soundcloud.com/player/?url=https%3A%2F%2Fsoundcloud.com%2Fforss%2Fflickermood' });
+    expect(outOf('https://m.soundcloud.com/forss/sets/soulhack')).toMatchObject({ kind: 'audio', from: 'soundcloud', h: 450 });
+    for (const p of ['auto_play=true', 'visual=false']) expect(playerSrc(t as never, 'https://app.tiffin.club')).toContain(p);
+    for (const u of ['https://soundcloud.com/forss', 'https://soundcloud.com/forss/likes', 'https://soundcloud.com/discover', 'https://soundcloud.com/search/sounds'])
+      expect(outOf(u)).toMatchObject({ kind: 'link' });
+    const sc = JSON.stringify({ method: 'playProgress', value: { currentPosition: 4000, relativePosition: 0.1 } });
+    expect(playtimeOf('https://w.soundcloud.com', sc)).toEqual({ t: 4, playing: true });
+    expect(playtimeOf('https://w.soundcloud.com', JSON.stringify({ method: 'pause', value: { currentPosition: 5000 } }))).toEqual({ t: 5, playing: false });
+    expect(playtimeOf('https://evil.example', sc)).toBeNull();
+  });
   it('every other https link opens in the in-app browser; anything else goes nowhere', () => {
     expect(outOf('https://m.yarn-a.com/product/1')).toEqual({ kind: 'link', url: 'https://m.yarn-a.com/product/1' });
     expect(outOf('https://www.youtube.com/@channel')).toMatchObject({ kind: 'link' });
