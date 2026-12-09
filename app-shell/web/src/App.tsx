@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { useViewportHeal } from './viewport.js';
-import { paintTop } from './top.js';
+import { isLight, paintTop } from './top.js';
 import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf } from './hermes.js';
 import { backFromPlan, talkFor, usesNext, type Uses } from './who.js';
 import { joined, offered, paragraphs, WIN } from './talked.js';
@@ -106,7 +106,10 @@ export function App(): JSX.Element {
   useEffect(() => { document.body.toggleAttribute('data-profile', profile); }, [profile]);
   // The page playing says its colour at the top (bridge, tone): the band under the status bar takes it, so iOS's blur
   // of that band shows as nothing over the header (Campsite tone.ts, owner 12-01 and 12-09).
-  const tone = useCallback((c: string) => document.documentElement.style.setProperty('--tone', c), []);
+  const tone = useCallback((c: string) => {
+    document.documentElement.style.setProperty('--tone', c);
+    document.documentElement.toggleAttribute('data-light-page', isLight(c));
+  }, []);
   const [bottom, setBottom] = useState(0);
   const [turns, setTurns] = useState<Turn[]>([{ step: 'hello' }]);
   const [me, setMe] = useState<Me | null>(null);
