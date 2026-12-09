@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
 import type { Attachment, MakingStep } from './api.js';
 import { Composer } from './Composer.js';
 import { Back, Clip, GoogleG } from './icons.js';
+import { LET_GO, SNAP, meet } from './keyboard.js';
 
 export type CurtainState = 'closed' | 'peek' | 'open';
 
@@ -64,6 +65,49 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
   // A reply coming as it is written is in sight already: it is not being told, so what it draws shows as it comes.
   const telling = told < said.length && !last?.streamed;
 
+  /*
+   * Open with a keyboard up, the curtain's edge snaps onto the keys (keyboard.ts) and stays on them as they move; when
+   * they go, it lets go to the height of its talk.
+   */
+  const whole = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const vv = window.visualViewport, el = whole.current, b = body.current;
+    if (state !== 'open' || !vv || !el || !b) return;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let held: number | null = null;
+    const move = (from: number, to: string, how: typeof SNAP | typeof LET_GO): void => {
+      b.style.height = to;
+      const end = b.offsetHeight;
+      if (!still && Math.abs(end - from) > 2) b.animate([{ height: from + 'px' }, { height: end + 'px' }], how);
+    };
+    const follow = (): void => {
+      const a = document.activeElement;
+      const m = meet({ inner: innerHeight, vvHeight: vv.height, vvTop: vv.offsetTop, typing: (a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement) && el.contains(a) });
+      if (m) {
+        el.dataset.meet = '';
+        el.style.setProperty('--meet-top', m.top + 'px');
+        if (held !== m.height) { const from = b.offsetHeight; move(from, m.height + 'px', held === null ? SNAP : LET_GO); held = m.height; }
+      } else if (held !== null) {
+        const from = b.offsetHeight;
+        delete el.dataset.meet;
+        el.style.removeProperty('--meet-top');
+        held = null;
+        move(from, '', LET_GO);
+      }
+    };
+    const later = (): void => { requestAnimationFrame(follow); };
+    vv.addEventListener('resize', follow);
+    vv.addEventListener('scroll', follow);
+    document.addEventListener('focusin', later);
+    document.addEventListener('focusout', later);
+    follow();
+    return () => {
+      vv.removeEventListener('resize', follow); vv.removeEventListener('scroll', follow);
+      document.removeEventListener('focusin', later); document.removeEventListener('focusout', later);
+      delete el.dataset.meet; el.style.removeProperty('--meet-top'); b.style.height = '';
+    };
+  }, [state]);
+
   useLayoutEffect(() => {
     const el = body.current;
     if (!el) return;
@@ -90,7 +134,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     return () => clearTimeout(t);
   }, [state, last?.step, now?.foldAfter]);
 
-  return <div className="curtain" data-state={state} aria-hidden={state === 'closed'}>
+  return <div className="curtain" ref={whole} data-state={state} aria-hidden={state === 'closed'}>
     <div className="curtain-body" ref={body} role="dialog" aria-label="Your tiffin agent">
       <div className="col curtain-top">
         <button className="round tap" type="button" aria-label={turns.length > 1 ? 'Back' : 'Fold'} onClick={onBack}><Back /></button>
