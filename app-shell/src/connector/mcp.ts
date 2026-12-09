@@ -15,12 +15,14 @@ import { quoted } from '../safety/outside.js';
 export interface McpEnv extends StoreEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string }
 
 const VERSION = '2025-06-18';
+/** The one rule on a tiffin's name (subjectOf, src/track/track.ts), told to the app before it names one. */
+const NAMED = 'It is the tiffin\'s name: say what it is about, in any words or language you like, never who made it (not "From tiffin").';
 const TOOLS = [
   {
     name: 'keep_track',
     description: 'Hand tiffin something this person keeps coming back to, such as a team, a product line, a price or a story, so tiffin keeps it for them and brings new pages as it moves. Call it when you notice the person asking about the same thing again, or when they ask you to keep an eye on it. Calling again for the same subject counts it, never a second track.',
     inputSchema: { type: 'object', properties: {
-      subject: { type: 'string', description: 'What they track, in a few words, such as "Lotte Giants" or "winter mohair yarn"' },
+      subject: { type: 'string', description: 'What they track, in a few words, such as "Lotte Giants" or "winter mohair yarn". ' + NAMED },
       field: { type: 'string', description: 'What it belongs to, such as baseball or knitting' },
       cadence: { type: 'string', enum: ['daily', 'weekly'], description: 'How often tiffin brings pages on it; daily unless the person says otherwise' },
     }, required: ['subject'], additionalProperties: false },
@@ -53,7 +55,7 @@ const TOOLS = [
     description: 'Publish a page you made for this person into one of their tiffins (by tiffin id or subject; a page belongs to one tiffin, like a thread in a channel, and is shared on its own), where it plays full screen on their phone. A page is one screen, no scrolling: a front that plays (motion, the wow) and a back that stays and works like a small app on the subject. Give its whole html; its pictures, clips and fonts as assets (an https address tiffin fetches once, now, or base64), named like lake.jpg, and referenced in the html as assets/lake.jpg. It plays sandboxed: it cannot reach any server or any picture that is not one of its assets; libraries load from cdn.jsdelivr.net, unpkg.com, cdnjs.cloudflare.com or esm.sh, never as assets. Its data is in window.__INITIAL_DATA__ from the first frame and can change later with set_page_data. In the page, tiffin.load() gives {data, mine}, tiffin.action({key: value}) keeps what the person did, and tiffin.feedback(note, state) adds what they said to the tiffin\'s alignment (read it with alignment). It goes into the person\'s own Mine only: it is listed nowhere else, and nobody else sees it unless the person shares its link. Each call makes a new page; it never replaces or changes one already published (use set_page_data for that). Pictures written into the html as data: addresses are taken out into assets for you. Returns the page\'s card and where to open it. ' + FRESH,
     inputSchema: { type: 'object', properties: {
       tiffin: { type: 'string', description: 'The tiffin it goes into, by id (tr_...); or give subject' },
-      subject: { type: 'string', description: 'The tiffin it goes into, by subject (found, or made); such as "Banff trip"' },
+      subject: { type: 'string', description: 'The tiffin it goes into, by subject (found, or made); such as "Banff trip". ' + NAMED },
       title: { type: 'string', description: 'The page\'s title, at most 80 characters' },
       subtitle: { type: 'string', description: 'One line under it, at most 120 characters' },
       html: { type: 'string', description: 'The whole page, one html document, at most 2 MB once any data: pictures in it are taken out into assets' },
@@ -119,7 +121,7 @@ const SAID: Record<string, string> = {
   NO_PRODUCTS: 'No products were found on that store\'s pages. tiffin reads stores that describe their products (schema.org Product).',
   MAKE_LIMIT: 'Enough tiffins made for today. Try again tomorrow.',
   BAD_PAGES: 'A tiffin is published with one to six product pages.',
-  BAD_SUBJECT: 'Give what the person tracks in a few words (at most 80 characters).',
+  BAD_SUBJECT: 'Give what the person tracks in a few words (at most 80 characters). ' + NAMED,
   BAD_FIELD: 'Give the field in a few words (at most 80 characters).',
   BAD_CADENCE: 'Cadence is daily or weekly.',
   BAD_TITLE: 'Give the page a title of at most 80 characters.',
