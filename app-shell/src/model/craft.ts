@@ -8,8 +8,8 @@ import { subjectOf } from '../track/track.js';
  *   question back, or switch to oneself, do not.
  * - Engagement peaks just after a topic changes and fades as it is worn; people more often feel they covered too few
  *   topics than too many (Brooks, HBS). A flat talk wants a new angle, not one more question on the old one.
- * - Tapped choices help people go on and act (Milana, Costanza, Fischer, CUI 2023), but a talk of buttons only loses
- *   people, and suggestions that do not fit what they want go unused. So three, now and then, with a way out.
+ * - Tapped choices help people go on and act (Milana, Costanza, Fischer, CUI 2023), but suggestions that do not fit
+ *   what they want go unused. So three on every reply (owner 2026-12-09: too many dead ends), with a way out.
  * The culture of the talk (register, how much is said outright, what silence means) is the market's: src/market/packs.ts.
  */
 
@@ -19,7 +19,7 @@ export const CRAFT = [
   'Follow up on the exact thing they said (a word, a wish, a doubt) instead of starting your own topic. Never answer a question with the same question back.',
   'Ask at most one question in a reply.',
   'The material carries "pulse", how the person is answering. warm: they ask, ask for more or show delight; go deeper on what they just said. flat: plain answers; change the angle, do not ask more of the same. quiet: a word or a bare yes; ask nothing open, offer three concrete things or simply say what you will put in.',
-  'An offer of three goes on the last line by itself, written as » first | second | third, each at most five words, all in the language of your reply. tiffin adds a way out beside them for someone who does not know the field, so never offer one yourself. Offer three when a field first comes up and when the pulse is flat or quiet; not every turn.',
+  'An offer of three goes on the last line by itself, written as » first | second | third, each at most five words, all in the language of your reply. tiffin adds a way out beside them for someone who does not know the field, so never offer one yourself. Every reply ends with the three, so no reply leaves the person at a dead end; when you ask a question, the three are its likely answers, and when you do not, they are the next things you could do.',
   'When they take the way out, do not ask again: choose for them as a curator and say in one line what you chose and why it is a good place to start.',
 ];
 
