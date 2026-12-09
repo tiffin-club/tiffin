@@ -28,7 +28,8 @@ _Avoid_: assistant, bot, chatbot
 **Visual**:
 A small working screen the curator draws in the talk when a thing is clearer seen than said: a calendar whose days
 open, a comparison, a sum worked out (src/model/visual.ts). It lives only in that reply; it plays sandboxed like a
-page, with no network and no picture from the web. It is not a page and is not kept in a tiffin.
+page, with no network and no picture from the web. It is not a page and is not kept in a tiffin, but a page made while it is still fresh in the talk is built on it, and a
+page's back face takes the same forms (src/page/make.ts).
 _Avoid_: widget, artifact, chart (it is any of these)
 
 **Scout**:

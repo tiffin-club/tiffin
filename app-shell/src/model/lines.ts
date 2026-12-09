@@ -39,3 +39,17 @@ export async function linesAfter(db: D1Database, personId: string, after: number
   const rows = (await db.prepare('SELECT * FROM talk_lines WHERE person_id = ? AND n > ? ORDER BY n LIMIT ?').bind(personId, after, AFTER_MAX).all<Row>()).results;
   return { lines: rows.map(lineOf), cursor: rows.at(-1)?.n ?? after };
 }
+
+/**
+ * The working screen the agent drew in the last few lines of a person's talk, if it drew one: a page made now builds
+ * on it (src/page/make.ts), so what was worked out in the talk is not drawn again from nothing.
+ */
+export async function recentVisual(db: D1Database, personId: string, within = 6): Promise<string | undefined> {
+  const rows = (await db.prepare('SELECT who, shows FROM talk_lines WHERE person_id = ? ORDER BY n DESC LIMIT ?').bind(personId, within).all<{ who: string; shows: string | null }>()).results;
+  for (const r of rows) {
+    if (r.who !== 'agent' || !r.shows) continue;
+    const v = (JSON.parse(r.shows) as Shows).visual;
+    if (typeof v === 'string' && v) return v;
+  }
+  return undefined;
+}
