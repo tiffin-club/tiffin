@@ -30,3 +30,10 @@ export const valueOf = (row: number, n: number): number => ((row % n) + n) % n;
 
 /** The middle-lap row showing the same value as `row`. */
 export const recentre = (row: number, n: number): number => lapRow(valueOf(row, n), n);
+
+/*
+ * Owner 12-09 ("라쳇느낌없음"): iOS has no vibration for a page and a muted phone plays no tick, so the ratchet must be
+ * seen. A wheel is drawn by a detent: between two rows, where the roll really is (0..1) is drawn held near the row it
+ * left, then snapped through the half to the next one.
+ */
+export const detent = (p: number): number => (p < 0.5 ? 4 * p ** 3 : 1 - 4 * (1 - p) ** 3);
