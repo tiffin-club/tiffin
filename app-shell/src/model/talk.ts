@@ -1,9 +1,9 @@
 import { personOf, type Person } from '../account/auth.js';
-import { ask, RailDown, type Attached } from './ask.js';
+import { ask, RailDown, type Attached, type Heard } from './ask.js';
 import type { Part } from '../safety/outside.js';
 import { chatgptCallback, chatgptDisconnect, chatgptLogout, chatgptOn, chatgptStart, chatgptView, planRailOf, useChatgpt, type PlanEnv } from './chatgpt.js';
 import { houseOn, houseRail, type HouseEnv } from './rails/house.js';
-import { briefOf, CRAFT, makeOf, offersOf, pulse, type Offered } from './craft.js';
+import { briefOf, CRAFT, makeOf, offersOf, pulse, shownOf, type Offered } from './craft.js';
 import { countryOf } from '../account/age.js';
 import { mannerOf, type Manner } from '../market/packs.js';
 import { glance, storeUrl, type Fetch, type Glance } from '../store/read.js';
@@ -145,28 +145,51 @@ export async function rails(request: Request, env: TalkEnv, get: Fetch = fetch):
     const talk = talkOf(body), files = filesOf(body);
     if (!talk) return json({ error: 'NOTHING_SAID' }, 400);
     if (!files) return json({ error: 'FILE_REFUSED' }, 400);
-    const plan = await planRailOf(env, p.id), house = houseRail(env, p.id);
-    // A store's link opens its field, so the agent looks at what the store says it is first (one call, no product
-    // pages), when some rail can answer and the person's reads for the day are not spent.
-    const at = linkedStore(body);
-    const store = at && (plan || house) && (await spendGlance(env.DB, p.id)) ? await glance(at, get) : null;
-    const manner = mannerOf(countryOf(request));
-    try {
-      const a = await ask({ plan, house }, { tier: 'data', system: talkFor(manner), user: material(p, talk, pulse(linesOf(body)), store, (await env.DB.prepare('SELECT subject FROM tracks WHERE person_id = ? ORDER BY asked_at DESC LIMIT 20').bind(p.id).all<{ subject: string }>()).results.map((r) => r.subject)), own: ['name', 'likes', 'talk'], maxTokens: 4000, ...(files.length ? { files } : {}) });
-      // A reply that starts something carries it on its own line: a tiffin kept from now on (⊕), or a page (▸); no
-      // offers beside it. Either is made next, as a run (src/page/make.ts).
-      const kept = makeOf(a.text.trim().replace(/^You:\s*/, ''));
-      const named = kept.make ? { text: kept.text } : briefOf(kept.text);
-      const said: Offered = kept.make || named.brief ? { text: named.text } : offersOf(named.text);
-      if (!said.text) return json({ error: 'MODEL_FAILED' }, 502);
-      const make = kept.make ? { keep: kept.make } : named.brief ? { ...(named.into ? { into: named.into } : {}), brief: named.brief } : null;
-      // Three offers always come with the way out, and a store's link keeps its own tiffin one tap away.
-      return json({ text: said.text, ...(make ? { make } : {}), ...(said.offers ? { offers: said.offers, unsure: manner.unsure } : {}), ...(at && store ? { store: { url: at.toString(), name: store.name } } : {}), rail: a.rail });
-    } catch (e) {
-      const why = e instanceof RailDown ? (e.code === 'NO_RAIL' ? 'MODEL_OFF' : e.code) : 'MODEL_FAILED';
-      if (!(e instanceof RailDown)) console.error(JSON.stringify({ level: 'error', event: 'talk.failed', message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' }));
-      return json({ error: why }, /LIMIT|FULL|BUSY/.test(why) ? 429 : why === 'MODEL_OFF' ? 503 : 502);
-    }
+    const run = (hear?: (h: Heard) => void): Promise<{ status: number; body: Record<string, unknown> }> => replied({ ...env, DB: env.DB! }, p, body, talk, files, request, get, hear);
+    if ((body as { stream?: unknown }).stream !== true) { const r = await run(); return json(r.body, r.status); }
+    // Streamed (owner 12-09: "as fast as ChatGPT"): what may show is sent as it is written, one JSON line at a time, then
+    // the answer whole, read as before. The words shown are only a preview of it.
+    const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+    const w = writable.getWriter(), enc = new TextEncoder();
+    const line = (o: unknown): void => { void w.write(enc.encode(JSON.stringify(o) + '\n')).catch(() => undefined); };
+    let all = '', sent = '';
+    const hear = (h: Heard): void => {
+      if (h.step === 'unsay') { all = ''; sent = ''; line({ v: '' }); return; }
+      if (h.step !== 'say') return;
+      all += h.d;
+      const v = shownOf(all);
+      if (v === sent) return;
+      line(v.startsWith(sent) ? { d: v.slice(sent.length) } : { v });
+      sent = v;
+    };
+    void run(hear).then((r) => line(r.status === 200 ? { done: r.body } : { error: r.body.error, status: r.status })).finally(() => void w.close().catch(() => undefined));
+    return new Response(readable, { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
   }
   return json({ error: 'NOT_FOUND' }, 404);
+}
+
+/** One turn of the talk: the agent's reply, what it offers and what it starts, or why it could not answer. */
+async function replied(env: TalkEnv & { DB: D1Database }, p: Person, body: unknown, talk: string, files: Attached[], request: Request, get: Fetch, hear?: (h: Heard) => void): Promise<{ status: number; body: Record<string, unknown> }> {
+  const plan = await planRailOf(env, p.id), house = houseRail(env, p.id);
+  // A store's link opens its field, so the agent looks at what the store says it is first (one call, no product
+  // pages), when some rail can answer and the person's reads for the day are not spent.
+  const at = linkedStore(body);
+  const store = at && (plan || house) && (await spendGlance(env.DB, p.id)) ? await glance(at, get) : null;
+  const manner = mannerOf(countryOf(request));
+  try {
+    const a = await ask({ plan, house }, { tier: 'data', system: talkFor(manner), user: material(p, talk, pulse(linesOf(body)), store, (await env.DB.prepare('SELECT subject FROM tracks WHERE person_id = ? ORDER BY asked_at DESC LIMIT 20').bind(p.id).all<{ subject: string }>()).results.map((r) => r.subject)), own: ['name', 'likes', 'talk'], maxTokens: 4000, ...(files.length ? { files } : {}), ...(hear ? { stream: true } : {}) }, hear);
+    // A reply that starts something carries it on its own line: a tiffin kept from now on (⊕), or a page (▸); no
+    // offers beside it. Either is made next, as a run (src/page/make.ts).
+    const kept = makeOf(a.text.trim().replace(/^You:\s*/, ''));
+    const named = kept.make ? { text: kept.text } : briefOf(kept.text);
+    const said: Offered = kept.make || named.brief ? { text: named.text } : offersOf(named.text);
+    if (!said.text) return { status: 502, body: { error: 'MODEL_FAILED' } };
+    const make = kept.make ? { keep: kept.make } : named.brief ? { ...(named.into ? { into: named.into } : {}), brief: named.brief } : null;
+    // Three offers always come with the way out, and a store's link keeps its own tiffin one tap away.
+    return { status: 200, body: { text: said.text, ...(make ? { make } : {}), ...(said.offers ? { offers: said.offers, unsure: manner.unsure } : {}), ...(at && store ? { store: { url: at.toString(), name: store.name } } : {}), rail: a.rail } };
+  } catch (e) {
+    const why = e instanceof RailDown ? (e.code === 'NO_RAIL' ? 'MODEL_OFF' : e.code) : 'MODEL_FAILED';
+    if (!(e instanceof RailDown)) console.error(JSON.stringify({ level: 'error', event: 'talk.failed', message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' }));
+    return { status: /LIMIT|FULL|BUSY/.test(why) ? 429 : why === 'MODEL_OFF' ? 503 : 502, body: { error: why } };
+  }
 }

@@ -89,3 +89,18 @@ export function makeOf(reply: string): { text: string; make?: ToMake } {
   const subject = m?.[2]!.replace(/\s+/g, ' ').trim();
   return m && subject && [...subject].length <= 80 ? { text, make: { character: m[1]!.toLowerCase() as ToMake['character'], subject } } : { text };
 }
+
+/**
+ * What of a reply still being written may show: what is said, without the lines that start something (⊕, ▸) or offer
+ * (»), and without a line until it is plain it is not one of them. The finished reply is read by the functions above.
+ */
+export function shownOf(partial: string): string {
+  const s = partial.replace(/^\s+/, '');
+  if ('You:'.startsWith(s.slice(0, 4)) && s.length < 4) return '';
+  const lines = s.replace(/^You:\s*/, '').split('\n');
+  const open = lines.pop() ?? '';
+  const sign = (l: string): boolean => /^[⊕▸»]/.test(l.trim());
+  const kept = lines.filter((l) => !sign(l));
+  if (open.trim() && !sign(open)) kept.push(open);
+  return kept.join('\n').trimEnd();
+}
