@@ -3,7 +3,8 @@ import { withBridge } from '../play/bridge.js';
 import { playHeaders, privateHost } from '../play/serve.js';
 import type { Fetch } from '../store/read.js';
 import { say, tiffinFor } from '../track/align.js';
-import { kept } from '../track/upkeep.js';
+import { dataFaults, htmlFaults, shapeFaults, type Fault } from '../track/character.js';
+import { kept, storedUpkeep } from '../track/upkeep.js';
 
 /*
  * The page runtime (owner 12-09). A page the curator makes is a bundle: its own index.html, its own files (pictures,
@@ -114,7 +115,7 @@ async function spendPage(db: D1Database, personId: string): Promise<boolean> {
  * Publishes a page in one call: checks it, brings its files home, keeps it in R2 and its card in D1. Nothing is kept
  * when any part of it is refused.
  */
-export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch, by = 'person'): Promise<[Manifest | { error: string }, number]> {
+export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch, by = 'person'): Promise<[Manifest | { error: string; faults?: Fault[] }, number]> {
   // Every page is published into one of the person's tiffins: by its id, or by its subject (found or made).
   const tiffin = await tiffinFor(env.DB, personId, b.tiffin !== undefined ? { id: b.tiffin } : { subject: b.subject, field: b.field });
   if ('error' in tiffin) return [tiffin.error === 'NOT_FOUND' ? { error: 'NO_TIFFIN' } : { error: 'BAD_TIFFIN' }, 400];
@@ -133,6 +134,10 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const color = typeof b.color === 'string' && /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : '#121110';
   const data = JSON.stringify(b.data ?? null);
   if (data.length > MAX_HTML) return [{ error: 'BAD_DATA' }, 400];
+  // Held to its tiffin's character, whichever agent made it (src/track/character.ts): what fails goes back to fix.
+  const character = tiffin.upkeep?.character ?? null;
+  const faults = [...htmlFaults(b.html, character), ...(character ? dataFaults(character, b.data ?? null, tiffin.upkeep!.sources) : [])];
+  if (faults.length) return [{ error: 'CHECK_FAILED', faults }, 422];
 
   const got = await Promise.all(list.map((a) => bring(a, get)));
   const bad = got.find((g): g is { error: string } => 'error' in g);
@@ -155,12 +160,16 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
 }
 
 /** Gives a page new data without making it again. Only its maker may. */
-export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, data: unknown, by = 'person'): Promise<[Manifest | { error: string }, number]> {
+export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, data: unknown, by = 'person'): Promise<[Manifest | { error: string; faults?: Fault[] }, number]> {
   const row = await rowOf(env.DB, id);
   if (!row) return [{ error: 'NOT_FOUND' }, 404];
   if (row.made_by !== personId) return [{ error: 'NOT_YOURS' }, 403];
   const json = JSON.stringify(data ?? null);
   if (json.length > MAX_HTML) return [{ error: 'BAD_DATA' }, 400];
+  // New data keeps the shape the page was made for, and its tiffin's character (src/track/character.ts).
+  const upkeep = storedUpkeep((await env.DB.prepare('SELECT upkeep FROM tracks WHERE id = ?').bind(row.track_id).first<{ upkeep: string | null }>())?.upkeep ?? null);
+  const faults = [...shapeFaults(await dataOf(env.R2, id), data ?? null), ...(upkeep?.character ? dataFaults(upkeep.character, data ?? null, upkeep.sources) : [])];
+  if (faults.length) return [{ error: 'CHECK_FAILED', faults }, 422];
   await env.R2.put(key(id, 'data.json'), json, { httpMetadata: { contentType: 'application/json' } });
   const now = Math.max(Date.now(), row.updated_at);
   await env.DB.prepare('UPDATE pages SET updated_at = ? WHERE id = ?').bind(now, id).run();

@@ -1,0 +1,148 @@
+import type { Source } from './sources.js';
+
+/*
+ * A tiffin's character (owner 12-09: "tiffin 마다 성격이 다르니까요, 하나의 계약은 최소조건으로"). The upkeep is the minimum
+ * every tiffin keeps (src/track/upkeep.ts); a character is the contract of one sort of tiffin on top of it: the sources
+ * it must have, what its pages may ask the app for (capabilities), and what its page data must hold. Campsite's pages
+ * were uneven; a character is how a tiffin of one sort is good every time, whichever agent makes or keeps it.
+ *
+ * The checks are the disappointments people are expected to have with a living page (the 12-09 synthetic consumer
+ * research, DISAPPOINTMENTS below), written as code: every page published or given new data, by the person's AI app,
+ * tiffin's in-app agent or the keeper, is checked, and what fails comes back to that agent as faults to fix.
+ */
+export const CHARACTERS = ['tracking', 'travel'] as const;
+export type Character = (typeof CHARACTERS)[number];
+
+/** What a page may ask the app for, beyond playing: the bridge messages a character grants. */
+export const BASE_ASKS = ['time', 'tap', 'flip', 'seek', 'pause', 'open', 'touch', 'mouse', 'drag', 'release', 'key', 'wheel', 'hold', 'escape', 'ask'] as const;
+
+interface Contract {
+  /** In the person's words, what it is for: told to the agent that makes it. */
+  readonly is: string;
+  /** Which kinds of source it must have at least one of: so it is kept from something structured. */
+  readonly needs: readonly Source['kind'][];
+  readonly capabilities: readonly string[];
+  /** The shape of its page data, told to the agent that makes it. */
+  readonly data: string;
+}
+
+export const CONTRACTS: Record<Character, Contract> = {
+  tracking: {
+    is: 'An industry or interest someone follows every day: what moved, from where, and why it matters to them.',
+    needs: ['feed', 'api'],
+    capabilities: [],
+    data: '{"asOf":"YYYY-MM-DD","items":[{"title":"…","why":"why it matters to this person","source":"https://… (on an agreed source\'s site)","at":"YYYY-MM-DD","facts":["…"]}]}',
+  },
+  travel: {
+    is: 'A place someone is going to or exploring: what to see, the weather there, and what changes before and while they are there.',
+    needs: ['api'],
+    capabilities: ['locate'],
+    data: '{"asOf":"YYYY-MM-DD","place":{"name":"…","lat":0,"lon":0},"items":[{"title":"…","why":"why it suits this person","source":"https://…","facts":["…"]}]}',
+  },
+};
+
+export type FaultCode = 'STALE' | 'SHALLOW' | 'UNSOURCED' | 'UNMARKED_AD' | 'SHAPE_CHANGED' | 'DEAD_TAP' | 'NOT_GRANTED';
+export interface Fault { code: FaultCode; at: string; says: string }
+
+/**
+ * The disappointments of the research, each with the faults that hold it off in code. NOISY is the keeper's own
+ * (src/keep/keeper.ts): it does not ask a model when nothing changed, nor ask the person while a question waits.
+ */
+export const DISAPPOINTMENTS = [
+  { felt: '정보가 오래되었음 (the information is old)', faults: ['STALE'] },
+  { felt: '아름답지만 내용이 피상적임 (beautiful but shallow)', faults: ['SHALLOW', 'UNSOURCED'] },
+  { felt: '불필요한 알림이 많음 (too many needless alerts)', faults: ['NOISY'] },
+  { felt: '업데이트할 때 디자인이 망가짐 (the design breaks on update)', faults: ['SHAPE_CHANGED'] },
+  { felt: '인터랙션이 작동하지 않음 (taps do nothing)', faults: ['DEAD_TAP', 'NOT_GRANTED'] },
+  { felt: '광고와 추천이 구분되지 않음 (ads look like recommendations)', faults: ['UNMARKED_AD'] },
+] as const;
+
+const fault = (code: FaultCode, at: string, says: string): Fault => ({ code, at, says });
+const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const DAY = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/;
+const dayOf = (v: unknown): number | null => (typeof v === 'string' && DAY.test(v) && !Number.isNaN(Date.parse(v)) ? Date.parse(v) : null);
+const OFFER = ['price', 'buy', 'book', 'shop', 'offer', 'deal'];
+
+/** The same site: one host is the other or under it, a leading www. aside. */
+function sameSite(a: string, b: string): boolean {
+  const x = a.replace(/^www\./, ''), y = b.replace(/^www\./, '');
+  return x === y || x.endsWith('.' + y) || y.endsWith('.' + x);
+}
+
+/** What a page's data breaks of its tiffin's character. `now` decides what is in the future. */
+export function dataFaults(character: Character, data: unknown, sources: readonly Source[], now = Date.now()): Fault[] {
+  const out: Fault[] = [];
+  if (!obj(data)) return [fault('SHALLOW', 'data', `page data is ${CONTRACTS[character].data}`)];
+  const asOf = dayOf(data.asOf);
+  if (asOf === null) out.push(fault('STALE', 'asOf', 'say the day the page was last made true, as YYYY-MM-DD'));
+  else if (asOf > now + 36 * 3600_000) out.push(fault('STALE', 'asOf', 'asOf is in the future'));
+  const items = Array.isArray(data.items) ? data.items : [];
+  const hosts = sources.map((s) => new URL(s.url).hostname);
+  let facts = 0;
+  items.forEach((it, i) => {
+    const at = `items.${i}`;
+    if (!obj(it)) { out.push(fault('SHALLOW', at, 'an item is an object')); return; }
+    if (typeof it.why !== 'string' || [...it.why.trim()].length < 20) out.push(fault('SHALLOW', `${at}.why`, 'say why it matters to this person, in a sentence'));
+    let host: string | null = null;
+    try { const u = new URL(String(it.source)); host = u.protocol === 'https:' ? u.hostname : null; } catch { /* no source */ }
+    if (!host) out.push(fault('UNSOURCED', `${at}.source`, 'name the https address it came from'));
+    else if (!hosts.some((h) => sameSite(host, h))) out.push(fault('UNSOURCED', `${at}.source`, `${host} is not one of the agreed sources`));
+    if (character === 'tracking') {
+      const d = dayOf(it.at);
+      if (d === null) out.push(fault('STALE', `${at}.at`, 'say the day it happened, as YYYY-MM-DD'));
+      else if (d > now + 36 * 3600_000) out.push(fault('STALE', `${at}.at`, 'it cannot have happened in the future'));
+      else if (asOf !== null && d > asOf + 36 * 3600_000) out.push(fault('STALE', 'asOf', 'asOf is older than what the page shows'));
+    }
+    if (OFFER.some((k) => k in it) && typeof it.sponsored !== 'boolean') out.push(fault('UNMARKED_AD', `${at}.sponsored`, 'something to buy or book says whether anyone paid for it to be here: sponsored true or false'));
+    facts += 1 + (Array.isArray(it.facts) ? it.facts.filter((f) => typeof f === 'string' && f.trim()).length : 0);
+  });
+  if (facts < 3) out.push(fault('SHALLOW', 'items', 'a page holds at least three sourced facts: items, or facts under an item'));
+  if (character === 'travel') {
+    const p = data.place;
+    const lat = obj(p) ? Number(p.lat) : NaN, lon = obj(p) ? Number(p.lon) : NaN;
+    if (!obj(p) || typeof p.name !== 'string' || !p.name.trim() || !(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180)) out.push(fault('SHALLOW', 'place', 'name the place and where it is: {name, lat, lon}'));
+  }
+  return out;
+}
+
+const KIND = (v: unknown): string => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v);
+
+/** Where new data no longer fits the page made for the old (SHAPE_CHANGED): a key gone or of another kind. */
+export function shapeFaults(was: unknown, now: unknown, at = 'data'): Fault[] {
+  if (was === null || was === undefined) return [];
+  if (KIND(was) !== KIND(now)) return [fault('SHAPE_CHANGED', at, `was ${KIND(was)}, now ${KIND(now)}: keep the shape the page was made for`)];
+  if (Array.isArray(was)) {
+    const first = was.find((x) => x !== null && x !== undefined);
+    return first === undefined ? [] : (now as unknown[]).flatMap((x, i) => shapeFaults(first, x, `${at}.${i}`));
+  }
+  if (obj(was)) return Object.keys(was).flatMap((k) => (k in (now as object) ? shapeFaults(was[k], (now as Record<string, unknown>)[k], `${at}.${k}`) : [fault('SHAPE_CHANGED', `${at}.${k}`, 'a key the page reads is gone')]));
+  return [];
+}
+
+/** Taps that would do nothing in a page (DEAD_TAP), and asks of the app its character does not grant (NOT_GRANTED). */
+export function htmlFaults(html: string, character: Character | null): Fault[] {
+  const out: Fault[] = [];
+  for (const m of html.matchAll(/<a\b[^>]*\bhref\s*=\s*["']([^"']*)["']/gi)) {
+    const h = m[1]!.trim();
+    if (/^javascript:/i.test(h)) out.push(fault('DEAD_TAP', `a[href="${h.slice(0, 40)}"]`, 'a link runs no script: use a button with a handler'));
+    else if (h && !h.startsWith('#') && !/^https:\/\//i.test(h)) out.push(fault('DEAD_TAP', `a[href="${h.slice(0, 40)}"]`, 'a page has no address of its own: link with a full https address'));
+  }
+  if (/<form\b[^>]*\baction\s*=/i.test(html)) out.push(fault('DEAD_TAP', 'form[action]', 'a page cannot post a form anywhere'));
+  const scripts = (html.match(/<script\b[^>]*>[\s\S]*?<\/script>/gi) ?? []).join('\n');
+  for (const m of html.matchAll(/\son(?:click|pointerdown|pointerup|touchstart|change|input)\s*=\s*["']\s*([A-Za-z_$][\w$]*)\s*\(/gi)) {
+    const fn = m[1]!;
+    const defined = new RegExp(`function\\s+${fn}\\b|\\b(?:const|let|var)\\s+${fn}\\b|(?:window\\.)?${fn}\\s*=`).test(scripts);
+    if (!defined) out.push(fault('DEAD_TAP', `on…="${fn}()"`, `${fn} is not defined in the page`));
+  }
+  const granted = new Set<string>([...BASE_ASKS, ...(character ? CONTRACTS[character].capabilities : [])]);
+  for (const m of html.matchAll(/tiffin\s*:\s*["']([a-z]+)["']/g)) {
+    if (!granted.has(m[1]!)) out.push(fault('NOT_GRANTED', `tiffin:'${m[1]}'`, character ? `a ${character} tiffin's page cannot ask the app for ${m[1]}` : `a page asks for ${m[1]} only in a tiffin whose character grants it`));
+  }
+  return out.filter((f, i, all) => all.findIndex((g) => g.code === f.code && g.at === f.at) === i);
+}
+
+/** Whether a character's sources are enough to keep it from something structured; why not, when they are not. */
+export function needsMet(character: Character, sources: readonly Source[]): string | null {
+  const needs = CONTRACTS[character].needs;
+  return sources.some((s) => needs.includes(s.kind)) ? null : `a ${character} tiffin is kept from at least one ${needs.join(' or ')} source`;
+}

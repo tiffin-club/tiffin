@@ -52,13 +52,33 @@ _Avoid_: settings, preferences, chat
 
 **Upkeep**:
 How the curator keeps a tiffin, as agreed in its alignment: how it grows (one page kept up, a catalog, both), what to
-watch, and a note. It is one contract every agent follows (src/track/upkeep.ts). Whoever made the tiffin, tiffin's
-own agent keeps it on its cadence, from the last time anyone kept it.
+watch, a note, and its sources. It is the minimum every tiffin keeps and every agent follows (src/track/upkeep.ts); a
+tiffin of one sort adds its character on top. Whoever made the tiffin, tiffin's own agent keeps it on its cadence, from
+the last time anyone kept it.
 _Avoid_: rule, schedule, config
+
+**Source**:
+Where a tiffin's facts come from, agreed in its upkeep: what it is (an api, a feed, or a page) and what it gives. Finding
+sources is acquisition, by any agent; keeping is reading them by their rules (src/track/sources.ts): cheapest kind
+first, only what is new, a page last and at most two. When nothing they say is new, the keeper asks no model.
+_Avoid_: link, reference, citation
+
+**Character**:
+The contract of one sort of tiffin, on top of its upkeep (src/track/character.ts): the sources it needs, what its pages
+may ask the app for, and what their data holds. Tracking (an industry or interest followed daily) and travel (a place
+someone is going to) are the first.
+_Avoid_: template, genre, type, category
+
+**Fault**:
+What a page sent by any agent breaks of its tiffin's upkeep or character, sent back to that agent to fix. Each is one
+of the disappointments people are expected to have with a living page: old, shallow, unsourced, a broken design, a
+dead tap, an ad that looks like a recommendation.
+_Avoid_: lint error, warning, validation
 
 **Keeper**:
 tiffin's own agent keeping a tiffin on its upkeep while the person is away: it reads only the sources they agreed to,
-then updates a page's data, adds a page where the tiffin grows, asks them, or does nothing.
+then updates a page's data, adds a page where the tiffin grows, asks them, or does nothing. It never asks a second
+question while one waits, and an answer refused for its faults gets one more try, told what to fix.
 _Avoid_: cron job, bot, worker
 
 **Page data**:

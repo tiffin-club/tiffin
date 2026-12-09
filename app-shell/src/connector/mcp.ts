@@ -93,7 +93,14 @@ const TOOLS = [
           grows: { type: 'string', enum: ['one', 'catalog', 'both'], description: 'one: one page kept up to date; catalog: a page added each time; both' },
           watch: { type: 'array', minItems: 1, maxItems: 5, items: { type: 'string', maxLength: 80 }, description: 'What to watch for, as the person put it' },
           note: { type: 'string', maxLength: 1000, description: 'Anything else agreed, for the next agent' },
-          sources: { type: 'array', maxItems: 5, items: { type: 'string' }, description: 'https pages tiffin\'s keeper reads each time it keeps the tiffin, agreed with the person; it reads nothing else' },
+          sources: { type: 'array', maxItems: 5, description: 'What tiffin\'s keeper reads each time it keeps the tiffin, agreed with the person; it reads nothing else, and only what is new. Prefer an api or a feed: a page is read last, at most two.',
+            items: { type: 'object', properties: {
+              kind: { type: 'string', enum: ['api', 'feed', 'page'], description: 'api: public JSON with no key; feed: RSS, Atom or JSON Feed; page: an html page, the last resort' },
+              url: { type: 'string', description: 'A public https address, with no key, token or password in it' },
+              gives: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string', maxLength: 60 }, description: 'What it gives, such as "daily forecast" or "new chip fab news"' },
+              pick: { type: 'array', minItems: 1, maxItems: 10, items: { type: 'string' }, description: 'For an api: the JSON dot paths to read, such as "current.temperature_2m"' },
+            }, required: ['kind', 'url', 'gives'], additionalProperties: false } },
+          character: { type: 'string', enum: ['tracking', 'travel'], description: 'What sort of tiffin it is, when it is one: tracking (an industry or interest followed every day; needs a feed or api source) or travel (a place someone is going to; needs an api source, and its pages may ask for where the person is). Its pages are then checked against that sort.' },
         }, required: ['grows', 'watch', 'note'], additionalProperties: false },
       cadence: { type: 'string', enum: ['daily', 'weekly'] },
     }, required: ['tiffin'], additionalProperties: false },
@@ -124,7 +131,8 @@ const SAID: Record<string, string> = {
   NO_TIFFIN: 'This person has no such tiffin. Give its id (tr_...) as my_tracks lists it, or its subject.',
   BAD_TIFFIN: 'Say which tiffin: its id (tr_...) or its subject, in a few words.',
   BAD_TEXT: 'Give a question of at most 1000 characters, an upkeep, or a cadence.',
-  BAD_UPKEEP: 'An upkeep is {grows: one | catalog | both, watch: one to five things of at most 80 characters, note: at most 1000 characters, sources: at most five https addresses}.',
+  BAD_UPKEEP: 'An upkeep is {grows: one | catalog | both, watch: one to five things of at most 80 characters, note: at most 1000 characters, sources: at most five {kind, url, gives}, character: tracking | travel}.',
+  CHECK_FAILED: 'The page was not kept: fix these and send it again.',
   NOT_YOURS: 'Only the person a page was made for can change it.',
   NOT_HERE: 'Pages cannot be kept here.',
 };
@@ -189,7 +197,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const by = typeof args.tiffin === 'string' && /^tr_/.test(args.tiffin) ? { id: args.tiffin } : { subject: args.tiffin };
           if (name === 'align') {
             const t = await align(env.DB!, who.person, { ...(by.id ? { tiffin: by.id } : { subject: by.subject }), ask: args.ask, upkeep: args.upkeep, cadence: args.cadence });
-            if ('error' in t) return ok(m.id, text(SAID[t.error] ?? t.error, true));
+            if ('error' in t) return ok(m.id, text([SAID[t.error] ?? t.error, (t as { why?: string }).why].filter(Boolean).join(' '), true));
             return ok(m.id, text(`${t.subject} (${t.id}): ${args.ask ? 'asked; they answer in tiffin. ' : ''}${t.cadence}, kept: ${keptLine(t)}`));
           }
           // Reading never makes a tiffin.
@@ -207,7 +215,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
           const at = { ...env, DB: env.DB!, R2: env.R2 };
           const [out] = name === 'publish_page' ? await publishPage(at, who.person, args, get, by) : await patchData(at, who.person, String(args.id ?? ''), args.data, by);
-          if ('error' in out) return ok(m.id, text(SAID[out.error] ?? out.error, true));
+          if ('error' in out) return ok(m.id, text([SAID[out.error] ?? out.error, ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`)].join('\n'), true));
           return ok(m.id, text(`${out.title} is ${name === 'publish_page' ? 'in their tiffin' : 'up to date'}: ${out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}${out.cover ? `\ncover: ${out.cover}` : ''}`));
         }
         return err(m.id, -32602, 'Unknown tool');

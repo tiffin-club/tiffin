@@ -12,13 +12,22 @@ describe('the upkeep contract: how a tiffin is kept, the same for every agent th
     expect(upkeepOf({ grows: 'catalog', watch: ['new mohair'], note: 'A page per new yarn.', keeper: 'claude' })).toMatchObject({ keeper: 'tiffin' });
   });
 
-  it('names the sources the keeper reads each time, https only, five at most', () => {
-    expect(upkeepOf({ grows: 'one', watch: ['score'], note: 'n', sources: ['https://www.fcseoul.com/fixtures', ' https://example.com/feed '] }))
-      .toMatchObject({ sources: ['https://www.fcseoul.com/fixtures', 'https://example.com/feed'] });
+  it('names the sources the keeper reads each time, by the source rules; an address alone is a page', () => {
+    expect(upkeepOf({ grows: 'one', watch: ['score'], note: 'n', sources: ['https://www.fcseoul.com/fixtures', { kind: 'feed', url: ' https://example.com/feed ', gives: ['new results'] }] }))
+      .toMatchObject({ sources: [{ kind: 'feed', url: 'https://example.com/feed', gives: ['new results'] }, { kind: 'page', url: 'https://www.fcseoul.com/fixtures', gives: ['its words'] }] });
     expect(upkeepOf({ grows: 'one', watch: ['score'], note: 'n' })).toMatchObject({ sources: [] });
-    for (const sources of [['http://x.example/'], ['https://10.0.0.1/'], 'https://x.example/', Array(6).fill('https://x.example/')]) {
-      expect(upkeepOf({ grows: 'one', watch: ['score'], note: 'n', sources })).toEqual({ error: 'BAD_UPKEEP' });
+    for (const sources of [['http://x.example/'], ['https://10.0.0.1/'], 'https://x.example/', Array.from({ length: 6 }, (_, i) => `https://x${i}.example/`)]) {
+      expect(upkeepOf({ grows: 'one', watch: ['score'], note: 'n', sources })).toMatchObject({ error: 'BAD_UPKEEP' });
     }
+  });
+
+  it('is the minimum: a character adds its own contract on top, and its sources must be enough to keep it', () => {
+    const feed = { kind: 'feed', url: 'https://semi.example/rss', gives: ['fab news'] };
+    expect(upkeepOf({ grows: 'one', watch: ['fabs'], note: 'n', sources: [feed], character: 'tracking' })).toMatchObject({ character: 'tracking' });
+    expect(upkeepOf({ grows: 'one', watch: ['fabs'], note: 'n', sources: ['https://semi.example/news'], character: 'tracking' }))
+      .toEqual({ error: 'BAD_UPKEEP', why: 'a tracking tiffin is kept from at least one feed or api source' });
+    expect(upkeepOf({ grows: 'one', watch: ['x'], note: 'n', character: 'gossip' })).toMatchObject({ error: 'BAD_UPKEEP' });
+    expect(upkeepOf({ grows: 'one', watch: ['x'], note: 'n' })).not.toHaveProperty('character');
   });
 
   it('refuses an upkeep the next agent could not follow', () => {
@@ -30,7 +39,7 @@ describe('the upkeep contract: how a tiffin is kept, the same for every agent th
       { grows: 'one', watch: ['x'.repeat(81)], note: 'n' },
       { grows: 'one', watch: ['x'], note: '' },
       { grows: 'one', watch: ['x'], note: 'n'.repeat(1001) },
-    ]) expect(upkeepOf(bad)).toEqual({ error: 'BAD_UPKEEP' });
+    ]) expect(upkeepOf(bad)).toMatchObject({ error: 'BAD_UPKEEP' });
   });
 
   it('says when tiffin keeps it next: a cadence after it was last kept, by whoever kept it; never before it is agreed', () => {

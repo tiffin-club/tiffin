@@ -1,4 +1,5 @@
-import { privateHost } from '../play/serve.js';
+import { CHARACTERS, needsMet, type Character } from './character.js';
+import { sourcesOf, type Source } from './sources.js';
 import type { Cadence } from './track.js';
 
 /*
@@ -9,35 +10,35 @@ import type { Cadence } from './track.js';
  *
  * How a tiffin grows is the agent's judgement, agreed with the person, never fixed by code: grows only records what
  * was agreed (one page kept up, a page at a time like a catalog, or both).
+ *
+ * This is the minimum every tiffin keeps (owner 12-09). A tiffin of one sort adds its character (src/track/character.ts):
+ * the contract that sort is held to, on top of this one. Its sources follow the rules of src/track/sources.ts.
  */
 export const KEEPER = 'tiffin' as const;
 export const GROWS = ['one', 'catalog', 'both'] as const;
-/** sources: the pages the keeper reads each time it keeps the tiffin, agreed with the person; it reads nothing else. */
-export interface Upkeep { keeper: typeof KEEPER; grows: (typeof GROWS)[number]; watch: string[]; note: string; sources: string[] }
+/** sources: what the keeper reads each time it keeps the tiffin, agreed with the person; it reads nothing else. */
+export interface Upkeep { keeper: typeof KEEPER; grows: (typeof GROWS)[number]; watch: string[]; note: string; sources: Source[]; character?: Character }
 
 const HOURS: Record<Cadence, number> = { daily: 24, weekly: 24 * 7 };
 
-/** An upkeep as the contract keeps it, or BAD_UPKEEP when the next agent could not follow it. */
-export function upkeepOf(raw: unknown): Upkeep | { error: 'BAD_UPKEEP' } {
+/** An upkeep as the contract keeps it, or BAD_UPKEEP (and why, where it can say) when the next agent could not follow it. */
+export function upkeepOf(raw: unknown): Upkeep | { error: 'BAD_UPKEEP'; why?: string } {
   const bad = { error: 'BAD_UPKEEP' as const };
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return bad;
-  const o = raw as { grows?: unknown; watch?: unknown; note?: unknown; sources?: unknown };
+  const o = raw as { grows?: unknown; watch?: unknown; note?: unknown; sources?: unknown; character?: unknown };
   if (!GROWS.includes(o.grows as Upkeep['grows'])) return bad;
   if (!Array.isArray(o.watch) || o.watch.length < 1 || o.watch.length > 5) return bad;
   const watch = o.watch.map((w) => (typeof w === 'string' ? w.replace(/\s+/g, ' ').trim() : ''));
   if (watch.some((w) => !w || [...w].length > 80)) return bad;
   const note = typeof o.note === 'string' ? o.note.trim() : '';
   if (!note || note.length > 1000) return bad;
-  const raws = o.sources === undefined ? [] : o.sources;
-  if (!Array.isArray(raws) || raws.length > 5) return bad;
-  const sources: string[] = [];
-  for (const r of raws) {
-    let u: URL;
-    try { u = new URL(String(r).trim()); } catch { return bad; }
-    if (u.protocol !== 'https:' || u.username || u.password || privateHost(u.hostname)) return bad;
-    sources.push(u.href);
-  }
-  return { keeper: KEEPER, grows: o.grows as Upkeep['grows'], watch, note, sources };
+  const sources = sourcesOf(o.sources);
+  if ('error' in sources) return { ...bad, why: sources.error };
+  if (o.character !== undefined && o.character !== null && !CHARACTERS.includes(o.character as Character)) return { ...bad, why: `a character is one of ${CHARACTERS.join(', ')}` };
+  const character = (o.character ?? undefined) as Character | undefined;
+  const short = character ? needsMet(character, sources) : null;
+  if (short) return { ...bad, why: short };
+  return { keeper: KEEPER, grows: o.grows as Upkeep['grows'], watch, note, sources, ...(character ? { character } : {}) };
 }
 
 /** Reads an upkeep as stored (JSON), or null when none was agreed or it no longer fits the contract. */
