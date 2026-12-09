@@ -14,3 +14,19 @@ export const startRow = (years: readonly string[], year: number): number => Math
 
 /** How many rows a roll passed from one scroll position to another: a click for each, whichever way it went. */
 export const ticks = (from: number, to: number, row: number): number => Math.abs(Math.round(to / row) - Math.round(from / row));
+
+/*
+ * Owner 12-09 ("대칭감 없고"): the month and day wheels go round, as the year wheel has rows above and below its
+ * window, so no column stands empty above its first row. A going-round wheel is its list laid LAPS times; it starts,
+ * and comes back to rest, in the middle lap.
+ */
+export const LAPS = 7;
+
+/** The row of a value in the middle lap. */
+export const lapRow = (value: number, n: number): number => Math.floor(LAPS / 2) * n + value;
+
+/** The value a row shows. */
+export const valueOf = (row: number, n: number): number => ((row % n) + n) % n;
+
+/** The middle-lap row showing the same value as `row`. */
+export const recentre = (row: number, n: number): number => lapRow(valueOf(row, n), n);
