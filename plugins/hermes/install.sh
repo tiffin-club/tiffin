@@ -10,7 +10,7 @@
 #
 # What it changes: <hermes home>/plugins/platforms/tiffin/ (four files from this host), four TIFFIN_ lines in
 # <hermes home>/.env, and the plugin's entry in plugins.enabled. Once installed, `hermes gateway setup` → tiffin connects
-# it again by QR. Restart the gateway afterwards (it offers to).
+# it again by QR. A running gateway starts it at once; an older or stopped one needs a restart (it offers to).
 set -eu
 
 ORIGIN="__TIFFIN_ORIGIN__"
@@ -83,7 +83,17 @@ if command -v hermes >/dev/null; then
 else
   echo "Enable it once Hermes is on PATH: $HERMES plugins enable tiffin-platform"
 fi
-if command -v hermes >/dev/null && [ -n "$TTY" ]; then
+# A running gateway takes a platform's settings live (Hermes's reconcile-platforms, as a Discord or WhatsApp
+# token saved in `hermes config set` or the dashboard): setting one of the plugin's own keys nudges it, and it
+# prints what the gateway did. Only a gateway that did not answer (none running, or a Hermes before live
+# platforms) needs a restart.
+LIVE=""
+if command -v hermes >/dev/null; then
+  LIVE="$($HERMES config set TIFFIN_HOME_CHANNEL tiffin 2>/dev/null | grep 'Running gateway' || true)"
+fi
+if [ -n "$LIVE" ]; then
+  printf '%s\n' "$LIVE"
+elif command -v hermes >/dev/null && [ -n "$TTY" ]; then
   printf 'Restart the gateway now? (Y/n) ' > /dev/tty; read -r yes < /dev/tty || yes=y
   case "$yes" in [Nn]*) echo "Restart it when ready: $HERMES gateway restart" ;; *) $HERMES gateway restart || echo "Restart it yourself: $HERMES gateway restart" ;; esac
 else
