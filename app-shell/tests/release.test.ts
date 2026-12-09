@@ -58,8 +58,9 @@ describe('a PR is checked as the release checks it', () => {
     const pr = read('.github/workflows/pr.yml');
     const app = pr.slice(pr.indexOf('\n  app:'));
     expect(app).toContain('working-directory: app-shell');
-    const gate = [...release.matchAll(/^\s+- run: (npm (?:ci|run check|test|run build))$/gm)].map((m) => m[1]);
-    expect(gate).toEqual(['npm ci', 'npm run check', 'npm test', 'npm run build']);
+    // Every npm step the release runs, whatever is added later, not a list kept here.
+    const gate = [...release.matchAll(/^\s+- run: (npm .+)$/gm)].map((m) => m[1]!.trim());
+    expect(gate).toEqual(expect.arrayContaining(['npm ci', 'npm run check', 'npm test', 'npm run build']));
     for (const run of gate) expect(app).toContain('- run: ' + run);
   });
 });
