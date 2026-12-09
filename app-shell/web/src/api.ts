@@ -30,6 +30,8 @@ export interface Attachment { name: string; type: string; data: string; url: str
 export type Talked = { text: string; rail: 'plan' | 'house'; offers?: string[]; unsure?: string; store?: { url: string; name: string }; error?: undefined } | { error: string; text?: undefined; offers?: undefined; unsure?: undefined; store?: undefined };
 
 /** A product that could lead the tiffin: its first photo is what the person picks by. */
+/** The pages a person liked, kept as favorites and reported, by id. */
+export interface Marks { like: string[]; favorite: string[]; report: string[] }
 export interface Lead { name: string; image: string }
 export type Made = { tiffin: { id: string; name: string }; leads: Lead[]; yours: boolean; error?: undefined } | { error: string; tiffin?: undefined };
 export type Published = { tiffin: { id: string; name: string }; pages: number; error?: undefined } | { error: string; tiffin?: undefined };
@@ -62,6 +64,8 @@ export const api = {
   join: (personal: boolean) => post<{ ok?: boolean; error?: string; then?: string }>('/api/join', { personal }),
   about: (topics: string[]) => post<{ ok: boolean; topics: string[] }>('/api/about', { topics }),
   out: () => post<{ ok: boolean }>('/auth/logout'),
+  marks: async (): Promise<Marks> => (await fetch('/api/marks', { credentials: 'same-origin' })).json() as Promise<Marks>,
+  mark: (page: string, kind: keyof Marks, on: boolean) => post<{ ok: boolean }>('/api/mark', { page, kind, on }),
   rail: async (): Promise<Rail | null> => { const r = await fetch('/api/rail', { credentials: 'same-origin' }); return r.ok ? r.json() as Promise<Rail> : null; },
   plan: (b: { use?: boolean; off?: boolean }) => post<{ chatgpt: PlanView | null }>('/api/plan', b),
   talk: async (said: Said[], files: Attachment[] = []): Promise<Talked> => {

@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bridgeModule } from '../scripts/build-bridge.mjs';
 import { readFileSync } from 'node:fs';
 import { withBridge } from '../src/play/bridge.js';
 import { marked, MODEL_PAGE, modelPage, pictureHosts, picturesOf, playHeaders } from '../src/play/serve.js';
 import { handle } from '../src/worker.js';
-import { ASSETS } from './assets.js';
+import { ASSETS, METEO } from './assets.js';
 
 describe('a page plays sandboxed, with no way out but the bridge', () => {
   it('has no origin of its own, can call no server, and may be framed by the app alone', () => {
@@ -40,9 +40,11 @@ describe('a page plays sandboxed, with no way out but the bridge', () => {
 });
 
 describe('the app serves it', () => {
+  beforeEach(() => vi.stubGlobal('fetch', async () => Response.json(METEO)));
+  afterEach(() => vi.unstubAllGlobals());
   const get = (path: string, dest = 'iframe'): Promise<Response> => handle(new Request('https://app.tiffin.club' + path, { headers: { 'sec-fetch-dest': dest } }), { ASSETS });
   it('plays a page framed by the app, with the bridge and the sandbox', async () => {
-    const r = await get('/play/first');
+    const r = await get('/play/weather');
     expect(r.status).toBe(200);
     expect(r.headers.get('content-security-policy')).toContain('sandbox allow-scripts');
     // Cached for the frame, it is not reused for a tab that opens the same address.
@@ -50,7 +52,7 @@ describe('the app serves it', () => {
     expect(await r.text()).toContain('tiffin:"open"');
   });
   it('a page opened by itself is sent to the app', async () => {
-    const r = await get('/play/first', 'document');
+    const r = await get('/play/weather', 'document');
     expect(r.status).toBe(302);
     expect(r.headers.get('location')).toBe('https://app.tiffin.club/');
   });
@@ -65,7 +67,7 @@ describe('the app serves it', () => {
   });
   it('the app asks for its pages, and every page it is given plays', async () => {
     const { pages } = await (await get('/api/feed', 'empty')).json() as { pages: { id: string; title: string; color: string }[] };
-    expect(pages.length).toBeGreaterThan(1);
+    expect(pages.length).toBeGreaterThan(0);
     for (const p of pages) {
       expect(p.color).toMatch(/^#[0-9A-F]{6}$/i);
       expect((await get('/play/' + p.id)).status).toBe(200);
@@ -76,7 +78,7 @@ describe('the app serves it', () => {
     expect((await get('/wordmark.png', 'image')).headers.get('x-content-type-options')).toBe('nosniff');
     expect((await get('/somewhere', 'document')).status).toBe(302);
   });
-  it('the app page and the manifest keep the public hardening: HSTS, no framing, no sniffing, no device access but the app hearing the person', async () => {
+  it('the app page and the manifest keep the public hardening: HSTS, no framing, no sniffing, no device access but the app hearing the person and asking where they are', async () => {
     const [app, manifest] = [await get('/', 'document'), await get('/manifest.webmanifest', 'manifest')];
     for (const r of [app, manifest]) {
       expect(r.headers.get('strict-transport-security')).toBe('max-age=31536000; includeSubDomains; preload');
@@ -84,11 +86,11 @@ describe('the app serves it', () => {
       expect(r.headers.get('x-content-type-options')).toBe('nosniff');
     }
     // Speaking to the agent: the app's own page may use the microphone; nothing it frames may, and nothing may use the camera.
-    expect(app.headers.get('permissions-policy')).toBe('camera=(), microphone=(self), geolocation=(), payment=()');
+    expect(app.headers.get('permissions-policy')).toBe('camera=(), microphone=(self), geolocation=(self), payment=()');
     expect(manifest.headers.get('permissions-policy')).toBe('camera=(), microphone=(), geolocation=(), payment=()');
     expect(app.headers.get('content-security-policy')).toContain("img-src 'self' data: blob: ");
     // A page is framed by the app, so it is not denied framing; HSTS still holds.
-    const page = await get('/play/first');
+    const page = await get('/play/weather');
     expect(page.headers.get('strict-transport-security')).toContain('max-age=31536000');
     expect(page.headers.get('x-frame-options')).toBeNull();
   });

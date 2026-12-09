@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { api, feed, type Attachment, type Lead, type Me, type PageInfo, type Rail as Rails, type Said } from './api.js';
+import { api, feed, type Attachment, type Lead, type Marks, type Me, type PageInfo, type Rail as Rails, type Said } from './api.js';
+import { More } from './More.js';
 import { Agree, TOPICS, Topics } from './Join.js';
 import { Wheels } from './Wheels.js';
 import { Connect } from './Connect.js';
@@ -57,7 +58,9 @@ export function App(): JSX.Element {
   const [turns, setTurns] = useState<Turn[]>([{ step: 'hello' }]);
   const [me, setMe] = useState<Me | null>(null);
   const [waiting, setWaiting] = useState(true);
-  const [liked, setLiked] = useState<Record<string, boolean>>({});
+  // What the person marked, kept on the server (src/marks/marks.ts); the screen moves first, a refusal puts it back.
+  const [marks, setMarks] = useState<Marks>({ like: [], favorite: [], report: [] });
+  const [more, setMore] = useState(false);
   const [notes, setNotes] = useState<Note[]>([]);
   const [flip, setFlip] = useState(0);
   const [started, setStarted] = useState(false);
@@ -143,6 +146,7 @@ export function App(): JSX.Element {
   }, [me, rail, making]);
   // What the agent runs on is asked once someone is signed in.
   useEffect(() => { if (me?.person) void api.rail().then(setRail); else setRail(null); }, [me?.person?.email]);
+  useEffect(() => { if (me?.person) void api.marks().then(setMarks, () => undefined); else setMarks({ like: [], favorite: [], report: [] }); }, [me?.person?.email]);
 
   useEffect(() => {
     void api.me().then((m) => {
@@ -256,24 +260,31 @@ export function App(): JSX.Element {
       notify({ title: 'Link copied', line: page.title, color: page.color });
     } catch { /* the person closed the share sheet */ }
   };
-  const like = (): void => {
+  // Marking needs an account: someone not signed in is brought to the talk, where signing in is.
+  const mark = (kind: keyof Marks, on: boolean): void => {
     if (!page) return;
-    const on = !liked[page.id];
-    setLiked((l) => ({ ...l, [page.id]: on }));
+    if (!me?.person) { setMore(false); begin('hello'); return; }
+    const id = page.id, put = (yes: boolean) => setMarks((m) => ({ ...m, [kind]: yes ? [...m[kind].filter((x) => x !== id), id] : m[kind].filter((x) => x !== id) }));
+    put(on);
+    void api.mark(id, kind, on).catch(() => put(!on));
+    if (kind === 'report') notify({ title: 'Reported', line: page.title });
   };
+  const has = (kind: keyof Marks): boolean => Boolean(page && marks[kind].includes(page.id));
 
   const pushed = open ? `translateY(calc(${bottom}px - var(--safe-top) * .94 + 8px)) scale(.94)` : curtain === 'peek' ? `translateY(${PEEK_PUSH}px)` : 'none';
   return <div className="app">
     <div className="scene" data-behind={open ? '' : undefined} inert={open} style={{ transform: pushed, borderRadius: curtain === 'closed' ? 0 : 24 }}>
-      {pages.length > 0 && <Pages pages={pages} at={at} onAt={setAt} covered={open} onFirst={first} flip={flip} />}
+      {pages.length > 0 && <Pages pages={pages} at={at} onAt={setAt} covered={open || more} onFirst={first} flip={flip} />}
       <Header tab={tab} onTab={setTab} waiting={waiting && curtain === 'closed'} me={me} onAgent={() => setCurtain('open')} onPerson={() => { if (me?.person) begin('you'); else setCurtain('open'); }} />
-      {page && <Rail page={page} liked={Boolean(liked[page.id])} onLike={like} onShare={() => void share()} onMore={() => setFlip((f) => f + 1)} />}
+      {page && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onMore={() => setMore(true)} />}
       <Info pages={pages} at={at} />
     </div>
     {open && <button className="curtain-back" type="button" aria-label="Back to the page" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
     <Curtain state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom}
       onApps={() => { if (turns[turns.length - 1]?.step !== 'apps') advance(undefined, 'apps'); }}
       onRefuse={(why) => notify(why === 'mic' ? { title: 'The microphone is off for tiffin' } : { title: 'That one can’t go along', line: 'Photos, or PDFs up to 3 MB, three at a time' })} />
+    {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => setMore(false)}
+      onTurn={() => { setMore(false); setFlip((f) => f + 1); }} onFavorite={() => mark('favorite', !has('favorite'))} onReport={() => mark('report', true)} />}
     <Notice note={notes[0] ?? null} onDone={() => setNotes((q) => q.slice(1))} />
     <Player />
   </div>;

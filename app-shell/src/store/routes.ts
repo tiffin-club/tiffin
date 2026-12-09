@@ -115,8 +115,12 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     const rows = mine
       ? (p ? (await env.DB.prepare('SELECT id, name, data, made_by FROM tiffins WHERE made_by = ? ORDER BY made_at DESC LIMIT 6').bind(p.id).all<Row>()).results : [])
       : (await env.DB.prepare('SELECT id, name, data, made_by FROM tiffins ORDER BY made_at DESC LIMIT 12').all<Row>()).results;
-    const made = rows.flatMap(pagesOf);
-    return json({ pages: mine && made.length ? made : [...made, ...house] });
+    const made = rows.flatMap(pagesOf), pages = mine && made.length ? made : [...made, ...house];
+    // Each page's likes from everyone but the asker, whose own like the app adds (src/marks/marks.ts).
+    const asker = p ?? await personOf(request, env.DB);
+    const counts = pages.length ? (await env.DB.prepare(`SELECT page_id, COUNT(*) AS n FROM marks WHERE kind = 'like' AND person_id != ? AND page_id IN (${pages.map(() => '?').join(',')}) GROUP BY page_id`)
+      .bind(asker?.id ?? '', ...pages.map((x) => x.id)).all<{ page_id: string; n: number }>()).results : [];
+    return json({ pages: pages.map((x) => ({ ...x, likes: counts.find((c) => c.page_id === x.id)?.n ?? 0 })) });
   }
 
   const play = path.match(/^\/play\/t-([a-z0-9-]{1,48})(?:\.([1-9]\d?))?$/);

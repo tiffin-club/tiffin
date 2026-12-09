@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 
-/** What a played page's bridge says (src/play/bridge.ts). */
+/** The device's own place, rounded to about a kilometre, once the person has asked for the weather where they are. */
+const HERE = 'tiffin.here';
+
+/** What a played page's bridge says (src/play/bridge.ts), and 'locate' from the weather page (src/weather/weather.ts). */
 type Said = { tiffin: string; t?: number; d?: number; dx?: number; dy?: number; v?: number; url?: string; key?: string };
 
 /**
@@ -20,6 +23,13 @@ export function Pages({ pages, at, onAt, covered, onFirst, flip }: { pages: Page
   const tell = (m: object): void => { win()?.postMessage(m, '*'); };
 
   const go = (i: number): void => { setSettle(true); setDx(0); if (i >= 0 && i < pages.length && i !== at) onAt(i); };
+  // Where the person is, for the weather, once they have said so on the weather page: kept on this device, roughly.
+  const [here, setHere] = useState<string | null>(() => localStorage.getItem(HERE));
+  const locate = (): void => navigator.geolocation?.getCurrentPosition((p) => {
+    const at = `${p.coords.latitude.toFixed(2)},${p.coords.longitude.toFixed(2)}`;
+    localStorage.setItem(HERE, at); setHere(at);
+  }, () => undefined, { maximumAge: 30 * 60_000, timeout: 15_000 });
+  const srcOf = (p: PageInfo): string => `/play/${p.id}${p.id === 'weather' && here ? `?at=${here}` : ''}`;
 
   useEffect(() => { if (flip) tell({ tiffin: 'flip' }); }, [flip]);
   // A page comes on stage from its start; the neighbours waiting beside it hold.
@@ -39,6 +49,7 @@ export function Pages({ pages, at, onAt, covered, onFirst, flip }: { pages: Page
       if (!m || typeof m.tiffin !== 'string' || e.source !== win()) return;
       const w = innerWidth;
       if (m.tiffin === 'time' && m.d && m.d > 0 && line.current) line.current.style.transform = `scaleX(${Math.min(1, (m.t ?? 0) / m.d)})`;
+      else if (m.tiffin === 'locate') locate();
       else if (m.tiffin === 'tap') { paused.current = !paused.current; tell({ tiffin: 'pause', on: paused.current }); }
       else if (m.tiffin === 'drag' && typeof m.dx === 'number') {
         // At the first or last page the drag gives a little, then stops.
@@ -65,7 +76,7 @@ export function Pages({ pages, at, onAt, covered, onFirst, flip }: { pages: Page
   }, [at, pages, covered]);
 
   return <div className="pages" data-settle={settle ? '' : undefined}>
-    {pages.map((p, i) => Math.abs(i - at) > 1 ? null : <iframe key={p.id} ref={(el) => { frames.current[p.id] = el; }} src={`/play/${p.id}`} title={p.title}
+    {pages.map((p, i) => Math.abs(i - at) > 1 ? null : <iframe key={p.id} ref={(el) => { frames.current[p.id] = el; }} src={srcOf(p)} title={p.title}
       sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at ? 0 : -1} aria-hidden={i !== at}
       onLoad={(e) => { if (p.id === current?.id) onFirst(); else e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
       style={{ transform: `translateX(calc(${(i - at) * 100}% + ${dx}px))`, background: p.color }} />)}

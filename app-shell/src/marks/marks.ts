@@ -1,0 +1,36 @@
+import { personOf } from '../account/auth.js';
+
+/*
+ * What a signed-in person marks on a page (migrations/0006_marks.sql): a like, a favorite, a report. Owner 12-09: the
+ * More button does nothing; Campsite's opened Description, Favorite and Report. A like or favorite can be taken back; a
+ * report cannot, so a page is not reported and unreported to get past a review.
+ */
+export interface MarksEnv { DB?: D1Database }
+export const KINDS = ['like', 'favorite', 'report'] as const;
+export type Kind = (typeof KINDS)[number];
+/** The ids tiffin gives pages: the weather, and a store tiffin's cover and product pages (src/store/routes.ts). */
+const PAGE = /^(?:weather|t-[a-z0-9-]{1,48}(?:\.[1-9]\d?)?)$/;
+const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
+
+export async function marks(request: Request, env: MarksEnv): Promise<Response | null> {
+  const path = new URL(request.url).pathname;
+  if (path !== '/api/mark' && path !== '/api/marks') return null;
+  if (!env.DB) return json({ error: 'NOT_HERE' }, 404);
+  const p = await personOf(request, env.DB);
+
+  if (path === '/api/marks' && request.method === 'GET') {
+    const rows = p ? (await env.DB.prepare('SELECT page_id, kind FROM marks WHERE person_id = ? ORDER BY at DESC LIMIT 500').bind(p.id).all<{ page_id: string; kind: Kind }>()).results : [];
+    return json(Object.fromEntries(KINDS.map((k) => [k, rows.filter((r) => r.kind === k).map((r) => r.page_id)])));
+  }
+  if (path === '/api/mark' && request.method === 'POST') {
+    if (request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
+    if (!p) return json({ error: 'SIGN_IN' }, 401);
+    const b = (await request.json().catch(() => ({}))) as { page?: unknown; kind?: unknown; on?: unknown };
+    const page = String(b.page ?? ''), kind = String(b.kind ?? '') as Kind;
+    if (!PAGE.test(page) || !KINDS.includes(kind)) return json({ error: 'BAD_MARK' }, 400);
+    if (b.on === true) await env.DB.prepare('INSERT INTO marks (page_id, person_id, kind, at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(page, p.id, kind, Date.now()).run();
+    else if (kind !== 'report') await env.DB.prepare('DELETE FROM marks WHERE page_id = ? AND person_id = ? AND kind = ?').bind(page, p.id, kind).run();
+    return json({ ok: true });
+  }
+  return json({ error: 'NOT_FOUND' }, 404);
+}

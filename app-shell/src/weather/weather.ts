@@ -1,0 +1,197 @@
+/*
+ * The first page a person sees: today's weather (owner 12-09: the made-up tide page was the worst opening; show the
+ * weather of the country's capital first, and once the person shares where they are, the detail there). Read from
+ * Open-Meteo (free, no key, open-meteo.com) by the worker; the page itself reaches nothing and draws every picture.
+ * What it shows is what Open-Meteo answered, never a stand-in: with no answer the page is not served.
+ */
+export type Unit = 'C' | 'F';
+export interface Place { name: string; lat: number; lon: number; unit: Unit; /** The person's own place, not the capital. */ here: boolean }
+export type Kind = 'clear' | 'cloud' | 'fog' | 'rain' | 'snow' | 'storm';
+export interface Hour { at: string; temp: number; kind: Kind; rain: number }
+export interface Weather { now: number; feels: number; kind: Kind; day: boolean; hi: number; lo: number; wind: number; uv: number; sunrise: string; sunset: string; hours: Hour[] }
+export type Fetch = (u: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+
+/** Capitals by Cloudflare's country code: name, latitude, longitude. */
+const CAPITALS: Readonly<Record<string, readonly [string, number, number]>> = {
+  KR: ['Seoul', 37.57, 126.98], US: ['Washington', 38.9, -77.04], JP: ['Tokyo', 35.68, 139.69], CN: ['Beijing', 39.9, 116.41],
+  TW: ['Taipei', 25.03, 121.57], HK: ['Hong Kong', 22.32, 114.17], SG: ['Singapore', 1.35, 103.82], TH: ['Bangkok', 13.76, 100.5],
+  VN: ['Hanoi', 21.03, 105.85], PH: ['Manila', 14.6, 120.98], ID: ['Jakarta', -6.21, 106.85], MY: ['Kuala Lumpur', 3.14, 101.69],
+  IN: ['New Delhi', 28.61, 77.21], AU: ['Canberra', -35.28, 149.13], NZ: ['Wellington', -41.29, 174.78], CA: ['Ottawa', 45.42, -75.7],
+  MX: ['Mexico City', 19.43, -99.13], BR: ['Brasília', -15.79, -47.88], AR: ['Buenos Aires', -34.6, -58.38], CL: ['Santiago', -33.45, -70.67],
+  CO: ['Bogotá', 4.71, -74.07], PE: ['Lima', -12.05, -77.04], GB: ['London', 51.51, -0.13], IE: ['Dublin', 53.35, -6.26],
+  FR: ['Paris', 48.86, 2.35], DE: ['Berlin', 52.52, 13.4], ES: ['Madrid', 40.42, -3.7], PT: ['Lisbon', 38.72, -9.14],
+  IT: ['Rome', 41.9, 12.5], NL: ['Amsterdam', 52.37, 4.9], BE: ['Brussels', 50.85, 4.35], CH: ['Bern', 46.95, 7.45],
+  AT: ['Vienna', 48.21, 16.37], SE: ['Stockholm', 59.33, 18.07], NO: ['Oslo', 59.91, 10.75], DK: ['Copenhagen', 55.68, 12.57],
+  FI: ['Helsinki', 60.17, 24.94], PL: ['Warsaw', 52.23, 21.01], CZ: ['Prague', 50.08, 14.44], HU: ['Budapest', 47.5, 19.04],
+  GR: ['Athens', 37.98, 23.73], TR: ['Ankara', 39.93, 32.86], UA: ['Kyiv', 50.45, 30.52], RO: ['Bucharest', 44.43, 26.1],
+  IL: ['Jerusalem', 31.77, 35.21], AE: ['Abu Dhabi', 24.45, 54.38], SA: ['Riyadh', 24.71, 46.68], EG: ['Cairo', 30.04, 31.24],
+  ZA: ['Pretoria', -25.75, 28.19], NG: ['Abuja', 9.08, 7.4], KE: ['Nairobi', -1.29, 36.82], MA: ['Rabat', 34.02, -6.84],
+};
+/** Where the country is not on the list: Greenwich, where the clocks start. */
+const ELSEWHERE = CAPITALS.GB!;
+/** The places that read temperatures in Fahrenheit. */
+const FAHRENHEIT = new Set(['US', 'LR', 'FM', 'MH', 'PW', 'BS', 'BZ', 'KY']);
+
+/**
+ * The place the weather is for. `at` is "lat,lon" from the person's own device; it is kept only to two decimals
+ * (about a kilometre), and anything that is not a place on Earth falls back to the capital.
+ */
+export function placeOf(country: string, at?: string | null): Place {
+  const c = country.toUpperCase(), unit: Unit = FAHRENHEIT.has(c) ? 'F' : 'C';
+  const [name, lat, lon] = CAPITALS[c] ?? ELSEWHERE;
+  const m = at?.match(/^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/);
+  if (m) {
+    const y = Number(m[1]), x = Number(m[2]);
+    if (Math.abs(y) <= 90 && Math.abs(x) <= 180) return { name: 'Here', lat: Math.round(y * 100) / 100, lon: Math.round(x * 100) / 100, unit, here: true };
+  }
+  return { name, lat, lon, unit, here: false };
+}
+
+/** The sky a WMO weather code names (open-meteo.com/en/docs, "WMO Weather interpretation codes"). */
+export function kindOf(code: number): Kind {
+  if (code <= 2) return 'clear';
+  if (code === 3) return 'cloud';
+  if (code === 45 || code === 48) return 'fog';
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
+  if (code >= 95) return 'storm';
+  return 'rain';
+}
+
+const r = (n: unknown): number => Math.round(Number(n) || 0);
+const clock = (iso: unknown): string => String(iso ?? '').slice(11, 16);
+
+/** Today's weather and the next twelve hours at the place; null when Open-Meteo does not answer. */
+export async function readWeather(p: Place, get: Fetch = fetch): Promise<Weather | null> {
+  const q = new URLSearchParams({
+    latitude: String(p.lat), longitude: String(p.lon), timezone: 'auto', forecast_days: '1', forecast_hours: '12',
+    current: 'temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m',
+    hourly: 'temperature_2m,weather_code,precipitation_probability',
+    daily: 'temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max',
+    ...(p.unit === 'F' ? { temperature_unit: 'fahrenheit', wind_speed_unit: 'mph' } : {}),
+  });
+  try {
+    const res = await get('https://api.open-meteo.com/v1/forecast?' + q.toString(), { headers: { accept: 'application/json' } });
+    if (!res.ok) return null;
+    const a = (await res.json()) as {
+      current: Record<string, number>;
+      hourly: { time: string[]; temperature_2m: number[]; weather_code: number[]; precipitation_probability: number[] };
+      daily: { temperature_2m_max: number[]; temperature_2m_min: number[]; sunrise: string[]; sunset: string[]; uv_index_max: number[] };
+    };
+    const c = a.current, h = a.hourly, d = a.daily;
+    if (!c || !h?.time || !d) return null;
+    return {
+      now: r(c.temperature_2m), feels: r(c.apparent_temperature), kind: kindOf(Number(c.weather_code)), day: c.is_day === 1,
+      hi: r(d.temperature_2m_max[0]), lo: r(d.temperature_2m_min[0]), wind: r(c.wind_speed_10m), uv: r(d.uv_index_max[0]),
+      sunrise: clock(d.sunrise[0]), sunset: clock(d.sunset[0]),
+      hours: h.time.slice(0, 12).map((t, i) => ({ at: clock(t), temp: r(h.temperature_2m[i]), kind: kindOf(Number(h.weather_code[i])), rain: r(h.precipitation_probability[i]) })),
+    };
+  } catch { return null; }
+}
+
+const esc = (s: string): string => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+const WORD: Record<Kind, string> = { clear: 'Clear', cloud: 'Cloudy', fog: 'Fog', rain: 'Rain', snow: 'Snow', storm: 'Thunder' };
+/** The sky behind the numbers, by kind and by day or night. */
+const SKY: Record<Kind, [string, string]> = {
+  clear: ['#3E7CC9', '#9CC6EE'], cloud: ['#59677A', '#A9B4C2'], fog: ['#7D858E', '#C9CDD1'],
+  rain: ['#2F3D50', '#6A7B90'], snow: ['#8FA3B8', '#E4EAF0'], storm: ['#1F2533', '#4B5468'],
+};
+const NIGHT: [string, string] = ['#0E1424', '#2A3550'];
+
+/** A small drawn glyph for an hour's sky. */
+const glyph = (k: Kind): string => ({
+  clear: '<circle cx="12" cy="12" r="5" fill="#F5C04A"/>',
+  cloud: '<path d="M7 17h10a4 4 0 0 0 0-8 6 6 0 0 0-11 2 3 3 0 0 0 1 6z" fill="#D8DEE6"/>',
+  fog: '<path d="M4 9h16M6 13h12M4 17h16" stroke="#D8DEE6" stroke-width="2" stroke-linecap="round"/>',
+  rain: '<path d="M7 14h10a4 4 0 0 0 0-8 6 6 0 0 0-11 2 3 3 0 0 0 1 6z" fill="#B8C3D1"/><path d="M8 17l-1 3M12 17l-1 3M16 17l-1 3" stroke="#7FB2F0" stroke-width="2" stroke-linecap="round"/>',
+  snow: '<path d="M7 14h10a4 4 0 0 0 0-8 6 6 0 0 0-11 2 3 3 0 0 0 1 6z" fill="#E4EAF0"/><circle cx="8" cy="19" r="1.3" fill="#fff"/><circle cx="12" cy="20" r="1.3" fill="#fff"/><circle cx="16" cy="19" r="1.3" fill="#fff"/>',
+  storm: '<path d="M7 14h10a4 4 0 0 0 0-8 6 6 0 0 0-11 2 3 3 0 0 0 1 6z" fill="#8C96A6"/><path d="M12 14l-2 4h3l-2 4" stroke="#F5C04A" stroke-width="2" fill="none" stroke-linejoin="round"/>',
+}[k]);
+const icon = (k: Kind, size = 24): string => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${glyph(k)}</svg>`;
+
+/** What falls or drifts across the sky on the front face, drawn by the page itself. */
+function weatherLayer(k: Kind, day: boolean): string {
+  if (k === 'rain' || k === 'storm') return `<div class="fall rain">${Array.from({ length: 40 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-delay:-${(i * .13) % 1.1}s"></i>`).join('')}</div>`;
+  if (k === 'snow') return `<div class="fall snow">${Array.from({ length: 36 }, (_, i) => `<i style="left:${(i * 29) % 100}%;animation-delay:-${(i * .41) % 6}s"></i>`).join('')}</div>`;
+  if (k === 'clear') return day ? '<div class="sun"></div>' : '<div class="moon"></div>';
+  return `<div class="clouds">${[0, 1, 2].map((i) => `<i style="top:${18 + i * 16}%;animation-delay:-${i * 7}s"></i>`).join('')}</div>`;
+}
+
+/**
+ * The page. Front: the sky moving, the temperature rising to what it is, the place and the day's high and low. Back,
+ * where it stands: at the capital, the way to say where they are (the app asks the device; the page only asks the
+ * app); where they are, the next twelve hours, feels-like, wind, UV, sunrise and sunset.
+ */
+export function weatherPage(p: Place, w: Weather): string {
+  const [top, bottom] = w.day || w.kind !== 'clear' ? SKY[w.kind] : NIGHT;
+  const deg = `°${p.unit}`, speed = p.unit === 'F' ? 'mph' : 'km/h';
+  const back = p.here
+    ? `<div class="hours">${w.hours.map((h) => `<div class="hour"><span>${esc(h.at.slice(0, 2))}</span>${icon(h.kind)}<b>${h.temp}°</b><small>${h.rain ? h.rain + '%' : ''}</small></div>`).join('')}</div>
+      <dl class="facts"><div><dt>Feels like</dt><dd>${w.feels}°</dd></div><div><dt>Wind</dt><dd>${w.wind} ${speed}</dd></div><div><dt>UV</dt><dd>${w.uv}</dd></div><div><dt>Sunrise</dt><dd>${esc(w.sunrise)}</dd></div><div><dt>Sunset</dt><dd>${esc(w.sunset)}</dd></div></dl>`
+    : `<dl class="facts"><div><dt>Feels like</dt><dd>${w.feels}°</dd></div><div><dt>Sunrise</dt><dd>${esc(w.sunrise)}</dd></div><div><dt>Sunset</dt><dd>${esc(w.sunset)}</dd></div></dl>
+      <button class="locate" type="button" data-locate><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4L3 11l7 3 3 7z" fill="currentColor"/></svg>Weather where I am</button>`;
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>${esc(p.name)}</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; color: #fff; background: ${bottom}; }
+  .face { position: absolute; inset: 0; transition: opacity .6s ease; }
+  .front { background: linear-gradient(${top}, ${bottom}); }
+  .back { opacity: 0; visibility: hidden; background: linear-gradient(${top}, ${bottom}); display: flex; flex-direction: column; justify-content: center; gap: 5vh; padding: 0 8vw; box-sizing: border-box; }
+  body.turned .front { opacity: 0; } body.turned .back { opacity: 1; visibility: visible; }
+  .place { position: absolute; left: 8vw; top: 14vh; font-size: 5vmin; font-weight: 600; letter-spacing: -.01em; opacity: var(--k, 0); }
+  .temp { position: absolute; left: 7vw; top: 19vh; font-size: 30vmin; font-weight: 200; letter-spacing: -.05em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .temp sup { font-size: .32em; font-weight: 300; vertical-align: .9em; }
+  .line { position: absolute; left: 8vw; top: calc(19vh + 32vmin); font-size: 4.4vmin; opacity: var(--k, 0); }
+  .line span + span { margin-left: 4vmin; opacity: .8; }
+  .sun { position: absolute; right: 10vw; top: 12vh; width: 24vmin; height: 24vmin; border-radius: 50%; background: radial-gradient(circle at 40% 38%, #FFE7A0, #F5B33A); box-shadow: 0 0 14vmin 2vmin #F5B33A77; animation: glow 6s ease-in-out infinite alternate; }
+  .moon { position: absolute; right: 12vw; top: 12vh; width: 18vmin; height: 18vmin; border-radius: 50%; box-shadow: -4vmin 3vmin 0 0 #E9E4D4; transform: rotate(-20deg); }
+  @keyframes glow { to { transform: scale(1.05); box-shadow: 0 0 22vmin 4vmin #F5B33A99; } }
+  .clouds i { position: absolute; left: -40vw; width: 46vmin; height: 14vmin; border-radius: 10vmin; background: #ffffff44; filter: blur(1.4vmin); animation: drift 21s linear infinite; }
+  @keyframes drift { to { transform: translateX(150vw); } }
+  .fall i { position: absolute; top: -10vh; display: block; }
+  .rain i { width: 2px; height: 8vh; background: linear-gradient(transparent, #BFD7F5); animation: drop 1.1s linear infinite; }
+  .snow i { width: 1.6vmin; height: 1.6vmin; border-radius: 50%; background: #fff; opacity: .85; animation: flake 6s linear infinite; }
+  @keyframes drop { to { transform: translateY(120vh) translateX(-6vw); } }
+  @keyframes flake { 50% { transform: translateY(55vh) translateX(3vw); } to { transform: translateY(120vh) translateX(-2vw); } }
+  .back h2 { margin: 0; font-size: 5vmin; font-weight: 600; } .back h2 small { font-weight: 400; opacity: .75; margin-left: 2vmin; }
+  .hours { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3vh 2vw; }
+  .hour { display: grid; justify-items: center; gap: .8vh; font-size: 3.4vmin; } .hour span { opacity: .75; } .hour small { color: #BFD7F5; min-height: 1.2em; }
+  .facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(22vmin, 1fr)); gap: 3vh 4vw; }
+  .facts dt { font-size: 3vmin; opacity: .7; } .facts dd { margin: .6vh 0 0; font-size: 5.4vmin; font-weight: 500; }
+  .locate { align-self: flex-start; display: inline-flex; align-items: center; gap: 2vmin; border: 0; border-radius: 999px; padding: 2vh 5vmin; font: 600 4vmin/1 inherit; color: #141414; background: #fff; cursor: pointer; }
+  @media (prefers-reduced-motion: reduce) { .sun, .clouds i, .fall i { animation: none; } }
+</style></head>
+<body>
+  <section class="face front">
+    ${weatherLayer(w.kind, w.day)}
+    <div class="place">${esc(p.name)}</div>
+    <div class="temp"><span id="t">${w.now}</span><sup>${deg}</sup></div>
+    <div class="line"><span>${WORD[w.kind]}</span><span>H ${w.hi}°</span><span>L ${w.lo}°</span></div>
+  </section>
+  <section class="face back" aria-hidden="true">
+    <h2>${esc(p.name)}<small>${w.now}${deg} · ${WORD[w.kind]}</small></h2>
+    ${back}
+  </section>
+<script>
+  // The page keeps its own time (tiffinTime): the temperature rises to what it is, then the page turns to stand.
+  var d = 5, t = 0, held = false, last = 0, now = ${w.now}, back = document.querySelector('.back'), num = document.getElementById('t');
+  function show() {
+    var k = Math.min(1, t / (d * .5)), e = 1 - Math.pow(1 - k, 3);
+    num.textContent = String(Math.round(now * e));
+    document.body.style.setProperty('--k', Math.min(1, t / (d * .4)).toFixed(3));
+    var turned = t >= d;
+    document.body.classList.toggle('turned', turned);
+    back.setAttribute('aria-hidden', turned ? 'false' : 'true');
+    if (window.tiffinTime) window.tiffinTime(t, d);
+  }
+  function frame(ms) { if (last && !held && t < d) { t = Math.min(d, t + Math.min(.1, (ms - last) / 1000)); show(); } last = ms; requestAnimationFrame(frame); }
+  addEventListener('tiffinhold', function () { held = true; });
+  addEventListener('tiffinresume', function () { held = false; });
+  addEventListener('tiffinseek', function (e) { t = Math.max(0, e.detail.t); show(); });
+  // Where the person is is asked by the app, on its own page; the page only says it was asked for.
+  var ask = document.querySelector('[data-locate]');
+  if (ask) ask.addEventListener('click', function () { parent.postMessage({ tiffin: 'locate' }, '*'); });
+  show(); requestAnimationFrame(frame);
+</script>
+</body></html>`;
+}
