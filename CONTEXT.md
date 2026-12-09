@@ -22,11 +22,10 @@ tiffin's agent: it keeps a person's tracks and brings them pages on each, in the
 connected.
 _Avoid_: assistant, bot, chatbot
 
-**Rail**:
-What the curator runs on for one person, tried in order: their own agent (Hermes Agent's API server or a model
-gateway, by address and key), their ChatGPT plan, then tiffin's own key. A rail that cannot answer now hands on to
-the next; only tiffin's key costs tiffin.
-_Avoid_: provider, backend
+**Hermes**:
+A person's own Hermes Agent, on their machine, talking with them through tiffin: connected by a QR its terminal
+shows, it hears what they say in the curtain and answers there; the pages it sends go in their Hermes tiffin.
+_Avoid_: bot, integration
 
 **Tiffin**:
 The curator's board for one track, or one store: pages under one name that keep coming as it moves, the way threads

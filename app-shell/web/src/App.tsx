@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { useViewportHeal } from './viewport.js';
-import { api, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type RunView, type Said } from './api.js';
+import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type RunView, type Said } from './api.js';
 import { More } from './More.js';
 import { Profile, type Opens } from './Profile.js';
 import { Agree, TOPICS, Topics } from './Join.js';
@@ -22,6 +22,13 @@ const query = new URLSearchParams(location.search);
 const sharedPage = query.get('p');
 const arrival = { join: query.get('join') === '1', ok: query.get('auth') === 'ok', error: query.get('auth_error'), young: query.get('age') === 'no', chatgpt: query.get('chatgpt') };
 if (arrival.join || arrival.ok || arrival.error || arrival.young || arrival.chatgpt) history.replaceState(null, '', sharedPage ? `/?p=${sharedPage}` : '/');
+/** A Hermes's QR opened the app (src/hermes/gateway.ts): kept ten minutes, so it survives the sign-in on the way (Campsite #361). */
+const LINK = 'hermes-link';
+{
+  const link = query.get('link');
+  if (link && /^lk_[A-Za-z0-9_-]{16,40}$/.test(link)) { sessionStorage.setItem(LINK, JSON.stringify({ link, until: Date.now() + 600_000 })); history.replaceState(null, '', '/'); }
+}
+const linkHeld = (): string | null => { try { const h = JSON.parse(sessionStorage.getItem(LINK) ?? 'null') as { link: string; until: number } | null; return h && h.until > Date.now() ? h.link : null; } catch { return null; } };
 
 /** Back from OpenAI: what the person is told, once. */
 const CHATGPT: Record<string, { title: string; line?: string }> = {
@@ -81,6 +88,10 @@ export function App(): JSX.Element {
   const [flip, setFlip] = useState(0);
   const [started, setStarted] = useState(false);
   const [rail, setRail] = useState<Rails | null>(null);
+  // The person's own Hermes (src/hermes/gateway.ts): its seats, and a QR waiting for their yes.
+  const [hermes, setHermes] = useState<HermesView | null>(null);
+  const [linking, setLinking] = useState<{ link: string; host: string; code: string } | null>(null);
+  const heard = useRef<number | null>(null);
   // What tiffin keeps for the person: the core of the app, named in the agent's first words.
   const [kept, setKept] = useState<Track[]>([]);
   // The curator's question waiting on one of the person's tiffins (how it is kept, what to watch): it is what the
@@ -144,6 +155,9 @@ export function App(): JSX.Element {
       ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.', 'New pages come as they happen.'], foldAfter: 2200 },
       home: { lines: [`${name}, your tiffin is on.`, kept.length ? `I’m keeping ${listOf(kept.slice(0, 3).map((t) => t.subject))} for you.` : 'Tell me what you keep checking, and I’ll keep it for you.'], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Ask me anything' },
       unplug: { lines: ['ChatGPT is disconnected. I’ll run on tiffin.'], foldAfter: 1800 },
+      link: { lines: [`Connect ${linking?.host ?? 'Hermes'}?`, linking?.code ?? ''], choices: [{ label: 'Connect', kind: 'solid', go: 'link-yes' }, { label: 'Not now', kind: 'quiet', go: 'link-no' }] },
+      linked: { lines: [`${linking?.host ?? 'Hermes'} is here.`], ask: 'Say something' },
+      unlinked: { lines: ['Not connected.'], foldAfter: 1600 },
       talk: { lines: [], ask: 'Say more' },
       align: { lines: asking?.waiting ? [`${asking.subject} — ${asking.waiting}`] : [], ask: 'Answer' },
       aligned: { lines: ['I’ll keep it that way.'], foldAfter: 1800 },
@@ -166,9 +180,48 @@ export function App(): JSX.Element {
         ask: 'Say more',
       },
     };
-  }, [me, rail, making, kept, asking]);
+  }, [me, rail, making, kept, asking, linking]);
   // What the agent runs on is asked once someone is signed in.
   useEffect(() => { if (me?.person) void api.rail().then(setRail); else setRail(null); }, [me?.person?.email]);
+  useEffect(() => { if (me?.person) void api.hermes().then(setHermes); else setHermes(null); }, [me?.person?.email, curtain]);
+  // A QR waiting for a yes is asked first, once someone is signed in.
+  useEffect(() => {
+    const link = linkHeld();
+    if (!me?.person || !link) return;
+    sessionStorage.removeItem(LINK);
+    void api.hermesLink(link).then((r) => { if (r) { setLinking({ link, ...r }); begin('link'); } else notify({ title: 'That QR has expired' }); });
+  }, [me?.person?.email]);
+  /*
+   * The talk with the person's Hermes: its answers arrive whenever it writes them (it lives on their machine and
+   * asks tiffin for their words), so the talk listens while a Hermes is connected, often with the curtain open.
+   * An answer fills the turn waiting for it, or comes as a turn of its own; a page it sent stands as its card.
+   */
+  useEffect(() => {
+    if (!me?.person || !hermes?.seats.length) return;
+    let on = true;
+    const look = async (): Promise<void> => {
+      const r = await api.hermesLines(heard.current ?? 0).catch(() => null);
+      if (!on || !r) return;
+      if (heard.current === null) { heard.current = r.cursor; return; }
+      heard.current = r.cursor;
+      for (const l of r.lines.filter((x) => x.who === 'hermes')) {
+        const turn: Turn = l.page
+          ? { step: 'talk', lines: [], making: { id: l.n, from: l.at, steps: [], tiffin: { name: 'Hermes', fresh: false }, made: { ...l.page, took: 0 } } }
+          : { step: 'talk', lines: l.text.split(/\n{2,}/).map((x) => x.trim()).filter(Boolean).slice(0, 6), ...(l.next?.length ? { choices: l.next.map((label) => ({ label, kind: 'quiet' as const, say: true })) } : {}) };
+        // A page that follows Hermes's words joins them as their card, so the taps under them stay.
+        setTurns((t) => {
+          const end = t.at(-1);
+          if (end?.waiting) return [...t.slice(0, -1), turn];
+          if (turn.making && end?.step === 'talk' && end.lines?.length && !end.making && !end.answer) return [...t.slice(0, -1), { ...end, making: turn.making }];
+          return [...t, turn];
+        });
+        if (curtainNow.current !== 'open') notify(l.page ? { title: l.page.title, line: 'Hermes', color: l.page.color, onTap: () => openPage(l.page!.id) } : { title: l.seat ?? 'Hermes', line: l.text.slice(0, 80) });
+      }
+    };
+    void look();
+    const t = setInterval(() => void look(), curtain === 'open' ? 2500 : 15000);
+    return () => { on = false; clearInterval(t); };
+  }, [me?.person?.email, hermes?.seats.length, curtain]);
   useEffect(() => { if (me?.person) void api.tracks().then(setKept); else setKept([]); }, [me?.person?.email, curtain]);
   // A question the curator left waiting comes first when the talk is at rest: the lean-in shows it.
   useEffect(() => {
@@ -240,6 +293,21 @@ export function App(): JSX.Element {
     if (c.make) { makeStore(c.label, c.make); return; }
     if (c.href) { location.href = c.href; return; }
     if (c.go === 'test') { advance(c.label, 'test'); void api.testIn().then(async () => { setMe(await api.me()); setTurns((t) => [...t.slice(0, -1), { step: 'born' }]); }); return; }
+    if ((c.go === 'link-yes' || c.go === 'link-no') && linking) {
+      const yes = c.go === 'link-yes';
+      advance(c.label, yes ? 'linked' : 'unlinked');
+      // The machine takes its seat when it next asks (every two seconds): the talk turns to it once it has.
+      void api.hermesAnswer(linking.link, yes).then(async (ok) => {
+        if (!ok) { notify({ title: 'That QR has expired' }); return; }
+        if (!yes) return;
+        for (let i = 0; i < 15; i++) {
+          const h = await api.hermes();
+          if (h?.seats.some((s) => s.name === linking.host)) { setHermes(h); return; }
+          await new Promise((r) => setTimeout(r, 2000));
+        }
+      });
+      return;
+    }
     if (c.go === 'unplug') { advance(c.label, 'unplug'); void api.plan({ off: true }).then(() => api.rail()).then(setRail); return; }
     if (c.go === 'open-made') { setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, answer: c.label } : x))); setTab(openIn); setFresh((f) => f + 1); setCurtain('closed'); return; }
     if (c.go?.startsWith('pages-')) {
@@ -265,6 +333,8 @@ export function App(): JSX.Element {
       ...(x.answer || x.shown?.length ? [{ who: 'me' as const, text: x.answer ?? '', ...(x.shown?.length ? { att: x.shown.length } : {}), ...(x.tapped ? { tap: true } : {}) }] : []),
     ]);
     setTurns([...now, { step: 'talk', lines: [], waiting: true }]);
+    // With their own Hermes connected, the person talks to it: its answer comes when it writes it (the listening above).
+    if (hermes?.seats.length && text) { void api.hermesSay(text).then((ok) => { if (!ok) setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines: ['That did not reach Hermes. Say it again?'] } : x))); }); return; }
     void api.talk(said, files).then((r) => {
       const lines = r.text !== undefined ? r.text.split(/\n{2,}/).map((l) => l.trim()).filter(Boolean).slice(0, 4) : [STUMBLE[r.error] ?? 'I lost that one. Say it again?'];
       // A store's link is talked about as its field first; its own tiffin stays one tap away (owner 2026-12-09).
@@ -377,14 +447,13 @@ export function App(): JSX.Element {
       onRefuse={(why) => notify(why === 'mic' ? { title: 'The microphone is off for tiffin' } : { title: 'That one can’t go along', line: 'Photos, or PDFs up to 3 MB, three at a time' })} />
     {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => setMore(false)}
       onTurn={() => { setMore(false); setFlip((f) => f + 1); }} onFavorite={() => mark('favorite', !has('favorite'))} onReport={() => mark('report', true)} />}
-    {profile && me?.person && <Profile me={me} marks={marks} plan={rail?.chatgpt ?? null} agent={rail?.agent ?? null}
+    {profile && me?.person && <Profile me={me} marks={marks} plan={rail?.chatgpt ?? null} hermes={hermes} onHermesOff={async (name) => { await api.hermesOff(name); setHermes(await api.hermes()); }}
       opensOn={opensOn} onOpensOn={(t) => { localStorage.setItem(OPENS, t); setOpensOn(t); }}
       autoNext={autoNext} onAutoNext={(on) => { localStorage.setItem(NEXT, on ? '1' : '0'); setAutoNext(on); }}
       onBack={() => setProfile(false)} onOpen={(t) => { setProfile(false); setTab(t); setFresh((f) => f + 1); }}
       onTiffin={(id) => { opening.current = `t-${id}`; setProfile(false); setTab('mine'); setFresh((f) => f + 1); }}
       onNewTiffin={() => { setProfile(false); begin('home'); }} onAbout={() => { setProfile(false); begin('about'); }}
       onChanged={async () => setMe(await api.me())} onPlan={async (b) => { await api.plan(b); setRail(await api.rail()); }}
-      onAgent={async (b) => { const r = await api.agent(b); if (r.error) { notify({ title: r.error === 'AGENT_ADDRESS' ? 'That address can’t be used' : 'Your agent didn’t answer' }); return false; } setRail(await api.rail()); return true; }}
       onLogout={() => { setProfile(false); void api.out().then(async () => { setMe(await api.me()); notify({ title: 'Signed out' }); }); }}
       onDelete={() => { setProfile(false); void api.wipe().then(async () => { setMe(await api.me()); notify({ title: 'Your data is deleted' }); }, () => notify({ title: 'That did not go through' })); }}
       onSay={(title) => notify({ title })} />}

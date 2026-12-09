@@ -1,7 +1,6 @@
 import { ask, type Rails } from '../model/ask.js';
 import { houseRail, type HouseEnv } from '../model/rails/house.js';
 import { planRailOf, type PlanEnv } from '../model/chatgpt.js';
-import { agentRailOf } from '../model/agent.js';
 import { pagesIn, patchData, publishPage, type PageEnv } from '../page/bundle.js';
 import { SCRIPT_HOSTS, privateHost } from '../play/serve.js';
 import { noNewSites, plain, quoted, withoutUnread, type Part } from '../safety/outside.js';
@@ -119,10 +118,10 @@ export async function keepTiffin(env: Required<Pick<KeepEnv, 'DB' | 'R2'>> & Kee
   }
 }
 
-/** A person's rails, as the talk uses them: their own agent, their ChatGPT plan, then tiffin's key, each with its limits. */
+/** A person's rails, as the talk uses them: their ChatGPT plan first, tiffin's key second, each with its limits. */
 export async function railsOf(env: KeepEnv, person: string): Promise<Rails> {
-  const agent = await agentRailOf(env, person), plan = await planRailOf(env, person), house = houseRail(env, person);
-  return { ...(agent ? { agent } : {}), ...(plan ? { plan } : {}), ...(house ? { house } : {}) };
+  const plan = await planRailOf(env, person), house = houseRail(env, person);
+  return { ...(plan ? { plan } : {}), ...(house ? { house } : {}) };
 }
 
 /** One scheduled tick: keeps the tiffins due, one after another, at most PER_TICK. */

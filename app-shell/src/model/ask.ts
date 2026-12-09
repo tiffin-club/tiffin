@@ -7,8 +7,6 @@ import { fence, fenceName, framed, type Part } from '../safety/outside.js';
  * (src/safety/confidential.ts). The instructions go out carrying both, what was read goes out fenced, and an answer
  * comes back without any string that recites the instructions.
  *
- * A person's own agent (Hermes, or a model gateway: src/model/agent.ts) goes before both, and costs tiffin nothing.
- *
  * Two rails (owner 2026-12-08, the dual-rail model Aside uses): a person who connected their ChatGPT plan runs on it,
  * and tiffin's own key is not touched; a person who did not, or whose plan is signed out or over its limit, runs on
  * tiffin's key, which keeps its own limit on how often. The rails are kept apart: a turn on the plan is never counted
@@ -66,12 +64,12 @@ export class Stopped extends Error {
   constructor() { super('STOPPED'); }
 }
 
-/** The person's own agent first, then their plan, then tiffin's key. Any may be missing. */
-export interface Rails { readonly agent?: Rail; readonly plan?: Rail; readonly house?: Rail }
+/** Plan first, tiffin's key second. Either may be missing. */
+export interface Rails { readonly plan?: Rail; readonly house?: Rail }
 
 export interface Answer extends Reply {
   /** Which rail answered: whose cost it was. */
-  readonly rail: 'agent' | 'plan' | 'house';
+  readonly rail: 'plan' | 'house';
   /** How many strings of the answer were emptied because they recited the instructions. */
   readonly held: number;
 }
@@ -96,12 +94,11 @@ export async function ask(rails: Rails, q0: Ask, hear?: (h: Heard) => void, stop
   return { ...reply, text: s.text, rail, held: s.held };
 }
 
-async function routed(rails: Rails, q: Sent, hear?: (h: Heard) => void, stop?: AbortSignal): Promise<{ reply: Reply; rail: Answer['rail'] }> {
-  const order = (['agent', 'plan', 'house'] as const).filter((n) => rails[n]);
-  if (!order.length) throw new RailDown('NO_RAIL');
-  for (const [i, name] of order.entries()) {
-    try { return { reply: await rails[name]!.chat(q, hear, stop), rail: name }; }
-    catch (error) { if (!(error instanceof RailDown) || i === order.length - 1) throw error; }
+async function routed(rails: Rails, q: Sent, hear?: (h: Heard) => void, stop?: AbortSignal): Promise<{ reply: Reply; rail: 'plan' | 'house' }> {
+  if (rails.plan) {
+    try { return { reply: await rails.plan.chat(q, hear, stop), rail: 'plan' }; }
+    catch (error) { if (!(error instanceof RailDown) || !rails.house) throw error; }
   }
-  throw new RailDown('NO_RAIL');
+  if (!rails.house) throw new RailDown('NO_RAIL');
+  return { reply: await rails.house.chat(q, hear, stop), rail: 'house' };
 }

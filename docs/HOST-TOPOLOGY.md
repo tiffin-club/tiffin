@@ -22,12 +22,16 @@ cd ../staging-shell && wrangler deploy
 
 Added 2026-12-09. `app-shell` `[env.hermes]`: the staging commit and staging's D1/R2, its own runs queue
 (`tiffin-runs-hermes`), no cron (staging's keeper keeps the same tiffins). `release.yml` deploys it after staging.
+Open to anyone, like staging; meant for sharing with the Hermes community.
 
-- Gate: Cloudflare Access (Zero Trust) self-hosted app on `hermes.tiffin.club`, Google login, allow only the owner's emails.
-- Sign-in inside: add `https://hermes.tiffin.club/auth/google/callback` to the Tiffin OAuth client's redirect URIs.
-- The agent: Profile → Hermes, the address and `API_SERVER_KEY` of Hermes Agent's API server (OpenAI-compatible
-  `/v1`, port 8642 by default, bound to 127.0.0.1), published over https, e.g. by a Cloudflare Tunnel. Any gateway
-  that speaks chat completions works the same (`src/model/agent.ts`).
+tiffin is a gateway for a person's own Hermes Agent (`app-shell/src/hermes/gateway.ts`, ported from Campsite #306/#309):
+
+- Install on the Hermes machine: `curl -fsSL https://hermes.tiffin.club/hermes/install.sh | sh`. The terminal shows a
+  QR; the phone opens it in tiffin and approves; the token lands in the Hermes profile's `.env`. Restart the gateway.
+- Outbound only: the plugin (`plugins/hermes/tiffin`) long-polls `/api/channel/updates` and posts answers and pages to
+  `/api/channel`. No tunnel, no open port on the Hermes machine, nothing to set up in Cloudflare beyond the Worker's
+  custom domain, which `wrangler deploy --env hermes` attaches.
+- After changing the plugin: `cd app-shell && npm run hermes` (the worker serves `src/hermes/files.ts`).
 
 ## Data plane
 

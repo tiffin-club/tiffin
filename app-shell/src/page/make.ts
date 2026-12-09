@@ -149,7 +149,7 @@ export async function making(request: Request, env: MakeEnv): Promise<Response |
   if (!brief) return json({ error: 'NO_BRIEF' }, 400);
   if (!env.RUNS || !env.R2) return json({ error: 'NOT_HERE' }, 404);
   const rails = await railsOf(env, p.id);
-  if (!rails.agent && !rails.plan && !rails.house) return json({ error: 'MODEL_OFF' }, 503);
+  if (!rails.plan && !rails.house) return json({ error: 'MODEL_OFF' }, 503);
   const asked: MakeAsk = { brief, into, talk: talkOf(body) ?? '', name: p.name.split(/\s+/)[0] ?? '', likes: p.topics };
   const { row, fresh } = await openRun(env.DB, { person: p.id, kind: 'make', lock: 'make:' + p.id, asked, rules: await rulesOf(PLAYBOOK), release: env.RELEASE ?? null });
   // A second tap on the same ask is the run already making it; another ask waits until it ends.

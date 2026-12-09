@@ -1,0 +1,191 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { account } from '../src/account/auth.js';
+import { profile } from '../src/account/profile.js';
+import { gateway, hermesFiles, nextOf, qrRows } from '../src/hermes/gateway.js';
+import { d1 } from './d1.js';
+
+/*
+ * tiffin as a gateway for a Hermes Agent (owner 12-09: "hermes.tiffin.club에서 제 hermes agent의 게이트웨이로",
+ * ported from Campsite #306/#309/#336/#339). Hermes runs on the person's own machine and nothing calls it: its tiffin
+ * plugin asks for the person's words (a long poll) and posts its answers and pages. It is connected by a QR its
+ * terminal shows and the person approves on the phone; nothing is typed or pasted.
+ */
+const ORIGIN = 'https://hermes.tiffin.club';
+
+afterEach(() => vi.useRealTimers());
+
+/** A fresh database with one signed-in person, and the two sides: the app (cookie) and Hermes (bearer). */
+async function world() {
+  const { db, raw } = d1();
+  const r2 = new Map<string, string>();
+  const R2 = { put: async (k: string, v: string) => { r2.set(k, typeof v === 'string' ? v : String(v)); }, get: async () => null, delete: async () => undefined, list: async () => ({ objects: [] }) };
+  const env = { DB: db, R2, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' };
+  const jar = new Map<string, string>();
+  const send = async (path: string, init: { method?: string; body?: unknown; bearer?: string; app?: boolean; html?: string; title?: string } = {}): Promise<Response> => {
+    const headers = new Headers();
+    if (init.app !== false && !init.bearer) headers.set('cookie', [...jar].map(([k, v]) => `${k}=${v}`).join('; '));
+    if (init.method === 'POST' && init.app !== false && !init.bearer) headers.set('x-tiffin', '1');
+    if (init.bearer) headers.set('authorization', 'Bearer ' + init.bearer);
+    if (init.html !== undefined) headers.set('content-type', 'text/html; charset=utf-8');
+    else if (init.body !== undefined) headers.set('content-type', 'application/json');
+    if (init.title) headers.set('x-title', init.title);
+    const req = new Request(ORIGIN + path, { method: init.method ?? 'GET', headers, ...(init.html !== undefined ? { body: init.html } : init.body !== undefined ? { body: JSON.stringify(init.body) } : {}) });
+    const r = (await account(req, env as never)) ?? (await gateway(req, env as never)) ?? (await profile(req, env as never));
+    if (!r) return new Response('unhandled', { status: 599 });
+    for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const [k, v] = kv!.split('='); if (v) jar.set(k!, v); else jar.delete(k!); }
+    return r;
+  };
+  await send('/api/me');
+  await send('/auth/test', { method: 'POST' });
+  await send('/api/age', { method: 'POST', body: { year: 1990 } });
+  await send('/api/join', { method: 'POST', body: {} });
+  const person = (raw.prepare('SELECT id FROM people').get() as { id: string }).id;
+  return { env, send, raw, person, r2 };
+}
+const json = async <T = any>(r: Response | Promise<Response>): Promise<T> => (await r).json() as Promise<T>;
+
+/** Hermes asks for a link; the person approves it in the app; Hermes collects its token. */
+async function paired(w: Awaited<ReturnType<typeof world>>, host = 'studio-mac') {
+  const start = await json(w.send('/api/channel/link', { method: 'POST', body: { host }, app: false }));
+  expect(await json(w.send(`/api/hermes/link/${start.link}`))).toEqual({ host, code: start.code });
+  expect((await w.send(`/api/hermes/link/${start.link}`, { method: 'POST', body: { approve: true } })).status).toBe(200);
+  const poll = await json(w.send('/api/channel/link/poll', { method: 'POST', body: { device: start.device }, app: false }));
+  const pair = await json(w.send('/api/channel/pair', { method: 'POST', body: { code: poll.code }, app: false }));
+  return { start, poll, token: pair.token as string, pair };
+}
+
+describe('connecting a Hermes by its terminal\'s QR', () => {
+  it('gives the terminal a QR of an app address that carries only the link, and four letters to compare', async () => {
+    const w = await world();
+    const r = await w.send('/api/channel/link', { method: 'POST', body: { host: 'studio-mac.local' }, app: false });
+    expect(r.status).toBe(201);
+    const s = await r.json() as { device: string; link: string; code: string; host: string; url: string; qr: string[]; expiresIn: number };
+    expect(s.url).toBe(`${ORIGIN}/?link=${s.link}`);
+    expect(s.link).toMatch(/^lk_/);
+    expect(s.device).toMatch(/^dv_/);
+    expect(s.code).toMatch(/^[ACDEFGHJKMNPQRTUVWXY34679]{4}$/);
+    expect(s.qr.length).toBeGreaterThan(10);
+    expect(s.expiresIn).toBe(600);
+  });
+  it('pairs once the person approves: the token works, the code and the link do not work twice', async () => {
+    const w = await world();
+    const { start, poll, token, pair } = await paired(w);
+    expect(poll.status).toBe('approved');
+    expect(token).toMatch(/^tf_[A-Za-z0-9_-]{20,64}$/);
+    expect(pair).toMatchObject({ name: 'studio-mac', origin: ORIGIN });
+    expect((await w.send('/api/channel/pair', { method: 'POST', body: { code: poll.code }, app: false })).status).toBe(404);
+    expect((await w.send('/api/channel/link/poll', { method: 'POST', body: { device: start.device }, app: false })).status).toBe(404);
+    expect(await json(w.send('/api/channel/me', { bearer: token }))).toMatchObject({ name: 'studio-mac', origin: ORIGIN });
+    // The token is kept only as its hash.
+    expect(JSON.stringify(w.raw.prepare('SELECT * FROM hermes_seats').all())).not.toContain(token);
+  });
+  it('keeps the person waiting nowhere: pending until they answer, and a no is final', async () => {
+    const w = await world();
+    const start = await json(w.send('/api/channel/link', { method: 'POST', body: { host: 'pi' }, app: false }));
+    expect(await json(w.send('/api/channel/link/poll', { method: 'POST', body: { device: start.device }, app: false }))).toEqual({ status: 'pending' });
+    await w.send(`/api/hermes/link/${start.link}`, { method: 'POST', body: { approve: false } });
+    expect(await json(w.send('/api/channel/link/poll', { method: 'POST', body: { device: start.device }, app: false }))).toEqual({ status: 'declined' });
+    expect(w.raw.prepare('SELECT COUNT(*) AS n FROM hermes_seats').get()).toEqual({ n: 0 });
+  });
+  it('a link is approved only by someone signed in to tiffin', async () => {
+    const w = await world();
+    const start = await json(w.send('/api/channel/link', { method: 'POST', body: { host: 'pi' }, app: false }));
+    const anon = await gateway(new Request(`${ORIGIN}/api/hermes/link/${start.link}`, { method: 'POST', headers: { 'x-tiffin': '1', 'content-type': 'application/json' }, body: '{"approve":true}' }), w.env as never);
+    expect(anon!.status).toBe(401);
+    expect((await w.send(`/api/hermes/link/${start.link}`, { method: 'POST', body: { approve: true }, app: false })).status).toBe(403);
+  });
+  it('the same machine asking again takes its own seat back; its earlier token stops', async () => {
+    const w = await world();
+    const a = await paired(w, 'studio-mac'), b = await paired(w, 'studio-mac');
+    expect((await w.send('/api/channel/me', { bearer: a.token })).status).toBe(401);
+    expect((await w.send('/api/channel/me', { bearer: b.token })).status).toBe(200);
+    expect(await json(w.send('/api/hermes'))).toMatchObject({ seats: [{ name: 'studio-mac' }] });
+  });
+});
+
+describe('the thread between the person and their Hermes', () => {
+  it('hands Hermes the person\'s words after its cursor, starting from when it came', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    await w.send('/api/hermes/say', { method: 'POST', body: { text: 'before Hermes listened' } });
+    const first = await json(w.send('/api/channel/updates?wait=0', { bearer: token }));
+    expect(first.messages).toEqual([]);
+    await w.send('/api/hermes/say', { method: 'POST', body: { text: 'What is on at the Barbican tonight?' } });
+    const got = await json(w.send(`/api/channel/updates?after=${first.cursor}&wait=0`, { bearer: token }));
+    expect(got.messages).toMatchObject([{ text: 'What is on at the Barbican tonight?', from: 'person' }]);
+    expect(Number(got.cursor)).toBeGreaterThan(Number(first.cursor));
+    expect((await json(w.send(`/api/channel/updates?after=${got.cursor}&wait=0`, { bearer: token }))).messages).toEqual([]);
+  });
+  it('shows Hermes\'s answer in the thread, with what the person might say next as taps', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    expect((await w.send('/api/channel', { method: 'POST', bearer: token, body: { text: 'A Reich night.\n>> Book two seats\n>> What else is on' } })).status).toBe(201);
+    const t = await json(w.send('/api/hermes/lines'));
+    expect(t.lines).toMatchObject([{ who: 'hermes', seat: 'studio-mac', text: 'A Reich night.', next: ['Book two seats', 'What else is on'] }]);
+  });
+  it('a page Hermes sends goes in the person\'s Hermes tiffin and stands in the thread as a link', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    const html = '<!doctype html><html><head><title>Tonight at the Barbican</title><meta name="theme-color" content="#223344"></head><body>Reich</body></html>';
+    const r = await w.send('/api/channel', { method: 'POST', bearer: token, html });
+    expect(r.status).toBe(201);
+    const page = (await r.json() as { page: string }).page;
+    expect(w.raw.prepare('SELECT p.title, p.color, t.subject FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ?').get(page)).toEqual({ title: 'Tonight at the Barbican', color: '#223344', subject: 'Hermes' });
+    expect([...w.r2.keys()]).toContain(`pages/${page}/index.html`);
+    const t = await json(w.send('/api/hermes/lines'));
+    expect(t.lines.at(-1)).toMatchObject({ who: 'hermes', page: { id: page, title: 'Tonight at the Barbican', color: '#223344', link: `${ORIGIN}/?p=${page}` } });
+  });
+  it('says when Hermes is working, by its typing', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    await w.send('/api/channel/typing', { method: 'POST', bearer: token, body: { on: true } });
+    expect(await json(w.send('/api/hermes/lines'))).toMatchObject({ working: true });
+    await w.send('/api/channel', { method: 'POST', bearer: token, body: { text: 'Done.' } });
+    expect(await json(w.send('/api/hermes/lines'))).toMatchObject({ working: false });
+  });
+  it('refuses a token it does not know, and a seat the person disconnected', async () => {
+    const w = await world();
+    expect((await w.send('/api/channel/updates?wait=0', { bearer: 'tf_' + 'x'.repeat(32) })).status).toBe(401);
+    const { token } = await paired(w);
+    await w.send('/api/hermes/off', { method: 'POST', body: { name: 'studio-mac' } });
+    expect((await w.send('/api/channel/updates?wait=0', { bearer: token })).status).toBe(401);
+    expect(await json(w.send('/api/hermes'))).toMatchObject({ seats: [] });
+  });
+  it('the person\'s data goes with "Delete my data"', async () => {
+    const w = await world();
+    await paired(w);
+    await w.send('/api/hermes/say', { method: 'POST', body: { text: 'hi' } });
+    expect((await w.send('/api/delete', { method: 'POST' })).status).toBe(200);
+    for (const t of ['hermes_seats', 'hermes_lines']) expect(w.raw.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get(), t).toEqual({ n: 0 });
+  });
+});
+
+describe('what Hermes reads and installs', () => {
+  it('ends an answer\'s last ">>" lines as taps, never an address', () => {
+    expect(nextOf('Sure.\n>> More like this\n>> See barbican.org.uk')).toEqual({ text: 'Sure.', next: ['More like this'] });
+    expect(nextOf('No taps here.')).toEqual({ text: 'No taps here.', next: [] });
+  });
+  it('serves the installer and the plugin naming this host, and nothing else under /hermes/', async () => {
+    const sh = hermesFiles(ORIGIN, '/hermes/install.sh')!;
+    expect(sh.headers.get('content-type')).toMatch(/shellscript/);
+    const text = await sh.text();
+    expect(text).toContain(`ORIGIN="${ORIGIN}"`);
+    expect(text).not.toContain('__TIFFIN_ORIGIN__');
+    for (const f of ['plugin.yaml', '__init__.py', 'adapter.py', 'link.py']) expect(hermesFiles(ORIGIN, '/hermes/tiffin/' + f)?.status, f).toBe(200);
+    expect(hermesFiles(ORIGIN, '/hermes/tiffin/../../etc/passwd')).toBeNull();
+  });
+  it('a QR row is drawn two modules a character', () => {
+    const rows = qrRows('https://hermes.tiffin.club/?link=lk_abc');
+    expect(new Set(rows.map((r) => r.length)).size).toBe(1);
+    expect(rows.join('')).toMatch(/^[█▀▄ ]+$/);
+  });
+});
+
+describe('the plugin as served', () => {
+  it('is the plugin in plugins/hermes as it stands (npm run hermes)', async () => {
+    const { readFileSync } = await import('node:fs');
+    // @ts-expect-error a plain script, without types
+    const { built } = await import('../scripts/hermes-files.mjs');
+    expect(readFileSync(new URL('../src/hermes/files.ts', import.meta.url), 'utf8')).toBe(built());
+  });
+});

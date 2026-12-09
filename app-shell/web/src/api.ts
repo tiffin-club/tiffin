@@ -28,14 +28,16 @@ export interface Track { id: string; subject: string; field: string | null; cade
 export interface TiffinView { id: string; subject: string; cadence: 'daily' | 'weekly'; upkeep: string | null; pages: number; waiting: string | null }
 
 export interface PlanView { connected: boolean; email?: string; status?: 'ok' | 'reconnect'; active?: boolean }
-/** The person's own agent (Hermes, or a model gateway): where it is and whether it runs. Its key never comes back. */
-export interface AgentView { connected: boolean; host?: string; model?: string; active?: boolean }
-export interface Rail { chatgpt: PlanView | null; agent: AgentView | null; house: boolean }
+export interface Rail { chatgpt: PlanView | null; house: boolean }
+/** The person's own Hermes Agents (src/hermes/gateway.ts): each machine connected by QR, and how to install one. */
+export interface HermesView { seats: { name: string; live: boolean; working: boolean }[]; install: string }
+/** One line of the talk with Hermes; a page it sent comes as its card. */
+export interface HermesLine { n: number; who: 'me' | 'hermes'; seat: string | null; text: string; at: number; next?: string[]; page?: { id: string; title: string; color: string; link: string } }
 /** One line of the talk; `att` counts what the person attached to it. */
 export interface Said { who: 'me' | 'agent'; text: string; att?: number; /** Tapped from an offer, not typed. */ tap?: boolean }
 /** A photo or document ready to go: its bytes in base64, and an address of its own for the thumbnail. */
 export interface Attachment { name: string; type: string; data: string; url: string }
-export type Talked = { text: string; rail: 'agent' | 'plan' | 'house'; offers?: string[]; unsure?: string; store?: { url: string; name: string }; /** A page the talk named, and the tiffin it goes in: it is made next. */ make?: { brief: string; into?: string }; error?: undefined } | { error: string; text?: undefined; offers?: undefined; unsure?: undefined; store?: undefined; make?: undefined };
+export type Talked = { text: string; rail: 'plan' | 'house'; offers?: string[]; unsure?: string; store?: { url: string; name: string }; /** A page the talk named, and the tiffin it goes in: it is made next. */ make?: { brief: string; into?: string }; error?: undefined } | { error: string; text?: undefined; offers?: undefined; unsure?: undefined; store?: undefined; make?: undefined };
 /** What the making does, as it does it. */
 export type MakingStep = { step: 'tiffin'; name: string; fresh: boolean } | { step: 'search'; query: string } | { step: 'read'; title: string; url: string } | { step: 'write'; chars: number } | { step: 'check' };
 /** A page being made, as its run stands (src/run/runs.ts RunView): it is made on the server, the app only watches. */
@@ -111,11 +113,13 @@ export const api = {
   mark: (page: string, kind: keyof Marks, on: boolean) => post<{ ok: boolean }>('/api/mark', { page, kind, on }),
   rail: async (): Promise<Rail | null> => { const r = await fetch('/api/rail', { credentials: 'same-origin' }); return r.ok ? r.json() as Promise<Rail> : null; },
   plan: (b: { use?: boolean; off?: boolean }) => post<{ chatgpt: PlanView | null }>('/api/plan', b),
-  /** A refused address or key comes back as its code, not a throw. */
-  agent: async (b: { url?: string; key?: string; use?: boolean; off?: boolean }): Promise<{ agent?: AgentView | null; error?: string }> => {
-    const r = await fetch('/api/agent', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body: JSON.stringify(b) }).catch(() => null);
-    return r ? (await r.json().catch(() => ({ error: 'AGENT_UNREACHABLE' }))) as { agent?: AgentView | null; error?: string } : { error: 'OFFLINE' };
-  },
+  hermes: async (): Promise<HermesView | null> => { const r = await fetch('/api/hermes', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<HermesView> : null; },
+  hermesLines: async (after: number): Promise<{ lines: HermesLine[]; working: boolean; cursor: number }> => (await fetch(`/api/hermes/lines?after=${after}`, { credentials: 'same-origin' })).json() as Promise<{ lines: HermesLine[]; working: boolean; cursor: number }>,
+  hermesSay: (text: string): Promise<boolean> => post<{ n?: number }>('/api/hermes/say', { text }).then((r) => Boolean(r.n), () => false),
+  hermesOff: (name: string) => post<{ ok: boolean }>('/api/hermes/off', { name }),
+  /** A Hermes's QR: the machine and the four letters its terminal shows, or null once it is gone. */
+  hermesLink: async (link: string): Promise<{ host: string; code: string } | null> => { const r = await fetch(`/api/hermes/link/${link}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<{ host: string; code: string }> : null; },
+  hermesAnswer: (link: string, approve: boolean): Promise<boolean> => post<{ ok?: boolean }>(`/api/hermes/link/${link}`, { approve }).then((r) => Boolean(r.ok), () => false),
   talk: async (said: Said[], files: Attachment[] = []): Promise<Talked> => {
     const body = JSON.stringify({ said, ...(files.length ? { files: files.map(({ name, type, data }) => ({ name, type, data })) } : {}) });
     const r = await fetch('/api/talk', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body }).catch(() => null);

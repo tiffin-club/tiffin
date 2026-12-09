@@ -197,7 +197,7 @@ describe('a ChatGPT plan as the rail', () => {
   it('is off without a client or the vault, and says so on the way back', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     expect((await s.go('/auth/chatgpt/start')).headers.get('location')).toBe(ORIGIN + '/?chatgpt=OFF');
-    expect(await (await s.go('/api/rail')).json()).toEqual({ chatgpt: null, agent: null, house: true });
+    expect(await (await s.go('/api/rail')).json()).toEqual({ chatgpt: null, house: true });
   });
 
   it('sealed tokens open only for their own person and purpose', async () => {
