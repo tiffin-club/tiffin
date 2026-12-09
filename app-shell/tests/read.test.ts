@@ -29,6 +29,8 @@ describe('reading the articles a make opens', () => {
     expect(r.title).toBe('HBM4 orders');
     expect(r.text).toContain('40,000 wafers a month');
     expect(r.text).not.toMatch(/Subscribe|cookies|© outlet/);
+    // What is not a page at all (an error from a proxy, an empty body) reads as nothing, never as a throw.
+    for (const junk of ['', 'upstream connect error or disconnect/reset before headers', '%PDF-1.7']) expect(readWords(junk)).toEqual({ title: '', text: '' });
   });
 
   it('reads plainly what the page itself carries, and opens in the browser only a page drawn by scripts', async () => {
@@ -44,17 +46,46 @@ describe('reading the articles a make opens', () => {
     expect(seen[1]!.text).toContain('Drawn by the browser');
   });
 
-  it('takes from a plain read only an https page of the open web, as html, and gives the rest to the browser', async () => {
+  it('leaves out, without opening the browser, what a browser would not read either: not html, gone, or led off the open web', async () => {
     const b = box();
     const answers: Record<string, () => Response> = {
       'https://a.example/pdf': () => new Response('%PDF', { headers: { 'content-type': 'application/pdf' } }),
       'https://a.example/gone': () => new Response('no', { status: 404 }),
       'https://a.example/inside': () => { const r = new Response(article(LONG), { headers: { 'content-type': 'text/html' } }); Object.defineProperty(r, 'url', { value: 'https://10.0.0.1/x' }); return r; },
+      'https://a.example/silent': () => { throw new DOMException('timed out', 'TimeoutError'); },
     };
     const get = async (u: string): Promise<Response> => answers[u]!();
-    const seen = await readArticles(b.env, 'run_x', Object.keys(answers).map((url) => ({ url, from: url })), get);
-    expect(b.asked.flat().map((l) => l.url)).toEqual(Object.keys(answers));
-    expect(seen).toHaveLength(3);
+    expect(await readArticles(b.env, 'run_x', Object.keys(answers).map((url) => ({ url, from: url })), get)).toEqual([]);
+    expect(b.asked).toEqual([]);
+  });
+
+  it('opens in the browser a site whose plain answer is a wall for robots', async () => {
+    const b = box();
+    const get = async (): Promise<Response> => new Response('Just a moment...', { status: 403, headers: { 'content-type': 'text/html' } });
+    const seen = await readArticles(b.env, 'run_x', [{ url: 'https://a.example/walled', from: 'w' }], get);
+    expect(b.asked.flat().map((l) => l.url)).toEqual(['https://a.example/walled']);
+    expect(seen[0]!.text).toContain('Drawn by the browser');
+  });
+
+  it('sends a Google News link straight to the browser, which follows its script to the article', async () => {
+    const b = box(), got: string[] = [];
+    const get = async (u: string): Promise<Response> => { got.push(u); return new Response(article(LONG), { headers: { 'content-type': 'text/html' } }); };
+    const seen = await readArticles(b.env, 'run_x', [{ url: 'https://news.google.com/rss/articles/CBMi?oc=5', from: 'g' }, { url: 'https://a.example/plain', from: 'p' }], get);
+    expect(got).toEqual(['https://a.example/plain']);
+    expect(b.asked.flat().map((l) => l.url)).toEqual(['https://news.google.com/rss/articles/CBMi?oc=5']);
+    expect(seen).toHaveLength(2);
+  });
+
+  it('takes no words from the error page a browser draws where it could not reach the article', async () => {
+    const asked: string[] = [];
+    const env = { CSIDE: { fetch: async (_u: string, init?: RequestInit) => {
+      const loads = (JSON.parse(String(init?.body)) as { loads: { url: string }[] }).loads;
+      asked.push(...loads.map((l) => l.url));
+      // Measured 12-09: 3 of 4 Google News items led to http:// publishers, and the browser drew "This site can't be reached".
+      return Response.json({ outs: loads.map(() => ({ ok: true, url: 'chrome-error://chromewebdata/', outputs: [article("This site can't be reached. The webpage at http://www.example.kr/news/articleView.html?idxno=1 might be temporarily down. ".repeat(3))] })) });
+    } } as unknown as Fetcher };
+    expect(await readArticles(env, 'run_x', [{ url: 'https://news.google.com/rss/articles/CBMi?oc=5', from: 'g' }], async () => new Response(''))).toEqual([]);
+    expect(asked).toHaveLength(1);
   });
 
   it('reads plainly where there is no browser at all', async () => {
@@ -63,3 +94,4 @@ describe('reading the articles a make opens', () => {
     expect(seen).toHaveLength(1);
   });
 });
+
