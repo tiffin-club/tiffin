@@ -11,7 +11,8 @@ const all = sources(SRC).map((p) => [p.slice(SRC.length), running(p)] as const);
 
 describe('one way to a model', () => {
   it('only ask calls a rail', () => {
-    expect(all.filter(([, code]) => /\.chat\(/.test(code)).map(([p]) => p)).toEqual(['model/ask.ts']);
+    // A run's meter (run/runs.ts) is itself a rail: it passes on the call ask dressed, and writes what it cost.
+    expect(all.filter(([, code]) => /\.chat\(/.test(code)).map(([p]) => p)).toEqual(['model/ask.ts', 'run/runs.ts']);
   });
   it('a provider\'s address is written only in a rail', () => {
     const wires = all.filter(([p, code]) => !p.startsWith('model/rails/') && /openrouter\.ai|generativelanguage\.googleapis\.com|api\.anthropic\.com|api\.openai\.com|chatgpt\.com/.test(code));

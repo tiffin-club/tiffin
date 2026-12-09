@@ -150,8 +150,19 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   await env.R2.put(key(id, 'index.html'), b.html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
   await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(id, tiffin.id, personId, title, subtitle, cover, color, now, now).run();
+  await revise(env, id, data, by, now);
   await kept(env.DB, tiffin.id, by, now);
   return [manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover, color, updated_at: now }, env.APP_ORIGIN ?? ''), 200];
+}
+
+/**
+ * Keeps a version of a page's data by its content hash (pages/{id}/data/{sha}.json, Campsite #205): the keeper changes
+ * data while the person is away, and what it was is never lost. The same data twice is one file.
+ */
+async function revise(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, id: string, data: string, by: string, now: number): Promise<void> {
+  const sha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(data))), (b) => b.toString(16).padStart(2, '0')).join('');
+  await env.R2.put(key(id, `data/${sha}.json`), data, { httpMetadata: { contentType: 'application/json' } });
+  await env.DB.prepare('INSERT INTO page_revisions (page_id, sha, by, at) VALUES (?, ?, ?, ?)').bind(id, sha, by, now).run();
 }
 
 /** Gives a page new data without making it again. Only its maker may. */
@@ -164,6 +175,7 @@ export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
   await env.R2.put(key(id, 'data.json'), json, { httpMetadata: { contentType: 'application/json' } });
   const now = Math.max(Date.now(), row.updated_at);
   await env.DB.prepare('UPDATE pages SET updated_at = ? WHERE id = ?').bind(now, id).run();
+  await revise(env, id, json, by, now);
   await kept(env.DB, row.track_id, by, now);
   return [manifestOf({ ...row, updated_at: now }, env.APP_ORIGIN ?? ''), 200];
 }

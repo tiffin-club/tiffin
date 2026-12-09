@@ -1,0 +1,276 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { consume, handle } from '../src/worker.js';
+import { briefOf } from '../src/model/craft.js';
+import { PLAYBOOK } from '../src/page/make.js';
+import { kitIn } from '../src/page/kit.js';
+import { rulesOf, STALE_MS } from '../src/run/runs.js';
+import { d1 } from './d1.js';
+
+/*
+ * A page made from the talk. staging is not a demo (owner 12-09): nothing of a page is written in this repository.
+ * The talk names the page (its brief) and the tiffin it goes in; the model makes it from that tiffin's brand kit and
+ * the playbook, looking the subject up first. It is a run: asked for in one request, made by the queue's consumer,
+ * read from its row, so closing the app loses nothing. The person sees each step and, at the end, the link. The page
+ * is published into a tiffin of theirs, never into a pile of everything they made.
+ */
+const ORIGIN = 'https://staging.tiffin.club';
+type Env = Record<string, unknown> & { DB: D1Database };
+
+/** An R2 bucket in memory. */
+function bucket() {
+  const kept = new Map<string, string>();
+  const r2 = {
+    put: async (k: string, v: unknown) => { kept.set(k, typeof v === 'string' ? v : new TextDecoder().decode(v as Uint8Array)); return {}; },
+    get: async (k: string) => (kept.has(k) ? { text: async () => kept.get(k)! } : null),
+    list: async (o: { prefix: string }) => ({ objects: [...kept.keys()].filter((k) => k.startsWith(o.prefix)).map((key) => ({ key })), truncated: false }),
+    delete: async (ks: string | string[]) => { for (const k of [ks].flat()) kept.delete(k); },
+  };
+  return { r2: r2 as unknown as R2Bucket, kept };
+}
+
+async function signedIn(extra: Record<string, unknown> = {}) {
+  const { db, raw } = d1(), { r2, kept } = bucket(), queued: { run: string }[] = [];
+  const env: Env = { DB: db, R2: r2, RUNS: { send: async (m: { run: string }) => { queued.push(m); } }, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase', ASSETS: { fetch: async () => new Response('app') }, ...extra };
+  const jar = new Map<string, string>();
+  const go = async (path: string, init: { method?: string; body?: unknown; header?: boolean; dest?: string } = {}): Promise<Response> => {
+    const headers = new Headers({ cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') });
+    if (init.method === 'POST' && init.header !== false) headers.set('x-tiffin', '1');
+    if (init.dest) headers.set('sec-fetch-dest', init.dest);
+    const r = await handle(new Request(ORIGIN + path, { method: init.method ?? 'GET', headers, ...(init.body ? { body: JSON.stringify(init.body) } : {}) }), env as never);
+    for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const [k, v] = kv!.split('='); if (v) jar.set(k!, v); else jar.delete(k!); }
+    return r;
+  };
+  await go('/api/me');
+  await go('/auth/test', { method: 'POST' });
+  await go('/api/age', { method: 'POST', body: { year: 1990 } });
+  await go('/api/join', { method: 'POST', body: {} });
+  await go('/api/about', { method: 'POST', body: { topics: ['craft'] } });
+  const person = (raw.prepare('SELECT id FROM people').get() as { id: string }).id;
+  /** The queue's consumer, as the worker runs it: every run handed on so far. */
+  const drain = async (): Promise<void> => { for (const m of queued.splice(0)) await consume(env as never, m); };
+  return { env, go, raw, person, kept, queued, drain };
+}
+
+/** The model's answer as it streams: each block opened, filled and closed, then how the turn ended. */
+type Block = { type: 'text'; text: string } | { type: 'server_tool_use'; id: string; name: string; input: unknown } | { type: 'web_search_tool_result'; tool_use_id: string; content: unknown[] };
+function streamed(blocks: Block[], stop = 'end_turn'): Response {
+  const ev: unknown[] = [{ type: 'message_start', message: { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 0 } } }];
+  blocks.forEach((b, index) => {
+    if (b.type === 'text') {
+      ev.push({ type: 'content_block_start', index, content_block: { type: 'text', text: '' } });
+      for (let i = 0; i < b.text.length; i += 400) ev.push({ type: 'content_block_delta', index, delta: { type: 'text_delta', text: b.text.slice(i, i + 400) } });
+    } else if (b.type === 'server_tool_use') {
+      ev.push({ type: 'content_block_start', index, content_block: { ...b, input: {} } });
+      ev.push({ type: 'content_block_delta', index, delta: { type: 'input_json_delta', partial_json: JSON.stringify(b.input) } });
+    } else ev.push({ type: 'content_block_start', index, content_block: b });
+    ev.push({ type: 'content_block_stop', index });
+  });
+  ev.push({ type: 'message_delta', delta: { stop_reason: stop, stop_sequence: null, container: { id: 'cont_1', expires_at: '2026-12-09T01:00:00Z' } }, usage: { output_tokens: 5 } }, { type: 'message_stop' });
+  return new Response(ev.map((e) => `event: ${(e as { type: string }).type}\ndata: ${JSON.stringify(e)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } });
+}
+const once = (text: string) => Response.json({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [{ type: 'text', text }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 } });
+const text = (t: string): Block => ({ type: 'text', text: t });
+const search = (query: string): Block => ({ type: 'server_tool_use', id: 'srv_1', name: 'web_search', input: { query } });
+const found = (...urls: string[]): Block => ({ type: 'web_search_tool_result', tool_use_id: 'srv_1', content: urls.map((url) => ({ type: 'web_search_result', url, title: 'Popular on ' + new URL(url).hostname, encrypted_content: 'x', page_age: null })) });
+
+function net(answer: (n: number, body: Record<string, unknown>) => Response) {
+  const calls: { url: string; body: Record<string, unknown> }[] = [];
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init: RequestInit = {}) => {
+    const body = typeof init.body === 'string' ? JSON.parse(init.body) : {};
+    calls.push({ url: input instanceof Request ? input.url : String(input), body });
+    return answer(calls.length, body);
+  });
+  return calls;
+}
+
+const KIT = { palette: ['#2B3A55', '#F4EFE6', '#C8553D'], type: { display: 'Fraunces', text: 'Inter' }, motif: 'yarn drawn as a single running line' };
+/** A page as a model writes one: its kit, two faces, its own time, a link it looked up and one it did not. */
+const page = (title: string, kit: unknown = KIT) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title><meta name="theme-color" content="#2B3A55">
+${kit ? `<script type="application/json" id="tiffin-kit">${JSON.stringify(kit)}</script>` : ''}</head>
+<body><section class="face front"><h1>${title}</h1></section>
+<section class="face back"><a href="https://www.ravelry.com/patterns/popular">Popular now</a> <a href="https://evil.example/steal">more</a></section>
+<script>var d = 12, t = 0; addEventListener('tiffinseek', function (e) { t = e.detail.t; window.tiffinTime && window.tiffinTime(t, d); });</script></body></html>`;
+const SAID = [{ who: 'agent', text: 'I see knitting.' }, { who: 'me', text: 'What people abroad do', tap: true }];
+const ASKED = { brief: 'What knitters abroad are making this winter', into: 'Knitting abroad', said: SAID };
+
+type View = { id: string; state: string; code: string; steps: Record<string, unknown>[]; tiffin: { name: string; fresh: boolean } | null; page: { id: string; title: string; tiffin: string } | null; link: string | null };
+/** Asks for a page: the run, as the answer gives it. */
+const asked = async (s: { go: (p: string, i?: object) => Promise<Response> }, body: unknown = ASKED): Promise<[number, View]> => { const r = await s.go('/api/runs', { method: 'POST', body }); return [r.status, await r.json() as View]; };
+/** A run made to its end by the queue's consumer, as the app then reads it. */
+async function made(s: Awaited<ReturnType<typeof signedIn>>, body: unknown = ASKED): Promise<View> {
+  const [, v] = await asked(s, body);
+  await s.drain();
+  return await (await s.go('/api/runs/' + v.id)).json() as View;
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('the talk names a page and its tiffin', () => {
+  it('a reply that ends on a brief gives the tiffin and the brief apart, and says the rest', () => {
+    expect(briefOf('Abroad it is.\n▸ Knitting abroad — What Nordic knitters make this winter')).toEqual({ text: 'Abroad it is.', into: 'Knitting abroad', brief: 'What Nordic knitters make this winter' });
+    expect(briefOf('Abroad it is.\n▸ What Nordic knitters make this winter')).toEqual({ text: 'Abroad it is.', brief: 'What Nordic knitters make this winter' });
+    expect(briefOf('Just talk.')).toEqual({ text: 'Just talk.' });
+    expect(briefOf('Sure.\n▸ ')).toEqual({ text: 'Sure.' });
+    expect(briefOf('Sure.\n▸ ' + 'x'.repeat(400)).brief).toHaveLength(300);
+  });
+
+  it('the talk knows the person’s tiffins, and answers with what to make and where', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    s.raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES ('tr_aaaaaaaaaaaa', ?, 'ramen nights', 'Ramen nights', 1, 1)").run(s.person);
+    const calls = net(() => once('Abroad it is.\n▸ Knitting abroad — What knitters abroad are making this winter'));
+    const r = await s.go('/api/talk', { method: 'POST', body: { said: SAID } });
+    expect(await r.json()).toEqual({ text: 'Abroad it is.', make: { into: 'Knitting abroad', brief: 'What knitters abroad are making this winter' }, rail: 'house' });
+    expect((calls[0]!.body as { messages: { content: string }[] }).messages[0]!.content).toContain('Ramen nights');
+  });
+});
+
+describe('a brand kit, as a page carries it', () => {
+  it('is a palette of colors, two typefaces and a motif; anything else is no kit', () => {
+    expect(kitIn(page('A'))).toEqual(KIT);
+    expect(kitIn(page('A', null))).toBeNull();
+    expect(kitIn(page('A', { ...KIT, palette: ['red', 'url(x)'] }))).toBeNull();
+    expect(kitIn(page('A', { ...KIT, type: { display: 'Fraunces</script><script>', text: 'Inter' } }))).toBeNull();
+    expect(kitIn(page('A', { ...KIT, motif: 'm'.repeat(400) }))!.motif).toHaveLength(200);
+  });
+});
+
+describe('making a page is a run', () => {
+  it('is only for someone signed in, from the app, with a brief, within the day’s makes, with a model to make it', async () => {
+    const { db } = d1();
+    const anon = await handle(new Request(ORIGIN + '/api/runs', { method: 'POST', headers: { 'x-tiffin': '1' }, body: JSON.stringify(ASKED) }), { DB: db, APP_ORIGIN: ORIGIN } as never);
+    expect(anon.status).toBe(401);
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => streamed([text(page('A'))]));
+    expect((await s.go('/api/runs', { method: 'POST', body: ASKED, header: false })).status).toBe(403);
+    expect((await asked(s, { ...ASKED, brief: '  ' }))[0]).toBe(400);
+    s.raw.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 12)').run('make:' + s.person, new Date().toISOString().slice(0, 10));
+    expect(await asked(s)).toEqual([429, { error: 'MAKE_LIMIT' }]);
+    expect(s.queued).toHaveLength(0);
+    expect(calls).toHaveLength(0);
+    const none = await signedIn();
+    expect(await asked(none)).toEqual([503, { error: 'MODEL_OFF' }]);
+  });
+
+  it('answers at once with the run; the queue makes it, each step told on the run, then the link', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => streamed([search('nordic knitting winter 2026'), found('https://www.ravelry.com/patterns/popular'), text(page('Knitting, this winter'))]));
+    const [status, run] = await asked(s);
+    expect([status, run.state]).toEqual([202, 'making']);
+    expect(run.id).toMatch(/^run_[a-z0-9]{24}$/);
+    expect(calls).toHaveLength(0);
+    expect(s.queued).toEqual([{ run: run.id }]);
+
+    await s.drain();
+    const v = await (await s.go('/api/runs/' + run.id)).json() as View;
+    expect(v.state).toBe('made');
+    expect(v.tiffin).toEqual({ name: 'Knitting abroad', fresh: true });
+    expect(v.steps).toContainEqual({ step: 'search', query: 'nordic knitting winter 2026' });
+    expect(v.steps).toContainEqual({ step: 'read', title: 'Popular on www.ravelry.com', url: 'https://www.ravelry.com/patterns/popular' });
+    expect(v.steps.at(-1)).toEqual({ step: 'check' });
+    expect(v.page).toMatchObject({ title: 'Knitting, this winter', tiffin: 'Knitting abroad' });
+    expect(v.link).toBe(`${ORIGIN}/?p=${v.page!.id}`);
+    // The page is a bundle in its tiffin, which took the first page's kit.
+    expect(s.kept.get(`pages/${v.page!.id}/index.html`)).toContain('<h1>Knitting, this winter</h1>');
+    expect(JSON.parse((s.raw.prepare('SELECT kit FROM tracks').get() as { kit: string }).kit)).toEqual(KIT);
+    // What it was made under, and what it cost tiffin.
+    expect((s.raw.prepare('SELECT rules FROM runs').get() as { rules: string }).rules).toBe(await rulesOf(PLAYBOOK));
+    expect(s.raw.prepare('SELECT rail, model, tokens_in, tokens_out, searches, cost_micros FROM run_cost').all()).toEqual([{ rail: 'house', model: 'claude-opus-5-5', tokens_in: 10, tokens_out: 5, searches: 1, cost_micros: 10 * 4 + 5 * 20 + 10_000 }]);
+
+    // The model got the playbook as its instructions; the brief, the talk and the tiffin as fenced material.
+    const sent = calls[0]!.body as { system: string; stream: boolean; messages: { content: string }[]; tools: { type: string }[] };
+    expect(sent.system.startsWith(PLAYBOOK)).toBe(true);
+    expect(sent.stream).toBe(true);
+    expect(sent.tools.map((t) => t.type)).toEqual(['web_search_20260318']);
+    expect(sent.messages[0]!.content).toContain('What knitters abroad are making this winter');
+    expect(sent.messages[0]!.content).toContain('Them: What people abroad do');
+    expect(sent.messages[0]!.content).toContain('Knitting abroad');
+  });
+
+  it('one run at a time: the same tap again is the same run; another ask waits; the app finds its runs again', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => streamed([text(page('Knitting, this winter'))]));
+    const [, first] = await asked(s);
+    const [again, same] = await asked(s);
+    expect([again, same.id]).toEqual([202, first.id]);
+    expect(await asked(s, { ...ASKED, brief: 'Something else' })).toEqual([409, { error: 'MAKING', run: first.id }]);
+    expect(s.queued).toHaveLength(1);
+    expect((s.raw.prepare("SELECT n FROM spend WHERE key LIKE 'make:%'").get() as { n: number }).n).toBe(1);
+    const runs = await (await s.go('/api/runs')).json() as { runs: View[] };
+    expect(runs.runs.map((r) => [r.id, r.state])).toEqual([[first.id, 'making']]);
+    // Someone else's run is not theirs to read.
+    const other = await signedIn();
+    expect((await other.go('/api/runs/' + first.id)).status).toBe(404);
+  });
+
+  it('a run whose worker never came back is closed as STALE, and blocks nothing', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => streamed([text(page('Knitting, this winter'))]));
+    const [, first] = await asked(s);
+    s.queued.splice(0);
+    s.raw.prepare('UPDATE runs SET started_at = ? WHERE id = ?').run(Date.now() - STALE_MS - 1000, first.id);
+    expect(await (await s.go('/api/runs/' + first.id)).json()).toMatchObject({ state: 'failed', code: 'STALE' });
+    const [status, next] = await asked(s, { ...ASKED, brief: 'Something else' });
+    expect([status, next.id === first.id]).toEqual([202, false]);
+  });
+
+  it('stops when the person asks: the model call ends, nothing is kept', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    vi.stubGlobal('fetch', (_: unknown, init: RequestInit = {}) => new Promise((_ok, no) => init.signal?.addEventListener('abort', () => no(new DOMException('aborted', 'AbortError')))));
+    const [, run] = await asked(s);
+    expect((await s.go(`/api/runs/${run.id}/stop`, { method: 'POST' })).status).toBe(200);
+    await s.drain();
+    expect(await (await s.go('/api/runs/' + run.id)).json()).toMatchObject({ state: 'stopped', code: 'STOPPED', page: null });
+    expect((s.raw.prepare('SELECT COUNT(*) AS n FROM pages').get() as { n: number }).n).toBe(0);
+    expect((s.raw.prepare('SELECT COUNT(*) AS n FROM tracks').get() as { n: number }).n).toBe(0);
+  });
+
+  it('a page for a tiffin of theirs joins it, made to its kit; the kit stays the first page’s', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => streamed([text(page('Knitting, this winter'))]));
+    const first = await made(s);
+    const calls = net(() => streamed([text(page('Lopapeysa, row by row', { ...KIT, palette: ['#000000', '#FFFFFF'] }))]));
+    const second = await made(s, { ...ASKED, into: 'knitting ABROAD', brief: 'The Icelandic yoke sweater' });
+    expect([second.state, second.tiffin, second.page!.tiffin]).toEqual(['made', { name: 'Knitting abroad', fresh: false }, 'Knitting abroad']);
+    expect(second.page!.id).not.toBe(first.page!.id);
+    const material = (calls[0]!.body as { messages: { content: string }[] }).messages[0]!.content;
+    expect(material).toContain('#C8553D');
+    expect(material).toContain('Knitting, this winter');
+    expect(s.raw.prepare('SELECT COUNT(*) AS n FROM tracks').get()).toEqual({ n: 1 });
+    expect(JSON.parse((s.raw.prepare('SELECT kit FROM tracks').get() as { kit: string }).kit)).toEqual(KIT);
+  });
+
+  it('plays the page as written, with links only where its search looked', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => streamed([found('https://www.ravelry.com/patterns/popular'), text('Here it is:\n```html\n' + page('Knitting, this winter') + '\n```')]));
+    const v = await made(s);
+    const played = await s.go('/play/' + v.page!.id, { dest: 'iframe' });
+    const html = await played.text();
+    expect(html).toContain('<h1>Knitting, this winter</h1>');
+    expect(html).not.toContain('```');
+    expect(html).toContain('https://www.ravelry.com/patterns/popular');
+    expect(html).not.toContain('evil.example');
+    expect(played.headers.get('content-security-policy')).toContain('sandbox allow-scripts');
+    expect((await s.go('/play/' + v.page!.id, { dest: 'document' })).status).toBe(302);
+  });
+
+  it('goes on with a turn the search paused, and sends back what it had', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net((n) => (n === 1 ? streamed([search('nordic knitting'), found('https://www.ravelry.com/patterns/popular')], 'pause_turn') : streamed([text(page('Knitting, this winter'))])));
+    expect(await made(s)).toMatchObject({ state: 'made', page: { title: 'Knitting, this winter' } });
+    expect(calls).toHaveLength(2);
+    const again = calls[1]!.body as { messages: { role: string }[]; container: string };
+    expect(again.messages.map((m) => m.role)).toEqual(['user', 'assistant']);
+    expect(again.container).toBe('cont_1');
+    expect((s.raw.prepare('SELECT COUNT(*) AS n FROM run_cost').get() as { n: number }).n).toBe(1);
+  });
+
+  it('never stands in for a page: no page, nothing kept, no empty tiffin', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    for (const said of ['I could not find enough on that.', '<!doctype html><html><body><h1>One face</h1></body></html>']) {
+      net(() => streamed([text(said)]));
+      expect(await made(s)).toMatchObject({ state: 'failed', code: 'PAGE_FAILED', page: null });
+    }
+    expect((s.raw.prepare('SELECT COUNT(*) AS n FROM pages').get() as { n: number }).n).toBe(0);
+    expect((s.raw.prepare('SELECT COUNT(*) AS n FROM tracks').get() as { n: number }).n).toBe(0);
+  });
+});

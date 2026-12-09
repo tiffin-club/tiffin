@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { useViewportHeal } from './viewport.js';
-import { api, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type Said } from './api.js';
+import { api, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type RunView, type Said } from './api.js';
 import { More } from './More.js';
 import { Profile, type Opens } from './Profile.js';
 import { Agree, TOPICS, Topics } from './Join.js';
 import { Wheels } from './Wheels.js';
 import { Connect } from './Connect.js';
-import { Curtain, linesOf, type Choice, type CurtainState, type Step, type Turn } from './Curtain.js';
+import { Curtain, linesOf, type Choice, type CurtainState, type Making, type Step, type Turn } from './Curtain.js';
 import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
 import { Pages } from './Pages.js';
@@ -46,11 +46,15 @@ const STUMBLE: Record<string, string> = {
   NO_PRODUCTS: 'I couldn’t find products there. Try the store’s front page.',
   MAKE_LIMIT: 'That’s all the tiffins I can make today.',
   NOT_PUBLISHED: 'That one didn’t go out. Pick again?',
+  PAGE_FAILED: 'That page didn’t come together. Ask me again?',
+  STOPPED: 'Stopped.',
+  STALE: 'That one stopped partway. Ask me again?',
+  MAKING: 'I’m still making the last one.',
 };
 /** A few names as a sentence says them: a, b and c. */
 const listOf = (xs: string[]): string => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const firstName = (name: string): string => name.split(/\s+/)[0] || 'there';
-const OPENS = 'tiffin.opens', NEXT = 'tiffin.next';
+const OPENS = 'tiffin.opens', NEXT = 'tiffin.next', SEEN = 'tiffin.runs.seen';
 
 export function App(): JSX.Element {
   const [pages, setPages] = useState<PageInfo[]>([]);
@@ -90,6 +94,7 @@ export function App(): JSX.Element {
   // The pages of the tab: Lounge is every store's tiffin; Mine is the ones you made. A shared page opens where it is.
   const [fresh, setFresh] = useState(0);
   const opened = useRef(false);
+  // A page to land on once the feed has it: one just made, asked for from its notice.
   useEffect(() => {
     feed(tab).then((ps) => {
       setPages(ps);
@@ -268,10 +273,50 @@ export function App(): JSX.Element {
         ...(r.offers && r.unsure ? [{ label: r.unsure, kind: 'quiet' as const, say: true }] : []),
         ...(r.store ? [{ label: `${r.store.name} tiffin`, kind: 'quiet' as const, make: r.store.url }] : []),
       ];
-      setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines, ...(choices.length ? { choices } : {}) } : x)));
+      // The talk named a page: it is made now, from the talk as it stands, and its card joins the agent's reply.
+      const making: Making | undefined = r.make ? { id: Date.now() + Math.random(), from: Date.now(), steps: [] } : undefined;
+      setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines, ...(choices.length ? { choices } : {}), ...(making ? { making } : {}) } : x)));
       if (r.error === 'HOUSE_LIMIT' || r.error === 'MODEL_OFF') void api.rail().then(setRail);
+      if (r.make && making) makePage(making.id, r.make, [...said, ...lines.map((l) => ({ who: 'agent' as const, text: l }))]);
     });
   };
+  /*
+   * A page being made: each step the maker tells joins its card in the talk, the card ticks the time it has taken,
+   * and when the page is in, the card becomes its link (owner 12-09, as Pickle shows a mini app being made). The page
+   * is already in Mine, in its tiffin; with the curtain folded it also drops in as a notice. A tap opens it there.
+   */
+  const curtainNow = useRef(curtain);
+  curtainNow.current = curtain;
+  const openPage = useCallback((id: string) => { opening.current = id; setTab('mine'); setFresh((f) => f + 1); setCurtain('closed'); }, []);
+  const makePage = (id: number, make: { brief: string; into?: string }, said: Said[]): void => {
+    const on = (f: (m: Making) => Making): void => setTurns((t) => t.map((x) => (x.making?.id === id ? { ...x, making: f(x.making) } : x)));
+    void api.page(make.brief, make.into, said).then(async (r) => {
+      if ('error' in r) { on((m) => ({ ...m, failed: STUMBLE[r.error] ?? STUMBLE.PAGE_FAILED! })); return; }
+      // The run is made on the server: the card follows it, and a closed app finds it again (runs, below).
+      const v = await api.watch(r.id, (v) => on((m) => ({ ...m, run: v.id, from: v.startedAt, steps: v.steps, ...(v.tiffin ? { tiffin: v.tiffin } : {}) })));
+      ended(v, (made) => on((m) => ({ ...m, ...made })));
+    });
+  };
+  /** A run that ended: its card becomes the page's link, or says why not; with the curtain folded it also drops in as a notice. */
+  const ended = (v: RunView, card?: (m: Partial<Making>) => void): void => {
+    if (v.state === 'made' && v.page && v.link) {
+      card?.({ made: { id: v.page.id, title: v.page.title, color: v.page.color, link: v.link, took: (v.endedAt ?? Date.now()) - v.startedAt } });
+      const p = v.page;
+      if (curtainNow.current !== 'open' || !card) notify({ title: p.title, line: p.tiffin, color: p.color, onTap: () => openPage(p.id) });
+    } else card?.({ failed: STUMBLE[v.code] ?? STUMBLE.PAGE_FAILED! });
+  };
+  // Opened again: runs still making are watched to their end, and a page made while the app was closed drops in once.
+  useEffect(() => {
+    if (!me?.person) return;
+    const since = Number(localStorage.getItem(SEEN) ?? 0);
+    localStorage.setItem(SEEN, String(Date.now()));
+    void api.runs().then((runs) => {
+      for (const v of runs) {
+        if (v.state === 'making') void api.watch(v.id, () => {}).then((e) => ended(e));
+        else if ((v.endedAt ?? 0) > since) ended(v);
+      }
+    });
+  }, [me?.person?.email]);
   // A store's tiffin, asked for: each product's photo joins the talk as it is read, so it is seen being made, row by row.
   const makeStore = (label: string, store: string): void => {
     setTurns((t) => [...t.map((x, i) => (i === t.length - 1 ? { ...x, answer: label } : x)), { step: 'talk', lines: [], waiting: true }]);
@@ -289,7 +334,7 @@ export function App(): JSX.Element {
   };
   const back = (): void => {
     if (turns.length <= 1) { setCurtain('closed'); return; }
-    setTurns((t) => t.slice(0, -1).map((x, i, a) => (i === a.length - 1 ? { step: x.step, ...(x.lines ? { lines: x.lines } : {}) } : x)));
+    setTurns((t) => t.slice(0, -1).map((x, i, a) => (i === a.length - 1 ? { step: x.step, ...(x.lines ? { lines: x.lines } : {}), ...(x.making ? { making: x.making } : {}) } : x)));
   };
   // Folding after the talk ended starts it over next time it opens.
   useEffect(() => {
@@ -328,7 +373,7 @@ export function App(): JSX.Element {
     </div>
     {open && <button className="curtain-back" type="button" aria-label="Back to the page" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
     <Curtain state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom}
-      onApps={() => { if (turns[turns.length - 1]?.step !== 'apps') advance(undefined, 'apps'); }}
+      onApps={() => { if (turns[turns.length - 1]?.step !== 'apps') advance(undefined, 'apps'); }} onOpen={openPage} onStop={(run) => void api.stop(run)}
       onRefuse={(why) => notify(why === 'mic' ? { title: 'The microphone is off for tiffin' } : { title: 'That one can’t go along', line: 'Photos, or PDFs up to 3 MB, three at a time' })} />
     {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => setMore(false)}
       onTurn={() => { setMore(false); setFlip((f) => f + 1); }} onFavorite={() => mark('favorite', !has('favorite'))} onReport={() => mark('report', true)} />}

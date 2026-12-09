@@ -7,6 +7,7 @@ import { noNewSites, plain, quoted, withoutUnread, type Part } from '../safety/o
 import type { Fetch } from '../store/read.js';
 import { align, alignmentOf, tiffinFor } from '../track/align.js';
 import { kept } from '../track/upkeep.js';
+import { end, metered, openRun, rulesOf, send, stopWatch, type Row, type RunsEnv } from '../run/runs.js';
 
 /*
  * The keeper (owner 12-09): tiffin's own agent keeps every tiffin on the upkeep agreed with its person, whoever made it
@@ -132,4 +133,33 @@ export async function keepDue(env: KeepEnv, now = Date.now(), deps: { rails?: (p
     out.push(await keepTiffin(store, due, await (deps.rails ?? ((p) => railsOf(env, p)))(due.person), deps.get ?? fetch, now));
   }
   return out;
+}
+
+/*
+ * With a queue (wrangler.toml), a tick only hands the tiffins due to it, each as a keep run (src/run/runs.ts): every
+ * keeping gets its own invocation and its own fifteen minutes, its cost is written with it, and a tiffin still in its
+ * wait after a failure (held) is not handed on again. Without one (local, tests), the tick keeps them itself (keepDue).
+ */
+export async function queueDue(env: KeepEnv & RunsEnv, now = Date.now()): Promise<string[]> {
+  if (!env.DB || !env.RUNS) return [];
+  const rules = await rulesOf(KEEP), sent: string[] = [];
+  for (const due of await dueTiffins(env.DB, now)) {
+    if (await env.DB.prepare('SELECT 1 FROM held WHERE key = ? AND expires_at >= ?').bind('keep:' + due.id, now).first()) continue;
+    const { row, fresh } = await openRun(env.DB, { person: due.person, kind: 'keep', lock: 'keep:' + due.id, track: due.id, asked: {}, rules, release: env.RELEASE ?? null }, now);
+    if (fresh && (await send(env, row))) sent.push(row.id);
+  }
+  return sent;
+}
+
+/** The queue's consumer for a keep run: keeps its tiffin on metered rails, and ends the run as the keeping ended. */
+export async function runKeep(env: KeepEnv, run: Row, get: Fetch = fetch): Promise<Kept | null> {
+  if (!env.DB || !env.R2 || !run.track_id) { if (env.DB) await end(env.DB, run.id, { state: 'failed', code: 'NOT_HERE' }); return null; }
+  const db = env.DB, watch = stopWatch(db, run.id);
+  try {
+    const k = await keepTiffin({ ...env, DB: db, R2: env.R2 }, { id: run.track_id, person: run.person_id }, metered(db, run.id, await railsOf(env, run.person_id), watch.signal), get);
+    await end(db, run.id, k.outcome === 'kept' ? { state: 'made', page: k.added ?? null } : { state: k.error === 'STOPPED' ? 'stopped' : 'failed', code: k.outcome === 'busy' ? 'BUSY' : (k.error ?? 'KEEP_FAILED').slice(0, 60) });
+    return k;
+  } finally {
+    watch.done();
+  }
 }

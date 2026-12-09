@@ -123,8 +123,15 @@ One thing a store sells, with its prices, colors and stock as the store states t
 _Avoid_: item, listing, SKU
 
 **Brand kit**:
-How a store presents itself: its logo, colors, type, photography and clips. A store tiffin is built from it.
+How a tiffin presents itself: its colors, type, motif and pictures. A store tiffin's is the store's own: its logo,
+colors, photography and clips. Any other tiffin's is set by the first page made into it. Every page is made to its
+tiffin's kit.
 _Avoid_: theme, skin, style
+
+**Playbook**:
+How every page is made, the same for every tiffin: one screen, two faces, its own time, looked up before it is
+written. A page is its tiffin's brand kit put through the playbook.
+_Avoid_: template, prompt, recipe
 
 **C-side**:
 What consumers see and make about a brand outside its store, such as clips, reviews and searches. It is gathered to
@@ -158,6 +165,23 @@ _Avoid_: category, niche, vertical
 Three angles on a field the agent puts in front of a person, always beside a way out for someone who does not know the
 field, who is then curated for.
 _Avoid_: suggestion chips, quick replies, buttons
+
+**Brief**:
+One line the agent writes in the talk naming what a page will hold and the tiffin it goes in. The page is made from
+it, by the model, looked up and written whole; nothing of a page is written in tiffin's code, and none stands in when
+making fails.
+_Avoid_: prompt, request, topic
+
+**Run**:
+One piece of model work for a person, made away from the app: a page made from a brief, or a tiffin kept on its
+upkeep. It is asked for, then made on its own; the app only watches it. A person has one page being made at a time,
+can stop it, and finds it again after closing the app. What it cost is written with it.
+_Avoid_: job, task, generation
+
+**Making card**:
+What the agent shows while a page is made: the tiffin it goes in, the time it has taken, and each step as it happens
+(a search, a page read, the writing), read from the page's run. When the page is in, the card is its link.
+_Avoid_: loading, progress bar, spinner
 
 **Pulse**:
 How a person is answering, warm, flat or quiet, read from their own lines. It decides whether the agent goes deeper,
