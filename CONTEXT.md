@@ -60,7 +60,7 @@ sit in a channel. How it grows depends on its subject: one page kept up to date,
 catalog, or both. That is judged by the agent and agreed with the person (alignment), never fixed in code. Each page
 stands on its own, and is what people usually share. What other apps call a mini app, tiffin
 calls a tiffin, and each screen of it a page. Its name says what it is about (Weather, 날씨), never who made it
-(not "From tiffin"); the wording beyond that is the maker's (`subjectOf`, src/track/track.ts).
+(not "From tiffin"), and a new one is short enough for Mine's rail (`fitsRail`); the wording beyond that is the maker's (`subjectOf`, src/track/track.ts).
 _Avoid_: magazine, camp, feed, mini app
 
 **Page**:
