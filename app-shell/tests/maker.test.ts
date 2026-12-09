@@ -274,3 +274,70 @@ describe('making a page is a run', () => {
     expect((s.raw.prepare('SELECT COUNT(*) AS n FROM tracks').get() as { n: number }).n).toBe(0);
   });
 });
+
+/*
+ * The in-app E2E the owner asked for (12-09): a person says, in the app's talk, that they want something followed
+ * every day; the agent agrees (⊕), and tiffin makes that tiffin as a run: its sources found and proven, the upkeep
+ * agreed, the first page; from then on the keeper keeps it every day, with no other app in between.
+ */
+describe('a tiffin kept from the talk, every day, in the app alone', () => {
+  const TODAY = new Date().toISOString().slice(0, 10);
+  let RSS = '<rss><channel><item><title>UCP adds agent checkout for EU merchants</title><link>https://news.google.com/a/ucp</link><pubDate>Tue, 08 Dec 2026 09:00:00 GMT</pubDate></item></channel></rss>';
+  const item = (title: string) => ({ title, why: 'It decides how your agent pays abroad.', source: 'https://news.google.com/a/ucp', at: TODAY });
+  const FIRST = { title: 'Agent shopping protocols', subtitle: 'What moved today', html: '<!doctype html><html><head></head><body><div class="face back"><button onclick="more()">More</button></div><script>function more(){}</script></body></html>', data: { asOf: TODAY, items: [item('UCP adds agent checkout for EU merchants'), item('ACP opens to Etsy sellers'), item('AP2 mandates reach Visa')] } };
+
+  /** The web and the model, as the talk, the maker and the keeper each ask them. */
+  function world() {
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (url.startsWith('https://news.google.com/rss/search')) { asked.push('news'); return new Response(RSS, { headers: { 'content-type': 'application/rss+xml' } }); }
+      if (!url.includes('/v1/messages')) return new Response('', { status: 404 });
+      const body = JSON.stringify(typeof init.body === 'string' ? JSON.parse(init.body) : {});
+      if (body.includes('You are the tiffin agent')) { asked.push('talk'); return once('I’ll follow the agent shopping protocols for you, every morning.\n⊕ tracking: agent shopping protocols'); }
+      if (body.includes('You find sources for a tiffin')) { asked.push('find'); return once('{"sources":[]}'); }
+      if (body.includes('making the first page')) { asked.push('make'); return streamed([text(JSON.stringify(FIRST))]); }
+      if (body.includes('tiffin\'s keeper')) { asked.push('keep'); return streamed([text('{"pages":[],"add":null,"ask":null}')]); }
+      return new Response('', { status: 500 });
+    });
+    return asked;
+  }
+
+  it('talk → run → a tiffin with proven sources and a daily upkeep → kept the next day by the keeper', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const heard = world();
+    const said = [{ who: 'me', text: 'Every day, bring me what moves in the agent shopping protocols worldwide' }];
+    const talked = await (await s.go('/api/talk', { method: 'POST', body: { said } })).json() as { make: unknown };
+    expect(talked.make).toEqual({ keep: { character: 'tracking', subject: 'agent shopping protocols' } });
+
+    // The app hands what the talk asked straight to a run, as it does a page.
+    const [status, run] = await asked(s, { ...talked.make as object, said });
+    expect(status).toBe(202);
+    await s.drain();
+    const v = await (await s.go('/api/runs/' + run.id)).json() as View;
+    expect(v).toMatchObject({ state: 'made', tiffin: { name: 'agent shopping protocols', fresh: true }, page: { title: 'Agent shopping protocols' } });
+    expect(v.steps.map((x) => x.step)).toEqual(expect.arrayContaining(['read', 'write', 'check']));
+    const t = s.raw.prepare('SELECT id, cadence, upkeep, kept_by, kept_at FROM tracks').get() as { id: string; cadence: string; upkeep: string; kept_by: string; kept_at: number };
+    expect(t).toMatchObject({ cadence: 'daily', kept_by: 'tiffin' });
+    expect(JSON.parse(t.upkeep)).toMatchObject({ character: 'tracking', sources: [{ kind: 'feed', url: expect.stringContaining('news.google.com/rss/search?q=agent%20shopping%20protocols') }] });
+
+    // Not again today; the next day the cron hands it to the keeper, which reads its sources and keeps it.
+    const { queueDue } = await import('../src/keep/keeper.js');
+    expect(await queueDue(s.env as never, t.kept_at + 3600_000)).toEqual([]);
+    // Overnight the feed moved: one new item.
+    RSS = RSS.replace('<channel>', '<channel><item><title>AP2 v1.1 lands</title><link>https://news.google.com/a/ap2</link><pubDate>Wed, 09 Dec 2026 07:00:00 GMT</pubDate></item>');
+    const sent = await queueDue(s.env as never, t.kept_at + 24 * 3600_000 + 1);
+    expect(sent).toHaveLength(1);
+    await s.drain();
+    expect(s.raw.prepare('SELECT kind, state, track_id FROM runs WHERE id = ?').get(sent[0]!)).toEqual({ kind: 'keep', state: 'made', track_id: t.id });
+    expect(heard.slice(0, 1)).toEqual(['talk']);
+    expect(heard).toContain('make');
+    expect(heard.at(-1)).toBe('keep');
+  });
+
+  it('asks only for the two sorts it can keep, about something', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    expect((await asked(s, { keep: { character: 'shopping', subject: 'shoes' } }))[0]).toBe(400);
+    expect((await asked(s, { keep: { character: 'tracking', subject: ' ' } }))[0]).toBe(400);
+  });
+});

@@ -49,20 +49,21 @@ const TOOLS = [
   },
   {
     name: 'publish_page',
-    description: 'Publish a page you made for this person into one of their tiffins (by tiffin id or subject; a page belongs to one tiffin, like a thread in a channel, and is shared on its own), where it plays full screen on their phone. A page is one screen, no scrolling: a front that plays (motion, the wow) and a back that stays and works like a small app on the subject. Give its whole html; its pictures, clips and fonts as assets (an https address tiffin fetches once, now, or base64), named like lake.jpg, and referenced in the html as assets/lake.jpg. It plays sandboxed: it cannot reach any server or any picture that is not one of its assets; libraries load from cdn.jsdelivr.net, unpkg.com, cdnjs.cloudflare.com or esm.sh, never as assets. Its data is in window.__INITIAL_DATA__ from the first frame and can change later with set_page_data. In the page, tiffin.load() gives {data, mine}, tiffin.action({key: value}) keeps what the person did, and tiffin.feedback(note, state) adds what they said to the tiffin\'s alignment (read it with alignment). Returns the page\'s card and where to open it.',
+    description: 'Publish a page you made for this person into one of their tiffins (by tiffin id or subject; a page belongs to one tiffin, like a thread in a channel, and is shared on its own), where it plays full screen on their phone. A page is one screen, no scrolling: a front that plays (motion, the wow) and a back that stays and works like a small app on the subject. Give its whole html; its pictures, clips and fonts as assets (an https address tiffin fetches once, now, or base64), named like lake.jpg, and referenced in the html as assets/lake.jpg. It plays sandboxed: it cannot reach any server or any picture that is not one of its assets; libraries load from cdn.jsdelivr.net, unpkg.com, cdnjs.cloudflare.com or esm.sh, never as assets. Its data is in window.__INITIAL_DATA__ from the first frame and can change later with set_page_data. In the page, tiffin.load() gives {data, mine}, tiffin.action({key: value}) keeps what the person did, and tiffin.feedback(note, state) adds what they said to the tiffin\'s alignment (read it with alignment). It goes into the person\'s own Mine only: it is listed nowhere else, and nobody else sees it unless the person shares its link. Each call makes a new page; it never replaces or changes one already published (use set_page_data for that). Pictures written into the html as data: addresses are taken out into assets for you. Returns the page\'s card and where to open it.',
     inputSchema: { type: 'object', properties: {
       tiffin: { type: 'string', description: 'The tiffin it goes into, by id (tr_...); or give subject' },
       subject: { type: 'string', description: 'The tiffin it goes into, by subject (found, or made); such as "Banff trip"' },
       title: { type: 'string', description: 'The page\'s title, at most 80 characters' },
       subtitle: { type: 'string', description: 'One line under it, at most 120 characters' },
-      html: { type: 'string', description: 'The whole page, one html document, at most 2 MB' },
+      html: { type: 'string', description: 'The whole page, one html document, at most 2 MB once any data: pictures in it are taken out into assets' },
       assets: { type: 'array', maxItems: 40, items: { type: 'object', properties: { name: { type: 'string' }, url: { type: 'string' }, base64: { type: 'string' } }, required: ['name'], additionalProperties: false },
         description: 'Its own files (jpg png webp gif avif mp4 webm mp3 m4a ogg woff woff2 json), 8 MB each, 24 MB together' },
       data: { description: 'Its data, any JSON: what the page shows that will change' },
       cover: { type: 'string', description: 'The asset its card shows, by name' },
       color: { type: 'string', description: 'Its ground colour while it loads, as #rrggbb' },
     }, required: ['title', 'html'], additionalProperties: false },
-    annotations: { title: 'Publish a page', readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    // Not open-world: the page stays in tiffin, in the person's own Mine. Assets are only fetched in, once.
+    annotations: { title: 'Publish a page to my Mine', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
   {
     name: 'set_page_data',
@@ -93,7 +94,14 @@ const TOOLS = [
           grows: { type: 'string', enum: ['one', 'catalog', 'both'], description: 'one: one page kept up to date; catalog: a page added each time; both' },
           watch: { type: 'array', minItems: 1, maxItems: 5, items: { type: 'string', maxLength: 80 }, description: 'What to watch for, as the person put it' },
           note: { type: 'string', maxLength: 1000, description: 'Anything else agreed, for the next agent' },
-          sources: { type: 'array', maxItems: 5, items: { type: 'string' }, description: 'https pages tiffin\'s keeper reads each time it keeps the tiffin, agreed with the person; it reads nothing else' },
+          sources: { type: 'array', maxItems: 5, description: 'What tiffin\'s keeper reads each time it keeps the tiffin, agreed with the person; it reads nothing else, and only what is new. Prefer an api or a feed: a page is read last, at most two.',
+            items: { type: 'object', properties: {
+              kind: { type: 'string', enum: ['api', 'feed', 'page'], description: 'api: public JSON with no key; feed: RSS, Atom or JSON Feed; page: an html page, the last resort' },
+              url: { type: 'string', description: 'A public https address, with no key, token or password in it' },
+              gives: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string', maxLength: 60 }, description: 'What it gives, such as "daily forecast" or "new chip fab news"' },
+              pick: { type: 'array', minItems: 1, maxItems: 10, items: { type: 'string' }, description: 'For an api: the JSON dot paths to read, such as "current.temperature_2m"' },
+            }, required: ['kind', 'url', 'gives'], additionalProperties: false } },
+          character: { type: 'string', enum: ['tracking', 'travel'], description: 'What sort of tiffin it is, when it is one: tracking (an industry or interest followed every day; needs a feed or api source) or travel (a place someone is going to; needs an api source, and its pages may ask for where the person is). Its pages are then checked against that sort.' },
         }, required: ['grows', 'watch', 'note'], additionalProperties: false },
       cadence: { type: 'string', enum: ['daily', 'weekly'] },
     }, required: ['tiffin'], additionalProperties: false },
@@ -113,7 +121,7 @@ const SAID: Record<string, string> = {
   BAD_CADENCE: 'Cadence is daily or weekly.',
   BAD_TITLE: 'Give the page a title of at most 80 characters.',
   BAD_SUBTITLE: 'The subtitle is one line of at most 120 characters.',
-  BAD_HTML: 'Give the whole page as one html document of at most 2 MB.',
+  BAD_HTML: 'Give the whole page as one html document of at most 2 MB, once data: pictures in it are taken out into assets (that is done for you).',
   BAD_DATA: 'The data must be JSON of at most 2 MB.',
   BAD_ASSET: 'Each asset needs a plain file name with one of the extensions listed (no scripts, no SVG, no folders), named once, and an https address or base64.',
   ASSET_UNREADABLE: 'An asset could not be read as what its name says. Give an address that answers with the picture, clip or font itself.',
@@ -124,7 +132,8 @@ const SAID: Record<string, string> = {
   NO_TIFFIN: 'This person has no such tiffin. Give its id (tr_...) as my_tracks lists it, or its subject.',
   BAD_TIFFIN: 'Say which tiffin: its id (tr_...) or its subject, in a few words.',
   BAD_TEXT: 'Give a question of at most 1000 characters, an upkeep, or a cadence.',
-  BAD_UPKEEP: 'An upkeep is {grows: one | catalog | both, watch: one to five things of at most 80 characters, note: at most 1000 characters, sources: at most five https addresses}.',
+  BAD_UPKEEP: 'An upkeep is {grows: one | catalog | both, watch: one to five things of at most 80 characters, note: at most 1000 characters, sources: at most five {kind, url, gives}, character: tracking | travel}.',
+  CHECK_FAILED: 'The page was not kept: fix these and send it again.',
   NOT_YOURS: 'Only the person a page was made for can change it.',
   NOT_HERE: 'Pages cannot be kept here.',
 };
@@ -189,7 +198,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const by = typeof args.tiffin === 'string' && /^tr_/.test(args.tiffin) ? { id: args.tiffin } : { subject: args.tiffin };
           if (name === 'align') {
             const t = await align(env.DB!, who.person, { ...(by.id ? { tiffin: by.id } : { subject: by.subject }), ask: args.ask, upkeep: args.upkeep, cadence: args.cadence });
-            if ('error' in t) return ok(m.id, text(SAID[t.error] ?? t.error, true));
+            if ('error' in t) return ok(m.id, text([SAID[t.error] ?? t.error, (t as { why?: string }).why].filter(Boolean).join(' '), true));
             return ok(m.id, text(`${t.subject} (${t.id}): ${args.ask ? 'asked; they answer in tiffin. ' : ''}${t.cadence}, kept: ${keptLine(t)}`));
           }
           // Reading never makes a tiffin.
@@ -207,8 +216,8 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
           const at = { ...env, DB: env.DB!, R2: env.R2 };
           const [out] = name === 'publish_page' ? await publishPage(at, who.person, args, get, by) : await patchData(at, who.person, String(args.id ?? ''), args.data, by);
-          if ('error' in out) return ok(m.id, text(SAID[out.error] ?? out.error, true));
-          return ok(m.id, text(`${out.title} is ${name === 'publish_page' ? 'in their tiffin' : 'up to date'}: ${out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}${out.cover ? `\ncover: ${out.cover}` : ''}`));
+          if ('error' in out) return ok(m.id, text([SAID[out.error] ?? out.error, ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`)].join('\n'), true));
+          return ok(m.id, text(`${out.title} is ${name === 'publish_page' ? 'in their Mine, seen by no one else unless they share the link' : 'up to date'}: ${out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}${out.cover ? `\ncover: ${out.cover}` : ''}`));
         }
         return err(m.id, -32602, 'Unknown tool');
       }

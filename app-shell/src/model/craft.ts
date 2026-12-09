@@ -75,3 +75,17 @@ export function briefOf(reply: string): Briefed {
   const into = at > 0 ? cut(line.slice(0, at), 60) : '', brief = cut(at > 0 ? line.slice(at + 2) : line, 300);
   return brief ? { text, ...(into ? { into } : {}), brief } : { text };
 }
+
+/** What the talk asked tiffin to make: a tiffin of one character on one subject, from the reply's ⊕ line. */
+export interface ToMake { character: 'tracking' | 'travel'; subject: string }
+
+/** Takes the make line off a reply: ⊕ tracking: AI chips, or ⊕ travel: Lisbon. A line that does not fit is dropped. */
+export function makeOf(reply: string): { text: string; make?: ToMake } {
+  const lines = reply.trim().split('\n');
+  const i = lines.findIndex((l) => l.trim().startsWith('⊕'));
+  if (i < 0) return { text: reply.trim() };
+  const m = lines[i]!.trim().match(/^⊕\s*(tracking|travel)\s*:\s*(.+)$/i);
+  const text = lines.filter((_, j) => j !== i).join('\n').trim();
+  const subject = m?.[2]!.replace(/\s+/g, ' ').trim();
+  return m && subject && [...subject].length <= 80 ? { text, make: { character: m[1]!.toLowerCase() as ToMake['character'], subject } } : { text };
+}
