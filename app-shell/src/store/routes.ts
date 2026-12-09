@@ -4,7 +4,7 @@ import { withBridge } from '../play/bridge.js';
 import { playHeaders } from '../play/serve.js';
 import { coverPage, pictureSites } from './pages.js';
 import { TEST_DOMAIN } from '../gate.js';
-import { chosen, leadsOf, MAX_PAGES, pageChoices, piecePage } from './piece.js';
+import { chosen, leadsOf, MAX_PAGES, pageChoices, piecePage, titleOf } from './piece.js';
 import { base, readStore, storeUrl, type Fetch, type Seen, type Store } from './read.js';
 
 /*
@@ -32,7 +32,7 @@ const pagesOf = (r: Row): PageInfo[] => {
   const s = JSON.parse(r.data) as Index;
   const pieces = s.pieces ?? [];
   return [{ id: `t-${r.id}`, title: base(s.host), tiffin: s.mark, color: '#121110', likes: 0 },
-    ...pieces.map((name, i) => ({ id: `t-${r.id}.${i + 1}`, title: name, tiffin: s.mark, color: '#121110', likes: 0 }))];
+    ...pieces.map((name, i) => ({ id: `t-${r.id}.${i + 1}`, title: titleOf(name), tiffin: s.mark, color: '#121110', likes: 0 }))];
 };
 /*
  * What was read, whole. With R2 it is kept there, so its size (a brand's logo carried inline, every product and every
