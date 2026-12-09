@@ -2,7 +2,23 @@ import { useEffect, useRef, useState, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 
 /** What a played page's bridge says (src/play/bridge.ts). */
-type Said = { tiffin: string; t?: number; d?: number; dx?: number; dy?: number; v?: number; url?: string; key?: string };
+type Said = { tiffin: string; t?: number; d?: number; dx?: number; dy?: number; v?: number; url?: string; key?: string; n?: number; op?: string; body?: unknown };
+
+/** What a page may ask the app for (the bridge's tiffin.load / action / feedback), and how the app asks tiffin. */
+const ASKS: Readonly<Record<string, 'GET' | 'POST'>> = { load: 'GET', action: 'POST', feedback: 'POST' };
+
+/** Asks tiffin for a page, as the person, and answers the page that asked. Only a bundled page (pg_) has a runtime. */
+async function answer(id: string, m: Said, to: Window): Promise<void> {
+  const method = ASKS[m.op ?? ''];
+  let ok = false, body: unknown = { error: 'NOT_HERE' };
+  if (method && id.startsWith('pg_')) {
+    try {
+      const r = await fetch(`/api/pages/${id}/${m.op}`, { method, credentials: 'same-origin', headers: method === 'POST' ? { 'content-type': 'application/json', 'x-tiffin': '1' } : {}, ...(method === 'POST' ? { body: JSON.stringify(m.body ?? {}) } : {}) });
+      ok = r.ok; body = await r.json();
+    } catch { body = { error: 'OFFLINE' }; }
+  }
+  to.postMessage({ tiffin: 'answer', n: m.n, ok, body }, '*');
+}
 
 /**
  * The pages of a tiffin, side by side: a sideways drag on a page turns it, like a magazine, and settles on the nearest
@@ -38,6 +54,7 @@ export function Pages({ pages, at, onAt, covered, onFirst, flip }: { pages: Page
       const m = e.data as Said;
       if (!m || typeof m.tiffin !== 'string' || e.source !== win()) return;
       const w = innerWidth;
+      if (m.tiffin === 'ask' && current && typeof m.n === 'number') { void answer(current.id, m, e.source as Window); return; }
       if (m.tiffin === 'time' && m.d && m.d > 0 && line.current) line.current.style.transform = `scaleX(${Math.min(1, (m.t ?? 0) / m.d)})`;
       else if (m.tiffin === 'tap') { paused.current = !paused.current; tell({ tiffin: 'pause', on: paused.current }); }
       else if (m.tiffin === 'drag' && typeof m.dx === 'number') {

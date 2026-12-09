@@ -1,7 +1,7 @@
 # tiffin plugin
 
 Claude Code (and Cowork) plugin: the tiffin MCP server, a `keep-track` skill (hand tiffin what you keep coming back
-to) and a `make-tiffin` skill (a store as a tiffin, the add-on).
+to), a `make-page` skill (publish a page into your tiffin) and a `make-tiffin` skill (a store as a tiffin, the add-on).
 
 Install from this repository:
 

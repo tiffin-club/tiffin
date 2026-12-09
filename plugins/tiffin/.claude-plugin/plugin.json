@@ -1,7 +1,7 @@
 {
   "name": "tiffin",
-  "version": "0.2.0",
-  "description": "Keep what you track again and again in tiffin, from Claude: tiffin's curator brings you pages as it moves. Stores can become tiffins too.",
+  "version": "0.3.0",
+  "description": "Keep what you track again and again in tiffin, from Claude: tiffin's curator brings you pages as it moves, and Claude can publish pages into it. Stores can become tiffins too.",
   "author": {
     "name": "tiffin.club"
   },

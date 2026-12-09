@@ -1,4 +1,6 @@
 import { tracks } from './track/track.js';
+import { pages } from './page/bundle.js';
+import { tiffins } from './track/align.js';
 import first from '../pages/first.html';
 import pour from '../pages/pour.html';
 import ridge from '../pages/ridge.html';
@@ -47,13 +49,13 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   if (url.pathname === '/api/health') return Response.json({ ok: true, release: env.RELEASE ?? null }, { headers: { 'cache-control': 'no-store', ...PUBLIC } });
   if (url.pathname === '/manifest.webmanifest') return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=300', ...PUBLIC } });
-  const answered = (await account(request, env)) ?? (await rails(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await youtube(request));
+  const answered = (await account(request, env)) ?? (await rails(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await youtube(request));
   if (answered) {
     for (const [k, v] of Object.entries(PUBLIC)) answered.headers.set(k, v);
     return answered;
   }
   const house = HOUSE.pages.map((id) => ({ id, title: PAGES[id]!.title, color: PAGES[id]!.color, tiffin: HOUSE.title, likes: 0 }));
-  const made = await stores(request, env, house);
+  const made = (await pages(request, env)) ?? (await stores(request, env, house));
   if (made) {
     for (const [k, v] of Object.entries(url.pathname.startsWith('/play/') ? HSTS : PUBLIC)) made.headers.set(k, v);
     return made;

@@ -24,6 +24,9 @@ const post = async <T>(path: string, body: unknown = {}): Promise<T> => {
 /** Something the person keeps coming back to; tiffin keeps it and brings pages on it. */
 export interface Track { id: string; subject: string; field: string | null; cadence: 'daily' | 'weekly'; asked: number }
 
+/** One of the person's tiffins, and the curator's question about it, if one is waiting (src/track/align.ts). */
+export interface TiffinView { id: string; subject: string; cadence: 'daily' | 'weekly'; upkeep: string | null; pages: number; waiting: string | null }
+
 export interface PlanView { connected: boolean; email?: string; status?: 'ok' | 'reconnect'; active?: boolean }
 export interface Rail { chatgpt: PlanView | null; house: boolean }
 /** One line of the talk; `att` counts what the person attached to it. */
@@ -67,6 +70,10 @@ export const api = {
   out: () => post<{ ok: boolean }>('/auth/logout'),
   /** What tiffin keeps for the person, the one asked for last first. */
   tracks: async (): Promise<Track[]> => { const r = await fetch('/api/tracks', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { tracks: Track[] }).tracks : []; },
+  /** The person's tiffins, with the curator's question waiting on each, if any. */
+  tiffins: async (): Promise<TiffinView[]> => { const r = await fetch('/api/tiffins', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { tiffins: TiffinView[] }).tiffins : []; },
+  /** The person's answer to the curator, into that tiffin's alignment. */
+  align: (id: string, text: string) => post<{ ok?: boolean; error?: string }>(`/api/tiffins/${id}/align`, { text }).catch(() => ({ error: 'OFFLINE' })),
   rail: async (): Promise<Rail | null> => { const r = await fetch('/api/rail', { credentials: 'same-origin' }); return r.ok ? r.json() as Promise<Rail> : null; },
   plan: (b: { use?: boolean; off?: boolean }) => post<{ chatgpt: PlanView | null }>('/api/plan', b),
   talk: async (said: Said[], files: Attachment[] = []): Promise<Talked> => {

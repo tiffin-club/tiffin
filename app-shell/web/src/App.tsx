@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { api, feed, type Attachment, type Lead, type Me, type Track, type PageInfo, type Rail as Rails, type Said } from './api.js';
+import { api, feed, type Attachment, type Lead, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type Said } from './api.js';
 import { Agree, TOPICS, Topics } from './Join.js';
 import { Wheels } from './Wheels.js';
 import { Connect } from './Connect.js';
@@ -64,6 +64,9 @@ export function App(): JSX.Element {
   const [rail, setRail] = useState<Rails | null>(null);
   // What tiffin keeps for the person: the core of the app, named in the agent's first words.
   const [kept, setKept] = useState<Track[]>([]);
+  // The curator's question waiting on one of the person's tiffins (how it is kept, what to watch): it is what the
+  // agent leans in with, and what the person answers, into that tiffin's alignment (src/track/align.ts).
+  const [asking, setAsking] = useState<TiffinView | null>(null);
   // A tiffin just made and not yet published: which product leads it, then how many pages it carries.
   // Where Open goes once a tiffin is made: Mine, or the Lounge for a store someone else holds.
   const [openIn, setOpenIn] = useState<Tab>('mine');
@@ -122,6 +125,8 @@ export function App(): JSX.Element {
       you: { lines: [me?.person?.name ?? '', me?.person?.email ?? ''], choices: [{ label: 'Connect an AI app', kind: 'quiet', go: 'apps' }, ...planChoice, ...(rail?.chatgpt?.connected ? [{ label: 'Disconnect ChatGPT', kind: 'quiet', go: 'unplug' } satisfies Choice] : []), { label: 'Sign out', kind: 'quiet', go: 'out' }] },
       unplug: { lines: ['ChatGPT is disconnected. I’ll run on tiffin.'], foldAfter: 1800 },
       talk: { lines: [], ask: 'Say more' },
+      align: { lines: asking?.waiting ? [`${asking.subject} — ${asking.waiting}`] : [], ask: 'Answer' },
+      aligned: { lines: ['I’ll keep it that way.'], foldAfter: 1800 },
       made: { lines: [], choices: [{ label: 'Open', kind: 'solid', go: 'open-made' }], ask: 'Say more' },
       lead: {
         lines: ['Which one leads?'],
@@ -142,10 +147,33 @@ export function App(): JSX.Element {
       },
       out: { lines: ['Signed out. The pages stay.'], foldAfter: 1400 },
     };
-  }, [me, rail, making, kept]);
+  }, [me, rail, making, kept, asking]);
   // What the agent runs on is asked once someone is signed in.
   useEffect(() => { if (me?.person) void api.rail().then(setRail); else setRail(null); }, [me?.person?.email]);
   useEffect(() => { if (me?.person) void api.tracks().then(setKept); else setKept([]); }, [me?.person?.email, curtain]);
+  // A question the curator left waiting comes first when the talk is at rest: the lean-in shows it.
+  useEffect(() => {
+    if (!me?.person || curtain === 'open') return;
+    void api.tiffins().then((ts) => {
+      const w = ts.find((t) => t.waiting) ?? null;
+      setAsking(w);
+    });
+  }, [me?.person?.email, curtain]);
+  // The talk at rest (home) turns to the question, whichever of the two came first.
+  useEffect(() => {
+    if (asking && turns.length === 1 && turns[0]!.step === 'home') setTurns([{ step: 'align' }]);
+    if (!asking && turns.length === 1 && turns[0]!.step === 'align') setTurns([{ step: 'home' }]);
+  }, [asking, turns]);
+  // A new question leans in once, the way the first words do, once the pages are in.
+  const leaned = useRef<string | null>(null);
+  useEffect(() => {
+    const key = asking ? asking.id + asking.waiting : null;
+    if (!started || !key || leaned.current === key || curtain !== 'closed') return;
+    leaned.current = key;
+    setCurtain('peek');
+    const t = setTimeout(() => setCurtain((c) => (c === 'peek' ? 'closed' : c)), LEAN_OUT);
+    return () => clearTimeout(t);
+  }, [asking, started]);
 
   useEffect(() => {
     void api.me().then((m) => {
@@ -181,6 +209,12 @@ export function App(): JSX.Element {
   }, [curtain]);
 
   const answer = (c: Choice | string, files: Attachment[] = []): void => {
+    if (typeof c === 'string' && turns[turns.length - 1]?.step === 'align' && asking) {
+      const to = asking;
+      advance(c, 'aligned');
+      void api.align(to.id, c).then(() => setAsking(null));
+      return;
+    }
     if (typeof c === 'string') { talk(c, files); return; }
     if (c.say) { talk(c.label, [], true); return; }
     if (c.make) { makeStore(c.label, c.make); return; }

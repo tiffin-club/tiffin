@@ -23,14 +23,18 @@ connected.
 _Avoid_: assistant, bot, chatbot
 
 **Tiffin**:
-The curator's board for one track, or one store: a few pages under one name that keep coming as it moves. It is the
-unit people send, subscribe to and publish. Each page stands on its own.
-_Avoid_: magazine, camp, feed
+The curator's board for one track, or one store: pages under one name that keep coming as it moves, the way threads
+sit in a channel. How it grows depends on its subject: one page kept up to date, a page added at a time like a
+catalog, or both. That is judged by the agent and agreed with the person (alignment), never fixed in code. Each page
+stands on its own, and is what people usually share. What other apps call a mini app, tiffin
+calls a tiffin, and each screen of it a page.
+_Avoid_: magazine, camp, feed, mini app
 
 **Page**:
 One playable unit, enjoyed on one screen without scrolling. Some have two faces: a front that plays and a back that
-stays. It is never a slide in a sequence that someone flips through to read.
-_Avoid_: vista, post, slide, card
+stays. It is never a slide in a sequence that someone flips through to read. The curator makes it as a bundle: its
+own html, its own files brought home when it is made, and its data, kept apart so it can change.
+_Avoid_: vista, post, slide, card, mini app
 
 **Front face**:
 The playing side of a page: a promotional motion graphic with depth and timing. It is watched and can be scrubbed.
@@ -40,6 +44,27 @@ _Avoid_: hero, intro
 The standing side of a page: a still composition that works like a mini app, made to the brand kit. Things can be tapped
 on it, but nothing plays.
 _Avoid_: details page, description, about
+
+**Alignment**:
+The talk between the curator and a tiffin's person about how it is kept and what they want to see: the curator
+asks, the person answers in the app or from inside a page. Whichever agent keeps the tiffin next reads it first.
+_Avoid_: settings, preferences, chat
+
+**Upkeep**:
+How the curator keeps a tiffin, as agreed in its alignment: how it grows (one page kept up, a catalog, both), what to
+watch, and a note. It is one contract every agent follows (src/track/upkeep.ts). Whoever made the tiffin, tiffin's
+own agent keeps it on its cadence, from the last time anyone kept it.
+_Avoid_: rule, schedule, config
+
+**Page data**:
+What a page shows that will change (a score, a price, a forecast). It is in the page from the first frame, and the
+curator can change it without making the page again.
+_Avoid_: state, props, payload
+
+**Feedback**:
+What a tiffin's person tells the curator from inside a page, with where the page stood. It joins the tiffin's
+alignment.
+_Avoid_: comment, review, report
 
 **Lounge**:
 The tab that holds everyone's tiffins.
