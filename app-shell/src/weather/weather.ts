@@ -170,12 +170,12 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now()): 
   const pts = w.hours.map((h, i): [number, number] => [Math.round((i / n) * 1000) / 10, Math.round((15 + ((warm - h.temp) / (warm - cold || 1)) * 60) * 10) / 10]);
   const curve = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ');
   const moment = momentOf(w);
-  const hours = `<div class="hours">${w.hours.map((h, i) => `<button class="hour" type="button" data-i="${i}"><span>${esc(h.at.slice(0, 2))}</span>${icon(h.kind)}<b>${h.temp}°</b><small>${h.rain ? h.rain + '%' : ''}</small></button>`).join('')}</div>`;
+  const hours = `<div class="hours">${w.hours.map((h, i) => `<button class="hour" type="button" data-i="${i}"><span>${esc(h.at.slice(0, 2))}</span>${icon(h.kind)}<b data-t="${h.temp}">${h.temp}°</b><small>${h.rain ? h.rain + '%' : ''}</small></button>`).join('')}</div>`;
   const back = p.here
     ? `${hours}
-      <dl class="facts"><div><dt>Feels like</dt><dd>${w.feels}°</dd></div><div><dt>Wind</dt><dd>${w.wind} ${speed}</dd></div><div><dt>UV</dt><dd>${w.uv}</dd></div><div><dt>Sunrise</dt><dd>${esc(w.sunrise)}</dd></div><div><dt>Sunset</dt><dd>${esc(w.sunset)}</dd></div></dl>`
+      <dl class="facts"><div><dt>Feels like</dt><dd data-t="${w.feels}">${w.feels}°</dd></div><div><dt>Wind</dt><dd>${w.wind} ${speed}</dd></div><div><dt>UV</dt><dd>${w.uv}</dd></div><div><dt>Sunrise</dt><dd>${esc(w.sunrise)}</dd></div><div><dt>Sunset</dt><dd>${esc(w.sunset)}</dd></div></dl>`
     : `${hours}
-      <dl class="facts"><div><dt>Feels like</dt><dd>${w.feels}°</dd></div><div><dt>Sunrise</dt><dd>${esc(w.sunrise)}</dd></div><div><dt>Sunset</dt><dd>${esc(w.sunset)}</dd></div></dl>
+      <dl class="facts"><div><dt>Feels like</dt><dd data-t="${w.feels}">${w.feels}°</dd></div><div><dt>Sunrise</dt><dd>${esc(w.sunrise)}</dd></div><div><dt>Sunset</dt><dd>${esc(w.sunset)}</dd></div></dl>
       <button class="locate" type="button" data-locate><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4L3 11l7 3 3 7z" fill="currentColor"/></svg>Weather where I am</button>`;
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -219,14 +219,25 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now()): 
   .tick span { position: absolute; left: 0; top: calc(24vh * (1 - var(--y, 0)) + 1.6vh); transform: translateX(-50%); font-size: 2.8vmin; opacity: .7; }
   .mark { position: absolute; width: 4.4vmin; height: 4.4vmin; margin: -2.2vmin 0 0 -2.2vmin; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.6vmin #ffffff33; opacity: 0; }
   body.held .face * { animation-play-state: paused; }
+  .line b, .back h2 small b { font-weight: inherit; }
+  /* The unit, °C or °F (owner 12-09): a button on both faces; under it a hairline the first sweep runs along once, then a
+     short light under the unit that is on. */
+  .units { position: absolute; z-index: 2; top: calc(14vh - 1.6vh); right: calc(72px + 6vw); display: flex; border: 0; background: none; padding: 1.6vh 0; margin: 0; font: 600 3.6vmin/1 inherit; color: #fff; cursor: pointer; }
+  .units span { padding: 0 2.6vmin; opacity: .45; transition: opacity .25s; } .units span.on { opacity: 1; }
+  .units i { position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: #ffffff26; overflow: hidden; }
+  .units i::before { content: ''; position: absolute; top: 0; bottom: 0; width: 45%; left: -45%; background: linear-gradient(90deg, transparent, #fff, transparent); animation: laser 3s ease-in-out .5s 1 both; }
+  .units i::after { content: ''; position: absolute; bottom: 0; height: 1px; width: 50%; left: var(--at, 0%); background: #fff; transition: left .3s ease; animation: settle .4s ease 3.5s 1 both; }
+  @keyframes laser { to { left: 100%; } }
+  @keyframes settle { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .units i::before { animation: none; display: none; } .units i::after { animation: none; } }
   @media (prefers-reduced-motion: reduce) { .sun, .clouds i, .fall i { animation: none; } }
 </style></head>
 <body>
   <section class="face front">
     ${looks.map((l) => { const [k, ph] = l.split('-') as [Kind, Phase]; const [a, b] = skyOf(k, ph); return `<div class="sky" data-look="${l}" style="background:linear-gradient(${a}, ${b})">${weatherLayer(k, ph !== 'night')}</div>`; }).join('')}
     <div class="place">${esc(p.name)}</div>
-    <div class="temp"><span id="t">${w.now}</span><sup>${deg}</sup></div>
-    <div class="line"><span id="w">${WORD[w.kind]}</span><span>H ${w.hi}°</span><span>L ${w.lo}°</span></div>
+    <div class="temp"><span id="t">${w.now}</span><sup id="u">${deg}</sup></div>
+    <div class="line"><span id="w">${WORD[w.kind]}</span><span>H <b data-t="${w.hi}">${w.hi}°</b></span><span>L <b data-t="${w.lo}">${w.lo}°</b></span></div>
     <div class="day">
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path id="c" d="${curve}"/></svg>
       ${pts.map(([x, y], i) => `<i class="tick" style="left:${x}%;top:${y}%;--y:${y / 100}">${i % 3 === 0 ? `<span>${esc(w.hours[i]!.at.slice(0, 2))}</span>` : ''}</i>`).join('')}
@@ -234,9 +245,10 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now()): 
     </div>
   </section>
   <section class="face back" aria-hidden="true">
-    <h2>${esc(p.name)}<small>${w.now}${deg} · ${WORD[w.kind]}</small></h2>
+    <h2>${esc(p.name)}<small><b data-t="${w.now}">${w.now}°</b> · ${WORD[w.kind]}</small></h2>
     ${back}
   </section>
+  <button class="units" type="button" aria-label="Temperature unit" data-units><span data-u="C"${p.unit === 'C' ? ' class="on"' : ''}>°C</span><span data-u="F"${p.unit === 'F' ? ' class="on"' : ''}>°F</span><i></i></button>
 <script>
   // The page keeps its own time (tiffinTime). 0-2.5 s: the sky, and the temperature rising to what it is. 2.5-6.5 s:
   // the next hours drawn as a line. 7-10.5 s: the mark travels to the hour that matters (momentOf) and the number and
@@ -246,13 +258,22 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now()): 
   W[0] = ${JSON.stringify(WORD[w.kind])};
   var L = ${JSON.stringify(lookOfHour.map((l) => looks.indexOf(l)))}, skies = document.querySelectorAll('.sky'), lit = -1;
   var C = ${JSON.stringify(w.hours.map((h) => h.at.slice(0, 2)))}, mh = document.getElementById('mh'), svg = document.querySelector('.day svg'), mark = document.getElementById('m'), word = document.getElementById('w'), ticks = document.querySelectorAll('.tick');
+  // The unit the page was read in (B) and the one shown (U); the toggle turns every temperature on the page.
+  var B = ${JSON.stringify(p.unit)}, U = B, units = document.querySelector('[data-units]'), sup = document.getElementById('u'), temps = document.querySelectorAll('[data-t]');
+  function cv(v) { return U === B ? v : U === 'F' ? v * 9 / 5 + 32 : (v - 32) * 5 / 9; }
+  function paint() {
+    for (var i = 0; i < temps.length; i++) temps[i].textContent = Math.round(cv(Number(temps[i].dataset.t))) + '°';
+    if (sup) sup.textContent = '°' + U;
+    if (units) { units.style.setProperty('--at', U === 'C' ? '0%' : '50%'); var us = units.querySelectorAll ? units.querySelectorAll('span') : []; for (var j = 0; j < us.length; j++) us[j].classList.toggle('on', us[j].dataset.u === U); }
+  }
+  if (units) units.addEventListener('click', function () { U = U === 'C' ? 'F' : 'C'; paint(); show(); });
   function c01(x) { return Math.max(0, Math.min(1, x)); }
   function ease(x) { x = c01(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
   function at(a, f) { var i = Math.floor(f), j = Math.min(a.length - 1, i + 1), u = f - i; return a[i] + (a[j] - a[i]) * u; }
   function show() {
     var rise = 1 - Math.pow(1 - c01(t / 2.5), 3), draw = ease((t - 2.5) / 4);
     var f = t < 7 ? 0 : t < 10.5 ? M * ease((t - 7) / 3.5) : t < 12 ? M : M * (1 - ease((t - 12) / 1.5));
-    num.textContent = String(Math.round(t < 2.5 ? now * rise : at(H, f)));
+    num.textContent = String(Math.round(t < 2.5 ? cv(now) * rise : cv(at(H, f))));
     word.textContent = W[Math.round(f)] || W[0];
     var on = L[Math.round(f)] || 0;
     if (on !== lit) { for (var s = 0; s < skies.length; s++) skies[s].classList.toggle('on', s === on); lit = on; }
@@ -283,7 +304,7 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now()): 
   function fresh() { if (!document.hidden && Date.now() - READ > STALE) location.reload(); }
   document.addEventListener('visibilitychange', fresh);
   setInterval(fresh, 60 * 1000);
-  show(); requestAnimationFrame(frame);
+  paint(); show(); requestAnimationFrame(frame);
 </script>
 </body></html>`;
 }
