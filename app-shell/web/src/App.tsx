@@ -44,8 +44,6 @@ const STUMBLE: Record<string, string> = {
   MAKE_LIMIT: 'That’s all the tiffins I can make today.',
   NOT_PUBLISHED: 'That one didn’t go out. Pick again?',
 };
-/** How many product pages a tiffin can carry, past its cover. */
-const PAGE_COUNTS = [1, 3, 6];
 const firstName = (name: string): string => name.split(/\s+/)[0] || 'there';
 
 export function App(): JSX.Element {
@@ -65,7 +63,7 @@ export function App(): JSX.Element {
   // A tiffin just made and not yet published: which product leads it, then how many pages it carries.
   // Where Open goes once a tiffin is made: Mine, or the Lounge for a store someone else holds.
   const [openIn, setOpenIn] = useState<Tab>('mine');
-  const [making, setMaking] = useState<{ id: string; name: string; leads: Lead[]; lead?: string } | null>(null);
+  const [making, setMaking] = useState<{ id: string; name: string; leads: Lead[]; pages: number[]; lead?: string } | null>(null);
 
   // The pages of the tab: Lounge is every store's tiffin; Mine is the ones you made. A shared page opens where it is.
   const [fresh, setFresh] = useState(0);
@@ -125,10 +123,10 @@ export function App(): JSX.Element {
         lines: ['Which one leads?'],
         body: <Leads leads={making?.leads ?? []} onPick={(lead) => { setMaking((m) => (m ? { ...m, lead } : m)); advance(lead, 'count'); }} />,
       },
-      // Only as many pages as the store has products to fill; one more than that would repeat.
+      // The counts the store can fill, as the server offers them.
       count: {
         lines: ['How many pages?'],
-        choices: PAGE_COUNTS.filter((n, i) => i === 0 || PAGE_COUNTS[i - 1]! < (making?.leads.length ?? 0)).map((n) => ({ label: n === 1 ? '1 page' : `${n} pages`, kind: 'quiet', go: `pages-${n}` })),
+        choices: (making?.pages ?? [1]).map((n) => ({ label: n === 1 ? '1 page' : `${n} pages`, kind: 'quiet', go: `pages-${n}` })),
       },
       // Connected apps, from the talk's + menu and from You: the AI apps that make tiffins through tiffin's MCP
       // address (Connect.tsx), and the ChatGPT plan the agent can run on.
@@ -232,7 +230,7 @@ export function App(): JSX.Element {
       setOpenIn(r.yours ? 'mine' : 'lounge');
       if (!r.yours) { onLast(() => ({ step: 'made', pics, lines: [`${r.tiffin.name} is already in tiffin.`] })); return; }
       // Read: the person picks the product that leads (unless there is only one), then how many pages.
-      setMaking({ id: r.tiffin.id, name: r.tiffin.name, leads: r.leads, ...(r.leads.length === 1 ? { lead: r.leads[0]!.name } : {}) });
+      setMaking({ id: r.tiffin.id, name: r.tiffin.name, leads: r.leads, pages: r.pages, ...(r.leads.length === 1 ? { lead: r.leads[0]!.name } : {}) });
       onLast(() => ({ step: r.leads.length > 1 ? 'lead' : 'count', pics, lines: [`${r.tiffin.name} is read.`, r.leads.length > 1 ? 'Which one leads?' : 'How many pages?'] }));
     });
   };
