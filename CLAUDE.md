@@ -95,6 +95,7 @@ Secrets: Cloudflare + local env files only (mode 0600). Never in git, chat dumps
 - `app-shell/` — Worker `tiffin-app`
 - `staging-shell/` — Worker `tiffin-staging`
 - `brand/` — wordmark assets
+- `plugins/tiffin/` — Claude plugin (tiffin MCP + make-tiffin skill); marketplace at `.claude-plugin/marketplace.json`
 - `docs/HOST-TOPOLOGY.md`, `docs/PIVOT-CHECKLIST.md`
 
 ## Relationship to Campsite
