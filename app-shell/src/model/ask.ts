@@ -14,7 +14,8 @@ import { fence, fenceName, framed, type Part } from '../safety/outside.js';
  * only something that answers a dressed call.
  */
 
-export type Tier = 'data' | 'top';
+/** data: a quick answer; top: a page written whole; scout: a lookup that reads and never writes the page, on the cheap family. */
+export type Tier = 'data' | 'top' | 'scout';
 
 /** A photo or a document the person attached: its type and its bytes in base64. What it shows is material, like the rest. */
 export interface Attached { readonly type: string; readonly data: string; readonly name?: string }

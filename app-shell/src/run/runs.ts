@@ -1,5 +1,6 @@
 import type { Answer, Heard, Rail, Rails, Reply, Sent } from '../model/ask.js';
 import { Stopped } from '../model/ask.js';
+import { priceOf } from '../model/family.js';
 
 /*
  * A run: one piece of model work for a person, made outside the request that asked for it (Campsite #160 → #263 →
@@ -29,10 +30,6 @@ export interface Row {
 export const STALE_MS = 20 * 60_000;
 export const STOP_LOOK_MS = 3_000;
 const STEPS_KEPT = 12, WRITE_MS = 1_500;
-
-/** Claude Opus 5.5 as the house rail bills it: US dollars per million tokens, and per search. */
-/** Dollars per million tokens (cache: a read at a tenth of input, a five-minute write at 1.25 times), and per search. */
-const PRICE = { in: 4, out: 20, cacheRead: 0.4, cacheWrite: 5, search: 0.01 };
 
 const id = (): string => 'run_' + Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(36).padStart(2, '0')).join('');
 
@@ -132,7 +129,7 @@ export function stopWatch(db: D1Database, runId: string, every = STOP_LOOK_MS): 
 /** What one call cost tiffin, in US dollars × 1,000,000: nothing on the person's plan. */
 export function costOf(rail: Answer['rail'], r: Reply): number {
   if (rail === 'plan') return 0;
-  const t = r.tokens ?? { in: 0, out: 0 };
+  const t = r.tokens ?? { in: 0, out: 0 }, PRICE = priceOf(r.model);
   return Math.round(t.in * PRICE.in + t.out * PRICE.out + (t.cacheRead ?? 0) * PRICE.cacheRead + (t.cacheWrite ?? 0) * PRICE.cacheWrite + (r.searches ?? 0) * PRICE.search * 1_000_000);
 }
 
