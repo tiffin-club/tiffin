@@ -8,7 +8,7 @@ export const TYPES = ['feat', 'fix', 'perf', 'refactor', 'test', 'docs', 'ci', '
 // Parts of the code that are not domain terms.
 export const SURFACES = [
   'app', 'holding', 'staging', 'brand', 'plugin', 'release', 'pr', 'claude',
-  'talk', 'player', 'connector', 'join', 'auth', 'oauth', 'model', 'hosts', 'ledger',
+  'talk', 'player', 'connector', 'join', 'auth', 'oauth', 'model', 'hosts', 'ledger', 'deps',
 ];
 
 const TITLE = /^([a-z]+)\(([a-z0-9-]+)\): (\S.*)$/;
@@ -39,13 +39,13 @@ function grill(body) {
 
 const TEST_FILE = /(^|\/)tests?\/|\.(test|e2e)\.[a-z]+$/;
 
-export function check({ title, body, files, glossary }) {
+export function check({ title, body, files, glossary, author = '' }) {
   const t = parseTitle(title);
   if (!t) return [`title must be one task, \`type(scope): why\`, type one of ${TYPES.join(' ')}`];
   const errors = [];
   if (!scopes(glossary).includes(t.scope))
     errors.push(`scope "${t.scope}" is neither a CONTEXT.md term nor a surface in tools/pr/rules.mjs`);
-  if (!grill(body)) errors.push('the body needs a filled `## Grill` section: the questions asked and the answers chosen');
+  if (!author.endsWith('[bot]') && !grill(body)) errors.push('the body needs a filled `## Grill` section: the questions asked and the answers chosen');
   if ((t.type === 'feat' || t.type === 'fix') && !files.some((f) => TEST_FILE.test(f)))
     errors.push(`a ${t.type} PR carries a test that holds it`);
   return errors;

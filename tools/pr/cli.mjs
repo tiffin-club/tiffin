@@ -32,6 +32,6 @@ for (const name of want.filter((l) => !have.includes(l))) {
 console.log(`#${n} ${pr.title} → ${want.join(', ') || 'no labels'}`);
 
 const glossary = readFileSync(new URL('../../CONTEXT.md', import.meta.url), 'utf8');
-const errors = check({ title: pr.title, body: pr.body, files, glossary });
+const errors = check({ title: pr.title, body: pr.body, files, glossary, author: pr.user.login });
 for (const e of errors) console.log(`::error::${e}`);
 process.exit(errors.length ? 1 : 0);

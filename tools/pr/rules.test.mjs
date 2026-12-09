@@ -53,3 +53,9 @@ test('feat and fix carry a test', () => {
 test('a title that is not a task is refused', () => {
   assert.match(check({ title: 'misc fixes', body: grilled, files: [], glossary }).join('\n'), /type\(scope\): why/);
 });
+
+test('a bot bumping dependencies is not asked to grill', () => {
+  const pr = { title: 'chore(deps): bump ws and wrangler in /app-shell', body: 'Bumps ws.', files: ['app-shell/package.json'], glossary };
+  assert.deepEqual(check({ ...pr, author: 'dependabot[bot]' }), []);
+  assert.match(check({ ...pr, author: 'ReliOptic' }).join('\n'), /Grill/);
+});
