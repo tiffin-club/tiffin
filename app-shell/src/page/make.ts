@@ -6,7 +6,9 @@ import { SCRIPT_HOSTS } from '../play/serve.js';
 import type { Part } from '../safety/outside.js';
 import { noNewSites, plain } from '../safety/outside.js';
 import { spendMake } from '../store/routes.js';
-import { keyOf } from '../track/track.js';
+import { keyOf, subjectOf } from '../track/track.js';
+import { CHARACTERS, type Character } from '../track/character.js';
+import { MAKE, makeTiffin } from '../make/maker.js';
 import { askStop, end, metered, openRun, recentRuns, rulesOf, runOf, send, stopWatch, teller, viewOf, type Row, type RunsEnv, type Step } from '../run/runs.js';
 import { publishPage, pagesIn, type PageEnv } from './bundle.js';
 import { kitIn, type TiffinKit } from './kit.js';
@@ -55,7 +57,24 @@ export function pageIn(answer: string): string | null {
 }
 
 /** What a make run was asked: kept on its row, so the consumer needs nothing else. */
-export interface MakeAsk { brief: string; into: string; talk: string; name: string; likes: string[] }
+export interface MakeAsk { brief: string; into: string; talk: string; name: string; likes: string[]; keep?: { character: Character; subject: string; lang: string } }
+
+/**
+ * Makes the tiffin a make run asks to keep (⊕ in the talk): src/make/maker.ts finds and proves its sources, agrees its
+ * upkeep and character, and makes its first page; the keeper goes on from there every day. The page's id, or a code.
+ */
+async function keepAsked(env: MakeEnv, run: Row, rails: Rails, tell: (s: Step) => void): Promise<{ page: string } | { code: string }> {
+  const a = JSON.parse(run.asked) as MakeAsk, k = a.keep!;
+  try {
+    const out = await makeTiffin({ ...env, DB: env.DB!, R2: env.R2! }, { id: run.person_id, topics: a.likes }, k, rails, fetch, Date.now(), tell);
+    return 'error' in out ? { code: out.error } : { page: out.page };
+  } catch (e) {
+    if (e instanceof Stopped) return { code: 'STOPPED' };
+    if (e instanceof RailDown) return { code: e.code === 'NO_RAIL' ? 'MODEL_OFF' : e.code };
+    console.error(JSON.stringify({ level: 'error', event: 'keep.make.failed', message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' }));
+    return { code: 'MODEL_FAILED' };
+  }
+}
 
 /** The tiffin a page goes in: one of the person's, matched however its name is written, or a new one by that name. */
 interface Place { id: string | null; subject: string; kit: TiffinKit | null; pages: string[] }
@@ -113,7 +132,8 @@ export async function runMake(env: MakeEnv, run: Row): Promise<void> {
   const db = env.DB!, t = teller(db, run.id), watch = stopWatch(db, run.id);
   let out: { page: string } | { code: string };
   try {
-    out = await makePage(env, run, metered(db, run.id, await railsOf(env, run.person_id), watch.signal), t.tell);
+    const rails = metered(db, run.id, await railsOf(env, run.person_id), watch.signal);
+    out = await ((JSON.parse(run.asked) as MakeAsk).keep ? keepAsked : makePage)(env, run, rails, t.tell);
   } catch {
     out = { code: 'PAGE_FAILED' };
   } finally {
@@ -143,15 +163,23 @@ export async function making(request: Request, env: MakeEnv): Promise<Response |
   if (request.method === 'GET') return json({ runs: await Promise.all((await recentRuns(env.DB, p.id)).map((r) => viewOf(env.DB!, r, origin))) });
   if (request.method !== 'POST') return json({ error: 'NOT_FOUND' }, 404);
 
-  const body = await request.json().catch(() => null) as { brief?: unknown; into?: unknown } | null;
+  const body = await request.json().catch(() => null) as { brief?: unknown; into?: unknown; keep?: { character?: unknown; subject?: unknown } } | null;
   const line = (v: unknown, n: number): string => [...String(v ?? '').replace(/\s+/g, ' ').trim()].slice(0, n).join('');
-  const brief = line(body?.brief, 300), into = line(body?.into, 60);
+  // A page into a tiffin ({brief, into}), or a tiffin kept from now on ({keep: {character, subject}}).
+  let keep: MakeAsk['keep'];
+  if (body?.keep !== undefined) {
+    const subject = subjectOf(body.keep?.subject);
+    if (!subject) return json({ error: 'BAD_SUBJECT' }, 400);
+    if (!CHARACTERS.includes(body.keep?.character as Character)) return json({ error: 'BAD_CHARACTER' }, 400);
+    keep = { character: body.keep!.character as Character, subject, lang: (request.headers.get('accept-language') ?? 'en').split(',')[0]!.trim().slice(0, 12) || 'en' };
+  }
+  const brief = keep ? keep.subject : line(body?.brief, 300), into = keep ? '' : line(body?.into, 60);
   if (!brief) return json({ error: 'NO_BRIEF' }, 400);
   if (!env.RUNS || !env.R2) return json({ error: 'NOT_HERE' }, 404);
   const rails = await railsOf(env, p.id);
   if (!rails.plan && !rails.house) return json({ error: 'MODEL_OFF' }, 503);
-  const asked: MakeAsk = { brief, into, talk: talkOf(body) ?? '', name: p.name.split(/\s+/)[0] ?? '', likes: p.topics };
-  const { row, fresh } = await openRun(env.DB, { person: p.id, kind: 'make', lock: 'make:' + p.id, asked, rules: await rulesOf(PLAYBOOK), release: env.RELEASE ?? null });
+  const asked: MakeAsk = { brief, into, talk: talkOf(body) ?? '', name: p.name.split(/\s+/)[0] ?? '', likes: p.topics, ...(keep ? { keep } : {}) };
+  const { row, fresh } = await openRun(env.DB, { person: p.id, kind: 'make', lock: 'make:' + p.id, asked, rules: await rulesOf(keep ? MAKE : PLAYBOOK), release: env.RELEASE ?? null });
   // A second tap on the same ask is the run already making it; another ask waits until it ends.
   if (!fresh) return (JSON.parse(row.asked) as MakeAsk).brief === brief ? json(await viewOf(env.DB, row, origin), 202) : json({ error: 'MAKING', run: row.id }, 409);
   if (!(await spendMake(env.DB, p.id))) { await end(env.DB, row.id, { state: 'failed', code: 'MAKE_LIMIT' }); return json({ error: 'MAKE_LIMIT' }, 429); }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { useViewportHeal } from './viewport.js';
-import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type RunView, type Said } from './api.js';
+import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
 import { Profile, type Opens } from './Profile.js';
 import { Agree, TOPICS, Topics } from './Join.js';
@@ -57,6 +57,9 @@ const STUMBLE: Record<string, string> = {
   STOPPED: 'Stopped.',
   STALE: 'That one stopped partway. Ask me again?',
   MAKING: 'I’m still making the last one.',
+  NO_SOURCES: 'I couldn’t find sources I can keep that from. Say it another way?',
+  NO_PLACE: 'I couldn’t find that place on the map. Which city is it?',
+  CHECK_FAILED: 'The first page didn’t hold up, so I kept it back. Ask me again later.',
 };
 /** A few names as a sentence says them: a, b and c. */
 const listOf = (xs: string[]): string => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
@@ -358,9 +361,9 @@ export function App(): JSX.Element {
   const curtainNow = useRef(curtain);
   curtainNow.current = curtain;
   const openPage = useCallback((id: string) => { opening.current = id; setTab('mine'); setFresh((f) => f + 1); setCurtain('closed'); }, []);
-  const makePage = (id: number, make: { brief: string; into?: string }, said: Said[]): void => {
+  const makePage = (id: number, make: MakeAsk, said: Said[]): void => {
     const on = (f: (m: Making) => Making): void => setTurns((t) => t.map((x) => (x.making?.id === id ? { ...x, making: f(x.making) } : x)));
-    void api.page(make.brief, make.into, said).then(async (r) => {
+    void api.page(make, said).then(async (r) => {
       if ('error' in r) { on((m) => ({ ...m, failed: STUMBLE[r.error] ?? STUMBLE.PAGE_FAILED! })); return; }
       // The run is made on the server: the card follows it, and a closed app finds it again (runs, below).
       const v = await api.watch(r.id, (v) => on((m) => ({ ...m, run: v.id, from: v.startedAt, steps: v.steps, ...(v.tiffin ? { tiffin: v.tiffin } : {}) })));
