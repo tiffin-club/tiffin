@@ -21,7 +21,7 @@ import { Player } from './Player.js';
 import { Info, Rail, Tiffins } from './Rail.js';
 
 /** How long after the first page is in that the agent leans in, and how long it waits there before stepping back. */
-const LEAN_IN = 2800, LEAN_OUT = 6000;
+const LEAN_IN = 2800, LEAN_OUT = 1500;
 const PEEK_PUSH = 40;
 
 /** A page shared as /?p={id} opens on that page. Back from Google, the address says how it went; it is read once. */
