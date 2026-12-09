@@ -24,6 +24,11 @@ describe('the weather a person sees first', () => {
     expect(seen[0]).toContain('zoom=10');
     expect(await cityOf(placeOf('KR', '37.43,127.13'), osm({ town: 'Seongnam' }))).toBe('Seongnam');
     expect(await cityOf(placeOf('KR', '37.4,128.1'), osm({ county: 'Hongcheon County' }))).toBe('Hongcheon County');
+    // A Korean place's administrative ending is not part of its name (owner 12-09): Seongnam-si is Seongnam.
+    expect(await cityOf(placeOf('KR', '37.43,127.13'), osm({ city: 'Seongnam-si' }))).toBe('Seongnam');
+    expect(await cityOf(placeOf('KR', '37.4,128.1'), osm({ county: 'Hongcheon-gun' }))).toBe('Hongcheon');
+    expect(await cityOf(placeOf('KR', '37.5,127.0'), osm({ city: 'Gangnam-gu' }))).toBe('Gangnam');
+    expect(await cityOf(placeOf('KR', '37.4,128.1'), osm({ city: 'Gusi' }))).toBe('Gusi');
     expect(await cityOf(placeOf('KR', '37.4,128.1'), osm({}))).toBeNull();
     expect(await cityOf(placeOf('KR', '37.4,128.1'), async () => new Response('', { status: 429 }))).toBeNull();
     expect(await cityOf(placeOf('KR', '37.4,128.1'), async () => { throw new Error('offline'); })).toBeNull();

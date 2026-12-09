@@ -61,7 +61,8 @@ export async function cityOf(p: Place, get: Fetch = fetch): Promise<string | nul
     if (!res.ok) return null;
     const a = ((await res.json()) as { address?: Record<string, string> }).address ?? {};
     const name = a.city ?? a.town ?? a.village ?? a.municipality ?? a.county ?? null;
-    return name ? name.slice(0, 40) : null;
+    // A Korean city's, county's or district's ending (-si, -gun, -gu) is not part of its name (owner 12-09).
+    return name ? name.replace(/(?<=\p{L})-(?:si|gun|gu)$/u, '').slice(0, 40) : null;
   } catch { return null; }
 }
 
