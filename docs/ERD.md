@@ -25,6 +25,7 @@ Lineage. Campsite had two ERDs:
 erDiagram
   people ||--o{ sessions : "signs in"
   people ||--o| plans : "ChatGPT plan"
+  people ||--o| workspaces : "Google Workspace, read-only"
   people ||--o{ hermes_seats : "own Hermes, by QR"
   people ||--o{ hermes_lines : "talk with their Hermes"
   people ||--o{ talk_lines : "talk with the tiffin agent"
@@ -55,6 +56,7 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `sessions` | `token_hash`, `person_id`, `expires_at` | a sign-in |
 | `held` | `key`, `value`, `expires_at` | a short-lived answer: sign-in state, OAuth codes, the keeper's wait after a failure |
 | `plans` | `person_id`, `sub`, `email`, `sid`, `access_enc`, `refresh_enc`, `expires_at`, `models`, `status`, `use`, `connected_at` | a person's ChatGPT plan, sealed |
+| `workspaces` | `person_id`, `email`, `scopes`, `refresh_enc`, `access_enc`, `expires_at`, `client`, `connected_at` | a person's Google Workspace, read-only (Calendar, Gmail where on): the account, the scopes Google granted, tokens sealed |
 | `hermes_seats` | `hash`, `person_id`, `name`, `seen_at`, `typing_at`, `made_at` | a Hermes Agent connected by QR: its token's hash, the machine's name |
 | `hermes_lines` | `n`, `person_id`, `who`, `seat`, `text`, `page_id`, `next`, `at`, `win` | the talk between a person and their Hermes; `n` is the cursor Hermes reads after, `win` the app window it was said in |
 | `talk_lines` | `n`, `person_id`, `win`, `who`, `text`, `att`, `tap`, `shows`, `at` | the talk between a person and the tiffin agent, kept: every window reads it after its cursor and skips its own (`win`) |
