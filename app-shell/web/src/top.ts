@@ -17,3 +17,10 @@ export function isLight(c: string): boolean {
   const [r, g, b] = h ? [1, 3, 5].map((i) => parseInt(h[1]!.slice(i - 1, i + 1), 16)) : m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [0, 0, 0];
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! > 150;
 }
+
+/**
+ * Whether a curtain changes what the bar and html show behind the app. Only an open one does: a lean-in (peek) is a lip
+ * over a page that is still playing, and swapping the bar's tint and html's colour under a moving page made it stall
+ * (owner 12-09: the first lean-in froze the motion).
+ */
+export const tintsTop = (curtain: string): boolean => curtain === 'open';
