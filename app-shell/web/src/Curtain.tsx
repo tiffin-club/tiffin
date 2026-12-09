@@ -114,7 +114,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
       {state === 'open' && now?.ask && !last?.answer && <Composer placeholder={now.ask} busy={Boolean(last?.waiting)} onSend={(text, files) => onAnswer(text, files)} onApps={onApps} onRefuse={onRefuse} />}
       <button className="grip" type="button" aria-label="Fold" tabIndex={state === 'open' ? 0 : -1} aria-hidden={state !== 'open'} onClick={() => onState('closed')}><i /></button>
     </div>
-    <svg className="canopy" viewBox="0 0 390 28" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H390Q195 56 0 0Z" /></svg>
+    <svg className="canopy" viewBox="0 0 390 28" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H390V4C390 18 300 28 195 28C90 28 0 18 0 4Z" /></svg>
     {state === 'peek' && <button className="peek-hit" type="button" aria-label="Open" onClick={() => onState('open')} />}
   </div>;
 }
