@@ -38,3 +38,32 @@ describe('the agent’s emoji: a small house set, one at most', () => {
     expect(tasteOf('family 👨‍👩‍👧 here').match(pictograph)).toBeNull();
   });
 });
+
+/*
+ * Owner 12-09: 🍱 is tiffin itself, its mark, and it is never forgotten; but it is shown, not told: even asked what tiffin
+ * is, the agent never says lunch box, bento or 도시락. It answers with what tiffin does.
+ */
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { NEVER_SAID } from '../src/model/persona.js';
+
+describe('🍱 is tiffin’s mark, shown and never explained', () => {
+  it('is the first of the house set, and the one the agent reaches for first', () => {
+    expect(EMOJI[0]).toBe('🍱');
+    expect(talk).toMatch(/🍱, tiffin's own mark/);
+  });
+  it('the talk forbids the words, in English and Korean, even when asked what tiffin is, and says what to answer with instead', () => {
+    for (const w of NEVER_SAID) expect(talk).toContain(w);
+    expect(NEVER_SAID).toEqual(expect.arrayContaining(['lunch box', 'bento', '도시락']));
+    expect(talk).toMatch(/even when asked what tiffin is/i);
+    expect(talk).toMatch(/answer with what it does/i);
+  });
+  it('nothing the app says anywhere (server or screen) calls tiffin a lunch box', () => {
+    const files: string[] = [];
+    const walk = (d: string): void => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (/\.(ts|tsx)$/.test(f)) files.push(p); } };
+    walk(new URL('../src', import.meta.url).pathname); walk(new URL('../web/src', import.meta.url).pathname);
+    const words = new RegExp(NEVER_SAID.map((w) => w.replace(/ /g, '\\s?')).join('|'), 'i');
+    const hits = files.filter((f) => !f.endsWith('persona.ts') && words.test(readFileSync(f, 'utf8')));
+    expect(hits).toEqual([]);
+  });
+});
