@@ -128,9 +128,9 @@ export function stopWatch(db: D1Database, runId: string, every = STOP_LOOK_MS): 
   return { signal: c.signal, done: () => clearInterval(t) };
 }
 
-/** What one call cost tiffin, in US dollars × 1,000,000: nothing on the person's plan. */
+/** What one call cost tiffin, in US dollars × 1,000,000: nothing on the person's own agent or plan. */
 export function costOf(rail: Answer['rail'], r: Reply): number {
-  if (rail === 'plan') return 0;
+  if (rail !== 'house') return 0;
   const t = r.tokens ?? { in: 0, out: 0 };
   return Math.round(t.in * PRICE.in + t.out * PRICE.out + (r.searches ?? 0) * PRICE.search * 1_000_000);
 }
@@ -150,8 +150,8 @@ export function metered(db: D1Database, runId: string, rails: Rails, stop?: Abor
       return r;
     },
   };
-  const plan = wrap(rails.plan, 'plan'), house = wrap(rails.house, 'house');
-  return { ...(plan ? { plan } : {}), ...(house ? { house } : {}) };
+  const agent = wrap(rails.agent, 'agent'), plan = wrap(rails.plan, 'plan'), house = wrap(rails.house, 'house');
+  return { ...(agent ? { agent } : {}), ...(plan ? { plan } : {}), ...(house ? { house } : {}) };
 }
 
 /** A run as the app shows it. */

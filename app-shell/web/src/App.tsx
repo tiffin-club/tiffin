@@ -377,13 +377,14 @@ export function App(): JSX.Element {
       onRefuse={(why) => notify(why === 'mic' ? { title: 'The microphone is off for tiffin' } : { title: 'That one can’t go along', line: 'Photos, or PDFs up to 3 MB, three at a time' })} />
     {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => setMore(false)}
       onTurn={() => { setMore(false); setFlip((f) => f + 1); }} onFavorite={() => mark('favorite', !has('favorite'))} onReport={() => mark('report', true)} />}
-    {profile && me?.person && <Profile me={me} marks={marks} plan={rail?.chatgpt ?? null}
+    {profile && me?.person && <Profile me={me} marks={marks} plan={rail?.chatgpt ?? null} agent={rail?.agent ?? null}
       opensOn={opensOn} onOpensOn={(t) => { localStorage.setItem(OPENS, t); setOpensOn(t); }}
       autoNext={autoNext} onAutoNext={(on) => { localStorage.setItem(NEXT, on ? '1' : '0'); setAutoNext(on); }}
       onBack={() => setProfile(false)} onOpen={(t) => { setProfile(false); setTab(t); setFresh((f) => f + 1); }}
       onTiffin={(id) => { opening.current = `t-${id}`; setProfile(false); setTab('mine'); setFresh((f) => f + 1); }}
       onNewTiffin={() => { setProfile(false); begin('home'); }} onAbout={() => { setProfile(false); begin('about'); }}
       onChanged={async () => setMe(await api.me())} onPlan={async (b) => { await api.plan(b); setRail(await api.rail()); }}
+      onAgent={async (b) => { const r = await api.agent(b); if (r.error) { notify({ title: r.error === 'AGENT_ADDRESS' ? 'That address can’t be used' : 'Your agent didn’t answer' }); return false; } setRail(await api.rail()); return true; }}
       onLogout={() => { setProfile(false); void api.out().then(async () => { setMe(await api.me()); notify({ title: 'Signed out' }); }); }}
       onDelete={() => { setProfile(false); void api.wipe().then(async () => { setMe(await api.me()); notify({ title: 'Your data is deleted' }); }, () => notify({ title: 'That did not go through' })); }}
       onSay={(title) => notify({ title })} />}

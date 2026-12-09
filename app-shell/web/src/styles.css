@@ -404,3 +404,8 @@ body[data-player-full] { overflow: hidden; }
 .pf-cancel { font-weight: 500; box-shadow: inset 0 0 0 1px #3a3a3e; }
 .tabs[data-tab='like'] .thumb, .tabs[data-tab='favorite'] .thumb { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .pf, .pf-sheet, .ghost, .pf-photo.pulse { animation: none; } }
+.pf-agent { display: grid; gap: 10px; }
+.pf-agent button:disabled { opacity: .32; }
+.pf-agent[aria-busy='true'] button svg { animation: pf-turn .9s linear infinite; }
+@keyframes pf-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pf-agent[aria-busy='true'] button svg { animation: none; opacity: .5; } }

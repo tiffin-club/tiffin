@@ -3,6 +3,7 @@ import { ask, RailDown, type Attached } from './ask.js';
 import type { Part } from '../safety/outside.js';
 import { chatgptCallback, chatgptDisconnect, chatgptLogout, chatgptOn, chatgptStart, chatgptView, planRailOf, useChatgpt, type PlanEnv } from './chatgpt.js';
 import { houseOn, houseRail, type HouseEnv } from './rails/house.js';
+import { agentOn, agentRailOf, agentView, connectAgent, forgetAgent, useAgent } from './agent.js';
 import { briefOf, CRAFT, offersOf, pulse, type Offered } from './craft.js';
 import { countryOf } from '../account/age.js';
 import { mannerOf, type Manner } from '../market/packs.js';
@@ -107,7 +108,7 @@ export const linkedStore = (body: unknown): URL | null => {
 /** Answers the talk and rail routes; null for anything else. */
 export async function rails(request: Request, env: TalkEnv, get: Fetch = fetch): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname;
-  if (!/^\/(auth\/chatgpt\/(start|callback|logout)|api\/(talk|rail|plan))$/.test(path)) return null;
+  if (!/^\/(auth\/chatgpt\/(start|callback|logout)|api\/(talk|rail|plan|agent))$/.test(path)) return null;
   if (!env.DB) return json({ error: 'NOT_HERE' }, 404);
 
   // OpenAI's server, with no cookie and no app header: the notice proves itself by its signature.
@@ -131,7 +132,18 @@ export async function rails(request: Request, env: TalkEnv, get: Fetch = fetch):
   }
   if (!p) return json({ error: 'SIGN_IN' }, 401);
 
-  if (path === '/api/rail' && request.method === 'GET') return json({ chatgpt: await chatgptView(env, p.id), house: houseOn(env) });
+  if (path === '/api/rail' && request.method === 'GET') return json({ chatgpt: await chatgptView(env, p.id), agent: await agentView(env, p.id), house: houseOn(env) });
+  if (path === '/api/agent' && request.method === 'POST') {
+    if (!agentOn(env)) return json({ error: 'NOT_FOUND' }, 404);
+    const b = await request.json().catch(() => ({})) as { url?: unknown; key?: unknown; use?: unknown; off?: unknown };
+    if (b.off === true) await forgetAgent(env, p.id);
+    else if (typeof b.use === 'boolean') await useAgent(env, p.id, b.use);
+    else if (typeof b.url === 'string' && typeof b.key === 'string') {
+      const got = await connectAgent(env, p.id, b.url, b.key.trim());
+      if (got !== 'OK') return json({ error: got }, 400);
+    }
+    return json({ agent: await agentView(env, p.id) });
+  }
   if (path === '/api/plan' && request.method === 'POST') {
     const b = await request.json().catch(() => ({})) as { use?: unknown; off?: unknown };
     if (b.off === true) await chatgptDisconnect(env, p.id);
@@ -143,14 +155,14 @@ export async function rails(request: Request, env: TalkEnv, get: Fetch = fetch):
     const talk = talkOf(body), files = filesOf(body);
     if (!talk) return json({ error: 'NOTHING_SAID' }, 400);
     if (!files) return json({ error: 'FILE_REFUSED' }, 400);
-    const plan = await planRailOf(env, p.id), house = houseRail(env, p.id);
+    const agent = await agentRailOf(env, p.id), plan = await planRailOf(env, p.id), house = houseRail(env, p.id);
     // A store's link opens its field, so the agent looks at what the store says it is first (one call, no product
     // pages), when some rail can answer and the person's reads for the day are not spent.
     const at = linkedStore(body);
-    const store = at && (plan || house) && (await spendGlance(env.DB, p.id)) ? await glance(at, get) : null;
+    const store = at && (agent || plan || house) && (await spendGlance(env.DB, p.id)) ? await glance(at, get) : null;
     const manner = mannerOf(countryOf(request));
     try {
-      const a = await ask({ plan, house }, { tier: 'data', system: talkFor(manner), user: material(p, talk, pulse(linesOf(body)), store, (await env.DB.prepare('SELECT subject FROM tracks WHERE person_id = ? ORDER BY asked_at DESC LIMIT 20').bind(p.id).all<{ subject: string }>()).results.map((r) => r.subject)), own: ['name', 'likes', 'talk'], maxTokens: 4000, ...(files.length ? { files } : {}) });
+      const a = await ask({ agent, plan, house }, { tier: 'data', system: talkFor(manner), user: material(p, talk, pulse(linesOf(body)), store, (await env.DB.prepare('SELECT subject FROM tracks WHERE person_id = ? ORDER BY asked_at DESC LIMIT 20').bind(p.id).all<{ subject: string }>()).results.map((r) => r.subject)), own: ['name', 'likes', 'talk'], maxTokens: 4000, ...(files.length ? { files } : {}) });
       // A reply that names a page carries its brief, and no offers beside it.
       const named = briefOf(a.text.trim().replace(/^You:\s*/, ''));
       const said: Offered = named.brief ? { text: named.text } : offersOf(named.text);

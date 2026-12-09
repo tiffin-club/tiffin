@@ -25,6 +25,7 @@ Lineage. Campsite had two ERDs:
 erDiagram
   people ||--o{ sessions : "signs in"
   people ||--o| plans : "ChatGPT plan"
+  people ||--o| agents : "own agent (Hermes)"
   people ||--o{ tracks : "keeps (a tiffin)"
   tracks ||--o{ pages : holds
   tracks ||--o{ alignment : "agreed with its person"
@@ -51,6 +52,7 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `sessions` | `token_hash`, `person_id`, `expires_at` | a sign-in |
 | `held` | `key`, `value`, `expires_at` | a short-lived answer: sign-in state, OAuth codes, the keeper's wait after a failure |
 | `plans` | `person_id`, `sub`, `email`, `sid`, `access_enc`, `refresh_enc`, `expires_at`, `models`, `status`, `use`, `connected_at` | a person's ChatGPT plan, sealed |
+| `agents` | `person_id`, `base`, `key_enc`, `model`, `use`, `connected_at` | a person's own agent (Hermes, a model gateway): its address, its key sealed |
 | `spend` | `key`, `day`, `n` | a counter per day: house-rail calls, makes, pages |
 | `tracks` | `id`, `person_id`, `key`, `subject`, `field`, `cadence`, `asked`, `made_at`, `asked_at`, `upkeep`, `kept_by`, `kept_at`, `kit` | a tiffin: one subject a person keeps coming back to, how it is kept, and its brand kit |
 | `pages` | `id`, `track_id`, `made_by`, `title`, `subtitle`, `cover`, `color`, `made_at`, `updated_at` | a page, a bundle in R2 |

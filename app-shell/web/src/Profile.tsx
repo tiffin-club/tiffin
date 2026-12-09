@@ -1,5 +1,5 @@
 import { useEffect, useState, type JSX, type ReactNode } from 'react';
-import { api, type Marks, type Me, type PlanView } from './api.js';
+import { api, type AgentView, type Marks, type Me, type PlanView } from './api.js';
 import { Connect } from './Connect.js';
 import { Heart, Star } from './icons.js';
 
@@ -10,8 +10,8 @@ import { Heart, Star } from './icons.js';
  * Every row is real. State is carried by shape (a switch, a filled pill, a dimmed row), not by sentences; every change
  * is saved as it is made, the screen first.
  */
-type Page = 'main' | 'apps' | 'plan';
-const TITLE: Record<Page, string> = { main: 'Profile', apps: 'AI apps', plan: 'ChatGPT' };
+type Page = 'main' | 'apps' | 'plan' | 'agent';
+const TITLE: Record<Page, string> = { main: 'Profile', apps: 'AI apps', plan: 'ChatGPT', agent: 'Hermes' };
 export type Opens = 'lounge' | 'mine';
 export type Shelf = 'like' | 'favorite' | 'mine';
 
@@ -33,11 +33,12 @@ async function squarePhoto(file: File): Promise<Blob> {
 }
 
 export interface ProfileProps {
-  me: Me; marks: Marks; plan: PlanView | null;
+  me: Me; marks: Marks; plan: PlanView | null; agent: AgentView | null;
   opensOn: Opens; onOpensOn: (t: Opens) => void;
   autoNext: boolean; onAutoNext: (on: boolean) => void;
   onBack: () => void; onAbout: () => void; onOpen: (s: Shelf) => void; onTiffin: (id: string) => void; onNewTiffin: () => void;
   onChanged: () => Promise<void>; onPlan: (b: { use?: boolean; off?: boolean }) => Promise<void>;
+  onAgent: (b: { url?: string; key?: string; use?: boolean; off?: boolean }) => Promise<boolean>;
   onLogout: () => void; onDelete: () => void; onSay: (title: string) => void;
 }
 
@@ -98,6 +99,7 @@ export function Profile(p: ProfileProps): JSX.Element {
 
         <div className="pf-group">
           <Row label="AI apps" value={apps?.join(' · ') ?? ''} onClick={() => setPage('apps')} />
+          {p.agent && <Row label="Hermes" value={p.agent.connected ? p.agent.host ?? '' : ''} onClick={() => setPage('agent')} />}
           {plan && <Row label="ChatGPT" value={plan.connected ? (plan.status === 'reconnect' ? 'Reconnect' : plan.email ?? '') : ''} onClick={() => (plan.connected ? setPage('plan') : location.assign('/auth/chatgpt/start'))} />}
           <Row label="About you" onClick={p.onAbout} />
           {person.topics.length > 0 && <Row label="Forget what I told" red chevron={false} onClick={() => void api.about([]).then(p.onChanged, () => p.onSay('That did not go through'))} />}
@@ -121,6 +123,13 @@ export function Profile(p: ProfileProps): JSX.Element {
         {plan.status === 'reconnect' && <Row label="Reconnect" onClick={() => location.assign('/auth/chatgpt/start')} />}
         <Row label="Disconnect" red chevron={false} onClick={() => void p.onPlan({ off: true }).then(() => setPage('main'))} />
       </div>}
+      {page === 'agent' && p.agent && (p.agent.connected
+        ? <div className="pf-group">
+          <button className="tap pf-row" type="button" role="switch" aria-checked={p.agent.active !== false} onClick={() => void p.onAgent({ use: p.agent!.active === false })}>
+            <span className="pf-label">Run my agent on Hermes<small>{p.agent.host} · {p.agent.model}</small></span><span className="pf-switch" aria-hidden="true"><i /></span></button>
+          <Row label="Disconnect" red chevron={false} onClick={() => void p.onAgent({ off: true }).then(() => setPage('main'))} />
+        </div>
+        : <AgentForm onConnect={(url, key) => p.onAgent({ url, key })} />)}
     </div>
     {confirm && <><button className="tap pf-veil" type="button" aria-label="Cancel" onClick={() => setConfirm(false)} />
       <div className="pf-sheet" role="alertdialog" aria-labelledby="pf-wipe">
@@ -129,6 +138,17 @@ export function Profile(p: ProfileProps): JSX.Element {
         <button className="tap pf-cancel" type="button" onClick={() => setConfirm(false)}>Cancel</button>
       </div></>}
   </div>;
+}
+
+/** The agent's address and key, checked against it on the way in: the button turns while it is asked. */
+function AgentForm({ onConnect }: { onConnect: (url: string, key: string) => Promise<boolean> }): JSX.Element {
+  const [url, setUrl] = useState(''), [key, setKey] = useState(''), [busy, setBusy] = useState(false);
+  const go = async (): Promise<void> => { if (!url.trim() || !key.trim() || busy) return; setBusy(true); const ok = await onConnect(url.trim(), key.trim()); if (!ok) setBusy(false); };
+  return <form className="pf-agent" aria-busy={busy} onSubmit={(e) => { e.preventDefault(); void go(); }}>
+    <div className="pf-field"><input aria-label="Address" type="url" inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="https://hermes.example.com" value={url} onChange={(e) => setUrl(e.target.value)} /></div>
+    <div className="pf-field"><input aria-label="Key" type="password" autoComplete="off" placeholder="API_SERVER_KEY" value={key} onChange={(e) => setKey(e.target.value)} />
+      <button className="tap" type="submit" aria-label="Connect" disabled={!url.trim() || !key.trim()}>{CHECK}</button></div>
+  </form>;
 }
 
 /** One row of a group: what it is, what it holds, and (when it leads somewhere) a chevron, or an arrow for a page outside. */
