@@ -50,8 +50,8 @@ const bucket = () => {
   return { r2: r2 as unknown as R2Bucket, kept };
 };
 
-async function signedIn(r2?: R2Bucket) {
-  const { db, raw } = d1();
+async function signedIn(r2?: R2Bucket, shared = d1()) {
+  const { db, raw } = shared;
   const env = { DB: db, R2: r2, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' };
   const jar = new Map<string, string>();
   const { get } = net();
@@ -68,7 +68,7 @@ async function signedIn(r2?: R2Bucket) {
   await go('/auth/test', { method: 'POST' });
   await go('/api/age', { method: 'POST', body: { year: 1990 } });
   await go('/api/join', { method: 'POST', body: {} });
-  return { go, raw };
+  return { go, raw, db: shared };
 }
 
 describe('a store, read as it answers for itself', () => {
@@ -138,14 +138,42 @@ describe('a store becomes a tiffin', () => {
     const mine = (await (await s.go('/api/feed?tab=mine')).json()) as { pages: { id: string; title: string }[] };
     expect(mine.pages.map((p) => [p.id, p.title])).toEqual([['t-knit-example', 'knit.example'], ['t-knit-example.1', hook], ['t-knit-example.2', 'Silk Mohair 20g']]);
     await s.go('/api/publish', { method: 'POST', body: { id: 'knit-example', lead: 'Silk Mohair 20g', pages: 1 } });
-    expect(s.raw.prepare('SELECT pages, lead FROM published ORDER BY id').all()).toEqual([{ pages: 2, lead: hook }, { pages: 1, lead: 'Silk Mohair 20g' }]);
+    // Narrowing to one product publishes nothing new, so nothing more is counted.
+    expect(s.raw.prepare('SELECT pages, lead FROM published ORDER BY id').all()).toEqual([{ pages: 2, lead: hook }]);
     // Made again, it keeps the pages it was published with.
     await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } });
     expect(((await (await s.go('/api/feed?tab=mine')).json()) as { pages: unknown[] }).pages).toHaveLength(2);
     for (const [body, status] of [[{ id: 'knit-example', lead: hook, pages: 4 }, 400], [{ id: 'knit-example', lead: 'Nothing', pages: 1 }, 400], [{ id: 'nope', lead: hook, pages: 1 }, 404]] as const) {
       expect((await s.go('/api/publish', { method: 'POST', body })).status).toBe(status);
     }
-    expect(s.raw.prepare('SELECT COUNT(*) AS n FROM published').get()).toEqual({ n: 2 });
+    expect(s.raw.prepare('SELECT COUNT(*) AS n FROM published').get()).toEqual({ n: 1 });
+  });
+
+  it('counts a publish by the products it puts out that were not out before', async () => {
+    const s = await signedIn();
+    await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } });
+    const publish = (lead: string, pages: number) => s.go('/api/publish', { method: 'POST', body: { id: 'knit-example', lead, pages } });
+    await publish('Silk Mohair 20g', 1);
+    await publish('Hook "4/0" & co', 1);
+    await publish('Silk Mohair 20g', 3);
+    // Changing only which product leads puts nothing new out.
+    await publish('Hook "4/0" & co', 3);
+    expect(s.raw.prepare('SELECT pages, lead FROM published ORDER BY id').all()).toEqual([
+      { pages: 1, lead: 'Silk Mohair 20g' }, { pages: 1, lead: 'Hook "4/0" & co' }, { pages: 1, lead: 'Silk Mohair 20g' },
+    ]);
+  });
+
+  it('lets only the person who holds a store tiffin publish it; anyone else who makes it is sent to it', async () => {
+    const a = await signedIn();
+    await a.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } });
+    await a.go('/api/publish', { method: 'POST', body: { id: 'knit-example', lead: 'Silk Mohair 20g', pages: 1 } });
+    a.raw.prepare("UPDATE people SET email = 'brand@knit.example'").run();
+    const b = await signedIn(undefined, a.db);
+    expect(await (await b.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } })).json()).toEqual({ tiffin: { id: 'knit-example', name: 'KNIT-A' }, leads: LEADS, yours: false });
+    const r = await b.go('/api/publish', { method: 'POST', body: { id: 'knit-example', lead: 'Hook "4/0" & co', pages: 3 } });
+    expect([r.status, await r.json()]).toEqual([403, { error: 'NOT_YOURS' }]);
+    expect(a.raw.prepare('SELECT COUNT(*) AS n FROM published').get()).toEqual({ n: 1 });
+    expect(((await (await a.go('/api/feed?tab=mine')).json()) as { pages: unknown[] }).pages).toHaveLength(2);
   });
 
   it('keeps a store with whoever made it first, unless that was a staging test person', async () => {
@@ -173,7 +201,7 @@ describe('a store becomes a tiffin', () => {
       { store: { mark: 'KNIT-A', host: 'm.knit.example' } },
       { item: { name: 'Silk Mohair 20g', image: 'https://m.knit.example/web/product/big/1.jpg' } },
       { item: { name: 'Hook "4/0" & co', image: 'https://yarna.cafe24.com/web/hook.jpg' } },
-      { tiffin: { id: 'knit-example', name: 'KNIT-A' }, leads: LEADS },
+      { tiffin: { id: 'knit-example', name: 'KNIT-A' }, leads: LEADS, yours: true },
     ]);
   });
 
