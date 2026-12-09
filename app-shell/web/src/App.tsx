@@ -9,6 +9,7 @@ import { Agree, TOPICS, Topics } from './Join.js';
 import { bornSaid } from './onboard.js';
 import { Wheels } from './Wheels.js';
 import { Connect } from './Connect.js';
+import { Scan } from './Scan.js';
 import { Curtain, linesOf, type Choice, type CurtainState, type Making, type Step, type Turn } from './Curtain.js';
 import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
@@ -153,6 +154,10 @@ export function App(): JSX.Element {
    * After Google: the birth date (theirs to skip), then the agreement, then what they would like more of; each answer is a tap or a
    * roll, never a form to fill. Every step has the way back at the curtain's top left.
    */
+  /** A Hermes terminal's QR read in the talk: the same approval a scan with the phone's own camera would open. */
+  const scanned = (link: string): void => {
+    void api.hermesLink(link).then((r) => { if (r) { setLinking({ link, ...r }); advance(undefined, 'link'); } else notify({ title: 'That QR has expired' }); });
+  };
   const steps = useMemo<Record<string, Step>>(() => {
     const name = firstName(me?.person?.name ?? me?.joining?.name ?? '');
     // A plan that can be connected, or one OpenAI signed out, is one tap away; a working one needs nothing.
@@ -183,7 +188,7 @@ export function App(): JSX.Element {
         { label: 'ChatGPT', kind: 'quiet', go: 'uses-chatgpt' }, { label: 'Claude', kind: 'quiet', go: 'uses-claude' },
         { label: 'Hermes', kind: 'quiet', go: 'uses-hermes' }, { label: 'None yet', kind: 'quiet', go: 'ready' }] },
       app: { lines: ['Add me to it, and it makes tiffins with you.'], body: <Connect />, choices: [{ label: 'Done', kind: 'solid', go: 'ready' }] },
-      hermes: { lines: ['Run this where your Hermes lives.', 'Then tell me the four letters it shows.'], choices: [{ label: 'Copy the line', kind: 'quiet', copy: `curl -fsSL ${location.origin}/hermes/install.sh | sh` }, { label: 'Later', kind: 'quiet', go: 'ready' }], ask: 'Four letters' },
+      hermes: { lines: ['Run this where your Hermes lives, and point me at its QR.', 'Or tell me the four letters under it.'], ...(curtain === 'open' ? { body: <Scan onFound={scanned} /> } : {}), choices: [{ label: 'Copy the line', kind: 'quiet', copy: `curl -fsSL ${location.origin}/hermes/install.sh | sh` }, { label: 'Later', kind: 'quiet', go: 'ready' }], ask: 'Four letters' },
       'hermes-on': { lines: [], foldAfter: 2600 },
       plan: { lines: [plan?.connected ? 'OpenAI signed me out of your ChatGPT.' : 'Shall I run on your ChatGPT?'], choices: [{ label: plan?.connected ? 'Reconnect ChatGPT' : 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }, { label: 'Not now', kind: 'quiet', go: 'ready' }] },
       ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.', 'New pages come as they happen.'], foldAfter: 2200 },
@@ -214,7 +219,7 @@ export function App(): JSX.Element {
         ask: 'Say more',
       },
     };
-  }, [me, rail, making, kept, asking, linking]);
+  }, [me, rail, making, kept, asking, linking, curtain]);
   // What the agent runs on is asked once someone is signed in.
   useEffect(() => { if (me?.person) void api.rail().then(setRail); else setRail(null); }, [me?.person?.email]);
   useEffect(() => { if (me?.person) void api.hermes().then(setHermes); else setHermes(null); }, [me?.person?.email, curtain]);

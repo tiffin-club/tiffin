@@ -441,3 +441,24 @@ body[data-player-full] { overflow: hidden; }
 .pf-live { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--t3); opacity: .5; }
 .pf-live[data-on] { background: #6fd48b; opacity: 1; }
 .pf-off { flex: none; color: #ff8f80; font-size: 14px; padding: 8px 0 8px 12px; }
+
+/* The camera in the talk, reading a Hermes terminal's QR (Scan.tsx; Campsite's ScanCurtain). */
+.scan { display: flex; justify-content: center; }
+.sc-view { position: relative; width: min(100%, 280px); aspect-ratio: 1; border-radius: 26px; overflow: hidden; background: #050506; }
+.sc-view video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; }
+.scan[data-cam='on'] .sc-view video { opacity: 1; }
+.sc-view i { position: absolute; width: 38px; height: 38px; border: 3.5px solid #f8f8fa; transition: border-color .2s, inset .3s cubic-bezier(.3,1.4,.5,1), left .3s cubic-bezier(.3,1.4,.5,1), right .3s cubic-bezier(.3,1.4,.5,1), top .3s cubic-bezier(.3,1.4,.5,1), bottom .3s cubic-bezier(.3,1.4,.5,1); }
+.sc-view i:nth-of-type(1) { left: 18px; top: 18px; border-right: 0; border-bottom: 0; border-radius: 14px 0 0 0; }
+.sc-view i:nth-of-type(2) { right: 18px; top: 18px; border-left: 0; border-bottom: 0; border-radius: 0 14px 0 0; }
+.sc-view i:nth-of-type(3) { left: 18px; bottom: 18px; border-right: 0; border-top: 0; border-radius: 0 0 0 14px; }
+.sc-view i:nth-of-type(4) { right: 18px; bottom: 18px; border-left: 0; border-top: 0; border-radius: 0 0 14px 0; }
+.scan[data-cam='starting'] .sc-view i { animation: sc-wait 1.2s ease-in-out infinite; }
+.scan[data-cam='off'] .sc-view i { border-color: #2e3036; }
+.scan[data-hit] .sc-view i { border-color: #4fbf7f; }
+.scan[data-hit] .sc-view i:nth-of-type(1) { left: 34px; top: 34px; } .scan[data-hit] .sc-view i:nth-of-type(2) { right: 34px; top: 34px; }
+.scan[data-hit] .sc-view i:nth-of-type(3) { left: 34px; bottom: 34px; } .scan[data-hit] .sc-view i:nth-of-type(4) { right: 34px; bottom: 34px; }
+.sc-view[data-miss] { animation: sc-miss .32s ease-in-out; }
+.sc-off { position: absolute; left: 50%; top: 50%; translate: -50% -50%; color: #4a4e57; }
+@keyframes sc-wait { 50% { opacity: .35; } }
+@keyframes sc-miss { 25% { translate: -6px 0; } 75% { translate: 6px 0; } }
+@media (prefers-reduced-motion: reduce) { .scan[data-cam='starting'] .sc-view i, .sc-view[data-miss] { animation: none; } }
