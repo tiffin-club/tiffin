@@ -4,6 +4,7 @@ import { tiffins } from './track/align.js';
 import { keepDue, queueDue, runKeep } from './keep/keeper.js';
 import { making, runMake } from './page/make.js';
 import { runOf, type RunMsg, type RunsEnv } from './run/runs.js';
+import { beat, isBeat, beatOf, type BeatMsg } from './beat/beat.js';
 import { withBridge } from './play/bridge.js';
 import { playHeaders } from './play/serve.js';
 import { visualFrame } from './model/visual.js';
@@ -51,7 +52,11 @@ async function asset(request: Request, env: Env, path: string, extra: Record<str
 
 export async function handle(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
-  if (url.pathname === '/api/health') return Response.json({ ok: true, release: env.RELEASE ?? null }, { headers: { 'cache-control': 'no-store', ...PUBLIC } });
+  // Always 200 with the release (the release workflow reads it); ok also says whether the system beat lately (src/beat/beat.ts).
+  if (url.pathname === '/api/health') {
+    const beat = env.DB ? await beatOf(env.DB) : null;
+    return Response.json({ ok: beat ? beat.ok : true, release: env.RELEASE ?? null, ...(beat ? { beat } : {}) }, { headers: { 'cache-control': 'no-store', ...PUBLIC } });
+  }
   if (url.pathname === '/manifest.webmanifest') return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=300', ...PUBLIC } });
   const answered = (await account(request, env)) ?? (await rails(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await making(request, env)) ?? (await marks(request, env)) ?? (await profile(request, env)) ?? (await gateway(request, env)) ?? (await youtube(request));
   if (answered) {
@@ -107,14 +112,17 @@ export default {
    * the runs queue each keeping is handed on as a run; without it, the tick keeps them itself.
    */
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    // The beat (src/beat/beat.ts): one beat a tick, through the queue when there is one, so the queue is checked too.
+    if (env.DB) ctx.waitUntil(env.RUNS ? (env.RUNS as unknown as Queue<BeatMsg>).send({ beat: 'weather' }) : beat(env));
     if (env.RUNS) ctx.waitUntil(queueDue(env).then((sent) => { if (sent.length) console.log(JSON.stringify({ event: 'keep_queued', runs: sent })); }));
     else ctx.waitUntil(keepDue(env).then((kept) => { if (kept.length) console.log(JSON.stringify({ event: 'kept', kept })); }));
   },
   /** The runs queue's consumer: one run a message, never retried (a run that failed says so on its row). */
-  async queue(batch: MessageBatch<RunMsg>, env: Env): Promise<void> {
+  async queue(batch: MessageBatch<RunMsg | BeatMsg>, env: Env): Promise<void> {
     for (const m of batch.messages) {
+      if (isBeat(m.body)) { try { await beat(env); } catch (e) { console.error(JSON.stringify({ level: 'error', event: 'beat_failed', message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' })); } m.ack(); continue; }
       try { await consume(env, m.body); } catch (e) { console.error(JSON.stringify({ level: 'error', event: 'run_failed', run: m.body.run, message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' })); }
       m.ack();
     }
   },
-} satisfies ExportedHandler<Env, RunMsg>;
+} satisfies ExportedHandler<Env, RunMsg | BeatMsg>;

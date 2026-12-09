@@ -218,6 +218,11 @@ keep (its sources, its upkeep and its first page), or a tiffin kept on its upkee
 can stop it, and finds it again after closing the app. What it cost is written with it.
 _Avoid_: job, task, generation
 
+**Beat**:
+The system's own beat: each keeper tick reads today's weather through the runs queue and writes what it got. A fresh,
+ok beat says the cron, the queue, a source and the database all worked; health reports it. It calls no model.
+_Avoid_: heartbeat, ping, canary, pulse (that is how a person is answering)
+
 **Making card**:
 What the agent shows while a page is made: the tiffin it goes in, the time it has taken, and each step as it happens
 (a search, a page read, the writing), read from the page's run. When the page is in, the card is its link.
