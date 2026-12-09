@@ -2,13 +2,13 @@ import { useEffect, useState, type JSX, type ReactNode } from 'react';
 import { chooseLook, currentLook, type Look } from './look.js';
 import { api, type HermesView, type Marks, type Me, type PlanView } from './api.js';
 import { Connect } from './Connect.js';
-import { Heart, Star } from './icons.js';
+import { GoogleG, Heart, Star } from './icons.js';
 
 /*
  * Settings, as campsite.ing has them (owner 12-09: "동물빼고 다 가지고와", everything but the animals), ported from
  * Campsite's Profile.tsx: who you are here, what you kept, your tiffins, how the app opens, the AI apps and the plan the
  * agent runs on, then the papers and the way out. One page; AI apps and ChatGPT open inside it and Back returns.
- * Every row is real. State is carried by shape (a switch, a filled pill, a dimmed row), not by sentences; every change
+ * Signed out, it is the same page with what needs a person left out, and the way in on top: You is a door either way. Every row is real. State is carried by shape (a switch, a filled pill, a dimmed row), not by sentences; every change
  * is saved as it is made, the screen first.
  */
 type Page = 'main' | 'apps' | 'plan' | 'hermes';
@@ -41,23 +41,25 @@ export interface ProfileProps {
   onBack: () => void; onAbout: () => void; onOpen: (s: Shelf) => void; onTiffin: (id: string) => void; onNewTiffin: () => void;
   onChanged: () => Promise<void>; onPlan: (b: { use?: boolean; off?: boolean }) => Promise<void>;
   onLogout: () => void; onDelete: () => void; onSay: (title: string) => void;
+  /** Signed out: the test person's way in (the talk takes it from there). */
+  onTest: () => void;
 }
 
 export function Profile(p: ProfileProps): JSX.Element {
-  const person = p.me.person!;
+  const person = p.me.person;
   const [page, setPage] = useState<Page>('main');
   const [confirm, setConfirm] = useState(false);
   const [look, setLook] = useState<Look>(currentLook);
   const [mine, setMine] = useState<{ id: string; name: string; pages: number }[] | null>(null);
   const [apps, setApps] = useState<string[] | null>(null);
   useEffect(() => {
-    if (page !== 'main') return;
+    if (page !== 'main' || !person) return;
     let on = true;
     void api.mine().then((r) => { if (on) setMine(r.tiffins); }, () => setMine([]));
     void fetch('/api/connectors', { credentials: 'same-origin' }).then((r) => r.json() as Promise<{ apps: { name: string; live: boolean }[] }>)
       .then((c) => { if (on) setApps([...new Set(c.apps.filter((a) => a.live).map((a) => a.name))]); }, () => undefined);
     return () => { on = false; };
-  }, [page]);
+  }, [page, person?.email]);
   const back = (): void => (page === 'main' ? p.onBack() : setPage('main'));
   const plan = p.plan;
 
@@ -68,8 +70,13 @@ export function Profile(p: ProfileProps): JSX.Element {
     </div>
     <div className="pf-body" key={page}>
       {page === 'main' && <>
-        <Account me={person} onChanged={p.onChanged} onSay={p.onSay} />
+        {person ? <Account me={person} onChanged={p.onChanged} onSay={p.onSay} />
+          : (p.me.google || p.me.test) && <div className="pf-group">
+            {p.me.google && <Row icon={<GoogleG />} label="Continue with Google" chevron={false} onClick={() => location.assign('/auth/google/start')} />}
+            {p.me.test && <Row label="Continue as a test person" chevron={false} onClick={p.onTest} />}
+          </div>}
 
+        {person && <>
         <div className="pf-group">
           <Row icon={<Star size={20} />} label="Favorites" value={p.marks.favorite.length} empty={!p.marks.favorite.length} onClick={() => { if (p.marks.favorite.length) p.onOpen('favorite'); }} />
           <Row icon={<Heart size={20} />} label="Liked" value={p.marks.like.length} empty={!p.marks.like.length} onClick={() => { if (p.marks.like.length) p.onOpen('like'); }} />
@@ -85,6 +92,7 @@ export function Profile(p: ProfileProps): JSX.Element {
             <button className="tap pf-row" type="button" onClick={p.onNewTiffin}><span className="pf-disc pf-plus">{PLUS}</span><span className="pf-label">New tiffin</span></button>
           </div>
         </section>
+        </>}
 
         <section className="pf-sec">
           <h2 id="pf-opens">Opens on</h2>
@@ -107,24 +115,24 @@ export function Profile(p: ProfileProps): JSX.Element {
             <span className="pf-label">Play the next one</span><span className="pf-switch" aria-hidden="true"><i /></span></button>
         </div>
 
-        <div className="pf-group">
+        {person && <div className="pf-group">
           <Row label="AI apps" value={apps?.join(' · ') ?? ''} onClick={() => setPage('apps')} />
           {p.hermes && <Row label="Hermes" value={p.hermes.seats.map((s) => s.name).join(' · ')} onClick={() => setPage('hermes')} />}
           {plan && <Row label="ChatGPT" value={plan.connected ? (plan.status === 'reconnect' ? 'Reconnect' : plan.email ?? '') : ''} onClick={() => (plan.connected ? setPage('plan') : location.assign('/auth/chatgpt/start'))} />}
           <Row label="About you" onClick={p.onAbout} />
           {person.topics.length > 0 && <Row label="Forget what I told" red chevron={false} onClick={() => void api.about([]).then(p.onChanged, () => p.onSay('That did not go through'))} />}
-        </div>
+        </div>}
 
         <div className="pf-group">
           <Row label="Privacy" href="https://tiffin.club/privacy" />
           <Row label="Terms" href="https://tiffin.club/terms" />
         </div>
 
-        <div className="pf-group">
+        {person && <div className="pf-group">
           {person.picture && <Row label="Remove photo" chevron={false} onClick={() => void api.removePhoto().then(p.onChanged, () => p.onSay('That did not go through'))} />}
           <Row label="Log out" chevron={false} onClick={p.onLogout} />
           <Row label="Delete my data" chevron={false} red onClick={() => setConfirm(true)} />
-        </div>
+        </div>}
       </>}
       {page === 'apps' && <Connect />}
       {page === 'hermes' && p.hermes && <HermesPage hermes={p.hermes} onOff={p.onHermesOff} onOn={p.onHermesOn} />}
