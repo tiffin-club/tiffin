@@ -34,8 +34,10 @@ html, body { position: fixed; inset: 0; overflow: hidden; width: 100%; }
 /* Under the status bar. A phone that draws the page there (safe top 62) gets iOS 26's own layer over it, above every
    web layer: it blurs what is there and mixes it about half and half with the page's background colour. A flat band in
    the page's own colour has nothing to blur or mix. body carries the colour of what is on top: the talk's card under an
-   open curtain, the player's black under the player. Where the window starts below the status bar the band is 0 tall. */
-.status-strip { position: fixed; z-index: 2147483000; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background-color: inherit; pointer-events: none; }
+   open curtain, the player's black under the player. Where the window starts below the status bar the band is 0 tall.
+   It takes touches (nothing of the app lies under the status bar): iOS finds the top edge's element by hit-testing,
+   and a band it cannot hit leaves the page there to its blur (owner 12-09; tests/status.test.ts). */
+.status-strip { position: fixed; z-index: 2147483000; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background-color: inherit; }
 /* iOS 26 tints that layer from html's background as well as body's (Campsite tone.ts paints both): html left in the
    opening's black mixed it grey and its blur ran down over the header (owner 12-09, home-screen app). */
 html, body { background: var(--tone, var(--deep)); }
