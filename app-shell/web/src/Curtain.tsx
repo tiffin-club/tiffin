@@ -7,7 +7,7 @@ import { LET_GO, SNAP, meet } from './keyboard.js';
 export type CurtainState = 'closed' | 'peek' | 'open';
 
 /** A choice the agent offers: a step to go to, an address to open, or folding the curtain. */
-export interface Choice { label: string; kind: 'solid' | 'quiet'; icon?: 'google'; go?: string; href?: string; fold?: boolean; /** Said back to the agent as the person's line. */ say?: boolean; /** A store's address to make its tiffin from. */ make?: string; /** Text put on the clipboard; the talk stays. */ copy?: string }
+export interface Choice { label: string; kind: 'solid' | 'quiet'; icon?: 'google'; go?: string; href?: string; fold?: boolean; /** Said back to the agent as the person's line. */ say?: boolean; /** A store's address to make its tiffin from. */ make?: string; /** Text put on the clipboard; the talk stays. */ copy?: string; /** "Not now" to the agent's ask for Google: it is told, and does not ask again for a while. */ later?: boolean }
 /** One step of the talk: what the agent says on reaching it, and what can be answered. */
 export interface Step { lines: string[]; choices?: Choice[]; body?: JSX.Element; ask?: string; foldAfter?: number }
 /** The talk so far: each step reached, with the answer given to it. A step of free talk carries its own lines. */

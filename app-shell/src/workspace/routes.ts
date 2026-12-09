@@ -1,5 +1,5 @@
 import { personOf } from '../account/auth.js';
-import { calendar, recurring, workspaceCallback, workspaceDisconnect, workspaceOn, workspaceStart, workspaceView, type WorkspaceEnv } from './workspace.js';
+import { calendar, recurring, workspaceCallback, workspaceDisconnect, workspaceLater, workspaceOn, workspaceStart, workspaceView, type WorkspaceEnv } from './workspace.js';
 
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const back = (env: WorkspaceEnv, query: string): Response => new Response(null, { status: 302, headers: { location: `${env.APP_ORIGIN ?? ''}/?${query}`, 'cache-control': 'no-store' } });
@@ -32,8 +32,9 @@ export async function workspace(request: Request, env: WorkspaceEnv): Promise<Re
     return json({ keeps });
   }
   if (path === '/api/workspace' && request.method === 'POST') {
-    const b = await request.json().catch(() => ({})) as { off?: unknown };
+    const b = await request.json().catch(() => ({})) as { off?: unknown; later?: unknown };
     if (b.off === true) await workspaceDisconnect(env, p.id);
+    else if (b.later === true) await workspaceLater(env, p.id);
     return json(await workspaceView(env, p.id));
   }
   return json({ error: 'NOT_FOUND' }, 404);

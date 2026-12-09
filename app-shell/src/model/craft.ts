@@ -102,7 +102,7 @@ export function shownOf(partial: string): string {
   if ('You:'.startsWith(s.slice(0, 4)) && s.length < 4) return '';
   const lines = s.replace(/^You:\s*/, '').split('\n');
   const open = lines.pop() ?? '';
-  const sign = (l: string): boolean => /^[⊕▸»]/.test(l.trim());
+  const sign = (l: string): boolean => /^[⊕▸»⊞]/.test(l.trim());
   const kept = lines.filter((l) => !sign(l));
   if (open.trim() && !sign(open)) kept.push(open);
   return kept.join('\n').trimEnd();

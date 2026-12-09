@@ -1,5 +1,5 @@
 import { challengeOf, randomId, verifyIdToken } from '../account/google.js';
-import { hold, take } from '../account/held.js';
+import { held, hold, take } from '../account/held.js';
 import { open, seal, vaultOn, type Sealed, type VaultEnv } from '../model/vault.js';
 import { plain } from '../safety/outside.js';
 import { callTool, McpError, type McpEnv } from './mcp.js';
@@ -256,4 +256,14 @@ export function recurring(items: readonly CalendarItem[]): string[] {
     seen.set(key, { title: was?.title ?? title.trim(), n: (was?.n ?? 0) + 1 });
   }
   return [...seen.values()].filter((x) => x.n >= 2).sort((a, b) => b.n - a.n).slice(0, 3).map((x) => x.title);
+}
+
+const LATER_S = 14 * 86_400;
+/** "Not now" to the agent's ask: it does not ask again for a while. */
+export const workspaceLater = (env: WorkspaceEnv, person: string): Promise<void> => hold(env.DB!, 'gwait:' + person, 1, LATER_S);
+/** Whether the agent still has Google to ask for: it can be done here, is not done, and the person has not said later. */
+export async function missionOpen(env: WorkspaceEnv, person: string): Promise<boolean> {
+  if (!workspaceOn(env) || !offered(env).length) return false;
+  if ((await workspaceView(env, person)).connected) return false;
+  return !(await held(env.DB!, 'gwait:' + person));
 }

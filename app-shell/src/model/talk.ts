@@ -9,6 +9,9 @@ import { mannerOf, type Manner } from '../market/packs.js';
 import { glance, storeUrl, type Fetch, type Glance } from '../store/read.js';
 import { drawingOf, VISUAL_WAYS, visualOf } from './visual.js';
 import { keepLine, linesAfter, winOf, type Shows } from './lines.js';
+import { googleOf, missionText, stageOf, type Place } from '../workspace/mission.js';
+import { missionOpen, offered as googleOffered, workspaceLater, type WorkspaceEnv } from '../workspace/workspace.js';
+import { drop, held, hold } from '../account/held.js';
 
 
 /*
@@ -16,7 +19,7 @@ import { keepLine, linesAfter, winOf, type Shows } from './lines.js';
  * person's own ChatGPT plan first, tiffin's key when there is none or it cannot answer now. What goes wrong comes back
  * as one code the app says plainly, never a provider's text and never a made-up answer in place of a reply.
  */
-export interface TalkEnv extends PlanEnv, HouseEnv {}
+export interface TalkEnv extends PlanEnv, HouseEnv, WorkspaceEnv {}
 
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const back = (env: TalkEnv, query: string): Response => new Response(null, { status: 302, headers: { location: `${env.APP_ORIGIN ?? ''}/?${query}`, 'cache-control': 'no-store' } });
@@ -36,6 +39,8 @@ export const TALK = [
 ].join('\n');
 
 /** The whole of what the agent is told for a person of one market: still a constant of this repository, one per market. */
+/** What the model is told when the agent speaks first: nothing was said to it, it has just been connected. */
+const WAKE = '(nothing yet: they have just finished setting up, and you speak first, from what they like)';
 export const talkFor = (manner: Manner): string => [TALK, ...VISUAL_WAYS, ...CRAFT, ...manner.ways].join('\n');
 
 /** What can be attached to a line, how many, and how large (base64 characters: a phone photo the app has shrunk is far under). */
@@ -161,14 +166,19 @@ export async function rails(request: Request, env: TalkEnv, get: Fetch = fetch):
   if (path === '/api/talk/lines' && request.method === 'GET') { const a = url.searchParams.get('after'); return json(await linesAfter(env.DB, p.id, a === null ? null : Math.max(0, Number(a) || 0))); }
   if (path === '/api/talk' && request.method === 'POST') {
     const body = await request.json().catch(() => null);
-    const talk = talkOf(body), files = filesOf(body);
+    // The agent wakes once, when the model that runs it is connected: it speaks first, with nothing yet said to it.
+    const wake = (body as { wake?: unknown } | null)?.wake === true && !(await held(env.DB, 'woke:' + p.id));
+    if (wake) await hold(env.DB, 'woke:' + p.id, 1, 365 * 86_400);
+    const talk = wake ? WAKE : talkOf(body), files = filesOf(body);
     if (!talk) return json({ error: 'NOTHING_SAID' }, 400);
     if (!files) return json({ error: 'FILE_REFUSED' }, 400);
     // The talk is kept as it is said (src/model/lines.ts): the person's words now, the agent's once whole.
     const db = env.DB, win = winOf(request), said = saidOf(body);
-    await keepLine(db, p.id, win, { who: 'me', ...said });
+    if (!wake) await keepLine(db, p.id, win, { who: 'me', ...said });
     const run = async (hear?: (h: Heard) => void): Promise<{ status: number; body: Record<string, unknown> }> => {
       const r = await replied({ ...env, DB: db }, p, body, talk, files, request, get, hear);
+      // A wake that did not come is not spent: the agent speaks first the next time.
+      if (wake && r.status !== 200) await drop(db, 'woke:' + p.id);
       const b = r.body as { text?: string } & Shows;
       if (r.status === 200 && b.text) await keepLine(db, p.id, win, { who: 'agent', text: b.text, shows: { ...(b.offers ? { offers: b.offers, ...(b.unsure ? { unsure: b.unsure } : {}) } : {}), ...(b.store ? { store: b.store } : {}), ...(b.visual ? { visual: b.visual } : {}) } });
       return r;
@@ -203,21 +213,26 @@ async function replied(env: TalkEnv & { DB: D1Database }, p: Person, body: unkno
   const at = linkedStore(body);
   const store = at && (plan || house) && (await spendGlance(env.DB, p.id)) ? await glance(at, get) : null;
   const manner = mannerOf(countryOf(request));
+  // Google is the agent's first mission: not mentioned until three turns of talk, then asked once, as one line it ends with.
+  const places: Place[] = googleOffered(env).map((s) => (s === 'gmail' ? 'mail' : s));
+  const theirs = (await env.DB.prepare("SELECT count(*) AS n FROM talk_lines WHERE person_id = ? AND who = 'me'").bind(p.id).first<{ n: number }>())?.n ?? 0;
+  const stage = stageOf(await missionOpen(env, p.id), theirs);
   // A page they made elsewhere is never read by the model: it is named, with its title, and goes into tiffin as it is.
   const pages = files.filter((f) => f.type === 'text/html').map((f) => `${f.name ?? 'page.html'}: ${titleOf(htmlOf(f.data)) || 'no title'}`);
   const seen = files.filter((f) => f.type !== 'text/html');
   try {
-    const a = await ask({ plan, house }, { tier: 'data', system: talkFor(manner), user: material(p, talk, pulse(linesOf(body)), store, (await env.DB.prepare('SELECT subject FROM tracks WHERE person_id = ? ORDER BY asked_at DESC LIMIT 20').bind(p.id).all<{ subject: string }>()).results.map((r) => r.subject), pages), own: ['name', 'likes', 'talk'], maxTokens: 8000, ...(seen.length ? { files: seen } : {}), ...(hear ? { stream: true } : {}) }, hear);
+    const a = await ask({ plan, house }, { tier: 'data', system: [talkFor(manner), missionText(stage, places)].filter(Boolean).join('\n'), user: material(p, talk, pulse(linesOf(body)), store, (await env.DB.prepare('SELECT subject FROM tracks WHERE person_id = ? ORDER BY asked_at DESC LIMIT 20').bind(p.id).all<{ subject: string }>()).results.map((r) => r.subject), pages), own: ['name', 'likes', 'talk'], maxTokens: 8000, ...(seen.length ? { files: seen } : {}), ...(hear ? { stream: true } : {}) }, hear);
     // A reply that starts something carries it on its own line: a tiffin kept from now on (⊕), or a page (▸); no
     // offers beside it. Either is made next, as a run (src/page/make.ts).
-    const drawn = visualOf(a.text.trim().replace(/^You:\s*/, ''));
+    const asked = googleOf(a.text.trim().replace(/^You:\s*/, ''), stage, places);
+    const drawn = visualOf(asked.text);
     const kept = makeOf(drawn.text);
     const named = kept.make ? { text: kept.text } : briefOf(kept.text);
     const said: Offered = kept.make || named.brief ? { text: named.text } : offersOf(named.text);
     if (!said.text) return { status: 502, body: { error: 'MODEL_FAILED' } };
     const make = kept.make ? { keep: kept.make } : named.brief ? { ...(named.into ? { into: named.into } : {}), brief: named.brief } : null;
     // Three offers always come with the way out, and a store's link keeps its own tiffin one tap away.
-    return { status: 200, body: { text: said.text, ...(make ? { make } : {}), ...(said.offers ? { offers: said.offers, unsure: manner.unsure } : {}), ...(at && store ? { store: { url: at.toString(), name: store.name } } : {}), ...(drawn.visual && !make ? { visual: drawn.visual } : {}), rail: a.rail } };
+    return { status: 200, body: { text: said.text, ...(make ? { make } : {}), ...(said.offers ? { offers: said.offers, unsure: manner.unsure } : {}), ...(at && store ? { store: { url: at.toString(), name: store.name } } : {}), ...(drawn.visual && !make ? { visual: drawn.visual } : {}), ...(asked.google && !make && !said.offers ? { google: asked.google } : {}), rail: a.rail } };
   } catch (e) {
     const why = e instanceof RailDown ? (e.code === 'NO_RAIL' ? 'MODEL_OFF' : e.code) : 'MODEL_FAILED';
     if (!(e instanceof RailDown)) console.error(JSON.stringify({ level: 'error', event: 'talk.failed', message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' }));

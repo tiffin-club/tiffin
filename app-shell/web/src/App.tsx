@@ -206,7 +206,8 @@ export function App(): JSX.Element {
       'hermes-wake': { lines: ['Restart its gateway, and I’ll hear it.'], choices: [{ label: 'Copy the line', kind: 'quiet', copy: 'hermes gateway restart' }] },
       'hermes-lost': { lines: ['It never came. Run the line again?'], choices: [{ label: 'Copy the line', kind: 'quiet', copy: `curl -fsSL ${location.origin}/hermes/install.sh | sh` }, { label: 'Later', kind: 'quiet', go: 'ready' }] },
       plan: { lines: [plan?.connected ? 'OpenAI signed me out of your ChatGPT.' : 'Shall I run on your ChatGPT?'], choices: [{ label: plan?.connected ? 'Reconnect ChatGPT' : 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }, { label: 'Not now', kind: 'quiet', go: 'ready' }] },
-      ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.', 'New pages come as they happen.'], foldAfter: 2200 },
+      // The model is connected: the agent wakes and speaks first (talk, below), from what they like.
+      ready: { lines: [] },
       home: { lines: [`${name}, your tiffin is on.`, kept.length ? `I’m keeping ${listOf(kept.slice(0, 3).map((t) => t.subject))} for you.` : keeps.length ? 'These keep coming back.' : 'Tell me what you keep checking, and I’ll keep it for you.'], choices: [...(kept.length ? [] : keeps.map((label): Choice => ({ label, kind: 'quiet', say: true }))), { label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Ask me anything' },
       unplug: { lines: ['ChatGPT is disconnected. I’ll run on tiffin.'], foldAfter: 1800 },
       link: { lines: [`Connect ${linking?.host ?? 'Hermes'}?`, linking?.code ?? ''], choices: [{ label: 'Connect', kind: 'solid', go: 'link-yes' }, { label: 'Not now', kind: 'quiet', go: 'link-no' }] },
@@ -411,6 +412,7 @@ export function App(): JSX.Element {
     if (typeof c === 'string' && turns[turns.length - 1]?.step === 'hermes') { sayLetters(c); return; }
     if (typeof c === 'string') { talk(c, files); return; }
     if (c.say) { talk(c.label, [], true); return; }
+    if (c.later) { void api.workspaceLater(); setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, answer: c.label } : x))); return; }
     if (c.make) { makeStore(c.label, c.make); return; }
     if (c.copy) { void navigator.clipboard?.writeText(c.copy).then(() => notify({ title: 'Copied' }), () => undefined); return; }
     if (c.go?.startsWith('uses-')) { advance(c.label, usesNext(c.go.slice(5) as Uses, rail?.chatgpt)); return; }
@@ -443,10 +445,10 @@ export function App(): JSX.Element {
   };
   // Typed or spoken talk: the person's line and what they attached show at once, the agent's comes when it is
   // written, a paragraph to a bubble. What was said goes along; earlier attachments only as a count.
-  const talk = (text: string, files: Attachment[], tapped = false): void => {
+  const talk = (text: string, files: Attachment[], tapped = false, wake = false): void => {
     const shown = files.map(({ url, type, name }) => ({ url, type, name }));
     const now: Turn[] = turns.map((x, i) => (i === turns.length - 1 ? { ...x, ...(text ? { answer: text } : {}), ...(shown.length ? { shown } : {}), ...(tapped ? { tapped } : {}) } : x));
-    const said: Said[] = now.flatMap((x) => [
+    const said: Said[] = wake ? [] : now.flatMap((x) => [
       ...linesOf(x, steps).map((l) => ({ who: 'agent' as const, text: l })),
       ...(x.answer || x.shown?.length ? [{ who: 'me' as const, text: x.answer ?? '', ...(x.shown?.length ? { att: x.shown.length } : {}), ...(x.tapped ? { tap: true } : {}) }] : []),
     ]);
@@ -462,7 +464,9 @@ export function App(): JSX.Element {
       const lines = paragraphs(shown);
       setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { ...x, lines, streamed: true, visual: drawn || undefined } : x)));
     };
-    void api.talk(said, files, hear).then((r) => {
+    void api.talk(said, files, hear, wake).then((r) => {
+      // The agent waking is not an answer to anyone: if it did not come, nothing is said in its place.
+      if (wake && r.error) { setTurns((t) => t.filter((x, i) => !(i === t.length - 1 && x.waiting))); return; }
       const lines = r.text !== undefined ? paragraphs(r.text) : [STUMBLE[r.error] ?? 'I lost that one. Say it again?'];
       // A store's link is talked about as its field first; its own tiffin stays one tap away (owner 2026-12-09).
       const choices: Choice[] = offered(r);
@@ -478,6 +482,13 @@ export function App(): JSX.Element {
    * and when the page is in, the card becomes its link (owner 12-09, as Pickle shows a mini app being made). The page
    * is already in Mine, in its tiffin; with the curtain folded it also drops in as a notice. A tap opens it there.
    */
+  // The model is connected, the basics are done: the agent wakes, once, and speaks first (src/model/talk.ts wake).
+  const woke = useRef(false);
+  useEffect(() => {
+    if (woke.current || !me?.person || turns[turns.length - 1]?.step !== 'ready') return;
+    woke.current = true;
+    talk('', [], false, true);
+  }, [turns, me?.person]);
   const curtainNow = useRef(curtain);
   curtainNow.current = curtain;
   const openPage = useCallback((id: string) => { opening.current = id; setTab('mine'); setFresh((f) => f + 1); setCurtain('closed'); }, []);

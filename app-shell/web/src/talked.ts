@@ -1,5 +1,5 @@
 /** A tap the agent offered, as the curtain takes it (Curtain.tsx Choice). */
-export interface Offer { label: string; kind: 'solid' | 'quiet'; say?: boolean; make?: string }
+export interface Offer { label: string; kind: 'solid' | 'quiet'; say?: boolean; make?: string; icon?: 'google'; href?: string; later?: boolean }
 /** The part of a turn of the talk (Curtain.tsx Turn) a line from another window fills. */
 export interface TalkTurn { step: string; answer?: string; tapped?: boolean; lines?: string[]; waiting?: boolean; choices?: Offer[]; visual?: string }
 
@@ -13,7 +13,9 @@ export const WIN = 'w_' + Array.from(crypto.getRandomValues(new Uint8Array(12)),
 export const paragraphs = (text: string): string[] => text.split(/\n{2,}/).map((l) => l.trim()).filter(Boolean).slice(0, 4);
 
 /** What the agent offered with its words, as taps: its offers, the way out with them, and a store's own tiffin one tap away. */
-export const offered = (r: { offers?: string[]; unsure?: string; store?: { url: string; name: string } }): Offer[] => [
+export const offered = (r: { offers?: string[]; unsure?: string; store?: { url: string; name: string }; google?: 'calendar' | 'mail' }): Offer[] => [
+  // The agent's first mission, once it has said why: connect, or later (and then it does not ask again for a while).
+  ...(r.google ? [{ label: 'Connect Google', kind: 'solid' as const, icon: 'google' as const, href: `/auth/workspace/start?connect=${r.google === 'mail' ? 'gmail' : 'calendar'}` }, { label: 'Not now', kind: 'quiet' as const, later: true }] : []),
   ...(r.offers ?? []).map((label) => ({ label, kind: 'quiet' as const, say: true })),
   ...(r.offers && r.unsure ? [{ label: r.unsure, kind: 'quiet' as const, say: true }] : []),
   ...(r.store ? [{ label: `${r.store.name} tiffin`, kind: 'quiet' as const, make: r.store.url }] : []),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { joined, WIN, type TalkTurn as Turn } from '../web/src/talked.js';
+import { joined, offered, WIN, type TalkTurn as Turn } from '../web/src/talked.js';
 
 /* Owner 12-09: "챗 창이 여러개의 창에서 열려있을때 연동되지 않음". What another window said joins this one's talk. */
 describe('the talk said in another window', () => {
@@ -24,5 +24,16 @@ describe('the talk said in another window', () => {
   });
   it('each window has its own id, in the shape the server keeps', () => {
     expect(WIN).toMatch(/^w_[A-Za-z0-9]{8,32}$/);
+  });
+});
+
+describe('the agent’s first mission as taps (owner 12-09)', () => {
+  it('Google comes as connect and not now, naming only the place it asked about', () => {
+    expect(offered({ google: 'calendar' })).toEqual([
+      { label: 'Connect Google', kind: 'solid', icon: 'google', href: '/auth/workspace/start?connect=calendar' },
+      { label: 'Not now', kind: 'quiet', later: true },
+    ]);
+    expect(offered({ google: 'mail' })[0]).toMatchObject({ href: '/auth/workspace/start?connect=gmail' });
+    expect(offered({})).toEqual([]);
   });
 });

@@ -42,7 +42,7 @@ export interface Said { who: 'me' | 'agent'; text: string; att?: number; /** Tap
 export interface Attachment { name: string; type: string; data: string; url: string }
 export type ToMake = { character: 'tracking' | 'travel'; subject: string };
 export type MakeAsk = { brief: string; into?: string } | { keep: ToMake };
-export type Talked = { text: string; rail: 'plan' | 'house'; offers?: string[]; unsure?: string; store?: { url: string; name: string }; /** What the talk asked tiffin to make next: a page into a tiffin, or a tiffin kept from now on (tracking, travel). */ make?: MakeAsk; /** A small working screen drawn in the talk, as html (src/model/visual.ts). */ visual?: string; error?: undefined } | { error: string; text?: undefined; offers?: undefined; unsure?: undefined; store?: undefined; make?: undefined; visual?: undefined };
+export type Talked = { text: string; rail: 'plan' | 'house'; offers?: string[]; unsure?: string; store?: { url: string; name: string }; /** What the talk asked tiffin to make next: a page into a tiffin, or a tiffin kept from now on (tracking, travel). */ make?: MakeAsk; /** A small working screen drawn in the talk, as html (src/model/visual.ts). */ visual?: string; /** The agent's first mission, asked after its words: Google, for the place named (src/workspace/mission.ts). */ google?: 'calendar' | 'mail'; error?: undefined } | { error: string; text?: undefined; offers?: undefined; unsure?: undefined; store?: undefined; make?: undefined; visual?: undefined; google?: undefined };
 /** What the making does, as it does it. */
 export type MakingStep = { step: 'tiffin'; name: string; fresh: boolean } | { step: 'search'; query: string } | { step: 'read'; title: string; url: string } | { step: 'write'; chars: number } | { step: 'pictures'; n: number } | { step: 'check' };
 /** A page being made, as its run stands (src/run/runs.ts RunView): it is made on the server, the app only watches. */
@@ -120,6 +120,8 @@ export const api = {
   mark: (page: string, kind: keyof Marks, on: boolean) => post<{ ok: boolean }>('/api/mark', { page, kind, on }),
   rail: async (): Promise<Rail | null> => { const r = await fetch('/api/rail', { credentials: 'same-origin' }); return r.ok ? r.json() as Promise<Rail> : null; },
   workspace: async (): Promise<WorkspaceView | null> => { const r = await fetch('/api/workspace', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<WorkspaceView> : null; },
+  /** "Not now" to the agent's ask for Google: it does not ask again for a while. */
+  workspaceLater: () => post<WorkspaceView>('/api/workspace', { later: true }),
   workspaceOff: () => post<WorkspaceView>('/api/workspace', { off: true }),
   /** What comes round on their calendar: titles that repeat. */
   keeps: async (): Promise<string[]> => { const r = await fetch('/api/workspace/keeps', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { keeps: string[] }).keeps : []; },
@@ -136,8 +138,8 @@ export const api = {
   /** The kept talk after a cursor; with none, just the cursor: a window opened starts a fresh talk (src/model/lines.ts). */
   talkLines: async (after: number | null): Promise<{ lines: Heard[]; cursor: number } | null> => { const r = await fetch(after === null ? '/api/talk/lines' : `/api/talk/lines?after=${after}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<{ lines: Heard[]; cursor: number }> : null; },
   /** One turn of the talk; with `hear`, the reply is heard as it is written (what may show so far), then comes whole. */
-  talk: async (said: Said[], files: Attachment[] = [], hear?: (shown: string, drawn: string) => void): Promise<Talked> => {
-    const body = JSON.stringify({ said, ...(files.length ? { files: files.map(({ name, type, data }) => ({ name, type, data })) } : {}), ...(hear ? { stream: true } : {}) });
+  talk: async (said: Said[], files: Attachment[] = [], hear?: (shown: string, drawn: string) => void, wake = false): Promise<Talked> => {
+    const body = JSON.stringify({ said, ...(wake ? { wake: true } : {}), ...(files.length ? { files: files.map(({ name, type, data }) => ({ name, type, data })) } : {}), ...(hear ? { stream: true } : {}) });
     const r = await fetch('/api/talk', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1', 'x-tiffin-window': WIN }, body }).catch(() => null);
     if (!r) return { error: 'OFFLINE' };
     if (!hear || !r.ok || !r.body || !/ndjson/.test(r.headers.get('content-type') ?? '')) return (await r.json().catch(() => ({ error: 'MODEL_FAILED' }))) as Talked;
