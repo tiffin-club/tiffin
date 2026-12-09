@@ -25,6 +25,12 @@ It also puts in what the person gives it: a page of their own goes in as it is, 
 a page it makes.
 _Avoid_: assistant, bot, chatbot
 
+**Visual**:
+A small working screen the curator draws in the talk when a thing is clearer seen than said: a calendar whose days
+open, a comparison, a sum worked out (src/model/visual.ts). It lives only in that reply; it plays sandboxed like a
+page, with no network and no picture from the web. It is not a page and is not kept in a tiffin.
+_Avoid_: widget, artifact, chart (it is any of these)
+
 **Hermes**:
 A person's own Hermes Agent, on their machine, talking with them through tiffin: connected by a QR its terminal
 shows, it hears what they say in the curtain and answers there; the pages it sends go in their Hermes tiffin.

@@ -97,6 +97,22 @@ describe('the talk, heard as it is written (owner 12-09: as fast as ChatGPT)', (
   });
 });
 
+describe('a visual comes with the reply (owner 12-09)', () => {
+  const CAL = '<style>b{color:#e8b16a}</style><b>5</b>';
+  it('comes beside the words, and is written by a model with room for it', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => claude(`Your trip, day by day.\n\n\`\`\`visual\n${CAL}\n\`\`\``));
+    const r = await (await s.go('/api/talk', { method: 'POST', body: SAID })).json();
+    expect(r).toEqual({ text: 'Your trip, day by day.', visual: CAL, rail: 'house' });
+    expect((calls[0]!.body as { max_tokens: number }).max_tokens).toBeGreaterThanOrEqual(8000);
+  });
+  it('never comes with a page or a tiffin being started', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => claude(`On it.\n\`\`\`visual\n${CAL}\n\`\`\`\n▸ Ramen — broth and noodle`));
+    expect(await (await s.go('/api/talk', { method: 'POST', body: SAID })).json()).toEqual({ text: 'On it.', make: { into: 'Ramen', brief: 'broth and noodle' }, rail: 'house' });
+  });
+});
+
 describe('the talk in the curtain', () => {
   it('is only for someone signed in, and only from the app itself', async () => {
     const { db } = d1();
