@@ -1,0 +1,53 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+/*
+ * Staging and Hermes ship together (owner 12-09: "헤르메스는 항상 스테이징하고 연동돼야"). hermes.tiffin.club is the
+ * owner's space on the staging twin: the same commit, on staging's data. Every way staging goes out takes Hermes with
+ * it, and a release that leaves Hermes behind fails.
+ */
+const root = new URL('../../', import.meta.url);
+const read = (p: string): string => readFileSync(new URL(p, root), 'utf8');
+const release = read('.github/workflows/release.yml');
+const toml = read('app-shell/wrangler.toml');
+const scripts = (JSON.parse(read('app-shell/package.json')) as { scripts: Record<string, string> }).scripts;
+
+/** The lines of one [env.x] section of wrangler.toml, its sub-tables included. */
+function env(name: string): string {
+  const from = toml.indexOf(`[env.${name}]`);
+  const next = toml.slice(from + 1).search(/^\[env\.(?!\w+\.)\w+\]/m);
+  return next < 0 ? toml.slice(from) : toml.slice(from, from + 1 + next);
+}
+const pick = (s: string, re: RegExp): string | undefined => s.match(re)?.[1];
+
+describe('staging and Hermes ship together', () => {
+  it('the release deploys Hermes on every staging release, after staging, from the same commit', () => {
+    const staging = release.indexOf("npx wrangler deploy ${{ env.TARGET == 'staging' && '--env staging'");
+    const step = release.indexOf('- name: hermes.tiffin.club with staging');
+    expect(staging).toBeGreaterThan(0);
+    expect(step).toBeGreaterThan(staging);
+    const body = release.slice(step, release.indexOf('- name:', step + 1));
+    expect(body).toMatch(/if: env\.TARGET == 'staging'/);
+    expect(body).toContain('npx wrangler deploy --env hermes --var RELEASE:$(git rev-parse HEAD)');
+  });
+
+  it('a release whose Hermes does not answer with the commit fails, as staging does', () => {
+    const step = release.indexOf('- name: hermes.tiffin.club with staging');
+    const body = release.slice(step, release.indexOf('- name:', step + 1));
+    expect(body).toMatch(/\[ "\$GOT" = "\$SHA" \] \|\| \{ echo "::error::[^"]*"; exit 1; \}/);
+    expect(body).not.toContain('::warning::hermes');
+  });
+
+  it('Hermes runs on staging data: the same database and bucket', () => {
+    const s = env('staging'), h = env('hermes');
+    expect(pick(h, /database_id = "([^"]+)"/)).toBe(pick(s, /database_id = "([^"]+)"/));
+    expect(pick(h, /bucket_name = "([^"]+)"/)).toBe(pick(s, /bucket_name = "([^"]+)"/));
+  });
+
+  it('a hand deploy of staging takes Hermes too', () => {
+    const deploys = Object.entries(scripts).filter(([, s]) => /--env staging/.test(s) && /wrangler deploy/.test(s));
+    expect(deploys.length).toBeGreaterThan(0);
+    for (const [name, s] of deploys) expect(s, name).toMatch(/wrangler deploy --env hermes/);
+    for (const [name, s] of Object.entries(scripts)) if (/wrangler deploy --env hermes/.test(s)) expect(s, name).toMatch(/--env staging/);
+  });
+});

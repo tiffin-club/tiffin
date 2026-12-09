@@ -28,7 +28,10 @@ import { gateway, hermesFiles } from './hermes/gateway.js';
 const HOUSE = 'From tiffin';
 const WEATHER_COLOR = '#59677A';
 
-const MANIFEST = JSON.stringify({ name: 'tiffin', short_name: 'tiffin', description: 'The concierge curator', start_url: '/', display: 'standalone', background_color: '#0f0f10', theme_color: '#0f0f10', lang: 'en' });
+const MANIFEST = JSON.stringify({ name: 'tiffin', short_name: 'tiffin', description: 'The concierge curator', start_url: '/', display: 'standalone', background_color: '#0f0f10', theme_color: '#0f0f10', lang: 'en',
+  // The icon on a home screen: the mark on the app's own dark, small enough to sit inside a maskable icon's circle.
+  icons: ['192', '512'].flatMap((n) => ['any', 'maskable'].map((purpose) => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose }))) });
+const MARKS = new Set(['/wordmark.png', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png']);
 
 /** The hardening every public tiffin worker carries (docs/SECURITY-HARDENING.md). Pages are framed by the app, so they skip the framing deny. */
 const HSTS = { 'strict-transport-security': 'max-age=31536000; includeSubDomains; preload' };
@@ -82,7 +85,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   if (url.pathname.startsWith('/play/')) return new Response('Not found', { status: 404 });
   // The Hermes plugin and its installer (src/hermes/gateway.ts): curl -fsSL <origin>/hermes/install.sh | sh
   if (url.pathname.startsWith('/hermes/')) return hermesFiles(env.APP_ORIGIN ?? url.origin, url.pathname) ?? new Response('Not found', { status: 404 });
-  if (url.pathname.startsWith('/assets/') || url.pathname === '/wordmark.png') return asset(request, env, url.pathname);
+  if (url.pathname.startsWith('/assets/') || MARKS.has(url.pathname)) return asset(request, env, url.pathname);
   if (url.pathname !== '/') return Response.redirect(url.origin + '/', 302);
   return asset(request, env, '/', { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': SHELL_CSP, 'referrer-policy': 'no-referrer', 'permissions-policy': SHELL_PERMISSIONS });
 }
