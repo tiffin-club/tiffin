@@ -10,7 +10,13 @@ describe('the scout tier: a lookup that reads, never writes the page', () => {
     const real = globalThis.fetch;
     globalThis.fetch = (async (_u: unknown, init: RequestInit) => {
       sent.push(JSON.parse(String(init.body)));
-      return Response.json({ id: 'm', type: 'message', role: 'assistant', model: LATEST.haiku, content: [{ type: 'text', text: '{}' }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } });
+      // A scout streams, so its searches and the pages it read are heard as they happen.
+      const ev = (type: string, data: object) => `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
+      return new Response([
+        ev('message_start', { message: { id: 'm', type: 'message', role: 'assistant', model: LATEST.haiku, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 0 } } }),
+        ev('content_block_start', { index: 0, content_block: { type: 'text', text: '' } }), ev('content_block_delta', { index: 0, delta: { type: 'text_delta', text: 'ok' } }), ev('content_block_stop', { index: 0 }),
+        ev('message_delta', { delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 1 } }), ev('message_stop', {}),
+      ].join(''), { headers: { 'content-type': 'text/event-stream' } });
     }) as typeof fetch;
     try {
       const db = { prepare: () => ({ bind: () => ({ first: async () => ({ n: 1 }) }) }) } as unknown as D1Database;
