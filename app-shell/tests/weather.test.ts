@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { kindOf, momentOf, phaseOf, placeOf, readWeather, weatherPage, type Weather } from '../src/weather/weather.js';
+import { cityOf, kindOf, momentOf, phaseOf, placeOf, readWeather, weatherPage, type Weather } from '../src/weather/weather.js';
 import { handle } from '../src/worker.js';
 import { ASSETS, METEO } from './assets.js';
 
@@ -14,6 +14,23 @@ describe('the weather a person sees first', () => {
     for (const bad of ['91,0', '0,181', 'x,y', '1,2,3', '']) expect(placeOf('KR', bad).here).toBe(false);
     // A country it has no capital for still opens on a real place.
     expect(placeOf('ZZ').name).toBeTruthy();
+  });
+  it('names where the person is by its city, read from OpenStreetMap, and says "Here" when that does not answer', async () => {
+    const seen: string[] = [];
+    const osm = (address: Record<string, string>) => async (u: RequestInfo | URL): Promise<Response> => { seen.push(String(u)); return Response.json({ address }); };
+    expect(await cityOf(placeOf('KR', '35.18,129.08'), osm({ city: 'Busan', state: 'x' }))).toBe('Busan');
+    expect(seen[0]).toMatch(/^https:\/\/nominatim\.openstreetmap\.org\/reverse\?/);
+    expect(seen[0]).toContain('lat=35.18');
+    expect(seen[0]).toContain('zoom=10');
+    expect(await cityOf(placeOf('KR', '37.43,127.13'), osm({ town: 'Seongnam' }))).toBe('Seongnam');
+    expect(await cityOf(placeOf('KR', '37.4,128.1'), osm({ county: 'Hongcheon County' }))).toBe('Hongcheon County');
+    expect(await cityOf(placeOf('KR', '37.4,128.1'), osm({}))).toBeNull();
+    expect(await cityOf(placeOf('KR', '37.4,128.1'), async () => new Response('', { status: 429 }))).toBeNull();
+    expect(await cityOf(placeOf('KR', '37.4,128.1'), async () => { throw new Error('offline'); })).toBeNull();
+    // The capital is never asked about: it has its name.
+    seen.length = 0;
+    expect(await cityOf(placeOf('KR'), osm({ city: 'x' }))).toBeNull();
+    expect(seen).toEqual([]);
   });
   it('is read from Open-Meteo for that place, in its unit, today and the next twelve hours', async () => {
     asked.length = 0;
@@ -152,6 +169,9 @@ describe('the app serves it first', () => {
     expect(r.status).toBe(200);
     expect(r.headers.get('content-security-policy')).toContain('sandbox allow-scripts');
     expect(asked[0]).toContain('latitude=35.1');
+    // Where the person is, by its city's name.
+    const named = await (async () => { vi.stubGlobal('fetch', async (u: RequestInfo | URL) => (String(u).includes('nominatim') ? Response.json({ address: { city: 'Busan' } }) : meteo(u))); return (await get('/play/weather?at=35.1,129.04')).text(); })();
+    expect(named).toContain('<div class="place">Busan</div>');
     expect(await r.text()).toContain('tiffin:"open"');
     vi.stubGlobal('fetch', async () => new Response('', { status: 503 }));
     expect((await get('/play/weather')).status).toBe(503);
