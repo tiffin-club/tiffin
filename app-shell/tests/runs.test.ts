@@ -3,7 +3,7 @@ import type { Rail, Rails } from '../src/model/ask.js';
 import { patchData, publishPage } from '../src/page/bundle.js';
 import { align, tiffinFor } from '../src/track/align.js';
 import { KEEP, queueDue, runKeep } from '../src/keep/keeper.js';
-import { costOf, metered, openRun, rulesOf, runOf, teller, type Row } from '../src/run/runs.js';
+import { actsOf, costOf, logActs, metered, openRun, rulesOf, runOf, teller, type Row } from '../src/run/runs.js';
 import { d1 } from './d1.js';
 
 /*
@@ -109,5 +109,29 @@ describe('a run says where its time goes', () => {
     const steps = JSON.parse((w.raw.prepare('SELECT steps FROM runs WHERE id = ?').get(row.id) as { steps: string }).steps) as { step: string }[];
     expect(steps.filter((x) => x.step === 'item')).toHaveLength(1);
     expect(steps.filter((x) => x.step === 'write')).toHaveLength(12);
+  });
+});
+
+describe('the keeper’s audit: what it changed while the person was away', () => {
+  it('a keeping tells each change it made, and the run keeps them in order', async () => {
+    const w = await world();
+    const { keepDue } = await import('../src/keep/keeper.js');
+    const answer = JSON.stringify({ pages: [{ id: w.page, data: { last: 'Seoul 2–1 Ulsan' } }, { id: 'pg_not_ours', data: {} }], add: null, ask: 'Derbies too?' });
+    const get = async () => new Response('<p>Sat: Seoul 2–1 Ulsan</p>', { headers: { 'content-type': 'text/html' } });
+    const [k] = await keepDue(w.env, Date.now(), { rails: () => ({ house: { chat: async () => ({ text: answer }) } }), get });
+    expect(k!.acts).toEqual([{ what: 'patch', page: w.page }, { what: 'ask' }]);
+
+    const run = (await openRun(w.env.DB, { person: 'p1', kind: 'keep', lock: 'keep:' + w.tiffin, track: w.tiffin, asked: {}, rules: 'x' })).row;
+    await logActs(w.env.DB, run.id, k!.acts!);
+    expect(await actsOf(w.env.DB, run.id)).toEqual([{ what: 'patch', page: w.page, code: '' }, { what: 'ask', page: null, code: '' }]);
+  });
+
+  it('a change the checks refused is told too, with why', async () => {
+    const w = await world();
+    const { keepDue } = await import('../src/keep/keeper.js');
+    // The page's data had a shape; an answer of another shape is refused (CHECK_FAILED), twice.
+    const answer = JSON.stringify({ pages: [{ id: w.page, data: 'not the shape' }], add: null, ask: null });
+    const [k] = await keepDue(w.env, Date.now(), { rails: () => ({ house: { chat: async () => ({ text: answer }) } }), get: async () => new Response('<p>x</p>', { headers: { 'content-type': 'text/html' } }) });
+    expect(k!.acts).toEqual([{ what: 'refused', page: w.page, code: 'CHECK_FAILED' }]);
   });
 });
