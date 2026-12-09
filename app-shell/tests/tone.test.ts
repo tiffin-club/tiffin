@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { TONES, TONE_KEY, TONE_NAMES, toneOf } from '../web/src/tone.js';
 
 /*
- * The tone (owner 12-09): "what dark tone would people like?" Dark as in a furnished room (walnut, forest, bordeaux, petrol), colour you can see, not near-black. The four are all offered, right after the yes
+ * The tone (owner 12-09): "what dark tone would people like?" The four (graphite, espresso, ink navy, aubergine) are all offered, right after the yes
  * that starts a person's tiffin, and later in their profile. A tap recolours the app at once, so the choice is seen.
  */
 const read = (f: string): string => readFileSync(new URL(`../web/${f}`, import.meta.url), 'utf8');
@@ -22,18 +22,18 @@ const contrast = (a: string, b: string): number => { const [x, y] = [lum(a), lum
 
 describe('the tones', () => {
   it('are four, each a name for a screen reader and a full set of surfaces', () => {
-    expect(TONES).toEqual(['walnut', 'forest', 'bordeaux', 'petrol']);
+    expect(TONES).toEqual(['graphite', 'espresso', 'navy', 'aubergine']);
     for (const t of TONES) {
       expect(TONE_NAMES[t]).toBeTruthy();
       expect(Object.keys(tone(t)).sort()).toEqual([...VARS].sort());
     }
   });
 
-  it('make walnut the default the app starts in, and anything unknown falls back to it', () => {
-    for (const v of VARS) expect(tone('walnut')[v]).toBe(root()[v]);
-    expect(toneOf('forest')).toBe('forest');
-    expect(toneOf('hotpink')).toBe('walnut');
-    expect(toneOf(null)).toBe('walnut');
+  it('keep graphite as it was, the default, and anything unknown falls back to it', () => {
+    for (const v of VARS) expect(tone('graphite')[v]).toBe(root()[v]);
+    expect(toneOf('espresso')).toBe('espresso');
+    expect(toneOf('hotpink')).toBe('graphite');
+    expect(toneOf(null)).toBe('graphite');
   });
 
   it('keep the text readable on their bubbles and cards', () => {
@@ -64,7 +64,7 @@ describe('where a person chooses', () => {
   it('and again in their profile', () => {
     expect(profile).toMatch(/<Tones \/>/);
   });
-  it('as swatches of three steps of colour, ringed in white when chosen (the accent would cover the colour), with no words on them', () => {
+  it('as paint chips of four steps of colour, lifted and ringed in white when chosen (the accent would cover the colour), with no words on them', () => {
     expect(css).toMatch(/^\.tones button\[aria-checked='true'\] \{[^}]*outline-color: var\(--t1\)/m);
     expect(read('src/Tones.tsx')).not.toMatch(/>[A-Za-z]+<\/button>/);
   });

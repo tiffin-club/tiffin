@@ -12,13 +12,13 @@ export function applyTone(t: Tone): void {
 }
 
 /**
- * The tones as four small rooms, each drawn in its own colours with a bubble of its talk. A tap changes the whole app
+ * The tones as paint chips, each a card of its own four steps of colour. A tap changes the whole app
  * at once, so the choice is seen where the person stands, not read.
  */
 export function Tones(): JSX.Element {
   const [on, setOn] = useState<Tone>(savedTone);
   return <div className="tones" role="radiogroup" aria-label="Tone">
     {TONES.map((t) => <button key={t} className="tap" type="button" role="radio" aria-checked={on === t} aria-label={TONE_NAMES[t]} data-tone={t}
-      onClick={() => { applyTone(t); setOn(t); }}><i /><b /></button>)}
+      onClick={() => { applyTone(t); setOn(t); }}><i /><i /><i /><i /></button>)}
   </div>;
 }
