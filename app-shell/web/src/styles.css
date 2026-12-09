@@ -153,6 +153,7 @@ html:has(> body[data-player-open]), body[data-player-open] { background: #0b0b0c
 .btn.solid:hover { background: #fff; }
 .btn.quiet { background: none; color: var(--t1); box-shadow: inset 0 0 0 1px rgba(237, 237, 237, .18); }
 .btn.quiet:hover { background: rgba(237, 237, 237, .06); }
+.btn.skip { height: 32px; padding: 0 12px; margin-top: -8px; font-size: 13px; font-weight: 400; color: var(--t2); }
 
 /* Where the person talks back: + then the words then the microphone, which turns into send. */
 .compose-wrap { position: relative; flex: none; padding-top: 4px; padding-bottom: 8px; }
