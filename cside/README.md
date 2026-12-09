@@ -1,0 +1,14 @@
+# cside — C-Side, the browser tiffin brought from Campsite
+
+A Cloudflare Container (standard-1) running headless Chromium, behind the Worker `tiffin-cside`. Copied from Campsite
+(`ReliOptic/Campsite` `next/services/cside` and `next/worker/csideObject.ts` @ `0cf5056`); Cloudflare Browser Rendering
+is not used.
+
+- **What for:** reading a site as it is drawn when a tiffin is made (acquisition): its words after scripts run, its
+  pictures. Keeping a tiffin never browses: it reads the agreed sources (`app-shell/src/track/sources.ts`).
+- **Reached:** only through the app's service binding (`CSIDE`), `POST /load` or `/captions` with `x-box: <make id>`.
+  No route, no workers.dev address. The box sleeps 45 s after its last load.
+- **Box API:** `box/server.mjs` (as in Campsite): `/load` takes `{loads:[{url|html, viewport, net, steps}]}`.
+- **Deploy:** `.github/workflows/cside.yml` on changes here, staging only. Needs Docker, and a Cloudflare token with
+  Containers edit besides Workers Scripts edit.
+- **Checks:** `app-shell/tests/cside.test.ts` (no address of its own, script hosts in step, nothing secret in).

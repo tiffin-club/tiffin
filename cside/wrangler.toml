@@ -1,0 +1,21 @@
+# C-Side box (src/index.ts, box/): staging only, reached by tiffin-staging's service binding. Deployed by
+# .github/workflows/cside.yml when cside/ changes. The deploy token needs Containers edit as well as Workers Scripts edit.
+name = "tiffin-cside"
+main = "src/index.ts"
+compatibility_date = "2025-11-01"
+workers_dev = false
+preview_urls = false
+
+[[containers]]
+class_name = "CSide"
+image = "./box/Dockerfile"
+instance_type = "standard-1"
+max_instances = 10
+
+[[durable_objects.bindings]]
+name = "CSIDE"
+class_name = "CSide"
+
+[[migrations]]
+tag = "cside-v1"
+new_sqlite_classes = ["CSide"]
