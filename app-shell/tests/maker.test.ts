@@ -290,7 +290,8 @@ describe('making a page is a run', () => {
 describe('a tiffin kept from the talk, every day, in the app alone', () => {
   const TODAY = new Date().toISOString().slice(0, 10);
   let RSS = '<rss><channel><item><title>UCP adds agent checkout for EU merchants</title><link>https://news.google.com/a/ucp</link><pubDate>Tue, 08 Dec 2026 09:00:00 GMT</pubDate></item></channel></rss>';
-  const TODAYS = { lede: 'Arizona fab 2 starts volume production', context: 'TSMC says the second Arizona fab is shipping N3 wafers.', since: 'first', parts: ['design', 'foundry', 'packaging', 'equipment'] };
+  const KIT = { ground: '#101418', surface: '#EEF2F5', ink: '#EEF2F5', accent: '#3FA7FF', accentSoft: '#16283A', fontDisplay: 'Inter', badgeLabel: 'SEMI', crestUrl: null };
+  const TODAYS = { kit: KIT, lede: 'Arizona fab 2 starts volume production', context: 'TSMC says the second Arizona fab is shipping N3 wafers.', since: 'first', parts: ['design', 'foundry', 'packaging', 'equipment'] };
   const item = (title: string) => ({ title, why: 'It decides how your agent pays abroad.', source: 'https://news.google.com/a/ucp', at: TODAY, area: 'foundry' });
   const FIRST = { title: 'Agent shopping protocols', subtitle: 'What moved today', html: '<!doctype html><html><head></head><body><div class="face back"><button onclick="more()">More</button></div><script>function more(){}</script></body></html>', data: { ...TODAYS, asOf: TODAY, items: [item('UCP adds agent checkout for EU merchants'), item('ACP opens to Etsy sellers'), item('AP2 mandates reach Visa')] } };
 

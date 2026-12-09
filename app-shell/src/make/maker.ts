@@ -11,6 +11,7 @@ import { capture, type CSideEnv } from './capture.js';
 import { REFERENCE } from './reference.js';
 import { dataSoFar, itemsOf } from './early.js';
 import { briefPage } from './brief.js';
+import { briefKitOf, readKit } from './briefkit.js';
 import { linesOf, pickEvents, toOpen, type Event } from './pick.js';
 import { seeWords, sitesToSee } from './see.js';
 
@@ -60,6 +61,7 @@ export const BRIEF = [
   'context and facts say only what the article says: the numbers, names, places and dates it gives, as it gives them, with who said so when it is a source\'s claim. An event whose article was not read gets its headline\'s words and no more. Never join an event to something the article does not name (no AI, HBM or any other link it does not make).',
   'why says what it may mean for someone following the subject. sure is true only when the article itself says so, with whom it is from; otherwise it is your reading and sure is false. No praise, no hype, no adjectives the article does not use.',
   'since: with "previous", say in one or two sentences what is new, what went on and what fell away since that page; without it, exactly "first". asOf is today.',
+  'kit: when the material has no "kit", write data.kit, the look of this subject: ground, surface, ink, accent, accentSoft as #RRGGBB (the subject\'s own official colors where it has them), fontDisplay (a typeface name), badgeLabel (one to four characters that stand for it), crestUrl null. ink must read on ground (contrast 4.5 or more). When the material has "kit", leave kit out: it is kept.',
   'When "faults" is in the material, your last answer was refused for them: write it again with every one fixed.',
   'Answer with JSON only, "data" first and whole: {"data":{…},"title":"the subject, short","subtitle":"today\'s change, a few words"}. The person sees its items while you finish.',
 ].join('\n');
@@ -200,6 +202,9 @@ export async function makeTiffin(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & Mak
   // A tracking page is a brief tiffin draws: the model writes its data against the last page, if there is one.
   const brief = b.character === 'tracking', previous = brief ? await previousOf(env, t.id) : null;
   if (previous) parts.push({ name: 'previous', text: JSON.stringify(previous) });
+  // The tiffin's kit is written once, by its first page, and kept; a later page is made to the one kept.
+  const keptKit = brief ? briefKitOf((await db.prepare('SELECT kit FROM tracks WHERE id = ?').bind(t.id).first<{ kit: string | null }>())?.kit ?? null) : null;
+  if (keptKit) parts.push({ name: 'kit', text: JSON.stringify(keptKit) });
   let faults: Fault[] = [], shown = false;
   for (let tries = 1; tries <= TRIES; tries++) {
     // The card hears the page being written as it is (the longest wait of the make), and the first items as soon as the
@@ -210,12 +215,17 @@ export async function makeTiffin(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & Mak
       tell({ step: 'write', chars: a.text.length });
       const p = parse<{ title?: unknown; subtitle?: unknown; data?: unknown }>(a.text);
       if (!p || !p.data || typeof p.data !== 'object') { faults = [{ code: 'SHALLOW', at: 'answer', says: 'answer with the JSON asked for, data included' }]; continue; }
-      // Said by tiffin, not the model: with no page before, this one is the first.
-      const data = { ...(p.data as Record<string, unknown>), ...(previous ? {} : { since: 'first' }) };
+      const { kit: said, ...written } = p.data as Record<string, unknown>;
+      const asked = keptKit ? null : readKit(said);
+      // Said by tiffin, not the model: with no page before, this one is the first. The kit is kept on the tiffin, not here.
+      const data = { ...written, ...(previous ? {} : { since: 'first' }) };
+      // A kit that is not right goes back with the page's other faults at once, not one round each.
+      if (asked && 'faults' in asked) { faults = [...asked.faults, ...dataFaults(b.character, data, sources)]; continue; }
       tell({ step: 'check' });
       const [out] = await publishPage(env, person.id, { tiffin: t.id, title: p.title ?? b.subject, subtitle: p.subtitle ?? null, html: briefPage(b.subject, b.lang), data }, get, 'tiffin');
       if (!('error' in out)) {
         await db.prepare('UPDATE tracks SET seen = ? WHERE id = ?').bind(JSON.stringify(seen), t.id).run();
+        if (asked && 'kit' in asked) await db.prepare("UPDATE tracks SET kit = json_patch(COALESCE(kit, '{}'), ?) WHERE id = ?").bind(JSON.stringify(asked.kit), t.id).run();
         return { tiffin: t.id, page: out.id, appUrl: out.appUrl, tries, sources: sources.length };
       }
       if (!out.faults) return { error: out.error };

@@ -8,6 +8,7 @@ import { makeOf } from '../src/model/craft.js';
 import { TALK } from '../src/model/talk.js';
 import { tiffinFor } from '../src/track/align.js';
 import { d1 } from './d1.js';
+import { briefKitOf } from '../src/make/briefkit.js';
 
 /*
  * tiffin's own agent making a tiffin in the app: sources found and proven, the upkeep and character agreed, and a
@@ -42,7 +43,8 @@ function model(find: unknown, pages: unknown[], picked: unknown = { events: [] }
 }
 
 const PAGE = '<!doctype html><html><head></head><body><div class="face back"><button onclick="more()">More</button></div><script>function more(){}</script></body></html>';
-const TODAYS = { lede: 'Arizona fab 2 starts volume production', context: 'TSMC says the second Arizona fab is shipping N3 wafers.', since: 'first', parts: ['design', 'foundry', 'packaging', 'equipment'] };
+const KIT = { ground: '#101418', surface: '#EEF2F5', ink: '#EEF2F5', accent: '#3FA7FF', accentSoft: '#16283A', fontDisplay: 'Inter', badgeLabel: 'SEMI', crestUrl: null };
+const TODAYS = { kit: KIT, lede: 'Arizona fab 2 starts volume production', context: 'TSMC says the second Arizona fab is shipping N3 wafers.', since: 'first', parts: ['design', 'foundry', 'packaging', 'equipment'] };
 const item = (o: Record<string, unknown> = {}) => ({ title: 'HBM4 orders double', why: 'Your memory suppliers sell out a year ahead.', source: 'https://news.google.com/a/1', at: TODAY, area: 'foundry', ...o });
 
 async function world() {
@@ -111,6 +113,8 @@ describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a firs
     expect(makes).toHaveLength(2);
     expect(makes[0]!.user).toContain('HBM4 orders double');
     expect(makes[1]!.user).toMatch(/STALE[\s\S]*SHALLOW|SHALLOW[\s\S]*STALE/);
+    // The first answer wrote no kit: that comes back with the rest, not in a round of its own.
+    expect(makes[1]!.user).toContain('"at":"kit"');
     const t = (await tiffinFor(w.shared.db, 'p1', { id: (out as { tiffin: string }).tiffin })) as { upkeep: { character: string; sources: { kind: string }[] }; keptBy: string };
     expect(t.upkeep).toMatchObject({ character: 'tracking', sources: [{ kind: 'feed' }] });
     expect(t.keptBy).toBe('tiffin');
@@ -249,11 +253,16 @@ describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a firs
     expect(html).toContain('lang="ko"');
     // Nothing was before it: tiffin says so, whatever the model wrote.
     expect(JSON.parse(w.kept.get(`pages/${one.page}/data.json`)!)).toMatchObject({ since: 'first', lede: TODAYS.lede });
+    // Its kit is kept on the tiffin, never in the page's data; the next page is made to it and its own kit is not read.
+    expect(JSON.parse(w.kept.get(`pages/${one.page}/data.json`)!)).not.toHaveProperty('kit');
+    expect(briefKitOf((w.shared.raw.prepare('SELECT kit FROM tracks').get() as { kit: string }).kit)).toEqual(KIT);
     const two = await makeTiffin(w.env, { id: 'p1', topics: [] }, { subject: 'AI chip supply chain', character: 'tracking', lang: 'ko' }, m.rails, web.get, Date.now() + 1000) as { page: string };
     const writes = m.sent.filter((q) => q.system.startsWith(BRIEF.split('\n')[0]!));
     expect(writes[0]!.user).not.toContain('previous');
     expect(writes[1]!.user).toContain('previous');
     expect(writes[1]!.user).toContain(TODAYS.lede);
+    expect(writes[0]!.user).not.toContain('SEMI');
+    expect(writes[1]!.user).toContain('SEMI');
     expect(JSON.parse(w.kept.get(`pages/${two.page}/data.json`)!)).toMatchObject({ since: 'Since Monday: CoWoS capacity added.' });
   });
 
