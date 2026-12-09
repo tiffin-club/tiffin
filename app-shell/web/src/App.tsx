@@ -11,6 +11,7 @@ import { Agree, TOPICS, Topics } from './Join.js';
 import { bornSaid } from './onboard.js';
 import { Wheels } from './Wheels.js';
 import { Connect } from './Connect.js';
+import { HermesMark } from './HermesMark.js';
 import { Scan } from './Scan.js';
 import { Curtain, linesOf, type Choice, type CurtainState, type Making, type Step, type Turn } from './Curtain.js';
 import { Header, type Tab } from './Header.js';
@@ -200,11 +201,11 @@ export function App(): JSX.Element {
         { label: 'ChatGPT', kind: 'quiet', go: 'uses-chatgpt' }, { label: 'Claude', kind: 'quiet', go: 'uses-claude' },
         { label: 'Hermes', kind: 'quiet', go: 'uses-hermes' }, { label: 'None yet', kind: 'quiet', go: 'ready' }] },
       app: { lines: ['Add me to it, and it makes tiffins with you.'], body: <Connect />, choices: [{ label: 'Done', kind: 'solid', go: 'ready' }] },
-      hermes: { lines: ['Run this where your Hermes lives, and point me at its QR.', `curl -fsSL ${location.origin}/hermes/install.sh | sh`, 'Or tell me the four letters under it.'], ...(curtain === 'open' ? { body: <Scan onFound={scanned} /> } : {}), choices: [{ label: 'Copy', kind: 'quiet', copy: `curl -fsSL ${location.origin}/hermes/install.sh | sh` }, { label: 'Later', kind: 'quiet', go: 'ready' }], ask: 'Four letters' },
+      hermes: { lines: ['Run this where your Hermes lives, and point me at its QR.', `curl -fsSL ${location.origin}/hermes/install.sh | sh`, 'Or tell me the four letters under it.'], body: <><HermesMark />{curtain === 'open' && <Scan onFound={scanned} />}</>, choices: [{ label: 'Copy', kind: 'quiet', copy: `curl -fsSL ${location.origin}/hermes/install.sh | sh` }, { label: 'Later', kind: 'quiet', go: 'ready' }], ask: 'Four letters' },
       'hermes-on': { lines: [], foldAfter: 2600 },
       // Approved, but its gateway has not asked yet: it loads the plugin on a restart.
-      'hermes-wake': { lines: ['Restart its gateway, and I’ll hear it.', 'hermes gateway restart'], choices: [{ label: 'Copy', kind: 'quiet', copy: 'hermes gateway restart' }], ask: 'Say something' },
-      'hermes-lost': { lines: ['It never came. Run this again?', `curl -fsSL ${location.origin}/hermes/install.sh | sh`], choices: [{ label: 'Copy', kind: 'quiet', copy: `curl -fsSL ${location.origin}/hermes/install.sh | sh` }, { label: 'Later', kind: 'quiet', go: 'ready' }] },
+      'hermes-wake': { body: <HermesMark />, lines: ['Restart its gateway, and I’ll hear it.', 'hermes gateway restart'], choices: [{ label: 'Copy', kind: 'quiet', copy: 'hermes gateway restart' }], ask: 'Say something' },
+      'hermes-lost': { body: <HermesMark />, lines: ['It never came. Run this again?', `curl -fsSL ${location.origin}/hermes/install.sh | sh`], choices: [{ label: 'Copy', kind: 'quiet', copy: `curl -fsSL ${location.origin}/hermes/install.sh | sh` }, { label: 'Later', kind: 'quiet', go: 'ready' }] },
       plan: { lines: [plan?.connected ? 'OpenAI signed me out of your ChatGPT.' : 'Shall I run on your ChatGPT?'], choices: [{ label: plan?.connected ? 'Reconnect ChatGPT' : 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }, { label: 'Not now', kind: 'quiet', go: 'ready' }] },
       ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.', 'New pages come as they happen.'], foldAfter: 2200 },
       home: { lines: [`${name}, your tiffin is on.`, kept.length ? `I’m keeping ${listOf(kept.slice(0, 3).map((t) => t.subject))} for you.` : 'Tell me what you keep checking, and I’ll keep it for you.'], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Ask me anything' },

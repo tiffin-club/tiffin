@@ -1,6 +1,7 @@
 import { useEffect, useState, type JSX, type ReactNode } from 'react';
 import { chooseLook, currentLook, type Look } from './look.js';
 import { api, type HermesView, type Marks, type Me, type PlanView } from './api.js';
+import { HermesMark } from './HermesMark.js';
 import { Connect } from './Connect.js';
 import { GoogleG, Heart, Star } from './icons.js';
 
@@ -117,7 +118,7 @@ export function Profile(p: ProfileProps): JSX.Element {
 
         {person && <div className="pf-group">
           <Row label="AI apps" value={apps?.join(' · ') ?? ''} onClick={() => setPage('apps')} />
-          {p.hermes && <Row label="Hermes" value={p.hermes.seats.map((s) => s.name).join(' · ')} onClick={() => setPage('hermes')} />}
+          {p.hermes && <Row icon={<HermesMark size={22} />} label="Hermes" value={p.hermes.seats.map((s) => s.name).join(' · ')} onClick={() => setPage('hermes')} />}
           {plan && <Row label="ChatGPT" value={plan.connected ? (plan.status === 'reconnect' ? 'Reconnect' : plan.email ?? '') : ''} onClick={() => (plan.connected ? setPage('plan') : location.assign('/auth/chatgpt/start'))} />}
           <Row label="About you" onClick={p.onAbout} />
           {person.topics.length > 0 && <Row label="Forget what I told" red chevron={false} onClick={() => void api.about([]).then(p.onChanged, () => p.onSay('That did not go through'))} />}
@@ -158,6 +159,7 @@ export function Profile(p: ProfileProps): JSX.Element {
  */
 function HermesPage({ hermes, onOff, onOn }: { hermes: HermesView; onOff: (name: string) => Promise<void>; onOn: () => void }): JSX.Element {
   return <>
+    <div className="hermes-head"><HermesMark size={72} /></div>
     {hermes.seats.length > 0 && <div className="pf-group">
       {hermes.seats.map((s) => <div key={s.name} className="pf-row"><span className="pf-live" data-on={s.live || undefined} aria-label={s.live ? 'listening' : 'away'} /><span className="pf-label">{s.name}</span>
         <button className="tap pf-off" type="button" onClick={() => void onOff(s.name)}>Disconnect</button></div>)}

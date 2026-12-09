@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-const step = (k: string): string => app.match(new RegExp(`'?${k}'?: \\{ lines: .*`))?.[0] ?? '';
+const step = (k: string): string => app.match(new RegExp(`'?${k}'?: \\{ [^\\n]*`))?.[0] ?? '';
 
 describe('the talk while a Hermes is being connected', () => {
   it('shows the line it asks to be copied, so “Copy” has something it copies', () => {
