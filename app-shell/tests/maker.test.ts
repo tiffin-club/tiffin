@@ -1,7 +1,9 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { consume, handle } from '../src/worker.js';
 import { briefOf } from '../src/model/craft.js';
 import { PLAYBOOK } from '../src/page/make.js';
+import { playHeaders, SCRIPT_HOSTS } from '../src/play/serve.js';
 import { kitIn } from '../src/page/kit.js';
 import { rulesOf, STALE_MS } from '../src/run/runs.js';
 import { d1 } from './d1.js';
@@ -436,5 +438,31 @@ describe('a page from what the person gives (owner 12-09: an album page made els
   it('refuses a file that is not what it says', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     expect(await asked(s, { ...own, files: [{ type: 'text/html', name: 'x.html', data: b64('MZ not a page') }] })).toEqual([400, { error: 'FILE_REFUSED' }]);
+  });
+});
+
+describe('a page is touched, not only watched (owner 12-09)', () => {
+  it('the playbook asks for something to touch on every back face, and a real 3D object where the subject is thrown or held', () => {
+    expect(PLAYBOOK).toMatch(/The back face answers touch/);
+    expect(PLAYBOOK).toMatch(/within 100 milliseconds/);
+    expect(PLAYBOOK).toMatch(/real 3D object with three\.js/);
+    expect(PLAYBOOK).toMatch(/yut set/);
+    expect(PLAYBOOK).toMatch(/What it lands on picks what the person sees next/);
+  });
+
+  it('three.js loads where a page may load scripts, and the sandbox lets it draw', () => {
+    expect(SCRIPT_HOSTS).toContain('cdn.jsdelivr.net');
+    const csp = playHeaders('https://staging.tiffin.club', { own: 'https://staging.tiffin.club/play/pg_x/assets/' }).get('content-security-policy')!;
+    expect(csp).toMatch(/script-src [^;]*'unsafe-eval'[^;]*https:\/\/cdn\.jsdelivr\.net/);
+    expect(csp).toMatch(/img-src data: blob:/);
+    expect(csp).toMatch(/worker-src blob:/);
+  });
+
+  it('never makes a video file (owner 12-09): the playbook says so, and no code records or encodes one', () => {
+    expect(PLAYBOOK).toMatch(/never a video file: no mp4, webm or gif is made or shown/);
+    const read = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(d + '/' + f).isDirectory() ? read(d + '/' + f) : [d + '/' + f]));
+    const here = new URL('..', import.meta.url).pathname;
+    const code = [...read(here + 'src'), ...read(here + 'web/src')].filter((f) => /\.(ts|tsx|js)$/.test(f) && !f.endsWith('bridge.gen.ts'));
+    expect(code.filter((f) => /ffmpeg|MediaRecorder|captureStream|mp4-muxer|webm-muxer/i.test(readFileSync(f, 'utf8')))).toEqual([]);
   });
 });
