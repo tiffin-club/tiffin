@@ -13,7 +13,7 @@ const darkRule = css.match(/^([^{}\n]*)\{[^}]*--deep: #0f0f10[^}]*\}/m)?.[1] ?? 
 
 describe('light mode', () => {
   it('replaces the surface and ink tokens when the phone is light', () => {
-    for (const t of ['--deep', '--page', '--card', '--raised', '--t1', '--t2', '--t3', '--ink', '--on-t1', '--accent']) {
+    for (const t of ['--deep', '--page', '--card', '--raised', '--t1', '--t2', '--t3', '--ink', '--on-t1', '--accent', '--line', '--knob', '--well', '--red']) {
       expect(light, t).toMatch(new RegExp(`${t}:`));
     }
     expect(light).toMatch(/color-scheme: light/);
@@ -34,6 +34,17 @@ describe('light mode', () => {
     expect(html).toMatch(/<meta name="theme-color" content="#0f0f10" media="\(prefers-color-scheme: dark\)">/);
     expect(html).toMatch(/<meta name="theme-color" content="#[0-9a-f]{6}" media="\(prefers-color-scheme: light\)">/);
     expect(html).toMatch(/@media \(prefers-color-scheme: light\)[^}]*#opening/);
+  });
+
+  it('is Apple\'s grouped light: system grey ground, white groups', () => {
+    expect(light).toMatch(/--deep: #f2f2f7/);
+    expect(light).toMatch(/--card: #fff/);
+  });
+
+  it('gives the switch a white knob that casts a shadow, not an ink one', () => {
+    expect(css).toMatch(/\.switch::after[^}]*background: var\(--knob\)/);
+    expect(css).toMatch(/\.pf-switch i[^}]*background: var\(--knob\)/);
+    expect(light).toMatch(/\.switch::after, \.pf-switch i \{ box-shadow/);
   });
 
   it('turns the wordmark dark where it sits on a light card', () => {
