@@ -1,0 +1,27 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+/*
+ * Mine's tiffins at the foot (owner 12-09, IMG_2272: "still blur", and the letters sat inside black discs, which grated).
+ * The rail is a solid pill of the app's own tokens: no glass to blur what is behind it, no black disc round a letter, and
+ * the picked one is the inverse (as the Lounge/Mine thumb), so the state is carried by shape and tone, not by a page colour.
+ */
+const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
+const rail = readFileSync(new URL('../web/src/Rail.tsx', import.meta.url), 'utf8');
+const rule = (sel: string): string => css.match(new RegExp(`^${sel.replace(/[.\[\]']/g, '\\$&')} \\{([^}]*)\\}`, 'm'))?.[1] ?? '';
+
+describe('the tiffins rail', () => {
+  it('has no glass: nothing blurs what lies behind it', () => {
+    expect(rule('.tiffins')).not.toMatch(/backdrop-filter/);
+    expect(rule('.tiffins')).toMatch(/background: var\(--card\)/);
+  });
+  it('puts no black disc round a letter: a disc is a neutral token, not the page colour', () => {
+    expect(rail).not.toMatch(/background: p\.color/);
+    expect(rule('.tiffins .disk')).toMatch(/background: var\(--raised\)/);
+    expect(rule('.tiffins .disk')).not.toMatch(/text-shadow/);
+  });
+  it('shows the picked one as the inverse', () => {
+    expect(rule(".tiffins .disk[aria-pressed='true']")).toMatch(/background: var\(--t1\)/);
+    expect(rule(".tiffins .disk[aria-pressed='true']")).toMatch(/color: var\(--on-t1\)/);
+  });
+});
