@@ -48,6 +48,8 @@ cd ../app-shell && wrangler deploy
 cd ../staging-shell && wrangler deploy
 ```
 
+**Staging and Hermes always ship together** (owner 12-09): the same commit, on staging's data. A merge to `main` releases both (`.github/workflows/release.yml`); by hand, `cd app-shell && npm run deploy:staging`. Never `wrangler deploy --env staging` alone. Held by `app-shell/tests/release.test.ts`.
+
 ## Infra / ERD (do not tangle)
 
 Share: Cloudflare **account**, code lineage, migration *shape*.  
