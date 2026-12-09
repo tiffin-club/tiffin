@@ -5,7 +5,7 @@ import type { Part } from '../safety/outside.js';
 import { readSources } from '../keep/keeper.js';
 import type { Step } from '../run/runs.js';
 import { align } from '../track/align.js';
-import { CHARACTERS, CONTRACTS, type Character, type Fault } from '../track/character.js';
+import { CHARACTERS, CONTRACTS, FRESH, type Character, type Fault } from '../track/character.js';
 import { readSource, sourcesOf, type Fetch, type Source } from '../track/sources.js';
 import { keepTrack } from '../track/track.js';
 
@@ -117,7 +117,7 @@ export async function makeTiffin(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & Mak
   const { read, seen } = await readSources(db, { id: t.id, upkeep: t.upkeep }, get, now);
   const parts: Part[] = [
     { name: 'subject', text: b.subject + (place ? ` (${place.name}, ${place.country}; lat ${place.lat.toFixed(2)}, lon ${place.lon.toFixed(2)})` : '') },
-    { name: 'character', text: `${b.character}: ${CONTRACTS[b.character].is}\nPage data: ${CONTRACTS[b.character].data}` },
+    { name: 'character', text: `${b.character}: ${CONTRACTS[b.character].is}\nPage data: ${CONTRACTS[b.character].data}\n${FRESH}` },
     { name: 'likes', text: person.topics.join(', ') || 'not told yet' },
     { name: 'today', text: new Date(now).toISOString().slice(0, 10) },
     ...read.map((r, i) => ({ name: `source ${i + 1}`, text: `${r.source.kind} ${r.source.url} (gives ${r.source.gives.join(', ')})\n${r.text ?? '(did not answer now)'}` })),

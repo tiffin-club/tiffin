@@ -73,13 +73,14 @@ describe('a person\'s profile', () => {
     raw.prepare("INSERT INTO tracks (id, person_id, key, subject, field, cadence, made_at, asked_at) VALUES ('tr_a', ?, 'watches', 'Watches', 'luxury', 'weekly', 1, 1)").run(id);
     raw.prepare("INSERT INTO pages (id, track_id, made_by, title, made_at, updated_at) VALUES ('pg_a', 'tr_a', ?, 'A', 1, 1)").run(id);
     raw.prepare("INSERT INTO page_state (page_id, person_id, state, updated_at) VALUES ('pg_a', ?, '{}', 1)").run(id);
+    raw.prepare("INSERT INTO page_seen (page_id, person_id, items, at) VALUES ('pg_a', ?, '[]', 1)").run(id);
     raw.prepare("INSERT INTO alignment (track_id, who, text, made_at) VALUES ('tr_a', 'person', 'more', 1)").run();
     kept.set('pages/pg_a/index.html', new Uint8Array([1])); kept.set('pages/pg_a/data.json', new Uint8Array([2]));
     raw.prepare("INSERT INTO tiffins (id, origin, name, made_by, data, made_at) VALUES ('yarn-a', 'o', 'YARN-A', ?, '{}', 1)").run(id);
     await go('/api/mark', { page: 'weather', kind: 'like', on: true });
     expect((await go('/api/delete', {})).status).toBe(200);
     expect(await me()).toBeNull();
-    for (const t of ['people', 'sessions', 'marks', 'tracks', 'pages', 'page_state', 'alignment']) expect((raw.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n).toBe(0);
+    for (const t of ['people', 'sessions', 'marks', 'tracks', 'pages', 'page_state', 'page_seen', 'alignment']) expect((raw.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n).toBe(0);
     expect((raw.prepare('SELECT made_by FROM tiffins').get() as { made_by: string | null }).made_by).toBeNull();
     expect(kept.size).toBe(0);
     expect((await go('/api/delete', {})).status).toBe(401);

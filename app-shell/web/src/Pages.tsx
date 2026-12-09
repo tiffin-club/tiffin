@@ -54,6 +54,15 @@ export function Pages({ pages, at, onAt, covered, onFirst, flip, autoNext, onTon
   const srcOf = (p: PageInfo): string => `/play/${p.id}${p.id === 'weather' && here ? `?at=${here}` : ''}`;
 
   useEffect(() => { if (flip) tell({ tiffin: 'flip' }); }, [flip]);
+  // Once the person moves on from a page, or leaves the app, what it held is what they saw: the next time, what came in
+  // since is marked fresh for them (src/page/fresh.ts). Not when it comes on stage: it is still being served then.
+  useEffect(() => {
+    const id = current?.id;
+    if (!id?.startsWith('pg_')) return;
+    const saw = (): void => { void fetch(`/api/pages/${id}/seen`, { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'x-tiffin': '1' } }).catch(() => undefined); };
+    addEventListener('pagehide', saw);
+    return () => { removeEventListener('pagehide', saw); saw(); };
+  }, [current?.id]);
   // A page comes on stage from its start; the neighbours waiting beside it hold.
   useEffect(() => {
     paused.current = false;

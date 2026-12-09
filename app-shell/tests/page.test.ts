@@ -174,6 +174,29 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect(await (await go(`/play/${m.id}`, { dest: 'iframe' })).text()).toContain('window.__INITIAL_DATA__={"n":8}');
   });
 
+  it('marks what came in since its person last looked, for them alone, and only once they looked', async () => {
+    const w = await world(), go = await w.someone(), other = await w.someone();
+    const day1 = { asOf: '2026-12-08', items: [{ title: 'A', source: 'https://a.example/1' }] };
+    const day2 = { asOf: '2026-12-09', items: [{ title: 'B', source: 'https://a.example/2' }, ...day1.items] };
+    const m = (await (await go('/api/pages', { method: 'POST', body: { ...BANFF, data: day1 } })).json()) as Manifest;
+    const play = async (g: typeof go) => { const r = await g(`/play/${m.id}`, { dest: 'iframe' }); expect(r.headers.get('cache-control')).toContain('private'); return r.text(); };
+    const load = async (g: typeof go) => ((await (await g(`/api/pages/${m.id}/load`)).json()) as { data: { items: { fresh?: true }[] } }).data;
+    // Served, it is not yet looked at: nothing is recorded until the app says the person moved on from it.
+    expect(await play(go)).toContain(`window.__INITIAL_DATA__=${JSON.stringify(day1)}`);
+    expect((await go(`/api/pages/${m.id}/seen`, { method: 'POST', plain: true })).status).toBe(403);
+    expect((await go(`/api/pages/${m.id}/seen`, { method: 'POST' })).status).toBe(200);
+    expect((await go(`/api/pages/${m.id}/data`, { method: 'PATCH', body: { ...day2, items: [{ ...day2.items[0], fresh: true }, ...day1.items] } })).status).toBe(200);
+    // The agent's own "fresh" is taken off: what is fresh is the app's to say, person by person.
+    expect(JSON.parse(new TextDecoder().decode(w.kept.get(`pages/${m.id}/data.json`)!.bytes))).toEqual(day2);
+    expect(await play(go)).toContain('"title":"B","source":"https://a.example/2","fresh":true}');
+    expect((await load(go)).items.map((i) => i.fresh)).toEqual([true, undefined]);
+    // Someone who never looked sees nothing marked.
+    expect((await load(other)).items.map((i) => i.fresh)).toEqual([undefined, undefined]);
+    await go(`/api/pages/${m.id}/seen`, { method: 'POST' });
+    expect((await load(go)).items.map((i) => i.fresh)).toEqual([undefined, undefined]);
+    expect((await go('/api/pages/pg_nothinghere00/seen', { method: 'POST' })).status).toBe(404);
+  });
+
   it('keeps what each person did on it between visits, theirs alone', async () => {
     const w = await world(), go = await w.someone(), other = await w.someone();
     const m = await published(w, go);

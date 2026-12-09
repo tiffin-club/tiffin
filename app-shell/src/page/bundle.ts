@@ -1,3 +1,4 @@
+import { freshFor, looked, seenOf, withoutFresh } from './fresh.js';
 import { personOf } from '../account/auth.js';
 import { withBridge } from '../play/bridge.js';
 import { playHeaders, privateHost } from '../play/serve.js';
@@ -155,7 +156,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const cover = b.cover === undefined || b.cover === null ? null : String(b.cover);
   if (cover !== null && !names.includes(cover)) return [{ error: 'BAD_COVER' }, 400];
   const color = typeof b.color === 'string' && /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : '#121110';
-  const data = JSON.stringify(b.data ?? null);
+  const data = JSON.stringify(withoutFresh(b.data ?? null));
   if (data.length > MAX_HTML) return [{ error: 'BAD_DATA' }, 400];
   // Held to its tiffin's character, whichever agent made it (src/track/character.ts): what fails goes back to fix.
   const character = tiffin.upkeep?.character ?? null;
@@ -198,7 +199,8 @@ export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
   const row = await rowOf(env.DB, id);
   if (!row) return [{ error: 'NOT_FOUND' }, 404];
   if (row.made_by !== personId) return [{ error: 'NOT_YOURS' }, 403];
-  const json = JSON.stringify(data ?? null);
+  data = withoutFresh(data ?? null);
+  const json = JSON.stringify(data);
   if (json.length > MAX_HTML) return [{ error: 'BAD_DATA' }, 400];
   // New data keeps the shape the page was made for, and its tiffin's character (src/track/character.ts).
   const upkeep = storedUpkeep((await env.DB.prepare('SELECT upkeep FROM tracks WHERE id = ?').bind(row.track_id).first<{ upkeep: string | null }>())?.upkeep ?? null);
@@ -253,7 +255,7 @@ const json = (body: unknown, status = 200): Response => Response.json(body, { st
 export async function pages(request: Request, env: PageEnv, get: Fetch = fetch): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname, method = request.method;
   const play = path.match(new RegExp(`^/play/(${ID})(?:/assets/([^/]+))?$`));
-  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback))?)?$`));
+  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen))?)?$`));
   if (!play && !api) return null;
   if (!env.DB || !env.R2) return play ? new Response('Not found', { status: 404 }) : json({ error: 'NOT_HERE' }, 404);
   const store = { ...env, DB: env.DB, R2: env.R2 };
@@ -272,11 +274,13 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     }
     // A page plays inside the app only: opened by itself, it is sent to the app.
     if (request.headers.get('sec-fetch-dest') === 'document') return new Response(null, { status: 302, headers: { location: url.origin + '/', vary: 'Sec-Fetch-Dest' } });
-    const [html, data] = await Promise.all([env.R2.get(key(id, 'index.html')), dataOf(env.R2, id)]);
+    const [html, kept, viewer] = await Promise.all([env.R2.get(key(id, 'index.html')), dataOf(env.R2, id), personOf(request, env.DB)]);
     if (!html) return new Response('Not found', { status: 404 });
+    // Served to someone who looked before, what came in since is marked fresh for them (src/page/fresh.ts).
+    const data = viewer ? freshFor(kept, await seenOf(env.DB, id, viewer.id)) : kept;
     const headers = playHeaders(url.origin, { own: `${url.origin}/play/${id}/assets/` });
-    headers.set('vary', 'Sec-Fetch-Dest');
-    headers.set('cache-control', 'no-cache');
+    headers.set('vary', 'Sec-Fetch-Dest, Cookie');
+    headers.set('cache-control', 'no-cache, private');
     return new Response(withBridge(withInitialData(await html.text(), data, `/play/${id}/`)), { headers });
   }
 
@@ -302,8 +306,10 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
 
   if (what === 'load' && method === 'GET') {
     const s = await env.DB.prepare('SELECT state FROM page_state WHERE page_id = ? AND person_id = ?').bind(id, p.id).first<{ state: string }>();
-    return json({ data: await dataOf(env.R2, id), mine: s ? JSON.parse(s.state) : {} });
+    return json({ data: freshFor(await dataOf(env.R2, id), await seenOf(env.DB, id, p.id)), mine: s ? JSON.parse(s.state) : {} });
   }
+  // The app says the page came on stage: what it holds now is what this person has seen.
+  if (what === 'seen' && method === 'POST') { await looked(env.DB, id, p.id, await dataOf(env.R2, id)); return json({ ok: true }); }
   if (what === 'action' && method === 'POST') {
     const set = plainObject(body) ? body.set : undefined;
     if (!plainObject(set)) return json({ error: 'BAD_ACTION' }, 400);
