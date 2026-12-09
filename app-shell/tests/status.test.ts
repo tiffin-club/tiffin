@@ -54,3 +54,20 @@ describe('the band under the profile', () => {
     expect(readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8')).toMatch(/toggleAttribute\('data-profile', profile\)/);
   });
 });
+
+/*
+ * The blur that stays (owner 12-09, IMG_2258/2260: the "tiffin" mark and the profile's title soft, strongest at the top).
+ * Campsite #124 measured it: iOS 26 blurs under a wide, transparent box at the top as if it were a toolbar. The band's
+ * colour cannot help that; the boxes are zero tall and what they hold hangs from them.
+ */
+describe('no wide transparent box at the top edge', () => {
+  for (const sel of ['.header', '.curtain-top', '.pf-head']) {
+    it(`${sel} is zero tall`, () => {
+      expect(rule(sel)).toMatch(/height: 0;/);
+    });
+  }
+  it('what hangs from them keeps its height', () => {
+    expect(css).toMatch(/^\.header > \* \{[^}]*height: 44px/m);
+    expect(css).toMatch(/^\.curtain-top > \* \{ height: 44px; \}/m);
+  });
+});
