@@ -80,3 +80,9 @@ test('a PR merges only when task and app both passed on its head, and nothing on
   assert.deepEqual(mergeable([run('task', 'completed', 'success'), run('app', 'completed', 'success'), run('cside', 'completed', 'failure')]), ['cside: failure']);
   assert.deepEqual(mergeable([run('task', 'completed', 'success'), run('app', 'completed', 'success'), run('cside', 'completed', 'skipped')]), []);
 });
+
+test('a run superseded by a later run of the same check does not block the merge', () => {
+  const run = (id, name, status, conclusion) => ({ id, name, status, conclusion });
+  assert.deepEqual(mergeable([run(1, 'task', 'completed', 'cancelled'), run(2, 'task', 'completed', 'success'), run(3, 'app', 'completed', 'success')]), []);
+  assert.deepEqual(mergeable([run(1, 'task', 'completed', 'success'), run(2, 'task', 'completed', 'cancelled'), run(3, 'app', 'completed', 'success')]), ['task: cancelled']);
+});
