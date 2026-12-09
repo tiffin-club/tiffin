@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Turn } from '../web/src/Curtain.js';
-import { joined, WIN } from '../web/src/talked.js';
+import { joined, WIN, type TalkTurn as Turn } from '../web/src/talked.js';
 
 /* Owner 12-09: "챗 창이 여러개의 창에서 열려있을때 연동되지 않음". What another window said joins this one's talk. */
 describe('the talk said in another window', () => {

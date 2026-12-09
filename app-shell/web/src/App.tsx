@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { useViewportHeal } from './viewport.js';
 import { talkFor } from './who.js';
+import { joined, offered, paragraphs, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
 import { Profile, type Opens } from './Profile.js';
@@ -227,7 +228,10 @@ export function App(): JSX.Element {
       if (!on || !r) return;
       if (heard.current === null) { heard.current = r.cursor; return; }
       heard.current = r.cursor;
-      for (const l of r.lines.filter((x) => x.who === 'hermes')) {
+      // What the person said to Hermes in another window shows here too, as their answer.
+      const said = r.lines.filter((x) => x.who === 'me' && x.win !== WIN);
+      for (const l of r.lines.filter((x) => x.who === 'hermes' || said.includes(x))) {
+        if (l.who === 'me') { setTurns((t) => joined(t, [{ n: l.n, win: l.win, who: 'me', text: l.text }])); continue; }
         const turn: Turn = l.page
           ? { step: 'talk', lines: [], making: { id: l.n, from: l.at, steps: [], tiffin: { name: 'Hermes', fresh: false }, made: { ...l.page, took: 0 } } }
           : { step: 'talk', lines: l.text.split(/\n{2,}/).map((x) => x.trim()).filter(Boolean).slice(0, 6), ...(l.next?.length ? { choices: l.next.map((label) => ({ label, kind: 'quiet' as const, say: true })) } : {}) };
@@ -245,6 +249,31 @@ export function App(): JSX.Element {
     const t = setInterval(() => void look(), curtain === 'open' ? 2500 : 15000);
     return () => { on = false; clearInterval(t); };
   }, [me?.person?.email, hermes?.seats.length, curtain]);
+  /*
+   * One talk in every window (owner 12-09): the talk is kept on the server as it is said (src/model/lines.ts), and
+   * each window reads what came after its cursor, the lines it said itself aside. Opened, it starts a fresh talk.
+   * It listens closely while the talk is open, now and then while it is folded, and at once when the window is back.
+   */
+  const talkHeard = useRef<number | null>(null);
+  const talkLooking = useRef(false);
+  useEffect(() => {
+    if (!me?.person) { talkHeard.current = null; return; }
+    let on = true;
+    const look = async (): Promise<void> => {
+      if (document.hidden || talkLooking.current) return;
+      talkLooking.current = true;
+      const r = await api.talkLines(talkHeard.current).finally(() => { talkLooking.current = false; });
+      if (!on || !r) return;
+      talkHeard.current = r.cursor;
+      const theirs = r.lines.filter((l) => l.win !== WIN);
+      if (theirs.length) setTurns((t) => joined(t, theirs));
+    };
+    void look();
+    const t = setInterval(() => void look(), curtain === 'open' ? 2500 : 15000);
+    const back = (): void => { if (!document.hidden) void look(); };
+    document.addEventListener('visibilitychange', back);
+    return () => { on = false; clearInterval(t); document.removeEventListener('visibilitychange', back); };
+  }, [me?.person?.email, curtain]);
   useEffect(() => { if (me?.person) void api.tracks().then(setKept); else setKept([]); }, [me?.person?.email, curtain]);
   // A question the curator left waiting comes first when the talk is at rest: the lean-in shows it.
   useEffect(() => {
@@ -363,17 +392,13 @@ export function App(): JSX.Element {
     // The reply shows as it is written, its paragraphs as lines; the whole answer, read, takes their place.
     // A visual is drawn as it is written, beside them.
     const hear = (shown: string, drawn: string): void => {
-      const lines = shown.split(/\n{2,}/).map((l) => l.trim()).filter(Boolean).slice(0, 4);
+      const lines = paragraphs(shown);
       setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { ...x, lines, streamed: true, visual: drawn || undefined } : x)));
     };
     void api.talk(said, files, hear).then((r) => {
-      const lines = r.text !== undefined ? r.text.split(/\n{2,}/).map((l) => l.trim()).filter(Boolean).slice(0, 4) : [STUMBLE[r.error] ?? 'I lost that one. Say it again?'];
+      const lines = r.text !== undefined ? paragraphs(r.text) : [STUMBLE[r.error] ?? 'I lost that one. Say it again?'];
       // A store's link is talked about as its field first; its own tiffin stays one tap away (owner 2026-12-09).
-      const choices: Choice[] = [
-        ...(r.offers ?? []).map((label) => ({ label, kind: 'quiet' as const, say: true })),
-        ...(r.offers && r.unsure ? [{ label: r.unsure, kind: 'quiet' as const, say: true }] : []),
-        ...(r.store ? [{ label: `${r.store.name} tiffin`, kind: 'quiet' as const, make: r.store.url }] : []),
-      ];
+      const choices: Choice[] = offered(r);
       // The talk named a page: it is made now, from the talk as it stands, and its card joins the agent's reply.
       const making: Making | undefined = r.make ? { id: Date.now() + Math.random(), from: Date.now(), steps: [] } : undefined;
       setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines, ...(x.streamed ? { streamed: true } : {}), ...(choices.length ? { choices } : {}), ...(making ? { making } : {}), ...(r.visual ? { visual: r.visual } : {}) } : x)));

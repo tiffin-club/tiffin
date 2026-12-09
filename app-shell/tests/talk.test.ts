@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { account } from '../src/account/auth.js';
 import { filesOf, GLANCES_PER_DAY, rails, talkOf, TALK, talkFor } from '../src/model/talk.js';
-import { TALK_GAP_MS } from '../src/model/lines.js';
 import { shownOf } from '../src/model/craft.js';
 import { mannerOf } from '../src/market/packs.js';
 import { open, seal } from '../src/model/vault.js';
@@ -136,46 +135,56 @@ describe('the talk is one talk in every window', () => {
   const A = 'w_windowAAAAAAAA', B = 'w_windowBBBBBBBB';
   it('keeps the person\'s words and the agent\'s answer, with the window they were said in', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
-    net(() => claude('Tonkotsu, then shoyu.\n\n>> Where to eat it\n>> How to make it\n>> Its history'));
+    net(() => claude('Tonkotsu, then shoyu.\n» Where to eat it | How to make it | Its history'));
+    const open = await (await s.go('/api/talk/lines')).json() as { lines: unknown[]; cursor: number };
+    expect(open).toEqual({ lines: [], cursor: 0 });
     await s.go('/api/talk', { method: 'POST', body: SAID, win: A });
-    const r = await (await s.go('/api/talk/lines?after=0')).json();
+    const r = await (await s.go(`/api/talk/lines?after=${open.cursor}`)).json() as { lines: { n: number }[]; cursor: number };
     expect(r.lines).toMatchObject([
       { who: 'me', win: A, text: 'What would you put in a page on ramen?' },
       { who: 'agent', win: A, text: 'Tonkotsu, then shoyu.', offers: ['Where to eat it', 'How to make it', 'Its history'] },
     ]);
-    expect(r.cursor).toBe(r.lines[1].n);
+    expect(r.cursor).toBe(r.lines[1]!.n);
+  });
+  it('a window that opened before anything was said reads the first line said elsewhere', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => claude('Tonkotsu, then shoyu.'));
+    const open = await (await s.go('/api/talk/lines')).json() as { cursor: number };
+    await s.go('/api/talk', { method: 'POST', body: SAID, win: B });
+    expect((await (await s.go(`/api/talk/lines?after=${open.cursor}`)).json() as { lines: unknown[] }).lines).toHaveLength(2);
   });
   it('another window reads only what came after its cursor', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     net(() => claude('Tonkotsu, then shoyu.'));
     await s.go('/api/talk', { method: 'POST', body: SAID, win: A });
-    const first = await (await s.go('/api/talk/lines?after=0')).json();
+    const first = await (await s.go('/api/talk/lines')).json() as { cursor: number };
     await s.go('/api/talk', { method: 'POST', body: { said: [...SAID.said, { who: 'agent', text: 'Tonkotsu, then shoyu.' }, { who: 'me', text: 'And in Seoul?' }] }, win: B });
-    const next = await (await s.go(`/api/talk/lines?after=${first.cursor}`)).json();
-    expect(next.lines.map((l: { who: string; win: string; text: string }) => [l.who, l.win, l.text])).toEqual([['me', B, 'And in Seoul?'], ['agent', B, 'Tonkotsu, then shoyu.']]);
+    const next = await (await s.go(`/api/talk/lines?after=${first.cursor}`)).json() as { lines: { who: string; win: string; text: string }[] };
+    expect(next.lines.map((l) => [l.who, l.win, l.text])).toEqual([['me', B, 'And in Seoul?'], ['agent', B, 'Tonkotsu, then shoyu.']]);
   });
   it('keeps the person\'s words even when no answer came', async () => {
     const s = await signedIn();
     await s.go('/api/talk', { method: 'POST', body: SAID, win: A });
-    expect((await (await s.go('/api/talk/lines?after=0')).json()).lines).toMatchObject([{ who: 'me', text: 'What would you put in a page on ramen?' }]);
+    expect(s.raw.prepare('SELECT who, win, text FROM talk_lines').all()).toEqual([{ who: 'me', win: A, text: 'What would you put in a page on ramen?' }]);
   });
-  it('a window opened later reads the talk going on, not one that paused long ago', async () => {
+  it('a window opened later starts a fresh talk, reading on from the last line', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     net(() => claude('Tonkotsu, then shoyu.'));
     await s.go('/api/talk', { method: 'POST', body: SAID, win: A });
-    s.raw.prepare('UPDATE talk_lines SET at = at - ?').run(TALK_GAP_MS + 60_000);
-    const gone = await (await s.go('/api/talk/lines?after=0')).json();
-    expect(gone.lines).toEqual([]);
-    expect(gone.cursor).toBeGreaterThan(0);
+    const later = await (await s.go('/api/talk/lines')).json() as { lines: unknown[]; cursor: number };
+    expect(later.lines).toEqual([]);
+    expect(later.cursor).toBe((s.raw.prepare('SELECT MAX(n) AS n FROM talk_lines').get() as { n: number }).n);
   });
   it('reads nobody else\'s talk, and nothing signed out', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     net(() => claude('Tonkotsu, then shoyu.'));
     await s.go('/api/talk', { method: 'POST', body: SAID, win: A });
+    s.raw.exec('PRAGMA foreign_keys = OFF');
     s.raw.prepare("UPDATE talk_lines SET person_id = 'someone-else'").run();
-    expect((await (await s.go('/api/talk/lines?after=0')).json()).lines).toEqual([]);
+    expect(await (await s.go('/api/talk/lines')).json()).toEqual({ lines: [], cursor: 0 });
+    expect((await (await s.go('/api/talk/lines?after=0')).json() as { lines: unknown[] }).lines).toEqual([]);
     s.jar.clear();
-    expect((await s.go('/api/talk/lines?after=0')).status).toBe(401);
+    expect((await s.go('/api/talk/lines')).status).toBe(401);
   });
 });
 
