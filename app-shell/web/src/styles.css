@@ -280,3 +280,14 @@ body[data-player-full] { overflow: hidden; }
 @keyframes pc-turn-side { from { rotate: 0deg; scale: .5; } }
 @media (orientation: landscape) and (max-height: 520px) { .pc-stage { max-width: 46vh; } }
 @media (prefers-reduced-motion: reduce) { .pcurtain { animation: none; } .pcurtain[data-away='true'] { scale: 1; translate: 0 calc(-100% - 20px); } .pc-eq i { animation: none; } }
+
+/* The products that could lead a tiffin: photos in a row the thumb can run along. */
+.leads { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 4px 20px 8px; touch-action: pan-x; animation: rise 320ms var(--ease) both; }
+.leads::-webkit-scrollbar { display: none; }
+.lead { flex: 0 0 120px; display: flex; flex-direction: column; gap: 8px; text-align: left; color: var(--t1); }
+.lead img { width: 120px; height: 152px; object-fit: cover; border-radius: 16px; background: var(--raised); transition: transform 160ms var(--ease); }
+.lead span { font-size: 13px; line-height: 16px; color: var(--t2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lead:hover img { transform: scale(.98); }
+.lead:focus-visible { outline: none; }
+.lead:focus-visible img { box-shadow: 0 0 0 2px var(--t1); }
+@media (prefers-reduced-motion: reduce) { .leads { animation: none; } }
