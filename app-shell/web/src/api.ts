@@ -33,7 +33,9 @@ export interface Rail { chatgpt: PlanView | null; house: boolean }
 export interface Said { who: 'me' | 'agent'; text: string; att?: number; /** Tapped from an offer, not typed. */ tap?: boolean }
 /** A photo or document ready to go: its bytes in base64, and an address of its own for the thumbnail. */
 export interface Attachment { name: string; type: string; data: string; url: string }
-export type Talked = { text: string; rail: 'plan' | 'house'; offers?: string[]; unsure?: string; store?: { url: string; name: string }; error?: undefined } | { error: string; text?: undefined; offers?: undefined; unsure?: undefined; store?: undefined };
+export type ToMake = { character: 'tracking' | 'travel'; subject: string };
+export type Talked = { text: string; rail: 'plan' | 'house'; offers?: string[]; unsure?: string; store?: { url: string; name: string }; make?: ToMake; error?: undefined } | { error: string; text?: undefined; offers?: undefined; unsure?: undefined; store?: undefined; make?: undefined };
+export type Kept = { tiffin: string; page: string; error?: undefined } | { error: string; page?: undefined };
 
 /** A product that could lead the tiffin: its first photo is what the person picks by. */
 /** The pages a person liked, kept as favorites and reported, by id. */
@@ -85,6 +87,11 @@ export const api = {
   mark: (page: string, kind: keyof Marks, on: boolean) => post<{ ok: boolean }>('/api/mark', { page, kind, on }),
   rail: async (): Promise<Rail | null> => { const r = await fetch('/api/rail', { credentials: 'same-origin' }); return r.ok ? r.json() as Promise<Rail> : null; },
   plan: (b: { use?: boolean; off?: boolean }) => post<{ chatgpt: PlanView | null }>('/api/plan', b),
+  makeFromTalk: async (m: ToMake): Promise<Kept> => {
+    const r = await fetch('/api/make', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body: JSON.stringify(m) }).catch(() => null);
+    if (!r) return { error: 'OFFLINE' };
+    return (await r.json().catch(() => ({ error: 'MODEL_FAILED' }))) as Kept;
+  },
   talk: async (said: Said[], files: Attachment[] = []): Promise<Talked> => {
     const body = JSON.stringify({ said, ...(files.length ? { files: files.map(({ name, type, data }) => ({ name, type, data })) } : {}) });
     const r = await fetch('/api/talk', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body }).catch(() => null);

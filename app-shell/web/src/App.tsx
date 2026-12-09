@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { api, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type Said } from './api.js';
+import { api, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type Said, type ToMake } from './api.js';
 import { More } from './More.js';
 import { Profile, type Opens } from './Profile.js';
 import { Agree, TOPICS, Topics } from './Join.js';
@@ -45,6 +45,9 @@ const STUMBLE: Record<string, string> = {
   NO_PRODUCTS: 'I couldn’t find products there. Try the store’s front page.',
   MAKE_LIMIT: 'That’s all the tiffins I can make today.',
   NOT_PUBLISHED: 'That one didn’t go out. Pick again?',
+  NO_SOURCES: 'I couldn’t find sources I can keep that from. Say it another way?',
+  NO_PLACE: 'I couldn’t find that place on the map. Which city is it?',
+  CHECK_FAILED: 'The first page didn’t hold up, so I kept it back. Ask me again later.',
 };
 /** A few names as a sentence says them: a, b and c. */
 const listOf = (xs: string[]): string => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
@@ -266,6 +269,15 @@ export function App(): JSX.Element {
       ];
       setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines, ...(choices.length ? { choices } : {}) } : x)));
       if (r.error === 'HOUSE_LIMIT' || r.error === 'MODEL_OFF') void api.rail().then(setRail);
+      if (r.make) makeFromTalk(r.make);
+    });
+  };
+  // The agent agreed to keep a tracking or travel tiffin: tiffin makes it, and its first page opens in Mine.
+  const makeFromTalk = (m: ToMake): void => {
+    setTurns((t) => [...t, { step: 'talk', lines: [], waiting: true }]);
+    void api.makeFromTalk(m).then((r) => {
+      setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines: [r.page ? `${m.subject} is ready.` : STUMBLE[r.error ?? ''] ?? 'I lost that one. Say it again?'] } : x)));
+      if (r.page) { opening.current = r.page; setTab('mine'); setFresh((f) => f + 1); setCurtain('closed'); }
     });
   };
   // A store's tiffin, asked for: each product's photo joins the talk as it is read, so it is seen being made, row by row.

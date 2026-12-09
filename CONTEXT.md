@@ -19,7 +19,8 @@ _Avoid_: frequency, schedule
 
 **Curator**:
 tiffin's agent: it keeps a person's tracks and brings them pages on each, in the app and through the AI apps they
-connected.
+connected. In the talk it makes tracking and travel tiffins itself (src/make/maker.ts): sources found and proven
+first, the upkeep agreed, then a first page that passes the checks or is not made.
 _Avoid_: assistant, bot, chatbot
 
 **Tiffin**:
