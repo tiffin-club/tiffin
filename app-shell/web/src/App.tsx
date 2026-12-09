@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { useViewportHeal } from './viewport.js';
-import { talkFor } from './who.js';
+import { afterAbout, backFromPlan, talkFor } from './who.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
 import { Profile, type Opens } from './Profile.js';
@@ -29,6 +29,8 @@ const LINK = 'hermes-link';
   const link = query.get('link');
   if (link && /^lk_[A-Za-z0-9_-]{16,40}$/.test(link)) { sessionStorage.setItem(LINK, JSON.stringify({ link, until: Date.now() + 600_000 })); history.replaceState(null, '', '/'); }
 }
+/** Set when the plan step sends someone to OpenAI, so the talk goes on when they are back. */
+const FROM_PLAN = 'tiffin:from-plan';
 const linkHeld = (): string | null => { try { const h = JSON.parse(sessionStorage.getItem(LINK) ?? 'null') as { link: string; until: number } | null; return h && h.until > Date.now() ? h.link : null; } catch { return null; } };
 
 /** Back from OpenAI: what the person is told, once. */
@@ -172,8 +174,9 @@ export function App(): JSX.Element {
       },
       about: {
         lines: [`Your tiffin is yours now, ${name}.`, 'What would you like more of? Your first pages start there.'],
-        body: <Topics start={me?.person?.topics ?? []} onDone={async (t) => { await api.about(t); setMe(await api.me()); advance(t.length ? TOPICS.filter(([k]) => t.includes(k)).map(([, l]) => l).join(', ') : 'Rather not say', 'ready'); }} />,
+        body: <Topics start={me?.person?.topics ?? []} onDone={async (t) => { await api.about(t); setMe(await api.me()); const r = await api.rail(); setRail(r); advance(t.length ? TOPICS.filter(([k]) => t.includes(k)).map(([, l]) => l).join(', ') : 'Rather not say', afterAbout(r?.chatgpt)); }} />,
       },
+      plan: { lines: [plan?.connected ? 'OpenAI signed me out of your ChatGPT.' : 'Shall I run on your ChatGPT?'], choices: [{ label: plan?.connected ? 'Reconnect ChatGPT' : 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }, { label: 'Not now', kind: 'quiet', go: 'ready' }] },
       ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.', 'New pages come as they happen.'], foldAfter: 2200 },
       home: { lines: [`${name}, your tiffin is on.`, kept.length ? `I’m keeping ${listOf(kept.slice(0, 3).map((t) => t.subject))} for you.` : 'Tell me what you keep checking, and I’ll keep it for you.'], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Ask me anything' },
       unplug: { lines: ['ChatGPT is disconnected. I’ll run on tiffin.'], foldAfter: 1800 },
@@ -276,7 +279,11 @@ export function App(): JSX.Element {
       if (arrival.young || m.age === 'no' && m.joining === null && arrival.join) { begin('young'); return; }
       if ((arrival.join || m.joining) && !m.person) { begin(m.age === 'ok' ? 'agree' : 'born'); return; }
       if (arrival.error) { notify({ title: 'Google sign-in did not finish' }); begin('hello', false); return; }
-      if (m.person) begin('home', false);
+      const fromPlan = sessionStorage.getItem(FROM_PLAN) === '1';
+      sessionStorage.removeItem(FROM_PLAN);
+      const resume = m.person ? backFromPlan(arrival.chatgpt, fromPlan) : null;
+      if (resume) begin(resume);
+      else if (m.person) begin('home', false);
       if (arrival.ok && m.person) notify({ title: 'Signed in', line: m.person.email });
       if (arrival.chatgpt && m.person) notify(CHATGPT[arrival.chatgpt] ?? { title: 'ChatGPT did not connect' });
     }).catch(() => undefined);
@@ -313,7 +320,7 @@ export function App(): JSX.Element {
     if (typeof c === 'string') { talk(c, files); return; }
     if (c.say) { talk(c.label, [], true); return; }
     if (c.make) { makeStore(c.label, c.make); return; }
-    if (c.href) { location.href = c.href; return; }
+    if (c.href) { if (turns[turns.length - 1]?.step === 'plan') sessionStorage.setItem(FROM_PLAN, '1'); location.href = c.href; return; }
     if (c.go === 'test') { advance(c.label, 'test'); void api.testIn().then(async () => { setMe(await api.me()); setTurns((t) => [...t.slice(0, -1), { step: 'born' }]); }); return; }
     if ((c.go === 'link-yes' || c.go === 'link-no') && linking) {
       const yes = c.go === 'link-yes';
