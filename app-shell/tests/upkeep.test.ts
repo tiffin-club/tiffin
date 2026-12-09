@@ -6,10 +6,19 @@ const H = 3600_000;
 describe('the upkeep contract: how a tiffin is kept, the same for every agent that keeps it', () => {
   it('is agreed in one shape: how it grows, what to watch, what was said; tiffin\'s own agent keeps it', () => {
     expect(upkeepOf({ grows: 'one', watch: ['lake thaw', ' trail closures '], note: 'Quiet lakes first.' }))
-      .toEqual({ keeper: KEEPER, grows: 'one', watch: ['lake thaw', 'trail closures'], note: 'Quiet lakes first.' });
+      .toEqual({ keeper: KEEPER, grows: 'one', watch: ['lake thaw', 'trail closures'], note: 'Quiet lakes first.', sources: [] });
     expect(KEEPER).toBe('tiffin');
     // An agent cannot hand the keeping to someone else: tiffin keeps every tiffin on its cadence (owner 12-09).
     expect(upkeepOf({ grows: 'catalog', watch: ['new mohair'], note: 'A page per new yarn.', keeper: 'claude' })).toMatchObject({ keeper: 'tiffin' });
+  });
+
+  it('names the sources the keeper reads each time, https only, five at most', () => {
+    expect(upkeepOf({ grows: 'one', watch: ['score'], note: 'n', sources: ['https://www.fcseoul.com/fixtures', ' https://example.com/feed '] }))
+      .toMatchObject({ sources: ['https://www.fcseoul.com/fixtures', 'https://example.com/feed'] });
+    expect(upkeepOf({ grows: 'one', watch: ['score'], note: 'n' })).toMatchObject({ sources: [] });
+    for (const sources of [['http://x.example/'], ['https://10.0.0.1/'], 'https://x.example/', Array(6).fill('https://x.example/')]) {
+      expect(upkeepOf({ grows: 'one', watch: ['score'], note: 'n', sources })).toEqual({ error: 'BAD_UPKEEP' });
+    }
   });
 
   it('refuses an upkeep the next agent could not follow', () => {

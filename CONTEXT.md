@@ -56,6 +56,11 @@ watch, and a note. It is one contract every agent follows (src/track/upkeep.ts).
 own agent keeps it on its cadence, from the last time anyone kept it.
 _Avoid_: rule, schedule, config
 
+**Keeper**:
+tiffin's own agent keeping a tiffin on its upkeep while the person is away: it reads only the sources they agreed to,
+then updates a page's data, adds a page where the tiffin grows, asks them, or does nothing.
+_Avoid_: cron job, bot, worker
+
 **Page data**:
 What a page shows that will change (a score, a price, a forecast). It is in the page from the first frame, and the
 curator can change it without making the page again.

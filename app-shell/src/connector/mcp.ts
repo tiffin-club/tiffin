@@ -93,6 +93,7 @@ const TOOLS = [
           grows: { type: 'string', enum: ['one', 'catalog', 'both'], description: 'one: one page kept up to date; catalog: a page added each time; both' },
           watch: { type: 'array', minItems: 1, maxItems: 5, items: { type: 'string', maxLength: 80 }, description: 'What to watch for, as the person put it' },
           note: { type: 'string', maxLength: 1000, description: 'Anything else agreed, for the next agent' },
+          sources: { type: 'array', maxItems: 5, items: { type: 'string' }, description: 'https pages tiffin\'s keeper reads each time it keeps the tiffin, agreed with the person; it reads nothing else' },
         }, required: ['grows', 'watch', 'note'], additionalProperties: false },
       cadence: { type: 'string', enum: ['daily', 'weekly'] },
     }, required: ['tiffin'], additionalProperties: false },
@@ -123,7 +124,7 @@ const SAID: Record<string, string> = {
   NO_TIFFIN: 'This person has no such tiffin. Give its id (tr_...) as my_tracks lists it, or its subject.',
   BAD_TIFFIN: 'Say which tiffin: its id (tr_...) or its subject, in a few words.',
   BAD_TEXT: 'Give a question of at most 1000 characters, an upkeep, or a cadence.',
-  BAD_UPKEEP: 'An upkeep is {grows: one | catalog | both, watch: one to five things of at most 80 characters, note: at most 1000 characters}.',
+  BAD_UPKEEP: 'An upkeep is {grows: one | catalog | both, watch: one to five things of at most 80 characters, note: at most 1000 characters, sources: at most five https addresses}.',
   NOT_YOURS: 'Only the person a page was made for can change it.',
   NOT_HERE: 'Pages cannot be kept here.',
 };
