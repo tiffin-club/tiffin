@@ -1,14 +1,14 @@
 /** What the app asks the worker for. */
 export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number }
 
-export async function feed(tab: 'lounge' | 'mine' = 'lounge'): Promise<PageInfo[]> {
+export async function feed(tab: 'lounge' | 'mine' | 'like' | 'favorite' = 'lounge'): Promise<PageInfo[]> {
   const r = await fetch('/api/feed?tab=' + tab, { credentials: 'same-origin' });
   if (!r.ok) throw new Error('feed ' + r.status);
   return ((await r.json()) as { pages: PageInfo[] }).pages;
 }
 
 export interface Me {
-  person: { name: string; email: string; picture: string; topics: string[] } | null;
+  person: { name: string; googleName: string; email: string; picture: string; topics: string[] } | null;
   joining: { name: string; email: string } | null;
   age: 'ok' | 'no' | null;
   google: boolean;
@@ -36,6 +36,8 @@ export interface Attachment { name: string; type: string; data: string; url: str
 export type Talked = { text: string; rail: 'plan' | 'house'; offers?: string[]; unsure?: string; store?: { url: string; name: string }; error?: undefined } | { error: string; text?: undefined; offers?: undefined; unsure?: undefined; store?: undefined };
 
 /** A product that could lead the tiffin: its first photo is what the person picks by. */
+/** The pages a person liked, kept as favorites and reported, by id. */
+export interface Marks { like: string[]; favorite: string[]; report: string[] }
 export interface Lead { name: string; image: string }
 export type Made = { tiffin: { id: string; name: string }; leads: Lead[]; pages: number[]; yours: boolean; error?: undefined } | { error: string; tiffin?: undefined };
 export type Published = { tiffin: { id: string; name: string }; pages: number; error?: undefined } | { error: string; tiffin?: undefined };
@@ -74,6 +76,13 @@ export const api = {
   tiffins: async (): Promise<TiffinView[]> => { const r = await fetch('/api/tiffins', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { tiffins: TiffinView[] }).tiffins : []; },
   /** The person's answer to the curator, into that tiffin's alignment. */
   align: (id: string, text: string) => post<{ ok?: boolean; error?: string }>(`/api/tiffins/${id}/align`, { text }).catch(() => ({ error: 'OFFLINE' })),
+  mine: async (): Promise<{ tiffins: { id: string; name: string; pages: number }[] }> => (await fetch('/api/mine', { credentials: 'same-origin' })).json() as Promise<{ tiffins: { id: string; name: string; pages: number }[] }>,
+  name: (name: string) => post<{ ok: boolean; name: string }>('/api/name', { name }),
+  photo: async (jpeg: Blob): Promise<void> => { const r = await fetch('/api/photo', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'image/jpeg', 'x-tiffin': '1' }, body: jpeg }); if (!r.ok) throw new Error('PHOTO_REFUSED'); },
+  removePhoto: () => post<{ ok: boolean }>('/api/photo/remove'),
+  wipe: () => post<{ ok: boolean }>('/api/delete'),
+  marks: async (): Promise<Marks> => (await fetch('/api/marks', { credentials: 'same-origin' })).json() as Promise<Marks>,
+  mark: (page: string, kind: keyof Marks, on: boolean) => post<{ ok: boolean }>('/api/mark', { page, kind, on }),
   rail: async (): Promise<Rail | null> => { const r = await fetch('/api/rail', { credentials: 'same-origin' }); return r.ok ? r.json() as Promise<Rail> : null; },
   plan: (b: { use?: boolean; off?: boolean }) => post<{ chatgpt: PlanView | null }>('/api/plan', b),
   talk: async (said: Said[], files: Attachment[] = []): Promise<Talked> => {

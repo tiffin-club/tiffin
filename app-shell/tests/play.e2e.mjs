@@ -4,6 +4,7 @@
 // and a link the page shows leaves only through the app.
 import { execSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 // Playwright as the machine has it (a project may also add it as a dependency).
 const { chromium } = createRequire(import.meta.url)('playwright');
 
@@ -13,10 +14,26 @@ execSync('npx wrangler d1 migrations apply DB --local', { cwd: new URL('..', imp
 const dev = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'STAGING_PASS:e2e', '--var', `APP_ORIGIN:${BASE}`], { cwd: new URL('..', import.meta.url).pathname, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
 const up = async () => { for (let i = 0; i < 120; i++) { try { if ((await fetch(BASE + '/manifest.webmanifest')).ok) return; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); } throw new Error('wrangler dev did not start'); };
 const fail = (m) => { throw new Error(m); };
+// The bridge is checked on fixed pages (tests/fixtures/pages), handed to the app in place of its feed: the app's own
+// first page is the live weather, which a test cannot hold still.
+const { bridgeModule } = await import('../scripts/build-bridge.mjs');
+const BRIDGE = JSON.parse(bridgeModule().match(/= (".*");\n$/)[1]);
+const FIXTURES = { first: 'Low tide, first light', ridge: 'Ridge line, last light', pour: 'The pour-over, slowly' };
+const SANDBOX = "sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src blob: data:; frame-ancestors " + BASE;
+const fixtures = async (ctx) => {
+  await ctx.route(BASE + '/api/feed*', (r) => r.fulfill({ json: { pages: Object.entries(FIXTURES).map(([id, title]) => ({ id, title, tiffin: 'Fixtures', color: '#36414F', likes: 0 })) } }));
+  await ctx.route(new RegExp('^' + BASE + '/play/(first|ridge|pour)$'), async (r) => {
+    const id = new URL(r.request().url()).pathname.slice(6);
+    if (r.request().headers()['sec-fetch-dest'] === 'document') return r.fulfill({ status: 302, headers: { location: BASE + '/' } });
+    const html = readFileSync(new URL(`./fixtures/pages/${id}.html`, import.meta.url), 'utf8').replace('<head>', `<head><script>${BRIDGE}</script>`);
+    return r.fulfill({ body: html, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': SANDBOX } });
+  });
+};
 const browser = await chromium.launch();
 try {
   await up();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true });
+  await fixtures(ctx);
   const app = await ctx.newPage();
   const seen = [];
   await app.exposeFunction('__seen', (m) => seen.push(m));
@@ -65,7 +82,7 @@ try {
 
   // 5. Opened by itself, a page is sent to the app.
   const alone = await ctx.newPage();
-  await alone.goto(BASE + '/play/first');
+  await alone.goto(BASE + '/play/weather');
   if (new URL(alone.url()).pathname !== '/') fail('page played on its own at ' + alone.url());
   // 6. A bundled page (src/page/bundle.ts): published, it is in Mine; it plays with its data from the first frame and
   //    its own picture, keeps what the person did through the bridge and the app, takes their feedback, and takes new
@@ -83,6 +100,7 @@ try {
     return j('/api/pages', 'POST', { title: 'Banff, this week', html, subject: 'Banff trip', assets: [{ name: 'dot.png', base64: png }], cover: 'dot.png', data: { lakes: 3 } });
   }, { html: HTML, png: PNG });
   if (!made?.id) fail('publish: ' + JSON.stringify(made));
+  await ctx.unroute(BASE + '/api/feed*'); // the real feed from here: the published page is in it
   await app.goto(BASE + '/?p=' + made.id);
   const bundle = app.frameLocator(`iframe[src="/play/${made.id}"]`);
   await bundle.locator('#s').filter({ hasText: 'mine' }).waitFor({ timeout: 15000 });

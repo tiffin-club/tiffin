@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 
-/** What a played page's bridge says (src/play/bridge.ts). */
+/** The device's own place, rounded to about a kilometre, once the person has asked for the weather where they are. */
+const HERE = 'tiffin.here';
+/** How long a page that ended stands before the next comes on, when Play the next one is on. */
+const NEXT_AFTER = 4000;
+
+/** What a played page's bridge says (src/play/bridge.ts), and 'locate' from the weather page (src/weather/weather.ts). */
 type Said = { tiffin: string; t?: number; d?: number; dx?: number; dy?: number; v?: number; url?: string; key?: string; n?: number; op?: string; body?: unknown };
 
 /** What a page may ask the app for (the bridge's tiffin.load / action / feedback), and how the app asks tiffin. */
@@ -25,17 +30,26 @@ async function answer(id: string, m: Said, to: Window): Promise<void> {
  * page. The page on stage and its two neighbours are loaded; the others wait. Only the page on stage is heard, and it
  * is held while something covers it.
  */
-export function Pages({ pages, at, onAt, covered, onFirst, flip }: { pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number }): JSX.Element {
+export function Pages({ pages, at, onAt, covered, onFirst, flip, autoNext }: { pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean }): JSX.Element {
   const frames = useRef<Record<string, HTMLIFrameElement | null>>({});
   const line = useRef<HTMLDivElement>(null);
   const [dx, setDx] = useState(0);
   const [settle, setSettle] = useState(false);
   const paused = useRef(false);
+  const next = useRef(0);
+  const coveredRef = useRef(covered); coveredRef.current = covered;
   const current = pages[at];
   const win = (): Window | null => (current ? frames.current[current.id]?.contentWindow ?? null : null);
   const tell = (m: object): void => { win()?.postMessage(m, '*'); };
 
   const go = (i: number): void => { setSettle(true); setDx(0); if (i >= 0 && i < pages.length && i !== at) onAt(i); };
+  // Where the person is, for the weather, once they have said so on the weather page: kept on this device, roughly.
+  const [here, setHere] = useState<string | null>(() => localStorage.getItem(HERE));
+  const locate = (): void => navigator.geolocation?.getCurrentPosition((p) => {
+    const at = `${p.coords.latitude.toFixed(2)},${p.coords.longitude.toFixed(2)}`;
+    localStorage.setItem(HERE, at); setHere(at);
+  }, () => undefined, { maximumAge: 30 * 60_000, timeout: 15_000 });
+  const srcOf = (p: PageInfo): string => `/play/${p.id}${p.id === 'weather' && here ? `?at=${here}` : ''}`;
 
   useEffect(() => { if (flip) tell({ tiffin: 'flip' }); }, [flip]);
   // A page comes on stage from its start; the neighbours waiting beside it hold.
@@ -55,7 +69,12 @@ export function Pages({ pages, at, onAt, covered, onFirst, flip }: { pages: Page
       if (!m || typeof m.tiffin !== 'string' || e.source !== win()) return;
       const w = innerWidth;
       if (m.tiffin === 'ask' && current && typeof m.n === 'number') { void answer(current.id, m, e.source as Window); return; }
-      if (m.tiffin === 'time' && m.d && m.d > 0 && line.current) line.current.style.transform = `scaleX(${Math.min(1, (m.t ?? 0) / m.d)})`;
+      if (m.tiffin === 'time' && m.d && m.d > 0 && line.current) {
+        line.current.style.transform = `scaleX(${Math.min(1, (m.t ?? 0) / m.d)})`;
+        // Play the next one (Profile): a page that played to its end stands a moment, then the next comes on.
+        if (autoNext && (m.t ?? 0) >= m.d && at < pages.length - 1 && !next.current) next.current = window.setTimeout(() => { next.current = 0; if (!paused.current && !coveredRef.current) go(at + 1); }, NEXT_AFTER);
+      }
+      else if (m.tiffin === 'locate') locate();
       else if (m.tiffin === 'tap') { paused.current = !paused.current; tell({ tiffin: 'pause', on: paused.current }); }
       else if (m.tiffin === 'drag' && typeof m.dx === 'number') {
         // At the first or last page the drag gives a little, then stops.
@@ -69,7 +88,8 @@ export function Pages({ pages, at, onAt, covered, onFirst, flip }: { pages: Page
     };
     addEventListener('message', on);
     return () => removeEventListener('message', on);
-  }, [at, pages]);
+  }, [at, pages, autoNext]);
+  useEffect(() => () => { clearTimeout(next.current); next.current = 0; }, [at]);
 
   useEffect(() => {
     const on = (e: KeyboardEvent): void => {
@@ -82,7 +102,7 @@ export function Pages({ pages, at, onAt, covered, onFirst, flip }: { pages: Page
   }, [at, pages, covered]);
 
   return <div className="pages" data-settle={settle ? '' : undefined}>
-    {pages.map((p, i) => Math.abs(i - at) > 1 ? null : <iframe key={p.id} ref={(el) => { frames.current[p.id] = el; }} src={`/play/${p.id}`} title={p.title}
+    {pages.map((p, i) => Math.abs(i - at) > 1 ? null : <iframe key={p.id} ref={(el) => { frames.current[p.id] = el; }} src={srcOf(p)} title={p.title}
       sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at ? 0 : -1} aria-hidden={i !== at}
       onLoad={(e) => { if (p.id === current?.id) onFirst(); else e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
       style={{ transform: `translateX(calc(${(i - at) * 100}% + ${dx}px))`, background: p.color }} />)}
