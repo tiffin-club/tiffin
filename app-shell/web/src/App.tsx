@@ -9,6 +9,7 @@ import { Profile, type Opens } from './Profile.js';
 import { Agree, TOPICS, Topics } from './Join.js';
 import { bornSaid } from './onboard.js';
 import { Wheels } from './Wheels.js';
+import { Tones } from './Tones.js';
 import { Connect } from './Connect.js';
 import { Scan } from './Scan.js';
 import { Curtain, linesOf, type Choice, type CurtainState, type Making, type Step, type Turn } from './Curtain.js';
@@ -179,10 +180,12 @@ export function App(): JSX.Element {
       young: { lines: ['Accounts open at a later age where you are.', 'The pages are still yours to watch.'], choices: [{ label: 'Keep watching', kind: 'quiet', fold: true }] },
       agree: {
         lines: ['One yes, and I start your tiffin.'],
-        body: <Agree onAgree={async () => { const r = await api.join(false); if (!r.ok) { begin('hello'); return; } if (r.then) { location.assign(r.then); return; } setMe(await api.me()); advance('Agreed', 'about'); }} />,
+        body: <Agree onAgree={async () => { const r = await api.join(false); if (!r.ok) { begin('hello'); return; } if (r.then) { location.assign(r.then); return; } setMe(await api.me()); advance('Agreed', 'tone'); }} />,
       },
+      // Its tone, chosen right after the yes: the curtain the person stands in changes as they tap (owner 12-09).
+      tone: { lines: [`Your tiffin is yours now, ${name}.`, 'Which tone feels like it?'], body: <Tones />, choices: [{ label: 'Keep this', kind: 'solid', go: 'about' }] },
       about: {
-        lines: [`Your tiffin is yours now, ${name}.`, 'What would you like more of? Your first pages start there.'],
+        lines: ['What would you like more of? Your first pages start there.'],
         body: <Topics start={me?.person?.topics ?? []} onDone={async (t) => { await api.about(t); setMe(await api.me()); advance(t.length ? TOPICS.filter(([k]) => t.includes(k)).map(([, l]) => l).join(', ') : 'Rather not say', 'model'); }} />,
       },
       // The interview that connects the AI they use (owner 12-09): asked, then each answer leads to its own connection.

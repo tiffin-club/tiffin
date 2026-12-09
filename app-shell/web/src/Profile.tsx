@@ -1,6 +1,7 @@
 import { useEffect, useState, type JSX, type ReactNode } from 'react';
 import { api, type HermesView, type Marks, type Me, type PlanView } from './api.js';
 import { Connect } from './Connect.js';
+import { Tones } from './Tones.js';
 import { Heart, Star } from './icons.js';
 
 /*
@@ -90,6 +91,11 @@ export function Profile(p: ProfileProps): JSX.Element {
             {([['lounge', 'Lounge'], ['mine', 'Mine']] as const).map(([id, label]) =>
               <button key={id} className="tap" type="button" role="radio" aria-checked={p.opensOn === id} onClick={() => p.onOpensOn(id)}>{label}</button>)}
           </div>
+        </section>
+
+        <section className="pf-sec">
+          <h2 id="pf-tone">Tone</h2>
+          <Tones />
         </section>
 
         <div className="pf-group">
