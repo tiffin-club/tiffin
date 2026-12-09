@@ -12,11 +12,11 @@ const VERSION = '2025-06-18';
 const TOOLS = [
   {
     name: 'make_tiffin',
-    description: 'Make a tiffin from a brand\'s own online store. Give the store\'s address; tiffin reads its products, prices, photos and logo from the store itself and publishes a cover in motion, then a page per product, each built to be bought from. Ask the person which product should lead and how many product pages (1, 3 or 6) before calling; without them the best product leads three pages. Making it again refreshes it. Returns the tiffin\'s name, the products that could lead, and where to open it.',
+    description: 'Make a tiffin from a brand\'s own online store. Give the store\'s address; tiffin reads its products, prices, photos and logo from the store itself and publishes a cover in motion, then a page per product, each built to be bought from. Ask the person which product should lead and how many product pages (one to six) before calling; without them the best product leads three pages. Making it again refreshes it. Returns the tiffin\'s name, the products that could lead, and where to open it.',
     inputSchema: { type: 'object', properties: {
       url: { type: 'string', description: 'The store\'s address, such as https://m.yarn-a.com/' },
       lead: { type: 'string', description: 'The product to lead with, by its name as the store gives it' },
-      pages: { type: 'integer', enum: [1, 3, 6], description: 'How many product pages after the cover' },
+      pages: { type: 'integer', minimum: 1, maximum: 6, description: 'How many product pages after the cover, at most as many products as could lead' },
     }, required: ['url'], additionalProperties: false },
     annotations: { title: 'Make a tiffin from a store', readOnlyHint: false, destructiveHint: false, openWorldHint: true },
   },
@@ -34,7 +34,7 @@ const SAID: Record<string, string> = {
   STORE_UNREACHABLE: 'The store did not answer. Try again in a little while.',
   NO_PRODUCTS: 'No products were found on that store\'s pages. tiffin reads stores that describe their products (schema.org Product).',
   MAKE_LIMIT: 'Enough tiffins made for today. Try again tomorrow.',
-  BAD_PAGES: 'A tiffin is published with 1, 3 or 6 product pages.',
+  BAD_PAGES: 'A tiffin is published with one to six product pages.',
 };
 
 type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; params?: { name?: string; arguments?: Record<string, unknown>; protocolVersion?: string } };
