@@ -217,7 +217,7 @@ html:has(> body[data-player-open]), body[data-player-open] { background: #0b0b0c
 }
 @media (prefers-reduced-motion: reduce) {
   :root { --umbrella: 1ms; }
-  .say, .choices, .notice, .shown, .att, .adds, .heard { animation: none; }
+  .say, .choices, .notice, .shown, .att, .adds, .heard, .tiles .tile svg { animation: none; }
   .wave i { transition: none; }
   .tiffins .disk, .tiffins .disk b, .tiffins .disk span { transition: none; }
   .curtain[data-state='peek'] .grip i { animation: none; }
@@ -248,6 +248,10 @@ html:has(> body[data-player-open]), body[data-player-open] { background: #0b0b0c
 .row[aria-checked='true'] .switch::after { transform: translateX(16px); }
 .tiles { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .tile { height: 48px; padding: 0 8px; border-radius: 12px; background: var(--raised); font-size: 14px; font-weight: 500; white-space: nowrap; transition: background-color 160ms var(--ease), color 160ms var(--ease); }
+.tiles .tile { height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 13px; }
+.tiles .tile svg { color: var(--t2); transition: color 160ms var(--ease); }
+.tiles .tile[aria-pressed='true'] svg { color: #141414; animation: mark 280ms var(--ease); }
+@keyframes mark { 40% { transform: scale(1.18); } }
 .tile:hover { background: #2a2a2d; }
 .tile[aria-pressed='true'] { background: var(--t1); color: #141414; }
 .face-me { width: 28px; height: 28px; border-radius: 14px; object-fit: cover; display: grid; place-items: center; background: var(--raised); font-size: 13px; font-weight: 500; }

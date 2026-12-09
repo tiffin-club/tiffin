@@ -1,4 +1,5 @@
 import type { JSX } from 'react';
+import { TOPIC_MARKS, type Topic } from './topics.js';
 
 /* One set: 1.7 stroke, round joins, sized by the caller. Ported from Campsite's icons. */
 const P = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
@@ -35,3 +36,6 @@ export const Star = ({ on, size = 20 }: { on?: boolean; size?: number }): JSX.El
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P} fill={on ? 'var(--star)' : 'none'} stroke={on ? 'var(--star)' : 'currentColor'}><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" /></svg>;
 export const Turn = (): JSX.Element => <I><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.7M20 4v4.7h-4.7M20 12a8 8 0 0 1-13.7 5.6L4 15.3M4 20v-4.7h4.7" /></I>;
 export const Flag = (): JSX.Element => <I><path d="M5 21V4m0 0h11l-2 4 2 4H5" /></I>;
+/** A topic's mark: its shapes from marks.ts, in the same set. */
+export const TopicMark = ({ topic }: { topic: Topic }): JSX.Element =>
+  <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" {...P} dangerouslySetInnerHTML={{ __html: TOPIC_MARKS[topic] }} />;
