@@ -359,7 +359,8 @@ export function App(): JSX.Element {
     // What a page would be made from, if the talk names one: the last things the person attached.
     if (files.length) gave.current = files;
     // With their own Hermes connected, the person talks to it: its answer comes when it writes it (the listening above).
-    if (hermes?.seats.length && text) { void api.hermesSay(text).then((ok) => { if (!ok) setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines: ['That did not reach Hermes. Say it again?'] } : x))); }); return; }
+    // Only a Hermes that is there now takes the talk; a seat that never came, or went, leaves it to the agent.
+    if (hermes?.seats.some((x) => x.live) && text) { void api.hermesSay(text).then((ok) => { if (!ok) setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines: ['That did not reach Hermes. Say it again?'] } : x))); }); return; }
     // The reply shows as it is written, its paragraphs as lines; the whole answer, read, takes their place.
     const hear = (shown: string): void => {
       const lines = shown.split(/\n{2,}/).map((l) => l.trim()).filter(Boolean).slice(0, 4);
