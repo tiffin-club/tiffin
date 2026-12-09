@@ -31,7 +31,7 @@ export const CONTRACTS: Record<Character, Contract> = {
     is: 'An industry or interest someone follows every day: what moved, from where, and why it matters to them.',
     needs: ['feed', 'api', 'mcp'],
     capabilities: [],
-    data: '{"asOf":"YYYY-MM-DD","items":[{"title":"…","why":"why it matters to this person","source":"https://… (on an agreed source\'s site)","at":"YYYY-MM-DD","facts":["…"]}]}',
+    data: '{"asOf":"YYYY-MM-DD","lede":"today\'s main change, one sentence, as reported","context":"what is going on, two sentences, from what was read","since":"what moved since the last page, or exactly \\"first\\" when there is none","parts":["the subject\'s parts in the order they connect, 3 to 8"],"items":[{"title":"what happened","area":"one of parts","weight":3,"at":"YYYY-MM-DD","source":"https://… (on an agreed source\'s site)","also":["https://… other reports of the same event"],"context":"what the article reports beyond its headline","facts":["numbers, names and dates as the article gives them"],"why":"what it may mean for this person","sure":false}]}',
   },
   travel: {
     is: 'A place someone is going to or exploring: what to see, the weather there, and what changes before and while they are there.',
@@ -100,6 +100,25 @@ export function dataFaults(character: Character, data: unknown, sources: readonl
     facts += 1 + (Array.isArray(it.facts) ? it.facts.filter((f) => typeof f === 'string' && f.trim()).length : 0);
   });
   if (facts < 3) out.push(fault('SHALLOW', 'items', 'a page holds at least three sourced facts: items, or facts under an item'));
+  if (character === 'tracking') {
+    // A brief, not a list of headlines (owner 12-09): today's change said first, against the last page, on a map of
+    // the subject's parts, each event placed on one of them, every other outlet that carried it on an agreed source.
+    const len = (v: unknown): number => (typeof v === 'string' ? [...v.trim()].length : 0);
+    if (len(data.lede) < 8 || len(data.lede) > 140) out.push(fault('SHALLOW', 'lede', 'say today\'s main change in one sentence, as reported'));
+    if (len(data.context) > 400) out.push(fault('SHALLOW', 'context', 'context is two sentences'));
+    if (!len(data.since)) out.push(fault('SHALLOW', 'since', 'say what moved since the last page, or "first"'));
+    const parts = Array.isArray(data.parts) ? data.parts.filter((p): p is string => typeof p === 'string' && !!p.trim()) : [];
+    if (parts.length < 3 || parts.length > 8) out.push(fault('SHALLOW', 'parts', 'name the subject\'s parts in the order they connect, 3 to 8'));
+    items.forEach((it, i) => {
+      if (!obj(it)) return;
+      if (parts.length && !parts.includes(String(it.area))) out.push(fault('SHALLOW', `items.${i}.area`, 'place it on one of parts'));
+      for (const [j, u] of (Array.isArray(it.also) ? it.also : []).entries()) {
+        let h: string | null = null;
+        try { const x = new URL(String(u)); h = x.protocol === 'https:' ? x.hostname : null; } catch { /* not an address */ }
+        if (!h || !hosts.some((s) => sameSite(h!, s))) out.push(fault('UNSOURCED', `items.${i}.also.${j}`, 'another report is on an agreed source, by its https address'));
+      }
+    });
+  }
   if (character === 'travel') {
     const p = data.place;
     const lat = obj(p) ? Number(p.lat) : NaN, lon = obj(p) ? Number(p.lon) : NaN;

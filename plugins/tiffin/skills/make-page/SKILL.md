@@ -38,7 +38,8 @@ like a small app on the subject. It plays sandboxed, so it is built to stand alo
    - `character`, when the tiffin is one: `tracking` (an industry or interest followed daily; needs a feed, api or mcp) or
      `travel` (a place they are going to; needs an api or mcp, and its pages may ask for where they are). Its pages are then
      checked: `asOf`, at least three facts from the agreed sources each with why it matters, items dated for tracking,
-     a place for travel, and anything to buy or book marked `sponsored` true or false. Every page, of any tiffin, keeps
+     a tracking page's brief (`lede`, `since` or "first", the subject's `parts` and each item's `area` among them, and
+     `also` only on agreed sources), a place for travel, and anything to buy or book marked `sponsored` true or false. Every page, of any tiffin, keeps
      its data's shape when `set_page_data` changes it, and every tap in it does something. A page that fails comes back
      with its faults: fix them and send it again.
 

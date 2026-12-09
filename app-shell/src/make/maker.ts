@@ -9,6 +9,7 @@ import { readSource, sourcesOf, type Fetch, type Source } from '../track/sources
 import { keepTrack } from '../track/track.js';
 import { capture, type CSideEnv } from './capture.js';
 import { dataSoFar, itemsOf } from './early.js';
+import { briefPage } from './brief.js';
 import { linesOf, pickEvents, toOpen, type Event } from './pick.js';
 import { seeWords, sitesToSee } from './see.js';
 
@@ -42,6 +43,23 @@ export const MAKE = [
   'Links are full https addresses. Buttons call functions the page defines. Photographs only from "pictures", by their names (such as assets/web-1.jpg), large, as the page\'s main material where they carry the story, and say what each shows; never link, draw or invent a photograph you were not given. No fonts but system ones, scripts only from ' + SCRIPT_HOSTS.join(', ') + '. Anything to buy or book says "sponsored": true or false.',
   'When "faults" is in the material, your last page was refused for them: make it again with every one fixed.',
   'Answer with JSON only, its keys in this order: {"data":{…},"title":"…","subtitle":"…","html":"<!doctype html>…"}. Write "data" first and whole: the person sees its items while the page is still being written, and the page draws from that same data.',
+].join('\n');
+
+/**
+ * How a tracking tiffin's page is written: tiffin draws it (src/make/brief.ts), so the model writes only what it found,
+ * as a desk writer would: the change first, what was reported apart from what it may mean, nothing the material does
+ * not hold (owner 12-09: a commodity-memory plant was written up as "the memory under AI chips").
+ */
+export const BRIEF = [
+  'You are tiffin\'s desk writer. You write today\'s brief of a tiffin someone follows every day. tiffin draws the page; you write its data, in the language of the subject.',
+  'The material holds the subject, its character (the shape of the page data), what the person likes, today, what each agreed source says now ("source 1"…), today\'s events grouped and ranked by the desk editor ("events"), the articles opened for them ("seen 1"…), and, when there was one, the last page\'s data ("previous").',
+  'lede: today\'s main change in one plain sentence, as reported: who did what. context: two sentences on what is going on, from what was read. parts: the subject\'s parts in the order they connect (for a supply chain, its stages), 3 to 8, short names; each item\'s area is one of them.',
+  'One item per event, in the desk\'s order and weight; leave out an event the articles show is not about the subject. title says what happened. source is the address of the article read for it, or of its first headline; also holds the other headlines\' addresses for the same event.',
+  'context and facts say only what the article says: the numbers, names, places and dates it gives, as it gives them, with who said so when it is a source\'s claim. An event whose article was not read gets its headline\'s words and no more. Never join an event to something the article does not name (no AI, HBM or any other link it does not make).',
+  'why says what it may mean for someone following the subject. sure is true only when the article itself says so, with whom it is from; otherwise it is your reading and sure is false. No praise, no hype, no adjectives the article does not use.',
+  'since: with "previous", say in one or two sentences what is new, what went on and what fell away since that page; without it, exactly "first". asOf is today.',
+  'When "faults" is in the material, your last answer was refused for them: write it again with every one fixed.',
+  'Answer with JSON only, "data" first and whole: {"data":{…},"title":"the subject, short","subtitle":"today\'s change, a few words"}. The person sees its items while you finish.',
 ].join('\n');
 
 /** What the model may add to the sources tiffin brings, before they are proven. */
@@ -131,6 +149,13 @@ export function listening(tell: (s: Step) => void, passes: (data: unknown) => bo
 }
 
 /** Makes a tiffin of one character for a person, in the app: its sources, its upkeep, its first page. */
+/** The data of the newest page of a tiffin, without what the app adds per person: what a brief is held against. */
+async function previousOf(env: Required<Pick<MakeEnv, 'DB' | 'R2'>>, tiffin: string): Promise<unknown> {
+  const row = await env.DB.prepare('SELECT id FROM pages WHERE track_id = ? ORDER BY made_at DESC LIMIT 1').bind(tiffin).first<{ id: string }>();
+  const o = row ? await env.R2.get(`pages/${row.id}/data.json`) : null;
+  try { return o ? JSON.parse(await o.text()) : null; } catch { return null; }
+}
+
 export async function makeTiffin(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & MakeEnv, person: { id: string; topics: string[] }, b: { subject: string; character: Character; lang?: string }, rails: Rails, get: Fetch, now = Date.now(), tell: (s: Step) => void = () => {}): Promise<Made | { error: string; faults?: Fault[] }> {
   const db = env.DB;
   const [tracked] = await keepTrack(db, person.id, { subject: b.subject });
@@ -170,11 +195,31 @@ export async function makeTiffin(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & Mak
     ...looked.map((x, i) => ({ name: `seen ${i + 1}`, text: `${x.title} <${x.url}>, reached from ${x.from}${sites.find((s) => s.from === x.from)?.event ? `, for the event "${sites.find((s) => s.from === x.from)!.event}"` : ''}\n${x.text}` })),
     ...(pictures.length ? [{ name: 'pictures', text: pictures.map((p) => `${p.name} (${p.w}×${p.h}): ${p.alt || 'no caption'} (from ${new URL(p.from).hostname})`).join('\n') }] : []),
   ];
+  // A tracking page is a brief tiffin draws: the model writes its data against the last page, if there is one.
+  const brief = b.character === 'tracking', previous = brief ? await previousOf(env, t.id) : null;
+  if (previous) parts.push({ name: 'previous', text: JSON.stringify(previous) });
   let faults: Fault[] = [], shown = false;
   for (let tries = 1; tries <= TRIES; tries++) {
     // The card hears the page being written as it is (the longest wait of the make), and the first items as soon as the
     // data is whole and passes the contract: never a draft shown as done (src/make/early.ts).
     const hear = listening(tell, (data) => !shown && !dataFaults(b.character, data, sources).length && (shown = true));
+    if (brief) {
+      const a = await ask(rails, { tier: 'top', system: BRIEF, user: faults.length ? [...parts, { name: 'faults', text: JSON.stringify(faults) }] : parts, own: ['likes'], maxTokens: 12_000, json: true, stream: true }, hear);
+      tell({ step: 'write', chars: a.text.length });
+      const p = parse<{ title?: unknown; subtitle?: unknown; data?: unknown }>(a.text);
+      if (!p || !p.data || typeof p.data !== 'object') { faults = [{ code: 'SHALLOW', at: 'answer', says: 'answer with the JSON asked for, data included' }]; continue; }
+      // Said by tiffin, not the model: with no page before, this one is the first.
+      const data = { ...(p.data as Record<string, unknown>), ...(previous ? {} : { since: 'first' }) };
+      tell({ step: 'check' });
+      const [out] = await publishPage(env, person.id, { tiffin: t.id, title: p.title ?? b.subject, subtitle: p.subtitle ?? null, html: briefPage(b.subject, b.lang), data }, get, 'tiffin');
+      if (!('error' in out)) {
+        await db.prepare('UPDATE tracks SET seen = ? WHERE id = ?').bind(JSON.stringify(seen), t.id).run();
+        return { tiffin: t.id, page: out.id, appUrl: out.appUrl, tries, sources: sources.length };
+      }
+      if (!out.faults) return { error: out.error };
+      faults = out.faults;
+      continue;
+    }
     const a = await ask(rails, { tier: 'top', system: MAKE, user: faults.length ? [...parts, { name: 'faults', text: JSON.stringify(faults) }] : parts, own: ['likes'], maxTokens: 32_000, json: true, stream: true }, hear);
     tell({ step: 'write', chars: a.text.length });
     const p = parse<{ title?: unknown; subtitle?: unknown; html?: unknown; data?: unknown }>(a.text);
