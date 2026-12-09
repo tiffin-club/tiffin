@@ -8,6 +8,7 @@ import { CHARACTERS, CONTRACTS, FRESH, dataFaults, type Character, type Fault } 
 import { readSource, sourcesOf, type Fetch, type Source } from '../track/sources.js';
 import { keepTrack } from '../track/track.js';
 import { capture, type CSideEnv } from './capture.js';
+import { REFERENCE } from './reference.js';
 import { dataSoFar, itemsOf } from './early.js';
 import { briefPage } from './brief.js';
 import { linesOf, pickEvents, toOpen, type Event } from './pick.js';
@@ -42,6 +43,7 @@ export const MAKE = [
   'Every fact comes from the sources: name its address in "source". What is not in the sources is not known: leave it out rather than guess. "why" says in one sentence why it matters to this person.',
   'Links are full https addresses. Buttons call functions the page defines. Photographs only from "pictures", by their names (such as assets/web-1.jpg), large, as the page\'s main material where they carry the story, and say what each shows; never link, draw or invent a photograph you were not given. No fonts but system ones, scripts only from ' + SCRIPT_HOSTS.join(', ') + '. Anything to buy or book says "sponsored": true or false.',
   'When "faults" is in the material, your last page was refused for them: make it again with every one fixed.',
+  REFERENCE,
   'Answer with JSON only, its keys in this order: {"data":{…},"title":"…","subtitle":"…","html":"<!doctype html>…"}. Write "data" first and whole: the person sees its items while the page is still being written, and the page draws from that same data.',
 ].join('\n');
 
