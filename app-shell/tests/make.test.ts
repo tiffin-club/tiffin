@@ -93,6 +93,47 @@ describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a firs
     expect(JSON.parse((w.shared.raw.prepare('SELECT seen FROM tracks').get() as { seen: string }).seen)).toHaveProperty(['https://news.google.com/rss/search?q=AI%20chip%20supply%20chain&hl=en']);
   });
 
+  it('sees what the sources point to in C-Side: the article\'s words for depth and its photographs for the page (plumbing: a fake box and model)', async () => {
+    const w = await world();
+    const asked: { box: string; url: string; steps: unknown[] }[] = [];
+    const env = { ...w.env, CSIDE: { fetch: async (_u: string, init: RequestInit) => {
+      const box = (init.headers as Record<string, string>)['x-box']!;
+      const b = JSON.parse(String(init.body)) as { loads: { url: string; steps: Record<string, unknown>[] }[] };
+      return Response.json({ outs: b.loads.map((l) => {
+        asked.push({ box, url: l.url, steps: l.steps });
+        if (l.url !== 'https://news.google.com/a/1') return { ok: false };
+        return 'eval' in l.steps[0]! ? { ok: true, url: 'https://chips.example/hbm4', outputs: [{ title: 'HBM4 orders double as AI servers ramp', text: 'SK hynix said on Tuesday that HBM4 orders for 2027 have doubled. '.repeat(8) }] }
+          : { ok: true, outputs: [[{ src: 'https://chips.example/img/fab.jpg', alt: 'The M15X fab in Cheongju', w: 1600, h: 900, type: 'image/jpeg', b64: btoa('jpeg-bytes') }]] };
+      }) });
+    } } as unknown as Fetcher };
+    const shows = PAGE.replace('<body>', '<body><img src="assets/web-1.jpg" alt="The M15X fab">');
+    const good = { title: 'AI chip supply chain', data: { asOf: TODAY, items: [item(), item({ title: 'TSMC CoWoS +40%' }), item({ title: 'SK hynix M15X opens' })] } };
+    const m = model({ sources: [] }, [{ ...good, html: PAGE }, { ...good, html: shows }]);
+    const out = await makeTiffin(env, { id: 'p1', topics: [] }, { subject: 'AI chip supply chain', character: 'tracking' }, m.rails, web.get);
+    expect(out).toMatchObject({ page: expect.stringMatching(/^pg_/), tries: 2 });
+    // The feed's article was opened in one box for the make, for its words and for its photographs.
+    expect(asked.map((x) => x.url)).toEqual(['https://news.google.com/a/1', 'https://news.google.com/a/1']);
+    expect(new Set(asked.map((x) => x.box)).size).toBe(1);
+    const makes = m.sent.filter((q) => q.system.startsWith(MAKE.split('\n')[0]!));
+    expect(makes[0]!.user).toContain('HBM4 orders for 2027 have doubled');
+    expect(makes[0]!.user).toContain('reached from https://news.google.com/a/1');
+    expect(makes[0]!.user).toContain('web-1.jpg (1600×900): The M15X fab in Cheongju (from chips.example)');
+    // A page that shows none of them is sent back; the one that does keeps the photograph as its own file and cover.
+    expect(makes[1]!.user).toContain('"at":"pictures"');
+    const id = (out as { page: string }).page;
+    expect(w.kept.has(`pages/${id}/assets/web-1.jpg`)).toBe(true);
+    expect((w.shared.raw.prepare('SELECT cover FROM pages').get() as { cover: string }).cover).toBe('web-1.jpg');
+  });
+
+  it('makes the page from the sources\' words alone where there is no C-Side', async () => {
+    const w = await world();
+    const m = model({ sources: [] }, [{ title: 'Chips', html: PAGE, data: { asOf: TODAY, items: [item(), item({ title: 'B' }), item({ title: 'C' })] } }]);
+    expect(await makeTiffin(w.env, { id: 'p1', topics: [] }, { subject: 'AI chip supply chain', character: 'tracking' }, m.rails, web.get)).toMatchObject({ tries: 1 });
+    const u = m.sent.find((q) => q.system.startsWith(MAKE.split('\n')[0]!))!.user;
+    expect(u).not.toContain('seen 1');
+    expect(u).not.toContain('web-1');
+  });
+
   it('keeps nothing when the page never holds up', async () => {
     const w = await world();
     const m = model({ sources: [] }, [{ title: 'Chips', html: PAGE, data: { items: [] } }]);
