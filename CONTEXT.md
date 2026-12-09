@@ -103,6 +103,13 @@ may ask the app for, and what their data holds. Tracking (an industry or interes
 someone is going to) are the first.
 _Avoid_: template, genre, type, category
 
+**Brief**:
+A tracking tiffin's page: today's main change first, held against the last page ("first" when there is none), the
+subject's parts in the order they connect with each event placed on one, and every event with what was reported, the
+numbers, what it may mean (marked where it is tiffin's reading) and its articles. tiffin draws it (src/make/brief.ts);
+the maker writes only its data, after a desk editor groups the day's headlines by event (src/make/pick.ts).
+_Avoid_: digest, newsletter, feed
+
 **Fault**:
 What a page sent by any agent breaks of its tiffin's upkeep or character, sent back to that agent to fix. Each is one
 of the disappointments people are expected to have with a living page: old, shallow, unsourced, a broken design, a
