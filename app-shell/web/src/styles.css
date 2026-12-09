@@ -23,6 +23,22 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 
 .app { position: fixed; inset: 0; overflow: clip; background: var(--deep); }
 
+/* iPhone home-screen app (from Campsite, owner 11-23..12-01, measured). The page itself never scrolls, so the fixed app
+   cannot slide up and leave a band. Where iOS reports the page one status bar short and cuts position:fixed there
+   (data-shell="screen", viewport.ts), the shell is laid out in the page at the screen's height instead. */
+html, body { position: fixed; inset: 0; overflow: hidden; width: 100%; }
+:root[data-shell='screen'], :root[data-shell='screen'] body, :root[data-shell='screen'] #root { position: relative; inset: auto; height: var(--screen-h); overflow: hidden; }
+:root[data-shell='screen'] .app, :root[data-shell='screen'] .out, :root[data-shell='screen'] .pf, :root[data-shell='screen'] .veil, :root[data-shell='screen'] .pf-veil { position: absolute; top: 0; left: 0; right: 0; bottom: auto; height: var(--screen-h); }
+:root[data-shell='screen'] .sheet, :root[data-shell='screen'] .pf-sheet { position: absolute; }
+
+/* Under the status bar. A phone that draws the page there (safe top 62) gets iOS 26's own layer over it, above every
+   web layer: it blurs what is there and mixes it about half and half with the page's background colour. A flat band in
+   the page's own colour has nothing to blur or mix. body carries the colour of what is on top: the talk's card under an
+   open curtain, the player's black under the player. Where the window starts below the status bar the band is 0 tall. */
+.status-strip { position: fixed; z-index: 2147483000; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background-color: inherit; pointer-events: none; }
+body[data-curtain] { background: var(--card); }
+body[data-player-open] { background: #0b0b0c; }
+
 /* The scene: everything but the curtain. A curtain pushes it down to its own bottom edge. */
 .scene { position: absolute; inset: 0; overflow: hidden; background: var(--deep); transform-origin: 50% 0; transition: transform var(--umbrella) var(--ease), border-radius var(--umbrella) var(--ease); }
 .scene[data-behind]::after { content: ''; position: absolute; inset: 0; background: rgba(0, 0, 0, .44); pointer-events: none; animation: fade var(--umbrella) var(--ease); }

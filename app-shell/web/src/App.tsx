@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
+import { useViewportHeal } from './viewport.js';
 import { api, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type Said } from './api.js';
 import { More } from './More.js';
 import { Profile, type Opens } from './Profile.js';
@@ -62,6 +63,9 @@ export function App(): JSX.Element {
   // A tiffin asked for by name (Profile ▸ Tiffins): its cover is where the feed opens once it has loaded.
   const opening = useRef<string | null>(null);
   const [curtain, setCurtain] = useState<CurtainState>('closed');
+  useViewportHeal();
+  // What is under the status bar takes the colour of what is on top there (styles.css, .status-strip).
+  useEffect(() => { document.body.toggleAttribute('data-curtain', curtain !== 'closed'); }, [curtain]);
   const [bottom, setBottom] = useState(0);
   const [turns, setTurns] = useState<Turn[]>([{ step: 'hello' }]);
   const [me, setMe] = useState<Me | null>(null);
