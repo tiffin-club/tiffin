@@ -20,3 +20,10 @@ describe('the band under the status bar', () => {
     expect(s).not.toMatch(/pointer-events: none/);
   });
 });
+
+describe('the band under the profile', () => {
+  it('carries the profile’s deep colour, not the page’s tone behind it', () => {
+    expect(css).toMatch(/body\[data-profile\] \{ background: var\(--deep\); \}/);
+    expect(readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8')).toMatch(/toggleAttribute\('data-profile', profile\)/);
+  });
+});
