@@ -134,7 +134,8 @@ export async function makeTiffin(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & Mak
   ];
   let faults: Fault[] = [];
   for (let tries = 1; tries <= TRIES; tries++) {
-    const a = await ask(rails, { tier: 'top', system: MAKE, user: faults.length ? [...parts, { name: 'faults', text: JSON.stringify(faults) }] : parts, own: ['likes'], maxTokens: 32_000, json: true });
+    // The card hears the page being written as it is (the longest wait of the make), not only once it is done.
+    const a = await ask(rails, { tier: 'top', system: MAKE, user: faults.length ? [...parts, { name: 'faults', text: JSON.stringify(faults) }] : parts, own: ['likes'], maxTokens: 32_000, json: true }, tell);
     tell({ step: 'write', chars: a.text.length });
     const p = parse<{ title?: unknown; subtitle?: unknown; html?: unknown; data?: unknown }>(a.text);
     if (!p || typeof p.html !== 'string') { faults = [{ code: 'SHALLOW', at: 'answer', says: 'answer with the JSON asked for, html included' }]; continue; }

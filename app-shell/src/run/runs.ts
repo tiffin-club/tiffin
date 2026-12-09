@@ -20,7 +20,7 @@ export interface RunMsg { readonly run: string }
 export type Kind = 'make' | 'keep';
 export type State = 'making' | 'made' | 'failed' | 'stopped';
 /** A step a run told: what the model did (Heard), the tiffin it makes into, or the check after the model. */
-export type Step = Heard | { step: 'tiffin'; name: string; fresh: boolean } | { step: 'pictures'; n: number } | { step: 'check' };
+export type Step = (Heard | { step: 'tiffin'; name: string; fresh: boolean } | { step: 'pictures'; n: number } | { step: 'check' }) & { at?: number };
 
 export interface Row {
   id: string; person_id: string; kind: Kind; lock: string; track_id: string | null; asked: string; state: State; stop: number;
@@ -95,10 +95,12 @@ export async function askStop(db: D1Database, personId: string, runId: string): 
 
 /**
  * What a run tells as it goes, written to its row: the tiffin once known, and the last steps, at most every WRITE_MS
- * so a long write costs a handful of rows, not one per chunk. `flush` writes what is left.
+ * so a long write costs a handful of rows, not one per chunk. `flush` writes what is left. Each step carries `at`, and
+ * `marks` says in ms from the start when each kind was first told (logged at a run's end: src/page/make.ts runMake).
  */
-export function teller(db: D1Database, runId: string): { tell: (s: Step) => void; flush: () => Promise<void> } {
+export function teller(db: D1Database, runId: string): { tell: (s: Step) => void; flush: () => Promise<void>; marks: () => Record<string, number> } {
   let steps: Step[] = [], tiffin: string | null = null, last = 0, pending: Promise<void> | null = null, dirty = false;
+  const began = Date.now(), first: Record<string, number> = {};
   const write = async (): Promise<void> => {
     dirty = false; last = Date.now();
     await db.prepare('UPDATE runs SET steps = ?, tiffin = COALESCE(?, tiffin) WHERE id = ?').bind(JSON.stringify(steps), tiffin, runId).run().catch(() => undefined);
@@ -106,11 +108,14 @@ export function teller(db: D1Database, runId: string): { tell: (s: Step) => void
   return {
     tell: (s) => {
       if (s.step === 'tiffin') tiffin = JSON.stringify({ name: s.name, fresh: s.fresh });
-      else steps = [...steps, s].slice(-STEPS_KEPT);
+      else steps = [...steps, { ...s, at: Date.now() }].slice(-STEPS_KEPT);
+      // When each kind of step was first told, in ms from the start: where a run's time goes (kept past STEPS_KEPT).
+      first[s.step] ??= Date.now() - began;
       dirty = true;
       if (!pending && Date.now() - last >= WRITE_MS) pending = write().finally(() => { pending = null; });
     },
     flush: async () => { await pending; if (dirty) await write(); },
+    marks: () => ({ ...first }),
   };
 }
 

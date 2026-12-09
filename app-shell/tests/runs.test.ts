@@ -3,7 +3,7 @@ import type { Rail, Rails } from '../src/model/ask.js';
 import { patchData, publishPage } from '../src/page/bundle.js';
 import { align, tiffinFor } from '../src/track/align.js';
 import { KEEP, queueDue, runKeep } from '../src/keep/keeper.js';
-import { costOf, metered, openRun, rulesOf, runOf, type Row } from '../src/run/runs.js';
+import { costOf, metered, openRun, rulesOf, runOf, teller, type Row } from '../src/run/runs.js';
 import { d1 } from './d1.js';
 
 /*
@@ -83,3 +83,19 @@ describe('a page’s data keeps every version', () => {
 });
 
 export type { Row };
+
+describe('a run says where its time goes', () => {
+  it('stamps each step it tells and remembers when each kind was first told, even past the steps kept', async () => {
+    const w = await world();
+    const { row } = await openRun(w.env.DB, { person: 'p1', kind: 'make', lock: 'make:p1', asked: {}, rules: 'r' });
+    const t = teller(w.env.DB, row.id);
+    t.tell({ step: 'read', title: 'a', url: 'https://a.example/' });
+    for (let i = 0; i < 20; i++) t.tell({ step: 'write', chars: i * 2000 });
+    await t.flush();
+    const steps = JSON.parse((w.raw.prepare('SELECT steps FROM runs WHERE id = ?').get(row.id) as { steps: string }).steps) as { at?: number }[];
+    expect(steps.every((x) => typeof x.at === 'number')).toBe(true);
+    // The first read was pushed out of the twelve kept steps, but its mark stays.
+    expect(Object.keys(t.marks()).sort()).toEqual(['read', 'write']);
+    expect(t.marks().write!).toBeGreaterThanOrEqual(t.marks().read!);
+  });
+});
