@@ -32,12 +32,27 @@ export function subjectOf(raw: unknown): string | null {
   return s && [...s].length <= MAX && !MAKER.test(s) ? s : null;
 }
 
+/** How wide Mine's rail band lets a name be, in half-width letters: a Hangul, CJK or emoji letter counts two. */
+export const RAIL = 24;
+const WIDE = /[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6]|\p{Extended_Pictographic}/u;
+
+/**
+ * Whether a name sits in Mine's rail without stretching it (owner 12-09: a long name ran across the middle). Asked of
+ * a new tiffin's name only: one already kept keeps its name and is still found by it.
+ */
+export const fitsRail = (name: string): boolean => [...name].reduce((w, c) => w + (WIDE.test(c) ? 2 : 1), 0) <= RAIL;
+
+/** Whether a name may name a tiffin for this person: it fits the rail, or it is one they already have. */
+export async function nameable(db: D1Database, personId: string, subject: string): Promise<boolean> {
+  return fitsRail(subject) || !!(await db.prepare('SELECT 1 FROM tracks WHERE person_id = ? AND key = ?').bind(personId, keyOf(subject)).first());
+}
+
 const id = (): string => 'tr_' + Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => b.toString(36).padStart(2, '0')).join('');
 
 /** Keeps a track for a person, or counts it again: a field or cadence given replaces the old one. */
 export async function keepTrack(db: D1Database, personId: string, b: { subject?: unknown; field?: unknown; cadence?: unknown }): Promise<[{ track: Track } | { error: string }, number]> {
   const subject = subjectOf(b.subject);
-  if (!subject) return [{ error: 'BAD_SUBJECT' }, 400];
+  if (!subject || !(await nameable(db, personId, subject))) return [{ error: 'BAD_SUBJECT' }, 400];
   const field = b.field === undefined || b.field === null ? null : subjectOf(b.field);
   if (b.field !== undefined && b.field !== null && !field) return [{ error: 'BAD_FIELD' }, 400];
   if (b.cadence !== undefined && !CADENCES.includes(b.cadence as Cadence)) return [{ error: 'BAD_CADENCE' }, 400];
