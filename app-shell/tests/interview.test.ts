@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asksWhere, backFromPlan, connectFor, keepsAsked, talkFor, usesNext } from '../web/src/who.js';
+import { afterAbout, backFromPlan, backFromWorkspace, connectFor, DAYS, dayWord, keepsAsked, talkFor, usesNext } from '../web/src/who.js';
 
 /*
  * Owner 12-09: "온보딩 모델 연결로 이어지는 과정이 매끄럽지가 않아 없는듯", then "큐알을 찍을 수가 없네 모델연결 자연스럽게
@@ -31,26 +31,34 @@ describe('joining runs into an interview that connects the AI they use', () => {
 });
 
 /*
- * Owner 12-09: the agent finds the reason to connect Google in a few questions in the talk, not with a button on home.
+ * Owner 12-09: "너무 다짜고짜", "아이스 브레이킹하고 자연스러운 경험으로 하나씩 정말 온보딩". Google is found by getting to
+ * know the person: easy company first, one light question, and only then the connection that answer is the reason for.
  */
-describe('Google is found by asking where the person keeps track of what they check', () => {
-  it('asks about the calendar, and about the inbox only where Gmail is on', () => {
+describe('Google is found by getting to know the person, one small step at a time', () => {
+  it('after the topics comes the day, but only where there is a Google to be found for', () => {
+    expect(afterAbout(['calendar'])).toBe('day');
+    expect(afterAbout(['calendar', 'gmail'])).toBe('day');
+    expect(afterAbout([])).toBe('model');
+  });
+  it('the day is answered in a few words, each its own, and none gives advice', () => {
+    expect(new Set(DAYS.map(dayWord)).size).toBe(3);
+    for (const d of DAYS) expect(dayWord(d)).not.toMatch(/\?|should|try/i);
+  });
+  it('the first thing they check can be the calendar, or the inbox only where Gmail is on', () => {
     expect(keepsAsked(['calendar'])).toEqual(['calendar']);
     expect(keepsAsked(['calendar', 'gmail'])).toEqual(['calendar', 'mail']);
-    expect(keepsAsked([])).toEqual([]);
   });
   it('the answer names the one connection that fits it, and nothing more is asked of Google', () => {
     expect(connectFor('calendar')).toBe('calendar');
     expect(connectFor('mail')).toBe('gmail');
   });
-  it('is asked only while nothing is kept and Google is not connected and can be', () => {
-    expect(asksWhere(0, { connected: false, offered: ['calendar'] })).toBe(true);
-    expect(asksWhere(1, { connected: false, offered: ['calendar'] })).toBe(false);
-    expect(asksWhere(0, { connected: true, offered: ['calendar'] })).toBe(false);
-    expect(asksWhere(0, { connected: false, offered: [] })).toBe(false);
-    expect(asksWhere(0, null)).toBe(false);
+  it('back from Google, the talk goes on at the AI they use when a reason step sent them, and only then', () => {
+    expect(backFromWorkspace('ok', true)).toBe('model');
+    expect(backFromWorkspace('DENIED', true)).toBe('model');
+    expect(backFromWorkspace('ok', false)).toBe(null);
+    expect(backFromWorkspace(null, true)).toBe(null);
   });
-  it('the reason steps need a person', () => {
-    for (const step of ['why-calendar', 'why-mail']) expect(talkFor(step, false)).toBe('hello');
+  it('the getting-to-know needs a person', () => {
+    for (const step of ['day', 'day-busy', 'day-calm', 'day-long', 'why-calendar', 'why-mail']) expect(talkFor(step, false)).toBe('hello');
   });
 });

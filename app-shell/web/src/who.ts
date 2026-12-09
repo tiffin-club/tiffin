@@ -20,14 +20,21 @@ export const usesNext = (uses: Uses, plan: Plan): 'plan' | 'app' | 'hermes' | 'r
 export const backFromPlan = (chatgpt: string | null, fromPlanStep: boolean): 'ready' | null => (chatgpt && fromPlanStep ? 'ready' : null);
 
 /**
- * Google, found by asking (owner 12-09): not a button on home, but the agent asking where the person keeps track of
- * what they check, and the answer is the reason for the one connection that fits it.
+ * Google, found by getting to know the person (owner 12-09): never a button, never straight at them. After the topics the
+ * agent is easy company first (how is the day), then asks the one light thing that matters (what they check first when
+ * they pick up the phone); only an answer that Google can serve gets the connection, with that answer as its reason.
  */
 export type Keeps = 'calendar' | 'mail';
+export type Day = 'busy' | 'calm' | 'long';
 type Offered = readonly ('calendar' | 'gmail')[];
-/** The places the agent can ask about, as this deployment can read them: Gmail only where its scope is on. */
+export const DAYS: readonly Day[] = ['busy', 'calm', 'long'];
+/** The agent's answer to how their day is going: a few words, then the next question, never advice. */
+export const dayWord = (day: Day): string => (day === 'busy' ? 'Then let me carry some of it.' : day === 'calm' ? 'Good. We can take it slowly.' : 'Then let me take something off it.');
+/** The places Google can serve, as this deployment can read them: Gmail only where its scope is on. */
 export const keepsAsked = (offered: Offered): Keeps[] => [...(offered.includes('calendar') ? ['calendar' as const] : []), ...(offered.includes('gmail') ? ['mail' as const] : [])];
 /** What Google is asked for once that answer is given: only what the answer named. */
 export const connectFor = (keeps: Keeps): 'calendar' | 'gmail' => (keeps === 'mail' ? 'gmail' : 'calendar');
-/** Asked of someone signed in with nothing kept yet and Google not connected, where it can be. */
-export const asksWhere = (kept: number, google: { connected: boolean; offered: Offered } | null): boolean => kept === 0 && !!google && !google.connected && keepsAsked(google.offered).length > 0;
+/** After the topics: the getting-to-know only where there is a Google to be found for; else straight on to the AI they use. */
+export const afterAbout = (offered: Offered): 'day' | 'model' => (keepsAsked(offered).length ? 'day' : 'model');
+/** Back from Google: someone a reason step sent goes on at model, whatever Google said (the notice says how it went). */
+export const backFromWorkspace = (workspace: string | null, fromWhy: boolean): 'model' | null => (workspace && fromWhy ? 'model' : null);
