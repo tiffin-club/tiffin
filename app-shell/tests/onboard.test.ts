@@ -1,22 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { afterAbout, backFromPlan, talkFor } from '../web/src/who.js';
+import { backFromPlan, talkFor, usesNext } from '../web/src/who.js';
 
 /*
- * Owner 12-09: "온보딩 모델 연결로 이어지는 과정이 매끄럽지가 않아 없는듯". After the topics the talk folded on "ready", and
- * the ChatGPT plan the agent runs on was only found later, in + → apps. Joining now goes topics → plan → ready, and the
- * person who leaves for OpenAI from that step comes back into the talk where it left off, not to a closed curtain.
+ * Owner 12-09: "온보딩 모델 연결로 이어지는 과정이 매끄럽지가 않아 없는듯", then "큐알을 찍을 수가 없네 모델연결 자연스럽게
+ * 인터뷰가 되어야하는데". After the topics the agent asks which AI the person talks to most, and the answer leads to
+ * connecting that one: the ChatGPT plan, tiffin's address in the app, or a Hermes by the four letters its terminal shows.
  */
-describe('joining runs into the model the agent runs on', () => {
-  it('a plan that can be connected is the step after the topics', () => {
-    expect(afterAbout({ connected: false })).toBe('plan');
+describe('joining runs into an interview that connects the AI they use', () => {
+  it('ChatGPT goes to the plan when one can be connected, or OpenAI signed it out', () => {
+    expect(usesNext('chatgpt', { connected: false })).toBe('plan');
+    expect(usesNext('chatgpt', { connected: true, status: 'reconnect' })).toBe('plan');
   });
-  it('a plan OpenAI signed out is asked again there', () => {
-    expect(afterAbout({ connected: true, status: 'reconnect' })).toBe('plan');
+  it('ChatGPT already on its plan is done; with no plan offered here, it takes tiffin\'s address as an app', () => {
+    expect(usesNext('chatgpt', { connected: true, status: 'ok' })).toBe('ready');
+    expect(usesNext('chatgpt', null)).toBe('app');
   });
-  it('a working plan, or none offered here, goes straight to ready', () => {
-    expect(afterAbout({ connected: true, status: 'ok' })).toBe('ready');
-    expect(afterAbout(null)).toBe('ready');
-    expect(afterAbout(undefined)).toBe('ready');
+  it('Claude takes tiffin\'s address; Hermes is asked for its four letters, never a QR', () => {
+    expect(usesNext('claude', { connected: false })).toBe('app');
+    expect(usesNext('hermes', null)).toBe('hermes');
   });
   it('back from OpenAI, the talk goes on at ready when the plan step sent them, and only then', () => {
     expect(backFromPlan('first', true)).toBe('ready');
@@ -24,8 +25,7 @@ describe('joining runs into the model the agent runs on', () => {
     expect(backFromPlan('first', false)).toBe(null);
     expect(backFromPlan(null, true)).toBe(null);
   });
-  it('the plan step needs a person', () => {
-    expect(talkFor('plan', false)).toBe('hello');
-    expect(talkFor('plan', true)).toBe('plan');
+  it('the interview\'s steps need a person', () => {
+    for (const step of ['model', 'plan', 'app', 'hermes', 'hermes-on']) expect(talkFor(step, false)).toBe('hello');
   });
 });

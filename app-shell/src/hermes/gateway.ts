@@ -20,11 +20,13 @@ import { HERMES_FILES } from './files.js';
  * It is connected the way a TV signs in: its terminal shows a QR of an app address carrying only a link id, and four
  * letters; the person approves on the phone, and the machine collects a one-time code it trades for its token.
  *   POST /api/channel/link {host} → POST /api/channel/link/poll {device} → POST /api/channel/pair {code}
+ * The phone the talk is on cannot scan a QR, so the four letters, said in the talk, approve it too (POST /api/hermes/code).
  * The app's side, signed in: /api/hermes (seats), /api/hermes/lines, /api/hermes/say, /api/hermes/link/:id, /api/hermes/off.
  */
 export interface GatewayEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string }
 
 const LINK_TTL_S = 600;
+const CODE_TRIES_PER_DAY = 10;
 const STARTS_PER_HOUR = 20;
 const SEATS_MAX = 4;
 const ANSWERS_PER_DAY = 400;
@@ -129,7 +131,11 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
   if (path === '/api/channel/link' && m === 'POST') {
     const ip = await sha256(request.headers.get('cf-connecting-ip') ?? 'local');
     if ((await count(db, `hlink:${ip}:${new Date().toISOString().slice(11, 13)}`)) > STARTS_PER_HOUR) return json({ error: 'TOO_MANY' }, 429, CORS);
-    const device = 'dv_' + randomId(24), link = 'lk_' + randomId(16), code = letters(4);
+    const device = 'dv_' + randomId(24), link = 'lk_' + randomId(16);
+    // The letters find the link when they are said in the talk, so no two terminals show the same four at once.
+    let code = letters(4);
+    for (let i = 0; i < 5 && (await held<string>(db, 'hcode:' + code)); i++) code = letters(4);
+    await hold(db, 'hcode:' + code, link, LINK_TTL_S);
     const host = seatName((await body<{ host?: unknown }>()).host);
     const rec: LinkRecord = { dev: await sha256(device), code, host, status: 'pending' };
     await hold(db, 'hlink:' + link, rec, LINK_TTL_S);
@@ -247,6 +253,22 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
     await db.prepare('DELETE FROM hermes_seats WHERE person_id = ? AND name = ?').bind(p.id, seatName((await body<{ name?: unknown }>()).name)).run();
     return json({ ok: true });
   }
+  /** The person's yes: a one-time code the machine collects on its next poll and trades for its token. */
+  const approve = async (link: string, rec: LinkRecord): Promise<Response> => {
+    const code = 'tp_' + randomId(12);
+    await drop(db, 'hcode:' + rec.code);
+    await hold(db, 'hpair:' + (await sha256(code)), { person: p.id, name: rec.host }, LINK_TTL_S);
+    await hold(db, 'hlink:' + link, { ...rec, status: 'approved', pair: code }, LINK_TTL_S);
+    return json({ ok: true, name: rec.host });
+  };
+  if (path === '/api/hermes/code' && m === 'POST') {
+    if ((await count(db, `hcodetry:${p.id}`)) > CODE_TRIES_PER_DAY) return json({ error: 'TOO_MANY' }, 429);
+    const said = String((await body<{ code?: unknown }>()).code ?? '').trim().toUpperCase();
+    const link = /^[A-Z0-9]{4}$/.test(said) ? await held<string>(db, 'hcode:' + said) : null;
+    const rec = link ? await held<LinkRecord>(db, 'hlink:' + link) : null;
+    if (!link || !rec || rec.status !== 'pending' || rec.code !== said) return json({ error: 'NO_SUCH_CODE' }, 404);
+    return approve(link, rec);
+  }
   const linkAt = path.match(/^\/api\/hermes\/link\/([^/]+)$/)?.[1] ?? '';
   if (linkAt) {
     const rec = LINK_RE.test(linkAt) ? await held<LinkRecord>(db, 'hlink:' + linkAt) : null;
@@ -254,13 +276,11 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
     if (m === 'GET') return json({ host: rec.host, code: rec.code });
     if (m === 'POST') {
       if ((await body<{ approve?: unknown }>()).approve !== true) {
+        await drop(db, 'hcode:' + rec.code);
         await hold(db, 'hlink:' + linkAt, { ...rec, status: 'declined' }, 120);
         return json({ ok: true });
       }
-      const code = 'tp_' + randomId(12);
-      await hold(db, 'hpair:' + (await sha256(code)), { person: p.id, name: rec.host }, LINK_TTL_S);
-      await hold(db, 'hlink:' + linkAt, { ...rec, status: 'approved', pair: code }, LINK_TTL_S);
-      return json({ ok: true, name: rec.host });
+      return approve(linkAt, rec);
     }
   }
   return json({ error: 'NOT_FOUND' }, 404);
