@@ -1,3 +1,4 @@
+import { keyStep, offsetOf, stepOf, type Axis } from './turn.js';
 import { useEffect, useRef, useState, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 
@@ -26,14 +27,14 @@ async function answer(id: string, m: Said, to: Window): Promise<void> {
 }
 
 /**
- * The pages of a tiffin, side by side: a sideways drag on a page turns it, like a magazine, and settles on the nearest
- * page. The page on stage and its two neighbours are loaded; the others wait. Only the page on stage is heard, and it
+ * The pages of a tiffin, side by side (the Lounge: one under the next): a drag along the tab's axis turns the page and
+ * settles on the nearest page (turn.ts). The page on stage and its two neighbours are loaded; the others wait. Only the page on stage is heard, and it
  * is held while something covers it.
  */
-export function Pages({ pages, at, onAt, covered, onFirst, flip, autoNext, onTone }: { pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void }): JSX.Element {
+export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext, onTone }: { /** Which way the tab turns its pages (turn.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void }): JSX.Element {
   const frames = useRef<Record<string, HTMLIFrameElement | null>>({});
   const line = useRef<HTMLDivElement>(null);
-  const [dx, setDx] = useState(0);
+  const [drag, setDrag] = useState(0);
   const [settle, setSettle] = useState(false);
   const paused = useRef(false);
   /** The page playing keeps its own time (it said 'time'), so it has a front and a back a tap can turn between. */
@@ -44,7 +45,7 @@ export function Pages({ pages, at, onAt, covered, onFirst, flip, autoNext, onTon
   const win = (): Window | null => (current ? frames.current[current.id]?.contentWindow ?? null : null);
   const tell = (m: object): void => { win()?.postMessage(m, '*'); };
 
-  const go = (i: number): void => { setSettle(true); setDx(0); if (i >= 0 && i < pages.length && i !== at) onAt(i); };
+  const go = (i: number): void => { setSettle(true); setDrag(0); if (i >= 0 && i < pages.length && i !== at) onAt(i); };
   // Where the person is, for the weather, once they have said so on the weather page: kept on this device, roughly.
   const [here, setHere] = useState<string | null>(() => localStorage.getItem(HERE));
   const locate = (): void => navigator.geolocation?.getCurrentPosition((p) => {
@@ -95,36 +96,34 @@ export function Pages({ pages, at, onAt, covered, onFirst, flip, autoNext, onTon
       // A hand held on the page still holds its story (the bridge). A page with no front and back pauses instead.
       else if (m.tiffin === 'tap' && timed.current) { paused.current = false; tell({ tiffin: 'flip' }); }
       else if (m.tiffin === 'tap') { paused.current = !paused.current; tell({ tiffin: 'pause', on: paused.current }); }
-      else if (m.tiffin === 'drag' && typeof m.dx === 'number') {
-        // At the first or last page the drag gives a little, then stops.
-        const edge = (m.dx > 0 && at === 0) || (m.dx < 0 && at === pages.length - 1);
-        setSettle(false); setDx(edge ? m.dx * .24 : m.dx);
-      } else if (m.tiffin === 'release' && typeof m.dx === 'number') {
-        const v = m.v ?? 0;
-        go(m.dx < -w * .2 || v < -.45 ? at + 1 : m.dx > w * .2 || v > .45 ? at - 1 : at);
-      } else if (m.tiffin === 'key' && m.key === 'ArrowRight') go(at + 1);
-      else if (m.tiffin === 'key' && m.key === 'ArrowLeft') go(at - 1);
+      else if (m.tiffin === 'drag') {
+        const o = offsetOf(axis, m, at, pages.length);
+        if (o !== null) { setSettle(false); setDrag(o); }
+      } else if (m.tiffin === 'release') {
+        const s = stepOf(axis, m, axis === 'y' ? innerHeight : w);
+        if (s !== null) go(at + s);
+      } else if (m.tiffin === 'key' && typeof m.key === 'string' && keyStep(axis, m.key)) go(at + keyStep(axis, m.key));
     };
     addEventListener('message', on);
     return () => removeEventListener('message', on);
-  }, [at, pages, autoNext]);
+  }, [at, pages, autoNext, axis]);
   useEffect(() => () => { clearTimeout(next.current); next.current = 0; }, [at]);
 
   useEffect(() => {
     const on = (e: KeyboardEvent): void => {
       if (covered || e.target instanceof HTMLInputElement) return;
-      if (e.key === 'ArrowRight') go(at + 1);
-      else if (e.key === 'ArrowLeft') go(at - 1);
+      const s = keyStep(axis, e.key);
+      if (s) go(at + s);
     };
     addEventListener('keydown', on);
     return () => removeEventListener('keydown', on);
-  }, [at, pages, covered]);
+  }, [at, pages, covered, axis]);
 
   return <div className="pages" data-settle={settle ? '' : undefined}>
     {pages.map((p, i) => Math.abs(i - at) > 1 ? null : <iframe key={p.id} ref={(el) => { frames.current[p.id] = el; }} src={srcOf(p)} title={p.title}
       sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at ? 0 : -1} aria-hidden={i !== at}
       onLoad={(e) => { if (p.id === current?.id) onFirst(); else e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
-      style={{ transform: `translateX(calc(${(i - at) * 100}% + ${dx}px))`, background: p.color }} />)}
+      style={{ transform: `translate${axis.toUpperCase()}(calc(${(i - at) * 100}% + ${drag}px))`, background: p.color }} />)}
     <div className="line" ref={line} />
   </div>;
 }
