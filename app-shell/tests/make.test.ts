@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { account } from '../src/account/auth.js';
 import { FIND, MAKE, TRIES, findSources, makeTiffin, placeNamed } from '../src/make/maker.js';
+import { dataSoFar, itemsOf } from '../src/make/early.js';
 import type { Rail, Rails, Sent } from '../src/model/ask.js';
 import { makeOf } from '../src/model/craft.js';
 import { TALK } from '../src/model/talk.js';
@@ -159,6 +160,60 @@ describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a firs
     } };
     await makeTiffin(w.env, { id: 'p1', topics: [] }, { subject: 'AI chip supply chain', character: 'tracking' }, { house: rail }, web.get, Date.now(), (s) => told.push(s as { step: string; chars?: number }));
     expect(told.filter((s) => s.step === 'write').map((s) => s.chars).slice(0, 2)).toEqual([2000, 4000]);
+  });
+
+  it('shows the first items on the card once the data at the head of the answer closes and passes, while the page is still being written (plumbing: a fake model that streams)', async () => {
+    const w = await world();
+    const data = { asOf: TODAY, items: [item(), item({ title: 'TSMC CoWoS +40%' }), item({ title: 'SK hynix M15X opens' })] };
+    const full = JSON.stringify({ data, title: 'Chips', subtitle: 'What moved', html: PAGE });
+    const events: string[] = [];
+    const rail: Rail = { chat: async (q, hear) => {
+      if (q.system.startsWith(FIND.split('\n')[0]!)) return { text: JSON.stringify({ sources: [] }) };
+      expect(q.stream).toBe(true);
+      for (let i = 0; i < full.length; i += 97) hear?.({ step: 'say', d: full.slice(i, i + 97) });
+      events.push('answer');
+      return { text: full };
+    } };
+    const told: { step: string; title?: string; url?: string }[] = [];
+    const out = await makeTiffin(w.env, { id: 'p1', topics: [] }, { subject: 'AI chip supply chain', character: 'tracking' }, { house: rail }, web.get, Date.now(), (s) => { told.push(s as never); if (s.step === 'item') events.push('item'); });
+    expect(out).toMatchObject({ page: expect.stringMatching(/^pg_/), tries: 1 });
+    // Three items, each with the address it came from, told before the answer was whole.
+    expect(told.filter((s) => s.step === 'item')).toEqual([
+      { step: 'item', title: 'HBM4 orders double', url: 'https://news.google.com/a/1' },
+      { step: 'item', title: 'TSMC CoWoS +40%', url: 'https://news.google.com/a/1' },
+      { step: 'item', title: 'SK hynix M15X opens', url: 'https://news.google.com/a/1' },
+    ]);
+    expect(events.indexOf('item')).toBeLessThan(events.indexOf('answer'));
+    // How much is written is told as well, from the words streamed.
+    expect(told.some((s) => s.step === 'write')).toBe(true);
+  });
+
+  it('shows no item for data that breaks the contract, and each item once when a later answer holds', async () => {
+    const w = await world();
+    const bad = { asOf: TODAY, items: [item({ source: 'https://unagreed.example/x' }), item({ title: 'B' }), item({ title: 'C' })] };
+    const good = { asOf: TODAY, items: [item(), item({ title: 'B' }), item({ title: 'C' })] };
+    const answers = [JSON.stringify({ data: bad, title: 'Chips', html: PAGE }), JSON.stringify({ data: good, title: 'Chips', html: PAGE }), JSON.stringify({ data: good, title: 'Chips', html: PAGE })];
+    let n = 0;
+    const rail: Rail = { chat: async (q, hear) => {
+      if (q.system.startsWith(FIND.split('\n')[0]!)) return { text: JSON.stringify({ sources: [] }) };
+      const text = answers[Math.min(n++, answers.length - 1)]!;
+      hear?.({ step: 'say', d: text });
+      return { text };
+    } };
+    const items: string[] = [];
+    // The first answer breaks the contract and shows nothing; the second is the first to pass and shows its items once.
+    const out = await makeTiffin(w.env, { id: 'p1', topics: [] }, { subject: 'AI chip supply chain', character: 'tracking' }, { house: rail }, web.get, Date.now(), (s) => { if (s.step === 'item') items.push((s as { title: string }).title); });
+    expect(out).toMatchObject({ tries: 2 });
+    expect(items).toEqual(['HBM4 orders double', 'B', 'C']);
+  });
+
+  it('reads the data off the head of a streamed answer, only once it has closed', () => {
+    expect(dataSoFar('{"data":{"asOf":"2026-12-09","items":[{"title":"A \\"q\\" }"')).toBeUndefined();
+    expect(dataSoFar('{"data":{"asOf":"x","items":[{"title":"A \\"q\\" }"}]},"title":"T","html":"<!doc')).toEqual({ asOf: 'x', items: [{ title: 'A "q" }' }] });
+    expect(dataSoFar('```json\n{ "data" : {"a":1}, "title"')).toEqual({ a: 1 });
+    // An answer that does not lead with its data has none to show early; the whole answer is still checked as ever.
+    expect(dataSoFar('{"title":"T","data":{"a":1}}')).toBeUndefined();
+    expect(itemsOf({ items: [{ title: 'x', source: 'https://a.example/' }, { title: '', source: 'https://a.example/' }, { source: 'https://a.example/' }, 3] })).toEqual([{ title: 'x', url: 'https://a.example/' }]);
   });
 
   it('makes the page from the sources\' words alone where there is no C-Side', async () => {

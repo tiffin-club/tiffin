@@ -20,7 +20,7 @@ export interface RunMsg { readonly run: string }
 export type Kind = 'make' | 'keep';
 export type State = 'making' | 'made' | 'failed' | 'stopped';
 /** A step a run told: what the model did (Heard), the tiffin it makes into, or the check after the model. */
-export type Step = (Heard | { step: 'tiffin'; name: string; fresh: boolean } | { step: 'pictures'; n: number } | { step: 'check' }) & { at?: number };
+export type Step = (Heard | { step: 'tiffin'; name: string; fresh: boolean } | { step: 'pictures'; n: number } | { step: 'check' } | { step: 'item'; title: string; url: string }) & { at?: number };
 
 export interface Row {
   id: string; person_id: string; kind: Kind; lock: string; track_id: string | null; asked: string; state: State; stop: number;
@@ -108,7 +108,11 @@ export function teller(db: D1Database, runId: string): { tell: (s: Step) => void
   return {
     tell: (s) => {
       if (s.step === 'tiffin') tiffin = JSON.stringify({ name: s.name, fresh: s.fresh });
-      else steps = [...steps, { ...s, at: Date.now() }].slice(-STEPS_KEPT);
+      else {
+        const all = [...steps, { ...s, at: Date.now() }];
+        // The first items of a make stay while a long write pushes the other steps out.
+        steps = [...all.filter((x) => x.step === 'item'), ...all.filter((x) => x.step !== 'item').slice(-STEPS_KEPT)];
+      }
       // When each kind of step was first told, in ms from the start: where a run's time goes (kept past STEPS_KEPT).
       first[s.step] ??= Date.now() - began;
       dirty = true;
