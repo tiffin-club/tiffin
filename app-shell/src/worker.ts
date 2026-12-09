@@ -26,7 +26,8 @@ import { gateway, hermesFiles } from './hermes/gateway.js';
  * plays, and what the app asks for. Before a person has tiffins of their own, the one page tiffin itself plays is
  * today's weather (src/weather/weather.ts): real, read when it is asked for, never a made-up page (owner 12-09).
  */
-const HOUSE = 'From tiffin';
+/** The weather tiffin is named for what it is about, like every tiffin (subjectOf), not for tiffin. */
+const HOUSE = 'Weather';
 const WEATHER_COLOR = '#59677A';
 
 const MANIFEST = JSON.stringify({ name: 'tiffin', short_name: 'tiffin', description: 'The concierge curator', start_url: '/', display: 'standalone', background_color: '#0f0f10', theme_color: '#0f0f10', lang: 'en',

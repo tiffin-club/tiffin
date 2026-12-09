@@ -18,11 +18,18 @@ const tidy = (s: string): string => s.normalize('NFKC').replace(/\s+/g, ' ').tri
 /** The same subject however it is written: case, width and spacing do not make a new track. */
 export const keyOf = (subject: string): string => tidy(subject).toLowerCase();
 
-/** A subject as it is kept, or null when it is not one. */
+/** A name that credits tiffin as its maker ("From tiffin", "by tiffin", "tiffin") instead of saying what it is about. */
+const MAKER = /^(?:(?:made\s+)?by\s+|from\s+)?tiffin$/i;
+
+/**
+ * A subject as it is kept, or null when it is not one. The subject is the tiffin's name, so the one rule on it is the
+ * basic one (owner 12-09): it says what the tiffin is about (Weather, 날씨, Knit happens 🧶), never who made it. Its
+ * wording, language and wit stay the maker's.
+ */
 export function subjectOf(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const s = tidy(raw);
-  return s && [...s].length <= MAX ? s : null;
+  return s && [...s].length <= MAX && !MAKER.test(s) ? s : null;
 }
 
 const id = (): string => 'tr_' + Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => b.toString(36).padStart(2, '0')).join('');
