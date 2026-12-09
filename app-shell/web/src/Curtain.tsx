@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
 import type { Attachment, MakingStep } from './api.js';
 import { Composer } from './Composer.js';
 import { Back, Clip, GoogleG } from './icons.js';
-import { inView } from './onboard.js';
 
 export type CurtainState = 'closed' | 'peek' | 'open';
 
@@ -101,8 +100,8 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
         {/* Leaning in, it shows only the first words of where the talk stands. */}
         {state === 'peek' && last
           ? <Said lines={linesOf(last, steps).slice(0, 1)} />
-          : inView(turns).map((t, i, shown) => {
-            const end = i === shown.length - 1;
+          : turns.map((t, i) => {
+            const end = i === turns.length - 1;
             // A turn being made keeps its place when it is done, so its photos stay laid.
             return <Said key={i + (t.pics ? 'pics' : t.step)} lines={end && !t.streamed ? said.slice(0, told) : linesOf(t, steps)} answer={t.answer} shown={t.shown} pics={t.pics} writing={end && ((Boolean(t.waiting) && !(t.streamed && t.lines?.length)) || telling)}
               card={t.making && !(end && telling) ? <MakingCard making={t.making} onOpen={onOpen} onStop={onStop} /> : undefined} />;
