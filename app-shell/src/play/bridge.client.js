@@ -269,7 +269,12 @@
     if (front()) {
       L.f = T.t;
       seekEnd();
-    } else dispatchEvent(new CustomEvent("tiffinseek", { detail: { t: typeof L.f === "number" && L.f < T.d - 0.5 ? L.f : 0 } }));
+    } else {
+      // Back to the front: it plays again from where it was turned, unless the app holds it (covered by a sheet).
+      var f = typeof L.f === "number" && L.f < T.d - 0.5 ? L.f : 0;
+      dispatchEvent(new CustomEvent("tiffinseek", { detail: { t: f } }));
+      if (!L.paused) dispatchEvent(new CustomEvent("tiffinresume", { detail: { t: f } }));
+    }
   });
   addEventListener("pointerdown", hold, true);
   addEventListener("pointerup", letgo, true);
