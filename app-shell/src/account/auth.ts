@@ -1,7 +1,7 @@
 import { countryOf, oldEnough, type Born } from './age.js';
 import { AuthFailure, authorizeUrl, challengeOf, exchangeCode, randomId, verifyIdToken, type GoogleClaims } from './google.js';
 import { drop, held, hold, take } from './held.js';
-import { testLoginOn } from '../gate.js';
+import { TEST_DOMAIN, testLoginOn } from '../gate.js';
 
 /*
  * How a person comes in, ported from Campsite (worker/auth.ts, age.ts, about.ts; owner 12-07) onto D1:
@@ -124,7 +124,7 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
   if (path === '/auth/test' && request.method === 'POST') {
     if (!testLoginOn(env)) return json({ error: 'NOT_HERE' }, 404);
     const sub = 'test-' + randomId(6);
-    await hold(db, 'join:' + device, { sub, email: `${sub}@staging.tiffin.club`, name: 'Test Person', picture: '' } satisfies GoogleClaims, JOIN_S);
+    await hold(db, 'join:' + device, { sub, email: `${sub}@${TEST_DOMAIN}`, name: 'Test Person', picture: '' } satisfies GoogleClaims, JOIN_S);
     return json({ ok: true }, 200, minted);
   }
 

@@ -121,7 +121,7 @@ describe('a store becomes a tiffin', () => {
   it('is made by someone signed in, one per store, and shows in their Mine and in the Lounge', async () => {
     const s = await signedIn();
     // Made, it offers the products that could lead it; until its pages are published it is its cover alone.
-    expect(await (await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } })).json()).toEqual({ tiffin: { id: 'knit-example', name: 'KNIT-A' }, leads: LEADS });
+    expect(await (await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } })).json()).toEqual({ tiffin: { id: 'knit-example', name: 'KNIT-A' }, leads: LEADS, yours: true });
     await s.go('/api/make', { method: 'POST', body: { url: 'https://www.knit.example/' } }).catch(() => null);
     expect(s.raw.prepare('SELECT COUNT(*) AS n FROM tiffins').get()).toEqual({ n: 1 });
     const mine = (await (await s.go('/api/feed?tab=mine')).json()) as { pages: { id: string; title: string; tiffin: string }[] };

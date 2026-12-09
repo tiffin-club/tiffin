@@ -10,6 +10,9 @@ export interface GateEnv { STAGING_PASS?: string; APP_ORIGIN?: string; GOOGLE_CL
 
 const PRODUCTION = 'https://app.tiffin.club';
 
+/** Where the test sign-in's people live: no real person's address is ever at it. */
+export const TEST_DOMAIN = 'staging.tiffin.club';
+
 /** The answer as it goes out: on a twin, marked so search engines leave it alone. */
 export function twin(r: Response, env: GateEnv): Response {
   if (!env.APP_ORIGIN || env.APP_ORIGIN === PRODUCTION) return r;

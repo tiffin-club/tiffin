@@ -69,6 +69,8 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           if (!(await spendMake(env.DB!, who.person))) return ok(m.id, text(SAID.MAKE_LIMIT!, true));
           const [made] = await makeTiffin(env, who.person, at, get);
           if ('error' in made) return ok(m.id, text(SAID[made.error] ?? made.error, true));
+          // Someone else holds this store's tiffin: it was refreshed, not published again.
+          if (!made.yours) return ok(m.id, text(`${made.tiffin.name} is already in tiffin, made by someone else: ${origin}/?p=t-${made.tiffin.id}`));
           const lead = typeof args.lead === 'string' && made.leads.some((l) => l.name === args.lead) ? args.lead : made.leads[0]!.name;
           const [out] = await publishTiffin(env, who.person, made.tiffin.id, lead, args.pages ?? 3);
           if ('error' in out) return ok(m.id, text(SAID[out.error] ?? out.error, true));

@@ -2,6 +2,7 @@ import { personOf } from '../account/auth.js';
 import { withBridge } from '../play/bridge.js';
 import { playHeaders } from '../play/serve.js';
 import { coverPage, pictureSites } from './pages.js';
+import { TEST_DOMAIN } from '../gate.js';
 import { chosen, leadsOf, PAGE_COUNTS, piecePage } from './piece.js';
 import { base, readStore, storeUrl, type Fetch, type Seen, type Store } from './read.js';
 
@@ -57,10 +58,8 @@ export async function spendMake(db: D1Database, personId: string): Promise<boole
   return n <= MAKES_PER_DAY;
 }
 
-/** Where the staging test sign-in's people live (src/account/auth.ts). */
-const TEST_DOMAIN = 'staging.tiffin.club';
-
-type Made = { tiffin: { id: string; name: string }; leads: { name: string; image: string }[] } | { error: string };
+/** `yours`: whether the person holds it, and so may publish it. */
+type Made = { tiffin: { id: string; name: string }; leads: { name: string; image: string }[]; yours: boolean } | { error: string };
 /**
  * Reads the store and keeps its tiffin for the person, the way the app and the connector both make one. Its pages are
  * not published yet (a new tiffin is its cover alone): the answer offers the products that may lead it. Made again,
@@ -75,29 +74,32 @@ export async function makeTiffin(env: StoreEnv, personId: string, at: URL, get: 
   const pieces = was ? piecesIn(was.data).filter((n) => s.items.some((it) => it.name === n)) : [];
   // One tiffin per store: making it again refreshes what was read; whoever made it first keeps it in their Mine. One
   // held by a staging test person holds nothing: the next person to make it takes it.
-  await env.DB!.prepare(`INSERT INTO tiffins (id, origin, name, made_by, data, made_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET origin = excluded.origin, name = excluded.name, data = excluded.data, made_at = excluded.made_at,
-    made_by = CASE WHEN tiffins.made_by IS NULL OR EXISTS (SELECT 1 FROM people WHERE id = tiffins.made_by AND email LIKE '%@${TEST_DOMAIN}') THEN excluded.made_by ELSE tiffins.made_by END`)
-    .bind(id, s.origin, s.mark, personId, await keep(env, id, s, pieces), Date.now()).run();
-  return [{ tiffin: { id, name: s.mark }, leads: leadsOf(s.items) }, 200];
+  const held = await env.DB!.prepare(`INSERT INTO tiffins (id, origin, name, made_by, data, made_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET origin = excluded.origin, name = excluded.name, data = excluded.data, made_at = excluded.made_at,
+    made_by = CASE WHEN tiffins.made_by IS NULL OR EXISTS (SELECT 1 FROM people WHERE id = tiffins.made_by AND email LIKE '%@${TEST_DOMAIN}') THEN excluded.made_by ELSE tiffins.made_by END RETURNING made_by`)
+    .bind(id, s.origin, s.mark, personId, await keep(env, id, s, pieces), Date.now()).first<{ made_by: string | null }>();
+  return [{ tiffin: { id, name: s.mark }, leads: leadsOf(s.items), yours: held?.made_by === personId }, 200];
 }
 
 /**
  * Publishes a tiffin's pages: the product chosen to lead, then the best of the rest, as many as asked (1, 3 or 6, after
- * the cover). Every publish is metered by its pages, for the person who published (owner 12-08: tiffin earns in
- * proportion to the pages brands publish).
+ * the cover). Only the person who holds the tiffin publishes it. A publish is metered by the products it puts out that
+ * were not out before, for the person who published (owner 12-08: tiffin earns in proportion to the pages published).
  */
 export async function publishTiffin(env: StoreEnv, personId: string, id: string, lead: unknown, pages: unknown): Promise<[{ tiffin: { id: string; name: string }; pages: number } | { error: string }, number]> {
   if (!PAGE_COUNTS.includes(pages as never)) return [{ error: 'BAD_PAGES' }, 400];
   const row = await env.DB!.prepare('SELECT id, name, data, made_by FROM tiffins WHERE id = ?').bind(String(id)).first<Row>();
   const s = row ? await storeOf(env, row) : null;
   if (!row || !s) return [{ error: 'NOT_FOUND' }, 404];
+  if (row.made_by !== personId) return [{ error: 'NOT_YOURS' }, 403];
   const these = chosen(s.items, String(lead ?? ''), pages as number);
   if (!these) return [{ error: 'BAD_LEAD' }, 400];
+  // Counted: the products this puts out that were not out before. Changing only the lead puts nothing new out.
+  const before = piecesIn(row.data), fresh = these.filter((it) => !before.includes(it.name)).length;
   const data = JSON.parse(row.data) as Record<string, unknown>;
   data.pieces = these.map((it) => it.name);
   await env.DB!.batch([
     env.DB!.prepare('UPDATE tiffins SET data = ? WHERE id = ?').bind(JSON.stringify(data), row.id),
-    env.DB!.prepare('INSERT INTO published (tiffin_id, person_id, pages, lead, at) VALUES (?, ?, ?, ?, ?)').bind(row.id, personId, these.length, these[0]!.name, Date.now()),
+    ...(fresh ? [env.DB!.prepare('INSERT INTO published (tiffin_id, person_id, pages, lead, at) VALUES (?, ?, ?, ?, ?)').bind(row.id, personId, fresh, these[0]!.name, Date.now())] : []),
   ]);
   return [{ tiffin: { id: row.id, name: row.name }, pages: these.length }, 200];
 }
