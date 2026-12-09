@@ -29,13 +29,13 @@ interface Contract {
 export const CONTRACTS: Record<Character, Contract> = {
   tracking: {
     is: 'An industry or interest someone follows every day: what moved, from where, and why it matters to them.',
-    needs: ['feed', 'api'],
+    needs: ['feed', 'api', 'mcp'],
     capabilities: [],
     data: '{"asOf":"YYYY-MM-DD","items":[{"title":"…","why":"why it matters to this person","source":"https://… (on an agreed source\'s site)","at":"YYYY-MM-DD","facts":["…"]}]}',
   },
   travel: {
     is: 'A place someone is going to or exploring: what to see, the weather there, and what changes before and while they are there.',
-    needs: ['api'],
+    needs: ['api', 'mcp'],
     capabilities: ['locate'],
     data: '{"asOf":"YYYY-MM-DD","place":{"name":"…","lat":0,"lon":0},"items":[{"title":"…","why":"why it suits this person","source":"https://…","facts":["…"]}]}',
   },

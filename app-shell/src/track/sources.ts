@@ -7,18 +7,20 @@ import { plain } from '../safety/outside.js';
  * sources. Keeping it is maintenance, and it runs on what was agreed here, never on browsing again:
  *
  * 1. Every source says what it is (kind) and what it gives. The kinds are read in this order, cheapest first:
- *    api (public JSON, only the paths it picks), feed (RSS, Atom or JSON Feed, only items not seen before), page (the
- *    words of an html page). A page is the last resort: at most two in a tiffin.
- * 2. https only, on a public host, with no name or password in the address and no key, token or secret in its query:
- *    a contract is read by every agent that keeps the tiffin, so nothing private goes in it.
+ *    api (public JSON, only the paths it picks), feed (RSS, Atom or JSON Feed, only items not seen before), mcp (one tool
+ *    of a public MCP server, called with the same arguments each time, only the paths it picks), page (the words of an
+ *    html page). A page is the last resort: at most two in a tiffin.
+ * 2. https only, on a public host, with no name or password in the address and no key, token or secret in its query or
+ *    in an mcp tool's arguments: a contract is read by every agent that keeps the tiffin, so nothing private goes in it.
+ *    An MCP server that needs a sign-in is not a source.
  * 3. Asked as the keeper (USER_AGENT), conditionally (If-None-Match, If-Modified-Since), within READ_MS, at most
  *    MAX_BODY bytes. A page is read only where its site's robots.txt lets it be.
  * 4. What was read is marked (Seen). A source that answers 304, says the same, or brings no new item is unchanged,
  *    and when every source is unchanged the keeper does not ask a model at all: cost follows change, not cadence.
  */
-export const KINDS = ['api', 'feed', 'page'] as const;
+export const KINDS = ['api', 'feed', 'mcp', 'page'] as const;
 export type Kind = (typeof KINDS)[number];
-export interface Source { kind: Kind; url: string; gives: string[]; pick?: string[] }
+export interface Source { kind: Kind; url: string; gives: string[]; pick?: string[]; tool?: string; args?: Record<string, unknown> }
 /** What the keeper marked of a source the last time it read it. */
 export interface Mark { etag?: string; modified?: string; hash?: string; items?: string[]; robots?: { ok: boolean; at: number } }
 export type Seen = Record<string, Mark>;
@@ -26,7 +28,9 @@ export interface Read { source: Source; text: string | null; same: boolean; mark
 
 export const MAX_SOURCES = 5, MAX_PAGES = 2, READ_MS = 8000, MAX_BODY = 400_000, TEXT_CHARS = 12_000;
 export const USER_AGENT = 'tiffin-keeper/1 (+https://tiffin.club)';
-const ORDER: Record<Kind, number> = { api: 0, feed: 1, page: 2 };
+const ORDER: Record<Kind, number> = { api: 0, feed: 1, mcp: 2, page: 3 };
+export const MAX_ARGS = 1000;
+const TOOL = /^[A-Za-z0-9_.-]{1,64}$/;
 const SECRET = /^(api[-_]?key|key|token|access[-_]?token|secret|password|pass|sig|signature|auth|session)$/i;
 const ROBOTS_MS = 7 * 24 * 3600_000, ITEMS = 10, KEEP_ITEMS = 60;
 
@@ -39,6 +43,9 @@ export function addressOf(raw: unknown): string | null {
   return u.href;
 }
 
+/** Whether a value holds a key that names a secret, at any depth. */
+const secretIn = (v: unknown): boolean => !!v && typeof v === 'object' && Object.entries(v as Record<string, unknown>).some(([k, x]) => SECRET.test(k) || secretIn(x));
+
 const phrase = (v: unknown, max: number): string | null => {
   const s = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '';
   return s && [...s].length <= max ? s : null;
@@ -48,15 +55,23 @@ const phrase = (v: unknown, max: number): string | null => {
 export function sourceOf(raw: unknown): Source | null {
   if (typeof raw === 'string') { const url = addressOf(raw); return url ? { kind: 'page', url, gives: ['its words'] } : null; }
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const o = raw as { kind?: unknown; url?: unknown; gives?: unknown; pick?: unknown };
+  const o = raw as { kind?: unknown; url?: unknown; gives?: unknown; pick?: unknown; tool?: unknown; args?: unknown };
   if (!KINDS.includes(o.kind as Kind)) return null;
   const url = addressOf(o.url);
   if (!url || !Array.isArray(o.gives) || o.gives.length < 1 || o.gives.length > 3) return null;
   const gives = o.gives.map((g) => phrase(g, 60));
   if (gives.some((g) => !g)) return null;
   const s: Source = { kind: o.kind as Kind, url, gives: gives as string[] };
+  if (s.kind === 'mcp') {
+    if (typeof o.tool !== 'string' || !TOOL.test(o.tool)) return null;
+    s.tool = o.tool;
+    if (o.args !== undefined) {
+      if (!o.args || typeof o.args !== 'object' || Array.isArray(o.args) || secretIn(o.args) || JSON.stringify(o.args).length > MAX_ARGS) return null;
+      s.args = o.args as Record<string, unknown>;
+    }
+  } else if (o.tool !== undefined || o.args !== undefined) return null;
   if (o.pick !== undefined) {
-    if (s.kind !== 'api' || !Array.isArray(o.pick) || o.pick.length < 1 || o.pick.length > 10) return null;
+    if ((s.kind !== 'api' && s.kind !== 'mcp') || !Array.isArray(o.pick) || o.pick.length < 1 || o.pick.length > 10) return null;
     if (o.pick.some((p) => typeof p !== 'string' || !/^[\w-]+(\.[\w-]+){0,7}$/.test(p))) return null;
     s.pick = o.pick as string[];
   }
@@ -70,7 +85,7 @@ export function sourcesOf(raw: unknown): Source[] | { error: string } {
   const out: Source[] = [];
   for (const r of list) {
     const s = sourceOf(r);
-    if (!s) return { error: 'a source is {kind: api | feed | page, url: a public https address with no key in it, gives: one to three things it gives, pick: for an api, the JSON paths to read}' };
+    if (!s) return { error: 'a source is {kind: api | feed | mcp | page, url: a public https address with no key in it, gives: one to three things it gives, pick: for an api or mcp, the JSON paths to read, tool and args: for an mcp, the tool it calls and its arguments, with nothing private}' };
     if (out.some((o) => o.url === s.url)) return { error: 'a source is named twice' };
     out.push(s);
   }
@@ -160,6 +175,7 @@ export async function readSource(s: Source, mark: Mark = {}, get: Fetch, now = D
     }
     if (!next.robots.ok) return none(next);
   }
+  if (s.kind === 'mcp') return readTool(s, next, get);
   const cond: Record<string, string> = {};
   if (mark.etag) cond['if-none-match'] = mark.etag;
   if (mark.modified) cond['if-modified-since'] = mark.modified;
@@ -193,6 +209,41 @@ export async function readSource(s: Source, mark: Mark = {}, get: Fetch, now = D
     if (mark.hash === hash) return { source: s, text: null, same: true, mark: next };
   }
   return { source: s, text, same: false, mark: next };
+}
+
+/** One JSON-RPC message to an MCP server, over Streamable HTTP; its answer as JSON or as an event stream, or null. */
+async function rpc(url: string, get: Fetch, m: object, session?: string): Promise<{ result?: unknown; session?: string } | null> {
+  const r = await get(url, { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', ...m }), signal: AbortSignal.timeout(READ_MS),
+    headers: { 'user-agent': USER_AGENT, 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'mcp-protocol-version': MCP_VERSION, ...(session ? { 'mcp-session-id': session } : {}) } }).catch(() => null);
+  if (!r?.ok) return null;
+  const raw = await body(r), id = r.headers.get('mcp-session-id') ?? session;
+  if (!('id' in m)) return { ...(id ? { session: id } : {}) };
+  const msgs = (r.headers.get('content-type') ?? '').includes('text/event-stream')
+    ? raw.split(/\r?\n/).filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()) : [raw];
+  for (const t of msgs) {
+    try { const v = JSON.parse(t) as { id?: unknown; result?: unknown }; if (v.id === (m as { id: unknown }).id && 'result' in v) return { result: v.result, ...(id ? { session: id } : {}) }; } catch { /* not this one */ }
+  }
+  return null;
+}
+const MCP_VERSION = '2025-06-18';
+
+/** Calls an mcp source's tool once: what it answers, picked, as text; nothing from a tool that failed. */
+async function readTool(s: Source, mark: Mark, get: Fetch): Promise<Read> {
+  const none: Read = { source: s, text: null, same: false, mark };
+  const hello = await rpc(s.url, get, { id: 1, method: 'initialize', params: { protocolVersion: MCP_VERSION, capabilities: {}, clientInfo: { name: 'tiffin-keeper', version: '1' } } });
+  if (!hello) return none;
+  await rpc(s.url, get, { method: 'notifications/initialized' }, hello.session);
+  const called = await rpc(s.url, get, { id: 2, method: 'tools/call', params: { name: s.tool, arguments: s.args ?? {} } }, hello.session);
+  const r = called?.result as { isError?: boolean; structuredContent?: unknown; content?: { type?: string; text?: unknown }[] } | undefined;
+  if (!r || r.isError) return none;
+  const said = (r.content ?? []).filter((c) => c.type === 'text' && typeof c.text === 'string').map((c) => c.text as string).join('\n');
+  let v: unknown = r.structuredContent;
+  if (v === undefined && s.pick) { try { v = JSON.parse(said); } catch { return none; } }
+  const text = plain(s.pick ? JSON.stringify(Object.fromEntries(s.pick.map((p) => [p, at(v, p) ?? null]))) : v !== undefined ? JSON.stringify(v) : said).slice(0, TEXT_CHARS).trim();
+  if (!text) return none;
+  const hash = await hashOf(text);
+  if (mark.hash === hash) return { source: s, text: null, same: true, mark: { ...mark, hash } };
+  return { source: s, text, same: false, mark: { ...mark, hash } };
 }
 
 /** The seen marks as stored (JSON), or none. */

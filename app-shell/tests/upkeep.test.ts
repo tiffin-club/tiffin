@@ -25,7 +25,7 @@ describe('the upkeep contract: how a tiffin is kept, the same for every agent th
     const feed = { kind: 'feed', url: 'https://semi.example/rss', gives: ['fab news'] };
     expect(upkeepOf({ grows: 'one', watch: ['fabs'], note: 'n', sources: [feed], character: 'tracking' })).toMatchObject({ character: 'tracking' });
     expect(upkeepOf({ grows: 'one', watch: ['fabs'], note: 'n', sources: ['https://semi.example/news'], character: 'tracking' }))
-      .toEqual({ error: 'BAD_UPKEEP', why: 'a tracking tiffin is kept from at least one feed or api source' });
+      .toEqual({ error: 'BAD_UPKEEP', why: 'a tracking tiffin is kept from at least one feed or api or mcp source' });
     expect(upkeepOf({ grows: 'one', watch: ['x'], note: 'n', character: 'gossip' })).toMatchObject({ error: 'BAD_UPKEEP' });
     expect(upkeepOf({ grows: 'one', watch: ['x'], note: 'n' })).not.toHaveProperty('character');
   });
