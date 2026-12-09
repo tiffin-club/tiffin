@@ -31,6 +31,7 @@ export const MAKE = [
   'You are tiffin\'s curator, making the first page of a person\'s tiffin. A tiffin is a board of playable one-screen pages on one subject, kept up to date by tiffin from the sources in the material.',
   'The material holds the subject, its character ("character": what this sort of tiffin is for and the shape of its page data), what the person likes, today, and what each agreed source says now ("source 1"…).',
   'Make one page: a complete html document for a phone screen (height 100dvh, no scrolling, safe-area padding). It has two faces. The front plays: a motion graphic of about eight seconds that earns the open, driving window.tiffinTime(t, d) as it plays. The back (an element with class "face back", shown when body has class "turned") stays still and works like a small app on the subject: the facts, each with where it came from, and taps that do something.',
+  'The app lays its header over the top 96 pixels, its rail over the right 72 and the page\'s name and the tiffins over the bottom 150: no text goes under them, on either face. Keep side margins; only backgrounds run edge to edge. Nothing scrolls: html and body hide overflow.',
   'Everything that will change goes in the data, and the page reads it from window.__INITIAL_DATA__ on its first frame and draws only from it, so tiffin can keep it up without making the page again. Data follows the character\'s shape exactly.',
   'Every fact comes from the sources: name its address in "source". What is not in the sources is not known: leave it out rather than guess. "why" says in one sentence why it matters to this person.',
   'Links are full https addresses. Buttons call functions the page defines. No pictures from the web, no fonts but system ones, scripts only from ' + SCRIPT_HOSTS.join(', ') + '. Anything to buy or book says "sponsored": true or false.',
@@ -47,8 +48,10 @@ export const FIND = [
 ].join('\n');
 
 /** A place, as Open-Meteo's geocoder finds it (no key). */
-export async function placeNamed(name: string, get: Fetch): Promise<{ name: string; lat: number; lon: number; country: string } | null> {
-  const r = await get(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1&format=json`, { headers: { accept: 'application/json' } }).catch(() => null);
+export async function placeNamed(name: string, get: Fetch, lang = 'en'): Promise<{ name: string; lat: number; lon: number; country: string } | null> {
+  // The language the person talks in: the geocoder finds "리스본" only when asked in Korean.
+  const language = lang.toLowerCase().slice(0, 2).replace(/[^a-z]/g, '') || 'en';
+  const r = await get(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1&language=${language}&format=json`, { headers: { accept: 'application/json' } }).catch(() => null);
   const hit = r?.ok ? ((await r.json().catch(() => null)) as { results?: { name: string; latitude: number; longitude: number; country?: string }[] } | null)?.results?.[0] : null;
   return hit ? { name: hit.name, lat: hit.latitude, lon: hit.longitude, country: hit.country ?? '' } : null;
 }
@@ -79,7 +82,9 @@ export async function findSources(character: Character, subject: string, at: { l
   for (const raw of [...known, ...(Array.isArray(named) ? named.slice(0, 4) : [])]) {
     const s = sourcesOf([raw]);
     if ('error' in s || !s[0] || proven.some((p) => p.url === s[0]!.url)) continue;
-    const r = await readSource(s[0], {}, get);
+    // tiffin's own sources are sound: one read that did not answer (a busy feed) is tried once more.
+    let r = await readSource(s[0], {}, get);
+    if (!r.text && known.some((k) => k.url === s[0]!.url)) r = await readSource(s[0], {}, get);
     if (r.text) proven.push(s[0]);
     if (proven.length === 5) break;
   }
@@ -98,7 +103,7 @@ export async function makeTiffin(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & Mak
   const [tracked] = await keepTrack(db, person.id, { subject: b.subject });
   if ('error' in tracked) return tracked;
   tell({ step: 'tiffin', name: tracked.track.subject, fresh: tracked.track.asked === 1 });
-  const place = b.character === 'travel' ? await placeNamed(b.subject, get) : null;
+  const place = b.character === 'travel' ? await placeNamed(b.subject, get, b.lang) : null;
   if (b.character === 'travel' && !place) return { error: 'NO_PLACE' };
   const sources = await findSources(b.character, b.subject, place, rails, get, b.lang);
   if (!sources) return { error: 'NO_SOURCES' };

@@ -58,7 +58,8 @@ export function filesOf(body: unknown): Attached[] | null {
 }
 
 /** What the app sent of the talk so far: the last turns, each cut short, ending with the person. */
-export function talkOf(body: unknown): string | null {
+/** them: only a talk whose last line is the person's (the talk route); otherwise the talk as it stands (a run's). */
+export function talkOf(body: unknown, them = true): string | null {
   const said = (body as { said?: unknown } | null)?.said;
   if (!Array.isArray(said)) return null;
   const lines: string[] = [];
@@ -71,7 +72,7 @@ export function talkOf(body: unknown): string | null {
     lines.push((who === 'me' ? 'Them: ' : 'You: ') + text);
     last = who;
   }
-  return last === 'me' ? lines.join('\n') : null;
+  return last === 'me' || (!them && lines.length) ? lines.join('\n') : null;
 }
 
 function material(p: Person, talk: string, beat: string, store: Glance | null, tiffins: string[]): Part[] {
