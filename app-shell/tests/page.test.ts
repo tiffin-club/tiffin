@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { account } from '../src/account/auth.js';
-import { pages, withInitialData } from '../src/page/bundle.js';
+import { forgetPages, pages, withInitialData } from '../src/page/bundle.js';
 import { stores } from '../src/store/routes.js';
 import { d1 } from './d1.js';
 
@@ -14,6 +14,8 @@ function bucket() {
   const bytesOf = async (v: unknown): Promise<Uint8Array> => typeof v === 'string' ? new TextEncoder().encode(v) : v instanceof Uint8Array ? v : new Uint8Array(v as ArrayBuffer);
   const r2 = {
     put: async (k: string, v: unknown, o?: { httpMetadata?: { contentType?: string } }) => { kept.set(k, { bytes: await bytesOf(v), type: o?.httpMetadata?.contentType ?? '' }); return {}; },
+    list: async (o: { prefix: string }) => ({ objects: [...kept.keys()].filter((k) => k.startsWith(o.prefix)).map((key) => ({ key })), truncated: false }),
+    delete: async (ks: string | string[]) => { for (const k of [ks].flat()) kept.delete(k); },
     get: async (k: string) => {
       const o = kept.get(k);
       return o ? { body: new Blob([o.bytes]).stream(), text: async () => new TextDecoder().decode(o.bytes), arrayBuffer: async () => o.bytes.slice().buffer, httpMetadata: { contentType: o.type } } : null;
@@ -60,8 +62,8 @@ async function world() {
   return { someone, kept, net, raw: shared.raw, env };
 }
 
-type Manifest = { id: string; title: string; subtitle: string | null; cover: string | null; appUrl: string; updatedAt: number };
-const BANFF = { title: 'Banff, this week', subtitle: 'Lakes, trails and tables', html: HTML, assets: [{ name: 'lake.jpg', url: 'https://img.example/lake.jpg' }], data: { n: 7 }, cover: 'lake.jpg' };
+type Manifest = { id: string; tiffin: string; title: string; subtitle: string | null; cover: string | null; appUrl: string; updatedAt: number };
+const BANFF = { subject: 'Banff trip', title: 'Banff, this week', subtitle: 'Lakes, trails and tables', html: HTML, assets: [{ name: 'lake.jpg', url: 'https://img.example/lake.jpg' }], data: { n: 7 }, cover: 'lake.jpg' };
 
 async function published(w: Awaited<ReturnType<typeof world>>, go: Awaited<ReturnType<Awaited<ReturnType<typeof world>>['someone']>>) {
   const r = await go('/api/pages', { method: 'POST', body: BANFF });
@@ -76,6 +78,8 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect(m.id).toMatch(/^pg_[a-z0-9]{12,}$/);
     expect(m).toMatchObject({ title: 'Banff, this week', subtitle: 'Lakes, trails and tables', cover: `${ORIGIN}/play/${m.id}/assets/lake.jpg`, appUrl: `${ORIGIN}/?p=${m.id}` });
     expect(m.updatedAt).toBeGreaterThan(0);
+    // It went into the person's tiffin on that subject, made for it.
+    expect(m.tiffin).toBe((w.raw.prepare("SELECT id FROM tracks WHERE subject = 'Banff trip'").get() as { id: string }).id);
     expect([...w.kept.keys()].sort()).toEqual([`pages/${m.id}/assets/lake.jpg`, `pages/${m.id}/data.json`, `pages/${m.id}/index.html`]);
     expect((await (await go(`/api/pages/${m.id}`)).json())).toEqual(m);
   });
@@ -164,19 +168,40 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect((await go(`/api/pages/${m.id}/action`, { method: 'POST', body: { set: 'no' } })).status).toBe(400);
   });
 
-  it('hands what a person tells the curator from inside it back to the curator, with where the page stood', async () => {
-    const w = await world(), go = await w.someone();
+  it('takes what its person says from inside it into the tiffin\'s alignment, with where the page stood; not from someone it was shared with', async () => {
+    const w = await world(), go = await w.someone(), other = await w.someone();
     const m = await published(w, go);
     expect((await go(`/api/pages/${m.id}/feedback`, { method: 'POST', body: { note: 'More quiet lakes, fewer crowds', state: { day: 2 } } })).status).toBe(200);
     expect((await go(`/api/pages/${m.id}/feedback`, { method: 'POST', body: { note: '' } })).status).toBe(400);
-    expect(w.raw.prepare('SELECT note, state FROM page_feedback WHERE page_id = ?').all(m.id)).toEqual([{ note: 'More quiet lakes, fewer crowds', state: '{"day":2}' }]);
+    expect((await other(`/api/pages/${m.id}/feedback`, { method: 'POST', body: { note: 'mine' } })).status).toBe(403);
+    expect(w.raw.prepare('SELECT track_id, who, text, page_id, state FROM alignment').all()).toEqual([{ track_id: m.tiffin, who: 'person', text: 'More quiet lakes, fewer crowds', page_id: m.id, state: '{"day":2}' }]);
+  });
+
+  it('goes into a tiffin that is the person\'s, by id, and a second page into the same subject joins it', async () => {
+    const w = await world(), go = await w.someone(), other = await w.someone();
+    const m = await published(w, go);
+    const again = (await (await go('/api/pages', { method: 'POST', body: { ...BANFF, subject: undefined, tiffin: m.tiffin } })).json()) as Manifest;
+    expect(again.tiffin).toBe(m.tiffin);
+    expect(((await (await go('/api/pages', { method: 'POST', body: { ...BANFF, subject: 'banff  TRIP' } })).json()) as Manifest).tiffin).toBe(m.tiffin);
+    expect(await (await other('/api/pages', { method: 'POST', body: { ...BANFF, subject: undefined, tiffin: m.tiffin } })).json()).toEqual({ error: 'NO_TIFFIN' });
+    expect(await (await go('/api/pages', { method: 'POST', body: { ...BANFF, subject: undefined } })).json()).toEqual({ error: 'BAD_TIFFIN' });
+  });
+
+  it('forgets every bundle of a person when their data goes', async () => {
+    const w = await world(), go = await w.someone();
+    const m = await published(w, go);
+    const who = (w.raw.prepare('SELECT made_by FROM pages WHERE id = ?').get(m.id) as { made_by: string }).made_by;
+    expect(await forgetPages(w.env, who)).toBe(1);
+    expect([...w.kept.keys()]).toEqual([]);
+    expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
+    expect((await go(`/play/${m.id}`, { dest: 'iframe' })).status).toBe(404);
   });
 
   it('is in its maker\'s Mine, and nobody else\'s', async () => {
     const w = await world(), go = await w.someone(), other = await w.someone();
     const m = await published(w, go);
     const mine = async (g: typeof go) => ((await (await g('/api/feed?tab=mine')).json()) as { pages: { id: string; title: string }[] }).pages;
-    expect((await mine(go))[0]).toMatchObject({ id: m.id, title: 'Banff, this week' });
+    expect((await mine(go))[0]).toMatchObject({ id: m.id, title: 'Banff, this week', tiffin: 'Banff trip' });
     expect((await mine(other)).some((p) => p.id === m.id)).toBe(false);
   });
 

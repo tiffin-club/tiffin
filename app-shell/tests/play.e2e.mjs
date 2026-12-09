@@ -80,7 +80,7 @@ try {
   const made = await app.evaluate(async ({ html, png }) => {
     const j = async (p, m = 'GET', b) => { const r = await fetch(p, { method: m, headers: { 'x-tiffin': '1' }, body: b ? JSON.stringify(b) : undefined }); return r.json().catch(() => null); };
     await j('/auth/test', 'POST', {}); await j('/api/age', 'POST', { year: 1990 }); await j('/api/join', 'POST', {});
-    return j('/api/pages', 'POST', { title: 'Banff, this week', html, assets: [{ name: 'dot.png', base64: png }], cover: 'dot.png', data: { lakes: 3 } });
+    return j('/api/pages', 'POST', { title: 'Banff, this week', html, subject: 'Banff trip', assets: [{ name: 'dot.png', base64: png }], cover: 'dot.png', data: { lakes: 3 } });
   }, { html: HTML, png: PNG });
   if (!made?.id) fail('publish: ' + JSON.stringify(made));
   await app.goto(BASE + '/?p=' + made.id);
@@ -92,6 +92,26 @@ try {
   await app.evaluate((id) => fetch(`/api/pages/${id}/data`, { method: 'PATCH', headers: { 'x-tiffin': '1' }, body: JSON.stringify({ lakes: 5 }) }), made.id);
   await app.reload();
   await bundle.locator('#t').filter({ hasText: 'lakes 5' }).waitFor({ timeout: 8000 });
+  if (!made.tiffin?.startsWith('tr_')) fail('the page is in no tiffin: ' + JSON.stringify(made));
+
+  // 7. Alignment: a question the curator left on the tiffin (as align does over MCP) is what the agent leans in with;
+  //    the person answers in the curtain, and the answer joins that tiffin's alignment.
+  const ASK = 'One page that keeps up, or a new page each morning?';
+  execSync(`npx wrangler d1 execute DB --local --command "INSERT INTO alignment (track_id, who, text, made_at) VALUES ('${made.tiffin}', 'curator', '${ASK}', 0)"`, { cwd: new URL('..', import.meta.url).pathname, stdio: 'ignore' });
+  await app.reload();
+  await app.waitForFunction((ask) => document.querySelector('.curtain')?.dataset.state === 'peek' && document.querySelector('.curtain').textContent.includes(ask), ASK, { timeout: 12000 })
+    .catch(() => fail('the curator did not lean in with its question'));
+  await app.locator('.peek-hit').click();
+  await app.locator('input[placeholder="Answer"]').fill('One page that keeps up');
+  await app.locator('input[placeholder="Answer"]').press('Enter');
+  let answered = false;
+  for (let i = 0; i < 40 && !answered; i++) {
+    const a = await app.evaluate(async (id) => (await fetch(`/api/tiffins/${id}/align`)).json(), made.tiffin);
+    answered = a.lines?.some((l) => l.who === 'person' && l.text === 'One page that keeps up');
+    if (!answered) await app.waitForTimeout(200);
+  }
+  if (!answered) fail('the answer did not join the tiffin\'s alignment');
+  if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/4-aligned.png` });
   console.log('e2e ok', JSON.stringify(probe));
 } finally {
   await browser.close();

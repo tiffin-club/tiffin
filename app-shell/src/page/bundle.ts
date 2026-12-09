@@ -2,6 +2,7 @@ import { personOf } from '../account/auth.js';
 import { withBridge } from '../play/bridge.js';
 import { playHeaders, privateHost } from '../play/serve.js';
 import type { Fetch } from '../store/read.js';
+import { say, tiffinFor } from '../track/align.js';
 
 /*
  * The page runtime (owner 12-09). A page the curator makes is a bundle: its own index.html, its own files (pictures,
@@ -12,8 +13,9 @@ import type { Fetch } from '../store/read.js';
  *   never broken by someone else's server, and it shows only what was checked when it was made.
  * - Its data is in it from the first frame (window.__INITIAL_DATA__), read from data.json as it is served, so the data
  *   can change without the page being made again (PATCH .../data).
- * - What a person does on it is kept per person (load / action), and what they tell the curator from inside it goes
- *   back to the curator (feedback). A page reaches these only through the bridge, by way of the app, which knows who
+ * - It belongs to one tiffin (a track's board, like a thread in a channel) and is shared on its own.
+ * - What a person does on it is kept per person (load / action), and what its person tells the curator from inside it
+ *   joins the tiffin's alignment (feedback, src/track/align.ts). A page reaches these only through the bridge, by way of the app, which knows who
  *   the person is; the page itself still cannot call any server.
  * - Libraries come from the CDNs every page may use (src/play/serve.ts), never as a page's own files: Pickle's maker
  *   spent minutes checking a 590 KB engine uploaded with one page (owner's screenshots, 12-09).
@@ -21,14 +23,14 @@ import type { Fetch } from '../store/read.js';
 export interface PageEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string }
 
 /** The card a feed shows before the page is opened. */
-export interface Manifest { id: string; title: string; subtitle: string | null; cover: string | null; appUrl: string; updatedAt: number }
+export interface Manifest { id: string; tiffin: string; title: string; subtitle: string | null; cover: string | null; appUrl: string; updatedAt: number }
 
 const MAX_HTML = 2 * 1024 * 1024;
 const MAX_ASSET = 8 * 1024 * 1024;
 const MAX_ASSETS = 40;
 const MAX_ALL = 24 * 1024 * 1024;
 const MAX_STATE = 16 * 1024;
-const MAX_NOTE = 2000;
+const MAX_NOTE = 1000;
 const PAGES_PER_DAY = 40;
 
 /** What a page may carry as its own files, by extension. Scripts and SVG are not among them: both can run. */
@@ -95,11 +97,11 @@ async function bring(a: unknown, get: Fetch): Promise<Got> {
   return bytes.length > MAX_ASSET ? { error: 'ASSET_TOO_BIG' } : { name, type, bytes };
 }
 
-interface Row { id: string; made_by: string | null; title: string; subtitle: string | null; cover: string | null; color: string; updated_at: number }
+interface Row { id: string; track_id: string; made_by: string; title: string; subtitle: string | null; cover: string | null; color: string; updated_at: number }
 const manifestOf = (r: Row, origin: string): Manifest => ({
-  id: r.id, title: r.title, subtitle: r.subtitle, cover: r.cover ? `${origin}/play/${r.id}/assets/${r.cover}` : null, appUrl: `${origin}/?p=${r.id}`, updatedAt: r.updated_at,
+  id: r.id, tiffin: r.track_id, title: r.title, subtitle: r.subtitle, cover: r.cover ? `${origin}/play/${r.id}/assets/${r.cover}` : null, appUrl: `${origin}/?p=${r.id}`, updatedAt: r.updated_at,
 });
-const rowOf = (db: D1Database, id: string): Promise<Row | null> => db.prepare('SELECT id, made_by, title, subtitle, cover, color, updated_at FROM pages WHERE id = ?').bind(id).first<Row>();
+const rowOf = (db: D1Database, id: string): Promise<Row | null> => db.prepare('SELECT id, track_id, made_by, title, subtitle, cover, color, updated_at FROM pages WHERE id = ?').bind(id).first<Row>();
 
 /** Counts one page against the person's day; false once the day's pages are spent. */
 async function spendPage(db: D1Database, personId: string): Promise<boolean> {
@@ -112,6 +114,9 @@ async function spendPage(db: D1Database, personId: string): Promise<boolean> {
  * when any part of it is refused.
  */
 export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch): Promise<[Manifest | { error: string }, number]> {
+  // Every page is published into one of the person's tiffins: by its id, or by its subject (found or made).
+  const tiffin = await tiffinFor(env.DB, personId, b.tiffin !== undefined ? { id: b.tiffin } : { subject: b.subject, field: b.field });
+  if ('error' in tiffin) return [tiffin.error === 'NOT_FOUND' ? { error: 'NO_TIFFIN' } : { error: 'BAD_TIFFIN' }, 400];
   const title = text(b.title, 80);
   if (!title) return [{ error: 'BAD_TITLE' }, 400];
   const subtitle = b.subtitle === undefined || b.subtitle === null ? null : text(b.subtitle, 120);
@@ -142,9 +147,9 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   ]);
   // The html goes last: a page is playable only once everything it names is there.
   await env.R2.put(key(id, 'index.html'), b.html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
-  await env.DB.prepare('INSERT INTO pages (id, made_by, title, subtitle, cover, color, made_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, personId, title, subtitle, cover, color, now, now).run();
-  return [manifestOf({ id, made_by: personId, title, subtitle, cover, color, updated_at: now }, env.APP_ORIGIN ?? ''), 200];
+  await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, tiffin.id, personId, title, subtitle, cover, color, now, now).run();
+  return [manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover, color, updated_at: now }, env.APP_ORIGIN ?? ''), 200];
 }
 
 /** Gives a page new data without making it again. Only its maker may. */
@@ -166,16 +171,33 @@ async function dataOf(r2: R2Bucket, id: string): Promise<unknown> {
 }
 const plainObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
-/** A person's own pages, newest first, as the Mine feed lists them. */
+/** A person's own pages, newest first, as the Mine feed lists them: each under its tiffin's name. */
 export async function pagesOf(db: D1Database, personId: string): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number }[]> {
-  const rows = (await db.prepare('SELECT id, title, subtitle, color FROM pages WHERE made_by = ? ORDER BY made_at DESC, rowid DESC LIMIT 12').bind(personId).all<{ id: string; title: string; subtitle: string | null; color: string }>()).results;
-  return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subtitle ?? r.title, color: r.color, likes: 0 }));
+  const rows = (await db.prepare('SELECT p.id, p.title, t.subject, p.color FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.made_by = ? ORDER BY p.made_at DESC, p.rowid DESC LIMIT 12').bind(personId).all<{ id: string; title: string; subject: string; color: string }>()).results;
+  return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0 }));
 }
 
-/** What people said from inside the pages this person made, newest first: what the next page is made from. */
-export async function feedbackOn(db: D1Database, personId: string, pageId?: string): Promise<{ page: string; title: string; note: string; state: string | null; at: number }[]> {
-  return (await db.prepare(`SELECT f.page_id AS page, p.title, f.note, f.state, f.made_at AS at FROM page_feedback f JOIN pages p ON p.id = f.page_id
-    WHERE p.made_by = ?${pageId ? ' AND p.id = ?' : ''} ORDER BY f.made_at DESC, f.id DESC LIMIT 30`).bind(...(pageId ? [personId, pageId] : [personId])).all<{ page: string; title: string; note: string; state: string | null; at: number }>()).results;
+/** The pages of one of the person's tiffins, newest first: what the agent looks at before adding one or updating one. */
+export async function pagesIn(db: D1Database, personId: string, trackId: string, origin: string): Promise<Manifest[]> {
+  const rows = (await db.prepare('SELECT id, track_id, made_by, title, subtitle, cover, color, updated_at FROM pages WHERE track_id = ? AND made_by = ? ORDER BY made_at DESC, rowid DESC LIMIT 50').bind(trackId, personId).all<Row>()).results;
+  return rows.map((r) => manifestOf(r, origin));
+}
+
+/**
+ * Forgets the bundles of every page a person made, before their rows go (deleting the person deletes the rows, their
+ * state and their alignment in D1; R2 keeps files until they are removed here).
+ */
+export async function forgetPages(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, personId: string): Promise<number> {
+  const ids = (await env.DB.prepare('SELECT id FROM pages WHERE made_by = ?').bind(personId).all<{ id: string }>()).results.map((r) => r.id);
+  for (const id of ids) {
+    for (let cursor: string | undefined, more = true; more;) {
+      const l = await env.R2.list({ prefix: `pages/${id}/`, ...(cursor ? { cursor } : {}) });
+      if (l.objects.length) await env.R2.delete(l.objects.map((o) => o.key));
+      more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
+    }
+  }
+  await env.DB.prepare('DELETE FROM pages WHERE made_by = ?').bind(personId).run();
+  return ids.length;
 }
 
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
@@ -228,7 +250,8 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   }
   if (!id) return json({ error: 'NOT_FOUND' }, 404);
   if (what === 'data' && method === 'PATCH') { const [out, status] = await patchData(store, p.id, id, body); return json(out, status); }
-  if (!(await rowOf(env.DB, id))) return json({ error: 'NOT_FOUND' }, 404);
+  const row = await rowOf(env.DB, id);
+  if (!row) return json({ error: 'NOT_FOUND' }, 404);
 
   if (what === 'load' && method === 'GET') {
     const s = await env.DB.prepare('SELECT state FROM page_state WHERE page_id = ? AND person_id = ?').bind(id, p.id).first<{ state: string }>();
@@ -250,7 +273,9 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     if (!note || note.length > MAX_NOTE) return json({ error: 'BAD_NOTE' }, 400);
     const state = b.state === undefined ? null : JSON.stringify(b.state);
     if (state && state.length > MAX_STATE) return json({ error: 'STATE_TOO_BIG' }, 413);
-    await env.DB.prepare('INSERT INTO page_feedback (page_id, person_id, note, state, made_at) VALUES (?, ?, ?, ?, ?)').bind(id, p.id, note, state, Date.now()).run();
+    // What its person says joins the tiffin's alignment. Someone it was shared with is not aligning this tiffin.
+    if (row.made_by !== p.id) return json({ error: 'NOT_YOURS' }, 403);
+    await say(env.DB, row.track_id, 'person', note, id, state);
     return json({ ok: true });
   }
   return json({ error: 'NOT_FOUND' }, 404);

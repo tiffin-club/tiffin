@@ -1,0 +1,100 @@
+import { personOf } from '../account/auth.js';
+import { CADENCES, keyOf, subjectOf, type Cadence } from './track.js';
+
+/*
+ * A tiffin is the curator's board for one of a person's tracks (owner 12-09: like a channel, its pages like threads).
+ * How it grows is not fixed in code: some tiffins keep one page up to date, some add a page at a time like a catalog,
+ * some both. That is judged by the agent, so it is agreed with the person, not assumed: the curator asks, the person
+ * answers (in the app, or from inside a page), and the curator writes down how it will keep the tiffin (upkeep).
+ * Whichever agent keeps it next (tiffin's own, or the person's Claude, ChatGPT, Gemini…) reads that and goes on.
+ */
+export interface AlignEnv { DB?: D1Database }
+export interface Tiffin { id: string; subject: string; field: string | null; cadence: Cadence; upkeep: string | null }
+export interface Line { who: 'curator' | 'person'; text: string; page: string | null; state: string | null; at: number }
+
+const MAX_LINE = 1000;
+const line = (v: unknown): string | null => {
+  if (typeof v !== 'string') return null;
+  const s = v.trim();
+  return s && s.length <= MAX_LINE ? s : null;
+};
+const newId = (): string => 'tr_' + Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => b.toString(36).padStart(2, '0')).join('');
+const COLS = 'id, subject, field, cadence, upkeep';
+
+/**
+ * The person's tiffin, by its id or by its subject (found however it is written, or made). Making a page into a
+ * subject is not asking for it again, so it is never counted as asked.
+ */
+export async function tiffinFor(db: D1Database, personId: string, by: { id?: unknown; subject?: unknown; field?: unknown }): Promise<Tiffin | { error: string }> {
+  if (typeof by.id === 'string' && by.id) {
+    return (await db.prepare(`SELECT ${COLS} FROM tracks WHERE id = ? AND person_id = ?`).bind(by.id, personId).first<Tiffin>()) ?? { error: 'NOT_FOUND' };
+  }
+  const subject = subjectOf(by.subject);
+  if (!subject) return { error: 'BAD_SUBJECT' };
+  const field = typeof by.field === 'string' ? subjectOf(by.field) : null;
+  const now = Date.now();
+  await db.prepare('INSERT INTO tracks (id, person_id, key, subject, field, made_at, asked_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (person_id, key) DO NOTHING')
+    .bind(newId(), personId, keyOf(subject), subject, field, now, now).run();
+  return (await db.prepare(`SELECT ${COLS} FROM tracks WHERE person_id = ? AND key = ?`).bind(personId, keyOf(subject)).first<Tiffin>())!;
+}
+
+/** Adds a line to a tiffin's alignment. The tiffin must be the person's. */
+export async function say(db: D1Database, trackId: string, who: Line['who'], text: string, page: string | null = null, state: string | null = null): Promise<void> {
+  await db.prepare('INSERT INTO alignment (track_id, who, text, page_id, state, made_at) VALUES (?, ?, ?, ?, ?, ?)').bind(trackId, who, text, page, state, Date.now()).run();
+}
+
+/**
+ * What the curator does to align a tiffin: asks the person something, writes down how it will be kept, or changes how
+ * often. Any of them, at least one.
+ */
+export async function align(db: D1Database, personId: string, b: { tiffin?: unknown; subject?: unknown; ask?: unknown; upkeep?: unknown; cadence?: unknown }): Promise<Tiffin | { error: string }> {
+  const t = await tiffinFor(db, personId, b.tiffin !== undefined ? { id: b.tiffin } : { subject: b.subject });
+  if ('error' in t) return t;
+  const ask = b.ask === undefined ? undefined : line(b.ask);
+  const upkeep = b.upkeep === undefined ? undefined : line(b.upkeep);
+  if (ask === null || upkeep === null) return { error: 'BAD_TEXT' };
+  if (b.cadence !== undefined && !CADENCES.includes(b.cadence as Cadence)) return { error: 'BAD_CADENCE' };
+  if (ask === undefined && upkeep === undefined && b.cadence === undefined) return { error: 'BAD_TEXT' };
+  if (upkeep !== undefined || b.cadence !== undefined) {
+    await db.prepare('UPDATE tracks SET upkeep = COALESCE(?, upkeep), cadence = COALESCE(?, cadence) WHERE id = ?').bind(upkeep ?? null, (b.cadence as string | undefined) ?? null, t.id).run();
+  }
+  if (ask) await say(db, t.id, 'curator', ask);
+  return { ...t, ...(upkeep ? { upkeep } : {}), ...(b.cadence ? { cadence: b.cadence as Cadence } : {}) };
+}
+
+/** A tiffin's alignment, oldest first (the last 50 lines); empty for a tiffin that is not the person's. */
+export async function alignmentOf(db: D1Database, personId: string, trackId: string): Promise<Line[]> {
+  const rows = (await db.prepare(`SELECT a.who, a.text, a.page_id AS page, a.state, a.made_at AS at FROM alignment a JOIN tracks t ON t.id = a.track_id
+    WHERE a.track_id = ? AND t.person_id = ? ORDER BY a.id DESC LIMIT 50`).bind(trackId, personId).all<Line>()).results;
+  return rows.reverse();
+}
+
+/** The person's tiffins, latest first: how each is kept, how many pages it has, and the curator's question waiting, if any. */
+export async function tiffinsOf(db: D1Database, personId: string): Promise<(Tiffin & { asked: number; pages: number; waiting: string | null })[]> {
+  return (await db.prepare(`SELECT t.id, t.subject, t.field, t.cadence, t.upkeep, t.asked,
+      (SELECT COUNT(*) FROM pages p WHERE p.track_id = t.id) AS pages,
+      (SELECT CASE WHEN a.who = 'curator' THEN a.text END FROM alignment a WHERE a.track_id = t.id ORDER BY a.id DESC LIMIT 1) AS waiting
+    FROM tracks t WHERE t.person_id = ? ORDER BY t.asked_at DESC, t.rowid DESC`).bind(personId).all<Tiffin & { asked: number; pages: number; waiting: string | null }>()).results;
+}
+
+const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
+
+/** The app's tiffin routes: the person's tiffins, and the alignment of one. Null for anything else. */
+export async function tiffins(request: Request, env: AlignEnv): Promise<Response | null> {
+  const path = new URL(request.url).pathname;
+  const one = path.match(/^\/api\/tiffins\/(tr_[a-z0-9]{12,32})\/align$/);
+  if (path !== '/api/tiffins' && !one) return null;
+  if (!env.DB) return json({ error: 'NOT_HERE' }, 404);
+  if (request.method === 'POST' && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
+  const p = await personOf(request, env.DB);
+  if (!p) return json({ error: 'SIGN_IN' }, 401);
+  if (!one) return request.method === 'GET' ? json({ tiffins: await tiffinsOf(env.DB, p.id) }) : json({ error: 'NOT_FOUND' }, 404);
+  const t = await tiffinFor(env.DB, p.id, { id: one[1] });
+  if ('error' in t) return json(t, 404);
+  if (request.method === 'GET') return json({ ...t, lines: await alignmentOf(env.DB, p.id, t.id) });
+  if (request.method !== 'POST') return json({ error: 'NOT_FOUND' }, 404);
+  const text = line(((await request.json().catch(() => ({}))) as { text?: unknown }).text);
+  if (!text) return json({ error: 'BAD_TEXT' }, 400);
+  await say(env.DB, t.id, 'person', text);
+  return json({ ok: true });
+}

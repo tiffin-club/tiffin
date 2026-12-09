@@ -23,8 +23,10 @@ connected.
 _Avoid_: assistant, bot, chatbot
 
 **Tiffin**:
-The curator's board for one track, or one store: a few pages under one name that keep coming as it moves. It is the
-unit people send, subscribe to and publish. Each page stands on its own. What other apps call a mini app, tiffin
+The curator's board for one track, or one store: pages under one name that keep coming as it moves, the way threads
+sit in a channel. How it grows depends on its subject: one page kept up to date, a page added at a time like a
+catalog, or both. That is judged by the agent and agreed with the person (alignment), never fixed in code. Each page
+stands on its own, and is what people usually share. What other apps call a mini app, tiffin
 calls a tiffin, and each screen of it a page.
 _Avoid_: magazine, camp, feed, mini app
 
@@ -43,13 +45,23 @@ The standing side of a page: a still composition that works like a mini app, mad
 on it, but nothing plays.
 _Avoid_: details page, description, about
 
+**Alignment**:
+The talk between the curator and a tiffin's person about how it is kept and what they want to see: the curator
+asks, the person answers in the app or from inside a page. Whichever agent keeps the tiffin next reads it first.
+_Avoid_: settings, preferences, chat
+
+**Upkeep**:
+How the curator keeps a tiffin, as agreed in its alignment, written down so the next agent goes on the same way.
+_Avoid_: rule, schedule, config
+
 **Page data**:
 What a page shows that will change (a score, a price, a forecast). It is in the page from the first frame, and the
 curator can change it without making the page again.
 _Avoid_: state, props, payload
 
 **Feedback**:
-What a person tells the curator from inside a page, with where the page stood. The next page is made from it.
+What a tiffin's person tells the curator from inside a page, with where the page stood. It joins the tiffin's
+alignment.
 _Avoid_: comment, review, report
 
 **Lounge**:
