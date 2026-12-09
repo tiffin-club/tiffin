@@ -54,7 +54,7 @@ describe('C-Side, the box that reads a site as it is drawn', () => {
     expect(webSettled({ ...busy, size: 0, words: true })).toBe(false);
     // A page filled in by scripts (scores, tables) still waits for its network, as before.
     expect(webSettled({ now: 2000, quietSince: 1400, sameSince: 1200, size: 4000, words: false })).toBe(true);
-    expect(at('box/server.mjs')).toMatch(/webSettled\(\{[^}]*words: l\.settle === 'words'/);
+    expect(at('box/server.mjs')).toMatch(/await settle\(page, [^;]*l\.settle === 'words'\)/);
   });
 
   it('gives up opening a site that does not answer in 8 s, so one silent host no longer holds every article read with it', async () => {
