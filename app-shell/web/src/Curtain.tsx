@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
 import type { Attachment, MakingStep } from './api.js';
+import { Brolly } from './Brolly.js';
 import { Composer } from './Composer.js';
 import { Back, Clip, GoogleG } from './icons.js';
 import { LET_GO, SNAP, meet } from './keyboard.js';
@@ -187,7 +188,7 @@ function Said({ lines, answer, shown, pics, writing, card }: { lines: string[]; 
     {(lines.length > 0 || writing || pics?.length || card) && <div className="from-agent">
       {pics?.length ? <Loom pics={pics} /> : null}
       {lines.map((l, i) => <p key={i} className="say">{l}</p>)}
-      {writing && <p className="say typing" aria-label="Writing"><i /><i /><i /></p>}
+      {writing && <p className="say typing" aria-label="Writing"><Brolly /></p>}
       {card}
     </div>}
     {(answer || shown?.length) && <div className="from-me">
