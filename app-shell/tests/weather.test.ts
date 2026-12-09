@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { kindOf, momentOf, placeOf, readWeather, weatherPage, type Weather } from '../src/weather/weather.js';
+import { kindOf, momentOf, phaseOf, placeOf, readWeather, weatherPage, type Weather } from '../src/weather/weather.js';
 import { handle } from '../src/worker.js';
 import { ASSETS, METEO } from './assets.js';
 
@@ -58,6 +58,18 @@ describe('the weather a person sees first', () => {
     expect(html).toMatch(/<path id="c" d="M0 [\d.]+( L[\d.]+ [\d.]+){11}"/);
     expect(html).toContain('var d = 14, t = 0, held = false, last = 0, now = 2, M = 11');
   });
+  it('its sky follows the hour the mark is on, as the sky would look then: day, night, or the glow at either edge', async () => {
+    // Sunrise 07:33, sunset 17:14 (the fixture): within an hour of either is the glow, between them day, else night.
+    expect(['07:00', '08:00', '09:00', '16:00', '17:00', '18:00', '23:00', '03:00'].map((at) => phaseOf(at, '07:33', '17:14')))
+      .toEqual(['glow', 'glow', 'day', 'day', 'glow', 'glow', 'night', 'night']);
+    const w = (await readWeather(placeOf('KR', '37.5,127'), meteo)) as Weather;
+    const html = weatherPage(placeOf('KR', '37.5,127'), w);
+    // One sky for each look the next hours have (here cloudy by day, rainy by day, rainy at the glow, rainy at night),
+    // and which sky each hour shows.
+    const skies = [...html.matchAll(/<div class="sky" data-look="([a-z]+-[a-z]+)"/g)].map((m) => m[1]);
+    expect(skies).toEqual(['cloud-day', 'rain-day', 'rain-glow', 'rain-night']);
+    expect(html).toMatch(/var L = \[0,0,0,0,0,0,1,1,2,2,3,3\]/);
+  });
   it('its back can be touched: an hour tapped shows that hour on the front, then comes back to now', async () => {
     const w = (await readWeather(placeOf('KR', '37.5,127'), meteo)) as Weather;
     const html = weatherPage(placeOf('KR', '37.5,127'), w);
@@ -85,7 +97,7 @@ describe('the weather a person sees first', () => {
     const html = weatherPage(placeOf('KR'), w, at);
     const script = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
     const run = (now: number, hidden = false): { reloaded: boolean } => {
-      const out = { reloaded: false }, on: Record<string, () => void> = {}, el = { textContent: '', style: {}, dataset: {}, setAttribute() {}, addEventListener() {} };
+      const out = { reloaded: false }, on: Record<string, () => void> = {}, el = { textContent: '', style: {}, dataset: {}, classList: { toggle() {} }, setAttribute() {}, addEventListener() {} };
       const doc = { hidden, querySelector: (q: string) => (q === '[data-locate]' ? null : el), querySelectorAll: () => [el, el], getElementById: () => el, body: { style: { setProperty() {} }, classList: { toggle() {} } }, addEventListener: (k: string, f: () => void) => { on[k] = f; } };
       new Function('window', 'document', 'addEventListener', 'requestAnimationFrame', 'setInterval', 'Date', 'location', 'parent', script)(
         {}, doc, (k: string, f: () => void) => { on[k] = f; }, () => 0, () => 0, { now: () => now }, { reload: () => { out.reloaded = true; } }, { postMessage() {} });
