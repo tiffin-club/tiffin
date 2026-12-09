@@ -26,10 +26,12 @@ export type Pulse = 'warm' | 'flat' | 'quiet';
 /** A line that only acknowledges: yes, ok, a nod. */
 const NOD = /^(ok(ay)?|k|yes|yeah|yep|sure|fine|cool|nice|good|got it|hm+|응+|어|네+|넹|넵|예|ㅇㅇ|ㅇㅋ|그래요?|좋아요?|괜찮아요?|알겠어요?|글쎄요?|음+)[.!~…]*$/i;
 /** Signs of a person warming: they ask, ask for more, or show delight. */
-const WARM = /[?？]|(^|\s)(what|how|why|which|who|where|can you|could you|more|also|another|love|wow|haha|lol)\b|ㅋㅋ|ㅎㅎ|와+|오오+|우와|대박|신기|궁금|더\s|추가|또\s|해\s?줘|해\s?주세요|알려\s?주|보여\s?주|!/i;
+const WARM = /[?？]|(^|\s)(what|how|why|which|who|where|can you|could you|more|also|another|love|wow|haha|lol)\b|ㅋㅋ|ㅎㅎ|(^|\s)(와+|오오+|우와)(?=$|[\s~!.…])|대박|신기|궁금|더\s|추가|또\s|해\s?줘|해\s?주세요|알려\s?주|보여\s?주|!/i;
 
 /** How the person is answering, from their own lines of the talk: what the next reply should do with them. */
-export function pulse(said: readonly { who: string; text: string }[]): Pulse {
+export function pulse(said: readonly { who: string; text: string; tap?: boolean }[]): Pulse {
+  // An offer tapped, the way out included, is a choice made: the person is leaning in.
+  if ([...said].reverse().find((s) => s.who === 'me')?.tap) return 'warm';
   const theirs = said.filter((s) => s.who === 'me').map((s) => s.text.replace(/https?:\/\/\S+/g, '').trim()).filter(Boolean);
   const last = theirs[theirs.length - 1];
   if (!last) return 'flat';

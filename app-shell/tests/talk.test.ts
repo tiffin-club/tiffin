@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { account } from '../src/account/auth.js';
-import { filesOf, rails, talkOf, TALK, talkFor } from '../src/model/talk.js';
+import { filesOf, GLANCES_PER_DAY, rails, talkOf, TALK, talkFor } from '../src/model/talk.js';
 import { mannerOf } from '../src/market/packs.js';
 import { open, seal } from '../src/model/vault.js';
 import { d1 } from './d1.js';
@@ -232,6 +232,19 @@ describe('a store link opens its field, in the way the person’s country talks'
     expect(asked(model)).toContain('뜨개실, 니팅 키트');
     expect(model.system.startsWith(talkFor(mannerOf('KR')))).toBe(true);
     expect(model.system).toContain('해요체');
+  });
+
+  it('reads no store when no rail can answer, and only so many a day for one person', async () => {
+    const off = await signedIn({});
+    const none = net(() => new Response(YARN, { headers: { 'content-type': 'text/html' } }));
+    const r = await off.go('/api/talk', { method: 'POST', body: { said: [{ who: 'me', text: 'https://m.yarn-a.com' }] } });
+    expect(r.status).toBe(503);
+    expect(none).toHaveLength(0);
+
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', HOUSE_PER_PERSON: '999' });
+    const calls = net((url) => url.includes('yarn-a') ? new Response(YARN, { headers: { 'content-type': 'text/html' } }) : claude('뜨개질이군요.'));
+    for (let i = 0; i < GLANCES_PER_DAY + 2; i++) await s.go('/api/talk', { method: 'POST', body: { said: [{ who: 'me', text: 'https://m.yarn-a.com' }] } });
+    expect(calls.filter((c) => c.url.includes('yarn-a'))).toHaveLength(GLANCES_PER_DAY);
   });
 
   it('talks plainly where it does not know the country, and drops an offer that is not three', async () => {

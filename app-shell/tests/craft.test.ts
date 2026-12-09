@@ -11,6 +11,16 @@ describe('the pulse: how the person is answering', () => {
     expect(pulse(me('trends', 'I started last winter and I keep making the same scarf over and over'))).toBe('warm');
   });
 
+  it('is warm when they tap an offer: a choice made is a person leaning in, not a plain answer', () => {
+    expect(pulse([{ who: 'agent', text: '...' }, { who: 'me', text: '뜨개 유튜버', tap: true }])).toBe('warm');
+    expect(pulse([{ who: 'me', text: '잘 몰라요, 골라 주세요', tap: true }])).toBe('warm');
+  });
+
+  it('does not take the Korean particle 와 for delight', () => {
+    expect(pulse(me('친구와 같이 뜨개질해요'))).toBe('flat');
+    expect(pulse(me('와 예쁘다'))).toBe('warm');
+  });
+
   it('is quiet on a nod, a word, or a reply far shorter than the last', () => {
     expect(pulse(me('네'))).toBe('quiet');
     expect(pulse(me('좋아요.'))).toBe('quiet');

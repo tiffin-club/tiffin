@@ -163,7 +163,7 @@ export function App(): JSX.Element {
 
   const answer = (c: Choice | string, files: Attachment[] = []): void => {
     if (typeof c === 'string') { talk(c, files); return; }
-    if (c.say) { talk(c.label, []); return; }
+    if (c.say) { talk(c.label, [], true); return; }
     if (c.make) { makeStore(c.label, c.make); return; }
     if (c.href) { location.href = c.href; return; }
     if (c.go === 'test') { advance(c.label, 'test'); void api.testIn().then(async () => { setMe(await api.me()); setTurns((t) => [...t.slice(0, -1), { step: 'born' }]); }); return; }
@@ -176,12 +176,12 @@ export function App(): JSX.Element {
   };
   // Typed or spoken talk: the person's line and what they attached show at once, the agent's comes when it is
   // written, a paragraph to a bubble. What was said goes along; earlier attachments only as a count.
-  const talk = (text: string, files: Attachment[]): void => {
+  const talk = (text: string, files: Attachment[], tapped = false): void => {
     const shown = files.map(({ url, type, name }) => ({ url, type, name }));
-    const now: Turn[] = turns.map((x, i) => (i === turns.length - 1 ? { ...x, ...(text ? { answer: text } : {}), ...(shown.length ? { shown } : {}) } : x));
+    const now: Turn[] = turns.map((x, i) => (i === turns.length - 1 ? { ...x, ...(text ? { answer: text } : {}), ...(shown.length ? { shown } : {}), ...(tapped ? { tapped } : {}) } : x));
     const said: Said[] = now.flatMap((x) => [
       ...linesOf(x, steps).map((l) => ({ who: 'agent' as const, text: l })),
-      ...(x.answer || x.shown?.length ? [{ who: 'me' as const, text: x.answer ?? '', ...(x.shown?.length ? { att: x.shown.length } : {}) }] : []),
+      ...(x.answer || x.shown?.length ? [{ who: 'me' as const, text: x.answer ?? '', ...(x.shown?.length ? { att: x.shown.length } : {}), ...(x.tapped ? { tap: true } : {}) }] : []),
     ]);
     setTurns([...now, { step: 'talk', lines: [], waiting: true }]);
     void api.talk(said, files).then((r) => {

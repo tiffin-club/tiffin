@@ -82,11 +82,19 @@ function material(p: Person, talk: string, beat: string, store: Glance | null): 
   ];
 }
 
-/** The person's own lines as the app sent them, for reading their pulse. */
-const linesOf = (body: unknown): { who: string; text: string }[] => {
+/** The person's own lines as the app sent them, for reading their pulse: a line tapped from an offer says so. */
+const linesOf = (body: unknown): { who: string; text: string; tap: boolean }[] => {
   const said = (body as { said?: unknown } | null)?.said;
-  return Array.isArray(said) ? said.map((s) => ({ who: String((s as { who?: unknown }).who ?? ''), text: String((s as { text?: unknown }).text ?? '') })) : [];
+  return Array.isArray(said) ? said.map((s) => ({ who: String((s as { who?: unknown }).who ?? ''), text: String((s as { text?: unknown }).text ?? ''), tap: (s as { tap?: unknown }).tap === true })) : [];
 };
+
+/** Store front pages one person's talk may look at in a day: a link is cheap to send, a read is not free. */
+export const GLANCES_PER_DAY = 30;
+async function spendGlance(db: D1Database, personId: string): Promise<boolean> {
+  const d = new Date().toISOString().slice(0, 10);
+  const n = (await db.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind('glance:' + personId, d).first<{ n: number }>())?.n ?? 0;
+  return n <= GLANCES_PER_DAY;
+}
 /** A store's address in the person's last line, if it has one. */
 export const linkedStore = (body: unknown): URL | null => {
   const last = [...linesOf(body)].reverse().find((s) => s.who === 'me')?.text ?? '';
@@ -133,11 +141,14 @@ export async function rails(request: Request, env: TalkEnv, get: Fetch = fetch):
     const talk = talkOf(body), files = filesOf(body);
     if (!talk) return json({ error: 'NOTHING_SAID' }, 400);
     if (!files) return json({ error: 'FILE_REFUSED' }, 400);
-    // A store's link opens its field, so the agent looks at what the store says it is first (one call, no product pages).
-    const at = linkedStore(body), store = at ? await glance(at, get) : null;
+    const plan = await planRailOf(env, p.id), house = houseRail(env, p.id);
+    // A store's link opens its field, so the agent looks at what the store says it is first (one call, no product
+    // pages), when some rail can answer and the person's reads for the day are not spent.
+    const at = linkedStore(body);
+    const store = at && (plan || house) && (await spendGlance(env.DB, p.id)) ? await glance(at, get) : null;
     const manner = mannerOf(countryOf(request));
     try {
-      const a = await ask({ plan: await planRailOf(env, p.id), house: houseRail(env, p.id) }, { tier: 'data', system: talkFor(manner), user: material(p, talk, pulse(linesOf(body)), store), own: ['name', 'likes', 'talk'], maxTokens: 4000, ...(files.length ? { files } : {}) });
+      const a = await ask({ plan, house }, { tier: 'data', system: talkFor(manner), user: material(p, talk, pulse(linesOf(body)), store), own: ['name', 'likes', 'talk'], maxTokens: 4000, ...(files.length ? { files } : {}) });
       const said = offersOf(a.text.trim().replace(/^You:\s*/, ''));
       if (!said.text) return json({ error: 'MODEL_FAILED' }, 502);
       // Three offers always come with the way out, and a store's link keeps its own tiffin one tap away.
