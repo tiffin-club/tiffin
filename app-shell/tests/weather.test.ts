@@ -66,7 +66,7 @@ describe('the weather a person sees first', () => {
     // Nothing on it reaches the web: every picture is drawn.
     expect(capital).not.toMatch(/https?:\/\//);
   });
-  it('plays a front as long as any tiffin page\'s, that draws the next hours and travels to the one that matters', async () => {
+  it('plays a front as long as any tiffin page\'s: the sky alone goes on to the hour that matters, no graph, no H and L', async () => {
     const w = (await readWeather(placeOf('KR'), meteo)) as Weather;
     // Rain at even odds or more: the first hour it is most likely. Otherwise the hour furthest from now in temperature.
     expect(momentOf(w)).toBe(11);
@@ -76,9 +76,40 @@ describe('the weather a person sees first', () => {
     const d = Number(html.match(/var d = (\d+)/)?.[1]);
     expect(d).toBeGreaterThanOrEqual(12);
     expect(d).toBeLessThanOrEqual(24);
-    expect((html.match(/class="tick"/g) ?? []).length).toBe(12);
-    expect(html).toMatch(/<path id="c" d="M0 [\d.]+( L[\d.]+ [\d.]+){11}"/);
     expect(html).toContain('var d = 14, t = 0, held = false, last = 0, now = 2, M = 11');
+    // Owner 12-09: the graph read as a typical chart ("이걸 내가 왜보지"); the front is the sky, the number and its word.
+    expect(html).not.toMatch(/class="tick"|<path id="c"|>H <b|>L <b/);
+    expect(html).toContain('<div class="when"');
+  });
+  it('holds the hours in the hand: a sideways drag moves the sky through them, and it comes home when let go', async () => {
+    const w = (await readWeather(placeOf('KR', '37.5,127'), meteo)) as Weather;
+    const html = weatherPage(placeOf('KR', '37.5,127'), w);
+    const script = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
+    type El = { textContent: string; style: Record<string, unknown>; dataset: Record<string, string>; on: Record<string, (e?: unknown) => void>; classList: { toggle(c: string, on?: boolean): void }; setAttribute(): void; addEventListener(k: string, f: (e?: unknown) => void): void };
+    const el = (): El => ({ textContent: '', style: { setProperty() {} }, dataset: {}, on: {}, classList: { toggle() {} }, setAttribute() {}, addEventListener(k, f) { this.on[k] = f; } });
+    const num = el(), word = el(), front = el(), lit: number[] = [];
+    const skies = [0, 1, 2, 3].map((n) => ({ ...el(), classList: { toggle: (c: string, on?: boolean) => { if (c === 'on' && on) lit.push(n); } } }));
+    const body = { style: { setProperty() {} }, classList: { toggle() {} } };
+    const doc = { hidden: false, body, querySelector: (q: string) => (q === '.front' ? front : q === '[data-locate]' || q === '[data-units]' ? null : el()), querySelectorAll: (q: string) => (q === '.sky' ? skies : []), getElementById: (id: string) => (id === 't' ? num : id === 'w' ? word : el()), addEventListener() {} };
+    const on: Record<string, (e?: unknown) => void> = {};
+    let clock = 0, prevented = 0;
+    const touch = (x: number, y = 400) => ({ touches: [{ clientX: x, clientY: y }], cancelable: true, preventDefault: () => { prevented++; } });
+    new Function('window', 'document', 'addEventListener', 'requestAnimationFrame', 'setInterval', 'Date', 'location', 'parent', 'innerWidth', script)(
+      {}, doc, (k: string, f: () => void) => { on[k] = f; }, () => 0, () => 0, { now: () => clock }, { reload() {} }, { postMessage() {} }, 400);
+    on.tiffinseek!({ detail: { t: 3 } });
+    expect(num.textContent).toBe('2');
+    // A sideways drag of 0.8 of the width goes through all the hours; it is the page's, so the app does not turn it.
+    front.on.touchstart!(touch(40));
+    front.on.touchmove!(touch(40 + 320 * 8 / 11));
+    expect(prevented).toBe(1);
+    expect(num.textContent).toBe(String(w.hours[8]!.temp));
+    expect(word.textContent).toBe('Rain');
+    expect(lit.at(-1)).toBe(2);
+    // An upward drag is not the page's: the app takes it for the next tiffin.
+    front.on.touchend!();
+    front.on.touchstart!(touch(200, 600));
+    front.on.touchmove!(touch(202, 400));
+    expect(prevented).toBe(1);
   });
   it('its sky follows the hour the mark is on, as the sky would look then: day, night, or the glow at either edge', async () => {
     // Sunrise 07:33, sunset 17:14 (the fixture): within an hour of either is the glow, between them day, else night.
@@ -98,8 +129,8 @@ describe('the weather a person sees first', () => {
     // A button, so the app does not take its tap for the page turn; outside both faces, so it is there front and back.
     expect(html).toMatch(/<\/section>\s*<button class="units" type="button"[^>]*><span data-u="C" class="on">°C<\/span><span data-u="F">°F<\/span><i><\/i><\/button>/);
     expect(html).toMatch(/@keyframes laser/);
-    // Every temperature on the page carries its value, so all of them turn together: H, L, feels-like, now, 12 hours.
-    expect((html.match(/data-t="-?\d+"/g) ?? []).length).toBe(16);
+    // Every temperature on the page carries its value, so all of them turn together: feels-like, now, 12 hours.
+    expect((html.match(/data-t="-?\d+"/g) ?? []).length).toBe(14);
     const script = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
     type El = { textContent: string; style: Record<string, string>; dataset: Record<string, string>; on: Record<string, () => void>; classList: { toggle(): void }; setAttribute(): void; addEventListener(k: string, f: () => void): void };
     const el = (ds: Record<string, string> = {}): El => ({ textContent: '', style: { setProperty() {} } as never, dataset: ds, on: {}, classList: { toggle() {} }, setAttribute() {}, addEventListener(k, f) { this.on[k] = f; } });
@@ -133,7 +164,7 @@ describe('the weather a person sees first', () => {
     expect(body.turned).toBe(true);
     hours[6]!.on.click!();
     expect(body.turned).toBe(false);
-    on.tiffinseek!({ detail: { t: 10.6 } });
+    on.tiffinseek!({ detail: { t: 8.5 } });
     expect(num.textContent).toBe(String(w.hours[6]!.temp));
     expect(word.textContent).toBe('Rain');
   });
