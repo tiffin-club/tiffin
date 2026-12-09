@@ -216,7 +216,7 @@ export function App(): JSX.Element {
       plan: { lines: [plan?.connected ? 'OpenAI signed me out of your ChatGPT.' : 'Shall I run on your ChatGPT?'], choices: [{ label: plan?.connected ? 'Reconnect ChatGPT' : 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }, { label: 'Not now', kind: 'quiet', go: 'ready' }] },
       ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.', 'New pages come as they happen.'], foldAfter: 2200 },
       home: { lines: [`${name}, your tiffin is on.`, kept.length ? `I’m keeping ${listOf(kept.slice(0, 3).map((t) => t.subject))} for you.` : keeps.length ? 'These keep coming back.' : 'Tell me what you keep checking, and I’ll keep it for you.'], choices: [...(kept.length ? [] : keeps.map((label): Choice => ({ label, kind: 'quiet', say: true }))), { label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Ask me anything' },
-      day: { lines: [`Before we go on, ${name}: how is your day going?`], choices: DAYS.map((d): Choice => ({ label: d[0]!.toUpperCase() + d.slice(1), kind: 'quiet', go: `day-${d}` })) },
+      day: { lines: [`Morning or night, ${name}?`], choices: DAYS.map((d): Choice => ({ label: d[0]!.toUpperCase() + d.slice(1), kind: 'quiet', go: `day-${d}` })) },
       ...Object.fromEntries(DAYS.map((d) => [`day-${d}`, first(d)])),
       'why-calendar': { lines: ['Then I could be the one who looks, and tell you only what changed.', 'I only read it, never write.'], choices: connect('calendar') },
       'why-mail': { lines: ['Then I could be the one who looks, and tell you only what matters.', 'I only read it, never write.'], choices: connect('mail') },

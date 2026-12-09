@@ -40,9 +40,9 @@ describe('Google is found by getting to know the person, one small step at a tim
     expect(afterAbout(['calendar', 'gmail'])).toBe('day');
     expect(afterAbout([])).toBe('model');
   });
-  it('the day is answered in a few words, each its own, and none gives advice', () => {
-    expect(new Set(DAYS.map(dayWord)).size).toBe(3);
-    for (const d of DAYS) expect(dayWord(d)).not.toMatch(/\?|should|try/i);
+  it('morning or night is answered in one plain line about when it will be ready: no feelings, no advice, no counseling', () => {
+    expect(new Set(DAYS.map(dayWord)).size).toBe(2);
+    for (const d of DAYS) expect(dayWord(d)).not.toMatch(/\?|should|try|feel|carry|take .* off/i);
   });
   it('the first thing they check can be the calendar, or the inbox only where Gmail is on', () => {
     expect(keepsAsked(['calendar'])).toEqual(['calendar']);
@@ -59,6 +59,6 @@ describe('Google is found by getting to know the person, one small step at a tim
     expect(backFromWorkspace(null, true)).toBe(null);
   });
   it('the getting-to-know needs a person', () => {
-    for (const step of ['day', 'day-busy', 'day-calm', 'day-long', 'why-calendar', 'why-mail']) expect(talkFor(step, false)).toBe('hello');
+    for (const step of ['day', 'day-morning', 'day-night', 'why-calendar', 'why-mail']) expect(talkFor(step, false)).toBe('hello');
   });
 });

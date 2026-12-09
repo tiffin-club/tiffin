@@ -21,15 +21,15 @@ export const backFromPlan = (chatgpt: string | null, fromPlanStep: boolean): 're
 
 /**
  * Google, found by getting to know the person (owner 12-09): never a button, never straight at them. After the topics the
- * agent is easy company first (how is the day), then asks the one light thing that matters (what they check first when
+ * agent is easy company first (morning or night; plain, never a counselor), then asks the one light thing that matters (what they check first when
  * they pick up the phone); only an answer that Google can serve gets the connection, with that answer as its reason.
  */
 export type Keeps = 'calendar' | 'mail';
-export type Day = 'busy' | 'calm' | 'long';
+export type Day = 'morning' | 'night';
 type Offered = readonly ('calendar' | 'gmail')[];
-export const DAYS: readonly Day[] = ['busy', 'calm', 'long'];
-/** The agent's answer to how their day is going: a few words, then the next question, never advice. */
-export const dayWord = (day: Day): string => (day === 'busy' ? 'Then let me carry some of it.' : day === 'calm' ? 'Good. We can take it slowly.' : 'Then let me take something off it.');
+export const DAYS: readonly Day[] = ['morning', 'night'];
+/** The agent's answer to morning or night: one plain line about when it will have things ready, never a feeling, never advice. */
+export const dayWord = (day: Day): string => (day === 'morning' ? 'Then I’ll have it ready before you’re up.' : 'Then I’ll have it waiting when you are.');
 /** The places Google can serve, as this deployment can read them: Gmail only where its scope is on. */
 export const keepsAsked = (offered: Offered): Keeps[] => [...(offered.includes('calendar') ? ['calendar' as const] : []), ...(offered.includes('gmail') ? ['mail' as const] : [])];
 /** What Google is asked for once that answer is given: only what the answer named. */
