@@ -14,7 +14,8 @@
 :root, .header, .notice, .pcurtain, .visual, .line, .att .x {
   --deep: #0f0f10; --page: #141415; --card: #19191b; --raised: #232325;
   --t1: #ededed; --t2: #a1a1a6; --t3: #85858b; --ink: 237 237 237; --line: rgb(var(--ink) / .08);
-  --on-t1: #141414; --on-accent: #141414; --knob: #ededed; --well: #0f0f10; --peak: #fff; --hover: #2a2a2d; --track: #3a3a3e;
+  --on-t1: #141414; --on-accent: #141414; --knob: #ededed; --well: #0f0f10;
+  --say: #232325; --say-ink: #ededed; --me: #ededed; --on-me: #141414; --peak: #fff; --hover: #2a2a2d; --track: #3a3a3e;
   --accent: #e8b16a; --heart: #e5484d; --star: #f5c518;
   --red: #ff8f80; --on-red: #1a0d0b; --ok: #6fd48b; --glyph: #d6d8dd;
   color-scheme: dark;
@@ -154,18 +155,18 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 /* The agent's lines, a group of bubbles on the left; the person's, on the right in the accent. Grouped bubbles meet at their inner corners. */
 .from-agent { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .from-me { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-.say { max-width: 85%; margin: 0; padding: 10px 16px; border-radius: 20px; background: var(--raised); font-size: 16px; line-height: 24px; color: var(--t1); overflow-wrap: anywhere; animation: rise 320ms var(--ease) both; }
+.say { max-width: 85%; margin: 0; padding: 10px 16px; border-radius: 20px; background: var(--say); font-size: 16px; line-height: 24px; color: var(--say-ink); overflow-wrap: anywhere; animation: rise 320ms var(--ease) both; }
 .from-agent .say:not(:last-child) { border-bottom-left-radius: 8px; }
 .from-agent .say + .say { border-top-left-radius: 8px; }
 .say a { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--t3); }
-.say.me { max-width: 80%; background: var(--accent); color: var(--on-accent); border-bottom-right-radius: 8px; transform-origin: 100% 100%; animation: sent 320ms var(--ease) both; }
+.say.me { max-width: 80%; background: var(--me); color: var(--on-me); border-bottom-right-radius: 8px; transform-origin: 100% 100%; animation: sent 320ms var(--ease) both; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes sent { from { opacity: 0; transform: translate(12px, 8px) scale(.96); } }
 /* The agent writing: a live state, so it moves until the words come. */
 /* A visual the agent drew: a card the width of the talk that grows to what it holds. */
 .visual { display: block; width: 100%; border: 0; border-radius: 20px; background: var(--raised); color-scheme: dark; transition: height 240ms var(--ease); animation: rise 320ms var(--ease) both; }
 .say.typing { display: flex; gap: 4px; align-items: center; height: 44px; padding: 0 16px; }
-.say.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--t2); animation: writing 1200ms var(--ease) infinite both; }
+.say.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--say-ink); animation: writing 1200ms var(--ease) infinite both; }
 .say.typing i:nth-child(2) { animation-delay: 160ms; }
 .say.typing i:nth-child(3) { animation-delay: 320ms; }
 @keyframes writing { 0%, 100% { opacity: .28; } 40% { opacity: 1; } }
