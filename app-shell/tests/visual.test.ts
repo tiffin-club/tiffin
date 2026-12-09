@@ -2,7 +2,7 @@ import { describe, expect, it, vi, afterEach } from 'vitest';
 import { shownOf } from '../src/model/craft.js';
 import { TALK, talkFor } from '../src/model/talk.js';
 import { mannerOf } from '../src/market/packs.js';
-import { VISUAL_MAX, visualOf } from '../src/model/visual.js';
+import { drawingOf, VISUAL_FRAME, VISUAL_MAX, visualOf } from '../src/model/visual.js';
 import { handle } from '../src/worker.js';
 import { ASSETS } from './assets.js';
 
@@ -74,5 +74,26 @@ describe('the visual’s frame', () => {
     const r = await get('document');
     expect(r.status).toBe(302);
     expect(r.headers.get('location')).toBe('https://app.tiffin.club/');
+  });
+});
+
+describe('a visual is drawn as it is written (owner 12-09: fast)', () => {
+  it('is nothing before its fence, then what is written of it, never a closing fence half come', () => {
+    expect(drawingOf('Your week.')).toBe('');
+    expect(drawingOf('Your week.\n```visual\n')).toBe('');
+    expect(drawingOf('Your week.\n```visual\n<style>b{}</style>\n<b>5')).toBe('<style>b{}</style>\n<b>5');
+    expect(drawingOf('Your week.\n```visual\n<b>5</b>\n`')).toBe('<b>5</b>');
+    expect(drawingOf('Your week.\n```visual\n<b>5</b>\n```\nMore words')).toBe('<b>5</b>');
+  });
+  it('what was drawn as it came is the start of the visual the reply ends with', () => {
+    const reply = 'Here.\n\n```visual\n<style>b{}</style>\n<b>5</b>\n```';
+    for (let n = 0; n <= reply.length; n++) expect(visualOf(reply).visual!.startsWith(drawingOf(reply.slice(0, n)))).toBe(true);
+  });
+  it('stops drawing past what a visual may be', () => {
+    expect(drawingOf('```visual\n' + 'x'.repeat(VISUAL_MAX + 50)).length).toBe(VISUAL_MAX);
+  });
+  it('the frame writes in each piece as it comes and closes the document at the end', () => {
+    expect(VISUAL_FRAME).toContain("typeof m.d === 'string'");
+    expect(VISUAL_FRAME).toContain('m.end');
   });
 });
