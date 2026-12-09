@@ -8,7 +8,7 @@ export const TYPES = ['feat', 'fix', 'perf', 'refactor', 'test', 'docs', 'ci', '
 // Parts of the code that are not domain terms.
 export const SURFACES = [
   'app', 'holding', 'staging', 'brand', 'plugin', 'release', 'pr', 'claude',
-  'talk', 'player', 'connector', 'join', 'auth', 'oauth', 'model', 'hosts', 'ledger', 'deps',
+  'talk', 'player', 'connector', 'join', 'auth', 'oauth', 'model', 'hosts', 'ledger', 'deps', 'cside',
   'make', 'play',
 ];
 
