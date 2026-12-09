@@ -9,7 +9,7 @@ import { mannerOf, type Manner } from '../market/packs.js';
 import { glance, storeUrl, type Fetch, type Glance } from '../store/read.js';
 import { drawingOf, VISUAL_WAYS, visualOf } from './visual.js';
 import { keepLine, linesAfter, winOf, type Shows } from './lines.js';
-import { googleOf, missionText, stageOf, type Place } from '../workspace/mission.js';
+import { cueIn, googleOf, missionText, stageOf, type Place } from '../workspace/mission.js';
 import { missionOpen, offered as googleOffered, workspaceLater, type WorkspaceEnv } from '../workspace/workspace.js';
 import { drop, held, hold } from '../account/held.js';
 
@@ -215,8 +215,8 @@ async function replied(env: TalkEnv & { DB: D1Database }, p: Person, body: unkno
   const manner = mannerOf(countryOf(request));
   // Google is the agent's first mission: not mentioned until three turns of talk, then asked once, as one line it ends with.
   const places: Place[] = googleOffered(env).map((s) => (s === 'gmail' ? 'mail' : s));
-  const theirs = (await env.DB.prepare("SELECT count(*) AS n FROM talk_lines WHERE person_id = ? AND who = 'me'").bind(p.id).first<{ n: number }>())?.n ?? 0;
-  const stage = stageOf(await missionOpen(env, p.id), theirs);
+  const theirs = (await env.DB.prepare("SELECT text FROM talk_lines WHERE person_id = ? AND who = 'me' ORDER BY n DESC LIMIT 40").bind(p.id).all<{ text: string }>()).results.map((r) => r.text);
+  const stage = stageOf(await missionOpen(env, p.id), theirs.length, cueIn(theirs));
   // A page they made elsewhere is never read by the model: it is named, with its title, and goes into tiffin as it is.
   const pages = files.filter((f) => f.type === 'text/html').map((f) => `${f.name ?? 'page.html'}: ${titleOf(htmlOf(f.data)) || 'no title'}`);
   const seen = files.filter((f) => f.type !== 'text/html');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AFTER_TURNS, googleOf, missionText, stageOf } from '../src/workspace/mission.js';
+import { AFTER_TURNS, cueIn, googleOf, missionText, stageOf } from '../src/workspace/mission.js';
 import { d1 } from './d1.js';
 import { missionOpen, workspaceLater, type WorkspaceEnv } from '../src/workspace/workspace.js';
 import { shownOf } from '../src/model/craft.js';
@@ -11,12 +11,26 @@ import { seal } from '../src/model/vault.js';
  */
 describe('Google is the agent’s first mission, asked only after the talk has gone three turns', () => {
   it('is closed where it cannot be done, or is done, or the person said later', () => {
-    expect(stageOf(false, 0)).toBe('closed');
-    expect(stageOf(false, 9)).toBe('closed');
+    expect(stageOf(false, 0, true)).toBe('closed');
+    expect(stageOf(false, 9, true)).toBe('closed');
   });
-  it('is warming up (not mentioned) through the first three turns of their talk, then asks', () => {
-    for (let n = 0; n <= AFTER_TURNS; n++) expect(stageOf(true, n)).toBe('warming');
-    expect(stageOf(true, AFTER_TURNS + 1)).toBe('ask');
+  it('is warming up (not mentioned) through the first three turns of their talk, whatever they say', () => {
+    for (let n = 0; n <= AFTER_TURNS; n++) expect(stageOf(true, n, true)).toBe('warming');
+  });
+  it('asks only after more than three turns AND a sign of their routine, schedule, subscriptions or bookings; talk alone is never enough', () => {
+    expect(stageOf(true, AFTER_TURNS + 1, true)).toBe('ask');
+    expect(stageOf(true, 20, false)).toBe('warming');
+  });
+  it('a sign is something they said about their week, plans, subscriptions or bookings, in English or Korean; small talk is not one', () => {
+    expect(cueIn(['I love ramen', 'my week is packed, piano on tuesdays'])).toBe(true);
+    expect(cueIn(['I have a flight to Jeju next month'])).toBe(true);
+    expect(cueIn(['I read a newsletter about cameras every morning'])).toBe(true);
+    expect(cueIn(['hotel reservation is a pain'])).toBe(true);
+    expect(cueIn(['다음 주 일정이 너무 많아요'])).toBe(true);
+    expect(cueIn(['매주 수요일에 피아노 가요'])).toBe(true);
+    expect(cueIn(['예약해 둔 식당이 있어요'])).toBe(true);
+    expect(cueIn(['I love ramen', 'the broth matters most', 'thanks'])).toBe(false);
+    expect(cueIn([])).toBe(false);
   });
   it('warming up tells the model to keep Google out of the talk; asking tells it to give the reason first, then one line', () => {
     expect(missionText('warming', ['calendar'])).toMatch(/Do not mention/i);

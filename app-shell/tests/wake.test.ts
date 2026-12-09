@@ -54,7 +54,9 @@ afterEach(() => vi.unstubAllGlobals());
 /** The test sign-in is only offered where Google sign-in is not, so Google is set up after the person is in. */
 const GOOGLE = { GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 's', VAULT_SECRET: SECRET };
 async function withGoogle() { const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' }); Object.assign(s.env, GOOGLE); return s; }
-const said = (n: number) => ({ said: Array.from({ length: n }, (_, i) => ({ who: 'me', text: 'line ' + i })) });
+/** One thing the person says: the server keeps the last line of each request. */
+const said = (text: string) => ({ said: [{ who: 'me', text }] });
+const CHAT = ['I love ramen', 'the broth matters most', 'I like it spicy', 'tonkotsu, mostly', 'and the eggs'];
 const systemOf = (calls: { body: unknown }[]): string => String((calls.at(-1)!.body as { system?: unknown }).system ?? '');
 
 describe('the agent wakes once, speaking first, and Google waits for three turns of talk', () => {
@@ -78,34 +80,43 @@ describe('the agent wakes once, speaking first, and Google waits for three turns
   it('through their first three turns the model is told to keep Google out, and an ask it makes anyway is dropped', async () => {
     const s = await withGoogle();
     const calls = net(() => claude('Your week is all piano, I could line it up with your calendar.\n⊞ calendar'));
-    for (let n = 1; n <= 3; n++) {
-      const r = await s.go('/api/talk', { method: 'POST', body: said(n) });
+    for (const line of ['my week is packed, piano lessons on tuesdays', 'I have a flight next month', 'and a subscription I never read']) {
+      const r = await s.go('/api/talk', { method: 'POST', body: said(line) });
       const body = await r.json() as { text: string; google?: string };
       expect(body.google).toBeUndefined();
       expect(body.text).not.toContain('⊞');
       expect(systemOf(calls)).toMatch(/Do not mention Google/);
     }
   });
-  it('on the fourth turn it may say why, and the ask comes as its own field, once the person is the one asked', async () => {
+  it('after more than three turns AND a sign of their week, it may say why, and the ask comes as its own field', async () => {
     const s = await withGoogle();
     const calls = net(() => claude('You keep coming back to piano. If I could read your calendar I would line pages up with your lessons, and I only read.\n⊞ calendar'));
-    for (let n = 1; n <= 3; n++) await s.go('/api/talk', { method: 'POST', body: said(n) });
-    const r = await s.go('/api/talk', { method: 'POST', body: said(4) });
-    expect(await r.json()).toMatchObject({ text: expect.stringContaining('piano'), google: 'calendar' });
-    expect(systemOf(calls)).toMatch(/first mission is due/);
+    for (const line of ['I love ramen', 'my week is packed, piano lessons on tuesdays', 'the broth matters most']) await s.go('/api/talk', { method: 'POST', body: said(line) });
+    expect((await (await s.go('/api/talk', { method: 'POST', body: said('and the eggs') })).json() as { google?: string }).google).toBe('calendar');
+    expect(systemOf(calls)).toMatch(/it is due/);
     expect(systemOf(calls)).not.toContain('⊞ mail');
+  });
+  it('however long they talk, with no sign of their week it is never asked, as a clock would', async () => {
+    const s = await withGoogle();
+    const calls = net(() => claude('Words.\n⊞ calendar'));
+    for (const line of CHAT) {
+      const body = await (await s.go('/api/talk', { method: 'POST', body: said(line) })).json() as { google?: string; text: string };
+      expect(body.google).toBeUndefined();
+      expect(body.text).not.toContain('⊞');
+    }
+    expect(systemOf(calls)).toMatch(/Do not mention Google/);
   });
   it('after "Not now" it is never asked again, and without a Google to connect it is never mentioned', async () => {
     const s = await withGoogle();
     const calls = net(() => claude('Words.\n⊞ calendar'));
     expect((await s.go('/api/workspace', { method: 'POST', body: { later: true } })).status).toBe(200);
-    for (let n = 1; n <= 4; n++) await s.go('/api/talk', { method: 'POST', body: said(n) });
-    const r = await s.go('/api/talk', { method: 'POST', body: said(5) });
+    for (const line of [...CHAT.slice(0, 2), 'my week is packed', 'lessons on tuesdays']) await s.go('/api/talk', { method: 'POST', body: said(line) });
+    const r = await s.go('/api/talk', { method: 'POST', body: said('and a trip in june') });
     expect((await r.json() as { google?: string }).google).toBeUndefined();
     expect(systemOf(calls)).not.toMatch(/mission/i);
     const bare = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     const calls2 = net(() => claude('Words.'));
-    for (let n = 1; n <= 5; n++) await bare.go('/api/talk', { method: 'POST', body: said(n) });
+    for (const line of [...CHAT, 'my week is packed']) await bare.go('/api/talk', { method: 'POST', body: said(line) });
     expect(systemOf(calls2)).not.toMatch(/mission/i);
   });
 });
