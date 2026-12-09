@@ -10,7 +10,7 @@ export interface Choice { label: string; kind: 'solid' | 'quiet'; icon?: 'google
 /** One step of the talk: what the agent says on reaching it, and what can be answered. */
 export interface Step { lines: string[]; choices?: Choice[]; body?: JSX.Element; ask?: string; foldAfter?: number }
 /** The talk so far: each step reached, with the answer given to it. A step of free talk carries its own lines. */
-export interface Turn { step: string; answer?: string; shown?: Shown[]; lines?: string[]; waiting?: boolean; pics?: string[]; /** The answer was tapped from an offer. */ tapped?: boolean; /** What the agent offered with its own lines. */ choices?: Choice[]; /** A page this turn set making. */ making?: Making; /** Its lines came as they were written. */ streamed?: boolean }
+export interface Turn { step: string; answer?: string; shown?: Shown[]; lines?: string[]; waiting?: boolean; pics?: string[]; /** The answer was tapped from an offer. */ tapped?: boolean; /** What the agent offered with its own lines. */ choices?: Choice[]; /** A page this turn set making. */ making?: Making; /** Its lines came as they were written. */ streamed?: boolean; /** A small working screen the agent drew with its lines. */ visual?: string }
 /**
  * A page being made from the talk, as its card shows it: when it began, the tiffin it goes in, each step so far; then
  * the page and its link, and how long it took, or why it did not come.
@@ -104,7 +104,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
             const end = i === turns.length - 1;
             // A turn being made keeps its place when it is done, so its photos stay laid.
             return <Said key={i + (t.pics ? 'pics' : t.step)} lines={end && !t.streamed ? said.slice(0, told) : linesOf(t, steps)} answer={t.answer} shown={t.shown} pics={t.pics} writing={end && ((Boolean(t.waiting) && !(t.streamed && t.lines?.length)) || telling)}
-              card={t.making && !(end && telling) ? <MakingCard making={t.making} onOpen={onOpen} onStop={onStop} /> : undefined} />;
+              card={t.making && !(end && telling) ? <MakingCard making={t.making} onOpen={onOpen} onStop={onStop} /> : t.visual && !(end && telling) ? <Visual html={t.visual} /> : undefined} />;
           })}
         {state !== 'peek' && !telling && now?.choices && !last?.answer && !last?.waiting && <div className="choices">
           {now.choices.map((c) => <button key={c.label} className={'btn tap ' + c.kind} type="button" onClick={() => onAnswer(c)}>{c.icon === 'google' && <GoogleG />}{c.label}</button>)}
@@ -152,6 +152,29 @@ function Said({ lines, answer, shown, pics, writing, card }: { lines: string[]; 
       {answer && <p className="say me">{answer}</p>}
     </div>}
   </>;
+}
+
+/**
+ * A visual the agent drew: its own sandboxed frame (/play/visual), handed the html once it has loaded. The frame says
+ * how tall it is and the bubble grows to it; a link tapped in it opens outside, as a page's does.
+ */
+const VISUAL_LOW = 64, VISUAL_HIGH = 560;
+function Visual({ html }: { html: string }): JSX.Element {
+  const frame = useRef<HTMLIFrameElement>(null), given = useRef(false);
+  const [h, setH] = useState(160);
+  useEffect(() => {
+    const on = (e: MessageEvent): void => {
+      const m = e.data as { tiffin?: unknown; h?: unknown; url?: unknown } | null;
+      if (!m || e.source !== frame.current?.contentWindow) return;
+      if (m.tiffin === 'visual-size' && typeof m.h === 'number' && m.h > 0) setH(Math.min(VISUAL_HIGH, Math.max(VISUAL_LOW, Math.ceil(m.h))));
+      else if (m.tiffin === 'open' && typeof m.url === 'string' && /^https:\/\//.test(m.url)) window.open(m.url, '_blank', 'noopener,noreferrer');
+    };
+    addEventListener('message', on);
+    return () => removeEventListener('message', on);
+  }, []);
+  return <iframe ref={frame} className="visual" src="/play/visual" title="Visual" sandbox="allow-scripts" style={{ height: h }}
+    // Written in, the frame loads once more: it is handed the visual once.
+    onLoad={() => { if (given.current) return; given.current = true; frame.current?.contentWindow?.postMessage({ tiffin: 'visual', html }, '*'); }} />;
 }
 
 const clock = (ms: number): string => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };

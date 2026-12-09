@@ -367,7 +367,7 @@ export function App(): JSX.Element {
       ];
       // The talk named a page: it is made now, from the talk as it stands, and its card joins the agent's reply.
       const making: Making | undefined = r.make ? { id: Date.now() + Math.random(), from: Date.now(), steps: [] } : undefined;
-      setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines, ...(x.streamed ? { streamed: true } : {}), ...(choices.length ? { choices } : {}), ...(making ? { making } : {}) } : x)));
+      setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines, ...(x.streamed ? { streamed: true } : {}), ...(choices.length ? { choices } : {}), ...(making ? { making } : {}), ...(r.visual ? { visual: r.visual } : {}) } : x)));
       if (r.error === 'HOUSE_LIMIT' || r.error === 'MODEL_OFF') void api.rail().then(setRail);
       if (r.make && making) makePage(making.id, r.make, [...said, ...lines.map((l) => ({ who: 'agent' as const, text: l }))]);
     });

@@ -136,6 +136,8 @@ html:has(> body[data-player-open]), body[data-player-open] { background: #0b0b0c
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes sent { from { opacity: 0; transform: translate(12px, 8px) scale(.96); } }
 /* The agent writing: a live state, so it moves until the words come. */
+/* A visual the agent drew: a card the width of the talk that grows to what it holds. */
+.visual { display: block; width: 100%; border: 0; border-radius: 20px; background: var(--raised); color-scheme: dark; transition: height 240ms var(--ease); animation: rise 320ms var(--ease) both; }
 .say.typing { display: flex; gap: 4px; align-items: center; height: 44px; padding: 0 16px; }
 .say.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--t2); animation: writing 1200ms var(--ease) infinite both; }
 .say.typing i:nth-child(2) { animation-delay: 160ms; }
