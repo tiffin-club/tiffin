@@ -38,6 +38,7 @@ Campsite code remains under `ReliOptic/Campsite` / `ReliOptic/campsite-duo` unti
 | `www.tiffin.club` | `tiffin-web` | 301 → apex |
 | `app.tiffin.club` | `tiffin-app` | PWA shell origin (login / SW / play) |
 | `staging.tiffin.club` | `tiffin-staging` | Staging twin slot |
+| `hermes.tiffin.club` | `tiffin-hermes` | Owner's Hermes space on staging data, released with staging |
 
 Deploy:
 

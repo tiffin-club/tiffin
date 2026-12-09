@@ -1,5 +1,5 @@
 import { useEffect, useState, type JSX, type ReactNode } from 'react';
-import { api, type Marks, type Me, type PlanView } from './api.js';
+import { api, type HermesView, type Marks, type Me, type PlanView } from './api.js';
 import { Connect } from './Connect.js';
 import { Heart, Star } from './icons.js';
 
@@ -10,8 +10,8 @@ import { Heart, Star } from './icons.js';
  * Every row is real. State is carried by shape (a switch, a filled pill, a dimmed row), not by sentences; every change
  * is saved as it is made, the screen first.
  */
-type Page = 'main' | 'apps' | 'plan';
-const TITLE: Record<Page, string> = { main: 'Profile', apps: 'AI apps', plan: 'ChatGPT' };
+type Page = 'main' | 'apps' | 'plan' | 'hermes';
+const TITLE: Record<Page, string> = { main: 'Profile', apps: 'AI apps', plan: 'ChatGPT', hermes: 'Hermes' };
 export type Opens = 'lounge' | 'mine';
 export type Shelf = 'like' | 'favorite' | 'mine';
 
@@ -21,6 +21,7 @@ const OUT = <svg {...I} className="pf-chev"><path d="M7 17L17 7M9 7h8v8" /></svg
 const PENCIL = <svg {...I} width={14} height={14} className="pf-chev"><path d="M4 20l1-4L16 5l3 3L8 19z" /></svg>;
 const CHECK = <svg {...I} width={18} height={18} strokeWidth={2}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
 const PLUS = <svg {...I} width={14} height={14} strokeWidth={2}><path d="M12 5v14M5 12h14" /></svg>;
+const COPY = <svg {...I} width={16} height={16}><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></svg>;
 const MINE = <svg {...I} width={20} height={20}><rect x="5" y="3.5" width="14" height="17" rx="2.5" /><path d="M9 9h6M9 13h6" /></svg>;
 
 /** A square photo, small: what the server keeps (src/account/profile.ts). */
@@ -33,7 +34,7 @@ async function squarePhoto(file: File): Promise<Blob> {
 }
 
 export interface ProfileProps {
-  me: Me; marks: Marks; plan: PlanView | null;
+  me: Me; marks: Marks; plan: PlanView | null; hermes: HermesView | null; onHermesOff: (name: string) => Promise<void>;
   opensOn: Opens; onOpensOn: (t: Opens) => void;
   autoNext: boolean; onAutoNext: (on: boolean) => void;
   onBack: () => void; onAbout: () => void; onOpen: (s: Shelf) => void; onTiffin: (id: string) => void; onNewTiffin: () => void;
@@ -98,6 +99,7 @@ export function Profile(p: ProfileProps): JSX.Element {
 
         <div className="pf-group">
           <Row label="AI apps" value={apps?.join(' · ') ?? ''} onClick={() => setPage('apps')} />
+          {p.hermes && <Row label="Hermes" value={p.hermes.seats.map((s) => s.name).join(' · ')} onClick={() => setPage('hermes')} />}
           {plan && <Row label="ChatGPT" value={plan.connected ? (plan.status === 'reconnect' ? 'Reconnect' : plan.email ?? '') : ''} onClick={() => (plan.connected ? setPage('plan') : location.assign('/auth/chatgpt/start'))} />}
           <Row label="About you" onClick={p.onAbout} />
           {person.topics.length > 0 && <Row label="Forget what I told" red chevron={false} onClick={() => void api.about([]).then(p.onChanged, () => p.onSay('That did not go through'))} />}
@@ -115,6 +117,7 @@ export function Profile(p: ProfileProps): JSX.Element {
         </div>
       </>}
       {page === 'apps' && <Connect />}
+      {page === 'hermes' && p.hermes && <HermesPage hermes={p.hermes} onOff={p.onHermesOff} />}
       {page === 'plan' && plan && <div className="pf-group">
         <button className="tap pf-row" type="button" role="switch" aria-checked={plan.active !== false} onClick={() => void p.onPlan({ use: plan.active === false })}>
           <span className="pf-label">Run my agent on ChatGPT<small>{plan.email}</small></span><span className="pf-switch" aria-hidden="true"><i /></span></button>
@@ -129,6 +132,22 @@ export function Profile(p: ProfileProps): JSX.Element {
         <button className="tap pf-cancel" type="button" onClick={() => setConfirm(false)}>Cancel</button>
       </div></>}
   </div>;
+}
+
+/*
+ * The person's Hermes Agents (src/hermes/gateway.ts): the line their terminal runs, copied in one tap; then each machine
+ * connected, lit while it is listening, and the way to let one go.
+ */
+function HermesPage({ hermes, onOff }: { hermes: HermesView; onOff: (name: string) => Promise<void> }): JSX.Element {
+  const [copied, setCopied] = useState(false);
+  return <>
+    <button className="tap pf-cmd" type="button" aria-label="Copy the install line" onClick={() => void navigator.clipboard?.writeText(hermes.install).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); }, () => undefined)}>
+      <code>{hermes.install}</code>{copied ? CHECK : COPY}</button>
+    {hermes.seats.length > 0 && <div className="pf-group">
+      {hermes.seats.map((s) => <div key={s.name} className="pf-row"><span className="pf-live" data-on={s.live || undefined} aria-label={s.live ? 'listening' : 'away'} /><span className="pf-label">{s.name}</span>
+        <button className="tap pf-off" type="button" onClick={() => void onOff(s.name)}>Disconnect</button></div>)}
+    </div>}
+  </>;
 }
 
 /** One row of a group: what it is, what it holds, and (when it leads somewhere) a chevron, or an arrow for a page outside. */

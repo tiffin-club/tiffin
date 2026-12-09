@@ -172,7 +172,7 @@ function MakingCard({ making, onOpen, onStop }: { making: Making; onOpen: (page:
     return <a className="making made tap" href={m.link} onClick={(e) => { e.preventDefault(); onOpen(m.id); }}>
       <i className="swatch" style={{ background: m.color }} aria-hidden="true" />
       <span className="made-text"><b>{m.title}</b><span>{making.tiffin?.name}</span><span className="url">{m.link.replace(/^https?:\/\//, '')}</span></span>
-      <span className="clock tab">{clock(m.took)}</span>
+      {m.took > 0 && <span className="clock tab">{clock(m.took)}</span>}
     </a>;
   }
   const seen = making.steps.filter((x) => x.step === 'search' || x.step === 'read').slice(-3);

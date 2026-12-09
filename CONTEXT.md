@@ -23,6 +23,11 @@ connected. In the talk it makes tracking and travel tiffins itself (src/make/mak
 first, the upkeep agreed, then a first page that passes the checks or is not made.
 _Avoid_: assistant, bot, chatbot
 
+**Hermes**:
+A person's own Hermes Agent, on their machine, talking with them through tiffin: connected by a QR its terminal
+shows, it hears what they say in the curtain and answers there; the pages it sends go in their Hermes tiffin.
+_Avoid_: bot, integration
+
 **Tiffin**:
 The curator's board for one track, or one store: pages under one name that keep coming as it moves, the way threads
 sit in a channel. How it grows depends on its subject: one page kept up to date, a page added at a time like a
