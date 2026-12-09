@@ -112,6 +112,26 @@ const SKY: Record<Kind, [string, string]> = {
 };
 const NIGHT: [string, string] = ['#0E1424', '#2A3550'];
 
+export type Phase = 'day' | 'glow' | 'night';
+const mins = (hm: string): number => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
+/** The light at a clock time ("HH:MM"): within an hour of sunrise or sunset the glow, between them day, else night. */
+export function phaseOf(at: string, sunrise: string, sunset: string): Phase {
+  const t = mins(at), up = mins(sunrise), down = mins(sunset);
+  if (Math.abs(t - up) <= 60 || Math.abs(t - down) <= 60) return 'glow';
+  return t > up && t < down ? 'day' : 'night';
+}
+/** The sky at night, by kind: the day's colours with the light taken out. */
+const DARK: Record<Kind, [string, string]> = {
+  clear: NIGHT, cloud: ['#161C28', '#363F50'], fog: ['#1C2128', '#454B54'],
+  rain: ['#10161F', '#2A3444'], snow: ['#1E2836', '#4A5668'], storm: ['#0B0F17', '#262C3A'],
+};
+/** The glow at either edge of the day: the sky's top, warmed toward the horizon. */
+const GLOW: Record<Kind, [string, string]> = {
+  clear: ['#3A4A86', '#F2A15E'], cloud: ['#4A5068', '#D9967A'], fog: ['#6B6A74', '#D8B49C'],
+  rain: ['#2E3448', '#8C6E72'], snow: ['#6E7896', '#E8C2B0'], storm: ['#1E2232', '#6A4E58'],
+};
+const skyOf = (k: Kind, ph: Phase): [string, string] => (ph === 'night' ? DARK : ph === 'glow' ? GLOW : SKY)[k];
+
 /** A small drawn glyph for an hour's sky. */
 const glyph = (k: Kind): string => ({
   clear: '<circle cx="12" cy="12" r="5" fill="#F5C04A"/>',
@@ -138,7 +158,12 @@ function weatherLayer(k: Kind, day: boolean): string {
  * (readAt): left open past half an hour, it reads the weather again the next time it is seen (owner 12-09: not fixed).
  */
 export function weatherPage(p: Place, w: Weather, readAt: number = Date.now()): string {
-  const [top, bottom] = w.day || w.kind !== 'clear' ? SKY[w.kind] : NIGHT;
+  // Every look the next hours have (kind and light), drawn once each; the front shows the one of the hour the mark is
+  // on, crossfading as it moves (owner 12-09: "애플 네이티브 앱처럼"). Now is the first hour, as it is.
+  const nowPhase: Phase = w.day ? (w.hours[0] ? phaseOf(w.hours[0].at, w.sunrise, w.sunset) : 'day') : (w.hours[0] && phaseOf(w.hours[0].at, w.sunrise, w.sunset) === 'glow' ? 'glow' : 'night');
+  const lookOfHour = w.hours.map((h, i) => (i === 0 ? `${w.kind}-${nowPhase === 'night' ? 'night' : nowPhase}` : `${h.kind}-${phaseOf(h.at, w.sunrise, w.sunset)}`));
+  const looks = [...new Set(lookOfHour.length ? lookOfHour : [`${w.kind}-${nowPhase}`])];
+  const [top, bottom] = skyOf(w.kind, nowPhase);
   const deg = `°${p.unit}`, speed = p.unit === 'F' ? 'mph' : 'km/h';
   // The next hours as a line: x across the band, y by temperature (warmer is higher), in percent of the band.
   const temps = w.hours.map((h) => h.temp), warm = Math.max(...temps), cold = Math.min(...temps), n = Math.max(1, w.hours.length - 1);
@@ -158,7 +183,9 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now()): 
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; color: #fff; background: ${bottom}; }
   .face { position: absolute; inset: 0; transition: opacity .6s ease; }
-  .front { background: linear-gradient(${top}, ${bottom}); }
+  .front { background: ${bottom}; }
+  .sky { position: absolute; inset: 0; opacity: 0; transition: opacity .9s ease; overflow: hidden; }
+  .sky.on { opacity: 1; }
   .back { opacity: 0; visibility: hidden; background: linear-gradient(${top}, ${bottom}); display: flex; flex-direction: column; justify-content: center; gap: 4vh; padding: 0 calc(72px + 4vw) 0 8vw; box-sizing: border-box; }
   body.turned .front { opacity: 0; } body.turned .back { opacity: 1; visibility: visible; }
   .place { position: absolute; left: 8vw; top: 14vh; font-size: 5vmin; font-weight: 600; letter-spacing: -.01em; opacity: var(--k, 0); }
@@ -196,7 +223,7 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now()): 
 </style></head>
 <body>
   <section class="face front">
-    ${weatherLayer(w.kind, w.day)}
+    ${looks.map((l) => { const [k, ph] = l.split('-') as [Kind, Phase]; const [a, b] = skyOf(k, ph); return `<div class="sky" data-look="${l}" style="background:linear-gradient(${a}, ${b})">${weatherLayer(k, ph !== 'night')}</div>`; }).join('')}
     <div class="place">${esc(p.name)}</div>
     <div class="temp"><span id="t">${w.now}</span><sup>${deg}</sup></div>
     <div class="line"><span id="w">${WORD[w.kind]}</span><span>H ${w.hi}°</span><span>L ${w.lo}°</span></div>
@@ -217,6 +244,7 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now()): 
   var d = ${D}, t = 0, held = false, last = 0, now = ${w.now}, M = ${moment}, back = document.querySelector('.back'), num = document.getElementById('t');
   var P = ${JSON.stringify(pts)}, H = ${JSON.stringify([w.now, ...w.hours.slice(1).map((h) => h.temp)])}, W = ${JSON.stringify(w.hours.map((h) => WORD[h.kind]))};
   W[0] = ${JSON.stringify(WORD[w.kind])};
+  var L = ${JSON.stringify(lookOfHour.map((l) => looks.indexOf(l)))}, skies = document.querySelectorAll('.sky'), lit = -1;
   var C = ${JSON.stringify(w.hours.map((h) => h.at.slice(0, 2)))}, mh = document.getElementById('mh'), svg = document.querySelector('.day svg'), mark = document.getElementById('m'), word = document.getElementById('w'), ticks = document.querySelectorAll('.tick');
   function c01(x) { return Math.max(0, Math.min(1, x)); }
   function ease(x) { x = c01(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
@@ -226,6 +254,8 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now()): 
     var f = t < 7 ? 0 : t < 10.5 ? M * ease((t - 7) / 3.5) : t < 12 ? M : M * (1 - ease((t - 12) / 1.5));
     num.textContent = String(Math.round(t < 2.5 ? now * rise : at(H, f)));
     word.textContent = W[Math.round(f)] || W[0];
+    var on = L[Math.round(f)] || 0;
+    if (on !== lit) { for (var s = 0; s < skies.length; s++) skies[s].classList.toggle('on', s === on); lit = on; }
     if (mh) mh.textContent = f > .05 ? C[Math.round(f)] : '';
     document.body.style.setProperty('--k', c01(t / 2).toFixed(3));
     if (svg) svg.style.clipPath = 'inset(-10% ' + ((1 - draw) * 100).toFixed(2) + '% -10% -10%)';
