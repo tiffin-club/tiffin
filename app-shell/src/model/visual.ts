@@ -11,6 +11,25 @@ import { playHeaders } from '../play/serve.js';
 export const VISUAL_MAX = 24_000;
 const OPEN = /(^|\n)[ \t]*```visual[^\n]*\n/;
 
+/**
+ * What makes a visual whole, whatever it shows (owner 12-09: "a calendar without its weekdays", and "a visual that only
+ * does calendars means nothing"). Each kind it may take has what a person looks for in it first; what is counted or
+ * dated is worked out by its script, never written by hand.
+ */
+export const VISUAL_WAYS = [
+  'A visual stands on its own: a title that says what it shows; every number with its unit; every date with its weekday; every colour or mark named on the thing itself, not in a legend or a line telling them to tap.',
+  'Work out in its script whatever is counted or dated: weekdays and calendar grids with Date (a date given without a year is the next one from new Date()), totals and conversions from the figures it holds. Never write a weekday, a total or a grid by hand. Names of days and months come from toLocaleDateString in the language of your reply.',
+  'Take the form the question asks for:',
+  '- a calendar: the month and year on top, a row of weekday names, each date under its own weekday (weeks begin as the person\'s country begins them), days outside the month left blank, stays and trips as tinted runs with their names on them, and a tapped day opening what it holds;',
+  '- a comparison: the options side by side, the same rows for each (price, time, what each is best at), the best in each row marked by weight or a shape, and a tap that brings one forward with what it means;',
+  '- a plan in time (a day, a trip, a timeline): time running down, each step with its time and place, the gaps between steps with their length, and the next step marked;',
+  '- numbers over time or between things: a chart drawn in SVG, its axis labelled in units, values written on the marks that matter, and a tap on any mark showing its exact value;',
+  '- a sum to work out (a budget, a split, a conversion): its inputs as sliders or steppers with their values shown, and the result large, worked out again as they move;',
+  '- steps or a choice: one step or question at a time, moved through by tapping, always showing where they are and what is left;',
+  '- a route: no map can be drawn from the web, so its stops on a line with the distance and time between them.',
+  'It fills the width, never scrolls sideways, sits on the dark ground in quiet colours of its own, and shows a state by shape, place or motion rather than words about it.',
+];
+
 /** The reply's words, and its visual when it has a whole one. A visual cut off, or too large, is left out. */
 export function visualOf(reply: string): { text: string; visual?: string } {
   const at = reply.match(OPEN);

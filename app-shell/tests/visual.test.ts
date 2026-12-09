@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { shownOf } from '../src/model/craft.js';
-import { TALK } from '../src/model/talk.js';
+import { TALK, talkFor } from '../src/model/talk.js';
+import { mannerOf } from '../src/market/packs.js';
 import { drawingOf, VISUAL_FRAME, VISUAL_MAX, visualOf } from '../src/model/visual.js';
 import { handle } from '../src/worker.js';
 import { ASSETS } from './assets.js';
@@ -31,6 +32,24 @@ describe('a visual in the agent’s reply', () => {
     expect(TALK).toMatch(/clearer seen than said/);
     expect(TALK).toMatch(/no network/i);
   });
+});
+
+describe('a visual is whole, whatever it shows (owner 12-09: not a calendar alone)', () => {
+  const told = talkFor(mannerOf('KR'));
+  it('names what it shows, gives every number its unit and every date its weekday, and works them out in its script', () => {
+    expect(told).toMatch(/every number with its unit; every date with its weekday/);
+    expect(told).toMatch(/weekdays and calendar grids with Date/);
+    expect(told).toMatch(/Never write a weekday, a total or a grid by hand/);
+  });
+  it.each([
+    ['a calendar', /a row of weekday names, each date under its own weekday/],
+    ['a comparison', /the same rows for each/],
+    ['a plan in time', /each step with its time and place/],
+    ['numbers', /axis labelled in units/],
+    ['a sum', /worked out again as they move/],
+    ['steps or a choice', /what is left/],
+    ['a route', /distance and time between them/],
+  ])('%s has what a person looks for in it first', (_kind, rule) => expect(told).toMatch(rule));
 });
 
 describe('the visual’s frame', () => {
