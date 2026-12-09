@@ -92,3 +92,55 @@ describe('sources: where a tiffin\'s facts come from, and the rules for reading 
     expect(open.asked.filter((a) => a.url.endsWith('/robots.txt'))).toHaveLength(1);
   });
 });
+
+describe('an mcp source: a public MCP server\'s tool, called the same way each time', () => {
+  const FLIGHTS = { kind: 'mcp', url: 'https://mcp.flights.example/mcp', gives: ['flight status'], tool: 'flight_status', args: { flight: 'KE17', date: '2026-12-20' }, pick: ['status', 'gate'] };
+  /** A Streamable HTTP MCP server: initialize gives a session, tools/call answers as JSON or as an event stream. */
+  const mcp = (results: unknown[], sse = false) => {
+    const asked: { method: string; params?: unknown; session?: string }[] = [];
+    let n = 0;
+    const get = async (_url: string, init?: RequestInit) => {
+      const h = (init?.headers ?? {}) as Record<string, string>;
+      const m = JSON.parse(String(init?.body)) as { id?: number; method: string; params?: unknown };
+      asked.push({ method: m.method, params: m.params, session: h['mcp-session-id'] });
+      if (m.method === 'initialize') return Response.json({ jsonrpc: '2.0', id: m.id, result: { protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'f', version: '1' } } }, { headers: { 'mcp-session-id': 'sess-1' } });
+      if (m.method === 'notifications/initialized') return new Response(null, { status: 202 });
+      const result = results[Math.min(n++, results.length - 1)];
+      const msg = JSON.stringify({ jsonrpc: '2.0', id: m.id, result });
+      return sse ? new Response(`event: message\ndata: ${msg}\n\n`, { headers: { 'content-type': 'text/event-stream' } }) : new Response(msg, { headers: { 'content-type': 'application/json' } });
+    };
+    return { asked, get };
+  };
+
+  it('says which tool it calls and with what; nothing private in its arguments, and a pick only into what it answers', () => {
+    expect(sourceOf(FLIGHTS)).toEqual(FLIGHTS);
+    expect(sourceOf({ ...FLIGHTS, tool: undefined })).toBeNull();
+    expect(sourceOf({ ...FLIGHTS, tool: 'rm -rf' })).toBeNull();
+    expect(sourceOf({ ...FLIGHTS, args: { api_key: 'x' } })).toBeNull();
+    expect(sourceOf({ ...FLIGHTS, args: { nested: { token: 'x' } } })).toBeNull();
+    expect(sourceOf({ ...FLIGHTS, args: ['KE17'] })).toBeNull();
+    expect(sourceOf({ ...FLIGHTS, args: { q: 'x'.repeat(1001) } })).toBeNull();
+    expect(sourceOf({ kind: 'feed', url: 'https://x.example/rss', gives: ['a'], tool: 'x' })).toBeNull();
+    const s = sourcesOf([{ kind: 'page', url: 'https://a.example/', gives: ['w'] }, FLIGHTS, { kind: 'feed', url: 'https://a.example/rss', gives: ['n'] }, { kind: 'api', url: 'https://a.example/j', gives: ['j'] }]) as Source[];
+    expect(s.map((x) => x.kind)).toEqual(['api', 'feed', 'mcp', 'page']);
+  });
+
+  it('opens a session, calls its tool, reads only what it picks, and is unchanged when it says the same', async () => {
+    const answer = { structuredContent: { status: 'on time', gate: '12', crew: ['x'] }, content: [{ type: 'text', text: 'on time' }] };
+    const w = mcp([answer, answer]);
+    const first = await readSource(FLIGHTS as Source, {}, w.get);
+    expect(first.text).toBe('{"status":"on time","gate":"12"}');
+    expect(w.asked.map((a) => a.method)).toEqual(['initialize', 'notifications/initialized', 'tools/call']);
+    expect(w.asked[2]).toMatchObject({ session: 'sess-1', params: { name: 'flight_status', arguments: { flight: 'KE17', date: '2026-12-20' } } });
+    const again = await readSource(FLIGHTS as Source, first.mark, w.get);
+    expect(again).toMatchObject({ text: null, same: true });
+  });
+
+  it('reads an answer sent as an event stream, or as text, and nothing from a tool that failed', async () => {
+    const { pick: _, ...plainTool } = FLIGHTS;
+    const sse = mcp([{ content: [{ type: 'text', text: 'KE17 delayed 40 minutes' }] }], true);
+    expect((await readSource(plainTool as Source, {}, sse.get)).text).toBe('KE17 delayed 40 minutes');
+    const failed = mcp([{ isError: true, content: [{ type: 'text', text: 'unknown flight' }] }]);
+    expect(await readSource(FLIGHTS as Source, {}, failed.get)).toMatchObject({ text: null, same: false });
+  });
+});
