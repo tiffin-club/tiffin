@@ -2,7 +2,6 @@ import { ask, type Heard, type Rails } from '../model/ask.js';
 import { publishPage, type PageEnv } from '../page/bundle.js';
 import { SCRIPT_HOSTS } from '../play/serve.js';
 import type { Part } from '../safety/outside.js';
-import { readSources } from '../keep/keeper.js';
 import type { Step } from '../run/runs.js';
 import { align } from '../track/align.js';
 import { CHARACTERS, CONTRACTS, FRESH, dataFaults, type Character, type Fault } from '../track/character.js';
@@ -10,6 +9,7 @@ import { readSource, sourcesOf, type Fetch, type Source } from '../track/sources
 import { keepTrack } from '../track/track.js';
 import { capture, type CSideEnv } from './capture.js';
 import { dataSoFar, itemsOf } from './early.js';
+import { linesOf, pickEvents, toOpen, type Event } from './pick.js';
 import { seeWords, sitesToSee } from './see.js';
 
 /*
@@ -33,7 +33,8 @@ export const TRIES = 3;
 export const MAKE = [
   'You are tiffin\'s curator, making the first page of a person\'s tiffin. A tiffin is a board of playable one-screen pages on one subject, kept up to date by tiffin from the sources in the material.',
   'The material holds the subject, its character ("character": what this sort of tiffin is for and the shape of its page data), what the person likes, today, and what each agreed source says now ("source 1"…).',
-  'It may also hold what was seen when the articles and pages the sources point to were opened in a browser ("seen 1"…), and the photographs captured there ("pictures": each file, what it shows, where from). Read what was seen for depth: the numbers, names and reasons a headline leaves out. A fact from a seen page is cited by the source address it was reached from.',
+  'It may hold "events": today\'s headlines grouped by the event they report, strongest first, by tiffin\'s desk editor. One event is one item, however many outlets carried it; an event left out of "events" is not on the page.',
+  'It may also hold what was seen when the articles and pages the sources point to were opened in a browser ("seen 1"…), and the photographs captured there ("pictures": each file, what it shows, where from). Read what was seen for depth: the numbers, names, dates and reasons a headline leaves out. A fact from a seen page is cited by the source address it was reached from. Say only what the article says; what you read into it is yours and is said as such.',
   'Make one page: a complete html document for a phone screen (height 100dvh, no scrolling, safe-area padding). It has two faces. The front plays: a motion graphic of about eight seconds that earns the open, driving window.tiffinTime(t, d) as it plays. The back (an element with class "face back", shown when body has class "turned") stays still and works like a small app on the subject: the facts, each with where it came from, and taps that do something.',
   'The app lays its header over the top 96 pixels, its rail over the right 72 and the page\'s name and the tiffins over the bottom 150: no text goes under them, on either face. Keep side margins; only backgrounds run edge to edge. Nothing scrolls: html and body hide overflow.',
   'Everything that will change goes in the data, and the page reads it from window.__INITIAL_DATA__ on its first frame and draws only from it, so tiffin can keep it up without making the page again. Data follows the character\'s shape exactly.',
@@ -146,11 +147,18 @@ export async function makeTiffin(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & Mak
     note: b.character === 'travel' ? `A guide to ${place!.name} kept to the week's weather and what is on.` : `What moved in ${b.subject}, from the agreed sources, and why it matters.`,
   } });
   if ('error' in t || !t.upkeep) return { error: 'error' in t ? t.error : 'BAD_UPKEEP' };
-  const { read, seen } = await readSources(db, { id: t.id, upkeep: t.upkeep }, get, now);
-  // What the sources point to, seen in C-Side: its words for depth, its photographs for the page (src/make/see.ts).
-  const sites = sitesToSee(read), box = `make-${t.id}-${now}`;
-  for (const s of sites) tell({ step: 'read', title: new URL(s.url).hostname.replace(/^www\./, ''), url: s.url });
-  const [looked, pictures] = await Promise.all([seeWords(env, box, sites), capture(env, box, sites.map((s) => s.url))]);
+  // A first page is made from what the sources say now, all of it, not only what is new since a mark: the marks it
+  // leaves are the keeper's start (src/keep/keeper.ts). Every source at once.
+  const read = await Promise.all(t.upkeep.sources.map((s) => readSource(s, {}, get, now)));
+  const seen = Object.fromEntries(read.map((r) => [r.source.url, r.mark]));
+  // Tracking: the headlines grouped by event and ranked, then each event's own article opened (src/make/pick.ts).
+  // Travel, or a desk that could not say: the newest articles the sources point to (src/make/see.ts).
+  const events: Event[] | null = b.character === 'tracking' ? await pickEvents(rails, b.subject, linesOf(read)) : null;
+  const sites = events ? toOpen(events) : sitesToSee(read).map((s) => ({ ...s, event: '' })), box = `make-${t.id}-${now}`;
+  for (const s of sites) tell({ step: 'read', title: s.event || new URL(s.url).hostname.replace(/^www\./, ''), url: s.url });
+  // Photographs only where they carry the story: a place's, for travel. A news article's photograph is the outlet's
+  // own (owner 12-09: photographs are not the point), so a tracking page is made from words.
+  const [looked, pictures] = await Promise.all([seeWords(env, box, sites), b.character === 'travel' ? capture(env, box, sites.map((s) => s.url)) : Promise.resolve([])]);
   if (pictures.length) tell({ step: 'pictures', n: pictures.length });
   const parts: Part[] = [
     { name: 'subject', text: b.subject + (place ? ` (${place.name}, ${place.country}; lat ${place.lat.toFixed(2)}, lon ${place.lon.toFixed(2)})` : '') },
@@ -158,7 +166,8 @@ export async function makeTiffin(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & Mak
     { name: 'likes', text: person.topics.join(', ') || 'not told yet' },
     { name: 'today', text: new Date(now).toISOString().slice(0, 10) },
     ...read.map((r, i) => ({ name: `source ${i + 1}`, text: `${r.source.kind} ${r.source.url} (gives ${r.source.gives.join(', ')})\n${r.text ?? '(did not answer now)'}` })),
-    ...looked.map((x, i) => ({ name: `seen ${i + 1}`, text: `${x.title} <${x.url}>, reached from ${x.from}\n${x.text}` })),
+    ...(events ? [{ name: 'events', text: events.map((e, i) => `${i + 1}. ${e.name} (weight ${e.weight})\n${e.lines.map((l) => `  - ${l.at ? l.at + ' · ' : ''}${l.host} · ${l.title} <${l.url}>`).join('\n')}`).join('\n') }] : []),
+    ...looked.map((x, i) => ({ name: `seen ${i + 1}`, text: `${x.title} <${x.url}>, reached from ${x.from}${sites.find((s) => s.from === x.from)?.event ? `, for the event "${sites.find((s) => s.from === x.from)!.event}"` : ''}\n${x.text}` })),
     ...(pictures.length ? [{ name: 'pictures', text: pictures.map((p) => `${p.name} (${p.w}×${p.h}): ${p.alt || 'no caption'} (from ${new URL(p.from).hostname})`).join('\n') }] : []),
   ];
   let faults: Fault[] = [], shown = false;
