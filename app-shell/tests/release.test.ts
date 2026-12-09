@@ -51,3 +51,15 @@ describe('staging and Hermes ship together', () => {
     for (const [name, s] of Object.entries(scripts)) if (/wrangler deploy --env hermes/.test(s)) expect(s, name).toMatch(/--env staging/);
   });
 });
+
+describe('a PR is checked as the release checks it', () => {
+  // #91 passed its PR and stopped the staging release at the typecheck: the PR now runs what the release runs before it deploys.
+  it('every check, test and build the release runs, the PR runs too', () => {
+    const pr = read('.github/workflows/pr.yml');
+    const app = pr.slice(pr.indexOf('\n  app:'));
+    expect(app).toContain('working-directory: app-shell');
+    const gate = [...release.matchAll(/^\s+- run: (npm (?:ci|run check|test|run build))$/gm)].map((m) => m[1]);
+    expect(gate).toEqual(['npm ci', 'npm run check', 'npm test', 'npm run build']);
+    for (const run of gate) expect(app).toContain('- run: ' + run);
+  });
+});
