@@ -21,8 +21,9 @@ async function world() {
   const R2 = { put: async (k: string, v: string) => { r2.set(k, typeof v === 'string' ? v : String(v)); }, get: async () => null, delete: async () => undefined, list: async () => ({ objects: [] }) };
   const env = { DB: db, R2, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' };
   const jar = new Map<string, string>();
-  const send = async (path: string, init: { method?: string; body?: unknown; bearer?: string; app?: boolean; html?: string; title?: string } = {}): Promise<Response> => {
+  const send = async (path: string, init: { method?: string; body?: unknown; bearer?: string; app?: boolean; html?: string; title?: string; win?: string } = {}): Promise<Response> => {
     const headers = new Headers();
+    if (init.win) headers.set('x-tiffin-window', init.win);
     if (init.app !== false && !init.bearer) headers.set('cookie', [...jar].map(([k, v]) => `${k}=${v}`).join('; '));
     if (init.method === 'POST' && init.app !== false && !init.bearer) headers.set('x-tiffin', '1');
     if (init.bearer) headers.set('authorization', 'Bearer ' + init.bearer);
@@ -116,6 +117,12 @@ describe('the thread between the person and their Hermes', () => {
     expect(Number(got.cursor)).toBeGreaterThan(Number(first.cursor));
     expect((await json(w.send(`/api/channel/updates?after=${got.cursor}&wait=0`, { bearer: token }))).messages).toEqual([]);
   });
+  it('the person\'s words show in their other windows, each knowing the window it was said in (owner 12-09)', async () => {
+    const w = await world();
+    await paired(w);
+    await w.send('/api/hermes/say', { method: 'POST', body: { text: 'What is on tonight?' }, win: 'w_windowAAAAAAAA' });
+    expect((await json(w.send('/api/hermes/lines'))).lines).toMatchObject([{ who: 'me', win: 'w_windowAAAAAAAA', text: 'What is on tonight?' }]);
+  });
   it('shows Hermes\'s answer in the thread, with what the person might say next as taps', async () => {
     const w = await world();
     const { token } = await paired(w);
@@ -155,8 +162,9 @@ describe('the thread between the person and their Hermes', () => {
     const w = await world();
     await paired(w);
     await w.send('/api/hermes/say', { method: 'POST', body: { text: 'hi' } });
+    w.raw.prepare("INSERT INTO talk_lines (person_id, who, text, at) VALUES (?, 'me', 'hi', 1)").run(w.person);
     expect((await w.send('/api/delete', { method: 'POST' })).status).toBe(200);
-    for (const t of ['hermes_seats', 'hermes_lines']) expect(w.raw.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get(), t).toEqual({ n: 0 });
+    for (const t of ['hermes_seats', 'hermes_lines', 'talk_lines']) expect(w.raw.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get(), t).toEqual({ n: 0 });
   });
 });
 
