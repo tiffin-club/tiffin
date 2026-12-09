@@ -4,7 +4,7 @@ import ridge from '../pages/ridge.html';
 import { withBridge } from './play/bridge.js';
 import { playHeaders } from './play/serve.js';
 import { SHELL_CSP, SHELL_PERMISSIONS } from './shell.js';
-import { gate, type GateEnv } from './gate.js';
+import { twin, type GateEnv } from './gate.js';
 import { account, type AccountEnv } from './account/auth.js';
 import { rails, type TalkEnv } from './model/talk.js';
 import { stores } from './store/routes.js';
@@ -76,6 +76,6 @@ export async function handle(request: Request, env: Env): Promise<Response> {
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    return (await gate(request, env)) ?? handle(request, env);
+    return twin(await handle(request, env), env);
   },
 } satisfies ExportedHandler<Env>;
