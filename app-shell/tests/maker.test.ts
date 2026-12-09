@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { consume, handle } from '../src/worker.js';
 import { briefOf } from '../src/model/craft.js';
 import { PLAYBOOK } from '../src/page/make.js';
+import { VISUAL_WAYS } from '../src/model/visual.js';
 import { playHeaders, SCRIPT_HOSTS } from '../src/play/serve.js';
 import { kitIn } from '../src/page/kit.js';
 import { rulesOf, STALE_MS } from '../src/run/runs.js';
@@ -464,5 +465,34 @@ describe('a page is touched, not only watched (owner 12-09)', () => {
     const here = new URL('..', import.meta.url).pathname;
     const code = [...read(here + 'src'), ...read(here + 'web/src')].filter((f) => /\.(ts|tsx|js)$/.test(f) && !f.endsWith('bridge.gen.ts'));
     expect(code.filter((f) => /ffmpeg|MediaRecorder|captureStream|mp4-muxer|webm-muxer/i.test(readFileSync(f, 'utf8')))).toEqual([]);
+  });
+});
+
+describe('what the talk drew prepares the page (owner 12-09)', () => {
+  it('the playbook gives the back face the same forms the talk draws in, from one list', () => {
+    for (const way of VISUAL_WAYS.slice(1, -1)) expect(PLAYBOOK).toContain(way);
+    expect(PLAYBOOK).toMatch(/When the material has "visual"/);
+  });
+
+  it('a page asked for after the talk drew a working screen is made on it; with none drawn, nothing is added', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => streamed([text(page('Trip budget'))]));
+    expect((await made(s)).state).toBe('made');
+    expect((calls[0]!.body as { messages: { content: string }[] }).messages[0]!.content).not.toContain('visual');
+
+    s.raw.prepare("INSERT INTO talk_lines (person_id, win, who, text, att, tap, shows, at) VALUES (?, '', 'agent', 'A budget for two.', 0, 0, ?, 1)").run(s.person, JSON.stringify({ visual: '<style>b{}</style><b>Budget: 1,200 EUR</b>' }));
+    const more = net(() => streamed([text(page('Trip budget two'))]));
+    expect((await made(s, { ...ASKED, brief: 'A trip budget for two' })).state).toBe('made');
+    const sent = (more[0]!.body as { messages: { content: string }[] }).messages[0]!.content;
+    expect(sent).toContain('Budget: 1,200 EUR');
+  });
+
+  it('a screen from long ago in the talk is not carried into a new page', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    s.raw.prepare("INSERT INTO talk_lines (person_id, win, who, text, att, tap, shows, at) VALUES (?, '', 'agent', 'old', 0, 0, ?, 1)").run(s.person, JSON.stringify({ visual: '<b>OLD SCREEN</b>' }));
+    for (let i = 0; i < 6; i++) s.raw.prepare("INSERT INTO talk_lines (person_id, win, who, text, att, tap, shows, at) VALUES (?, '', 'me', 'later', 0, 0, NULL, 2)").run(s.person);
+    const calls = net(() => streamed([text(page('Other'))]));
+    await made(s);
+    expect((calls[0]!.body as { messages: { content: string }[] }).messages[0]!.content).not.toContain('OLD SCREEN');
   });
 });

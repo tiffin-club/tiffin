@@ -10,6 +10,8 @@ import { keyOf, subjectOf } from '../track/track.js';
 import { CHARACTERS, type Character } from '../track/character.js';
 import { MAKE, makeTiffin } from '../make/maker.js';
 import { capture, type CSideEnv, type Picture } from '../make/capture.js';
+import { VISUAL_WAYS } from '../model/visual.js';
+import { recentVisual } from '../model/lines.js';
 import { askStop, end, metered, openRun, recentRuns, rulesOf, runOf, send, stopWatch, teller, viewOf, type Row, type RunsEnv, type Step } from '../run/runs.js';
 import { publishPage, pagesIn, type PageEnv } from './bundle.js';
 import { kitIn, type TiffinKit } from './kit.js';
@@ -44,6 +46,8 @@ export const PLAYBOOK = [
   'A page is HTML in motion and never a video file: no mp4, webm or gif is made or shown, and nothing is recorded; every movement is drawn by the page itself.',
   'The app lays its header over the top 96 pixels, its rail over the right 72 and the page\'s name and the tiffins over the bottom 150: no text goes under them. Keep side margins; only backgrounds run edge to edge. Nothing scrolls: html and body hide overflow.',
   'When the material has "pictures" (photographs captured from the pages your subject was found on: each file, what it shows, and where it came from) or "photos" (the person\'s own), they are this page\'s own files. Show them by those names (such as assets/web-1.jpg), large, as the page\'s main material, where they serve it and say what the picture shows. They are the only pictures a page may show: never link, draw or invent a photograph you were not given. Their documents, also sent, are material like the rest.',
+  `The back face takes the form the subject asks for, the same forms the talk draws its working screens in. ${VISUAL_WAYS.slice(1, -1).join(' ')}`,
+  'When the material has "visual", it is a working screen the curator drew in the talk. Build the page on it: keep what it works out and how it answers touch, and give it this page\'s brand kit, pictures and depth.',
   'Set type with care and leave room. One idea at a time. No bullet lists of facts, no emoji, no placeholder text, no words about tiffin or about how the page was made.',
 ].join('\n');
 
@@ -83,7 +87,7 @@ export function pageIn(answer: string): string | null {
 }
 
 /** What a make run was asked: kept on its row, so the consumer needs nothing else. */
-export interface MakeAsk { brief: string; into: string; talk: string; name: string; likes: string[]; keep?: { character: Character; subject: string; lang: string }; files?: Held[] }
+export interface MakeAsk { visual?: string; brief: string; into: string; talk: string; name: string; likes: string[]; keep?: { character: Character; subject: string; lang: string }; files?: Held[] }
 
 /**
  * What the person attached, held in R2 for the run (a row cannot carry it): their own page, photos or documents
@@ -167,6 +171,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     { name: 'brief', text: a.brief },
     { name: 'tiffin', text: tiffinPart(place) },
     ...(photos.length ? [{ name: 'photos', text: photos.map((p) => 'assets/' + p.name).join(', ') }] : []),
+    ...(a.visual ? [{ name: 'visual', text: a.visual }] : []),
     ...(shots.length ? [{ name: 'pictures', text: shots.map((p) => `assets/${p.name}: ${p.alt || 'no caption'} (${p.w}x${p.h}, from ${new URL(p.from).hostname})`).join('\n') }] : []),
   ];
   let said;
@@ -253,7 +258,8 @@ export async function making(request: Request, env: MakeEnv): Promise<Response |
   const files = keep ? [] : filesOf(body);
   if (!files) return json({ error: 'FILE_REFUSED' }, 400);
   const kept = files.length ? await hold(env.R2, files) : [];
-  const asked: MakeAsk = { brief, into, talk: talkOf(body, false) ?? '', name: p.name.split(/\s+/)[0] ?? '', likes: p.topics, ...(keep ? { keep } : {}), ...(kept.length ? { files: kept } : {}) };
+  const visual = keep ? undefined : await recentVisual(env.DB, p.id);
+  const asked: MakeAsk = { ...(visual ? { visual } : {}), brief, into, talk: talkOf(body, false) ?? '', name: p.name.split(/\s+/)[0] ?? '', likes: p.topics, ...(keep ? { keep } : {}), ...(kept.length ? { files: kept } : {}) };
   const { row, fresh } = await openRun(env.DB, { person: p.id, kind: 'make', lock: 'make:' + p.id, asked, rules: await rulesOf(keep ? MAKE : PLAYBOOK), release: env.RELEASE ?? null });
   // A second tap on the same ask is the run already making it; another ask waits until it ends.
   if (!fresh) await letGo(env.R2, kept);
