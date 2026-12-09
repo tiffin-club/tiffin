@@ -20,7 +20,9 @@ const get = async (u: string): Promise<Response> => STORE[u] ? new Response(STOR
 /** A browser on staging (cookies kept, through the whole worker), and an AI app talking to the same routes without them. */
 function world() {
   const { db, raw } = d1();
-  const env = { DB: db, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' };
+  const kept = new Map<string, unknown>();
+  const r2 = { put: async (k: string, v: unknown) => { kept.set(k, v); return {}; }, get: async (k: string) => (kept.has(k) ? { text: async () => String(kept.get(k)), body: new Blob([kept.get(k) as string]).stream() } : null) } as unknown as R2Bucket;
+  const env = { DB: db, R2: r2, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' };
   const jar = new Map<string, string>();
   const ask = async (req: Request): Promise<Response> => (await account(req, env as never)) ?? (await connector(req, env, get))!;
   const browser = async (path: string, init: { method?: string; json?: unknown; form?: Record<string, string> } = {}): Promise<Response> => {
@@ -63,6 +65,8 @@ describe('tiffin as an MCP server an AI app connects to', () => {
 
     const consent = await (await browser(then)).text();
     expect(consent).toContain('Claude wants to make tiffins for you');
+    expect(consent).toContain('Keep what you track');
+    expect(consent).toContain('Publish pages into your tiffin');
     expect(consent).toContain('claude.ai');
     const csrf = consent.match(/name="csrf" value="([^"]+)"/)![1]!;
     const allowed = await browser('/oauth/authorize', { method: 'POST', form: { csrf, decision: 'allow' } });
@@ -78,12 +82,53 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     expect((await app('/oauth/token', { form: swap })).status).toBe(400);
 
     const call = async (body: unknown) => (await app('/mcp', { json: body, token: t.access_token })).json() as Promise<{ result: { tools?: { name: string }[]; content?: { text: string }[]; isError?: boolean } }>;
-    expect((await call(rpc('tools/list'))).result.tools!.map((x) => x.name)).toEqual(['make_tiffin', 'my_tiffins']);
+    // What a person tracks comes first; a store's tiffin is an add-on.
+    expect((await call(rpc('tools/list'))).result.tools!.map((x) => x.name)).toEqual(['keep_track', 'my_tracks', 'make_tiffin', 'my_tiffins', 'publish_page', 'set_page_data', 'tiffin_pages', 'alignment', 'align']);
+    // The curator's pages: an app publishes one into the person's tiffin, then keeps its data current.
+    const page = (await call(rpc('tools/call', { name: 'publish_page', arguments: { subject: 'Banff trip', title: 'Banff, this week', html: '<html><head></head><body>Banff</body></html>', assets: [{ name: 'dot.png', base64: 'iVBORw0KGgo=' }], cover: 'dot.png', data: { n: 1 } } }))).result;
+    expect(page.isError).toBeUndefined();
+    const pg = page.content![0]!.text.match(/id: (pg_[a-z0-9]+)/)![1]!;
+    expect(page.content![0]!.text).toContain(`Banff, this week is in their tiffin: ${ORIGIN}/?p=${pg}`);
+    expect((await call(rpc('tools/call', { name: 'set_page_data', arguments: { id: pg, data: { n: 2 } } }))).result.content![0]!.text).toContain('up to date');
+    expect((await call(rpc('tools/call', { name: 'publish_page', arguments: { subject: 'Banff trip', title: 'x', html: '<p>', assets: [{ name: 'three.js', url: 'https://x.example/three.js' }] } }))).result.isError).toBe(true);
+    // The whole loop through the worker, as the person's app does it: the page plays framed with its data set, its
+    // own picture is served, what they keep stays theirs, and what they say comes back to the app that made the page.
+    const play = await browser(`/play/${pg}`);
+    expect(play.status).toBe(200);
+    expect(play.headers.get('x-frame-options')).toBeNull();
+    expect(play.headers.get('content-security-policy')).toContain(`img-src data: blob: ${ORIGIN}/play/${pg}/assets/`);
+    expect(await play.text()).toContain('window.__INITIAL_DATA__={"n":2}');
+    expect((await browser(`/play/${pg}/assets/dot.png`)).headers.get('content-type')).toBe('image/png');
+    expect((await browser(`/api/pages/${pg}`)).headers.get('x-frame-options')).toBe('DENY');
+    expect((await browser(`/api/pages/${pg}/action`, { method: 'POST', json: { set: { saved: ['Moraine'] } } })).status).toBe(200);
+    expect(await (await browser(`/api/pages/${pg}/load`)).json()).toEqual({ data: { n: 2 }, mine: { saved: ['Moraine'] } });
+    // Alignment: the app asks how the tiffin should be kept; the person sees it waiting in tiffin, answers there and
+    // from inside the page; the app reads both and writes down the upkeep agreed.
+    const told = (name: string, a: Record<string, unknown>) => call(rpc('tools/call', { name, arguments: a })).then((r) => r.result.content![0]!.text);
+    expect(await told('align', { tiffin: 'Banff trip', ask: 'One page that keeps up, or a new page each morning?' })).toContain('asked; they answer in tiffin.');
+    const mine = (await (await browser('/api/tiffins')).json()) as { tiffins: { id: string; waiting: string | null; pages: number }[] };
+    expect(mine.tiffins[0]).toMatchObject({ waiting: 'One page that keeps up, or a new page each morning?', pages: 1 });
+    const tr = mine.tiffins[0]!.id;
+    expect((await browser(`/api/tiffins/${tr}/align`, { method: 'POST', json: { text: 'One page that keeps up' } })).status).toBe(200);
+    expect((await browser(`/api/pages/${pg}/feedback`, { method: 'POST', json: { note: 'More quiet lakes', state: { day: 2 } } })).status).toBe(200);
+    expect(await told('align', { tiffin: tr, upkeep: { grows: 'one', watch: ['quiet lakes'], note: 'One page, its data kept up daily.' } }))
+      .toMatch(/kept: grows one; watch quiet lakes; One page, its data kept up daily\. \(keeper: tiffin; last kept by app:Claude at .+Z; tiffin keeps it next at .+Z\)$/);
+    const thread = await told('alignment', { tiffin: tr });
+    expect(thread).toContain('Banff trip (' + tr + '), daily. Kept: grows one; watch quiet lakes; One page, its data kept up daily. (keeper: tiffin; last kept by app:Claude');
+    expect(thread).toMatch(/curator: "One page that keeps up, or a new page each morning\?"\n.+person: "One page that keeps up"\n.+person on pg_[a-z0-9]+: "More quiet lakes" where the page stood \{"day":2\}$/);
+    expect(await told('tiffin_pages', { tiffin: 'banff trip' })).toContain(`Banff, this week (${pg})`);
+    expect(await told('my_tracks', {})).toContain(`Banff trip (${tr}): daily, asked for 1 time, 1 page, kept: grows one`);
+    expect((await call(rpc('tools/call', { name: 'alignment', arguments: { tiffin: 'Nowhere' } }))).result.isError).toBe(true);
+    const said = async (name: string, args: Record<string, unknown> = {}) => (await call(rpc('tools/call', { name, arguments: args }))).result;
+    expect((await said('keep_track', { subject: 'Lotte Giants', field: 'baseball' })).content![0]!.text).toBe('tiffin keeps Lotte Giants for this person, daily.');
+    expect((await said('keep_track', { subject: 'lotte giants' })).content![0]!.text).toBe('tiffin keeps Lotte Giants for this person, daily. Asked for 2 times.');
+    expect((await said('keep_track', { subject: '' })).isError).toBe(true);
+    expect((await said('my_tracks')).content![0]!.text).toMatch(/^Lotte Giants \(tr_[a-z0-9]+\), baseball: daily, asked for 2 times, 0 pages, kept: not agreed yet: ask them with align, then record the upkeep\.\n/);
     // Without a choice (or with one the store does not sell), the best product leads; the app is told which could lead.
     const made = `KNIT-A is ready in tiffin, 1 product page led by Silk Mohair: ${ORIGIN}/?p=t-knit-example\nProducts that could lead: Silk Mohair`;
     expect((await call(rpc('tools/call', { name: 'make_tiffin', arguments: { url: 'https://m.knit.example/' } }))).result.content![0]!.text).toBe(made);
     expect((await call(rpc('tools/call', { name: 'make_tiffin', arguments: { url: 'https://m.knit.example/', lead: 'Nothing', pages: 1 } }))).result.content![0]!.text).toBe(made);
-    expect((await call(rpc('tools/call', { name: 'make_tiffin', arguments: { url: 'https://m.knit.example/', pages: 4 } }))).result.isError).toBe(true);
+    expect((await call(rpc('tools/call', { name: 'make_tiffin', arguments: { url: 'https://m.knit.example/', pages: 7 } }))).result.isError).toBe(true);
     expect((await call(rpc('tools/call', { name: 'my_tiffins', arguments: {} }))).result.content![0]!.text).toContain('KNIT-A');
     expect((await call(rpc('tools/call', { name: 'make_tiffin', arguments: { url: 'http://localhost/' } }))).result.isError).toBe(true);
     // A store someone else holds is refreshed, never published again by this app.

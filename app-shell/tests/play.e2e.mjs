@@ -2,19 +2,38 @@
 //   npm run e2e            (SHOTS=<dir> to keep screenshots)
 // Checks what the unit tests cannot: the bridge runs inside the sandbox, reports time, holds and turns the page,
 // and a link the page shows leaves only through the app.
-import { spawn } from 'node:child_process';
+import { execSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 // Playwright as the machine has it (a project may also add it as a dependency).
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const PORT = 8799, BASE = `http://localhost:${PORT}`;
-const dev = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1'], { cwd: new URL('..', import.meta.url).pathname, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+// The page runtime keeps pages in local D1/R2 and needs a signed-in person: the staging test sign-in (STAGING_PASS).
+execSync('npx wrangler d1 migrations apply DB --local', { cwd: new URL('..', import.meta.url).pathname, stdio: 'ignore' });
+const dev = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'STAGING_PASS:e2e', '--var', `APP_ORIGIN:${BASE}`], { cwd: new URL('..', import.meta.url).pathname, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
 const up = async () => { for (let i = 0; i < 120; i++) { try { if ((await fetch(BASE + '/manifest.webmanifest')).ok) return; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); } throw new Error('wrangler dev did not start'); };
 const fail = (m) => { throw new Error(m); };
+// The bridge is checked on fixed pages (tests/fixtures/pages), handed to the app in place of its feed: the app's own
+// first page is the live weather, which a test cannot hold still.
+const { bridgeModule } = await import('../scripts/build-bridge.mjs');
+const BRIDGE = JSON.parse(bridgeModule().match(/= (".*");\n$/)[1]);
+const FIXTURES = { first: 'Low tide, first light', ridge: 'Ridge line, last light', pour: 'The pour-over, slowly' };
+const SANDBOX = "sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src blob: data:; frame-ancestors " + BASE;
+const fixtures = async (ctx) => {
+  await ctx.route(BASE + '/api/feed*', (r) => r.fulfill({ json: { pages: Object.entries(FIXTURES).map(([id, title]) => ({ id, title, tiffin: 'Fixtures', color: '#36414F', likes: 0 })) } }));
+  await ctx.route(new RegExp('^' + BASE + '/play/(first|ridge|pour)$'), async (r) => {
+    const id = new URL(r.request().url()).pathname.slice(6);
+    if (r.request().headers()['sec-fetch-dest'] === 'document') return r.fulfill({ status: 302, headers: { location: BASE + '/' } });
+    const html = readFileSync(new URL(`./fixtures/pages/${id}.html`, import.meta.url), 'utf8').replace('<head>', `<head><script>${BRIDGE}</script>`);
+    return r.fulfill({ body: html, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': SANDBOX } });
+  });
+};
 const browser = await chromium.launch();
 try {
   await up();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true });
+  await fixtures(ctx);
   const app = await ctx.newPage();
   const seen = [];
   await app.exposeFunction('__seen', (m) => seen.push(m));
@@ -63,8 +82,54 @@ try {
 
   // 5. Opened by itself, a page is sent to the app.
   const alone = await ctx.newPage();
-  await alone.goto(BASE + '/play/first');
+  await alone.goto(BASE + '/play/weather');
   if (new URL(alone.url()).pathname !== '/') fail('page played on its own at ' + alone.url());
+  // 6. A bundled page (src/page/bundle.ts): published, it is in Mine; it plays with its data from the first frame and
+  //    its own picture, keeps what the person did through the bridge and the app, takes their feedback, and takes new
+  //    data without being made again.
+  const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const HTML = `<!doctype html><html><head></head><body><h1 id=t></h1><img id=i src="assets/dot.png"><p id=s></p><script>
+    document.getElementById('t').textContent = 'lakes ' + window.__INITIAL_DATA__.lakes;
+    (async () => { await tiffin.action({ saved: ['Moraine'] }); const l = await tiffin.load(); const f = await tiffin.feedback('quieter lakes', { at: 1 });
+      const im = document.getElementById('i'); await im.decode().catch(() => {});
+      document.getElementById('s').textContent = JSON.stringify({ mine: l.mine, f: f.ok, img: im.naturalWidth }); })().catch((e) => { document.getElementById('s').textContent = 'ERR ' + e.message; });
+  </script></body></html>`;
+  const made = await app.evaluate(async ({ html, png }) => {
+    const j = async (p, m = 'GET', b) => { const r = await fetch(p, { method: m, headers: { 'x-tiffin': '1' }, body: b ? JSON.stringify(b) : undefined }); return r.json().catch(() => null); };
+    await j('/auth/test', 'POST', {}); await j('/api/age', 'POST', { year: 1990 }); await j('/api/join', 'POST', {});
+    return j('/api/pages', 'POST', { title: 'Banff, this week', html, subject: 'Banff trip', assets: [{ name: 'dot.png', base64: png }], cover: 'dot.png', data: { lakes: 3 } });
+  }, { html: HTML, png: PNG });
+  if (!made?.id) fail('publish: ' + JSON.stringify(made));
+  await ctx.unroute(BASE + '/api/feed*'); // the real feed from here: the published page is in it
+  await app.goto(BASE + '/?p=' + made.id);
+  const bundle = app.frameLocator(`iframe[src="/play/${made.id}"]`);
+  await bundle.locator('#s').filter({ hasText: 'mine' }).waitFor({ timeout: 15000 });
+  if ((await bundle.locator('#t').textContent()) !== 'lakes 3') fail('initial data not in the page');
+  const ran = JSON.parse(await bundle.locator('#s').textContent());
+  if (JSON.stringify(ran) !== JSON.stringify({ mine: { saved: ['Moraine'] }, f: true, img: 1 })) fail('runtime: ' + JSON.stringify(ran));
+  await app.evaluate((id) => fetch(`/api/pages/${id}/data`, { method: 'PATCH', headers: { 'x-tiffin': '1' }, body: JSON.stringify({ lakes: 5 }) }), made.id);
+  await app.reload();
+  await bundle.locator('#t').filter({ hasText: 'lakes 5' }).waitFor({ timeout: 8000 });
+  if (!made.tiffin?.startsWith('tr_')) fail('the page is in no tiffin: ' + JSON.stringify(made));
+
+  // 7. Alignment: a question the curator left on the tiffin (as align does over MCP) is what the agent leans in with;
+  //    the person answers in the curtain, and the answer joins that tiffin's alignment.
+  const ASK = 'One page that keeps up, or a new page each morning?';
+  execSync(`npx wrangler d1 execute DB --local --command "INSERT INTO alignment (track_id, who, text, made_at) VALUES ('${made.tiffin}', 'curator', '${ASK}', 0)"`, { cwd: new URL('..', import.meta.url).pathname, stdio: 'ignore' });
+  await app.reload();
+  await app.waitForFunction((ask) => document.querySelector('.curtain')?.dataset.state === 'peek' && document.querySelector('.curtain').textContent.includes(ask), ASK, { timeout: 12000 })
+    .catch(() => fail('the curator did not lean in with its question'));
+  await app.locator('.peek-hit').click();
+  await app.locator('input[placeholder="Answer"]').fill('One page that keeps up');
+  await app.locator('input[placeholder="Answer"]').press('Enter');
+  let answered = false;
+  for (let i = 0; i < 40 && !answered; i++) {
+    const a = await app.evaluate(async (id) => (await fetch(`/api/tiffins/${id}/align`)).json(), made.tiffin);
+    answered = a.lines?.some((l) => l.who === 'person' && l.text === 'One page that keeps up');
+    if (!answered) await app.waitForTimeout(200);
+  }
+  if (!answered) fail('the answer did not join the tiffin\'s alignment');
+  if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/4-aligned.png` });
   console.log('e2e ok', JSON.stringify(probe));
 } finally {
   await browser.close();

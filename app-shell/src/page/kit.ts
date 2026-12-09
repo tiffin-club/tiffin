@@ -1,9 +1,9 @@
 import { plain } from '../safety/outside.js';
 
 /*
- * A tiffin's brand kit as a page carries it (CONTEXT.md: brand kit). A talk tiffin has no store to read one from, so
- * its first page sets it: the model writes it into the page, the server reads it out and keeps it on the tiffin, and
- * every later page is made to it. A store tiffin's kit is the store's own (src/store/read.ts), never one a page wrote.
+ * A tiffin's brand kit as a page carries it (CONTEXT.md: brand kit). A tiffin made from the talk has no store to read
+ * one from, so its first page sets it: the model writes it into the page, the server reads it out and keeps it on the
+ * tiffin (tracks.kit), and every later page is made to it. A store tiffin's kit is the store's own (src/store/read.ts).
  *
  * In the page it is a JSON block in the head, <script type="application/json" id="tiffin-kit">, which nothing runs.
  */

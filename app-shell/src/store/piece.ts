@@ -27,8 +27,11 @@ export function piecesOf(items: readonly Item[], max = 6): Item[] {
     .slice(0, max).map(({ it }) => it);
 }
 
-/** How many product pages a tiffin can be published with, after its cover. */
-export const PAGE_COUNTS = [1, 3, 6] as const;
+/** The most product pages a tiffin is published with, after its cover. */
+export const MAX_PAGES = 6;
+
+/** The page counts offered for a store with `n` products that could lead: 1, 3 and 6, none past what it can fill. */
+export const pageChoices = (n: number): number[] => [...new Set([1, 3, MAX_PAGES].map((c) => Math.max(1, Math.min(c, n))))];
 
 /** The products offered to lead a store's tiffin: its best, each with its first photograph. */
 export const leadsOf = (items: readonly Item[]): { name: string; image: string }[] => piecesOf(items).map((it) => ({ name: it.name, image: it.images[0]! }));

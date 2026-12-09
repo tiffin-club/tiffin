@@ -57,6 +57,11 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
+      # Runs go through a queue (wrangler.toml, src/run/runs.ts); a deploy that names a missing queue fails, so it is made once here.
+      - name: The runs queue exists
+        run: |
+          Q=${{ env.TARGET == 'staging' && 'tiffin-runs-staging' || 'tiffin-runs' }}
+          npx wrangler queues info "$Q" >/dev/null 2>&1 || npx wrangler queues create "$Q" || echo "::warning::could not make the queue $Q"
       - name: Migrate the target's database
         run: npx wrangler d1 migrations apply DB --remote ${{ env.TARGET == 'staging' && '--env staging' || '' }}
       # Only what is set here is written to the Worker; a secret set on the Worker by hand and not here is left alone.
@@ -86,3 +91,7 @@ jobs:
         if: env.TARGET == 'production'
         working-directory: holding
         run: npx wrangler@4 deploy
+      # The backup drill (docs/ERD.md): Time Travel has a bookmark, and every page's files are in R2. Reads only.
+      - name: Backup drill
+        continue-on-error: true
+        run: node scripts/drill.mjs ${{ env.TARGET }}

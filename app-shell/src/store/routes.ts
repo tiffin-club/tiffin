@@ -1,11 +1,11 @@
 import { personOf } from '../account/auth.js';
+import { pagesOf as ownPages } from '../page/bundle.js';
 import { withBridge } from '../play/bridge.js';
 import { playHeaders } from '../play/serve.js';
 import { coverPage, pictureSites } from './pages.js';
 import { TEST_DOMAIN } from '../gate.js';
-import { chosen, leadsOf, PAGE_COUNTS, piecePage } from './piece.js';
+import { chosen, leadsOf, MAX_PAGES, pageChoices, piecePage } from './piece.js';
 import { base, readStore, storeUrl, type Fetch, type Seen, type Store } from './read.js';
-import { storePages, talkPages } from '../page/shelf.js';
 
 /*
  * Tiffins made from stores (owner 2026-12-08: a brand's own mall becomes a tiffin). Anyone signed in can make one by
@@ -21,7 +21,7 @@ const json = (body: unknown, status = 200): Response => Response.json(body, { st
 export const tiffinId = (host: string): string => base(host).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
 const day = (): string => new Date().toISOString().slice(0, 10);
 
-export interface Row { id: string; name: string; data: string; made_by: string | null }
+interface Row { id: string; name: string; data: string; made_by: string | null }
 /** What D1 keeps of a store when R2 keeps the whole of it: enough to list it. */
 type Index = Pick<Store, 'host' | 'mark'> & { at: string; pieces?: string[] };
 /**
@@ -45,7 +45,7 @@ async function keep(env: StoreEnv, id: string, s: Store, pieces: string[]): Prom
   await env.R2.put(keyOf(id), JSON.stringify(s), { httpMetadata: { contentType: 'application/json' } });
   return JSON.stringify({ host: s.host, mark: s.mark, at: keyOf(id), pieces } satisfies Index);
 }
-export async function storeOf(env: StoreEnv, r: Row): Promise<Store | null> {
+async function storeOf(env: StoreEnv, r: Row): Promise<Store | null> {
   const d = JSON.parse(r.data) as (Store & { pieces?: string[] }) | Index;
   if (!('at' in d)) return d;
   const o = await env.R2?.get(d.at);
@@ -59,8 +59,8 @@ export async function spendMake(db: D1Database, personId: string): Promise<boole
   return n <= MAKES_PER_DAY;
 }
 
-/** `yours`: whether the person holds it, and so may publish it. */
-type Made = { tiffin: { id: string; name: string }; leads: { name: string; image: string }[]; yours: boolean } | { error: string };
+/** `pages`: the counts it can be published with; `yours`: whether the person holds it, and so may publish it. */
+type Made = { tiffin: { id: string; name: string }; leads: { name: string; image: string }[]; pages: number[]; yours: boolean } | { error: string };
 /**
  * Reads the store and keeps its tiffin for the person, the way the app and the connector both make one. Its pages are
  * not published yet (a new tiffin is its cover alone): the answer offers the products that may lead it. Made again,
@@ -78,16 +78,17 @@ export async function makeTiffin(env: StoreEnv, personId: string, at: URL, get: 
   const held = await env.DB!.prepare(`INSERT INTO tiffins (id, origin, name, made_by, data, made_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET origin = excluded.origin, name = excluded.name, data = excluded.data, made_at = excluded.made_at,
     made_by = CASE WHEN tiffins.made_by IS NULL OR EXISTS (SELECT 1 FROM people WHERE id = tiffins.made_by AND email LIKE '%@${TEST_DOMAIN}') THEN excluded.made_by ELSE tiffins.made_by END RETURNING made_by`)
     .bind(id, s.origin, s.mark, personId, await keep(env, id, s, pieces), Date.now()).first<{ made_by: string | null }>();
-  return [{ tiffin: { id, name: s.mark }, leads: leadsOf(s.items), yours: held?.made_by === personId }, 200];
+  const leads = leadsOf(s.items);
+  return [{ tiffin: { id, name: s.mark }, leads, pages: pageChoices(leads.length), yours: held?.made_by === personId }, 200];
 }
 
 /**
- * Publishes a tiffin's pages: the product chosen to lead, then the best of the rest, as many as asked (1, 3 or 6, after
+ * Publishes a tiffin's pages: the product chosen to lead, then the best of the rest, as many as asked (one to six, after
  * the cover). Only the person who holds the tiffin publishes it. A publish is metered by the products it puts out that
  * were not out before, for the person who published (owner 12-08: tiffin earns in proportion to the pages published).
  */
 export async function publishTiffin(env: StoreEnv, personId: string, id: string, lead: unknown, pages: unknown): Promise<[{ tiffin: { id: string; name: string }; pages: number } | { error: string }, number]> {
-  if (!PAGE_COUNTS.includes(pages as never)) return [{ error: 'BAD_PAGES' }, 400];
+  if (!Number.isInteger(pages) || (pages as number) < 1 || (pages as number) > MAX_PAGES) return [{ error: 'BAD_PAGES' }, 400];
   const row = await env.DB!.prepare('SELECT id, name, data, made_by FROM tiffins WHERE id = ?').bind(String(id)).first<Row>();
   const s = row ? await storeOf(env, row) : null;
   if (!row || !s) return [{ error: 'NOT_FOUND' }, 404];
@@ -111,15 +112,25 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
 
   if (path === '/api/feed' && request.method === 'GET') {
     if (!env.DB) return json({ pages: house });
-    const mine = url.searchParams.get('tab') === 'mine';
-    const p = mine ? await personOf(request, env.DB) : null;
+    const tab = url.searchParams.get('tab'), mine = tab === 'mine';
+    // Liked and Favorites (the profile's rows) are the pages the person marked so, newest mark first.
+    const marked = tab === 'like' || tab === 'favorite' ? tab : null;
+    const p = mine || marked ? await personOf(request, env.DB) : null;
     const rows = mine
       ? (p ? (await env.DB.prepare('SELECT id, name, data, made_by FROM tiffins WHERE made_by = ? ORDER BY made_at DESC LIMIT 6').bind(p.id).all<Row>()).results : [])
-      : (await env.DB.prepare('SELECT id, name, data, made_by FROM tiffins ORDER BY made_at DESC LIMIT 12').all<Row>()).results;
-    // Mine: the person's talk tiffins, then the store tiffins they made, each with the pages made into it after its own.
-    const added = mine && p ? await storePages(env.DB, p.id) : new Map<string, PageInfo[]>();
-    const made = [...(mine && p ? await talkPages(env.DB, p.id) : []), ...rows.flatMap((r) => [...pagesOf(r), ...(added.get(r.id) ?? [])])];
-    return json({ pages: mine && made.length ? made : [...made, ...house] });
+      : (await env.DB.prepare(`SELECT id, name, data, made_by FROM tiffins ORDER BY made_at DESC LIMIT ${marked ? 200 : 12}`).all<Row>()).results;
+    // Mine leads with the pages the curator made for this person, then the stores they made into tiffins.
+    const made = [...(p ? await ownPages(env.DB, p.id) : []), ...rows.flatMap(pagesOf)];
+    let pages = mine && made.length ? made : [...made, ...house];
+    if (marked) {
+      const ids = p ? (await env.DB.prepare('SELECT page_id FROM marks WHERE person_id = ? AND kind = ? ORDER BY at DESC').bind(p.id, marked).all<{ page_id: string }>()).results.map((r) => r.page_id) : [];
+      pages = ids.flatMap((id) => pages.filter((x) => x.id === id));
+    }
+    // Each page's likes from everyone but the asker, whose own like the app adds (src/marks/marks.ts).
+    const asker = p ?? await personOf(request, env.DB);
+    const counts = pages.length ? (await env.DB.prepare(`SELECT page_id, COUNT(*) AS n FROM marks WHERE kind = 'like' AND person_id != ? AND page_id IN (${pages.map(() => '?').join(',')}) GROUP BY page_id`)
+      .bind(asker?.id ?? '', ...pages.map((x) => x.id)).all<{ page_id: string; n: number }>()).results : [];
+    return json({ pages: pages.map((x) => ({ ...x, likes: counts.find((c) => c.page_id === x.id)?.n ?? 0 })) });
   }
 
   const play = path.match(/^\/play\/t-([a-z0-9-]{1,48})(?:\.([1-9]\d?))?$/);

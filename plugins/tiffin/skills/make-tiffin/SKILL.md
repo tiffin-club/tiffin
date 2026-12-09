@@ -9,7 +9,7 @@ A store tiffin is a cover in motion, then one page per product, each built to be
 signed-in person's tiffin (Mine). The first call asks them to sign in to tiffin with Google, once.
 
 1. Before calling, ask the person two things, in one short question each, unless they already said:
-   - how many product pages after the cover: 1, 3 or 6;
+   - how many product pages after the cover: one to six (no more than the products that could lead);
    - which product should lead, if they have one in mind.
 2. Call `make_tiffin` with `url`, and `pages` and `lead` when known. Without them, the best product leads three pages.
 3. Give the person the address it returns. If they did not name a lead, show the products that could lead; if they

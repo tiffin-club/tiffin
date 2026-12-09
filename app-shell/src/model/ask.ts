@@ -38,16 +38,30 @@ export interface Ask {
 /** A call as it leaves: the instructions whole, what it reads inside its fence. */
 export interface Sent { readonly tier: Tier; readonly system: string; readonly user: string; readonly maxTokens: number; readonly json?: boolean; readonly files?: readonly Attached[]; readonly search?: boolean }
 
-export interface Reply { readonly text: string; readonly model?: string; readonly tokens?: { readonly in: number; readonly out: number }; /** The pages the model's search read: the only addresses its answer may carry. */ readonly read?: readonly string[] }
+export interface Reply {
+  readonly text: string;
+  readonly model?: string;
+  readonly tokens?: { readonly in: number; readonly out: number };
+  /** How many web searches the call made. */
+  readonly searches?: number;
+  /** The pages the model's search read: the only addresses its answer may carry. */
+  readonly read?: readonly string[];
+}
 
 /** What a rail heard the model do while it worked, as it happened: a search, a page it read, how much it has written. */
 export type Heard = { step: 'search'; query: string } | { step: 'read'; title: string; url: string } | { step: 'write'; chars: number };
 
-export interface Rail { chat(q: Sent, hear?: (h: Heard) => void): Promise<Reply> }
+/** A rail answers a dressed call; `stop` ends it where the person asked a run to stop (src/run/runs.ts). */
+export interface Rail { chat(q: Sent, hear?: (h: Heard) => void, stop?: AbortSignal): Promise<Reply> }
 
 /** A rail that cannot answer now: signed out, over its limit, or down. The other rail is tried. */
 export class RailDown extends Error {
   constructor(readonly code: string) { super(code); }
+}
+
+/** The person stopped the run this call was part of. Never a RailDown: no other rail is tried. */
+export class Stopped extends Error {
+  constructor() { super('STOPPED'); }
 }
 
 /** Plan first, tiffin's key second. Either may be missing. */
@@ -69,10 +83,10 @@ export function dressed(q: Pick<Ask, 'system' | 'user' | 'own'>): { told: string
   return { told, system: `${told}\n${framed(id, q.own)}`, user: fence(id, q.user) };
 }
 
-export async function ask(rails: Rails, q0: Ask, hear?: (h: Heard) => void): Promise<Answer> {
+export async function ask(rails: Rails, q0: Ask, hear?: (h: Heard) => void, stop?: AbortSignal): Promise<Answer> {
   const d = dressed(q0);
   const q: Sent = { tier: q0.tier, system: d.system, user: d.user, maxTokens: q0.maxTokens, ...(q0.json ? { json: true } : {}), ...(q0.files?.length ? { files: q0.files } : {}), ...(q0.search ? { search: true } : {}) };
-  const { reply, rail } = await routed(rails, q, hear);
+  const { reply, rail } = await routed(rails, q, hear, stop);
   // Data comes back with the reciting strings emptied; a page that tells its instructions comes back empty, which a
   // caller takes as a page that did not arrive.
   const page = !q.json && /<\/html>/i.test(reply.text);
@@ -80,11 +94,11 @@ export async function ask(rails: Rails, q0: Ask, hear?: (h: Heard) => void): Pro
   return { ...reply, text: s.text, rail, held: s.held };
 }
 
-async function routed(rails: Rails, q: Sent, hear?: (h: Heard) => void): Promise<{ reply: Reply; rail: 'plan' | 'house' }> {
+async function routed(rails: Rails, q: Sent, hear?: (h: Heard) => void, stop?: AbortSignal): Promise<{ reply: Reply; rail: 'plan' | 'house' }> {
   if (rails.plan) {
-    try { return { reply: await rails.plan.chat(q, hear), rail: 'plan' }; }
+    try { return { reply: await rails.plan.chat(q, hear, stop), rail: 'plan' }; }
     catch (error) { if (!(error instanceof RailDown) || !rails.house) throw error; }
   }
   if (!rails.house) throw new RailDown('NO_RAIL');
-  return { reply: await rails.house.chat(q, hear), rail: 'house' };
+  return { reply: await rails.house.chat(q, hear, stop), rail: 'house' };
 }

@@ -7,7 +7,7 @@ import { briefOf, CRAFT, offersOf, pulse, type Offered } from './craft.js';
 import { countryOf } from '../account/age.js';
 import { mannerOf, type Manner } from '../market/packs.js';
 import { glance, storeUrl, type Fetch, type Glance } from '../store/read.js';
-import { shelfOf } from '../page/shelf.js';
+
 
 /*
  * The talk in the curtain, and the rails it runs on (ledger step 3). It goes the one way to a model (ask.ts): a
@@ -150,7 +150,7 @@ export async function rails(request: Request, env: TalkEnv, get: Fetch = fetch):
     const store = at && (plan || house) && (await spendGlance(env.DB, p.id)) ? await glance(at, get) : null;
     const manner = mannerOf(countryOf(request));
     try {
-      const a = await ask({ plan, house }, { tier: 'data', system: talkFor(manner), user: material(p, talk, pulse(linesOf(body)), store, await shelfOf(env.DB, p.id)), own: ['name', 'likes', 'talk'], maxTokens: 4000, ...(files.length ? { files } : {}) });
+      const a = await ask({ plan, house }, { tier: 'data', system: talkFor(manner), user: material(p, talk, pulse(linesOf(body)), store, (await env.DB.prepare('SELECT subject FROM tracks WHERE person_id = ? ORDER BY asked_at DESC LIMIT 20').bind(p.id).all<{ subject: string }>()).results.map((r) => r.subject)), own: ['name', 'likes', 'talk'], maxTokens: 4000, ...(files.length ? { files } : {}) });
       // A reply that names a page carries its brief, and no offers beside it.
       const named = briefOf(a.text.trim().replace(/^You:\s*/, ''));
       const said: Offered = named.brief ? { text: named.text } : offersOf(named.text);
