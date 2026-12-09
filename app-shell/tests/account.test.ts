@@ -44,7 +44,6 @@ describe('the way in: Google, then the birth date, then the agreement', () => {
   it('old enough and agreed: the account is made and signed in; the sign-in token itself is never stored', async () => {
     const { db, raw } = d1(), b = browser(staging(db));
     await b.go('/auth/test', { method: 'POST' });
-    expect((await b.go('/api/join', { method: 'POST', body: {} })).status).toBe(409); // no birth date yet
     expect(await (await b.go('/api/age', { method: 'POST', body: ADULT })).json()).toEqual({ ok: true });
     expect((await b.go('/api/join', { method: 'POST', body: { personal: true } })).status).toBe(200);
     const token = b.jar.get('tf_sess')!;
@@ -55,6 +54,12 @@ describe('the way in: Google, then the birth date, then the agreement', () => {
     expect(m.joining).toBeNull();
     // Joining is taken once.
     expect((await b.go('/api/join', { method: 'POST', body: {} })).status).toBe(409);
+  });
+  it('the birth date is theirs to skip (owner 12-09): agreeing without it still makes the account', async () => {
+    const { db } = d1(), b = browser(staging(db));
+    await b.go('/auth/test', { method: 'POST' });
+    expect((await b.go('/api/join', { method: 'POST', body: {} })).status).toBe(200);
+    expect((await me(b)).person?.name).toBe('Test Person');
   });
   it('what a person tells keeps only topics tiffin knows', async () => {
     const { db } = d1(), b = browser(staging(db));

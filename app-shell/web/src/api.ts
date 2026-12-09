@@ -30,7 +30,7 @@ export interface TiffinView { id: string; subject: string; cadence: 'daily' | 'w
 export interface PlanView { connected: boolean; email?: string; status?: 'ok' | 'reconnect'; active?: boolean }
 export interface Rail { chatgpt: PlanView | null; house: boolean }
 /** The person's own Hermes Agents (src/hermes/gateway.ts): each machine connected by QR, and how to install one. */
-export interface HermesView { seats: { name: string; live: boolean; working: boolean }[]; install: string }
+export interface HermesView { seats: { name: string; live: boolean; working: boolean }[] }
 /** One line of the talk with Hermes; a page it sent comes as its card. */
 export interface HermesLine { n: number; who: 'me' | 'hermes'; seat: string | null; text: string; at: number; next?: string[]; page?: { id: string; title: string; color: string; link: string } }
 /** One line of the talk; `att` counts what the person attached to it. */
@@ -39,7 +39,7 @@ export interface Said { who: 'me' | 'agent'; text: string; att?: number; /** Tap
 export interface Attachment { name: string; type: string; data: string; url: string }
 export type ToMake = { character: 'tracking' | 'travel'; subject: string };
 export type MakeAsk = { brief: string; into?: string } | { keep: ToMake };
-export type Talked = { text: string; rail: 'plan' | 'house'; offers?: string[]; unsure?: string; store?: { url: string; name: string }; /** What the talk asked tiffin to make next: a page into a tiffin, or a tiffin kept from now on (tracking, travel). */ make?: MakeAsk; error?: undefined } | { error: string; text?: undefined; offers?: undefined; unsure?: undefined; store?: undefined; make?: undefined };
+export type Talked = { text: string; rail: 'plan' | 'house'; offers?: string[]; unsure?: string; store?: { url: string; name: string }; /** What the talk asked tiffin to make next: a page into a tiffin, or a tiffin kept from now on (tracking, travel). */ make?: MakeAsk; /** A small working screen drawn in the talk, as html (src/model/visual.ts). */ visual?: string; error?: undefined } | { error: string; text?: undefined; offers?: undefined; unsure?: undefined; store?: undefined; make?: undefined; visual?: undefined };
 /** What the making does, as it does it. */
 export type MakingStep = { step: 'tiffin'; name: string; fresh: boolean } | { step: 'search'; query: string } | { step: 'read'; title: string; url: string } | { step: 'write'; chars: number } | { step: 'check' };
 /** A page being made, as its run stands (src/run/runs.ts RunView): it is made on the server, the app only watches. */
@@ -127,13 +127,13 @@ export const api = {
   hermesCode: (code: string): Promise<{ ok?: boolean; name?: string; error?: string }> => post<{ ok?: boolean; name?: string; error?: string }>('/api/hermes/code', { code }).catch(() => ({ error: 'OFFLINE' })),
   hermesAnswer: (link: string, approve: boolean): Promise<boolean> => post<{ ok?: boolean }>(`/api/hermes/link/${link}`, { approve }).then((r) => Boolean(r.ok), () => false),
   /** One turn of the talk; with `hear`, the reply is heard as it is written (what may show so far), then comes whole. */
-  talk: async (said: Said[], files: Attachment[] = [], hear?: (shown: string) => void): Promise<Talked> => {
+  talk: async (said: Said[], files: Attachment[] = [], hear?: (shown: string, drawn: string) => void): Promise<Talked> => {
     const body = JSON.stringify({ said, ...(files.length ? { files: files.map(({ name, type, data }) => ({ name, type, data })) } : {}), ...(hear ? { stream: true } : {}) });
     const r = await fetch('/api/talk', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body }).catch(() => null);
     if (!r) return { error: 'OFFLINE' };
     if (!hear || !r.ok || !r.body || !/ndjson/.test(r.headers.get('content-type') ?? '')) return (await r.json().catch(() => ({ error: 'MODEL_FAILED' }))) as Talked;
     const read = r.body.pipeThrough(new TextDecoderStream()).getReader();
-    let buf = '', shown = '';
+    let buf = '', shown = '', drawn = '';
     try {
       for (;;) {
         const { value, done } = await read.read();
@@ -142,12 +142,14 @@ export const api = {
         let at: number;
         while ((at = buf.indexOf('\n')) >= 0) {
           const l = buf.slice(0, at); buf = buf.slice(at + 1);
-          let m: { d?: string; v?: string; done?: Talked; error?: string };
+          let m: { d?: string; v?: string; w?: string; wv?: string; done?: Talked; error?: string };
           try { m = JSON.parse(l); } catch { continue; }
           if (m.done) return m.done;
           if (m.error) return { error: m.error };
+          // The words, and apart from them a visual as it is written (src/model/visual.ts drawingOf).
           shown = typeof m.v === 'string' ? m.v : shown + (m.d ?? '');
-          hear(shown);
+          drawn = typeof m.wv === 'string' ? m.wv : drawn + (m.w ?? '');
+          hear(shown, drawn);
         }
       }
     } catch { return { error: 'OFFLINE' }; }

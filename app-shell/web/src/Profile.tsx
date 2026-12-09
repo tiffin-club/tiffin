@@ -135,14 +135,11 @@ export function Profile(p: ProfileProps): JSX.Element {
 }
 
 /*
- * The person's Hermes Agents (src/hermes/gateway.ts): the line their terminal runs, copied in one tap; then each machine
- * connected, lit while it is listening, and the way to let one go.
+ * The person's Hermes Agents (src/hermes/gateway.ts): each machine connected, lit while it is listening, and the way to
+ * let one go. No install line here (owner 12-09, IMG_2252: "이거 아니야").
  */
 function HermesPage({ hermes, onOff }: { hermes: HermesView; onOff: (name: string) => Promise<void> }): JSX.Element {
-  const [copied, setCopied] = useState(false);
   return <>
-    <button className="tap pf-cmd" type="button" aria-label="Copy the install line" onClick={() => void navigator.clipboard?.writeText(hermes.install).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); }, () => undefined)}>
-      <code>{hermes.install}</code>{copied ? CHECK : COPY}</button>
     {hermes.seats.length > 0 && <div className="pf-group">
       {hermes.seats.map((s) => <div key={s.name} className="pf-row"><span className="pf-live" data-on={s.live || undefined} aria-label={s.live ? 'listening' : 'away'} /><span className="pf-label">{s.name}</span>
         <button className="tap pf-off" type="button" onClick={() => void onOff(s.name)}>Disconnect</button></div>)}

@@ -5,6 +5,7 @@ import { api, type HermesView, feed, type Attachment, type Lead, type Marks, typ
 import { More } from './More.js';
 import { Profile, type Opens } from './Profile.js';
 import { Agree, TOPICS, Topics } from './Join.js';
+import { bornSaid } from './onboard.js';
 import { Wheels } from './Wheels.js';
 import { Connect } from './Connect.js';
 import { Curtain, linesOf, type Choice, type CurtainState, type Making, type Step, type Turn } from './Curtain.js';
@@ -148,7 +149,7 @@ export function App(): JSX.Element {
 
   /*
    * The talk. Before signing in, the agent says who it is and what it keeps, never a question about the person.
-   * After Google: the birth date, then the agreement, then what they would like more of; each answer is a tap or a
+   * After Google: the birth date (theirs to skip), then the agreement, then what they would like more of; each answer is a tap or a
    * roll, never a form to fill. Every step has the way back at the curtain's top left.
    */
   const steps = useMemo<Record<string, Step>>(() => {
@@ -165,7 +166,7 @@ export function App(): JSX.Element {
       test: { lines: ['One moment.'] },
       born: {
         lines: [`Good to meet you, ${name}.`, 'When were you born?'],
-        body: <Wheels onDone={async (b) => { const r = await api.age(b); setMe(await api.me()); advance(undefined, r.ok ? 'agree' : 'young'); }} />,
+        body: <Wheels onDone={async (b) => { const r = await api.age(b); setMe(await api.me()); advance(bornSaid(b), r.ok ? 'agree' : 'young'); }} onSkip={() => advance('Skip', 'agree')} />,
       },
       young: { lines: ['Accounts open at a later age where you are.', 'The pages are still yours to watch.'], choices: [{ label: 'Keep watching', kind: 'quiet', fold: true }] },
       agree: {
@@ -387,11 +388,13 @@ export function App(): JSX.Element {
     // What a page would be made from, if the talk names one: the last things the person attached.
     if (files.length) gave.current = files;
     // With their own Hermes connected, the person talks to it: its answer comes when it writes it (the listening above).
-    if (hermes?.seats.length && text) { void api.hermesSay(text).then((ok) => { if (!ok) setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines: ['That did not reach Hermes. Say it again?'] } : x))); }); return; }
+    // Only a Hermes that is there now takes the talk; a seat that never came, or went, leaves it to the agent.
+    if (hermes?.seats.some((x) => x.live) && text) { void api.hermesSay(text).then((ok) => { if (!ok) setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines: ['That did not reach Hermes. Say it again?'] } : x))); }); return; }
     // The reply shows as it is written, its paragraphs as lines; the whole answer, read, takes their place.
-    const hear = (shown: string): void => {
+    // A visual is drawn as it is written, beside them.
+    const hear = (shown: string, drawn: string): void => {
       const lines = shown.split(/\n{2,}/).map((l) => l.trim()).filter(Boolean).slice(0, 4);
-      setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { ...x, lines, streamed: true } : x)));
+      setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { ...x, lines, streamed: true, visual: drawn || undefined } : x)));
     };
     void api.talk(said, files, hear).then((r) => {
       const lines = r.text !== undefined ? r.text.split(/\n{2,}/).map((l) => l.trim()).filter(Boolean).slice(0, 4) : [STUMBLE[r.error] ?? 'I lost that one. Say it again?'];
@@ -403,7 +406,7 @@ export function App(): JSX.Element {
       ];
       // The talk named a page: it is made now, from the talk as it stands, and its card joins the agent's reply.
       const making: Making | undefined = r.make ? { id: Date.now() + Math.random(), from: Date.now(), steps: [] } : undefined;
-      setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines, ...(x.streamed ? { streamed: true } : {}), ...(choices.length ? { choices } : {}), ...(making ? { making } : {}) } : x)));
+      setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines, ...(x.streamed ? { streamed: true } : {}), ...(choices.length ? { choices } : {}), ...(making ? { making } : {}), ...(r.visual ? { visual: r.visual } : {}) } : x)));
       if (r.error === 'HOUSE_LIMIT' || r.error === 'MODEL_OFF') void api.rail().then(setRail);
       if (r.make && making) makePage(making.id, r.make, [...said, ...lines.map((l) => ({ who: 'agent' as const, text: l }))]);
     });

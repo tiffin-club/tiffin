@@ -95,7 +95,8 @@ export function makeOf(reply: string): { text: string; make?: ToMake } {
  * (»), and without a line until it is plain it is not one of them. The finished reply is read by the functions above.
  */
 export function shownOf(partial: string): string {
-  const s = partial.replace(/^\s+/, '');
+  // A visual is drawn, never shown as words: what follows its fence is not said.
+  const s = partial.replace(/^\s+/, '').replace(/(^|\n)[ \t]*`[\s\S]*$/, '');
   if ('You:'.startsWith(s.slice(0, 4)) && s.length < 4) return '';
   const lines = s.replace(/^You:\s*/, '').split('\n');
   const open = lines.pop() ?? '';

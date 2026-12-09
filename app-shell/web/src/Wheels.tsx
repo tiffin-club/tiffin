@@ -108,7 +108,7 @@ function Wheel({ name, items, start, round = false, onPick }: { name: string; it
   </div>;
 }
 
-export function Wheels({ onDone }: { onDone: (born: { year: number; month?: number; day?: number }) => Promise<void> }): JSX.Element {
+export function Wheels({ onDone, onSkip }: { onDone: (born: { year: number; month?: number; day?: number }) => Promise<void>; onSkip: () => void }): JSX.Element {
   const [busy, setBusy] = useState(false);
   const now = new Date().getFullYear();
   const years = yearsBack(now), yearRow = startRow(years, START_YEAR);
@@ -134,5 +134,7 @@ export function Wheels({ onDone }: { onDone: (born: { year: number; month?: numb
         onPick={(i, hand) => { setPick((o) => ({ ...o, [p]: i })); if (hand) setRolled((r) => (r[p] ? r : { ...r, [p]: true })); }} />)}
     </div>
     <button className="btn solid tap" type="button" disabled={!ready || busy} onClick={send}>Continue</button>
+    {/* Owner 12-09: the birth date is not required; skipping is a small way past, not an equal choice. */}
+    <button className="btn skip tap" type="button" disabled={busy} onClick={onSkip}>Skip</button>
   </div>;
 }

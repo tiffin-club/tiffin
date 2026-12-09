@@ -143,7 +143,8 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
   }
 
   if (path === '/api/join' && request.method === 'POST') {
-    if ((await ageOf(db, device)) !== 'ok') return json({ error: 'NO_AGE' }, 409);
+    // The birth date is theirs to skip (owner 12-09); one that showed them too young still keeps them out.
+    if ((await ageOf(db, device)) === 'no') return json({ error: 'NO_AGE' }, 409);
     const claims = await take<GoogleClaims>(db, 'join:' + device);
     if (!claims) return json({ error: 'NO_JOIN' }, 409);
     const b = await request.json().catch(() => ({})) as { personal?: unknown };

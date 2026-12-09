@@ -6,6 +6,7 @@ import { making, runMake } from './page/make.js';
 import { runOf, type RunMsg, type RunsEnv } from './run/runs.js';
 import { withBridge } from './play/bridge.js';
 import { playHeaders } from './play/serve.js';
+import { visualFrame } from './model/visual.js';
 import { SHELL_CSP, SHELL_PERMISSIONS } from './shell.js';
 import { twin, type GateEnv } from './gate.js';
 import { account, type AccountEnv } from './account/auth.js';
@@ -75,6 +76,11 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     headers.set('cache-control', 'private, max-age=300');
     headers.set('strict-transport-security', HSTS['strict-transport-security']);
     return new Response(withBridge(weatherPage(place, w)), { headers });
+  }
+  if (url.pathname === '/play/visual') {
+    const r = visualFrame(request, url.origin);
+    r.headers.set('strict-transport-security', HSTS['strict-transport-security']);
+    return r;
   }
   if (url.pathname.startsWith('/play/')) return new Response('Not found', { status: 404 });
   // The Hermes plugin and its installer (src/hermes/gateway.ts): curl -fsSL <origin>/hermes/install.sh | sh

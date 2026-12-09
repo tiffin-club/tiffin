@@ -81,6 +81,19 @@ describe('the talk, heard as it is written (owner 12-09: as fast as ChatGPT)', (
     expect(got.at(-1)).toEqual({ done: { text: 'Broth first.\n\nThen the noodle.', make: { into: 'Ramen', brief: 'broth and noodle near you' }, rail: 'house' } });
   });
 
+  it('sends a visual as it is written, apart from the words, and the whole of it with the answer', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => claudeStream(['Your trip.\n\n```vis', 'ual\n<style>b{}</st', 'yle>\n<b>5</b>\n`', '``']));
+    const got = await linesOfStream(await s.go('/api/talk', { method: 'POST', body: { ...SAID, stream: true } }));
+    const words = got.filter((m) => 'd' in m || 'v' in m).reduce((a, m) => (typeof m.v === 'string' ? m.v : a + String(m.d)), '');
+    const drawn = got.filter((m) => 'w' in m || 'wv' in m).reduce((a, m) => (typeof m.wv === 'string' ? m.wv : a + String(m.w)), '');
+    expect(words).toBe('Your trip.');
+    expect(drawn).toBe('<style>b{}</style>\n<b>5</b>');
+    // The style came before the rest of it was written.
+    expect(got.findIndex((m) => String(m.w ?? '').includes('<style>'))).toBeLessThan(got.findIndex((m) => String(m.w ?? '').includes('<b>5')));
+    expect(got.at(-1)).toEqual({ done: { text: 'Your trip.', visual: '<style>b{}</style>\n<b>5</b>', rail: 'house' } });
+  });
+
   it('ends on the same codes when no reply comes', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     net(() => Response.json({ type: 'error', error: { type: 'rate_limit_error', message: 'slow down' } }, { status: 429 }));
@@ -94,6 +107,22 @@ describe('the talk, heard as it is written (owner 12-09: as fast as ChatGPT)', (
     expect(shownOf('Sure.\n⊕ track')).toBe('Sure.');
     expect(shownOf('Sure.\n» a | b')).toBe('Sure.');
     expect(shownOf('Sure.\nAnd')).toBe('Sure.\nAnd');
+  });
+});
+
+describe('a visual comes with the reply (owner 12-09)', () => {
+  const CAL = '<style>b{color:#e8b16a}</style><b>5</b>';
+  it('comes beside the words, and is written by a model with room for it', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => claude(`Your trip, day by day.\n\n\`\`\`visual\n${CAL}\n\`\`\``));
+    const r = await (await s.go('/api/talk', { method: 'POST', body: SAID })).json();
+    expect(r).toEqual({ text: 'Your trip, day by day.', visual: CAL, rail: 'house' });
+    expect((calls[0]!.body as { max_tokens: number }).max_tokens).toBeGreaterThanOrEqual(8000);
+  });
+  it('never comes with a page or a tiffin being started', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => claude(`On it.\n\`\`\`visual\n${CAL}\n\`\`\`\n▸ Ramen — broth and noodle`));
+    expect(await (await s.go('/api/talk', { method: 'POST', body: SAID })).json()).toEqual({ text: 'On it.', make: { into: 'Ramen', brief: 'broth and noodle' }, rail: 'house' });
   });
 });
 
