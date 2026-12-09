@@ -70,7 +70,8 @@ describe('the box side of capture', () => {
     const server = at('cside/box/server.mjs');
     expect(server).toContain("import { FIND_JS, SCROLL_JS, pickPictures } from './pictures.mjs'");
     expect(server).toMatch(/page\.on\('response'/);
-    expect(server).toMatch(/s\.pictures/);
+    // The step itself is handled, not only announced: a page's pictures are chosen and returned as the step's output.
+    expect(server).toMatch(/else if \(s\.pictures\) \{[\s\S]*outputs\.push\(await pickPictures\(/);
   });
 
   it('is reached by the app through a service binding on staging and hermes, and not on production', () => {

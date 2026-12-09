@@ -129,6 +129,13 @@ async function one(b, l) {
         let got = null;
         for (const q of s.shot.qualities ?? [72]) { const b64 = (await page.screenshot({ type: 'jpeg', quality: q })).toString('base64'); if (b64.length < (s.shot.maxChars ?? 800_000)) { got = b64; break; } }
         outputs.push(got);
+      } else if (s.pictures) {
+        // A picture of the page as it is drawn (net 'open' only): scroll it so lazy ones load, then keep the best.
+        await page.evaluate(SCROLL_JS).catch(() => undefined);
+        await new Promise((r) => setTimeout(r, 400));
+        const found = await page.evaluate(FIND_JS).catch(() => []);
+        const get = async (u) => { if (!publicHttps(u)) return null; const x = await context.request.get(u, { timeout: 8000, headers: { referer: page.url() } }); return x.ok() ? { type: (x.headers()['content-type'] ?? '').split(';')[0].trim(), bytes: await x.body() } : null; };
+        outputs.push(await pickPictures(found, (u) => received.get(u), get, { max: Math.min(8, +s.pictures.max || 6) }));
       } else if (typeof s.text === 'number') outputs.push(await page.evaluate(`({ title: document.title || '', text: ((document.body && document.body.innerText) || '').slice(0, ${Math.min(100_000, +s.text)}) })`));
       else outputs.push(null);
     }
