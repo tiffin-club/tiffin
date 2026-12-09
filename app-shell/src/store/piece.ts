@@ -33,6 +33,16 @@ export const MAX_PAGES = 6;
 /** The page counts offered for a store with `n` products that could lead: 1, 3 and 6, none past what it can fill. */
 export const pageChoices = (n: number): number[] => [...new Set([1, 3, MAX_PAGES].map((c) => Math.max(1, Math.min(c, n))))];
 
+/**
+ * A product page's title at the app's foot: the store's name for it without what the store puts in brackets (product
+ * codes, brand tags), which made it run long (owner 12-09). A name that is all brackets stays as it is. The page itself
+ * keeps the whole name.
+ */
+export function titleOf(name: string): string {
+  const t = name.replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim();
+  return t || name;
+}
+
 /** The products offered to lead a store's tiffin: its best, each with its first photograph. */
 export const leadsOf = (items: readonly Item[]): { name: string; image: string }[] => piecesOf(items).map((it) => ({ name: it.name, image: it.images[0]! }));
 

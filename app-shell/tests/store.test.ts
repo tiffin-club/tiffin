@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { account } from '../src/account/auth.js';
 import { itemOf, markOf, readStore, storeUrl } from '../src/store/read.js';
-import { pageChoices } from '../src/store/piece.js';
+import { pageChoices, titleOf } from '../src/store/piece.js';
 import { stores } from '../src/store/routes.js';
 import { d1 } from './d1.js';
 
@@ -266,5 +266,16 @@ describe('a store becomes a tiffin', () => {
     expect([r.status, await r.json()]).toEqual([502, { error: 'STORE_UNREACHABLE' }]);
     for (let i = 0; i < 11; i++) await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } });
     expect((await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } })).status).toBe(429);
+  });
+});
+
+describe('a product page is called by its name, not by the store\'s codes', () => {
+  // Owner 12-09, of the store's pages at the foot: "중간에 너무 긴것 있음". The page itself keeps the store's whole name.
+  it('leaves out what the store puts in brackets: product codes, brand tags', () => {
+    expect(titleOf('니트프로 마인드풀 회전형 조립식 바늘용 케이블 [36601 ~ 36607]')).toBe('니트프로 마인드풀 회전형 조립식 바늘용 케이블');
+    expect(titleOf('[Chiaogoo] 치아오구 트위스트 블루 쇼티 세트 [7230-S]')).toBe('치아오구 트위스트 블루 쇼티 세트');
+    expect(titleOf('튤립 에티모 무라사키 모사용 코바늘[TEM-010e~105e]')).toBe('튤립 에티모 무라사키 모사용 코바늘');
+    expect(titleOf('Silk Mohair 20g')).toBe('Silk Mohair 20g');
+    expect(titleOf('[SALE]')).toBe('[SALE]');
   });
 });
