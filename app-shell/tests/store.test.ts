@@ -148,6 +148,22 @@ describe('a store becomes a tiffin', () => {
     expect(s.raw.prepare('SELECT COUNT(*) AS n FROM published').get()).toEqual({ n: 2 });
   });
 
+  it('keeps a store with whoever made it first, unless that was a staging test person', async () => {
+    const s = await signedIn();
+    const holder = () => (s.raw.prepare('SELECT made_by FROM tiffins').get() as { made_by: string }).made_by;
+    await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } });
+    const me = holder();
+    const someone = (id: string, email: string) => s.raw.prepare('INSERT INTO people (id, email, created_at) VALUES (?, ?, 0)').run(id, email);
+    someone('g_real', 'real@example.com');
+    someone('test-other', 'test-other@staging.tiffin.club');
+    s.raw.prepare('UPDATE tiffins SET made_by = ?').run('g_real');
+    await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } });
+    expect(holder()).toBe('g_real');
+    s.raw.prepare('UPDATE tiffins SET made_by = ?').run('test-other');
+    await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } });
+    expect(holder()).toBe(me);
+  });
+
   it('streams what it reads when asked: the store, each product photo, then the outcome', async () => {
     const s = await signedIn();
     const r = await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' }, stream: true });

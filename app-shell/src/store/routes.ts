@@ -57,6 +57,9 @@ export async function spendMake(db: D1Database, personId: string): Promise<boole
   return n <= MAKES_PER_DAY;
 }
 
+/** Where the staging test sign-in's people live (src/account/auth.ts). */
+const TEST_DOMAIN = 'staging.tiffin.club';
+
 type Made = { tiffin: { id: string; name: string }; leads: { name: string; image: string }[] } | { error: string };
 /**
  * Reads the store and keeps its tiffin for the person, the way the app and the connector both make one. Its pages are
@@ -70,8 +73,10 @@ export async function makeTiffin(env: StoreEnv, personId: string, at: URL, get: 
   const id = tiffinId(at.hostname);
   const was = await env.DB!.prepare('SELECT data FROM tiffins WHERE id = ?').bind(id).first<{ data: string }>();
   const pieces = was ? piecesIn(was.data).filter((n) => s.items.some((it) => it.name === n)) : [];
-  // One tiffin per store: making it again refreshes what was read; whoever made it first keeps it in their Mine.
-  await env.DB!.prepare('INSERT INTO tiffins (id, origin, name, made_by, data, made_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET origin = excluded.origin, name = excluded.name, data = excluded.data, made_at = excluded.made_at, made_by = COALESCE(tiffins.made_by, excluded.made_by)')
+  // One tiffin per store: making it again refreshes what was read; whoever made it first keeps it in their Mine. One
+  // held by a staging test person holds nothing: the next person to make it takes it.
+  await env.DB!.prepare(`INSERT INTO tiffins (id, origin, name, made_by, data, made_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET origin = excluded.origin, name = excluded.name, data = excluded.data, made_at = excluded.made_at,
+    made_by = CASE WHEN tiffins.made_by IS NULL OR EXISTS (SELECT 1 FROM people WHERE id = tiffins.made_by AND email LIKE '%@${TEST_DOMAIN}') THEN excluded.made_by ELSE tiffins.made_by END`)
     .bind(id, s.origin, s.mark, personId, await keep(env, id, s, pieces), Date.now()).run();
   return [{ tiffin: { id, name: s.mark }, leads: leadsOf(s.items) }, 200];
 }
