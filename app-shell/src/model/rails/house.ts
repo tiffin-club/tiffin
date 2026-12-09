@@ -59,8 +59,8 @@ export function houseRail(env: HouseEnv, person: string): Rail | undefined {
             betas: ['server-side-fallback-2026-07-01'],
             fallbacks: 'default' as const,
           };
-          // A making call streams, so what the model does is heard as it does it; a quick call answers at once.
-          r = q.tier === 'top' ? await heard(client.beta.messages.stream(params, { signal: stop }), hear) : await client.beta.messages.create(params, { signal: stop });
+          // A making call streams, so what the model does is heard as it does it, and so does a talk, word by word.
+          r = q.tier === 'top' || q.stream ? await heard(client.beta.messages.stream(params, { signal: stop }), hear, q.stream) : await client.beta.messages.create(params, { signal: stop });
           if (r.container?.id) container = r.container.id;
           const u = r.usage;
           tokens = { in: tokens.in + u.input_tokens, out: tokens.out + u.output_tokens, cacheRead: tokens.cacheRead + (u.cache_read_input_tokens ?? 0), cacheWrite: tokens.cacheWrite + (u.cache_creation_input_tokens ?? 0) };
@@ -89,8 +89,9 @@ export function houseRail(env: HouseEnv, person: string): Rail | undefined {
 }
 
 /** A streamed answer, told step by step as its blocks close: each search, each page it read, and every so often how much is written. */
-async function heard(stream: BetaMessageStream, hear?: (h: Heard) => void): Promise<Anthropic.Beta.BetaMessage> {
-  if (hear) {
+async function heard(stream: BetaMessageStream, hear?: (h: Heard) => void, say = false): Promise<Anthropic.Beta.BetaMessage> {
+  if (hear && say) stream.on('text', (d: string) => hear({ step: 'say', d }));
+  else if (hear) {
     let chars = 0, told = 0;
     stream.on('contentBlock', (b: Anthropic.Beta.BetaContentBlock) => {
       if (b.type === 'server_tool_use' && b.name === 'web_search') hear({ step: 'search', query: String((b.input as { query?: unknown } | null)?.query ?? '').slice(0, 200) });
