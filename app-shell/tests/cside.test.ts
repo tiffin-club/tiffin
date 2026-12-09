@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SCRIPT_HOSTS } from '../src/play/serve.js';
+import { seeWords } from '../src/make/see.js';
 
 /*
  * C-Side, the browser tiffin brought from Campsite (cside/): a box reached only through the app's binding, staging only,
@@ -41,6 +42,27 @@ describe('C-Side, the box that reads a site as it is drawn', () => {
       for (const m of at('box/' + f).matchAll(/from '\.\/([\w.-]+\.mjs)'/g)) todo.push(m[1]!);
     }
     expect(seen.has('pictures.mjs')).toBe(true);
+  });
+
+  it('reads an article once its words stop changing: an advertisement\'s network that never goes quiet does not hold it', async () => {
+    const { webSettled } = await import('../../cside/box/settle.mjs') as { webSettled: (o: { now: number; quietSince: number; sameSince: number; size: number; words: boolean }) => boolean };
+    // Measured 12-09 on 40 live articles: 31 waited out the 5 s cap, their words the same as at 0.75 s.
+    const busy = { now: 2000, quietSince: 2000, sameSince: 1200, size: 4000 };
+    expect(webSettled({ ...busy, words: true })).toBe(true);
+    expect(webSettled({ ...busy, words: false })).toBe(false);
+    expect(webSettled({ ...busy, sameSince: 1400, words: true })).toBe(false);
+    expect(webSettled({ ...busy, size: 0, words: true })).toBe(false);
+    // A page filled in by scripts (scores, tables) still waits for its network, as before.
+    expect(webSettled({ now: 2000, quietSince: 1400, sameSince: 1200, size: 4000, words: false })).toBe(true);
+    expect(at('box/server.mjs')).toMatch(/await settle\(page, [^;]*l\.settle === 'words'\)/);
+  });
+
+  it('gives up opening a site that does not answer in 8 s, so one silent host no longer holds every article read with it', async () => {
+    let sent: { loads: { settle?: string; openMs?: number }[] } | undefined;
+    const env = { CSIDE: { fetch: async (_u: string, init?: RequestInit) => { sent = JSON.parse(String(init?.body)); return Response.json({ outs: [] }); } } };
+    await seeWords(env as never, 'run_x', [{ url: 'https://a.example/1', from: 'https://a.example/rss' }]);
+    expect(sent?.loads[0]).toMatchObject({ settle: 'words', openMs: 8000 });
+    expect(at('box/server.mjs')).toMatch(/timeout: Math\.min\(15_000, Math\.max\(3000, \+l\.openMs \|\| 15_000\)\)/);
   });
 });
 

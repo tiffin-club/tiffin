@@ -42,7 +42,7 @@ export async function seeWords(env: CSideEnv, box: string, sites: readonly { url
   try {
     const r = await env.CSIDE.fetch('https://cside/load', { method: 'POST', signal: AbortSignal.timeout(60_000),
       headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
-      body: JSON.stringify({ loads: sites.map((s) => ({ url: s.url, net: 'public', settleMs: 5000, viewport: { width: 1280, height: 900 }, steps: [{ eval: READ_JS }] })) }) });
+      body: JSON.stringify({ loads: sites.map((s) => ({ url: s.url, net: 'public', settleMs: 5000, settle: 'words', openMs: 8000, viewport: { width: 1280, height: 900 }, steps: [{ eval: READ_JS }] })) }) });
     if (!r.ok) return [];
     const outs = ((await r.json()) as { outs?: { ok?: boolean; url?: unknown; outputs?: unknown[] }[] }).outs ?? [];
     return outs.flatMap((o, i) => {
