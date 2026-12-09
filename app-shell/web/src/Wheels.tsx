@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
-import { LAPS, START_YEAR, lapRow, recentre, startRow, ticks, valueOf, yearsBack } from './wheel.js';
+import { LAPS, START_YEAR, detent, lapRow, recentre, startRow, ticks, valueOf, yearsBack } from './wheel.js';
 
 /*
  * The birth date on wheels, ported from Campsite (Age.tsx; owner 12-07: rolling, not typing; no Month/Day/Year words,
@@ -18,13 +18,26 @@ const ORDER: Part[] = (() => {
 })();
 const MONTHS = Array.from({ length: 12 }, (_, i) => new Intl.DateTimeFormat('en-US', { month: 'short' }).format(new Date(2000, i, 1)));
 
-/** The ratchet's click: a few milliseconds of a high, quickly dying tone, and a 4 ms buzz where vibration exists. */
+/**
+ * The ratchet's click: a few milliseconds of a high, quickly dying tone, and a short buzz where the phone can: the
+ * vibration API, or on iOS (Safari 18+, which has none) the tick a switch gives when its label is pressed.
+ */
 let audio: AudioContext | null = null;
 const wake = (): void => {
   try { audio ??= new AudioContext(); if (audio.state === 'suspended') void audio.resume(); } catch { audio = null; }
 };
+let tap: HTMLLabelElement | null = null;
+const buzz = (): void => {
+  if (navigator.vibrate) { navigator.vibrate(4); return; }
+  if (!tap) {
+    tap = document.createElement('label'); tap.ariaHidden = 'true'; tap.style.display = 'none';
+    const s = document.createElement('input'); s.type = 'checkbox'; s.setAttribute('switch', ''); s.tabIndex = -1;
+    tap.append(s); document.body.append(tap);
+  }
+  tap.click();
+};
 const click = (): void => {
-  navigator.vibrate?.(4);
+  buzz();
   if (!audio || audio.state !== 'running') return;
   const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
   o.type = 'triangle'; o.frequency.setValueAtTime(2400, t); o.frequency.exponentialRampToValueAtTime(900, t + .012);
@@ -50,10 +63,12 @@ function Wheel({ name, items, start, round = false, onPick }: { name: string; it
     let frame = 0, rest = 0, last = el.scrollTop;
     const paint = (): void => {
       frame = 0;
-      const mid = el.scrollTop + el.clientHeight / 2;
+      // Drawn by the detent: the rows sit where the ratchet holds them, not where the roll is.
+      const pos = el.scrollTop / ROW, held = (Math.floor(pos) + detent(pos - Math.floor(pos))) * ROW;
+      const mid = held + el.clientHeight / 2, shift = el.scrollTop - held;
       for (const c of Array.from(el.children) as HTMLElement[]) {
         const d = (c.offsetTop + ROW / 2 - mid) / ROW;
-        c.style.transform = `rotateX(${Math.max(-70, Math.min(70, -d * 22))}deg)`;
+        c.style.transform = `translateY(${shift}px) rotateX(${Math.max(-70, Math.min(70, -d * 22))}deg)`;
         c.style.opacity = String(Math.max(0, 1 - Math.abs(d) * .32));
       }
       // The ratchet: a click for the rows passed, and the row now in the window kicks.
