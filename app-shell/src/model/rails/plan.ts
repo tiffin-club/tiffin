@@ -1,4 +1,4 @@
-import { RailDown, type Attached, type Rail, type Reply, type Sent } from '../ask.js';
+import { RailDown, type Attached, type Heard, type Rail, type Reply, type Sent } from '../ask.js';
 
 /*
  * A person's ChatGPT plan as the model (ported from Campsite agents/providers.ts planModels/planChat): the Responses API
@@ -31,7 +31,7 @@ const part = (f: Attached): object => f.type === 'application/pdf'
   : { type: 'input_image', image_url: `data:${f.type};base64,${f.data}` };
 
 /** One answer on the plan. The route takes no token cap and no system message: the instructions go as `instructions`. */
-export async function planChat(token: string, model: string, system: string, user: string, ep: Endpoints = {}, files: readonly Attached[] = [], ms = 60_000): Promise<string> {
+export async function planChat(token: string, model: string, system: string, user: string, ep: Endpoints = {}, files: readonly Attached[] = [], ms = 60_000, hear?: (h: Heard) => void): Promise<string> {
   let r: Response;
   try {
     r = await fetch(planBase(ep) + '/responses', {
@@ -47,7 +47,7 @@ export async function planChat(token: string, model: string, system: string, use
     console.error(JSON.stringify({ level: 'warn', event: 'model_call_failed', rail: 'chatgpt', status: r.status, code: code.slice(0, 60), model }));
     throw planFailure(r.status, code);
   }
-  let text = '', done = false, failed: string | null = null, buf = '';
+  let text = '', done = false, failed: string | null = null, buf = '', told = 0;
   const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
   for (;;) {
     const { value, done: end } = await reader.read();
@@ -59,7 +59,7 @@ export async function planChat(token: string, model: string, system: string, use
       if (!data || data === '[DONE]') continue;
       let e: { type?: string; delta?: string; response?: { error?: { code?: string } }; error?: { code?: string } };
       try { e = JSON.parse(data); } catch { continue; }
-      if (e.type === 'response.output_text.delta') text += e.delta ?? '';
+      if (e.type === 'response.output_text.delta') { text += e.delta ?? ''; if (hear && text.length - told >= 2000) { told = text.length; hear({ step: 'write', chars: told }); } }
       else if (e.type === 'response.completed' || e.type === 'response.incomplete') done = true;
       else if (e.type === 'response.failed' || e.type === 'error') failed = String(e.response?.error?.code ?? e.error?.code ?? 'unknown');
     }
@@ -88,12 +88,12 @@ export interface PlanSource {
  */
 export function planRail(src: PlanSource, ep: Endpoints = {}): Rail {
   return {
-    async chat(q: Sent): Promise<Reply> {
+    async chat(q: Sent, hear?: (h: Heard) => void): Promise<Reply> {
       const make = src.models[0] ?? 'gpt-5';
       const model = q.tier === 'data' ? src.models.find((m) => /mini/.test(m)) ?? make : make;
       try {
         // A making call writes a whole page: it is given minutes. The plan's route has no search; the page keeps to what is known.
-        return { text: await planChat(await src.token(), model, q.system, q.user, ep, q.files, q.tier === 'top' ? 600_000 : 60_000), model };
+        return { text: await planChat(await src.token(), model, q.system, q.user, ep, q.files, q.tier === 'top' ? 600_000 : 60_000, hear), model };
       } catch (e) {
         if (e instanceof RailDown && e.code === 'CHATGPT_RECONNECT') await src.ended();
         throw e;

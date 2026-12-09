@@ -27,27 +27,35 @@ export interface Rail { chatgpt: PlanView | null; house: boolean }
 export interface Said { who: 'me' | 'agent'; text: string; att?: number; /** Tapped from an offer, not typed. */ tap?: boolean }
 /** A photo or document ready to go: its bytes in base64, and an address of its own for the thumbnail. */
 export interface Attachment { name: string; type: string; data: string; url: string }
-export type Talked = { text: string; rail: 'plan' | 'house'; offers?: string[]; unsure?: string; store?: { url: string; name: string }; /** The brief of a page the talk named: it is made next. */ make?: string; error?: undefined } | { error: string; text?: undefined; offers?: undefined; unsure?: undefined; store?: undefined; make?: undefined };
-/** A page made from the talk, or why not. */
-export type MadePage = { page: { id: string; title: string; color: string }; error?: undefined } | { error: string; page?: undefined };
+export type Talked = { text: string; rail: 'plan' | 'house'; offers?: string[]; unsure?: string; store?: { url: string; name: string }; /** A page the talk named, and the tiffin it goes in: it is made next. */ make?: { brief: string; into?: string }; error?: undefined } | { error: string; text?: undefined; offers?: undefined; unsure?: undefined; store?: undefined; make?: undefined };
+/** What the making does, as it does it. */
+export type MakingStep = { step: 'tiffin'; name: string; fresh: boolean } | { step: 'search'; query: string } | { step: 'read'; title: string; url: string } | { step: 'write'; chars: number } | { step: 'check' };
+/** A page made from the talk, the tiffin it went in and its link; or why not. */
+export type MadePage = { page: { id: string; title: string; color: string }; tiffin: { id: string; name: string; fresh: boolean }; link: string; error?: undefined } | { error: string; page?: undefined };
 
 /** A product that could lead the tiffin: its first photo is what the person picks by. */
 export interface Lead { name: string; image: string }
 export type Made = { tiffin: { id: string; name: string }; leads: Lead[]; yours: boolean; error?: undefined } | { error: string; tiffin?: undefined };
 export type Published = { tiffin: { id: string; name: string }; pages: number; error?: undefined } | { error: string; tiffin?: undefined };
 
-/** The last line of an answer sent as lines (the ones before it only keep it open), or the answer whole. */
-async function lastLine<T>(r: Response, failed: T): Promise<T> {
-  if (!r.body || !/ndjson/.test(r.headers.get('content-type') ?? '')) return (await r.json().catch(() => failed)) as T;
-  const lines = (await r.text().catch(() => '')).trim().split('\n').filter(Boolean);
-  try { return lines.length ? JSON.parse(lines[lines.length - 1]!) as T : failed; } catch { return failed; }
-}
-
 export const api = {
-  /** Makes the page a brief names, from the talk that led to it; it takes minutes, and lands in Mine. */
-  page: async (brief: string, said: Said[]): Promise<MadePage> => {
-    const r = await fetch('/api/page', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', accept: 'application/x-ndjson', 'x-tiffin': '1' }, body: JSON.stringify({ brief, said }) }).catch(() => null);
-    return r ? lastLine<MadePage>(r, { error: 'PAGE_FAILED' }) : { error: 'OFFLINE' };
+  /** Makes the page a brief names into a tiffin; `step` hears each step as it happens, the outcome comes last. */
+  page: async (brief: string, into: string | undefined, said: Said[], step: (s: MakingStep) => void): Promise<MadePage> => {
+    const r = await fetch('/api/page', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', accept: 'application/x-ndjson', 'x-tiffin': '1' }, body: JSON.stringify({ brief, into, said }) }).catch(() => null);
+    if (!r) return { error: 'OFFLINE' };
+    if (!r.body || !/ndjson/.test(r.headers.get('content-type') ?? '')) return (await r.json().catch(() => ({ error: 'PAGE_FAILED' }))) as MadePage;
+    const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+    let rest = '', out: MadePage = { error: 'PAGE_FAILED' };
+    for (;;) {
+      const { value, done } = await reader.read().catch(() => ({ value: undefined, done: true }));
+      const lines = (rest + (value ?? '')).split('\n');
+      rest = done ? '' : lines.pop()!;
+      for (const l of lines.filter(Boolean)) {
+        const e = JSON.parse(l) as MakingStep | { step: 'beat' } | MadePage;
+        if ('step' in e) { if (e.step !== 'beat') step(e); } else out = e;
+      }
+      if (done) return out;
+    }
   },
   /** Makes a store's tiffin; `seen` hears each product's photo as the store is read. */
   make: async (url: string, seen: (image: string) => void = () => {}): Promise<Made> => {

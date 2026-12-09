@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { RailDown, type Attached, type Rail, type Reply, type Sent } from '../ask.js';
+import type { BetaMessageStream } from '@anthropic-ai/sdk/lib/BetaMessageStream';
+import { RailDown, type Attached, type Heard, type Rail, type Reply, type Sent } from '../ask.js';
 
 /*
  * The house rail: tiffin's own Claude key, for people who have not connected a plan or whose plan cannot answer now.
@@ -32,7 +33,7 @@ const block = (f: Attached): Anthropic.Beta.BetaContentBlockParam => f.type === 
 export function houseRail(env: HouseEnv, person: string): Rail | undefined {
   if (!houseOn(env)) return undefined;
   return {
-    async chat(q: Sent): Promise<Reply> {
+    async chat(q: Sent, hear?: (h: Heard) => void): Promise<Reply> {
       await spend(env, person);
       // A making call looks things up and writes a whole page: it is given minutes, not seconds.
       const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY!, maxRetries: 1, timeout: q.tier === 'top' ? 600_000 : 120_000, ...(env.MODEL_API_BASE ? { baseURL: env.MODEL_API_BASE.replace(/\/$/, '') + '/anthropic' } : {}) });
@@ -42,18 +43,20 @@ export function houseRail(env: HouseEnv, person: string): Rail | undefined {
       try {
         // A turn the search paused is sent back as it came, in the same container, and goes on; three times at most.
         for (let resumed = 0; ; resumed++) {
-          r = await client.beta.messages.create({
+          const params = {
             model: MODEL,
             max_tokens: Math.max(q.maxTokens, 4000),
-            output_config: { effort: q.tier === 'top' ? 'high' : 'low' },
+            output_config: { effort: q.tier === 'top' ? 'high' as const : 'low' as const },
             system: q.system,
             messages,
-            ...(q.search ? { tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 6 }] } : {}),
+            ...(q.search ? { tools: [{ type: 'web_search_20260318' as const, name: 'web_search' as const, max_uses: 4 }] } : {}),
             ...(container ? { container } : {}),
             // A refusal on a safety classifier is re-run on the fallback the API picks for its category.
             betas: ['server-side-fallback-2026-07-01'],
-            fallbacks: 'default',
-          });
+            fallbacks: 'default' as const,
+          };
+          // A making call streams, so what the model does is heard as it does it; a quick call answers at once.
+          r = q.tier === 'top' ? await heard(client.beta.messages.stream(params), hear) : await client.beta.messages.create(params);
           if (r.container?.id) container = r.container.id;
           tokens = { in: tokens.in + r.usage.input_tokens, out: tokens.out + r.usage.output_tokens };
           for (const b of r.content) {
@@ -76,4 +79,18 @@ export function houseRail(env: HouseEnv, person: string): Rail | undefined {
       return { text, model: r.model, tokens, ...(read.size ? { read: [...read] } : {}) };
     },
   };
+}
+
+/** A streamed answer, told step by step as its blocks close: each search, each page it read, and every so often how much is written. */
+async function heard(stream: BetaMessageStream, hear?: (h: Heard) => void): Promise<Anthropic.Beta.BetaMessage> {
+  if (hear) {
+    let chars = 0, told = 0;
+    stream.on('contentBlock', (b: Anthropic.Beta.BetaContentBlock) => {
+      if (b.type === 'server_tool_use' && b.name === 'web_search') hear({ step: 'search', query: String((b.input as { query?: unknown } | null)?.query ?? '').slice(0, 200) });
+      else if (b.type === 'web_search_tool_result' && Array.isArray(b.content)) for (const x of b.content) hear({ step: 'read', title: x.title.slice(0, 120), url: x.url });
+      else if (b.type === 'text' && chars > told) { told = chars; hear({ step: 'write', chars }); }
+    });
+    stream.on('text', (d: string) => { chars += d.length; if (chars - told >= 2000) { told = chars; hear({ step: 'write', chars }); } });
+  }
+  return stream.finalMessage();
 }

@@ -68,8 +68,14 @@ One thing a store sells, with its prices, colors and stock as the store states t
 _Avoid_: item, listing, SKU
 
 **Brand kit**:
-How a store presents itself: its logo, colors, type, photography and clips. A store tiffin is built from it.
+How a tiffin presents itself: its colors, type, motif and pictures. A store tiffin's is the store's own: its logo,
+colors, photography and clips. A talk tiffin's is set by its first page. Every page is made to its tiffin's kit.
 _Avoid_: theme, skin, style
+
+**Playbook**:
+How every page is made, the same for every tiffin: one screen, two faces, its own time, looked up before it is
+written. A page is its tiffin's brand kit put through the playbook.
+_Avoid_: template, prompt, recipe
 
 **C-side**:
 What consumers see and make about a brand outside its store, such as clips, reviews and searches. It is gathered to
@@ -105,9 +111,20 @@ field, who is then curated for.
 _Avoid_: suggestion chips, quick replies, buttons
 
 **Brief**:
-One line the agent writes in the talk naming what a page will hold. The page is made from it, by the model, looked
-up and written whole; nothing of a page is written in tiffin's code, and none stands in when making fails.
+One line the agent writes in the talk naming what a page will hold and the tiffin it goes in. The page is made from
+it, by the model, looked up and written whole; nothing of a page is written in tiffin's code, and none stands in when
+making fails.
 _Avoid_: prompt, request, topic
+
+**Talk tiffin**:
+A tiffin the agent made from a person's talk. It comes into being with its first page; later pages join it when the
+talk says they belong with it. Every made page is in a tiffin: there is no pile of everything a person made.
+_Avoid_: camp, collection, folder
+
+**Making card**:
+What the agent shows while a page is made: the tiffin it goes in, the time it has taken, and each step as it happens
+(a search, a page read, the writing). When the page is in, the card is its link.
+_Avoid_: loading, progress bar, spinner
 
 **Pulse**:
 How a person is answering, warm, flat or quiet, read from their own lines. It decides whether the agent goes deeper,

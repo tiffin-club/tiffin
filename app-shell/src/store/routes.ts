@@ -5,7 +5,7 @@ import { coverPage, pictureSites } from './pages.js';
 import { TEST_DOMAIN } from '../gate.js';
 import { chosen, leadsOf, PAGE_COUNTS, piecePage } from './piece.js';
 import { base, readStore, storeUrl, type Fetch, type Seen, type Store } from './read.js';
-import { madePages } from '../page/make.js';
+import { storePages, talkPages } from '../page/shelf.js';
 
 /*
  * Tiffins made from stores (owner 2026-12-08: a brand's own mall becomes a tiffin). Anyone signed in can make one by
@@ -21,7 +21,7 @@ const json = (body: unknown, status = 200): Response => Response.json(body, { st
 export const tiffinId = (host: string): string => base(host).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
 const day = (): string => new Date().toISOString().slice(0, 10);
 
-interface Row { id: string; name: string; data: string; made_by: string | null }
+export interface Row { id: string; name: string; data: string; made_by: string | null }
 /** What D1 keeps of a store when R2 keeps the whole of it: enough to list it. */
 type Index = Pick<Store, 'host' | 'mark'> & { at: string; pieces?: string[] };
 /**
@@ -45,7 +45,7 @@ async function keep(env: StoreEnv, id: string, s: Store, pieces: string[]): Prom
   await env.R2.put(keyOf(id), JSON.stringify(s), { httpMetadata: { contentType: 'application/json' } });
   return JSON.stringify({ host: s.host, mark: s.mark, at: keyOf(id), pieces } satisfies Index);
 }
-async function storeOf(env: StoreEnv, r: Row): Promise<Store | null> {
+export async function storeOf(env: StoreEnv, r: Row): Promise<Store | null> {
   const d = JSON.parse(r.data) as (Store & { pieces?: string[] }) | Index;
   if (!('at' in d)) return d;
   const o = await env.R2?.get(d.at);
@@ -116,8 +116,9 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     const rows = mine
       ? (p ? (await env.DB.prepare('SELECT id, name, data, made_by FROM tiffins WHERE made_by = ? ORDER BY made_at DESC LIMIT 6').bind(p.id).all<Row>()).results : [])
       : (await env.DB.prepare('SELECT id, name, data, made_by FROM tiffins ORDER BY made_at DESC LIMIT 12').all<Row>()).results;
-    // Mine: the pages the person's talk made, newest first, then the store tiffins they made.
-    const made = [...(mine && p ? await madePages(env.DB, p) : []), ...rows.flatMap(pagesOf)];
+    // Mine: the person's talk tiffins, then the store tiffins they made, each with the pages made into it after its own.
+    const added = mine && p ? await storePages(env.DB, p.id) : new Map<string, PageInfo[]>();
+    const made = [...(mine && p ? await talkPages(env.DB, p.id) : []), ...rows.flatMap((r) => [...pagesOf(r), ...(added.get(r.id) ?? [])])];
     return json({ pages: mine && made.length ? made : [...made, ...house] });
   }
 
