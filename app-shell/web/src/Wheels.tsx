@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
-import { START_YEAR, startRow, ticks, yearsBack } from './wheel.js';
+import { LAPS, START_YEAR, lapRow, recentre, startRow, ticks, valueOf, yearsBack } from './wheel.js';
 
 /*
  * The birth date on wheels, ported from Campsite (Age.tsx; owner 12-07: rolling, not typing; no Month/Day/Year words,
  * no empty row). Owner 12-09: the year wheel rests on 2000, and a roll is a ratchet: every row it passes clicks, a
  * short tick heard and, where the phone can, felt, and the row coming into the window gives a small kick. Continue
  * lights once a wheel has been rolled by hand, so a careless tap sends nothing. A month or day never touched is not
- * sent: the server then reads the year alone, the safe way.
+ * sent: the server then reads the year alone, the safe way. Owner 12-09 ("대칭감 없고"): the card fills the column, edge
+ * to edge with the talk, and the month and day wheels go round, so every column shows rows above and below its window.
  */
 const ROW = 44;
 type Part = 'year' | 'month' | 'day';
@@ -32,13 +33,18 @@ const click = (): void => {
 };
 
 /** One rolling column. A pick is the row it comes to rest on; `hand` says whether the person rolled it there. */
-function Wheel({ name, items, start, onPick }: { name: string; items: string[]; start: number; onPick: (i: number, hand: boolean) => void }): JSX.Element {
+function Wheel({ name, items, start, round = false, onPick }: { name: string; items: string[]; start: number; round?: boolean; onPick: (i: number, hand: boolean) => void }): JSX.Element {
+  const n = items.length;
+  const rows = round ? Array.from({ length: n * LAPS }, (_, i) => items[i % n]!) : items;
+  const value = (row: number): number => (round ? valueOf(row, n) : row);
   const ref = useRef<HTMLDivElement>(null);
   const pick = useRef(onPick); pick.current = onPick;
   const [at, setAt] = useState(start);
   const goal = useRef<number | null>(null);
   const hand = useRef(false);
-  useLayoutEffect(() => { ref.current!.scrollTop = start * ROW; }, []);
+  const seen = useRef(start);
+  // On mount, and when the days in a month change, the wheel sits on its value (in the middle lap where it goes round).
+  useLayoutEffect(() => { ref.current!.scrollTop = (round ? lapRow(Math.min(seen.current, n - 1), n) : seen.current) * ROW; }, [n]);
   useEffect(() => {
     const el = ref.current!;
     let frame = 0, rest = 0, last = el.scrollTop;
@@ -61,7 +67,11 @@ function Wheel({ name, items, start, onPick }: { name: string; items: string[]; 
     const scroll = (): void => {
       if (!frame) frame = requestAnimationFrame(paint);
       clearTimeout(rest);
-      rest = window.setTimeout(() => { const i = Math.round(el.scrollTop / ROW); goal.current = null; setAt(i); pick.current(i, hand.current); }, 80);
+      rest = window.setTimeout(() => {
+        const r = Math.round(el.scrollTop / ROW), i = value(r);
+        if (round && r !== recentre(r, n)) { last = recentre(r, n) * ROW; el.scrollTop = last; }
+        goal.current = null; seen.current = i; setAt(i); pick.current(i, hand.current);
+      }, 80);
     };
     const touched = (): void => { hand.current = true; wake(); };
     paint();
@@ -71,15 +81,15 @@ function Wheel({ name, items, start, onPick }: { name: string; items: string[]; 
       el.removeEventListener('scroll', scroll); cancelAnimationFrame(frame); clearTimeout(rest);
       for (const e of ['pointerdown', 'wheel', 'keydown', 'touchstart'] as const) el.removeEventListener(e, touched);
     };
-  }, [items.length]);
+  }, [rows.length]);
   const step = (by: number): void => {
     const el = ref.current!;
-    goal.current = Math.max(0, Math.min(items.length - 1, (goal.current ?? Math.round(el.scrollTop / ROW)) + by));
+    goal.current = Math.max(0, Math.min(rows.length - 1, (goal.current ?? Math.round(el.scrollTop / ROW)) + by));
     el.scrollTo({ top: goal.current * ROW, behavior: 'smooth' });
   };
   return <div ref={ref} className="wheel" tabIndex={0} role="spinbutton" aria-label={name} aria-valuetext={items[at]}
     onKeyDown={(e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); step(e.key === 'ArrowDown' ? 1 : -1); } }}>
-    {items.map((t, i) => <div key={i} className="wheel-item" aria-hidden="true">{t}</div>)}
+    {rows.map((t, i) => <div key={i} className="wheel-item" aria-hidden="true">{t}</div>)}
   </div>;
 }
 
@@ -93,10 +103,10 @@ export function Wheels({ onDone }: { onDone: (born: { year: number; month?: numb
   const day = Math.min(pick.day + 1, days);
   const ready = rolled.year || rolled.month || rolled.day;
   const dated = rolled.month && rolled.day;
-  const columns: Record<Part, { name: string; items: string[]; start: number }> = {
+  const columns: Record<Part, { name: string; items: string[]; start: number; round?: boolean }> = {
     year: { name: 'Year', items: years, start: yearRow },
-    month: { name: 'Month', items: MONTHS, start: 0 },
-    day: { name: 'Day', items: Array.from({ length: days }, (_, i) => String(i + 1)), start: 0 },
+    month: { name: 'Month', items: MONTHS, start: 0, round: true },
+    day: { name: 'Day', items: Array.from({ length: days }, (_, i) => String(i + 1)), start: 0, round: true },
   };
   const send = (): void => {
     if (busy || !ready) return;
@@ -105,7 +115,7 @@ export function Wheels({ onDone }: { onDone: (born: { year: number; month?: numb
   };
   return <div className="form">
     <div className="wheels" aria-busy={busy}>
-      {ORDER.map((p) => <Wheel key={p} name={columns[p].name} items={columns[p].items} start={columns[p].start}
+      {ORDER.map((p) => <Wheel key={p} name={columns[p].name} items={columns[p].items} start={columns[p].start} round={columns[p].round}
         onPick={(i, hand) => { setPick((o) => ({ ...o, [p]: i })); if (hand) setRolled((r) => (r[p] ? r : { ...r, [p]: true })); }} />)}
     </div>
     <button className="btn solid tap" type="button" disabled={!ready || busy} onClick={send}>Continue</button>

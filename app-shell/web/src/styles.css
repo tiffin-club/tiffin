@@ -228,7 +228,7 @@ html:has(> body[data-player-open]), body[data-player-open] { background: #0b0b0c
 .from-agent:has(+ .form > .from-agent:first-child) .say:last-child { border-bottom-left-radius: 8px; }
 .form > .choices { padding-top: 0; animation: none; }
 .btn:disabled { opacity: .36; cursor: default; }
-.wheels { position: relative; width: 100%; max-width: 320px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: 220px; border-radius: 20px; background: var(--deep); perspective: 600px; }
+.wheels { position: relative; width: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: 220px; border-radius: 20px; background: var(--deep); perspective: 600px; }
 .wheels::before { content: ''; position: absolute; left: 8px; right: 8px; top: 88px; height: 44px; border-radius: 12px; background: var(--raised); pointer-events: none; }
 .wheel { position: relative; height: 220px; overflow-y: auto; scroll-snap-type: y mandatory; padding: 88px 0; scrollbar-width: none; overscroll-behavior: contain; outline: none; transform-style: preserve-3d; -webkit-mask-image: linear-gradient(transparent, #000 32%, #000 68%, transparent); mask-image: linear-gradient(transparent, #000 32%, #000 68%, transparent); }
 .wheel::-webkit-scrollbar { display: none; }
