@@ -8,6 +8,7 @@ is not used.
   pictures. Keeping a tiffin never browses: it reads the agreed sources (`app-shell/src/track/sources.ts`).
 - **Reached:** only through the app's service binding (`CSIDE`), `POST /load` or `/captions` with `x-box: <make id>`.
   No route, no workers.dev address. The box sleeps 45 s after its last load.
+- **Capture:** a `/load` step `{pictures: {max}}` (net `open`) scrolls the page, then returns the photographs it shows as the browser received them (`box/pictures.mjs`); the app keeps them as a page's own files (`app-shell/src/make/capture.ts`).
 - **Box API:** `box/server.mjs` (as in Campsite): `/load` takes `{loads:[{url|html, viewport, net, steps}]}`.
 - **Deploy:** `.github/workflows/cside.yml` on changes here, staging only. Needs Docker, and a Cloudflare token with
   Containers edit besides Workers Scripts edit.
