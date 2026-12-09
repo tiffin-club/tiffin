@@ -247,7 +247,6 @@ html:has(> body[data-player-open]), body[data-player-open] { background: #0b0b0c
 .tile { height: 48px; padding: 0 8px; border-radius: 12px; background: var(--raised); font-size: 14px; font-weight: 500; white-space: nowrap; transition: background-color 160ms var(--ease), color 160ms var(--ease); }
 .tile:hover { background: #2a2a2d; }
 .tile[aria-pressed='true'] { background: var(--t1); color: #141414; }
-.tile:last-child { grid-column: span 3; }
 .face-me { width: 28px; height: 28px; border-radius: 14px; object-fit: cover; display: grid; place-items: center; background: var(--raised); font-size: 13px; font-weight: 500; }
 
 /* A store's photos, joining the talk as they are read (Curtain.tsx Loom). */
