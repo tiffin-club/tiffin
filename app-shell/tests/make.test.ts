@@ -61,6 +61,9 @@ describe('the talk asks tiffin to make what the agent agreed to keep', () => {
     // The subject is the tiffin's name: it says what it is about, never who made it (owner 12-09). The agent is told so.
     expect(TALK).toContain('never who made it');
     expect(makeOf('On it.\n⊕ tracking: From tiffin')).toEqual({ text: 'On it.' });
+    // …and short enough for Mine's rail (owner 12-09).
+    expect(TALK).toContain('at most 24 letters, 12 in Korean');
+    expect(makeOf('On it.\n⊕ tracking: Universal Commerce Protocol (UCP)')).toEqual({ text: 'On it.' });
     expect(makeOf('On it.\n⊕ tracking: 뜨개질 요즘')).toMatchObject({ make: { subject: '뜨개질 요즘' } });
     expect(makeOf('Just talk.')).toEqual({ text: 'Just talk.' });
   });

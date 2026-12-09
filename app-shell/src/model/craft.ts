@@ -1,4 +1,4 @@
-import { subjectOf } from '../track/track.js';
+import { fitsRail, subjectOf } from '../track/track.js';
 
 /*
  * The craft of keeping a talk going (owner 2026-12-09: "사람이 반응이 없으면 망한 것", learn how talk is kept up). What the
@@ -89,7 +89,7 @@ export function makeOf(reply: string): { text: string; make?: ToMake } {
   const m = lines[i]!.trim().match(/^⊕\s*(tracking|travel)\s*:\s*(.+)$/i);
   const text = lines.filter((_, j) => j !== i).join('\n').trim();
   const subject = m ? subjectOf(m[2]) : null;
-  return m && subject ? { text, make: { character: m[1]!.toLowerCase() as ToMake['character'], subject } } : { text };
+  return m && subject && fitsRail(subject) ? { text, make: { character: m[1]!.toLowerCase() as ToMake['character'], subject } } : { text };
 }
 
 /**
