@@ -69,6 +69,16 @@ const claudeStream = (pieces: string[]) => {
 };
 const linesOfStream = async (r: Response) => (await r.text()).trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
 
+describe('the agent’s emoji (owner 12-09: allowed when quiet and always the same)', () => {
+  it('a reply keeps one emoji of the house set and loses the others, in what is said and in what is kept', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => claude('😂 Good grain 🔥 for the weekend 🍱 and 🌿'));
+    const r = await s.go('/api/talk', { method: 'POST', body: SAID });
+    expect((await r.json() as { text: string }).text).toBe('Good grain for the weekend 🍱 and');
+    expect((s.raw.prepare("SELECT text FROM talk_lines WHERE who = 'agent'").get() as { text: string }).text).toBe('Good grain for the weekend 🍱 and');
+  });
+});
+
 describe('the talk, heard as it is written (owner 12-09: as fast as ChatGPT)', () => {
   it('shows what is said as it comes, never a line that starts something or offers, and then the answer whole', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });

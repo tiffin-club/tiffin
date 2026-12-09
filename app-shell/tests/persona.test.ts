@@ -24,7 +24,7 @@ describe('the tiffin agent’s character is in every talk', () => {
     expect(talk).toMatch(/one line from them gets one or two sentences/i);
     expect(talk).toMatch(/react to what they said first, then do the work/i);
     expect(talk).toMatch(/at most one exclamation mark/i);
-    expect(talk).toMatch(/no emoji/i);
+    expect(talk).toMatch(/at most one emoji/i);
   });
   it('after setup it never asks again what they already chose, and offers one thing, not a form', () => {
     expect(talk).toMatch(/never ask again what they already chose/i);
