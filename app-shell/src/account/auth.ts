@@ -156,7 +156,8 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
     if (!person) return json({ error: 'SIGN_IN' }, 401);
     const b = await request.json().catch(() => ({})) as { topics?: unknown };
     const topics = Array.isArray(b.topics) ? [...new Set(b.topics.filter((t): t is string => (TOPICS as readonly string[]).includes(t as string)))] : [];
-    await db.prepare('UPDATE people SET about = ? WHERE id = ?').bind(JSON.stringify({ topics }), person.id).run();
+    // Telling topics is the opt-in to pages shaped by them (owner 12-09): told, it is on; told nothing, it is off.
+    await db.prepare('UPDATE people SET about = ?, personal = ? WHERE id = ?').bind(JSON.stringify({ topics }), topics.length ? 1 : 0, person.id).run();
     return json({ ok: true, topics });
   }
 

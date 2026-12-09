@@ -93,6 +93,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .say { max-width: 85%; margin: 0; padding: 10px 16px; border-radius: 20px; background: var(--raised); font-size: 16px; line-height: 24px; color: var(--t1); overflow-wrap: anywhere; animation: rise 320ms var(--ease) both; }
 .from-agent .say:not(:last-child) { border-bottom-left-radius: 8px; }
 .from-agent .say + .say { border-top-left-radius: 8px; }
+.say a { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--t3); }
 .say.me { max-width: 80%; background: var(--accent); color: #141414; border-bottom-right-radius: 8px; transform-origin: 100% 100%; animation: sent 320ms var(--ease) both; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes sent { from { opacity: 0; transform: translate(12px, 8px) scale(.96); } }
@@ -177,6 +178,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 
 /* The answers a step asks for, inside the talk's column. */
 .form { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; animation: rise 360ms var(--ease) 120ms both; }
+/* A bubble the step body carries goes on the agent's own group of lines, as one more of them. */
+.from-agent + .form > .from-agent:first-child { margin-top: -8px; }
+.from-agent + .form > .from-agent:first-child .say { border-top-left-radius: 8px; }
+.from-agent:has(+ .form > .from-agent:first-child) .say:last-child { border-bottom-left-radius: 8px; }
 .form > .choices { padding-top: 0; animation: none; }
 .btn:disabled { opacity: .36; cursor: default; }
 .wheels { position: relative; width: 100%; max-width: 320px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: 220px; border-radius: 20px; background: var(--deep); perspective: 600px; }
