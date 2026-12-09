@@ -74,6 +74,8 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .pages { position: absolute; inset: 0; }
 .pages iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--deep); }
 .pages[data-settle] iframe { transition: transform 360ms var(--ease); }
+/* The pages' words, held as text for the browser's translation (words.ts): in the page, never on screen. */
+.words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; pointer-events: none; }
 .line { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgb(var(--ink) / .72); transform-origin: left; transform: scaleX(0); pointer-events: none; z-index: 4; }
 
 /* Header: the mark, the two tabs, the agent and the person. */

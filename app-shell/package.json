@@ -7,7 +7,7 @@
     "check": "tsc -p tsconfig.json && tsc -p tsconfig.web.json",
     "test": "vitest run",
     "eval": "vitest run --config vitest.eval.config.ts",
-    "e2e": "vite build && node tests/play.e2e.mjs",
+    "e2e": "vite build && node tests/play.e2e.mjs && node tests/translate.e2e.mjs",
     "dev": "vite build && wrangler dev --port 8787",
     "deploy": "vite build && wrangler deploy",
     "deploy:staging": "vite build && wrangler deploy --env staging --var RELEASE:$(git rev-parse HEAD) && wrangler deploy --env hermes --var RELEASE:$(git rev-parse HEAD)",

@@ -530,6 +530,60 @@
   ADD.call(window, "message", function(e) {
     if (e.source === parent && e.data && e.data.tiffin === "seek") setTimeout(function() { sayTone(true); }, 50);
   });
+  // Words: a browser's translation works on the app's own page and does not reach a page playing sandboxed with no
+  // origin. So the words this page shows are told to the app ({tiffin:'words'}), which holds them in its page for the
+  // browser to translate, and what they became comes back ({tiffin:'said', words:[[id, was, now]]}) and is put into
+  // the page's own text, its spacing kept. The original coming back is put back the same way (src/play/bridge.ts).
+  var WN = /* @__PURE__ */ new WeakMap(), WP = /* @__PURE__ */ new WeakMap(), WID = 0, wscan = 0, wnodes = {}, wsent = "", wtimer = 0, LETTER = /\p{L}/u;
+  var NOT_WORDS = "script,style,noscript,template,textarea,code,pre,canvas,iframe,select,[translate=no],.notranslate";
+  // A place that takes new words again and again (four times, each within 3 s of the last) is left out while it does:
+  // a translation would never keep up. A page sets textContent, which makes a new text node each time: count by place,
+  // once for each look.
+  function churns(p, fresh) {
+    var q = WP.get(p) || { c: 0, t: 0, s: 0 }, t = Date.now();
+    if (fresh && q.s !== wscan) { q.c = t - q.t < 3e3 ? q.c + 1 : 1; q.t = t; q.s = wscan; WP.set(p, q); }
+    return q.c > 3 && t - q.t < 3e3;
+  }
+  // The text nodes that show words, in order.
+  function wordsOf() {
+    var out = [], seen = {}, w = document.createTreeWalker(document.body, 4), n;
+    wscan++;
+    while ((n = w.nextNode()) && out.length < 400) {
+      var p = n.parentElement, v = n.nodeValue, r = WN.get(n);
+      if (!p || !LETTER.test(v) || !p.getClientRects().length || p.closest(NOT_WORDS)) continue;
+      var fresh = !r || (v !== r.src && v !== r.shown);
+      if (!r) WN.set(n, r = { id: ++WID, src: v, shown: null });
+      else if (fresh) { r.src = v; r.shown = null; }
+      if (churns(p, fresh)) continue;
+      seen[r.id] = n;
+      out.push([r.id, (r.core = (r.shown === null ? v : r.src).replace(/\s+/g, " ").trim())]);
+    }
+    wnodes = seen;
+    return out;
+  }
+  function tellWords() {
+    if (!document.body) return;
+    var w = wordsOf(), s = JSON.stringify(w);
+    if (s === wsent) return;
+    wsent = s;
+    say({ tiffin: "words", lang: document.documentElement.lang || "", words: w });
+  }
+  function soonWords() {
+    if (!wtimer) wtimer = setTimeout(function() { wtimer = 0; tellWords(); }, 500);
+  }
+  try { new MutationObserver(soonWords).observe(document.documentElement, { childList: true, characterData: true, subtree: true }); } catch (_) {}
+  addEventListener("load", function() { soonWords(); setTimeout(soonWords, 1500); });
+  ADD.call(window, "message", function(e) {
+    var d = e.data;
+    if (e.source !== parent || !d || d.tiffin !== "said" || !Array.isArray(d.words)) return;
+    for (var i = 0; i < d.words.length; i++) {
+      var a = d.words[i], n = wnodes[a[0]], r = n && WN.get(n);
+      // Only onto the words it was made from, as they stand: a page that changed them since keeps its own.
+      if (!r || r.core !== a[1] || typeof a[2] !== "string" || !a[2] || n.nodeValue !== (r.shown === null ? r.src : r.shown)) continue;
+      if (a[2] === r.core) { r.shown = null; n.nodeValue = r.src; }
+      else n.nodeValue = r.shown = r.src.match(/^\s*/)[0] + a[2] + r.src.match(/\s*$/)[0];
+    }
+  });
   window.tiffin = {
     load: function() { return ask("load"); },
     action: function(set) { return ask("action", { set: set }); },

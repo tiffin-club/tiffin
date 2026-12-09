@@ -25,6 +25,11 @@ import { BRIDGE_CLIENT } from './bridge.gen.js';
  *   'offers'           the page links to https pages: the app may answer {tiffin:'offersof', out, checkout, carts},
  *                      and the bridge takes rows of stores that will not sell out of the page and points the rest at
  *                      their checkout; the page hears 'tiffinoffers'.
+ *   'words', lang, words   the words the page shows, [[id, text], ...] in order: a browser's translation reaches the app's
+ *                      page and never one playing sandboxed, so the app holds these as text for the browser to
+ *                      translate (web/src/words.ts) and answers {tiffin:'said', words:[[id, was, now], ...]}; the
+ *                      bridge puts `now` in the text `was` came from, if the page has not changed it since. What is
+ *                      hidden, marked translate="no" / .notranslate, code, or rewritten again and again is not told.
  * The story's life is the same in every page: a touch holds it ('tiffinhold'); 3.5 s after the hand leaves it goes on
  * ('tiffinresume' {t}); a page that does not go on is sent to its end ('tiffinseek' past its duration), so its front
  * turns to its back (.face.back). A page someone has entered (window.tiffinInside) is left alone.

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
 import type { PageInfo } from './api.js';
+import { mirrorWords } from './words.js';
 
 /** The device's own place, rounded to about a kilometre, once the person has asked for the weather where they are. */
 const HERE = 'tiffin.here';
@@ -52,6 +53,10 @@ export function Pages({ pages, at, onAt, covered, onFirst, flip, autoNext, onTon
     localStorage.setItem(HERE, at); setHere(at);
   }, () => undefined, { maximumAge: 30 * 60_000, timeout: 15_000 });
   const srcOf = (p: PageInfo): string => `/play/${p.id}${p.id === 'weather' && here ? `?at=${here}` : ''}`;
+
+  // The words of the pages, in the app's own page, where the browser's translation reaches them (src/play/bridge.ts).
+  const words = useRef<HTMLDivElement>(null);
+  useEffect(() => mirrorWords(words.current!, () => Object.values(frames.current).flatMap((f) => (f?.contentWindow ? [f.contentWindow] : []))), []);
 
   useEffect(() => { if (flip) tell({ tiffin: 'flip' }); }, [flip]);
   // Once the person moves on from a page, or leaves the app, what it held is what they saw: the next time, what came in
@@ -124,5 +129,6 @@ export function Pages({ pages, at, onAt, covered, onFirst, flip, autoNext, onTon
       onLoad={(e) => { if (p.id === current?.id) onFirst(); else e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
       style={{ transform: `translateX(calc(${(i - at) * 100}% + ${dx}px))`, background: p.color }} />)}
     <div className="line" ref={line} />
+    <div className="words" ref={words} aria-hidden="true" />
   </div>;
 }
