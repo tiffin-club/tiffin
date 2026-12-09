@@ -19,7 +19,7 @@ RUN apt-get update \
 # A clip's captions (watch/captions.py): yt-dlp's own single-file release, the newest at each build, since YouTube
 # routinely breaks older ones. It needs only python3; captions are read, media never.
 ADD --chmod=755 https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp /usr/local/bin/yt-dlp
-COPY package.json page.mjs server.mjs ./
+COPY package.json *.mjs ./
 COPY watch/*.py watch/LICENSE ./watch/
 # No secrets in the image or passed in. Chromium runs with --no-sandbox as an unprivileged user: the container is the sandbox.
 USER ubuntu
