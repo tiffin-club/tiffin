@@ -9,3 +9,11 @@ type Doc<B> = { body: B; querySelector: (s: string) => { setAttribute: (n: strin
 export function paintTop<B>(d: Doc<B>, colourOf: (body: B) => string): void {
   d.querySelector('meta[name="theme-color"]')?.setAttribute('content', colourOf(d.body));
 }
+
+/** Whether a page's colour (hex or rgb()) is light enough that white written over it would not read. */
+export function isLight(c: string): boolean {
+  const h = /^#([0-9a-f]{6})$/i.exec(c.trim());
+  const m = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/.exec(c.trim());
+  const [r, g, b] = h ? [1, 3, 5].map((i) => parseInt(h[1]!.slice(i - 1, i + 1), 16)) : m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [0, 0, 0];
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! > 150;
+}

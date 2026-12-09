@@ -18,11 +18,11 @@ export function Rail({ page, liked, onLike, onShare, onMore }: { page: PageInfo;
 export function Info({ pages, at, railed = false }: { pages: PageInfo[]; at: number; railed?: boolean }): JSX.Element | null {
   const p = pages[at];
   if (!p) return null;
-  return <><i className="foot" aria-hidden="true" /><div className="info" data-railed={railed ? '' : undefined} aria-live="polite">
+  return <div className="info" data-railed={railed ? '' : undefined} aria-live="polite">
     <span className="from">{p.tiffin}</span>
     <span className="title">{p.title}</span>
     {pages.length > 1 && <span className="dots" aria-hidden="true">{pages.map((q, i) => <i key={q.id} data-on={i === at ? '' : undefined} />)}</span>}
-  </div></>;
+  </div>;
 }
 
 /**
