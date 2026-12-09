@@ -12,14 +12,16 @@ import { TEST_DOMAIN, testLoginOn } from '../gate.js';
  * test sign-in stands in for Google so the whole way in can be walked without a Google account.
  */
 export interface AccountEnv { DB?: D1Database; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string; APP_ORIGIN?: string; STAGING_PASS?: string }
-export interface Person { id: string; email: string; name: string; picture: string; topics: string[] }
+/** `name` is the one shown (their own, else Google's); `googleName` is Google's; `picture` is '' when none is shown. */
+export interface Person { id: string; email: string; name: string; googleName: string; picture: string; topics: string[] }
 
-const DEV = 'tf_dev', SESS = 'tf_sess';
+const DEV = 'tf_dev';
+export const SESS = 'tf_sess';
 const SESSION_S = 30 * 86_400, JOIN_S = 600, OAUTH_S = 600, AGE_OK_S = 30 * 86_400, AGE_NO_S = 365 * 86_400;
 export const TOPICS = ['sports', 'music', 'film', 'games', 'tech', 'science', 'food', 'travel', 'style', 'art', 'money', 'news'] as const;
 
-const cookieOf = (req: Request, name: string): string | null => (req.headers.get('cookie') ?? '').match(new RegExp('(?:^|;\\s*)' + name + '=([A-Za-z0-9_-]{16,80})'))?.[1] ?? null;
-const bake = (name: string, value: string, seconds: number): string => `${name}=${value}; Path=/; Max-Age=${seconds}; HttpOnly; Secure; SameSite=Lax`;
+export const cookieOf = (req: Request, name: string): string | null => (req.headers.get('cookie') ?? '').match(new RegExp('(?:^|;\\s*)' + name + '=([A-Za-z0-9_-]{16,80})'))?.[1] ?? null;
+export const bake = (name: string, value: string, seconds: number): string => `${name}=${value}; Path=/; Max-Age=${seconds}; HttpOnly; Secure; SameSite=Lax`;
 const hash = async (token: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))), (b) => b.toString(16).padStart(2, '0')).join('');
 const json = (body: unknown, status = 200, cookies: string[] = []): Response => {
   const h = new Headers({ 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
@@ -55,11 +57,12 @@ const thenOf = async (db: D1Database, device: string): Promise<string | null> =>
 export async function personOf(request: Request, db: D1Database, now = Date.now()): Promise<Person | null> {
   const token = cookieOf(request, SESS);
   if (!token) return null;
-  const row = await db.prepare('SELECT p.id, p.email, p.name, p.picture, p.about FROM sessions s JOIN people p ON p.id = s.person_id WHERE s.token_hash = ? AND s.expires_at > ?')
-    .bind(await hash(token), now).first<{ id: string; email: string; name: string; picture: string; about: string | null }>();
+  const row = await db.prepare('SELECT p.id, p.email, p.name, p.picture, p.about, p.shown_name, p.photo FROM sessions s JOIN people p ON p.id = s.person_id WHERE s.token_hash = ? AND s.expires_at > ?')
+    .bind(await hash(token), now).first<{ id: string; email: string; name: string; picture: string; about: string | null; shown_name: string | null; photo: string | null }>();
   if (!row) return null;
   const about = row.about ? JSON.parse(row.about) as { topics?: string[] } : {};
-  return { id: row.id, email: row.email, name: row.name, picture: row.picture, topics: about.topics ?? [] };
+  const picture = row.photo === 'none' ? '' : row.photo ? '/photo/' + row.photo : row.picture;
+  return { id: row.id, email: row.email, name: row.shown_name || row.name, googleName: row.name, picture, topics: about.topics ?? [] };
 }
 
 async function signIn(db: D1Database, personId: string, now = Date.now()): Promise<string> {
@@ -88,7 +91,7 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
     const person = await personOf(request, db);
     const joining = person ? null : await held<GoogleClaims>(db, 'join:' + device);
     return json({
-      person: person && { name: person.name, email: person.email, picture: person.picture, topics: person.topics },
+      person: person && { name: person.name, googleName: person.googleName, email: person.email, picture: person.picture, topics: person.topics },
       joining: joining && { name: joining.name, email: joining.email },
       age: await ageOf(db, device), google: googleOn(env), test: testLoginOn(env),
     }, 200, minted);

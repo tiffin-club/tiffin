@@ -1,14 +1,14 @@
 /** What the app asks the worker for. */
 export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number }
 
-export async function feed(tab: 'lounge' | 'mine' = 'lounge'): Promise<PageInfo[]> {
+export async function feed(tab: 'lounge' | 'mine' | 'like' | 'favorite' = 'lounge'): Promise<PageInfo[]> {
   const r = await fetch('/api/feed?tab=' + tab, { credentials: 'same-origin' });
   if (!r.ok) throw new Error('feed ' + r.status);
   return ((await r.json()) as { pages: PageInfo[] }).pages;
 }
 
 export interface Me {
-  person: { name: string; email: string; picture: string; topics: string[] } | null;
+  person: { name: string; googleName: string; email: string; picture: string; topics: string[] } | null;
   joining: { name: string; email: string } | null;
   age: 'ok' | 'no' | null;
   google: boolean;
@@ -64,6 +64,11 @@ export const api = {
   join: (personal: boolean) => post<{ ok?: boolean; error?: string; then?: string }>('/api/join', { personal }),
   about: (topics: string[]) => post<{ ok: boolean; topics: string[] }>('/api/about', { topics }),
   out: () => post<{ ok: boolean }>('/auth/logout'),
+  mine: async (): Promise<{ tiffins: { id: string; name: string; pages: number }[] }> => (await fetch('/api/mine', { credentials: 'same-origin' })).json() as Promise<{ tiffins: { id: string; name: string; pages: number }[] }>,
+  name: (name: string) => post<{ ok: boolean; name: string }>('/api/name', { name }),
+  photo: async (jpeg: Blob): Promise<void> => { const r = await fetch('/api/photo', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'image/jpeg', 'x-tiffin': '1' }, body: jpeg }); if (!r.ok) throw new Error('PHOTO_REFUSED'); },
+  removePhoto: () => post<{ ok: boolean }>('/api/photo/remove'),
+  wipe: () => post<{ ok: boolean }>('/api/delete'),
   marks: async (): Promise<Marks> => (await fetch('/api/marks', { credentials: 'same-origin' })).json() as Promise<Marks>,
   mark: (page: string, kind: keyof Marks, on: boolean) => post<{ ok: boolean }>('/api/mark', { page, kind, on }),
   rail: async (): Promise<Rail | null> => { const r = await fetch('/api/rail', { credentials: 'same-origin' }); return r.ok ? r.json() as Promise<Rail> : null; },

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { api, feed, type Attachment, type Lead, type Marks, type Me, type PageInfo, type Rail as Rails, type Said } from './api.js';
 import { More } from './More.js';
+import { Profile, type Opens } from './Profile.js';
 import { Agree, TOPICS, Topics } from './Join.js';
 import { Wheels } from './Wheels.js';
 import { Connect } from './Connect.js';
@@ -48,11 +49,18 @@ const STUMBLE: Record<string, string> = {
 /** How many product pages a tiffin can carry, past its cover. */
 const PAGE_COUNTS = [1, 3, 6];
 const firstName = (name: string): string => name.split(/\s+/)[0] || 'there';
+const OPENS = 'tiffin.opens', NEXT = 'tiffin.next';
 
 export function App(): JSX.Element {
   const [pages, setPages] = useState<PageInfo[]>([]);
   const [at, setAt] = useState(0);
-  const [tab, setTab] = useState<Tab>('mine');
+  // Settings kept on this device (Profile.tsx): where the app opens, and whether a page that ended goes on to the next.
+  const [opensOn, setOpensOn] = useState<Opens>(() => (localStorage.getItem(OPENS) === 'lounge' ? 'lounge' : 'mine'));
+  const [autoNext, setAutoNext] = useState(() => localStorage.getItem(NEXT) === '1');
+  const [tab, setTab] = useState<Tab>(opensOn);
+  const [profile, setProfile] = useState(false);
+  // A tiffin asked for by name (Profile ▸ Tiffins): its cover is where the feed opens once it has loaded.
+  const opening = useRef<string | null>(null);
   const [curtain, setCurtain] = useState<CurtainState>('closed');
   const [bottom, setBottom] = useState(0);
   const [turns, setTurns] = useState<Turn[]>([{ step: 'hello' }]);
@@ -76,8 +84,9 @@ export function App(): JSX.Element {
   useEffect(() => {
     feed(tab).then((ps) => {
       setPages(ps);
-      const i = !opened.current && sharedPage ? ps.findIndex((p) => p.id === sharedPage) : -1;
-      opened.current = true;
+      const want = opening.current ?? (!opened.current ? sharedPage : null);
+      const i = want ? ps.findIndex((p) => p.id === want) : -1;
+      opened.current = true; opening.current = null;
       setAt(i > 0 ? i : 0);
     }, () => notify({ title: 'Pages did not load', line: 'Pull down to try again' }));
   }, [tab, fresh, me?.person?.email]);
@@ -120,7 +129,6 @@ export function App(): JSX.Element {
       },
       ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.', 'New pages come as they happen.'], foldAfter: 2200 },
       home: { lines: [`${name}, your tiffin is on.`, 'Tell me what you’re into, or send me a link.'], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Ask me anything' },
-      you: { lines: [me?.person?.name ?? '', me?.person?.email ?? ''], choices: [{ label: 'Connect an AI app', kind: 'quiet', go: 'apps' }, ...planChoice, ...(rail?.chatgpt?.connected ? [{ label: 'Disconnect ChatGPT', kind: 'quiet', go: 'unplug' } satisfies Choice] : []), { label: 'Sign out', kind: 'quiet', go: 'out' }] },
       unplug: { lines: ['ChatGPT is disconnected. I’ll run on tiffin.'], foldAfter: 1800 },
       talk: { lines: [], ask: 'Say more' },
       made: { lines: [], choices: [{ label: 'Open', kind: 'solid', go: 'open-made' }], ask: 'Say more' },
@@ -141,7 +149,6 @@ export function App(): JSX.Element {
         choices: [...planChoice, ...(plan?.connected ? [{ label: 'Disconnect ChatGPT', kind: 'quiet', go: 'unplug' } satisfies Choice] : [])],
         ask: 'Say more',
       },
-      out: { lines: ['Signed out. The pages stay.'], foldAfter: 1400 },
     };
   }, [me, rail, making]);
   // What the agent runs on is asked once someone is signed in.
@@ -198,7 +205,6 @@ export function App(): JSX.Element {
         : x))));
       return;
     }
-    if (c.go === 'out') { advance(c.label, 'out'); void api.out().then(async () => setMe(await api.me())); return; }
     if (c.go) advance(c.label, c.go);
     else setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, answer: c.label } : x)));
     if (c.fold) setCurtain('closed');
@@ -274,8 +280,8 @@ export function App(): JSX.Element {
   const pushed = open ? `translateY(calc(${bottom}px - var(--safe-top) * .94 + 8px)) scale(.94)` : curtain === 'peek' ? `translateY(${PEEK_PUSH}px)` : 'none';
   return <div className="app">
     <div className="scene" data-behind={open ? '' : undefined} inert={open} style={{ transform: pushed, borderRadius: curtain === 'closed' ? 0 : 24 }}>
-      {pages.length > 0 && <Pages pages={pages} at={at} onAt={setAt} covered={open || more} onFirst={first} flip={flip} />}
-      <Header tab={tab} onTab={setTab} waiting={waiting && curtain === 'closed'} me={me} onAgent={() => setCurtain('open')} onPerson={() => { if (me?.person) begin('you'); else setCurtain('open'); }} />
+      {pages.length > 0 && <Pages pages={pages} at={at} onAt={setAt} covered={open || more || profile} onFirst={first} flip={flip} autoNext={autoNext} />}
+      <Header tab={tab} onTab={setTab} waiting={waiting && curtain === 'closed'} me={me} onAgent={() => setCurtain('open')} onPerson={() => { if (me?.person) setProfile(true); else setCurtain('open'); }} />
       {page && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onMore={() => setMore(true)} />}
       <Info pages={pages} at={at} />
     </div>
@@ -285,6 +291,16 @@ export function App(): JSX.Element {
       onRefuse={(why) => notify(why === 'mic' ? { title: 'The microphone is off for tiffin' } : { title: 'That one can’t go along', line: 'Photos, or PDFs up to 3 MB, three at a time' })} />
     {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => setMore(false)}
       onTurn={() => { setMore(false); setFlip((f) => f + 1); }} onFavorite={() => mark('favorite', !has('favorite'))} onReport={() => mark('report', true)} />}
+    {profile && me?.person && <Profile me={me} marks={marks} plan={rail?.chatgpt ?? null}
+      opensOn={opensOn} onOpensOn={(t) => { localStorage.setItem(OPENS, t); setOpensOn(t); }}
+      autoNext={autoNext} onAutoNext={(on) => { localStorage.setItem(NEXT, on ? '1' : '0'); setAutoNext(on); }}
+      onBack={() => setProfile(false)} onOpen={(t) => { setProfile(false); setTab(t); setFresh((f) => f + 1); }}
+      onTiffin={(id) => { opening.current = `t-${id}`; setProfile(false); setTab('mine'); setFresh((f) => f + 1); }}
+      onNewTiffin={() => { setProfile(false); begin('home'); }} onAbout={() => { setProfile(false); begin('about'); }}
+      onChanged={async () => setMe(await api.me())} onPlan={async (b) => { await api.plan(b); setRail(await api.rail()); }}
+      onLogout={() => { setProfile(false); void api.out().then(async () => { setMe(await api.me()); notify({ title: 'Signed out' }); }); }}
+      onDelete={() => { setProfile(false); void api.wipe().then(async () => { setMe(await api.me()); notify({ title: 'Your data is deleted' }); }, () => notify({ title: 'That did not go through' })); }}
+      onSay={(title) => notify({ title })} />}
     <Notice note={notes[0] ?? null} onDone={() => setNotes((q) => q.slice(1))} />
     <Player />
   </div>;
