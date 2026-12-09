@@ -34,7 +34,7 @@ async function squarePhoto(file: File): Promise<Blob> {
 }
 
 export interface ProfileProps {
-  me: Me; marks: Marks; plan: PlanView | null; hermes: HermesView | null; onHermesOff: (name: string) => Promise<void>;
+  me: Me; marks: Marks; plan: PlanView | null; hermes: HermesView | null; onHermesOff: (name: string) => Promise<void>; onHermesOn: () => void;
   opensOn: Opens; onOpensOn: (t: Opens) => void;
   autoNext: boolean; onAutoNext: (on: boolean) => void;
   onBack: () => void; onAbout: () => void; onOpen: (s: Shelf) => void; onTiffin: (id: string) => void; onNewTiffin: () => void;
@@ -117,7 +117,7 @@ export function Profile(p: ProfileProps): JSX.Element {
         </div>
       </>}
       {page === 'apps' && <Connect />}
-      {page === 'hermes' && p.hermes && <HermesPage hermes={p.hermes} onOff={p.onHermesOff} />}
+      {page === 'hermes' && p.hermes && <HermesPage hermes={p.hermes} onOff={p.onHermesOff} onOn={p.onHermesOn} />}
       {page === 'plan' && plan && <div className="pf-group">
         <button className="tap pf-row" type="button" role="switch" aria-checked={plan.active !== false} onClick={() => void p.onPlan({ use: plan.active === false })}>
           <span className="pf-label">Run my agent on ChatGPT<small>{plan.email}</small></span><span className="pf-switch" aria-hidden="true"><i /></span></button>
@@ -136,14 +136,15 @@ export function Profile(p: ProfileProps): JSX.Element {
 
 /*
  * The person's Hermes Agents (src/hermes/gateway.ts): each machine connected, lit while it is listening, and the way to
- * let one go. No install line here (owner 12-09, IMG_2252: "이거 아니야").
+ * let one go, and the way to connect one again (the QR step of the talk). No install line here (owner 12-09, IMG_2252: "이거 아니야").
  */
-function HermesPage({ hermes, onOff }: { hermes: HermesView; onOff: (name: string) => Promise<void> }): JSX.Element {
+function HermesPage({ hermes, onOff, onOn }: { hermes: HermesView; onOff: (name: string) => Promise<void>; onOn: () => void }): JSX.Element {
   return <>
     {hermes.seats.length > 0 && <div className="pf-group">
       {hermes.seats.map((s) => <div key={s.name} className="pf-row"><span className="pf-live" data-on={s.live || undefined} aria-label={s.live ? 'listening' : 'away'} /><span className="pf-label">{s.name}</span>
         <button className="tap pf-off" type="button" onClick={() => void onOff(s.name)}>Disconnect</button></div>)}
     </div>}
+    <div className="pf-group"><Row label="Connect" onClick={onOn} /></div>
   </>;
 }
 
