@@ -1,4 +1,5 @@
 import { useEffect, useState, type JSX, type ReactNode } from 'react';
+import { chooseLook, currentLook, type Look } from './look.js';
 import { api, type HermesView, type Marks, type Me, type PlanView } from './api.js';
 import { Connect } from './Connect.js';
 import { Heart, Star } from './icons.js';
@@ -46,6 +47,7 @@ export function Profile(p: ProfileProps): JSX.Element {
   const person = p.me.person!;
   const [page, setPage] = useState<Page>('main');
   const [confirm, setConfirm] = useState(false);
+  const [look, setLook] = useState<Look>(currentLook);
   const [mine, setMine] = useState<{ id: string; name: string; pages: number }[] | null>(null);
   const [apps, setApps] = useState<string[] | null>(null);
   useEffect(() => {
@@ -89,6 +91,14 @@ export function Profile(p: ProfileProps): JSX.Element {
           <div className="pf-seg" role="radiogroup" aria-labelledby="pf-opens">
             {([['lounge', 'Lounge'], ['mine', 'Mine']] as const).map(([id, label]) =>
               <button key={id} className="tap" type="button" role="radio" aria-checked={p.opensOn === id} onClick={() => p.onOpensOn(id)}>{label}</button>)}
+          </div>
+        </section>
+
+        <section className="pf-sec">
+          <h2 id="pf-look">Look</h2>
+          <div className="pf-seg" role="radiogroup" aria-labelledby="pf-look">
+            {([['light', 'Light'], ['dark', 'Dark']] as const).map(([id, label]) =>
+              <button key={id} className="tap" type="button" role="radio" aria-checked={look === id} onClick={() => { chooseLook(id); setLook(id); }}>{label}</button>)}
           </div>
         </section>
 

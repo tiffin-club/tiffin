@@ -9,7 +9,7 @@
   --col: 400px; --gutter: 24px;
   --font: ui-sans-serif, -apple-system, 'SF Pro Text', system-ui, sans-serif;
 }
-/* Colour, as tokens. The phone's own setting picks the set (light mode, owner 12-09: no switch, nothing to say). What sits
+/* Colour, as tokens. Light or dark is set on html (look.ts): the phone's own setting, or the person's switch in the profile (owner 12-09). What sits
    over a page, a clip or a camera is made for dark whatever the phone says, so it keeps the dark set. */
 :root, .header, .notice, .pcurtain, .visual, .line, .att .x {
   --deep: #0f0f10; --page: #141415; --card: #19191b; --raised: #232325;
@@ -19,19 +19,18 @@
   --red: #ff8f80; --on-red: #1a0d0b; --ok: #6fd48b; --glyph: #d6d8dd;
   color-scheme: dark;
 }
-@media (prefers-color-scheme: light) {
-  /* Apple's grouped light: the ground is system grey, groups and the talk's card are white, labels step down in three. */
-  :root {
-    --deep: #f2f2f7; --page: #f2f2f7; --card: #fff; --raised: #ececf1; --well: #fff;
-    --t1: #1c1c1e; --t2: #6c6c70; --t3: #86868b; --ink: 60 60 67; --line: rgb(var(--ink) / .14);
-    --on-t1: #fff; --peak: #000; --hover: #e4e4ea; --track: #d1d1d6; --knob: #fff;
-    --accent: #d4891f; --red: #d70015; --on-red: #fff; --ok: #34c759; --glyph: #48484a;
-    color-scheme: light;
-  }
-  .curtain-top img { filter: invert(1); }
-  .switch::after, .pf-switch i { box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
-  .sheet, .pf-sheet, .out-link { box-shadow: 0 8px 32px rgba(0, 0, 0, .16); }
+/* Light is set on html (look.ts), by the phone's own setting or the person's choice.
+   Apple's grouped light: the ground is system grey, groups and the talk's card are white, labels step down in three. */
+:root[data-look='light'] {
+  --deep: #f2f2f7; --page: #f2f2f7; --card: #fff; --raised: #ececf1; --well: #fff;
+  --t1: #1c1c1e; --t2: #6c6c70; --t3: #86868b; --ink: 60 60 67; --line: rgb(var(--ink) / .14);
+  --on-t1: #fff; --peak: #000; --hover: #e4e4ea; --track: #d1d1d6; --knob: #fff;
+  --accent: #d4891f; --red: #d70015; --on-red: #fff; --ok: #34c759; --glyph: #48484a;
+  color-scheme: light;
 }
+:root[data-look='light'] .curtain-top img { filter: invert(1); }
+:root[data-look='light'] .switch::after, :root[data-look='light'] .pf-switch i { box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
+:root[data-look='light'] .sheet, :root[data-look='light'] .pf-sheet, :root[data-look='light'] .out-link { box-shadow: 0 8px 32px rgba(0, 0, 0, .16); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body, #root { margin: 0; height: 100%; background: var(--deep); color: var(--t1); font: 15px/22px var(--font); overscroll-behavior: none; }
 button, input { font: inherit; color: inherit; }
