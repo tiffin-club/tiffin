@@ -123,6 +123,8 @@ export const api = {
   hermesOff: (name: string) => post<{ ok: boolean }>('/api/hermes/off', { name }),
   /** A Hermes's QR: the machine and the four letters its terminal shows, or null once it is gone. */
   hermesLink: async (link: string): Promise<{ host: string; code: string } | null> => { const r = await fetch(`/api/hermes/link/${link}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<{ host: string; code: string }> : null; },
+  /** The four letters a Hermes terminal shows, said in the talk: the approval, as a scan of its QR would be. */
+  hermesCode: (code: string): Promise<{ ok?: boolean; name?: string; error?: string }> => post<{ ok?: boolean; name?: string; error?: string }>('/api/hermes/code', { code }).catch(() => ({ error: 'OFFLINE' })),
   hermesAnswer: (link: string, approve: boolean): Promise<boolean> => post<{ ok?: boolean }>(`/api/hermes/link/${link}`, { approve }).then((r) => Boolean(r.ok), () => false),
   /** One turn of the talk; with `hear`, the reply is heard as it is written (what may show so far), then comes whole. */
   talk: async (said: Said[], files: Attachment[] = [], hear?: (shown: string, drawn: string) => void): Promise<Talked> => {
