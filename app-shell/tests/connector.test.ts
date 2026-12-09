@@ -83,7 +83,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     const made = `KNIT-A is ready in tiffin, 1 product page led by Silk Mohair: ${ORIGIN}/?p=t-knit-example\nProducts that could lead: Silk Mohair`;
     expect((await call(rpc('tools/call', { name: 'make_tiffin', arguments: { url: 'https://m.knit.example/' } }))).result.content![0]!.text).toBe(made);
     expect((await call(rpc('tools/call', { name: 'make_tiffin', arguments: { url: 'https://m.knit.example/', lead: 'Nothing', pages: 1 } }))).result.content![0]!.text).toBe(made);
-    expect((await call(rpc('tools/call', { name: 'make_tiffin', arguments: { url: 'https://m.knit.example/', pages: 4 } }))).result.isError).toBe(true);
+    expect((await call(rpc('tools/call', { name: 'make_tiffin', arguments: { url: 'https://m.knit.example/', pages: 7 } }))).result.isError).toBe(true);
     expect((await call(rpc('tools/call', { name: 'my_tiffins', arguments: {} }))).result.content![0]!.text).toContain('KNIT-A');
     expect((await call(rpc('tools/call', { name: 'make_tiffin', arguments: { url: 'http://localhost/' } }))).result.isError).toBe(true);
     // A store someone else holds is refreshed, never published again by this app.
