@@ -21,6 +21,8 @@ _Avoid_: frequency, schedule
 tiffin's agent: it keeps a person's tracks and brings them pages on each, in the app and through the AI apps they
 connected. In the talk it makes tracking and travel tiffins itself (src/make/maker.ts): sources found and proven
 first, the upkeep agreed, then a first page that passes the checks or is not made.
+It also puts in what the person gives it: a page of their own goes in as it is, and their photos become the files of
+a page it makes.
 _Avoid_: assistant, bot, chatbot
 
 **Hermes**:
