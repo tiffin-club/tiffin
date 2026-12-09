@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { lookOf } from '../web/src/look.js';
+import { lookOf } from '../web/src/lookOf.js';
 
 const read = (f: string): string => readFileSync(new URL(`../web/${f}`, import.meta.url), 'utf8');
 

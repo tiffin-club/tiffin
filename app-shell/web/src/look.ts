@@ -2,13 +2,9 @@
  * Light or dark (owner 12-09). The phone's own setting is where it starts; a person's choice, kept here, wins over it.
  * index.html sets the same attribute before the first paint (read through the same key).
  */
-export type Look = 'light' | 'dark';
-export const LOOK = 'tiffin.look';
+import { LOOK, lookOf, type Look } from './lookOf.js';
 
-/** The choice kept, or the phone's own setting. */
-export function lookOf(kept: string | null, systemLight: boolean): Look {
-  return kept === 'light' || kept === 'dark' ? kept : systemLight ? 'light' : 'dark';
-}
+export type { Look };
 
 const systemLight = (): boolean => matchMedia('(prefers-color-scheme: light)').matches;
 
