@@ -7,6 +7,7 @@
  *   POST /load  { loads: [{ html | url, viewport, net, ua?, stub?, settleMs?, steps: [step] }] }
  *               every load in its own context, in parallel; one load gives many outputs:
  *               step = { eval: string } | { seek: number } | { shot: { qualities: number[], maxChars: number } } | { text: number }
+ *                    | { pictures: { max } }  the photographs the page shows, as received: [{ src, alt, w, h, type, b64 }]
  *   POST /captions { ids: [youtubeId] }  what each clip says, by time, from its own captions (watch/captions.py):
  *               { clips: [{ id, lang, lines: [[seconds, text]] }] }, a clip without captions or refused gives no lines
  *   GET  /stats { aliveMs, cpuMs, peakMb }  what this box used since it started, for the run's ledger line
@@ -21,6 +22,7 @@ import fs from 'node:fs';
 import { execFile } from 'node:child_process';
 import { chromium } from 'playwright-core';
 import { withStub, STUB, allowedHost } from './page.mjs';
+import { FIND_JS, SCROLL_JS, pickPictures } from './pictures.mjs';
 
 const PORT = +(process.env.PORT || 8080), T0 = performance.now(), TICK = 100, MAX_BODY = 6_000_000, MAX_LOADS = 8;
 const PRIVATE = /^(localhost|.*\.local|.*\.internal|metadata\.google\.internal)$|^\d+\.\d+\.\d+\.\d+$|^\[|:/i;
@@ -104,6 +106,11 @@ async function one(b, l) {
     });
     if (l.stub) await context.addInitScript(STUB);
     const page = await context.newPage();
+    // What the browser received as pictures, by address, for a step that captures them.
+    const received = new Map();
+    if ((l.steps ?? []).some((s) => s.pictures)) page.on('response', async (r) => {
+      try { const t = (r.headers()['content-type'] ?? '').split(';')[0].trim(); if (r.request().resourceType() === 'image' && r.ok() && received.size < 80) received.set(r.url(), { type: t, bytes: await r.body() }); } catch { /* a redirect or a body that is gone */ }
+    });
     page.on('request', () => { inflight.n += 1; });
     page.on('requestfinished', () => { inflight.n = Math.max(0, inflight.n - 1); });
     page.on('requestfailed', () => { inflight.n = Math.max(0, inflight.n - 1); });

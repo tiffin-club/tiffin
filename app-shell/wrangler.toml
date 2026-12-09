@@ -70,6 +70,11 @@ migrations_dir = "migrations"
 binding = "R2"
 bucket_name = "tiffin-staging"
 
+# C-Side, tiffin's browser (cside/): captures the pictures of the pages found for a page being made.
+[[env.staging.services]]
+binding = "CSIDE"
+service = "tiffin-cside"
+
 [[env.staging.queues.producers]]
 binding = "RUNS"
 queue = "tiffin-runs-staging"
@@ -101,6 +106,11 @@ migrations_dir = "migrations"
 [[env.hermes.r2_buckets]]
 binding = "R2"
 bucket_name = "tiffin-staging"
+
+# C-Side, tiffin's browser (cside/): captures the pictures of the pages found for a page being made.
+[[env.hermes.services]]
+binding = "CSIDE"
+service = "tiffin-cside"
 
 [[env.hermes.queues.producers]]
 binding = "RUNS"
