@@ -3,7 +3,7 @@ import type { Attachment } from './api.js';
 import { Camera, Clip, Close, Mic, Photo, Plug, Plus, Stop, Up } from './icons.js';
 
 /** How many go with one line, the longest edge a photo is shrunk to (what a model reads), and the largest a file may be. */
-const MAX = 3, EDGE = 1568, RAW = 3_600_000;
+const MAX = 3, EDGE = 1568, RAW = 3_600_000, RAW_HTML = 9_000_000;
 
 const b64 = (b: Blob): Promise<string> => new Promise((ok, no) => {
   const r = new FileReader();
@@ -12,8 +12,12 @@ const b64 = (b: Blob): Promise<string> => new Promise((ok, no) => {
   r.readAsDataURL(b);
 });
 
-/** A photo shrunk and turned the right way up, as a JPEG; a PDF or a GIF as it is. Null when it cannot go. */
+/** A photo shrunk and turned the right way up, as a JPEG; a PDF, a GIF or an html page as it is. Null when it cannot go. */
 export async function prepare(f: File): Promise<Attachment | null> {
+  // A page they made elsewhere goes as it is: tiffin makes it a page without a model reading it.
+  if (f.type === 'text/html' || /\.html?$/i.test(f.name)) {
+    return f.size > RAW_HTML ? null : { name: f.name, type: 'text/html', data: await b64(f), url: URL.createObjectURL(f) };
+  }
   if (f.type === 'application/pdf' || f.type === 'image/gif') {
     return f.size > RAW ? null : { name: f.name, type: f.type, data: await b64(f), url: URL.createObjectURL(f) };
   }
@@ -182,7 +186,7 @@ export function Composer({ placeholder, busy, onSend, onApps, onRefuse }: {
     <div className="compose" data-hearing={hearing ? '' : undefined}>
       {files.length > 0 && <div className="attached">
         {files.map((f) => <span key={f.url} className="att">
-          {f.type === 'application/pdf' ? <span className="doc"><Clip /><span>{f.name}</span></span> : <img src={f.url} alt={f.name} />}
+          {f.type === 'application/pdf' || f.type === 'text/html' ? <span className="doc"><Clip /><span>{f.name}</span></span> : <img src={f.url} alt={f.name} />}
           <button className="x tap" type="button" aria-label={'Remove ' + f.name} onClick={() => setFiles((fs) => fs.filter((x) => x !== f))}><Close /></button>
         </span>)}
       </div>}
@@ -204,6 +208,6 @@ export function Composer({ placeholder, busy, onSend, onApps, onRefuse }: {
     </div>
     <input ref={pick.photos} hidden type="file" accept="image/*" multiple onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
     <input ref={pick.camera} hidden type="file" accept="image/*" capture="environment" onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
-    <input ref={pick.file} hidden type="file" accept="image/*,application/pdf" multiple onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
+    <input ref={pick.file} hidden type="file" accept="image/*,application/pdf,text/html,.html,.htm" multiple onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
   </form>;
 }

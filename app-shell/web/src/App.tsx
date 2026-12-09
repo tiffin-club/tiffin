@@ -39,7 +39,7 @@ const STUMBLE: Record<string, string> = {
   MODEL_REFUSED: 'That one I’ll leave alone.',
   SIGN_IN: 'Sign in and we can talk.',
   OFFLINE: 'You seem to be offline. Say it again once you’re back.',
-  FILE_REFUSED: 'I can look at photos and PDFs, up to three at a time.',
+  FILE_REFUSED: 'I can take photos, PDFs and html pages, up to three at a time.',
   BAD_URL: 'That address doesn’t look like a store.',
   STORE_UNREACHABLE: 'That store didn’t answer. Is the address right?',
   NO_PRODUCTS: 'I couldn’t find products there. Try the store’s front page.',
@@ -64,6 +64,7 @@ export function App(): JSX.Element {
   const [profile, setProfile] = useState(false);
   // A tiffin asked for by name (Profile ▸ Tiffins): its cover is where the feed opens once it has loaded.
   const opening = useRef<string | null>(null);
+  const gave = useRef<{ said: Said[]; files: Attachment[] }>({ said: [], files: [] });
   const [curtain, setCurtain] = useState<CurtainState>('closed');
   const [bottom, setBottom] = useState(0);
   const [turns, setTurns] = useState<Turn[]>([{ step: 'hello' }]);
@@ -259,6 +260,8 @@ export function App(): JSX.Element {
       ...(x.answer || x.shown?.length ? [{ who: 'me' as const, text: x.answer ?? '', ...(x.shown?.length ? { att: x.shown.length } : {}), ...(x.tapped ? { tap: true } : {}) }] : []),
     ]);
     setTurns([...now, { step: 'talk', lines: [], waiting: true }]);
+    // What a page would be made from, if the agent agrees to make one: this line, what came before, what was attached.
+    if (text || files.length) gave.current = { said, files: files.length ? files : gave.current.files };
     void api.talk(said, files).then((r) => {
       const lines = r.text !== undefined ? r.text.split(/\n{2,}/).map((l) => l.trim()).filter(Boolean).slice(0, 4) : [STUMBLE[r.error] ?? 'I lost that one. Say it again?'];
       // A store's link is talked about as its field first; its own tiffin stays one tap away (owner 2026-12-09).
@@ -275,7 +278,7 @@ export function App(): JSX.Element {
   // The agent agreed to keep a tracking or travel tiffin: tiffin makes it, and its first page opens in Mine.
   const makeFromTalk = (m: ToMake): void => {
     setTurns((t) => [...t, { step: 'talk', lines: [], waiting: true }]);
-    void api.makeFromTalk(m).then((r) => {
+    void api.makeFromTalk(m, gave.current.said, gave.current.files).then((r) => {
       setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines: [r.page ? `${m.subject} is ready.` : STUMBLE[r.error ?? ''] ?? 'I lost that one. Say it again?'] } : x)));
       if (r.page) { opening.current = r.page; setTab('mine'); setFresh((f) => f + 1); setCurtain('closed'); }
     });

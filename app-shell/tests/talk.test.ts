@@ -112,6 +112,18 @@ describe('the talk in the curtain', () => {
     expect(content[2]!.text).toContain('Them: What is this dish? [2 attachments]');
   });
 
+  it('names an html page they attached to Claude by its title, and never sends the page; agreeing to make it asks tiffin to', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => claude('I will make your album page.\n⊕ page: Music editions'));
+    const page = Buffer.from('<!doctype html><title>Day01 · Soft Stone Morning</title><body>secret notes</body>').toString('base64');
+    const r = await (await s.go('/api/talk', { method: 'POST', body: { said: [{ who: 'me', text: 'Make this a tiffin page', att: 1 }], files: [{ type: 'text/html', name: 'day01.html', data: page }] } })).json();
+    expect(r).toEqual({ text: 'I will make your album page.', make: { character: 'page', subject: 'Music editions' }, rail: 'house' });
+    const content = (calls[0]!.body as { messages: { content: string | { type: string; text?: string }[] }[] }).messages[0]!.content;
+    const sent = typeof content === 'string' ? content : content.map((c) => c.text ?? c.type).join('\n');
+    expect(sent).toContain('day01.html: Day01 · Soft Stone Morning');
+    expect(sent).not.toContain('secret notes');
+  });
+
   it('refuses what is not a photo or a PDF, more than three, or a file that is not what it says', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     const calls = net(() => claude('no'));

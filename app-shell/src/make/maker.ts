@@ -1,5 +1,6 @@
 import { personOf } from '../account/auth.js';
-import { ask, RailDown, type Rails } from '../model/ask.js';
+import { ask, RailDown, type Attached, type Rails } from '../model/ask.js';
+import { filesOf, htmlOf, talkOf, titleOf } from '../model/talk.js';
 import { publishPage, type PageEnv } from '../page/bundle.js';
 import { SCRIPT_HOSTS } from '../play/serve.js';
 import type { Part } from '../safety/outside.js';
@@ -131,6 +132,48 @@ export async function makeTiffin(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & Mak
   return { error: 'CHECK_FAILED', faults };
 }
 
+/** How a page is made from what the person gave: photos, documents and their words. */
+export const MAKE_PAGE = [
+  'You are tiffin\'s curator, making a page for a person from what they gave you: their words ("talk") and the photos or documents that come with this call. It goes into their own tiffin ("tiffin": its subject).',
+  'Make one page: a complete html document for a phone screen (height 100dvh, no scrolling, safe-area padding). It has two faces. The front plays: a motion graphic of about eight seconds that earns the open, driving window.tiffinTime(t, d) as it plays. The back (an element with class "face back", shown when body has class "turned") stays still and works like a small app on what they gave.',
+  'Their photos are the page\'s own files: show them as the names in "photos" say (such as assets/photo-1.jpg), and no other picture. Use what the photos and documents show and what they said; make nothing up.',
+  'What will change goes in the data, read from window.__INITIAL_DATA__ on the first frame. Links are full https addresses; buttons call functions the page defines; scripts only from ' + SCRIPT_HOSTS.join(', ') + '.',
+  'When "faults" is in the material, your last page was refused for them: make it again with every one fixed.',
+  'Answer with JSON only: {"title":"…","subtitle":"…","html":"<!doctype html>…","data":{…}}.',
+].join('\n');
+
+/**
+ * A page the person asked for in the talk, into the tiffin they named (owner 12-09: an album page made elsewhere could
+ * not be made in the app, which made the in-app agent useless). An html page they attached becomes the page as it is,
+ * its inline pictures taken out into files, and no model reads it. Otherwise the model makes one from their photos,
+ * documents and words; their photos become its files. Either way it passes the checks every page passes.
+ */
+export async function makePage(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & MakeEnv, person: { id: string }, b: { subject: string; talk: string; files: Attached[] }, rails: Rails, get: Fetch): Promise<Made | { error: string; faults?: Fault[] }> {
+  const own = b.files.find((f) => f.type === 'text/html');
+  if (own) {
+    const html = htmlOf(own.data);
+    const [out] = await publishPage(env, person.id, { subject: b.subject, title: titleOf(html) || (own.name ?? '').replace(/\.html?$/i, '').slice(0, 80) || b.subject, html }, get, 'tiffin');
+    return 'error' in out ? out : { tiffin: out.tiffin, page: out.id, appUrl: out.appUrl, tries: 1, sources: 0 };
+  }
+  const photos = b.files.filter((f) => f.type.startsWith('image/')).map((f, i) => ({ name: `photo-${i + 1}.${f.type === 'image/png' ? 'png' : f.type === 'image/webp' ? 'webp' : f.type === 'image/gif' ? 'gif' : 'jpg'}`, base64: f.data }));
+  const parts: Part[] = [
+    { name: 'tiffin', text: b.subject },
+    { name: 'talk', text: b.talk },
+    { name: 'photos', text: photos.length ? photos.map((p) => 'assets/' + p.name).join(', ') : '(none)' },
+  ];
+  let faults: Fault[] = [];
+  for (let tries = 1; tries <= TRIES; tries++) {
+    const a = await ask(rails, { tier: 'top', system: MAKE_PAGE, user: faults.length ? [...parts, { name: 'faults', text: JSON.stringify(faults) }] : parts, own: ['talk'], maxTokens: 32_000, json: true, ...(b.files.length ? { files: b.files } : {}) });
+    const p = parse<{ title?: unknown; subtitle?: unknown; html?: unknown; data?: unknown }>(a.text);
+    if (!p || typeof p.html !== 'string') { faults = [{ code: 'SHALLOW', at: 'answer', says: 'answer with the JSON asked for, html included' }]; continue; }
+    const [out] = await publishPage(env, person.id, { subject: b.subject, title: p.title, subtitle: p.subtitle ?? null, html: p.html, data: p.data ?? null, assets: photos, ...(photos[0] ? { cover: photos[0].name } : {}) }, get, 'tiffin');
+    if (!('error' in out)) return { tiffin: out.tiffin, page: out.id, appUrl: out.appUrl, tries, sources: 0 };
+    if (!out.faults) return { error: out.error };
+    faults = out.faults;
+  }
+  return { error: 'CHECK_FAILED', faults };
+}
+
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
 /** POST /api/make {subject, character}: the in-app agent makes a tiffin for the signed-in person. Null for anything else. */
@@ -144,11 +187,17 @@ export async function make(request: Request, env: MakeEnv & KeepEnv, deps: { rai
   const b = (await request.json().catch(() => ({}))) as { subject?: unknown; character?: unknown };
   const subject = subjectOf(b.subject);
   if (!subject) return json({ error: 'BAD_SUBJECT' }, 400);
-  if (!CHARACTERS.includes(b.character as Character)) return json({ error: 'BAD_CHARACTER' }, 400);
+  const page = b.character === 'page';
+  if (!page && !CHARACTERS.includes(b.character as Character)) return json({ error: 'BAD_CHARACTER' }, 400);
+  const files = filesOf(b);
+  if (!files) return json({ error: 'FILE_REFUSED' }, 400);
   const lang = (request.headers.get('accept-language') ?? 'en').split(',')[0]!.trim().slice(0, 12) || 'en';
   try {
-    const out = await makeTiffin({ ...env, DB: env.DB, R2: env.R2 }, p, { subject, character: b.character as Character, lang }, await (deps.rails ?? ((id) => railsOf(env, id)))(p.id), deps.get ?? fetch);
-    return 'error' in out ? json(out, out.error === 'CHECK_FAILED' || out.error === 'NO_SOURCES' || out.error === 'NO_PLACE' ? 422 : 400) : json(out);
+    const rails = await (deps.rails ?? ((id) => railsOf(env, id)))(p.id), at = { ...env, DB: env.DB, R2: env.R2 };
+    const out = page
+      ? await makePage(at, p, { subject, talk: talkOf(b) ?? '', files }, rails, deps.get ?? fetch)
+      : await makeTiffin({ ...env, DB: env.DB, R2: env.R2 }, p, { subject, character: b.character as Character, lang }, rails, deps.get ?? fetch);
+    return 'error' in out ? json(out, out.error === 'CHECK_FAILED' || out.error === 'BAD_HTML' || out.error === 'NO_SOURCES' || out.error === 'NO_PLACE' ? 422 : 400) : json(out);
   } catch (e) {
     const why = e instanceof RailDown ? (e.code === 'NO_RAIL' ? 'MODEL_OFF' : e.code) : 'MODEL_FAILED';
     return json({ error: why }, /LIMIT|FULL|BUSY/.test(why) ? 429 : why === 'MODEL_OFF' ? 503 : 502);

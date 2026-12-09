@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { account } from '../src/account/auth.js';
-import { FIND, MAKE, TRIES, findSources, make, makeTiffin } from '../src/make/maker.js';
+import { FIND, MAKE, MAKE_PAGE, TRIES, findSources, make, makePage, makeTiffin } from '../src/make/maker.js';
+import { filesOf } from '../src/model/talk.js';
 import type { Rail, Rails, Sent } from '../src/model/ask.js';
 import { makeOf } from '../src/model/craft.js';
 import { tiffinFor } from '../src/track/align.js';
@@ -51,6 +52,7 @@ describe('the talk asks tiffin to make what the agent agreed to keep', () => {
   it('takes the ⊕ line off the reply', () => {
     expect(makeOf('I will watch HBM and fabs for you, every morning.\n⊕ tracking: AI chip supply chain')).toEqual({ text: 'I will watch HBM and fabs for you, every morning.', make: { character: 'tracking', subject: 'AI chip supply chain' } });
     expect(makeOf('Lisbon in March, then.\n⊕ Travel: Lisbon')).toMatchObject({ make: { character: 'travel', subject: 'Lisbon' } });
+    expect(makeOf('Your album page, then.\n⊕ page: Music editions')).toMatchObject({ make: { character: 'page', subject: 'Music editions' } });
     expect(makeOf('Nice.\n⊕ shopping: shoes')).toEqual({ text: 'Nice.' });
     expect(makeOf('Just talk.')).toEqual({ text: 'Just talk.' });
   });
@@ -121,5 +123,48 @@ describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a firs
     expect((await post({ subject: 'AI chips', character: 'tracking' }, null))!.status).toBe(401);
     expect((await post({ subject: 'Shoes', character: 'shopping' }))!.status).toBe(400);
     expect(await make(new Request(ORIGIN + '/api/other'), env)).toBeNull();
+  });
+});
+
+const b64 = (s: string) => Buffer.from(s).toString('base64');
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]).toString('base64');
+
+describe('the in-app agent makes a page from what the person gives it (12-09: an album page made elsewhere had no way in)', () => {
+  it('takes an html page they attached, and nothing that only claims to be one', () => {
+    expect(filesOf({ files: [{ type: 'text/html', name: 'album.html', data: b64('\uFEFF\n<!doctype html><title>Day01</title>') }] })).toHaveLength(1);
+    expect(filesOf({ files: [{ type: 'text/html', name: 'x.html', data: b64('MZ\x90 not a page') }] })).toBeNull();
+    expect(filesOf({ files: [{ type: 'text/html', name: 'x.html', data: 'A'.repeat(12_000_004) }] })).toBeNull();
+  });
+
+  it('makes their own html the page as it is: no model reads it, its inline photos become its files', async () => {
+    const w = await world();
+    const html = `<!doctype html><html><head><title>Day01 · Soft Stone Morning</title></head><body><img src="data:image/jpeg;base64,${JPEG}"><a href="https://suno.example/playlist">Playlist</a></body></html>`;
+    const m = model({ sources: [] }, []);
+    const out = await makePage(w.env, { id: 'p1' }, { subject: 'Music editions', talk: 'Them: make this a tiffin page', files: [{ type: 'text/html', name: 'day01.html', data: b64(html) }] }, m.rails, web.get);
+    expect(out).toMatchObject({ page: expect.stringMatching(/^pg_/), tries: 1 });
+    expect(m.sent).toHaveLength(0);
+    const id = (out as { page: string }).page;
+    expect(w.kept.get(`pages/${id}/index.html`)).toContain('<img src="assets/inline-1.jpg">');
+    expect(w.shared.raw.prepare('SELECT p.title, t.subject FROM pages p JOIN tracks t ON t.id = p.track_id').get()).toEqual({ title: 'Day01 · Soft Stone Morning', subject: 'Music editions' });
+  });
+
+  it('refuses their page where a tap would do nothing, and says where', async () => {
+    const w = await world();
+    const out = await makePage(w.env, { id: 'p1' }, { subject: 'Music editions', talk: '', files: [{ type: 'text/html', name: 'x.html', data: b64('<!doctype html><button onclick="play()">Play</button>') }] }, model({}, []).rails, web.get);
+    expect(out).toMatchObject({ error: 'CHECK_FAILED', faults: [{ code: 'DEAD_TAP', says: 'play is not defined in the page' }] });
+  });
+
+  it('makes a page from their photos and words: the photos are its own files, and the model sees them', async () => {
+    const w = await world();
+    const html = '<!doctype html><html><body><img src="assets/photo-1.jpg"><button onclick="turn()">Turn</button><script>function turn(){document.body.classList.toggle("turned")}</script></body></html>';
+    const m = model({}, [{ title: 'Morning walk', subtitle: 'Three photos', html, data: { n: 1 } }]);
+    const out = await makePage(w.env, { id: 'p1' }, { subject: 'Walks', talk: 'Them: make a page from these', files: [{ type: 'image/jpeg', name: 'a.jpg', data: JPEG }] }, m.rails, web.get);
+    expect(out).toMatchObject({ page: expect.stringMatching(/^pg_/), tries: 1 });
+    expect(m.sent[0]!.system.startsWith(MAKE_PAGE.split('\n')[0]!)).toBe(true);
+    expect(m.sent[0]!.files).toHaveLength(1);
+    expect(m.sent[0]!.user).toContain('assets/photo-1.jpg');
+    const id = (out as { page: string }).page;
+    expect(Buffer.from(w.kept.get(`pages/${id}/assets/photo-1.jpg`)!, 'binary').length).toBeGreaterThan(0);
+    void MAKE;
   });
 });

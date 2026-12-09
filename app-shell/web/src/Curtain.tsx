@@ -137,7 +137,7 @@ function Said({ lines, answer, shown, pics, writing }: { lines: string[]; answer
       {writing && <p className="say typing" aria-label="Writing"><i /><i /><i /></p>}
     </div>}
     {(answer || shown?.length) && <div className="from-me">
-      {shown?.length ? <div className="shown">{shown.map((f) => f.type === 'application/pdf'
+      {shown?.length ? <div className="shown">{shown.map((f) => (f.type === 'application/pdf' || f.type === 'text/html')
         ? <span key={f.url} className="doc"><Clip /><span>{f.name}</span></span>
         : <img key={f.url} src={f.url} alt={f.name} />)}</div> : null}
       {answer && <p className="say me">{answer}</p>}
