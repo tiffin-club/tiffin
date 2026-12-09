@@ -109,6 +109,7 @@ export function Player(): JSX.Element | null {
     const root = document.documentElement;
     document.body.toggleAttribute('data-player', Boolean(media));
     document.body.toggleAttribute('data-ptab', Boolean(media && tucked && !ISLAND));
+    document.body.toggleAttribute('data-player-open', Boolean(media && !tucked));
     if (!media || tucked) { root.style.setProperty('--player-h', '0px'); return; }
     const el = curtain.current; if (!el) return;
     // sideways full screen covers everything: the app stays where the curtain left it
