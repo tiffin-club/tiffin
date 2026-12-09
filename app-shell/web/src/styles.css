@@ -299,7 +299,7 @@ html:has(> body[data-player-open]), body[data-player-open] { background: #0b0b0c
   transition: translate 420ms var(--ease), scale 420ms var(--ease), opacity 300ms var(--ease) 120ms, border-radius 420ms var(--ease); animation: pc-drop 440ms var(--ease) backwards; }
 .pc-stage { position: relative; max-width: 560px; margin: 0 auto; }
 .pc-frame { position: relative; border-radius: 16px; overflow: hidden; background: #000; aspect-ratio: 16 / 9; isolation: isolate; }
-.pcurtain[data-kind='spotify'] .pc-frame, .pcurtain[data-kind='apple'] .pc-frame { aspect-ratio: auto; height: 152px; background: transparent; border-radius: 12px; }
+.pcurtain[data-kind='spotify'] .pc-frame, .pcurtain[data-kind='apple'] .pc-frame, .pcurtain[data-kind='soundcloud'] .pc-frame { aspect-ratio: auto; height: 152px; background: transparent; border-radius: 12px; }
 .pc-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: inherit; }
 .pc-out { display: grid; place-items: center; height: 72px; border-radius: 16px; background: var(--raised); color: var(--t1); font-weight: 500; text-decoration: none; }
 .pc-grip { display: grid; place-items: center; height: 28px; margin: 0 auto; width: 140px; touch-action: none; cursor: grab; }
