@@ -217,6 +217,8 @@ export async function runMake(env: MakeEnv, run: Row): Promise<void> {
     await letGo(env.R2!, (JSON.parse(run.asked) as MakeAsk).files);
   }
   await t.flush();
+  // Where the time went: when each kind of step was first told, and when the run ended, in ms from its start.
+  console.log(JSON.stringify({ level: 'info', event: 'run.timing', run: run.id, kind: run.kind, ok: 'page' in out, code: 'code' in out ? out.code : '', first: t.marks(), total: Date.now() - run.started_at }));
   await end(db, run.id, 'page' in out ? { state: 'made', page: out.page } : { state: out.code === 'STOPPED' ? 'stopped' : 'failed', code: out.code });
 }
 

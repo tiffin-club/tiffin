@@ -125,6 +125,20 @@ describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a firs
     expect((w.shared.raw.prepare('SELECT cover FROM pages').get() as { cover: string }).cover).toBe('web-1.jpg');
   });
 
+  it('tells the card what the model does while it writes the first page, not only once it has finished (plumbing: a fake model that is heard)', async () => {
+    const w = await world();
+    const told: { step: string; chars?: number }[] = [];
+    const rail: Rail = { chat: async (q, hear) => {
+      if (q.system.startsWith(FIND.split('\n')[0]!)) return { text: JSON.stringify({ sources: [] }) };
+      // A rail that streams tells each stretch of the page as it is written; the answer comes after.
+      hear?.({ step: 'write', chars: 2000 });
+      hear?.({ step: 'write', chars: 4000 });
+      return { text: JSON.stringify({ title: 'Chips', html: PAGE, data: { asOf: TODAY, items: [item(), item({ title: 'B' }), item({ title: 'C' })] } }) };
+    } };
+    await makeTiffin(w.env, { id: 'p1', topics: [] }, { subject: 'AI chip supply chain', character: 'tracking' }, { house: rail }, web.get, Date.now(), (s) => told.push(s as { step: string; chars?: number }));
+    expect(told.filter((s) => s.step === 'write').map((s) => s.chars).slice(0, 2)).toEqual([2000, 4000]);
+  });
+
   it('makes the page from the sources\' words alone where there is no C-Side', async () => {
     const w = await world();
     const m = model({ sources: [] }, [{ title: 'Chips', html: PAGE, data: { asOf: TODAY, items: [item(), item({ title: 'B' }), item({ title: 'C' })] } }]);

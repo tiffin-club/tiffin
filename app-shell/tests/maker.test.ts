@@ -168,9 +168,9 @@ describe('making a page is a run', () => {
     const v = await (await s.go('/api/runs/' + run.id)).json() as View;
     expect(v.state).toBe('made');
     expect(v.tiffin).toEqual({ name: 'Knitting abroad', fresh: true });
-    expect(v.steps).toContainEqual({ step: 'search', query: 'nordic knitting winter 2026' });
-    expect(v.steps).toContainEqual({ step: 'read', title: 'Popular on www.ravelry.com', url: 'https://www.ravelry.com/patterns/popular' });
-    expect(v.steps.at(-1)).toEqual({ step: 'check' });
+    expect(v.steps).toContainEqual({ ...{ step: 'search', query: 'nordic knitting winter 2026' }, at: expect.any(Number) });
+    expect(v.steps).toContainEqual({ ...{ step: 'read', title: 'Popular on www.ravelry.com', url: 'https://www.ravelry.com/patterns/popular' }, at: expect.any(Number) });
+    expect(v.steps.at(-1)).toEqual({ step: 'check', at: expect.any(Number) });
     expect(v.page).toMatchObject({ title: 'Knitting, this winter', tiffin: 'Knitting abroad' });
     expect(v.link).toBe(`${ORIGIN}/?p=${v.page!.id}`);
     // The page is a bundle in its tiffin, which took the first page's kit.
@@ -414,7 +414,7 @@ describe('a page from what the person gives (owner 12-09: an album page made els
     expect(material).toContain('assets/web-1.jpg: Kimi Antonelli, Mercedes (1600x900, from f1.example)');
     // Only the picture the page names is kept, and it is the page's cover.
     expect([...s.kept.keys()].filter((k) => k.includes('/assets/'))).toEqual([`pages/${v.page!.id}/assets/web-1.jpg`]);
-    expect(v.steps).toContainEqual({ step: 'pictures', n: 2 });
+    expect(v.steps).toContainEqual({ ...{ step: 'pictures', n: 2 }, at: expect.any(Number) });
   });
 
   it('without C-Side, or when it finds nothing, the page is made as before, with no scout call', async () => {
