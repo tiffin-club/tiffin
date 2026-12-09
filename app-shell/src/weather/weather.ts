@@ -133,8 +133,8 @@ function weatherLayer(k: Kind, day: boolean): string {
 
 /**
  * The page. Front: the sky moving, the temperature rising to what it is, the place and the day's high and low. Back,
- * where it stands: at the capital, the way to say where they are (the app asks the device; the page only asks the
- * app); where they are, the next twelve hours, feels-like, wind, UV, sunrise and sunset. It knows when it was read
+ * where it stands: the next twelve hours (each can be tapped), and at the capital the way to say where they are (the
+ * app asks the device; the page only asks the app); where they are, feels-like, wind, UV, sunrise and sunset. It knows when it was read
  * (readAt): left open past half an hour, it reads the weather again the next time it is seen (owner 12-09: not fixed).
  */
 export function weatherPage(p: Place, w: Weather, readAt: number = Date.now()): string {
@@ -145,10 +145,12 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now()): 
   const pts = w.hours.map((h, i): [number, number] => [Math.round((i / n) * 1000) / 10, Math.round((15 + ((warm - h.temp) / (warm - cold || 1)) * 60) * 10) / 10]);
   const curve = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ');
   const moment = momentOf(w);
+  const hours = `<div class="hours">${w.hours.map((h, i) => `<button class="hour" type="button" data-i="${i}"><span>${esc(h.at.slice(0, 2))}</span>${icon(h.kind)}<b>${h.temp}°</b><small>${h.rain ? h.rain + '%' : ''}</small></button>`).join('')}</div>`;
   const back = p.here
-    ? `<div class="hours">${w.hours.map((h, i) => `<button class="hour" type="button" data-i="${i}"><span>${esc(h.at.slice(0, 2))}</span>${icon(h.kind)}<b>${h.temp}°</b><small>${h.rain ? h.rain + '%' : ''}</small></button>`).join('')}</div>
+    ? `${hours}
       <dl class="facts"><div><dt>Feels like</dt><dd>${w.feels}°</dd></div><div><dt>Wind</dt><dd>${w.wind} ${speed}</dd></div><div><dt>UV</dt><dd>${w.uv}</dd></div><div><dt>Sunrise</dt><dd>${esc(w.sunrise)}</dd></div><div><dt>Sunset</dt><dd>${esc(w.sunset)}</dd></div></dl>`
-    : `<dl class="facts"><div><dt>Feels like</dt><dd>${w.feels}°</dd></div><div><dt>Sunrise</dt><dd>${esc(w.sunrise)}</dd></div><div><dt>Sunset</dt><dd>${esc(w.sunset)}</dd></div></dl>
+    : `${hours}
+      <dl class="facts"><div><dt>Feels like</dt><dd>${w.feels}°</dd></div><div><dt>Sunrise</dt><dd>${esc(w.sunrise)}</dd></div><div><dt>Sunset</dt><dd>${esc(w.sunset)}</dd></div></dl>
       <button class="locate" type="button" data-locate><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4L3 11l7 3 3 7z" fill="currentColor"/></svg>Weather where I am</button>`;
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -157,7 +159,7 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now()): 
   html, body { margin: 0; height: 100%; overflow: hidden; font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; color: #fff; background: ${bottom}; }
   .face { position: absolute; inset: 0; transition: opacity .6s ease; }
   .front { background: linear-gradient(${top}, ${bottom}); }
-  .back { opacity: 0; visibility: hidden; background: linear-gradient(${top}, ${bottom}); display: flex; flex-direction: column; justify-content: center; gap: 5vh; padding: 0 8vw; box-sizing: border-box; }
+  .back { opacity: 0; visibility: hidden; background: linear-gradient(${top}, ${bottom}); display: flex; flex-direction: column; justify-content: center; gap: 4vh; padding: 0 calc(72px + 4vw) 0 8vw; box-sizing: border-box; }
   body.turned .front { opacity: 0; } body.turned .back { opacity: 1; visibility: visible; }
   .place { position: absolute; left: 8vw; top: 14vh; font-size: 5vmin; font-weight: 600; letter-spacing: -.01em; opacity: var(--k, 0); }
   .temp { position: absolute; left: 7vw; top: 19vh; font-size: 30vmin; font-weight: 200; letter-spacing: -.05em; line-height: 1; font-variant-numeric: tabular-nums; }

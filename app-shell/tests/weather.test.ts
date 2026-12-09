@@ -38,6 +38,9 @@ describe('the weather a person sees first', () => {
     expect(capital).toContain('class="locate"');
     expect(here).not.toContain('class="locate"');
     expect((here.match(/class="hour"/g) ?? []).length).toBe(12);
+    // The capital's back has the hours too (owner 12-09: "시간대 좋다"), above the way to say where they are.
+    expect((capital.match(/class="hour"/g) ?? []).length).toBe(12);
+    expect(capital.indexOf('class="hours"')).toBeLessThan(capital.indexOf('class="locate"'));
     // Nothing on it reaches the web: every picture is drawn.
     expect(capital).not.toMatch(/https?:\/\//);
   });
