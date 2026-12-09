@@ -37,12 +37,16 @@ export const KEEP = [
 ].join('\n');
 
 const HOLD_MS = 20 * 60_000, WAIT_MS = 3 * 3600_000, PER_TICK = 5;
+/** The breaker: this many keepings in a row failed, and the tiffin is left alone for REST_MS from the last one. */
+export const TRIPS = 3, REST_MS = 24 * 3600_000;
 
-/** The tiffins due: an upkeep agreed, and a cadence past the last time anyone kept them (as nextKeep says). */
+/** The tiffins due: an upkeep agreed, a cadence past the last time anyone kept them (as nextKeep says), and the breaker not tripped. */
 export async function dueTiffins(db: D1Database, now: number, limit = PER_TICK): Promise<{ id: string; person: string }[]> {
   return (await db.prepare(`SELECT id, person_id AS person FROM tracks WHERE upkeep IS NOT NULL
       AND (kept_at IS NULL OR kept_at + (CASE cadence WHEN 'weekly' THEN 604800000 ELSE 86400000 END) <= ?)
-    ORDER BY COALESCE(kept_at, 0), rowid LIMIT ?`).bind(now, limit).all<{ id: string; person: string }>()).results;
+      AND NOT ((SELECT COUNT(*) FROM (SELECT state FROM runs WHERE track_id = tracks.id AND kind = 'keep' ORDER BY started_at DESC LIMIT ${TRIPS}) WHERE state = 'failed') = ${TRIPS}
+        AND (SELECT MAX(COALESCE(ended_at, started_at)) FROM runs WHERE track_id = tracks.id AND kind = 'keep') > ?)
+    ORDER BY COALESCE(kept_at, 0), rowid LIMIT ?`).bind(now, now - REST_MS, limit).all<{ id: string; person: string }>()).results;
 }
 
 /** Takes the keeping of a tiffin until `until`, or false when another run holds it. */
