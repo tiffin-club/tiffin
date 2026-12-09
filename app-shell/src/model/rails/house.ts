@@ -49,7 +49,7 @@ export function houseRail(env: HouseEnv, person: string): Rail | undefined {
           const params = {
             model: q.tier === 'scout' ? LATEST.haiku : MODEL,
             max_tokens: Math.max(q.maxTokens, 4000),
-            output_config: { effort: q.tier === 'top' ? 'high' as const : 'low' as const },
+            output_config: { effort: q.effort ?? (q.tier === 'top' ? 'high' as const : 'low' as const) },
             system: q.system,
             messages,
             ...(q.search ? { tools: [{ type: 'web_search_20260318' as const, name: 'web_search' as const, max_uses: 4 }] } : {}),

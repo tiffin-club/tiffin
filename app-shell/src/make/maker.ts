@@ -211,7 +211,7 @@ export async function makeTiffin(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & Mak
     // data is whole and passes the contract: never a draft shown as done (src/make/early.ts).
     const hear = listening(tell, (data) => !shown && !dataFaults(b.character, data, sources).length && (shown = true));
     if (brief) {
-      const a = await ask(rails, { tier: 'top', system: BRIEF, user: faults.length ? [...parts, { name: 'faults', text: JSON.stringify(faults) }] : parts, own: ['likes'], maxTokens: 12_000, json: true, stream: true }, hear);
+      const a = await ask(rails, { tier: 'top', system: BRIEF, user: faults.length ? [...parts, { name: 'faults', text: JSON.stringify(faults) }] : parts, own: ['likes'], maxTokens: 32_000, effort: 'medium', json: true, stream: true }, hear);
       tell({ step: 'write', chars: a.text.length });
       const p = parse<{ title?: unknown; subtitle?: unknown; data?: unknown }>(a.text);
       if (!p || !p.data || typeof p.data !== 'object') { faults = [{ code: 'SHALLOW', at: 'answer', says: 'answer with the JSON asked for, data included' }]; continue; }
