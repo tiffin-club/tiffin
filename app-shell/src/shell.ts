@@ -6,4 +6,4 @@
  */
 export const SHELL_CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-src 'self' https://www.youtube-nocookie.com https://open.spotify.com https://embed.music.apple.com; img-src 'self' data: blob: https:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 /** The app itself may hear the person, for talking to the agent, and ask where they are, for the weather (src/weather/weather.ts); the pages it plays may do neither, and nothing may use the camera (a photo is taken by the system's own camera, through the file picker). */
-export const SHELL_PERMISSIONS = 'camera=(), microphone=(self), geolocation=(self), payment=()';
+export const SHELL_PERMISSIONS = 'camera=(self), microphone=(self), geolocation=(self), payment=()';
