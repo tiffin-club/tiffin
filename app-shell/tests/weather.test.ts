@@ -55,13 +55,34 @@ describe('the weather a person sees first', () => {
     expect(html).toMatch(/<path id="c" d="M0 [\d.]+( L[\d.]+ [\d.]+){11}"/);
     expect(html).toContain('var d = 14, t = 0, held = false, last = 0, now = 2, M = 11');
   });
+  it('its back can be touched: an hour tapped shows that hour on the front, then comes back to now', async () => {
+    const w = (await readWeather(placeOf('KR', '37.5,127'), meteo)) as Weather;
+    const html = weatherPage(placeOf('KR', '37.5,127'), w);
+    // Each hour is a button, so the app does not take the tap for the page turn.
+    expect((html.match(/<button class="hour" type="button" data-i="\d+"/g) ?? []).length).toBe(12);
+    const script = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
+    type El = { textContent: string; style: Record<string, string>; dataset: Record<string, string>; on: Record<string, () => void>; setAttribute(): void; addEventListener(k: string, f: () => void): void };
+    const el = (i = ''): El => ({ textContent: '', style: {}, dataset: { i }, on: {}, setAttribute() {}, addEventListener(k, f) { this.on[k] = f; } });
+    const num = el(), word = el(), hours = w.hours.map((_, i) => el(String(i))), body = { turned: false, style: { setProperty() {} }, classList: { toggle(c: string, on: boolean) { if (c === 'turned') body.turned = on; } } };
+    const doc = { hidden: false, body, querySelector: (q: string) => (q === '[data-locate]' ? null : el()), querySelectorAll: (q: string) => (q === '.back .hour' ? hours : []), getElementById: (id: string) => (id === 't' ? num : id === 'w' ? word : el()), addEventListener() {} };
+    const on: Record<string, (e?: unknown) => void> = {};
+    new Function('window', 'document', 'addEventListener', 'requestAnimationFrame', 'setInterval', 'Date', 'location', 'parent', script)(
+      {}, doc, (k: string, f: () => void) => { on[k] = f; }, () => 0, () => 0, Date, { reload() {} }, { postMessage() {} });
+    on.tiffinseek!({ detail: { t: 20 } });
+    expect(body.turned).toBe(true);
+    hours[6]!.on.click!();
+    expect(body.turned).toBe(false);
+    on.tiffinseek!({ detail: { t: 10.6 } });
+    expect(num.textContent).toBe(String(w.hours[6]!.temp));
+    expect(word.textContent).toBe('Rain');
+  });
   it('is never kept past half an hour: left open, it reads the weather again when it is next seen', async () => {
     const w = (await readWeather(placeOf('KR'), meteo)) as Weather;
     const at = Date.UTC(2026, 11, 9, 0, 0);
     const html = weatherPage(placeOf('KR'), w, at);
     const script = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
     const run = (now: number, hidden = false): { reloaded: boolean } => {
-      const out = { reloaded: false }, on: Record<string, () => void> = {}, el = { textContent: '', style: {}, setAttribute() {}, addEventListener() {} };
+      const out = { reloaded: false }, on: Record<string, () => void> = {}, el = { textContent: '', style: {}, dataset: {}, setAttribute() {}, addEventListener() {} };
       const doc = { hidden, querySelector: (q: string) => (q === '[data-locate]' ? null : el), querySelectorAll: () => [el, el], getElementById: () => el, body: { style: { setProperty() {} }, classList: { toggle() {} } }, addEventListener: (k: string, f: () => void) => { on[k] = f; } };
       new Function('window', 'document', 'addEventListener', 'requestAnimationFrame', 'setInterval', 'Date', 'location', 'parent', script)(
         {}, doc, (k: string, f: () => void) => { on[k] = f; }, () => 0, () => 0, { now: () => now }, { reload: () => { out.reloaded = true; } }, { postMessage() {} });
