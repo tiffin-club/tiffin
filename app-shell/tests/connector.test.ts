@@ -124,7 +124,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     expect((await said('keep_track', { subject: 'lotte giants' })).content![0]!.text).toBe('tiffin keeps Lotte Giants for this person, daily. Asked for 2 times.');
     expect((await said('keep_track', { subject: '' })).isError).toBe(true);
     // A tiffin's name says what it is about, never who made it (owner 12-09): the app is told before it names one, and told why when it is refused.
-    const tools = (await call(rpc('tools/list'))).result.tools as { inputSchema: { properties: Record<string, { description?: string }> } }[];
+    const tools = (await call(rpc('tools/list'))).result.tools as unknown as { inputSchema: { properties: Record<string, { description?: string }> } }[];
     const named = tools.flatMap((t) => t.inputSchema.properties.subject?.description ?? []);
     expect(named.length).toBe(2);
     for (const d of named) expect(d).toContain('never who made it');
