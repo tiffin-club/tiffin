@@ -30,7 +30,7 @@ export interface TiffinView { id: string; subject: string; cadence: 'daily' | 'w
 export interface PlanView { connected: boolean; email?: string; status?: 'ok' | 'reconnect'; active?: boolean }
 export interface Rail { chatgpt: PlanView | null; house: boolean }
 /** The person's own Hermes Agents (src/hermes/gateway.ts): each machine connected by QR, and how to install one. */
-export interface HermesView { seats: { name: string; live: boolean; working: boolean }[]; install: string }
+export interface HermesView { seats: { name: string; live: boolean; working: boolean }[] }
 /** One line of the talk with Hermes; a page it sent comes as its card. */
 export interface HermesLine { n: number; who: 'me' | 'hermes'; seat: string | null; text: string; at: number; next?: string[]; page?: { id: string; title: string; color: string; link: string } }
 /** One line of the talk; `att` counts what the person attached to it. */

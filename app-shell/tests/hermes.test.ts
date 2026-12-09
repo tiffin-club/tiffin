@@ -151,6 +151,11 @@ describe('the thread between the person and their Hermes', () => {
     expect((await w.send('/api/channel/updates?wait=0', { bearer: token })).status).toBe(401);
     expect(await json(w.send('/api/hermes'))).toMatchObject({ seats: [] });
   });
+  // Owner 12-09 (IMG_2252): the terminal line on the phone's Hermes page was not it. The page lists the machines only.
+  it('the Hermes view carries no install line', async () => {
+    const w = await world();
+    expect(await json(w.send('/api/hermes'))).not.toHaveProperty('install');
+  });
   it('the person\'s data goes with "Delete my data"', async () => {
     const w = await world();
     await paired(w);

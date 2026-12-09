@@ -227,7 +227,7 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
   const now = Date.now();
   if (path === '/api/hermes' && m === 'GET') {
     const seats = (await db.prepare('SELECT name, seen_at, typing_at FROM hermes_seats WHERE person_id = ? ORDER BY made_at').bind(p.id).all<Seat>()).results;
-    return json({ seats: seats.map((s) => ({ name: s.name, live: now - s.seen_at < LIVE_MS, working: now - s.typing_at < TYPING_MS })), install: `curl -fsSL ${origin}/hermes/install.sh | sh` });
+    return json({ seats: seats.map((s) => ({ name: s.name, live: now - s.seen_at < LIVE_MS, working: now - s.typing_at < TYPING_MS })) });
   }
   if (path === '/api/hermes/lines' && m === 'GET') {
     const after = Math.max(0, Number(url.searchParams.get('after')) || 0);
