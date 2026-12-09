@@ -10,6 +10,8 @@
  * outlet's), and the articles, one tap away. It scrolls inside its own column, clear of the app's header, rail and
  * name. State is said by place, weight and type, never by a sentence about it.
  */
+import { MOTION_CSS, MOTION_JS } from './motion.js';
+
 export interface Labels { parts: string; first: string; since: string; meaning: string; reading: string; unsure: string; sources: string; also: string; events: string; asOf: string; locale: string }
 
 export const LABELS: Record<'ko' | 'en', Labels> = {
@@ -25,14 +27,13 @@ export function briefPage(subject: string, lang = 'en'): string {
   return `<!doctype html>
 <html lang="${L === LABELS.ko ? 'ko' : 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(subject)}</title>
-<style>
-  :root { --paper: #F3F0E9; --ink: #16140F; --soft: #3B372F; --mute: #7A7365; --rule: #DAD3C4; --mark: #A3341D;
+<style>${MOTION_CSS}  :root { --paper: #F3F0E9; --ink: #16140F; --soft: #3B372F; --mute: #7A7365; --rule: #DAD3C4; --mark: #A3341D;
     --top: 96px; --right: 72px; --bottom: 150px; --side: max(22px, 6vw);
     --sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Noto Sans CJK KR", "Segoe UI", Roboto, sans-serif;
     --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Noto Serif KR", "Noto Serif CJK KR", serif; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); color: var(--ink); font-family: var(--sans);
     -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; word-break: keep-all; overflow-wrap: break-word; line-break: strict; }
-  .face { position: absolute; inset: 0; transition: opacity .45s ease, visibility .45s; }
+  .face { position: absolute; inset: 0; transition: opacity var(--t-slow) var(--ease-out), visibility var(--t-slow); }
   .back { opacity: 0; visibility: hidden; }
   body.turned .front { opacity: 0; visibility: hidden; } body.turned .back { opacity: 1; visibility: visible; }
   a { color: inherit; }
@@ -57,8 +58,8 @@ export function briefPage(subject: string, lang = 'en'): string {
   .toc li small { display: block; font-size: 11.5px; font-weight: 500; color: var(--mute); letter-spacing: .02em; margin-bottom: 1px; }
   .toc li .num { font-size: 15px; color: var(--mute); }
   .toc li.w3 .num { color: var(--mark); }
-  .set { opacity: 0; transform: translateY(10px); }
-  body.on .set { opacity: 1; transform: none; transition: opacity .6s ease var(--d, 0s), transform .8s cubic-bezier(.2, .7, .1, 1) var(--d, 0s); }
+  .set, .toc li { opacity: 0; }
+  body.turned .read article:nth-of-type(-n+8) { animation: rise var(--t-slow) var(--ease-out) both; animation-delay: calc(var(--i, 0) * var(--stagger)); }
 
   /* The reader */
   .read { position: absolute; top: var(--top); bottom: var(--bottom); left: 0; right: var(--right); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
@@ -90,7 +91,7 @@ export function briefPage(subject: string, lang = 'en'): string {
   .mean.unsure { color: var(--soft); font-style: italic; }
   .mean.unsure b { font-style: normal; color: var(--mark); }
   .links { margin-top: 13px; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13.5px; }
-  .links a { text-decoration: none; border-bottom: 1px solid var(--rule); padding: 3px 0; font-weight: 600; }
+  .links a { display: inline-block; text-decoration: none; border-bottom: 1px solid var(--rule); padding: 3px 0; font-weight: 600; }
   .links a.also { font-weight: 450; color: var(--mute); }
   .foot { padding: 22px 0 0; font-size: 12.5px; line-height: 1.7; color: var(--mute); }
 
@@ -127,18 +128,19 @@ export function briefPage(subject: string, lang = 'en'): string {
   }
   @media (max-height: 760px) and (max-width: 879px) { .toc li:nth-child(n+4) { display: none; } }
   @media (max-height: 640px) and (max-width: 879px) { .toc { display: none; } }
-  @media (prefers-reduced-motion: reduce) { body.on .set { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { body.turned .read article { animation: none; } }
 </style></head>
 <body>
   <section class="face front" aria-label="${esc(subject)}"><div class="cover">
-    <div class="mast set" style="--d:0s"><div class="kicker"><b>${esc(subject)}</b><span data-day></span><span data-status></span></div><ol class="chain" data-chain></ol></div>
+    <div class="mast set"><div class="kicker"><b>${esc(subject)}</b><span data-day></span><span data-status></span></div><ol class="chain" data-chain></ol></div>
     <div class="story">
-      <h1 class="lede set" style="--d:.12s" data-lede></h1>
-      <p class="context set" style="--d:.3s" data-context></p>
-      <ol class="toc set" style="--d:.46s" data-toc></ol>
+      <h1 class="lede set" data-lede></h1>
+      <p class="context set" data-context></p>
+      <ol class="toc" data-toc></ol>
     </div>
   </div></section>
   <section class="face back" aria-hidden="true"><div class="read"><div class="wrap"><div class="col" data-read></div><aside class="side" data-side></aside></div></div></section>
+<script>${MOTION_JS}</script>
 <script>
 (function () {
   var L = ${JSON.stringify(L)}, SUBJECT = ${JSON.stringify(subject)};
@@ -192,9 +194,10 @@ export function briefPage(subject: string, lang = 'en'): string {
     if (https(it.source)) { var o = el('a', '', host(it.source) + ' ↗'); o.href = it.source; links.appendChild(o); }
     (Array.isArray(it.also) ? it.also : []).filter(https).slice(0, 4).forEach(function (u) { var x = el('a', 'also', host(u) + ' ↗'); x.href = u; links.appendChild(x); });
     if (links.childNodes.length) body.appendChild(links);
-    a.appendChild(body); col.appendChild(a);
+    a.appendChild(body); a.style.setProperty('--i', Math.min(i, 7)); col.appendChild(a);
   });
   var hosts = []; items.forEach(function (it) { [it.source].concat(Array.isArray(it.also) ? it.also : []).forEach(function (u) { var h = host(u); if (h && hosts.indexOf(h) < 0) hosts.push(h); }); });
+  Array.prototype.forEach.call(col.querySelectorAll('.links a'), window.tiffinMotion.press);
   col.appendChild(el('p', 'foot', L.sources + ' · ' + hosts.join(' · ')));
   // Wide screens: the chain stays beside the reading, and a part tapped goes to its first event.
   if (parts.length) { var side = document.querySelector('[data-side]'), sc = el('ol', 'chain'); side.appendChild(el('h3', '', L.parts)); chain(sc); side.appendChild(sc);
@@ -203,7 +206,11 @@ export function briefPage(subject: string, lang = 'en'): string {
   // Time: the cover sets in, holds, and at D seconds the page turns to the reader. Held, it waits; sought, it goes there.
   var D = 9, t = 0, held = false, last = 0, back = document.querySelector('.back');
   function show() {
-    document.body.classList.toggle('on', t > 0.02);
+    var M = window.tiffinMotion;
+    M.reveal([document.querySelector('.mast')], t, { start: 0 });
+    M.reveal([document.querySelector('.lede')], t, { start: .12 });
+    M.reveal([document.querySelector('.context')], t, { start: .3 });
+    M.reveal(document.querySelectorAll('.toc li'), t, { start: .46, step: .05, dur: .5, rise: 8 });
     var turned = t >= D; document.body.classList.toggle('turned', turned); back.setAttribute('aria-hidden', turned ? 'false' : 'true');
     if (window.tiffinTime) window.tiffinTime(t, D);
   }
