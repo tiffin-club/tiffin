@@ -59,3 +59,14 @@ test('a bot bumping dependencies is not asked to grill', () => {
   assert.deepEqual(check({ ...pr, author: 'dependabot[bot]' }), []);
   assert.match(check({ ...pr, author: 'ReliOptic' }).join('\n'), /Grill/);
 });
+
+test('the grill may be headed as the decisions it chose', () => {
+  const pr = { title: 'ci(pr): label PRs', files: [], glossary };
+  for (const h of ['## Grill', '## Grilled decisions', '## Decisions'])
+    assert.deepEqual(check({ ...pr, body: `${h}\n- Q: one page? A: yes.\n` }), [], h);
+  assert.match(check({ ...pr, body: '## Why\n- because\n' }).join('\n'), /Grill/);
+});
+
+test('making and playing are code surfaces', () => {
+  for (const s of ['make', 'play']) assert.ok(scopes(glossary).includes(s), s);
+});

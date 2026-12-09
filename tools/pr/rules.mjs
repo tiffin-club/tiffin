@@ -9,6 +9,7 @@ export const TYPES = ['feat', 'fix', 'perf', 'refactor', 'test', 'docs', 'ci', '
 export const SURFACES = [
   'app', 'holding', 'staging', 'brand', 'plugin', 'release', 'pr', 'claude',
   'talk', 'player', 'connector', 'join', 'auth', 'oauth', 'model', 'hosts', 'ledger', 'deps',
+  'make', 'play',
 ];
 
 const TITLE = /^([a-z]+)\(([a-z0-9-]+)\): (\S.*)$/;
@@ -33,7 +34,7 @@ export function scopes(glossary) {
 }
 
 function grill(body) {
-  const m = /^##\s+Grill\s*$([\s\S]*?)(?=^##\s|(?![\s\S]))/m.exec(body ?? '');
+  const m = /^##\s+(?:Grill|Grilled decisions|Decisions)\s*$([\s\S]*?)(?=^##\s|(?![\s\S]))/m.exec(body ?? '');
   return m ? m[1].replace(/<!--[\s\S]*?-->/g, '').trim() : '';
 }
 
