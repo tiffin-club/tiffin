@@ -44,7 +44,7 @@ export const CONTRACTS: Record<Character, Contract> = {
 /** Told with every character's page data: what the app adds to it, person by person (src/page/fresh.ts). */
 export const FRESH = 'An item new since this person last looked is served with "fresh":true: the app adds it, never write it. Show a fresh item by place, weight or motion (it comes first, it arrives), never with a word like "new" or "updated".';
 
-export type FaultCode = 'STALE' | 'SHALLOW' | 'UNSOURCED' | 'UNMARKED_AD' | 'SHAPE_CHANGED' | 'DEAD_TAP' | 'NOT_GRANTED';
+export type FaultCode = 'STALE' | 'SHALLOW' | 'UNSOURCED' | 'UNMARKED_AD' | 'SHAPE_CHANGED' | 'DEAD_TAP' | 'NOT_GRANTED' | 'PLACEHOLDER';
 export interface Fault { code: FaultCode; at: string; says: string }
 
 /**
@@ -58,6 +58,7 @@ export const DISAPPOINTMENTS = [
   { felt: '업데이트할 때 디자인이 망가짐 (the design breaks on update)', faults: ['SHAPE_CHANGED'] },
   { felt: '인터랙션이 작동하지 않음 (taps do nothing)', faults: ['DEAD_TAP', 'NOT_GRANTED'] },
   { felt: '광고와 추천이 구분되지 않음 (ads look like recommendations)', faults: ['UNMARKED_AD'] },
+  { felt: '채워지지 않은 자리표시 문구가 그대로 보임 (a template\'s words left on the page)', faults: ['PLACEHOLDER'] },
 ] as const;
 
 const fault = (code: FaultCode, at: string, says: string): Fault => ({ code, at, says });
@@ -75,6 +76,10 @@ function sameSite(a: string, b: string): boolean {
 const BLOCKS = ['hero_match', 'standings_mini', 'metric_strip'] as const;
 const words = (v: unknown, max: number): boolean => typeof v === 'string' && !!v.trim() && [...v.trim()].length <= max;
 const count = (v: unknown): boolean => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 9999;
+
+/** Words a template leaves behind: a kind of thing and a number alone, filler, "to be written". */
+const FILLER = /^\s*(?:event|item|title|headline|story|article|example|sample|news)\s*#?\d+\b(?:\s+(?:happened(?:\s+today)?|here|goes\s+here|text|title))?[\s.!]*$|lorem ipsum|\b(?:tbd|todo|placeholder|xxx)\b|^[\s.…-]+$/i;
+const filler = (v: unknown): boolean => typeof v === 'string' && FILLER.test(v);
 
 /** What a block of a tracking brief breaks: a known type, what that type needs, and a source on an agreed site. */
 function blockFaults(b: unknown, at: string, hosts: readonly string[]): Fault[] {
@@ -124,6 +129,10 @@ export function dataFaults(character: Character, data: unknown, sources: readonl
       else if (asOf !== null && d > asOf + 36 * 3600_000) out.push(fault('STALE', 'asOf', 'asOf is older than what the page shows'));
     }
     if (OFFER.some((k) => k in it) && typeof it.sponsored !== 'boolean') out.push(fault('UNMARKED_AD', `${at}.sponsored`, 'something to buy or book says whether anyone paid for it to be here: sponsored true or false'));
+    for (const k of ['title', 'context', 'why'] as const) if (filler(it[k])) out.push(fault('PLACEHOLDER', `${at}.${k}`, `${k} is still a template's words: write what the source says`));
+    (Array.isArray(it.facts) ? it.facts : []).forEach((f, j) => { if (filler(f)) out.push(fault('PLACEHOLDER', `${at}.facts.${j}`, 'a fact is still a template\'s words: write what the source says')); });
+    const said = String(it.title ?? '').trim().toLowerCase();
+    if (said && items.findIndex((o) => obj(o) && String(o.title ?? '').trim().toLowerCase() === said) < i) out.push(fault('PLACEHOLDER', `${at}.title`, 'an event is said once'));
     facts += 1 + (Array.isArray(it.facts) ? it.facts.filter((f) => typeof f === 'string' && f.trim()).length : 0);
   });
   if (facts < 3) out.push(fault('SHALLOW', 'items', 'a page holds at least three sourced facts: items, or facts under an item'));
@@ -132,6 +141,7 @@ export function dataFaults(character: Character, data: unknown, sources: readonl
     // the subject's parts, each event placed on one of them, every other outlet that carried it on an agreed source.
     const len = (v: unknown): number => (typeof v === 'string' ? [...v.trim()].length : 0);
     if (len(data.lede) < 8 || len(data.lede) > 140) out.push(fault('SHALLOW', 'lede', 'say today\'s main change in one sentence, as reported'));
+    for (const k of ['lede', 'context', 'since'] as const) if (filler(data[k])) out.push(fault('PLACEHOLDER', k, `${k} is still a template's words: write what the sources say`));
     if (len(data.context) > 400) out.push(fault('SHALLOW', 'context', 'context is two sentences'));
     if (!len(data.since)) out.push(fault('SHALLOW', 'since', 'say what moved since the last page, or "first"'));
     const parts = Array.isArray(data.parts) ? data.parts.filter((p): p is string => typeof p === 'string' && !!p.trim()) : [];
