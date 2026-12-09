@@ -1,15 +1,30 @@
 # tiffin
 
-tiffin is the concierge curator: an app where curated, playable pages are made, sent and subscribed to. A brand's own
-store can become one.
+tiffin is the concierge curator for what a person tracks. When, using their agents, someone keeps coming back to the
+same thing, tiffin keeps it: the curator's board brings them pages on it, again and again. A brand's own store is an
+add-on: it can become a tiffin, and joins what people track in its field.
 
 ## Language
 
 ### What people see
 
+**Track**:
+Something a person keeps coming back to, such as a team, a product line, a price or a story. Their agents see the
+repeat and hand it to tiffin; asking for it again counts, and never makes a second track. It is tiffin's core.
+_Avoid_: interest, topic, subscription, follow
+
+**Cadence**:
+How often a track's tiffin brings new pages: daily unless the person says weekly.
+_Avoid_: frequency, schedule
+
+**Curator**:
+tiffin's agent: it keeps a person's tracks and brings them pages on each, in the app and through the AI apps they
+connected.
+_Avoid_: assistant, bot, chatbot
+
 **Tiffin**:
-A curated set of pages under one name, the unit people send, subscribe to and publish. Its pages are few and each one
-stands on its own.
+The curator's board for one track, or one store: a few pages under one name that keep coming as it moves. It is the
+unit people send, subscribe to and publish. Each page stands on its own.
 _Avoid_: magazine, camp, feed
 
 **Page**:
@@ -31,10 +46,10 @@ The tab that holds everyone's tiffins.
 _Avoid_: Discover, explore
 
 **Mine**:
-The tab that holds the tiffins a person made or asked for. It opens first.
+The tab that holds the tiffins of what a person tracks, and those they made. It opens first.
 _Avoid_: On demand, my feed
 
-### Stores and brands
+### Stores and brands (an add-on)
 
 **Store**:
 A brand's own shop on the web, read as it describes itself. Products, prices, stock and links come only from it.

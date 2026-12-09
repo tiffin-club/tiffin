@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { api, feed, type Attachment, type Lead, type Me, type PageInfo, type Rail as Rails, type Said } from './api.js';
+import { api, feed, type Attachment, type Lead, type Me, type Track, type PageInfo, type Rail as Rails, type Said } from './api.js';
 import { Agree, TOPICS, Topics } from './Join.js';
 import { Wheels } from './Wheels.js';
 import { Connect } from './Connect.js';
@@ -44,6 +44,8 @@ const STUMBLE: Record<string, string> = {
   MAKE_LIMIT: 'That’s all the tiffins I can make today.',
   NOT_PUBLISHED: 'That one didn’t go out. Pick again?',
 };
+/** A few names as a sentence says them: a, b and c. */
+const listOf = (xs: string[]): string => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const firstName = (name: string): string => name.split(/\s+/)[0] || 'there';
 
 export function App(): JSX.Element {
@@ -60,6 +62,8 @@ export function App(): JSX.Element {
   const [flip, setFlip] = useState(0);
   const [started, setStarted] = useState(false);
   const [rail, setRail] = useState<Rails | null>(null);
+  // What tiffin keeps for the person: the core of the app, named in the agent's first words.
+  const [kept, setKept] = useState<Track[]>([]);
   // A tiffin just made and not yet published: which product leads it, then how many pages it carries.
   // Where Open goes once a tiffin is made: Mine, or the Lounge for a store someone else holds.
   const [openIn, setOpenIn] = useState<Tab>('mine');
@@ -114,7 +118,7 @@ export function App(): JSX.Element {
         body: <Topics start={me?.person?.topics ?? []} onDone={async (t) => { await api.about(t); setMe(await api.me()); advance(t.length ? TOPICS.filter(([k]) => t.includes(k)).map(([, l]) => l).join(', ') : 'Rather not say', 'ready'); }} />,
       },
       ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.', 'New pages come as they happen.'], foldAfter: 2200 },
-      home: { lines: [`${name}, your tiffin is on.`, 'Tell me what you’re into, or send me a link.'], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Ask me anything' },
+      home: { lines: [`${name}, your tiffin is on.`, kept.length ? `I’m keeping ${listOf(kept.slice(0, 3).map((t) => t.subject))} for you.` : 'Tell me what you keep checking, and I’ll keep it for you.'], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Ask me anything' },
       you: { lines: [me?.person?.name ?? '', me?.person?.email ?? ''], choices: [{ label: 'Connect an AI app', kind: 'quiet', go: 'apps' }, ...planChoice, ...(rail?.chatgpt?.connected ? [{ label: 'Disconnect ChatGPT', kind: 'quiet', go: 'unplug' } satisfies Choice] : []), { label: 'Sign out', kind: 'quiet', go: 'out' }] },
       unplug: { lines: ['ChatGPT is disconnected. I’ll run on tiffin.'], foldAfter: 1800 },
       talk: { lines: [], ask: 'Say more' },
@@ -138,9 +142,10 @@ export function App(): JSX.Element {
       },
       out: { lines: ['Signed out. The pages stay.'], foldAfter: 1400 },
     };
-  }, [me, rail, making]);
+  }, [me, rail, making, kept]);
   // What the agent runs on is asked once someone is signed in.
   useEffect(() => { if (me?.person) void api.rail().then(setRail); else setRail(null); }, [me?.person?.email]);
+  useEffect(() => { if (me?.person) void api.tracks().then(setKept); else setKept([]); }, [me?.person?.email, curtain]);
 
   useEffect(() => {
     void api.me().then((m) => {

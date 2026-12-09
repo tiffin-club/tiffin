@@ -1,15 +1,33 @@
 import { storeUrl, type Fetch } from '../store/read.js';
 import { makeTiffin, publishTiffin, spendMake, type StoreEnv } from '../store/routes.js';
+import { keepTrack, tracksOf } from '../track/track.js';
 import { bearer } from './oauth.js';
 
 /*
- * tiffin's MCP server (Streamable HTTP, answered as plain JSON): an AI app the person connected makes tiffins from
- * stores' addresses and sees the ones they made. Two tools, no more than the consent screen promised.
+ * tiffin's MCP server (Streamable HTTP, answered as plain JSON). An AI app the person connected hands tiffin what the
+ * person keeps coming back to, and tiffin keeps it (owner 12-09: that is tiffin's core). Making a tiffin from a store
+ * is the add-on. No more than the consent screen promised.
  */
 export interface McpEnv extends StoreEnv { DB?: D1Database; APP_ORIGIN?: string }
 
 const VERSION = '2025-06-18';
 const TOOLS = [
+  {
+    name: 'keep_track',
+    description: 'Hand tiffin something this person keeps coming back to, such as a team, a product line, a price or a story, so tiffin keeps it for them and brings new pages as it moves. Call it when you notice the person asking about the same thing again, or when they ask you to keep an eye on it. Calling again for the same subject counts it, never a second track.',
+    inputSchema: { type: 'object', properties: {
+      subject: { type: 'string', description: 'What they track, in a few words, such as "Lotte Giants" or "winter mohair yarn"' },
+      field: { type: 'string', description: 'What it belongs to, such as baseball or knitting' },
+      cadence: { type: 'string', enum: ['daily', 'weekly'], description: 'How often tiffin brings pages on it; daily unless the person says otherwise' },
+    }, required: ['subject'], additionalProperties: false },
+    annotations: { title: 'Keep what they track', readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: 'my_tracks',
+    description: 'List what tiffin keeps for this person, the one asked for last first.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { title: 'What they track', readOnlyHint: true, openWorldHint: false },
+  },
   {
     name: 'make_tiffin',
     description: 'Make a tiffin from a brand\'s own online store. Give the store\'s address; tiffin reads its products, prices, photos and logo from the store itself and publishes a cover in motion, then a page per product, each built to be bought from. Ask the person which product should lead and how many product pages (one to six) before calling; without them the best product leads three pages. Making it again refreshes it. Returns the tiffin\'s name, the products that could lead, and where to open it.',
@@ -35,6 +53,9 @@ const SAID: Record<string, string> = {
   NO_PRODUCTS: 'No products were found on that store\'s pages. tiffin reads stores that describe their products (schema.org Product).',
   MAKE_LIMIT: 'Enough tiffins made for today. Try again tomorrow.',
   BAD_PAGES: 'A tiffin is published with one to six product pages.',
+  BAD_SUBJECT: 'Give what the person tracks in a few words (at most 80 characters).',
+  BAD_FIELD: 'Give the field in a few words (at most 80 characters).',
+  BAD_CADENCE: 'Cadence is daily or weekly.',
 };
 
 type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; params?: { name?: string; arguments?: Record<string, unknown>; protocolVersion?: string } };
@@ -54,11 +75,21 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
     switch (m.method) {
       case 'initialize':
         return ok(m.id, { protocolVersion: m.params?.protocolVersion ?? VERSION, capabilities: { tools: {} }, serverInfo: { name: 'tiffin', version: '1' },
-          instructions: 'tiffin makes a brand\'s own store into a tiffin: a cover in motion and a page per product, which people send and subscribe to. Use make_tiffin with the store\'s address.' });
+          instructions: 'tiffin keeps what a person tracks again and again, and its curator brings them pages as it moves. When the person comes back to the same thing, hand it to tiffin with keep_track. A brand\'s own store can also become a tiffin, with make_tiffin.' });
       case 'ping': return ok(m.id, {});
       case 'tools/list': return ok(m.id, { tools: TOOLS });
       case 'tools/call': {
         const name = m.params?.name, args = m.params?.arguments ?? {};
+        if (name === 'keep_track') {
+          const [out] = await keepTrack(env.DB!, who.person, args);
+          if ('error' in out) return ok(m.id, text(SAID[out.error] ?? out.error, true));
+          const t = out.track;
+          return ok(m.id, text(`tiffin keeps ${t.subject} for this person, ${t.cadence}.${t.asked > 1 ? ` Asked for ${t.asked} times.` : ''}`));
+        }
+        if (name === 'my_tracks') {
+          const ts = await tracksOf(env.DB!, who.person);
+          return ok(m.id, text(ts.length ? ts.map((t) => `${t.subject}${t.field ? ` (${t.field})` : ''}: ${t.cadence}, asked for ${t.asked} time${t.asked === 1 ? '' : 's'}`).join('\n') : 'Nothing kept yet. Hand tiffin what the person keeps coming back to with keep_track.'));
+        }
         if (name === 'my_tiffins') {
           const rows = (await env.DB!.prepare('SELECT id, name FROM tiffins WHERE made_by = ? ORDER BY made_at DESC LIMIT 20').bind(who.person).all<{ id: string; name: string }>()).results;
           return ok(m.id, text(rows.length ? rows.map((r) => `${r.name}: ${origin}/?p=t-${r.id}`).join('\n') : 'No tiffins yet. Give make_tiffin a store\'s address.'));

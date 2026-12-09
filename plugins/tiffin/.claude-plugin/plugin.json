@@ -1,7 +1,9 @@
 {
   "name": "tiffin",
-  "version": "0.1.0",
-  "description": "Make a brand's own store into a tiffin from Claude: a cover in motion, then a page per product, in your tiffin.",
-  "author": { "name": "tiffin.club" },
+  "version": "0.2.0",
+  "description": "Keep what you track again and again in tiffin, from Claude: tiffin's curator brings you pages as it moves. Stores can become tiffins too.",
+  "author": {
+    "name": "tiffin.club"
+  },
   "homepage": "https://tiffin.club"
 }
