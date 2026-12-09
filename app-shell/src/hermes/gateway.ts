@@ -4,6 +4,7 @@ import { randomId } from '../account/google.js';
 import { drop, held, hold, take } from '../account/held.js';
 import { publishPage } from '../page/bundle.js';
 import { HERMES_FILES } from './files.js';
+import { winOf } from '../model/lines.js';
 
 /*
  * tiffin as a gateway for a person's own Hermes Agent (owner 12-09: "hermes.tiffin.club에서 제 hermes agent의
@@ -40,7 +41,7 @@ const LINK_RE = /^lk_[A-Za-z0-9_-]{16,40}$/, DEVICE_RE = /^dv_[A-Za-z0-9_-]{24,6
 
 interface LinkRecord { dev: string; code: string; host: string; status: 'pending' | 'approved' | 'declined'; pair?: string }
 interface Seat { hash: string; person_id: string; name: string; seen_at: number; typing_at: number }
-interface LineRow { n: number; who: 'me' | 'hermes'; seat: string | null; text: string; page_id: string | null; next: string | null; at: number }
+interface LineRow { n: number; who: 'me' | 'hermes'; win: string; seat: string | null; text: string; page_id: string | null; next: string | null; at: number }
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, x-title', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store', ...headers } });
@@ -114,7 +115,7 @@ async function seatOf(request: Request, db: D1Database): Promise<Seat | null> {
 
 const lineOf = (r: LineRow, pages: Map<string, { title: string; color: string }>, origin: string) => {
   const p = r.page_id ? pages.get(r.page_id) : undefined;
-  return { n: r.n, who: r.who, seat: r.seat, text: r.text, at: r.at, ...(r.next ? { next: JSON.parse(r.next) as string[] } : {}), ...(p && r.page_id ? { page: { id: r.page_id, ...p, link: `${origin}/?p=${r.page_id}` } } : {}) };
+  return { n: r.n, who: r.who, win: r.win ?? '', seat: r.seat, text: r.text, at: r.at, ...(r.next ? { next: JSON.parse(r.next) as string[] } : {}), ...(p && r.page_id ? { page: { id: r.page_id, ...p, link: `${origin}/?p=${r.page_id}` } } : {}) };
 };
 
 /** Answers the gateway (Hermes) and the app's Hermes routes; null for anything else. */
@@ -246,7 +247,7 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
   if (path === '/api/hermes/say' && m === 'POST') {
     const text = String((await body<{ text?: unknown }>()).text ?? '').trim().slice(0, MAX_SAY);
     if (!text) return json({ error: 'NOTHING_SAID' }, 400);
-    const r = await db.prepare("INSERT INTO hermes_lines (person_id, who, text, at) VALUES (?, 'me', ?, ?) RETURNING n").bind(p.id, text, now).first<{ n: number }>();
+    const r = await db.prepare("INSERT INTO hermes_lines (person_id, who, win, text, at) VALUES (?, 'me', ?, ?, ?) RETURNING n").bind(p.id, winOf(request), text, now).first<{ n: number }>();
     return json({ n: r?.n ?? 0 });
   }
   if (path === '/api/hermes/off' && m === 'POST') {

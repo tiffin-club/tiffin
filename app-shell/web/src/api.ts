@@ -1,4 +1,5 @@
 /** What the app asks the worker for. */
+import { WIN, type Heard } from './talked.js';
 export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number }
 
 export async function feed(tab: 'lounge' | 'mine' | 'like' | 'favorite' = 'lounge'): Promise<PageInfo[]> {
@@ -16,7 +17,7 @@ export interface Me {
 }
 
 const post = async <T>(path: string, body: unknown = {}): Promise<T> => {
-  const r = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body: JSON.stringify(body) });
+  const r = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1', 'x-tiffin-window': WIN }, body: JSON.stringify(body) });
   if (!r.ok && r.status !== 409) throw new Error(path + ' ' + r.status);
   return (await r.json()) as T;
 };
@@ -32,7 +33,7 @@ export interface Rail { chatgpt: PlanView | null; house: boolean }
 /** The person's own Hermes Agents (src/hermes/gateway.ts): each machine connected by QR, and how to install one. */
 export interface HermesView { seats: { name: string; live: boolean; working: boolean }[] }
 /** One line of the talk with Hermes; a page it sent comes as its card. */
-export interface HermesLine { n: number; who: 'me' | 'hermes'; seat: string | null; text: string; at: number; next?: string[]; page?: { id: string; title: string; color: string; link: string } }
+export interface HermesLine { n: number; who: 'me' | 'hermes'; /** The window it was said in (talked.ts WIN). */ win: string; seat: string | null; text: string; at: number; next?: string[]; page?: { id: string; title: string; color: string; link: string } }
 /** One line of the talk; `att` counts what the person attached to it. */
 export interface Said { who: 'me' | 'agent'; text: string; att?: number; /** Tapped from an offer, not typed. */ tap?: boolean }
 /** A photo or document ready to go: its bytes in base64, and an address of its own for the thumbnail. */
@@ -126,10 +127,12 @@ export const api = {
   /** The four letters a Hermes terminal shows, said in the talk: the approval, as a scan of its QR would be. */
   hermesCode: (code: string): Promise<{ ok?: boolean; name?: string; error?: string }> => post<{ ok?: boolean; name?: string; error?: string }>('/api/hermes/code', { code }).catch(() => ({ error: 'OFFLINE' })),
   hermesAnswer: (link: string, approve: boolean): Promise<boolean> => post<{ ok?: boolean }>(`/api/hermes/link/${link}`, { approve }).then((r) => Boolean(r.ok), () => false),
+  /** The kept talk after a cursor; with none, just the cursor: a window opened starts a fresh talk (src/model/lines.ts). */
+  talkLines: async (after: number | null): Promise<{ lines: Heard[]; cursor: number } | null> => { const r = await fetch(after === null ? '/api/talk/lines' : `/api/talk/lines?after=${after}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<{ lines: Heard[]; cursor: number }> : null; },
   /** One turn of the talk; with `hear`, the reply is heard as it is written (what may show so far), then comes whole. */
   talk: async (said: Said[], files: Attachment[] = [], hear?: (shown: string, drawn: string) => void): Promise<Talked> => {
     const body = JSON.stringify({ said, ...(files.length ? { files: files.map(({ name, type, data }) => ({ name, type, data })) } : {}), ...(hear ? { stream: true } : {}) });
-    const r = await fetch('/api/talk', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body }).catch(() => null);
+    const r = await fetch('/api/talk', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1', 'x-tiffin-window': WIN }, body }).catch(() => null);
     if (!r) return { error: 'OFFLINE' };
     if (!hear || !r.ok || !r.body || !/ndjson/.test(r.headers.get('content-type') ?? '')) return (await r.json().catch(() => ({ error: 'MODEL_FAILED' }))) as Talked;
     const read = r.body.pipeThrough(new TextDecoderStream()).getReader();

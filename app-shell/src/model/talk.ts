@@ -8,6 +8,7 @@ import { countryOf } from '../account/age.js';
 import { mannerOf, type Manner } from '../market/packs.js';
 import { glance, storeUrl, type Fetch, type Glance } from '../store/read.js';
 import { drawingOf, VISUAL_WAYS, visualOf } from './visual.js';
+import { keepLine, linesAfter, winOf, type Shows } from './lines.js';
 
 
 /*
@@ -102,6 +103,13 @@ const linesOf = (body: unknown): { who: string; text: string; tap: boolean }[] =
   return Array.isArray(said) ? said.map((s) => ({ who: String((s as { who?: unknown }).who ?? ''), text: String((s as { text?: unknown }).text ?? ''), tap: (s as { tap?: unknown }).tap === true })) : [];
 };
 
+/** The person's last words in the talk, as they are kept: what they attached only as a count. */
+const saidOf = (body: unknown): { text: string; att: number; tap: boolean } => {
+  const said = (body as { said?: unknown[] } | null)?.said ?? [];
+  const s = [...said].reverse().find((x) => (x as { who?: unknown }).who === 'me') as { text?: unknown; att?: unknown; tap?: unknown } | undefined;
+  return { text: String(s?.text ?? '').trim(), att: Math.min(Math.max(Math.floor(Number(s?.att) || 0), 0), 9), tap: s?.tap === true };
+};
+
 /** Store front pages one person's talk may look at in a day: a link is cheap to send, a read is not free. */
 export const GLANCES_PER_DAY = 30;
 async function spendGlance(db: D1Database, personId: string): Promise<boolean> {
@@ -119,7 +127,7 @@ export const linkedStore = (body: unknown): URL | null => {
 /** Answers the talk and rail routes; null for anything else. */
 export async function rails(request: Request, env: TalkEnv, get: Fetch = fetch): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname;
-  if (!/^\/(auth\/chatgpt\/(start|callback|logout)|api\/(talk|rail|plan))$/.test(path)) return null;
+  if (!/^\/(auth\/chatgpt\/(start|callback|logout)|api\/(talk|talk\/lines|rail|plan))$/.test(path)) return null;
   if (!env.DB) return json({ error: 'NOT_HERE' }, 404);
 
   // OpenAI's server, with no cookie and no app header: the notice proves itself by its signature.
@@ -150,12 +158,21 @@ export async function rails(request: Request, env: TalkEnv, get: Fetch = fetch):
     else if (typeof b.use === 'boolean') await useChatgpt(env, p.id, b.use);
     return json({ chatgpt: await chatgptView(env, p.id) });
   }
+  if (path === '/api/talk/lines' && request.method === 'GET') { const a = url.searchParams.get('after'); return json(await linesAfter(env.DB, p.id, a === null ? null : Math.max(0, Number(a) || 0))); }
   if (path === '/api/talk' && request.method === 'POST') {
     const body = await request.json().catch(() => null);
     const talk = talkOf(body), files = filesOf(body);
     if (!talk) return json({ error: 'NOTHING_SAID' }, 400);
     if (!files) return json({ error: 'FILE_REFUSED' }, 400);
-    const run = (hear?: (h: Heard) => void): Promise<{ status: number; body: Record<string, unknown> }> => replied({ ...env, DB: env.DB! }, p, body, talk, files, request, get, hear);
+    // The talk is kept as it is said (src/model/lines.ts): the person's words now, the agent's once whole.
+    const db = env.DB, win = winOf(request), said = saidOf(body);
+    await keepLine(db, p.id, win, { who: 'me', ...said });
+    const run = async (hear?: (h: Heard) => void): Promise<{ status: number; body: Record<string, unknown> }> => {
+      const r = await replied({ ...env, DB: db }, p, body, talk, files, request, get, hear);
+      const b = r.body as { text?: string } & Shows;
+      if (r.status === 200 && b.text) await keepLine(db, p.id, win, { who: 'agent', text: b.text, shows: { ...(b.offers ? { offers: b.offers, ...(b.unsure ? { unsure: b.unsure } : {}) } : {}), ...(b.store ? { store: b.store } : {}), ...(b.visual ? { visual: b.visual } : {}) } });
+      return r;
+    };
     if ((body as { stream?: unknown }).stream !== true) { const r = await run(); return json(r.body, r.status); }
     // Streamed (owner 12-09: "as fast as ChatGPT"): what may show is sent as it is written, one JSON line at a time, then
     // the answer whole, read as before. The words shown are only a preview of it.
