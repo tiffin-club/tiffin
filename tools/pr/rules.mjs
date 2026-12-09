@@ -34,7 +34,7 @@ export function scopes(glossary) {
 }
 
 function grill(body) {
-  const m = /^##\s+(?:Grill|Grilled decisions|Decisions)\s*$([\s\S]*?)(?=^##\s|(?![\s\S]))/m.exec(body ?? '');
+  const m = /^##\s+(?:Grill(?:ed)?|Grilled decisions|Decisions)(?:\s*\([^)\n]*\))?\s*$([\s\S]*?)(?=^##\s|(?![\s\S]))/m.exec(body ?? '');
   return m ? m[1].replace(/<!--[\s\S]*?-->/g, '').trim() : '';
 }
 

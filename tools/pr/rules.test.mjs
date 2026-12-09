@@ -62,7 +62,7 @@ test('a bot bumping dependencies is not asked to grill', () => {
 
 test('the grill may be headed as the decisions it chose', () => {
   const pr = { title: 'ci(pr): label PRs', files: [], glossary };
-  for (const h of ['## Grill', '## Grilled decisions', '## Decisions'])
+  for (const h of ['## Grill', '## Grilled', '## Grilled decisions', '## Decisions', '## Decisions (self-grilled)'])
     assert.deepEqual(check({ ...pr, body: `${h}\n- Q: one page? A: yes.\n` }), [], h);
   assert.match(check({ ...pr, body: '## Why\n- because\n' }).join('\n'), /Grill/);
 });
