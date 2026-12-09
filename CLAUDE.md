@@ -93,6 +93,8 @@ Secrets: Cloudflare + local env files only (mode 0600). Never in git, chat dumps
 - Subject: `type(scope): why`
 - **One task, one PR** (owner 12-09). However many asks come in one message, each gets its own branch, PR and merge; never two tasks in one PR (as #48 bundled the curtain with the status-bar blur).
 - The loop, Matt Pocock style, per task: grill the design yourself → PR with the decisions and the failing test first → code until green → check on the real host → squash-merge. Then the next task.
+- CI `pr` labels each PR `type:*` / `area:*` from its title and refuses it unless it is one canonical task with a filled
+  `## Grill`, and `feat`/`fix` carry a test — the rule is `tools/pr/rules.mjs`, not these lines
 - Co-author trailer with the model name when Claude authors the commit
 
 ## Repo map (now)
@@ -101,6 +103,7 @@ Secrets: Cloudflare + local env files only (mode 0600). Never in git, chat dumps
 - `app-shell/` — Worker `tiffin-app`
 - `staging-shell/` — Worker `tiffin-staging`
 - `brand/` — wordmark assets
+- `tools/pr/` — what a PR is (task, labels, grill, canon scopes), run by `.github/workflows/pr.yml`
 - `plugins/tiffin/` — Claude plugin (tiffin MCP + make-tiffin skill); marketplace at `.claude-plugin/marketplace.json`
 - `docs/HOST-TOPOLOGY.md`, `docs/PIVOT-CHECKLIST.md`
 

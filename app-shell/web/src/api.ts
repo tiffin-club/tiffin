@@ -31,7 +31,7 @@ export interface TiffinView { id: string; subject: string; cadence: 'daily' | 'w
 export interface PlanView { connected: boolean; email?: string; status?: 'ok' | 'reconnect'; active?: boolean }
 export interface Rail { chatgpt: PlanView | null; house: boolean }
 /** The person's own Hermes Agents (src/hermes/gateway.ts): each machine connected by QR, and how to install one. */
-export interface HermesView { seats: { name: string; live: boolean; working: boolean }[]; install: string }
+export interface HermesView { seats: { name: string; live: boolean; working: boolean }[] }
 /** One line of the talk with Hermes; a page it sent comes as its card. */
 export interface HermesLine { n: number; who: 'me' | 'hermes'; /** The window it was said in (talked.ts WIN). */ win: string; seat: string | null; text: string; at: number; next?: string[]; page?: { id: string; title: string; color: string; link: string } }
 /** One line of the talk; `att` counts what the person attached to it. */
@@ -124,6 +124,8 @@ export const api = {
   hermesOff: (name: string) => post<{ ok: boolean }>('/api/hermes/off', { name }),
   /** A Hermes's QR: the machine and the four letters its terminal shows, or null once it is gone. */
   hermesLink: async (link: string): Promise<{ host: string; code: string } | null> => { const r = await fetch(`/api/hermes/link/${link}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<{ host: string; code: string }> : null; },
+  /** The four letters a Hermes terminal shows, said in the talk: the approval, as a scan of its QR would be. */
+  hermesCode: (code: string): Promise<{ ok?: boolean; name?: string; error?: string }> => post<{ ok?: boolean; name?: string; error?: string }>('/api/hermes/code', { code }).catch(() => ({ error: 'OFFLINE' })),
   hermesAnswer: (link: string, approve: boolean): Promise<boolean> => post<{ ok?: boolean }>(`/api/hermes/link/${link}`, { approve }).then((r) => Boolean(r.ok), () => false),
   /** The kept talk after a cursor; with none, just the cursor: a window opened starts a fresh talk (src/model/lines.ts). */
   talkLines: async (after: number | null): Promise<{ lines: Heard[]; cursor: number } | null> => { const r = await fetch(after === null ? '/api/talk/lines' : `/api/talk/lines?after=${after}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<{ lines: Heard[]; cursor: number }> : null; },

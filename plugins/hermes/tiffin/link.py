@@ -1,4 +1,4 @@
-"""Connect this Hermes to tiffin by a QR: the terminal shows it, the person scans it with their phone and approves.
+"""Connect this Hermes to tiffin: the person says the four letters the terminal shows in tiffin's talk (or scans the QR).
 
 Nothing is typed or pasted. tiffin answers the approval with a one-time code, traded here for this Hermes's token.
 This module reads and writes no file: inside ``hermes gateway setup`` (adapter.interactive_setup) Hermes saves the
@@ -66,8 +66,8 @@ def connect(base=None, out=print, host=None, sleep=time.sleep, now=time.monotoni
     for row in start["qr"]:
         out("  " + LIGHT + row + RESET)
     out("")
-    out(f"  Scan with your phone. tiffin shows {BOLD}{start['code']}{RESET} and {start['host']}: approve if they match.")
-    out(f"  {DIM}No camera here? Open {start['url']}{RESET}")
+    out(f"  Tell tiffin these letters: {BOLD}{start['code']}{RESET}")
+    out(f"  {DIM}Or scan with another phone, or open {start['url']}{RESET}")
     out("")
     until = now() + float(start.get("expiresIn", 600))
     step = float(start.get("interval", 2))

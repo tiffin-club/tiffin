@@ -55,6 +55,38 @@ async function paired(w: Awaited<ReturnType<typeof world>>, host = 'studio-mac')
   return { start, poll, token: pair.token as string, pair };
 }
 
+/*
+ * Owner 12-09: "큐알을 찍을 수가 없네 모델연결 자연스럽게 인터뷰가 되어야하는데". The phone the talk is on cannot scan a
+ * QR, so the four letters the terminal shows are said in the talk, and that is the approval.
+ */
+describe('connecting a Hermes by saying its four letters in the talk', () => {
+  it('the letters approve the link, and the machine collects its token as after a scan', async () => {
+    const w = await world();
+    const start = await json(w.send('/api/channel/link', { method: 'POST', body: { host: 'studio-mac' }, app: false }));
+    const said = await w.send('/api/hermes/code', { method: 'POST', body: { code: ` ${start.code.toLowerCase()} ` } });
+    expect(said.status).toBe(200);
+    expect(await json(said)).toEqual({ ok: true, name: 'studio-mac' });
+    const poll = await json(w.send('/api/channel/link/poll', { method: 'POST', body: { device: start.device }, app: false }));
+    expect(poll.status).toBe('approved');
+    const pair = await json(w.send('/api/channel/pair', { method: 'POST', body: { code: poll.code }, app: false }));
+    expect(pair.token).toMatch(/^tf_/);
+  });
+  it('letters no terminal is showing are not taken, and a few wrong tries end the trying for the day', async () => {
+    const w = await world();
+    const start = await json(w.send('/api/channel/link', { method: 'POST', body: { host: 'studio-mac' }, app: false }));
+    const wrong = start.code === 'AAAA' ? 'CCCC' : 'AAAA';
+    expect((await w.send('/api/hermes/code', { method: 'POST', body: { code: wrong } })).status).toBe(404);
+    for (let i = 0; i < 10; i++) await w.send('/api/hermes/code', { method: 'POST', body: { code: wrong } });
+    expect((await w.send('/api/hermes/code', { method: 'POST', body: { code: start.code } })).status).toBe(429);
+  });
+  it('the letters work once', async () => {
+    const w = await world();
+    const start = await json(w.send('/api/channel/link', { method: 'POST', body: { host: 'studio-mac' }, app: false }));
+    expect((await w.send('/api/hermes/code', { method: 'POST', body: { code: start.code } })).status).toBe(200);
+    expect((await w.send('/api/hermes/code', { method: 'POST', body: { code: start.code } })).status).toBe(404);
+  });
+});
+
 describe('connecting a Hermes by its terminal\'s QR', () => {
   it('gives the terminal a QR of an app address that carries only the link, and four letters to compare', async () => {
     const w = await world();
@@ -157,6 +189,11 @@ describe('the thread between the person and their Hermes', () => {
     await w.send('/api/hermes/off', { method: 'POST', body: { name: 'studio-mac' } });
     expect((await w.send('/api/channel/updates?wait=0', { bearer: token })).status).toBe(401);
     expect(await json(w.send('/api/hermes'))).toMatchObject({ seats: [] });
+  });
+  // Owner 12-09 (IMG_2252): the terminal line on the phone's Hermes page was not it. The page lists the machines only.
+  it('the Hermes view carries no install line', async () => {
+    const w = await world();
+    expect(await json(w.send('/api/hermes'))).not.toHaveProperty('install');
   });
   it('the person\'s data goes with "Delete my data"', async () => {
     const w = await world();
