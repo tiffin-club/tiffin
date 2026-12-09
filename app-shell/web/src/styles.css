@@ -34,8 +34,10 @@ html, body { position: fixed; inset: 0; overflow: hidden; width: 100%; }
 /* Under the status bar. A phone that draws the page there (safe top 62) gets iOS 26's own layer over it, above every
    web layer: it blurs what is there and mixes it about half and half with the page's background colour. A flat band in
    the page's own colour has nothing to blur or mix. body carries the colour of what is on top: the talk's card under an
-   open curtain, the player's black under the player. Where the window starts below the status bar the band is 0 tall. */
-.status-strip { position: fixed; z-index: 2147483000; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background-color: inherit; pointer-events: none; }
+   open curtain, the player's black under the player. Where the window starts below the status bar the band is 0 tall.
+   It takes touches (nothing of the app lies under the status bar): iOS finds the top edge's element by hit-testing,
+   and a band it cannot hit leaves the page there to its blur (owner 12-09; tests/status.test.ts). */
+.status-strip { position: fixed; z-index: 2147483000; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background-color: inherit; }
 /* iOS 26 tints that layer from html's background as well as body's (Campsite tone.ts paints both): html left in the
    opening's black mixed it grey and its blur ran down over the header (owner 12-09, home-screen app). */
 html, body { background: var(--tone, var(--deep)); }
@@ -153,6 +155,7 @@ html:has(> body[data-player-open]), body[data-player-open] { background: #0b0b0c
 .btn.solid:hover { background: #fff; }
 .btn.quiet { background: none; color: var(--t1); box-shadow: inset 0 0 0 1px rgba(237, 237, 237, .18); }
 .btn.quiet:hover { background: rgba(237, 237, 237, .06); }
+.btn.skip { height: 32px; padding: 0 12px; margin-top: -8px; font-size: 13px; font-weight: 400; color: var(--t2); }
 
 /* Where the person talks back: + then the words then the microphone, which turns into send. */
 .compose-wrap { position: relative; flex: none; padding-top: 4px; padding-bottom: 8px; }
@@ -228,7 +231,7 @@ html:has(> body[data-player-open]), body[data-player-open] { background: #0b0b0c
 .from-agent:has(+ .form > .from-agent:first-child) .say:last-child { border-bottom-left-radius: 8px; }
 .form > .choices { padding-top: 0; animation: none; }
 .btn:disabled { opacity: .36; cursor: default; }
-.wheels { position: relative; width: 100%; max-width: 320px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: 220px; border-radius: 20px; background: var(--deep); perspective: 600px; }
+.wheels { position: relative; width: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: 220px; border-radius: 20px; background: var(--deep); perspective: 600px; }
 .wheels::before { content: ''; position: absolute; left: 8px; right: 8px; top: 88px; height: 44px; border-radius: 12px; background: var(--raised); pointer-events: none; }
 .wheel { position: relative; height: 220px; overflow-y: auto; scroll-snap-type: y mandatory; padding: 88px 0; scrollbar-width: none; overscroll-behavior: contain; outline: none; transform-style: preserve-3d; -webkit-mask-image: linear-gradient(transparent, #000 32%, #000 68%, transparent); mask-image: linear-gradient(transparent, #000 32%, #000 68%, transparent); }
 .wheel::-webkit-scrollbar { display: none; }
@@ -247,7 +250,6 @@ html:has(> body[data-player-open]), body[data-player-open] { background: #0b0b0c
 .tile { height: 48px; padding: 0 8px; border-radius: 12px; background: var(--raised); font-size: 14px; font-weight: 500; white-space: nowrap; transition: background-color 160ms var(--ease), color 160ms var(--ease); }
 .tile:hover { background: #2a2a2d; }
 .tile[aria-pressed='true'] { background: var(--t1); color: #141414; }
-.tile:last-child { grid-column: span 3; }
 .face-me { width: 28px; height: 28px; border-radius: 14px; object-fit: cover; display: grid; place-items: center; background: var(--raised); font-size: 13px; font-weight: 500; }
 
 /* A store's photos, joining the talk as they are read (Curtain.tsx Loom). */

@@ -69,6 +69,19 @@ try {
   if (!(await inside.evaluate(() => location.pathname)).endsWith('/play/first')) fail('the page frame navigated');
   console.log('popup:', popup.url() || '(opening)');
 
+  // 3b. A tap turns the page (owner 12-09: "터치되어야해"): on the back it comes to the front and plays again; on the
+  //     front it turns to the back.
+  const turned = () => inside.evaluate(() => document.body.classList.contains('turned'));
+  await frame.locator('.face.back h2').tap();
+  await app.waitForTimeout(400);
+  if (await turned()) fail('a tap on the back did not bring the front');
+  const t0 = seen.filter((m) => m.tiffin === 'time').length;
+  await app.waitForTimeout(800);
+  if (seen.filter((m) => m.tiffin === 'time').length <= t0 + 3) fail('the front came back held, not playing');
+  await frame.locator('.face.front h1').tap();
+  await app.waitForTimeout(400);
+  if (!(await turned())) fail('a tap on the front did not turn it to the back');
+
   // 4. A sideways drag on the page turns it, and the next page starts from its front.
   const box = await app.locator('iframe[title="Low tide, first light"]').boundingBox();
   const cdp = await ctx.newCDPSession(app);

@@ -78,6 +78,18 @@ describe('the app serves it', () => {
     expect((await get('/wordmark.png', 'image')).headers.get('x-content-type-options')).toBe('nosniff');
     expect((await get('/somewhere', 'document')).status).toBe(302);
   });
+  it('the app put on a home screen has its icon: the manifest names it, the page links it for iOS, and each is served', async () => {
+    const { icons } = await (await get('/manifest.webmanifest', 'manifest')).json() as { icons: { src: string; sizes: string; type: string; purpose: string }[] };
+    expect(icons.map((i) => `${i.sizes} ${i.purpose}`).sort()).toEqual(['192x192 any', '192x192 maskable', '512x512 any', '512x512 maskable']);
+    const page = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
+    expect(page).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png">');
+    for (const src of [...new Set(icons.map((i) => i.src)), '/apple-touch-icon.png']) {
+      expect(readFileSync(new URL('../web/public' + src, import.meta.url)).subarray(1, 4).toString()).toBe('PNG');
+      const r = await get(src, 'image');
+      expect(r.status).toBe(200);
+      expect(r.headers.get('x-content-type-options')).toBe('nosniff');
+    }
+  });
   it('the app page and the manifest keep the public hardening: HSTS, no framing, no sniffing, no device access but the app hearing the person and asking where they are', async () => {
     const [app, manifest] = [await get('/', 'document'), await get('/manifest.webmanifest', 'manifest')];
     for (const r of [app, manifest]) {

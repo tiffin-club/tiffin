@@ -36,6 +36,8 @@ export function Pages({ pages, at, onAt, covered, onFirst, flip, autoNext, onTon
   const [dx, setDx] = useState(0);
   const [settle, setSettle] = useState(false);
   const paused = useRef(false);
+  /** The page playing keeps its own time (it said 'time'), so it has a front and a back a tap can turn between. */
+  const timed = useRef(false);
   const next = useRef(0);
   const coveredRef = useRef(covered); coveredRef.current = covered;
   const current = pages[at];
@@ -55,6 +57,7 @@ export function Pages({ pages, at, onAt, covered, onFirst, flip, autoNext, onTon
   // A page comes on stage from its start; the neighbours waiting beside it hold.
   useEffect(() => {
     paused.current = false;
+    timed.current = false;
     if (line.current) line.current.style.transform = 'scaleX(0)';
     for (const p of pages) if (p.id !== current?.id) frames.current[p.id]?.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*');
     tell({ tiffin: 'seek', t: 0 });
@@ -70,12 +73,16 @@ export function Pages({ pages, at, onAt, covered, onFirst, flip, autoNext, onTon
       const w = innerWidth;
       if (m.tiffin === 'ask' && current && typeof m.n === 'number') { void answer(current.id, m, e.source as Window); return; }
       if (m.tiffin === 'tone' && typeof m.c === 'string' && /^rgba?\([\d.,\s]+\)$/.test(m.c)) { onTone?.(m.c); return; }
+      if (m.tiffin === 'time' && m.d && m.d > 0) timed.current = true;
       if (m.tiffin === 'time' && m.d && m.d > 0 && line.current) {
         line.current.style.transform = `scaleX(${Math.min(1, (m.t ?? 0) / m.d)})`;
         // Play the next one (Profile): a page that played to its end stands a moment, then the next comes on.
         if (autoNext && (m.t ?? 0) >= m.d && at < pages.length - 1 && !next.current) next.current = window.setTimeout(() => { next.current = 0; if (!paused.current && !coveredRef.current) go(at + 1); }, NEXT_AFTER);
       }
       else if (m.tiffin === 'locate') locate();
+      // A tap on what the page does not use turns it (owner 12-09): front to back, back to the front playing again.
+      // A hand held on the page still holds its story (the bridge). A page with no front and back pauses instead.
+      else if (m.tiffin === 'tap' && timed.current) { paused.current = false; tell({ tiffin: 'flip' }); }
       else if (m.tiffin === 'tap') { paused.current = !paused.current; tell({ tiffin: 'pause', on: paused.current }); }
       else if (m.tiffin === 'drag' && typeof m.dx === 'number') {
         // At the first or last page the drag gives a little, then stops.
