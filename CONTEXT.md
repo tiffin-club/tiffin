@@ -67,8 +67,9 @@ The playing side of a page: a promotional motion graphic with depth and timing. 
 _Avoid_: hero, intro
 
 **Back face**:
-The standing side of a page: a still composition that works like a mini app, made to the brand kit. Things can be tapped
-on it, but nothing plays.
+The standing side of a page: a still composition that works like a mini app, made to the brand kit. Things can be tapped,
+turned or thrown on it, and what it does answers a touch; nothing on it plays by itself. Where the subject is held or
+thrown (dice, a yut set, a product), it is a real 3D object the finger moves, and what it lands on picks what comes next.
 _Avoid_: details page, description, about
 
 **Alignment**:
