@@ -46,11 +46,6 @@ const STUMBLE: Record<string, string> = {
 };
 /** How many product pages a tiffin can carry, past its cover. */
 const PAGE_COUNTS = [1, 3, 6];
-/** A store's address in what someone said: a link, or a bare domain on its own. */
-const storeIn = (text: string): string | null => {
-  const link = text.match(/https?:\/\/[^\s]+/i)?.[0] ?? (/^(www\.|m\.)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(\/\S*)?$/i.test(text.trim()) ? text.trim() : null);
-  return link ? link.replace(/^http:\/\//i, 'https://').replace(/^(?!https:\/\/)/i, 'https://') : null;
-};
 const firstName = (name: string): string => name.split(/\s+/)[0] || 'there';
 
 export function App(): JSX.Element {
@@ -119,7 +114,7 @@ export function App(): JSX.Element {
         body: <Topics start={me?.person?.topics ?? []} onDone={async (t) => { await api.about(t); setMe(await api.me()); advance(t.length ? TOPICS.filter(([k]) => t.includes(k)).map(([, l]) => l).join(', ') : 'Rather not say', 'ready'); }} />,
       },
       ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.', 'New pages come as they happen.'], foldAfter: 2200 },
-      home: { lines: [`${name}, your tiffin is on.`, 'Send me a store’s link and I’ll make it a tiffin.'], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Ask me anything' },
+      home: { lines: [`${name}, your tiffin is on.`, 'Tell me what you’re into, or send me a link.'], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Ask me anything' },
       you: { lines: [me?.person?.name ?? '', me?.person?.email ?? ''], choices: [{ label: 'Connect an AI app', kind: 'quiet', go: 'apps' }, ...planChoice, ...(rail?.chatgpt?.connected ? [{ label: 'Disconnect ChatGPT', kind: 'quiet', go: 'unplug' } satisfies Choice] : []), { label: 'Sign out', kind: 'quiet', go: 'out' }] },
       unplug: { lines: ['ChatGPT is disconnected. I’ll run on tiffin.'], foldAfter: 1800 },
       talk: { lines: [], ask: 'Say more' },
@@ -182,6 +177,8 @@ export function App(): JSX.Element {
 
   const answer = (c: Choice | string, files: Attachment[] = []): void => {
     if (typeof c === 'string') { talk(c, files); return; }
+    if (c.say) { talk(c.label, [], true); return; }
+    if (c.make) { makeStore(c.label, c.make); return; }
     if (c.href) { location.href = c.href; return; }
     if (c.go === 'test') { advance(c.label, 'test'); void api.testIn().then(async () => { setMe(await api.me()); setTurns((t) => [...t.slice(0, -1), { step: 'born' }]); }); return; }
     if (c.go === 'unplug') { advance(c.label, 'unplug'); void api.plan({ off: true }).then(() => api.rail()).then(setRail); return; }
@@ -202,32 +199,36 @@ export function App(): JSX.Element {
   };
   // Typed or spoken talk: the person's line and what they attached show at once, the agent's comes when it is
   // written, a paragraph to a bubble. What was said goes along; earlier attachments only as a count.
-  const talk = (text: string, files: Attachment[]): void => {
+  const talk = (text: string, files: Attachment[], tapped = false): void => {
     const shown = files.map(({ url, type, name }) => ({ url, type, name }));
-    const now: Turn[] = turns.map((x, i) => (i === turns.length - 1 ? { ...x, ...(text ? { answer: text } : {}), ...(shown.length ? { shown } : {}) } : x));
+    const now: Turn[] = turns.map((x, i) => (i === turns.length - 1 ? { ...x, ...(text ? { answer: text } : {}), ...(shown.length ? { shown } : {}), ...(tapped ? { tapped } : {}) } : x));
     const said: Said[] = now.flatMap((x) => [
       ...linesOf(x, steps).map((l) => ({ who: 'agent' as const, text: l })),
-      ...(x.answer || x.shown?.length ? [{ who: 'me' as const, text: x.answer ?? '', ...(x.shown?.length ? { att: x.shown.length } : {}) }] : []),
+      ...(x.answer || x.shown?.length ? [{ who: 'me' as const, text: x.answer ?? '', ...(x.shown?.length ? { att: x.shown.length } : {}), ...(x.tapped ? { tap: true } : {}) }] : []),
     ]);
     setTurns([...now, { step: 'talk', lines: [], waiting: true }]);
-    // A store's address: the agent makes it a tiffin instead of talking about it.
-    const store = !files.length ? storeIn(text) : null;
-    if (store) {
-      // Each product's photo joins the talk as it is read: the tiffin is seen being made, row by row.
-      const pics: string[] = [];
-      const onLast = (f: (x: Turn) => Turn): void => setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? f(x) : x)));
-      void api.make(store, (image) => { pics.push(image); onLast((x) => ({ ...x, pics: [...pics] })); }).then((r) => {
-        if (!r.tiffin) { onLast(() => ({ step: 'talk', lines: [STUMBLE[r.error] ?? 'I lost that one. Say it again?'] })); return; }
-        // Read: the person picks the product that leads (unless there is only one), then how many pages.
-        setMaking({ id: r.tiffin.id, name: r.tiffin.name, leads: r.leads, ...(r.leads.length === 1 ? { lead: r.leads[0]!.name } : {}) });
-        onLast(() => ({ step: r.leads.length > 1 ? 'lead' : 'count', pics, lines: [`${r.tiffin.name} is read.`, r.leads.length > 1 ? 'Which one leads?' : 'How many pages?'] }));
-      });
-      return;
-    }
     void api.talk(said, files).then((r) => {
       const lines = r.text !== undefined ? r.text.split(/\n{2,}/).map((l) => l.trim()).filter(Boolean).slice(0, 4) : [STUMBLE[r.error] ?? 'I lost that one. Say it again?'];
-      setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines } : x)));
+      // A store's link is talked about as its field first; its own tiffin stays one tap away (owner 2026-12-09).
+      const choices: Choice[] = [
+        ...(r.offers ?? []).map((label) => ({ label, kind: 'quiet' as const, say: true })),
+        ...(r.offers && r.unsure ? [{ label: r.unsure, kind: 'quiet' as const, say: true }] : []),
+        ...(r.store ? [{ label: `${r.store.name} tiffin`, kind: 'quiet' as const, make: r.store.url }] : []),
+      ];
+      setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines, ...(choices.length ? { choices } : {}) } : x)));
       if (r.error === 'HOUSE_LIMIT' || r.error === 'MODEL_OFF') void api.rail().then(setRail);
+    });
+  };
+  // A store's tiffin, asked for: each product's photo joins the talk as it is read, so it is seen being made, row by row.
+  const makeStore = (label: string, store: string): void => {
+    setTurns((t) => [...t.map((x, i) => (i === t.length - 1 ? { ...x, answer: label } : x)), { step: 'talk', lines: [], waiting: true }]);
+    const pics: string[] = [];
+    const onLast = (f: (x: Turn) => Turn): void => setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? f(x) : x)));
+    void api.make(store, (image) => { pics.push(image); onLast((x) => ({ ...x, pics: [...pics] })); }).then((r) => {
+      if (!r.tiffin) { onLast(() => ({ step: 'talk', lines: [STUMBLE[r.error] ?? 'I lost that one. Say it again?'] })); return; }
+      // Read: the person picks the product that leads (unless there is only one), then how many pages.
+      setMaking({ id: r.tiffin.id, name: r.tiffin.name, leads: r.leads, ...(r.leads.length === 1 ? { lead: r.leads[0]!.name } : {}) });
+      onLast(() => ({ step: r.leads.length > 1 ? 'lead' : 'count', pics, lines: [`${r.tiffin.name} is read.`, r.leads.length > 1 ? 'Which one leads?' : 'How many pages?'] }));
     });
   };
   const back = (): void => {

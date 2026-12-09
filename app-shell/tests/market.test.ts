@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { marketOf, rules } from '../src/market/packs.js';
+import { mannerOf, marketOf, rules } from '../src/market/packs.js';
 
 const shopify = { host: 'shop.example.com', currency: 'USD' };
 const cafe24 = { host: 'm.yarn-a.com', currency: 'KRW' };
@@ -35,5 +35,22 @@ describe('commerce follows the store; what is shown and who may see it follow th
   it('leaves out a source whose key the owner has not set', () => {
     expect(rules({ store: shopify, verified: true, viewer: 'KR', keys: {} }).sources).toEqual(['store']);
     expect(rules({ store: shopify, verified: true, viewer: 'US', keys: { YOUTUBE_API_KEY: 'set' } }).sources).toEqual(['store', 'youtube']);
+  });
+});
+
+describe('the agent talks the way the person’s market talks', () => {
+  it('opens in Korean 해요체 in Korea, reads silence as asking for something easier, and never presses', () => {
+    const m = mannerOf('kr');
+    expect(m.lang).toBe('ko');
+    expect(m.ways.join(' ')).toMatch(/해요체.*반말/);
+    expect(m.ways.join(' ')).toMatch(/눈치/);
+    expect(m.unsure).toBe('잘 몰라요, 골라 주세요');
+  });
+
+  it('opens in direct US English in the US, and plainly anywhere it does not know', () => {
+    expect(mannerOf('US')).toMatchObject({ lang: 'en', unsure: 'Not sure, you pick' });
+    expect(mannerOf('US').ways.join(' ')).toMatch(/low-context/);
+    expect(mannerOf('JP').ways.join(' ')).toMatch(/Assume no culture/);
+    expect(mannerOf('')).toBe(mannerOf('JP'));
   });
 });

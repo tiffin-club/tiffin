@@ -1,0 +1,59 @@
+/*
+ * The craft of keeping a talk going (owner 2026-12-09: "사람이 반응이 없으면 망한 것", learn how talk is kept up). What the
+ * research says, as the agent is told it and as the code holds it:
+ * - Follow-up questions, on what the person just said, are what make people like the one asking: they show listening
+ *   (Huang, Yeomans, Brooks, Minson, Gino, "It doesn't hurt to ask", JPSP 2017). Questions that only mirror the same
+ *   question back, or switch to oneself, do not.
+ * - Engagement peaks just after a topic changes and fades as it is worn; people more often feel they covered too few
+ *   topics than too many (Brooks, HBS). A flat talk wants a new angle, not one more question on the old one.
+ * - Tapped choices help people go on and act (Milana, Costanza, Fischer, CUI 2023), but a talk of buttons only loses
+ *   people, and suggestions that do not fit what they want go unused. So three, now and then, with a way out.
+ * The culture of the talk (register, how much is said outright, what silence means) is the market's: src/market/packs.ts.
+ */
+
+/** Lines for the agent: constants, the same in every market. */
+export const CRAFT = [
+  'Keep the talk alive; a person who stops answering is the one way this fails. Each reply ends on an open door: a follow-up on their own words, or a small offer.',
+  'Follow up on the exact thing they said (a word, a wish, a doubt) instead of starting your own topic. Never answer a question with the same question back.',
+  'Ask at most one question in a reply.',
+  'The material carries "pulse", how the person is answering. warm: they ask, ask for more or show delight; go deeper on what they just said. flat: plain answers; change the angle, do not ask more of the same. quiet: a word or a bare yes; ask nothing open, offer three concrete things or simply say what you will put in.',
+  'An offer of three goes on the last line by itself, written as » first | second | third, each at most five words, all in the language of your reply. tiffin adds a way out beside them for someone who does not know the field, so never offer one yourself. Offer three when a field first comes up and when the pulse is flat or quiet; not every turn.',
+  'When they take the way out, do not ask again: choose for them as a curator and say in one line what you chose and why it is a good place to start.',
+];
+
+export type Pulse = 'warm' | 'flat' | 'quiet';
+
+/** A line that only acknowledges: yes, ok, a nod. */
+const NOD = /^(ok(ay)?|k|yes|yeah|yep|sure|fine|cool|nice|good|got it|hm+|응+|어|네+|넹|넵|예|ㅇㅇ|ㅇㅋ|그래요?|좋아요?|괜찮아요?|알겠어요?|글쎄요?|음+)[.!~…]*$/i;
+/** Signs of a person warming: they ask, ask for more, or show delight. */
+const WARM = /[?？]|(^|\s)(what|how|why|which|who|where|can you|could you|more|also|another|love|wow|haha|lol)\b|ㅋㅋ|ㅎㅎ|(^|\s)(와+|오오+|우와)(?=$|[\s~!.…])|대박|신기|궁금|더\s|추가|또\s|해\s?줘|해\s?주세요|알려\s?주|보여\s?주|!/i;
+
+/** How the person is answering, from their own lines of the talk: what the next reply should do with them. */
+export function pulse(said: readonly { who: string; text: string; tap?: boolean }[]): Pulse {
+  // An offer tapped, the way out included, is a choice made: the person is leaning in.
+  if ([...said].reverse().find((s) => s.who === 'me')?.tap) return 'warm';
+  const theirs = said.filter((s) => s.who === 'me').map((s) => s.text.replace(/https?:\/\/\S+/g, '').trim()).filter(Boolean);
+  const last = theirs[theirs.length - 1];
+  if (!last) return 'flat';
+  if (WARM.test(last)) return 'warm';
+  if (NOD.test(last) || [...last].length <= 3) return 'quiet';
+  const before = theirs[theirs.length - 2];
+  // Answering at more length than before is warming up; at much less, cooling.
+  if (before && last.length >= before.length * 1.5 && last.length > 20) return 'warm';
+  if (before && last.length * 3 <= before.length) return 'quiet';
+  return 'flat';
+}
+
+/** A reply as the app shows it: what is said, and the three things offered with it, if any. */
+export interface Offered { text: string; offers?: [string, string, string] }
+
+/** Takes the offer line off the end of a reply. An offer is three short, distinct choices, or it is dropped whole. */
+export function offersOf(reply: string): Offered {
+  const lines = reply.trim().split('\n');
+  const tail = lines[lines.length - 1]?.trim() ?? '';
+  if (!tail.startsWith('»')) return { text: reply.trim() };
+  const text = lines.slice(0, -1).join('\n').trim();
+  const offers = tail.slice(1).split('|').map((o) => o.replace(/\s+/g, ' ').trim());
+  const fits = offers.length === 3 && offers.every((o) => o && [...o].length <= 40) && new Set(offers.map((o) => o.toLowerCase())).size === 3;
+  return fits ? { text, offers: offers as [string, string, string] } : { text };
+}

@@ -24,10 +24,10 @@ const post = async <T>(path: string, body: unknown = {}): Promise<T> => {
 export interface PlanView { connected: boolean; email?: string; status?: 'ok' | 'reconnect'; active?: boolean }
 export interface Rail { chatgpt: PlanView | null; house: boolean }
 /** One line of the talk; `att` counts what the person attached to it. */
-export interface Said { who: 'me' | 'agent'; text: string; att?: number }
+export interface Said { who: 'me' | 'agent'; text: string; att?: number; /** Tapped from an offer, not typed. */ tap?: boolean }
 /** A photo or document ready to go: its bytes in base64, and an address of its own for the thumbnail. */
 export interface Attachment { name: string; type: string; data: string; url: string }
-export type Talked = { text: string; rail: 'plan' | 'house'; error?: undefined } | { error: string; text?: undefined };
+export type Talked = { text: string; rail: 'plan' | 'house'; offers?: string[]; unsure?: string; store?: { url: string; name: string }; error?: undefined } | { error: string; text?: undefined; offers?: undefined; unsure?: undefined; store?: undefined };
 
 /** A product that could lead the tiffin: its first photo is what the person picks by. */
 export interface Lead { name: string; image: string }
