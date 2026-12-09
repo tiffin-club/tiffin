@@ -3,7 +3,7 @@
  * nothing runs edge to edge but the page being played.
  */
 :root {
-  --deep: #0f0f10; --page: #141415; --card: #19191b; --raised: #232325;
+  --deep: #20150d; --page: #2e1d13; --card: #3d2719; --raised: #4c311f;
   --t1: #ededed; --t2: #a1a1a6; --t3: #85858b; --line: rgba(237, 237, 237, .08);
   --accent: #e8b16a; --heart: #e5484d; --star: #f5c518;
   --ease: cubic-bezier(.22, 1, .36, 1);
@@ -13,11 +13,12 @@
   --font: ui-sans-serif, -apple-system, 'SF Pro Text', system-ui, sans-serif;
   color-scheme: dark;
 }
-/* The tones (tone.ts): each is a dark with a tint, the same steps of light. A swatch wears its own by data-tone. */
-[data-tone='graphite'] { --deep: #0f0f10; --page: #141415; --card: #19191b; --raised: #232325; }
-[data-tone='espresso'] { --deep: #12100e; --page: #181513; --card: #211e1b; --raised: #2d2925; }
-[data-tone='navy'] { --deep: #0d1019; --page: #121622; --card: #1a1f2e; --raised: #252b3d; }
-[data-tone='aubergine'] { --deep: #120f16; --page: #181319; --card: #231d29; --raised: #2e2736; }
+/* The tones (tone.ts): deep colours as in a well-furnished room, each the same four steps of light, walnut the default.
+   A swatch wears its own by data-tone. */
+[data-tone='walnut'] { --deep: #20150d; --page: #2e1d13; --card: #3d2719; --raised: #4c311f; }
+[data-tone='forest'] { --deep: #0b1912; --page: #10241a; --card: #163023; --raised: #1b3c2b; }
+[data-tone='bordeaux'] { --deep: #270f15; --page: #38161e; --card: #4b1d28; --raised: #5e2432; }
+[data-tone='petrol'] { --deep: #0b191e; --page: #10232a; --card: #152f39; --raised: #1a3b47; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body, #root { margin: 0; height: 100%; background: var(--deep); color: var(--t1); font: 15px/22px var(--font); overscroll-behavior: none; }
 button, input { font: inherit; color: inherit; }
@@ -172,13 +173,13 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
   82% { transform: rotateX(40deg) scaleX(.64); }
   100% { transform: rotateX(74deg) scaleX(.96); }
 }
-/* Four rooms to pick from: its card, a bubble of the talk, a bubble of the person's. The chosen one is ringed. */
+/* Four rooms to pick from, each as its own three steps of colour: the deep, the card, the bubble. The chosen one is ringed in white. */
 .tones { display: flex; gap: 14px; }
-.tones button { position: relative; flex: none; width: 52px; height: 52px; border-radius: 50%; background: var(--card); box-shadow: inset 0 0 0 1px rgba(237, 237, 237, .18); transition: outline-offset 200ms var(--ease), transform 140ms var(--ease); outline: 2px solid transparent; outline-offset: 0; }
-.tones button[aria-checked='true'] { outline-color: var(--accent); outline-offset: 3px; }
-.tones i, .tones b { position: absolute; height: 10px; border-radius: 5px; }
-.tones i { left: 11px; top: 15px; width: 24px; background: var(--raised); border-top-left-radius: 2px; }
-.tones b { right: 11px; top: 28px; width: 20px; background: var(--accent); border-bottom-right-radius: 2px; }
+.tones button { position: relative; flex: none; width: 56px; height: 56px; border-radius: 50%; background: var(--deep); outline: 2px solid transparent; outline-offset: 0; transition: outline-offset 200ms var(--ease), transform 140ms var(--ease); }
+.tones button[aria-checked='true'] { outline-color: var(--t1); outline-offset: 3px; }
+.tones i, .tones b { position: absolute; border-radius: 50%; }
+.tones i { inset: 6px; background: var(--card); }
+.tones b { inset: 16px; background: var(--raised); }
 @keyframes writing { 0%, 100% { opacity: .28; } 40% { opacity: 1; } }
 .shown { display: flex; gap: 4px; justify-content: flex-end; animation: sent 320ms var(--ease) both; transform-origin: 100% 100%; }
 .shown img { width: 96px; height: 96px; border-radius: 16px; object-fit: cover; display: block; background: var(--raised); }
