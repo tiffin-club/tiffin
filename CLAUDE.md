@@ -92,7 +92,7 @@ Secrets: Cloudflare + local env files only (mode 0600). Never in git, chat dumps
 
 - Subject: `type(scope): why`
 - **One task, one PR** (owner 12-09). However many asks come in one message, each gets its own branch, PR and merge; never two tasks in one PR (as #48 bundled the curtain with the status-bar blur).
-- The loop, Matt Pocock style, per task: grill the design yourself → PR with the decisions and the failing test first → code until green → check on the real host → squash-merge. Then the next task.
+- The loop, Matt Pocock style, per task: grill the design yourself → PR with the decisions and the failing test first → code until green → check on the real host → squash-merge with `node tools/pr/merge.mjs <n>`, which refuses unless `task` and `app` (the release's check, tests and build) passed on the head. GitHub cannot require checks on this private repo, so never merge around it. Then the next task.
 - CI `pr` labels each PR `type:*` / `area:*` from its title and refuses it unless it is one canonical task with a filled
   `## Grill`, and `feat`/`fix` carry a test — the rule is `tools/pr/rules.mjs`, not these lines
 - Co-author trailer with the model name when Claude authors the commit

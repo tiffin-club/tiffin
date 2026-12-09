@@ -51,3 +51,17 @@ export function check({ title, body, files, glossary, author = '' }) {
     errors.push(`a ${t.type} PR carries a test that holds it`);
   return errors;
 }
+
+// GitHub cannot require checks on this private repo (branch protection needs Pro), so the merge itself asks:
+// `node tools/pr/merge.mjs <n>` squash-merges only when this finds nothing in the way on the PR's head.
+export const REQUIRED = ['task', 'app'];
+
+export function mergeable(runs) {
+  const errors = [];
+  for (const name of REQUIRED) if (!runs.some((r) => r.name === name)) errors.push(`${name} has not run on this commit`);
+  for (const r of runs) {
+    if (r.status !== 'completed') errors.push(`${r.name}: still running`);
+    else if (!['success', 'skipped', 'neutral'].includes(r.conclusion)) errors.push(`${r.name}: ${r.conclusion}`);
+  }
+  return errors;
+}
