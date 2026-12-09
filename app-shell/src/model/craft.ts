@@ -1,3 +1,5 @@
+import { subjectOf } from '../track/track.js';
+
 /*
  * The craft of keeping a talk going (owner 2026-12-09: "사람이 반응이 없으면 망한 것", learn how talk is kept up). What the
  * research says, as the agent is told it and as the code holds it:
@@ -86,8 +88,8 @@ export function makeOf(reply: string): { text: string; make?: ToMake } {
   if (i < 0) return { text: reply.trim() };
   const m = lines[i]!.trim().match(/^⊕\s*(tracking|travel)\s*:\s*(.+)$/i);
   const text = lines.filter((_, j) => j !== i).join('\n').trim();
-  const subject = m?.[2]!.replace(/\s+/g, ' ').trim();
-  return m && subject && [...subject].length <= 80 ? { text, make: { character: m[1]!.toLowerCase() as ToMake['character'], subject } } : { text };
+  const subject = m ? subjectOf(m[2]) : null;
+  return m && subject ? { text, make: { character: m[1]!.toLowerCase() as ToMake['character'], subject } } : { text };
 }
 
 /**
