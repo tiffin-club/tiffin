@@ -115,7 +115,8 @@ html:has(> body[data-player-open]), body[data-player-open] { background: #0b0b0c
 .curtain[data-state='open'] { transform: none; }
 .canopy { display: block; width: 100%; height: 28px; transform-origin: 50% 0; transition: transform var(--umbrella) var(--ease); }
 .canopy path { fill: var(--card); }
-.curtain[data-state='open'] .canopy { transform: scaleY(.36); }
+/* Leaning in, its edge is as flat as open: the full arc reached over the header (owner 12-09: it must not cover the rest). */
+.curtain[data-state='open'] .canopy, .curtain[data-state='peek'] .canopy { transform: scaleY(.36); }
 .curtain-body { background: var(--card); padding: calc(var(--safe-top) + 4px) 0 4px; max-height: calc(100vh - 168px); max-height: calc(100dvh - 168px); display: flex; flex-direction: column; }
 .col { width: 100%; max-width: calc(var(--col) + var(--gutter) * 2); margin: 0 auto; padding: 0 var(--gutter); }
 .curtain-top { flex: none; height: 44px; display: flex; align-items: center; justify-content: space-between; margin-left: -12px; }
