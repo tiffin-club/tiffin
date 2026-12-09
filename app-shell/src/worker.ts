@@ -1,6 +1,7 @@
 import { tracks } from './track/track.js';
 import { pages } from './page/bundle.js';
 import { tiffins } from './track/align.js';
+import { keepDue } from './keep/keeper.js';
 import first from '../pages/first.html';
 import pour from '../pages/pour.html';
 import ridge from '../pages/ridge.html';
@@ -80,5 +81,9 @@ export async function handle(request: Request, env: Env): Promise<Response> {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     return twin(await handle(request, env), env);
+  },
+  /** The keeper's tick (wrangler.toml triggers): tiffin's own agent keeps the tiffins due (src/keep/keeper.ts). */
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(keepDue(env).then((kept) => { if (kept.length) console.log(JSON.stringify({ event: 'kept', kept })); }));
   },
 } satisfies ExportedHandler<Env>;

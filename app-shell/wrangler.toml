@@ -20,6 +20,10 @@ run_worker_first = true
 
 # Production: app.tiffin.club on tiffin's own data (never Campsite's). Secrets as staging's, less STAGING_PASS: the test
 # sign-in is off. Released only by promoting what staging runs (release.yml).
+# The keeper's tick: tiffin's own agent keeps the tiffins due (src/keep/keeper.ts).
+[triggers]
+crons = ["*/30 * * * *"]
+
 [[routes]]
 pattern = "app.tiffin.club"
 custom_domain = true
@@ -48,6 +52,7 @@ workers_dev = false
 preview_urls = false
 routes = [{ pattern = "staging.tiffin.club", custom_domain = true }]
 vars = { APP_ORIGIN = "https://staging.tiffin.club" }
+triggers = { crons = ["*/30 * * * *"] }
 
 [[env.staging.d1_databases]]
 binding = "DB"

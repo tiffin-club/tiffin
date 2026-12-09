@@ -1,3 +1,4 @@
+import { privateHost } from '../play/serve.js';
 import type { Cadence } from './track.js';
 
 /*
@@ -11,7 +12,8 @@ import type { Cadence } from './track.js';
  */
 export const KEEPER = 'tiffin' as const;
 export const GROWS = ['one', 'catalog', 'both'] as const;
-export interface Upkeep { keeper: typeof KEEPER; grows: (typeof GROWS)[number]; watch: string[]; note: string }
+/** sources: the pages the keeper reads each time it keeps the tiffin, agreed with the person; it reads nothing else. */
+export interface Upkeep { keeper: typeof KEEPER; grows: (typeof GROWS)[number]; watch: string[]; note: string; sources: string[] }
 
 const HOURS: Record<Cadence, number> = { daily: 24, weekly: 24 * 7 };
 
@@ -19,14 +21,23 @@ const HOURS: Record<Cadence, number> = { daily: 24, weekly: 24 * 7 };
 export function upkeepOf(raw: unknown): Upkeep | { error: 'BAD_UPKEEP' } {
   const bad = { error: 'BAD_UPKEEP' as const };
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return bad;
-  const o = raw as { grows?: unknown; watch?: unknown; note?: unknown };
+  const o = raw as { grows?: unknown; watch?: unknown; note?: unknown; sources?: unknown };
   if (!GROWS.includes(o.grows as Upkeep['grows'])) return bad;
   if (!Array.isArray(o.watch) || o.watch.length < 1 || o.watch.length > 5) return bad;
   const watch = o.watch.map((w) => (typeof w === 'string' ? w.replace(/\s+/g, ' ').trim() : ''));
   if (watch.some((w) => !w || [...w].length > 80)) return bad;
   const note = typeof o.note === 'string' ? o.note.trim() : '';
   if (!note || note.length > 1000) return bad;
-  return { keeper: KEEPER, grows: o.grows as Upkeep['grows'], watch, note };
+  const raws = o.sources === undefined ? [] : o.sources;
+  if (!Array.isArray(raws) || raws.length > 5) return bad;
+  const sources: string[] = [];
+  for (const r of raws) {
+    let u: URL;
+    try { u = new URL(String(r).trim()); } catch { return bad; }
+    if (u.protocol !== 'https:' || u.username || u.password || privateHost(u.hostname)) return bad;
+    sources.push(u.href);
+  }
+  return { keeper: KEEPER, grows: o.grows as Upkeep['grows'], watch, note, sources };
 }
 
 /** Reads an upkeep as stored (JSON), or null when none was agreed or it no longer fits the contract. */
