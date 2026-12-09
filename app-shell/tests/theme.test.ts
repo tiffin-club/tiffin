@@ -50,4 +50,14 @@ describe('light mode', () => {
   it('turns the wordmark dark where it sits on a light card', () => {
     expect(light).toMatch(/\.curtain-top img[^}]*invert\(1\)/);
   });
+
+  it('has no gold bubble: the person\'s line is light and the agent\'s graphite, the same in both modes', () => {
+    expect(css).toMatch(/\.say\.me \{[^}]*background: var\(--me\); color: var\(--on-me\)/);
+    expect(css).toMatch(/^\.say \{[^}]*background: var\(--say\)[^}]*color: var\(--say-ink\)/m);
+    for (const t of ['--say', '--say-ink', '--me', '--on-me']) {
+      expect(darkRule + css.match(/^:root, [^{]*\{([^}]*)\}/m)?.[1], t).toBeTruthy();
+      expect(light, `${t} stays put in light`).not.toMatch(new RegExp(`${t}:`));
+    }
+    expect(css).toMatch(/\.say\.typing i \{[^}]*background: var\(--say-ink\)/);
+  });
 });
