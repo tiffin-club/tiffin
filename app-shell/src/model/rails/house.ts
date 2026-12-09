@@ -62,7 +62,7 @@ export function houseRail(env: HouseEnv, person: string): Rail | undefined {
             fallbacks: 'default' as const,
           };
           // A making call streams, so what the model does is heard as it does it, and so does a talk, word by word.
-          r = q.tier === 'top' || q.stream ? await heard(client.beta.messages.stream(params, { signal: stop }), hear, q.stream) : await client.beta.messages.create(params, { signal: stop });
+          r = q.tier !== 'data' || q.stream ? await heard(client.beta.messages.stream(params, { signal: stop }), hear, q.stream) : await client.beta.messages.create(params, { signal: stop });
           if (r.container?.id) container = r.container.id;
           const u = r.usage;
           tokens = { in: tokens.in + u.input_tokens, out: tokens.out + u.output_tokens, cacheRead: tokens.cacheRead + (u.cache_read_input_tokens ?? 0), cacheWrite: tokens.cacheWrite + (u.cache_creation_input_tokens ?? 0) };

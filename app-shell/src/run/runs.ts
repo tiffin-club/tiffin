@@ -20,7 +20,7 @@ export interface RunMsg { readonly run: string }
 export type Kind = 'make' | 'keep';
 export type State = 'making' | 'made' | 'failed' | 'stopped';
 /** A step a run told: what the model did (Heard), the tiffin it makes into, or the check after the model. */
-export type Step = Heard | { step: 'tiffin'; name: string; fresh: boolean } | { step: 'check' };
+export type Step = Heard | { step: 'tiffin'; name: string; fresh: boolean } | { step: 'pictures'; n: number } | { step: 'check' };
 
 export interface Row {
   id: string; person_id: string; kind: Kind; lock: string; track_id: string | null; asked: string; state: State; stop: number;

@@ -394,6 +394,45 @@ describe('a page from what the person gives (owner 12-09: an album page made els
     expect(s.kept.has(`pages/${v.page!.id}/assets/photo-1.jpg`)).toBe(true);
   });
 
+  it('on staging the scout finds pages on the cheap family, C-Side captures their photographs, and the page shows them as its own files', async () => {
+    const asked_: { url: string; body: Record<string, any> }[] = [];
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => { asked_.push({ url: 'cside', body: JSON.parse(String(init.body)) }); return Response.json({ outs: [{ ok: true, outputs: [[{ src: 'https://f1.example/a.jpg', alt: 'Kimi Antonelli, Mercedes', w: 1600, h: 900, type: 'image/jpeg', b64: btoa('JPEGDATA') }, { src: 'https://f1.example/unused.jpg', alt: 'Unused', w: 800, h: 600, type: 'image/jpeg', b64: btoa('OTHER') }]] }] }); } } as unknown as Fetcher;
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
+    const calls = net((n, body) => (body.model === 'claude-haiku-5-5'
+      ? streamed([search('f1 miami 2026 results'), found('https://f1.example/miami'), text('The F1 site and a press gallery.')])
+      : streamed([text(page('Miami, lap by lap').replace('<h1>', '<img src="assets/web-1.jpg"><h1>'))])));
+    const v = await made(s, { brief: 'F1 Miami fastest laps', into: 'F1', said: SAID });
+    expect(v).toMatchObject({ state: 'made', page: { title: 'Miami, lap by lap' } });
+    // The scout ran first, on Haiku; the page was written after, on the main model.
+    expect(calls.map((c) => c.body.model)).toEqual(['claude-haiku-5-5', 'claude-opus-5-5']);
+    expect(asked_[0]!.body.loads[0]).toMatchObject({ url: 'https://f1.example/miami', net: 'open' });
+    // The maker is told what it may show, by file, with what each shows and where from.
+    const material = (calls[1]!.body as { messages: { content: string }[] }).messages[0]!.content;
+    expect(material).toContain('assets/web-1.jpg: Kimi Antonelli, Mercedes (1600x900, from f1.example)');
+    // Only the picture the page names is kept, and it is the page's cover.
+    expect([...s.kept.keys()].filter((k) => k.includes('/assets/'))).toEqual([`pages/${v.page!.id}/assets/web-1.jpg`]);
+    expect(v.steps).toContainEqual({ step: 'pictures', n: 2 });
+  });
+
+  it('without C-Side, or when it finds nothing, the page is made as before, with no scout call', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => streamed([text(page('Knitting, this winter'))]));
+    expect(await made(s)).toMatchObject({ state: 'made' });
+    expect(calls.map((c) => c.body.model)).toEqual(['claude-opus-5-5']);
+    const t = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE: { fetch: async () => new Response('down', { status: 502 }) } });
+    const more = net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([found('https://f1.example/miami'), text('ok')]) : streamed([text(page('Knitting, this winter'))])));
+    expect(await made(t)).toMatchObject({ state: 'made' });
+    expect(more.map((c) => c.body.model)).toEqual(['claude-haiku-5-5', 'claude-opus-5-5']);
+    expect((more[1]!.body as { messages: { content: string }[] }).messages[0]!.content).not.toContain('pictures');
+  });
+
+  it('the playbook no longer says the web shows no picture: a page shows the pictures it is given, and invents none', () => {
+    expect(PLAYBOOK).not.toMatch(/no picture or video from the web shows/);
+    expect(PLAYBOOK).not.toMatch(/Draw everything with type/);
+    expect(PLAYBOOK).toMatch(/only pictures a page may show/);
+    expect(PLAYBOOK).toMatch(/never link, draw or invent a photograph you were not given/);
+  });
+
   it('refuses a file that is not what it says', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     expect(await asked(s, { ...own, files: [{ type: 'text/html', name: 'x.html', data: b64('MZ not a page') }] })).toEqual([400, { error: 'FILE_REFUSED' }]);

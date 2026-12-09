@@ -31,6 +31,17 @@ open, a comparison, a sum worked out (src/model/visual.ts). It lives only in tha
 page, with no network and no picture from the web. It is not a page and is not kept in a tiffin.
 _Avoid_: widget, artifact, chart (it is any of these)
 
+**Scout**:
+The curator's lookup before a page is made: on the cheapest current model family (the latest Haiku, src/model/family.ts),
+it searches the web for the page's subject and finds the pages that show it. It never writes the page.
+_Avoid_: crawler, researcher, scraper
+
+**Capture**:
+The photographs C-Side keeps from the pages the scout found, as its browser received them, and the only web pictures a
+page may show. They become the page's own files when it is made (src/make/capture.ts). Where C-Side is not bound, a page
+has none and is drawn with type, CSS and SVG.
+_Avoid_: scrape, hotlink, stock photo
+
 **Hermes**:
 A person's own Hermes Agent, on their machine, talking with them through tiffin: connected by a QR its terminal
 shows, it hears what they say in the curtain and answers there; the pages it sends go in their Hermes tiffin.
