@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { useViewportHeal } from './viewport.js';
 import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf } from './hermes.js';
-import { afterAbout, backFromPlan, backFromWorkspace, connectFor, keepsAsked, talkFor, usesNext, WORDS, type Keeps, type Uses } from './who.js';
+import { backFromPlan, talkFor, usesNext, WORDS, type Uses } from './who.js';
 import { joined, offered, paragraphs, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said, type WorkspaceView } from './api.js';
 import { More } from './More.js';
@@ -35,7 +35,6 @@ const LINK = 'hermes-link';
 }
 /** Set when the plan step sends someone to OpenAI, so the talk goes on when they are back. */
 const FROM_PLAN = 'tiffin:from-plan';
-const FROM_WHY = 'tiffin:from-why';
 const linkHeld = (): string | null => { try { const h = JSON.parse(sessionStorage.getItem(LINK) ?? 'null') as { link: string; until: number } | null; return h && h.until > Date.now() ? h.link : null; } catch { return null; } };
 
 /** Back from OpenAI: what the person is told, once. */
@@ -177,9 +176,6 @@ export function App(): JSX.Element {
     const plan = rail?.chatgpt;
     const planChoice: Choice[] = !plan ? [] : !plan.connected ? [{ label: 'Use my ChatGPT', kind: 'quiet', href: '/auth/chatgpt/start' }]
       : plan.status === 'reconnect' ? [{ label: 'Reconnect ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }] : [];
-    // Google is found by getting to know them (who.ts): the day, the first thing they check, then one connection with its reason.
-    const offered = ws?.offered ?? [];
-    const connect = (k: Keeps): Choice[] => [{ label: 'Connect Google', kind: 'solid', icon: 'google', href: `/auth/workspace/start?connect=${connectFor(k)}` }, { label: 'Not now', kind: 'quiet', go: 'model' }];
     const signIn: Choice[] = me?.google ? [{ label: 'Continue with Google', kind: 'solid', icon: 'google', href: '/auth/google/start' }]
       : me?.test ? [{ label: 'Continue as a test person', kind: 'solid', go: 'test' }] : [];
     return {
@@ -192,12 +188,12 @@ export function App(): JSX.Element {
       },
       young: { lines: ['Accounts open at a later age where you are.', 'The pages are still yours to watch.'], choices: [{ label: 'Keep watching', kind: 'quiet', fold: true }] },
       agree: {
-        lines: ['One yes, and I start your tiffin.'],
+        lines: [],
         body: <Agree onAgree={async () => { const r = await api.join(false); if (!r.ok) { begin('hello'); return; } if (r.then) { location.assign(r.then); return; } setMe(await api.me()); advance('Agreed', 'about'); }} />,
       },
       about: {
         lines: [WORDS.about],
-        body: <Topics start={me?.person?.topics ?? []} onDone={async (t) => { await api.about(t); setMe(await api.me()); advance(t.length ? TOPICS.filter(([k]) => t.includes(k)).map(([, l]) => l).join(', ') : 'Rather not say', afterAbout(offered)); }} />,
+        body: <Topics start={me?.person?.topics ?? []} onDone={async (t) => { await api.about(t); setMe(await api.me()); advance(t.length ? TOPICS.filter(([k]) => t.includes(k)).map(([, l]) => l).join(', ') : 'Rather not say', 'model'); }} />,
       },
       // The interview that connects the AI they use (owner 12-09): asked, then each answer leads to its own connection.
       model: { lines: ['Which AI do you talk to most?'], choices: [
@@ -212,10 +208,6 @@ export function App(): JSX.Element {
       plan: { lines: [plan?.connected ? 'OpenAI signed me out of your ChatGPT.' : 'Shall I run on your ChatGPT?'], choices: [{ label: plan?.connected ? 'Reconnect ChatGPT' : 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }, { label: 'Not now', kind: 'quiet', go: 'ready' }] },
       ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.', 'New pages come as they happen.'], foldAfter: 2200 },
       home: { lines: [`${name}, your tiffin is on.`, kept.length ? `I’m keeping ${listOf(kept.slice(0, 3).map((t) => t.subject))} for you.` : keeps.length ? 'These keep coming back.' : 'Tell me what you keep checking, and I’ll keep it for you.'], choices: [...(kept.length ? [] : keeps.map((label): Choice => ({ label, kind: 'quiet', say: true }))), { label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Ask me anything' },
-      // The onboarding proper, after the word-only steps: the one light question, its answer the reason for what follows.
-      first: { lines: ['What do you check first when you pick up your phone?'], choices: [...keepsAsked(offered).map((k): Choice => ({ label: k === 'mail' ? 'My inbox' : 'My calendar', kind: 'quiet', go: `why-${k}` })), { label: 'The weather', kind: 'quiet', go: 'model' }, { label: 'The news', kind: 'quiet', go: 'model' }, { label: 'Nothing yet', kind: 'quiet', go: 'model' }] },
-      'why-calendar': { lines: ['Then I could be the one who looks, and tell you only what changed.', 'I only read it, never write.'], choices: connect('calendar') },
-      'why-mail': { lines: ['Then I could be the one who looks, and tell you only what matters.', 'I only read it, never write.'], choices: connect('mail') },
       unplug: { lines: ['ChatGPT is disconnected. I’ll run on tiffin.'], foldAfter: 1800 },
       link: { lines: [`Connect ${linking?.host ?? 'Hermes'}?`, linking?.code ?? ''], choices: [{ label: 'Connect', kind: 'solid', go: 'link-yes' }, { label: 'Not now', kind: 'quiet', go: 'link-no' }] },
       linked: { lines: [`${linking?.host ?? 'Hermes'} is here.`], ask: 'Say something' },
@@ -351,9 +343,7 @@ export function App(): JSX.Element {
       if (arrival.error) { notify({ title: 'Google sign-in did not finish' }); begin('hello', false); return; }
       const fromPlan = sessionStorage.getItem(FROM_PLAN) === '1';
       sessionStorage.removeItem(FROM_PLAN);
-      const fromWhy = sessionStorage.getItem(FROM_WHY) === '1';
-      sessionStorage.removeItem(FROM_WHY);
-      const resume = m.person ? backFromPlan(arrival.chatgpt, fromPlan) ?? backFromWorkspace(arrival.workspace, fromWhy) : null;
+      const resume = m.person ? backFromPlan(arrival.chatgpt, fromPlan) : null;
       if (resume) begin(resume);
       else if (m.person) begin('home', false);
       if (arrival.ok && m.person) notify({ title: 'Signed in', line: m.person.email });
@@ -424,7 +414,7 @@ export function App(): JSX.Element {
     if (c.make) { makeStore(c.label, c.make); return; }
     if (c.copy) { void navigator.clipboard?.writeText(c.copy).then(() => notify({ title: 'Copied' }), () => undefined); return; }
     if (c.go?.startsWith('uses-')) { advance(c.label, usesNext(c.go.slice(5) as Uses, rail?.chatgpt)); return; }
-    if (c.href) { const at = turns[turns.length - 1]?.step ?? ''; if (at === 'plan') sessionStorage.setItem(FROM_PLAN, '1'); if (at.startsWith('why-')) sessionStorage.setItem(FROM_WHY, '1'); location.href = c.href; return; }
+    if (c.href) { if (turns[turns.length - 1]?.step === 'plan') sessionStorage.setItem(FROM_PLAN, '1'); location.href = c.href; return; }
     if (c.go === 'test') { advance(c.label, 'test'); void api.testIn().then(async () => { setMe(await api.me()); setTurns((t) => [...t.slice(0, -1), { step: 'born' }]); }); return; }
     if ((c.go === 'link-yes' || c.go === 'link-no') && linking) {
       const yes = c.go === 'link-yes';

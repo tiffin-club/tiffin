@@ -19,21 +19,5 @@ export const usesNext = (uses: Uses, plan: Plan): 'plan' | 'app' | 'hermes' | 'r
 /** Back from OpenAI: someone the plan step sent goes on at ready, whatever OpenAI said (the notice says how it went). */
 export const backFromPlan = (chatgpt: string | null, fromPlanStep: boolean): 'ready' | null => (chatgpt && fromPlanStep ? 'ready' : null);
 
-/**
- * Google, found by onboarding (owner 12-09: "너무 다짜고짜", "굳이 말 걸듯이 하는 게 아니라"). The first things asked are
- * only a word each (Date of birth, Interests), because a wheel or a set of topics needs no talk. Once those few are done
- * the onboarding begins, with the one light question that matters; only an answer that Google can serve gets the
- * connection, with that answer as its reason.
- */
-export type Keeps = 'calendar' | 'mail';
-type Offered = readonly ('calendar' | 'gmail')[];
-/** The places Google can serve, as this deployment can read them: Gmail only where its scope is on. */
-export const keepsAsked = (offered: Offered): Keeps[] => [...(offered.includes('calendar') ? ['calendar' as const] : []), ...(offered.includes('gmail') ? ['mail' as const] : [])];
-/** What Google is asked for once that answer is given: only what the answer named. */
-export const connectFor = (keeps: Keeps): 'calendar' | 'gmail' => (keeps === 'mail' ? 'gmail' : 'calendar');
-/** After the interests: the onboarding only where there is a Google to be found for; else straight on to the AI they use. */
-export const afterAbout = (offered: Offered): 'first' | 'model' => (keepsAsked(offered).length ? 'first' : 'model');
-/** Back from Google: someone a reason step sent goes on at model, whatever Google said (the notice says how it went). */
-export const backFromWorkspace = (workspace: string | null, fromWhy: boolean): 'model' | null => (workspace && fromWhy ? 'model' : null);
-/** The first steps are a word each: what the wheel or the topics already say. */
+/** The first steps are a word each: what the wheel or the topics already say (owner 12-09: no talk where the screen says it). */
 export const WORDS = { born: 'Date of birth', about: 'Interests' } as const;

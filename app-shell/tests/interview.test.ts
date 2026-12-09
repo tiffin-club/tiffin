@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afterAbout, backFromPlan, backFromWorkspace, connectFor, keepsAsked, talkFor, usesNext, WORDS } from '../web/src/who.js';
+import { backFromPlan, talkFor, usesNext, WORDS } from '../web/src/who.js';
 
 /*
  * Owner 12-09: "온보딩 모델 연결로 이어지는 과정이 매끄럽지가 않아 없는듯", then "큐알을 찍을 수가 없네 모델연결 자연스럽게
@@ -31,34 +31,11 @@ describe('joining runs into an interview that connects the AI they use', () => {
 });
 
 /*
- * Owner 12-09: "너무 다짜고짜", "굳이 말 거는 게 아니라 사람들은 생일 휠이 뜨면 알고 관심이 뜨면 안다. date of birth /
- * interest 이렇게 단어로만 써두고 몇 개 한 다음에 온보딩하자". The first steps are a word each; the onboarding that finds
- * Google comes after them.
+ * Owner 12-09: the first steps are only a word each (Date of birth, Interests), then the AI they use, with no made-up
+ * questions between; Google is not part of the onboarding at all (it is asked once, in the talk, when there is a reason).
  */
-describe('the first steps are a word each, and Google is found by the onboarding that follows', () => {
+describe('the quiet start: a word each, then the AI they use', () => {
   it('the wheel and the topics say nothing but what they are', () => {
     expect(WORDS).toEqual({ born: 'Date of birth', about: 'Interests' });
-  });
-  it('after the interests the onboarding begins, but only where there is a Google to be found for', () => {
-    expect(afterAbout(['calendar'])).toBe('first');
-    expect(afterAbout(['calendar', 'gmail'])).toBe('first');
-    expect(afterAbout([])).toBe('model');
-  });
-  it('the first thing they check can be the calendar, or the inbox only where Gmail is on', () => {
-    expect(keepsAsked(['calendar'])).toEqual(['calendar']);
-    expect(keepsAsked(['calendar', 'gmail'])).toEqual(['calendar', 'mail']);
-  });
-  it('the answer names the one connection that fits it, and nothing more is asked of Google', () => {
-    expect(connectFor('calendar')).toBe('calendar');
-    expect(connectFor('mail')).toBe('gmail');
-  });
-  it('back from Google, the talk goes on at the AI they use when a reason step sent them, and only then', () => {
-    expect(backFromWorkspace('ok', true)).toBe('model');
-    expect(backFromWorkspace('DENIED', true)).toBe('model');
-    expect(backFromWorkspace('ok', false)).toBe(null);
-    expect(backFromWorkspace(null, true)).toBe(null);
-  });
-  it('the onboarding needs a person', () => {
-    for (const step of ['first', 'why-calendar', 'why-mail']) expect(talkFor(step, false)).toBe('hello');
   });
 });
