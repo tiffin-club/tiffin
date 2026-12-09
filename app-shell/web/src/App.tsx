@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { useViewportHeal } from './viewport.js';
 import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf } from './hermes.js';
-import { backFromPlan, talkFor, usesNext, type Uses } from './who.js';
+import { asksWhere, backFromPlan, connectFor, keepsAsked, talkFor, usesNext, type Keeps, type Uses } from './who.js';
 import { joined, offered, paragraphs, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said, type WorkspaceView } from './api.js';
 import { More } from './More.js';
@@ -176,8 +176,9 @@ export function App(): JSX.Element {
     const plan = rail?.chatgpt;
     const planChoice: Choice[] = !plan ? [] : !plan.connected ? [{ label: 'Use my ChatGPT', kind: 'quiet', href: '/auth/chatgpt/start' }]
       : plan.status === 'reconnect' ? [{ label: 'Reconnect ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }] : [];
-    // Google for their calendar, once, until it is connected; where the server cannot connect it, nothing is shown.
-    const googleChoice: Choice[] = ws && !ws.connected && ws.offered.length ? [{ label: 'Connect Google', kind: 'quiet', icon: 'google', href: `/auth/workspace/start?connect=${ws.offered.join(',')}` }] : [];
+    // Google is found by asking (who.ts): where they keep track, then one connection with its reason.
+    const asking4 = asksWhere(kept.length, ws);
+    const connect = (k: Keeps): Choice[] => [{ label: 'Connect Google', kind: 'solid', icon: 'google', href: `/auth/workspace/start?connect=${connectFor(k)}` }, { label: 'Not now', kind: 'quiet', go: 'home' }];
     const signIn: Choice[] = me?.google ? [{ label: 'Continue with Google', kind: 'solid', icon: 'google', href: '/auth/google/start' }]
       : me?.test ? [{ label: 'Continue as a test person', kind: 'solid', go: 'test' }] : [];
     return {
@@ -209,7 +210,9 @@ export function App(): JSX.Element {
       'hermes-lost': { lines: ['It never came. Run the line again?'], choices: [{ label: 'Copy the line', kind: 'quiet', copy: `curl -fsSL ${location.origin}/hermes/install.sh | sh` }, { label: 'Later', kind: 'quiet', go: 'ready' }] },
       plan: { lines: [plan?.connected ? 'OpenAI signed me out of your ChatGPT.' : 'Shall I run on your ChatGPT?'], choices: [{ label: plan?.connected ? 'Reconnect ChatGPT' : 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }, { label: 'Not now', kind: 'quiet', go: 'ready' }] },
       ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.', 'New pages come as they happen.'], foldAfter: 2200 },
-      home: { lines: [`${name}, your tiffin is on.`, kept.length ? `I’m keeping ${listOf(kept.slice(0, 3).map((t) => t.subject))} for you.` : keeps.length ? 'These keep coming back.' : 'Tell me what you keep checking, and I’ll keep it for you.'], choices: [...(kept.length ? [] : keeps.map((label): Choice => ({ label, kind: 'quiet', say: true }))), { label: 'What I like', kind: 'quiet', go: 'about' }, ...googleChoice, ...planChoice], ask: 'Ask me anything' },
+      home: { lines: [`${name}, your tiffin is on.`, kept.length ? `I’m keeping ${listOf(kept.slice(0, 3).map((t) => t.subject))} for you.` : asking4 ? 'Where do you keep track of what you check?' : keeps.length ? 'These keep coming back.' : 'Tell me what you keep checking, and I’ll keep it for you.'], choices: [...(kept.length ? [] : asking4 ? keepsAsked(ws!.offered).map((k): Choice => ({ label: k === 'mail' ? 'My inbox' : 'My calendar', kind: 'quiet', go: `why-${k}` })) : keeps.map((label): Choice => ({ label, kind: 'quiet', say: true }))), { label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Ask me anything' },
+      'why-calendar': { lines: ['Then I can start from what comes round on it.', 'I only read it, never write.'], choices: connect('calendar') },
+      'why-mail': { lines: ['Then I can start from what keeps arriving there.', 'I only read it, never write.'], choices: connect('mail') },
       unplug: { lines: ['ChatGPT is disconnected. I’ll run on tiffin.'], foldAfter: 1800 },
       link: { lines: [`Connect ${linking?.host ?? 'Hermes'}?`, linking?.code ?? ''], choices: [{ label: 'Connect', kind: 'solid', go: 'link-yes' }, { label: 'Not now', kind: 'quiet', go: 'link-no' }] },
       linked: { lines: [`${linking?.host ?? 'Hermes'} is here.`], ask: 'Say something' },
