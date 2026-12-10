@@ -1,0 +1,278 @@
+import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
+import type { Attachment, MakingStep } from './api.js';
+import { Brolly } from './Brolly.js';
+import { Composer } from './Composer.js';
+import { Back, Clip, GoogleG } from './icons.js';
+import { LET_GO, SNAP, meet } from './keyboard.js';
+
+export type CurtainState = 'closed' | 'peek' | 'open';
+
+/** A choice the agent offers: a step to go to, an address to open, or folding the curtain. */
+export interface Choice { label: string; kind: 'solid' | 'quiet'; icon?: 'google'; go?: string; href?: string; fold?: boolean; /** Said back to the agent as the person's line. */ say?: boolean; /** A store's address to make its tiffin from. */ make?: string; /** Text put on the clipboard; the talk stays. */ copy?: string }
+/** One step of the talk: what the agent says on reaching it, and what can be answered. */
+export interface Step { lines: string[]; choices?: Choice[]; body?: JSX.Element; /** The agent's picture, at the head of its bubbles. */ lead?: JSX.Element; ask?: string; foldAfter?: number }
+/** The talk so far: each step reached, with the answer given to it. A step of free talk carries its own lines. */
+export interface Turn { step: string; answer?: string; shown?: Shown[]; lines?: string[]; waiting?: boolean; pics?: string[]; /** The answer was tapped from an offer. */ tapped?: boolean; /** What the agent offered with its own lines. */ choices?: Choice[]; /** A page this turn set making. */ making?: Making; /** Its lines came as they were written. */ streamed?: boolean; /** A small working screen the agent drew with its lines. */ visual?: string }
+/**
+ * A page being made from the talk, as its card shows it: when it began, the tiffin it goes in, each step so far; then
+ * the page and its link, and how long it took, or why it did not come.
+ */
+export interface Making { id: number; from: number; /** The run making it, once the server took the ask. */ run?: string; tiffin?: { name: string; fresh: boolean }; steps: MakingStep[]; made?: { id: string; title: string; color: string; link: string; took: number }; failed?: string }
+/** What the person sent along with an answer, as it shows in the talk. */
+export interface Shown { url: string; type: string; name: string }
+export const linesOf = (t: Turn, steps: Record<string, Step>): string[] => t.lines ?? steps[t.step]?.lines ?? [];
+
+/**
+ * The curtain, an umbrella: it drops and spreads at once, its canopy edge flattening as it opens (styles.css). It is
+ * as tall as the talk in it, up to most of the screen; its own height is measured and handed up, so the scene below
+ * is pushed to exactly its edge and moves on as the talk grows. A way back is always at its top left: one step of
+ * the talk back, or, at the first step, the curtain folds.
+ */
+export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBottom, onApps, onRefuse, onOpen, onStop }: {
+  state: CurtainState; steps: Record<string, Step>; turns: Turn[];
+  onState: (s: CurtainState) => void; onAnswer: (c: Choice | string, files?: Attachment[]) => void; onBack: () => void; onBottom: (px: number) => void;
+  onApps: () => void; onRefuse: (why: 'file' | 'mic') => void; onOpen: (page: string) => void; onStop: (run: string) => void;
+}): JSX.Element {
+  const body = useRef<HTMLDivElement>(null);
+  const talk = useRef<HTMLDivElement>(null);
+  const last = turns[turns.length - 1];
+  const step = last ? steps[last.step] : undefined;
+  const now = last?.choices ? { ...step, lines: step?.lines ?? [], choices: last.choices } : step;
+  const said = last ? linesOf(last, steps) : [];
+
+  /*
+   * The agent talks the way a person texts: on reaching a step it writes for a moment, then its lines come one by one,
+   * each after a short pause; what can be answered comes after its last line. Opening the curtain on a talk already
+   * said shows it whole.
+   */
+  const [told, setTold] = useState(Infinity);
+  const seen = useRef({ n: turns.length, step: last?.step, waiting: Boolean(last?.waiting) });
+  useLayoutEffect(() => {
+    const was = seen.current;
+    seen.current = { n: turns.length, step: last?.step, waiting: Boolean(last?.waiting) };
+    const reached = turns.length > was.n || (turns.length === was.n && turns.length > 1 && last?.step !== was.step);
+    const replied = was.waiting && !last?.waiting;
+    // A reply that came as it was written is already in sight: it is not told again line by line.
+    if (replied && last?.streamed) { setTold(Infinity); return; }
+    if (!(reached || replied) || state === 'closed' || matchMedia('(prefers-reduced-motion: reduce)').matches) { setTold(Infinity); return; }
+    let k = replied ? 1 : 0;
+    setTold(k);
+    if (k >= said.length) return;
+    let t = 0;
+    const next = (): void => { k += 1; setTold(k); if (k < said.length) t = window.setTimeout(next, BETWEEN); };
+    t = window.setTimeout(next, replied ? BETWEEN : FIRST);
+    return () => clearTimeout(t);
+  }, [turns.length, last?.step, last?.waiting]);
+  // A reply coming as it is written is in sight already: it is not being told, so what it draws shows as it comes.
+  const telling = told < said.length && !last?.streamed;
+
+  /*
+   * Open with a keyboard up, the curtain's edge snaps onto the keys (keyboard.ts) and stays on them as they move; when
+   * they go, it lets go to the height of its talk.
+   */
+  const whole = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const vv = window.visualViewport, el = whole.current, b = body.current;
+    if (state !== 'open' || !vv || !el || !b) return;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let held: number | null = null;
+    // The window's height before any keyboard: a home-screen app's window shrinks with the keys, so it is kept from before.
+    let calm = Math.max(innerHeight, vv.height);
+    const move = (from: number, to: string, how: typeof SNAP | typeof LET_GO): void => {
+      b.style.height = to;
+      const end = b.offsetHeight;
+      if (!still && Math.abs(end - from) > 2) b.animate([{ height: from + 'px' }, { height: end + 'px' }], how);
+    };
+    const follow = (): void => {
+      const a = document.activeElement;
+      const typing = (a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement) && el.contains(a);
+      if (!typing) calm = Math.max(innerHeight, vv.height);
+      const m = meet({ calm, vvHeight: vv.height, vvTop: vv.offsetTop, typing });
+      if (m) {
+        el.dataset.meet = '';
+        el.style.setProperty('--meet-top', m.top + 'px');
+        if (held !== m.height) { const from = b.offsetHeight; move(from, m.height + 'px', held === null ? SNAP : LET_GO); held = m.height; }
+      } else if (held !== null) {
+        const from = b.offsetHeight;
+        delete el.dataset.meet;
+        el.style.removeProperty('--meet-top');
+        held = null;
+        move(from, '', LET_GO);
+      }
+    };
+    const later = (): void => { requestAnimationFrame(follow); };
+    vv.addEventListener('resize', follow);
+    vv.addEventListener('scroll', follow);
+    document.addEventListener('focusin', later);
+    document.addEventListener('focusout', later);
+    follow();
+    return () => {
+      vv.removeEventListener('resize', follow); vv.removeEventListener('scroll', follow);
+      document.removeEventListener('focusin', later); document.removeEventListener('focusout', later);
+      delete el.dataset.meet; el.style.removeProperty('--meet-top'); b.style.height = '';
+    };
+  }, [state]);
+
+  useLayoutEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    const read = (): void => onBottom(el.offsetHeight);
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  // The newest line and what it asks for are always in sight: whenever the talk grows, it follows to its end.
+  const inner = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = talk.current, content = inner.current;
+    if (!el || !content) return;
+    const end = (): void => el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    const ro = new ResizeObserver(end);
+    ro.observe(content);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  useEffect(() => {
+    if (state !== 'open' || !now?.foldAfter) return;
+    const t = setTimeout(() => onState('closed'), now.foldAfter);
+    return () => clearTimeout(t);
+  }, [state, last?.step, now?.foldAfter]);
+
+  return <div className="curtain" ref={whole} data-state={state} aria-hidden={state === 'closed'}>
+    <div className="curtain-body" ref={body} role="dialog" aria-label="Your tiffin agent">
+      <div className="col curtain-top">
+        <button className="round tap" type="button" aria-label={turns.length > 1 ? 'Back' : 'Fold'} onClick={onBack}><Back /></button>
+        <img src="/wordmark.png" alt="" width="42" height="18" />
+        <span className="spacer" />
+      </div>
+      <div className="talk col" ref={talk}><div className="talk-in" ref={inner}>
+        {/* Leaning in, it shows only the first words of where the talk stands. */}
+        {state === 'peek' && last
+          ? <Said lines={linesOf(last, steps).slice(0, 1)} />
+          : turns.map((t, i) => {
+            const end = i === turns.length - 1;
+            // A turn being made keeps its place when it is done, so its photos stay laid.
+            return <Said key={i + (t.pics ? 'pics' : t.step)} lead={steps[t.step]?.lead} lines={end && !t.streamed ? said.slice(0, told) : linesOf(t, steps)} answer={t.answer} shown={t.shown} pics={t.pics} writing={end && ((Boolean(t.waiting) && !(t.streamed && t.lines?.length)) || telling)}
+              card={t.making && !(end && telling) ? <MakingCard making={t.making} onOpen={onOpen} onStop={onStop} /> : t.visual && !(end && telling) ? <Visual html={t.visual} done={!t.waiting} /> : undefined} />;
+          })}
+        {state !== 'peek' && !telling && now?.choices && !last?.answer && !last?.waiting && <div className="choices">
+          {now.choices.map((c) => <button key={c.label} className={'btn tap ' + c.kind} type="button" onClick={() => onAnswer(c)}>{c.icon === 'google' && <GoogleG />}{c.label}</button>)}
+        </div>}
+        {state !== 'peek' && !telling && !last?.answer && now?.body}
+      </div></div>
+      {state === 'open' && now?.ask && !last?.answer && <Composer placeholder={now.ask} busy={Boolean(last?.waiting)} onSend={(text, files) => onAnswer(text, files)} onApps={onApps} onRefuse={onRefuse} />}
+      <button className="grip" type="button" aria-label="Fold" tabIndex={state === 'open' ? 0 : -1} aria-hidden={state !== 'open'} onClick={() => onState('closed')}><i /></button>
+    </div>
+    <svg className="canopy" viewBox="0 0 390 28" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H390V4C390 18 300 28 195 28C90 28 0 18 0 4Z" /></svg>
+    {state === 'peek' && <button className="peek-hit" type="button" aria-label="Open" onClick={() => onState('open')} />}
+  </div>;
+}
+
+/**
+ * A store's photos as they are read, laid four to a row, each row the other way from the last, as a piece is knitted.
+ * A photo takes its place only once it has loaded, in the order they load, so nothing ever stands empty.
+ */
+const ROW = 4;
+function Loom({ pics }: { pics: string[] }): JSX.Element {
+  const [laid, setLaid] = useState<string[]>([]);
+  return <div className={'loom' + (laid.length ? ' on' : '')}>{pics.slice(0, 12).map((u) => {
+    const k = laid.indexOf(u), r = Math.floor(k / ROW), c = k % ROW;
+    return <img key={u} src={u} alt="" className={k < 0 ? 'wait' : 'in'} style={k < 0 ? undefined : { gridRow: r + 1, gridColumn: (r % 2 ? ROW - 1 - c : c) + 1 }}
+      onLoad={() => setLaid((l) => (l.includes(u) ? l : [...l, u]))} />;
+  })}</div>;
+}
+
+/** A moment of writing before the first line, and between one line and the next. */
+const FIRST = 520, BETWEEN = 640;
+
+/** One turn: the agent's lines as a group of bubbles on the left, then what the person sent, on the right. */
+function Said({ lead, lines, answer, shown, pics, writing, card }: { lead?: JSX.Element; lines: string[]; answer?: string; shown?: Shown[]; pics?: string[]; writing?: boolean; card?: JSX.Element }): JSX.Element {
+  return <>
+    {(lines.length > 0 || writing || pics?.length || card || lead) && <div className="from-agent">
+      {lead}
+      {pics?.length ? <Loom pics={pics} /> : null}
+      {lines.map((l, i) => <p key={i} className="say">{l}</p>)}
+      {writing && <p className="say typing" aria-label="Writing"><Brolly /></p>}
+      {card}
+    </div>}
+    {(answer || shown?.length) && <div className="from-me">
+      {shown?.length ? <div className="shown">{shown.map((f) => (f.type === 'application/pdf' || f.type === 'text/html')
+        ? <span key={f.url} className="doc"><Clip /><span>{f.name}</span></span>
+        : <img key={f.url} src={f.url} alt={f.name} />)}</div> : null}
+      {answer && <p className="say me">{answer}</p>}
+    </div>}
+  </>;
+}
+
+/**
+ * A visual the agent drew: its own sandboxed frame (/play/visual). It is handed the html as it is written, each new
+ * piece once (or all of it again when what came before changed), and told when it is whole, so it draws while the
+ * reply is coming. The frame says how tall it is and the card grows to it; a link tapped in it opens outside.
+ */
+const VISUAL_LOW = 64, VISUAL_HIGH = 560;
+function Visual({ html, done }: { html: string; done: boolean }): JSX.Element {
+  const frame = useRef<HTMLIFrameElement>(null), loaded = useRef(false), sent = useRef(''), closed = useRef(false);
+  const [h, setH] = useState(done ? 160 : VISUAL_LOW);
+  const give = (): void => {
+    const w = frame.current?.contentWindow;
+    if (!loaded.current || !w || (closed.current && html === sent.current)) return;
+    const fresh = closed.current || !html.startsWith(sent.current), d = fresh ? html : html.slice(sent.current.length);
+    if (d || fresh || done) w.postMessage({ tiffin: 'visual', d, ...(fresh ? { fresh: true } : {}), ...(done ? { end: true } : {}) }, '*');
+    sent.current = html; closed.current = done;
+  };
+  useEffect(give, [html, done]);
+  useEffect(() => {
+    const on = (e: MessageEvent): void => {
+      const m = e.data as { tiffin?: unknown; h?: unknown; url?: unknown } | null;
+      if (!m || e.source !== frame.current?.contentWindow) return;
+      if (m.tiffin === 'visual-size' && typeof m.h === 'number' && m.h > 0) setH(Math.min(VISUAL_HIGH, Math.max(VISUAL_LOW, Math.ceil(m.h))));
+      else if (m.tiffin === 'open' && typeof m.url === 'string' && /^https:\/\//.test(m.url)) window.open(m.url, '_blank', 'noopener,noreferrer');
+    };
+    addEventListener('message', on);
+    return () => removeEventListener('message', on);
+  }, []);
+  return <iframe ref={frame} className="visual" src="/play/visual" title="Visual" sandbox="allow-scripts" style={{ height: h }}
+    // Closed once whole, the frame loads once more: only its first load starts the handing.
+    onLoad={() => { if (loaded.current) return; loaded.current = true; give(); }} />;
+}
+
+const clock = (ms: number): string => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const host = (url: string): string => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
+
+/**
+ * The making, as one card: the tiffin it goes in and the time it has taken, ticking; under them the last few things
+ * the model did (a search, a page read) and what it is doing now. When the page is in, the card is its link.
+ */
+function MakingCard({ making, onOpen, onStop }: { making: Making; onOpen: (page: string) => void; onStop: (run: string) => void }): JSX.Element {
+  const [now, setNow] = useState(Date.now());
+  const going = !making.made && !making.failed;
+  useEffect(() => {
+    if (!going) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [going]);
+  const m = making.made;
+  if (m) {
+    return <a className="making made tap" href={m.link} onClick={(e) => { e.preventDefault(); onOpen(m.id); }}>
+      <i className="swatch" style={{ background: m.color }} aria-hidden="true" />
+      <span className="made-text"><b>{m.title}</b><span>{making.tiffin?.name}</span><span className="url">{m.link.replace(/^https?:\/\//, '')}</span></span>
+      {m.took > 0 && <span className="clock tab">{clock(m.took)}</span>}
+    </a>;
+  }
+  const items = making.steps.filter((x) => x.step === 'item');
+  const seen = items.length ? items : making.steps.filter((x) => x.step === 'search' || x.step === 'read').slice(-3);
+  const wrote = [...making.steps].reverse().find((x) => x.step === 'write');
+  const checking = making.steps.some((x) => x.step === 'check');
+  const pictured = making.steps.some((x) => x.step === 'pictures');
+  const doing = checking ? 'Checking the page' : wrote && wrote.step === 'write' ? `Writing · ${(wrote.chars / 1000).toFixed(1)}k` : pictured ? 'Capturing pictures' : seen.length ? 'Reading' : 'Starting';
+  return <div className="making" role="status" aria-live="polite" data-failed={making.failed ? '' : undefined}>
+    <div className="making-top"><b>{making.tiffin ? making.tiffin.name : ' '}</b>{making.tiffin?.fresh && <span className="new">new</span>}<span className="clock tab">{clock(now - making.from)}</span>
+      {going && making.run && <button className="stop tap" type="button" aria-label="Stop making this page" onClick={() => onStop(making.run!)}><i aria-hidden="true" /></button>}</div>
+    {making.failed ? <p className="making-row">{making.failed}</p> : <>
+      {seen.map((x, i) => <p key={i} className="making-row">{x.step === 'search' ? <><SearchMark />{x.query}</> : x.step === 'read' || x.step === 'item' ? <><span className="site">{host(x.url)}</span>{x.title}</> : null}</p>)}
+      <p className="making-row now"><i aria-hidden="true" />{doing}</p>
+    </>}
+  </div>;
+}
+const SearchMark = (): JSX.Element => <svg className="mark-s" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" /></svg>;

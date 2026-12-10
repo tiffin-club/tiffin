@@ -1,0 +1,152 @@
+import { deviceCookie, personOf } from '../account/auth.js';
+import { challengeOf, randomId } from '../account/google.js';
+import { hold, take } from '../account/held.js';
+import { consentPage, signInPage } from './consent.js';
+
+/*
+ * OAuth 2.1 for tiffin's MCP server, the shape Campsite's connector proved (worker/mcp/oauth.ts) on D1: public clients
+ * only (PKCE S256), dynamic client registration as MCP clients expect. The person signs in to tiffin as always and
+ * allows one thing: making tiffins and seeing their own. Tokens are kept only as hashes.
+ *   apps        a registered app          app_tokens  access (1 h) and refresh (90 days, rotated)
+ *   held oreq:  an asking app, 10 min     held ocsrf: the consent form, 10 min     held ocode: a code, 5 min, once
+ *   held then:  where a person signing in on the way goes next (src/account/auth.ts)
+ */
+export interface ConnectorEnv { DB?: D1Database; APP_ORIGIN?: string }
+export const SCOPE = 'tiffins';
+const ACCESS_S = 3600, REFRESH_S = 90 * 86_400, ASK_S = 600, CODE_S = 300;
+
+interface Ask { app: string; name: string; redirect: string; challenge: string; state: string }
+interface Code { app: string; person: string; redirect: string; challenge: string }
+
+const sha = async (s: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))), (b) => b.toString(16).padStart(2, '0')).join('');
+const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
+const fail = (error: string, status = 400): Response => json({ error }, status);
+/** A redirect whose headers the worker may still add to (Response.redirect's are immutable). */
+const to = (location: string): Response => new Response(null, { status: 302, headers: { location, 'cache-control': 'no-store' } });
+
+/** A return address an app may register: https, or a loopback address for an app on the person's own machine. */
+const goodRedirect = (u: unknown): u is string => {
+  if (typeof u !== 'string' || u.length > 500) return false;
+  try {
+    const url = new URL(u);
+    return url.protocol === 'https:' || (url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname));
+  } catch { return false; }
+};
+
+export function metadata(env: ConnectorEnv): { resource: Record<string, unknown>; server: Record<string, unknown> } {
+  const o = env.APP_ORIGIN ?? '';
+  return {
+    resource: { resource: o + '/mcp', authorization_servers: [o], scopes_supported: [SCOPE], bearer_methods_supported: ['header'] },
+    server: {
+      issuer: o, authorization_endpoint: o + '/oauth/authorize', token_endpoint: o + '/oauth/token', registration_endpoint: o + '/oauth/register',
+      response_types_supported: ['code'], grant_types_supported: ['authorization_code', 'refresh_token'], code_challenge_methods_supported: ['S256'],
+      token_endpoint_auth_methods_supported: ['none'], scopes_supported: [SCOPE],
+    },
+  };
+}
+
+export async function register(request: Request, db: D1Database): Promise<Response> {
+  const body = await request.json().catch(() => null) as { redirect_uris?: unknown; client_name?: unknown } | null;
+  const redirects = Array.isArray(body?.redirect_uris) ? body.redirect_uris : [];
+  if (!redirects.length || redirects.length > 10 || !redirects.every(goodRedirect)) return fail('invalid_redirect_uri');
+  const name = (typeof body?.client_name === 'string' ? body.client_name.replace(/[<>"'&]/g, '').trim().slice(0, 60) : '') || 'An AI app';
+  const id = 'c_' + randomId(16);
+  await db.prepare('INSERT INTO apps (id, name, redirects, made_at) VALUES (?, ?, ?, ?)').bind(id, name, JSON.stringify(redirects), Date.now()).run();
+  return json({ client_id: id, client_name: name, redirect_uris: redirects, token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'] }, 201);
+}
+
+const appOf = async (db: D1Database, id: string): Promise<{ id: string; name: string; redirects: string[] } | null> => {
+  const r = await db.prepare('SELECT id, name, redirects FROM apps WHERE id = ?').bind(id).first<{ id: string; name: string; redirects: string }>();
+  return r && { id: r.id, name: r.name, redirects: JSON.parse(r.redirects) as string[] };
+};
+
+/*
+ * The browser step. GET with the app's request: checked, held, and the consent screen shown (or, signed out, a way to
+ * sign in that comes back here). GET with ?ask= after signing in: the held request again. POST: the person's answer.
+ */
+export async function authorize(request: Request, env: ConnectorEnv): Promise<Response> {
+  const db = env.DB!, url = new URL(request.url), q = url.searchParams;
+  if (request.method === 'POST') {
+    const form = await request.formData().catch(() => null);
+    const csrf = String(form?.get('csrf') ?? '');
+    const c = await take<{ ask: string; person: string }>(db, 'ocsrf:' + csrf);
+    const a = c ? await take<Ask>(db, 'oreq:' + c.ask) : null;
+    if (!c || !a) return fail('invalid_request');
+    // The answer counts only from the person the form was shown to.
+    if ((await personOf(request, db))?.id !== c.person) return fail('access_denied', 403);
+    const back = new URL(a.redirect);
+    if (a.state) back.searchParams.set('state', a.state);
+    if (form?.get('decision') !== 'allow') { back.searchParams.set('error', 'access_denied'); return to(back.toString()); }
+    const code = randomId(32);
+    await hold(db, 'ocode:' + code, { app: a.app, person: c.person, redirect: a.redirect, challenge: a.challenge } satisfies Code, CODE_S);
+    back.searchParams.set('code', code);
+    return to(back.toString());
+  }
+
+  let askId = q.get('ask') ?? '';
+  let ask: Ask | null = askId ? await take<Ask>(db, 'oreq:' + askId) : null;
+  if (!askId) {
+    const app = await appOf(db, q.get('client_id') ?? '');
+    const redirect = q.get('redirect_uri') ?? '';
+    // A return address the app did not register is never followed: the answer would go to someone else.
+    if (!app || !app.redirects.includes(redirect)) return fail('invalid_client');
+    const challenge = q.get('code_challenge') ?? '';
+    if (q.get('response_type') !== 'code' || q.get('code_challenge_method') !== 'S256' || !/^[A-Za-z0-9_-]{43,128}$/.test(challenge)) return fail('invalid_request');
+    ask = { app: app.id, name: app.name, redirect, challenge, state: (q.get('state') ?? '').slice(0, 500) };
+    askId = randomId(24);
+  }
+  if (!ask) return fail('invalid_request');
+  await hold(db, 'oreq:' + askId, ask, ASK_S);
+  const person = await personOf(request, db);
+  if (!person) {
+    // Signed out: sign in to tiffin the usual way, then come back to this request (held for this device).
+    const { device, set } = deviceCookie(request);
+    await hold(db, 'then:' + device, '/oauth/authorize?ask=' + askId, ASK_S);
+    return signInPage(env.APP_ORIGIN ?? '', set);
+  }
+  const csrf = randomId(24);
+  await hold(db, 'ocsrf:' + csrf, { ask: askId, person: person.id }, ASK_S);
+  return consentPage({ app: ask.name, host: new URL(ask.redirect).host, who: person.email, csrf });
+}
+
+async function issue(db: D1Database, app: string, person: string): Promise<Response> {
+  const access = randomId(32), refresh = randomId(32), now = Date.now();
+  await db.batch([
+    db.prepare('DELETE FROM app_tokens WHERE expires_at < ?').bind(now),
+    db.prepare('INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, ?, ?, ?, ?)').bind(await sha(access), 'access', person, app, now + ACCESS_S * 1000),
+    db.prepare('INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, ?, ?, ?, ?)').bind(await sha(refresh), 'refresh', person, app, now + REFRESH_S * 1000),
+  ]);
+  return json({ access_token: access, token_type: 'Bearer', expires_in: ACCESS_S, refresh_token: refresh, scope: SCOPE });
+}
+
+export async function token(request: Request, db: D1Database): Promise<Response> {
+  const f = await request.formData().catch(() => null);
+  const get = (k: string): string => String(f?.get(k) ?? '');
+  if (get('grant_type') === 'authorization_code') {
+    const c = await take<Code>(db, 'ocode:' + get('code'));
+    if (!c || c.app !== get('client_id') || c.redirect !== get('redirect_uri') || (await challengeOf(get('code_verifier'))) !== c.challenge) return fail('invalid_grant');
+    return issue(db, c.app, c.person);
+  }
+  if (get('grant_type') === 'refresh_token') {
+    // Rotated: a refresh token works once, and the new pair replaces it.
+    const r = await db.prepare("DELETE FROM app_tokens WHERE hash = ? AND kind = 'refresh' AND expires_at > ? RETURNING person_id, app_id").bind(await sha(get('refresh_token')), Date.now()).first<{ person_id: string; app_id: string }>();
+    if (!r || r.app_id !== get('client_id')) return fail('invalid_grant');
+    return issue(db, r.app_id, r.person_id);
+  }
+  return fail('unsupported_grant_type');
+}
+
+/** The person an app's access token stands for, and the app. */
+export async function bearer(request: Request, db: D1Database): Promise<{ person: string; app: string } | null> {
+  const t = (request.headers.get('authorization') ?? '').match(/^Bearer ([A-Za-z0-9_-]{20,100})$/)?.[1];
+  if (!t) return null;
+  const r = await db.prepare("SELECT person_id, app_id FROM app_tokens WHERE hash = ? AND kind = 'access' AND expires_at > ?").bind(await sha(t), Date.now()).first<{ person_id: string; app_id: string }>();
+  return r && { person: r.person_id, app: r.app_id };
+}
+
+/** The apps a person has connected, each once, and whether it can still renew its access. */
+export async function connected(db: D1Database, person: string): Promise<{ name: string; live: boolean }[]> {
+  const rows = (await db.prepare("SELECT a.name AS name, MAX(CASE WHEN t.kind = 'refresh' AND t.expires_at > ? THEN 1 ELSE 0 END) AS live FROM app_tokens t JOIN apps a ON a.id = t.app_id WHERE t.person_id = ? GROUP BY a.id ORDER BY a.name").bind(Date.now(), person).all<{ name: string; live: number }>()).results;
+  return rows.map((r) => ({ name: r.name, live: r.live === 1 }));
+}
+

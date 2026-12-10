@@ -1,0 +1,106 @@
+# tiffin ERD (canonical)
+
+This is the data model `tiffin-app` runs on: D1, R2 and one queue. `app-shell/tests/erd.test.ts` holds the Tables section below to `app-shell/migrations/`: every table and every column there is listed here, and nothing else. A PR that adds a table or a column updates this page.
+
+Lineage. Campsite had two ERDs:
+
+- **The Core ERD** (`users → workspaces → channels → runs → vistas → revisions → feed_entries`, `packages/contracts`). It was retired with `campsite-core` (Campsite #4, #196) and is not tiffin's.
+- **The live ERD** (`next/docs/erd-account-do.md`, #338). tiffin keeps its lessons, but not its stores:
+  - Campsite's camp → episode → run → run_cost maps to tiffin's tracks → pages → runs → run_cost.
+  - Campsite kept these in Durable Objects because its release token had no D1 (#47) and KV lost concurrent writes (#202).
+  - tiffin has D1. Per-person serialisation comes from D1 transactions and the `runs_open` unique index, not from a DO per person.
+
+## Where things live
+
+| Store | What |
+|---|---|
+| D1 `DB` (`tiffin`, `tiffin-staging`) | every table below |
+| R2 `R2` (`tiffin`, `tiffin-staging`) | `pages/{id}/index.html`, `pages/{id}/assets/*`, `pages/{id}/data.json`, `pages/{id}/data/{sha256}.json` (each version of a page's data), `photos/*`, `runs/{token}/{n}` (what the person attached for a make run, as base64; let go when the run ends) |
+| Queue `RUNS` (`tiffin-runs`, `tiffin-runs-staging`) | `{ run }`: one run per message; the run's row is the truth |
+| Cron, every 30 minutes | hands each tiffin due for keeping to the queue as a keep run (`src/keep/keeper.ts`) |
+
+## Picture
+
+```mermaid
+erDiagram
+  people ||--o{ sessions : "signs in"
+  people ||--o| plans : "ChatGPT plan"
+  people ||--o{ hermes_seats : "own Hermes, by QR"
+  people ||--o{ hermes_lines : "talk with their Hermes"
+  people ||--o{ talk_lines : "talk with the tiffin agent"
+  people ||--o{ tracks : "keeps (a tiffin)"
+  tracks ||--o{ pages : holds
+  tracks ||--o{ alignment : "agreed with its person"
+  pages ||--o{ page_state : "per person"
+  pages ||--o{ page_seen : "per person"
+  pages ||--o{ page_revisions : "data versions"
+  people ||--o{ marks : "like / favorite / report"
+  people ||--o{ runs : "asked for or kept for"
+  tracks ||--o{ runs : "keep runs"
+  runs ||--o{ run_cost : "each model call"
+  runs ||--o{ run_acts : "each change a keeping made"
+  runs |o--o| pages : "made"
+  people ||--o{ tiffins : "made from a store"
+  tiffins ||--o{ published : "publishes"
+  apps ||--o{ app_tokens : holds
+  people ||--o{ app_tokens : allowed
+```
+
+User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages` rows. The `tiffins` table is a store's tiffin (the store add-on, `src/store/`). It keeps its name for now, because it already has data on staging.
+
+## Tables
+
+| Table | Columns | What a row is |
+|---|---|---|
+| `people` | `id`, `email`, `name`, `picture`, `created_at`, `agreed_at`, `personal`, `about`, `shown_name`, `photo` | a person who joined |
+| `sessions` | `token_hash`, `person_id`, `expires_at` | a sign-in |
+| `held` | `key`, `value`, `expires_at` | a short-lived answer: sign-in state, OAuth codes, the keeper's wait after a failure |
+| `plans` | `person_id`, `sub`, `email`, `sid`, `access_enc`, `refresh_enc`, `expires_at`, `models`, `status`, `use`, `connected_at` | a person's ChatGPT plan, sealed |
+| `hermes_seats` | `hash`, `person_id`, `name`, `seen_at`, `typing_at`, `made_at` | a Hermes Agent connected by QR: its token's hash, the machine's name |
+| `hermes_lines` | `n`, `person_id`, `who`, `seat`, `text`, `page_id`, `next`, `at`, `win` | the talk between a person and their Hermes; `n` is the cursor Hermes reads after, `win` the app window it was said in |
+| `talk_lines` | `n`, `person_id`, `win`, `who`, `text`, `att`, `tap`, `shows`, `at` | the talk between a person and the tiffin agent, kept 30 days (`TALK_DAYS`, deleted on the keeper's tick): every window reads it after its cursor and skips its own (`win`) |
+| `spend` | `key`, `day`, `n` | a counter per day: house-rail calls, makes, pages |
+| `tracks` | `id`, `person_id`, `key`, `subject`, `field`, `cadence`, `asked`, `made_at`, `asked_at`, `upkeep`, `kept_by`, `kept_at`, `kit`, `seen` | a tiffin: one subject a person keeps coming back to, how it is kept (upkeep: character and sources), what the keeper last saw of each source, and its brand kit |
+| `pages` | `id`, `track_id`, `made_by`, `title`, `subtitle`, `cover`, `color`, `made_at`, `updated_at` | a page, a bundle in R2 |
+| `page_state` | `page_id`, `person_id`, `state`, `updated_at` | what one person did on one page |
+| `page_seen` | `page_id`, `person_id`, `items`, `at` | what one person last saw of one page: its items then, so what came in since is fresh |
+| `page_revisions` | `id`, `page_id`, `sha`, `by`, `at` | one version of a page's data, by content hash |
+| `alignment` | `id`, `track_id`, `who`, `text`, `page_id`, `state`, `made_at` | a line between the curator and the person about one tiffin |
+| `marks` | `page_id`, `person_id`, `kind`, `at` | a like, favorite or report |
+| `runs` | `id`, `person_id`, `kind`, `lock`, `track_id`, `asked`, `state`, `stop`, `steps`, `tiffin`, `page_id`, `code`, `rules`, `release`, `started_at`, `ended_at` | one piece of model work, made outside the request that asked for it |
+| `run_cost` | `run_id`, `rail`, `model`, `tokens_in`, `tokens_out`, `searches`, `cost_micros`, `at`, `cache_read`, `cache_write` | what one model call of a run cost tiffin, its input split into fresh, read from the prompt cache and written to it |
+| `run_acts` | `run_id`, `n`, `what`, `page_id`, `code`, `at` | one change a keeping made while the person was away (patch, add, ask) or the checks refused (refused), in order |
+| `tiffins` | `id`, `origin`, `name`, `made_by`, `verified`, `data`, `made_at` | a store's tiffin |
+| `published` | `id`, `tiffin_id`, `person_id`, `pages`, `lead`, `at` | a publish of a store tiffin: the meter brands are billed from |
+| `beats` | `name`, `ok`, `code`, `release`, `at` | the system's last beat: each keeper tick reads the weather through the queue and writes it here; `/api/health` reads it |
+| `apps` | `id`, `name`, `redirects`, `made_at` | an AI app connected over MCP |
+| `app_tokens` | `hash`, `kind`, `person_id`, `app_id`, `expires_at` | a token a person let an app hold |
+
+## A run
+
+How a page is made, or a tiffin is kept (`src/run/runs.ts`; Campsite #160 → #263 → #314 → #315 → #546 → #539 → #595):
+
+1. **Open.** The request, or the cron for a keep, opens a `runs` row on a `lock`:
+   - `make:{person}` for what the talk asked: a page into a tiffin (▸), or a tiffin kept from now on (⊕ tracking or travel: its sources proven, its upkeep agreed, its first page, `src/make/maker.ts`);
+   - `keep:{track}` for a keeping. A keeping whose sources said nothing new since `tracks.seen` asks no model.
+
+   The `runs_open` unique index allows one open run per lock:
+   - The same ask again is the open run.
+   - Another ask gets `409 MAKING`.
+   - A run open past 20 minutes is closed as `STALE` first.
+2. **Queue.** The run's id goes on the queue. The request answers `202` at once.
+3. **Work.** The consumer does the work in its own invocation, which has 15 minutes and is billed for CPU, not for waiting on the model. Along the way:
+   - Each step goes onto `steps`, at most every 1.5 s.
+   - Each model call's tokens and cost go into `run_cost`. A call on the person's own plan costs tiffin 0.
+   - It looks at `stop` every 3 s. When the person asks it to stop, it ends the model call.
+4. **End.** The run ends, once, as `made` (with `page_id`), `failed` (with `code`) or `stopped`.
+   - `rules` names the instructions it ran under (sha256 of `PLAYBOOK`, `MAKE` or `KEEP`).
+   - `release` names the commit that ran it.
+
+The app only reads the row (`GET /api/runs/:id`). Closing the app loses nothing, and on opening it picks up the person's runs from the last hour (`GET /api/runs`).
+
+## Backup
+
+- **D1**: Time Travel restores any minute of the last 30 days on Workers Paid, or the last 7 on Free (`wrangler d1 time-travel restore`).
+- **R2**: never overwritten for history. A page's `index.html` is written once, and each version of its data is kept by hash.
+- **The drill**: `app-shell/scripts/drill.mjs` checks both on a target. It reads the Time Travel bookmark, then checks that every page row's files are in R2.

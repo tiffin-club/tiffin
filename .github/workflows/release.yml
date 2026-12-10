@@ -1,0 +1,117 @@
+name: tiffin release
+run-name: Release ${{ github.event_name == 'push' && 'staging' || inputs.target }}
+# Campsite's release, for tiffin (owner 12-08): every merge to main goes to staging.tiffin.club; production
+# (app.tiffin.club, and tiffin.club) is a promotion of exactly the commit staging runs, started by hand.
+on:
+  push:
+    branches: [main]
+    paths: ['app-shell/**', '.github/workflows/release.yml']
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Where to release
+        type: choice
+        required: true
+        options: [staging, production]
+permissions:
+  contents: read
+concurrency:
+  group: tiffin-release-${{ github.event_name == 'push' && 'staging' || inputs.target }}
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.repository == 'tiffin-club/tiffin' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Each target's own secrets live in its GitHub environment (Settings → Environments → staging | production).
+    environment: ${{ github.event_name == 'push' && 'staging' || inputs.target }}
+    env:
+      TARGET: ${{ github.event_name == 'push' && 'staging' || inputs.target }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    defaults:
+      run:
+        working-directory: app-shell
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Production ships the commit staging runs
+        if: env.TARGET == 'production'
+        run: |
+          release() { curl -fsS "$1/api/health" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).release||""))'; }
+          STAGING=$(release https://staging.tiffin.club)
+          LIVE=$(release https://app.tiffin.club || true)
+          SHA=$(git rev-parse --verify --quiet "$STAGING^{commit}") || { echo "::error::staging runs '$STAGING', which is not a commit here"; exit 1; }
+          git checkout --detach "$SHA"
+          {
+            echo "## Promote staging → production"
+            echo "Staging runs \`$STAGING\`; production runs \`${LIVE:-nothing yet}\`."
+            if [ -n "$LIVE" ] && git cat-file -e "$LIVE^{commit}" 2>/dev/null; then git log --format='- %s (`%h`)' "$LIVE..$SHA"; else git log --format='- %s (`%h`)' -20 "$SHA"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app-shell/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      # Runs go through a queue (wrangler.toml, src/run/runs.ts); a deploy that names a missing queue fails, so it is made once here.
+      - name: The runs queue exists
+        run: |
+          Q=${{ env.TARGET == 'staging' && 'tiffin-runs-staging' || 'tiffin-runs' }}
+          npx wrangler queues info "$Q" >/dev/null 2>&1 || npx wrangler queues create "$Q" || echo "::warning::could not make the queue $Q"
+      - name: Migrate the target's database
+        run: npx wrangler d1 migrations apply DB --remote ${{ env.TARGET == 'staging' && '--env staging' || '' }}
+      # Only what is set here is written to the Worker; a secret set on the Worker by hand and not here is left alone.
+      - name: Worker secrets
+        env:
+          STAGING_PASS: ${{ env.TARGET == 'staging' && secrets.STAGING_PASS || '' }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          OPENAI_SIWC_CLIENT_ID: ${{ secrets.OPENAI_SIWC_CLIENT_ID }}
+          OPENAI_SIWC_CLIENT_SECRET: ${{ secrets.OPENAI_SIWC_CLIENT_SECRET }}
+          VAULT_SECRET: ${{ secrets.VAULT_SECRET }}
+        run: |
+          node -e 'const k=["STAGING_PASS","ANTHROPIC_API_KEY","GOOGLE_CLIENT_ID","GOOGLE_CLIENT_SECRET","OPENAI_SIWC_CLIENT_ID","OPENAI_SIWC_CLIENT_SECRET","VAULT_SECRET"];const o=Object.fromEntries(k.filter(n=>process.env[n]).map(n=>[n,process.env[n]]));require("fs").writeFileSync(process.env.RUNNER_TEMP+"/s.json",JSON.stringify(o));console.log("setting",Object.keys(o).join(", ")||"nothing")'
+          if [ "$(cat "$RUNNER_TEMP/s.json")" != "{}" ]; then npx wrangler secret bulk "$RUNNER_TEMP/s.json" ${{ env.TARGET == 'staging' && '--env staging' || '' }}; fi
+          rm -f "$RUNNER_TEMP/s.json"
+      - name: Deploy
+        run: npx wrangler deploy ${{ env.TARGET == 'staging' && '--env staging' || '' }} --var RELEASE:$(git rev-parse HEAD)
+      - name: The host answers with this commit
+        run: |
+          HOST=${{ env.TARGET == 'staging' && 'https://staging.tiffin.club' || 'https://app.tiffin.club' }}
+          SHA=$(git rev-parse HEAD)
+          for i in 1 2 3 4 5 6; do GOT=$(curl -fsS "$HOST/api/health" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).release||""))' || true); [ "$GOT" = "$SHA" ] && break; sleep 10; done
+          [ "$GOT" = "$SHA" ] || { echo "::error::$HOST runs '$GOT', not $SHA"; exit 1; }
+          echo "$HOST runs \`$SHA\`" >> "$GITHUB_STEP_SUMMARY"
+      # hermes.tiffin.club rides with staging: the same commit, on staging's data (migrated above), with its own runs
+      # queue and staging's secrets (wrangler.toml [env.hermes]). A Hermes left behind fails the release (tests/release.test.ts).
+      - name: hermes.tiffin.club with staging
+        if: env.TARGET == 'staging'
+        env:
+          STAGING_PASS: ${{ secrets.STAGING_PASS }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          VAULT_SECRET: ${{ secrets.VAULT_SECRET }}
+        run: |
+          npx wrangler queues info tiffin-runs-hermes >/dev/null 2>&1 || npx wrangler queues create tiffin-runs-hermes || echo "::warning::could not make the queue tiffin-runs-hermes"
+          npx wrangler deploy --env hermes --var RELEASE:$(git rev-parse HEAD)
+          node -e 'const k=["STAGING_PASS","ANTHROPIC_API_KEY","GOOGLE_CLIENT_ID","GOOGLE_CLIENT_SECRET","VAULT_SECRET"];const o=Object.fromEntries(k.filter(n=>process.env[n]).map(n=>[n,process.env[n]]));require("fs").writeFileSync(process.env.RUNNER_TEMP+"/h.json",JSON.stringify(o))'
+          if [ "$(cat "$RUNNER_TEMP/h.json")" != "{}" ]; then npx wrangler secret bulk "$RUNNER_TEMP/h.json" --env hermes; fi
+          rm -f "$RUNNER_TEMP/h.json"
+          SHA=$(git rev-parse HEAD)
+          for i in 1 2 3 4 5 6; do GOT=$(curl -fsS https://hermes.tiffin.club/api/health -H 'accept: application/json' | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).release||"")}catch{console.log("")}})' || true); [ "$GOT" = "$SHA" ] && break; sleep 10; done
+          [ "$GOT" = "$SHA" ] || { echo "::error::hermes.tiffin.club runs '$GOT', not $SHA: staging and Hermes ship together (app-shell/tests/release.test.ts)"; exit 1; }
+          echo "https://hermes.tiffin.club runs \`$SHA\`" >> "$GITHUB_STEP_SUMMARY"
+      - name: tiffin.club with production
+        if: env.TARGET == 'production'
+        working-directory: holding
+        run: npx wrangler@4 deploy
+      # The backup drill (docs/ERD.md): Time Travel has a bookmark, and every page's files are in R2. Reads only.
+      - name: Backup drill
+        continue-on-error: true
+        run: node scripts/drill.mjs ${{ env.TARGET }}

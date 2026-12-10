@@ -1,0 +1,47 @@
+/** A tap the agent offered, as the curtain takes it (Curtain.tsx Choice). */
+export interface Offer { label: string; kind: 'solid' | 'quiet'; say?: boolean; make?: string; href?: string }
+/** The part of a turn of the talk (Curtain.tsx Turn) a line from another window fills. */
+export interface TalkTurn { step: string; answer?: string; tapped?: boolean; lines?: string[]; waiting?: boolean; choices?: Offer[]; visual?: string }
+
+/** One line of the kept talk (src/model/lines.ts), as a window reads it. */
+export interface Heard { n: number; win: string; who: 'me' | 'agent'; text: string; att?: number; tap?: boolean; offers?: string[]; unsure?: string; store?: { url: string; name: string }; visual?: string }
+
+/** This window's id, so the lines it said come back to it without showing twice. */
+export const WIN = 'w_' + Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 56]).join('');
+
+/** The agent's words as they show: a paragraph to a bubble, four at most. */
+export const paragraphs = (text: string): string[] => text.split(/\n{2,}/).map((l) => l.trim()).filter(Boolean).slice(0, 4);
+
+/** What the agent offered with its words, as taps: its offers, the way out with them, and a store's own tiffin one tap away. */
+export const offered = (r: { offers?: string[]; unsure?: string; store?: { url: string; name: string } }): Offer[] => [
+  ...(r.offers ?? []).map((label) => ({ label, kind: 'quiet' as const, say: true })),
+  ...(r.offers && r.unsure ? [{ label: r.unsure, kind: 'quiet' as const, say: true }] : []),
+  ...(r.store ? [{ label: `${r.store.name} tiffin`, kind: 'quiet' as const, make: r.store.url }] : []),
+];
+
+/** No model here (no ChatGPT of theirs, no house key): what the agent says, in the state the person is in, and the way out as a tap. */
+export const noModel = (hermesAway: boolean): { lines: string[]; choices: Offer[] } => ({
+  lines: [hermesAway ? 'Hermes isn’t answering, and no model is connected here yet.' : 'No model is connected here yet.', 'Connect your ChatGPT and I can answer.'],
+  choices: [{ label: 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }],
+});
+
+/**
+ * Lines said in another window join this one's talk as if said here: the person's words answer the last turn, the
+ * agent's come as a turn of their own. A turn this window is still waiting on stays last.
+ */
+export function joined<T extends TalkTurn>(turns: T[], lines: Heard[]): (T | TalkTurn)[] {
+  let t: (T | TalkTurn)[] = turns;
+  for (const l of lines) {
+    const end = t.at(-1);
+    const waiting = end?.waiting ? [end] : [];
+    const rest = waiting.length ? t.slice(0, -1) : t;
+    if (l.who === 'me') {
+      const last = rest.at(-1);
+      t = last ? [...rest.slice(0, -1), { ...last, answer: l.text, ...(l.tap ? { tapped: true } : {}) }, ...waiting] : t;
+    } else {
+      const choices = offered(l);
+      t = [...rest, { step: 'talk', lines: paragraphs(l.text), ...(choices.length ? { choices } : {}), ...(l.visual ? { visual: l.visual } : {}) }, ...waiting];
+    }
+  }
+  return t;
+}

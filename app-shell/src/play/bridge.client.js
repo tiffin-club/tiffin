@@ -38,8 +38,9 @@
     }
   });
 
-  // Drag: a clearly vertical drag that scrolled nothing, on an element the work does not claim, is the app's page turn.
-  var sy, sx, sc, claimed, axis, dy, pts, lx = 0, ly = 0;
+  // Drag: a clearly sideways drag (the page turn) or vertical drag (the next tiffin) that scrolled nothing, on an element
+  // the work does not claim, is the app's. Sideways drags carry dx, vertical ones dy.
+  var sy, sx, sc, claimed, axis, dy, dx, pts, lx = 0, ly = 0;
   function scrolls(t) {
     var s = [];
     for (var e = t; e && e.nodeType === 1; e = e.parentElement) {
@@ -75,6 +76,7 @@
   addEventListener("touchstart", function(e) {
     if (e.touches.length !== 1) {
       if (axis === "y") say({ tiffin: "release", dy: 0, v: 0 });
+      if (axis === "x") say({ tiffin: "release", dx: 0, v: 0 });
       sy = null;
       return;
     }
@@ -83,6 +85,7 @@
     sy = y(t);
     axis = null;
     dy = 0;
+    dx = 0;
     lx = 0;
     ly = 0;
     pts = [[e.timeStamp, sy]];
@@ -96,33 +99,37 @@
     var t = e.touches[0], ddx = x(t) - sx, ddy = y(t) - sy, now = e.timeStamp;
     lx = ddx;
     ly = ddy;
-    if (axis == null && (Math.abs(ddx) > 10 || Math.abs(ddy) > 10)) axis = Math.abs(ddy) > 1.5 * Math.abs(ddx) && !canScroll(e.target, -ddy) && !claimed ? "y" : "no";
-    if (axis === "y" && (claimed || moved())) {
+    if (axis == null && (Math.abs(ddx) > 10 || Math.abs(ddy) > 10)) {
+      axis = claimed ? "no" : Math.abs(ddy) > 1.5 * Math.abs(ddx) ? (canScroll(e.target, -ddy) ? "no" : "y") : Math.abs(ddx) > 1.5 * Math.abs(ddy) ? (canScrollX(e.target, -ddx) ? "no" : "x") : "no";
+      if (axis === "x") pts = [[e.timeStamp, sx]];
+    }
+    if ((axis === "y" || axis === "x") && (claimed || moved())) {
+      say(axis === "y" ? { tiffin: "release", dy: 0, v: 0 } : { tiffin: "release", dx: 0, v: 0 });
       axis = "no";
-      say({ tiffin: "release", dy: 0, v: 0 });
       return;
     }
-    if (axis !== "y") return;
+    if (axis !== "y" && axis !== "x") return;
     if (e.cancelable) e.preventDefault();
-    dy = ddy;
-    pts.push([now, y(t)]);
+    pts.push([now, axis === "y" ? y(t) : x(t)]);
     while (pts.length > 2 && now - pts[0][0] > 100) pts.shift();
-    say({ tiffin: "drag", dy, at: performance.timeOrigin + e.timeStamp });
+    if (axis === "y") { dy = ddy; say({ tiffin: "drag", dy, at: performance.timeOrigin + e.timeStamp }); }
+    else { dx = ddx; say({ tiffin: "drag", dx, at: performance.timeOrigin + e.timeStamp }); }
   }, { passive: false });
   function end(e) {
     if (sy == null) return;
     sy = null;
-    if (axis !== "y") {
+    if (axis !== "y" && axis !== "x") {
       axis = null;
       return;
     }
-    axis = null;
     var a = pts[0], b = pts[pts.length - 1], v = e.timeStamp - b[0] > 160 ? 0 : (b[1] - a[1]) / Math.max(16, b[0] - a[0]);
-    say({ tiffin: "release", dy, v });
+    say(axis === "y" ? { tiffin: "release", dy, v } : { tiffin: "release", dx, v });
+    axis = null;
   }
   addEventListener("touchend", end, { passive: true, capture: true });
   addEventListener("touchcancel", function() {
     if (axis === "y") say({ tiffin: "release", dy: 0, v: 0 });
+    if (axis === "x") say({ tiffin: "release", dx: 0, v: 0 });
     sy = null;
     axis = null;
   }, { passive: true, capture: true });
@@ -165,13 +172,21 @@
     return !!d && d.scrollHeight > innerHeight + 1 && (delta > 0 ? d.scrollTop + innerHeight < d.scrollHeight - 1 : d.scrollTop > 0);
   }
 
+  function canScrollX(t, delta) {
+    for (var e = t; e && e.nodeType === 1; e = e.parentElement) {
+      var o = getComputedStyle(e).overflowX;
+      if ((o === "auto" || o === "scroll") && e.scrollWidth > e.clientWidth + 1 && (delta > 0 ? e.scrollLeft + e.clientWidth < e.scrollWidth - 1 : e.scrollLeft > 0)) return true;
+    }
+    return false;
+  }
+
   // Keys and wheel the work did not use.
   addEventListener("keydown", function(e) {
     var k = e.key, t = e.target;
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || faking) return;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     if (window.tiffinInside && k !== "Escape") return;
-    if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Escape", "j", "k"].indexOf(k) > -1) say({ tiffin: "key", key: k });
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Escape", "j", "k"].indexOf(k) > -1) say({ tiffin: "key", key: k });
   });
   addEventListener("wheel", function(e) {
     if (e.defaultPrevented || window.tiffinInside || e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX) || canScroll(e.target, e.deltaY)) return;
@@ -254,7 +269,12 @@
     if (front()) {
       L.f = T.t;
       seekEnd();
-    } else dispatchEvent(new CustomEvent("tiffinseek", { detail: { t: Math.min(typeof L.f === "number" ? L.f : T.d, T.d - 0.01) } }));
+    } else {
+      // Back to the front: it plays again from where it was turned, unless the app holds it (covered by a sheet).
+      var f = typeof L.f === "number" && L.f < T.d - 0.5 ? L.f : 0;
+      dispatchEvent(new CustomEvent("tiffinseek", { detail: { t: f } }));
+      if (!L.paused) dispatchEvent(new CustomEvent("tiffinresume", { detail: { t: f } }));
+    }
   });
   addEventListener("pointerdown", hold, true);
   addEventListener("pointerup", letgo, true);
@@ -448,5 +468,141 @@
     if (e.defaultPrevented || e.button || !e.isTrusted) return;
     if (inert(e.target)) say({ tiffin: "tap" });
   });
+
+  // The page runtime (src/page/bundle.ts): a page keeps what the person did on it, and tells the curator what they
+  // said, through the app, which knows who they are. window.__INITIAL_DATA__ is its data from the first frame.
+  //   tiffin.load()                 -> {data, mine}: its data as it is now, and what this person kept on it
+  //   tiffin.action({key: value})   -> {mine}: keeps those keys for this person, between visits
+  //   tiffin.feedback(note, state)  -> {ok}: hands the curator what the person said, and where the page stood
+  var asked = {}, n = 0;
+  function ask(op, body) {
+    return new Promise(function(done, fail) {
+      var k = ++n;
+      asked[k] = [done, fail];
+      say({ tiffin: "ask", n: k, op: op, body: body });
+      setTimeout(function() {
+        if (asked[k]) { delete asked[k]; fail(new Error("tiffin did not answer")); }
+      }, 15e3);
+    });
+  }
+  ADD.call(window, "message", function(e) {
+    var d = e.data;
+    if (e.source !== parent || !d || d.tiffin !== "answer" || !asked[d.n]) return;
+    var a = asked[d.n];
+    delete asked[d.n];
+    if (d.ok) a[0](d.body); else a[1](new Error(d.body && d.body.error || "refused"));
+  });
+  // Tone: the colour at the top of the page as it shows now, so the app paints the band under the status bar in it
+  // (iOS blurs that band and mixes it with what is there: one flat colour of the page's own shows as nothing).
+  // The first element at the top that is really shown (a face faded to nothing is not), then up to a colour.
+  function shown(e) {
+    for (; e && e.nodeType === 1; e = e.parentElement) {
+      var s = getComputedStyle(e);
+      if (s.visibility === "hidden" || s.display === "none" || +s.opacity < 0.05) return false;
+    }
+    return true;
+  }
+  // A layer part-way through a fade is not the colour of the top: a sky fading in over .9 s reported its light gradient while
+  // it was still mostly clear, and the band under the status bar flashed that light colour over a dark page.
+  function settled(e) {
+    for (; e && e.nodeType === 1; e = e.parentElement) if (+getComputedStyle(e).opacity < 0.99) return false;
+    return true;
+  }
+  // gradientTop:start
+  // The colour a background-image paints along its top edge. Not its first colour: a radial gradient's first stop is its
+  // centre (lighter than the edge the status bar sits on), and a linear one pointing up starts at the bottom.
+  function gradientTop(img) {
+    var at = /(linear|radial|conic)-gradient\(/.exec(img || "");
+    if (!at) return "";
+    var i = at.index + at[0].length, depth = 1, j = i;
+    for (; j < img.length && depth; j++) depth += img[j] === "(" ? 1 : img[j] === ")" ? -1 : 0;
+    var body = img.slice(i, j - 1), cols = body.match(/rgba?\([^)]*\)/g) || [];
+    var first = true;
+    if (at[1] === "radial") first = false;
+    else if (at[1] === "linear") {
+      var d = /^\s*(-?[\d.]+)deg/.exec(body), a = 180;
+      if (d) a = +d[1];
+      else {
+        var t = /^\s*to\s+([a-z ]+?)\s*(,|$)/.exec(body);
+        var dirs = { top: 0, right: 90, bottom: 180, left: 270, "top right": 45, "right top": 45, "bottom right": 135, "right bottom": 135, "bottom left": 225, "left bottom": 225, "top left": 315, "left top": 315 };
+        if (t && t[1] in dirs) a = dirs[t[1]];
+      }
+      a = ((a % 360) + 360) % 360;
+      first = a > 90 && a < 270 || a === 90 || a === 270;
+    }
+    if (!first) cols = cols.slice().reverse();
+    for (var k = 0; k < cols.length; k++) if (!/^rgba\(.*,\s*0\)$/.test(cols[k])) return cols[k];
+    return "";
+  }
+  // gradientTop:end
+  function tone() {
+    var all = document.elementsFromPoint ? document.elementsFromPoint(innerWidth / 2, 2) : [document.elementFromPoint(innerWidth / 2, 2)];
+    for (var i = 0; i < all.length; i++) {
+      if (!all[i] || !shown(all[i]) || !settled(all[i])) continue;
+      for (var e = all[i]; e && e.nodeType === 1; e = e.parentElement) {
+        var st = getComputedStyle(e), c = st.backgroundColor;
+        if (c && c !== "transparent" && !/rgba\(.*,\s*0\)$/.test(c)) return c;
+        // A gradient's first stop is its top: what stands under the status bar.
+        var g = gradientTop(st.backgroundImage);
+        if (g) return g;
+      }
+    }
+    return "";
+  }
+  // pixelTone:start
+  // A page that paints its top with a picture (a knitted pattern, a photo, a canvas) states no colour in CSS. What the band
+  // under the status bar needs is the colour of what is there: the average of that picture, so the page runs under the band
+  // as one screen instead of ending at a light bar (owner 12-10, a knitted page in the light look).
+  function average(src) {
+    try {
+      var d = document.createElement("canvas");
+      d.width = d.height = 8;
+      var g = d.getContext("2d");
+      g.drawImage(src, 0, 0, 8, 8);
+      var p = g.getImageData(0, 0, 8, 8).data, r = 0, gr = 0, b = 0, n = 0;
+      for (var i = 0; i < p.length; i += 4) { if (p[i + 3] < 200) continue; r += p[i]; gr += p[i + 1]; b += p[i + 2]; n++; }
+      return n ? "rgb(" + Math.round(r / n) + ", " + Math.round(gr / n) + ", " + Math.round(b / n) + ")" : "";
+    } catch (_) { return ""; }
+  }
+  function pictureAverage(e) {
+    return new Promise(function(done) {
+      var tag = e.tagName;
+      if (tag === "CANVAS" || tag === "VIDEO" || tag === "IMG" && e.complete && e.naturalWidth) { done(average(e)); return; }
+      var m = /url\(["']?([^"')]+)["']?\)/.exec(getComputedStyle(e).backgroundImage || "");
+      if (!m) { done(""); return; }
+      var im = new Image();
+      im.addEventListener("load", function() { done(im.naturalWidth ? average(im) : ""); });
+      im.addEventListener("error", function() { done(""); });
+      im.src = m[1];
+    });
+  }
+  function pixelTone() {
+    var all = document.elementsFromPoint ? document.elementsFromPoint(innerWidth / 2, 2) : [document.elementFromPoint(innerWidth / 2, 2)];
+    var seen = all.filter(function(e) { return e && shown(e) && settled(e); });
+    return seen.reduce(function(chain, e) { return chain.then(function(c) { return c || pictureAverage(e); }); }, Promise.resolve(""));
+  }
+  // pixelTone:end
+  var told = "";
+  function say2(c, again) { if (c && (again || c !== told)) { told = c; say({ tiffin: "tone", c: c }); } }
+  function sayTone(again) {
+    var c = tone();
+    if (c) { say2(c, again); return; }
+    pixelTone().then(function(p) { say2(p, again); }, function() {});
+  }
+  addEventListener("load", function() {
+    sayTone(true);
+    setTimeout(function() { sayTone(true); }, 600);
+    setTimeout(function() { sayTone(true); }, 2000);
+    setTimeout(function() { sayTone(true); }, 3000);
+    try { new MutationObserver(function() { setTimeout(sayTone, 400); setTimeout(sayTone, 900); setTimeout(sayTone, 1400); }).observe(document.body, { attributes: true, attributeFilter: ["class"] }); } catch (_) {}
+  });
+  ADD.call(window, "message", function(e) {
+    if (e.source === parent && e.data && e.data.tiffin === "seek") setTimeout(function() { sayTone(true); }, 50);
+  });
+  window.tiffin = {
+    load: function() { return ask("load"); },
+    action: function(set) { return ask("action", { set: set }); },
+    feedback: function(note, state) { return ask("feedback", { note: note, state: state }); }
+  };
 
 })();

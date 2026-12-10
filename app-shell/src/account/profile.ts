@@ -1,0 +1,84 @@
+import { bake, personOf, SESS } from './auth.js';
+import { randomId } from './google.js';
+import { forgetPages } from '../page/bundle.js';
+
+/*
+ * A person's profile (owner 12-09: settings as campsite.ing has them, all but the animals): the name shown, their
+ * photo, the tiffins they made, and deleting what tiffin keeps of them. Every change answers at once; the app moves
+ * first and puts the old value back if refused (web/src/Profile.tsx).
+ */
+export interface ProfileEnv { DB?: D1Database; R2?: R2Bucket }
+const json = (body: unknown, status = 200, cookies: string[] = []): Response => {
+  const h = new Headers({ 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  for (const c of cookies) h.append('set-cookie', c);
+  return new Response(JSON.stringify(body), { status, headers: h });
+};
+/** A photo as the app sends it: a square JPEG it made small (256 px), well under this. */
+const PHOTO_MAX = 400_000;
+const photoKey = (k: string): string => 'photos/' + k;
+
+export async function profile(request: Request, env: ProfileEnv): Promise<Response | null> {
+  const path = new URL(request.url).pathname;
+  const shown = path.match(/^\/photo\/([A-Za-z0-9_-]{16,64})$/);
+  if (!shown && !/^\/api\/(name|photo|photo\/remove|delete|mine)$/.test(path)) return null;
+  const db = env.DB;
+  if (!db) return json({ error: 'NOT_HERE' }, 404);
+
+  // A photo is anyone's to see, as a face is in the app; its address is a random key, not the person.
+  if (shown && request.method === 'GET') {
+    const o = env.R2 ? await env.R2.get(photoKey(shown[1]!)) : null;
+    if (!o) return new Response('Not found', { status: 404 });
+    return new Response(o.body, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } });
+  }
+  if (request.method === 'POST' && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
+  const p = await personOf(request, db);
+  if (!p) return json({ error: 'SIGN_IN' }, 401);
+  const own = async (): Promise<string | null> => (await db.prepare('SELECT photo FROM people WHERE id = ?').bind(p.id).first<{ photo: string | null }>())?.photo ?? null;
+  const dropOwn = async (): Promise<void> => { const k = await own(); if (k && k !== 'none') await env.R2?.delete(photoKey(k)); };
+
+  if (path === '/api/mine' && request.method === 'GET') {
+    const rows = (await db.prepare('SELECT id, name, data FROM tiffins WHERE made_by = ? ORDER BY made_at DESC LIMIT 50').bind(p.id).all<{ id: string; name: string; data: string }>()).results;
+    return json({ tiffins: rows.map((r) => ({ id: r.id, name: r.name, pages: 1 + ((JSON.parse(r.data) as { pieces?: string[] }).pieces?.length ?? 0) })) });
+  }
+  if (path === '/api/name' && request.method === 'POST') {
+    const name = String(((await request.json().catch(() => ({}))) as { name?: unknown }).name ?? '').replace(/\s+/g, ' ').trim();
+    if (name.length > 40) return json({ error: 'TOO_LONG' }, 400);
+    await db.prepare('UPDATE people SET shown_name = ? WHERE id = ?').bind(name || null, p.id).run();
+    return json({ ok: true, name: name || p.googleName });
+  }
+  if (path === '/api/photo' && request.method === 'POST') {
+    if (!env.R2) return json({ error: 'NOT_HERE' }, 404);
+    const bytes = new Uint8Array(await request.arrayBuffer());
+    if (bytes.length > PHOTO_MAX) return json({ error: 'TOO_BIG' }, 413);
+    if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return json({ error: 'NOT_A_PHOTO' }, 400);
+    const key = randomId(18);
+    await env.R2.put(photoKey(key), bytes, { httpMetadata: { contentType: 'image/jpeg' } });
+    await dropOwn();
+    await db.prepare('UPDATE people SET photo = ? WHERE id = ?').bind(key, p.id).run();
+    return json({ ok: true, picture: '/photo/' + key });
+  }
+  if (path === '/api/photo/remove' && request.method === 'POST') {
+    await dropOwn();
+    await db.prepare("UPDATE people SET photo = 'none' WHERE id = ?").bind(p.id).run();
+    return json({ ok: true });
+  }
+  // Everything tiffin keeps of the person goes, the tiffins kept for them and their pages too; the store tiffins they made stay, as the stores' own, held by no one.
+  if (path === '/api/delete' && request.method === 'POST') {
+    await dropOwn();
+    // The pages made for them, bundles and all (src/page/bundle.ts), then what their tiffins hold.
+    if (env.R2) await forgetPages({ DB: db, R2: env.R2 }, p.id);
+    await db.batch([
+      db.prepare('DELETE FROM alignment WHERE track_id IN (SELECT id FROM tracks WHERE person_id = ?)').bind(p.id),
+      db.prepare('DELETE FROM page_state WHERE person_id = ?').bind(p.id),
+      db.prepare('DELETE FROM page_seen WHERE person_id = ?').bind(p.id),
+      db.prepare('DELETE FROM pages WHERE made_by = ?').bind(p.id),
+      db.prepare('DELETE FROM tracks WHERE person_id = ?').bind(p.id),
+      ...['marks', 'published', 'plans', 'app_tokens', 'sessions', 'hermes_seats', 'hermes_lines', 'talk_lines'].map((t) => db.prepare(`DELETE FROM ${t} WHERE person_id = ?`).bind(p.id)),
+      db.prepare("DELETE FROM spend WHERE key LIKE '%:' || ?").bind(p.id),
+      db.prepare('UPDATE tiffins SET made_by = NULL WHERE made_by = ?').bind(p.id),
+      db.prepare('DELETE FROM people WHERE id = ?').bind(p.id),
+    ]);
+    return json({ ok: true }, 200, [bake(SESS, '', 0)]);
+  }
+  return json({ error: 'NOT_FOUND' }, 404);
+}

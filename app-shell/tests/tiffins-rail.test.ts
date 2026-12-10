@@ -1,0 +1,74 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+/*
+ * Mine's tiffins at the foot (owner 12-09, IMG_2272: "still blur", and the letters sat inside black discs, which grated).
+ * The rail is a pill of the app's own tokens: nothing blurs what is behind it, no black disc round a letter, and
+ * the picked one is the inverse (as the Lounge/Mine thumb), so the state is carried by shape and tone, not by a page colour.
+ * Owner 12-10: the solid pill was heavy and let nothing through. It is now see-through, still unblurred: the page shows
+ * behind it crisp, the disks are a tint of the ink, and only the picked one is solid.
+ */
+const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
+const rail = readFileSync(new URL('../web/src/Rail.tsx', import.meta.url), 'utf8');
+const rule = (sel: string): string => css.match(new RegExp(`^${sel.replace(/[.\[\]']/g, '\\$&')} \\{([^}]*)\\}`, 'm'))?.[1] ?? '';
+
+describe('the tiffins rail', () => {
+  it('has no glass: nothing blurs what lies behind it', () => {
+    expect(rule('.tiffins')).not.toMatch(/backdrop-filter/);
+  });
+  it('lets the page show through: a translucent card, no solid fill, a light shadow', () => {
+    const bg = rule('.tiffins').match(/background: color-mix\(in srgb, var\(--card\) (\d+)%, transparent\)/);
+    expect(bg).not.toBeNull();
+    expect(Number(bg![1])).toBeLessThanOrEqual(80);
+    expect(rule('.tiffins')).not.toMatch(/background: var\(--card\)/);
+    expect(rule('.tiffins')).not.toMatch(/0 2px 14px/);
+  });
+  it('puts no black disc round a letter: a disc is a neutral token, not the page colour', () => {
+    expect(rail).not.toMatch(/background: p\.color/);
+    expect(rule('.tiffins .disk')).toMatch(/background: rgb\(var\(--ink\) \/ \.\d+\)/);
+    expect(rule('.tiffins .disk')).not.toMatch(/text-shadow/);
+  });
+  it('shows the picked one as the inverse', () => {
+    expect(rule(".tiffins .disk[aria-pressed='true']")).toMatch(/background: var\(--t1\)/);
+    expect(rule(".tiffins .disk[aria-pressed='true']")).toMatch(/color: var\(--on-t1\)/);
+  });
+});
+
+describe('a long name in the picked band', () => {
+  // Owner 12-10 (#147 undone): the band keeps the rail's size, and a name longer than it moves inside it; no name is refused.
+  it('runs only when it is longer than the band, back and forth at an even pace', async () => {
+    const { runOf, FIT } = await import('../web/src/run.js');
+    expect(runOf(120)).toBeNull();
+    expect(runOf(FIT)).toBeNull();
+    const r = runOf(FIT + 90)!;
+    expect(r.by).toBe(-90);
+    expect(r.ms).toBeGreaterThan(runOf(FIT + 30)!.ms);
+  });
+  it('is held by the band\'s size, moves only for those who allow motion, and the band never outgrows the rail', () => {
+    expect(rule(".tiffins .disk[aria-pressed='true']")).toMatch(/max-width: min\(220px, 100%\)/);
+    expect(css).toMatch(/\.tiffins \.disk\[data-runs\] span i \{[^}]*animation: run /);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]*\.tiffins \.disk span i \{ animation: none/);
+    expect(rail).toContain('data-runs');
+  });
+});
+
+describe('the rail beside a page', () => {
+  // Owner 12-10: "the dots are too far". Only the like carries a count's room; share and turn-over sit close, one gap apart.
+  it('keeps no empty room between share and turn over', () => {
+    const beside = rail.slice(rail.indexOf('export function Rail'), rail.indexOf('export function Info'));
+    expect(beside).not.toContain('<span />');
+    expect(beside.match(/<span>/g)).toHaveLength(1);
+  });
+});
+
+describe('a picker is the only pill', () => {
+  const context = readFileSync(new URL('../../CONTEXT.md', import.meta.url), 'utf8');
+  it('is written down, so no session boxes a single control or bares a picker', () => {
+    expect(context).toMatch(/\*\*Picker\*\*:/);
+    expect(context).toMatch(/only thing laid over a page in a pill/);
+  });
+  it('is a pill in both places a person picks: the tabs and the tiffins', () => {
+    expect(rule('.tabs')).toMatch(/border-radius: 22px/);
+    expect(rule('.tiffins')).toMatch(/border-radius: 30px/);
+  });
+});

@@ -1,0 +1,188 @@
+import { countryOf, oldEnough, type Born } from './age.js';
+import { AuthFailure, authorizeUrl, challengeOf, exchangeCode, randomId, verifyIdToken, type GoogleClaims } from './google.js';
+import { drop, held, hold, take } from './held.js';
+import { TEST_DOMAIN, testLoginOn } from '../gate.js';
+
+/*
+ * How a person comes in, ported from Campsite (worker/auth.ts, age.ts, about.ts; owner 12-07) onto D1:
+ *   Google first; for someone new, nothing is kept of Google's answer but who it was, on this device for ten minutes,
+ *   while they give their birth date and agree to the Terms and the Privacy Policy. Only then is the account made and
+ *   signed in. Someone too young is not asked again for a year, and nothing of them is kept.
+ * A sign-in's token lives only in its HttpOnly cookie; the database keeps its SHA-256. On staging, behind the gate, a
+ * test sign-in stands in for Google so the whole way in can be walked without a Google account.
+ */
+export interface AccountEnv { DB?: D1Database; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string; APP_ORIGIN?: string; STAGING_PASS?: string }
+/** `name` is the one shown (their own, else Google's); `googleName` is Google's; `picture` is '' when none is shown. */
+export interface Person { id: string; email: string; name: string; googleName: string; picture: string; topics: string[] }
+
+const DEV = 'tf_dev';
+export const SESS = 'tf_sess';
+const SESSION_S = 30 * 86_400, JOIN_S = 600, OAUTH_S = 600, AGE_OK_S = 30 * 86_400, AGE_NO_S = 365 * 86_400;
+export const TOPICS = ['sports', 'music', 'film', 'games', 'tech', 'science', 'food', 'travel', 'style', 'art', 'money', 'news'] as const;
+
+export const cookieOf = (req: Request, name: string): string | null => (req.headers.get('cookie') ?? '').match(new RegExp('(?:^|;\\s*)' + name + '=([A-Za-z0-9_-]{16,80})'))?.[1] ?? null;
+export const bake = (name: string, value: string, seconds: number): string => `${name}=${value}; Path=/; Max-Age=${seconds}; HttpOnly; Secure; SameSite=Lax`;
+const hash = async (token: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))), (b) => b.toString(16).padStart(2, '0')).join('');
+const json = (body: unknown, status = 200, cookies: string[] = []): Response => {
+  const h = new Headers({ 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  for (const c of cookies) h.append('set-cookie', c);
+  return new Response(JSON.stringify(body), { status, headers: h });
+};
+const back = (env: AccountEnv, query: string, cookies: string[] = []): Response => {
+  const h = new Headers({ location: `${env.APP_ORIGIN ?? ''}/?${query}`, 'cache-control': 'no-store' });
+  for (const c of cookies) h.append('set-cookie', c);
+  return new Response(null, { status: 302, headers: h });
+};
+const googleOn = (env: AccountEnv): boolean => Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+const redirectUri = (env: AccountEnv): string => (env.APP_ORIGIN ?? '') + '/auth/google/callback';
+
+/** This browser's device id, and the cookie that sets it when it had none. */
+export function deviceCookie(request: Request): { device: string; set: string[] } {
+  const had = cookieOf(request, DEV);
+  if (had) return { device: had, set: [] };
+  const device = randomId(18);
+  return { device, set: [bake(DEV, device, 365 * 86_400)] };
+}
+
+/*
+ * Where someone goes once they are in, when they started signing in on the way somewhere (an AI app asking to connect,
+ * src/connector/oauth.ts): held for their device, taken once. Only an address on this origin.
+ */
+const thenOf = async (db: D1Database, device: string): Promise<string | null> => {
+  const t = await take<string>(db, 'then:' + device);
+  return t && /^\/oauth\/authorize\?ask=[A-Za-z0-9_-]+$/.test(t) ? t : null;
+};
+
+/** The person signed in on this request, if any. */
+export async function personOf(request: Request, db: D1Database, now = Date.now()): Promise<Person | null> {
+  const token = cookieOf(request, SESS);
+  if (!token) return null;
+  const row = await db.prepare('SELECT p.id, p.email, p.name, p.picture, p.about, p.shown_name, p.photo FROM sessions s JOIN people p ON p.id = s.person_id WHERE s.token_hash = ? AND s.expires_at > ?')
+    .bind(await hash(token), now).first<{ id: string; email: string; name: string; picture: string; about: string | null; shown_name: string | null; photo: string | null }>();
+  if (!row) return null;
+  const about = row.about ? JSON.parse(row.about) as { topics?: string[] } : {};
+  const picture = row.photo === 'none' ? '' : row.photo ? '/photo/' + row.photo : row.picture;
+  return { id: row.id, email: row.email, name: row.shown_name || row.name, googleName: row.name, picture, topics: about.topics ?? [] };
+}
+
+async function signIn(db: D1Database, personId: string, now = Date.now()): Promise<string> {
+  const token = randomId(32);
+  await db.prepare('INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, ?, ?)').bind(await hash(token), personId, now + SESSION_S * 1000).run();
+  return bake(SESS, token, SESSION_S);
+}
+
+type Age = 'ok' | 'no' | null;
+const ageOf = async (db: D1Database, device: string): Promise<Age> => (await held<Age>(db, 'age:' + device)) ?? null;
+interface Pending { verifier: string; nonce: string; device: string }
+
+/** Answers the sign-in and account routes; null for anything else. */
+export async function account(request: Request, env: AccountEnv): Promise<Response | null> {
+  const url = new URL(request.url), path = url.pathname;
+  if (!/^\/(auth\/(google\/(start|callback)|test|logout)|api\/(me|age|join|about))$/.test(path)) return null;
+  const db = env.DB;
+  if (!db) return json({ error: 'NOT_HERE' }, 404);
+  // A write must come from the app itself: a custom header a form on another site cannot send.
+  if (request.method === 'POST' && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
+  const had = cookieOf(request, DEV);
+  const device = had ?? randomId(18);
+  const minted = had ? [] : [bake(DEV, device, 365 * 86_400)];
+
+  if (path === '/api/me' && request.method === 'GET') {
+    const person = await personOf(request, db);
+    const joining = person ? null : await held<GoogleClaims>(db, 'join:' + device);
+    return json({
+      person: person && { name: person.name, googleName: person.googleName, email: person.email, picture: person.picture, topics: person.topics },
+      joining: joining && { name: joining.name, email: joining.email },
+      age: await ageOf(db, device), google: googleOn(env), test: testLoginOn(env),
+    }, 200, minted);
+  }
+
+  if (path === '/auth/google/start' && request.method === 'GET') {
+    if (!googleOn(env)) return back(env, 'auth_error=GOOGLE_OFF', minted);
+    if ((await ageOf(db, device)) === 'no') return back(env, 'age=no', minted);
+    const state = randomId(24), nonce = randomId(24), verifier = randomId(48);
+    await hold(db, 'oauth:' + state, { verifier, nonce, device } satisfies Pending, OAUTH_S);
+    const h = new Headers({ location: authorizeUrl({ clientId: env.GOOGLE_CLIENT_ID!, redirectUri: redirectUri(env), state, nonce, challenge: await challengeOf(verifier) }), 'cache-control': 'no-store' });
+    for (const c of minted) h.append('set-cookie', c);
+    return new Response(null, { status: 302, headers: h });
+  }
+
+  if (path === '/auth/google/callback' && request.method === 'GET') {
+    if (!googleOn(env)) return json({ error: 'NOT_HERE' }, 404);
+    const saved = await take<Pending>(db, 'oauth:' + (url.searchParams.get('state') ?? ''));
+    // Sign-in finishes only in the browser that started it: a callback link handed to someone else signs nobody in.
+    if (!saved || saved.device !== had) return back(env, 'auth_error=STATE_INVALID');
+    if (url.searchParams.get('error')) return back(env, 'auth_error=ACCESS_DENIED');
+    try {
+      const idToken = await exchangeCode({ clientId: env.GOOGLE_CLIENT_ID!, clientSecret: env.GOOGLE_CLIENT_SECRET!, redirectUri: redirectUri(env), code: url.searchParams.get('code') ?? '', verifier: saved.verifier });
+      const claims = await verifyIdToken(idToken, env.GOOGLE_CLIENT_ID!, saved.nonce);
+      return await arrive(db, env, claims, saved.device);
+    } catch (e) {
+      const code = e instanceof AuthFailure ? e.code : 'INTERNAL';
+      if (code === 'INTERNAL') console.error(JSON.stringify({ level: 'error', event: 'auth.google.failed', message: e instanceof Error ? e.message : 'unknown' }));
+      return back(env, 'auth_error=' + code);
+    }
+  }
+
+  if (path === '/auth/test' && request.method === 'POST') {
+    if (!testLoginOn(env)) return json({ error: 'NOT_HERE' }, 404);
+    const sub = 'test-' + randomId(6);
+    await hold(db, 'join:' + device, { sub, email: `${sub}@${TEST_DOMAIN}`, name: 'Test Person', picture: '' } satisfies GoogleClaims, JOIN_S);
+    return json({ ok: true }, 200, minted);
+  }
+
+  if (path === '/api/age' && request.method === 'POST') {
+    if (!(await held(db, 'join:' + device))) return json({ error: 'NO_JOIN' }, 409);
+    if ((await ageOf(db, device)) === 'no') return json({ ok: false });
+    const b = await request.json().catch(() => null) as Born | null;
+    const ok = Boolean(b) && oldEnough({ year: Number(b!.year), ...(b!.month && b!.day ? { month: Number(b!.month), day: Number(b!.day) } : {}) }, countryOf(request));
+    await hold(db, 'age:' + device, ok ? 'ok' : 'no', ok ? AGE_OK_S : AGE_NO_S);
+    // Too young: Google's answer is dropped too, so nothing of them is kept.
+    if (!ok) await drop(db, 'join:' + device);
+    return json({ ok });
+  }
+
+  if (path === '/api/join' && request.method === 'POST') {
+    // The birth date is theirs to skip (owner 12-09); one that showed them too young still keeps them out.
+    if ((await ageOf(db, device)) === 'no') return json({ error: 'NO_AGE' }, 409);
+    const claims = await take<GoogleClaims>(db, 'join:' + device);
+    if (!claims) return json({ error: 'NO_JOIN' }, 409);
+    const b = await request.json().catch(() => ({})) as { personal?: unknown };
+    const id = 'g_' + claims.sub, now = Date.now();
+    await db.prepare('INSERT INTO people (id, email, name, picture, created_at, agreed_at, personal) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET email = excluded.email, name = excluded.name, picture = excluded.picture, agreed_at = excluded.agreed_at, personal = excluded.personal')
+      .bind(id, claims.email, claims.name, claims.picture, now, now, b.personal === true ? 1 : 0).run();
+    const then = await thenOf(db, device);
+    return json({ ok: true, ...(then ? { then } : {}) }, 200, [await signIn(db, id)]);
+  }
+
+  if (path === '/api/about' && request.method === 'POST') {
+    const person = await personOf(request, db);
+    if (!person) return json({ error: 'SIGN_IN' }, 401);
+    const b = await request.json().catch(() => ({})) as { topics?: unknown };
+    const topics = Array.isArray(b.topics) ? [...new Set(b.topics.filter((t): t is string => (TOPICS as readonly string[]).includes(t as string)))] : [];
+    // Telling topics is the opt-in to pages shaped by them (owner 12-09): told, it is on; told nothing, it is off.
+    await db.prepare('UPDATE people SET about = ?, personal = ? WHERE id = ?').bind(JSON.stringify({ topics }), topics.length ? 1 : 0, person.id).run();
+    return json({ ok: true, topics });
+  }
+
+  if (path === '/auth/logout' && request.method === 'POST') {
+    const token = cookieOf(request, SESS);
+    if (token) await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await hash(token)).run();
+    return json({ ok: true }, 200, [bake(SESS, '', 0)]);
+  }
+  return json({ error: 'NOT_FOUND' }, 404);
+}
+
+/** Back from Google: someone who already joined is signed in; someone new is held on this device until they answer. */
+async function arrive(db: D1Database, env: AccountEnv, claims: GoogleClaims, device: string): Promise<Response> {
+  const id = 'g_' + claims.sub;
+  const known = await db.prepare('SELECT id FROM people WHERE id = ?').bind(id).first();
+  if (known) {
+    await db.prepare('UPDATE people SET email = ?, name = ?, picture = ? WHERE id = ?').bind(claims.email, claims.name, claims.picture, id).run();
+    const cookie = await signIn(db, id), then = await thenOf(db, device);
+    if (then) return new Response(null, { status: 302, headers: { location: (env.APP_ORIGIN ?? '') + then, 'cache-control': 'no-store', 'set-cookie': cookie } });
+    return back(env, 'auth=ok', [cookie]);
+  }
+  await hold(db, 'join:' + device, claims, JOIN_S);
+  return back(env, 'join=1');
+}

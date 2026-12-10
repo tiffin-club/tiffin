@@ -1,0 +1,297 @@
+import qrcode from 'qrcode-generator';
+import { personOf } from '../account/auth.js';
+import { randomId } from '../account/google.js';
+import { drop, held, hold, take } from '../account/held.js';
+import { publishPage } from '../page/bundle.js';
+import { HERMES_FILES } from './files.js';
+import { winOf } from '../model/lines.js';
+
+/*
+ * tiffin as a gateway for a person's own Hermes Agent (owner 12-09: "hermes.tiffin.club에서 제 hermes agent의
+ * 게이트웨이로", ported from Campsite's next/worker/agents/gateway.ts and link.ts, #306/#309/#336/#339). Hermes talks to
+ * people through platform adapters (Telegram, Discord …); tiffin is one of them, through the plugin the person's
+ * Hermes installs (plugins/hermes, served at /hermes/…). The person talks to it in the curtain; what it makes as a page
+ * goes in their Hermes tiffin and stands in the talk as a link.
+ *
+ * Hermes runs on the person's machine and nothing can call it, so it asks:
+ *   GET  /api/channel/updates?after=&wait=   the person's words after the cursor (a long poll, 25 s at most)
+ *   POST /api/channel                        an answer {text}, or a page (text/html, or {html, title})
+ *   POST /api/channel/typing {on}            it is working on it
+ *   GET  /api/channel/me | /api/channel/guide
+ * It is connected the way a TV signs in: its terminal shows a QR of an app address carrying only a link id, and four
+ * letters; the person approves on the phone, and the machine collects a one-time code it trades for its token.
+ *   POST /api/channel/link {host} → POST /api/channel/link/poll {device} → POST /api/channel/pair {code}
+ * The phone the talk is on cannot scan a QR, so the four letters, said in the talk, approve it too (POST /api/hermes/code).
+ * The app's side, signed in: /api/hermes (seats), /api/hermes/lines, /api/hermes/say, /api/hermes/link/:id, /api/hermes/off.
+ */
+export interface GatewayEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string }
+
+const LINK_TTL_S = 600;
+const CODE_TRIES_PER_DAY = 10;
+const STARTS_PER_HOUR = 20;
+const SEATS_MAX = 4;
+const ANSWERS_PER_DAY = 400;
+const WAIT_MAX_S = 25, STEP_MS = 2000;
+const LIVE_MS = 90_000, TYPING_MS = 90_000;
+const MAX_TEXT = 4000, MAX_SAY = 2000;
+const TIFFIN = 'Hermes';
+// No 0/O, 1/I/L, 2/Z, 5/S, 8/B: four letters a person compares at a glance.
+const LETTERS = 'ACDEFGHJKMNPQRTUVWXY34679';
+const LINK_RE = /^lk_[A-Za-z0-9_-]{16,40}$/, DEVICE_RE = /^dv_[A-Za-z0-9_-]{24,64}$/, CODE_RE = /^tp_[A-Za-z0-9_-]{12,40}$/, TOKEN_RE = /^tf_[A-Za-z0-9_-]{20,64}$/;
+
+interface LinkRecord { dev: string; code: string; host: string; status: 'pending' | 'approved' | 'declined'; pair?: string }
+interface Seat { hash: string; person_id: string; name: string; seen_at: number; typing_at: number }
+interface LineRow { n: number; who: 'me' | 'hermes'; win: string; seat: string | null; text: string; page_id: string | null; next: string | null; at: number }
+
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, x-title', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
+const json = (body: unknown, status = 200, headers: Record<string, string> = {}): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store', ...headers } });
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+const day = (): string => new Date().toISOString().slice(0, 10);
+
+async function sha256(s: string): Promise<string> {
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+const letters = (n: number): string => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => LETTERS[b % LETTERS.length]).join('');
+async function count(db: D1Database, key: string): Promise<number> {
+  return (await db.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind(key, day()).first<{ n: number }>())?.n ?? 0;
+}
+
+/** A machine's name as the phone shows it: what it called itself, plain, short. */
+export const seatName = (raw: unknown): string =>
+  String(raw ?? '').replace(/\.(local|lan|home)$/i, '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 24) || 'Hermes';
+
+/** The QR of `text` as terminal rows: two modules a character (▀ ▄ █), a quiet zone of two, light on a dark terminal. */
+export function qrRows(text: string): string[] {
+  const q = qrcode(0, 'L');
+  q.addData(text);
+  q.make();
+  const n = q.getModuleCount(), pad = 2;
+  const dark = (r: number, c: number): boolean => r >= 0 && c >= 0 && r < n && c < n && q.isDark(r, c);
+  const rows: string[] = [];
+  for (let r = -pad; r < n + pad; r += 2) {
+    let line = '';
+    for (let c = -pad; c < n + pad; c++) {
+      const top = !dark(r, c), bottom = !dark(r + 1, c);
+      line += top && bottom ? '█' : top ? '▀' : bottom ? '▄' : ' ';
+    }
+    rows.push(line);
+  }
+  return rows;
+}
+
+/*
+ * What the person might say next (Campsite #384): an answer may end with up to three lines starting ">> "; they leave
+ * the text and stand as taps. One that names a site or an address is dropped: an agent's words never become a place to go.
+ */
+const NEXT_LINE = /^\s*>>\s+(.+?)\s*$/;
+const ADDRESS = /:\/\/|www\.|[\w-]+\.(?:[a-z]{2,})(?:[/:?#]|\b)/i;
+export function nextOf(raw: string): { text: string; next: string[] } {
+  const lines = raw.replace(/\r\n?/g, '\n').trimEnd().split('\n');
+  const found: string[] = [];
+  while (lines.length && (NEXT_LINE.test(lines[lines.length - 1]!) || (found.length && !lines[lines.length - 1]!.trim()))) {
+    const m = NEXT_LINE.exec(lines.pop()!);
+    if (m) found.unshift(m[1]!);
+  }
+  const next = found.map((t) => t.replace(/[*_`"]/g, '').replace(/\s+/g, ' ').trim()).filter((t) => t.length >= 2 && t.length <= 48 && !ADDRESS.test(t)).slice(0, 3);
+  const text = lines.join('\n').trimEnd();
+  return text ? { text, next: [...new Set(next)] } : { text: raw, next: [] };
+}
+
+/** How pages go on this gateway: what the plugin's tiffin_guide tool reads before each page. */
+export const GUIDE = [
+  'You are talking with the person in tiffin, on their phone. tiffin keeps a tiffin for them: a small magazine of playable pages on what they follow.',
+  'Words go in the talk as plain short text: no markdown tables, no long lists.',
+  'When something is better seen than read (a board, a timeline, a chart, a guide to a place, a game), make a page: one complete, self-contained HTML document (inline CSS and JS, phone portrait first, 100dvh, safe areas, no sideways scroll), sent as a file (MEDIA:/path/page.html) or as the whole answer. It goes in the person\'s Hermes tiffin and stands in the talk as a link.',
+  'Give the page a <title> (its name in the tiffin) and <meta name="theme-color" content="#rrggbb"> (its colour). Use real data you looked up; never made-up figures, names or sources. Never put a key or a secret in a page.',
+  'When it helps, end an answer with up to three short things the person might say next, each on its own line starting with ">> ".',
+].join('\n');
+
+/** The seat a bearer token speaks for, or null. */
+async function seatOf(request: Request, db: D1Database): Promise<Seat | null> {
+  const token = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
+  if (!TOKEN_RE.test(token)) return null;
+  return db.prepare('SELECT hash, person_id, name, seen_at, typing_at FROM hermes_seats WHERE hash = ?').bind(await sha256(token)).first<Seat>();
+}
+
+const lineOf = (r: LineRow, pages: Map<string, { title: string; color: string }>, origin: string) => {
+  const p = r.page_id ? pages.get(r.page_id) : undefined;
+  return { n: r.n, who: r.who, win: r.win ?? '', seat: r.seat, text: r.text, at: r.at, ...(r.next ? { next: JSON.parse(r.next) as string[] } : {}), ...(p && r.page_id ? { page: { id: r.page_id, ...p, link: `${origin}/?p=${r.page_id}` } } : {}) };
+};
+
+/** Answers the gateway (Hermes) and the app's Hermes routes; null for anything else. */
+export async function gateway(request: Request, env: GatewayEnv): Promise<Response | null> {
+  const url = new URL(request.url), path = url.pathname, m = request.method;
+  const ours = path === '/api/channel' || path.startsWith('/api/channel/') || path === '/api/hermes' || path.startsWith('/api/hermes/');
+  if (!ours) return null;
+  if (m === 'OPTIONS' && path.startsWith('/api/channel')) return new Response(null, { status: 204, headers: CORS });
+  if (!env.DB) return json({ error: 'NOT_HERE' }, 404);
+  const db = env.DB, origin = env.APP_ORIGIN ?? url.origin;
+  const body = async <T>(): Promise<T> => (await request.json().catch(() => ({}))) as T;
+
+  // —— Hermes's side: pairing (no token yet) ——
+  if (path === '/api/channel/link' && m === 'POST') {
+    const ip = await sha256(request.headers.get('cf-connecting-ip') ?? 'local');
+    if ((await count(db, `hlink:${ip}:${new Date().toISOString().slice(11, 13)}`)) > STARTS_PER_HOUR) return json({ error: 'TOO_MANY' }, 429, CORS);
+    const device = 'dv_' + randomId(24), link = 'lk_' + randomId(16);
+    // The letters find the link when they are said in the talk, so no two terminals show the same four at once.
+    let code = letters(4);
+    for (let i = 0; i < 5 && (await held<string>(db, 'hcode:' + code)); i++) code = letters(4);
+    await hold(db, 'hcode:' + code, link, LINK_TTL_S);
+    const host = seatName((await body<{ host?: unknown }>()).host);
+    const rec: LinkRecord = { dev: await sha256(device), code, host, status: 'pending' };
+    await hold(db, 'hlink:' + link, rec, LINK_TTL_S);
+    await hold(db, 'hdev:' + rec.dev, link, LINK_TTL_S);
+    const at = `${origin}/?link=${link}`;
+    return json({ device, link, code, host, url: at, qr: qrRows(at), expiresIn: LINK_TTL_S, interval: 2 }, 201, CORS);
+  }
+  if (path === '/api/channel/link/poll' && m === 'POST') {
+    const device = (await body<{ device?: unknown }>()).device;
+    if (typeof device !== 'string' || !DEVICE_RE.test(device)) return json({ error: 'BAD_DEVICE' }, 400, CORS);
+    const dev = await sha256(device);
+    const link = await held<string>(db, 'hdev:' + dev);
+    const rec = link ? await held<LinkRecord>(db, 'hlink:' + link) : null;
+    if (!link || !rec || rec.dev !== dev) return json({ error: 'LINK_GONE' }, 404, CORS);
+    if (rec.status === 'pending') return json({ status: 'pending' }, 200, CORS);
+    await drop(db, 'hlink:' + link);
+    await drop(db, 'hdev:' + dev);
+    return json(rec.status === 'approved' ? { status: 'approved', code: rec.pair } : { status: 'declined' }, 200, CORS);
+  }
+  if (path === '/api/channel/pair' && m === 'POST') {
+    const code = (await body<{ code?: unknown }>()).code;
+    if (typeof code !== 'string' || !CODE_RE.test(code)) return json({ error: 'BAD_CODE' }, 400, CORS);
+    const got = await take<{ person: string; name: string }>(db, 'hpair:' + (await sha256(code)));
+    if (!got) return json({ error: 'CODE_USED_OR_OLD' }, 404, CORS);
+    const token = 'tf_' + randomId(24), now = Date.now();
+    // The same machine takes its own seat back (its earlier token stops); past four, the oldest goes.
+    const others = (await db.prepare('SELECT hash FROM hermes_seats WHERE person_id = ? AND name != ? ORDER BY made_at DESC').bind(got.person, got.name).all<{ hash: string }>()).results;
+    await db.batch([
+      db.prepare('DELETE FROM hermes_seats WHERE person_id = ? AND name = ?').bind(got.person, got.name),
+      ...others.slice(SEATS_MAX - 1).map((s) => db.prepare('DELETE FROM hermes_seats WHERE hash = ?').bind(s.hash)),
+      db.prepare('INSERT INTO hermes_seats (hash, person_id, name, made_at) VALUES (?, ?, ?, ?)').bind(await sha256(token), got.person, got.name, now),
+    ]);
+    return json({ token, name: got.name, tiffin: TIFFIN, origin }, 200, CORS);
+  }
+
+  // —— Hermes's side: a paired seat ——
+  if (path.startsWith('/api/channel')) {
+    const seat = await seatOf(request, db);
+    if (!seat) return json({ error: 'BAD_TOKEN' }, 401, CORS);
+    const person = seat.person_id;
+    if (path === '/api/channel/me' && m === 'GET') return json({ name: seat.name, tiffin: TIFFIN, origin }, 200, CORS);
+    if (path === '/api/channel/guide' && m === 'GET') return json({ text: GUIDE }, 200, CORS);
+    if (path === '/api/channel/typing' && m === 'POST') {
+      const on = (await body<{ on?: unknown }>()).on !== false;
+      await db.prepare('UPDATE hermes_seats SET typing_at = ? WHERE hash = ?').bind(on ? Date.now() : 0, seat.hash).run();
+      return json({ ok: true }, 200, CORS);
+    }
+    if (path === '/api/channel/updates' && m === 'GET') {
+      const started = Date.now();
+      await db.prepare('UPDATE hermes_seats SET seen_at = ? WHERE hash = ?').bind(started, seat.hash).run();
+      const after = Number(url.searchParams.get('after'));
+      const top = async (): Promise<number> => (await db.prepare('SELECT COALESCE(MAX(n), 0) AS n FROM hermes_lines WHERE person_id = ?').bind(person).first<{ n: number }>())?.n ?? 0;
+      // A first connection starts from now: what was said before Hermes came is not replayed to it.
+      if (url.searchParams.get('after') === null || !Number.isFinite(after)) return json({ messages: [], cursor: String(await top()) }, 200, CORS);
+      const wait = Math.min(WAIT_MAX_S, Math.max(0, Number(url.searchParams.get('wait')) || 0)) * 1000;
+      const read = async (): Promise<LineRow[]> => (await db.prepare("SELECT * FROM hermes_lines WHERE person_id = ? AND who = 'me' AND n > ? ORDER BY n LIMIT 20").bind(person, after).all<LineRow>()).results;
+      let got = await read();
+      while (!got.length && Date.now() - started + STEP_MS < wait) { await sleep(STEP_MS); got = await read(); }
+      const cursor = got.length ? got[got.length - 1]!.n : Math.max(after, 0);
+      return json({ messages: got.map((r) => ({ id: String(r.n), at: new Date(r.at).toISOString(), kind: 'note', text: r.text, from: 'person' })), cursor: String(cursor) }, 200, CORS);
+    }
+    if (path === '/api/channel' && m === 'POST') {
+      if ((await count(db, 'hermes:' + person)) > ANSWERS_PER_DAY) return json({ error: 'TOO_MANY' }, 429, CORS);
+      const type = request.headers.get('content-type') ?? '';
+      let title = request.headers.get('x-title') ?? '', html: string | null = null, text: string | null = null;
+      if (type.includes('application/json')) {
+        const b = await body<{ text?: unknown; html?: unknown; title?: unknown }>();
+        if (typeof b.title === 'string') title = b.title;
+        if (typeof b.html === 'string') html = b.html; else if (typeof b.text === 'string') text = b.text;
+      } else html = await request.text();
+      const done = db.prepare('UPDATE hermes_seats SET typing_at = 0 WHERE hash = ?').bind(seat.hash);
+      if (text !== null) {
+        const said = nextOf(text.slice(0, MAX_TEXT));
+        if (!said.text.trim()) return json({ error: 'EMPTY' }, 400, CORS);
+        const r = await db.prepare("INSERT INTO hermes_lines (person_id, who, seat, text, next, at) VALUES (?, 'hermes', ?, ?, ?, ?) RETURNING n").bind(person, seat.name, said.text, said.next.length ? JSON.stringify(said.next) : null, Date.now()).first<{ n: number }>();
+        await done.run();
+        return json({ ok: true, id: String(r?.n ?? '') }, 201, CORS);
+      }
+      if (!html || !/<\/html>/i.test(html) || !env.R2) return json({ error: 'BAD_HTML' }, 400, CORS);
+      const named = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+      const color = html.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{6})["']/i)?.[1] ?? '#121110';
+      const [out, status] = await publishPage({ ...env, DB: db, R2: env.R2 }, person, { subject: TIFFIN, title: (title.trim() || named || 'A page from ' + seat.name).slice(0, 80), html, color }, fetch, 'hermes');
+      if ('error' in out) return json(out, status, CORS);
+      const r = await db.prepare("INSERT INTO hermes_lines (person_id, who, seat, text, page_id, at) VALUES (?, 'hermes', ?, '', ?, ?) RETURNING n").bind(person, seat.name, out.id, Date.now()).first<{ n: number }>();
+      await done.run();
+      return json({ ok: true, id: String(r?.n ?? ''), page: out.id, tiffin: TIFFIN }, 201, CORS);
+    }
+    return json({ error: 'NOT_FOUND' }, 404, CORS);
+  }
+
+  // —— The app's side: the person, signed in ——
+  if (m === 'POST' && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
+  const p = await personOf(request, db);
+  if (!p) return json({ error: 'SIGN_IN' }, 401);
+  const now = Date.now();
+  if (path === '/api/hermes' && m === 'GET') {
+    const seats = (await db.prepare('SELECT name, seen_at, typing_at FROM hermes_seats WHERE person_id = ? ORDER BY made_at').bind(p.id).all<Seat>()).results;
+    return json({ seats: seats.map((s) => ({ name: s.name, live: now - s.seen_at < LIVE_MS, working: now - s.typing_at < TYPING_MS })) });
+  }
+  if (path === '/api/hermes/lines' && m === 'GET') {
+    const after = Math.max(0, Number(url.searchParams.get('after')) || 0);
+    const rows = (await db.prepare('SELECT * FROM hermes_lines WHERE person_id = ? AND n > ? ORDER BY n DESC LIMIT 50').bind(p.id, after).all<LineRow>()).results.reverse();
+    const ids = rows.map((r) => r.page_id).filter((x): x is string => Boolean(x));
+    const pages = new Map(ids.length ? (await db.prepare(`SELECT id, title, color FROM pages WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all<{ id: string; title: string; color: string }>()).results.map((r) => [r.id, { title: r.title, color: r.color }]) : []);
+    const working = await db.prepare('SELECT COUNT(*) AS n FROM hermes_seats WHERE person_id = ? AND typing_at > ?').bind(p.id, now - TYPING_MS).first<{ n: number }>();
+    return json({ lines: rows.map((r) => lineOf(r, pages, origin)), working: (working?.n ?? 0) > 0, cursor: rows.at(-1)?.n ?? after });
+  }
+  if (path === '/api/hermes/say' && m === 'POST') {
+    const text = String((await body<{ text?: unknown }>()).text ?? '').trim().slice(0, MAX_SAY);
+    if (!text) return json({ error: 'NOTHING_SAID' }, 400);
+    const r = await db.prepare("INSERT INTO hermes_lines (person_id, who, win, text, at) VALUES (?, 'me', ?, ?, ?) RETURNING n").bind(p.id, winOf(request), text, now).first<{ n: number }>();
+    return json({ n: r?.n ?? 0 });
+  }
+  if (path === '/api/hermes/off' && m === 'POST') {
+    await db.prepare('DELETE FROM hermes_seats WHERE person_id = ? AND name = ?').bind(p.id, seatName((await body<{ name?: unknown }>()).name)).run();
+    return json({ ok: true });
+  }
+  /** The person's yes: a one-time code the machine collects on its next poll and trades for its token. */
+  const approve = async (link: string, rec: LinkRecord): Promise<Response> => {
+    const code = 'tp_' + randomId(12);
+    await drop(db, 'hcode:' + rec.code);
+    await hold(db, 'hpair:' + (await sha256(code)), { person: p.id, name: rec.host }, LINK_TTL_S);
+    await hold(db, 'hlink:' + link, { ...rec, status: 'approved', pair: code }, LINK_TTL_S);
+    return json({ ok: true, name: rec.host });
+  };
+  if (path === '/api/hermes/code' && m === 'POST') {
+    if ((await count(db, `hcodetry:${p.id}`)) > CODE_TRIES_PER_DAY) return json({ error: 'TOO_MANY' }, 429);
+    const said = String((await body<{ code?: unknown }>()).code ?? '').trim().toUpperCase();
+    const link = /^[A-Z0-9]{4}$/.test(said) ? await held<string>(db, 'hcode:' + said) : null;
+    const rec = link ? await held<LinkRecord>(db, 'hlink:' + link) : null;
+    if (!link || !rec || rec.status !== 'pending' || rec.code !== said) return json({ error: 'NO_SUCH_CODE' }, 404);
+    return approve(link, rec);
+  }
+  const linkAt = path.match(/^\/api\/hermes\/link\/([^/]+)$/)?.[1] ?? '';
+  if (linkAt) {
+    const rec = LINK_RE.test(linkAt) ? await held<LinkRecord>(db, 'hlink:' + linkAt) : null;
+    if (!rec || rec.status !== 'pending') return json({ error: 'LINK_GONE' }, 404);
+    if (m === 'GET') return json({ host: rec.host, code: rec.code });
+    if (m === 'POST') {
+      if ((await body<{ approve?: unknown }>()).approve !== true) {
+        await drop(db, 'hcode:' + rec.code);
+        await hold(db, 'hlink:' + linkAt, { ...rec, status: 'declined' }, 120);
+        return json({ ok: true });
+      }
+      return approve(linkAt, rec);
+    }
+  }
+  return json({ error: 'NOT_FOUND' }, 404);
+}
+
+/** The plugin's files and its installer, served as text, naming this host (plugins/hermes, built into files.ts). */
+export function hermesFiles(origin: string, path: string): Response | null {
+  const name = path.match(/^\/hermes\/(install\.sh|tiffin\/(?:plugin\.yaml|adapter\.py|link\.py|__init__\.py))$/)?.[1];
+  const text = name ? HERMES_FILES[name] : undefined;
+  if (!name || text === undefined) return null;
+  const type = name.endsWith('.sh') ? 'text/x-shellscript' : name.endsWith('.py') ? 'text/x-python' : 'text/yaml';
+  return new Response(text.replace(/__TIFFIN_ORIGIN__/g, origin), { headers: { 'content-type': type + '; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff' } });
+}

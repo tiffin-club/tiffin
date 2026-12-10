@@ -5,7 +5,7 @@ This repository is the Tiffin brand + edge surface + future app monorepo seed un
 
 ## Product goal
 
-- **User-facing noun:** Tiffin (the magazine unit people send, subscribe to, publish).
+- **User-facing noun:** Tiffin (the curator's board for one track: pages that keep coming, shared one page at a time). Terms: `CONTEXT.md`.
 - **Page:** what Vista was (one consumable unit inside a Tiffin).
 - **Tagline:** The concierge curator. Curated for you. Published continuously. Made to be shared.
 - **Public hosts on `*.tiffin.club` are a third-party-facing Tiffin surface**, fully independent of Campsite in product identity and visitor messaging.
@@ -38,6 +38,7 @@ Campsite code remains under `ReliOptic/Campsite` / `ReliOptic/campsite-duo` unti
 | `www.tiffin.club` | `tiffin-web` | 301 → apex |
 | `app.tiffin.club` | `tiffin-app` | PWA shell origin (login / SW / play) |
 | `staging.tiffin.club` | `tiffin-staging` | Staging twin slot |
+| `hermes.tiffin.club` | `tiffin-hermes` | Owner's Hermes space on staging data, released with staging |
 
 Deploy:
 
@@ -47,13 +48,17 @@ cd ../app-shell && wrangler deploy
 cd ../staging-shell && wrangler deploy
 ```
 
+**Staging and Hermes always ship together** (owner 12-09): the same commit, on staging's data. A merge to `main` releases both (`.github/workflows/release.yml`); by hand, `cd app-shell && npm run deploy:staging`. Never `wrangler deploy --env staging` alone. Held by `app-shell/tests/release.test.ts`.
+
 ## Infra / ERD (do not tangle)
 
 Share: Cloudflare **account**, code lineage, migration *shape*.  
 Do **not** share until cutover: Campsite prod **D1 / R2 / DO** bindings.
 
-Canon Campsite ERD ownership is `workspace_id` (`users → workspaces → channels → runs → vistas → revisions → feed_entries`).  
-For Tiffin UX, keep internal names if needed; expose **Tiffin / Page** in UI/API. New magazine concepts = **additive** tables, not dual meaning on one row type.
+**Canonical ERD: [`docs/ERD.md`](docs/ERD.md)**, held to `app-shell/migrations/` by `app-shell/tests/erd.test.ts`. A PR that adds a table or a column updates it in the same PR.  
+Spine: `people → tracks (a tiffin) → pages`, with `runs → run_cost` for model work made outside the request (queue `RUNS`, one open run per lock, STALE after 20 min, stop, cost per call).  
+The old Campsite Core ERD (`users → workspaces → channels → runs → vistas → revisions → feed_entries`) was retired with `campsite-core` (Campsite #4, #196) and is not canon. Campsite's live ERD is `next/docs/erd-account-do.md`; its lessons are carried over in `docs/campsite-ledger/backend-review.md`.  
+For Tiffin UX, keep internal names if needed; expose **Tiffin / Page** in UI/API. New tiffin concepts = **additive** tables, not dual meaning on one row type.
 
 Recommended twin:
 
@@ -86,7 +91,10 @@ Secrets: Cloudflare + local env files only (mode 0600). Never in git, chat dumps
 ## Commits
 
 - Subject: `type(scope): why`
-- One slice per PR when the monorepo grows
+- **One task, one PR** (owner 12-09). However many asks come in one message, each gets its own branch, PR and merge; never two tasks in one PR (as #48 bundled the curtain with the status-bar blur).
+- The loop, Matt Pocock style, per task: grill the design yourself → PR with the decisions and the failing test first → code until green → check on the real host → squash-merge with `node tools/pr/merge.mjs <n>`, which refuses unless `task` and `app` (the release's check, tests and build) passed on the head. GitHub cannot require checks on this private repo, so never merge around it. Then the next task.
+- CI `pr` labels each PR `type:*` / `area:*` from its title and refuses it unless it is one canonical task with a filled
+  `## Grill`, and `feat`/`fix` carry a test — the rule is `tools/pr/rules.mjs`, not these lines
 - Co-author trailer with the model name when Claude authors the commit
 
 ## Repo map (now)
@@ -94,7 +102,10 @@ Secrets: Cloudflare + local env files only (mode 0600). Never in git, chat dumps
 - `holding/` — Worker `tiffin-web`
 - `app-shell/` — Worker `tiffin-app`
 - `staging-shell/` — Worker `tiffin-staging`
+- `cside/` — Worker `tiffin-cside`: C-Side, the browser brought from Campsite (a Container, staging only, reached by the app's binding)
 - `brand/` — wordmark assets
+- `tools/pr/` — what a PR is (task, labels, grill, canon scopes), run by `.github/workflows/pr.yml`
+- `plugins/tiffin/` — Claude plugin (tiffin MCP + make-tiffin skill); marketplace at `.claude-plugin/marketplace.json`
 - `docs/HOST-TOPOLOGY.md`, `docs/PIVOT-CHECKLIST.md`
 
 ## Relationship to Campsite

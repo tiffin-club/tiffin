@@ -1,0 +1,161 @@
+/** What the app asks the worker for. */
+import { WIN, type Heard } from './talked.js';
+export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number }
+
+export async function feed(tab: 'lounge' | 'mine' | 'like' | 'favorite' = 'lounge'): Promise<PageInfo[]> {
+  const r = await fetch('/api/feed?tab=' + tab, { credentials: 'same-origin' });
+  if (!r.ok) throw new Error('feed ' + r.status);
+  return ((await r.json()) as { pages: PageInfo[] }).pages;
+}
+
+export interface Me {
+  person: { name: string; googleName: string; email: string; picture: string; topics: string[] } | null;
+  joining: { name: string; email: string } | null;
+  age: 'ok' | 'no' | null;
+  google: boolean;
+  test: boolean;
+}
+
+const post = async <T>(path: string, body: unknown = {}): Promise<T> => {
+  const r = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1', 'x-tiffin-window': WIN }, body: JSON.stringify(body) });
+  if (!r.ok && r.status !== 409) throw new Error(path + ' ' + r.status);
+  return (await r.json()) as T;
+};
+
+/** Something the person keeps coming back to; tiffin keeps it and brings pages on it. */
+export interface Track { id: string; subject: string; field: string | null; cadence: 'daily' | 'weekly'; asked: number }
+
+/** One of the person's tiffins, and the curator's question about it, if one is waiting (src/track/align.ts). */
+export interface TiffinView { id: string; subject: string; cadence: 'daily' | 'weekly'; upkeep: string | null; pages: number; waiting: string | null }
+
+export interface PlanView { connected: boolean; email?: string; status?: 'ok' | 'reconnect'; active?: boolean }
+export interface Rail { chatgpt: PlanView | null; house: boolean }
+/** The person's own Hermes Agents (src/hermes/gateway.ts): each machine connected by QR, and how to install one. */
+export interface HermesView { seats: { name: string; live: boolean; working: boolean }[] }
+/** One line of the talk with Hermes; a page it sent comes as its card. */
+export interface HermesLine { n: number; who: 'me' | 'hermes'; /** The window it was said in (talked.ts WIN). */ win: string; seat: string | null; text: string; at: number; next?: string[]; page?: { id: string; title: string; color: string; link: string } }
+/** One line of the talk; `att` counts what the person attached to it. */
+export interface Said { who: 'me' | 'agent'; text: string; att?: number; /** Tapped from an offer, not typed. */ tap?: boolean }
+/** A photo or document ready to go: its bytes in base64, and an address of its own for the thumbnail. */
+export interface Attachment { name: string; type: string; data: string; url: string }
+export type ToMake = { character: 'tracking' | 'travel'; subject: string };
+export type MakeAsk = { brief: string; into?: string } | { keep: ToMake };
+export type Talked = { text: string; rail: 'plan' | 'house'; offers?: string[]; unsure?: string; store?: { url: string; name: string }; /** What the talk asked tiffin to make next: a page into a tiffin, or a tiffin kept from now on (tracking, travel). */ make?: MakeAsk; /** A small working screen drawn in the talk, as html (src/model/visual.ts). */ visual?: string; error?: undefined } | { error: string; text?: undefined; offers?: undefined; unsure?: undefined; store?: undefined; make?: undefined; visual?: undefined };
+/** What the making does, as it does it. */
+export type MakingStep = { step: 'tiffin'; name: string; fresh: boolean } | { step: 'search'; query: string } | { step: 'read'; title: string; url: string } | { step: 'write'; chars: number } | { step: 'pictures'; n: number } | { step: 'check' } | { step: 'item'; title: string; url: string };
+/** A page being made, as its run stands (src/run/runs.ts RunView): it is made on the server, the app only watches. */
+export interface RunView {
+  id: string; kind: 'make' | 'keep'; state: 'making' | 'made' | 'failed' | 'stopped'; steps: MakingStep[]; tiffin: { name: string; fresh: boolean } | null; code: string;
+  startedAt: number; endedAt: number | null; page: { id: string; title: string; color: string; tiffin: string } | null; link: string | null;
+}
+const WATCH_MS = 1000;
+
+/** A product that could lead the tiffin: its first photo is what the person picks by. */
+/** The pages a person liked, kept as favorites and reported, by id. */
+export interface Marks { like: string[]; favorite: string[]; report: string[] }
+export interface Lead { name: string; image: string }
+export type Made = { tiffin: { id: string; name: string }; leads: Lead[]; pages: number[]; yours: boolean; error?: undefined } | { error: string; tiffin?: undefined };
+export type Published = { tiffin: { id: string; name: string }; pages: number; error?: undefined } | { error: string; tiffin?: undefined };
+
+export const api = {
+  /** Asks for the page a brief names, into a tiffin: the run that makes it, or why not (with the run already making one). */
+  page: async (make: MakeAsk, said: Said[], files: Attachment[] = []): Promise<RunView | { error: string; run?: string }> => {
+    // A page goes with what the person attached for it: their own page, photos or documents.
+    const body = JSON.stringify({ ...make, said, ...('brief' in make && files.length ? { files: files.map(({ name, type, data }) => ({ name, type, data })) } : {}) });
+    const r = await fetch('/api/runs', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body }).catch(() => null);
+    return r ? (await r.json().catch(() => ({ error: 'PAGE_FAILED' }))) as RunView | { error: string } : { error: 'OFFLINE' };
+  },
+  /** Watches a run until it ends, telling each look; the run as it ended. A lost connection only waits for the next look. */
+  watch: async (id: string, look: (v: RunView) => void): Promise<RunView> => {
+    for (;;) {
+      const r = await fetch('/api/runs/' + id, { credentials: 'same-origin' }).catch(() => null);
+      const v = r?.ok ? await r.json().catch(() => null) as RunView | null : null;
+      if (v) { look(v); if (v.state !== 'making') return v; }
+      await new Promise((ok) => setTimeout(ok, WATCH_MS));
+    }
+  },
+  stop: (id: string) => post<RunView>(`/api/runs/${id}/stop`, {}).catch(() => null),
+  /** The person's runs of the last hour: what the app picks up again when it opens. */
+  runs: async (): Promise<RunView[]> => { const r = await fetch('/api/runs', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { runs: RunView[] }).runs : []; },
+  make: async (url: string, seen: (image: string) => void = () => {}): Promise<Made> => {
+    const r = await fetch('/api/make', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', accept: 'application/x-ndjson', 'x-tiffin': '1' }, body: JSON.stringify({ url }) }).catch(() => null);
+    if (!r) return { error: 'OFFLINE' };
+    if (!r.body || !/ndjson/.test(r.headers.get('content-type') ?? '')) return (await r.json().catch(() => ({ error: 'STORE_UNREACHABLE' }))) as Made;
+    const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+    let rest = '', out: Made = { error: 'STORE_UNREACHABLE' };
+    for (;;) {
+      const { value, done } = await reader.read().catch(() => ({ value: undefined, done: true }));
+      const lines = (rest + (value ?? '')).split('\n');
+      rest = done ? '' : lines.pop()!;
+      for (const l of lines.filter(Boolean)) {
+        const e = JSON.parse(l) as { item?: { image: string } } & Made;
+        if (e.item) seen(e.item.image);
+        else if (e.tiffin || e.error) out = e;
+      }
+      if (done) return out;
+    }
+  },
+  /** Publishes a made tiffin: the product that leads, and how many product pages; each one published is counted. */
+  publish: (id: string, lead: string, pages: number) => post<Published>('/api/publish', { id, lead, pages }).catch((): Published => ({ error: 'NOT_PUBLISHED' })),
+  me: async (): Promise<Me> => (await fetch('/api/me', { credentials: 'same-origin' })).json() as Promise<Me>,
+  testIn: () => post<{ ok: boolean }>('/auth/test'),
+  age: (born: { year: number; month?: number; day?: number }) => post<{ ok: boolean }>('/api/age', born),
+  join: (personal: boolean) => post<{ ok?: boolean; error?: string; then?: string }>('/api/join', { personal }),
+  about: (topics: string[]) => post<{ ok: boolean; topics: string[] }>('/api/about', { topics }),
+  out: () => post<{ ok: boolean }>('/auth/logout'),
+  /** What tiffin keeps for the person, the one asked for last first. */
+  tracks: async (): Promise<Track[]> => { const r = await fetch('/api/tracks', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { tracks: Track[] }).tracks : []; },
+  /** The person's tiffins, with the curator's question waiting on each, if any. */
+  tiffins: async (): Promise<TiffinView[]> => { const r = await fetch('/api/tiffins', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { tiffins: TiffinView[] }).tiffins : []; },
+  /** The person's answer to the curator, into that tiffin's alignment. */
+  align: (id: string, text: string) => post<{ ok?: boolean; error?: string }>(`/api/tiffins/${id}/align`, { text }).catch(() => ({ error: 'OFFLINE' })),
+  mine: async (): Promise<{ tiffins: { id: string; name: string; pages: number }[] }> => (await fetch('/api/mine', { credentials: 'same-origin' })).json() as Promise<{ tiffins: { id: string; name: string; pages: number }[] }>,
+  name: (name: string) => post<{ ok: boolean; name: string }>('/api/name', { name }),
+  photo: async (jpeg: Blob): Promise<void> => { const r = await fetch('/api/photo', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'image/jpeg', 'x-tiffin': '1' }, body: jpeg }); if (!r.ok) throw new Error('PHOTO_REFUSED'); },
+  removePhoto: () => post<{ ok: boolean }>('/api/photo/remove'),
+  wipe: () => post<{ ok: boolean }>('/api/delete'),
+  marks: async (): Promise<Marks> => (await fetch('/api/marks', { credentials: 'same-origin' })).json() as Promise<Marks>,
+  mark: (page: string, kind: keyof Marks, on: boolean) => post<{ ok: boolean }>('/api/mark', { page, kind, on }),
+  rail: async (): Promise<Rail | null> => { const r = await fetch('/api/rail', { credentials: 'same-origin' }); return r.ok ? r.json() as Promise<Rail> : null; },
+  plan: (b: { use?: boolean; off?: boolean }) => post<{ chatgpt: PlanView | null }>('/api/plan', b),
+  hermes: async (): Promise<HermesView | null> => { const r = await fetch('/api/hermes', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<HermesView> : null; },
+  hermesLines: async (after: number): Promise<{ lines: HermesLine[]; working: boolean; cursor: number }> => (await fetch(`/api/hermes/lines?after=${after}`, { credentials: 'same-origin' })).json() as Promise<{ lines: HermesLine[]; working: boolean; cursor: number }>,
+  hermesSay: (text: string): Promise<boolean> => post<{ n?: number }>('/api/hermes/say', { text }).then((r) => Boolean(r.n), () => false),
+  hermesOff: (name: string) => post<{ ok: boolean }>('/api/hermes/off', { name }),
+  /** A Hermes's QR: the machine and the four letters its terminal shows, or null once it is gone. */
+  hermesLink: async (link: string): Promise<{ host: string; code: string } | null> => { const r = await fetch(`/api/hermes/link/${link}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<{ host: string; code: string }> : null; },
+  /** The four letters a Hermes terminal shows, said in the talk: the approval, as a scan of its QR would be. */
+  hermesCode: (code: string): Promise<{ ok?: boolean; name?: string; error?: string }> => post<{ ok?: boolean; name?: string; error?: string }>('/api/hermes/code', { code }).catch(() => ({ error: 'OFFLINE' })),
+  hermesAnswer: (link: string, approve: boolean): Promise<boolean> => post<{ ok?: boolean }>(`/api/hermes/link/${link}`, { approve }).then((r) => Boolean(r.ok), () => false),
+  /** The kept talk after a cursor; with none, just the cursor: a window opened starts a fresh talk (src/model/lines.ts). */
+  talkLines: async (after: number | null): Promise<{ lines: Heard[]; cursor: number } | null> => { const r = await fetch(after === null ? '/api/talk/lines' : `/api/talk/lines?after=${after}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<{ lines: Heard[]; cursor: number }> : null; },
+  /** One turn of the talk; with `hear`, the reply is heard as it is written (what may show so far), then comes whole. */
+  talk: async (said: Said[], files: Attachment[] = [], hear?: (shown: string, drawn: string) => void): Promise<Talked> => {
+    const body = JSON.stringify({ said, ...(files.length ? { files: files.map(({ name, type, data }) => ({ name, type, data })) } : {}), ...(hear ? { stream: true } : {}) });
+    const r = await fetch('/api/talk', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1', 'x-tiffin-window': WIN }, body }).catch(() => null);
+    if (!r) return { error: 'OFFLINE' };
+    if (!hear || !r.ok || !r.body || !/ndjson/.test(r.headers.get('content-type') ?? '')) return (await r.json().catch(() => ({ error: 'MODEL_FAILED' }))) as Talked;
+    const read = r.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buf = '', shown = '', drawn = '';
+    try {
+      for (;;) {
+        const { value, done } = await read.read();
+        if (done) break;
+        buf += value;
+        let at: number;
+        while ((at = buf.indexOf('\n')) >= 0) {
+          const l = buf.slice(0, at); buf = buf.slice(at + 1);
+          let m: { d?: string; v?: string; w?: string; wv?: string; done?: Talked; error?: string };
+          try { m = JSON.parse(l); } catch { continue; }
+          if (m.done) return m.done;
+          if (m.error) return { error: m.error };
+          // The words, and apart from them a visual as it is written (src/model/visual.ts drawingOf).
+          shown = typeof m.v === 'string' ? m.v : shown + (m.d ?? '');
+          drawn = typeof m.wv === 'string' ? m.wv : drawn + (m.w ?? '');
+          hear(shown, drawn);
+        }
+      }
+    } catch { return { error: 'OFFLINE' }; }
+    return { error: 'MODEL_FAILED' };
+  },
+};

@@ -1,0 +1,41 @@
+import type { JSX } from 'react';
+import { TOPIC_MARKS, type Topic } from './topics.js';
+
+/* One set: 1.7 stroke, round joins, sized by the caller. Ported from Campsite's icons. */
+const P = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+
+export const Heart = ({ on, size = 28 }: { on?: boolean; size?: number }): JSX.Element =>
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P} fill={on ? 'var(--heart)' : 'none'} stroke={on ? 'var(--heart)' : 'currentColor'}><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg>;
+export const Share = ({ size = 26 }: { size?: number }): JSX.Element =>
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}><path d="M12 15V4m0 0-4 4m4-4 4 4M5 13v6h14v-6" /></svg>;
+export const More = (): JSX.Element =>
+  <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>;
+export const Person = (): JSX.Element =>
+  <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" {...P}><circle cx="12" cy="9" r="3.6" /><path d="M5 20c1.4-3.4 4-5 7-5s5.6 1.6 7 5" /></svg>;
+export const Back = (): JSX.Element =>
+  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" {...P} strokeWidth={2}><path d="M15 5l-7 7 7 7" /></svg>;
+export const Up = (): JSX.Element =>
+  <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" {...P} strokeWidth={2.2}><path d="M12 19V5m0 0-6 6m6-6 6 6" /></svg>;
+/** The agent: the canopy from tiffin's mark. */
+export const Canopy = ({ size = 22 }: { size?: number }): JSX.Element =>
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13.5C4.6 8.6 8 6 12 6s7.4 2.6 9 7.5c-2.2-1-4.4-1.2-6.2-.6-.9-.9-1.8-1.3-2.8-1.3s-1.9.4-2.8 1.3C7.4 12.3 5.2 12.5 3 13.5z" fill="currentColor" /><path d="M12 12.2V19a1.6 1.6 0 0 1-3.2 0" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>;
+export const GoogleG = (): JSX.Element =>
+  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.2c0-.7-.1-1.3-.2-1.9H12v3.6h5.1a4.4 4.4 0 0 1-1.9 2.9v2.4h3.1c1.8-1.7 2.7-4.1 2.7-7z" fill="#4285F4" /><path d="M12 21.5c2.6 0 4.7-.9 6.3-2.3l-3.1-2.4c-.9.6-1.9.9-3.2.9-2.5 0-4.6-1.7-5.3-3.9H3.5v2.5A9.5 9.5 0 0 0 12 21.5z" fill="#34A853" /><path d="M6.7 13.8a5.7 5.7 0 0 1 0-3.6V7.7H3.5a9.5 9.5 0 0 0 0 8.6z" fill="#FBBC05" /><path d="M12 6.3c1.4 0 2.6.5 3.6 1.4l2.7-2.7A9.5 9.5 0 0 0 3.5 7.7l3.2 2.5C7.4 8 9.5 6.3 12 6.3z" fill="#EA4335" /></svg>;
+/* The talk's own: add, hear, and what can be added. */
+const I = ({ size = 20, children }: { size?: number; children: JSX.Element | JSX.Element[] }): JSX.Element =>
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}>{children}</svg>;
+export const Plus = (): JSX.Element => <I><path d="M12 5v14M5 12h14" /></I>;
+export const Mic = (): JSX.Element => <I><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></I>;
+export const Photo = (): JSX.Element => <I><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="1.6" /><path d="M21 16l-5-5-9 9" /></I>;
+export const Camera = (): JSX.Element => <I><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13" r="3.5" /></I>;
+export const Clip = (): JSX.Element => <I><path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8" /></I>;
+export const Plug = (): JSX.Element => <I><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4" /></I>;
+export const Close = (): JSX.Element => <I size={14}><path d="M6 6l12 12M18 6L6 18" /></I>;
+export const Stop = (): JSX.Element => <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor" /></svg>;
+export const Star = ({ on, size = 20 }: { on?: boolean; size?: number }): JSX.Element =>
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P} fill={on ? 'var(--star)' : 'none'} stroke={on ? 'var(--star)' : 'currentColor'}><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" /></svg>;
+export const Turn = (): JSX.Element => <I><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.7M20 4v4.7h-4.7M20 12a8 8 0 0 1-13.7 5.6L4 15.3M4 20v-4.7h4.7" /></I>;
+export const Flag = (): JSX.Element => <I><path d="M5 21V4m0 0h11l-2 4 2 4H5" /></I>;
+/** A topic's mark: its shapes from marks.ts, in the same set. */
+export const TopicMark = ({ topic }: { topic: Topic }): JSX.Element =>
+  <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" {...P} dangerouslySetInnerHTML={{ __html: TOPIC_MARKS[topic] }} />;

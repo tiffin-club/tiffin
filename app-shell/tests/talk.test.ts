@@ -1,0 +1,452 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { account } from '../src/account/auth.js';
+import { filesOf, GLANCES_PER_DAY, rails, talkOf, TALK, talkFor } from '../src/model/talk.js';
+import { shownOf } from '../src/model/craft.js';
+import { mannerOf } from '../src/market/packs.js';
+import { open, seal } from '../src/model/vault.js';
+import { forgetOld, keepLine, TALK_DAYS } from '../src/model/lines.js';
+import worker from '../src/worker.js';
+import { d1 } from './d1.js';
+
+const ORIGIN = 'https://staging.tiffin.club';
+const SECRET = btoa(String.fromCharCode(...new Uint8Array(32).map((_, i) => i + 1)));
+type Env = Record<string, unknown> & { DB: D1Database };
+
+/** A signed-in browser on a fresh database: the whole way in, through the staging test person. */
+async function signedIn(extra: Record<string, unknown> = {}) {
+  const { db, raw } = d1();
+  const env: Env = { DB: db, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase', ...extra };
+  const jar = new Map<string, string>();
+  const go = async (path: string, init: { method?: string; body?: unknown; header?: boolean; country?: string; win?: string } = {}): Promise<Response> => {
+    const headers = new Headers({ cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') });
+    if (init.method === 'POST' && init.header !== false) headers.set('x-tiffin', '1');
+    if (init.win) headers.set('x-tiffin-window', init.win);
+    const req = new Request(ORIGIN + path, { method: init.method ?? 'GET', headers, ...(init.body ? { body: JSON.stringify(init.body) } : {}) });
+    if (init.country) Object.defineProperty(req, 'cf', { value: { country: init.country } });
+    const r = (await account(req, env as never)) ?? (await rails(req, env as never))!;
+    for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const [k, v] = kv!.split('='); if (v) jar.set(k!, v); else jar.delete(k!); }
+    return r;
+  };
+  await go('/api/me');
+  await go('/auth/test', { method: 'POST' });
+  await go('/api/age', { method: 'POST', body: { year: 1990 } });
+  await go('/api/join', { method: 'POST', body: {} });
+  await go('/api/about', { method: 'POST', body: { topics: ['food', 'travel'] } });
+  const person = (raw.prepare('SELECT id FROM people').get() as { id: string }).id;
+  return { env, go, raw, person, jar };
+}
+
+/** The network as the worker meets it: every call recorded, each answered by the given hand. */
+function net(answer: (url: string, init: RequestInit) => Response | Promise<Response>) {
+  const calls: { url: string; body: unknown; headers: Headers }[] = [];
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init: RequestInit = {}) => {
+    const url = input instanceof Request ? input.url : String(input);
+    const body = typeof init.body === 'string' ? JSON.parse(init.body) : null;
+    calls.push({ url, body, headers: new Headers(init.headers) });
+    return answer(url, init);
+  });
+  return calls;
+}
+const claude = (text: string, stop = 'end_turn') => Response.json({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [{ type: 'text', text }], stop_reason: stop, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 } });
+/** A real JPEG's first bytes, and a PDF's: what the app sends once it has shrunk a photo. */
+const JPEG = btoa(String.fromCharCode(0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1));
+const PDF = btoa('%PDF-1.7\n%âãÏÓ\n');
+const PHOTO = { said: [{ who: 'agent', text: 'Say more' }, { who: 'me', text: 'What is this dish?', att: 2 }], files: [{ type: 'image/jpeg', data: JPEG, name: 'IMG_0001.jpg' }, { type: 'application/pdf', data: PDF, name: 'menu <1>.pdf' }] };
+const SAID = { said: [{ who: 'agent', text: 'Hi, I’m your tiffin agent.' }, { who: 'me', text: 'What would you put in a page on ramen?' }] };
+
+afterEach(() => vi.unstubAllGlobals());
+
+/** Claude's answer as a stream of server-sent events, its text in the pieces given. */
+const claudeStream = (pieces: string[]) => {
+  const ev = (type: string, data: object) => `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
+  const body = [
+    ev('message_start', { message: { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 0 } } }),
+    ev('content_block_start', { index: 0, content_block: { type: 'text', text: '' } }),
+    ...pieces.map((text) => ev('content_block_delta', { index: 0, delta: { type: 'text_delta', text } })),
+    ev('content_block_stop', { index: 0 }),
+    ev('message_delta', { delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 5 } }),
+    ev('message_stop', {}),
+  ].join('');
+  return new Response(body, { headers: { 'content-type': 'text/event-stream' } });
+};
+const linesOfStream = async (r: Response) => (await r.text()).trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
+
+describe('the talk, heard as it is written (owner 12-09: as fast as ChatGPT)', () => {
+  it('shows what is said as it comes, never a line that starts something or offers, and then the answer whole', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => claudeStream(['You: Broth', ' first.\n\nThen the', ' noodle.\n', '▸ Ramen — broth', ' and noodle near you']));
+    const r = await s.go('/api/talk', { method: 'POST', body: { ...SAID, stream: true } });
+    expect(r.headers.get('content-type')).toMatch(/ndjson/);
+    const got = await linesOfStream(r);
+    const shown = got.filter((m) => 'd' in m || 'v' in m).reduce((a, m) => (typeof m.v === 'string' ? m.v : a + String(m.d)), '');
+    expect(shown).toBe('Broth first.\n\nThen the noodle.');
+    expect(got.some((m) => JSON.stringify(m).includes('▸'))).toBe(false);
+    expect(got.at(-1)).toEqual({ done: { text: 'Broth first.\n\nThen the noodle.', make: { into: 'Ramen', brief: 'broth and noodle near you' }, rail: 'house' } });
+  });
+
+  it('sends a visual as it is written, apart from the words, and the whole of it with the answer', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => claudeStream(['Your trip.\n\n```vis', 'ual\n<style>b{}</st', 'yle>\n<b>5</b>\n`', '``']));
+    const got = await linesOfStream(await s.go('/api/talk', { method: 'POST', body: { ...SAID, stream: true } }));
+    const words = got.filter((m) => 'd' in m || 'v' in m).reduce((a, m) => (typeof m.v === 'string' ? m.v : a + String(m.d)), '');
+    const drawn = got.filter((m) => 'w' in m || 'wv' in m).reduce((a, m) => (typeof m.wv === 'string' ? m.wv : a + String(m.w)), '');
+    expect(words).toBe('Your trip.');
+    expect(drawn).toBe('<style>b{}</style>\n<b>5</b>');
+    // The style came before the rest of it was written.
+    expect(got.findIndex((m) => String(m.w ?? '').includes('<style>'))).toBeLessThan(got.findIndex((m) => String(m.w ?? '').includes('<b>5')));
+    expect(got.at(-1)).toEqual({ done: { text: 'Your trip.', visual: '<style>b{}</style>\n<b>5</b>', rail: 'house' } });
+  });
+
+  it('ends on the same codes when no reply comes', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => Response.json({ type: 'error', error: { type: 'rate_limit_error', message: 'slow down' } }, { status: 429 }));
+    expect(await linesOfStream(await s.go('/api/talk', { method: 'POST', body: { ...SAID, stream: true } }))).toEqual([{ error: 'MODEL_BUSY', status: 429 }]);
+  });
+
+  it('holds a line until it is plain it is said, not a sign', () => {
+    expect(shownOf('You')).toBe('');
+    expect(shownOf('You: Hi')).toBe('Hi');
+    expect(shownOf('Sure.\n')).toBe('Sure.');
+    expect(shownOf('Sure.\n⊕ track')).toBe('Sure.');
+    expect(shownOf('Sure.\n» a | b')).toBe('Sure.');
+    expect(shownOf('Sure.\nAnd')).toBe('Sure.\nAnd');
+  });
+});
+
+describe('a visual comes with the reply (owner 12-09)', () => {
+  const CAL = '<style>b{color:#e8b16a}</style><b>5</b>';
+  it('comes beside the words, and is written by a model with room for it', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => claude(`Your trip, day by day.\n\n\`\`\`visual\n${CAL}\n\`\`\``));
+    const r = await (await s.go('/api/talk', { method: 'POST', body: SAID })).json();
+    expect(r).toEqual({ text: 'Your trip, day by day.', visual: CAL, rail: 'house' });
+    expect((calls[0]!.body as { max_tokens: number }).max_tokens).toBeGreaterThanOrEqual(8000);
+  });
+  it('never comes with a page or a tiffin being started', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => claude(`On it.\n\`\`\`visual\n${CAL}\n\`\`\`\n▸ Ramen — broth and noodle`));
+    expect(await (await s.go('/api/talk', { method: 'POST', body: SAID })).json()).toEqual({ text: 'On it.', make: { into: 'Ramen', brief: 'broth and noodle' }, rail: 'house' });
+  });
+});
+
+/*
+ * Owner 12-09: "챗 창이 여러개의 창에서 열려있을때 연동되지 않음", and the talk kept on the server ("B로 해야하는 의무가
+ * 있을걸? 그리고 그것이 개선에 도움이 될걸?"). The server writes each line itself; every window reads them after its cursor.
+ */
+describe('the talk is one talk in every window', () => {
+  const A = 'w_windowAAAAAAAA', B = 'w_windowBBBBBBBB';
+  it('keeps the person\'s words and the agent\'s answer, with the window they were said in', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => claude('Tonkotsu, then shoyu.\n» Where to eat it | How to make it | Its history'));
+    const open = await (await s.go('/api/talk/lines')).json() as { lines: unknown[]; cursor: number };
+    expect(open).toEqual({ lines: [], cursor: 0 });
+    await s.go('/api/talk', { method: 'POST', body: SAID, win: A });
+    const r = await (await s.go(`/api/talk/lines?after=${open.cursor}`)).json() as { lines: { n: number }[]; cursor: number };
+    expect(r.lines).toMatchObject([
+      { who: 'me', win: A, text: 'What would you put in a page on ramen?' },
+      { who: 'agent', win: A, text: 'Tonkotsu, then shoyu.', offers: ['Where to eat it', 'How to make it', 'Its history'] },
+    ]);
+    expect(r.cursor).toBe(r.lines[1]!.n);
+  });
+  it('a window that opened before anything was said reads the first line said elsewhere', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => claude('Tonkotsu, then shoyu.'));
+    const open = await (await s.go('/api/talk/lines')).json() as { cursor: number };
+    await s.go('/api/talk', { method: 'POST', body: SAID, win: B });
+    expect((await (await s.go(`/api/talk/lines?after=${open.cursor}`)).json() as { lines: unknown[] }).lines).toHaveLength(2);
+  });
+  it('another window reads only what came after its cursor', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => claude('Tonkotsu, then shoyu.'));
+    await s.go('/api/talk', { method: 'POST', body: SAID, win: A });
+    const first = await (await s.go('/api/talk/lines')).json() as { cursor: number };
+    await s.go('/api/talk', { method: 'POST', body: { said: [...SAID.said, { who: 'agent', text: 'Tonkotsu, then shoyu.' }, { who: 'me', text: 'And in Seoul?' }] }, win: B });
+    const next = await (await s.go(`/api/talk/lines?after=${first.cursor}`)).json() as { lines: { who: string; win: string; text: string }[] };
+    expect(next.lines.map((l) => [l.who, l.win, l.text])).toEqual([['me', B, 'And in Seoul?'], ['agent', B, 'Tonkotsu, then shoyu.']]);
+  });
+  it('keeps the person\'s words even when no answer came', async () => {
+    const s = await signedIn();
+    await s.go('/api/talk', { method: 'POST', body: SAID, win: A });
+    expect(s.raw.prepare('SELECT who, win, text FROM talk_lines').all()).toEqual([{ who: 'me', win: A, text: 'What would you put in a page on ramen?' }]);
+  });
+  it('a window opened later starts a fresh talk, reading on from the last line', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => claude('Tonkotsu, then shoyu.'));
+    await s.go('/api/talk', { method: 'POST', body: SAID, win: A });
+    const later = await (await s.go('/api/talk/lines')).json() as { lines: unknown[]; cursor: number };
+    expect(later.lines).toEqual([]);
+    expect(later.cursor).toBe((s.raw.prepare('SELECT MAX(n) AS n FROM talk_lines').get() as { n: number }).n);
+  });
+  it('reads nobody else\'s talk, and nothing signed out', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => claude('Tonkotsu, then shoyu.'));
+    await s.go('/api/talk', { method: 'POST', body: SAID, win: A });
+    s.raw.exec('PRAGMA foreign_keys = OFF');
+    s.raw.prepare("UPDATE talk_lines SET person_id = 'someone-else'").run();
+    expect(await (await s.go('/api/talk/lines')).json()).toEqual({ lines: [], cursor: 0 });
+    expect((await (await s.go('/api/talk/lines?after=0')).json() as { lines: unknown[] }).lines).toEqual([]);
+    s.jar.clear();
+    expect((await s.go('/api/talk/lines')).status).toBe(401);
+  });
+});
+
+describe('the talk in the curtain', () => {
+  it('is only for someone signed in, and only from the app itself', async () => {
+    const { db } = d1();
+    const r = await rails(new Request(ORIGIN + '/api/talk', { method: 'POST', headers: { 'x-tiffin': '1' }, body: JSON.stringify(SAID) }), { DB: db });
+    expect(r!.status).toBe(401);
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    expect((await s.go('/api/talk', { method: 'POST', body: SAID, header: false })).status).toBe(403);
+  });
+
+  it('runs on the house Claude key: the current Opus at low effort, refusals re-run on the fallback, the person and their words as fenced material', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => claude('Broth first, then the noodle, then who makes it best near you.'));
+    const r = await s.go('/api/talk', { method: 'POST', body: SAID });
+    expect(await r.json()).toEqual({ text: 'Broth first, then the noodle, then who makes it best near you.', rail: 'house' });
+    const sent = calls[0]!;
+    expect(sent.url).toMatch(/^https:\/\/api\.anthropic\.com\/v1\/messages/);
+    expect(sent.headers.get('anthropic-beta')).toContain('server-side-fallback-2026-07-01');
+    expect(sent.body).toMatchObject({ model: 'claude-opus-5-5', fallbacks: 'default', output_config: { effort: 'low' } });
+    // The instructions are the constant; who the person is and what they said go fenced, as material.
+    const body = sent.body as { system: string; messages: { content: string }[] };
+    expect(body.system.startsWith(TALK)).toBe(true);
+    expect(body.system).not.toContain('food');
+    expect(body.messages[0]!.content).toContain('food, travel');
+    expect(body.messages[0]!.content).toContain('Them: What would you put in a page on ramen?');
+  });
+
+  it('counts the house key per person per day, and says so plainly when the share is used', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', HOUSE_PER_PERSON: '2' });
+    net(() => claude('Sure.'));
+    expect((await s.go('/api/talk', { method: 'POST', body: SAID })).status).toBe(200);
+    expect((await s.go('/api/talk', { method: 'POST', body: SAID })).status).toBe(200);
+    const r = await s.go('/api/talk', { method: 'POST', body: SAID });
+    expect([r.status, await r.json()]).toEqual([429, { error: 'HOUSE_LIMIT' }]);
+  });
+
+  it('never stands in for a reply: no rail, a busy provider, a refused key or a refusal each come back as a code', async () => {
+    const none = await signedIn();
+    expect(await (await none.go('/api/talk', { method: 'POST', body: SAID })).json()).toEqual({ error: 'MODEL_OFF' });
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    for (const [answer, why] of [
+      [() => Response.json({ type: 'error', error: { type: 'rate_limit_error', message: 'slow down' } }, { status: 429 }), 'MODEL_BUSY'],
+      [() => Response.json({ type: 'error', error: { type: 'authentication_error', message: 'bad key' } }, { status: 401 }), 'MODEL_OFF'],
+      [() => claude('', 'refusal'), 'MODEL_REFUSED'],
+    ] as const) {
+      net(answer);
+      expect(await (await s.go('/api/talk', { method: 'POST', body: SAID })).json()).toEqual({ error: why });
+    }
+  });
+
+  it('shows a photo and a document to Claude beside the fenced words', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => claude('A bowl of khao soi.'));
+    expect(await (await s.go('/api/talk', { method: 'POST', body: PHOTO })).json()).toEqual({ text: 'A bowl of khao soi.', rail: 'house' });
+    const content = (calls[0]!.body as { messages: { content: { type: string; source?: { media_type: string; data: string }; text?: string }[] }[] }).messages[0]!.content;
+    expect(content.map((c) => c.type)).toEqual(['image', 'document', 'text']);
+    expect(content[0]!.source).toEqual({ type: 'base64', media_type: 'image/jpeg', data: JPEG });
+    expect(content[1]!.source).toMatchObject({ media_type: 'application/pdf', data: PDF });
+    expect(content[2]!.text).toContain('Them: What is this dish? [2 attachments]');
+  });
+
+  it('refuses what is not a photo or a PDF, more than three, or a file that is not what it says', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => claude('no'));
+    const img = PHOTO.files[0]!;
+    for (const files of [[{ ...img, type: 'image/svg+xml' }], [img, img, img, img], [{ ...img, data: PDF }], [{ ...img, data: JPEG + '<' }], [{ ...img, data: 'A'.repeat(5_000_004) }], 'x']) {
+      const r = await s.go('/api/talk', { method: 'POST', body: { ...PHOTO, files } });
+      expect([r.status, await r.json()]).toEqual([400, { error: 'FILE_REFUSED' }]);
+    }
+    expect(calls).toHaveLength(0);
+    expect(filesOf({ files: [{ ...PHOTO.files[1]!, name: '../../etc/passwd' }] })).toEqual([{ type: 'application/pdf', data: PDF, name: '....etcpasswd' }]);
+    expect(filesOf({})).toEqual([]);
+  });
+
+  it('a line sent with only a photo still counts as the person speaking', () => {
+    expect(talkOf({ said: [{ who: 'agent', text: 'Hi' }, { who: 'me', text: '', att: 1 }] })).toBe('You: Hi\nThem: [an attachment]');
+  });
+
+  it('sends the last turns only, each cut short, and only when the person spoke last', () => {
+    expect(talkOf({ said: [{ who: 'agent', text: 'Hi' }, { who: 'me', text: 'a' }, { who: 'me', text: 'b' }] })).toBe('You: Hi\nThem: a\nThem: b');
+    expect(talkOf({ said: [{ who: 'me', text: 'a' }, { who: 'agent', text: 'b' }] })).toBeNull();
+    expect(talkOf({ said: [{ who: 'me', text: 'x'.repeat(5000) }] })).toHaveLength(6 + 1200);
+    expect(talkOf({ said: Array.from({ length: 40 }, (_, i) => ({ who: 'me', text: String(i) })) })!.split('\n')).toHaveLength(16);
+    expect(talkOf({})).toBeNull();
+  });
+});
+
+describe('a ChatGPT plan as the rail', () => {
+  const PLAN = { OPENAI_SIWC_CLIENT_ID: 'app_test', VAULT_SECRET: SECRET, ANTHROPIC_API_KEY: 'sk-ant-test' };
+  async function connected() {
+    const s = await signedIn(PLAN);
+    const env = { VAULT_SECRET: SECRET };
+    s.raw.prepare("INSERT INTO plans (person_id, sub, email, access_enc, refresh_enc, expires_at, models, connected_at) VALUES (?, 'oa_1', 'p@example.com', ?, ?, ?, ?, ?)")
+      .run(s.person, JSON.stringify(await seal(env, s.person, 'chatgpt:access', 'at-1')), JSON.stringify(await seal(env, s.person, 'chatgpt:refresh', 'rt-1')), Date.now() + 3_600_000, JSON.stringify(['gpt-5.5', 'gpt-5.5-mini']), Date.now());
+    return s;
+  }
+  const sse = (...events: object[]) => new Response(events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } });
+
+  it('comes before the house key once connected, and its token goes only to OpenAI', async () => {
+    const s = await connected();
+    const calls = net(() => sse({ type: 'response.output_text.delta', delta: 'Tonkotsu, ' }, { type: 'response.output_text.delta', delta: 'then shoyu.' }, { type: 'response.completed', response: {} }));
+    expect(await (await s.go('/api/talk', { method: 'POST', body: SAID })).json()).toEqual({ text: 'Tonkotsu, then shoyu.', rail: 'plan' });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toBe('https://api.openai.com/v1/responses');
+    expect(calls[0]!.headers.get('authorization')).toBe('Bearer at-1');
+    expect(calls[0]!.body).toMatchObject({ model: 'gpt-5.5-mini', store: false, stream: true });
+    expect(s.raw.prepare("SELECT n FROM spend WHERE key = 'all'").get()).toBeUndefined();
+  });
+
+  it('shows the plan the same attachments, inline', async () => {
+    const s = await connected();
+    const calls = net(() => sse({ type: 'response.output_text.delta', delta: 'Khao soi.' }, { type: 'response.completed', response: {} }));
+    expect((await (await s.go('/api/talk', { method: 'POST', body: PHOTO })).json() as { rail: string }).rail).toBe('plan');
+    const content = (calls[0]!.body as { input: { content: { type: string; image_url?: string; file_data?: string; filename?: string }[] }[] }).input[0]!.content;
+    expect(content.map((c) => c.type)).toEqual(['input_text', 'input_image', 'input_file']);
+    expect(content[1]!.image_url).toBe('data:image/jpeg;base64,' + JPEG);
+    expect(content[2]).toMatchObject({ filename: 'menu 1.pdf', file_data: 'data:application/pdf;base64,' + PDF });
+  });
+
+  it('a used-up plan hands the turn to the house key; set aside, the plan is not asked at all', async () => {
+    const s = await connected();
+    net((url) => url.includes('openai') ? Response.json({ error: { code: 'subscription_sharing_usage_limit_exceeded' } }, { status: 429 }) : claude('Here.'));
+    expect(await (await s.go('/api/talk', { method: 'POST', body: SAID })).json()).toEqual({ text: 'Here.', rail: 'house' });
+    expect(await (await s.go('/api/plan', { method: 'POST', body: { use: false } })).json()).toEqual({ chatgpt: { connected: true, email: 'p@example.com', status: 'ok', active: false } });
+    const calls = net(() => claude('Here.'));
+    expect((await (await s.go('/api/talk', { method: 'POST', body: SAID })).json() as { rail: string }).rail).toBe('house');
+    expect(calls.every((c) => !c.url.includes('openai'))).toBe(true);
+  });
+
+  it('a session OpenAI ended waits for one tap to reconnect, and the house key answers meanwhile', async () => {
+    const s = await connected();
+    net((url) => url.includes('openai') ? Response.json({ error: { code: 'chatpass_v2_scope_not_authorized' } }, { status: 403 }) : claude('Here.'));
+    expect((await (await s.go('/api/talk', { method: 'POST', body: SAID })).json() as { rail: string }).rail).toBe('house');
+    expect(await (await s.go('/api/rail')).json()).toMatchObject({ chatgpt: { status: 'reconnect' } });
+  });
+
+  it('a callback link carried to another browser connects nothing', async () => {
+    const a = await connected();
+    a.raw.prepare("INSERT INTO held (key, value, expires_at) VALUES ('cgstate:s1', ?, ?)").run(JSON.stringify({ person: 'g_someone_else', verifier: 'v', nonce: 'n' }), Date.now() + 60_000);
+    const r = await a.go('/auth/chatgpt/callback?state=s1&code=c');
+    expect(r.headers.get('location')).toBe(ORIGIN + '/?chatgpt=STATE_INVALID');
+  });
+
+  it('is off without a client or the vault, and says so on the way back', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    expect((await s.go('/auth/chatgpt/start')).headers.get('location')).toBe(ORIGIN + '/?chatgpt=OFF');
+    expect(await (await s.go('/api/rail')).json()).toEqual({ chatgpt: null, house: true });
+  });
+
+  it('sealed tokens open only for their own person and purpose', async () => {
+    const env = { VAULT_SECRET: SECRET };
+    const box = await seal(env, 'g_a', 'chatgpt:access', 'secret-token');
+    expect(await open(env, 'g_a', 'chatgpt:access', box)).toBe('secret-token');
+    expect(await open(env, 'g_b', 'chatgpt:access', box)).toBeNull();
+    expect(await open(env, 'g_a', 'chatgpt:refresh', box)).toBeNull();
+  });
+});
+
+describe('a store link opens its field, in the way the person’s country talks', () => {
+  const YARN = '<html><head><title>YARN-A 얀에이</title><meta property="og:site_name" content="얀에이(YARN-A)"><meta name="description" content="뜨개실, 니팅 키트, 대바늘 코바늘 전문 쇼핑몰"></head><body></body></html>';
+  const asked = (body: unknown): string => (body as { messages: { content: string }[] }).messages[0]!.content;
+
+  it('looks once at what the store says it is and talks about the field, with three offers, the way out and the store a tap away', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net((url) => url.startsWith('https://m.yarn-a.com')
+      ? new Response(YARN, { headers: { 'content-type': 'text/html' } })
+      : claude('뜨개질에 관심이 많으시군요. 어떤 쪽부터 담아 볼까요?\n» 요즘 뜨개 트렌드 | 뜨개 유튜버 | 해외 니터들'));
+    const r = await s.go('/api/talk', { method: 'POST', country: 'KR', body: { said: [{ who: 'agent', text: 'Hi' }, { who: 'me', text: 'm.yarn-a.com' }] } });
+    expect(await r.json()).toEqual({
+      text: '뜨개질에 관심이 많으시군요. 어떤 쪽부터 담아 볼까요?',
+      offers: ['요즘 뜨개 트렌드', '뜨개 유튜버', '해외 니터들'],
+      unsure: '잘 몰라요, 골라 주세요',
+      store: { url: 'https://m.yarn-a.com/', name: '얀에이(YARN-A)' },
+      rail: 'house',
+    });
+    // Only the front page is read: no product pages before the person has said what they want.
+    expect(calls.filter((c) => c.url.includes('yarn-a.com'))).toHaveLength(1);
+    const model = calls.find((c) => c.url.includes('anthropic'))!.body as { system: string };
+    expect(asked(model)).toContain('뜨개실, 니팅 키트');
+    expect(model.system.startsWith(talkFor(mannerOf('KR')))).toBe(true);
+    expect(model.system).toContain('해요체');
+  });
+
+  it('reads no store when no rail can answer, and only so many a day for one person', async () => {
+    const off = await signedIn({});
+    const none = net(() => new Response(YARN, { headers: { 'content-type': 'text/html' } }));
+    const r = await off.go('/api/talk', { method: 'POST', body: { said: [{ who: 'me', text: 'https://m.yarn-a.com' }] } });
+    expect(r.status).toBe(503);
+    expect(none).toHaveLength(0);
+
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', HOUSE_PER_PERSON: '999' });
+    const calls = net((url) => url.includes('yarn-a') ? new Response(YARN, { headers: { 'content-type': 'text/html' } }) : claude('뜨개질이군요.'));
+    for (let i = 0; i < GLANCES_PER_DAY + 2; i++) await s.go('/api/talk', { method: 'POST', body: { said: [{ who: 'me', text: 'https://m.yarn-a.com' }] } });
+    expect(calls.filter((c) => c.url.includes('yarn-a'))).toHaveLength(GLANCES_PER_DAY);
+  });
+
+  it('talks plainly where it does not know the country, and drops an offer that is not three', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => claude('Ramen it is.\n» Broth | Noodles'));
+    const r = await s.go('/api/talk', { method: 'POST', country: 'JP', body: SAID });
+    expect(await r.json()).toEqual({ text: 'Ramen it is.', rail: 'house' });
+    const model = calls[0]!.body as { system: string };
+    expect(model.system).toContain('plain, simple English');
+    expect(model.system).not.toContain('해요체');
+    expect(asked(model)).toContain('warm');
+  });
+});
+
+/*
+ * The talk is kept 30 days, then deleted (owner 12-10): a window reads only the lines said since it opened, so nothing
+ * older is needed (PIPA art. 21, GDPR 5(1)(e): delete once the purpose is done; docs/research/talk-retention-law.md).
+ */
+describe('the talk is kept 30 days', () => {
+  const DAY = 86_400_000;
+  /** Two people, each with a line said 31 days ago and one said 29 days ago. */
+  async function talked(now: number) {
+    const { db, raw } = d1();
+    for (const p of ['p1', 'p2']) {
+      raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES (?, ?, '', '', 0)").run(p, `${p}@x`);
+      await keepLine(db, p, '', { who: 'me', text: 'old' }, now - 31 * DAY);
+      await keepLine(db, p, '', { who: 'agent', text: 'recent' }, now - 29 * DAY);
+    }
+    const left = () => raw.prepare('SELECT person_id, text FROM talk_lines ORDER BY n').all();
+    return { db, left };
+  }
+  const kept = [{ person_id: 'p1', text: 'recent' }, { person_id: 'p2', text: 'recent' }];
+
+  it('forgets every person\'s lines older than 30 days, and keeps the rest', async () => {
+    expect(TALK_DAYS).toBe(30);
+    const now = Date.UTC(2026, 11, 10);
+    const { db, left } = await talked(now);
+    await forgetOld(db, now);
+    expect(left()).toEqual(kept);
+  });
+  it('the keeper\'s tick forgets them', async () => {
+    const { db, left } = await talked(Date.now());
+    const waits: Promise<unknown>[] = [];
+    const env = { DB: db, RUNS: { send: async () => {} }, ASSETS: {} as Fetcher } as never;
+    await worker.scheduled({} as ScheduledController, env, { waitUntil: (p: Promise<unknown>) => waits.push(p) } as never);
+    await Promise.all(waits);
+    expect(left()).toEqual(kept);
+  });
+});
+
+describe('the curator takes the expert\'s stance (docs/EXPERT-TOOLS.md)', () => {
+  const told = talkFor(mannerOf('US'));
+  it('is told to be the practitioner of the field, think what the expert relies on, and say what it cannot check', () => {
+    expect(told).toContain('be the practitioner who would be asked');
+    expect(told).toContain('what that expert relies on');
+    expect(told).toContain('never claim to have checked what you cannot');
+  });
+  it('offers the three angles only to a vague interest, never to someone who says what they need', () => {
+    expect(told).toContain('Only when what they want is still vague');
+    expect(told).toContain('offer no angles');
+  });
+  it('keeps the gentle voice: short, warm, no lists, no jargon or lecture', () => {
+    expect(told).toContain('warm and exact');
+    expect(told).toContain('one to three short sentences');
+    expect(told).toContain('never in jargon or a lecture');
+  });
+});

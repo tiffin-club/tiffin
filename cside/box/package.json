@@ -1,0 +1,9 @@
+{
+  "name": "tiffin-cside-box",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "C-Side: the browser tiffin brought from Campsite, one Cloudflare Container per make. See ../README.md",
+  "scripts": { "start": "node server.mjs" },
+  "dependencies": { "playwright-core": "1.63.0" }
+}

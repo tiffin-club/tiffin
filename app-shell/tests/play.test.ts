@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bridgeModule } from '../scripts/build-bridge.mjs';
 import { readFileSync } from 'node:fs';
 import { withBridge } from '../src/play/bridge.js';
 import { marked, MODEL_PAGE, modelPage, pictureHosts, picturesOf, playHeaders } from '../src/play/serve.js';
 import { handle } from '../src/worker.js';
+import { subjectOf } from '../src/track/track.js';
+import { ASSETS, METEO } from './assets.js';
 
 describe('a page plays sandboxed, with no way out but the bridge', () => {
   it('has no origin of its own, can call no server, and may be framed by the app alone', () => {
@@ -39,9 +41,11 @@ describe('a page plays sandboxed, with no way out but the bridge', () => {
 });
 
 describe('the app serves it', () => {
-  const get = (path: string, dest = 'iframe'): Promise<Response> => handle(new Request('https://app.tiffin.club' + path, { headers: { 'sec-fetch-dest': dest } }));
+  beforeEach(() => vi.stubGlobal('fetch', async () => Response.json(METEO)));
+  afterEach(() => vi.unstubAllGlobals());
+  const get = (path: string, dest = 'iframe'): Promise<Response> => handle(new Request('https://app.tiffin.club' + path, { headers: { 'sec-fetch-dest': dest } }), { ASSETS });
   it('plays a page framed by the app, with the bridge and the sandbox', async () => {
-    const r = await get('/play/first');
+    const r = await get('/play/weather');
     expect(r.status).toBe(200);
     expect(r.headers.get('content-security-policy')).toContain('sandbox allow-scripts');
     // Cached for the frame, it is not reused for a tab that opens the same address.
@@ -49,25 +53,61 @@ describe('the app serves it', () => {
     expect(await r.text()).toContain('tiffin:"open"');
   });
   it('a page opened by itself is sent to the app', async () => {
-    const r = await get('/play/first', 'document');
+    const r = await get('/play/weather', 'document');
     expect(r.status).toBe(302);
     expect(r.headers.get('location')).toBe('https://app.tiffin.club/');
   });
-  it('a page it does not hold is not found, and the app page frames only its own pages', async () => {
+  it('a page it does not hold is not found, and the app page frames its own pages and the four players only', async () => {
     expect((await get('/play/nope')).status).toBe(404);
     const app = await get('/', 'document');
-    expect(app.headers.get('content-security-policy')).toContain("frame-src 'self'");
-    expect(await app.text()).toContain('src="/play/first"');
+    const csp = app.headers.get('content-security-policy')!;
+    expect(csp).toContain("frame-src 'self' https://www.youtube-nocookie.com https://open.spotify.com https://embed.music.apple.com https://w.soundcloud.com;");
+    expect(csp).toContain("script-src 'self';");
+    expect(app.headers.get('content-type')).toContain('text/html');
+    expect(await app.text()).toContain('id="root"');
   });
-  it('the app page and the manifest keep the public hardening: HSTS, no framing, no sniffing, no device access', async () => {
-    for (const r of [await get('/', 'document'), await get('/manifest.webmanifest', 'manifest')]) {
+  it('the app asks for its pages, and every page it is given plays', async () => {
+    const { pages } = await (await get('/api/feed', 'empty')).json() as { pages: { id: string; title: string; tiffin: string; color: string }[] };
+    expect(pages.length).toBeGreaterThan(0);
+    // tiffin's own tiffin follows the same rule as everyone's: it says what it is about (owner 12-09: "from tiffin 아님").
+    for (const p of pages) expect(subjectOf(p.tiffin)).toBe(p.tiffin);
+    expect(pages[0]!.tiffin).toBe('Weather');
+    for (const p of pages) {
+      expect(p.color).toMatch(/^#[0-9A-F]{6}$/i);
+      expect((await get('/play/' + p.id)).status).toBe(200);
+    }
+  });
+  it('the build files are kept for a year; an address it does not know goes to the app', async () => {
+    expect((await get('/assets/index-abc.js', 'script')).headers.get('cache-control')).toContain('immutable');
+    expect((await get('/wordmark.png', 'image')).headers.get('x-content-type-options')).toBe('nosniff');
+    expect((await get('/somewhere', 'document')).status).toBe(302);
+  });
+  it('the app put on a home screen has its icon: the manifest names it, the page links it for iOS, and each is served', async () => {
+    const { icons } = await (await get('/manifest.webmanifest', 'manifest')).json() as { icons: { src: string; sizes: string; type: string; purpose: string }[] };
+    expect(icons.map((i) => `${i.sizes} ${i.purpose}`).sort()).toEqual(['192x192 any', '192x192 maskable', '512x512 any', '512x512 maskable']);
+    const page = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
+    expect(page).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png">');
+    for (const src of [...new Set(icons.map((i) => i.src)), '/apple-touch-icon.png']) {
+      expect(readFileSync(new URL('../web/public' + src, import.meta.url)).subarray(1, 4).toString()).toBe('PNG');
+      const r = await get(src, 'image');
+      expect(r.status).toBe(200);
+      expect(r.headers.get('x-content-type-options')).toBe('nosniff');
+    }
+  });
+  it('the app page and the manifest keep the public hardening: HSTS, no framing, no sniffing, no device access but the app hearing the person, asking where they are and reading a QR', async () => {
+    const [app, manifest] = [await get('/', 'document'), await get('/manifest.webmanifest', 'manifest')];
+    for (const r of [app, manifest]) {
       expect(r.headers.get('strict-transport-security')).toBe('max-age=31536000; includeSubDomains; preload');
       expect(r.headers.get('x-frame-options')).toBe('DENY');
       expect(r.headers.get('x-content-type-options')).toBe('nosniff');
-      expect(r.headers.get('permissions-policy')).toBe('camera=(), microphone=(), geolocation=(), payment=()');
     }
+    // Speaking to the agent: the app's own page may use the microphone; nothing it frames may. The camera is the app's
+    // own too, to read a Hermes terminal's QR (owner 12-09, Campsite's ScanCurtain); a page it frames never gets it.
+    expect(app.headers.get('permissions-policy')).toBe('camera=(self), microphone=(self), geolocation=(self), payment=()');
+    expect(manifest.headers.get('permissions-policy')).toBe('camera=(), microphone=(), geolocation=(), payment=()');
+    expect(app.headers.get('content-security-policy')).toContain("img-src 'self' data: blob: ");
     // A page is framed by the app, so it is not denied framing; HSTS still holds.
-    const page = await get('/play/first');
+    const page = await get('/play/weather');
     expect(page.headers.get('strict-transport-security')).toContain('max-age=31536000');
     expect(page.headers.get('x-frame-options')).toBeNull();
   });

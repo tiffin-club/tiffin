@@ -9,10 +9,10 @@ import { BRIDGE_CLIENT } from './bridge.gen.js';
  *   'open', url        an https link in the page was tapped. A sandboxed page cannot leave its frame, so this is the
  *                      one way out: the app decides where it goes (the commerce exit goes through tiffin's own
  *                      redirect, which keeps the purchase fee's attribution).
- *   'drag', dy / 'release', dy, v
- *                      a clearly vertical drag that scrolled nothing, on an element the page does not claim
- *                      (preventDefault, touch-action none / pan-x), and its end (v in px/ms). A brush stroke or a
- *                      dial is never a page turn.
+ *   'drag', dx | dy / 'release', dx | dy, v
+ *                      a clearly sideways (dx: the page turn) or vertical (dy: the next tiffin) drag that scrolled
+ *                      nothing, on an element the page does not claim (preventDefault, touch-action none / pan-x),
+ *                      and its end (v in px/ms). A brush stroke or a dial is never a page turn.
  *   'touch'            the person touched the page; 'mouse' a mouse moved over it (at most twice a second).
  *   'tap'              a tap on a part of the page that does nothing with it (no link, button, field, media, tap
  *                      listener or pointer cursor there): the app's to use.

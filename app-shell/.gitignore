@@ -1,3 +1,5 @@
 .wrangler/
 node_modules/
 src/logo_b64.txt
+.dev.vars
+eval-make.json

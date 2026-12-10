@@ -1,15 +1,123 @@
 name = "tiffin-app"
+account_id = "694f1b84cf94081d209cff8c612d51fc"
 main = "src/worker.ts"
 compatibility_date = "2025-11-01"
 workers_dev = false
 preview_urls = false
 
-# A page tiffin plays is bundled as text until pages are stored.
-[[rules]]
-type = "Text"
-globs = ["**/*.html"]
-fallthrough = true
+# The app page, built from web/ by Vite (npm run build). The worker runs first on every request, so a twin's noindex
+# covers the static files too.
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = true
+
+# Production: app.tiffin.club on tiffin's own data (never Campsite's). Secrets as staging's, less STAGING_PASS: the test
+# sign-in is off. Released only by promoting what staging runs (release.yml).
+# The keeper's tick: tiffin's own agent keeps the tiffins due (src/keep/keeper.ts).
+[triggers]
+crons = ["*/30 * * * *"]
 
 [[routes]]
 pattern = "app.tiffin.club"
 custom_domain = true
+
+[vars]
+APP_ORIGIN = "https://app.tiffin.club"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tiffin"
+database_id = "5ac0f5d7-b4aa-4dbd-bf36-70eb75eb8e23"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "R2"
+bucket_name = "tiffin"
+
+# Runs (src/run/runs.ts): a request writes the run and hands it here; this worker makes it, one run a message, with
+# its own fifteen minutes. Never retried: a run that failed says so on its row. The release makes the queue if missing.
+[[queues.producers]]
+binding = "RUNS"
+queue = "tiffin-runs"
+
+[[queues.consumers]]
+queue = "tiffin-runs"
+max_batch_size = 1
+max_batch_timeout = 0
+max_retries = 0
+
+# staging.tiffin.club runs this same app as the staging twin, on its own data. Secrets set by the owner: STAGING_PASS
+# (marks a twin; opens nothing, src/gate.ts), ANTHROPIC_API_KEY (the house rail, src/model/rails/house.ts), GOOGLE_CLIENT_ID and
+# GOOGLE_CLIENT_SECRET (sign-in), and for a person's own ChatGPT plan OPENAI_SIWC_CLIENT_ID (+ _SECRET if confidential)
+# and VAULT_SECRET (32+ random bytes, base64: openssl rand -base64 32). Deploy: wrangler deploy --env staging
+[env.staging]
+name = "tiffin-staging"
+account_id = "694f1b84cf94081d209cff8c612d51fc"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "staging.tiffin.club", custom_domain = true }]
+vars = { APP_ORIGIN = "https://staging.tiffin.club" }
+triggers = { crons = ["*/30 * * * *"] }
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "tiffin-staging"
+database_id = "c5b1876d-64ad-4d3a-a615-5308e183a6a4"
+migrations_dir = "migrations"
+
+[[env.staging.r2_buckets]]
+binding = "R2"
+bucket_name = "tiffin-staging"
+
+# C-Side, tiffin's browser (cside/): captures the pictures of the pages found for a page being made.
+[[env.staging.services]]
+binding = "CSIDE"
+service = "tiffin-cside"
+
+[[env.staging.queues.producers]]
+binding = "RUNS"
+queue = "tiffin-runs-staging"
+
+[[env.staging.queues.consumers]]
+queue = "tiffin-runs-staging"
+max_batch_size = 1
+max_batch_timeout = 0
+max_retries = 0
+
+# hermes.tiffin.club: the owner's own space on the staging twin (owner 12-09), released with staging from the same
+# commit and on staging's data, where the agent runs on the person's own Hermes (src/model/agent.ts). Its own runs
+# queue makes the runs asked for here; the keeper's tick stays with staging, which keeps the same tiffins. The host is
+# meant to sit behind Cloudflare Access. Secrets as staging's. Deploy: wrangler deploy --env hermes
+[env.hermes]
+name = "tiffin-hermes"
+account_id = "694f1b84cf94081d209cff8c612d51fc"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "hermes.tiffin.club", custom_domain = true }]
+vars = { APP_ORIGIN = "https://hermes.tiffin.club" }
+
+[[env.hermes.d1_databases]]
+binding = "DB"
+database_name = "tiffin-staging"
+database_id = "c5b1876d-64ad-4d3a-a615-5308e183a6a4"
+migrations_dir = "migrations"
+
+[[env.hermes.r2_buckets]]
+binding = "R2"
+bucket_name = "tiffin-staging"
+
+# C-Side, tiffin's browser (cside/): captures the pictures of the pages found for a page being made.
+[[env.hermes.services]]
+binding = "CSIDE"
+service = "tiffin-cside"
+
+[[env.hermes.queues.producers]]
+binding = "RUNS"
+queue = "tiffin-runs-hermes"
+
+[[env.hermes.queues.consumers]]
+queue = "tiffin-runs-hermes"
+max_batch_size = 1
+max_batch_timeout = 0
+max_retries = 0

@@ -1,0 +1,13 @@
+{
+  "name": "tiffin",
+  "owner": {
+    "name": "tiffin.club"
+  },
+  "plugins": [
+    {
+      "name": "tiffin",
+      "source": "./plugins/tiffin",
+      "description": "Keep what you track again and again in tiffin, from Claude: tiffin's curator brings you pages as it moves. Stores can become tiffins too."
+    }
+  ]
+}
