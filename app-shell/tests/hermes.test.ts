@@ -360,6 +360,25 @@ describe('the thread between the person and their Hermes', () => {
     const { readFileSync } = await import('node:fs');
     expect(readFileSync(new URL('../../plugins/hermes/tiffin/adapter.py', import.meta.url), 'utf8')).toMatch(/MAX_MESSAGE_LENGTH = 30000/);
   });
+  // Owner 12-10 (real phone, staging): every Hermes page went in one tiffin named Hermes, so F1, cafés and the rest were one
+  // basket of dots. A page names its subject, and pages on one subject stack in one tiffin.
+  it('puts each page in the tiffin of its own subject, and in Hermes only when it names none', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    const named = (subject: string, title: string) => page(`<h1>${title}</h1>`).replace('<head>', `<head><meta name="tiffin" content="${subject}">`).replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`);
+    const send = (html: string) => w.send('/api/channel', { method: 'POST', bearer: token, html });
+    await send(named('F1 2026', 'Top 4 drivers'));
+    await send(named('F1 2026', 'Singapore GP'));
+    await send(named('Seongsu cafés', 'Seongsu, 5 cafés'));
+    await send(named('by tiffin', 'Whoever'));
+    await send(page('<h1>No subject</h1>'));
+    const tiffins = w.raw.prepare('SELECT t.subject, COUNT(*) AS n FROM pages p JOIN tracks t ON t.id = p.track_id GROUP BY t.subject ORDER BY t.subject').all();
+    expect(tiffins).toEqual([{ subject: 'F1 2026', n: 2 }, { subject: 'Hermes', n: 2 }, { subject: 'Seongsu cafés', n: 1 }]);
+    // The card in the talk names the tiffin the page went into.
+    const lines = (await json(w.send('/api/hermes/lines'))).lines;
+    expect(lines[0].page.tiffin).toBe('F1 2026');
+    expect((await json(w.send('/api/channel/guide', { bearer: token, app: false }))).text).toMatch(/<meta name="tiffin" content="F1 2026">/);
+  });
   it('says when Hermes is working, by its typing', async () => {
     const w = await world();
     const { token } = await paired(w);
