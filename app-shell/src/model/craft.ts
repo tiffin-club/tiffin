@@ -107,17 +107,40 @@ export function lookOf(reply: string): { text: string; look?: Look } {
 }
 
 /**
+ * The count of the writer's sentences ("문장 1:", "Sentence 2)") is an instruction to the model, never words to the
+ * person (owner 12-10, staging): where one leaks into a reply, only the label goes, at a line's start or after a full stop.
+ */
+const LABEL = /(^|\n|[.!?。] )[ \t]*(?:[-*•]\s*)?(?:문장|sentences?|satz|phrase|frase|oración)\s*\d+\s*(?:[:：)\].-]|–|—)\s*/giu;
+export const unlabeled = (text: string): string => text.replace(LABEL, '$1');
+/** A label begun and not yet finished, while a reply is still coming in. */
+const LABEL_OPEN = /^[ \t]*(?:[-*•]\s*)?(?:문장|sentences?|satz|phrase|frase|oración)\s*\d*\s*$/iu;
+
+/**
  * What of a reply still being written may show: what is said, without the lines that start something (⊕, ▸) or offer
  * (»), and without a line until it is plain it is not one of them. The finished reply is read by the functions above.
  */
+/**
+ * Takes the Google line off a reply: "⊞" and two labels, one to connect and one to put it off, in the person's own
+ * language. It is never said. Two short, distinct labels, or the line is dropped whole.
+ */
+export function googleOf(reply: string): { text: string; google?: [string, string] } {
+  const lines = reply.trim().split('\n');
+  const i = lines.findIndex((l) => l.trim().startsWith('⊞'));
+  if (i < 0) return { text: reply.trim() };
+  const text = lines.filter((_, j) => j !== i).join('\n').trim();
+  const labels = lines[i]!.trim().slice(1).split('|').map((o) => o.replace(/\s+/g, ' ').trim());
+  const fits = labels.length === 2 && labels.every((o) => o && [...o].length <= 30) && labels[0]!.toLowerCase() !== labels[1]!.toLowerCase();
+  return fits ? { text, google: labels as [string, string] } : { text };
+}
+
 export function shownOf(partial: string): string {
   // A visual is drawn, never shown as words: what follows its fence is not said.
   const s = partial.replace(/^\s+/, '').replace(/(^|\n)[ \t]*`[\s\S]*$/, '');
   if ('You:'.startsWith(s.slice(0, 4)) && s.length < 4) return '';
-  const lines = s.replace(/^You:\s*/, '').split('\n');
+  const lines = unlabeled(s.replace(/^You:\s*/, '')).split('\n');
   const open = lines.pop() ?? '';
-  const sign = (l: string): boolean => /^[⊕▸»⌕]/.test(l.trim());
+  const sign = (l: string): boolean => /^[⊕▸»⌕⊞]/.test(l.trim());
   const kept = lines.filter((l) => !sign(l));
-  if (open.trim() && !sign(open)) kept.push(open);
+  if (open.trim() && !sign(open) && !LABEL_OPEN.test(open)) kept.push(open);
   return kept.join('\n').trimEnd();
 }

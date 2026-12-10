@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'rea
 import { useViewportHeal } from './viewport.js';
 import { isLight, isSolid, paintTop, tintsTop } from './top.js';
 import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf } from './hermes.js';
-import { backFromPlan, talkFor, usesNext, type Uses } from './who.js';
+import { backFromPlan, talkFor, usesNext, WORDS, type Uses } from './who.js';
 import { joined, noModel, offered, paragraphs, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
@@ -14,7 +14,7 @@ import { Wheels } from './Wheels.js';
 import { Tones } from './Tones.js';
 import { currentLook } from './look.js';
 import { Connections } from './Connections.js';
-import { Connect } from './Connect.js';
+import { Connect, CONNECTED } from './Connect.js';
 import { HermesMark } from './HermesMark.js';
 import { Scan } from './Scan.js';
 import { Curtain, linesOf, type Choice, type CurtainState, type Making, type Step, type Turn } from './Curtain.js';
@@ -201,18 +201,18 @@ export function App(): JSX.Element {
       watch: { lines: ['Enjoy the pages. Pull me down whenever you want a tiffin of your own.'], foldAfter: 1600 },
       test: { lines: ['One moment.'] },
       born: {
-        lines: [`Good to meet you, ${name}.`, 'When were you born?'],
+        lines: [WORDS.born],
         body: <Wheels onDone={async (b) => { const r = await api.age(b); setMe(await api.me()); advance(bornSaid(b), r.ok ? 'agree' : 'young'); }} onSkip={() => advance('Skip', 'agree')} />,
       },
       young: { lines: ['Accounts open at a later age where you are.', 'The pages are still yours to watch.'], choices: [{ label: 'Keep watching', kind: 'quiet', fold: true }] },
       agree: {
-        lines: ['One yes, and I start your tiffin.'],
+        lines: [],
         body: <Agree onAgree={async () => { const r = await api.join(false); if (!r.ok) { begin('hello'); return; } if (r.then) { location.assign(r.then); return; } setMe(await api.me()); advance('Agreed', currentLook() === 'dark' ? 'tone' : 'about'); }} />,
       },
       // Its tone, chosen right after the yes: the curtain the person stands in changes as they tap (owner 12-09). The light look has none to choose.
       tone: { lines: ['Which tone for your tiffin?'], body: <Tones />, choices: [{ label: 'Keep this', kind: 'solid', go: 'about' }] },
       about: {
-        lines: [`Your tiffin is yours now, ${name}.`, 'What would you like more of? Your first pages start there.'],
+        lines: [WORDS.about],
         body: <Topics start={me?.person?.topics ?? []} onDone={async (t) => { await api.about(t); setMe(await api.me()); advance(t.length ? TOPICS.filter(([k]) => t.includes(k)).map(([, l]) => l).join(', ') : 'Rather not say', 'model'); }} />,
       },
       // The interview that connects the AI they use (owner 12-09): asked, then each answer leads to its own connection.
@@ -223,20 +223,20 @@ export function App(): JSX.Element {
       hermes: { lines: ['Run this where your Hermes lives, and point me at its QR.'], command: `curl -fsSL ${location.origin}/hermes/install.sh | sh`, body: <>{curtain === 'open' && <Scan onFound={scanned} />}</>, choices: [{ label: 'Later', kind: 'quiet', go: 'ready' }], ask: 'Four letters' },
       'hermes-on': { lines: [], foldAfter: 2600 },
       // Approved, but its gateway has not asked yet: it loads the plugin on a restart.
-      'hermes-wake': { lines: ['Restart its gateway, and I’ll hear it.'], command: 'hermes gateway restart', ask: 'How may I help?' },
-      'hermes-lost': { lines: ['It never came. Run this again?'], command: `curl -fsSL ${location.origin}/hermes/install.sh | sh`, choices: [{ label: 'Later', kind: 'quiet', go: 'ready' }], ask: 'How may I help?' },
+      'hermes-wake': { lines: ['Restart its gateway, and I’ll hear it.'], command: 'hermes gateway restart', ask: 'Reply...' },
+      'hermes-lost': { lines: ['It never came. Run this again?'], command: `curl -fsSL ${location.origin}/hermes/install.sh | sh`, choices: [{ label: 'Later', kind: 'quiet', go: 'ready' }], ask: 'Reply...' },
       plan: { lines: [plan?.connected ? 'OpenAI signed me out of your ChatGPT.' : 'Shall I run on your ChatGPT?'], choices: [{ label: plan?.connected ? 'Reconnect ChatGPT' : 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }, { label: 'Not now', kind: 'quiet', go: 'ready' }] },
       ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.', 'New pages come as they happen.'], foldAfter: 2200 },
-      home: { lines: [`${name}, your tiffin is on.`, kept.length ? `I’m keeping ${listOf(kept.slice(0, 3).map((t) => t.subject))} for you.` : 'Tell me what you keep checking, and I’ll keep it for you.'], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Ask me anything' },
+      home: { lines: [`${name}, your tiffin is on.`, kept.length ? `I’m keeping ${listOf(kept.slice(0, 3).map((t) => t.subject))} for you.` : 'Tell me what you keep checking, and I’ll keep it for you.'], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Reply...' },
       unplug: { lines: ['ChatGPT is disconnected. I’ll run on tiffin.'], foldAfter: 1800 },
       link: { lines: [`Connect ${linking?.host ?? 'Hermes'}?`, linking?.code ?? ''], choices: [{ label: 'Connect', kind: 'solid', go: 'link-yes' }, { label: 'Not now', kind: 'quiet', go: 'link-no' }] },
-      linked: { lines: [`${linking?.host ?? 'Hermes'} is here.`], ask: 'How may I help?' },
+      linked: { lines: [`${linking?.host ?? 'Hermes'} is here.`], ask: 'Reply...' },
       'link-gone': { lines: ['That QR has expired.'], foldAfter: 1800 },
       unlinked: { lines: ['Not connected.'], foldAfter: 1600 },
-      talk: { lines: [], ask: 'Anything else?' },
+      talk: { lines: [], ask: 'Reply...' },
       align: { lines: asking?.waiting ? [`${asking.subject} — ${asking.waiting}`] : [], ask: 'Answer' },
       aligned: { lines: ['I’ll keep it that way.'], foldAfter: 1800 },
-      made: { lines: [], choices: [{ label: 'Open', kind: 'solid', go: 'open-made' }], ask: 'Anything else?' },
+      made: { lines: [], choices: [{ label: 'Open', kind: 'solid', go: 'open-made' }], ask: 'Reply...' },
       lead: {
         lines: ['Which one leads?'],
         body: <Leads leads={making?.leads ?? []} onPick={(lead) => { setMaking((m) => (m ? { ...m, lead } : m)); advance(lead, 'count'); }} />,
@@ -252,7 +252,7 @@ export function App(): JSX.Element {
         lines: ['Connect your AI app and it makes tiffins for you.'],
         body: <><Connect /><Connections /></>,
         choices: [...planChoice, ...(plan?.connected ? [{ label: 'Disconnect ChatGPT', kind: 'quiet', go: 'unplug' } satisfies Choice] : [])],
-        ask: 'Anything else?',
+        ask: 'Reply...',
       },
     };
   }, [me, rail, making, kept, asking, linking, curtain]);
@@ -362,8 +362,11 @@ export function App(): JSX.Element {
       const fromPlan = sessionStorage.getItem(FROM_PLAN) === '1';
       sessionStorage.removeItem(FROM_PLAN);
       const resume = m.person ? backFromPlan(arrival.chatgpt, fromPlan) : null;
-      if (resume) begin(resume);
+      const woke = Boolean(m.person && (arrival.chatgpt === 'first' || arrival.chatgpt === 'ok'));
+      if (resume && woke) wake('plan', true);
+      else if (resume) begin(resume);
       else if (m.person) begin('home', false);
+      if (woke && !resume) wake('plan');
       if (arrival.ok && m.person) notify({ title: 'Signed in', line: m.person.email });
       if (arrival.chatgpt && m.person) notify(CHATGPT[arrival.chatgpt] ?? { title: 'ChatGPT did not connect' });
       if (arrival.google && m.person) { notify(GOOGLE[arrival.google] ?? { title: 'Google did not connect' }); begin('apps'); }
@@ -484,7 +487,7 @@ export function App(): JSX.Element {
       const lines = paragraphs(shown);
       setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { ...x, lines, streamed: true, visual: drawn || undefined } : x)));
     };
-    void api.talk(said, files, hear).then((r) => {
+    void api.talk(said, files, hear, pages[at]?.id).then((r) => {
       const off = r.error === 'MODEL_OFF' ? noModel(Boolean(hermes?.seats.length) && !hermes?.seats.some((x) => x.live), text) : null;
       const lines = off ? off.lines : r.text !== undefined ? paragraphs(r.text) : [STUMBLE[r.error] ?? 'I lost that one. Say it again?'];
       // A store's link is talked about as its field first; its own tiffin stays one tap away (owner 2026-12-09).
@@ -496,6 +499,30 @@ export function App(): JSX.Element {
       if (r.make && making) makePage(making.id, r.make, [...said, ...lines.map((l) => ({ who: 'agent' as const, text: l }))]);
     });
   };
+  /*
+   * An AI has just been connected (ChatGPT's plan, or an app such as Claude): the agent speaks first, from what the person
+   * likes, and the server hands it which one came (talk.ts). `fresh` starts the talk over, for the way back from OpenAI.
+   * A reply that does not come leaves nothing behind: the connection stands, and nothing is said in place of it.
+   */
+  const wake = useCallback((kind: 'plan' | 'app', fresh = false): void => {
+    const waiting: Turn = { step: 'talk', lines: [], waiting: true };
+    setTurns((t) => (fresh ? [waiting] : [...t, waiting]));
+    if (fresh) setCurtain('open');
+    const hear = (shown: string, drawn: string): void => {
+      setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { ...x, lines: paragraphs(shown), streamed: true, visual: drawn || undefined } : x)));
+    };
+    void api.talk([], [], hear, undefined, kind).then((r) => {
+      if (r.text === undefined) { setTurns((t) => t.filter((x) => !x.waiting)); return; }
+      const lines = paragraphs(r.text), choices: Choice[] = offered(r);
+      setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines, ...(x.streamed ? { streamed: true } : {}), ...(choices.length ? { choices } : {}), ...(r.visual ? { visual: r.visual } : {}) } : x)));
+      if (curtainNow.current !== 'open') notify({ title: 'tiffin', line: lines[0]?.slice(0, 80) ?? '' });
+    });
+  }, []);
+  useEffect(() => {
+    const on = (): void => wake('app');
+    addEventListener(CONNECTED, on);
+    return () => removeEventListener(CONNECTED, on);
+  }, [wake]);
   /*
    * A page being made: each step the maker tells joins its card in the talk, the card ticks the time it has taken,
    * and when the page is in, the card becomes its link (owner 12-09, as Pickle shows a mini app being made). The page
@@ -592,7 +619,6 @@ export function App(): JSX.Element {
   return <div className="app">
     <div className="scene" data-behind={open ? '' : undefined} inert={open} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '600ms' : curtain === 'peek' ? '720ms' : undefined }}>
       {pages.length > 0 && <Pages axis={axisOf(tab)} pages={pages} at={at} onAt={setAt} covered={open || more || profile} onFirst={first} flip={flip} autoNext={autoNext} book={tab === 'mine'} onTone={tone} />}
-      <i className="lip" aria-hidden="true" />
       <Header tab={tab} onTab={setTab} waiting={waiting && curtain === 'closed'} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
       {page && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onMore={() => setMore(true)} />}
       {tab === 'mine' && <Tiffins pages={all} on={channel} onPick={(t) => { setChannel((c) => (c === t ? null : t)); setAt(0); }} />}

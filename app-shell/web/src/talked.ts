@@ -13,26 +13,28 @@ export const WIN = 'w_' + Array.from(crypto.getRandomValues(new Uint8Array(12)),
 export const paragraphs = (text: string): string[] => text.split(/\n{2,}/).map((l) => l.trim()).filter(Boolean).slice(0, 4);
 
 /** What the agent offered with its words, as taps: its offers, the way out with them, and a store's own tiffin one tap away. */
-export const offered = (r: { offers?: string[]; unsure?: string; store?: { url: string; name: string } }): Offer[] => [
+export const offered = (r: { offers?: string[]; unsure?: string; store?: { url: string; name: string }; google?: [string, string] }): Offer[] => [
+  // Google, in the agent's own words: one tap to connect (the address is the app's, never the model's), one to put it off.
+  ...(r.google ? [{ label: r.google[0], kind: 'solid' as const, href: '/auth/google/workspace/start' }, { label: r.google[1], kind: 'quiet' as const }] : []),
   ...(r.offers ?? []).map((label) => ({ label, kind: 'quiet' as const, say: true })),
   ...(r.offers && r.unsure ? [{ label: r.unsure, kind: 'quiet' as const, say: true }] : []),
   ...(r.store ? [{ label: `${r.store.name} tiffin`, kind: 'quiet' as const, make: r.store.url }] : []),
 ];
 
-/**
- * No model answering here (no Hermes of theirs awake, no ChatGPT, no house key): what the agent says in the state the
- * person is in, in the language of their last line, and the ways out as taps. With Hermes silent, the first is to try the
- * same line again.
- */
-export const noModel = (hermesAway: boolean, said = ''): { lines: string[]; choices: Offer[] } => {
-  const ko = /[\u3131-\u318e\uac00-\ud7a3]/.test(said);
-  const chat: Offer = { label: ko ? 'ChatGPT로 이어가기' : 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' };
-  if (hermesAway) return {
-    lines: ko ? ['Hermes가 지금 답하지 않아요.', '다시 시도하시거나, ChatGPT로 이어갈 수 있어요.'] : ['Hermes isn’t answering just now.', 'Try again, or I can run on your ChatGPT.'],
-    choices: [{ label: ko ? '다시 시도' : 'Try again', kind: 'quiet', retry: said }, chat],
-  };
-  return { lines: ko ? ['아직 이야기를 이어갈 모델이 연결되지 않았어요.', 'ChatGPT로 이어갈까요?'] : ['I have no model to talk with yet.', 'Shall I use your ChatGPT?'], choices: [chat] };
-};
+/** Hangul in the last words, or no letters at all and a Korean phone: the talk is Korean. */
+const korean = (said: string, phone: string): boolean => /[가-힣]/.test(said) || (!/\p{L}/u.test(said) && /^ko/i.test(phone));
+
+/** With Hermes silent the first way out is the same line said again; with no model at all, saying it again changes nothing. */
+const again = (hermesAway: boolean, said: string, label: string): Offer[] => (hermesAway && said.trim() ? [{ label, kind: 'quiet', retry: said }] : []);
+
+/** No model here (no ChatGPT of theirs, no house key): what the agent says, in the state the person is in and the language they spoke, and the way out as a tap. */
+export const noModel = (hermesAway: boolean, said = '', phone = typeof navigator === 'undefined' ? '' : navigator.language): { lines: string[]; choices: Offer[] } =>
+  korean(said, phone)
+    ? { lines: [hermesAway ? '죄송합니다, 지금 Hermes가 답하지 않고, 대신 말할 모델도 없습니다.' : '아직 대신 말할 모델이 없습니다.', 'ChatGPT로 이어갈까요?'], choices: [...again(hermesAway, said, '다시 시도'), { label: 'ChatGPT로 이어가기', kind: 'solid', href: '/auth/chatgpt/start' }] }
+    : {
+      lines: [hermesAway ? 'I’m sorry, Hermes isn’t answering just now, and I have no model to speak with.' : 'Pardon me, I have no model to speak with yet.', 'Shall I use your ChatGPT?'],
+      choices: [...again(hermesAway, said, 'Try again'), { label: 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }],
+    };
 
 /**
  * Lines said in another window join this one's talk as if said here: the person's words answer the last turn, the

@@ -7,9 +7,7 @@
   /* A leaf of paper: it starts slowly, swings, and comes to rest gently (the page turn in Mine). */
   --paper: cubic-bezier(.45, .05, .3, 1);
   --umbrella: 440ms;
-  /* The fade under the status bar ends about 92 pt down (measured, tests/status.test.ts); what hangs from the top starts 36 pt lower than the inset, clear of it. */
-  --lee: min(36px, env(safe-area-inset-top, 0px));
-  --safe-top: calc(max(8px, env(safe-area-inset-top)) + var(--lee)); --safe-bottom: max(8px, env(safe-area-inset-bottom));
+  --safe-top: max(8px, env(safe-area-inset-top)); --safe-bottom: max(8px, env(safe-area-inset-bottom));
   --col: 400px; --gutter: 24px;
   --font: ui-sans-serif, -apple-system, 'SF Pro Text', system-ui, sans-serif;
 }
@@ -94,10 +92,6 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .pages[data-settle] .fold { transition: opacity 900ms var(--paper); }
 .line { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgb(var(--ink) / .72); transform-origin: left; transform: scaleX(0); pointer-events: none; z-index: 4; }
 
-/* The thin layer behind the header (owner 12-10, IMG_2308): iOS fades its own layer into the page for ~37 pt below the band, and the
-   header sat in that fade, which read as fog. This row is flat, in the page's tone (the band's colour), as tall as the header's
-   bottom, so the fade falls on flat colour. It sits over the pages and under the header; nothing moves. */
-.lip { position: absolute; z-index: 9; left: 0; right: 0; top: 0; height: calc(env(safe-area-inset-top, 0px) + 48px); background: var(--tone, var(--deep)); pointer-events: none; }
 /* Header: the mark, the two tabs, the agent and the person. */
 .header { position: absolute; z-index: 10; left: 12px; right: 12px; top: calc(var(--safe-top) + 4px); height: 0; display: grid; grid-template-columns: 1fr auto 1fr; grid-template-rows: 0; align-items: start; transition: opacity 200ms var(--ease); pointer-events: none; }
 .header > * { pointer-events: auto; height: 44px; align-self: start; }
@@ -185,7 +179,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .canopy path { fill: var(--card); }
 /* Leaning in, its edge is as flat as open: the full arc reached over the header (owner 12-09: it must not cover the rest). */
 .curtain[data-state='open'] .canopy, .curtain[data-state='peek'] .canopy { transform: scaleY(.36); }
-.curtain-body { transition: background-color 320ms var(--ease); background: var(--card); padding: calc(var(--safe-top) + 4px) 0 4px; max-height: calc(100vh - 168px); max-height: calc(100dvh - 168px); display: flex; flex-direction: column; }
+.curtain-body { transition: background-color 320ms var(--ease); background: var(--card); padding: calc(var(--safe-top) + 4px) 0 4px; max-height: 100vh; max-height: 100dvh; display: flex; flex-direction: column; }
 .col { width: 100%; max-width: calc(var(--col) + var(--gutter) * 2); margin: 0 auto; padding: 0 var(--gutter); }
 .curtain-top { flex: none; height: 0; margin-bottom: 44px; display: flex; align-items: flex-start; justify-content: space-between; margin-left: -12px; }
 .curtain-top > * { height: 44px; }

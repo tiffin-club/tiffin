@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { joined, noModel, WIN, type TalkTurn as Turn } from '../web/src/talked.js';
+import { joined, noModel, offered, WIN, type TalkTurn as Turn } from '../web/src/talked.js';
 
 /* Owner 12-09: "챗 창이 여러개의 창에서 열려있을때 연동되지 않음". What another window said joins this one's talk. */
 describe('the talk said in another window', () => {
@@ -33,21 +33,32 @@ describe('the talk said in another window', () => {
  * the person wrote in, and no way to just try again.
  */
 describe('no model answering here', () => {
-  it('names what is missing and offers the way out as taps, not the same line again', () => {
-    const a = noModel(false, 'Any news?');
-    expect(a.lines.join(' ')).toContain('no model');
-    expect(a.choices).toEqual([{ label: 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }]);
+  it('with Hermes silent, the first tap says the same line again; with no model at all there is none', () => {
+    expect(noModel(true, 'Any news?', 'en-US').choices).toEqual([{ label: 'Try again', kind: 'quiet', retry: 'Any news?' }, { label: 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }]);
+    expect(noModel(true, '반도체 공급망 오늘 뭐가 제일 중요해?').choices.map((c) => c.label)).toEqual(['다시 시도', 'ChatGPT로 이어가기']);
+    expect(noModel(true, '반도체 공급망 오늘 뭐가 제일 중요해?').choices[0]).toMatchObject({ retry: '반도체 공급망 오늘 뭐가 제일 중요해?' });
+    expect(noModel(false, 'Any news?', 'en-US').choices).toEqual([{ label: 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }]);
   });
-  it('with a Hermes that is not answering, says that first and offers to try again with the same line', () => {
-    const a = noModel(true, 'Any news?');
-    expect(a.lines[0]).toBe('Hermes isn’t answering just now.');
-    expect(a.choices).toEqual([{ label: 'Try again', kind: 'quiet', retry: 'Any news?' }, { label: 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }]);
+  // Owner 12-10: a question asked in Korean came back in English, "Hermes isn't answering", with no word of what to do.
+  it('answers in the language the person spoke, plainly, with the way out as a tap', () => {
+    const away = noModel(true, '오늘 환율이 왜 올랐어요?');
+    expect(away.lines).toEqual(['죄송합니다, 지금 Hermes가 답하지 않고, 대신 말할 모델도 없습니다.', 'ChatGPT로 이어갈까요?']);
+    expect(away.choices.map((c) => c.label)).toEqual(['다시 시도', 'ChatGPT로 이어가기']);
+    expect(noModel(false, '안녕하세요').lines[0]).toBe('아직 대신 말할 모델이 없습니다.');
   });
-  it('speaks the language of the person’s last line: Korean for Hangul', () => {
-    const a = noModel(true, '반도체 공급망 오늘 뭐가 제일 중요해?');
-    expect(a.lines[0]).toBe('Hermes가 지금 답하지 않아요.');
-    expect(a.choices.map((c) => c.label)).toEqual(['다시 시도', 'ChatGPT로 이어가기']);
-    expect(a.choices[0]).toMatchObject({ retry: '반도체 공급망 오늘 뭐가 제일 중요해?' });
-    expect(noModel(false, '안녕').lines.join(' ')).toMatch(/[가-힣]/);
+  it('follows the phone when the last words say nothing of a language', () => {
+    expect(noModel(false, '👍', 'ko-KR').lines[0]).toBe('아직 대신 말할 모델이 없습니다.');
+    expect(noModel(false, '👍', 'en-US').lines[0]).toBe('Pardon me, I have no model to speak with yet.');
+    expect(noModel(false, 'What matters today?', 'ko-KR').lines[0]).toBe('Pardon me, I have no model to speak with yet.');
+  });
+});
+
+describe('Google, asked in the agent’s own words (owner 12-10)', () => {
+  it('comes as one tap to connect and one to put it off, the address being the app’s', () => {
+    expect(offered({ google: ['Connect Google', 'Not now'] })).toEqual([
+      { label: 'Connect Google', kind: 'solid', href: '/auth/google/workspace/start' },
+      { label: 'Not now', kind: 'quiet' },
+    ]);
+    expect(offered({})).toEqual([]);
   });
 });
