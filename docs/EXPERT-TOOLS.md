@@ -42,11 +42,13 @@ agent and not a persona on top of it.
 - Whether a subject earns its own **Character** contract (what its pages must hold). Separate task.
 - Running the person's own software for them.
 
-## Open questions
+## Decided
 
-- How many tools per tiffin before the material is noise? (Leaning: at most three proven, three named.)
-- Where is the scout's result kept: beside `sources` on the tiffin, or found again each time?
-- Is the stance one line kept on the tiffin, so the keeper and the talk speak with one voice?
+- **How many:** at most three proven Sources and three named tools per tiffin, one constant. More is noise in the material.
+- **Where kept:** on the tiffin, beside `sources`. Found again each time would cost more and change the keeper's contract daily.
+- **The stance:** one line kept on the tiffin, so the talk, maker, writer and keeper speak with one voice. When the person corrects it in the talk, that line changes.
+
+All three are easy to reverse.
 
 ## Check, when built
 
