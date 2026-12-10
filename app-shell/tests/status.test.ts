@@ -233,3 +233,21 @@ describe('the top controls start below the fade', () => {
     expect(rule('.header')).toMatch(/top: calc\(var\(--safe-top\) \+ 4px\)/);
   });
 });
+
+/*
+ * The band in the light look (owner 12-10, IMG_2311 and IMG_2312, real iPhone: dark at 4:09, near-white over the same dark page at
+ * 4:20). index.html's own style for the opening screen painted html and body #f2f2f7 in the light look, with a higher
+ * specificity than the app's `html, body { background: var(--tone, var(--deep)) }`, so in the light look the band, html and
+ * the status bar's tint were always the light ground and never the page's tone (staging, light look, dark page: tone
+ * rgb(22, 28, 40), band rgb(242, 242, 247)). The opening's ground for html and body must give way to the app's rule.
+ */
+describe('the band follows the page in the light look', () => {
+  const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
+  it('lets the opening’s light ground for html and body lose to the app’s rule', () => {
+    expect(html).toMatch(/:where\(html\[data-look='light'\], html\[data-look='light'\] body\) \{ background: #f2f2f7; \}/);
+    expect(html).not.toMatch(/^\s*html\[data-look='light'\], html\[data-look='light'\] body/m);
+  });
+  it('keeps the opening’s own light ground', () => {
+    expect(html).toMatch(/html\[data-look='light'\] #opening \{ background: #f2f2f7; \}/);
+  });
+});
