@@ -170,3 +170,26 @@ describe('the band takes the average of a picture where the page states no colou
     expect(bridge).toMatch(/if \(c\) \{ say2\(c, again\); return; \}\n\s*pixelTone\(\)/);
   });
 });
+
+/*
+ * The thin layer under the status bar (owner 12-10, IMG_2308, real iPhone: the header sat in the soft fade iOS draws below
+ * the band, ~37 pt of dark turning to sky, and read as fog; Campsite's white page hid the same fade because it blurred a flat
+ * colour). One solid row in the page's tone, as tall as the header's bottom (safe top + 48), behind the header and over the
+ * pages, so the fade falls on flat colour. Nothing moves: pages still run to the top, the header keeps its place.
+ */
+describe('the thin layer behind the header', () => {
+  const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+  it('is a solid row in the page tone, safe top plus the header, under the header and over the pages', () => {
+    const l = rule('.lip');
+    expect(l).toMatch(/position: absolute/);
+    expect(l).toMatch(/height: calc\(env\(safe-area-inset-top, 0px\) \+ 48px\)/);
+    expect(l).toMatch(/background: var\(--tone, var\(--deep\)\)/);
+    expect(l).not.toMatch(/gradient|opacity|backdrop/);
+    const z = Number(/z-index: (\d+)/.exec(l)![1]);
+    expect(z).toBeGreaterThan(0);
+    expect(z).toBeLessThan(Number(/z-index: (\d+)/.exec(rule('.header'))![1]));
+  });
+  it('sits in the scene, before the header', () => {
+    expect(app).toMatch(/<i className="lip" aria-hidden="true" \/>\s*\n?\s*<Header /);
+  });
+});
