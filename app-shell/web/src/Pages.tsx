@@ -1,7 +1,7 @@
 import { keyStep, offsetOf, stepOf, type Axis } from './swipe.js';
 import { useEffect, useRef, useState, type JSX } from 'react';
 import type { PageInfo } from './api.js';
-import { shadeOf, turnOf } from './turn.js';
+import { shadeOf, sweepOf, turnOf } from './turn.js';
 
 /** The device's own place, rounded to about a kilometre, once the person has asked for the weather where they are. */
 const HERE = 'tiffin.here';
@@ -122,16 +122,18 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
 
   const edge = (drag > 0 && at === 0) || (drag < 0 && at === pages.length - 1);
   const w = innerWidth;
+  // Mine turns its leaf to a sweep up or down: that sweep, in the sideways measure the turn is drawn from (turn.ts).
+  const sweep = book && axis === 'y' ? sweepOf(drag, w, innerHeight) : drag;
   return <div className="pages" data-settle={settle ? '' : undefined} data-book={book ? '' : undefined}>
     {pages.map((p, i) => {
       if (Math.abs(i - at) > 1) return null;
-      const t = book ? turnOf(i, at, drag, w, edge) : null;
+      const t = book ? turnOf(i, at, sweep, w, edge) : null;
       return <iframe key={p.id} ref={(el) => { frames.current[p.id] = el; }} src={srcOf(p)} title={p.title}
         sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at ? 0 : -1} aria-hidden={i !== at}
         onLoad={(e) => { if (p.id === current?.id) onFirst(); else e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
         style={{ transform: t ? `rotateY(${t.angle}deg)` : `translate${axis.toUpperCase()}(calc(${(i - at) * 100}% + ${drag}px))`, zIndex: t?.z, background: p.color || undefined }} />;
     })}
-    {book && <div className="fold" aria-hidden="true" style={{ opacity: edge ? 0 : shadeOf(drag, w), zIndex: drag > 0 ? 4 : 2 }} />}
+    {book && <div className="fold" aria-hidden="true" style={{ opacity: edge ? 0 : shadeOf(sweep, w), zIndex: drag > 0 ? 4 : 2 }} />}
     <div className="line" ref={line} />
   </div>;
 }
