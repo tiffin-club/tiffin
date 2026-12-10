@@ -13,7 +13,9 @@ export const WIN = 'w_' + Array.from(crypto.getRandomValues(new Uint8Array(12)),
 export const paragraphs = (text: string): string[] => text.split(/\n{2,}/).map((l) => l.trim()).filter(Boolean).slice(0, 4);
 
 /** What the agent offered with its words, as taps: its offers, the way out with them, and a store's own tiffin one tap away. */
-export const offered = (r: { offers?: string[]; unsure?: string; store?: { url: string; name: string } }): Offer[] => [
+export const offered = (r: { offers?: string[]; unsure?: string; store?: { url: string; name: string }; google?: [string, string] }): Offer[] => [
+  // Google, in the agent's own words: one tap to connect (the address is the app's, never the model's), one to put it off.
+  ...(r.google ? [{ label: r.google[0], kind: 'solid' as const, href: '/auth/google/workspace/start' }, { label: r.google[1], kind: 'quiet' as const }] : []),
   ...(r.offers ?? []).map((label) => ({ label, kind: 'quiet' as const, say: true })),
   ...(r.offers && r.unsure ? [{ label: r.unsure, kind: 'quiet' as const, say: true }] : []),
   ...(r.store ? [{ label: `${r.store.name} tiffin`, kind: 'quiet' as const, make: r.store.url }] : []),

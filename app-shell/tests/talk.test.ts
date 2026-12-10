@@ -572,3 +572,69 @@ describe('the agent speaks first when an AI has just been connected', () => {
     expect(TALK).toMatch(/Where the material has "wake"/);
   });
 });
+
+/*
+ * Owner 12-10: Google is the agent's first mission, but no rule in code decides when ("after three turns", "held off
+ * fourteen days"). The server hands over facts (connected or not, when it last asked) and the prompt leaves the sense
+ * of it to the agent. What stays in code is deterministic: a line is honoured only where Google can be connected.
+ */
+describe('Google as the agent’s mission', () => {
+  // Signed in first (the staging test person), then Google is configured: the sign-in is not the point here.
+  const withGoogle = async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    Object.assign(s.env, { VAULT_SECRET: btoa('v'.repeat(32)), GOOGLE_CLIENT_ID: 'login-id', GOOGLE_CLIENT_SECRET: 's' });
+    return s;
+  };
+  /** What the model was given as material, not its instructions (which name the part too). */
+  const materialOf = (call: { body: unknown }): string => JSON.stringify((call.body as { messages: unknown }).messages);
+  const ASK = { said: [{ who: 'me', text: 'I fly to Lisbon next month.' }] };
+  const REPLY = 'Lisbon next month, then. I could read your calendar to fit the pages around the trip; it only reads, and it is yours to say.\n⊞ Connect Google | Not now';
+
+  it('is handed as facts: not connected, and never asked', async () => {
+    const s = await withGoogle();
+    const calls = net(() => claude('Lisbon, then.'));
+    await s.go('/api/talk', { method: 'POST', body: ASK });
+    expect(materialOf(calls[0]!)).toContain('not connected; never asked');
+  });
+  it('is not handed over where Google cannot be connected', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => claude('Lisbon, then.'));
+    await s.go('/api/talk', { method: 'POST', body: ASK });
+    expect(materialOf(calls[0]!)).not.toContain('not connected');
+  });
+  it('comes as two taps in the agent’s own words, the line itself never said', async () => {
+    const s = await withGoogle();
+    net(() => claude(REPLY));
+    const r = await (await s.go('/api/talk', { method: 'POST', body: ASK })).json() as { text: string; google?: string[] };
+    expect(r.google).toEqual(['Connect Google', 'Not now']);
+    expect(r.text).not.toContain('⊞');
+    expect(r.text).toContain('Lisbon');
+  });
+  it('is remembered as asked, and handed over so the agent can step back', async () => {
+    const s = await withGoogle();
+    const calls = net(() => claude(REPLY));
+    await s.go('/api/talk', { method: 'POST', body: ASK });
+    await s.go('/api/talk', { method: 'POST', body: ASK });
+    expect(materialOf(calls[1]!)).toContain('not connected; asked 0 days ago');
+  });
+  it('is dropped where Google is already connected, or cannot be, whatever the model wrote', async () => {
+    const off = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => claude(REPLY));
+    const a = await (await off.go('/api/talk', { method: 'POST', body: ASK })).json() as { text: string; google?: string[] };
+    expect(a.google).toBeUndefined();
+    expect(a.text).not.toContain('⊞');
+  });
+  it('takes only two short, distinct labels', async () => {
+    const s = await withGoogle();
+    for (const bad of ['⊞ Connect Google', '⊞ A | A', '⊞ ' + 'x'.repeat(60) + ' | Not now', '⊞ One | Two | Three']) {
+      net(() => claude('Lisbon, then.\n' + bad));
+      const r = await (await s.go('/api/talk', { method: 'POST', body: ASK })).json() as { text: string; google?: string[] };
+      expect(r.google).toBeUndefined();
+      expect(r.text).not.toContain('⊞');
+    }
+  });
+  it('is told in the prompt as a mission to take up when it plainly helps, the judgment being the agent’s', () => {
+    expect(TALK).toMatch(/Where "google" says not connected/);
+    expect(TALK).not.toMatch(/\b(three|3) turns\b|fourteen|14 days/i);
+  });
+});

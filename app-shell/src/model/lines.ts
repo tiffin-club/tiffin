@@ -10,7 +10,7 @@ export const WIN_RE = /^w_[A-Za-z0-9]{8,32}$/;
 const AFTER_MAX = 50, TEXT_MAX = 4000;
 
 /** What the agent showed with its words. */
-export interface Shows { offers?: string[]; unsure?: string; store?: { url: string; name: string }; visual?: string }
+export interface Shows { offers?: string[]; unsure?: string; store?: { url: string; name: string }; visual?: string; /** The agent asked about Google in this line (kept, so it can tell how long ago). */ google?: boolean }
 /** One line of the talk, as every window reads it. */
 export interface TalkLine extends Shows { n: number; win: string; who: 'me' | 'agent'; text: string; att?: number; tap?: boolean; at: number }
 interface Row { n: number; win: string; who: 'me' | 'agent'; text: string; att: number; tap: number; shows: string | null; at: number }

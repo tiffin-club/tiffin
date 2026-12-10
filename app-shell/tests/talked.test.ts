@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { joined, noModel, WIN, type TalkTurn as Turn } from '../web/src/talked.js';
+import { joined, noModel, offered, WIN, type TalkTurn as Turn } from '../web/src/talked.js';
 
 /* Owner 12-09: "챗 창이 여러개의 창에서 열려있을때 연동되지 않음". What another window said joins this one's talk. */
 describe('the talk said in another window', () => {
@@ -48,5 +48,15 @@ describe('no model connected here', () => {
     expect(noModel(false, '👍', 'ko-KR').lines[0]).toBe('아직 대신 말할 모델이 없습니다.');
     expect(noModel(false, '👍', 'en-US').lines[0]).toBe('Pardon me, I have no model to speak with yet.');
     expect(noModel(false, 'What matters today?', 'ko-KR').lines[0]).toBe('Pardon me, I have no model to speak with yet.');
+  });
+});
+
+describe('Google, asked in the agent’s own words (owner 12-10)', () => {
+  it('comes as one tap to connect and one to put it off, the address being the app’s', () => {
+    expect(offered({ google: ['Connect Google', 'Not now'] })).toEqual([
+      { label: 'Connect Google', kind: 'solid', href: '/auth/google/workspace/start' },
+      { label: 'Not now', kind: 'quiet' },
+    ]);
+    expect(offered({})).toEqual([]);
   });
 });
