@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { Heart, More, Share } from './icons.js';
+import type { Said } from './Pages.js';
 import { runOf } from './run.js';
+import { sweeper } from './swipe.js';
 
 /** Beside the page: like (its count only when there is one), share, and the page's back. Ported from Campsite's FeedRail. */
 export function Rail({ page, liked, onLike, onShare, onMore }: { page: PageInfo; liked: boolean; onLike: () => void; onShare: () => void; onMore: () => void }): JSX.Element {
@@ -29,17 +31,22 @@ export function Info({ pages, at, railed = false }: { pages: PageInfo[]; at: num
  * Mine's tiffins, as Campsite's camp rail had its camps: a neutral disk each, the newest first. A tap
  * turns only that tiffin's pages; the same tap again turns all of them. The name is the page's foot (Info), not a label.
  */
-export function Tiffins({ pages, on, onPick }: { pages: PageInfo[]; on: string | null; onPick: (tiffin: string) => void }): JSX.Element | null {
+export function Tiffins({ pages, on, onPick, feed }: { pages: PageInfo[]; on: string | null; onPick: (tiffin: string) => void; /** Where a sweep that begins on the rail goes: to the page (Pages `feed`), so the thumb need not start above the rail (owner 12-10). */ feed?: { current: ((m: Said) => void) | null } }): JSX.Element | null {
   const tiffins = pages.filter((p, i) => pages.findIndex((q) => q.tiffin === p.tiffin) === i);
   // A sweep along the screen moves the pick too: the picked disk comes into view.
   const nav = useRef<HTMLElement>(null);
+  const sweep = useRef(sweeper());
   useEffect(() => { nav.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }, [on]);
   // The picked name's own width, measured once it is picked: longer than the band, it moves inside it (src/run.ts).
   const name = useRef<HTMLElement>(null);
   const [run, setRun] = useState<ReturnType<typeof runOf>>(null);
   useLayoutEffect(() => { setRun(on && name.current ? runOf(name.current.scrollWidth) : null); }, [on, pages]);
   if (!tiffins.length) return null;
-  return <nav className="tiffins" aria-label="Your tiffins" ref={nav}>
+  return <nav className="tiffins" aria-label="Your tiffins" ref={nav}
+    onTouchStart={(e) => { const t = e.touches[0]; if (e.touches.length === 1 && t) sweep.current.start(t.clientX, t.clientY, e.timeStamp); }}
+    onTouchMove={(e) => { const t = e.touches[0], d = t && sweep.current.move(t.clientX, t.clientY, e.timeStamp); if (d) feed?.current?.({ tiffin: 'drag', ...d }); }}
+    onTouchEnd={(e) => { const d = sweep.current.end(e.timeStamp); if (d) feed?.current?.({ tiffin: 'release', ...d }); }}
+    onTouchCancel={() => { const d = sweep.current.cancel(); if (d) feed?.current?.({ tiffin: 'release', ...d }); }}>
     {tiffins.map((p) => {
       const picked = on === p.tiffin, runs = picked && run;
       return <button key={p.tiffin} className="tap disk" type="button" aria-label={p.tiffin} title={p.tiffin} aria-pressed={picked} data-runs={runs ? '' : undefined}

@@ -19,7 +19,7 @@ import { Scan } from './Scan.js';
 import { Curtain, linesOf, type Choice, type CurtainState, type Making, type Step, type Turn } from './Curtain.js';
 import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
-import { Pages } from './Pages.js';
+import { Pages, type Said as PageSaid } from './Pages.js';
 import { Player } from './Player.js';
 import { Info, Rail, Tiffins } from './Rail.js';
 import { neighbour, shownOf, tiffinsOf } from './reach.js';
@@ -85,6 +85,8 @@ export function App(): JSX.Element {
   const [all, setAll] = useState<PageInfo[]>([]);
   const [channel, setChannel] = useState<string | null>(null);
   const [at, setAt] = useState(0);
+  /** A sweep that begins on the rail is handed to the pages as if the page had told it. */
+  const sweepFeed = useRef<((m: PageSaid) => void) | null>(null);
   // Settings kept on this device (Profile.tsx): where the app opens, and whether a page that ended goes on to the next.
   const [opensOn, setOpensOn] = useState<Opens>(() => (localStorage.getItem(OPENS) === 'lounge' ? 'lounge' : 'mine'));
   const [autoNext, setAutoNext] = useState(() => localStorage.getItem(NEXT) === '1');
@@ -579,10 +581,10 @@ export function App(): JSX.Element {
   const pushed = open ? `translateY(calc(${bottom}px - var(--safe-top) * .94 + 8px)) scale(.94)` : curtain === 'peek' ? `translateY(${PEEK_PUSH}px)` : 'none';
   return <div className="app">
     <div className="scene" data-behind={open ? '' : undefined} inert={open} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '600ms' : curtain === 'peek' ? '720ms' : undefined }}>
-      {pages.length > 0 && <Pages axis={axisOf(tab)} pages={pages} at={at} onAt={setAt} covered={open || more || profile} onFirst={first} flip={flip} autoNext={autoNext} book={tab === 'mine'} rail={{ can: (st) => neighbour(tiffinsOf(all), shown, st) !== undefined, go: (st) => { const to = neighbour(tiffinsOf(all), shown, st); if (to !== undefined) { setChannel(to); setAt(0); } } }} onTone={tone} />}
+      {pages.length > 0 && <Pages feed={sweepFeed} axis={axisOf(tab)} pages={pages} at={at} onAt={setAt} covered={open || more || profile} onFirst={first} flip={flip} autoNext={autoNext} book={tab === 'mine'} rail={{ can: (st) => neighbour(tiffinsOf(all), shown, st) !== undefined, go: (st) => { const to = neighbour(tiffinsOf(all), shown, st); if (to !== undefined) { setChannel(to); setAt(0); } } }} onTone={tone} />}
       <Header tab={tab} onTab={setTab} waiting={waiting && curtain === 'closed'} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
       {page && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onMore={() => setMore(true)} />}
-      {tab === 'mine' && <Tiffins pages={all} on={shown} onPick={(t) => { setChannel(t); setAt(0); }} />}
+      {tab === 'mine' && <Tiffins feed={sweepFeed} pages={all} on={shown} onPick={(t) => { setChannel(t); setAt(0); }} />}
       <Info pages={pages} at={at} railed={tab === 'mine' && all.length > 0} />
     </div>
     {open && <button className="curtain-back" type="button" aria-label="Back to the page" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}

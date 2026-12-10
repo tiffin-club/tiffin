@@ -9,7 +9,7 @@ const HERE = 'tiffin.here';
 const NEXT_AFTER = 4000;
 
 /** What a played page's bridge says (src/play/bridge.ts), and 'locate' from the weather page (src/weather/weather.ts). */
-type Said = { tiffin: string; c?: string; t?: number; d?: number; dx?: number; dy?: number; v?: number; url?: string; key?: string; n?: number; op?: string; body?: unknown };
+export type Said = { tiffin: string; c?: string; t?: number; d?: number; dx?: number; dy?: number; v?: number; url?: string; key?: string; n?: number; op?: string; body?: unknown };
 
 /** What a page may ask the app for (the bridge's tiffin.load / action / feedback), and how the app asks tiffin. */
 const ASKS: Readonly<Record<string, 'GET' | 'POST'>> = { load: 'GET', action: 'POST', feedback: 'POST' };
@@ -32,7 +32,7 @@ async function answer(id: string, m: Said, to: Window): Promise<void> {
  * settles on the nearest page (swipe.ts). The page on stage and its two neighbours are loaded; the others wait. Only the page on stage is heard, and it
  * is held while something covers it.
  */
-export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext, book = false, rail, onTone }: { /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** Turn the pages like a book (Mine, sideways), not slide them (Lounge, one under the next). */ book?: boolean; /** Mine only: a sweep along the screen moves along the rail of tiffins (+1 on, -1 back); can says whether there is a place to go. */ rail?: { can: (step: 1 | -1) => boolean; go: (step: 1 | -1) => void }; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void }): JSX.Element {
+export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext, book = false, rail, feed, onTone }: { /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** Turn the pages like a book (Mine, sideways), not slide them (Lounge, one under the next). */ book?: boolean; /** Mine only: a sweep along the screen moves along the rail of tiffins (+1 on, -1 back); can says whether there is a place to go. */ rail?: { can: (step: 1 | -1) => boolean; go: (step: 1 | -1) => void }; /** Where a sweep that begins off the page (the rail) is handed in, told as the bridge tells a drag. */ feed?: { current: ((m: Said) => void) | null }; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void }): JSX.Element {
   const frames = useRef<Record<string, HTMLIFrameElement | null>>({});
   const line = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState(0);
@@ -129,6 +129,33 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   // The header's ink starts from the page's own colour; the bridge's tone refines it.
   useEffect(() => { if (current?.color) onTone?.(current.color); }, [current?.id]);
 
+  /** A drag or a release, from the page's bridge or from the rail (feed): the leaf follows the finger, the stage goes sideways with it, or the page slides. */
+  const gesture = (m: Said): void => {
+    if (book && axis === 'y' && m.tiffin === 'drag' && typeof m.dx === 'number') {
+      const none = !railRef.current?.can(m.dx < 0 ? 1 : -1);
+      setSettle(false); setSide(none ? m.dx * .24 : m.dx);
+    } else if (book && axis === 'y' && m.tiffin === 'release' && typeof m.dx === 'number') {
+      const st = stepOf('x', m, innerWidth);
+      setSettle(true); setSide(0);
+      if (st && railRef.current?.can(st)) { railRef.current.go(st); setEnter((e) => ({ dir: st, n: (e?.n ?? 0) + 1 })); }
+    } else if (book && axis === 'y' && m.tiffin === 'drag' && typeof m.dy === 'number') {
+      // The corner follows the finger: up takes the page on stage over, down brings the one behind back. At the last page the corner only lifts.
+      const raw = Math.min(1, Math.abs(m.dy) / (sizeRef.current.h * .6)), up = m.dy < 0;
+      const stage = pages[at], back = pages[at - 1];
+      settling.current.clear();
+      setLeaf({ ...(stage ? { [stage.id]: up ? (at === pages.length - 1 ? Math.min(raw, .1) : raw) : 0 } : {}), ...(back ? { [back.id]: up ? 1 : 1 - raw } : {}) });
+    } else if (book && axis === 'y' && m.tiffin === 'release' && typeof m.dy === 'number') {
+      turn(stepOf(axis, m, innerHeight) ?? 0);
+    } else if (m.tiffin === 'drag') {
+      const o = offsetOf(axis, m, at, pages.length);
+      if (o !== null) { setSettle(false); setDrag(o); }
+    } else if (m.tiffin === 'release') {
+      const s = stepOf(axis, m, axis === 'y' ? innerHeight : w);
+      if (s !== null) go(at + s);
+    }
+  };
+  const gestureRef = useRef(gesture); gestureRef.current = gesture;
+  useEffect(() => { if (feed) feed.current = (m) => gestureRef.current(m); return () => { if (feed) feed.current = null; }; }, [feed]);
   useEffect(() => {
     const on = (e: MessageEvent): void => {
       const m = e.data as Said;
@@ -147,28 +174,8 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       // A hand held on the page still holds its story (the bridge). A page with no front and back pauses instead.
       else if (m.tiffin === 'tap' && timed.current) { paused.current = false; tell({ tiffin: 'flip' }); }
       else if (m.tiffin === 'tap') { paused.current = !paused.current; tell({ tiffin: 'pause', on: paused.current }); }
-      else if (book && axis === 'y' && m.tiffin === 'drag' && typeof m.dx === 'number') {
-        const none = !railRef.current?.can(m.dx < 0 ? 1 : -1);
-        setSettle(false); setSide(none ? m.dx * .24 : m.dx);
-      } else if (book && axis === 'y' && m.tiffin === 'release' && typeof m.dx === 'number') {
-        const st = stepOf('x', m, w);
-        setSettle(true); setSide(0);
-        if (st && railRef.current?.can(st)) { railRef.current.go(st); setEnter((e) => ({ dir: st, n: (e?.n ?? 0) + 1 })); }
-      } else if (book && axis === 'y' && m.tiffin === 'drag' && typeof m.dy === 'number') {
-        // The corner follows the finger: up takes the page on stage over, down brings the one behind back. At the last page the corner only lifts.
-        const raw = Math.min(1, Math.abs(m.dy) / (sizeRef.current.h * .6)), up = m.dy < 0;
-        const stage = pages[at], back = pages[at - 1];
-        settling.current.clear();
-        setLeaf({ ...(stage ? { [stage.id]: up ? (at === pages.length - 1 ? Math.min(raw, .1) : raw) : 0 } : {}), ...(back ? { [back.id]: up ? 1 : 1 - raw } : {}) });
-      } else if (book && axis === 'y' && m.tiffin === 'release' && typeof m.dy === 'number') {
-        turn(stepOf(axis, m, innerHeight) ?? 0);
-      } else if (m.tiffin === 'drag') {
-        const o = offsetOf(axis, m, at, pages.length);
-        if (o !== null) { setSettle(false); setDrag(o); }
-      } else if (m.tiffin === 'release') {
-        const s = stepOf(axis, m, axis === 'y' ? innerHeight : w);
-        if (s !== null) go(at + s);
-      } else if (m.tiffin === 'key' && typeof m.key === 'string' && keyStep(axis, m.key)) go(at + keyStep(axis, m.key));
+      else if (m.tiffin === 'drag' || m.tiffin === 'release') gestureRef.current(m);
+      else if (m.tiffin === 'key' && typeof m.key === 'string' && keyStep(axis, m.key)) go(at + keyStep(axis, m.key));
     };
     addEventListener('message', on);
     return () => removeEventListener('message', on);
