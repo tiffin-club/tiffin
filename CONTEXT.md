@@ -23,6 +23,9 @@ connected. In the talk it makes tracking and travel tiffins itself (src/make/mak
 first, the upkeep agreed, then a first page that passes the checks or is not made.
 It also puts in what the person gives it: a page of their own goes in as it is, and their photos become the files of
 a page it makes.
+Its character is code (src/model/persona.ts): the curator who picks what is worth three minutes today, the maintainer who
+keeps each tiffin up from one issue to the next, the concierge who looks first and asks only where the judgement is the
+person's. It never speaks as a call centre.
 _Avoid_: assistant, bot, chatbot
 
 **Visual**:
@@ -61,7 +64,9 @@ catalog, or both. That is judged by the agent and agreed with the person (alignm
 stands on its own, and is what people usually share. What other apps call a mini app, tiffin
 calls a tiffin, and each screen of it a page. Its name says what it is about (Weather, 날씨), never who made it
 (not "From tiffin"); the wording beyond that is the maker's (`subjectOf`, src/track/track.ts).
-_Avoid_: magazine, camp, feed, mini app
+It has no connection to a lunch box, at weight zero: never in a word, never in a picture (not 🍱), not even asked what
+tiffin is, which is answered with what it does (src/model/persona.ts).
+_Avoid_: magazine, camp, feed, mini app, lunch box, bento, 도시락
 
 **Page**:
 One playable unit, enjoyed on one screen without scrolling. Some have two faces: a front that plays and a back that
