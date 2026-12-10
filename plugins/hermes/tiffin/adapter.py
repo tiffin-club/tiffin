@@ -424,12 +424,25 @@ def _target_ref(ref: str):
     return (ref, None) if ref else None
 
 
+def _entry_fields() -> set:
+    """The keyword names this Hermes's PlatformEntry takes, whether the core made it a dataclass or a plain class."""
+    import dataclasses
+    import inspect
+    from gateway.platform_registry import PlatformEntry
+    if dataclasses.is_dataclass(PlatformEntry):
+        return {f.name for f in dataclasses.fields(PlatformEntry)}
+    params = inspect.signature(PlatformEntry).parameters.values()
+    if any(p.kind is p.VAR_KEYWORD for p in params):
+        raise TypeError("takes any keyword")  # nothing to filter by
+    return {p.name for p in params if p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)}
+
+
 def register(ctx) -> None:
     """Plugin entry point, called by the Hermes plugin system at startup."""
     fields = dict(
         name="tiffin", label="tiffin", adapter_factory=lambda cfg: TiffinAdapter(cfg),
         dashboard_description="Talk to Hermes in tiffin; pages it makes play there, in your Hermes tiffin.",
-        dotf_url="https://hermes.tiffin.club/hermes/install.sh",
+        docs_url="https://hermes.tiffin.club/hermes/install.sh",
         check_fn=check_requirements, validate_config=validate_config, is_connected=is_connected,
         required_env=["TIFFIN_TOKEN"], install_hint="pip install httpx   # already a Hermes dependency",
         env_enablement_fn=_env_enablement, setup_fn=interactive_setup,
@@ -441,15 +454,14 @@ def register(ctx) -> None:
     )
     fields["target_ref_syntax_fn"] = _target_ref  # newer cores parse "tiffin:<target>" targets with this
     try:  # a core takes only the fields its PlatformEntry has: offer those, so a renamed or newer field cannot stop tiffin loading
-        import dataclasses
-        from gateway.platform_registry import PlatformEntry
-        known = {f.name for f in dataclasses.fields(PlatformEntry)}
+        known = _entry_fields()
         dropped = sorted(k for k in fields if k not in known)
         fields = {k: v for k, v in fields.items() if k in known}
         if dropped:
             logger.warning("[tiffin] this Hermes does not take %s; registered without", ", ".join(dropped))
     except Exception:
         fields.pop("target_ref_syntax_fn", None)  # a core that cannot be asked is an older one
+        fields.pop("docs_url", None)  # and so is one that cannot say which fields it takes: only what every core has
     ctx.register_platform(**fields)
     # One tool, only where tiffin is the platform: the guide, so pages follow tiffin's rules as they change.
     if hasattr(ctx, "register_tool"):
