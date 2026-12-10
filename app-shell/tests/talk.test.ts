@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { account } from '../src/account/auth.js';
 import { filesOf, GLANCES_PER_DAY, rails, talkOf, TALK, talkFor } from '../src/model/talk.js';
-import { shownOf } from '../src/model/craft.js';
+import { shownOf, unlabeled } from '../src/model/craft.js';
 import { mannerOf } from '../src/market/packs.js';
 import { open, seal } from '../src/model/vault.js';
 import { forgetOld, keepLine, TALK_DAYS } from '../src/model/lines.js';
@@ -111,6 +111,26 @@ describe('the talk, heard as it is written (owner 12-09: as fast as ChatGPT)', (
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     net(() => Response.json({ type: 'error', error: { type: 'rate_limit_error', message: 'slow down' } }, { status: 429 }));
     expect(await linesOfStream(await s.go('/api/talk', { method: 'POST', body: { ...SAID, stream: true } }))).toEqual([{ error: 'MODEL_BUSY', status: 429 }]);
+  });
+
+  // Owner 12-10, staging: the curtain answered about the open page as "문장 1: ... 문장 2: ...". The count of sentences is
+  // an instruction to the writer, never words to the person.
+  it('never says the count of its sentences out loud', () => {
+    expect(unlabeled('문장 1: 오늘은 이 기사가 중요합니다.\n문장 2: 환율도 함께 봅니다.')).toBe('오늘은 이 기사가 중요합니다.\n환율도 함께 봅니다.');
+    expect(unlabeled('Sentence 1: A good grain.\nSentence 2) I will weave it in.')).toBe('A good grain.\nI will weave it in.');
+    expect(unlabeled('- 문장 3 - 마지막입니다.')).toBe('마지막입니다.');
+    expect(unlabeled('문장 1: 하나. 문장 2: 둘.')).toBe('하나. 둘.');
+    expect(unlabeled('한 문장 1개로는 부족합니다.')).toBe('한 문장 1개로는 부족합니다.');
+    expect(unlabeled('Sentence structure matters.')).toBe('Sentence structure matters.');
+  });
+  it('tells the agent not to number or label its sentences', () => {
+    expect(TALK).toContain('Never number or label a sentence.');
+  });
+  it('does not show a label while it is still being written', () => {
+    expect(shownOf('문장')).toBe('');
+    expect(shownOf('문장 1')).toBe('');
+    expect(shownOf('문장 1: 오늘은')).toBe('오늘은');
+    expect(shownOf('Sure.\n문장 2:')).toBe('Sure.');
   });
 
   it('holds a line until it is plain it is said, not a sign', () => {
