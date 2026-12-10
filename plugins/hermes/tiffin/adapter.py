@@ -45,7 +45,7 @@ from gateway.platforms._shared import (
 logger = logging.getLogger(__name__)
 
 DEFAULT_URL = "https://hermes.tiffin.club"
-MAX_MESSAGE_LENGTH = 4000  # tiffin keeps an answer up to 4000 characters
+MAX_MESSAGE_LENGTH = 30000  # tiffin keeps its words up to 4000 characters and a working screen (```visual) up to 24000
 MAX_PAGE_BYTES = 16 * 1024 * 1024
 WAIT_SECONDS = 25  # tiffin holds a poll up to 25 s
 RECONNECT_BACKOFF = [2, 5, 10, 30, 60]
@@ -371,7 +371,7 @@ HINT = (
     "what they follow. Answer in plain short text. When something is better seen than read (a board, a timeline, a "
     "chart, a guide to a place, a game), make one complete self-contained HTML page (inline CSS and JS, phone portrait "
     "first) and send it with MEDIA:/path/to/page.html, or answer with the whole page alone. It goes in their Hermes "
-    "tiffin, opens for them in Mine and shows in the talk as a link: a send with no error is the confirmation, so never say you cannot tell whether it was made. Before each page, call the tiffin_guide tool and follow it; for a page about "
+    "tiffin, opens for them in Mine and shows in the talk as a link: a send with no error is the confirmation, so never say you cannot tell whether it was made. Before each page, and before answering a comparison, figures or a trend with a working screen, call the tiffin_guide tool and follow it; for a page about "
     "a real person, team, store, product or place, call tiffin_look on pages that show it first. Never put a "
     "key or a secret in a page. When it helps, end an answer with up to three short things the person might say next, "
     "each on its own line starting with \">> \" (they show as taps)."

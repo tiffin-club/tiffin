@@ -60,7 +60,7 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `held` | `key`, `value`, `expires_at` | a short-lived answer: sign-in state, OAuth codes, the keeper's wait after a failure |
 | `plans` | `person_id`, `sub`, `email`, `sid`, `access_enc`, `refresh_enc`, `expires_at`, `models`, `status`, `use`, `connected_at` | a person's ChatGPT plan, sealed |
 | `hermes_seats` | `hash`, `person_id`, `name`, `seen_at`, `typing_at`, `made_at` | a Hermes Agent connected by QR: its token's hash, the machine's name |
-| `hermes_lines` | `n`, `person_id`, `who`, `seat`, `text`, `page_id`, `next`, `at`, `win` | the talk between a person and their Hermes; `n` is the cursor Hermes reads after, `win` the app window it was said in |
+| `hermes_lines` | `n`, `person_id`, `who`, `seat`, `text`, `page_id`, `next`, `at`, `win`, `visual` | the talk between a person and their Hermes; `n` is the cursor Hermes reads after, `win` the app window it was said in, `visual` a working screen in its answer |
 | `talk_lines` | `n`, `person_id`, `win`, `who`, `text`, `att`, `tap`, `shows`, `at` | the talk between a person and the tiffin agent, kept 30 days (`TALK_DAYS`, deleted on the keeper's tick): every window reads it after its cursor and skips its own (`win`) |
 | `spend` | `key`, `day`, `n` | a counter per day: house-rail calls, makes, pages |
 | `tracks` | `id`, `person_id`, `key`, `subject`, `field`, `cadence`, `asked`, `made_at`, `asked_at`, `upkeep`, `kept_by`, `kept_at`, `kit`, `seen`, `stance` | a tiffin: one subject a person keeps coming back to, the expert it is kept as (stance, one line), how it is kept (upkeep: character and sources), what the keeper last saw of each source, and its brand kit |

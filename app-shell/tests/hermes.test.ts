@@ -339,6 +339,27 @@ describe('the thread between the person and their Hermes', () => {
     const { readFileSync } = await import('node:fs');
     expect(readFileSync(new URL('../../plugins/hermes/tiffin/adapter.py', import.meta.url), 'utf8')).toContain('never say you cannot tell whether it was made');
   });
+  // Owner 12-10: the curtain draws a comparison or a figure as a screen for the tiffin agent; Hermes's answers were sentences alone.
+  it('keeps the working screen in a Hermes answer apart from its words, and hands it to the app whole', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    const screen = '<style>td{padding:4px}</style><table><tr><td>Norris</td><td>3</td></tr></table>';
+    const text = `Norris leads on points.\n\n\`\`\`visual\n${screen}\n\`\`\`\n>> Show the gaps`;
+    expect((await w.send('/api/channel', { method: 'POST', bearer: token, body: { text } })).status).toBe(201);
+    const line = (await json(w.send('/api/hermes/lines'))).lines.at(-1);
+    expect(line).toMatchObject({ who: 'hermes', text: 'Norris leads on points.', visual: screen, next: ['Show the gaps'] });
+    // A screen alone is an answer; a screen cut off or too large is dropped, never half shown.
+    expect((await w.send('/api/channel', { method: 'POST', bearer: token, body: { text: `\`\`\`visual\n${screen}\n\`\`\`` } })).status).toBe(201);
+    expect((await json(w.send('/api/hermes/lines'))).lines.at(-1)).toMatchObject({ text: '', visual: screen });
+    expect((await w.send('/api/channel', { method: 'POST', bearer: token, body: { text: 'Here.\n```visual\n<style>.a{' } })).status).toBe(201);
+    expect((await json(w.send('/api/hermes/lines'))).lines.at(-1)).not.toHaveProperty('visual');
+    // The guide tells Hermes how, and the plugin lets a whole screen through (it cut every answer at 4000 characters).
+    const tell = (await json(w.send('/api/channel/guide', { bearer: token, app: false }))).text as string;
+    expect(tell).toMatch(/```visual/);
+    expect(tell).toMatch(/comparison|chart/);
+    const { readFileSync } = await import('node:fs');
+    expect(readFileSync(new URL('../../plugins/hermes/tiffin/adapter.py', import.meta.url), 'utf8')).toMatch(/MAX_MESSAGE_LENGTH = 30000/);
+  });
   it('says when Hermes is working, by its typing', async () => {
     const w = await world();
     const { token } = await paired(w);
