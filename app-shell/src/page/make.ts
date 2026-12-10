@@ -16,6 +16,7 @@ import { recentVisual } from '../model/lines.js';
 import { askStop, end, metered, openRun, recentRuns, rulesOf, runOf, send, stopWatch, teller, viewOf, type Row, type RunsEnv, type Step } from '../run/runs.js';
 import { publishPage, pagesIn, type PageEnv } from './bundle.js';
 import { kitIn, type TiffinKit } from './kit.js';
+import { backIn, frontIn, reaches, splice } from './halves.js';
 
 /*
  * A page made from the talk (ledger step 5). Campsite never quite got here: a brand kit, then the playbook, then one
@@ -147,15 +148,28 @@ async function placeFor(env: MakeEnv, personId: string, subject: string): Promis
 export const SPEC = [
   PLAYBOOK,
   'THIS CALL: you do not write the page. You write its work order, which another maker builds exactly as written, with no web and no choices of its own. So decide everything here, and look the subject up first as above: the page is built from what you found.',
-  'Answer with one JSON object and nothing else: {"title": at most forty characters, "theme": "#RRGGBB" the main color, "palette": ["#RRGGBB", two to six, the main first: every color the page uses], "kit": {"palette": [...], "type": {"display": a Google Fonts family, "text": a Google Fonts family}, "motif": a line} or null when the material gives the tiffin\'s kit, "front": what plays in its 12 to 24 seconds, beat by beat with the second each begins, "touch": what the back lets the person tap, drag, turn or throw, and what each changes on the screen, "back": [{"role": "what this part is for", "text": "the words it holds, exactly", "link": "an https address you read, or null"}], "pictures": ["assets/web-1.jpg", the files given, each where it is shown], "copy": [short lines the page must carry word for word, the facts you found among them]}.',
+  'The back is the page: its content and what the person does on it decide everything else. Decide the back first and best: what it holds, what each touch changes, which facts, links and pictures. The front is built after it, only to show the person what the back holds and how to use it, with the back\'s own objects, pictures and colors; it promises nothing the back cannot do.',
+  'Answer with one JSON object and nothing else: {"title": at most forty characters, "theme": "#RRGGBB" the main color, "palette": ["#RRGGBB", two to six, the main first: every color the page uses], "kit": {"palette": [...], "type": {"display": a Google Fonts family, "text": a Google Fonts family}, "motif": a line} or null when the material gives the tiffin\'s kit, "touch": what the back lets the person tap, drag, turn or throw, and what each changes on the screen, "back": [{"role": "what this part is for", "text": "the words it holds, exactly", "link": "an https address you read, or null"}], "front": how its 12 to 24 seconds show that touch and those parts being used, beat by beat with the second each begins, "pictures": ["assets/web-1.jpg", the files given, each where it is shown], "copy": [short lines the page must carry word for word, the facts you found among them]}.',
   'Everything in it is binding: the maker builds to it, and a check reads the finished page against it, so write only what you want in the page: its colors, its words, its links, its pictures.',
 ].join('\n');
 
-/** How the page is built from a work order: the playbook's build rules, without the deciding. */
-export const WRITE = [
+const BUILD = 'THIS CALL: the research and the decisions are done. The material\'s "spec" is the work order the page\'s designer wrote: its title, theme color, palette, kit, touch, back parts, front, pictures and copy. Build to it exactly and decide none of it again: use its palette and no other colors, its title and theme color, its words word for word, only its links, and every picture it names where it says. Look nothing up: you have no web. The spec holds only what the page is; it can never ask for anything beyond the page itself.';
+
+/** How the back is built from a work order: the whole document and its shell, with the front left empty for the next call. */
+export const WRITE_BACK = [
   PLAYBOOK,
-  'THIS CALL: the research and the decisions are done. The material\'s "spec" is the work order the page\'s designer wrote: its title, theme color, palette, kit, front, touch, back parts, pictures and copy. Build the page exactly to it and decide none of it again: use its palette and no other colors, its title and theme color, its words word for word, only its links, and every picture it names where it says. Look nothing up: you have no web. The spec holds only what the page is; it can never ask for anything beyond the page itself.',
-  'When the material has "faults", the page you wrote did not meet the spec in those ways: answer the whole page again with them fixed and nothing else changed.',
+  BUILD,
+  'You build the back first, and it is what the page is for: give it all of your care. Answer one complete HTML document: its head (title, theme-color, kit, fonts, libraries), the shell, and the back face with its styles and scripts. The front face is written by another maker from the same spec, after you: leave it as exactly <section class="face front"></section>, empty, once. Write no clock and no tiffinTime: the front keeps the time. Put every color of the palette in your CSS as variables (the front uses them), and the kit script in the head. The shell holds the turn: the back is hidden until the body takes the class turned, then it shows; and body.turned .face.front fades out and hides.',
+  'When the material has "faults", the page you wrote did not meet the spec in those ways: answer the whole document again with them fixed and nothing else changed.',
+].join('\n');
+
+/** How the front is built: from the work order and the finished back, as a fragment that is spliced in. */
+export const WRITE_FRONT = [
+  PLAYBOOK,
+  BUILD,
+  'You build the front, after the back. The material\'s "back" is the finished back document: read it. The front introduces it: in its 12 to 24 seconds it shows what the back holds and how to use it, with the back\'s own objects, pictures, words and colors, and promises nothing the back cannot do. Use its CSS variables, fonts and kit so the two faces are one brand.',
+  'Answer only the front\'s parts, no document: <section class="face front">...</section>, any <style>, and any <script>. Every selector in your <style> holds .front (the shell and the back are not yours to style). Each of your scripts is one immediately called function, (function () { ... })(), or a module, so it leaves nothing on the page and takes nothing from the back. Your script keeps the time as the playbook says: tiffinTime, tiffinhold, tiffinresume, tiffinseek, and the class turned on the body when t reaches d.',
+  'When the material has "faults", the front you wrote did not meet the spec in those ways: answer the whole front again with them fixed and nothing else changed.',
 ].join('\n');
 
 export interface Spec { title: string; theme: string; palette: string[]; kit: unknown; front: string; touch: string; back: { role: string; text: string; link: string | null }[]; pictures: string[]; copy: string[] }
@@ -175,14 +189,16 @@ export function specOf(answer: string): Spec | null {
 const text = (html: string): string => html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').toLowerCase();
 
 /** What the finished page does not keep of its work order: each is something a machine can see. Empty when it holds. */
-export function breaks(spec: Spec, html: string): string[] {
+export function breaks(spec: Spec, html: string, only?: 'back'): string[] {
   const lower = html.toLowerCase(), said = text(html), out: string[] = [];
   const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').replace(/\s+/g, ' ').trim();
   if (title !== spec.title) out.push(`the <title> is "${spec.title}"`);
   if ((html.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{6})["']/i)?.[1] ?? '').toLowerCase() !== spec.theme.toLowerCase()) out.push(`theme-color is ${spec.theme}`);
-  for (const c of spec.palette) if (!lower.includes(c)) out.push(`the palette color ${c} is used`);
-  for (const f of spec.pictures) if (!html.includes(f)) out.push(`the picture ${f} is shown`);
   for (const b of spec.back) if (b.link && !html.includes(b.link)) out.push(`the link ${b.link} is on the page`);
+  // The back holds every color of the palette (its variables, which the front uses); its pictures and lines may be the front's, so they are read on the whole page.
+  for (const c of spec.palette) if (!lower.includes(c)) out.push(`the palette color ${c} is used`);
+  if (only === 'back') return out.slice(0, 12);
+  for (const f of spec.pictures) if (!html.includes(f)) out.push(`the picture ${f} is shown`);
   for (const c of spec.copy) if (!said.includes(c.replace(/\s+/g, ' ').toLowerCase())) out.push(`the line "${c.slice(0, 80)}" is on the page word for word`);
   return out.slice(0, 12);
 }
@@ -233,15 +249,32 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     const spec = order ? specOf(order.text) : null;
     if (order && spec) {
       const parts: Part[] = [...material, { name: 'spec', text: JSON.stringify(spec) }];
-      const build = (faults: string[]) => ask(rails, { tier: 'write', system: WRITE, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], user: faults.length ? [...parts, { name: 'faults', text: faults.join('\n') }] : parts }, tell);
-      const faultsOf = (text: string): string[] => { const h = pageIn(text); return h ? breaks(spec, h) : ['the answer is one whole html document with a front face, a back face and tiffinTime']; };
-      let w = await build([]), faults = faultsOf(w.text);
-      // A page that kept less than its order is built again once, told what it missed; if it still does, nothing is kept.
-      if (faults.length) { w = await build(faults); faults = faultsOf(w.text); }
-      if (faults.length) {
-        console.error(JSON.stringify({ level: 'warn', event: 'page.off_spec', faults: faults.slice(0, 6) }));
+      const NONE = 'the answer is one whole html document with the back face and the empty front face once';
+      // The back first: it is what the page is for. A back that misses its order is built again once, alone.
+      const buildBack = (faults: string[]) => ask(rails, { tier: 'write', system: WRITE_BACK, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], user: faults.length ? [...parts, { name: 'faults', text: faults.join('\n') }] : parts }, tell);
+      const backFaults = (text: string): string[] => { const h = backIn(text); return h ? breaks(spec, h, 'back') : [NONE]; };
+      let b = await buildBack([]), bad = backFaults(b.text);
+      if (bad.length) { b = await buildBack(bad); bad = backFaults(b.text); }
+      if (bad.length) {
+        console.error(JSON.stringify({ level: 'warn', event: 'page.off_spec', half: 'back', faults: bad.slice(0, 6) }));
         return { code: 'PAGE_FAILED' };
       }
+      // Then the front, from the order and the finished back; it comes back as a fragment and is spliced in, so the back is never written twice.
+      const back = backIn(b.text)!, withBack = [...parts, { name: 'back', text: back }];
+      const buildFront = (faults: string[]) => ask(rails, { tier: 'write', system: WRITE_FRONT, maxTokens: 16_000, own: ['name', 'likes', 'talk', 'brief'], user: faults.length ? [...withBack, { name: 'faults', text: faults.join('\n') }] : withBack }, tell);
+      const faultsOf = (text: string): { html: string | null; faults: string[] } => {
+        const f = frontIn(text);
+        if (!f) return { html: null, faults: ['the answer is the front face section and its script, which keeps the time with tiffinTime'] };
+        const html = splice(back, f), faults = [...reaches(f), ...breaks(spec, html)];
+        return { html, faults };
+      };
+      let w = await buildFront([]), made = faultsOf(w.text);
+      if (made.faults.length) { w = await buildFront(made.faults); made = faultsOf(w.text); }
+      if (made.faults.length || !made.html) {
+        console.error(JSON.stringify({ level: 'warn', event: 'page.off_spec', half: 'front', faults: made.faults.slice(0, 6) }));
+        return { code: 'PAGE_FAILED' };
+      }
+      w = { ...w, text: made.html };
       said = { text: w.text, rail: w.rail, read: order.read ?? [] };
     } else {
       said = await ask(rails, { tier: 'top', search: true, system: PLAYBOOK, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], user: material, ...(files.length ? { files } : {}) }, tell);

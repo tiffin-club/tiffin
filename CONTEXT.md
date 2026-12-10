@@ -139,9 +139,11 @@ alignment.
 _Avoid_: comment, review, report
 
 **Work order**:
-What the largest model decides about one page before it is built: title, colors, kit, what the front plays, what the back
-holds and answers to touch, its pictures, links and words (`SPEC` in `app-shell/src/page/make.ts`). The middle model builds
-the page to it, and a check reads the finished page against it (`breaks`); a page that misses it twice is not kept.
+What the largest model decides about one page before it is built: title, colors, kit, what the back holds and answers to
+touch, what the front shows of it, its pictures, links and words (`SPEC` in `app-shell/src/page/make.ts`). The back is the
+page; the front only introduces it. The middle model builds the back first, then the front from the order and the finished
+back (`app-shell/src/page/halves.ts` splices it in, the back untouched), and a check reads each face against the order
+(`breaks`); a face that misses it twice is not kept.
 _Avoid_: spec, brief (a brief is what the talk says a page will hold)
 
 **Lounge**:
