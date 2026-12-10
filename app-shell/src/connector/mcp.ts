@@ -176,10 +176,10 @@ const SAID: Record<string, string> = {
   LOOK_LIMIT: 'Enough pages and clips looked at for today. Try again tomorrow.',
 };
 
-/** A tiffin's upkeep contract, who kept it last and when tiffin keeps it next, in a line an agent can follow. */
+/** A tiffin's upkeep contract, who kept it last, when tiffin keeps it next and the sources agreed (a page may link only those), in a line an agent can follow. */
 const at = (ms: number): string => new Date(ms).toISOString().slice(0, 16) + 'Z';
 const keptLine = (t: Tiffin): string => !t.upkeep ? 'not agreed yet: ask them with align, then record the upkeep.'
-  : `grows ${t.upkeep.grows}; watch ${t.upkeep.watch.join(', ')}; ${t.upkeep.note} (keeper: ${t.upkeep.keeper}${t.keptBy ? `; last kept by ${t.keptBy} at ${at(t.keptAt!)}` : ''}; tiffin keeps it next at ${at(t.next!)})`;
+  : `grows ${t.upkeep.grows}; watch ${t.upkeep.watch.join(', ')}; ${t.upkeep.note} (keeper: ${t.upkeep.keeper}${t.keptBy ? `; last kept by ${t.keptBy} at ${at(t.keptAt!)}` : ''}; tiffin keeps it next at ${at(t.next!)})${t.upkeep.sources.length ? `; sources: ${t.upkeep.sources.map((s) => `${s.kind} ${s.url} (${s.gives.join(', ')})`).join(', ')}` : ''}`;
 
 type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; params?: { name?: string; arguments?: Record<string, unknown>; protocolVersion?: string } };
 const ok = (id: Rpc['id'], result: unknown): unknown => ({ jsonrpc: '2.0', id, result });
