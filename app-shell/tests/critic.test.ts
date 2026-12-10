@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import { CRITIC, critiqueOf, forLook, lookAt, machineFaults, refine, type Look } from '../src/make/critic.js';
+
+/*
+ * Stage 3 (owner 12-11): a page the finger moves is played on a phone's screen, a critic that sees only its pictures
+ * names what is wrong, the major faults go back to the builder, and the page is kept once only minor ones are left.
+ * These hold the loop and the plumbing with a fake browser and fake critic: they say nothing of a real critic's eye.
+ */
+const look = (over: Partial<Look> = {}): Look => ({ shots: [{ at: 'the front at 1.5 s', b64: 'AAA' }], frameMs: 4, errors: [], ...over });
+
+describe('the critic sees the screen, never the code', () => {
+  it('is told it sees pictures only, the app\'s zones, and what is major', () => {
+    expect(CRITIC).toMatch(/You see only pictures of its screen/);
+    expect(CRITIC).toMatch(/You never see its code/);
+    expect(CRITIC).toMatch(/a drag that changed nothing on the screen/);
+  });
+  it('its answer is read strictly', () => {
+    expect(critiqueOf('ok {"major":["the title runs under the header"],"minor":[]}')).toEqual({ major: ['the title runs under the header'], minor: [] });
+    for (const bad of ['', 'no', '{"major":"x"}', '{"minor":[]}']) expect(critiqueOf(bad)).toBeNull();
+  });
+});
+
+describe('the look', () => {
+  it('plays the page with its own files inline and the meter first, at 390 by 844, and takes four pictures', async () => {
+    const sent: { body: { loads: { html: string; net: string; viewport: { width: number; height: number }; steps: Record<string, unknown>[] }[] }; box: string }[] = [];
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => {
+      sent.push({ body: JSON.parse(String(init.body)), box: new Headers(init.headers).get('x-box')! });
+      return Response.json({ outs: [{ ok: true, outputs: [null, 'S1', null, 'S2', true, 'S3', null, 'S4', 6.24], errors: ['boom'] }] });
+    } } as unknown as Fetcher;
+    const got = await lookAt({ CSIDE }, 'look-run_1', '<!doctype html><html><head><title>x</title></head><body><img src="assets/web-1.jpg"></body></html>', [{ name: 'web-1.jpg', base64: 'QUJD' }]);
+    const load = sent[0]!.body.loads[0]!;
+    expect(sent[0]!.box).toBe('look-run_1');
+    expect(load.net).toBe('work');
+    expect(load.viewport).toMatchObject({ width: 390, height: 844 });
+    expect(load.html).toContain('src="data:image/jpeg;base64,QUJD"');
+    expect(load.html.indexOf('__tiffinFrames')).toBeLessThan(load.html.indexOf('<title>'));
+    expect(load.steps.filter((s) => s.shot)).toHaveLength(4);
+    expect(got).toEqual({ shots: [
+      { at: 'the front at 1.5 s', b64: 'S1' }, { at: 'the front at 6 s', b64: 'S2' },
+      { at: 'the same screen after a finger dragged across its largest touchable part', b64: 'S3' }, { at: 'the back, once the front has played', b64: 'S4' },
+    ], frameMs: 6.2, errors: ['boom'] });
+  });
+  it('no browser, or one that does not answer, is no look', async () => {
+    expect(await lookAt({}, 'b', '<html></html>')).toBeNull();
+    expect(await lookAt({ CSIDE: { fetch: async () => new Response('down', { status: 502 }) } as unknown as Fetcher }, 'b', '<html></html>')).toBeNull();
+  });
+  it('the meter goes in even without a head', () => {
+    expect(forLook('<body>x</body>').startsWith('<script>')).toBe(true);
+  });
+});
+
+describe('what a machine sees is said by the machine', () => {
+  it('a script error, and a frame\'s own work over the budget', () => {
+    expect(machineFaults(look())).toEqual([]);
+    expect(machineFaults(look({ errors: ['THREE is not defined'], frameMs: 14.2 }))).toEqual([
+      'the page throws: THREE is not defined',
+      expect.stringMatching(/^the page's own work in a frame is 14.2 ms at the 95th percentile, over the 11 ms budget/),
+    ]);
+  });
+});
+
+describe('the loop: look, criticise, fix, until only minor faults are left', () => {
+  it('a page with only minor faults is kept as it is, after one look', async () => {
+    let built = 0;
+    const r = await refine('<p>1</p>', { look: async () => look(), critique: async () => ({ major: [], minor: ['the accent could be warmer'] }), build: async () => { built += 1; return null; } });
+    expect(r).toEqual({ html: '<p>1</p>', rounds: 0, minor: ['the accent could be warmer'], looked: true });
+    expect(built).toBe(0);
+  });
+  it('major faults go back to the builder, and the fixed page is looked at again', async () => {
+    const told: string[][] = [], looked: string[] = [];
+    const r = await refine('<p>1</p>', {
+      look: async (h) => { looked.push(h); return look(); },
+      critique: async () => (looked.length === 1 ? { major: ['the title runs under the header'], minor: [] } : { major: [], minor: [] }),
+      build: async (f) => { told.push(f); return '<p>2</p>'; },
+    });
+    expect(told).toEqual([['the title runs under the header']]);
+    expect(looked).toEqual(['<p>1</p>', '<p>2</p>']);
+    expect(r).toMatchObject({ html: '<p>2</p>', rounds: 1 });
+  });
+  it('a page still wrong after the last fix is not kept', async () => {
+    let built = 0;
+    const r = await refine('<p>1</p>', { look: async () => look({ frameMs: 30 }), critique: async () => ({ major: [], minor: [] }), build: async () => { built += 1; return `<p>${built + 1}</p>`; } }, 2);
+    expect(built).toBe(2);
+    expect(r).toMatchObject({ failed: [expect.stringMatching(/30 ms/)], rounds: 2 });
+  });
+  it('no eyes keep the page as the machine check left it', async () => {
+    expect(await refine('<p>1</p>', { look: async () => null, critique: async () => null, build: async () => null })).toEqual({ html: '<p>1</p>', rounds: 0, minor: [], looked: false });
+    expect(await refine('<p>1</p>', { look: async () => look(), critique: async () => null, build: async () => null })).toMatchObject({ html: '<p>1</p>', looked: false });
+  });
+});
