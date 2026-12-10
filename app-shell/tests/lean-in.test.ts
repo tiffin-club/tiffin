@@ -20,3 +20,9 @@ describe('the lean-in leaves the playing page alone', () => {
     expect(app).toMatch(/borderRadius: curtain === 'open' \? 24 : 0,/);
   });
 });
+
+describe('the lean-in is brief', () => {
+  it('presses the app for a quarter of the old six seconds', () => {
+    expect(app).toMatch(/LEAN_OUT = 1500;/);
+  });
+});

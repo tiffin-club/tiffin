@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
 import type { PageInfo } from './api.js';
+import { shadeOf, turnOf } from './turn.js';
 
 /** The device's own place, rounded to about a kilometre, once the person has asked for the weather where they are. */
 const HERE = 'tiffin.here';
@@ -30,7 +31,7 @@ async function answer(id: string, m: Said, to: Window): Promise<void> {
  * page. The page on stage and its two neighbours are loaded; the others wait. Only the page on stage is heard, and it
  * is held while something covers it.
  */
-export function Pages({ pages, at, onAt, covered, onFirst, flip, autoNext, onTone }: { pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void }): JSX.Element {
+export function Pages({ pages, at, onAt, covered, onFirst, flip, autoNext, book = false, onTone }: { pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** Turn the pages like a book (Mine), not slide them side by side (Lounge). */ book?: boolean; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void }): JSX.Element {
   const frames = useRef<Record<string, HTMLIFrameElement | null>>({});
   const line = useRef<HTMLDivElement>(null);
   const [dx, setDx] = useState(0);
@@ -120,11 +121,18 @@ export function Pages({ pages, at, onAt, covered, onFirst, flip, autoNext, onTon
     return () => removeEventListener('keydown', on);
   }, [at, pages, covered]);
 
-  return <div className="pages" data-settle={settle ? '' : undefined}>
-    {pages.map((p, i) => Math.abs(i - at) > 1 ? null : <iframe key={p.id} ref={(el) => { frames.current[p.id] = el; }} src={srcOf(p)} title={p.title}
-      sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at ? 0 : -1} aria-hidden={i !== at}
-      onLoad={(e) => { if (p.id === current?.id) onFirst(); else e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
-      style={{ transform: `translateX(calc(${(i - at) * 100}% + ${dx}px))`, background: p.color }} />)}
+  const edge = (dx > 0 && at === 0) || (dx < 0 && at === pages.length - 1);
+  const w = innerWidth;
+  return <div className="pages" data-settle={settle ? '' : undefined} data-book={book ? '' : undefined}>
+    {pages.map((p, i) => {
+      if (Math.abs(i - at) > 1) return null;
+      const t = book ? turnOf(i, at, dx, w, edge) : null;
+      return <iframe key={p.id} ref={(el) => { frames.current[p.id] = el; }} src={srcOf(p)} title={p.title}
+        sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at ? 0 : -1} aria-hidden={i !== at}
+        onLoad={(e) => { if (p.id === current?.id) onFirst(); else e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
+        style={{ transform: t ? `rotateY(${t.angle}deg)` : `translateX(calc(${(i - at) * 100}% + ${dx}px))`, zIndex: t?.z, background: p.color }} />;
+    })}
+    {book && <div className="fold" aria-hidden="true" style={{ opacity: edge ? 0 : shadeOf(dx, w), zIndex: dx > 0 ? 4 : 2 }} />}
     <div className="line" ref={line} />
   </div>;
 }

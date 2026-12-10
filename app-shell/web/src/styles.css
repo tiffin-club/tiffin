@@ -75,6 +75,12 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .pages { position: absolute; inset: 0; }
 .pages iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--deep); }
 .pages[data-settle] iframe { transition: transform 360ms var(--ease); }
+/* Mine: the pages are a stack, and a page turns over its left edge like a leaf of a book (src/turn.ts). */
+.pages[data-book] { perspective: 1600px; perspective-origin: 100% 50%; overflow: hidden; }
+.pages[data-book] iframe { transform-origin: 0 50%; backface-visibility: hidden; }
+.pages[data-book][data-settle] iframe { transition-duration: 520ms; }
+.fold { position: absolute; inset: 0; background: #000; pointer-events: none; }
+.pages[data-settle] .fold { transition: opacity 520ms var(--ease); }
 .line { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgb(var(--ink) / .72); transform-origin: left; transform: scaleX(0); pointer-events: none; z-index: 4; }
 
 /* Header: the mark, the two tabs, the agent and the person. */
@@ -123,9 +129,14 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .tiffins .disk b { flex: none; width: 40px; text-align: center; font-weight: 600; transition: width 420ms var(--ease), opacity 200ms var(--ease); }
 .tiffins .disk span { padding-right: 16px; font-weight: 500; opacity: 0; transition: opacity 240ms var(--ease); }
 /* The one picked opens from a disk into a band that holds its name. */
-.tiffins .disk[aria-pressed='true'] { max-width: 220px; background: var(--t1); color: var(--on-t1); }
+.tiffins .disk[aria-pressed='true'] { max-width: min(220px, 100%); background: var(--t1); color: var(--on-t1); }
 .tiffins .disk[aria-pressed='true'] b { width: 18px; opacity: 0; }
 .tiffins .disk[aria-pressed='true'] span { min-width: 0; padding-right: 18px; overflow: hidden; text-overflow: ellipsis; opacity: 1; transition-delay: 140ms; }
+.tiffins .disk span i { display: inline-block; font-style: normal; }
+/* A name longer than the band moves inside it, back and forth, resting at each end (src/run.ts). */
+.tiffins .disk[data-runs] span { text-overflow: clip; }
+.tiffins .disk[data-runs] span i { animation: run var(--ms) linear 600ms infinite alternate; }
+@keyframes run { 0%, 15% { transform: none; } 85%, 100% { transform: translateX(var(--by)); } }
 .tiffins .disk:active { transform: scale(.94); }
 .scene[data-behind] .tiffins { opacity: 0; pointer-events: none; }
 
@@ -253,6 +264,8 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
   .say, .choices, .notice, .shown, .att, .adds, .heard, .tiles .tile svg { animation: none; }
   .wave i { transition: none; }
   .tiffins .disk, .tiffins .disk b, .tiffins .disk span { transition: none; }
+  .tiffins .disk span i { animation: none; display: inline; }
+  .tiffins .disk[data-runs] span { text-overflow: ellipsis; }
   .curtain[data-state='peek'] .grip i { animation: none; }
 }
 
