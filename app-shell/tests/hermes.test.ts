@@ -288,13 +288,15 @@ mod('gateway.platforms._shared', extra_or_secret=lambda *a, **k: '', get_scoped_
   const CORE_TAIL = String.raw`
 mod('gateway.platform_registry', PlatformEntry=PlatformEntry)
 seen = []
-class Ctx:
-    def register_platform(self, **kw): seen.append(PlatformEntry(**kw))
-    def register_tool(self, **kw): pass
+tools = []
+if 'Ctx' not in globals():
+    class Ctx:
+        def register_platform(self, **kw): seen.append(PlatformEntry(**kw))
+        def register_tool(self, **kw): tools.append(kw)
 sys.path.insert(0, sys.argv[1])
 import tiffin
 tiffin.register(Ctx())
-print(json.dumps([e.name for e in seen]))
+print(json.dumps({"platforms": [e.name for e in seen], "tools": [sorted(t) for t in tools]}))
 `;
   const FIELDS = String.raw`
     name: str
@@ -328,13 +330,39 @@ print(json.dumps([e.name for e in seen]))
   it('registers on a core whose PlatformEntry is a dataclass lacking a field the plugin offers', async () => {
     const r = await load('@dataclass\nclass PlatformEntry:' + FIELDS.replace('    docs_url: str = \'\'\n', ''));
     expect(r.stderr).not.toMatch(/Traceback/);
-    expect(JSON.parse(r.stdout)).toEqual(['tiffin']);
+    expect(JSON.parse(r.stdout).platforms).toEqual(['tiffin']);
   });
   it('registers on a core whose PlatformEntry is a plain class with a constructor, as the Railway one is', async () => {
     const ctor = 'class PlatformEntry:\n    def __init__(self, name, label, adapter_factory, check_fn, validate_config=None, is_connected=None, required_env=None, install_hint="", env_enablement_fn=None, setup_fn=None, cron_deliver_env_var="", standalone_sender_fn=None, allowed_users_env="", allow_all_env="", max_message_length=0, emoji="", pii_safe=False, allow_update_command=True, platform_hint="", dashboard_description="", docs_url=""):\n        self.name = name\n';
     const r = await load(ctor);
     expect(r.stderr).not.toMatch(/Traceback/);
-    expect(JSON.parse(r.stdout)).toEqual(['tiffin']);
+    expect(JSON.parse(r.stdout).platforms).toEqual(['tiffin']);
+  });
+  // Railway 12-10 (hermes-agent v0.23.1): after the platform registered, "register_tool() got an unexpected keyword
+  // argument 'default_platforms'" failed the whole plugin load. The tool is offered what that core's register_tool takes.
+  const PLAIN_ENTRY = '@dataclass\nclass PlatformEntry:' + FIELDS;
+  const ctxWith = (tool: string) => PLAIN_ENTRY + `
+class Ctx:
+    def register_platform(self, **kw): seen.append(PlatformEntry(**kw))
+${tool}
+`;
+  it('registers its tool on a core whose register_tool lacks default_platforms, as v0.23.1 does', async () => {
+    const r = await load(ctxWith('    def register_tool(self, name, toolset, schema, handler, check_fn=None, requires_env=None, is_async=False, description="", emoji=""): tools.append(dict(name=name, toolset=toolset, schema=schema, handler=handler, check_fn=check_fn, description=description, emoji=emoji))'));
+    expect(r.stderr).not.toMatch(/Traceback|unexpected keyword/);
+    const out = JSON.parse(r.stdout);
+    expect(out.platforms).toEqual(['tiffin']);
+    expect(out.tools).toEqual([['check_fn', 'description', 'emoji', 'handler', 'name', 'schema', 'toolset']]);
+    expect(r.stderr).toContain('does not take default_platforms');
+  });
+  it('keeps the platform when the tool cannot be registered at all', async () => {
+    const r = await load(ctxWith('    def register_tool(self, name, toolset, schema, handler): raise RuntimeError("no tools here")'));
+    expect(r.stderr).not.toMatch(/Traceback/);
+    expect(JSON.parse(r.stdout).platforms).toEqual(['tiffin']);
+    expect(r.stderr).toContain('tiffin_guide');
+  });
+  it('offers the tool everything when the core takes any keyword', async () => {
+    const r = await load(ctxWith('    def register_tool(self, **kw): tools.append(kw)'));
+    expect(JSON.parse(r.stdout).tools[0]).toContain('default_platforms');
   });
   it('offers the install line under the name the core knows, docs_url, not dotf_url', async () => {
     const adapter = (await import('node:fs')).readFileSync(new URL('../../plugins/hermes/tiffin/adapter.py', import.meta.url), 'utf8');
