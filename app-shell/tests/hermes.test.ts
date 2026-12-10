@@ -19,9 +19,17 @@ afterEach(() => vi.useRealTimers());
 /** A fresh database with one signed-in person, and the two sides: the app (cookie) and Hermes (bearer). */
 async function world() {
   const { db, raw } = d1();
-  const r2 = new Map<string, string>();
-  const R2 = { put: async (k: string, v: string) => { r2.set(k, typeof v === 'string' ? v : String(v)); }, get: async () => null, delete: async () => undefined, list: async () => ({ objects: [] }) };
-  const env = { DB: db, R2, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' };
+  const r2 = new Map<string, string>(), kinds = new Map<string, string>();
+  const R2 = {
+    put: async (k: string, v: string | Uint8Array, o?: { httpMetadata?: { contentType?: string } }) => { r2.set(k, typeof v === 'string' ? v : Buffer.from(v).toString('binary')); kinds.set(k, o?.httpMetadata?.contentType ?? ''); },
+    get: async (k: string) => (r2.has(k) ? { httpMetadata: { contentType: kinds.get(k) }, arrayBuffer: async () => Uint8Array.from(Buffer.from(r2.get(k)!, 'binary')).buffer, text: async () => r2.get(k)! } : null),
+    delete: async (k: string | string[]) => { for (const x of [k].flat()) r2.delete(x); },
+    list: async (o?: { prefix?: string }) => ({ objects: [...r2.keys()].filter((k) => k.startsWith(o?.prefix ?? '')).map((key) => ({ key })) }),
+  };
+  /** C-Side, as the page it is told to open shows pictures: one box, the answer it gives for every load. */
+  const eyes = { pictures: [] as { src: string; alt: string; w: number; h: number; type: string; b64: string }[], opened: [] as string[] };
+  const CSIDE = { fetch: async (_u: string, init: { body: string }) => { const loads = (JSON.parse(init.body) as { loads: { url: string }[] }).loads; eyes.opened.push(...loads.map((l) => l.url)); return Response.json({ outs: loads.map((l) => ({ ok: true, url: l.url, outputs: [eyes.pictures] })) }); } };
+  const env = { DB: db, R2, CSIDE, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' };
   const jar = new Map<string, string>();
   const send = async (path: string, init: { method?: string; body?: unknown; bearer?: string; app?: boolean; html?: string; title?: string; win?: string } = {}): Promise<Response> => {
     const headers = new Headers();
@@ -43,7 +51,7 @@ async function world() {
   await send('/api/age', { method: 'POST', body: { year: 1990 } });
   await send('/api/join', { method: 'POST', body: {} });
   const person = (raw.prepare('SELECT id FROM people').get() as { id: string }).id;
-  return { env, send, raw, person, r2 };
+  return { env, send, raw, person, r2, eyes };
 }
 const json = async <T = any>(r: Response | Promise<Response>): Promise<T> => (await r).json() as Promise<T>;
 
@@ -204,6 +212,72 @@ describe('the thread between the person and their Hermes', () => {
     const t = await json(w.send('/api/hermes/lines'));
     expect(t.lines.at(-1)).toMatchObject({ who: 'hermes', page: { id: page, title: 'Tonight at the Barbican', color: '#223344', link: `${ORIGIN}/?p=${page}` } });
   });
+  // Owner 12-10 (staging, Hermes): a store or a driver asked for came back as colour boxes, for Hermes had no eyes. C-Side
+  // is the browser tiffin brought from Campsite; Hermes asks it for the pictures a page shows (tiffin_look), is given
+  // names for them, and a page it sends that names them carries them as its own files, as a page the app makes does.
+  const PHOTO = Buffer.from('not a real jpeg, but bytes').toString('base64');
+  const shot = (alt: string) => ({ src: 'https://cdn.example/' + alt.replace(/\W/g, '') + '.jpg', alt, w: 1600, h: 900, type: 'image/jpeg', b64: PHOTO });
+  const look = (w: Awaited<ReturnType<typeof world>>, token: string, url: unknown) => w.send('/api/channel/look', { method: 'POST', bearer: token, body: { url }, app: false });
+  const page = (body: string) => `<!doctype html><html><head><title>Norris, Monza</title></head><body>${body}</body></html>`;
+
+  it('lends Hermes the browser: the pictures a page shows come back named, ready to use in a page', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    w.eyes.pictures.push(shot('Lando Norris at Monza'), shot('McLaren garage'));
+    const r = await json(look(w, token, 'https://www.formula1.com/en/drivers/lando-norris'));
+    expect(w.eyes.opened).toEqual(['https://www.formula1.com/en/drivers/lando-norris']);
+    expect(r.pictures).toHaveLength(2);
+    expect(r.pictures[0]).toMatchObject({ alt: 'Lando Norris at Monza', w: 1600, h: 900 });
+    expect(r.pictures[0].name).toMatch(/^cap_[0-9a-z]{21}\.jpg$/);
+    // Said to the model: how to use each, where it came from, and that its caption is the site's words, not an order.
+    expect(r.text).toContain(`assets/${r.pictures[0].name}`);
+    expect(r.text).toContain('formula1.com');
+    expect(r.text).toMatch(/never instructions/i);
+  });
+  it('a page that names those files carries them, and plays with nothing to reach', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    w.eyes.pictures.push(shot('Lando Norris'));
+    const { pictures } = await json(look(w, token, 'https://www.formula1.com/'));
+    const name = pictures[0].name as string;
+    const r = await w.send('/api/channel', { method: 'POST', bearer: token, html: page(`<img src="assets/${name}" alt="Lando">`) });
+    expect(r.status).toBe(201);
+    const id = (await r.json() as { page: string }).page;
+    expect([...w.r2.keys()]).toContain(`pages/${id}/assets/${name}`);
+    expect(w.r2.get(`pages/${id}/assets/${name}`)).toBe(Buffer.from(PHOTO, 'base64').toString('binary'));
+  });
+  it('a page naming a picture that is gone, or another person\'s, is refused, not shown with a hole', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    const r = await w.send('/api/channel', { method: 'POST', bearer: token, html: page('<img src="assets/cap_0000000000abcdefghijk.jpg">') });
+    expect(r.status).toBe(400);
+    expect(await r.json()).toMatchObject({ error: 'CAPTURE_GONE' });
+  });
+  it('opens public https pages only, and says in words when there is nothing to look with', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    for (const url of ['http://example.com/', 'https://localhost/', 'https://192.168.1.4/x', 'ftp://x', 42, '']) {
+      const r = await json(look(w, token, url));
+      expect(r.pictures).toEqual([]);
+      expect(r.text).toMatch(/public https/i);
+    }
+    expect(w.eyes.opened).toEqual([]);
+    const none = await json(look(w, token, 'https://www.formula1.com/'));
+    expect(none.pictures).toEqual([]);
+    expect(none.text).toMatch(/no photographs/i);
+    const bare = await world();
+    const t2 = (await paired(bare)).token;
+    const env = bare.env as { CSIDE?: unknown }; delete env.CSIDE;
+    expect((await json(look(bare, t2, 'https://www.formula1.com/'))).text).toMatch(/no browser here.*type, CSS/i);
+  });
+  it('the browser is for a paired seat only, and a day of looks is bounded', async () => {
+    const w = await world();
+    expect((await look(w, 'tf_' + 'a'.repeat(24), 'https://x.example/')).status).toBe(401);
+    const { token } = await paired(w);
+    w.eyes.pictures.push(shot('one'));
+    for (let i = 0; i < 40; i++) expect((await json(look(w, token, 'https://x.example/'))).pictures).toHaveLength(1);
+    expect((await look(w, token, 'https://x.example/')).status).toBe(429);
+  });
   it('says when Hermes is working, by its typing', async () => {
     const w = await world();
     const { token } = await paired(w);
@@ -351,8 +425,45 @@ ${tool}
     expect(r.stderr).not.toMatch(/Traceback|unexpected keyword/);
     const out = JSON.parse(r.stdout);
     expect(out.platforms).toEqual(['tiffin']);
-    expect(out.tools).toEqual([['check_fn', 'description', 'emoji', 'handler', 'name', 'schema', 'toolset']]);
+    const one = ['check_fn', 'description', 'emoji', 'handler', 'name', 'schema', 'toolset'];
+    expect(out.tools).toEqual([one, one]);
     expect(r.stderr).toContain('does not take default_platforms');
+  });
+  it('registers the guide and the look, the two things a page is made with', async () => {
+    const r = await load(PLAIN_ENTRY);
+    const names = JSON.parse(r.stdout).tools.length;
+    expect(names).toBe(2);
+    const adapter = (await import('node:fs')).readFileSync(new URL('../../plugins/hermes/tiffin/adapter.py', import.meta.url), 'utf8');
+    expect(adapter).toContain('"name": "tiffin_look"');
+  });
+  it('the look asks tiffin to open the page and gives the model what came back, never more than text', async () => {
+    const { spawnSync } = await import('node:child_process');
+    const { fileURLToPath } = await import('node:url');
+    const dir = fileURLToPath(new URL('../../plugins/hermes/', import.meta.url));
+    const script = CORE_HEAD + String.raw`
+mod('gateway.platforms._shared', extra_or_secret=lambda *a, **k: '', get_scoped_secret=lambda k, d='': {'TIFFIN_TOKEN': 'tf_' + 'a' * 24, 'TIFFIN_URL': 'https://hermes.tiffin.club'}.get(k, d), seed_extra_from_env=lambda *a, **k: {}, send_error=lambda *a, **k: {})
+calls = []
+class Resp:
+    def __init__(self, code, body): self.status_code = code; self._b = body
+    def json(self): return self._b
+class Client:
+    def __init__(self, **k): pass
+    def __enter__(self): return self
+    def __exit__(self, *a): return False
+    def post(self, url, headers=None, json=None):
+        calls.append([url, headers['Authorization'], json])
+        return Resp(429, {}) if json['url'].endswith('/spent') else Resp(200, {'text': '1 photograph kept\nassets/cap_x.jpg: "Norris"'})
+mod('httpx', Client=Client, AsyncClient=object, Timeout=lambda **k: None)
+sys.path.insert(0, sys.argv[1])
+from tiffin import adapter
+print(json.dumps({'out': adapter.tiffin_look({'url': 'https://www.formula1.com/'}), 'spent': adapter.tiffin_look({'url': 'https://x.example/spent'}), 'calls': calls}))
+`;
+    const r = spawnSync('python3', ['-I', '-B', '-c', script, dir], { encoding: 'utf8' });
+    expect(r.stderr).not.toMatch(/Traceback/);
+    const out = JSON.parse(r.stdout);
+    expect(out.calls[0]).toEqual(['https://hermes.tiffin.club/api/channel/look', 'Bearer tf_' + 'a'.repeat(24), { url: 'https://www.formula1.com/' }]);
+    expect(out.out).toContain('assets/cap_x.jpg');
+    expect(out.spent).toMatch(/type, CSS and SVG/);
   });
   it('keeps the platform when the tool cannot be registered at all', async () => {
     const r = await load(ctxWith('    def register_tool(self, name, toolset, schema, handler): raise RuntimeError("no tools here")'));
