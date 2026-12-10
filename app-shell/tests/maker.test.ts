@@ -343,6 +343,16 @@ describe('making a page is a run', () => {
     expect((calls[1]!.body as { tools?: unknown }).tools).toBeDefined();
   });
 
+  it('a fact line is on the page when its words are, in its text or drawn by its script', () => {
+    // Staging 2026-12-10, a 3D page of the planets: every speed was on the page, drawn by script or split by markup, and
+    // the page was failed twice for "수성 47.4 km/s" not being on it word for word.
+    const spec = { ...specOf(JSON.stringify({ ...ORDER('Planets'), copy: ['수성 47.4 km/s', '지구 29.8 km/s'] }))!, palette: [], back: [], pictures: [] };
+    const shell = (body: string): string => `<!doctype html><html><head><title>Planets</title><meta name="theme-color" content="#2B3A55"></head><body>${body}</body></html>`;
+    expect(breaks(spec, shell('<p><b>수성</b>47.4 km/s</p><p>지구 <span>29.8</span>&nbsp;km/s</p>'))).toEqual([]);
+    expect(breaks(spec, shell("<canvas></canvas><script>const P=[{n:'수성',v:47.4},{n:'지구',v:29.8}];label.textContent=p.n+' '+p.v+' km/s';</script>"))).toEqual([]);
+    expect(breaks(spec, shell('<p>수성 47.9 km/s</p><p>지구 29.8 km/s</p>'))).toEqual(['the line "수성 47.4 km/s" is on the page word for word']);
+  });
+
   it('reads a work order only when it is whole, and says what a page keeps of it', () => {
     const o = JSON.stringify(ORDER('Knitting, this winter', ['assets/web-1.jpg']));
     expect(specOf('Here: ' + o)).toMatchObject({ title: 'Knitting, this winter', theme: '#2B3A55', palette: ['#2b3a55', '#f4efe6', '#c8553d'] });
