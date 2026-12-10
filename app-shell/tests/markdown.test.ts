@@ -6,7 +6,7 @@ import { blocks, plain, type Block, type Inline } from '../web/src/markdown.js';
  * on web, iPad and phone alike: they share one Curtain. The tree is shown here as the html Markdown.tsx makes of it.
  */
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const run = (c: Inline[]): string => c.map((x) => (typeof x === 'string' ? esc(x) : x.t === 'code' ? `<code>${esc(x.text)}</code>` : `<${{ b: 'strong', i: 'em', s: 's' }[x.t]}>${run(x.c)}</${{ b: 'strong', i: 'em', s: 's' }[x.t]}>`)).join('');
+const run = (c: Inline[]): string => c.map((x) => (typeof x === 'string' ? esc(x) : x.t === 'code' ? `<code>${esc(x.text)}</code>` : x.t === 'a' ? `<a href="${x.href}">${run(x.c)}</a>` : `<${{ b: 'strong', i: 'em', s: 's' }[x.t]}>${run(x.c)}</${{ b: 'strong', i: 'em', s: 's' }[x.t]}>`)).join('');
 const one = (b: Block): string => b.t === 'p' ? `<p>${run(b.c)}</p>` : b.t === 'h' ? `<p class="md-h">${run(b.c)}</p>` : b.t === 'quote' ? `<p class="md-quote">${run(b.c)}</p>`
   : b.t === 'pre' ? `<pre><code>${esc(b.text)}</code></pre>` : 'items' in b ? `<${b.t}>${b.items.map((i) => `<li>${run(i)}</li>`).join('')}</${b.t}>` : '';
 const html = (text: string): string => { const bs = blocks(text); return bs.length === 1 && bs[0]!.t === 'p' ? run(bs[0]!.c) : bs.map(one).join(''); };
@@ -52,21 +52,34 @@ describe('what is not markdown stays as written', () => {
   });
 });
 
-describe('an address a model wrote is not shown (safety/outside.ts)', () => {
-  it('a link keeps its words and drops its address', () => {
-    const out = html('See [the menu](https://evil.example/x) now');
-    expect(out).toBe('See the menu now');
-    expect(out).not.toContain('<a');
-    expect(out).not.toContain('evil');
+describe('a link is a hyperlink, and only a safe one', () => {
+  it('a labelled link keeps its words', () => {
+    expect(html('후기 ([방문 후기](https://m.blog.naver.com/hyewon0705/224405403899))')).toBe('후기 (<a href="https://m.blog.naver.com/hyewon0705/224405403899">방문 후기</a>)');
+  });
+  it('a bare address is shown as its site, and a cut path says so', () => {
+    expect(html('See https://www.example.com/a/b?x=1. Then')).toBe('See <a href="https://www.example.com/a/b?x=1">example.com/…</a>. Then');
+    expect(html('https://example.com')).toBe('<a href="https://example.com/">example.com</a>');
+  });
+  it('a label that is itself an address is shortened', () => {
+    expect(html('[https://example.com/very/long](https://example.com/very/long)')).toBe('<a href="https://example.com/very/long">example.com/…</a>');
+  });
+  it('an address with escaped bytes and a bracket in a path holds together', () => {
+    expect(html('[x](https://hotel.example/offers/%EB%B0%94-(a)-b)')).toBe('<a href="https://hotel.example/offers/%EB%B0%94-(a)-b">x</a>');
+  });
+  it('only https, with no name or password in it', () => {
+    expect(html('[a](http://example.com/x)')).not.toContain('<a');
+    expect(html('[a](javascript:alert(1))')).not.toContain('<a');
+    expect(html('[a](https://apple.com@evil.example/x)')).not.toContain('<a');
+    expect(html('https://localhost/x')).not.toContain('<a');
   });
   it('an image is no image', () => {
-    expect(html('![a](https://evil.example/a.png)')).not.toContain('<img');
+    expect(html('![a](https://example.com/a.png)')).not.toContain('<img');
   });
 });
 
 describe('plain, for a notification', () => {
   it('has no marks', () => {
-    expect(plain('**Booked**, `Seongsu`\n- a\n- b')).toBe('Booked, Seongsu a b');
+    expect(plain('**Booked**, `Seongsu`\n- a\n- [b](https://example.com/x)')).toBe('Booked, Seongsu a b');
   });
 });
 

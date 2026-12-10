@@ -236,7 +236,7 @@ html[data-posture='medium'] .header [aria-label='Talk to your tiffin agent']:not
 .say pre { overflow-x: auto; padding: 10px 12px; border-radius: 12px; background: rgb(var(--ink) / .1); scrollbar-width: none; }
 .say pre::-webkit-scrollbar { display: none; }
 .say pre code { padding: 0; background: none; white-space: pre; }
-.say a { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--t3); }
+.say a { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--t3); text-decoration-thickness: 1.5px; }
 .say.me { max-width: 80%; background: var(--me); color: var(--on-me); border-bottom-right-radius: 8px; transform-origin: 100% 100%; animation: sent 320ms var(--ease) both; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes sent { from { opacity: 0; transform: translate(12px, 8px) scale(.96); } }

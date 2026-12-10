@@ -1,16 +1,28 @@
 /**
  * The agent's words as a chat bubble shows them: the little markdown a model writes into a talk (bold, italic, code,
  * lists, headings, quotes, a fence), parsed to a tree and never to html, so nothing a model writes can become markup.
- * A link keeps its words and drops its address: an address a model wrote is not shown (safety/outside.ts).
+ * A link is shown as its words, or as its site when it is a bare address, and opens outside the app. Only https is a
+ * link, and never one with a name or password in it; anything else stays the characters it is. What an own-model answer
+ * may name is decided on the server (safety/outside.ts) before it gets here.
  * Marks that never close (a reply still being written) stay as the characters they are.
  */
-export type Inline = string | { t: 'b' | 'i' | 's'; c: Inline[] } | { t: 'code'; text: string };
+export type Inline = string | { t: 'b' | 'i' | 's'; c: Inline[] } | { t: 'code'; text: string } | { t: 'a'; href: string; c: Inline[] };
 export type Block =
   | { t: 'p' | 'h' | 'quote'; c: Inline[] }
   | { t: 'ul' | 'ol'; items: Inline[][] }
   | { t: 'pre'; text: string };
 
 const word = /[\p{L}\p{N}]/u;
+const URL_BODY = String.raw`https:\/\/(?:[^\s()<>]|\([^\s()<>]*\))+`;
+
+/** An address worth a link: https, a host, no name or password. */
+const safe = (u: string): string | null => {
+  try { const x = new URL(u); return x.protocol === 'https:' && x.hostname.includes('.') && !x.username && !x.password ? x.href : null; } catch { return null; }
+};
+/** An address as short as it can be said: its site, and an ellipsis where a path was cut. */
+export const shortUrl = (u: string): string => {
+  try { const x = new URL(u); return x.hostname.replace(/^www\./, '') + (x.pathname.length > 1 || x.search ? '/…' : ''); } catch { return u; }
+};
 
 export function inline(s: string): Inline[] {
   const out: Inline[] = [];
@@ -28,7 +40,18 @@ export function inline(s: string): Inline[] {
     else if ((m = rest.match(/^~~(?!\s)([\s\S]*?\S)~~/))) { wrap('s', m[1]!); i += m[0].length; }
     else if ((m = rest.match(/^\*(?![\s*])([\s\S]*?[^\s*])\*(?!\*)/))) { wrap('i', m[1]!); i += m[0].length; }
     else if (!word.test(prev) && (m = rest.match(/^_(?![\s_])([\s\S]*?[^\s_])_(?![\p{L}\p{N}])/u))) { wrap('i', m[1]!); i += m[0].length; }
-    else if ((m = rest.match(/^\[([^\]\n]+)\]\([^)\s]*\)/))) { flush(); out.push(...inline(m[1]!)); i += m[0].length; }
+    else if ((m = rest.match(new RegExp(String.raw`^\[([^\]\n]+)\]\((${URL_BODY})\)`))) && safe(m[2]!)) {
+      flush();
+      const href = safe(m[2]!)!;
+      out.push({ t: 'a', href, c: /^https?:\/\//.test(m[1]!) ? [shortUrl(m[1]!)] : inline(m[1]!) });
+      i += m[0].length;
+    }
+    else if (!word.test(prev) && (m = rest.match(new RegExp('^' + URL_BODY))) && safe(m[0].replace(/[.,;:!?]+$/, ''))) {
+      flush();
+      const raw = m[0].replace(/[.,;:!?]+$/, '');
+      out.push({ t: 'a', href: safe(raw)!, c: [shortUrl(raw)] });
+      i += raw.length;
+    }
     else { buf += s[i]; i += 1; }
   }
   flush();
