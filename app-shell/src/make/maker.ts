@@ -62,6 +62,7 @@ export const BRIEF = [
   'why says what it may mean for someone following the subject. sure is true only when the article itself says so, with whom it is from; otherwise it is your reading and sure is false. No praise, no hype, no adjectives the article does not use.',
   'since: with "previous", say in one or two sentences what is new, what went on and what fell away since that page; without it, exactly "first". asOf is today.',
   'kit: when the material has no "kit", write data.kit, the look of this subject: ground, surface, ink, accent, accentSoft as #RRGGBB (the subject\'s own official colors where it has them), fontDisplay (a typeface name), badgeLabel (one to four characters that stand for it), crestUrl null. ink must read on ground (contrast 4.5 or more). When the material has "kit", leave kit out: it is kept.',
+  'opening (optional): the page opens with 2.5 to 3.5 seconds of motion that you choreograph for this subject and its mood, as layers on a timeline: {"dur":3.2,"layers":[{"kind":"text","text":"subject"|"lede"|"up to 40 characters","split":"char|word|line|none","stagger":0.05,"size":0.1,"font":"display|sans|serif","color":"ink|accent|soft|ground|#RRGGBB","keys":[[seconds,{"x":0.5,"y":0.5,"s":1,"r":0,"o":1},"out"|[x1,y1,x2,y2]]]},{"kind":"shape","shape":"rect|circle|line","w":0.2,"h":0.2,"color":"accent","keys":[…]},{"kind":"path","d":"absolute M L C Q Z commands","draw":[from,to],"stroke":"accent","width":4,"w":0.8,"keys":[…]},{"kind":"sweep","angle":20,"width":0.3,"color":"accent","keys":[…]}]}, at most 12 layers, x and y as fractions of the screen, keys in seconds. Leave it out and tiffin plays a default. For a motion layers cannot say, write {"dur":3.2,"code":"…"} instead: the body of function (ctx, t, W, H, th, M), drawing on a Canvas 2D context at time t in seconds over th.ground (th has ground, ink, accent; M has ease.out, bez(x1,y1,x2,y2), span, track, clamp). Draw only as a function of t: keep nothing between frames and use no random numbers. It runs apart from the page, with no network; if it throws, tiffin plays the layers or the default.',
   'When "faults" is in the material, your last answer was refused for them: write it again with every one fixed.',
   'Answer with JSON only, "data" first and whole: {"data":{…},"title":"the subject, short","subtitle":"today\'s change, a few words"}. The person sees its items while you finish.',
 ].join('\n');
@@ -83,13 +84,20 @@ export async function placeNamed(name: string, get: Fetch, lang = 'en'): Promise
   return hit ? { name: hit.name, lat: hit.latitude, lon: hit.longitude, country: hit.country ?? '' } : null;
 }
 
-/** The sources tiffin knows are sound for a subject: a news feed for tracking, the forecast for a travel place. */
+/**
+ * The sources tiffin knows are sound for a subject: news feeds for tracking, the forecast for a travel place. Google
+ * News links are script redirects Google answers with a robot check; Bing's carry the article itself.
+ */
 export function knownSources(character: Character, subject: string, at: { lat: number; lon: number } | null, lang = 'en'): Source[] {
   if (character === 'travel') {
     if (!at) return [];
     return [{ kind: 'api', url: `https://api.open-meteo.com/v1/forecast?latitude=${at.lat.toFixed(2)}&longitude=${at.lon.toFixed(2)}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7`, gives: ['the week\'s forecast'], pick: ['daily.time', 'daily.weather_code', 'daily.temperature_2m_max', 'daily.temperature_2m_min', 'daily.precipitation_probability_max'] }];
   }
-  return [{ kind: 'feed', url: `https://news.google.com/rss/search?q=${encodeURIComponent(subject)}&hl=${encodeURIComponent(lang)}`, gives: ['news on ' + subject.slice(0, 40)] }];
+  const q = encodeURIComponent(subject), gives = ['news on ' + subject.slice(0, 40)];
+  return [
+    { kind: 'feed', url: `https://news.google.com/rss/search?q=${q}&hl=${encodeURIComponent(lang)}`, gives },
+    { kind: 'feed', url: `https://www.bing.com/news/search?q=${q}&format=rss&setlang=${encodeURIComponent(lang)}`, gives },
+  ];
 }
 
 const parse = <T>(text: string): T | null => { try { return JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '')) as T; } catch { return null; } };

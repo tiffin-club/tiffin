@@ -3,6 +3,7 @@ import { chooseLook, currentLook, type Look } from './look.js';
 import { api, type HermesView, type Marks, type Me, type PlanView } from './api.js';
 import { HermesMark } from './HermesMark.js';
 import { Connect } from './Connect.js';
+import { Tones } from './Tones.js';
 import { GoogleG, Heart, Star } from './icons.js';
 
 /*
@@ -103,6 +104,11 @@ export function Profile(p: ProfileProps): JSX.Element {
           </div>
         </section>
 
+        {look === 'dark' && <section className="pf-sec">
+          <h2 id="pf-tone">Tone</h2>
+          <Tones />
+        </section>}
+
         <section className="pf-sec">
           <h2 id="pf-look">Look</h2>
           <div className="pf-seg" role="radiogroup" aria-labelledby="pf-look">
@@ -159,9 +165,8 @@ export function Profile(p: ProfileProps): JSX.Element {
  */
 function HermesPage({ hermes, onOff, onOn }: { hermes: HermesView; onOff: (name: string) => Promise<void>; onOn: () => void }): JSX.Element {
   return <>
-    <div className="hermes-head"><HermesMark size={72} /></div>
     {hermes.seats.length > 0 && <div className="pf-group">
-      {hermes.seats.map((s) => <div key={s.name} className="pf-row"><span className="pf-live" data-on={s.live || undefined} aria-label={s.live ? 'listening' : 'away'} /><span className="pf-label">{s.name}</span>
+      {hermes.seats.map((s) => <div key={s.name} className="pf-row"><span className="hm-av"><HermesMark size={36} /><i data-on={s.live || undefined} aria-label={s.live ? 'listening' : 'away'} /></span><span className="pf-label">{s.name}</span>
         <button className="tap pf-off" type="button" onClick={() => void onOff(s.name)}>Disconnect</button></div>)}
     </div>}
     <div className="pf-group"><Row label="Connect" onClick={onOn} /></div>

@@ -66,6 +66,24 @@ export async function cityOf(p: Place, get: Fetch = fetch): Promise<string | nul
   } catch { return null; }
 }
 
+/**
+ * A place the person asks about by name, from Open-Meteo's geocoder (no key), kept to two decimals and read in the unit
+ * its country reads. Asked in the language the name is written in (the geocoder finds "부산" only in Korean). Null for an
+ * empty name, no match, or no answer: the page then says nothing was found, and never guesses a place.
+ */
+export async function placeFound(q: string, get: Fetch = fetch): Promise<Place | null> {
+  const name = q.trim().slice(0, 60);
+  if (!name) return null;
+  const language = /[\u3131-\uD7A3]/.test(name) ? 'ko' : 'en';
+  try {
+    const res = await get(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1&language=${language}&format=json`, { headers: { accept: 'application/json' }, cf: { cacheTtl: 86400, cacheEverything: true } } as RequestInit);
+    if (!res.ok) return null;
+    const hit = ((await res.json()) as { results?: { name: string; latitude: number; longitude: number; country_code?: string }[] }).results?.[0];
+    if (!hit || !Number.isFinite(hit.latitude) || !Number.isFinite(hit.longitude)) return null;
+    return { name: String(hit.name).slice(0, 40), lat: Math.round(hit.latitude * 100) / 100, lon: Math.round(hit.longitude * 100) / 100, unit: FAHRENHEIT.has((hit.country_code ?? '').toUpperCase()) ? 'F' : 'C', here: false };
+  } catch { return null; }
+}
+
 /** The sky a WMO weather code names (open-meteo.com/en/docs, "WMO Weather interpretation codes"). */
 export function kindOf(code: number): Kind {
   if (code <= 2) return 'clear';
@@ -175,10 +193,12 @@ function weatherLayer(k: Kind, day: boolean): string {
 /**
  * The page. Front: the sky moving, the temperature rising to what it is, the place and the day's high and low. Back,
  * where it stands: the next twelve hours (each can be tapped), and at the capital the way to say where they are (the
- * app asks the device; the page only asks the app); where they are, feels-like, wind, UV, sunrise and sunset. It knows when it was read
+ * app asks the device; the page only asks the app); where they are, feels-like, wind, UV, sunrise and sunset; and a search
+ * for any other place (it goes to the app's own route, which finds the place; with none found, `miss`, the page opens on
+ * its back with the field shaking, no words). It knows when it was read
  * (readAt): left open past half an hour, it reads the weather again the next time it is seen (owner 12-09: not fixed).
  */
-export function weatherPage(p: Place, w: Weather, readAt: number = Date.now()): string {
+export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), miss = false): string {
   // Every look the next hours have (kind and light), drawn once each; the front shows the one of the hour the mark is
   // on, crossfading as it moves (owner 12-09: "애플 네이티브 앱처럼"). Now is the first hour, as it is.
   const nowPhase: Phase = w.day ? (w.hours[0] ? phaseOf(w.hours[0].at, w.sunrise, w.sunset) : 'day') : (w.hours[0] && phaseOf(w.hours[0].at, w.sunrise, w.sunset) === 'glow' ? 'glow' : 'night');
@@ -188,6 +208,7 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now()): 
   const deg = `°${p.unit}`, speed = p.unit === 'F' ? 'mph' : 'km/h';
   const moment = momentOf(w);
   const hours = `<div class="hours">${w.hours.map((h, i) => `<button class="hour" type="button" data-i="${i}"><span>${esc(h.at.slice(0, 2))}</span>${icon(h.kind)}<b data-t="${h.temp}">${h.temp}°</b><small>${h.rain ? h.rain + '%' : ''}</small></button>`).join('')}</div>`;
+  const search = `<form class="search${miss ? ' miss' : ''}" data-search action="#"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="60" aria-label="Search a place" placeholder="City"></form>`;
   const back = p.here
     ? `${hours}
       <dl class="facts"><div><dt>Feels like</dt><dd data-t="${w.feels}">${w.feels}°</dd></div><div><dt>Wind</dt><dd>${w.wind} ${speed}</dd></div><div><dt>UV</dt><dd>${w.uv}</dd></div><div><dt>Sunrise</dt><dd>${esc(w.sunrise)}</dd></div><div><dt>Sunset</dt><dd>${esc(w.sunset)}</dd></div></dl>`
@@ -235,6 +256,12 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now()): 
   .facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(22vmin, 1fr)); gap: 3vh 4vw; }
   .facts dt { font-size: 3vmin; opacity: .7; } .facts dd { margin: .6vh 0 0; font-size: 5.4vmin; font-weight: 500; }
   .locate { align-self: flex-start; display: inline-flex; align-items: center; gap: 2vmin; border: 0; border-radius: 999px; padding: 2vh 5vmin; font: 600 4vmin/1 inherit; color: #141414; background: #fff; cursor: pointer; }
+  .search { display: flex; align-items: center; gap: 2.4vmin; box-sizing: border-box; width: 100%; max-width: 70vmin; padding: 0 3.6vmin; height: 7.4vh; min-height: 44px; border-radius: 999px; background: #ffffff1f; color: #fff; }
+  .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: inherit; font: 500 4vmin/1 inherit; -webkit-appearance: none; appearance: none; }
+  .search input::placeholder { color: #ffffff80; } .search input::-webkit-search-cancel-button { display: none; }
+  .search:focus-within { background: #ffffff33; }
+  .search.miss { animation: shake .45s ease .3s 1 both; }
+  @keyframes shake { 20% { transform: translateX(-1.6vmin); } 40% { transform: translateX(1.4vmin); } 60% { transform: translateX(-1vmin); } 80% { transform: translateX(.6vmin); } to { transform: none; } }
   /* The hours ahead, held in the hand: a hairline, and where on it the sky now is. */
   .when { position: absolute; left: 8vw; right: calc(72px + 6vw); bottom: calc(150px + 5vh); height: 1px; background: #ffffff2e; }
   .when i { position: absolute; top: -1px; left: 0; width: 7vmin; height: 3px; margin-left: -3.5vmin; border-radius: 2px; background: #fff; opacity: 0; transition: opacity .3s; }
@@ -252,11 +279,11 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now()): 
   @keyframes laser { to { left: 100%; } }
   @keyframes settle { from { opacity: 0; } to { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .units i::before { animation: none; display: none; } .units i::after { animation: none; } }
-  @media (prefers-reduced-motion: reduce) { .sun, .clouds i, .fall i, .stars i, .flash { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .sun, .clouds i, .fall i, .stars i, .flash, .search.miss { animation: none; } }
 </style></head>
 <body>
   <section class="face front">
-    ${looks.map((l) => { const [k, ph] = l.split('-') as [Kind, Phase]; const [a, b] = skyOf(k, ph); return `<div class="sky" data-look="${l}" style="background:linear-gradient(${a}, ${b})">${weatherLayer(k, ph !== 'night')}</div>`; }).join('')}
+    ${looks.map((l, i) => { const [k, ph] = l.split('-') as [Kind, Phase]; const [a, b] = skyOf(k, ph); return `<div class="sky${i === 0 ? ' on' : ''}" data-look="${l}" style="background:linear-gradient(${a}, ${b})">${weatherLayer(k, ph !== 'night')}</div>`; }).join('')}
     <div class="place">${esc(p.name)}</div>
     <div class="temp"><span id="t">${w.now}</span><sup id="u">${deg}</sup></div>
     <div class="line"><span id="w">${WORD[w.kind]}</span></div>
@@ -264,6 +291,7 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now()): 
   </section>
   <section class="face back" aria-hidden="true">
     <h2>${esc(p.name)}<small><b data-t="${w.now}">${w.now}°</b> · ${WORD[w.kind]}</small></h2>
+    ${search}
     ${back}
   </section>
   <button class="units" type="button" aria-label="Temperature unit" data-units><span data-u="C"${p.unit === 'C' ? ' class="on"' : ''}>°C</span><span data-u="F"${p.unit === 'F' ? ' class="on"' : ''}>°F</span><i></i></button>
@@ -272,7 +300,7 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now()): 
   // the sky itself goes on to the hour that matters (momentOf), the number and the word following; it stays there,
   // comes back to now by 12 s, and at ${D} s the page turns to stand. A sideways drag holds the hours in the hand: the
   // sky goes where the finger takes it, and comes back to now when it lets go (owner 12-09).
-  var d = ${D}, t = 0, held = false, last = 0, now = ${w.now}, M = ${moment}, back = document.querySelector('.back'), num = document.getElementById('t');
+  var d = ${D}, t = ${miss ? D : 0}, held = false, last = 0, now = ${w.now}, M = ${moment}, back = document.querySelector('.back'), num = document.getElementById('t');
   var H = ${JSON.stringify([w.now, ...w.hours.slice(1).map((h) => h.temp)])}, W = ${JSON.stringify(w.hours.map((h) => WORD[h.kind]))};
   W[0] = ${JSON.stringify(WORD[w.kind])};
   var L = ${JSON.stringify(lookOfHour.map((l) => looks.indexOf(l)))}, skies = document.querySelectorAll('.sky'), lit = -1, N = Math.max(1, H.length - 1);
@@ -292,8 +320,8 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now()): 
   function at(a, f) { var i = Math.floor(f), j = Math.min(a.length - 1, i + 1), u = f - i; return a[i] + (a[j] - a[i]) * u; }
   function auto() { return t < 3.5 ? 0 : t < 7.5 ? M * ease((t - 3.5) / 4) : t < 10 ? M : M * (1 - ease((t - 10) / 2)); }
   function show() {
-    var rise = 1 - Math.pow(1 - c01(t / 2.5), 3), f = hand != null ? hand : auto();
-    num.textContent = String(Math.round(t < 2.5 && hand == null ? cv(now) * rise : cv(at(H, f))));
+    var f = hand != null ? hand : auto();
+    num.textContent = String(Math.round(cv(at(H, f))));
     word.textContent = W[Math.round(f)] || W[0];
     var on = L[Math.round(f)] || 0;
     if (on !== lit) { for (var s = 0; s < skies.length; s++) skies[s].classList.toggle('on', s === on); lit = on; }
@@ -342,6 +370,13 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now()): 
   // Where the person is is asked by the app, on its own page; the page only says it was asked for.
   var ask = document.querySelector('[data-locate]');
   if (ask) ask.addEventListener('click', function () { parent.postMessage({ tiffin: 'locate' }, '*'); });
+  // A place asked for: the app's own route finds it and answers with its weather (this page reaches nothing itself).
+  var find = document.querySelector('[data-search]');
+  if (find) find.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var q = String(document.getElementById('q').value || '').trim();
+    if (q) location.href = '/play/weather?q=' + encodeURIComponent(q);
+  });
   // Never kept past half an hour: seen again after that (the app brought back, or left open), the page is read again.
   var READ = ${readAt}, STALE = 30 * 60 * 1000;
   function fresh() { if (!document.hidden && Date.now() - READ > STALE) location.reload(); }

@@ -30,12 +30,22 @@ window.tiffinMotion = (function () {
     back: function (p) { var c = 1.70158, q = p - 1; return 1 + (c + 1) * q * q * q + c * q * q; },
     spring: function (p) { return p >= 1 ? 1 : 1 - Math.exp(-6 * p) * Math.cos(11 * p); }
   };
-  // Keyframes in time: [[t, value, ease name for the way in], ...]. Before the first and after the last it holds.
+  // A cubic-bezier curve as CSS writes it: bez(x1, y1, x2, y2) is a function of progress 0..1.
+  function bez(x1, y1, x2, y2) {
+    return function (p) {
+      if (p <= 0) return 0; if (p >= 1) return 1;
+      var lo = 0, hi = 1, u = p;
+      for (var i = 0; i < 24; i++) { u = (lo + hi) / 2; var x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u; if (x < p) lo = u; else hi = u; }
+      return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+    };
+  }
+  // Keyframes in time: [[t, value, ease], ...], an ease being a name or four numbers for a bezier. Before the first and after the last it holds.
   function track(keys) {
+    var fs = keys.map(function (k) { return Array.isArray(k[2]) ? bez(k[2][0], k[2][1], k[2][2], k[2][3]) : ease[k[2]] || ease.both; });
     return function (t) {
       if (t <= keys[0][0]) return keys[0][1];
       for (var i = 1; i < keys.length; i++) if (t <= keys[i][0]) {
-        var a = keys[i - 1], b = keys[i], f = ease[b[2]] || ease.both;
+        var a = keys[i - 1], b = keys[i], f = fs[i];
         return a[1] + (b[1] - a[1]) * f(span(t, a[0], b[0] - a[0]));
       }
       return keys[keys.length - 1][1];
@@ -69,6 +79,6 @@ window.tiffinMotion = (function () {
     function up() { el.style.transition = ''; el.style.transform = ''; el.animate([{ transform: 'scale(.97)' }, { transform: 'scale(1)' }], { duration: 280, easing: 'cubic-bezier(.34, 1.56, .64, 1)' }); }
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   }
-  return { FRAME: FRAME, clamp: clamp, span: span, ease: ease, track: track, strike: strike, reveal: reveal, press: press };
+  return { FRAME: FRAME, clamp: clamp, span: span, ease: ease, bez: bez, track: track, strike: strike, reveal: reveal, press: press };
 })();
 `;

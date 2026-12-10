@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
 import type { Attachment, MakingStep } from './api.js';
+import { Brolly } from './Brolly.js';
 import { Composer } from './Composer.js';
 import { Back, Clip, GoogleG } from './icons.js';
 import { LET_GO, SNAP, meet } from './keyboard.js';
@@ -9,7 +10,7 @@ export type CurtainState = 'closed' | 'peek' | 'open';
 /** A choice the agent offers: a step to go to, an address to open, or folding the curtain. */
 export interface Choice { label: string; kind: 'solid' | 'quiet'; icon?: 'google'; go?: string; href?: string; fold?: boolean; /** Said back to the agent as the person's line. */ say?: boolean; /** A store's address to make its tiffin from. */ make?: string; /** Text put on the clipboard; the talk stays. */ copy?: string }
 /** One step of the talk: what the agent says on reaching it, and what can be answered. */
-export interface Step { lines: string[]; choices?: Choice[]; body?: JSX.Element; ask?: string; foldAfter?: number }
+export interface Step { lines: string[]; choices?: Choice[]; body?: JSX.Element; /** The agent's picture, at the head of its bubbles. */ lead?: JSX.Element; ask?: string; foldAfter?: number }
 /** The talk so far: each step reached, with the answer given to it. A step of free talk carries its own lines. */
 export interface Turn { step: string; answer?: string; shown?: Shown[]; lines?: string[]; waiting?: boolean; pics?: string[]; /** The answer was tapped from an offer. */ tapped?: boolean; /** What the agent offered with its own lines. */ choices?: Choice[]; /** A page this turn set making. */ making?: Making; /** Its lines came as they were written. */ streamed?: boolean; /** A small working screen the agent drew with its lines. */ visual?: string }
 /**
@@ -75,6 +76,8 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     if (state !== 'open' || !vv || !el || !b) return;
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let held: number | null = null;
+    // The window's height before any keyboard: a home-screen app's window shrinks with the keys, so it is kept from before.
+    let calm = Math.max(innerHeight, vv.height);
     const move = (from: number, to: string, how: typeof SNAP | typeof LET_GO): void => {
       b.style.height = to;
       const end = b.offsetHeight;
@@ -82,7 +85,9 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     };
     const follow = (): void => {
       const a = document.activeElement;
-      const m = meet({ inner: innerHeight, vvHeight: vv.height, vvTop: vv.offsetTop, typing: (a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement) && el.contains(a) });
+      const typing = (a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement) && el.contains(a);
+      if (!typing) calm = Math.max(innerHeight, vv.height);
+      const m = meet({ calm, vvHeight: vv.height, vvTop: vv.offsetTop, typing });
       if (m) {
         el.dataset.meet = '';
         el.style.setProperty('--meet-top', m.top + 'px');
@@ -148,7 +153,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
           : turns.map((t, i) => {
             const end = i === turns.length - 1;
             // A turn being made keeps its place when it is done, so its photos stay laid.
-            return <Said key={i + (t.pics ? 'pics' : t.step)} lines={end && !t.streamed ? said.slice(0, told) : linesOf(t, steps)} answer={t.answer} shown={t.shown} pics={t.pics} writing={end && ((Boolean(t.waiting) && !(t.streamed && t.lines?.length)) || telling)}
+            return <Said key={i + (t.pics ? 'pics' : t.step)} lead={steps[t.step]?.lead} lines={end && !t.streamed ? said.slice(0, told) : linesOf(t, steps)} answer={t.answer} shown={t.shown} pics={t.pics} writing={end && ((Boolean(t.waiting) && !(t.streamed && t.lines?.length)) || telling)}
               card={t.making && !(end && telling) ? <MakingCard making={t.making} onOpen={onOpen} onStop={onStop} /> : t.visual && !(end && telling) ? <Visual html={t.visual} done={!t.waiting} /> : undefined} />;
           })}
         {state !== 'peek' && !telling && now?.choices && !last?.answer && !last?.waiting && <div className="choices">
@@ -182,12 +187,13 @@ function Loom({ pics }: { pics: string[] }): JSX.Element {
 const FIRST = 520, BETWEEN = 640;
 
 /** One turn: the agent's lines as a group of bubbles on the left, then what the person sent, on the right. */
-function Said({ lines, answer, shown, pics, writing, card }: { lines: string[]; answer?: string; shown?: Shown[]; pics?: string[]; writing?: boolean; card?: JSX.Element }): JSX.Element {
+function Said({ lead, lines, answer, shown, pics, writing, card }: { lead?: JSX.Element; lines: string[]; answer?: string; shown?: Shown[]; pics?: string[]; writing?: boolean; card?: JSX.Element }): JSX.Element {
   return <>
-    {(lines.length > 0 || writing || pics?.length || card) && <div className="from-agent">
+    {(lines.length > 0 || writing || pics?.length || card || lead) && <div className="from-agent">
+      {lead}
       {pics?.length ? <Loom pics={pics} /> : null}
       {lines.map((l, i) => <p key={i} className="say">{l}</p>)}
-      {writing && <p className="say typing" aria-label="Writing"><i /><i /><i /></p>}
+      {writing && <p className="say typing" aria-label="Writing"><Brolly /></p>}
       {card}
     </div>}
     {(answer || shown?.length) && <div className="from-me">

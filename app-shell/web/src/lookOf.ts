@@ -5,7 +5,7 @@
 export type Look = 'light' | 'dark';
 export const LOOK = 'tiffin.look';
 
-/** The choice kept, or the phone's own setting. */
-export function lookOf(kept: string | null, systemLight: boolean): Look {
-  return kept === 'light' || kept === 'dark' ? kept : systemLight ? 'light' : 'dark';
+/** The choice kept, else dark: tiffin is dark by nature (owner 12-10), whatever the phone says. */
+export function lookOf(kept: string | null): Look {
+  return kept === 'light' ? 'light' : 'dark';
 }

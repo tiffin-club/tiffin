@@ -1,4 +1,5 @@
 import type { Source } from './sources.js';
+import { openingFaults } from '../make/opening.js';
 
 /*
  * A tiffin's character (owner 12-09: "tiffin 마다 성격이 다르니까요, 하나의 계약은 최소조건으로"). The upkeep is the minimum
@@ -146,6 +147,7 @@ export function dataFaults(character: Character, data: unknown, sources: readonl
     if (!len(data.since)) out.push(fault('SHALLOW', 'since', 'say what moved since the last page, or "first"'));
     const parts = Array.isArray(data.parts) ? data.parts.filter((p): p is string => typeof p === 'string' && !!p.trim()) : [];
     if (parts.length < 3 || parts.length > 8) out.push(fault('SHALLOW', 'parts', 'name the subject\'s parts in the order they connect, 3 to 8'));
+    out.push(...openingFaults(data.opening));
     if (data.blocks !== undefined) {
       if (!Array.isArray(data.blocks) || data.blocks.length > 4) out.push(fault('SHALLOW', 'blocks', 'blocks are at most four'));
       else data.blocks.forEach((b, i) => out.push(...blockFaults(b, `blocks.${i}`, hosts)));
@@ -179,7 +181,7 @@ export function shapeFaults(was: unknown, now: unknown, at = 'data'): Fault[] {
     const first = was.find((x) => x !== null && x !== undefined);
     return first === undefined ? [] : (now as unknown[]).flatMap((x, i) => shapeFaults(first, x, `${at}.${i}`));
   }
-  if (obj(was)) return Object.keys(was).flatMap((k) => (k in (now as object) ? shapeFaults(was[k], (now as Record<string, unknown>)[k], `${at}.${k}`) : [fault('SHAPE_CHANGED', `${at}.${k}`, 'a key the page reads is gone')]));
+  if (obj(was)) return Object.keys(was).flatMap((k) => (at === 'data' && k === 'opening' ? [] : k in (now as object) ? shapeFaults(was[k], (now as Record<string, unknown>)[k], `${at}.${k}`) : [fault('SHAPE_CHANGED', `${at}.${k}`, 'a key the page reads is gone')]));
   return [];
 }
 

@@ -502,31 +502,99 @@
     }
     return true;
   }
+  // A layer part-way through a fade is not the colour of the top: a sky fading in over .9 s reported its light gradient while
+  // it was still mostly clear, and the band under the status bar flashed that light colour over a dark page.
+  function settled(e) {
+    for (; e && e.nodeType === 1; e = e.parentElement) if (+getComputedStyle(e).opacity < 0.99) return false;
+    return true;
+  }
+  // gradientTop:start
+  // The colour a background-image paints along its top edge. Not its first colour: a radial gradient's first stop is its
+  // centre (lighter than the edge the status bar sits on), and a linear one pointing up starts at the bottom.
+  function gradientTop(img) {
+    var at = /(linear|radial|conic)-gradient\(/.exec(img || "");
+    if (!at) return "";
+    var i = at.index + at[0].length, depth = 1, j = i;
+    for (; j < img.length && depth; j++) depth += img[j] === "(" ? 1 : img[j] === ")" ? -1 : 0;
+    var body = img.slice(i, j - 1), cols = body.match(/rgba?\([^)]*\)/g) || [];
+    var first = true;
+    if (at[1] === "radial") first = false;
+    else if (at[1] === "linear") {
+      var d = /^\s*(-?[\d.]+)deg/.exec(body), a = 180;
+      if (d) a = +d[1];
+      else {
+        var t = /^\s*to\s+([a-z ]+?)\s*(,|$)/.exec(body);
+        var dirs = { top: 0, right: 90, bottom: 180, left: 270, "top right": 45, "right top": 45, "bottom right": 135, "right bottom": 135, "bottom left": 225, "left bottom": 225, "top left": 315, "left top": 315 };
+        if (t && t[1] in dirs) a = dirs[t[1]];
+      }
+      a = ((a % 360) + 360) % 360;
+      first = a > 90 && a < 270 || a === 90 || a === 270;
+    }
+    if (!first) cols = cols.slice().reverse();
+    for (var k = 0; k < cols.length; k++) if (!/^rgba\(.*,\s*0\)$/.test(cols[k])) return cols[k];
+    return "";
+  }
+  // gradientTop:end
   function tone() {
     var all = document.elementsFromPoint ? document.elementsFromPoint(innerWidth / 2, 2) : [document.elementFromPoint(innerWidth / 2, 2)];
     for (var i = 0; i < all.length; i++) {
-      if (!all[i] || !shown(all[i])) continue;
+      if (!all[i] || !shown(all[i]) || !settled(all[i])) continue;
       for (var e = all[i]; e && e.nodeType === 1; e = e.parentElement) {
         var st = getComputedStyle(e), c = st.backgroundColor;
         if (c && c !== "transparent" && !/rgba\(.*,\s*0\)$/.test(c)) return c;
         // A gradient's first stop is its top: what stands under the status bar.
-        var g = /gradient\(/.test(st.backgroundImage) && st.backgroundImage.match(/rgba?\([^)]*\)/);
-        if (g && !/rgba\(.*,\s*0\)$/.test(g[0])) return g[0];
+        var g = gradientTop(st.backgroundImage);
+        if (g) return g;
       }
     }
     return "";
   }
+  // pixelTone:start
+  // A page that paints its top with a picture (a knitted pattern, a photo, a canvas) states no colour in CSS. What the band
+  // under the status bar needs is the colour of what is there: the average of that picture, so the page runs under the band
+  // as one screen instead of ending at a light bar (owner 12-10, a knitted page in the light look).
+  function average(src) {
+    try {
+      var d = document.createElement("canvas");
+      d.width = d.height = 8;
+      var g = d.getContext("2d");
+      g.drawImage(src, 0, 0, 8, 8);
+      var p = g.getImageData(0, 0, 8, 8).data, r = 0, gr = 0, b = 0, n = 0;
+      for (var i = 0; i < p.length; i += 4) { if (p[i + 3] < 200) continue; r += p[i]; gr += p[i + 1]; b += p[i + 2]; n++; }
+      return n ? "rgb(" + Math.round(r / n) + ", " + Math.round(gr / n) + ", " + Math.round(b / n) + ")" : "";
+    } catch (_) { return ""; }
+  }
+  function pictureAverage(e) {
+    return new Promise(function(done) {
+      var tag = e.tagName;
+      if (tag === "CANVAS" || tag === "VIDEO" || tag === "IMG" && e.complete && e.naturalWidth) { done(average(e)); return; }
+      var m = /url\(["']?([^"')]+)["']?\)/.exec(getComputedStyle(e).backgroundImage || "");
+      if (!m) { done(""); return; }
+      var im = new Image();
+      im.addEventListener("load", function() { done(im.naturalWidth ? average(im) : ""); });
+      im.addEventListener("error", function() { done(""); });
+      im.src = m[1];
+    });
+  }
+  function pixelTone() {
+    var all = document.elementsFromPoint ? document.elementsFromPoint(innerWidth / 2, 2) : [document.elementFromPoint(innerWidth / 2, 2)];
+    var seen = all.filter(function(e) { return e && shown(e) && settled(e); });
+    return seen.reduce(function(chain, e) { return chain.then(function(c) { return c || pictureAverage(e); }); }, Promise.resolve(""));
+  }
+  // pixelTone:end
   var told = "";
+  function say2(c, again) { if (c && (again || c !== told)) { told = c; say({ tiffin: "tone", c: c }); } }
   function sayTone(again) {
     var c = tone();
-    if (!c) return;
-    if (again || c !== told) { told = c; say({ tiffin: "tone", c: c }); }
+    if (c) { say2(c, again); return; }
+    pixelTone().then(function(p) { say2(p, again); }, function() {});
   }
   addEventListener("load", function() {
     sayTone(true);
     setTimeout(function() { sayTone(true); }, 600);
     setTimeout(function() { sayTone(true); }, 2000);
-    try { new MutationObserver(function() { setTimeout(sayTone, 400); setTimeout(sayTone, 900); }).observe(document.body, { attributes: true, attributeFilter: ["class"] }); } catch (_) {}
+    setTimeout(function() { sayTone(true); }, 3000);
+    try { new MutationObserver(function() { setTimeout(sayTone, 400); setTimeout(sayTone, 900); setTimeout(sayTone, 1400); }).observe(document.body, { attributes: true, attributeFilter: ["class"] }); } catch (_) {}
   });
   ADD.call(window, "message", function(e) {
     if (e.source === parent && e.data && e.data.tiffin === "seek") setTimeout(function() { sayTone(true); }, 50);

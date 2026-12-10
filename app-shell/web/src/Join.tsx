@@ -5,13 +5,14 @@ import { TopicMark } from './icons.js';
 /*
  * The agreement, said in the talk (owner 12-09: the card of rows did not read as talk, and without it tiffin cannot be
  * used, so there is one way on: Agree). The papers are links inside the agent's own bubble; the way out is the
- * curtain's Back. Shaping pages from what a person tells is not asked here: telling topics next is the opt-in.
+ * curtain's Back. Shaping pages from what a person tells is not asked here: telling topics next is the opt-in. The same
+ * bubble says first that the curator is an AI: the prior notice of Korea's AI Basic Act art. 31 (tests/ai-notice.test.ts).
  */
 export function Agree({ onAgree }: { onAgree: () => Promise<void> }): JSX.Element {
   const [busy, setBusy] = useState(false);
   return <div className="form">
     <div className="from-agent">
-      <p className="say">You agree to the <a href="https://tiffin.club/terms" target="_blank" rel="noopener">Terms</a> and the <a href="https://tiffin.club/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
+      <p className="say">I'm tiffin's curator, an AI. You agree to the <a href="https://tiffin.club/terms" target="_blank" rel="noopener">Terms</a> and the <a href="https://tiffin.club/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
     </div>
     <button className="btn solid tap" type="button" disabled={busy} onClick={() => { setBusy(true); void onAgree().catch(() => setBusy(false)); }}>Agree</button>
   </div>;

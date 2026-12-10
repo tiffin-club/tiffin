@@ -41,6 +41,17 @@ export async function linesAfter(db: D1Database, personId: string, after: number
 }
 
 /**
+ * How long the talk is kept (owner 12-10): a window reads only the lines said since it opened, so older ones serve no
+ * purpose and are deleted (PIPA art. 21, GDPR 5(1)(e); docs/research/talk-retention-law.md).
+ */
+export const TALK_DAYS = 30;
+
+/** Deletes every person's lines older than TALK_DAYS (`at` is ms); run on the keeper's tick. */
+export async function forgetOld(db: D1Database, now = Date.now()): Promise<void> {
+  await db.prepare('DELETE FROM talk_lines WHERE at < ?').bind(now - TALK_DAYS * 86_400_000).run();
+}
+
+/**
  * The working screen the agent drew in the last few lines of a person's talk, if it drew one: a page made now builds
  * on it (src/page/make.ts), so what was worked out in the talk is not drawn again from nothing.
  */

@@ -23,16 +23,18 @@ const day = (): string => new Date().toISOString().slice(0, 10);
 
 interface Row { id: string; name: string; data: string; made_by: string | null }
 /** What D1 keeps of a store when R2 keeps the whole of it: enough to list it. */
-type Index = Pick<Store, 'host' | 'mark'> & { at: string; pieces?: string[] };
+type Index = Pick<Store, 'host' | 'mark'> & { at: string; pieces?: string[]; /** The brand's own colour, when the store states one. */ color?: string };
 /**
  * A store tiffin is its cover, then a page per chosen product (owner 12-08: pages people enjoy and buy from, bundled).
  * Page ids: t-{tiffin} for the cover, t-{tiffin}.{n} for the n-th product page.
  */
 const pagesOf = (r: Row): PageInfo[] => {
-  const s = JSON.parse(r.data) as Index;
+  const s = JSON.parse(r.data) as Index & { kit?: { color?: string } };
   const pieces = s.pieces ?? [];
-  return [{ id: `t-${r.id}`, title: base(s.host), tiffin: s.mark, color: '#121110', likes: 0 },
-    ...pieces.map((name, i) => ({ id: `t-${r.id}.${i + 1}`, title: titleOf(name), tiffin: s.mark, color: '#121110', likes: 0 }))];
+  // The brand's colour, or none: tiffin has no colour of its own to put on a store's page (the page tells its own).
+  const color = s.color ?? s.kit?.color ?? '';
+  return [{ id: `t-${r.id}`, title: base(s.host), tiffin: s.mark, color, likes: 0 },
+    ...pieces.map((name, i) => ({ id: `t-${r.id}.${i + 1}`, title: titleOf(name), tiffin: s.mark, color, likes: 0 }))];
 };
 /*
  * What was read, whole. With R2 it is kept there, so its size (a brand's logo carried inline, every product and every
@@ -43,7 +45,7 @@ const keyOf = (id: string): string => `tiffins/${id}.json`;
 async function keep(env: StoreEnv, id: string, s: Store, pieces: string[]): Promise<string> {
   if (!env.R2) return JSON.stringify({ ...s, pieces });
   await env.R2.put(keyOf(id), JSON.stringify(s), { httpMetadata: { contentType: 'application/json' } });
-  return JSON.stringify({ host: s.host, mark: s.mark, at: keyOf(id), pieces } satisfies Index);
+  return JSON.stringify({ host: s.host, mark: s.mark, ...(s.kit?.color ? { color: s.kit.color } : {}), at: keyOf(id), pieces } satisfies Index);
 }
 async function storeOf(env: StoreEnv, r: Row): Promise<Store | null> {
   const d = JSON.parse(r.data) as (Store & { pieces?: string[] }) | Index;

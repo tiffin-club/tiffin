@@ -139,12 +139,19 @@ alignment.
 _Avoid_: comment, review, report
 
 **Lounge**:
-The tab that holds everyone's tiffins.
+The tab that holds everyone's tiffins. Its pages are swiped up and down, one under the next; every other tab turns
+its pages sideways (`web/src/swipe.ts`).
 _Avoid_: Discover, explore
 
 **Mine**:
 The tab that holds the tiffins of what a person tracks, and those they made. It opens first.
 _Avoid_: On demand, my feed
+
+**Picker**:
+What lets a person choose one of several and shows which: the Lounge/Mine tabs, and Mine's tiffins at the foot. A picker is
+the only thing laid over a page in a pill; a control that does one thing (the logo, the profile, like, share, turn over)
+is bare, with no disc or pill behind it. The pill is see-through and never blurred (owner 12-10).
+_Avoid_: toolbar, tab bar, dock
 
 **Weather page**:
 The page tiffin itself plays before a person has tiffins of their own: today's weather in their country's capital, and

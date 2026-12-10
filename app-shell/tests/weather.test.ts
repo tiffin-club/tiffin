@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cityOf, kindOf, momentOf, phaseOf, placeOf, readWeather, weatherPage, type Weather } from '../src/weather/weather.js';
+import { cityOf, kindOf, momentOf, phaseOf, placeFound, placeOf, readWeather, weatherPage, type Weather } from '../src/weather/weather.js';
 import { handle } from '../src/worker.js';
 import { ASSETS, METEO } from './assets.js';
 
@@ -119,9 +119,21 @@ describe('the weather a person sees first', () => {
     const html = weatherPage(placeOf('KR', '37.5,127'), w);
     // One sky for each look the next hours have (here cloudy by day, rainy by day, rainy at the glow, rainy at night),
     // and which sky each hour shows.
-    const skies = [...html.matchAll(/<div class="sky" data-look="([a-z]+-[a-z]+)"/g)].map((m) => m[1]);
+    const skies = [...html.matchAll(/<div class="sky(?: on)?" data-look="([a-z]+-[a-z]+)"/g)].map((m) => m[1]);
     expect(skies).toEqual(['cloud-day', 'rain-day', 'rain-glow', 'rain-night']);
     expect(html).toMatch(/var L = \[0,0,0,0,0,0,1,1,2,2,3,3\]/);
+  });
+  it('draws the number once, as it is: no count-up from nothing and no second value over the first (owner 12-10, recording: 2, 3, 4, 5)', async () => {
+    const w = (await readWeather(placeOf('KR', '37.5,127'), meteo)) as Weather;
+    const html = weatherPage(placeOf('KR', '37.5,127'), w);
+    expect(html).toContain(`<span id="t">${w.now}</span>`);
+    expect(html).not.toMatch(/\* rise|var rise/);
+  });
+  it('paints the sky of now in the first frame, so it does not fade in under a band already coloured (owner 12-10)', async () => {
+    const w = (await readWeather(placeOf('KR', '37.5,127'), meteo)) as Weather;
+    const html = weatherPage(placeOf('KR', '37.5,127'), w);
+    expect([...html.matchAll(/<div class="sky( on)?" data-look/g)].map((m) => !!m[1]).filter(Boolean)).toHaveLength(1);
+    expect(html).toMatch(/<div class="sky on" data-look/);
   });
   it('turns between °C and °F with a toggle on both faces, which shows itself once with a sweep along its line', async () => {
     const w = (await readWeather(placeOf('KR', '37.5,127'), meteo)) as Weather;
@@ -168,6 +180,54 @@ describe('the weather a person sees first', () => {
     expect(num.textContent).toBe(String(w.hours[6]!.temp));
     expect(word.textContent).toBe('Rain');
   });
+  it('finds a place the person asks about by name, from Open-Meteo\'s geocoder, in the unit its country reads', async () => {
+    const seen: string[] = [];
+    const geo = (results?: unknown[]) => async (u: RequestInfo | URL): Promise<Response> => { seen.push(String(u)); return Response.json(results ? { results } : {}); };
+    expect(await placeFound('Boston', geo([{ name: 'Boston', latitude: 42.358, longitude: -71.0598, country_code: 'US' }]))).toEqual({ name: 'Boston', lat: 42.36, lon: -71.06, unit: 'F', here: false });
+    expect(seen[0]).toMatch(/^https:\/\/geocoding-api\.open-meteo\.com\/v1\/search\?/);
+    expect(seen[0]).toContain('name=Boston');
+    expect(seen[0]).toContain('language=en');
+    // Asked in Korean, it is asked in Korean: the geocoder finds "부산" only then.
+    expect(await placeFound('부산', geo([{ name: '부산', latitude: 35.1, longitude: 129.04, country_code: 'KR' }]))).toMatchObject({ name: '부산', unit: 'C' });
+    expect(seen[1]).toContain('language=ko');
+    // Nothing found, nothing asked, no answer: no place, never a guess.
+    expect(await placeFound('zzzzqq', geo())).toBeNull();
+    seen.length = 0;
+    expect(await placeFound('   ', geo([]))).toBeNull();
+    expect(seen).toEqual([]);
+    expect(await placeFound('Paris', async () => new Response('', { status: 500 }))).toBeNull();
+    expect(await placeFound('Paris', async () => { throw new Error('offline'); })).toBeNull();
+  });
+  it('has a search on its back that opens the weather of another place, drawn by the page, reaching nothing', async () => {
+    const w = (await readWeather(placeOf('KR'), meteo)) as Weather;
+    for (const html of [weatherPage(placeOf('KR'), w), weatherPage(placeOf('KR', '37.5,127'), w)]) {
+      expect(html).toMatch(/<form class="search" data-search[^>]*><svg[^>]*aria-hidden="true">[\s\S]*<\/svg><input id="q" type="search"/);
+      expect(html.indexOf('class="search"')).toBeGreaterThan(html.indexOf('<section class="face back"'));
+      expect(html).not.toMatch(/https?:\/\//);
+    }
+    // Submitting goes to the app's own weather route for that name; an empty field goes nowhere.
+    const html = weatherPage(placeOf('KR'), w);
+    const script = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
+    const el = () => ({ textContent: '', value: '', style: { setProperty() {} }, dataset: {}, on: {} as Record<string, (e?: unknown) => void>, classList: { toggle() {}, add() {} }, setAttribute() {}, addEventListener(k: string, f: (e?: unknown) => void) { this.on[k] = f; } });
+    const form = el(), input = el(), loc: { href: string; reload(): void } = { href: '', reload() {} };
+    const doc = { hidden: false, body: { style: { setProperty() {} }, classList: { toggle() {} } }, querySelector: (q: string) => (q === '[data-search]' ? form : q === '[data-locate]' ? null : el()), querySelectorAll: () => [], getElementById: (id: string) => (id === 'q' ? input : el()), addEventListener() {} };
+    new Function('window', 'document', 'addEventListener', 'requestAnimationFrame', 'setInterval', 'Date', 'location', 'parent', script)(
+      {}, doc, () => undefined, () => 0, () => 0, Date, loc, { postMessage() {} });
+    let prevented = 0;
+    input.value = '  ';
+    form.on.submit!({ preventDefault() { prevented++; } });
+    expect([prevented, loc.href]).toEqual([1, '']);
+    input.value = ' 부산 ';
+    form.on.submit!({ preventDefault() { prevented++; } });
+    expect(loc.href).toBe('/play/weather?q=' + encodeURIComponent('부산'));
+  });
+  it('opens on the back with the field shaking when the place is not found, and on the front otherwise', async () => {
+    const w = (await readWeather(placeOf('KR'), meteo)) as Weather;
+    expect(weatherPage(placeOf('KR'), w, Date.now(), true)).toMatch(/var d = 14, t = 14,/);
+    expect(weatherPage(placeOf('KR'), w, Date.now(), true)).toContain('class="search miss"');
+    expect(weatherPage(placeOf('KR'), w)).toMatch(/var d = 14, t = 0,/);
+    expect(weatherPage(placeOf('KR'), w)).not.toContain('miss"');
+  });
   it('is never kept past half an hour: left open, it reads the weather again when it is next seen', async () => {
     const w = (await readWeather(placeOf('KR'), meteo)) as Weather;
     const at = Date.UTC(2026, 11, 9, 0, 0);
@@ -211,5 +271,22 @@ describe('the app serves it first', () => {
     expect(await r.text()).toContain('tiffin:"open"');
     vi.stubGlobal('fetch', async () => new Response('', { status: 503 }));
     expect((await get('/play/weather')).status).toBe(503);
+  });
+  it('plays the weather of a place asked for by name, and when there is no such place, the weather it had, turned to the back', async () => {
+    const find = (hit: boolean) => async (u: RequestInfo | URL): Promise<Response> => (String(u).includes('geocoding-api') ? Response.json(hit ? { results: [{ name: 'Boston', latitude: 42.36, longitude: -71.06, country_code: 'US' }] } : {}) : meteo(u));
+    vi.stubGlobal('fetch', find(true));
+    asked.length = 0;
+    const found = await get('/play/weather?q=Boston');
+    const html = await found.text();
+    expect(found.status).toBe(200);
+    expect(html).toContain('<div class="place">Boston</div>');
+    expect(asked.find((u) => u.includes('open-meteo.com/v1/forecast'))).toContain('latitude=42.36');
+    expect(asked.find((u) => u.includes('forecast'))).toContain('temperature_unit=fahrenheit');
+    expect(html).toMatch(/var d = 14, t = 0,/);
+    vi.stubGlobal('fetch', find(false));
+    const miss = await (await get('/play/weather?q=zzzzqq')).text();
+    expect(miss).toContain('<div class="place">Seoul</div>');
+    expect(miss).toMatch(/var d = 14, t = 14,/);
+    expect(miss).toContain('class="search miss"');
   });
 });

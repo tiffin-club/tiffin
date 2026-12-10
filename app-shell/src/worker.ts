@@ -13,13 +13,14 @@ import { SHELL_CSP, SHELL_PERMISSIONS } from './shell.js';
 import { twin, type GateEnv } from './gate.js';
 import { account, type AccountEnv } from './account/auth.js';
 import { rails, type TalkEnv } from './model/talk.js';
+import { forgetOld } from './model/lines.js';
 import { stores } from './store/routes.js';
 import { connector } from './connector/routes.js';
 import { youtube } from './out/youtube.js';
 import { marks } from './marks/marks.js';
 import { profile } from './account/profile.js';
 import { countryOf } from './account/age.js';
-import { cityOf, placeOf, readWeather, weatherPage } from './weather/weather.js';
+import { cityOf, placeFound, placeOf, readWeather, weatherPage } from './weather/weather.js';
 import { gateway, hermesFiles } from './hermes/gateway.js';
 
 /*
@@ -34,7 +35,7 @@ const WEATHER_COLOR = '#59677A';
 const MANIFEST = JSON.stringify({ name: 'tiffin', short_name: 'tiffin', description: 'The concierge curator', start_url: '/', display: 'standalone', background_color: '#0f0f10', theme_color: '#0f0f10', lang: 'en',
   // The icon on a home screen: the mark on the app's own dark, small enough to sit inside a maskable icon's circle.
   icons: ['192', '512'].flatMap((n) => ['any', 'maskable'].map((purpose) => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose }))) });
-const MARKS = new Set(['/wordmark.png', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png']);
+const MARKS = new Set(['/wordmark.png', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/hermes.png']);
 
 /** The hardening every public tiffin worker carries (docs/SECURITY-HARDENING.md). Pages are framed by the app, so they skip the framing deny. */
 const HSTS = { 'strict-transport-security': 'max-age=31536000; includeSubDomains; preload' };
@@ -75,15 +76,19 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     // A page plays inside the app only: opened by itself, it is sent to the app.
     // The answer depends on how it was asked for, so a copy cached for the frame is never reused for a tab.
     if (request.headers.get('sec-fetch-dest') === 'document') return new Response(null, { status: 302, headers: { location: url.origin + '/', vary: 'Sec-Fetch-Dest' } });
-    const at = placeOf(countryOf(request), url.searchParams.get('at'));
+    // A place asked for by name (the page's search); when none is found, the weather it had, and the page says so by turning to its back.
+    const asked = url.searchParams.get('q');
+    const found = asked ? await placeFound(asked) : null;
+    const miss = !!asked && !found;
+    const at = found ?? placeOf(countryOf(request), miss ? null : url.searchParams.get('at'));
     const [w, city] = await Promise.all([readWeather(at), cityOf(at)]);
     const place = city ? { ...at, name: city } : at;
     if (!w) return new Response('', { status: 503, headers: { 'cache-control': 'no-store', ...HSTS } });
     const headers = playHeaders(url.origin);
     headers.set('vary', 'Sec-Fetch-Dest');
-    headers.set('cache-control', 'private, max-age=300');
+    headers.set('cache-control', 'private, no-cache');
     headers.set('strict-transport-security', HSTS['strict-transport-security']);
-    return new Response(withBridge(weatherPage(place, w)), { headers });
+    return new Response(withBridge(weatherPage(place, w, Date.now(), miss)), { headers });
   }
   if (url.pathname === '/play/visual') {
     const r = visualFrame(request, url.origin);
@@ -117,6 +122,8 @@ export default {
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     // The beat (src/beat/beat.ts): one beat a tick, through the queue when there is one, so the queue is checked too.
     if (env.DB) ctx.waitUntil(env.RUNS ? (env.RUNS as unknown as Queue<BeatMsg>).send({ beat: 'weather' }) : beat(env));
+    // The talk is kept 30 days (src/model/lines.ts).
+    if (env.DB) ctx.waitUntil(forgetOld(env.DB));
     if (env.RUNS) ctx.waitUntil(queueDue(env).then((sent) => { if (sent.length) console.log(JSON.stringify({ event: 'keep_queued', runs: sent })); }));
     else ctx.waitUntil(keepDue(env).then((kept) => { if (kept.length) console.log(JSON.stringify({ event: 'kept', kept })); }));
   },
