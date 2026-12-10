@@ -24,3 +24,14 @@ export function isLight(c: string): boolean {
  * (owner 12-09: the first lean-in froze the motion).
  */
 export const tintsTop = (curtain: string): boolean => curtain === 'open';
+
+/**
+ * Whether a colour is solid enough to stand under the status bar. A page's colour that is transparent (rgba(…, 0), or
+ * "transparent") painted html and body clear, and the phone's own home screen showed through behind the bar.
+ */
+export function isSolid(c: string): boolean {
+  const t = c.trim().toLowerCase();
+  if (!t || t === 'transparent') return false;
+  const m = /^rgba\(\s*[\d.]+[\s,]+[\d.]+[\s,]+[\d.]+\s*[,/]\s*([\d.]+)(%?)\s*\)$/.exec(t);
+  return !m || (Number(m[1]) / (m[2] ? 100 : 1)) >= 1;
+}
