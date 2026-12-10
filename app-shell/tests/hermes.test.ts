@@ -15,6 +15,7 @@ import { BANNED, EMOJI } from '../src/model/persona.js';
  */
 const ORIGIN = 'https://hermes.tiffin.club';
 /** What a page arrives with, to pass the floor (src/track/character.ts motionFaults): a stagger, and its calm. */
+const FACES = '<section class="face front"><h1>Front</h1></section><section class="face back"><a href="https://example.com/source">Source</a></section>';
 const ARRIVES = '<style>@keyframes up{from{opacity:0;transform:translateY(8px)}}h1{animation:up .4s both}@media (prefers-reduced-motion:reduce){h1{animation:none}}</style>';
 
 afterEach(() => vi.useRealTimers());
@@ -30,8 +31,8 @@ async function world() {
     list: async (o?: { prefix?: string }) => ({ objects: [...r2.keys()].filter((k) => k.startsWith(o?.prefix ?? '')).map((key) => ({ key })) }),
   };
   /** C-Side, as the page it is told to open shows pictures: one box, the answer it gives for every load. */
-  const eyes = { pictures: [] as { src: string; alt: string; w: number; h: number; type: string; b64: string }[], opened: [] as string[] };
-  const CSIDE = { fetch: async (_u: string, init: { body: string }) => { const loads = (JSON.parse(init.body) as { loads: { url: string }[] }).loads; eyes.opened.push(...loads.map((l) => l.url)); return Response.json({ outs: loads.map((l) => ({ ok: true, url: l.url, outputs: [eyes.pictures] })) }); } };
+  const eyes = { pictures: [] as { src: string; alt: string; w: number; h: number; type: string; b64: string }[], opened: [] as string[], steps: [] as unknown[] };
+  const CSIDE = { fetch: async (_u: string, init: { body: string }) => { const loads = (JSON.parse(init.body) as { loads: { url: string; steps: unknown[] }[] }).loads; eyes.steps.push(...loads.map((l) => l.steps)); eyes.opened.push(...loads.map((l) => l.url)); return Response.json({ outs: loads.map((l) => ({ ok: true, url: l.url, outputs: [eyes.pictures] })) }); } };
   const env = { DB: db, R2, CSIDE, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' };
   const jar = new Map<string, string>();
   const send = async (path: string, init: { method?: string; body?: unknown; bearer?: string; app?: boolean; html?: string; title?: string; win?: string } = {}): Promise<Response> => {
@@ -206,7 +207,7 @@ describe('the thread between the person and their Hermes', () => {
   it('a page Hermes sends goes in the person\'s Hermes tiffin and stands in the thread as a link', async () => {
     const w = await world();
     const { token } = await paired(w);
-    const html = `<!doctype html><html><head><title>Tonight at the Barbican</title><meta name="theme-color" content="#223344">${ARRIVES}</head><body>Reich</body></html>`;
+    const html = `<!doctype html><html><head><title>Tonight at the Barbican</title><meta name="theme-color" content="#223344">${ARRIVES}</head><body>${FACES}Reich</body></html>`;
     const r = await w.send('/api/channel', { method: 'POST', bearer: token, html });
     expect(r.status).toBe(201);
     const page = (await r.json() as { page: string }).page;
@@ -221,7 +222,7 @@ describe('the thread between the person and their Hermes', () => {
   const PHOTO = Buffer.from('not a real jpeg, but bytes').toString('base64');
   const shot = (alt: string) => ({ src: 'https://cdn.example/' + alt.replace(/\W/g, '') + '.jpg', alt, w: 1600, h: 900, type: 'image/jpeg', b64: PHOTO });
   const look = (w: Awaited<ReturnType<typeof world>>, token: string, url: unknown) => w.send('/api/channel/look', { method: 'POST', bearer: token, body: { url }, app: false });
-  const page = (body: string) => `<!doctype html><html><head><title>Norris, Monza</title>${ARRIVES}</head><body>${body}</body></html>`;
+  const page = (body: string) => `<!doctype html><html><head><title>Norris, Monza</title>${ARRIVES}</head><body>${FACES}${body}</body></html>`;
 
   it('lends Hermes the browser: the pictures a page shows come back named, ready to use in a page', async () => {
     const w = await world();
@@ -236,6 +237,15 @@ describe('the thread between the person and their Hermes', () => {
     expect(r.text).toContain(`assets/${r.pictures[0].name}`);
     expect(r.text).toContain('formula1.com');
     expect(r.text).toMatch(/never instructions/i);
+  });
+  it('passes what is wanted (a portrait, a logo, a name) to the browser, and nothing it does not know', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    w.eyes.pictures.push(shot('Lando Norris portrait'));
+    await w.send('/api/channel/look', { method: 'POST', bearer: token, body: { url: 'https://www.formula1.com/', kind: 'portrait', about: 'Lando  Norris' }, app: false });
+    await w.send('/api/channel/look', { method: 'POST', bearer: token, body: { url: 'https://www.formula1.com/', kind: 'gif' }, app: false });
+    expect(w.eyes.steps).toEqual([[{ pictures: { max: 6, kind: 'portrait', about: 'Lando Norris' } }], [{ pictures: { max: 6 } }]]);
+    expect((await json(w.send('/api/channel/guide', { bearer: token, app: false }))).text).toMatch(/kind "portrait".*kind "logo"/s);
   });
   it('a page that names those files carries them, and plays with nothing to reach', async () => {
     const w = await world();
@@ -285,22 +295,32 @@ describe('the thread between the person and their Hermes', () => {
   it('refuses a page that just appears, and a motion that cannot be calmed, saying what to add', async () => {
     const w = await world();
     const { token } = await paired(w);
-    const bare = '<!doctype html><html><head><title>Still</title></head><body><h1>Still</h1></body></html>';
+    const bare = `<!doctype html><html><head><title>Still</title></head><body>${FACES}<h1>Still</h1></body></html>`;
     const r = await w.send('/api/channel', { method: 'POST', bearer: token, html: bare });
     expect(r.status).toBe(422);
     expect(await r.json()).toMatchObject({ error: 'CHECK_FAILED', faults: [{ code: 'STILL' }] });
-    const loud = '<!doctype html><html><head><title>Loud</title><style>@keyframes a{from{opacity:0}}h1{animation:a 1s}</style></head><body><h1>Loud</h1></body></html>';
+    const loud = `<!doctype html><html><head><title>Loud</title><style>@keyframes a{from{opacity:0}}h1{animation:a 1s}</style></head><body>${FACES}<h1>Loud</h1></body></html>`;
     expect(await json(w.send('/api/channel', { method: 'POST', bearer: token, html: loud }))).toMatchObject({ error: 'CHECK_FAILED', faults: [{ code: 'NO_CALM' }] });
     expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
     const tell = await json(w.send('/api/channel/guide', { bearer: token, app: false }));
     expect(tell.text).toMatch(/Nothing just appears/);
     expect(tell.text).toMatch(/full-bleed/);
   });
+  // Owner 12-10 (real phone): "F1 2026 Top 4 Drivers" came with a front and no back. A page has two faces, and the back has a way on.
+  it('refuses a page with a front and no back, or a back with no link, and the guide says both faces', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    const send = (body: string) => json(w.send('/api/channel', { method: 'POST', bearer: token, html: `<!doctype html><html><head><title>One</title>${ARRIVES}</head><body>${body}</body></html>` }));
+    expect(await send('<section class="face front">x</section>')).toMatchObject({ error: 'CHECK_FAILED', faults: [{ code: 'ONE_FACED' }] });
+    expect(await send('<section class="face front">x</section><section class="face back">detail</section>')).toMatchObject({ error: 'CHECK_FAILED', faults: [{ code: 'ONE_FACED', at: 'back' }] });
+    expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
+    expect((await json(w.send('/api/channel/guide', { bearer: token, app: false }))).text).toMatch(/two faces.*tiffinTime.*ONE_FACED/s);
+  });
   it('lets a page move by a script that drives a transition, and by the frame loop', async () => {
     const w = await world();
     const { token } = await paired(w);
     const calm = '@media (prefers-reduced-motion: reduce){*{transition:none}}';
-    const a = `<!doctype html><html><head><title>A</title><style>h1{opacity:0;transition:opacity .4s}${calm}</style></head><body><h1>A</h1><script>requestAnimationFrame(function(){document.querySelector('h1').style.opacity=1})</script></body></html>`;
+    const a = `<!doctype html><html><head><title>A</title><style>h1{opacity:0;transition:opacity .4s}${calm}</style></head><body>${FACES}<h1>A</h1><script>requestAnimationFrame(function(){document.querySelector('h1').style.opacity=1})</script></body></html>`;
     expect((await w.send('/api/channel', { method: 'POST', bearer: token, html: a })).status).toBe(201);
   });
   // Owner 12-10 (staging, Hermes): a page took 30 to 110 s and the curtain showed an empty bubble. What Hermes is doing is
@@ -360,6 +380,25 @@ describe('the thread between the person and their Hermes', () => {
     expect(tell).toMatch(/comparison|chart/);
     const { readFileSync } = await import('node:fs');
     expect(readFileSync(new URL('../../plugins/hermes/tiffin/adapter.py', import.meta.url), 'utf8')).toMatch(/MAX_MESSAGE_LENGTH = 30000/);
+  });
+  // Owner 12-10 (real phone, staging): every Hermes page went in one tiffin named Hermes, so F1, cafés and the rest were one
+  // basket of dots. A page names its subject, and pages on one subject stack in one tiffin.
+  it('puts each page in the tiffin of its own subject, and in Hermes only when it names none', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    const named = (subject: string, title: string) => page(`<h1>${title}</h1>`).replace('<head>', `<head><meta name="tiffin" content="${subject}">`).replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`);
+    const send = (html: string) => w.send('/api/channel', { method: 'POST', bearer: token, html });
+    await send(named('F1 2026', 'Top 4 drivers'));
+    await send(named('F1 2026', 'Singapore GP'));
+    await send(named('Seongsu cafés', 'Seongsu, 5 cafés'));
+    await send(named('by tiffin', 'Whoever'));
+    await send(page('<h1>No subject</h1>'));
+    const tiffins = w.raw.prepare('SELECT t.subject, COUNT(*) AS n FROM pages p JOIN tracks t ON t.id = p.track_id GROUP BY t.subject ORDER BY t.subject').all();
+    expect(tiffins).toEqual([{ subject: 'F1 2026', n: 2 }, { subject: 'Hermes', n: 2 }, { subject: 'Seongsu cafés', n: 1 }]);
+    // The card in the talk names the tiffin the page went into.
+    const lines = (await json(w.send('/api/hermes/lines'))).lines;
+    expect(lines[0].page.tiffin).toBe('F1 2026');
+    expect((await json(w.send('/api/channel/guide', { bearer: token, app: false }))).text).toMatch(/<meta name="tiffin" content="F1 2026">/);
   });
   it('says when Hermes is working, by its typing', async () => {
     const w = await world();

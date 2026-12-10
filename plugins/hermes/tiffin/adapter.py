@@ -414,6 +414,10 @@ GUIDE_SCHEMA = {
 def tiffin_look(args: dict | None = None, **_kw) -> str:
     """The tool: tiffin's browser (C-Side) opens a public page and keeps the photographs it shows, named for use in a page."""
     url = str((args or {}).get("url") or "").strip()
+    ask = {"url": url}
+    for key in ("kind", "about"):
+        if (args or {}).get(key):
+            ask[key] = str(args[key])[:120]
     token = (_get_scoped_secret("TIFFIN_TOKEN", "") or "").strip()
     base = (_get_scoped_secret("TIFFIN_URL", "") or DEFAULT_URL).rstrip("/")
     if not _TOKEN.match(token):
@@ -422,7 +426,7 @@ def tiffin_look(args: dict | None = None, **_kw) -> str:
         return "TIFFIN_URL must be https:// (plain http only to localhost)."
     try:
         with httpx.Client(timeout=90.0) as client:  # the browser draws the page first: up to a minute
-            r = client.post(f"{base}/api/channel/look", headers=_headers(token), json={"url": url})
+            r = client.post(f"{base}/api/channel/look", headers=_headers(token), json=ask)
         if r.status_code == 429:
             return "tiffin has opened as many pages for you as it will today. Draw the page with type, CSS and SVG."
         if r.status_code >= 300:
@@ -435,7 +439,7 @@ def tiffin_look(args: dict | None = None, **_kw) -> str:
 LOOK_SCHEMA = {
     "name": "tiffin_look",
     "description": "Open a public https page in tiffin's browser and keep the photographs it shows (a driver, a team, a store, a product, a place). Returns a file path for each, to use in a page as <img src=\"assets/...\">. Call it on official, press or agency pages before making a page about a real subject.",
-    "parameters": {"type": "object", "properties": {"url": {"type": "string", "description": "A public https address"}}, "required": ["url"]},
+    "parameters": {"type": "object", "properties": {"url": {"type": "string", "description": "A public https address"}, "kind": {"type": "string", "enum": ["portrait", "logo"], "description": "portrait: face-on photographs of a person first. logo: keeps small files, and what is captioned logo, crest or badge comes first."}, "about": {"type": "string", "description": "The name of the subject, so pictures whose caption names it come first"}}, "required": ["url"]},
 }
 
 

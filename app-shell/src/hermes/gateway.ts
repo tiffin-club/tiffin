@@ -3,12 +3,13 @@ import { personOf } from '../account/auth.js';
 import { randomId } from '../account/google.js';
 import { drop, held, hold, take } from '../account/held.js';
 import { publishPage } from '../page/bundle.js';
-import { motionFaults } from '../track/character.js';
+import { faceFaults, motionFaults } from '../track/character.js';
 import { capture, openable, type CSideEnv } from '../make/capture.js';
 import { hold as keepPicture, spendLook } from '../make/held.js';
 import { quoted } from '../safety/outside.js';
 import { HERMES_FILES } from './files.js';
 import { winOf } from '../model/lines.js';
+import { subjectOf } from '../track/track.js';
 import { VISUAL_MAX, VISUAL_WAYS, visualOf } from '../model/visual.js';
 import { unlabeled } from '../model/craft.js';
 import { tasteOf, VOICE, withoutBanned } from '../model/persona.js';
@@ -126,9 +127,10 @@ export const GUIDE = [
   'Words go in the talk as plain short text: no markdown tables, no long lists.',
   `When the person asks to compare, rank or choose between things, asks for figures, or asks how something moved over time, answer with a working screen as well as your sentences: after them put a small html fragment on lines of its own, opened by \`\`\`visual and closed by \`\`\` (the one exception to no markdown). It is drawn for a phone 360 pixels wide in a dark app: one <style> first, then the markup, then any <script>, under 6,000 characters, with no network and no picture from the web. ${VISUAL_WAYS.join(' ')}`,
   'When something is better seen than read (a board, a timeline, a chart, a guide to a place, a game), make a page: one complete, self-contained HTML document (inline CSS and JS, phone portrait first, 100dvh, safe areas, no sideways scroll), sent as a file (MEDIA:/path/page.html) or as the whole answer. It goes in the person\'s Hermes tiffin and stands in the talk as a link.',
-  'Give the page a <title> (its name in the tiffin) and <meta name="theme-color" content="#rrggbb"> (its colour). Use real data you looked up; never made-up figures, names or sources. Never put a key or a secret in a page.',
-  'A page about a real person, team, store, product or place shows it: before writing, call the tiffin_look tool on the official, press or agency pages that show the subject (one page a call, at most four calls), and use the files it gives (<img src="assets/cap_….jpg">) large, as the page\'s main material, with what each shows as its alt. A page plays with no network, so never link a picture from the web and never invent a file name. A colour box stands in for a picture only when tiffin_look gave none.',
+  'Give the page a <title> (its name in the tiffin) and <meta name="theme-color" content="#rrggbb"> (its colour), and <meta name="tiffin" content="F1 2026"> naming the tiffin it belongs to: the subject the person keeps coming back to, in a few words and in their language (F1 2026, Seongsu cafés), the same name for every page on that subject and a different one for another subject. Pages on one subject stack in one tiffin; never put every page in one. Use real data you looked up; never made-up figures, names or sources. Never put a key or a secret in a page.',
+  'A page about a real person, team, store, product or place shows it: before writing, call the tiffin_look tool on the official, press or agency pages that show the subject (one page a call, at most four calls; pass about: the subject\'s name, so pictures that name it come first), and use the files it gives (<img src="assets/cap_….jpg">) large, as the page\'s main material, with what each shows as its alt. A page plays with no network, so never link a picture from the web and never invent a file name. A colour box stands in for a picture only when tiffin_look gave none. For a person, ask with kind "portrait" and choose a face-on photograph by its caption and its shape (upright, the name in the caption), never a celebration, podium, champagne or the back of a head. For a team or brand mark, ask with kind "logo" on its official page: small files are kept then, and a caption that says logo, crest or badge is the mark.',
   'A page is a broadcast or magazine stage, never a stack of plain cards: one full-bleed scene in which the subject itself (its real photograph from tiffin_look, its own colours as a gradient, its official mark where tiffin_look gave one) and a bold type hierarchy (one large headline, a clear second and third level) share the screen. Rows of single-colour boxes, and plain text on a flat ground, are below the floor. How far above it goes is yours.',
+  'A page has two faces, always. <section class="face front"> is the stage that plays (12 to 24 seconds, the first three are the hook). <section class="face back"> stands still: the detail, a comparison or table of the figures, and at least one link (https) to a source or the next thing to open; a back the person can touch (tap a row, switch a tab) is better than text. The page keeps its own time t of d, calls window.tiffinTime(t, d) as it moves, obeys the events tiffinhold, tiffinresume and tiffinseek (detail.t), and adds class "turned" to body when t reaches d. A page with a front only is refused (CHECK_FAILED, ONE_FACED).',
   'Nothing just appears. Within its first two seconds the page moves: elements enter in a stagger (about 60 ms apart), layers move at different speeds for depth, and a number counts up to its value. Animate transform, opacity and clip-path only, with an ease-out curve such as cubic-bezier(.16,1,.3,1); what has come in stays still. Under prefers-reduced-motion show the final state at once. A page with no motion, or motion with no such rule, is refused (CHECK_FAILED).',
   'The app lays its header over the top of every page: the Lounge and Mine capsule in the middle, its own marks at the left and right. The CSS variable --tf-top is how far down it reaches (it is 0 until the app sets it, so write max(96px, var(--tf-top, 0px)) and add env(safe-area-inset-top) inside it). No text, mark, badge or control of the page, top left, middle or top right, starts above that line; only backgrounds run to the top edge. The rail covers the right 72 pixels and the bottom 150 are the tiffins: keep text out of them too.',
   'A page you send lands in the person\'s Mine at once, in their Hermes tiffin, and the app opens it for them while they wait. You cannot read Mine and need not: a send that raised no error is the confirmation. After it, say in one line what the page is and what to try on it. Never say you cannot tell whether it was made.',
@@ -142,7 +144,7 @@ async function seatOf(request: Request, db: D1Database): Promise<Seat | null> {
   return db.prepare('SELECT hash, person_id, name, seen_at, typing_at FROM hermes_seats WHERE hash = ?').bind(await sha256(token)).first<Seat>();
 }
 
-const lineOf = (r: LineRow, pages: Map<string, { title: string; color: string }>, origin: string) => {
+const lineOf = (r: LineRow, pages: Map<string, { title: string; color: string; tiffin: string }>, origin: string) => {
   const p = r.page_id ? pages.get(r.page_id) : undefined;
   return { n: r.n, who: r.who, win: r.win ?? '', seat: r.seat, text: r.text, at: r.at, ...(r.next ? { next: JSON.parse(r.next) as string[] } : {}), ...(r.visual ? { visual: r.visual } : {}), ...(p && r.page_id ? { page: { id: r.page_id, ...p, link: `${origin}/?p=${r.page_id}` } } : {}) };
 };
@@ -209,12 +211,14 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
     if (path === '/api/channel/me' && m === 'GET') return json({ name: seat.name, tiffin: TIFFIN, origin, live: Date.now() - seat.seen_at < LIVE_MS }, 200, CORS);
     if (path === '/api/channel/guide' && m === 'GET') { await stepIs(db, person, 'guide'); return json({ text: GUIDE }, 200, CORS); }
     if (path === '/api/channel/look' && m === 'POST') {
-      const url = openable((await body<{ url?: unknown }>()).url);
+      const ask = await body<{ url?: unknown; kind?: unknown; about?: unknown }>();
+      const url = openable(ask.url);
+      const want = { kind: ask.kind === 'logo' || ask.kind === 'portrait' ? ask.kind : undefined, about: typeof ask.about === 'string' ? ask.about.replace(/\s+/g, ' ').trim().slice(0, 120) : undefined } as const;
       if (!url) return json({ pictures: [], text: 'Give a public https address of a page: nothing else is opened.' }, 200, CORS);
       if (!env.CSIDE || !env.R2) return json({ pictures: [], text: NO_EYES }, 200, CORS);
       if (!(await spendLook(db, person))) return json({ error: 'TOO_MANY' }, 429, CORS);
       await stepIs(db, person, 'look');
-      const pics = await capture(env, 'hermes-' + person, [url.href]);
+      const pics = await capture(env, 'hermes-' + person, [url.href], want);
       await stepIs(db, person, 'write');
       if (!pics.length) return json({ pictures: [], text: 'No photographs could be kept from that page. It may not show any, or may not be open to a browser. Try another page of the subject (its official site, a press or agency gallery).' }, 200, CORS);
       const ids = await keepPicture(env.R2, person, pics);
@@ -271,15 +275,18 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
       const named = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
       const color = html.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{6})["']/i)?.[1] ?? '#121110';
       // A page that just appears, like a static document, is not made (the guide says how it arrives; this holds the floor).
-      const still = motionFaults(html);
+      const still = [...motionFaults(html), ...faceFaults(html)];
       if (still.length) return json({ error: 'CHECK_FAILED', faults: still }, 422, CORS);
       // The pictures the page names (tiffin_look) become its own files; one gone or not this person's refuses the page.
       const assets = [...new Set([...html.matchAll(KEPT)].map((x) => x[0].slice('assets/'.length)))].map((name) => ({ name, capture: name.slice(0, name.indexOf('.')) }));
-      const [out, status] = await publishPage({ ...env, DB: db, R2: env.R2 }, person, { subject: TIFFIN, title: (title.trim() || named || 'A page from ' + seat.name).slice(0, 80), html, color, assets }, fetch, 'hermes');
+      // The page names the tiffin it belongs to (<meta name="tiffin" content="F1 2026">): one a subject, never one basket for all
+      // of Hermes's pages. Without it, or with a name tiffin does not take, it goes in the Hermes tiffin as before.
+      const subject = subjectOf(html.match(/<meta\s+name=["']tiffin["']\s+content=["']([^"']*)["']/i)?.[1]?.replace(/&amp;/g, '&')) ?? TIFFIN;
+      const [out, status] = await publishPage({ ...env, DB: db, R2: env.R2 }, person, { subject, title: (title.trim() || named || 'A page from ' + seat.name).slice(0, 80), html, color, assets }, fetch, 'hermes');
       if ('error' in out) return json(out, status, CORS);
       const r = await db.prepare("INSERT INTO hermes_lines (person_id, who, seat, text, page_id, at) VALUES (?, 'hermes', ?, '', ?, ?) RETURNING n").bind(person, seat.name, out.id, Date.now()).first<{ n: number }>();
       await done.run();
-      return json({ ok: true, id: String(r?.n ?? ''), page: out.id, tiffin: TIFFIN }, 201, CORS);
+      return json({ ok: true, id: String(r?.n ?? ''), page: out.id, tiffin: subject }, 201, CORS);
     }
     return json({ error: 'NOT_FOUND' }, 404, CORS);
   }
@@ -297,7 +304,7 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
     const after = Math.max(0, Number(url.searchParams.get('after')) || 0);
     const rows = (await db.prepare('SELECT * FROM hermes_lines WHERE person_id = ? AND n > ? ORDER BY n DESC LIMIT 50').bind(p.id, after).all<LineRow>()).results.reverse();
     const ids = rows.map((r) => r.page_id).filter((x): x is string => Boolean(x));
-    const pages = new Map(ids.length ? (await db.prepare(`SELECT id, title, color FROM pages WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all<{ id: string; title: string; color: string }>()).results.map((r) => [r.id, { title: r.title, color: r.color }]) : []);
+    const pages = new Map(ids.length ? (await db.prepare(`SELECT p.id, p.title, p.color, t.subject AS tiffin FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all<{ id: string; title: string; color: string; tiffin: string }>()).results.map((r) => [r.id, { title: r.title, color: r.color, tiffin: r.tiffin }]) : []);
     const working = await db.prepare('SELECT COUNT(*) AS n FROM hermes_seats WHERE person_id = ? AND typing_at > ?').bind(p.id, now - TYPING_MS).first<{ n: number }>();
     const busy = (working?.n ?? 0) > 0;
     return json({ lines: rows.map((r) => lineOf(r, pages, origin)), working: busy, step: busy ? await held<Step>(db, stepKey(p.id)) : null, cursor: rows.at(-1)?.n ?? after });
