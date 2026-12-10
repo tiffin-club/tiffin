@@ -35,6 +35,11 @@ describe('the tabs are a cube', () => {
     expect(pages).toMatch(/if \(p\.id !== current\?\.id \|\| coveredRef\.current\) e\.currentTarget\.contentWindow\?\.postMessage\(\{ tiffin: 'pause', on: true \}, '\*'\)/);
     expect(pages).toMatch(/tabIndex=\{i === at && !covered \? 0 : -1\} aria-hidden=\{i !== at \|\| covered\}/);
   });
+  // `load` comes after a page's pictures: on staging a store's page had played 2.9 s of its 16 behind the cube before it
+  // was held (12-10). A page that tells its time while it should hold has not heard the hold, and is told again.
+  it('a page that should hold is held when it begins to tell its time, not when its pictures are in', () => {
+    expect(pages).toMatch(/if \(m\.tiffin === 'time' && \(e\.source !== win\(\) \|\| coveredRef\.current\) && moved\(e\.source, m\.t\)\) \(e\.source as Window\)\.postMessage\(\{ tiffin: 'pause', on: true \}, '\*'\)/);
+  });
   it('the header stays outside the cube, and nothing turns under reduced motion', () => {
     const scene = app.slice(app.indexOf('<div className="stage">'));
     expect(scene.indexOf('</div></div>')).toBeLessThan(scene.indexOf('<Header '));
