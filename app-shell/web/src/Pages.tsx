@@ -77,7 +77,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   // seek above: a page let go on before it is back at its start would be judged stuck and sent to its end.)
   useEffect(() => { tell({ tiffin: 'pause', on: covered || paused.current }); }, [covered, at]);
   // The band under the status bar starts from the page's own colour, so it reads as the page running to the top; the bridge's tone refines it.
-  useEffect(() => { if (current) onTone?.(current.color); }, [current?.id]);
+  useEffect(() => { if (current?.color) onTone?.(current.color); }, [current?.id]);
 
   useEffect(() => {
     const on = (e: MessageEvent): void => {
@@ -129,7 +129,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       return <iframe key={p.id} ref={(el) => { frames.current[p.id] = el; }} src={srcOf(p)} title={p.title}
         sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at ? 0 : -1} aria-hidden={i !== at}
         onLoad={(e) => { if (p.id === current?.id) onFirst(); else e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
-        style={{ transform: t ? `rotateY(${t.angle}deg)` : `translate${axis.toUpperCase()}(calc(${(i - at) * 100}% + ${drag}px))`, zIndex: t?.z, background: p.color }} />;
+        style={{ transform: t ? `rotateY(${t.angle}deg)` : `translate${axis.toUpperCase()}(calc(${(i - at) * 100}% + ${drag}px))`, zIndex: t?.z, background: p.color || undefined }} />;
     })}
     {book && <div className="fold" aria-hidden="true" style={{ opacity: edge ? 0 : shadeOf(drag, w), zIndex: drag > 0 ? 4 : 2 }} />}
     <div className="line" ref={line} />
