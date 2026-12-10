@@ -8,7 +8,7 @@ import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf, doingOf, holdWorking, o
 import { backFromPlan, talkFor, usesNext, WORDS, type Uses } from './who.js';
 import { shareLink } from './share.js';
 import { plain } from './markdown.js';
-import { backOf, joined, noModel, offered, paragraphs, startOver, WIN } from './talked.js';
+import { backOf, joined, noModel, offered, paragraphs, restored, startOver, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
 import { Profile, type Opens } from './Profile.js';
@@ -357,7 +357,8 @@ export function App(): JSX.Element {
   }, [me?.person?.email, hermes?.seats.length, curtain]);
   /*
    * One talk in every window (owner 12-09): the talk is kept on the server as it is said (src/model/lines.ts), and
-   * each window reads what came after its cursor, the lines it said itself aside. Opened, it starts a fresh talk.
+   * each window reads what came after its cursor, the lines it said itself aside. Opened, it gets the talk so far back
+   * (owner 12-10), under the greeting.
    * It listens closely while the talk is open, now and then while it is folded, and at once when the window is back.
    */
   const talkHeard = useRef<number | null>(null);
@@ -368,9 +369,11 @@ export function App(): JSX.Element {
     const look = async (): Promise<void> => {
       if (document.hidden || talkLooking.current) return;
       talkLooking.current = true;
+      const opened = talkHeard.current === null;
       const r = await api.talkLines(talkHeard.current).finally(() => { talkLooking.current = false; });
       if (!on || !r) return;
       talkHeard.current = r.cursor;
+      if (opened) { if (r.lines.length) setTurns((t) => restored(t, r.lines)); return; }
       const theirs = r.lines.filter((l) => l.win !== WIN);
       if (theirs.length) setTurns((t) => joined(t, theirs));
     };

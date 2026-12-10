@@ -8,6 +8,8 @@
 /** A window's own id, made when it opens: lines it said come back to it without showing twice. */
 export const WIN_RE = /^w_[A-Za-z0-9]{8,32}$/;
 const AFTER_MAX = 50, TEXT_MAX = 4000;
+/** How many of the last lines a window gets back when it opens (owner 12-10: a reload kept the talk but showed none of it). */
+export const RESTORED = 40;
 
 /** What the agent showed with its words. */
 export interface Shows { offers?: string[]; unsure?: string; store?: { url: string; name: string }; visual?: string; /** The agent asked about Google in this line (kept, so it can tell how long ago). */ google?: boolean }
@@ -33,16 +35,22 @@ const lineOf = (r: Row): TalkLine => ({
   ...(r.att ? { att: r.att } : {}), ...(r.tap ? { tap: true } : {}), ...(r.shows ? JSON.parse(r.shows) as Shows : {}),
 });
 
-/** The lines after a cursor. With none, a window just opened: it starts a fresh talk, and reads on from the last line kept. */
+/**
+ * The lines after a cursor. With none, a window just opened (or the app was reloaded): it gets the last RESTORED lines
+ * back, oldest first, and reads on from the last one.
+ */
 export async function linesAfter(db: D1Database, personId: string, after: number | null): Promise<{ lines: TalkLine[]; cursor: number }> {
-  if (after === null) return { lines: [], cursor: (await db.prepare('SELECT MAX(n) AS n FROM talk_lines WHERE person_id = ?').bind(personId).first<{ n: number | null }>())?.n ?? 0 };
+  if (after === null) {
+    const rows = (await db.prepare('SELECT * FROM talk_lines WHERE person_id = ? ORDER BY n DESC LIMIT ?').bind(personId, RESTORED).all<Row>()).results.reverse();
+    return { lines: rows.map(lineOf), cursor: rows.at(-1)?.n ?? 0 };
+  }
   const rows = (await db.prepare('SELECT * FROM talk_lines WHERE person_id = ? AND n > ? ORDER BY n LIMIT ?').bind(personId, after, AFTER_MAX).all<Row>()).results;
   return { lines: rows.map(lineOf), cursor: rows.at(-1)?.n ?? after };
 }
 
 /**
- * How long the talk is kept (owner 12-10): a window reads only the lines said since it opened, so older ones serve no
- * purpose and are deleted (PIPA art. 21, GDPR 5(1)(e); docs/research/talk-retention-law.md).
+ * How long the talk is kept (owner 12-10): a window opens on the last RESTORED lines and reads on from there, so lines
+ * past this serve no purpose and are deleted (PIPA art. 21, GDPR 5(1)(e); docs/research/talk-retention-law.md).
  */
 export const TALK_DAYS = 30;
 

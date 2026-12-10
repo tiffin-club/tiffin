@@ -141,7 +141,7 @@ export const api = {
   /** The four letters a Hermes terminal shows, said in the talk: the approval, as a scan of its QR would be. */
   hermesCode: (code: string): Promise<{ ok?: boolean; name?: string; error?: string }> => post<{ ok?: boolean; name?: string; error?: string }>('/api/hermes/code', { code }).catch(() => ({ error: 'OFFLINE' })),
   hermesAnswer: (link: string, approve: boolean): Promise<boolean> => post<{ ok?: boolean }>(`/api/hermes/link/${link}`, { approve }).then((r) => Boolean(r.ok), () => false),
-  /** The kept talk after a cursor; with none, just the cursor: a window opened starts a fresh talk (src/model/lines.ts). */
+  /** The kept talk after a cursor; with none, the last lines of the talk so far and their cursor (src/model/lines.ts). */
   talkLines: async (after: number | null): Promise<{ lines: Heard[]; cursor: number } | null> => { const r = await fetch(after === null ? '/api/talk/lines' : `/api/talk/lines?after=${after}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<{ lines: Heard[]; cursor: number }> : null; },
   /** One turn of the talk; with `hear`, the reply is heard as it is written (what may show so far), then comes whole. */
   talk: async (said: Said[], files: Attachment[] = [], hear?: (shown: string, drawn: string) => void, open?: string, wake?: 'plan' | 'app'): Promise<Talked> => {

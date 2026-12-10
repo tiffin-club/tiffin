@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backOf, joined, noModel, offered, paragraphs, WIN, type TalkTurn as Turn } from '../web/src/talked.js';
+import { backOf, joined, noModel, offered, paragraphs, restored, WIN, type TalkTurn as Turn } from '../web/src/talked.js';
 
 /* Owner 12-09: "챗 창이 여러개의 창에서 열려있을때 연동되지 않음". What another window said joins this one's talk. */
 describe('the talk said in another window', () => {
@@ -21,6 +21,21 @@ describe('the talk said in another window', () => {
       { step: 'talk', lines: ['From the other window.'] },
       { step: 'talk', lines: [], waiting: true },
     ]);
+  });
+  it('the talk so far comes back under the greeting, above a making card that came back first', () => {
+    const turns: Turn[] = [{ step: 'home' }, { step: 'talk', lines: [], making: { id: 1 } } as Turn];
+    expect(restored(turns, [
+      { n: 1, win: other, who: 'me', text: 'A 3D page of the planets?' },
+      { n: 2, win: other, who: 'agent', text: 'Making it now.' },
+    ])).toEqual([
+      { step: 'home', answer: 'A 3D page of the planets?' },
+      { step: 'talk', lines: ['Making it now.'] },
+      { step: 'talk', lines: [], making: { id: 1 } },
+    ]);
+    expect(restored(turns, [])).toBe(turns);
+    // A card kept over the start stays above the greeting; the talk goes under the greeting.
+    const kept = [{ step: 'talk', lines: [], making: { id: 2 } } as Turn, { step: 'home' }];
+    expect(restored(kept, [{ n: 3, win: other, who: 'agent', text: 'Back.' }])).toEqual([kept[0], { step: 'home' }, { step: 'talk', lines: ['Back.'] }]);
   });
   it('each window has its own id, in the shape the server keeps', () => {
     expect(WIN).toMatch(/^w_[A-Za-z0-9]{8,32}$/);

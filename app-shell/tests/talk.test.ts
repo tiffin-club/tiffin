@@ -4,7 +4,7 @@ import { filesOf, GLANCES_PER_DAY, rails, talkOf, TALK, talkFor, WAKES_PER_DAY }
 import { shownOf, unlabeled } from '../src/model/craft.js';
 import { mannerOf } from '../src/market/packs.js';
 import { open, seal } from '../src/model/vault.js';
-import { forgetOld, keepLine, TALK_DAYS } from '../src/model/lines.js';
+import { forgetOld, keepLine, RESTORED, TALK_DAYS } from '../src/model/lines.js';
 import worker from '../src/worker.js';
 import { d1 } from './d1.js';
 
@@ -256,13 +256,23 @@ describe('the talk is one talk in every window', () => {
     await s.go('/api/talk', { method: 'POST', body: SAID, win: A });
     expect(s.raw.prepare('SELECT who, win, text FROM talk_lines').all()).toEqual([{ who: 'me', win: A, text: 'What would you put in a page on ramen?' }]);
   });
-  it('a window opened later starts a fresh talk, reading on from the last line', async () => {
+  it('a window opened later, or the app reloaded, gets the talk so far back, and reads on from its last line', async () => {
+    // Owner 12-10 (staging): reloaded, the curtain showed only its greeting while the agent still held the talk.
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     net(() => claude('Tonkotsu, then shoyu.'));
     await s.go('/api/talk', { method: 'POST', body: SAID, win: A });
-    const later = await (await s.go('/api/talk/lines')).json() as { lines: unknown[]; cursor: number };
-    expect(later.lines).toEqual([]);
+    const later = await (await s.go('/api/talk/lines')).json() as { lines: { who: string; text: string }[]; cursor: number };
+    expect(later.lines.map((l) => [l.who, l.text])).toEqual([['me', 'What would you put in a page on ramen?'], ['agent', 'Tonkotsu, then shoyu.']]);
     expect(later.cursor).toBe((s.raw.prepare('SELECT MAX(n) AS n FROM talk_lines').get() as { n: number }).n);
+  });
+  it('gives back only the last lines of a long talk, oldest first', async () => {
+    const s = await signedIn();
+    const id = (s.raw.prepare('SELECT id FROM people').get() as { id: string }).id;
+    for (let i = 1; i <= RESTORED + 5; i++) s.raw.prepare("INSERT INTO talk_lines (person_id, win, who, text, att, tap, shows, at) VALUES (?, ?, 'agent', ?, 0, 0, NULL, ?)").run(id, A, `line ${i}`, Date.now());
+    const back = await (await s.go('/api/talk/lines')).json() as { lines: { text: string }[] };
+    expect(back.lines).toHaveLength(RESTORED);
+    expect(back.lines[0]!.text).toBe('line 6');
+    expect(back.lines.at(-1)!.text).toBe(`line ${RESTORED + 5}`);
   });
   it('reads nobody else\'s talk, and nothing signed out', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
