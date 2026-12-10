@@ -39,3 +39,10 @@ describe('the question\u2019s lean-in always closes', () => {
     expect(app).not.toMatch(/\}, \[asking, started\]\);/);
   });
 });
+
+describe('the app does not lean in on its own at the start', () => {
+  it('has no timed first lean-in; only a waiting question leans in', () => {
+    expect(app).not.toMatch(/LEAN_IN/);
+    expect(app).toMatch(/const askKey = /);
+  });
+});

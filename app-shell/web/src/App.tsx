@@ -24,7 +24,7 @@ import { Player } from './Player.js';
 import { Info, Rail, Tiffins } from './Rail.js';
 
 /** How long after the first page is in that the agent leans in, and how long it waits there before stepping back. */
-const LEAN_IN = 2800, LEAN_OUT = 1500;
+const LEAN_OUT = 1500;
 const PEEK_PUSH = 40;
 
 /** A page shared as /?p={id} opens on that page. Back from Google, the address says how it went; it is read once. */
@@ -359,17 +359,12 @@ export function App(): JSX.Element {
     }).catch(() => undefined);
   }, []);
 
-  // The mark leaves once the first page is in; then the agent leans in, once, with its first words.
+  // The mark leaves once the first page is in. The agent does not lean in on its own: a lip coming down over a page
+  // that is playing pushed the header down for no reason (owner 12-10, device recording); only a waiting question leans in.
   const first = useCallback(() => {
     if (started) return;
     setStarted(true);
     document.getElementById('opening')?.classList.add('gone');
-  }, [started]);
-  useEffect(() => {
-    if (!started) return;
-    const a = setTimeout(() => setCurtain((c) => (c === 'closed' ? 'peek' : c)), LEAN_IN);
-    const b = setTimeout(() => setCurtain((c) => (c === 'peek' ? 'closed' : c)), LEAN_IN + LEAN_OUT);
-    return () => { clearTimeout(a); clearTimeout(b); };
   }, [started]);
 
   const open = curtain === 'open';
