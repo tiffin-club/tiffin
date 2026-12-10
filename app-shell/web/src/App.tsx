@@ -27,6 +27,8 @@ import { Info, Rail, Tiffins } from './Rail.js';
 /** How long after the first page is in that the agent leans in, and how long it waits there before stepping back. */
 const LEAN_IN = 2800, LEAN_OUT = 1500;
 const PEEK_PUSH = 40;
+/** An arrival's peek stays until the person answers it, or this long. */
+const ARRIVAL_HOLD = 8000;
 
 /** A page shared as /?p={id} opens on that page. Back from Google, the address says how it went; it is read once. */
 const query = new URLSearchParams(location.search);
@@ -128,6 +130,17 @@ export function App(): JSX.Element {
   const [turns, setTurns] = useState<Turn[]>([{ step: 'hello' }]);
   const [me, setMe] = useState<Me | null>(null);
   const [waiting, setWaiting] = useState(true);
+  // Something arrived while the curtain was closed (a line from Hermes): it leans in with that line and two buttons.
+  const [landed, setLanded] = useState(false);
+  const later = useCallback(() => { setLanded(false); setWaiting(false); setCurtain('closed'); }, []);
+  useEffect(() => {
+    if (!landed) return;
+    const t = setTimeout(() => { setLanded(false); setCurtain((c) => (c === 'peek' ? 'closed' : c)); }, ARRIVAL_HOLD);
+    return () => clearTimeout(t);
+  }, [landed]);
+  useEffect(() => { if (curtain !== 'peek') setLanded(false); }, [curtain]);
+  const shut = useRef(true), holding = useRef(false);
+  holding.current = landed;
   // What the person marked, kept on the server (src/marks/marks.ts); the screen moves first, a refusal puts it back.
   const [marks, setMarks] = useState<Marks>({ like: [], favorite: [], report: [] });
   const [more, setMore] = useState(false);
@@ -317,7 +330,11 @@ export function App(): JSX.Element {
       if (!on || !r) return;
       talkHeard.current = r.cursor;
       const theirs = r.lines.filter((l) => l.win !== WIN);
-      if (theirs.length) setTurns((t) => joined(t, theirs));
+      if (theirs.length) {
+        setTurns((t) => joined(t, theirs));
+        // Closed, it leans in with the line; one already out or open has the line in sight.
+        if (shut.current) { setLanded(true); setWaiting(true); setCurtain('peek'); }
+      }
     };
     void look();
     const t = setInterval(() => void look(), curtain === 'open' ? 2500 : 15000);
@@ -346,7 +363,7 @@ export function App(): JSX.Element {
     if (!started || !askKey || leaned.current === askKey || curtain !== 'closed') return;
     leaned.current = askKey;
     setCurtain('peek');
-    const t = setTimeout(() => setCurtain((c) => (c === 'peek' ? 'closed' : c)), LEAN_OUT);
+    const t = setTimeout(() => { if (!holding.current) setCurtain((c) => (c === 'peek' ? 'closed' : c)); }, LEAN_OUT);
     return () => clearTimeout(t);
     // By the question's key, not the object: the list is read again whenever the curtain moves, and a new object for
     // the same question cleared this timer, leaving the lip down.
@@ -385,11 +402,12 @@ export function App(): JSX.Element {
   useEffect(() => {
     if (!started) return;
     const a = setTimeout(() => setCurtain((c) => (c === 'closed' ? 'peek' : c)), LEAN_IN);
-    const b = setTimeout(() => setCurtain((c) => (c === 'peek' ? 'closed' : c)), LEAN_IN + LEAN_OUT);
+    const b = setTimeout(() => { if (!holding.current) setCurtain((c) => (c === 'peek' ? 'closed' : c)); }, LEAN_IN + LEAN_OUT);
     return () => { clearTimeout(a); clearTimeout(b); };
   }, [started]);
 
   const open = curtain === 'open';
+  shut.current = curtain === 'closed';
   useEffect(() => { if (open) setWaiting(false); }, [open]);
   useEffect(() => {
     const on = (e: KeyboardEvent): void => { if (e.key === 'Escape' && curtain !== 'closed') setCurtain('closed'); };
@@ -614,7 +632,7 @@ export function App(): JSX.Element {
   };
   const has = (kind: keyof Marks): boolean => Boolean(page && marks[kind].includes(page.id));
 
-  const pushed = open ? `translateY(calc(${bottom}px - var(--safe-top) * .94 + 8px)) scale(.94)` : curtain === 'peek' ? `translateY(${PEEK_PUSH}px)` : 'none';
+  const pushed = curtain === 'peek' && landed ? `translateY(calc(${bottom}px - var(--safe-top)))` : open ? `translateY(calc(${bottom}px - var(--safe-top) * .94 + 8px)) scale(.94)` : curtain === 'peek' ? `translateY(${PEEK_PUSH}px)` : 'none';
   return <div className="app">
     <div className="scene" data-behind={open ? '' : undefined} inert={open} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '600ms' : curtain === 'peek' ? '720ms' : undefined }}>
       {pages.length > 0 && <Pages axis={axisOf(tab)} pages={pages} at={at} onAt={setAt} covered={open || more || profile} onFirst={first} flip={flip} autoNext={autoNext} book={tab === 'mine'} onTone={tone} />}
@@ -625,7 +643,7 @@ export function App(): JSX.Element {
       <Info pages={pages} at={at} railed={tab === 'mine' && all.length > 0} />
     </div>
     {open && <button className="curtain-back" type="button" aria-label="Back to the page" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
-    <Curtain state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom}
+    <Curtain state={curtain} arrival={landed} onLater={later} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom}
       onApps={() => { if (turns[turns.length - 1]?.step !== 'apps') advance(undefined, 'apps'); }} onOpen={openPage} onStop={(run) => void api.stop(run)}
       onRefuse={(why) => notify(why === 'mic' ? { title: 'The microphone is off for tiffin' } : { title: 'That one can’t go along', line: 'Photos, or PDFs up to 3 MB, three at a time' })} />
     {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => setMore(false)}

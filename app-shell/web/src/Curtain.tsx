@@ -29,8 +29,8 @@ export const linesOf = (t: Turn, steps: Record<string, Step>): string[] => t.lin
  * is pushed to exactly its edge and moves on as the talk grows. A way back is always at its top left: one step of
  * the talk back, or, at the first step, the curtain folds.
  */
-export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBottom, onApps, onRefuse, onOpen, onStop }: {
-  state: CurtainState; steps: Record<string, Step>; turns: Turn[];
+export function Curtain({ state, arrival, steps, turns, onState, onLater, onAnswer, onBack, onBottom, onApps, onRefuse, onOpen, onStop }: {
+  state: CurtainState; /** Something arrived while it was closed: leaning in, it holds its one line and two buttons. */ arrival?: boolean; onLater?: () => void; steps: Record<string, Step>; turns: Turn[];
   onState: (s: CurtainState) => void; onAnswer: (c: Choice | string, files?: Attachment[]) => void; onBack: () => void; onBottom: (px: number) => void;
   onApps: () => void; onRefuse: (why: 'file' | 'mic') => void; onOpen: (page: string) => void; onStop: (run: string) => void;
 }): JSX.Element {
@@ -140,7 +140,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     return () => clearTimeout(t);
   }, [state, last?.step, now?.foldAfter]);
 
-  return <div className="curtain" ref={whole} data-state={state} aria-hidden={state === 'closed'}>
+  return <div className="curtain" ref={whole} data-state={state} data-arrival={(state === 'peek' && arrival) || undefined} aria-hidden={state === 'closed'}>
     <div className="curtain-body" ref={body} role="dialog" aria-label="Your tiffin agent">
       <div className="col curtain-top">
         <button className="round tap" type="button" aria-label={turns.length > 1 ? 'Back' : 'Fold'} onClick={onBack}><Back /></button>
@@ -157,6 +157,10 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
             return <Said key={i + (t.pics ? 'pics' : t.step)} command={steps[t.step]?.command ? <Command text={steps[t.step]!.command!} onCopy={() => onAnswer({ label: 'Copy', kind: 'quiet', copy: steps[t.step]!.command! })} /> : undefined} lines={end && !t.streamed ? said.slice(0, told) : linesOf(t, steps)} answer={t.answer} shown={t.shown} pics={t.pics} writing={end && ((Boolean(t.waiting) && !(t.streamed && t.lines?.length)) || telling)}
               card={t.making && !(end && telling) ? <MakingCard making={t.making} onOpen={onOpen} onStop={onStop} /> : t.visual && !(end && telling) ? <Visual html={t.visual} done={!t.waiting} /> : undefined} />;
           })}
+        {state === 'peek' && arrival && <div className="choices">
+          <button className="btn tap solid" type="button" onClick={() => onState('open')}>Open</button>
+          <button className="btn tap quiet" type="button" onClick={onLater}>Later</button>
+        </div>}
         {state !== 'peek' && !telling && now?.choices && !last?.answer && !last?.waiting && <div className="choices">
           {now.choices.map((c) => <button key={c.label} className={'btn tap ' + c.kind} type="button" onClick={() => onAnswer(c)}>{c.icon === 'google' && <GoogleG />}{c.label}</button>)}
         </div>}
@@ -166,7 +170,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
       <button className="grip" type="button" aria-label="Fold" tabIndex={state === 'open' ? 0 : -1} aria-hidden={state !== 'open'} onClick={() => onState('closed')}><i /></button>
     </div>
     <svg className="canopy" viewBox="0 0 390 28" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H390V4C390 18 300 28 195 28C90 28 0 18 0 4Z" /></svg>
-    {state === 'peek' && <button className="peek-hit" type="button" aria-label="Open" onClick={() => onState('open')} />}
+    {state === 'peek' && !arrival && <button className="peek-hit" type="button" aria-label="Open" onClick={() => onState('open')} />}
   </div>;
 }
 

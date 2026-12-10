@@ -294,6 +294,12 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .curtain[data-state='peek'] .grip { pointer-events: none; }
 .curtain[data-state='peek'] .grip i { background: var(--accent); }
 .curtain[data-state='peek'] .compose-wrap, .curtain[data-state='peek'] .choices, .curtain[data-state='peek'] .curtain-top { visibility: hidden; }
+.curtain[data-arrival] { transform: none; clip-path: inset(var(--safe-top) -50px -50px -50px); }
+.curtain[data-arrival] .talk, .curtain[data-arrival] .choices { visibility: visible; }
+.curtain[data-arrival] .curtain-top { display: none; }
+.curtain[data-arrival] .talk { flex: none; padding-bottom: 12px; }
+.curtain[data-arrival] .choices { flex-wrap: nowrap; }
+.curtain[data-arrival] .choices .btn { flex: 1; justify-content: center; }
 .peek-hit { position: absolute; left: 0; right: 0; bottom: 0; height: 104px; z-index: 2; }
 .curtain-back { position: absolute; z-index: 15; left: 0; right: 0; bottom: 0; }
 
