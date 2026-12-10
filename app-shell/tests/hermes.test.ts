@@ -302,6 +302,32 @@ describe('the thread between the person and their Hermes', () => {
     const a = `<!doctype html><html><head><title>A</title><style>h1{opacity:0;transition:opacity .4s}${calm}</style></head><body><h1>A</h1><script>requestAnimationFrame(function(){document.querySelector('h1').style.opacity=1})</script></body></html>`;
     expect((await w.send('/api/channel', { method: 'POST', bearer: token, html: a })).status).toBe(201);
   });
+  // Owner 12-10 (staging, Hermes): a page took 30 to 110 s and the curtain showed an empty bubble. What Hermes is doing is
+  // known to tiffin from the tools it calls: it read the guide, it is looking at pages, it is writing.
+  it('says what Hermes is doing while it works, from the tools it calls, and nothing once it has answered', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    const doing = async () => (await json(w.send('/api/hermes/lines'))).step;
+    await w.send('/api/channel/typing', { method: 'POST', bearer: token, body: { on: true } });
+    expect(await doing()).toBeNull();
+    await w.send('/api/channel/guide', { bearer: token, app: false });
+    expect(await doing()).toBe('guide');
+    // While C-Side has the page open, it is looking; once the pictures are back, it is writing.
+    w.eyes.pictures.push(shot('Norris'));
+    let during: unknown = null;
+    (w.env.CSIDE as { fetch: (u: string, i: { body: string }) => Promise<Response> }).fetch = async (_u, init) => { during = await doing(); return Response.json({ outs: [{ ok: true, url: 'https://x.example/', outputs: [w.eyes.pictures] }] }); void init; };
+    await look(w, token, 'https://x.example/');
+    expect(during).toBe('look');
+    expect(await doing()).toBe('write');
+    await w.send('/api/channel', { method: 'POST', bearer: token, body: { text: 'Here you go.' } });
+    expect(await json(w.send('/api/hermes/lines'))).toMatchObject({ working: false, step: null });
+    // A step is not kept past a silent Hermes: a minute and a half after its last word it is gone.
+    await w.send('/api/channel/typing', { method: 'POST', bearer: token, body: { on: true } });
+    await w.send('/api/channel/guide', { bearer: token, app: false });
+    expect(await doing()).toBe('guide');
+    w.raw.exec('UPDATE held SET expires_at = 1');
+    expect(await doing()).toBeNull();
+  });
   it('says when Hermes is working, by its typing', async () => {
     const w = await world();
     const { token } = await paired(w);

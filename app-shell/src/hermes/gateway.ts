@@ -43,6 +43,16 @@ const MAX_TEXT = 4000, MAX_SAY = 2000;
 const TIFFIN = 'Hermes';
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' };
 const NO_EYES = 'tiffin has no browser here, so no pictures of the web: draw the page with type, CSS and SVG.';
+/*
+ * What Hermes is doing while it works (owner 12-10: a page takes 30 to 110 s and the curtain showed an empty bubble). tiffin
+ * knows it from the tools Hermes calls on it, so nothing more is asked of the model: it read the guide ('guide'), C-Side has
+ * a page open ('look'), the pictures are back and it is writing ('write'). A step lasts as long as a silent Hermes is
+ * believed to be working, and ends with its answer.
+ */
+export type Step = 'guide' | 'look' | 'write';
+const stepKey = (person: string): string => 'hstep:' + person;
+const stepIs = (db: D1Database, person: string, step: Step | null): Promise<void> => (step ? hold(db, stepKey(person), step, TYPING_MS / 1000) : drop(db, stepKey(person)));
+
 /** A picture C-Side kept for this person, named in a page by its file (assets/cap_….jpg). */
 const KEPT = /assets\/(cap_[0-9a-z]{21})\.(jpg|png|webp|avif)/g;
 // No 0/O, 1/I/L, 2/Z, 5/S, 8/B: four letters a person compares at a glance.
@@ -191,13 +201,15 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
     if (!seat) return json({ error: 'BAD_TOKEN' }, 401, CORS);
     const person = seat.person_id;
     if (path === '/api/channel/me' && m === 'GET') return json({ name: seat.name, tiffin: TIFFIN, origin, live: Date.now() - seat.seen_at < LIVE_MS }, 200, CORS);
-    if (path === '/api/channel/guide' && m === 'GET') return json({ text: GUIDE }, 200, CORS);
+    if (path === '/api/channel/guide' && m === 'GET') { await stepIs(db, person, 'guide'); return json({ text: GUIDE }, 200, CORS); }
     if (path === '/api/channel/look' && m === 'POST') {
       const url = openable((await body<{ url?: unknown }>()).url);
       if (!url) return json({ pictures: [], text: 'Give a public https address of a page: nothing else is opened.' }, 200, CORS);
       if (!env.CSIDE || !env.R2) return json({ pictures: [], text: NO_EYES }, 200, CORS);
       if (!(await spendLook(db, person))) return json({ error: 'TOO_MANY' }, 429, CORS);
+      await stepIs(db, person, 'look');
       const pics = await capture(env, 'hermes-' + person, [url.href]);
+      await stepIs(db, person, 'write');
       if (!pics.length) return json({ pictures: [], text: 'No photographs could be kept from that page. It may not show any, or may not be open to a browser. Try another page of the subject (its official site, a press or agency gallery).' }, 200, CORS);
       const ids = await keepPicture(env.R2, person, pics);
       const pictures = pics.map((p, i) => ({ name: `${ids[i]}.${EXT[p.type]}`, alt: quoted(p.alt, 160), w: p.w, h: p.h, from: p.from }));
@@ -207,6 +219,7 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
     if (path === '/api/channel/typing' && m === 'POST') {
       const on = (await body<{ on?: unknown }>()).on !== false;
       await db.prepare('UPDATE hermes_seats SET typing_at = ? WHERE hash = ?').bind(on ? Date.now() : 0, seat.hash).run();
+      if (!on) await stepIs(db, person, null);
       return json({ ok: true }, 200, CORS);
     }
     if (path === '/api/channel/updates' && m === 'GET') {
@@ -233,6 +246,7 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
         if (typeof b.html === 'string') html = b.html; else if (typeof b.text === 'string') text = b.text;
       } else html = await request.text();
       const done = db.prepare('UPDATE hermes_seats SET typing_at = 0 WHERE hash = ?').bind(seat.hash);
+      await stepIs(db, person, null);
       if (text !== null) {
         const said = nextOf(unlabeled(text.slice(0, MAX_TEXT)));
         if (!said.text.trim()) return json({ error: 'EMPTY' }, 400, CORS);
@@ -272,7 +286,8 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
     const ids = rows.map((r) => r.page_id).filter((x): x is string => Boolean(x));
     const pages = new Map(ids.length ? (await db.prepare(`SELECT id, title, color FROM pages WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all<{ id: string; title: string; color: string }>()).results.map((r) => [r.id, { title: r.title, color: r.color }]) : []);
     const working = await db.prepare('SELECT COUNT(*) AS n FROM hermes_seats WHERE person_id = ? AND typing_at > ?').bind(p.id, now - TYPING_MS).first<{ n: number }>();
-    return json({ lines: rows.map((r) => lineOf(r, pages, origin)), working: (working?.n ?? 0) > 0, cursor: rows.at(-1)?.n ?? after });
+    const busy = (working?.n ?? 0) > 0;
+    return json({ lines: rows.map((r) => lineOf(r, pages, origin)), working: busy, step: busy ? await held<Step>(db, stepKey(p.id)) : null, cursor: rows.at(-1)?.n ?? after });
   }
   if (path === '/api/hermes/say' && m === 'POST') {
     const text = String((await body<{ text?: unknown }>()).text ?? '').trim().slice(0, MAX_SAY);

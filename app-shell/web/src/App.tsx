@@ -2,7 +2,7 @@ import { axisOf } from './swipe.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { usePosture, useViewportHeal } from './viewport.js';
 import { isLight, isSolid, paintTop, tintsTop } from './top.js';
-import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf } from './hermes.js';
+import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf, doingOf } from './hermes.js';
 import { backFromPlan, talkFor, usesNext, WORDS, type Uses } from './who.js';
 import { joined, noModel, offered, paragraphs, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
@@ -289,6 +289,9 @@ export function App(): JSX.Element {
       if (!on || !r) return;
       if (heard.current === null) { heard.current = r.cursor; return; }
       heard.current = r.cursor;
+      // While it works, the waiting turn says what it is doing (hermes.ts doingOf).
+      const doing = r.working ? doingOf(r.step) : null;
+      setTurns((t) => { const end = t.at(-1); return end?.waiting && end.doing !== (doing ?? undefined) ? [...t.slice(0, -1), (({ doing: _, ...rest }) => (doing ? { ...rest, doing } : rest))(end)] : t; });
       // What the person said to Hermes in another window shows here too, as their answer.
       const said = r.lines.filter((x) => x.who === 'me' && x.win !== WIN);
       for (const l of r.lines.filter((x) => x.who === 'hermes' || said.includes(x))) {

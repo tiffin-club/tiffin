@@ -205,6 +205,8 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 /* A visual the agent drew: a card the width of the talk that grows to what it holds. */
 .visual { display: block; width: 100%; border: 0; border-radius: 20px; background: var(--raised); color-scheme: dark; transition: height 240ms var(--ease); animation: rise 320ms var(--ease) both; }
 .say.typing { display: flex; align-items: center; height: 44px; padding: 0 12px; }
+/* What it is doing, beside the umbrella: each new step comes in from below as the last one leaves. */
+.say.typing .doing { margin-left: 4px; padding-right: 4px; font-size: 14px; color: var(--t2); white-space: nowrap; animation: rise 240ms var(--ease) both; }
 /* An umbrella in the dots' place: ribs hinged at the apex under a perspective. It turns about its shaft, folds shut and
    opens again. Drawn at 48x52, scaled to a dot-bubble's size, its layout box shrunk to match. Its ink is the bubble's, so it is
    light on a dark look and dark on a light one; panels alternate in tone so the turn shows. */
