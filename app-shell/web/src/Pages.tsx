@@ -33,7 +33,7 @@ async function answer(id: string, m: Said, to: Window): Promise<void> {
  * settles on the nearest page (swipe.ts). The page on stage and its two neighbours are loaded; the others wait. Only the page on stage is heard, and it
  * is held while something covers it.
  */
-export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext, book = false, rail, feed, onTone }: { /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** Turn the pages like a book (Mine, sideways), not slide them (Lounge, one under the next). */ book?: boolean; /** A sweep along the screen of an up-and-down tab goes on (+1) or back (-1) along the line of tiffins and tabs; can says whether there is a place to go. */ rail?: { can: (step: 1 | -1) => boolean; go: (step: 1 | -1) => void }; /** Where a sweep that begins off the page (the rail) is handed in, told as the bridge tells a drag. */ feed?: { current: ((m: Said) => void) | null }; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void }): JSX.Element {
+export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext, book = false, rail, feed, onTone }: { /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** Turn the pages like a book (Mine, sideways), not slide them (Lounge, one under the next). */ book?: boolean; /** A sweep along the screen of an up-and-down tab goes on (+1) or back (-1) along the line of tiffins and tabs; can says whether there is a place to go. */ rail?: { can: (step: 1 | -1) => boolean; /** Whether the step turns the cube to the other tab, which follows the finger and the speed of the hand (cube.ts). */ cube?: (step: 1 | -1) => boolean; lean?: (step: 1 | -1, p: number | null) => void; go: (step: 1 | -1, v?: number) => void }; /** Where a sweep that begins off the page (the rail) is handed in, told as the bridge tells a drag. */ feed?: { current: ((m: Said) => void) | null }; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void }): JSX.Element {
   const frames = useRef<Record<string, HTMLIFrameElement | null>>({});
   const line = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState(0);
@@ -108,7 +108,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   const [top] = useState(headerBottom);
   const srcOf = (p: PageInfo): string => `/play/${p.id}?tftop=${top}${p.id === 'weather' && here ? `&at=${here}` : ''}`;
 
-  useEffect(() => { if (flip) tell({ tiffin: 'flip' }); }, [flip]);
+  useEffect(() => { if (flip && !coveredRef.current) tell({ tiffin: 'flip' }); }, [flip]);
   // Once the person moves on from a page, or leaves the app, what it held is what they saw: the next time, what came in
   // since is marked fresh for them (src/page/fresh.ts). Not when it comes on stage: it is still being served then.
   useEffect(() => {
@@ -135,11 +135,15 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   /** A drag or a release, from the page's bridge or from the rail (feed): the leaf follows the finger, the stage goes sideways with it, or the page slides. */
   const gesture = (m: Said): void => {
     if (axis === 'y' && m.tiffin === 'drag' && typeof m.dx === 'number') {
-      const none = !railRef.current?.can(m.dx < 0 ? 1 : -1);
+      const st = m.dx < 0 ? 1 : -1, none = !railRef.current?.can(st);
+      if (railRef.current?.cube?.(st)) { setSide(0); railRef.current.lean?.(st, Math.min(1, Math.abs(m.dx) / innerWidth)); return; }
       setSettle(false); setSide(none ? m.dx * .24 : m.dx);
     } else if (axis === 'y' && m.tiffin === 'release' && typeof m.dx === 'number') {
-      const st = stepOf('x', m, innerWidth);
+      const st = stepOf('x', m, innerWidth), cube = railRef.current?.cube;
       setSettle(true); setSide(0);
+      // The cube goes on from where the finger left it, at the speed it left; a short, slow drag lets it fall back.
+      if (st && cube?.(st)) { railRef.current?.go(st, m.v); return; }
+      if (m.dx !== 0 && cube?.(m.dx < 0 ? 1 : -1)) railRef.current?.lean?.(m.dx < 0 ? 1 : -1, null);
       if (st && railRef.current?.can(st)) { railRef.current.go(st); setEnter((e) => ({ dir: st, n: (e?.n ?? 0) + 1 })); }
     } else if (book && axis === 'y' && m.tiffin === 'drag' && typeof m.dy === 'number') {
       // The corner follows the finger: up takes the page on stage over, down brings the one behind back. At the last page the corner only lifts.

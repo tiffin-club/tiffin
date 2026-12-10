@@ -1,0 +1,80 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { cubeAngle, cubeMs, faceAngle, leanAngle, slotOf } from '../web/src/cube.js';
+
+const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+const line = (re: RegExp): string => css.split('\n').find((l) => re.test(l)) ?? '';
+
+// Owner 12-10: Lounge and Mine are two faces of a cube; a tap on the tab turns it a quarter.
+describe('the tabs are a cube', () => {
+  it('Lounge is on the front, Mine a quarter turn to its right, and the cube turns the other way to show it', () => {
+    expect(faceAngle('lounge')).toBe(0);
+    expect(faceAngle('mine')).toBe(90);
+    expect(cubeAngle('lounge')).toBe(0);
+    expect(cubeAngle('mine')).toBe(-90);
+    expect(slotOf('like')).toBe('mine');
+    expect(slotOf('favorite')).toBe('mine');
+  });
+  it('the cube is pushed back half its width under a 1200px perspective, and turns in 450ms on the app\'s ease', () => {
+    expect(line(/^\.stage \{/)).toMatch(/perspective: 1200px/);
+    expect(line(/^\.cube \{/)).toMatch(/transform-style: preserve-3d/);
+    expect(line(/^\.cube \{/)).toMatch(/transition: transform 450ms var\(--ease\)/);
+    expect(app).toContain('translateZ(-50cqw) rotateY(');
+  });
+  it('the face turned away takes no touch, hides once turned, and holds its pages', () => {
+    expect(line(/^\.face \{/)).toMatch(/pointer-events: none/);
+    expect(line(/^\.face\[data-on\] \{/)).toMatch(/pointer-events: auto/);
+    expect(app).toMatch(/inert=\{!on\}/);
+    expect(app).toMatch(/covered=\{!on \|\|/);
+  });
+  it('the header stays outside the cube, and nothing turns under reduced motion', () => {
+    const scene = app.slice(app.indexOf('<div className="stage">'));
+    expect(scene.indexOf('</div></div>')).toBeLessThan(scene.indexOf('<Header '));
+    expect(css).toMatch(/prefers-reduced-motion[\s\S]*\.cube, \.face \{ transition: none; \}/);
+  });
+});
+
+/*
+ * The cube follows the finger and lets go at the hand's speed (owner 12-10: "mine to lounge, vice versa", "넘길때 넘기는 속도
+ * 반영해줘"). A sweep along the screen that ends on the other tab turns the cube as far as it is dragged; letting go carries it
+ * the rest of the way, or back, as fast as the hand let go.
+ */
+describe('the cube under a finger', () => {
+  it('turns toward the other face as far as the sweep has gone, either way', () => {
+    expect(leanAngle('lounge', 1, 0)).toBe(0);
+    expect(leanAngle('lounge', 1, .5)).toBe(-45);
+    expect(leanAngle('lounge', 1, 1)).toBe(-90);
+    expect(leanAngle('mine', -1, .5)).toBe(-45);
+    expect(leanAngle('mine', -1, 1)).toBe(0);
+  });
+  it('never turns past a quarter, or back past where it stood', () => {
+    expect(leanAngle('lounge', 1, 3)).toBe(-90);
+    expect(leanAngle('mine', -1, -2)).toBe(-90);
+  });
+  it('takes its own 450 ms for a tap, and as long as the way left for a slow hand', () => {
+    expect(cubeMs(1, undefined, 390)).toBe(450);
+    expect(cubeMs(.5, 0, 390)).toBe(240);
+    expect(cubeMs(.1, undefined, 390)).toBe(240);
+  });
+  it('goes on at the flick\'s speed, not under 160 ms nor over the slow pace', () => {
+    const fast = cubeMs(.6, -2, 390), quick = cubeMs(.6, -1.2, 390);
+    expect(fast).toBe(160); expect(quick).toBeCloseTo((.6 * 390) / 1.2, -1);
+    expect(quick).toBeLessThan(cubeMs(.6, 0, 390));
+    expect(cubeMs(.6, -.31, 390)).toBeLessThanOrEqual(cubeMs(.6, 0, 390));
+  });
+  it('is drawn without a transition while a finger has it, and with its own time after', () => {
+    expect(app).toMatch(/transition: lean \? 'none' : `transform \$\{cubeTime\}ms var\(--ease\)`/);
+  });
+  it('lets a sweep that falls short settle back over only the way it had gone', () => {
+    expect(app).toMatch(/if \(p === null\) setCubeTime\(cubeMs\(leanP\.current, undefined, innerWidth\)\)/);
+  });
+  it('hands each face\'s Pages one list while its view holds, so a leaf settling is not cut short by a render', () => {
+    expect(app).toMatch(/const offPages = useMemo\(/);
+    expect(app).toMatch(/ps = on \? pages : offPages/);
+  });
+  it('shows the face it turns toward while the finger is down', () => {
+    expect(line(/^\.face\[data-on\], \.face\[data-lean\]/)).toMatch(/visibility: visible/);
+    expect(css).toMatch(/\.face\[data-lean\]/);
+  });
+});
