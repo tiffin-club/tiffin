@@ -558,6 +558,20 @@ describe('a page from what the person gives (owner 12-09: an album page made els
     expect(PLAYBOOK).toMatch(/When the material has "readings", tiffin read them just now/);
   });
 
+  it('the first expert a page was made by becomes its tiffin\'s stance, and the next page\'s lens is told it', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => streamed([text(page('Knitting, this winter'))]));
+    expect(await made(s)).toMatchObject({ state: 'made' });
+    expect((s.raw.prepare('SELECT stance FROM tracks').get() as { stance: string }).stance).toBe('a knitting-trade analyst');
+    expect(calls.lens[0]!.body.messages).toBeTruthy();
+    expect(JSON.stringify(calls.lens[0]!.body)).not.toContain('Its expert:');
+    // Another page into the same tiffin: the lens is told its expert, and a different answer never replaces the stance.
+    const again = net(() => streamed([text(page('Knitting, again'))]), () => streamed([text(LENSED.replace('a knitting-trade analyst', 'a sock historian'))]));
+    expect(await made(s, { ...ASKED, brief: 'Another page on knitting abroad' })).toMatchObject({ state: 'made' });
+    expect(JSON.stringify(again.lens[0]!.body)).toContain('Its expert: a knitting-trade analyst');
+    expect((s.raw.prepare('SELECT stance FROM tracks').get() as { stance: string }).stance).toBe('a knitting-trade analyst');
+  });
+
   it('a lens that does not arrive is a page made as before', async () => {
     for (const lens of [() => streamed([text('I cannot say.')]), () => streamed([text('{"expert": "", "judge": "x"}')]), () => new Response('down', { status: 502 })]) {
       const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });

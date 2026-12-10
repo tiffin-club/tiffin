@@ -18,7 +18,7 @@ export interface Lens { expert: string; judge: string; drop: string; check: Chec
 export const LENS = [
   'You are the lens for one page. Before the page is made, you choose the expert who would make it best and find what that expert must know first. You do not write the page.',
   'The material holds the page\'s brief ("brief"), the tiffin it goes in ("tiffin") and the talk so far ("talk"). Do five things, in this order.',
-  '1. Name the expert this subject needs, in a few words, as you would introduce them (a pace coach, an industry analyst, a mobility planner). Invent the expert that fits; there is no list to choose from.',
+  '1. Name the expert this subject needs, in a few words, as you would introduce them (a pace coach, an industry analyst, a mobility planner). Invent the expert that fits; there is no list to choose from. Where the tiffin already has an expert ("tiffin" says "Its expert"), that is the expert: name it as given.',
   '2. Name up to four facts that expert must check before judging, the ones that decide the matter and change with time (weather, travel time, a price, a schedule, an official announcement). Search the web for each now.',
   '3. From what you found, write the one judgement this person most needs now, in one sentence, and in one line what that expert would leave out.',
   `4. tiffin itself can read these for you, exact and live: ${Object.entries(TOOLS).map(([name, t]) => `${name} (${t.about})`).join('; ')}. For each that decides the matter, name it with the place, as its usual name in English; at most ${MAX_CALLS}, none where none matters.`,

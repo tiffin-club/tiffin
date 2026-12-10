@@ -1,3 +1,4 @@
+import { expertPart, stanceOf } from '../track/stance.js';
 import { ask, type Rails } from '../model/ask.js';
 import { houseRail, type HouseEnv } from '../model/rails/house.js';
 import { planRailOf, type PlanEnv } from '../model/chatgpt.js';
@@ -32,6 +33,7 @@ export const KEEP = [
   'A tiffin is a board of playable one-screen pages on one subject. The material holds the upkeep the person agreed ("upkeep": how it grows, what to watch, a note), the alignment between you and them ("alignment", oldest first; their lines are their words about what they want), the pages as they stand with their data ("pages"), and what the agreed sources say now ("source 1", "source 2"…).',
   'A source is read only for what is new since the last keeping: "unchanged" names the ones that said nothing new. When "faults" is in the material, your last answer was refused for them: answer again with them fixed.',
   'Decide what this keeping needs, from the sources only. Update a page\'s data when what it shows has moved: give the page\'s id and its whole new data, in the same shape as before. Add one page only when the upkeep lets the tiffin grow (catalog or both) and something new deserves its own page: a complete html document for a phone screen (height 100dvh, no scrolling), its data in window.__INITIAL_DATA__, no pictures from the web, scripts only from cdn.jsdelivr.net, unpkg.com, cdnjs.cloudflare.com or esm.sh. Ask the person one short question only when you cannot keep the tiffin as agreed without them. Doing nothing is right when nothing moved.',
+  'When the material has "expert", you keep this tiffin as that expert: what it would check first decides what you change, and what it would leave out stays out.',
   'Never make up facts, figures, names or results: what is not in the sources is not known. When the upkeep names a character, page data keeps that character\'s shape ("character").',
   'Answer with JSON only: {"pages":[{"id":"pg_…","data":{…}}],"add":null or {"title":"…","subtitle":"…","html":"<!doctype html>…","data":{…}},"ask":null or "…"}.',
 ].join('\n');
@@ -102,6 +104,7 @@ export async function keepTiffin(env: Required<Pick<KeepEnv, 'DB' | 'R2'>> & Kee
     const fresh = read.map((r, i) => ({ r, i })).filter((x) => x.r.text);
     const unchanged = read.map((r, i) => ({ r, i })).filter((x) => x.r.same).map((x) => `source ${x.i + 1}`);
     const parts: Part[] = [
+      ...expertPart(await stanceOf(db, t.id)),
       { name: 'upkeep', text: JSON.stringify({ subject: t.subject, cadence: t.cadence, grows: upkeep.grows, watch: upkeep.watch, note: upkeep.note, ...(upkeep.character ? { character: upkeep.character } : {}) }) },
       ...(upkeep.character ? [{ name: 'character', text: `${CONTRACTS[upkeep.character].is}\nPage data: ${CONTRACTS[upkeep.character].data}\n${FRESH}` }] : []),
       { name: 'alignment', text: lines.slice(-20).map((l) => `${l.who}${l.page ? ` on ${l.page}` : ''}: ${quoted(l.text, 1000)}`).join('\n') || '(nothing said yet)' },

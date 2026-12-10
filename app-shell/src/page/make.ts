@@ -12,6 +12,7 @@ import { MAKE, makeTiffin } from '../make/maker.js';
 import { REFERENCE } from '../make/reference.js';
 import { capture, type CSideEnv, type Picture } from '../make/capture.js';
 import { lensFor, lensPart } from '../make/lens.js';
+import { giveStance } from '../track/stance.js';
 import { readings } from '../make/tools.js';
 import { VISUAL_WAYS } from '../model/visual.js';
 import { recentVisual } from '../model/lines.js';
@@ -136,11 +137,11 @@ async function keepAsked(env: MakeEnv, run: Row, rails: Rails, tell: (s: Step) =
 }
 
 /** The tiffin a page goes in: one of the person's, matched however its name is written, or a new one by that name. */
-interface Place { id: string | null; subject: string; kit: TiffinKit | null; pages: string[] }
+interface Place { id: string | null; subject: string; kit: TiffinKit | null; stance: string | null; pages: string[] }
 async function placeFor(env: MakeEnv, personId: string, subject: string): Promise<Place> {
-  const t = await env.DB!.prepare('SELECT id, subject, kit FROM tracks WHERE person_id = ? AND key = ?').bind(personId, keyOf(subject)).first<{ id: string; subject: string; kit: string | null }>();
-  if (!t) return { id: null, subject, kit: null, pages: [] };
-  return { id: t.id, subject: t.subject, kit: t.kit ? JSON.parse(t.kit) as TiffinKit : null, pages: (await pagesIn(env.DB!, personId, t.id, '')).map((p) => p.title) };
+  const t = await env.DB!.prepare('SELECT id, subject, kit, stance FROM tracks WHERE person_id = ? AND key = ?').bind(personId, keyOf(subject)).first<{ id: string; subject: string; kit: string | null; stance: string | null }>();
+  if (!t) return { id: null, subject, kit: null, stance: null, pages: [] };
+  return { id: t.id, subject: t.subject, kit: t.kit ? JSON.parse(t.kit) as TiffinKit : null, stance: t.stance, pages: (await pagesIn(env.DB!, personId, t.id, '')).map((p) => p.title) };
 }
 
 /**
@@ -193,7 +194,7 @@ export function breaks(spec: Spec, html: string): string[] {
 
 const tiffinPart = (p: Place): string => p.id === null
   ? `"${p.subject}", new: this page is its first and sets its brand kit.`
-  : [`"${p.subject}"`, p.kit ? `Its brand kit: ${JSON.stringify(p.kit)}` : 'Its brand kit is not set yet: set it.', `Its pages so far: ${p.pages.join('; ') || 'none'}`].join('\n');
+  : [`"${p.subject}"`, ...(p.stance ? [`Its expert: ${p.stance}`] : []), p.kit ? `Its brand kit: ${JSON.stringify(p.kit)}` : 'Its brand kit is not set yet: set it.', `Its pages so far: ${p.pages.join('; ') || 'none'}`].join('\n');
 
 /** Makes the page a make run asks for, telling each step; the page's id, or the code it ended on. */
 export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: Step) => void): Promise<{ page: string } | { code: string }> {
@@ -277,6 +278,8 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
   if ('error' in out) return { code: out.error };
   // The first kit a page brings becomes its tiffin's.
   const kit = kitIn(html);
+  // The first expert a page was made by becomes its tiffin's stance.
+  if (lens) await giveStance(env.DB!, out.tiffin, lens.expert);
   if (kit) await env.DB!.prepare('UPDATE tracks SET kit = ? WHERE id = ? AND kit IS NULL').bind(JSON.stringify(kit), out.tiffin).run();
   return { page: out.id };
 }
