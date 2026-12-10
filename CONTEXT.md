@@ -60,6 +60,8 @@ _Avoid_: download, rip, transcribe
 A person's own Hermes Agent, on their machine, talking with them through tiffin: connected by a QR its terminal
 shows, it hears what they say in the curtain and answers there; the pages it sends go in their Hermes tiffin. It has the
 browser too (`tiffin_look`): the photographs C-Side keeps from a page it names are the files its pages carry (a Capture).
+It speaks in the curator's voice (`VOICE`, src/model/persona.ts), as does any connected app: said in its hint, its guide and the
+connector's instructions, and held on what it posts to the talk (no call-centre line, no emoji outside the house set).
 _Avoid_: bot, integration
 
 **Tiffin**:
