@@ -1,12 +1,11 @@
 import type { JSX } from 'react';
+import type { StampId } from './stampIds.js';
 
 /**
  * The stamps the agent can put on a line, drawn in the one hand the app's icons share (icons.tsx: 24 grid, 1.7 stroke,
  * round ends, the colour of the text it sits on). A soft fill of the same colour gives each its body; none is a face
  * from a phone's emoji set. Warm ones, for a feeling the agent means; it uses one rarely.
  */
-export const STAMPS = ['smile', 'grin', 'love', 'wink', 'wow', 'relief', 'thumbs', 'heart', 'spark'] as const;
-export type StampId = (typeof STAMPS)[number];
 
 const FACE = 'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 0 0 0-17z';
 const SMILE = 'M8.6 13.6c1 1.6 2.1 2.3 3.4 2.3s2.4-.7 3.4-2.3';
