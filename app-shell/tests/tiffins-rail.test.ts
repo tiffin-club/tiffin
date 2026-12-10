@@ -51,3 +51,24 @@ describe('a long name in the picked band', () => {
     expect(rail).toContain('data-runs');
   });
 });
+
+describe('the rail beside a page', () => {
+  // Owner 12-10: "the dots are too far". Only the like carries a count's room; share and turn-over sit close, one gap apart.
+  it('keeps no empty room between share and turn over', () => {
+    const beside = rail.slice(rail.indexOf('export function Rail'), rail.indexOf('export function Info'));
+    expect(beside).not.toContain('<span />');
+    expect(beside.match(/<span>/g)).toHaveLength(1);
+  });
+});
+
+describe('a picker is the only pill', () => {
+  const context = readFileSync(new URL('../../CONTEXT.md', import.meta.url), 'utf8');
+  it('is written down, so no session boxes a single control or bares a picker', () => {
+    expect(context).toMatch(/\*\*Picker\*\*:/);
+    expect(context).toMatch(/only thing laid over a page in a pill/);
+  });
+  it('is a pill in both places a person picks: the tabs and the tiffins', () => {
+    expect(rule('.tabs')).toMatch(/border-radius: 22px/);
+    expect(rule('.tiffins')).toMatch(/border-radius: 30px/);
+  });
+});
