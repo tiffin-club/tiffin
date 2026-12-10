@@ -17,5 +17,6 @@ Env: `TIFFIN_SIM_OWNER` (window owner name), `TIFFIN_SHOTS_DIR` (output dir).
 Cloud sessions are Linux: no Xcode, no macOS simulator app. They use the same simulator, **pwa-stage** (`ReliOptic/pwa-stage`, Electron) under Xvfb:
 
 - Installed by `docs/cloud-setup.sh` into `/opt/pwa-stage` (cached with the environment) and kept current by `.claude/hooks/session-start.sh` each session. Details: `docs/CLAUDE-CLOUD-ENV.md`.
+- To check a page on every iPhone screen class, light and dark: `scripts/iphone-check.sh <url>` (last line `IPHONE-CHECK: PASS|FAIL`, lists the PNGs; `--selftest` proves the machine can do it). The session hook prints this line into the agent's context.
 - Capture command: the pwa-stage `shot` CLI (`npm run shot -- --url <URL> --device <preset> --out <file.png>` inside `$TIFFIN_PWA_STAGE_DIR`). It ships with the pwa-stage PR "agent-friendly headless screenshot CLI"; until that is merged to the configured ref, the app builds but `shot` does not exist.
 - Then send the PNG with `SendUserFile`, as locally.

@@ -70,6 +70,8 @@ sync_pwa_stage() {
   return 0
 }
 sync_pwa_stage
+# stdout of a SessionStart hook reaches the agent's context (stderr does not): say how to check on iPhones.
+echo "[tiffin] To check anything the owner sees on an iPhone: scripts/iphone-check.sh <url> (every screen class, light and dark), open the PNGs it lists, report with them. Not working? scripts/iphone-check.sh --selftest."
 
 log "node=$(command -v node >/dev/null && node -v || echo missing) wrangler=$(command -v wrangler >/dev/null && wrangler --version 2>/dev/null | head -1 || echo missing)"
 log "bootstrap done"
