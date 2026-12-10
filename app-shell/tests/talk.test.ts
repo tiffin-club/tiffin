@@ -4,6 +4,8 @@ import { filesOf, GLANCES_PER_DAY, rails, talkOf, TALK, talkFor } from '../src/m
 import { shownOf } from '../src/model/craft.js';
 import { mannerOf } from '../src/market/packs.js';
 import { open, seal } from '../src/model/vault.js';
+import { forgetOld, keepLine, TALK_DAYS } from '../src/model/lines.js';
+import worker from '../src/worker.js';
 import { d1 } from './d1.js';
 
 const ORIGIN = 'https://staging.tiffin.club';
@@ -392,6 +394,42 @@ describe('a store link opens its field, in the way the person’s country talks'
     expect(model.system).toContain('plain, simple English');
     expect(model.system).not.toContain('해요체');
     expect(asked(model)).toContain('warm');
+  });
+});
+
+/*
+ * The talk is kept 30 days, then deleted (owner 12-10): a window reads only the lines said since it opened, so nothing
+ * older is needed (PIPA art. 21, GDPR 5(1)(e): delete once the purpose is done; docs/research/talk-retention-law.md).
+ */
+describe('the talk is kept 30 days', () => {
+  const DAY = 86_400_000;
+  /** Two people, each with a line said 31 days ago and one said 29 days ago. */
+  async function talked(now: number) {
+    const { db, raw } = d1();
+    for (const p of ['p1', 'p2']) {
+      raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES (?, ?, '', '', 0)").run(p, `${p}@x`);
+      await keepLine(db, p, '', { who: 'me', text: 'old' }, now - 31 * DAY);
+      await keepLine(db, p, '', { who: 'agent', text: 'recent' }, now - 29 * DAY);
+    }
+    const left = () => raw.prepare('SELECT person_id, text FROM talk_lines ORDER BY n').all();
+    return { db, left };
+  }
+  const kept = [{ person_id: 'p1', text: 'recent' }, { person_id: 'p2', text: 'recent' }];
+
+  it('forgets every person\'s lines older than 30 days, and keeps the rest', async () => {
+    expect(TALK_DAYS).toBe(30);
+    const now = Date.UTC(2026, 11, 10);
+    const { db, left } = await talked(now);
+    await forgetOld(db, now);
+    expect(left()).toEqual(kept);
+  });
+  it('the keeper\'s tick forgets them', async () => {
+    const { db, left } = await talked(Date.now());
+    const waits: Promise<unknown>[] = [];
+    const env = { DB: db, RUNS: { send: async () => {} }, ASSETS: {} as Fetcher } as never;
+    await worker.scheduled({} as ScheduledController, env, { waitUntil: (p: Promise<unknown>) => waits.push(p) } as never);
+    await Promise.all(waits);
+    expect(left()).toEqual(kept);
   });
 });
 

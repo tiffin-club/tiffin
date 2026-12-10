@@ -13,6 +13,7 @@ import { SHELL_CSP, SHELL_PERMISSIONS } from './shell.js';
 import { twin, type GateEnv } from './gate.js';
 import { account, type AccountEnv } from './account/auth.js';
 import { rails, type TalkEnv } from './model/talk.js';
+import { forgetOld } from './model/lines.js';
 import { stores } from './store/routes.js';
 import { connector } from './connector/routes.js';
 import { youtube } from './out/youtube.js';
@@ -121,6 +122,8 @@ export default {
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     // The beat (src/beat/beat.ts): one beat a tick, through the queue when there is one, so the queue is checked too.
     if (env.DB) ctx.waitUntil(env.RUNS ? (env.RUNS as unknown as Queue<BeatMsg>).send({ beat: 'weather' }) : beat(env));
+    // The talk is kept 30 days (src/model/lines.ts).
+    if (env.DB) ctx.waitUntil(forgetOld(env.DB));
     if (env.RUNS) ctx.waitUntil(queueDue(env).then((sent) => { if (sent.length) console.log(JSON.stringify({ event: 'keep_queued', runs: sent })); }));
     else ctx.waitUntil(keepDue(env).then((kept) => { if (kept.length) console.log(JSON.stringify({ event: 'kept', kept })); }));
   },
