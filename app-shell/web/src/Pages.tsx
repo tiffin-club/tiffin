@@ -163,10 +163,17 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   };
   const gestureRef = useRef(gesture); gestureRef.current = gesture;
   useEffect(() => { if (feed) feed.current = (m) => gestureRef.current(m); return () => { if (feed) feed.current = null; }; }, [feed]);
+  /** Where each page last said it was: one that holds and says the same time again is not told twice. */
+  const said = useRef(new WeakMap<MessageEventSource, number | undefined>());
+  const moved = (who: MessageEventSource, t?: number): boolean => { const was = said.current.get(who), first = !said.current.has(who); said.current.set(who, t); return first || was !== t; };
   useEffect(() => {
     const on = (e: MessageEvent): void => {
       const m = e.data as Said;
-      if (!m || typeof m.tiffin !== 'string' || e.source !== win()) return;
+      if (!m || typeof m.tiffin !== 'string' || !e.source || !Object.values(frames.current).some((f) => f?.contentWindow === e.source)) return;
+      // A page of these that tells its time while it should hold (a neighbour, or the page on stage while covered) has not
+      // heard the hold: it was told before the page was there, or at `load`, which waits for its pictures while it plays.
+      if (m.tiffin === 'time' && (e.source !== win() || coveredRef.current) && moved(e.source, m.t)) (e.source as Window).postMessage({ tiffin: 'pause', on: true }, '*');
+      if (e.source !== win()) return;
       const w = innerWidth;
       if (m.tiffin === 'ask' && current && typeof m.n === 'number') { void answer(current.id, m, e.source as Window); return; }
       if (m.tiffin === 'tone' && typeof m.c === 'string' && /^rgba?\([\d.,\s]+\)$/.test(m.c)) { onTone?.(m.c); return; }
