@@ -13,6 +13,7 @@ import { bornSaid } from './onboard.js';
 import { Wheels } from './Wheels.js';
 import { Tones } from './Tones.js';
 import { currentLook } from './look.js';
+import { Connections } from './Connections.js';
 import { Connect } from './Connect.js';
 import { HermesMark } from './HermesMark.js';
 import { Scan } from './Scan.js';
@@ -239,7 +240,7 @@ export function App(): JSX.Element {
       // address (Connect.tsx), and the ChatGPT plan the agent can run on.
       apps: {
         lines: ['Connect your AI app and it makes tiffins for you.'],
-        body: <Connect />,
+        body: <><Connections /><Connect /></>,
         choices: [...planChoice, ...(plan?.connected ? [{ label: 'Disconnect ChatGPT', kind: 'quiet', go: 'unplug' } satisfies Choice] : [])],
         ask: 'Say more',
       },

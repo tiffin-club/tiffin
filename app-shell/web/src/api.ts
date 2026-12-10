@@ -40,6 +40,8 @@ export interface Said { who: 'me' | 'agent'; text: string; att?: number; /** Tap
 export interface Attachment { name: string; type: string; data: string; url: string }
 export type ToMake = { character: 'tracking' | 'travel'; subject: string };
 export type MakeAsk = { brief: string; into?: string } | { keep: ToMake };
+/** What a person has connected, and whether it is switched on (src/connector/connections.ts). */
+export interface Connection { id: string; name: string; on: boolean }
 export type Talked = { text: string; rail: 'plan' | 'house'; offers?: string[]; unsure?: string; store?: { url: string; name: string }; /** What the talk asked tiffin to make next: a page into a tiffin, or a tiffin kept from now on (tracking, travel). */ make?: MakeAsk; /** A small working screen drawn in the talk, as html (src/model/visual.ts). */ visual?: string; error?: undefined } | { error: string; text?: undefined; offers?: undefined; unsure?: undefined; store?: undefined; make?: undefined; visual?: undefined };
 /** What the making does, as it does it. */
 export type MakingStep = { step: 'tiffin'; name: string; fresh: boolean } | { step: 'search'; query: string } | { step: 'read'; title: string; url: string } | { step: 'write'; chars: number } | { step: 'pictures'; n: number } | { step: 'check' } | { step: 'item'; title: string; url: string };
@@ -117,6 +119,8 @@ export const api = {
   marks: async (): Promise<Marks> => (await fetch('/api/marks', { credentials: 'same-origin' })).json() as Promise<Marks>,
   mark: (page: string, kind: keyof Marks, on: boolean) => post<{ ok: boolean }>('/api/mark', { page, kind, on }),
   rail: async (): Promise<Rail | null> => { const r = await fetch('/api/rail', { credentials: 'same-origin' }); return r.ok ? r.json() as Promise<Rail> : null; },
+  connections: async (): Promise<Connection[]> => { const r = await fetch('/api/connections', { credentials: 'same-origin' }); return r.ok ? ((await r.json()) as { connections: Connection[] }).connections : []; },
+  switchConnection: (id: string, on: boolean) => post<{ connections: Connection[] }>('/api/connections', { id, on }),
   plan: (b: { use?: boolean; off?: boolean }) => post<{ chatgpt: PlanView | null }>('/api/plan', b),
   hermes: async (): Promise<HermesView | null> => { const r = await fetch('/api/hermes', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<HermesView> : null; },
   hermesLines: async (after: number): Promise<{ lines: HermesLine[]; working: boolean; cursor: number }> => (await fetch(`/api/hermes/lines?after=${after}`, { credentials: 'same-origin' })).json() as Promise<{ lines: HermesLine[]; working: boolean; cursor: number }>,

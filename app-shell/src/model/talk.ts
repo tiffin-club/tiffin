@@ -1,6 +1,7 @@
 import { personOf, type Person } from '../account/auth.js';
 import { ask, RailDown, type Attached, type Heard } from './ask.js';
 import type { Part } from '../safety/outside.js';
+import { listConnections, setConnection } from '../connector/connections.js';
 import { chatgptCallback, chatgptDisconnect, chatgptLogout, chatgptOn, chatgptStart, chatgptView, planRailOf, useChatgpt, type PlanEnv } from './chatgpt.js';
 import { houseOn, houseRail, type HouseEnv } from './rails/house.js';
 import { briefOf, CRAFT, makeOf, offersOf, pulse, shownOf, type Offered } from './craft.js';
@@ -157,6 +158,13 @@ export async function rails(request: Request, env: TalkEnv, get: Fetch = fetch):
     if (b.off === true) await chatgptDisconnect(env, p.id);
     else if (typeof b.use === 'boolean') await useChatgpt(env, p.id, b.use);
     return json({ chatgpt: await chatgptView(env, p.id) });
+  }
+  if (path === '/api/connections' && request.method === 'GET') return json({ connections: await listConnections(env, p.id) });
+  if (path === '/api/connections' && request.method === 'POST') {
+    const b = await request.json().catch(() => ({})) as { id?: unknown; on?: unknown };
+    if (typeof b.id !== 'string' || typeof b.on !== 'boolean') return json({ error: 'BAD_REQUEST' }, 400);
+    await setConnection(env, p.id, b.id, b.on);
+    return json({ connections: await listConnections(env, p.id) });
   }
   if (path === '/api/talk/lines' && request.method === 'GET') { const a = url.searchParams.get('after'); return json(await linesAfter(env.DB, p.id, a === null ? null : Math.max(0, Number(a) || 0))); }
   if (path === '/api/talk' && request.method === 'POST') {

@@ -148,7 +148,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     expect(w.raw.prepare('SELECT COUNT(*) AS n FROM published').get()).toEqual(published);
 
     // The app shows the person which apps they connected.
-    expect(await (await browser('/api/connectors')).json()).toEqual({ apps: [{ name: 'Claude', live: true }] });
+    expect(await (await browser('/api/connectors')).json()).toEqual({ apps: [{ name: 'Claude', live: true, on: true }] });
 
     // A refresh token works once and is replaced.
     const again = { grant_type: 'refresh_token', refresh_token: t.refresh_token, client_id: reg.client_id };
