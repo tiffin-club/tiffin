@@ -1,0 +1,97 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { comments } from '../src/marks/comments.js';
+import { account } from '../src/account/auth.js';
+import { stores } from '../src/store/routes.js';
+import { d1 } from './d1.js';
+
+const ORIGIN = 'https://staging.tiffin.club';
+async function signedIn(db: D1Database): Promise<string> {
+  const env = { DB: db, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' }, jar = new Map<string, string>();
+  for (const [path, body] of [['/api/me'], ['/auth/test', {}], ['/api/age', { year: 1990 }], ['/api/join', {}]] as const) {
+    const r = (await account(new Request(ORIGIN + path, { method: body ? 'POST' : 'GET', headers: { 'x-tiffin': '1', cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') }, ...(body ? { body: JSON.stringify(body) } : {}) }), env))!;
+    for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const [k, v] = kv!.split('='); if (v) jar.set(k!, v); }
+  }
+  return [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
+}
+const ask = (db: D1Database, method: string, path: string, cookie: string | null, body?: unknown) => comments(new Request(ORIGIN + path, {
+  method, headers: { 'x-tiffin': '1', ...(cookie ? { cookie } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}),
+}), { DB: db });
+type Row = { id: string; name: string; text: string; mine: boolean; replies: { id: string; text: string; mine: boolean }[] };
+const read = async (db: D1Database, page: string, cookie: string | null) => (await (await ask(db, 'GET', '/api/comments?page=' + page, cookie))!.json()) as { count: number; items: Row[] };
+
+// Owner 12-11: "라운지는 댓글 만들어야". Campsite's grammar: comments, replies folded under them, your own can go.
+describe('comments on a Lounge page', () => {
+  it('anyone reads; only someone signed in writes; a reply goes under its comment', async () => {
+    const { db } = d1(), sid = await signedIn(db);
+    expect((await ask(db, 'POST', '/api/comment', null, { page: 'weather', text: 'hi' }))!.status).toBe(401);
+    expect((await ask(db, 'POST', '/api/comment', sid, { page: 'weather', text: ' Warm today ' }))!.status).toBe(200);
+    const first = (await read(db, 'weather', null)).items[0]!;
+    expect(first.text).toBe('Warm today');
+    expect(first.mine).toBe(false);
+    await ask(db, 'POST', '/api/comment', sid, { page: 'weather', text: 'Agreed', replyTo: first.id });
+    const list = await read(db, 'weather', sid);
+    expect(list.count).toBe(2);
+    expect(list.items).toHaveLength(1);
+    expect(list.items[0]!.mine).toBe(true);
+    expect(list.items[0]!.replies.map((r) => r.text)).toEqual(['Agreed']);
+  });
+
+  it('shows a first name only, never the email', async () => {
+    const { db, raw } = d1(), sid = await signedIn(db);
+    raw.prepare("UPDATE people SET name = 'Ada Lovelace'").run();
+    await ask(db, 'POST', '/api/comment', sid, { page: 'weather', text: 'hello' });
+    const body = JSON.stringify(await read(db, 'weather', null));
+    expect(body).toContain('"name":"Ada"');
+    expect(body).not.toMatch(/Lovelace|@/);
+  });
+
+  it('refuses an empty or oversized text, a page tiffin cannot name, a made page (it is private), and a reply to a reply or to another page', async () => {
+    const { db } = d1(), sid = await signedIn(db);
+    expect((await ask(db, 'POST', '/api/comment', sid, { page: 'weather', text: '   ' }))!.status).toBe(400);
+    expect((await ask(db, 'POST', '/api/comment', sid, { page: 'weather', text: 'x'.repeat(501) }))!.status).toBe(200);
+    expect((await read(db, 'weather', null)).items[0]!.text).toHaveLength(500);
+    expect((await ask(db, 'POST', '/api/comment', sid, { page: '../x', text: 'hi' }))!.status).toBe(400);
+    expect((await ask(db, 'POST', '/api/comment', sid, { page: 'pg_602o726k620l1e6g5p', text: 'hi' }))!.status).toBe(400);
+    const top = (await read(db, 'weather', null)).items[0]!;
+    await ask(db, 'POST', '/api/comment', sid, { page: 'weather', text: 'r', replyTo: top.id });
+    const reply = (await read(db, 'weather', null)).items[0]!.replies[0]!;
+    expect((await ask(db, 'POST', '/api/comment', sid, { page: 'weather', text: 'rr', replyTo: reply.id }))!.status).toBe(404);
+    expect((await ask(db, 'POST', '/api/comment', sid, { page: 't-yarn-a', text: 'x', replyTo: top.id }))!.status).toBe(404);
+  });
+
+  it('a person removes their own, with its replies, and no one else\'s', async () => {
+    const { db, raw } = d1(), a = await signedIn(db);
+    raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('g_2', 'b@x.example', 'B', '', 1)").run();
+    raw.prepare("INSERT INTO comments (id, page_id, person_id, parent_id, text, at) VALUES ('c2', 'weather', 'g_2', NULL, 'theirs', 1)").run();
+    await ask(db, 'POST', '/api/comment', a, { page: 'weather', text: 'mine' });
+    const mine = (await read(db, 'weather', a)).items.find((c) => c.mine)!;
+    await ask(db, 'POST', '/api/comment', a, { page: 'weather', text: 'reply', replyTo: 'c2' });
+    expect((await ask(db, 'DELETE', '/api/comment?id=c2', a))!.status).toBe(403);
+    expect((await ask(db, 'DELETE', '/api/comment?id=' + mine.id, null))!.status).toBe(401);
+    expect((await ask(db, 'DELETE', '/api/comment?id=' + mine.id, a))!.status).toBe(200);
+    expect((await read(db, 'weather', a)).items.map((c) => c.text)).toEqual(['theirs']);
+    const theirs = (await read(db, 'weather', a)).items[0]!;
+    raw.prepare("DELETE FROM comments WHERE parent_id = 'c2'").run();
+    await ask(db, 'POST', '/api/comment', a, { page: 'weather', text: 'again', replyTo: 'c2' });
+    const reply = (await read(db, 'weather', a)).items[0]!.replies[0]!;
+    expect(theirs.mine).toBe(false);
+    expect((await ask(db, 'DELETE', '/api/comment?id=' + reply.id, a))!.status).toBe(200);
+  });
+
+  it('the feed carries each page\'s comment count', async () => {
+    const { db } = d1(), a = await signedIn(db);
+    await ask(db, 'POST', '/api/comment', a, { page: 'weather', text: 'one' });
+    const top = (await read(db, 'weather', a)).items[0]!;
+    await ask(db, 'POST', '/api/comment', a, { page: 'weather', text: 'two', replyTo: top.id });
+    const house = [{ id: 'weather', title: 'Seoul', tiffin: 'Weather', color: '#000', likes: 0 }];
+    const pages = ((await (await stores(new Request(ORIGIN + '/api/feed', { headers: { cookie: a } }), { DB: db }, house))!.json()) as { pages: { comments: number }[] }).pages;
+    expect(pages[0]!.comments).toBe(2);
+  });
+
+  it('the worker hears it, and the rail has the comment tap with its count under the like (Lounge only)', () => {
+    expect(readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8')).toMatch(/await comments\(request, env\)/);
+    const rail = readFileSync(new URL('../web/src/Rail.tsx', import.meta.url), 'utf8');
+    expect(rail).toMatch(/aria-label="Comments"/);
+  });
+});

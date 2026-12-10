@@ -27,6 +27,7 @@ import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
 import { Pages, type Said as PageSaid } from './Pages.js';
 import { Player } from './Player.js';
+import { Comments } from './Comments.js';
 import { Info, Rail, Tiffins } from './Rail.js';
 import { moveOf, shownOf, tiffinsOf } from './reach.js';
 
@@ -162,6 +163,9 @@ export function App(): JSX.Element {
   // What the person marked, kept on the server (src/marks/marks.ts); the screen moves first, a refusal puts it back.
   const [marks, setMarks] = useState<Marks>({ like: [], favorite: [], report: [] });
   const [more, setMore] = useState(false);
+  // The Lounge's comments: whether the sheet is up, and each page's count as the person has left it (the feed's count is older).
+  const [said, setSaid] = useState(false);
+  const [counts, setCounts] = useState<Record<string, number>>({});
   const [notes, setNotes] = useState<Note[]>([]);
   const [flip, setFlip] = useState(0);
   const [started, setStarted] = useState(false);
@@ -695,13 +699,14 @@ export function App(): JSX.Element {
           const t: Tab = on ? tab : sl, sh = on ? shown : offShown, ps = on ? pages : offPages, pg = ps[v?.at ?? 0];
           const dest = lean && slotOf(tab) !== sl && moveOf(tab, tiffinsOf(all), shown, lean.step) !== null && 'tab' in (moveOf(tab, tiffinsOf(all), shown, lean.step) ?? {});
           return <div key={sl} className="face" data-on={on ? '' : undefined} data-lean={dest ? '' : undefined} inert={!on} style={{ transform: `rotateY(${faceAngle(sl)}deg) translateZ(50cqw)` }}>
-            {ps.length > 0 && <Pages feed={on ? sweepFeed : undefined} axis={axisOf(t)} pages={ps} at={v!.at} onAt={on ? setAt : () => undefined} covered={!on || stage === 'pushed' || more || profile} onFirst={first} flip={flip} autoNext={autoNext} book={t === 'mine'}
+            {ps.length > 0 && <Pages feed={on ? sweepFeed : undefined} axis={axisOf(t)} pages={ps} at={v!.at} onAt={on ? setAt : () => undefined} covered={!on || stage === 'pushed' || more || said || profile} onFirst={first} flip={flip} autoNext={autoNext} book={t === 'mine'}
               rail={on ? { can: (st) => moveOf(tab, tiffinsOf(all), shown, st) !== null,
                 cube: (st) => { const to = moveOf(tab, tiffinsOf(all), shown, st); return to !== null && 'tab' in to; },
                 lean: (st, p) => { if (p === null) setCubeTime(cubeMs(leanP.current, undefined, innerWidth)); leanP.current = p ?? 0; setLean(p === null ? null : { step: st, p }); },
                 go: (st, vel) => { const to = moveOf(tab, tiffinsOf(all), shown, st); if (!to) return; if ('tiffin' in to) { setChannel(to.tiffin); setAt(0); } else setTab(to.tab, vel); } } : undefined}
               onTone={on ? tone : undefined} />}
-            {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onMore={() => setMore(true)} />}
+            {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onMore={() => setMore(true)}
+              said={t === 'lounge' ? { count: counts[pg.id] ?? pg.comments ?? 0, onOpen: () => setSaid(true) } : undefined} />}
             {t === 'mine' && v && <Tiffins feed={on ? sweepFeed : undefined} pages={v.all} on={sh} onPick={(c) => { setChannel(c); setAt(0); }} />}
             {v && <Info pages={ps} at={v.at} railed={t === 'mine' && v.all.length > 0} />}
           </div>;
@@ -713,6 +718,7 @@ export function App(): JSX.Element {
     <Curtain docked={panel > 0} focus={panel > 0 && matchMedia('(hover: hover) and (pointer: fine)').matches} state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom}
       onApps={() => { if (turns[turns.length - 1]?.step !== 'apps') advance(undefined, 'apps'); }} onOpen={openPage} onStop={(run) => void api.stop(run)}
       onRefuse={(why) => notify(why === 'mic' ? { title: 'The microphone is off for tiffin' } : { title: 'That one can’t go along', line: 'Photos, or PDFs up to 3 MB, three at a time' })} />
+    {said && page && <Comments page={page} signedIn={Boolean(me?.person)} onClose={() => setSaid(false)} onCount={(n) => setCounts((c) => ({ ...c, [page.id]: n }))} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}
     {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => setMore(false)}
       onTurn={() => { setMore(false); setFlip((f) => f + 1); }} onFavorite={() => mark('favorite', !has('favorite'))} onReport={() => mark('report', true)} />}
     {profile && me && <Profile me={me} marks={marks} plan={rail?.chatgpt ?? null} hermes={hermes} onHermesOff={async (name) => { await api.hermesOff(name); setHermes(await api.hermes()); }} onHermesOn={() => { setProfile(false); begin('hermes'); }}

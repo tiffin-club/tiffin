@@ -14,7 +14,7 @@ import { base, readStore, storeUrl, type Fetch, type Seen, type Store } from './
  * read each time they are asked for, so a better page design reaches every tiffin at once.
  */
 export interface StoreEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string }
-export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number }
+export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; /** What the feed adds: how many comments the page holds (src/marks/comments.ts). */ comments?: number }
 
 const MAKES_PER_DAY = 12;
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
@@ -152,7 +152,9 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     const asker = p ?? await personOf(request, env.DB);
     const counts = pages.length ? (await env.DB.prepare(`SELECT page_id, COUNT(*) AS n FROM marks WHERE kind = 'like' AND person_id != ? AND page_id IN (${pages.map(() => '?').join(',')}) GROUP BY page_id`)
       .bind(asker?.id ?? '', ...pages.map((x) => x.id)).all<{ page_id: string; n: number }>()).results : [];
-    return json({ pages: pages.map((x) => ({ ...x, likes: counts.find((c) => c.page_id === x.id)?.n ?? 0 })) });
+    const said = pages.length ? (await env.DB.prepare(`SELECT page_id, COUNT(*) AS n FROM comments WHERE page_id IN (${pages.map(() => '?').join(',')}) GROUP BY page_id`)
+      .bind(...pages.map((x) => x.id)).all<{ page_id: string; n: number }>()).results : [];
+    return json({ pages: pages.map((x) => ({ ...x, likes: counts.find((c) => c.page_id === x.id)?.n ?? 0, comments: said.find((c) => c.page_id === x.id)?.n ?? 0 })) });
   }
 
   const play = path.match(/^\/play\/t-([a-z0-9-]{1,48})(?:\.([1-9]\d?))?$/);

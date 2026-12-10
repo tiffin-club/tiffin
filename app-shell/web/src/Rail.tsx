@@ -1,17 +1,19 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { badgeOf, inkOn } from './badge.js';
-import { Heart, More, Share } from './icons.js';
+import { Bubble, Heart, More, Share } from './icons.js';
 import type { Said } from './Pages.js';
 import { runOf } from './run.js';
 import { sweeper } from './swipe.js';
 
 /** Beside the page: like (its count only when there is one), share, and the page's back. Ported from Campsite's FeedRail. */
-export function Rail({ page, liked, onLike, onShare, onMore }: { page: PageInfo; liked: boolean; onLike: () => void; onShare: () => void; onMore: () => void }): JSX.Element {
+export function Rail({ page, liked, onLike, onShare, onMore, said }: { page: PageInfo; liked: boolean; onLike: () => void; onShare: () => void; onMore: () => void; /** The Lounge's comments: how many, and the tap that opens them. */ said?: { count: number; onOpen: () => void } }): JSX.Element {
   const likes = page.likes + (liked ? 1 : 0);
   return <div className="rail">
     <button className="tap" type="button" aria-label="Like" aria-pressed={liked} onClick={onLike}><Heart on={liked} /></button>
     <span>{likes > 0 ? likes.toLocaleString('en-US') : ''}</span>
+    {said && <><button className="tap" type="button" aria-label="Comments" onClick={said.onOpen}><Bubble /></button>
+      <span>{said.count > 0 ? said.count.toLocaleString('en-US') : ''}</span></>}
     <button className="tap" type="button" aria-label="Share" onClick={onShare}><Share /></button>
     <button className="tap" type="button" aria-label="More" onClick={onMore}><More /></button>
   </div>;

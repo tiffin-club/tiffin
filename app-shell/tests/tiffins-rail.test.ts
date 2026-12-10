@@ -53,11 +53,11 @@ describe('a long name in the picked band', () => {
 });
 
 describe('the rail beside a page', () => {
-  // Owner 12-10: "the dots are too far". Only the like carries a count's room; share and turn-over sit close, one gap apart.
+  // Owner 12-10: "the dots are too far". Only the like and the comments (Lounge, 12-11) carry a count's room; share and turn-over sit close, one gap apart.
   it('keeps no empty room between share and turn over', () => {
     const beside = rail.slice(rail.indexOf('export function Rail'), rail.indexOf('export function Info'));
     expect(beside).not.toContain('<span />');
-    expect(beside.match(/<span>/g)).toHaveLength(1);
+    expect(beside.match(/<span>/g)).toHaveLength(2);
   });
 });
 

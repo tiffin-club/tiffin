@@ -562,6 +562,23 @@ body[data-player-full] { overflow: hidden; }
 .sheet .row[data-armed] .row-mark { color: var(--red); }
 .sheet .row[data-armed] .row-mark path { fill: currentColor; }
 @media (prefers-reduced-motion: reduce) { .sheet, .veil { animation: none; } }
+/* The Lounge's comments, in the same sheet: a list that scrolls inside it, the field at its foot. Replies step in by their face, with no rule beside them. */
+.c-sheet { max-height: min(70dvh, 560px); gap: 8px; }
+.c-list { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 14px; padding: 4px 4px 0; }
+.c-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; align-items: start; }
+.c-row[data-reply] { margin: 10px 0 0 42px; grid-template-columns: 24px minmax(0, 1fr) auto; }
+.c-face { width: 100%; aspect-ratio: 1; border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: var(--raised); color: var(--t2); font-size: 13px; font-weight: 600; }
+.c-meta { display: flex; gap: 8px; align-items: baseline; font-size: 13px; line-height: 18px; color: var(--t3); }
+.c-meta b { font-weight: 600; color: var(--t2); }
+.c-text { font-size: 15px; line-height: 20px; color: var(--t1); overflow-wrap: anywhere; }
+.c-tools { display: flex; color: var(--t3); }
+.c-tools button { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 18px; }
+.c-fold { display: flex; align-items: center; gap: 4px; height: 32px; margin: 2px 0 0 42px; padding: 0 8px; color: var(--t2); font-size: 13px; font-variant-numeric: tabular-nums; align-self: flex-start; }
+.c-compose { display: flex; align-items: center; gap: 4px; min-height: 48px; padding: 0 4px 0 16px; border-radius: 24px; background: var(--raised); }
+.c-compose input { flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; background: none; font-size: 16px; }
+.c-to { display: flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px; border-radius: 16px; background: var(--card); color: var(--t2); font-size: 13px; }
+.c-send { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 20px; background: var(--accent); color: #1c1c1e; transition: opacity 160ms var(--ease); }
+.c-send:disabled { opacity: .28; }
 
 /* Profile (settings), ported from Campsite's: one page over the app, a column of groups, rows the whole width of it. */
 .pf { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; background: var(--deep); animation: pf-in 360ms var(--ease); }

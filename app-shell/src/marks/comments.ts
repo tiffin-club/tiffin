@@ -1,0 +1,61 @@
+import { personOf } from '../account/auth.js';
+
+/*
+ * What people say under a page in the Lounge (migrations/0021_comments.sql). Owner 12-11: Campsite's grammar, a comment,
+ * its replies folded under it, your own can go. Anyone reads; a signed-in person writes. Only the pages the Lounge shows
+ * (the weather, a store tiffin's pages): a made page (pg_…) is the maker's own, in Mine. Only a first name leaves the server.
+ */
+export interface CommentsEnv { DB?: D1Database }
+const MAX_TEXT = 500, MAX_PER_PAGE = 500;
+const PAGE = /^(?:weather|t-[a-z0-9-]{1,48}(?:\.[1-9]\d?)?)$/;
+const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
+const idOf = (): string => [...crypto.getRandomValues(new Uint8Array(9))].map((b) => (b % 36).toString(36)).join('');
+
+interface Row { id: string; parent_id: string | null; text: string; at: number; person_id: string; name: string; picture: string }
+async function list(db: D1Database, page: string, asker: string | null): Promise<Response> {
+  const rows = (await db.prepare('SELECT c.id, c.parent_id, c.text, c.at, c.person_id, p.name, p.picture FROM comments c JOIN people p ON p.id = c.person_id WHERE c.page_id = ? ORDER BY c.at, c.id LIMIT ?')
+    .bind(page, MAX_PER_PAGE * 4).all<Row>()).results;
+  const view = (r: Row) => ({ id: r.id, name: r.name.trim().split(/\s+/)[0] ?? '', picture: r.picture, text: r.text, at: r.at, mine: r.person_id === asker });
+  const items = rows.filter((r) => !r.parent_id).map((r) => ({ ...view(r), replies: rows.filter((x) => x.parent_id === r.id).map(view) }));
+  return json({ count: rows.length, items });
+}
+
+export async function comments(request: Request, env: CommentsEnv): Promise<Response | null> {
+  const url = new URL(request.url);
+  if (url.pathname !== '/api/comments' && url.pathname !== '/api/comment') return null;
+  if (!env.DB) return json({ error: 'NOT_HERE' }, 404);
+  const db = env.DB;
+
+  if (url.pathname === '/api/comments' && request.method === 'GET') {
+    const page = url.searchParams.get('page') ?? '';
+    if (!PAGE.test(page)) return json({ error: 'BAD_PAGE' }, 400);
+    return list(db, page, (await personOf(request, db))?.id ?? null);
+  }
+  if (url.pathname !== '/api/comment') return json({ error: 'NOT_FOUND' }, 404);
+  if (request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
+  const p = await personOf(request, db);
+  if (!p) return json({ error: 'SIGN_IN' }, 401);
+
+  if (request.method === 'POST') {
+    const b = (await request.json().catch(() => ({}))) as { page?: unknown; text?: unknown; replyTo?: unknown };
+    const page = String(b.page ?? '');
+    if (!PAGE.test(page)) return json({ error: 'BAD_PAGE' }, 400);
+    const text = typeof b.text === 'string' ? b.text.trim().slice(0, MAX_TEXT) : '';
+    if (!text) return json({ error: 'EMPTY' }, 400);
+    const parent = typeof b.replyTo === 'string' ? b.replyTo : null;
+    if (parent && !(await db.prepare('SELECT id FROM comments WHERE id = ? AND page_id = ? AND parent_id IS NULL').bind(parent, page).first())) return json({ error: 'NOT_FOUND' }, 404);
+    const n = await db.prepare('SELECT COUNT(*) AS n FROM comments WHERE page_id = ?').bind(page).first<{ n: number }>();
+    if ((n?.n ?? 0) >= MAX_PER_PAGE * 4) return json({ error: 'FULL' }, 409);
+    await db.prepare('INSERT INTO comments (id, page_id, person_id, parent_id, text, at) VALUES (?, ?, ?, ?, ?, ?)').bind(idOf(), page, p.id, parent, text, Date.now()).run();
+    return list(db, page, p.id);
+  }
+  if (request.method === 'DELETE') {
+    const id = url.searchParams.get('id') ?? '';
+    const row = await db.prepare('SELECT page_id, person_id FROM comments WHERE id = ?').bind(id).first<{ page_id: string; person_id: string }>();
+    if (!row) return json({ error: 'NOT_FOUND' }, 404);
+    if (row.person_id !== p.id) return json({ error: 'FORBIDDEN' }, 403);
+    await db.prepare('DELETE FROM comments WHERE id = ? OR parent_id = ?').bind(id, id).run();
+    return list(db, row.page_id, p.id);
+  }
+  return json({ error: 'NOT_FOUND' }, 404);
+}
