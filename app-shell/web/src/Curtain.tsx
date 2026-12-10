@@ -4,7 +4,7 @@ import { Brolly } from './Brolly.js';
 import { Composer } from './Composer.js';
 import { Back, Canopy, Check, Clip, Copy, GoogleG } from './icons.js';
 import { HermesMark } from './HermesMark.js';
-import { Markdown } from './Markdown.js';
+import { Markdown } from './Words.js';
 import { backOf } from './talked.js';
 import { LET_GO, SNAP, meet } from './keyboard.js';
 import { followTo, outgrown } from './reach.js';

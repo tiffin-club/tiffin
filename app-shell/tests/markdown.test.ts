@@ -3,7 +3,7 @@ import { blocks, plain, type Block, type Inline } from '../web/src/markdown.js';
 
 /*
  * The agent's bubble shows the markdown a model writes (owner 12-10: Hermes's `**12월 11일 금요일**` showed as stars),
- * on web, iPad and phone alike: they share one Curtain. The tree is shown here as the html Markdown.tsx makes of it.
+ * on web, iPad and phone alike: they share one Curtain. The tree is shown here as the html Words.tsx makes of it.
  */
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const run = (c: Inline[]): string => c.map((x) => (typeof x === 'string' ? esc(x) : x.t === 'code' ? `<code>${esc(x.text)}</code>` : x.t === 'a' ? `<a href="${x.href}">${run(x.c)}</a>` : `<${{ b: 'strong', i: 'em', s: 's' }[x.t]}>${run(x.c)}</${{ b: 'strong', i: 'em', s: 's' }[x.t]}>`)).join('');
