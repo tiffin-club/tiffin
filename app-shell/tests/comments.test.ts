@@ -98,6 +98,42 @@ describe('comments on a Lounge page', () => {
     expect(raw.prepare('SELECT COUNT(*) AS n FROM comment_votes').get()).toEqual({ n: 0 });
   });
 
+  it('the maker of a store tiffin hearts a comment under it and may remove any; others may not', async () => {
+    const { db, raw } = d1(), a = await signedIn(db);
+    raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('g_2', 'b@x.example', 'B', '', 1)").run();
+    raw.prepare("INSERT INTO tiffins (id, origin, name, made_by, verified, data, made_at) VALUES ('yarn-a', 'https://yarn-a.example', 'Yarn', 'g_2', 0, '{}', 1)").run();
+    raw.prepare("INSERT INTO comments (id, page_id, person_id, parent_id, text, at) VALUES ('c1', 't-yarn-a', 'g_2', NULL, 'from the maker', 1), ('c2', 't-yarn-a', 'g_2', 'c1', 'reply', 2)").run();
+    await ask(db, 'POST', '/api/comment', a, { page: 't-yarn-a', text: 'lovely yarn' });
+    const mine = (await read(db, 't-yarn-a', a)).items.find((c) => c.text === 'lovely yarn')!;
+    expect((await ask(db, 'POST', '/api/comment/heart', a, { id: mine.id, on: true }))!.status).toBe(403);
+    expect((await ask(db, 'DELETE', '/api/comment?id=c1', a))!.status).toBe(403);
+    // The asker becomes the tiffin's maker.
+    raw.prepare("UPDATE tiffins SET made_by = (SELECT person_id FROM comments WHERE id = ?) WHERE id = 'yarn-a'").run(mine.id);
+    const hearted = (await (await ask(db, 'POST', '/api/comment/heart', a, { id: mine.id, on: true }))!.json()) as { owner: boolean; items: { id: string; hearted: boolean; maker: boolean }[] };
+    expect(hearted.owner).toBe(true);
+    expect(hearted.items.find((c) => c.id === mine.id)).toMatchObject({ hearted: true, maker: true });
+    expect((await ask(db, 'POST', '/api/comment/heart', a, { id: 'c2', on: true }))!.status).toBe(404);
+    expect((await ask(db, 'DELETE', '/api/comment?id=c1', a))!.status).toBe(200);
+    expect((await read(db, 't-yarn-a', null)).items.map((c) => c.text)).toEqual(['lovely yarn']);
+    expect(((await read(db, 't-yarn-a', null)) as unknown as { owner: boolean }).owner).toBe(false);
+  });
+
+  it('a report of a comment stays, once per person, and not on your own words', async () => {
+    const { db, raw } = d1(), a = await signedIn(db);
+    raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('g_2', 'b@x.example', 'B', '', 1)").run();
+    raw.prepare("INSERT INTO comments (id, page_id, person_id, parent_id, text, at) VALUES ('c1', 'weather', 'g_2', NULL, 'rude', 1)").run();
+    await ask(db, 'POST', '/api/comment', a, { page: 'weather', text: 'mine' });
+    const mine = (await read(db, 'weather', a)).items.find((c) => c.mine)!;
+    expect((await ask(db, 'POST', '/api/comment/report', null, { id: 'c1' }))!.status).toBe(401);
+    expect((await ask(db, 'POST', '/api/comment/report', a, { id: mine.id }))!.status).toBe(400);
+    expect((await ask(db, 'POST', '/api/comment/report', a, { id: 'nope' }))!.status).toBe(404);
+    await ask(db, 'POST', '/api/comment/report', a, { id: 'c1' });
+    await ask(db, 'POST', '/api/comment/report', a, { id: 'c1' });
+    expect(raw.prepare('SELECT COUNT(*) AS n FROM comment_reports').get()).toEqual({ n: 1 });
+    expect(((await read(db, 'weather', a)).items as unknown as { id: string; reported: boolean }[]).find((c) => c.id === 'c1')!.reported).toBe(true);
+    expect(((await read(db, 'weather', null)).items as unknown as { id: string; reported: boolean }[]).find((c) => c.id === 'c1')!.reported).toBe(false);
+  });
+
   it('the feed carries each page\'s comment count', async () => {
     const { db } = d1(), a = await signedIn(db);
     await ask(db, 'POST', '/api/comment', a, { page: 'weather', text: 'one' });

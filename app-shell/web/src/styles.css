@@ -575,8 +575,9 @@ body[data-player-full] { overflow: hidden; }
 .c-chips button { height: 32px; padding: 0 14px; border-radius: 16px; background: var(--raised); color: var(--t1); font-size: 14px; font-weight: 500; }
 .c-chips button[aria-pressed='true'] { background: var(--t1); color: var(--card); }
 .c-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 18px; padding: 8px 20px 12px; }
-.c-row { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; align-items: start; }
-.c-row[data-reply] { grid-template-columns: 24px minmax(0, 1fr); margin: 12px 0 0 52px; gap: 10px; }
+.c-row { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr) 36px; gap: 12px; align-items: start; }
+.c-row[data-menu] { z-index: 2; }
+.c-row[data-reply] { grid-template-columns: 24px minmax(0, 1fr) 36px; margin: 12px 0 0 52px; gap: 10px; }
 .c-face { flex: none; border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: var(--raised); color: var(--t2); font-weight: 600; aspect-ratio: 1; }
 .c-meta { display: flex; gap: 6px; align-items: baseline; font-size: 13px; line-height: 18px; color: var(--t3); }
 .c-meta b { font-weight: 600; color: var(--t1); }
@@ -688,3 +689,14 @@ body[data-player-full] { overflow: hidden; }
 .cmd code { flex: 1 1 auto; min-width: 0; font: 13px/20px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--say-ink); overflow-wrap: anywhere; }
 .cmd-copy { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--t2); }
 .cmd-copy[data-done] { color: var(--ok); }
+.c-meta b[data-maker] { padding: 0 8px; border-radius: 10px; background: var(--raised); }
+.c-hearted { display: flex; align-items: center; height: 36px; padding: 0 10px; }
+.c-more { position: relative; margin-top: -6px; }
+.c-more > button:not(.c-catch) { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 18px; color: var(--t2); }
+.c-menu[data-up] { top: auto; bottom: 36px; }
+.c-catch { position: fixed; inset: 0; z-index: 1; cursor: default; }
+.c-menu { position: absolute; z-index: 2; right: 0; top: 36px; width: 200px; box-shadow: 0 8px 32px rgba(0, 0, 0, .28); }
+.c-menu .row { justify-content: flex-start; }
+.c-menu .row[data-armed] { color: var(--red); transition: color .2s cubic-bezier(.22,1,.36,1); }
+.c-menu .row[data-armed] .row-mark { color: var(--red); }
+.c-menu .row[data-armed] .row-mark path { fill: currentColor; }

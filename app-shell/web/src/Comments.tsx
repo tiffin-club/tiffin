@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
 import { api, type PageInfo, type Remark, type Thread } from './api.js';
-import { Close, Send, ThumbDown, ThumbUp } from './icons.js';
+import { Close, Dots, Heart, Send, ThumbDown, ThumbUp, Trash } from './icons.js';
+import { lift } from './keyboard.js';
+import { ReportRow } from './More.js';
+import { ARMED_FOR, reportTap } from './report.js';
 
 /*
  * What people say under a Lounge page (owner 12-11: "댓글창 유튜브 처럼"), as YouTube's comments are: a header with the
@@ -21,6 +24,31 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn }: { page: P
   const [draft, setDraft] = useState('');
   const [to, setTo] = useState<{ id: string; name: string } | null>(null);
   const field = useRef<HTMLInputElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  // The ⋮ menu of one comment, and a report armed in it (two taps, report.ts).
+  const [menu, setMenu] = useState<string | null>(null);
+  // Whether the open menu goes up: a comment low in the list has no room under it.
+  const [up, setUp] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
+  const [armed, setArmed] = useState(false);
+  useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), ARMED_FOR); return () => clearTimeout(t); }, [armed]);
+  useEffect(() => { setArmed(false); }, [menu]);
+  // With the keys up, the panel's foot rests on them (keyboard.ts lift).
+  useEffect(() => {
+    const vv = window.visualViewport, el = panel.current;
+    if (!vv || !el) return;
+    let calm = Math.max(innerHeight, vv.height);
+    const follow = (): void => {
+      const typing = document.activeElement === field.current;
+      if (!typing) calm = Math.max(innerHeight, vv.height);
+      const l = lift({ calm, inner: innerHeight, vvHeight: vv.height, vvTop: vv.offsetTop, typing });
+      el.style.bottom = l ? l.bottom + 'px' : '';
+      el.style.maxHeight = l ? l.height + 'px' : '';
+    };
+    vv.addEventListener('resize', follow); vv.addEventListener('scroll', follow);
+    field.current?.addEventListener('focus', follow); field.current?.addEventListener('blur', follow);
+    return () => { vv.removeEventListener('resize', follow); vv.removeEventListener('scroll', follow); };
+  }, []);
   const take = (t: Thread): void => { setThread(t); onCount(t.count); };
   // An unread list is asked again, never shown as an empty one.
   useEffect(() => {
@@ -54,29 +82,45 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn }: { page: P
     setThread((t) => (t ? { ...t, items: t.items.map((c) => ({ ...mark(c), replies: c.replies.map(mark) })) } : t));
     api.voteComment(r.id, next).then(take, () => setThread(before));
   };
-  const remove = (id: string): void => { void api.deleteComment(id).then(take, () => undefined); };
+  const remove = (id: string): void => { setMenu(null); void api.deleteComment(id).then(take, () => undefined); };
+  const heart = (r: Remark): void => { void api.heartComment(r.id, !r.hearted).then(take, () => undefined); };
+  const report = (r: Remark): void => {
+    if (!me) { onNeedSignIn(); return; }
+    if (reportTap(armed) === 'arm') { setArmed(true); return; }
+    setArmed(false);
+    void api.reportComment(r.id).then((t) => { take(t); setMenu(null); }, () => undefined);
+  };
   const items: Top[] = thread ? (sort === 'top' ? [...thread.items].sort((a, b) => b.likes - a.likes || b.at - a.at) : [...thread.items].sort((a, b) => b.at - a.at)) : [];
-  const row = (r: Remark, parent: Top, reply: boolean): JSX.Element => <div key={r.id} className="c-row" data-reply={reply ? '' : undefined}>
+  const row = (r: Remark, parent: Top, reply: boolean): JSX.Element => <div key={r.id} className="c-row" data-reply={reply ? '' : undefined} data-menu={menu === r.id ? '' : undefined}>
     <Face name={r.name} picture={r.picture} size={reply ? 24 : 40} />
     <div className="c-body">
-      <div className="c-meta"><b>@{r.name}</b><span>{ago(r.at)}</span></div>
+      <div className="c-meta"><b data-maker={r.maker || undefined}>@{r.name}</b><span>{ago(r.at)}</span></div>
       <div className="c-text">{r.text}</div>
       <div className="c-actions">
         <button className="tap" type="button" aria-label="Like" aria-pressed={r.liked} onClick={() => vote(r, 'up')}><ThumbUp on={r.liked} />{r.likes > 0 ? r.likes : ''}</button>
         <button className="tap" type="button" aria-label="Dislike" aria-pressed={r.disliked} onClick={() => vote(r, 'down')}><ThumbDown on={r.disliked} /></button>
         <button className="tap" type="button" onClick={() => { setTo({ id: parent.id, name: r.name }); field.current?.focus(); }}>Reply</button>
-        {r.mine && <button className="tap" type="button" onClick={() => remove(r.id)}>Delete</button>}
+        {!reply && (thread?.owner ? <button className="tap" type="button" aria-label="Heart" aria-pressed={r.hearted} onClick={() => heart(r)}><Heart on={r.hearted} size={18} /></button>
+          : r.hearted && <span className="c-hearted"><Heart on size={18} /></span>)}
       </div>
+    </div>
+    <div className="c-more">
+      <button className="tap" type="button" aria-label="More" aria-expanded={menu === r.id} onClick={(e) => { setUp(e.currentTarget.getBoundingClientRect().bottom + 130 > (list.current?.getBoundingClientRect().bottom ?? 0)); setMenu(menu === r.id ? null : r.id); }}><Dots /></button>
+      {menu === r.id && <><button className="c-catch" type="button" aria-label="Close" onClick={() => setMenu(null)} />
+        <div className="c-menu rows" data-up={up || undefined}>
+          {(r.mine || thread?.owner) && <button className="row tap" type="button" onClick={() => remove(r.id)}><span className="row-mark"><Trash /></span>Delete</button>}
+          {!r.mine && <ReportRow armed={armed} reported={r.reported} onTap={() => report(r)} />}
+        </div></>}
     </div>
   </div>;
   return <>
     <button className="veil tap" type="button" aria-label="Close" onClick={onClose} />
-    <section className="comments" role="dialog" aria-label="Comments">
+    <section ref={panel} className="comments" role="dialog" aria-label="Comments">
       <i className="sheet-grip" aria-hidden="true" />
       <div className="c-head"><b>Comments</b><span>{thread && thread.count > 0 ? thread.count : ''}</span>
         <button className="tap c-x" type="button" aria-label="Close" onClick={onClose}><Close /></button></div>
       <div className="c-chips"><button className="tap" type="button" aria-pressed={sort === 'top'} onClick={() => setSort('top')}>Top</button><button className="tap" type="button" aria-pressed={sort === 'new'} onClick={() => setSort('new')}>Newest</button></div>
-      <div className="c-list" aria-busy={thread === null}>
+      <div ref={list} className="c-list" aria-busy={thread === null}>
         {items.map((c) => <div key={c.id} className="c-thread">
           {row(c, c, false)}
           {c.replies.length > 0 && <button className="tap c-fold" type="button" aria-expanded={Boolean(open[c.id])} onClick={() => setOpen((o) => ({ ...o, [c.id]: !o[c.id] }))}><Chevron up={Boolean(open[c.id])} />{c.replies.length} {c.replies.length === 1 ? 'reply' : 'replies'}</button>}

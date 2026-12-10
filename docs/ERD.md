@@ -37,6 +37,7 @@ erDiagram
   people ||--o{ marks : "like / favorite / report"
   people ||--o{ comments : "says under a Lounge page"
   comments ||--o{ comment_votes : "thumb up or down"
+  comments ||--o{ comment_reports : "reported"
   people ||--o{ runs : "asked for or kept for"
   tracks ||--o{ runs : "keep runs"
   runs ||--o{ run_cost : "each model call"
@@ -72,7 +73,8 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `page_revisions` | `id`, `page_id`, `sha`, `by`, `at` | one version of a page's data, by content hash |
 | `alignment` | `id`, `track_id`, `who`, `text`, `page_id`, `state`, `made_at` | a line between the curator and the person about one tiffin |
 | `marks` | `page_id`, `person_id`, `kind`, `at` | a like, favorite or report |
-| `comments` | `id`, `page_id`, `person_id`, `parent_id`, `text`, `at` | what a person says under a Lounge page; a reply has its comment's id in `parent_id`, and goes with it |
+| `comments` | `id`, `page_id`, `person_id`, `parent_id`, `text`, `at`, `hearted` | what a person says under a Lounge page; a reply has its comment's id in `parent_id`, and goes with it; `hearted` is the tiffin maker's heart |
+| `comment_reports` | `comment_id`, `person_id`, `at` | a report of a comment; it stays |
 | `comment_votes` | `comment_id`, `person_id`, `vote` | a thumb up or down on a comment, one per person; its likes are the up votes |
 | `runs` | `id`, `person_id`, `kind`, `lock`, `track_id`, `asked`, `state`, `stop`, `steps`, `tiffin`, `page_id`, `code`, `rules`, `release`, `started_at`, `ended_at` | one piece of model work, made outside the request that asked for it |
 | `run_cost` | `run_id`, `rail`, `model`, `tokens_in`, `tokens_out`, `searches`, `cost_micros`, `at`, `cache_read`, `cache_write`, `ms`, `first_ms` | what one model call of a run cost tiffin, its input split into fresh, read from the prompt cache and written to it, and how long it took whole and to its first word |
