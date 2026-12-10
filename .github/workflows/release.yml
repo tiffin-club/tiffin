@@ -119,3 +119,67 @@ jobs:
       - name: Backup drill
         continue-on-error: true
         run: node scripts/drill.mjs ${{ env.TARGET }}
+
+  # After a staging release, PWA Stage (ReliOptic/pwa-stage) installs staging on every iPhone screen class, in light and dark,
+  # and the screens are kept as an artifact (owner 12-10: sessions kept ending with "check it on your phone"). Chromium
+  # emulating iPhones, not WebKit. A red job means a screen is broken (sideways scroll, a page that does not open or reopen).
+  iphone:
+    needs: release
+    if: github.repository == 'tiffin-club/tiffin' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.target == 'staging')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: PWA Stage can be fetched
+        env:
+          TOKEN: ${{ secrets.PWA_STAGE_TOKEN }}
+        run: '[ -n "$TOKEN" ] || { echo "::error::PWA_STAGE_TOKEN is not set: a token that reads ReliOptic/pwa-stage (repository secret)."; exit 1; }'
+      - uses: actions/checkout@v4
+        with:
+          repository: ReliOptic/pwa-stage
+          token: ${{ secrets.PWA_STAGE_TOKEN }}
+          path: pwa-stage
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: pwa-stage/package-lock.json
+      - name: Install PWA Stage
+        working-directory: pwa-stage
+        run: |
+          npm ci --no-audit --no-fund
+          node node_modules/electron/install.js
+          npm run build
+      - name: Staging on every iPhone class
+        working-directory: pwa-stage
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/iphone"
+          rc=0
+          for mode in light dark; do
+            npm run pwa:check --silent -- https://staging.tiffin.club --device all --appearance "$mode" --out "$GITHUB_WORKSPACE/iphone/$mode" > "$GITHUB_WORKSPACE/iphone/$mode.txt" 2>&1 || rc=1
+            cat "$GITHUB_WORKSPACE/iphone/$mode.txt"
+            { echo "### iPhone classes · $mode"; echo '```'; grep -E '^(PASS|FAIL|warn) ' "$GITHUB_WORKSPACE/iphone/$mode.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done
+          exit $rc
+      - name: Fetch WebKit
+        if: ${{ !cancelled() }}
+        working-directory: pwa-stage
+        run: npx playwright-core install --with-deps webkit
+      # A second engine on the same classes: WebKit on Linux has no Home Screen install, standalone or safe areas.
+      - name: Staging in WebKit
+        if: ${{ !cancelled() }}
+        working-directory: pwa-stage
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/iphone"
+          rc=0
+          for mode in light dark; do
+            npm run pwa:webkit --silent -- https://staging.tiffin.club --device all --appearance "$mode" --out "$GITHUB_WORKSPACE/iphone/webkit-$mode" > "$GITHUB_WORKSPACE/iphone/webkit-$mode.txt" 2>&1 || rc=1
+            cat "$GITHUB_WORKSPACE/iphone/webkit-$mode.txt"
+            { echo "### WebKit · $mode"; echo '```'; grep -E '^(PASS|FAIL|warn) ' "$GITHUB_WORKSPACE/iphone/webkit-$mode.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done
+          exit $rc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-screens
+          path: iphone
+          retention-days: 14
