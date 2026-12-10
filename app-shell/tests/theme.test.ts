@@ -58,6 +58,7 @@ describe('light mode', () => {
       expect(darkRule + css.match(/^:root, [^{]*\{([^}]*)\}/m)?.[1], t).toBeTruthy();
       expect(light, `${t} stays put in light`).not.toMatch(new RegExp(`${t}:`));
     }
-    expect(css).toMatch(/\.say\.typing i \{[^}]*background: var\(--say-ink\)/);
+    // the writing mark (the umbrella, once the dots) wears the bubble's own ink
+    expect(css).toMatch(/\.brolly i::before \{[^}]*background: var\(--say-ink\)/);
   });
 });

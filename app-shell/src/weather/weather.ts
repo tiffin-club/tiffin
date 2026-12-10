@@ -180,12 +180,14 @@ const glyph = (k: Kind): string => ({
 }[k]);
 const icon = (k: Kind, size = 24): string => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${glyph(k)}</svg>`;
 
-/** What falls or drifts across the sky on the front face, drawn by the page itself. */
+/** What falls or drifts across the sky on the front face, drawn by the page itself, in three depths. */
 function weatherLayer(k: Kind, day: boolean): string {
-  if (k === 'rain' || k === 'storm') return `<div class="fall rain">${Array.from({ length: 40 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-delay:-${(i * .13) % 1.1}s"></i>`).join('')}</div>`;
-  if (k === 'snow') return `<div class="fall snow">${Array.from({ length: 36 }, (_, i) => `<i style="left:${(i * 29) % 100}%;animation-delay:-${(i * .41) % 6}s"></i>`).join('')}</div>`;
-  if (k === 'clear') return day ? '<div class="sun"></div>' : '<div class="moon"></div>';
-  return `<div class="clouds">${[0, 1, 2].map((i) => `<i style="top:${18 + i * 16}%;animation-delay:-${i * 7}s"></i>`).join('')}</div>`;
+  const deep = (n: number, f: (i: number, z: number) => string): string => [0, 1, 2].map((z) => Array.from({ length: n }, (_, i) => f(i, z)).join('')).join('');
+  if (k === 'rain' || k === 'storm') return `<div class="fall rain">${deep(18, (i, z) => `<i class="z${z}" style="left:${(i * 37 + z * 13) % 100}%;animation-delay:-${((i * .17 + z * .31) % 1.4).toFixed(2)}s"></i>`)}</div>${k === 'storm' ? '<div class="flash"></div>' : ''}`;
+  if (k === 'snow') return `<div class="fall snow">${deep(14, (i, z) => `<i class="z${z}" style="left:${(i * 29 + z * 11) % 100}%;animation-delay:-${((i * .53 + z * 1.7) % 9).toFixed(2)}s"></i>`)}</div>`;
+  const clouds = (n: number): string => `<div class="clouds">${deep(n, (i, z) => `<i class="z${z}" style="top:${(8 + ((i * 23 + z * 17) % 50))}%;animation-delay:-${((i * 19 + z * 7) % 60)}s"></i>`)}</div>`;
+  if (k === 'clear') return day ? `<div class="sun"></div>${clouds(1)}` : `<div class="stars">${Array.from({ length: 46 }, (_, i) => `<i style="left:${(i * 73 + i * i * 7) % 100}%;top:${(i * i * 13 + i * 31) % 62}%;animation-delay:-${((i * .37) % 4).toFixed(2)}s"></i>`).join('')}</div><div class="moon"></div>`;
+  return clouds(k === 'fog' ? 4 : 3);
 }
 
 /**
@@ -204,10 +206,6 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), m
   const looks = [...new Set(lookOfHour.length ? lookOfHour : [`${w.kind}-${nowPhase}`])];
   const [top, bottom] = skyOf(w.kind, nowPhase);
   const deg = `°${p.unit}`, speed = p.unit === 'F' ? 'mph' : 'km/h';
-  // The next hours as a line: x across the band, y by temperature (warmer is higher), in percent of the band.
-  const temps = w.hours.map((h) => h.temp), warm = Math.max(...temps), cold = Math.min(...temps), n = Math.max(1, w.hours.length - 1);
-  const pts = w.hours.map((h, i): [number, number] => [Math.round((i / n) * 1000) / 10, Math.round((15 + ((warm - h.temp) / (warm - cold || 1)) * 60) * 10) / 10]);
-  const curve = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ');
   const moment = momentOf(w);
   const hours = `<div class="hours">${w.hours.map((h, i) => `<button class="hour" type="button" data-i="${i}"><span>${esc(h.at.slice(0, 2))}</span>${icon(h.kind)}<b data-t="${h.temp}">${h.temp}°</b><small>${h.rain ? h.rain + '%' : ''}</small></button>`).join('')}</div>`;
   const search = `<form class="search${miss ? ' miss' : ''}" data-search action="#"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="60" aria-label="Search a place" placeholder="City"></form>`;
@@ -232,15 +230,23 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), m
   .temp { position: absolute; left: 7vw; top: 19vh; font-size: 30vmin; font-weight: 200; letter-spacing: -.05em; line-height: 1; font-variant-numeric: tabular-nums; }
   .temp sup { font-size: .32em; font-weight: 300; vertical-align: .9em; }
   .line { position: absolute; left: 8vw; top: calc(19vh + 32vmin); font-size: 4.4vmin; opacity: var(--k, 0); }
-  .line span + span { margin-left: 4vmin; opacity: .8; }
-  .sun { position: absolute; right: 10vw; top: 12vh; width: 24vmin; height: 24vmin; border-radius: 50%; background: radial-gradient(circle at 40% 38%, #FFE7A0, #F5B33A); box-shadow: 0 0 14vmin 2vmin #F5B33A77; animation: glow 6s ease-in-out infinite alternate; }
-  .moon { position: absolute; right: 12vw; top: 12vh; width: 18vmin; height: 18vmin; border-radius: 50%; box-shadow: -4vmin 3vmin 0 0 #E9E4D4; transform: rotate(-20deg); }
+  .sun { position: absolute; right: calc(72px + 12vw); top: 2vh; width: 24vmin; height: 24vmin; border-radius: 50%; background: radial-gradient(circle at 40% 38%, #FFE7A0, #F5B33A); box-shadow: 0 0 14vmin 2vmin #F5B33A77; animation: glow 6s ease-in-out infinite alternate; }
+  .moon { position: absolute; right: calc(72px + 14vw); top: 3vh; width: 18vmin; height: 18vmin; border-radius: 50%; box-shadow: -4vmin 3vmin 0 0 #E9E4D4; transform: rotate(-20deg); }
   @keyframes glow { to { transform: scale(1.05); box-shadow: 0 0 22vmin 4vmin #F5B33A99; } }
-  .clouds i { position: absolute; left: -40vw; width: 46vmin; height: 14vmin; border-radius: 10vmin; background: #ffffff44; filter: blur(1.4vmin); animation: drift 21s linear infinite; }
-  @keyframes drift { to { transform: translateX(150vw); } }
-  .fall i { position: absolute; top: -10vh; display: block; }
-  .rain i { width: 2px; height: 8vh; background: linear-gradient(transparent, #BFD7F5); animation: drop 1.1s linear infinite; }
-  .snow i { width: 1.6vmin; height: 1.6vmin; border-radius: 50%; background: #fff; opacity: .85; animation: flake 6s linear infinite; }
+  .clouds i { position: absolute; left: -60vw; border-radius: 50%; background: radial-gradient(closest-side, #ffffffa0, #ffffff00); animation: drift linear infinite; }
+  .clouds .z0 { width: 40vmin; height: 12vmin; opacity: .35; filter: blur(2.4vmin); animation-duration: 70s; }
+  .clouds .z1 { width: 70vmin; height: 20vmin; opacity: .45; filter: blur(1.8vmin); animation-duration: 48s; }
+  .clouds .z2 { width: 110vmin; height: 34vmin; opacity: .5; filter: blur(1.2vmin); animation-duration: 30s; }
+  @keyframes drift { to { transform: translateX(190vw); } }
+  .fall i { position: absolute; top: -12vh; display: block; }
+  .rain i { width: 1px; height: 6vh; background: linear-gradient(#bfd7f500, #BFD7F5); animation: drop linear infinite; }
+  .rain .z0 { opacity: .3; animation-duration: 1.5s; } .rain .z1 { opacity: .55; width: 1.5px; animation-duration: 1.05s; } .rain .z2 { opacity: .85; width: 2px; height: 11vh; animation-duration: .7s; }
+  .flash { position: absolute; inset: 0; background: #fff; opacity: 0; animation: flash 9s infinite; }
+  @keyframes flash { 0%, 91%, 94%, 100% { opacity: 0; } 92% { opacity: .35; } 93% { opacity: .1; } }
+  .snow i { border-radius: 50%; background: #fff; animation: flake linear infinite; }
+  .snow .z0 { width: .9vmin; height: .9vmin; opacity: .5; animation-duration: 12s; } .snow .z1 { width: 1.5vmin; height: 1.5vmin; opacity: .75; animation-duration: 8s; } .snow .z2 { width: 2.4vmin; height: 2.4vmin; opacity: .9; filter: blur(.3vmin); animation-duration: 5.5s; }
+  .stars i { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff; animation: twinkle 4s ease-in-out infinite alternate; }
+  @keyframes twinkle { from { opacity: .15; } to { opacity: .9; } }
   @keyframes drop { to { transform: translateY(120vh) translateX(-6vw); } }
   @keyframes flake { 50% { transform: translateY(55vh) translateX(3vw); } to { transform: translateY(120vh) translateX(-2vw); } }
   .back h2 { margin: 0; font-size: 5vmin; font-weight: 600; } .back h2 small { font-weight: 400; opacity: .75; margin-left: 2vmin; }
@@ -256,14 +262,11 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), m
   .search:focus-within { background: #ffffff33; }
   .search.miss { animation: shake .45s ease .3s 1 both; }
   @keyframes shake { 20% { transform: translateX(-1.6vmin); } 40% { transform: translateX(1.4vmin); } 60% { transform: translateX(-1vmin); } 80% { transform: translateX(.6vmin); } to { transform: none; } }
-  .day { position: absolute; left: 8vw; right: calc(72px + 6vw); top: calc(19vh + 46vmin); height: 24vh; }
-  .day svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-  .day path { fill: none; stroke: #ffffffcc; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-  .tick { position: absolute; width: 0; height: 0; opacity: 0; font-style: normal; }
-  .tick::before { content: ''; position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: #fff; }
-  .mark b { position: absolute; left: 50%; bottom: 4.6vmin; transform: translateX(-50%); font-size: 3.2vmin; font-weight: 600; font-style: normal; }
-  .tick span { position: absolute; left: 0; top: calc(24vh * (1 - var(--y, 0)) + 1.6vh); transform: translateX(-50%); font-size: 2.8vmin; opacity: .7; }
-  .mark { position: absolute; width: 4.4vmin; height: 4.4vmin; margin: -2.2vmin 0 0 -2.2vmin; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.6vmin #ffffff33; opacity: 0; }
+  /* The hours ahead, held in the hand: a hairline, and where on it the sky now is. */
+  .when { position: absolute; left: 8vw; right: calc(72px + 6vw); bottom: calc(150px + 5vh); height: 1px; background: #ffffff2e; }
+  .when i { position: absolute; top: -1px; left: 0; width: 7vmin; height: 3px; margin-left: -3.5vmin; border-radius: 2px; background: #fff; opacity: 0; transition: opacity .3s; }
+  .when b { position: absolute; left: 50%; bottom: 2.2vh; transform: translateX(-50%); font-size: 3.2vmin; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .front { touch-action: pan-y; }
   body.held .face * { animation-play-state: paused; }
   .line b, .back h2 small b { font-weight: inherit; }
   /* The unit, °C or °F (owner 12-09): a button on both faces; under it a hairline the first sweep runs along once, then a
@@ -276,19 +279,15 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), m
   @keyframes laser { to { left: 100%; } }
   @keyframes settle { from { opacity: 0; } to { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .units i::before { animation: none; display: none; } .units i::after { animation: none; } }
-  @media (prefers-reduced-motion: reduce) { .sun, .clouds i, .fall i, .search.miss { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .sun, .clouds i, .fall i, .stars i, .flash, .search.miss { animation: none; } }
 </style></head>
 <body>
   <section class="face front">
     ${looks.map((l) => { const [k, ph] = l.split('-') as [Kind, Phase]; const [a, b] = skyOf(k, ph); return `<div class="sky" data-look="${l}" style="background:linear-gradient(${a}, ${b})">${weatherLayer(k, ph !== 'night')}</div>`; }).join('')}
     <div class="place">${esc(p.name)}</div>
     <div class="temp"><span id="t">${w.now}</span><sup id="u">${deg}</sup></div>
-    <div class="line"><span id="w">${WORD[w.kind]}</span><span>H <b data-t="${w.hi}">${w.hi}°</b></span><span>L <b data-t="${w.lo}">${w.lo}°</b></span></div>
-    <div class="day">
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path id="c" d="${curve}"/></svg>
-      ${pts.map(([x, y], i) => `<i class="tick" style="left:${x}%;top:${y}%;--y:${y / 100}">${i % 3 === 0 ? `<span>${esc(w.hours[i]!.at.slice(0, 2))}</span>` : ''}</i>`).join('')}
-      <i class="mark" id="m"><b id="mh"></b></i>
-    </div>
+    <div class="line"><span id="w">${WORD[w.kind]}</span></div>
+    <div class="when" aria-hidden="true"><i id="cur"><b id="mh"></b></i></div>
   </section>
   <section class="face back" aria-hidden="true">
     <h2>${esc(p.name)}<small><b data-t="${w.now}">${w.now}°</b> · ${WORD[w.kind]}</small></h2>
@@ -297,14 +296,16 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), m
   </section>
   <button class="units" type="button" aria-label="Temperature unit" data-units><span data-u="C"${p.unit === 'C' ? ' class="on"' : ''}>°C</span><span data-u="F"${p.unit === 'F' ? ' class="on"' : ''}>°F</span><i></i></button>
 <script>
-  // The page keeps its own time (tiffinTime). 0-2.5 s: the sky, and the temperature rising to what it is. 2.5-6.5 s:
-  // the next hours drawn as a line. 7-10.5 s: the mark travels to the hour that matters (momentOf) and the number and
-  // the sky's word follow it; it rests there, comes back to now by 13.5 s, and at ${D} s the page turns to stand.
+  // The page keeps its own time (tiffinTime). 0-2.5 s: the sky, and the temperature rising to what it is. 3.5-7.5 s:
+  // the sky itself goes on to the hour that matters (momentOf), the number and the word following; it stays there,
+  // comes back to now by 12 s, and at ${D} s the page turns to stand. A sideways drag holds the hours in the hand: the
+  // sky goes where the finger takes it, and comes back to now when it lets go (owner 12-09).
   var d = ${D}, t = ${miss ? D : 0}, held = false, last = 0, now = ${w.now}, M = ${moment}, back = document.querySelector('.back'), num = document.getElementById('t');
-  var P = ${JSON.stringify(pts)}, H = ${JSON.stringify([w.now, ...w.hours.slice(1).map((h) => h.temp)])}, W = ${JSON.stringify(w.hours.map((h) => WORD[h.kind]))};
+  var H = ${JSON.stringify([w.now, ...w.hours.slice(1).map((h) => h.temp)])}, W = ${JSON.stringify(w.hours.map((h) => WORD[h.kind]))};
   W[0] = ${JSON.stringify(WORD[w.kind])};
-  var L = ${JSON.stringify(lookOfHour.map((l) => looks.indexOf(l)))}, skies = document.querySelectorAll('.sky'), lit = -1;
-  var C = ${JSON.stringify(w.hours.map((h) => h.at.slice(0, 2)))}, mh = document.getElementById('mh'), svg = document.querySelector('.day svg'), mark = document.getElementById('m'), word = document.getElementById('w'), ticks = document.querySelectorAll('.tick');
+  var L = ${JSON.stringify(lookOfHour.map((l) => looks.indexOf(l)))}, skies = document.querySelectorAll('.sky'), lit = -1, N = Math.max(1, H.length - 1);
+  var C = ${JSON.stringify(w.hours.map((h) => h.at.slice(0, 5)))}, mh = document.getElementById('mh'), cur = document.getElementById('cur'), word = document.getElementById('w');
+  var hand = null, home = null, front = document.querySelector('.front');
   // The unit the page was read in (B) and the one shown (U); the toggle turns every temperature on the page.
   var B = ${JSON.stringify(p.unit)}, U = B, units = document.querySelector('[data-units]'), sup = document.getElementById('u'), temps = document.querySelectorAll('[data-t]');
   function cv(v) { return U === B ? v : U === 'F' ? v * 9 / 5 + 32 : (v - 32) * 5 / 9; }
@@ -317,28 +318,51 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), m
   function c01(x) { return Math.max(0, Math.min(1, x)); }
   function ease(x) { x = c01(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
   function at(a, f) { var i = Math.floor(f), j = Math.min(a.length - 1, i + 1), u = f - i; return a[i] + (a[j] - a[i]) * u; }
+  function auto() { return t < 3.5 ? 0 : t < 7.5 ? M * ease((t - 3.5) / 4) : t < 10 ? M : M * (1 - ease((t - 10) / 2)); }
   function show() {
-    var rise = 1 - Math.pow(1 - c01(t / 2.5), 3), draw = ease((t - 2.5) / 4);
-    var f = t < 7 ? 0 : t < 10.5 ? M * ease((t - 7) / 3.5) : t < 12 ? M : M * (1 - ease((t - 12) / 1.5));
-    num.textContent = String(Math.round(t < 2.5 ? cv(now) * rise : cv(at(H, f))));
+    var rise = 1 - Math.pow(1 - c01(t / 2.5), 3), f = hand != null ? hand : auto();
+    num.textContent = String(Math.round(t < 2.5 && hand == null ? cv(now) * rise : cv(at(H, f))));
     word.textContent = W[Math.round(f)] || W[0];
     var on = L[Math.round(f)] || 0;
     if (on !== lit) { for (var s = 0; s < skies.length; s++) skies[s].classList.toggle('on', s === on); lit = on; }
+    if (cur) { cur.style.left = (f / N * 100) + '%'; cur.style.opacity = f > .05 ? '1' : '0'; }
     if (mh) mh.textContent = f > .05 ? C[Math.round(f)] : '';
     document.body.style.setProperty('--k', c01(t / 2).toFixed(3));
-    if (svg) svg.style.clipPath = 'inset(-10% ' + ((1 - draw) * 100).toFixed(2) + '% -10% -10%)';
-    for (var i = 0; i < ticks.length; i++) ticks[i].style.opacity = String(c01(draw * (P.length - 1) - i + 1) * (Math.round(f) === i && f > 0 ? 1 : .75));
-    if (mark && P.length) { mark.style.left = at(P.map(function (p) { return p[0]; }), f) + '%'; mark.style.top = at(P.map(function (p) { return p[1]; }), f) + '%'; mark.style.opacity = String(c01((t - 6) / .6)); }
     var turned = t >= d;
     document.body.classList.toggle('turned', turned);
     document.body.classList.toggle('held', held);
     back.setAttribute('aria-hidden', turned ? 'false' : 'true');
     if (window.tiffinTime) window.tiffinTime(t, d);
   }
-  function frame(ms) { if (last && !held && t < d) { t = Math.min(d, t + Math.min(.1, (ms - last) / 1000)); show(); } last = ms; requestAnimationFrame(frame); }
-  // An hour tapped on the back: the front comes back with the mark gliding to that hour, rests there, returns to now.
+  // The hours in the hand: a drag across the front moves the sky through them (right is later); let go, it comes home.
+  var sx = null, sy = 0, f0 = 0, side = false;
+  function down(x, y) { sx = x; sy = y; side = false; f0 = hand != null ? hand : auto(); home = null; }
+  function move(x, y, e) {
+    if (sx == null) return;
+    var dx = x - sx, dy = y - sy;
+    if (!side && Math.abs(dx) > 8 && Math.abs(dx) > 1.5 * Math.abs(dy)) side = true;
+    if (!side) return;
+    if (e && e.cancelable) e.preventDefault();
+    hand = c01((f0 + dx / (innerWidth * .8) * N) / N) * N; show();
+  }
+  function up() { if (sx == null) return; sx = null; if (side && hand != null) home = { from: hand, at: Date.now() }; }
+  if (front) {
+    front.addEventListener('touchstart', function (e) { if (e.touches.length === 1) down(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+    front.addEventListener('touchmove', function (e) { move(e.touches[0].clientX, e.touches[0].clientY, e); }, { passive: false });
+    front.addEventListener('touchend', up);
+    front.addEventListener('touchcancel', up);
+    front.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse') down(e.clientX, e.clientY); });
+    addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') move(e.clientX, e.clientY, e); });
+    addEventListener('pointerup', function (e) { if (e.pointerType === 'mouse') up(); });
+  }
+  function frame(ms) {
+    if (home) { var k = ease((Date.now() - home.at) / 700); hand = home.from * (1 - k); if (k >= 1) { hand = null; home = null; } show(); }
+    if (last && !held && t < d && sx == null) { t = Math.min(d, t + Math.min(.1, (ms - last) / 1000)); show(); }
+    last = ms; requestAnimationFrame(frame);
+  }
+  // An hour tapped on the back: the front comes back with the sky going on to that hour, stays, returns to now.
   var hours = document.querySelectorAll('.back .hour');
-  function pick(i) { return function () { M = i; held = false; t = 9.5; show(); }; }
+  function pick(i) { return function () { M = i; held = false; hand = null; home = null; t = 6.5; show(); }; }
   for (var j = 0; j < hours.length; j++) hours[j].addEventListener('click', pick(Number(hours[j].dataset.i) || 0));
   addEventListener('tiffinhold', function () { held = true; show(); });
   addEventListener('tiffinresume', function () { held = false; show(); });

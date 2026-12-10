@@ -7,6 +7,7 @@ import { say, tiffinFor } from '../track/align.js';
 import { dataFaults, htmlFaults, shapeFaults, type Fault } from '../track/character.js';
 import { kept, storedUpkeep } from '../track/upkeep.js';
 import { take } from '../make/held.js';
+import { briefKitOf, withKit, withoutKit } from '../make/briefkit.js';
 
 /*
  * The page runtime (owner 12-09). A page the curator makes is a bundle: its own index.html, its own files (pictures,
@@ -166,7 +167,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const cover = b.cover === undefined || b.cover === null ? null : String(b.cover);
   if (cover !== null && !names.includes(cover)) return [{ error: 'BAD_COVER' }, 400];
   const color = typeof b.color === 'string' && /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : '#121110';
-  const data = JSON.stringify(withoutFresh(b.data ?? null));
+  const data = JSON.stringify(withoutKit(withoutFresh(b.data ?? null)));
   if (data.length > MAX_HTML) return [{ error: 'BAD_DATA' }, 400];
   // Held to its tiffin's character, whichever agent made it (src/track/character.ts): what fails goes back to fix.
   const character = tiffin.upkeep?.character ?? null;
@@ -209,7 +210,7 @@ export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
   const row = await rowOf(env.DB, id);
   if (!row) return [{ error: 'NOT_FOUND' }, 404];
   if (row.made_by !== personId) return [{ error: 'NOT_YOURS' }, 403];
-  data = withoutFresh(data ?? null);
+  data = withoutKit(withoutFresh(data ?? null));
   const json = JSON.stringify(data);
   if (json.length > MAX_HTML) return [{ error: 'BAD_DATA' }, 400];
   // New data keeps the shape the page was made for, and its tiffin's character (src/track/character.ts).
@@ -287,7 +288,9 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const [html, kept, viewer] = await Promise.all([env.R2.get(key(id, 'index.html')), dataOf(env.R2, id), personOf(request, env.DB)]);
     if (!html) return new Response('Not found', { status: 404 });
     // Served to someone who looked before, what came in since is marked fresh for them (src/page/fresh.ts).
-    const data = viewer ? freshFor(kept, await seenOf(env.DB, id, viewer.id)) : kept;
+    // and with the tiffin's own kit in it, whatever the data says (src/make/briefkit.ts).
+    const kit = briefKitOf((await env.DB.prepare('SELECT t.kit FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ?').bind(id).first<{ kit: string | null }>())?.kit ?? null);
+    const data = withKit(viewer ? freshFor(kept, await seenOf(env.DB, id, viewer.id)) : kept, kit);
     const headers = playHeaders(url.origin, { own: `${url.origin}/play/${id}/assets/` });
     headers.set('vary', 'Sec-Fetch-Dest, Cookie');
     headers.set('cache-control', 'no-cache, private');

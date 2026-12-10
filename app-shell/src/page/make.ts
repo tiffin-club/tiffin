@@ -9,6 +9,7 @@ import { spendMake } from '../store/routes.js';
 import { keyOf, subjectOf } from '../track/track.js';
 import { CHARACTERS, type Character } from '../track/character.js';
 import { MAKE, makeTiffin } from '../make/maker.js';
+import { REFERENCE } from '../make/reference.js';
 import { capture, type CSideEnv, type Picture } from '../make/capture.js';
 import { VISUAL_WAYS } from '../model/visual.js';
 import { recentVisual } from '../model/lines.js';
@@ -48,6 +49,7 @@ export const PLAYBOOK = [
   'When the material has "pictures" (photographs captured from the pages your subject was found on: each file, what it shows, and where it came from) or "photos" (the person\'s own), they are this page\'s own files. Show them by those names (such as assets/web-1.jpg), large, as the page\'s main material, where they serve it and say what the picture shows. They are the only pictures a page may show: never link, draw or invent a photograph you were not given. Their documents, also sent, are material like the rest.',
   `The back face takes the form the subject asks for, the same forms the talk draws its working screens in. ${VISUAL_WAYS.slice(1, -1).join(' ')}`,
   'When the material has "visual", it is a working screen the curator drew in the talk. Build the page on it: keep what it works out and how it answers touch, and give it this page\'s brand kit, pictures and depth.',
+  REFERENCE,
   'Set type with care and leave room. One idea at a time. No bullet lists of facts, no emoji, no placeholder text, no words about tiffin or about how the page was made.',
 ].join('\n');
 

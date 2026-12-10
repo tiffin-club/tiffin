@@ -31,7 +31,7 @@ export const CONTRACTS: Record<Character, Contract> = {
     is: 'An industry or interest someone follows every day: what moved, from where, and why it matters to them.',
     needs: ['feed', 'api', 'mcp'],
     capabilities: [],
-    data: '{"asOf":"YYYY-MM-DD","items":[{"title":"…","why":"why it matters to this person","source":"https://… (on an agreed source\'s site)","at":"YYYY-MM-DD","facts":["…"]}]}',
+    data: '{"asOf":"YYYY-MM-DD","lede":"today\'s main change, one sentence, as reported","context":"what is going on, two sentences, from what was read","since":"what moved since the last page, or exactly \\"first\\" when there is none","parts":["the subject\'s parts in the order they connect, 3 to 8"],"blocks":[],"items":[{"title":"what happened","area":"one of parts","weight":3,"at":"YYYY-MM-DD","source":"https://… (on an agreed source\'s site)","also":["https://… other reports of the same event"],"context":"what the article reports beyond its headline","facts":["numbers, names and dates as the article gives them"],"why":"what it may mean for this person","sure":false}]} blocks (at most four, [] when the sources give none today; never a block with nothing behind it): {"type":"hero_match","home":"…","away":"…","competition":"…","status":"upcoming|live|final","score":{"home":0,"away":0},"at":"YYYY-MM-DD","source":"https://…"} | {"type":"standings_mini","title":"…","rows":[{"name":"…","played":0,"points":0,"mine":true}] (4 to 6),"source":"https://…"} | {"type":"metric_strip","metrics":[{"label":"…","value":"…","delta":"…"}] (2 to 4),"source":"https://…"}',
   },
   travel: {
     is: 'A place someone is going to or exploring: what to see, the weather there, and what changes before and while they are there.',
@@ -44,7 +44,7 @@ export const CONTRACTS: Record<Character, Contract> = {
 /** Told with every character's page data: what the app adds to it, person by person (src/page/fresh.ts). */
 export const FRESH = 'An item new since this person last looked is served with "fresh":true: the app adds it, never write it. Show a fresh item by place, weight or motion (it comes first, it arrives), never with a word like "new" or "updated".';
 
-export type FaultCode = 'STALE' | 'SHALLOW' | 'UNSOURCED' | 'UNMARKED_AD' | 'SHAPE_CHANGED' | 'DEAD_TAP' | 'NOT_GRANTED';
+export type FaultCode = 'STALE' | 'SHALLOW' | 'UNSOURCED' | 'UNMARKED_AD' | 'SHAPE_CHANGED' | 'DEAD_TAP' | 'NOT_GRANTED' | 'PLACEHOLDER';
 export interface Fault { code: FaultCode; at: string; says: string }
 
 /**
@@ -58,6 +58,7 @@ export const DISAPPOINTMENTS = [
   { felt: '업데이트할 때 디자인이 망가짐 (the design breaks on update)', faults: ['SHAPE_CHANGED'] },
   { felt: '인터랙션이 작동하지 않음 (taps do nothing)', faults: ['DEAD_TAP', 'NOT_GRANTED'] },
   { felt: '광고와 추천이 구분되지 않음 (ads look like recommendations)', faults: ['UNMARKED_AD'] },
+  { felt: '채워지지 않은 자리표시 문구가 그대로 보임 (a template\'s words left on the page)', faults: ['PLACEHOLDER'] },
 ] as const;
 
 const fault = (code: FaultCode, at: string, says: string): Fault => ({ code, at, says });
@@ -70,6 +71,37 @@ const OFFER = ['price', 'buy', 'book', 'shop', 'offer', 'deal'];
 function sameSite(a: string, b: string): boolean {
   const x = a.replace(/^www\./, ''), y = b.replace(/^www\./, '');
   return x === y || x.endsWith('.' + y) || y.endsWith('.' + x);
+}
+
+const BLOCKS = ['hero_match', 'standings_mini', 'metric_strip'] as const;
+const words = (v: unknown, max: number): boolean => typeof v === 'string' && !!v.trim() && [...v.trim()].length <= max;
+const count = (v: unknown): boolean => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 9999;
+
+/** Words a template leaves behind: a kind of thing and a number alone, filler, "to be written". */
+const FILLER = /^\s*(?:event|item|title|headline|story|article|example|sample|news)\s*#?\d+\b(?:\s+(?:happened(?:\s+today)?|here|goes\s+here|text|title))?[\s.!]*$|lorem ipsum|\b(?:tbd|todo|placeholder|xxx)\b|^[\s.…-]+$/i;
+const filler = (v: unknown): boolean => typeof v === 'string' && FILLER.test(v);
+
+/** What a block of a tracking brief breaks: a known type, what that type needs, and a source on an agreed site. */
+function blockFaults(b: unknown, at: string, hosts: readonly string[]): Fault[] {
+  if (!obj(b) || !BLOCKS.includes(b.type as never)) return [fault('SHALLOW', `${at}.type`, `a block is one of ${BLOCKS.join(', ')}`)];
+  const out: Fault[] = [];
+  let host: string | null = null;
+  try { const u = new URL(String(b.source)); host = u.protocol === 'https:' ? u.hostname : null; } catch { /* no source */ }
+  if (!host || !hosts.some((h) => sameSite(host!, h))) out.push(fault('UNSOURCED', `${at}.source`, 'name the https address on an agreed source it came from'));
+  if (b.type === 'hero_match') {
+    if (!words(b.home, 40) || !words(b.away, 40)) out.push(fault('SHALLOW', `${at}.home`, 'name both sides'));
+    if (!['upcoming', 'live', 'final'].includes(String(b.status))) out.push(fault('SHALLOW', `${at}.status`, 'status is upcoming, live or final'));
+    const sc = b.score;
+    if (b.status !== 'upcoming' && !(obj(sc) && count(sc.home) && count(sc.away))) out.push(fault('SHALLOW', `${at}.score`, 'a match under way or played has its score: {home, away}'));
+    if (dayOf(b.at) === null) out.push(fault('STALE', `${at}.at`, 'say the day of the match, as YYYY-MM-DD'));
+  } else if (b.type === 'standings_mini') {
+    const rows = Array.isArray(b.rows) ? b.rows : [];
+    if (rows.length < 4 || rows.length > 6 || !rows.every((r) => obj(r) && words(r.name, 40) && count(r.played) && count(r.points))) out.push(fault('SHALLOW', `${at}.rows`, 'four to six rows, each {name, played, points}'));
+  } else {
+    const ms = Array.isArray(b.metrics) ? b.metrics : [];
+    if (ms.length < 2 || ms.length > 4 || !ms.every((m) => obj(m) && words(m.label, 28) && words(m.value, 16) && (m.delta === undefined || words(m.delta, 16)))) out.push(fault('SHALLOW', `${at}.metrics`, 'two to four metrics, each {label, value, delta?} as the source gives them'));
+  }
+  return out;
 }
 
 /** What a page's data breaks of its tiffin's character. `now` decides what is in the future. */
@@ -97,9 +129,37 @@ export function dataFaults(character: Character, data: unknown, sources: readonl
       else if (asOf !== null && d > asOf + 36 * 3600_000) out.push(fault('STALE', 'asOf', 'asOf is older than what the page shows'));
     }
     if (OFFER.some((k) => k in it) && typeof it.sponsored !== 'boolean') out.push(fault('UNMARKED_AD', `${at}.sponsored`, 'something to buy or book says whether anyone paid for it to be here: sponsored true or false'));
+    for (const k of ['title', 'context', 'why'] as const) if (filler(it[k])) out.push(fault('PLACEHOLDER', `${at}.${k}`, `${k} is still a template's words: write what the source says`));
+    (Array.isArray(it.facts) ? it.facts : []).forEach((f, j) => { if (filler(f)) out.push(fault('PLACEHOLDER', `${at}.facts.${j}`, 'a fact is still a template\'s words: write what the source says')); });
+    const said = String(it.title ?? '').trim().toLowerCase();
+    if (said && items.findIndex((o) => obj(o) && String(o.title ?? '').trim().toLowerCase() === said) < i) out.push(fault('PLACEHOLDER', `${at}.title`, 'an event is said once'));
     facts += 1 + (Array.isArray(it.facts) ? it.facts.filter((f) => typeof f === 'string' && f.trim()).length : 0);
   });
   if (facts < 3) out.push(fault('SHALLOW', 'items', 'a page holds at least three sourced facts: items, or facts under an item'));
+  if (character === 'tracking') {
+    // A brief, not a list of headlines (owner 12-09): today's change said first, against the last page, on a map of
+    // the subject's parts, each event placed on one of them, every other outlet that carried it on an agreed source.
+    const len = (v: unknown): number => (typeof v === 'string' ? [...v.trim()].length : 0);
+    if (len(data.lede) < 8 || len(data.lede) > 140) out.push(fault('SHALLOW', 'lede', 'say today\'s main change in one sentence, as reported'));
+    for (const k of ['lede', 'context', 'since'] as const) if (filler(data[k])) out.push(fault('PLACEHOLDER', k, `${k} is still a template's words: write what the sources say`));
+    if (len(data.context) > 400) out.push(fault('SHALLOW', 'context', 'context is two sentences'));
+    if (!len(data.since)) out.push(fault('SHALLOW', 'since', 'say what moved since the last page, or "first"'));
+    const parts = Array.isArray(data.parts) ? data.parts.filter((p): p is string => typeof p === 'string' && !!p.trim()) : [];
+    if (parts.length < 3 || parts.length > 8) out.push(fault('SHALLOW', 'parts', 'name the subject\'s parts in the order they connect, 3 to 8'));
+    if (data.blocks !== undefined) {
+      if (!Array.isArray(data.blocks) || data.blocks.length > 4) out.push(fault('SHALLOW', 'blocks', 'blocks are at most four'));
+      else data.blocks.forEach((b, i) => out.push(...blockFaults(b, `blocks.${i}`, hosts)));
+    }
+    items.forEach((it, i) => {
+      if (!obj(it)) return;
+      if (parts.length && !parts.includes(String(it.area))) out.push(fault('SHALLOW', `items.${i}.area`, 'place it on one of parts'));
+      for (const [j, u] of (Array.isArray(it.also) ? it.also : []).entries()) {
+        let h: string | null = null;
+        try { const x = new URL(String(u)); h = x.protocol === 'https:' ? x.hostname : null; } catch { /* not an address */ }
+        if (!h || !hosts.some((s) => sameSite(h!, s))) out.push(fault('UNSOURCED', `items.${i}.also.${j}`, 'another report is on an agreed source, by its https address'));
+      }
+    });
+  }
   if (character === 'travel') {
     const p = data.place;
     const lat = obj(p) ? Number(p.lat) : NaN, lon = obj(p) ? Number(p.lon) : NaN;
@@ -115,6 +175,7 @@ export function shapeFaults(was: unknown, now: unknown, at = 'data'): Fault[] {
   if (was === null || was === undefined) return [];
   if (KIND(was) !== KIND(now)) return [fault('SHAPE_CHANGED', at, `was ${KIND(was)}, now ${KIND(now)}: keep the shape the page was made for`)];
   if (Array.isArray(was)) {
+    if (at.endsWith('.blocks')) return [];
     const first = was.find((x) => x !== null && x !== undefined);
     return first === undefined ? [] : (now as unknown[]).flatMap((x, i) => shapeFaults(first, x, `${at}.${i}`));
   }

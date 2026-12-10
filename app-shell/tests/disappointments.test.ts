@@ -3,7 +3,8 @@ import type { Rail, Rails, Sent } from '../src/model/ask.js';
 import { keepDue } from '../src/keep/keeper.js';
 import { patchData, publishPage } from '../src/page/bundle.js';
 import { align, alignmentOf, say, tiffinFor } from '../src/track/align.js';
-import { DISAPPOINTMENTS, htmlFaults } from '../src/track/character.js';
+import { DISAPPOINTMENTS, dataFaults, htmlFaults } from '../src/track/character.js';
+import { briefPage } from '../src/make/brief.js';
 import { d1 } from './d1.js';
 
 /*
@@ -34,8 +35,9 @@ function model(answer: (q: Sent, n: number) => unknown) {
   return { sent, rails: { house: rail } as Rails };
 }
 
-const item = (o: Record<string, unknown> = {}) => ({ title: 'Arizona fab 2 starts volume', why: 'Your US customers get N3 parts without the Taiwan lead time.', source: 'https://fab.example/a', at: TODAY, ...o });
-const good = { asOf: TODAY, items: [item(), item({ title: 'Taylor slips to 2027' }), item({ title: 'ASML ships High-NA #5' })] };
+const TODAYS = { lede: 'Arizona fab 2 starts volume production', context: 'TSMC says the second Arizona fab is shipping N3 wafers.', since: 'first', parts: ['design', 'foundry', 'packaging', 'equipment'] };
+const item = (o: Record<string, unknown> = {}) => ({ title: 'Arizona fab 2 starts volume', why: 'Your US customers get N3 parts without the Taiwan lead time.', source: 'https://fab.example/a', at: TODAY, area: 'foundry', ...o });
+const good = { ...TODAYS, asOf: TODAY, items: [item(), item({ title: 'Taylor slips to 2027' }), item({ title: 'ASML ships High-NA #5' })] };
 const PAGE = '<!doctype html><html><head></head><body><button onclick="flip()">Turn</button><script>function flip(){}</script></body></html>';
 
 async function world(character: 'tracking' | 'travel' = 'tracking') {
@@ -53,6 +55,43 @@ async function world(character: 'tracking' | 'travel' = 'tracking') {
 }
 const codes = (r: [unknown, number]) => ((r[0] as { faults?: { code: string }[] }).faults ?? []).map((f) => f.code);
 
+describe('a page that still holds the words of a template is sent back (placeholder text left on the page)', () => {
+  const srcs = [{ kind: 'feed' as const, url: 'https://fab.example/rss', gives: ['fabs'] }];
+  const at = (data: unknown) => dataFaults('tracking', data, srcs).map((f) => `${f.code} ${f.at}`);
+  it('refuses a title that is only a kind of thing and a number, filler text, and a title said twice', () => {
+    expect(at({ ...good, items: [item({ title: 'Event 1 happened today' }), ...good.items.slice(1)] })).toEqual(['PLACEHOLDER items.0.title']);
+    expect(at({ ...good, items: [item({ title: 'Item 2' }), ...good.items.slice(1)] })).toEqual(['PLACEHOLDER items.0.title']);
+    expect(at({ ...good, lede: 'Lorem ipsum dolor sit amet' })).toEqual(['PLACEHOLDER lede']);
+    expect(at({ ...good, items: [item({ why: 'TBD, to be written later on' }), ...good.items.slice(1)] })).toEqual(['PLACEHOLDER items.0.why']);
+    expect(at({ ...good, items: [good.items[0], good.items[0], good.items[2]] })).toEqual(['PLACEHOLDER items.1.title']);
+    tested.add('PLACEHOLDER');
+  });
+  it('lets real words through, numbers and "today" among them', () => {
+    expect(at({ ...good, items: [item({ title: 'TSMC says 2 fabs happened to open today in Arizona' }), ...good.items.slice(1)] })).toEqual([]);
+    expect(at({ ...good, items: [item({ title: 'Event rules change at the Tour de France' }), ...good.items.slice(1)] })).toEqual([]);
+  });
+});
+
+describe('a tracking page is a brief, not a list of headlines (owner 12-09)', () => {
+  const srcs = [{ kind: 'feed' as const, url: 'https://fab.example/rss', gives: ['fabs'] }];
+  const at = (data: unknown) => dataFaults('tracking', data, srcs).map((f) => `${f.code} ${f.at}`);
+  it('says today\'s change, against the last page, on the subject\'s parts, each event placed on one, its other reports on agreed sources', () => {
+    expect(at(good)).toEqual([]);
+    expect(at({ ...good, lede: undefined })).toEqual(['SHALLOW lede']);
+    expect(at({ ...good, since: '' })).toEqual(['SHALLOW since']);
+    expect(at({ ...good, parts: ['one'] })).toContain('SHALLOW parts');
+    expect(at({ ...good, items: [item({ area: 'catering' }), ...good.items.slice(1)] })).toEqual(['SHALLOW items.0.area']);
+    expect(at({ ...good, items: [item({ also: ['https://fab.example/b', 'https://rumours.example/r'] }), ...good.items.slice(1)] })).toEqual(['UNSOURCED items.0.also.1']);
+  });
+  it('is drawn by tiffin from its data alone: every tap works, nothing is loaded from elsewhere, the subject is only text', () => {
+    const html = briefPage('<b>AI</b> 반도체', 'ko');
+    expect(htmlFaults(html, 'tracking')).toEqual([]);
+    expect(html).not.toMatch(/<script[^>]+src=|<link[^>]+href=|@import|url\(/);
+    expect(html).toContain('&lt;b&gt;AI&lt;/b&gt; 반도체');
+    expect(html).toContain('window.__INITIAL_DATA__');
+  });
+});
+
 describe('the disappointments of the research, held off in code', () => {
   it('정보가 오래되었음: a page says the day it was made true, and when each thing happened', async () => {
     const w = await world();
@@ -67,12 +106,12 @@ describe('the disappointments of the research, held off in code', () => {
 
   it('아름답지만 내용이 피상적임: three sourced facts at least, each with why it matters, from the agreed sources only', async () => {
     const w = await world();
-    const [r, status] = await w.publish({ data: { asOf: TODAY, items: [item({ why: 'Big news!' })] } });
+    const [r, status] = await w.publish({ data: { ...TODAYS, asOf: TODAY, items: [item({ why: 'Big news!' })] } });
     expect(status).toBe(422);
     expect((r as { error: string }).error).toBe('CHECK_FAILED');
     expect(codes([r, status])).toEqual(expect.arrayContaining(['SHALLOW']));
     // One item with its facts under it is as deep as three.
-    expect(codes(await w.publish({ data: { asOf: TODAY, items: [item({ facts: ['2 fabs', 'N3 and N2'] })] } }))).toEqual([]);
+    expect(codes(await w.publish({ data: { ...TODAYS, asOf: TODAY, items: [item({ facts: ['2 fabs', 'N3 and N2'] })] } }))).toEqual([]);
     // A source nobody agreed to is made up, as far as the person can tell.
     expect(codes(await w.publish({ data: { ...good, items: [item({ source: 'https://rumours.example/x' }), ...good.items.slice(1)] } }))).toEqual(['UNSOURCED']);
     expect(codes(await w.publish({ data: { ...good, items: [item({ source: 'https://news.fab.example/b' }), ...good.items.slice(1)] } }))).toEqual([]);
@@ -152,7 +191,7 @@ describe('the disappointments of the research, held off in code', () => {
     feed.items = [['Rapidus 2nm pilot ships', 'https://fab.example/r'], ...feed.items];
     w.shared.raw.prepare('UPDATE tracks SET kept_at = ? WHERE id = ?').run(Date.now() - 25 * H, w.tiffin);
     const m = model((_, n) => (n === 1
-      ? { pages: [{ id, data: { asOf: TODAY, items: [item({ title: 'Rapidus ships', why: 'wow', source: 'https://rumours.example/r' })] } }], add: null, ask: null }
+      ? { pages: [{ id, data: { ...TODAYS, asOf: TODAY, items: [item({ title: 'Rapidus ships', why: 'wow', source: 'https://rumours.example/r' })] } }], add: null, ask: null }
       : { pages: [{ id, data: { ...good, items: [item({ title: 'Rapidus 2nm pilot ships', source: 'https://fab.example/r' }), ...good.items] } }], add: null, ask: null }));
     const [r] = await keepDue(w.env, Date.now(), { rails: () => m.rails, get: feed.get });
     expect(m.sent).toHaveLength(2);

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
 import type { Attachment, MakingStep } from './api.js';
+import { Brolly } from './Brolly.js';
 import { Composer } from './Composer.js';
 import { Back, Clip, GoogleG } from './icons.js';
 import { LET_GO, SNAP, meet } from './keyboard.js';
@@ -187,7 +188,7 @@ function Said({ lines, answer, shown, pics, writing, card }: { lines: string[]; 
     {(lines.length > 0 || writing || pics?.length || card) && <div className="from-agent">
       {pics?.length ? <Loom pics={pics} /> : null}
       {lines.map((l, i) => <p key={i} className="say">{l}</p>)}
-      {writing && <p className="say typing" aria-label="Writing"><i /><i /><i /></p>}
+      {writing && <p className="say typing" aria-label="Writing"><Brolly /></p>}
       {card}
     </div>}
     {(answer || shown?.length) && <div className="from-me">
@@ -254,7 +255,8 @@ function MakingCard({ making, onOpen, onStop }: { making: Making; onOpen: (page:
       {m.took > 0 && <span className="clock tab">{clock(m.took)}</span>}
     </a>;
   }
-  const seen = making.steps.filter((x) => x.step === 'search' || x.step === 'read').slice(-3);
+  const items = making.steps.filter((x) => x.step === 'item');
+  const seen = items.length ? items : making.steps.filter((x) => x.step === 'search' || x.step === 'read').slice(-3);
   const wrote = [...making.steps].reverse().find((x) => x.step === 'write');
   const checking = making.steps.some((x) => x.step === 'check');
   const pictured = making.steps.some((x) => x.step === 'pictures');
@@ -263,7 +265,7 @@ function MakingCard({ making, onOpen, onStop }: { making: Making; onOpen: (page:
     <div className="making-top"><b>{making.tiffin ? making.tiffin.name : ' '}</b>{making.tiffin?.fresh && <span className="new">new</span>}<span className="clock tab">{clock(now - making.from)}</span>
       {going && making.run && <button className="stop tap" type="button" aria-label="Stop making this page" onClick={() => onStop(making.run!)}><i aria-hidden="true" /></button>}</div>
     {making.failed ? <p className="making-row">{making.failed}</p> : <>
-      {seen.map((x, i) => <p key={i} className="making-row">{x.step === 'search' ? <><SearchMark />{x.query}</> : x.step === 'read' ? <><span className="site">{host(x.url)}</span>{x.title}</> : null}</p>)}
+      {seen.map((x, i) => <p key={i} className="making-row">{x.step === 'search' ? <><SearchMark />{x.query}</> : x.step === 'read' || x.step === 'item' ? <><span className="site">{host(x.url)}</span>{x.title}</> : null}</p>)}
       <p className="making-row now"><i aria-hidden="true" />{doing}</p>
     </>}
   </div>;

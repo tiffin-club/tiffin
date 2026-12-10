@@ -20,7 +20,7 @@ export interface RunMsg { readonly run: string }
 export type Kind = 'make' | 'keep';
 export type State = 'making' | 'made' | 'failed' | 'stopped';
 /** A step a run told: what the model did (Heard), the tiffin it makes into, or the check after the model. */
-export type Step = (Heard | { step: 'tiffin'; name: string; fresh: boolean } | { step: 'pictures'; n: number } | { step: 'check' }) & { at?: number };
+export type Step = (Heard | { step: 'tiffin'; name: string; fresh: boolean } | { step: 'pictures'; n: number } | { step: 'check' } | { step: 'item'; title: string; url: string }) & { at?: number };
 
 export interface Row {
   id: string; person_id: string; kind: Kind; lock: string; track_id: string | null; asked: string; state: State; stop: number;
@@ -108,7 +108,11 @@ export function teller(db: D1Database, runId: string): { tell: (s: Step) => void
   return {
     tell: (s) => {
       if (s.step === 'tiffin') tiffin = JSON.stringify({ name: s.name, fresh: s.fresh });
-      else steps = [...steps, { ...s, at: Date.now() }].slice(-STEPS_KEPT);
+      else {
+        const all = [...steps, { ...s, at: Date.now() }];
+        // The first items of a make stay while a long write pushes the other steps out.
+        steps = [...all.filter((x) => x.step === 'item'), ...all.filter((x) => x.step !== 'item').slice(-STEPS_KEPT)];
+      }
       // When each kind of step was first told, in ms from the start: where a run's time goes (kept past STEPS_KEPT).
       first[s.step] ??= Date.now() - began;
       dirty = true;
@@ -155,6 +159,18 @@ export function metered(db: D1Database, runId: string, rails: Rails, stop?: Abor
   };
   const plan = wrap(rails.plan, 'plan'), house = wrap(rails.house, 'house');
   return { ...(plan ? { plan } : {}), ...(house ? { house } : {}) };
+}
+
+/** One change a keeping made, or that the checks refused: what the person finds when they ask what happened while away. */
+export interface Act { what: 'patch' | 'add' | 'ask' | 'refused'; page?: string; code?: string }
+
+/** Writes a keeping's acts with the run, in the order they happened. */
+export async function logActs(db: D1Database, runId: string, acts: readonly Act[], now = Date.now()): Promise<void> {
+  for (const [n, a] of acts.entries()) await db.prepare('INSERT INTO run_acts (run_id, n, what, page_id, code, at) VALUES (?, ?, ?, ?, ?, ?)').bind(runId, n, a.what, a.page ?? null, a.code ?? '', now).run();
+}
+
+export async function actsOf(db: D1Database, runId: string): Promise<{ what: Act['what']; page: string | null; code: string }[]> {
+  return (await db.prepare('SELECT what, page_id AS page, code FROM run_acts WHERE run_id = ? ORDER BY n').bind(runId).all<{ what: Act['what']; page: string | null; code: string }>()).results;
 }
 
 /** A run as the app shows it. */
