@@ -206,6 +206,7 @@ export async function rails(request: Request, env: TalkEnv, get: Fetch = fetch):
 
 /** One turn of the talk: the agent's reply, what it offers and what it starts, or why it could not answer. */
 async function replied(env: TalkEnv & { DB: D1Database }, p: Person, body: unknown, talk: string, files: Attached[], request: Request, get: Fetch, hear?: (h: Heard) => void): Promise<{ status: number; body: Record<string, unknown> }> {
+  const t1 = Date.now();
   const plan = await planRailOf(env, p.id), house = houseRail(env, p.id);
   // A store's link opens its field, so the agent looks at what the store says it is first (one call, no product
   // pages), when some rail can answer and the person's reads for the day are not spent.
@@ -215,8 +216,11 @@ async function replied(env: TalkEnv & { DB: D1Database }, p: Person, body: unkno
   // A page they made elsewhere is never read by the model: it is named, with its title, and goes into tiffin as it is.
   const pages = files.filter((f) => f.type === 'text/html').map((f) => `${f.name ?? 'page.html'}: ${titleOf(htmlOf(f.data)) || 'no title'}`);
   const seen = files.filter((f) => f.type !== 'text/html');
+  const t0 = Date.now();
   try {
     const a = await ask({ plan, house }, { tier: 'data', system: talkFor(manner), user: material(p, talk, pulse(linesOf(body)), store, (await env.DB.prepare('SELECT subject FROM tracks WHERE person_id = ? ORDER BY asked_at DESC LIMIT 20').bind(p.id).all<{ subject: string }>()).results.map((r) => r.subject), pages), own: ['name', 'likes', 'talk'], maxTokens: 8000, ...(seen.length ? { files: seen } : {}), ...(hear ? { stream: true } : {}) }, hear);
+    // How long this turn took, to its first word and whole (owner 12-10: "too slow", and nothing measured it).
+    console.log(JSON.stringify({ event: 'talk.timing', rail: a.rail, model: a.model ?? '', firstMs: a.firstMs ?? null, totalMs: Date.now() - t0, tokensOut: a.tokens?.out ?? 0, prepMs: t0 - t1 }));
     // A reply that starts something carries it on its own line: a tiffin kept from now on (⊕), or a page (▸); no
     // offers beside it. Either is made next, as a run (src/page/make.ts).
     const drawn = visualOf(a.text.trim().replace(/^You:\s*/, ''));

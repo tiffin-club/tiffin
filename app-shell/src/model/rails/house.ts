@@ -42,6 +42,8 @@ export function houseRail(env: HouseEnv, person: string): Rail | undefined {
       const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY!, maxRetries: 1, timeout: q.tier === 'top' ? 600_000 : q.tier === 'scout' ? 300_000 : 120_000, ...(env.MODEL_API_BASE ? { baseURL: env.MODEL_API_BASE.replace(/\/$/, '') + '/anthropic' } : {}) });
       const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content: q.files?.length ? [...q.files.map(block), { type: 'text', text: q.user }] : q.user }];
       const said: string[] = [], read = new Set<string>();
+      const t0 = Date.now();
+      let firstMs: number | undefined;
       let r: Anthropic.Beta.BetaMessage | undefined, container: string | undefined, tokens = { in: 0, out: 0, cacheRead: 0, cacheWrite: 0 }, searches = 0;
       try {
         // A turn the search paused is sent back as it came, in the same container, and goes on; three times at most.
@@ -62,7 +64,14 @@ export function houseRail(env: HouseEnv, person: string): Rail | undefined {
             fallbacks: 'default' as const,
           };
           // A making call streams, so what the model does is heard as it does it, and so does a talk, word by word.
-          r = q.tier !== 'data' || q.stream ? await heard(client.beta.messages.stream(params, { signal: stop }), hear, q.stream) : await client.beta.messages.create(params, { signal: stop });
+          if (q.tier !== 'data' || q.stream) {
+            const s = client.beta.messages.stream(params, { signal: stop });
+            s.once('text', () => { firstMs ??= Date.now() - t0; });
+            r = await heard(s, hear, q.stream);
+          } else {
+            r = await client.beta.messages.create(params, { signal: stop });
+            firstMs ??= Date.now() - t0;
+          }
           if (r.container?.id) container = r.container.id;
           const u = r.usage;
           tokens = { in: tokens.in + u.input_tokens, out: tokens.out + u.output_tokens, cacheRead: tokens.cacheRead + (u.cache_read_input_tokens ?? 0), cacheWrite: tokens.cacheWrite + (u.cache_creation_input_tokens ?? 0) };
@@ -85,7 +94,7 @@ export function houseRail(env: HouseEnv, person: string): Rail | undefined {
       if (r.stop_reason === 'refusal') throw new RailDown('MODEL_REFUSED');
       const text = said.join('').trim();
       if (!text) throw new RailDown('MODEL_FAILED');
-      return { text, model: r.model, tokens, searches, ...(read.size ? { read: [...read] } : {}) };
+      return { text, model: r.model, tokens, searches, ...(firstMs !== undefined ? { firstMs } : {}), ...(read.size ? { read: [...read] } : {}) };
     },
   };
 }
