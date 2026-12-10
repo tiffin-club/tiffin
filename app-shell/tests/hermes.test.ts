@@ -131,6 +131,17 @@ describe('connecting a Hermes by its terminal\'s QR', () => {
     expect(sh).toContain('/.dockerenv');
     expect(sh).toContain('gateway restart');
   });
+  // Railway 12-10 logged a permission error on /opt/data/.env, over and over: the installer, run as root, left the file
+  // to root while Hermes runs as another user (or ran as that user over a root-owned file).
+  it('leaves the .env to the user who owns the Hermes home, and says so when it is not its to write', async () => {
+    const { spawnSync } = await import('node:child_process');
+    const { fileURLToPath } = await import('node:url');
+    const sh = readFileSync(new URL('../../plugins/hermes/install.sh', import.meta.url), 'utf8');
+    expect(sh).toContain('chown "$OWNER" "$ENV"');
+    expect(sh.indexOf('chown "$OWNER" "$ENV"')).toBeGreaterThan(sh.indexOf('chmod 600 "$ENV"'));
+    expect(spawnSync('sh', ['-n', fileURLToPath(new URL('../../plugins/hermes/install.sh', import.meta.url))]).status).toBe(0);
+    expect(sh).toContain('belongs to another user');
+  });
   it('keeps the person waiting nowhere: pending until they answer, and a no is final', async () => {
     const w = await world();
     const start = await json(w.send('/api/channel/link', { method: 'POST', body: { host: 'pi' }, app: false }));
