@@ -78,6 +78,19 @@ export function briefOf(reply: string): Briefed {
   return brief ? { text, ...(into ? { into } : {}), brief } : { text };
 }
 
+/**
+ * Pages to look at while one is made: the reply's ▹ line, the ids of pages the agent chose from "unseen". Only the ids
+ * are read here; the server keeps those that are in what it offered (talk.ts).
+ */
+export const MEANWHILE = '▹';
+export function meanwhileOf(reply: string): { text: string; ids: string[] } {
+  const lines = reply.trim().split('\n');
+  const i = lines.findIndex((l) => l.trim().startsWith(MEANWHILE));
+  if (i < 0) return { text: reply.trim(), ids: [] };
+  const text = lines.filter((_, j) => j !== i).join('\n').trim();
+  return { text, ids: [...new Set(lines[i]!.trim().slice(MEANWHILE.length).split(/[\s,]+/).filter(Boolean))].slice(0, 6) };
+}
+
 /** What the talk asked tiffin to make: a tiffin of one character on one subject, from the reply's ⊕ line. */
 export interface ToMake { character: 'tracking' | 'travel'; subject: string }
 
@@ -139,7 +152,7 @@ export function shownOf(partial: string): string {
   if ('You:'.startsWith(s.slice(0, 4)) && s.length < 4) return '';
   const lines = unlabeled(s.replace(/^You:\s*/, '')).split('\n');
   const open = lines.pop() ?? '';
-  const sign = (l: string): boolean => /^[⊕▸»⌕⊞]/.test(l.trim());
+  const sign = (l: string): boolean => /^[⊕▸▹»⌕⊞]/.test(l.trim());
   const kept = lines.filter((l) => !sign(l));
   if (open.trim() && !sign(open) && !LABEL_OPEN.test(open)) kept.push(open);
   return kept.join('\n').trimEnd();

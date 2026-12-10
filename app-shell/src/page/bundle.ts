@@ -237,6 +237,17 @@ export async function pagesOf(db: D1Database, personId: string): Promise<{ id: s
   return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0 }));
 }
 
+/** A page of the person's own that they have not opened yet, as the agent is offered it to look at while another is made. */
+export interface Unseen { id: string; title: string; subtitle: string | null; tiffin: string; color: string }
+/**
+ * The person's own pages they have never left after seeing (no page_seen row: src/page/fresh.ts), newest first, without
+ * the ones they reported. Only their own: another person's page never reaches the model or the card.
+ */
+export async function unseenOf(db: D1Database, personId: string): Promise<Unseen[]> {
+  const rows = (await db.prepare("SELECT p.id, p.title, p.subtitle, t.subject, p.color FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.made_by = ? AND p.id NOT IN (SELECT page_id FROM page_seen WHERE person_id = ?) AND p.id NOT IN (SELECT page_id FROM marks WHERE person_id = ? AND kind = 'report') ORDER BY p.made_at DESC, p.rowid DESC LIMIT 8").bind(personId, personId, personId).all<{ id: string; title: string; subtitle: string | null; subject: string; color: string }>()).results;
+  return rows.map((r) => ({ id: r.id, title: r.title, subtitle: r.subtitle, tiffin: r.subject, color: r.color }));
+}
+
 /** How much of a page's data the curtain agent is handed: enough to answer from, not the whole of it. */
 const OPEN_DATA = 2500;
 /**
