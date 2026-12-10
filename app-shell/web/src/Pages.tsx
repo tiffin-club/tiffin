@@ -2,7 +2,7 @@ import { headerBottom } from './stage.js';
 import { keyStep, offsetOf, stepOf, type Axis } from './swipe.js';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
-import { clipOf, foldOf, rampOf } from './fold.js';
+import { clipOf, foldOf, rampOf, REACH, settleMs } from './fold.js';
 
 /** The device's own place, rounded to about a kilometre, once the person has asked for the weather where they are. */
 const HERE = 'tiffin.here';
@@ -70,22 +70,22 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     if (settling.current.size) frame.current = requestAnimationFrame(step);
   };
   /** Lets a leaf go on to `to` from wherever it is, as slowly as its way is long: the paper settles, it is not thrown. */
-  const settleLeaf = (id: string, to: number): void => {
+  const settleLeaf = (id: string, to: number, v?: number): void => {
     const from = leafOf(id);
     if (still.current || from === to) { settling.current.delete(id); setLeaf((l) => { const n = { ...l }; delete n[id]; return n; }); return; }
-    settling.current.set(id, { from, to, t0: performance.now(), ms: Math.max(320, 900 * Math.abs(to - from)) });
+    settling.current.set(id, { from, to, t0: performance.now(), ms: settleMs(Math.abs(to - from), v, sizeRef.current.h) });
     setLeaf((l) => ({ ...l, [id]: from }));
     if (!frame.current) frame.current = requestAnimationFrame(step);
   };
   useEffect(() => { settling.current.clear(); setLeaf({}); }, [pages]);
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
   /** Mine turns a leaf over: on to the next page (1), back to the one behind (-1), or the leaf let go where it was (0). */
-  const turn = (st: number): void => {
+  const turn = (st: number, v?: number): void => {
     const stage = pages[at], back = pages[at - 1];
     const ok = (st === 1 && at < pages.length - 1) || (st === -1 && at > 0);
-    if (ok && st === 1) settleLeaf(stage!.id, 1);
-    else if (ok) settleLeaf(back!.id, 0);
-    else { if (stage) settleLeaf(stage.id, 0); if (back) settleLeaf(back.id, 1); }
+    if (ok && st === 1) settleLeaf(stage!.id, 1, v);
+    else if (ok) settleLeaf(back!.id, 0, v);
+    else { if (stage) settleLeaf(stage.id, 0, v); if (back) settleLeaf(back.id, 1, v); }
     if (ok) onAt(at + st);
   };
   const paused = useRef(false);
@@ -143,12 +143,12 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       if (st && railRef.current?.can(st)) { railRef.current.go(st); setEnter((e) => ({ dir: st, n: (e?.n ?? 0) + 1 })); }
     } else if (book && axis === 'y' && m.tiffin === 'drag' && typeof m.dy === 'number') {
       // The corner follows the finger: up takes the page on stage over, down brings the one behind back. At the last page the corner only lifts.
-      const raw = Math.min(1, Math.abs(m.dy) / (sizeRef.current.h * .6)), up = m.dy < 0;
+      const raw = Math.min(1, Math.abs(m.dy) / (sizeRef.current.h * REACH)), up = m.dy < 0;
       const stage = pages[at], back = pages[at - 1];
       settling.current.clear();
       setLeaf({ ...(stage ? { [stage.id]: up ? (at === pages.length - 1 ? Math.min(raw, .1) : raw) : 0 } : {}), ...(back ? { [back.id]: up ? 1 : 1 - raw } : {}) });
     } else if (book && axis === 'y' && m.tiffin === 'release' && typeof m.dy === 'number') {
-      turn(stepOf(axis, m, innerHeight) ?? 0);
+      turn(stepOf(axis, m, innerHeight) ?? 0, m.v);
     } else if (m.tiffin === 'drag') {
       const o = offsetOf(axis, m, at, pages.length);
       if (o !== null) { setSettle(false); setDrag(o); }

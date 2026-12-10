@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clipOf, cornerOf, foldOf, rampOf, reflectOf, type Pt } from '../web/src/fold.js';
+import { clipOf, cornerOf, foldOf, rampOf, reflectOf, settleMs, type Pt } from '../web/src/fold.js';
 
 /* Mine turns its page like paper (owner 12-10): the bottom right corner is taken and drawn up and to the left, a fold runs
    across the page on a slant, what is folded shows the paper's back, and the page beneath comes into view. How far depends on
@@ -90,5 +90,33 @@ describe('what the page is drawn with', () => {
     expect(down.deg).toBeCloseTo(180, 6); expect(down.from).toBeCloseTo(80, 6);
     const left = rampOf(100, 200, [30, 80], [-1, 0]);
     expect(left.deg).toBeCloseTo(-90, 6); expect(left.from).toBeCloseTo(70, 6);
+  });
+});
+
+/*
+ * The leaf lets go as fast as the hand did (owner 12-10: "넘길때 넘기는 속도 반영해줘"): a slow drag settled in as long as a
+ * flick, about 730 ms each on a 390 x 844 phone. A leaf with no speed to go by (a key, a tap) keeps the old paper pace.
+ */
+describe('how long a leaf takes to settle', () => {
+  const H = 844;
+  it('keeps the paper pace, as slow as its way is long, when there is no speed to follow', () => {
+    expect(settleMs(1, undefined, H)).toBe(900);
+    expect(settleMs(.5, 0, H)).toBe(450);
+    expect(settleMs(.1, undefined, H)).toBe(320);
+  });
+  it('a hand that rested before letting go is not a flick', () => {
+    expect(settleMs(.6, .1, H)).toBe(540);
+  });
+  it('a flick goes on at its own speed: the faster the hand, the shorter the settle', () => {
+    const slow = settleMs(.6, -.6, H), quick = settleMs(.6, -1.5, H), flick = settleMs(.6, -3, H);
+    expect(slow).toBeGreaterThan(quick); expect(quick).toBeGreaterThan(flick);
+    expect(quick).toBeCloseTo((.6 * .6 * H) / 1.5, -1);
+  });
+  it('never snaps shut or crawls: between 200 and the paper pace', () => {
+    expect(settleMs(.6, -9, H)).toBe(200);
+    expect(settleMs(1, -.46, H)).toBe(900);
+  });
+  it('follows the speed either way, up or down', () => {
+    expect(settleMs(.6, 2, H)).toBe(settleMs(.6, -2, H));
   });
 });
