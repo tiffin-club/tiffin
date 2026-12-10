@@ -4,7 +4,7 @@ import { useViewportHeal } from './viewport.js';
 import { isLight, isSolid, paintTop, tintsTop } from './top.js';
 import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf } from './hermes.js';
 import { backFromPlan, talkFor, usesNext, type Uses } from './who.js';
-import { joined, offered, paragraphs, WIN } from './talked.js';
+import { joined, noModel, offered, paragraphs, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
 import { Profile, type Opens } from './Profile.js';
@@ -55,7 +55,7 @@ const STUMBLE: Record<string, string> = {
   HOUSE_LIMIT: 'That’s all the talk I have in me today. Connect your ChatGPT and we can keep going.',
   HOUSE_FULL: 'I’m talked out for now. Try me again a little later.',
   MODEL_BUSY: 'Too many voices at once. Say that again in a moment.',
-  MODEL_OFF: 'I can’t talk here yet.',
+  MODEL_OFF: 'No model is connected here yet.',
   MODEL_REFUSED: 'That one I’ll leave alone.',
   SIGN_IN: 'Sign in and we can talk.',
   OFFLINE: 'You seem to be offline. Say it again once you’re back.',
@@ -210,11 +210,11 @@ export function App(): JSX.Element {
         { label: 'ChatGPT', kind: 'quiet', go: 'uses-chatgpt' }, { label: 'Claude', kind: 'quiet', go: 'uses-claude' },
         { label: 'Hermes', kind: 'quiet', go: 'uses-hermes' }, { label: 'None yet', kind: 'quiet', go: 'ready' }] },
       app: { lines: ['Add me to it, and it makes tiffins with you.'], body: <Connect />, choices: [{ label: 'Done', kind: 'solid', go: 'ready' }] },
-      hermes: { lines: ['Run this where your Hermes lives, and point me at its QR.', `curl -fsSL ${location.origin}/hermes/install.sh | sh`, 'Or tell me the four letters under it.'], body: <><HermesMark />{curtain === 'open' && <Scan onFound={scanned} />}</>, choices: [{ label: 'Copy', kind: 'quiet', copy: `curl -fsSL ${location.origin}/hermes/install.sh | sh` }, { label: 'Later', kind: 'quiet', go: 'ready' }], ask: 'Four letters' },
+      hermes: { lines: ['Run this where your Hermes lives, and point me at its QR.', `curl -fsSL ${location.origin}/hermes/install.sh | sh`, 'Or tell me the four letters under it.'], lead: <HermesMark size={36} />, body: <>{curtain === 'open' && <Scan onFound={scanned} />}</>, choices: [{ label: 'Copy', kind: 'quiet', copy: `curl -fsSL ${location.origin}/hermes/install.sh | sh` }, { label: 'Later', kind: 'quiet', go: 'ready' }], ask: 'Four letters' },
       'hermes-on': { lines: [], foldAfter: 2600 },
       // Approved, but its gateway has not asked yet: it loads the plugin on a restart.
-      'hermes-wake': { body: <HermesMark />, lines: ['Restart its gateway, and I’ll hear it.', 'hermes gateway restart'], choices: [{ label: 'Copy', kind: 'quiet', copy: 'hermes gateway restart' }], ask: 'Say something' },
-      'hermes-lost': { body: <HermesMark />, lines: ['It never came. Run this again?', `curl -fsSL ${location.origin}/hermes/install.sh | sh`], choices: [{ label: 'Copy', kind: 'quiet', copy: `curl -fsSL ${location.origin}/hermes/install.sh | sh` }, { label: 'Later', kind: 'quiet', go: 'ready' }] },
+      'hermes-wake': { lead: <HermesMark size={36} />, lines: ['Restart its gateway, and I’ll hear it.', 'hermes gateway restart'], choices: [{ label: 'Copy', kind: 'quiet', copy: 'hermes gateway restart' }], ask: 'Say something' },
+      'hermes-lost': { lead: <HermesMark size={36} />, lines: ['It never came. Run this again?', `curl -fsSL ${location.origin}/hermes/install.sh | sh`], choices: [{ label: 'Copy', kind: 'quiet', copy: `curl -fsSL ${location.origin}/hermes/install.sh | sh` }, { label: 'Later', kind: 'quiet', go: 'ready' }], ask: 'Say something' },
       plan: { lines: [plan?.connected ? 'OpenAI signed me out of your ChatGPT.' : 'Shall I run on your ChatGPT?'], choices: [{ label: plan?.connected ? 'Reconnect ChatGPT' : 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }, { label: 'Not now', kind: 'quiet', go: 'ready' }] },
       ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.', 'New pages come as they happen.'], foldAfter: 2200 },
       home: { lines: [`${name}, your tiffin is on.`, kept.length ? `I’m keeping ${listOf(kept.slice(0, 3).map((t) => t.subject))} for you.` : 'Tell me what you keep checking, and I’ll keep it for you.'], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Ask me anything' },
@@ -470,9 +470,10 @@ export function App(): JSX.Element {
       setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { ...x, lines, streamed: true, visual: drawn || undefined } : x)));
     };
     void api.talk(said, files, hear).then((r) => {
-      const lines = r.text !== undefined ? paragraphs(r.text) : [STUMBLE[r.error] ?? 'I lost that one. Say it again?'];
+      const off = r.error === 'MODEL_OFF' ? noModel(Boolean(hermes?.seats.length) && !hermes?.seats.some((x) => x.live)) : null;
+      const lines = off ? off.lines : r.text !== undefined ? paragraphs(r.text) : [STUMBLE[r.error] ?? 'I lost that one. Say it again?'];
       // A store's link is talked about as its field first; its own tiffin stays one tap away (owner 2026-12-09).
-      const choices: Choice[] = offered(r);
+      const choices: Choice[] = off ? off.choices : offered(r);
       // The talk named a page: it is made now, from the talk as it stands, and its card joins the agent's reply.
       const making: Making | undefined = r.make ? { id: Date.now() + Math.random(), from: Date.now(), steps: [] } : undefined;
       setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines, ...(x.streamed ? { streamed: true } : {}), ...(choices.length ? { choices } : {}), ...(making ? { making } : {}), ...(r.visual ? { visual: r.visual } : {}) } : x)));

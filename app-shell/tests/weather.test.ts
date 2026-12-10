@@ -119,7 +119,7 @@ describe('the weather a person sees first', () => {
     const html = weatherPage(placeOf('KR', '37.5,127'), w);
     // One sky for each look the next hours have (here cloudy by day, rainy by day, rainy at the glow, rainy at night),
     // and which sky each hour shows.
-    const skies = [...html.matchAll(/<div class="sky" data-look="([a-z]+-[a-z]+)"/g)].map((m) => m[1]);
+    const skies = [...html.matchAll(/<div class="sky(?: on)?" data-look="([a-z]+-[a-z]+)"/g)].map((m) => m[1]);
     expect(skies).toEqual(['cloud-day', 'rain-day', 'rain-glow', 'rain-night']);
     expect(html).toMatch(/var L = \[0,0,0,0,0,0,1,1,2,2,3,3\]/);
   });
@@ -128,6 +128,12 @@ describe('the weather a person sees first', () => {
     const html = weatherPage(placeOf('KR', '37.5,127'), w);
     expect(html).toContain(`<span id="t">${w.now}</span>`);
     expect(html).not.toMatch(/\* rise|var rise/);
+  });
+  it('paints the sky of now in the first frame, so it does not fade in under a band already coloured (owner 12-10)', async () => {
+    const w = (await readWeather(placeOf('KR', '37.5,127'), meteo)) as Weather;
+    const html = weatherPage(placeOf('KR', '37.5,127'), w);
+    expect([...html.matchAll(/<div class="sky( on)?" data-look/g)].map((m) => !!m[1]).filter(Boolean)).toHaveLength(1);
+    expect(html).toMatch(/<div class="sky on" data-look/);
   });
   it('turns between °C and °F with a toggle on both faces, which shows itself once with a sweep along its line', async () => {
     const w = (await readWeather(placeOf('KR', '37.5,127'), meteo)) as Weather;

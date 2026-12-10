@@ -432,3 +432,21 @@ describe('the talk is kept 30 days', () => {
     expect(left()).toEqual(kept);
   });
 });
+
+describe('the curator takes the expert\'s stance (docs/EXPERT-TOOLS.md)', () => {
+  const told = talkFor(mannerOf('US'));
+  it('is told to be the practitioner of the field, think what the expert relies on, and say what it cannot check', () => {
+    expect(told).toContain('be the practitioner who would be asked');
+    expect(told).toContain('what that expert relies on');
+    expect(told).toContain('never claim to have checked what you cannot');
+  });
+  it('offers the three angles only to a vague interest, never to someone who says what they need', () => {
+    expect(told).toContain('Only when what they want is still vague');
+    expect(told).toContain('offer no angles');
+  });
+  it('keeps the gentle voice: short, warm, no lists, no jargon or lecture', () => {
+    expect(told).toContain('warm and exact');
+    expect(told).toContain('one to three short sentences');
+    expect(told).toContain('never in jargon or a lecture');
+  });
+});

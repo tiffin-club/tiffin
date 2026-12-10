@@ -1,8 +1,9 @@
 /*
  * The curtain and the keyboard, held together like magnets (owner 12-09): while the person types in the curtain, its
- * edge comes down to sit on the keyboard, so no page shows between the talk and the keys. iOS keeps the page's own
- * height and shrinks only the visual viewport, and may scroll it up: the curtain follows that viewport's top and ends
- * at its bottom, less the canopy's flattened lip, which rests on the keys.
+ * edge comes down to sit on the keyboard, so no page shows between the talk and the keys. The visual viewport shrinks
+ * and may scroll up (in a home-screen app the window shrinks with it, measured 12-10, so the window's own height now
+ * cannot tell a keyboard from none): the curtain follows that viewport's top and ends at its bottom, less the canopy's
+ * flattened lip, which rests on the keys.
  */
 
 /** Less than this between the window and what is visible is a bar or a pan, not a keyboard. */
@@ -10,11 +11,12 @@ export const KEYBOARD_MIN = 120;
 /** The open canopy's lip under the curtain's body: 28 px of arc at .36 (styles.css). */
 export const LIP = 10;
 
-export interface Seen { inner: number; vvHeight: number; vvTop: number; typing: boolean }
+/** `calm` is the window's height while no keyboard is up. */
+export interface Seen { calm: number; vvHeight: number; vvTop: number; typing: boolean }
 
 /** Where the curtain sits and how tall its body is while a keyboard is up, or null when none is. */
 export function meet(s: Seen): { top: number; height: number } | null {
-  if (!s.typing || s.inner - s.vvHeight < KEYBOARD_MIN) return null;
+  if (!s.typing || s.calm - s.vvHeight < KEYBOARD_MIN) return null;
   return { top: Math.max(0, Math.round(s.vvTop)), height: Math.max(0, Math.round(s.vvHeight) - LIP) };
 }
 

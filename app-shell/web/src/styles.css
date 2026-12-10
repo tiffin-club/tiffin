@@ -96,13 +96,15 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 /* iOS 26 blurs under a wide, transparent box at the top as if it were a toolbar (Campsite #124, measured: a haze ending in a
    hard edge at the header's bottom). Those boxes (the header, the talk's top, the profile's) are zero tall: what they hold hangs
    from them, and the space below them is a margin. */
-/* Nothing washes the top of the page (Campsite #126: a dark gradient there read as grey fog on a light page): each
-   control carries its own dark disc, as the rail does. */
-.header .mark { justify-self: start; height: 44px; padding: 0 12px; display: grid; place-items: center; border-radius: 22px; background: rgba(12, 13, 16, .28); }
+/* Nothing washes the top of the page (Campsite #126) and no control carries a disc (owner 12-10: boxes float): what sits
+   over a page is bare, white, and dark on a light page (data-light-page, from the page's own tone). */
+.header .mark { justify-self: start; height: 44px; padding: 0 12px; display: grid; place-items: center; }
 .header .mark img { height: 20px; width: auto; display: block; }
 .header .end { justify-self: end; display: flex; gap: 4px; }
-.header .round { background: rgba(12, 13, 16, .28); color: #fff; }
-.header .round:hover { background: rgba(12, 13, 16, .44); }
+.header .round { color: #fff; }
+.header .round:hover { background: none; }
+:root[data-light-page] .header .round { color: #1c1c1e; }
+:root[data-light-page] .header .mark img { filter: invert(1); }
 .round { position: relative; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 22px; color: var(--t1); }
 .round:hover { background: rgb(var(--ink) / .08); }
 .round .dot { position: absolute; top: 10px; right: 10px; width: 8px; height: 8px; border-radius: 4px; background: var(--accent); box-shadow: 0 0 0 2px rgba(15, 15, 16, .6); }
@@ -114,8 +116,8 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 
 /* The rail beside a page, and what the page is, at its foot. */
 .rail { position: absolute; z-index: 5; right: 12px; top: calc(61.8% - 96px); display: flex; flex-direction: column; align-items: center; gap: 4px; transition: opacity 200ms var(--ease); }
-.rail button { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; background: rgba(12, 13, 16, .28); color: #fff; }
-.rail button:hover { background: rgba(12, 13, 16, .44); }
+.rail button { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; color: #fff; }
+.rail button svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45)); }
 .rail span { height: 16px; margin-bottom: 8px; font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
 .info { position: absolute; z-index: 5; left: 16px; right: 88px; bottom: calc(var(--safe-bottom) + 16px); display: flex; flex-direction: column; gap: 8px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); transition: opacity 200ms var(--ease); pointer-events: none; }
 .info .from { font-size: 13px; line-height: 20px; color: rgba(255, 255, 255, .8); }
@@ -125,15 +127,18 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .info .dots i[data-on] { width: 16px; background: #fff; }
 /* On a light page the foot writes in graphite; nothing is laid over the page to make white readable. */
 :root[data-light-page] .info { color: #1c1c1e; text-shadow: none; }
+:root[data-light-page] .rail button { color: #1c1c1e; }
+:root[data-light-page] .rail button svg { filter: none; }
+:root[data-light-page] .rail span { color: #1c1c1e; text-shadow: none; }
 :root[data-light-page] .info .from { color: rgba(28, 28, 30, .72); }
 :root[data-light-page] .info .dots i { background: rgba(28, 28, 30, .26); }
 :root[data-light-page] .info .dots i[data-on] { background: #1c1c1e; }
-.info[data-railed] { bottom: calc(var(--safe-bottom) + 82px); }
-/* Mine's tiffins (Rail.tsx Tiffins): a glass pill of disks at the foot, the picked one ringed, as Campsite's camp rail. */
-.tiffins { position: absolute; z-index: 6; left: 12px; right: 12px; bottom: calc(var(--safe-bottom) + 10px); height: 56px; border-radius: 28px; background: var(--card); box-shadow: 0 2px 14px rgba(0, 0, 0, .14), inset 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: safe center; gap: 10px; padding: 0 12px; overflow-x: auto; scrollbar-width: none; transition: opacity 200ms var(--ease); }
+.info[data-railed] { bottom: calc(var(--safe-bottom) + 76px); }
+/* Mine's tiffins (Rail.tsx Tiffins): a see-through pill of disks at the foot (owner 12-10: the solid one was heavy). The page shows behind it crisp, never blurred (12-09); the disks are a tint of the ink, only the picked one is solid. */
+.tiffins { position: absolute; z-index: 6; left: 12px; right: 12px; bottom: var(--safe-bottom); height: 60px; border-radius: 30px; background: color-mix(in srgb, var(--card) 76%, transparent); box-shadow: 0 1px 8px rgba(0, 0, 0, .1), inset 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: safe center; gap: 8px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; transition: opacity 200ms var(--ease); }
 .tiffins::-webkit-scrollbar { display: none; }
-.tiffins .disk { flex: none; height: 40px; max-width: 40px; border-radius: 20px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; background: var(--raised); color: var(--t1); font-size: 15px; font-weight: 600; transition: max-width 420ms var(--ease), background-color 200ms var(--ease), color 200ms var(--ease), transform 200ms var(--ease); }
-.tiffins .disk b { flex: none; width: 40px; text-align: center; font-weight: 600; transition: width 420ms var(--ease), opacity 200ms var(--ease); }
+.tiffins .disk { flex: none; height: 44px; max-width: 44px; border-radius: 22px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; background: rgb(var(--ink) / .12); color: var(--t1); font-size: 15px; font-weight: 600; transition: max-width 420ms var(--ease), background-color 200ms var(--ease), color 200ms var(--ease), transform 200ms var(--ease); }
+.tiffins .disk b { flex: none; width: 44px; text-align: center; font-weight: 600; transition: width 420ms var(--ease), opacity 200ms var(--ease); }
 .tiffins .disk span { padding-right: 16px; font-weight: 500; opacity: 0; transition: opacity 240ms var(--ease); }
 /* The one picked opens from a disk into a band that holds its name. */
 .tiffins .disk[aria-pressed='true'] { max-width: min(220px, 100%); background: var(--t1); color: var(--on-t1); }
@@ -232,6 +237,8 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .doc { display: flex; flex-direction: column; justify-content: space-between; width: 96px; height: 96px; padding: 12px; border-radius: 16px; background: var(--raised); color: var(--t2); }
 .doc span { font-size: 12px; line-height: 16px; color: var(--t1); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .choices { display: flex; flex-wrap: wrap; gap: 8px; animation: rise 320ms var(--ease) both; }
+/* Taps offered with the last bubble sit 8px under it (the talk's 12px gap less 4), as part of it. */
+.from-agent + .choices { margin-top: -4px; }
 .btn { height: 44px; padding: 0 20px; border-radius: 22px; display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 500; }
 .btn.solid { background: var(--t1); color: var(--on-t1); }
 .btn.solid:hover { background: var(--peak); }
@@ -294,7 +301,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 @media (min-width: 720px) {
   .rail { right: 24px; }
   .info { left: 32px; bottom: 32px; }
-  .info[data-railed] { bottom: 98px; }
+  .info[data-railed] { bottom: 100px; }
   .tiffins { left: 24px; right: auto; max-width: calc(100% - 48px); bottom: 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -341,7 +348,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 @keyframes mark { 40% { transform: scale(1.18); } }
 .tile:hover { background: var(--hover); }
 .tile[aria-pressed='true'] { background: var(--t1); color: var(--on-t1); }
-.face-me { width: 28px; height: 28px; border-radius: 14px; object-fit: cover; display: grid; place-items: center; background: var(--raised); font-size: 13px; font-weight: 500; }
+.face-me { width: 28px; height: 28px; border-radius: 14px; object-fit: cover; display: grid; place-items: center; background: var(--raised); font-size: 13px; font-weight: 500; color: var(--t1); }
 
 /* A store's photos, joining the talk as they are read (Curtain.tsx Loom). */
 .loom { display: grid; grid-template-columns: repeat(4, 64px); grid-auto-rows: 64px; gap: 4px; padding: 4px; border-radius: 16px; background: var(--raised); width: max-content; }
@@ -558,3 +565,6 @@ body[data-player-full] { overflow: hidden; }
 .hm-av i[data-on] { background: var(--ok); opacity: 1; }
 .scan:not(:first-child), .hermes-mark + .scan { margin-top: 16px; }
 .pf-row .hermes-mark { flex: none; }
+/* In the talk it heads the agent's bubbles as a round picture, white lines on the dark look: no white tile on a dark page. */
+.from-agent .hermes-mark { border-radius: 9999px; overflow: hidden; margin-bottom: 4px; box-shadow: none; }
+:root:not([data-look='light']) .from-agent .hermes-mark { filter: invert(1); }
