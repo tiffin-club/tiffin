@@ -1,7 +1,7 @@
 import { axisOf } from './swipe.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { useViewportHeal } from './viewport.js';
-import { isLight, paintTop, tintsTop } from './top.js';
+import { isLight, isSolid, paintTop, tintsTop } from './top.js';
 import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf } from './hermes.js';
 import { backFromPlan, talkFor, usesNext, type Uses } from './who.js';
 import { joined, offered, paragraphs, WIN } from './talked.js';
@@ -110,6 +110,7 @@ export function App(): JSX.Element {
   // The page playing says its colour at the top (bridge, tone): the band under the status bar takes it, so iOS's blur
   // of that band shows as nothing over the header (Campsite tone.ts, owner 12-01 and 12-09).
   const tone = useCallback((c: string) => {
+    if (!isSolid(c)) return;
     document.documentElement.style.setProperty('--tone', c);
     document.documentElement.toggleAttribute('data-light-page', isLight(c));
   }, []);
@@ -330,14 +331,16 @@ export function App(): JSX.Element {
   }, [asking, turns]);
   // A new question leans in once, the way the first words do, once the pages are in.
   const leaned = useRef<string | null>(null);
+  const askKey = asking ? asking.id + asking.waiting : null;
   useEffect(() => {
-    const key = asking ? asking.id + asking.waiting : null;
-    if (!started || !key || leaned.current === key || curtain !== 'closed') return;
-    leaned.current = key;
+    if (!started || !askKey || leaned.current === askKey || curtain !== 'closed') return;
+    leaned.current = askKey;
     setCurtain('peek');
     const t = setTimeout(() => setCurtain((c) => (c === 'peek' ? 'closed' : c)), LEAN_OUT);
     return () => clearTimeout(t);
-  }, [asking, started]);
+    // By the question's key, not the object: the list is read again whenever the curtain moves, and a new object for
+    // the same question cleared this timer, leaving the lip down.
+  }, [askKey, started]);
   useEffect(() => { if (me?.person) void api.marks().then(setMarks, () => undefined); else setMarks({ like: [], favorite: [], report: [] }); }, [me?.person?.email]);
 
   useEffect(() => {

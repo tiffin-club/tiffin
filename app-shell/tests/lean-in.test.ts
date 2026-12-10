@@ -26,3 +26,29 @@ describe('the lean-in is brief', () => {
     expect(app).toMatch(/LEAN_OUT = 1500;/);
   });
 });
+
+/*
+ * The curtain's first lean-in stays (owner 12-10), but its lip painted the status bar's band dark and the header sat just
+ * under it: the top changed colour with a bar and grip over the header. Leaning in or closed, only the lip's last 52px is
+ * drawn, so the band keeps the page's colour and the lip comes down below it; the header stays.
+ */
+const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
+describe('the lip never paints the status bar band', () => {
+  it('clips the curtain to its lip unless it is open, and animates the clip with the drop', () => {
+    expect(css).toMatch(/^\.curtain:not\(\[data-state='open'\]\) \{ clip-path: inset\(calc\(100% - 52px\) /m);
+    expect(css).toMatch(/^\.curtain \{[^}]*transition: transform var\(--umbrella\) var\(--ease\), clip-path var\(--umbrella\) var\(--ease\);/m);
+    expect(app).not.toMatch(/data-leaning/);
+  });
+});
+
+/*
+ * A question's lean-in closes itself after LEAN_OUT, but the list is read again whenever the curtain moves, and a new
+ * object for the same question cleared that timer and left the lip down.
+ */
+describe('the question\u2019s lean-in always closes', () => {
+  it('is keyed by the question, not by the object the list gives back', () => {
+    expect(app).toMatch(/const askKey = asking \? asking\.id \+ asking\.waiting : null;/);
+    expect(app).toMatch(/\}, \[askKey, started\]\);/);
+    expect(app).not.toMatch(/\}, \[asking, started\]\);/);
+  });
+});
