@@ -237,6 +237,8 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .doc { display: flex; flex-direction: column; justify-content: space-between; width: 96px; height: 96px; padding: 12px; border-radius: 16px; background: var(--raised); color: var(--t2); }
 .doc span { font-size: 12px; line-height: 16px; color: var(--t1); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .choices { display: flex; flex-wrap: wrap; gap: 8px; animation: rise 320ms var(--ease) both; }
+/* Taps offered with the last bubble sit 8px under it (the talk's 12px gap less 4), as part of it. */
+.from-agent + .choices { margin-top: -4px; }
 .btn { height: 44px; padding: 0 20px; border-radius: 22px; display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 500; }
 .btn.solid { background: var(--t1); color: var(--on-t1); }
 .btn.solid:hover { background: var(--peak); }
