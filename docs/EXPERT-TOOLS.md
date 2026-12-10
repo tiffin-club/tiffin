@@ -1,47 +1,54 @@
-# Expert tools: find them before the agent works
+# The curator takes the expert's stance, then finds the tools
 
 Status: proposal, no code yet. One task, one PR when built.
 
-## The idea
+## The idea (owner 12-10)
 
-An in-app agent (talk, maker, desk editor and writer, keeper) works better when, before it works, tiffin has found the
-tools an expert in the subject uses. Today every agent gets the same instructions whatever the subject, and the only
-tool a model call has is web search. The one place tiffin finds things for a subject is source acquisition
-(`app-shell/src/track/sources.ts`: api, feed, mcp, page), and it is proven by one read before it is agreed.
+The order is identity first, tools second. The curator does not start from "which api exists". For a subject it starts
+from *who it is for this subject*: the expert who would be asked (for books, an accountant; for a league, a
+statistician). From that stance it asks what such a person opens to do the work, and only then finds the api, feed or
+mcp that gives it. The stance is also what the person hears: the curator talks like someone who knows the field, so
+the person can answer in the field's own words. This is the curator's identity (CONTEXT.md **Curator**), not a second
+agent and not a persona on top of it.
 
-## Two meanings of "expert's tool"
+## Where it sits
 
-| | Narrow | Broad |
-|---|---|---|
-| What | The software the profession itself uses (an accountant's ledger and tax software, a designer's design tool) | The data an expert reads to do the work: an api, a feed, an mcp tool |
-| Example | Accounting package, tax filing service | Exchange rates api, a regulator's feed, a standards body's mcp |
-| Reachable by tiffin's agents | Only where it exposes a public api or an mcp. Desktop software cannot be run | Yes, already: it is a Source |
-| Privacy | Usually behind the person's own login: private, so it cannot sit in a tiffin's contract (read by every agent that keeps it) | Public https address, no key in it |
+- **Curator** (the identity): the concierge curator already "talks about the field, not the store" (`model/talk.ts`).
+  The stance is that same move, made explicit: it names the expert it is being for this subject.
+- **Scout** (the lookup before a page is made, `src/model/family.ts`): today it finds pages that show the subject.
+  It takes the stance as its first question: what does this expert use, name it, then find what stands for it. It
+  stays a lookup and never writes the page.
+- **Source** (what it finds): api, feed and mcp, proven by one read before they are agreed. Unchanged.
 
-## Proposed decisions (to grill)
+## Steps
 
-1. **Find tools by subject, before making.** A scout step names what an expert of this subject reads and uses, on the
-   cheap model family (tier `scout`).
-2. **Prove before agreeing.** Each candidate is read once by the existing source rules. A made-up address never reaches
-   the contract.
-3. **Broad meaning first.** api, feed and mcp are Sources and work with no new safety design.
-4. **Narrow meaning, in two parts.**
-   - Software that exposes a public api or mcp: a Source like any other.
-   - Software that needs the person's account or only runs on their machine: not a Source. tiffin records it as
-     *named* (what an expert would open, why), shown to the person and to the agents as material, never called. Using
-     it for the person is a connector decision (consent, per person), not part of this task.
-5. **No new model tools.** A model call keeps web search as its only tool. What the scout finds reaches the maker and
-   keeper as proven material, so an answer still cannot act (`src/safety/outside.ts`).
-6. **The expert's way of working** (for an accountant: what is checked against what) is a character's contract, not
-   a persona. CONTEXT.md avoids "persona". Whether a subject earns a new character is a separate task.
+1. **Stance.** From the subject (and what the person likes), the curator names the expert it is being, in one line,
+   and what that expert works with: their own software and instruments, then the data they read. Example for
+   accounting: ledger and tax software, exchange rates, the tax authority's notices.
+2. **Tools of the profession.** The software itself cannot be run by tiffin. Where it exposes a public api or an mcp,
+   that is a Source. Where it needs the person's own login or only runs on their machine, it is *named* to the person
+   and to the agents as material ("a bookkeeper would check this in their ledger") and never called. Calling it for
+   the person is a connector decision, per person with consent, and a separate task.
+3. **Stand-ins.** For each tool the expert uses, the scout looks for the public api, feed or mcp that gives the
+   same facts. Each is read once by the source rules; a made-up address never reaches the contract.
+4. **Hand over.** The proven Sources and the named tools go to the maker, desk writer and keeper as material. They do
+   not become model tools: a model call keeps web search as its only tool, so an answer still cannot act
+   (`src/safety/outside.ts`).
+5. **Say it to the person.** The curator tells them in the talk, in the field's words, what it will watch and why, so
+   they can correct it ("my accountant also checks X").
+
+## Not in this task
+
+- Whether a subject earns its own **Character** contract (what its pages must hold). Separate task.
+- Running the person's own software for them.
 
 ## Open questions
 
-- Does the person see the named-only tools, or do only the agents? (Leaning: only where they could act on it.)
 - How many tools per tiffin before the material is noise? (Leaning: at most three proven, three named.)
-- Where is the scout's result kept: on the tiffin beside `sources`, or not at all and found again each time?
+- Where is the scout's result kept: beside `sources` on the tiffin, or found again each time?
+- Is the stance one line kept on the tiffin, so the keeper and the talk speak with one voice?
 
 ## Check, when built
 
-Failing test first on the source rules (a made-up expert tool is refused), a fake-model replay of the scout, then
-staging. One live model run, once.
+Failing test first on the source rules (a made-up expert tool is refused) and on the handover (named tools reach the
+material and are never called), a fake-model replay of the scout, then staging. One live model run, once.
