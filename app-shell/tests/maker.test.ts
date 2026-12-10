@@ -687,6 +687,34 @@ describe('a page is touched, not only watched (owner 12-09)', () => {
   });
 });
 
+describe('a diagram is drawn plainly (diagram-design rules, owner 12-10)', () => {
+  const spec = specOf(JSON.stringify(ORDER('Knitting, this winter')))!;
+  const base = page('Knitting, this winter');
+  const nodes = (n: number): string => Array.from({ length: n }, (_, i) => `<g class="node"><rect x="${i}" y="0" width="40" height="20"/></g>`).join('');
+  const edges = (n: number): string => Array.from({ length: n }, (_, i) => `<path class="edge" d="M${i} 0 H${i + 9} V9"/>`).join('');
+  const withSvg = (inner: string): string => base.replace('</body>', `<svg class="diagram" viewBox="0 0 400 300">${inner}</svg></body>`);
+
+  it('the playbook draws structure, flow and relation as one flat diagram, within a count', () => {
+    expect(PLAYBOOK).toMatch(/svg class="diagram"/);
+    expect(PLAYBOOK).toMatch(/at most 9 nodes and 12 edges/);
+    expect(PLAYBOOK).toMatch(/one accent color/);
+    expect(PLAYBOOK).toMatch(/no shadow/);
+    expect(PLAYBOOK).toMatch(/right angles/);
+  });
+
+  it('a page with no diagram, or a plain one at the count, keeps the order', () => {
+    expect(breaks(spec, base)).toEqual([]);
+    expect(breaks(spec, withSvg(nodes(9) + edges(12)))).toEqual([]);
+  });
+
+  it('says what a diagram has too many of, or a shadow it casts', () => {
+    expect(breaks(spec, withSvg(nodes(10)))).toContain('the diagram has at most 9 nodes');
+    expect(breaks(spec, withSvg(edges(13)))).toContain('the diagram has at most 12 edges');
+    expect(breaks(spec, withSvg('<defs><filter id="s"><feDropShadow dx="1"/></filter></defs>' + nodes(2)))).toContain('the diagram casts no shadow');
+    expect(breaks(spec, withSvg(`<g class="node" style="filter:drop-shadow(0 2px 4px #000)"></g>`))).toContain('the diagram casts no shadow');
+  });
+});
+
 describe('what the talk drew prepares the page (owner 12-09)', () => {
   it('the playbook gives the back face the same forms the talk draws in, from one list', () => {
     for (const way of VISUAL_WAYS.slice(1, -1)) expect(PLAYBOOK).toContain(way);

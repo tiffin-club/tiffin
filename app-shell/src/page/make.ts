@@ -49,6 +49,7 @@ export const PLAYBOOK = [
   'It keeps its own time: t in seconds and its length d. Each animation frame moves t on, unless held, and calls window.tiffinTime(t, d) when there is one. It listens for the window events tiffinhold (stop), tiffinresume (go on) and tiffinseek (jump to event.detail.t). When t reaches d the body takes the class turned: the front fades and the back shows.',
   'The back face answers touch. Every page gives the person something to tap, drag, turn or throw that changes what the screen shows, and the answer starts within 100 milliseconds, with no loading screen. Nothing on the back plays by itself: a motion starts from a touch and comes to rest.',
   'Where the subject is something held, thrown, spun or opened (dice, cards, a coin, a yut set, a globe, a product), make it a real 3D object with three.js, loaded from the script hosts: lit, with a shadow, that the finger can throw or turn and that settles by physics worked out in its script. What it lands on picks what the person sees next (a die\'s face picks the option, a throw picks the move). The 3D scene fills its own region and no text sits under it; its canvas runs at a pixel ratio of 2 at most.',
+  'Where the subject is a structure, a flow or a relation (a system, a process, a lineage, who depends on whom), draw it as one inline <svg class="diagram"> and not as a list: at most 9 nodes and 12 edges, each node a <g class="node"> and each edge a <path class="edge">. Draw it flat: a one-pixel line for every border, no shadow and no blur, corners rounded 8 pixels at most, one accent color from the palette on the one or two nodes the person should look at and the rest in the ink color. Edges run at right angles, never cross a node they do not start or end at, and a label on an edge sits on a background that hides the line under it. Type in a node is 12 pixels or more, fits inside it and is never cut off.',
   'Under prefers-reduced-motion: reduce the page starts with its motion finished (t at d) and nothing moves by itself, and touch still answers.',
   'A page is HTML in motion and never a video file: no mp4, webm or gif is made or shown, and nothing is recorded; every movement is drawn by the page itself.',
   'The app lays its header over the top of the page, with the Lounge and Mine capsule in the middle and its own marks on either side: the CSS variable --tf-top is how far down it reaches (at least 96 pixels: write max(96px, var(--tf-top, 0px))). Its rail covers the right 72 and the page\'s name and the tiffins the bottom 150. No text, mark or control goes under them, on either face, left, middle or right; only backgrounds run edge to edge. Keep side margins. Nothing scrolls: html and body hide overflow.',
@@ -241,6 +242,11 @@ export function breaks(spec: Spec, html: string): string[] {
   const drawn = text(html, true);
   const holds = (c: string): boolean => said.includes(c.replace(/\s+/g, ' ').toLowerCase()) || c.toLowerCase().split(/\s+/).filter(Boolean).every((w) => drawn.includes(w));
   for (const c of spec.copy) if (!holds(c)) out.push(`the line "${c.slice(0, 80)}" is on the page word for word`);
+  for (const svg of html.match(/<svg\b[^>]*\bclass=["'][^"']*\bdiagram\b[\s\S]*?<\/svg>/gi) ?? []) {
+    if ((svg.match(/<g\b[^>]*\bclass=["'][^"']*\bnode\b/gi) ?? []).length > 9) out.push('the diagram has at most 9 nodes');
+    if ((svg.match(/<path\b[^>]*\bclass=["'][^"']*\bedge\b/gi) ?? []).length > 12) out.push('the diagram has at most 12 edges');
+    if (/<filter\b|drop-shadow|feDropShadow|box-shadow/i.test(svg)) out.push('the diagram casts no shadow');
+  }
   const sc = spec.scene;
   if (sc) {
     if (sc.camera && !new RegExp(`PerspectiveCamera\\(\\s*${sc.camera.fov}\\b|fov\\s*[:=]\\s*${sc.camera.fov}\\b`).test(html)) out.push(`the camera's field of view is ${sc.camera.fov}`);
