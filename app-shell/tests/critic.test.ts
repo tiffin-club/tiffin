@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SPEC } from '../src/page/make.js';
 import { CRITIC, CSIDE_MS, critique, critiqueOf, forLook, lookAt, machineFaults, refine, type Look } from '../src/make/critic.js';
 
 /*
@@ -38,7 +39,7 @@ describe('the look', () => {
     expect(got).toEqual({ shots: [
       { at: 'the front at 1.5 s', b64: 'S1' }, { at: 'the front at 6 s', b64: 'S2' },
       { at: 'the same screen after a finger dragged across its largest touchable part', b64: 'S3' }, { at: 'the back, once the front has played', b64: 'S4' },
-    ], frameMs: 6.2, errors: ['boom'] });
+    ], frameMs: 6.2, errors: ['boom'], still: false, dead: false });
   });
   it('gives the browser 25 seconds, and a look that runs over is no look', async () => {
     expect(CSIDE_MS).toBe(25_000);
@@ -59,6 +60,31 @@ describe('the look', () => {
   });
   it('the meter goes in even without a head', () => {
     expect(forLook('<body>x</body>').startsWith('<script>')).toBe(true);
+  });
+});
+
+describe('the bar is an editorial page in motion, not a widget or a still card (owner 12-10)', () => {
+  it('the critic sends back a crowded face, cramped type and a still card as major, in what a picture shows', () => {
+    expect(CRITIC).toMatch(/Major:[\s\S]*side margin[\s\S]*24 pixels/);
+    expect(CRITIC).toMatch(/more than three blocks of text/);
+    expect(CRITIC).toMatch(/still card or a widget/);
+    expect(CRITIC).toMatch(/nothing moved between the front at 1\.5 s and at 6 s/);
+  });
+  it('the look says when the front did not move, and when a drag changed nothing', async () => {
+    const at = (outputs: unknown[]) => lookAt({ CSIDE: { fetch: async () => Response.json({ outs: [{ ok: true, outputs }] }) } as unknown as Fetcher }, 'b', '<html></html>');
+    expect(await at([null, 'S', null, 'S', true, 'S', null, 'B', 4])).toMatchObject({ still: true, dead: true });
+    expect(await at([null, 'S1', null, 'S2', true, 'S3', null, 'B', 4])).toMatchObject({ still: false, dead: false });
+    expect(await at([null, 'S1', null, 'S2', false, 'S2', null, 'B', 4])).toMatchObject({ dead: false });
+  });
+  it('a front that stands still, or a touch that changes nothing, is a fault the machine names', () => {
+    expect(machineFaults(look({ still: true }))).toEqual([expect.stringMatching(/front does not move/)]);
+    expect(machineFaults(look({ dead: true }))).toEqual([expect.stringMatching(/drag .* changed nothing/)]);
+  });
+  it('the work order holds the page to room, type and motion in numbers', () => {
+    expect(SPEC).toMatch(/side margins of 24 pixels or more/);
+    expect(SPEC).toMatch(/at most three blocks of text a face/);
+    expect(SPEC).toMatch(/something on the front moves in every second/);
+    expect(SPEC).toMatch(/follows the finger and settles with inertia or a spring/);
   });
 });
 
