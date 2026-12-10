@@ -6,6 +6,7 @@ import { PLAYBOOK } from '../src/page/make.js';
 import { VISUAL_WAYS } from '../src/model/visual.js';
 import { playHeaders, SCRIPT_HOSTS } from '../src/play/serve.js';
 import { kitIn } from '../src/page/kit.js';
+import { MAKE } from '../src/make/maker.js';
 import { rulesOf, STALE_MS } from '../src/run/runs.js';
 import { d1 } from './d1.js';
 
@@ -498,4 +499,16 @@ describe('what the talk drew prepares the page (owner 12-09)', () => {
     await made(s);
     expect((calls[0]!.body as { messages: { content: string }[] }).messages[0]!.content).not.toContain('OLD SCREEN');
   });
+});
+
+describe('the front face is a full-bleed stage, composed freely', () => {
+  for (const [name, text] of [['playbook', PLAYBOOK], ['first page', MAKE]] as const) {
+    it(`${name}: the motion layer fills the screen, the top has no haze, text gets local contrast only`, () => {
+      expect(text).toMatch(/front face's motion layer fills the whole screen, 100dvh by 100vw, inset 0/);
+      expect(text).toMatch(/no full-width gradient, scrim or blur behind the header/);
+      expect(text).toMatch(/Only where text sits/);
+      expect(text).toMatch(/Compose it freely/);
+      expect(text).not.toMatch(/only backgrounds run edge to edge/);
+    });
+  }
 });

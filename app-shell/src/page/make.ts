@@ -10,6 +10,7 @@ import { keyOf, subjectOf } from '../track/track.js';
 import { CHARACTERS, type Character } from '../track/character.js';
 import { MAKE, makeTiffin } from '../make/maker.js';
 import { REFERENCE } from '../make/reference.js';
+import { STAGE } from '../make/stage.js';
 import { capture, type CSideEnv, type Picture } from '../make/capture.js';
 import { VISUAL_WAYS } from '../model/visual.js';
 import { recentVisual } from '../model/lines.js';
@@ -45,7 +46,8 @@ export const PLAYBOOK = [
   'The back face answers touch. Every page gives the person something to tap, drag, turn or throw that changes what the screen shows, and the answer starts within 100 milliseconds, with no loading screen. Nothing on the back plays by itself: a motion starts from a touch and comes to rest.',
   'Where the subject is something held, thrown, spun or opened (dice, cards, a coin, a yut set, a globe, a product), make it a real 3D object with three.js, loaded from the script hosts: lit, with a shadow, that the finger can throw or turn and that settles by physics worked out in its script. What it lands on picks what the person sees next (a die\'s face picks the option, a throw picks the move). The 3D scene fills its own region and no text sits under it; its canvas runs at a pixel ratio of 2 at most.',
   'A page is HTML in motion and never a video file: no mp4, webm or gif is made or shown, and nothing is recorded; every movement is drawn by the page itself.',
-  'The app lays its header over the top 96 pixels, its rail over the right 72 and the page\'s name and the tiffins over the bottom 150: no text goes under them. Keep side margins; only backgrounds run edge to edge. Nothing scrolls: html and body hide overflow.',
+  'The app lays its header over the top 96 pixels, its rail over the right 72 and the page\'s name and the tiffins over the bottom 150: no text goes under them. Text keeps side margins; the front face\'s motion layer does not (below). Nothing scrolls: html and body hide overflow.',
+  STAGE,
   'When the material has "pictures" (photographs captured from the pages your subject was found on: each file, what it shows, and where it came from) or "photos" (the person\'s own), they are this page\'s own files. Show them by those names (such as assets/web-1.jpg), large, as the page\'s main material, where they serve it and say what the picture shows. They are the only pictures a page may show: never link, draw or invent a photograph you were not given. Their documents, also sent, are material like the rest.',
   `The back face takes the form the subject asks for, the same forms the talk draws its working screens in. ${VISUAL_WAYS.slice(1, -1).join(' ')}`,
   'When the material has "visual", it is a working screen the curator drew in the talk. Build the page on it: keep what it works out and how it answers touch, and give it this page\'s brand kit, pictures and depth.',

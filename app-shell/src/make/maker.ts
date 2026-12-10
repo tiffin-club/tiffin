@@ -9,6 +9,7 @@ import { readSource, sourcesOf, type Fetch, type Source } from '../track/sources
 import { keepTrack } from '../track/track.js';
 import { capture, type CSideEnv } from './capture.js';
 import { REFERENCE } from './reference.js';
+import { STAGE } from './stage.js';
 import { dataSoFar, itemsOf } from './early.js';
 import { briefPage } from './brief.js';
 import { briefKitOf, readKit } from './briefkit.js';
@@ -39,7 +40,8 @@ export const MAKE = [
   'It may hold "events": today\'s headlines grouped by the event they report, strongest first, by tiffin\'s desk editor. One event is one item, however many outlets carried it; an event left out of "events" is not on the page.',
   'It may also hold what was seen when the articles and pages the sources point to were opened in a browser ("seen 1"…), and the photographs captured there ("pictures": each file, what it shows, where from). Read what was seen for depth: the numbers, names, dates and reasons a headline leaves out. A fact from a seen page is cited by the source address it was reached from. Say only what the article says; what you read into it is yours and is said as such.',
   'Make one page: a complete html document for a phone screen (height 100dvh, no scrolling, safe-area padding). It has two faces. The front plays: a motion graphic of about eight seconds that earns the open, driving window.tiffinTime(t, d) as it plays. The back (an element with class "face back", shown when body has class "turned") stays still and works like a small app on the subject: the facts, each with where it came from, and taps that do something.',
-  'The app lays its header over the top 96 pixels, its rail over the right 72 and the page\'s name and the tiffins over the bottom 150: no text goes under them, on either face. Keep side margins; only backgrounds run edge to edge. Nothing scrolls: html and body hide overflow.',
+  'The app lays its header over the top 96 pixels, its rail over the right 72 and the page\'s name and the tiffins over the bottom 150: no text goes under them, on either face. Text keeps side margins; the front face\'s motion layer does not (below). Nothing scrolls: html and body hide overflow.',
+  STAGE,
   'Everything that will change goes in the data, and the page reads it from window.__INITIAL_DATA__ on its first frame and draws only from it, so tiffin can keep it up without making the page again. Data follows the character\'s shape exactly.',
   'Every fact comes from the sources: name its address in "source". What is not in the sources is not known: leave it out rather than guess. "why" says in one sentence why it matters to this person.',
   'Links are full https addresses. Buttons call functions the page defines. Photographs only from "pictures", by their names (such as assets/web-1.jpg), large, as the page\'s main material where they carry the story, and say what each shows; never link, draw or invent a photograph you were not given. No fonts but system ones, scripts only from ' + SCRIPT_HOSTS.join(', ') + '. Anything to buy or book says "sponsored": true or false.',
