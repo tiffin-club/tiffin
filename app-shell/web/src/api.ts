@@ -33,7 +33,7 @@ export interface Rail { chatgpt: PlanView | null; house: boolean }
 /** The person's own Hermes Agents (src/hermes/gateway.ts): each machine connected by QR, and how to install one. */
 export interface HermesView { seats: { name: string; live: boolean; working: boolean }[] }
 /** One line of the talk with Hermes; a page it sent comes as its card. */
-export interface HermesLine { n: number; who: 'me' | 'hermes'; /** The window it was said in (talked.ts WIN). */ win: string; seat: string | null; text: string; at: number; next?: string[]; visual?: string; page?: { id: string; title: string; color: string; link: string } }
+export interface HermesLine { n: number; who: 'me' | 'hermes'; /** The window it was said in (talked.ts WIN). */ win: string; seat: string | null; text: string; at: number; next?: string[]; visual?: string; page?: { id: string; title: string; color: string; tiffin: string; link: string } }
 /** One line of the talk; `att` counts what the person attached to it. */
 export interface Said { who: 'me' | 'agent'; text: string; att?: number; /** Tapped from an offer, not typed. */ tap?: boolean }
 /** A photo or document ready to go: its bytes in base64, and an address of its own for the thumbnail. */
