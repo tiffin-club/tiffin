@@ -331,14 +331,16 @@ export function App(): JSX.Element {
   }, [asking, turns]);
   // A new question leans in once, the way the first words do, once the pages are in.
   const leaned = useRef<string | null>(null);
+  const askKey = asking ? asking.id + asking.waiting : null;
   useEffect(() => {
-    const key = asking ? asking.id + asking.waiting : null;
-    if (!started || !key || leaned.current === key || curtain !== 'closed') return;
-    leaned.current = key;
+    if (!started || !askKey || leaned.current === askKey || curtain !== 'closed') return;
+    leaned.current = askKey;
     setCurtain('peek');
     const t = setTimeout(() => setCurtain((c) => (c === 'peek' ? 'closed' : c)), LEAN_OUT);
     return () => clearTimeout(t);
-  }, [asking, started]);
+    // By the question's key, not the object: the list is read again whenever the curtain moves, and a new object for
+    // the same question cleared this timer, leaving the lip (a dark bar and its grip) down over the header.
+  }, [askKey, started]);
   useEffect(() => { if (me?.person) void api.marks().then(setMarks, () => undefined); else setMarks({ like: [], favorite: [], report: [] }); }, [me?.person?.email]);
 
   useEffect(() => {

@@ -26,3 +26,16 @@ describe('the lean-in is brief', () => {
     expect(app).toMatch(/LEAN_OUT = 1500;/);
   });
 });
+
+/*
+ * Hermes on staging (owner 12-10, device recording): a dark bar and its grip stayed at the top and the header sat lower. The
+ * question's lean-in closes itself after LEAN_OUT, but the list is read again whenever the curtain moves, and a new object
+ * for the same question cleared that timer and left the lip down.
+ */
+describe('the question\u2019s lean-in always closes', () => {
+  it('is keyed by the question, not by the object the list gives back', () => {
+    expect(app).toMatch(/const askKey = asking \? asking\.id \+ asking\.waiting : null;/);
+    expect(app).toMatch(/\}, \[askKey, started\]\);/);
+    expect(app).not.toMatch(/\}, \[asking, started\]\);/);
+  });
+});
