@@ -6,3 +6,6 @@ node_modules/
 .secrets/
 
 app-shell/dist/
+
+# local simulator / web screenshots
+.shots/

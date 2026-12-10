@@ -220,11 +220,11 @@ export function App(): JSX.Element {
         { label: 'ChatGPT', kind: 'quiet', go: 'uses-chatgpt' }, { label: 'Claude', kind: 'quiet', go: 'uses-claude' },
         { label: 'Hermes', kind: 'quiet', go: 'uses-hermes' }, { label: 'None yet', kind: 'quiet', go: 'ready' }] },
       app: { lines: ['Add me to it, and it makes tiffins with you.'], body: <Connect />, choices: [{ label: 'Done', kind: 'solid', go: 'ready' }] },
-      hermes: { lines: ['Run this where your Hermes lives, and point me at its QR.', `curl -fsSL ${location.origin}/hermes/install.sh | sh`, 'Or tell me the four letters under it.'], lead: <HermesMark size={36} />, body: <>{curtain === 'open' && <Scan onFound={scanned} />}</>, choices: [{ label: 'Copy', kind: 'quiet', copy: `curl -fsSL ${location.origin}/hermes/install.sh | sh` }, { label: 'Later', kind: 'quiet', go: 'ready' }], ask: 'Four letters' },
+      hermes: { lines: ['Run this where your Hermes lives, and point me at its QR.'], command: `curl -fsSL ${location.origin}/hermes/install.sh | sh`, body: <>{curtain === 'open' && <Scan onFound={scanned} />}</>, choices: [{ label: 'Later', kind: 'quiet', go: 'ready' }], ask: 'Four letters' },
       'hermes-on': { lines: [], foldAfter: 2600 },
       // Approved, but its gateway has not asked yet: it loads the plugin on a restart.
-      'hermes-wake': { lead: <HermesMark size={36} />, lines: ['Restart its gateway, and I’ll hear it.', 'hermes gateway restart'], choices: [{ label: 'Copy', kind: 'quiet', copy: 'hermes gateway restart' }], ask: 'How may I help?' },
-      'hermes-lost': { lead: <HermesMark size={36} />, lines: ['It never came. Run this again?', `curl -fsSL ${location.origin}/hermes/install.sh | sh`], choices: [{ label: 'Copy', kind: 'quiet', copy: `curl -fsSL ${location.origin}/hermes/install.sh | sh` }, { label: 'Later', kind: 'quiet', go: 'ready' }], ask: 'How may I help?' },
+      'hermes-wake': { lines: ['Restart its gateway, and I’ll hear it.'], command: 'hermes gateway restart', ask: 'How may I help?' },
+      'hermes-lost': { lines: ['It never came. Run this again?'], command: `curl -fsSL ${location.origin}/hermes/install.sh | sh`, choices: [{ label: 'Later', kind: 'quiet', go: 'ready' }], ask: 'How may I help?' },
       plan: { lines: [plan?.connected ? 'OpenAI signed me out of your ChatGPT.' : 'Shall I run on your ChatGPT?'], choices: [{ label: plan?.connected ? 'Reconnect ChatGPT' : 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }, { label: 'Not now', kind: 'quiet', go: 'ready' }] },
       ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.', 'New pages come as they happen.'], foldAfter: 2200 },
       home: { lines: [`${name}, your tiffin is on.`, kept.length ? `I’m keeping ${listOf(kept.slice(0, 3).map((t) => t.subject))} for you.` : 'Tell me what you keep checking, and I’ll keep it for you.'], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Ask me anything' },
@@ -374,7 +374,10 @@ export function App(): JSX.Element {
   const first = useCallback(() => {
     if (started) return;
     setStarted(true);
-    document.getElementById('opening')?.classList.add('gone');
+    const mark = document.getElementById('opening');
+    mark?.classList.add('gone');
+    // Gone from the page, not left over the top edge as an opaque full-screen box at opacity 0.
+    window.setTimeout(() => mark?.remove(), 400);
   }, [started]);
   useEffect(() => {
     if (!started) return;
@@ -588,6 +591,7 @@ export function App(): JSX.Element {
   return <div className="app">
     <div className="scene" data-behind={open ? '' : undefined} inert={open} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '600ms' : curtain === 'peek' ? '720ms' : undefined }}>
       {pages.length > 0 && <Pages axis={axisOf(tab)} pages={pages} at={at} onAt={setAt} covered={open || more || profile} onFirst={first} flip={flip} autoNext={autoNext} book={tab === 'mine'} onTone={tone} />}
+      <i className="lip" aria-hidden="true" />
       <Header tab={tab} onTab={setTab} waiting={waiting && curtain === 'closed'} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
       {page && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onMore={() => setMore(true)} />}
       {tab === 'mine' && <Tiffins pages={all} on={channel} onPick={(t) => { setChannel((c) => (c === t ? null : t)); setAt(0); }} />}

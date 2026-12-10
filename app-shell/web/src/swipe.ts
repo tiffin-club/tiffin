@@ -1,11 +1,11 @@
 /**
- * How a tab turns its pages (owner 12-09): the Lounge is swiped up and down, one page under the next; every other tab
- * turns sideways, like a magazine. The bridge reports a drag on its own axis only (dy for vertical, dx for sideways).
+ * How a tab turns its pages (owner 12-09): the Lounge is swiped up and down, one page under the next; Mine too (owner 12-10,
+ * the thumb's way), but its page turns over like a leaf of a book; every other tab turns sideways, like a magazine. The bridge reports a drag on its own axis only (dy for vertical, dx for sideways).
  */
 export type Axis = 'x' | 'y';
 export type Drag = { dx?: number; dy?: number; v?: number };
 
-export const axisOf = (tab: string): Axis => (tab === 'lounge' ? 'y' : 'x');
+export const axisOf = (tab: string): Axis => (tab === 'lounge' || tab === 'mine' ? 'y' : 'x');
 
 const along = (axis: Axis, m: Drag): number | null => { const d = axis === 'y' ? m.dy : m.dx; return typeof d === 'number' ? d : null; };
 

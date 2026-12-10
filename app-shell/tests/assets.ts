@@ -14,6 +14,6 @@ const hours = Array.from({ length: 12 }, (_, i) => `2026-12-09T${String(9 + i).p
 export const METEO = {
   timezone: 'Asia/Seoul',
   current: { time: '2026-12-09T09:15', temperature_2m: 1.6, apparent_temperature: -2.4, weather_code: 3, is_day: 1, wind_speed_10m: 11.2 },
-  hourly: { time: hours, temperature_2m: hours.map((_, i) => 1 + i * .5), weather_code: hours.map((_, i) => (i < 6 ? 3 : 61)), precipitation_probability: hours.map((_, i) => i * 8) },
+  hourly: { time: hours, temperature_2m: hours.map((_, i) => 1 + i * .5), weather_code: hours.map((_, i) => (i < 6 ? 3 : 61)), precipitation_probability: hours.map((_, i) => i * 8), apparent_temperature: hours.map((_, i) => -2 + i * .5), wind_speed_10m: hours.map((_, i) => 9 + i), uv_index: hours.map((_, i) => (i > 3 && i < 9 ? 1.4 : 0)), precipitation: hours.map((_, i) => (i < 6 ? 0 : 0.4 * (i - 5))), relative_humidity_2m: hours.map((_, i) => 60 + i * 3) },
   daily: { time: ['2026-12-09'], temperature_2m_max: [6.4], temperature_2m_min: [-3.1], sunrise: ['2026-12-09T07:33'], sunset: ['2026-12-09T17:14'], uv_index_max: [1.9] },
 };

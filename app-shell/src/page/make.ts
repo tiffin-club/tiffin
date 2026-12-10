@@ -11,12 +11,15 @@ import { CHARACTERS, type Character } from '../track/character.js';
 import { MAKE, makeTiffin } from '../make/maker.js';
 import { REFERENCE } from '../make/reference.js';
 import { capture, type CSideEnv, type Picture } from '../make/capture.js';
+import { lensFor, lensPart } from '../make/lens.js';
+import { giveStance } from '../track/stance.js';
+import { readings } from '../make/tools.js';
 import { VISUAL_WAYS } from '../model/visual.js';
 import { recentVisual } from '../model/lines.js';
 import { askStop, end, metered, openRun, recentRuns, rulesOf, runOf, send, stopWatch, teller, viewOf, type Row, type RunsEnv, type Step } from '../run/runs.js';
 import { publishPage, pagesIn, type PageEnv } from './bundle.js';
 import { kitIn, type TiffinKit } from './kit.js';
-import { backIn, frontIn, reaches, splice } from './halves.js';
+import { backIn, frontIn, reaches, splice, type Front } from './halves.js';
 
 /*
  * A page made from the talk (ledger step 5). Campsite never quite got here: a brand kit, then the playbook, then one
@@ -49,6 +52,8 @@ export const PLAYBOOK = [
   'The app lays its header over the top 96 pixels, its rail over the right 72 and the page\'s name and the tiffins over the bottom 150: no text goes under them. Keep side margins; only backgrounds run edge to edge. Nothing scrolls: html and body hide overflow.',
   'When the material has "pictures" (photographs captured from the pages your subject was found on: each file, what it shows, and where it came from) or "photos" (the person\'s own), they are this page\'s own files. Show them by those names (such as assets/web-1.jpg), large, as the page\'s main material, where they serve it and say what the picture shows. They are the only pictures a page may show: never link, draw or invent a photograph you were not given. Their documents, also sent, are material like the rest.',
   `The back face takes the form the subject asks for, the same forms the talk draws its working screens in. ${VISUAL_WAYS.slice(1, -1).join(' ')}`,
+  'When the material has "lens", you are the expert it names. The brief says what the page holds; the lens says what that expert judges first and leaves out. Build the page on that one judgement and drop what the lens leaves out. Show a checked fact only where it was found; where it was not found, say nothing of it. Choose the form that expert would show it in (a map, a chart, a timeline, a poster), not a template.',
+  'When the material has "readings", tiffin read them just now, exactly: they are facts and their numbers are right. Build the page on them and show them as read; never add a number of the same kind that they do not give.',
   'When the material has "visual", it is a working screen the curator drew in the talk. Build the page on it: keep what it works out and how it answers touch, and give it this page\'s brand kit, pictures and depth.',
   REFERENCE,
   'Set type with care and leave room. One idea at a time. No bullet lists of facts, no emoji, no placeholder text, no words about tiffin or about how the page was made.',
@@ -133,11 +138,11 @@ async function keepAsked(env: MakeEnv, run: Row, rails: Rails, tell: (s: Step) =
 }
 
 /** The tiffin a page goes in: one of the person's, matched however its name is written, or a new one by that name. */
-interface Place { id: string | null; subject: string; kit: TiffinKit | null; pages: string[] }
+interface Place { id: string | null; subject: string; kit: TiffinKit | null; stance: string | null; pages: string[] }
 async function placeFor(env: MakeEnv, personId: string, subject: string): Promise<Place> {
-  const t = await env.DB!.prepare('SELECT id, subject, kit FROM tracks WHERE person_id = ? AND key = ?').bind(personId, keyOf(subject)).first<{ id: string; subject: string; kit: string | null }>();
-  if (!t) return { id: null, subject, kit: null, pages: [] };
-  return { id: t.id, subject: t.subject, kit: t.kit ? JSON.parse(t.kit) as TiffinKit : null, pages: (await pagesIn(env.DB!, personId, t.id, '')).map((p) => p.title) };
+  const t = await env.DB!.prepare('SELECT id, subject, kit, stance FROM tracks WHERE person_id = ? AND key = ?').bind(personId, keyOf(subject)).first<{ id: string; subject: string; kit: string | null; stance: string | null }>();
+  if (!t) return { id: null, subject, kit: null, stance: null, pages: [] };
+  return { id: t.id, subject: t.subject, kit: t.kit ? JSON.parse(t.kit) as TiffinKit : null, stance: t.stance, pages: (await pagesIn(env.DB!, personId, t.id, '')).map((p) => p.title) };
 }
 
 /**
@@ -159,7 +164,7 @@ const BUILD = 'THIS CALL: the research and the decisions are done. The material\
 export const WRITE_BACK = [
   PLAYBOOK,
   BUILD,
-  'You build the back first, and it is what the page is for: give it all of your care. Answer one complete HTML document: its head (title, theme-color, kit, fonts, libraries), the shell, and the back face with its styles and scripts. The front face is written by another maker from the same spec, after you: leave it as exactly <section class="face front"></section>, empty, once. Write no clock and no tiffinTime: the front keeps the time. Put every color of the palette in your CSS as variables (the front uses them), and the kit script in the head. The shell holds the turn: the back is hidden until the body takes the class turned, then it shows; and body.turned .face.front fades out and hides.',
+  'You build the back first, and it is what the page is for: give it all of your care. Answer one complete HTML document: its head (title, theme-color, kit, fonts, libraries), the shell, and the back face with its styles and scripts. The front face is written by another maker from the same spec, after you: leave it as exactly <section class="face front"></section>, empty, once. Write no clock and no tiffinTime: the front keeps the time. Put in :root the variables the front is built against, by these names: --c1, --c2 … one for each color of the palette in the spec\'s order, --display and --text for its two typefaces; your CSS uses them, and the kit script is in the head. The shell holds the turn: the back is hidden until the body takes the class turned, then it shows; and body.turned .face.front fades out and hides.',
   'When the material has "faults", the page you wrote did not meet the spec in those ways: answer the whole document again with them fixed and nothing else changed.',
 ].join('\n');
 
@@ -167,7 +172,7 @@ export const WRITE_BACK = [
 export const WRITE_FRONT = [
   PLAYBOOK,
   BUILD,
-  'You build the front, after the back. The material\'s "back" is the finished back document: read it. The front introduces it: in its 12 to 24 seconds it shows what the back holds and how to use it, with the back\'s own objects, pictures, words and colors, and promises nothing the back cannot do. Use its CSS variables, fonts and kit so the two faces are one brand.',
+  'You build the front while another maker builds the back from the same spec. The front introduces the back: in its 12 to 24 seconds it shows what the spec\'s "back" holds and how its "touch" is used, with the spec\'s own pictures, words and colors, and promises nothing the spec does not give the back. The back\'s :root defines --c1, --c2 … one for each color of the palette in the spec\'s order, --display and --text: use those names, never a color written out, so the two faces are one brand.',
   'Answer only the front\'s parts, no document: <section class="face front">...</section>, any <style>, and any <script>. Every selector in your <style> holds .front (the shell and the back are not yours to style). Each of your scripts is one immediately called function, (function () { ... })(), or a module, so it leaves nothing on the page and takes nothing from the back. Your script keeps the time as the playbook says: tiffinTime, tiffinhold, tiffinresume, tiffinseek, and the class turned on the body when t reaches d.',
   'When the material has "faults", the front you wrote did not meet the spec in those ways: answer the whole front again with them fixed and nothing else changed.',
 ].join('\n');
@@ -197,7 +202,12 @@ export function breaks(spec: Spec, html: string, only?: 'back'): string[] {
   for (const b of spec.back) if (b.link && !html.includes(b.link)) out.push(`the link ${b.link} is on the page`);
   // The back holds every color of the palette (its variables, which the front uses); its pictures and lines may be the front's, so they are read on the whole page.
   for (const c of spec.palette) if (!lower.includes(c)) out.push(`the palette color ${c} is used`);
-  if (only === 'back') return out.slice(0, 12);
+  // The front is built beside the back and reaches its colors and typefaces by these names.
+  if (only === 'back') {
+    const vars = [...spec.palette.map((_, i) => `--c${i + 1}`), '--display', '--text'].filter((v) => !new RegExp(`${v}\\s*:`).test(html));
+    if (vars.length) out.push(`:root defines ${vars.join(', ')}`);
+    return out.slice(0, 12);
+  }
   for (const f of spec.pictures) if (!html.includes(f)) out.push(`the picture ${f} is shown`);
   for (const c of spec.copy) if (!said.includes(c.replace(/\s+/g, ' ').toLowerCase())) out.push(`the line "${c.slice(0, 80)}" is on the page word for word`);
   return out.slice(0, 12);
@@ -205,7 +215,7 @@ export function breaks(spec: Spec, html: string, only?: 'back'): string[] {
 
 const tiffinPart = (p: Place): string => p.id === null
   ? `"${p.subject}", new: this page is its first and sets its brand kit.`
-  : [`"${p.subject}"`, p.kit ? `Its brand kit: ${JSON.stringify(p.kit)}` : 'Its brand kit is not set yet: set it.', `Its pages so far: ${p.pages.join('; ') || 'none'}`].join('\n');
+  : [`"${p.subject}"`, ...(p.stance ? [`Its expert: ${p.stance}`] : []), p.kit ? `Its brand kit: ${JSON.stringify(p.kit)}` : 'Its brand kit is not set yet: set it.', `Its pages so far: ${p.pages.join('; ') || 'none'}`].join('\n');
 
 /** Makes the page a make run asks for, telling each step; the page's id, or the code it ended on. */
 export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: Step) => void): Promise<{ page: string } | { code: string }> {
@@ -228,14 +238,19 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
 
   // Their photos are the page's own files; the model sees them, and their documents, beside the material.
   const photos = files.filter((f) => EXT[f.type]).map((f, i) => ({ name: `photo-${i + 1}.${EXT[f.type]}`, base64: f.data }));
-  const shots = await picturesFor(env, run, rails, tell, a, place.subject);
-  if (shots === 'STOPPED') return { code: 'STOPPED' };
+  // The expert and the pictures are looked up together; the page is written once both are in.
+  const [lens, shots] = await Promise.all([lensFor(rails, tell, a.brief, tiffinPart(place), a.talk), picturesFor(env, run, rails, tell, a, place.subject)]);
+  if (shots === 'STOPPED' || lens === 'STOPPED') return { code: 'STOPPED' };
+  // What the expert asked tiffin to read, read by tiffin's own code now, so the page is written after the facts and not before.
+  const read = lens?.tools.length ? await readings(lens.tools) : null;
   const material: Part[] = [
     { name: 'name', text: a.name || 'there' },
     { name: 'likes', text: a.likes.join(', ') || 'not told yet' },
     { name: 'talk', text: a.talk || 'none' },
     { name: 'brief', text: a.brief },
     { name: 'tiffin', text: tiffinPart(place) },
+    ...(lens ? [lensPart(lens)] : []),
+    ...(read ? [read] : []),
     ...(photos.length ? [{ name: 'photos', text: photos.map((p) => 'assets/' + p.name).join(', ') }] : []),
     ...(a.visual ? [{ name: 'visual', text: a.visual }] : []),
     ...(shots.length ? [{ name: 'pictures', text: shots.map((p) => `assets/${p.name}: ${p.alt || 'no caption'} (${p.w}x${p.h}, from ${new URL(p.from).hostname})`).join('\n') }] : []),
@@ -250,32 +265,42 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     if (order && spec) {
       const parts: Part[] = [...material, { name: 'spec', text: JSON.stringify(spec) }];
       const NONE = 'the answer is one whole html document with the back face and the empty front face once';
-      // The back first: it is what the page is for. A back that misses its order is built again once, alone.
-      const buildBack = (faults: string[]) => ask(rails, { tier: 'write', system: WRITE_BACK, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], user: faults.length ? [...parts, { name: 'faults', text: faults.join('\n') }] : parts }, tell);
-      const backFaults = (text: string): string[] => { const h = backIn(text); return h ? breaks(spec, h, 'back') : [NONE]; };
-      let b = await buildBack([]), bad = backFaults(b.text);
-      if (bad.length) { b = await buildBack(bad); bad = backFaults(b.text); }
-      if (bad.length) {
-        console.error(JSON.stringify({ level: 'warn', event: 'page.off_spec', half: 'back', faults: bad.slice(0, 6) }));
-        return { code: 'PAGE_FAILED' };
-      }
-      // Then the front, from the order and the finished back; it comes back as a fragment and is spliced in, so the back is never written twice.
-      const back = backIn(b.text)!, withBack = [...parts, { name: 'back', text: back }];
-      const buildFront = (faults: string[]) => ask(rails, { tier: 'write', system: WRITE_FRONT, maxTokens: 16_000, own: ['name', 'likes', 'talk', 'brief'], user: faults.length ? [...withBack, { name: 'faults', text: faults.join('\n') }] : withBack }, tell);
-      const faultsOf = (text: string): { html: string | null; faults: string[] } => {
-        const f = frontIn(text);
-        if (!f) return { html: null, faults: ['the answer is the front face section and its script, which keeps the time with tiffinTime'] };
-        const html = splice(back, f), faults = [...reaches(f), ...breaks(spec, html)];
-        return { html, faults };
+      // The front is built beside it, from the same order: time is the longer of the two and not their sum. Its colors and typefaces are the
+      // order's, by the names the back defines, so the faces are one brand; the front only introduces what the order gives the back.
+      const front = async (): Promise<{ w: { rail: string }; front: Front } | null> => {
+        const build = (faults: string[]) => ask(rails, { tier: 'write', system: WRITE_FRONT, maxTokens: 16_000, own: ['name', 'likes', 'talk', 'brief'], user: faults.length ? [...parts, { name: 'faults', text: faults.join('\n') }] : parts }, tell);
+        const faultsOf = (text: string): { front: Front | null; faults: string[] } => { const f = frontIn(text); return f ? { front: f, faults: reaches(f) } : { front: null, faults: ['the answer is the front face section and its script, which keeps the time with tiffinTime'] }; };
+        let w = await build([]), got = faultsOf(w.text);
+        if (got.faults.length) { w = await build(got.faults); got = faultsOf(w.text); }
+        return got.front && !got.faults.length ? { w, front: got.front } : null;
       };
-      let w = await buildFront([]), made = faultsOf(w.text);
-      if (made.faults.length) { w = await buildFront(made.faults); made = faultsOf(w.text); }
-      if (made.faults.length || !made.html) {
-        console.error(JSON.stringify({ level: 'warn', event: 'page.off_spec', half: 'front', faults: made.faults.slice(0, 6) }));
+      const buildBack = async (): Promise<{ w: { rail: string }; back: string } | null> => {
+        const build = (faults: string[]) => ask(rails, { tier: 'write', system: WRITE_BACK, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], user: faults.length ? [...parts, { name: 'faults', text: faults.join('\n') }] : parts }, tell);
+        const faultsOf = (text: string): string[] => { const h = backIn(text); return h ? breaks(spec, h, 'back') : [NONE]; };
+        let w = await build([]), bad = faultsOf(w.text);
+        if (bad.length) { w = await build(bad); bad = faultsOf(w.text); }
+        return bad.length ? null : { w, back: backIn(w.text)! };
+      };
+      const [back, front_] = await Promise.all([buildBack(), front()]);
+      if (!back || !front_) {
+        console.error(JSON.stringify({ level: 'warn', event: 'page.off_spec', back: !!back, front: !!front_ }));
         return { code: 'PAGE_FAILED' };
       }
-      w = { ...w, text: made.html };
-      said = { text: w.text, rail: w.rail, read: order.read ?? [] };
+      // What the whole page owes (pictures, lines) is read once it is one page; the front, which is written to be changed alone, is built again once for it.
+      let html = splice(back.back, front_.front), whole = breaks(spec, html);
+      let w = front_.w;
+      if (whole.length) {
+        const again = await ask(rails, { tier: 'write', system: WRITE_FRONT, maxTokens: 16_000, own: ['name', 'likes', 'talk', 'brief'], user: [...parts, { name: 'faults', text: whole.join('\n') }] }, tell);
+        const f = frontIn(again.text);
+        html = f && !reaches(f).length ? splice(back.back, f) : html;
+        whole = breaks(spec, html);
+        w = again;
+      }
+      if (whole.length) {
+        console.error(JSON.stringify({ level: 'warn', event: 'page.off_spec', faults: whole.slice(0, 6) }));
+        return { code: 'PAGE_FAILED' };
+      }
+      said = { text: html, rail: w.rail, read: order.read ?? [] };
     } else {
       said = await ask(rails, { tier: 'top', search: true, system: PLAYBOOK, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], user: material, ...(files.length ? { files } : {}) }, tell);
     }
@@ -301,6 +326,8 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
   if ('error' in out) return { code: out.error };
   // The first kit a page brings becomes its tiffin's.
   const kit = kitIn(html);
+  // The first expert a page was made by becomes its tiffin's stance.
+  if (lens) await giveStance(env.DB!, out.tiffin, lens.expert);
   if (kit) await env.DB!.prepare('UPDATE tracks SET kit = ? WHERE id = ? AND kit IS NULL').bind(JSON.stringify(kit), out.tiffin).run();
   return { page: out.id };
 }

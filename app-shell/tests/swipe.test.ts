@@ -3,9 +3,9 @@ import { axisOf, offsetOf, stepOf, keyStep } from '../web/src/swipe.js';
 
 // Owner 12-09: the Lounge is swiped up and down; Mine keeps its sideways turn.
 describe('how a tab turns its pages', () => {
-  it('the Lounge turns on the vertical axis, every other tab on the horizontal', () => {
+  it('the Lounge and Mine turn on the vertical axis, every other tab on the horizontal', () => {
     expect(axisOf('lounge')).toBe('y');
-    expect(axisOf('mine')).toBe('x');
+    expect(axisOf('mine')).toBe('y');
     expect(axisOf('like')).toBe('x');
     expect(axisOf('favorite')).toBe('x');
   });

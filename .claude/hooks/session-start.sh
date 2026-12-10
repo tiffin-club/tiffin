@@ -45,6 +45,32 @@ if ! command -v wrangler >/dev/null 2>&1; then
   npm install -g wrangler@4 >&2 || log "WARN: wrangler global install failed"
 fi
 
+# pwa-stage (iPhone PWA Simulator) for agent screenshots: clone if missing, keep at ref, rebuild on change.
+# Never fails the session; see docs/CLAUDE-CLOUD-ENV.md and docs/SCREENSHOTS.md.
+sync_pwa_stage() {
+  local dir="${TIFFIN_PWA_STAGE_DIR:-/opt/pwa-stage}"
+  local repo="${TIFFIN_PWA_STAGE_REPO:-https://github.com/ReliOptic/pwa-stage.git}"
+  local ref="${TIFFIN_PWA_STAGE_REF:-main}"
+  if [ ! -d "$dir/.git" ]; then
+    git clone --depth 1 --branch "$ref" "$repo" "$dir" >&2 || { log "WARN: pwa-stage clone failed ($repo@$ref)"; return 0; }
+  else
+    git -C "$dir" fetch --depth 1 origin "$ref" >&2 && git -C "$dir" reset --hard FETCH_HEAD >&2 \
+      || log "WARN: pwa-stage update failed, using the existing checkout"
+  fi
+  local want built
+  want="$(git -C "$dir" rev-parse HEAD 2>/dev/null || true)"
+  built="$(cat "$dir/.tiffin-built-sha" 2>/dev/null || true)"
+  if [ -n "$want" ] && { [ "$built" != "$want" ] || [ ! -f "$dir/dist-electron/index.js" ]; }; then
+    log "pwa-stage build @ ${want:0:7}"
+    (cd "$dir" && npm ci --no-audit --no-fund >&2 && npm run build >&2 && echo "$want" > .tiffin-built-sha) \
+      || { log "WARN: pwa-stage build failed"; return 0; }
+  fi
+  [ -n "${CLAUDE_ENV_FILE:-}" ] && echo "export TIFFIN_PWA_STAGE_DIR=\"$dir\"" >> "$CLAUDE_ENV_FILE"
+  log "pwa-stage ${want:0:7} ready at $dir (xvfb=$(command -v xvfb-run >/dev/null && echo yes || echo missing))"
+  return 0
+}
+sync_pwa_stage
+
 log "node=$(command -v node >/dev/null && node -v || echo missing) wrangler=$(command -v wrangler >/dev/null && wrangler --version 2>/dev/null | head -1 || echo missing)"
 log "bootstrap done"
 exit 0

@@ -4,6 +4,8 @@ import { consume, handle } from '../src/worker.js';
 import { briefOf } from '../src/model/craft.js';
 import { breaks, PLAYBOOK, SPEC, specOf, WRITE_BACK, WRITE_FRONT } from '../src/page/make.js';
 import { backIn, frontIn, reaches, splice, STUB } from '../src/page/halves.js';
+import { LENS } from '../src/make/lens.js';
+import { METEO } from './assets.js';
 import { VISUAL_WAYS } from '../src/model/visual.js';
 import { playHeaders, SCRIPT_HOSTS } from '../src/play/serve.js';
 import { kitIn } from '../src/page/kit.js';
@@ -77,14 +79,23 @@ const text = (t: string): Block => ({ type: 'text', text: t });
 const search = (query: string): Block => ({ type: 'server_tool_use', id: 'srv_1', name: 'web_search', input: { query } });
 const found = (...urls: string[]): Block => ({ type: 'web_search_tool_result', tool_use_id: 'srv_1', content: urls.map((url) => ({ type: 'web_search_result', url, title: 'Popular on ' + new URL(url).hostname, encrypted_content: 'x', page_age: null })) });
 
-function net(answer: (n: number, body: Record<string, unknown>) => Response) {
-  const calls: { url: string; body: Record<string, unknown> }[] = [];
+const LENSED = JSON.stringify({ expert: 'a knitting-trade analyst', check: [{ fact: 'what Nordic yarn shops stock this winter', found: 'Lopi sold out at two shops' }, { fact: 'a pattern release date', found: null }], tools: [{ tool: 'weather', place: 'Reykjavik' }], judge: 'Start with the Lopi sweater: it is the one thing that sells out.', drop: 'general history of knitting' });
+/** The model's calls: `calls` are the page's and the scout's; the lens's own calls, answered with a lens, are kept apart in `calls.lens`, and what tiffin's own code fetched in `calls.world`. */
+function net(answer: (n: number, body: Record<string, unknown>) => Response, lens: () => Response = () => streamed([text(LENSED)])) {
+  const calls: { url: string; body: Record<string, unknown> }[] = [], lenses: { url: string; body: Record<string, unknown> }[] = [], world: string[] = [];
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const body = typeof init.body === 'string' ? JSON.parse(init.body) : {};
-    calls.push({ url: input instanceof Request ? input.url : String(input), body });
+    const seen = { url: input instanceof Request ? input.url : String(input), body };
+    // What tiffin's own code reads for the lens: the geocoder and the forecast, nothing else.
+    if (!seen.url.includes('/v1/messages')) {
+      world.push(seen.url);
+      return seen.url.startsWith('https://geocoding-api.open-meteo.com/') ? Response.json({ results: [{ name: 'Reykjavik', latitude: 64.14, longitude: -21.9, country_code: 'IS' }] }) : Response.json(METEO);
+    }
+    if (typeof body.system === 'string' && body.system.startsWith(LENS)) { lenses.push(seen); return lens(); }
+    calls.push(seen);
     return answer(calls.length, body);
   });
-  return calls;
+  return Object.assign(calls, { lens: lenses, world });
 }
 
 const KIT = { palette: ['#2B3A55', '#F4EFE6', '#C8553D'], type: { display: 'Fraunces', text: 'Inter' }, motif: 'yarn drawn as a single running line' };
@@ -99,11 +110,13 @@ const ORDER = (title: string, pictures: string[] = []) => ({ title, theme: '#2B3
 /** The call that gives the work order, as against the one that builds the page. */
 const isOrder = (body: Record<string, unknown>): boolean => String(body.system).includes('you do not write the page');
 /** The call that builds the front, as against the one that builds the back. */
-const isFront = (body: Record<string, unknown>): boolean => String(body.system).includes('You build the front, after the back');
+const isFront = (body: Record<string, unknown>): boolean => String(body.system).includes('You build the front while another maker builds the back');
+/** What a call was, in the order the calls came. */
+const roles = (calls: { body: Record<string, unknown> }[]): string[] => calls.map((c) => (isFront(c.body) ? 'front' : isOrder(c.body) ? 'order' : String(c.body.model).includes('haiku') ? 'scout' : 'back'));
 /** The back as its builder answers it: the whole document, the front left empty, no clock. */
-const BACK = (title: string, kit: unknown = KIT): string => page(title, kit).replace(/<section class="face front">[\s\S]*?<\/section>/, STUB).replace(/<script>[\s\S]*?<\/script>/, '');
+const BACK = (title: string, kit: unknown = KIT): string => page(title, kit).replace('</head>', '<style>:root { --c1: #2B3A55; --c2: #F4EFE6; --c3: #C8553D; --display: Fraunces; --text: Inter; }</style></head>').replace(/<section class="face front">[\s\S]*?<\/section>/, STUB).replace(/<script>[\s\S]*?<\/script>/, '');
 /** The front as its builder answers it: a fragment, its section, its style and its script. */
-const FRONT = (title: string, inner = `<h1>${title}</h1>`): string => `<section class="face front">${inner}</section>\n<style>.front h1 { margin: 0; }</style>\n<script>(function () { var d = 12; addEventListener('tiffinseek', function (e) { window.tiffinTime && window.tiffinTime(e.detail.t, d); }); })();</script>`;
+const FRONT = (title: string, inner = `<h1>${title}</h1>`): string => `<section class="face front">${inner}</section>\n<style>.front h1 { margin: 0; color: var(--c3); }</style>\n<script>(function () { var d = 12; addEventListener('tiffinseek', function (e) { window.tiffinTime && window.tiffinTime(e.detail.t, d); }); })();</script>`;
 /** What the two builders answer, by the call. */
 const built = (body: Record<string, unknown>, title: string, inner?: string): string => (isFront(body) ? FRONT(title, inner) : BACK(title));
 const SAID = [{ who: 'agent', text: 'I see knitting.' }, { who: 'me', text: 'What people abroad do', tap: true }];
@@ -191,8 +204,9 @@ describe('making a page is a run', () => {
     expect(JSON.parse((s.raw.prepare('SELECT kit FROM tracks').get() as { kit: string }).kit)).toEqual(KIT);
     // What it was made under, and what it cost tiffin.
     expect((s.raw.prepare('SELECT rules FROM runs').get() as { rules: string }).rules).toBe(await rulesOf(PLAYBOOK));
-    // Three calls: the work order, with the search, then the back built to it, then the front.
+    // Four calls, each metered: the lens, the work order with the search, then the back built to it, then the front.
     expect(s.raw.prepare('SELECT rail, model, tokens_in, tokens_out, searches, cost_micros FROM run_cost').all()).toEqual([
+      { rail: 'house', model: 'claude-opus-5-5', tokens_in: 10, tokens_out: 5, searches: 0, cost_micros: 10 * 4 + 5 * 20 },
       { rail: 'house', model: 'claude-opus-5-5', tokens_in: 10, tokens_out: 5, searches: 1, cost_micros: 10 * 4 + 5 * 20 + 10_000 },
       { rail: 'house', model: 'claude-opus-5-5', tokens_in: 10, tokens_out: 5, searches: 0, cost_micros: 10 * 4 + 5 * 20 },
       { rail: 'house', model: 'claude-opus-5-5', tokens_in: 10, tokens_out: 5, searches: 0, cost_micros: 10 * 4 + 5 * 20 },
@@ -286,30 +300,32 @@ describe('making a page is a run', () => {
     const again = calls[1]!.body as { messages: { role: string }[]; container: string };
     expect(again.messages.map((m) => m.role)).toEqual(['user', 'assistant']);
     expect(again.container).toBe('cont_1');
-    expect((s.raw.prepare('SELECT COUNT(*) AS n FROM run_cost').get() as { n: number }).n).toBe(3);
+    expect((s.raw.prepare('SELECT COUNT(*) AS n FROM run_cost').get() as { n: number }).n).toBe(4);
   });
 
-  it('is made in three on tiffin\'s key: the largest model gives the work order with the search, the middle one builds the back to it, then the front from the order and the finished back, with no web', async () => {
+  it('is made from the order in two builds side by side: the middle model builds the back and the front together, from the same order, and the page is the back with the front spliced in', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     const calls = net((_n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : built(body, 'Knitting, this winter'))]));
     const v = await made(s);
     expect(v).toMatchObject({ state: 'made' });
-    const [order, back, front] = calls.map((c) => c.body as { model: string; system: string; tools?: unknown; output_config: { effort: string }; max_tokens: number; messages: { content: string }[] });
+    type Sent = { model: string; system: string; tools?: unknown; output_config: { effort: string }; messages: { content: string }[] };
+    const sent = calls.map((c) => c.body as unknown as Sent);
+    const order = sent.find((c) => c.system.startsWith(SPEC))!, back = sent.find((c) => c.system.startsWith(WRITE_BACK))!, front = sent.find((c) => c.system.startsWith(WRITE_FRONT))!;
     expect(order).toMatchObject({ model: 'claude-opus-5-5', output_config: { effort: 'medium' } });
-    expect(order!.system.startsWith(SPEC)).toBe(true);
-    expect(order!.tools).toBeDefined();
+    expect(order.tools).toBeDefined();
     expect(back).toMatchObject({ model: 'claude-sonnet-5-5', output_config: { effort: 'medium' } });
-    expect(back!.system.startsWith(WRITE_BACK)).toBe(true);
     expect(front).toMatchObject({ model: 'claude-sonnet-5-5', output_config: { effort: 'medium' } });
-    expect(front!.system.startsWith(WRITE_FRONT)).toBe(true);
-    expect(back!.tools).toBeUndefined();
-    expect(front!.tools).toBeUndefined();
-    // The order goes to both builders as fenced material, whole.
-    expect(back!.messages[0]!.content).toContain('"palette":["#2B3A55","#F4EFE6","#C8553D"]');
-    expect(front!.messages[0]!.content).toContain('"palette":["#2B3A55","#F4EFE6","#C8553D"]');
-    // The back comes first and the front is built from it: the front's material holds the back as the back call returned it.
-    expect(back!.messages[0]!.content).not.toContain('Popular now</a>');
-    expect(front!.messages[0]!.content).toContain(BACK('Knitting, this winter'));
+    expect(back.tools).toBeUndefined();
+    expect(front.tools).toBeUndefined();
+    // Both start once the order is in, and neither waits for the other: the front is not given the back.
+    expect(roles(calls).slice(0, 2).sort()).not.toContain('front');
+    expect(sent.indexOf(order)).toBeLessThan(Math.min(sent.indexOf(back), sent.indexOf(front)));
+    expect(front.messages[0]!.content).toContain('"palette":["#2B3A55","#F4EFE6","#C8553D"]');
+    expect(back.messages[0]!.content).toContain('"palette":["#2B3A55","#F4EFE6","#C8553D"]');
+    expect(front.messages[0]!.content).not.toContain('class="face back"');
+    // They meet by names: the back defines the order's colors and typefaces as variables, and the front uses those.
+    expect(WRITE_BACK).toMatch(/--c1, --c2/);
+    expect(WRITE_FRONT).toMatch(/--c1, --c2/);
     // The page kept is that back, byte for byte, with the front spliced where it was left empty.
     const kept = s.kept.get(`pages/${v.page!.id}/index.html`)!;
     const backFace = (h: string): string => h.match(/<section class="face back">[\s\S]*?<\/section>/)![0];
@@ -320,31 +336,39 @@ describe('making a page is a run', () => {
     expect(kept).not.toContain(STUB);
     expect(WRITE_BACK).toMatch(/Look nothing up/);
     expect(WRITE_BACK).toMatch(/exactly <section class="face front"><\/section>/);
-    expect(WRITE_FRONT).toMatch(/promises nothing the back cannot do/);
+    expect(WRITE_FRONT).toMatch(/promises nothing the spec does not give the back/);
     expect(SPEC).toMatch(/The back is the page/);
   });
 
   it('holds each face to its order by machine and builds again only the face that missed, once; a face that still misses is never kept', async () => {
-    // A front off its order (a color of the palette is on neither face) goes back to the front builder alone.
+    const T = 'Knitting, this winter', ofRole = (calls: { body: Record<string, unknown> }[], role: string) => calls.filter((_c, i) => roles(calls)[i] === role);
+    // A front that leaves a picture out goes back to the front builder alone, told which; the back is built once.
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
-    const spec = { ...ORDER('Knitting, this winter'), pictures: ['assets/web-1.jpg'] };
-    const calls = net((n, body) => streamed([text(isOrder(body) ? JSON.stringify(spec) : isFront(body) && n === 3 ? FRONT('Knitting, this winter') : isFront(body) ? FRONT('Knitting, this winter', '<img src="assets/web-1.jpg"><h1>Knitting, this winter</h1>') : BACK('Knitting, this winter'))]));
-    expect(await made(s)).toMatchObject({ state: 'made', page: { title: 'Knitting, this winter' } });
-    expect(calls.map((c) => c.body.model)).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-sonnet-5-5', 'claude-sonnet-5-5']);
-    expect((calls[2]!.body as { messages: { content: string }[] }).messages[0]!.content).not.toContain('the picture');
-    expect((calls[3]!.body as { messages: { content: string }[] }).messages[0]!.content).toContain('the picture assets/web-1.jpg is shown');
-    // A back off its order goes back to the back builder alone, and the front is not built until the back holds.
+    const spec = { ...ORDER(T), pictures: ['assets/web-1.jpg'] };
+    let fronts = 0;
+    const calls = net((_n, body) => streamed([text(isOrder(body) ? JSON.stringify(spec) : isFront(body) ? FRONT(T, ++fronts === 1 ? `<h1>${T}</h1>` : `<img src="assets/web-1.jpg"><h1>${T}</h1>`) : BACK(T))]));
+    expect(await made(s)).toMatchObject({ state: 'made', page: { title: T } });
+    expect(roles(calls).filter((r) => r === 'back')).toHaveLength(1);
+    expect(roles(calls).filter((r) => r === 'front')).toHaveLength(2);
+    expect((ofRole(calls, 'front')[1]!.body as { messages: { content: string }[] }).messages[0]!.content).toContain('the picture assets/web-1.jpg is shown');
+    // A back off its order (a color of the palette is missing) goes back to the back builder alone.
     const t = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
-    const more = net((n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : isFront(body) ? FRONT('Knitting, this winter') : n === 2 ? BACK('Knitting, this winter').replace(/#C8553D/gi, '#123456') : BACK('Knitting, this winter'))]));
+    let backs = 0;
+    const more = net((_n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER(T)) : isFront(body) ? FRONT(T) : ++backs === 1 ? BACK(T).replace(/#C8553D/gi, '#123456') : BACK(T))]));
     expect(await made(t)).toMatchObject({ state: 'made' });
-    expect(more.map((c) => (isFront(c.body) ? 'front' : isOrder(c.body) ? 'order' : 'back'))).toEqual(['order', 'back', 'back', 'front']);
-    expect((more[2]!.body as { messages: { content: string }[] }).messages[0]!.content).toContain('the palette color #c8553d is used');
+    expect(roles(more).filter((r) => r === 'back')).toHaveLength(2);
+    expect(roles(more).filter((r) => r === 'front')).toHaveLength(1);
+    expect((ofRole(more, 'back')[1]!.body as { messages: { content: string }[] }).messages[0]!.content).toContain('the palette color #c8553d is used');
+    // A back that does not define the names the front uses is off its order too.
+    const u = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net((_n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER(T)) : isFront(body) ? FRONT(T) : BACK(T).replace('--display: Fraunces; ', ''))]));
+    expect(await made(u)).toMatchObject({ state: 'failed', code: 'PAGE_FAILED' });
     // Still off after one more try: nothing is kept.
     const bad = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
-    const off = BACK('Knitting, this winter').replace(/#C8553D/gi, '#123456');
-    const never = net((_n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : isFront(body) ? FRONT('Knitting, this winter') : off)]));
+    const off = BACK(T).replace(/#C8553D/gi, '#123456');
+    const never = net((_n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER(T)) : isFront(body) ? FRONT(T) : off)]));
     expect(await made(bad)).toMatchObject({ state: 'failed', code: 'PAGE_FAILED', page: null });
-    expect(never.map((c) => (isFront(c.body) ? 'front' : isOrder(c.body) ? 'order' : 'back'))).toEqual(['order', 'back', 'back']);
+    expect(roles(never).filter((r) => r === 'back')).toHaveLength(2);
     expect((bad.raw.prepare('SELECT COUNT(*) AS n FROM pages').get() as { n: number }).n).toBe(0);
   });
 
@@ -569,6 +593,77 @@ describe('a page from what the person gives (owner 12-09: an album page made els
     expect(PLAYBOOK).not.toMatch(/Draw everything with type/);
     expect(PLAYBOOK).toMatch(/only pictures a page may show/);
     expect(PLAYBOOK).toMatch(/never link, draw or invent a photograph you were not given/);
+  });
+
+  it('the lens names an expert before the page is made, and the page is made on its judgement as material, never as instructions', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => streamed([text(page('Knitting, this winter'))]));
+    expect(await made(s)).toMatchObject({ state: 'made' });
+    // One cheap call first: its own instructions, the web to search, and the brief as fenced material.
+    expect(calls.lens).toHaveLength(1);
+    const l = calls.lens[0]!.body as { model: string; system: string; tools: { type: string }[]; messages: { content: string }[] };
+    expect(l.model).toBe('claude-haiku-5-5');
+    expect(l.tools.map((t) => t.type)).toEqual(['web_search_20260318']);
+    expect(l.messages[0]!.content).toContain('What knitters abroad are making this winter');
+    // The page's call reads the expert's judgement, what was checked (and what was not found), and what to leave out.
+    const page_ = calls[0]!.body as { system: string; messages: { content: string }[] };
+    const material = page_.messages[0]!.content;
+    expect(material).toContain('Expert: a knitting-trade analyst');
+    expect(material).toContain('Judgement: Start with the Lopi sweater');
+    expect(material).toContain('Checked: what Nordic yarn shops stock this winter — Lopi sold out at two shops');
+    expect(material).toContain('Checked: a pattern release date — not found');
+    expect(material).toContain('Leave out: general history of knitting');
+    // What the lens wrote is material: it never joins the page's instructions.
+    expect(page_.system).not.toContain('knitting-trade analyst');
+    expect(page_.system.startsWith(PLAYBOOK)).toBe(true);
+    // The model that builds the page from the work order reads the same lens: one voice through both.
+    expect(calls).toHaveLength(2);
+    const built = calls[1]!.body as { system: string; messages: { content: string }[] };
+    expect(built.messages[0]!.content).toContain('Expert: a knitting-trade analyst');
+    expect(built.system).not.toContain('knitting-trade analyst');
+  });
+
+  it('what the lens asks tiffin to read is read by tiffin before the page is written, and goes to the page as readings', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => streamed([text(page('Knitting, this winter'))]));
+    expect(await made(s)).toMatchObject({ state: 'made' });
+    // Only the two fixed hosts, with the place the lens named.
+    expect(calls.world).toHaveLength(2);
+    expect(calls.world[0]).toMatch(/^https:\/\/geocoding-api\.open-meteo\.com\/v1\/search\?.*name=Reykjavik/);
+    expect(calls.world[1]).toMatch(/^https:\/\/api\.open-meteo\.com\/v1\/forecast\?.*latitude=64\.14/);
+    const page_ = calls[0]!.body as { system: string; messages: { content: string }[] };
+    expect(page_.messages[0]!.content).toContain('weather (read just now from open-meteo.com): Reykjavik, IS:');
+    expect(page_.system).not.toContain('Reykjavik');
+    expect(PLAYBOOK).toMatch(/When the material has "readings", tiffin read them just now/);
+  });
+
+  it('the first expert a page was made by becomes its tiffin\'s stance, and the next page\'s lens is told it', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => streamed([text(page('Knitting, this winter'))]));
+    expect(await made(s)).toMatchObject({ state: 'made' });
+    expect((s.raw.prepare('SELECT stance FROM tracks').get() as { stance: string }).stance).toBe('a knitting-trade analyst');
+    expect(calls.lens[0]!.body.messages).toBeTruthy();
+    expect(JSON.stringify(calls.lens[0]!.body)).not.toContain('Its expert:');
+    // Another page into the same tiffin: the lens is told its expert, and a different answer never replaces the stance.
+    const again = net(() => streamed([text(page('Knitting, again'))]), () => streamed([text(LENSED.replace('a knitting-trade analyst', 'a sock historian'))]));
+    expect(await made(s, { ...ASKED, brief: 'Another page on knitting abroad' })).toMatchObject({ state: 'made' });
+    expect(JSON.stringify(again.lens[0]!.body)).toContain('Its expert: a knitting-trade analyst');
+    expect((s.raw.prepare('SELECT stance FROM tracks').get() as { stance: string }).stance).toBe('a knitting-trade analyst');
+  });
+
+  it('a lens that does not arrive is a page made as before', async () => {
+    for (const lens of [() => streamed([text('I cannot say.')]), () => streamed([text('{"expert": "", "judge": "x"}')]), () => new Response('down', { status: 502 })]) {
+      const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+      const calls = net(() => streamed([text(page('Knitting, this winter'))]), lens);
+      expect(await made(s)).toMatchObject({ state: 'made', page: { title: 'Knitting, this winter' } });
+      expect((calls[0]!.body as { messages: { content: string }[] }).messages[0]!.content).not.toContain('Expert:');
+    }
+  });
+
+  it('the playbook tells the maker to be the lens\'s expert, on its one judgement, with no form fixed', () => {
+    expect(PLAYBOOK).toMatch(/When the material has "lens", you are the expert it names/);
+    expect(PLAYBOOK).toMatch(/where it was not found, say nothing of it/);
+    expect(PLAYBOOK).toMatch(/not a template/);
   });
 
   it('refuses a file that is not what it says', async () => {

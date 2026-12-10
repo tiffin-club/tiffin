@@ -22,6 +22,7 @@ github.com
 api.github.com
 raw.githubusercontent.com
 objects.githubusercontent.com
+*.githubusercontent.com
 codeload.github.com
 ghcr.io
 cloudflare.com
@@ -49,9 +50,20 @@ TIFFIN_GITHUB_REPO=tiffin-club/tiffin
 CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false
 ```
 
+### pwa-stage (iPhone PWA Simulator) — always available
+
+Cloud sessions can take iPhone screenshots of Tiffin pages with `ReliOptic/pwa-stage` (Electron under Xvfb).
+
+- Setup script installs Xvfb, Electron libs, Korean fonts, and clones + builds it into `/opt/pwa-stage` (cached with the environment).
+- `session-start.sh` fast-forwards it to the configured ref and rebuilds only when the commit changed.
+- It is cloned over public HTTPS: the repo must stay **public** (or add a token to the clone URL).
+- Optional env vars (defaults shown): `TIFFIN_PWA_STAGE_REPO=https://github.com/ReliOptic/pwa-stage.git`, `TIFFIN_PWA_STAGE_REF=main`, `TIFFIN_PWA_STAGE_DIR=/opt/pwa-stage`. Set `TIFFIN_PWA_STAGE_REF` to a branch to try unmerged work.
+- The one-command `shot` CLI lands with the pwa-stage PR "agent-friendly headless screenshot CLI"; until it is merged to the ref, the build works but `npm run shot` does not exist.
+
 ### Setup script
 
 See `docs/cloud-setup.sh`. Must exit 0. Repo `npm ci` is also in `.claude/hooks/session-start.sh` when `CLAUDE_CODE_REMOTE=true`.
+After editing the environment's setup script or domains in the UI, start a new session so the environment is rebuilt.
 
 ### Network secrets (Pro/Max)
 

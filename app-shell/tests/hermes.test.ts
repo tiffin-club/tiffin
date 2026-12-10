@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { account } from '../src/account/auth.js';
 import { profile } from '../src/account/profile.js';
@@ -111,6 +112,20 @@ describe('connecting a Hermes by its terminal\'s QR', () => {
     expect(await json(w.send('/api/channel/me', { bearer: token }))).toMatchObject({ name: 'studio-mac', origin: ORIGIN });
     // The token is kept only as its hash.
     expect(JSON.stringify(w.raw.prepare('SELECT * FROM hermes_seats').all())).not.toContain(token);
+  });
+  it('says whether the gateway has reached tiffin: not live until it first asks for words, live after', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    expect(await json(w.send('/api/channel/me', { bearer: token }))).toMatchObject({ live: false });
+    await w.send('/api/channel/updates', { bearer: token });
+    expect(await json(w.send('/api/channel/me', { bearer: token }))).toMatchObject({ live: true });
+  });
+  it('the installer waits for that and says which cause it is when the gateway never comes', () => {
+    const sh = readFileSync(new URL('../../plugins/hermes/install.sh', import.meta.url), 'utf8');
+    expect(sh).toContain('/api/channel/me');
+    expect(sh).toContain('"live" *: *true');
+    expect(sh).toContain('/.dockerenv');
+    expect(sh).toContain('gateway restart');
   });
   it('keeps the person waiting nowhere: pending until they answer, and a no is final', async () => {
     const w = await world();
