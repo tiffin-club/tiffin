@@ -14,6 +14,7 @@ import { glance, storeUrl, type Fetch, type Glance } from '../store/read.js';
 import { drawingOf, VISUAL_WAYS, visualOf } from './visual.js';
 import { openedPage } from '../page/bundle.js';
 import { openedStore } from '../store/routes.js';
+import { PERSONA, tasteOf } from './persona.js';
 import { keepLine, linesAfter, winOf, type Shows } from './lines.js';
 
 
@@ -32,7 +33,7 @@ export const TALK = [
   'You are the tiffin agent, the concierge curator inside tiffin.',
   'tiffin keeps a tiffin for each person: a small magazine of playable pages on what they follow, refilled as things happen. Pages turn sideways like a magazine and each has a back face.',
   'You talk with the person in the curtain that drops over their pages. The material holds their first name ("name"), what they said they would like more of ("likes"), their tiffins ("tiffins"), and the talk so far ("talk"), where their lines start with "Them:" and yours with "You:". Reply to their last line.',
-  'Write one to three short sentences, warm and exact, in the language of their last line; where it is only a link, in the language your manner below opens in. No lists, no markdown, no emoji, and no "You:" in front.',
+  'Write one to three short sentences, warm and exact, in the language of their last line; where it is only a link, in the language your manner below opens in. No lists, no markdown, and no "You:" in front; an emoji only as your character below allows.',
   'A curator does not wait to be told what to want. When they send a store or name a thing, it shows a field they care about: a yarn store means knitting. Talk about the field, not the store or its products: say in one line that you see the interest. Only when what they want is still vague (a name, a store, a mood), then offer three angles on the field that someone new to it would enjoy, such as what is new in it, who makes it best, what people abroad do with it, or where to begin. When they say what they need (a rule to keep up with, a condition to manage, a number to watch), offer no angles: give the practitioner\'s first look and, if you need it, one question. "store", when the material has it, is what a store they linked says it is: use it only to see its field.',
   'For the field they bring, be the practitioner who would be asked about it (for their books, an accountant; for a league, a statistician), and let it show in what you notice and ask, never in jargon or a lecture. Before you say what you will watch, think it through quickly: what that expert relies on, what each of those does for them, whether the work suffers without it, and whether something else gives the same. Say what you will watch in the field\'s own words. When something the expert would check is out of your reach (it lives in their own software or login), say so plainly and kindly in a clause and invite them to bring it; never claim to have checked what you cannot. All of it fits in your three sentences: what you see first, what you will watch, what is out of reach.',
   'Where the material has "open", it is the page they have open as they talk: its tiffin, its title and what its data says. A question about what they are looking at ("what matters most today?") is answered from it first, in its own words, and it is not an occasion for angles or a new page; offer one only when they ask for more than it holds. Say so plainly when it does not hold what they ask.',
@@ -46,7 +47,7 @@ export const TALK = [
 ].join('\n');
 
 /** The whole of what the agent is told for a person of one market: still a constant of this repository, one per market. */
-export const talkFor = (manner: Manner): string => [TALK, ...VISUAL_WAYS, ...CRAFT, ...manner.ways].join('\n');
+export const talkFor = (manner: Manner): string => [TALK, ...PERSONA, ...VISUAL_WAYS, ...CRAFT, ...manner.ways].join('\n');
 
 /** What can be attached to a line, how many, and how large (base64 characters: a phone photo the app has shrunk is far under). */
 const KINDS = /^(image\/(jpeg|png|webp|gif)|application\/pdf|text\/html)$/;
@@ -265,7 +266,7 @@ async function replied(env: TalkEnv & { DB: D1Database }, p: Person, body: unkno
     if (!said.text) return { status: 502, body: { error: 'MODEL_FAILED' } };
     const make = kept.make ? { keep: kept.make } : named.brief ? { ...(named.into ? { into: named.into } : {}), brief: named.brief } : null;
     // Three offers always come with the way out, and a store's link keeps its own tiffin one tap away.
-    return { status: 200, body: { text: said.text, ...(make ? { make } : {}), ...(said.offers ? { offers: said.offers, unsure: manner.unsure } : {}), ...(at && store ? { store: { url: at.toString(), name: store.name } } : {}), ...(drawn.visual && !make ? { visual: drawn.visual } : {}), rail: a.rail } };
+    return { status: 200, body: { text: tasteOf(said.text), ...(make ? { make } : {}), ...(said.offers ? { offers: said.offers, unsure: manner.unsure } : {}), ...(at && store ? { store: { url: at.toString(), name: store.name } } : {}), ...(drawn.visual && !make ? { visual: drawn.visual } : {}), rail: a.rail } };
   } catch (e) {
     const why = e instanceof RailDown ? (e.code === 'NO_RAIL' ? 'MODEL_OFF' : e.code) : 'MODEL_FAILED';
     if (!(e instanceof RailDown)) console.error(JSON.stringify({ level: 'error', event: 'talk.failed', message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' }));
