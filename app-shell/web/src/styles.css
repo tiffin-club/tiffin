@@ -179,7 +179,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .canopy path { fill: var(--card); }
 /* Leaning in, its edge is as flat as open: the full arc reached over the header (owner 12-09: it must not cover the rest). */
 .curtain[data-state='open'] .canopy, .curtain[data-state='peek'] .canopy { transform: scaleY(.36); }
-.curtain-body { transition: background-color 320ms var(--ease); background: var(--card); padding: calc(var(--safe-top) + 4px) 0 4px; max-height: calc(100vh - 168px); max-height: calc(100dvh - 168px); display: flex; flex-direction: column; }
+.curtain-body { transition: background-color 320ms var(--ease); background: var(--card); padding: calc(var(--safe-top) + 4px) 0 4px; max-height: 100vh; max-height: 100dvh; display: flex; flex-direction: column; }
 .col { width: 100%; max-width: calc(var(--col) + var(--gutter) * 2); margin: 0 auto; padding: 0 var(--gutter); }
 .curtain-top { flex: none; height: 0; margin-bottom: 44px; display: flex; align-items: flex-start; justify-content: space-between; margin-left: -12px; }
 .curtain-top > * { height: 44px; }

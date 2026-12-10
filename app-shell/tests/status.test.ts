@@ -238,3 +238,21 @@ describe('the band follows the page in the light look', () => {
     expect(html).toMatch(/html\[data-look='light'\] #opening \{ background: #f2f2f7; \}/);
   });
 });
+
+/*
+ * The curtain as a whole chat (audit 12-10, pillar 4): its body stopped 168 px short of the screen, so a long talk showed
+ * half a window with the page peeking under it, and the input was drawn only while the person had not yet answered, so a
+ * tap on an offer, or Hermes still silent, left the curtain without a way to type.
+ */
+describe('the curtain is the whole chat', () => {
+  const curtain = readFileSync(new URL('../web/src/Curtain.tsx', import.meta.url), 'utf8');
+  it('grows with the talk up to the whole screen', () => {
+    const b = rule('.curtain-body');
+    expect(b).not.toMatch(/168px/);
+    expect(b).toMatch(/max-height: 100dvh/);
+  });
+  it('keeps its input while it is open, whether the person has answered or the agent is still writing', () => {
+    expect(curtain).toMatch(/state === 'open' && now\?\.ask && <Composer/);
+    expect(curtain).not.toMatch(/!last\?\.answer && <Composer/);
+  });
+});
