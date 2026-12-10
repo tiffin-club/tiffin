@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { account } from '../src/account/auth.js';
-import { fitsRail, keyOf, subjectOf, tracks } from '../src/track/track.js';
+import { keyOf, subjectOf, tracks } from '../src/track/track.js';
 import { d1 } from './d1.js';
 
 const ORIGIN = 'https://staging.tiffin.club';
@@ -35,18 +35,6 @@ describe('a track: what a person keeps coming back to', () => {
   it('is named for what it is about, never for who made it; the rest of the name is the maker\'s', () => {
     for (const maker of ['tiffin', 'From tiffin', 'by Tiffin', 'made by tiffin', 'from  TIFFIN ']) expect(subjectOf(maker)).toBeNull();
     for (const own of ['Weather', '날씨', 'From Russia with Love', 'Knit happens 🧶', 'tiffin club 뉴스 말고 뜨개질']) expect(subjectOf(own)).toBe(own);
-  });
-
-  it('a new one is named short enough to sit in Mine\'s rail; one already kept keeps its name', async () => {
-    // Owner 12-09: a shopping-protocol tiffin's long name stretched the rail's band across the middle.
-    for (const fits of ['Lotte Giants', 'AI chip supply chain', '뜨개질 요즘', 'UCP 쇼핑', 'Knit happens 🧶']) expect(fitsRail(fits)).toBe(true);
-    for (const long of ['Universal Commerce Protocol (UCP)', '유니버설 커머스 프로토콜 동향']) expect(fitsRail(long)).toBe(false);
-    const p = await person();
-    expect((await p.go('/api/track', { method: 'POST', body: { subject: 'Universal Commerce Protocol (UCP)' } })).status).toBe(400);
-    const me = (await p.shared.db.prepare('SELECT id FROM people LIMIT 1').first<{ id: string }>())!;
-    await p.shared.db.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES ('tr_old', ?, 'universal commerce protocol (ucp)', 'Universal Commerce Protocol (UCP)', 0, 0)").bind(me.id).run();
-    const again = (await (await p.go('/api/track', { method: 'POST', body: { subject: 'Universal Commerce Protocol (UCP)' } })).json()) as { track: { asked: number } };
-    expect(again.track.asked).toBe(2);
   });
 
   it('is kept once and counted each time it is asked for again; daily unless the person says otherwise', async () => {

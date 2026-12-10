@@ -19,7 +19,7 @@ export interface McpEnv extends StoreEnv, CSideEnv { DB?: D1Database; R2?: R2Buc
 
 const VERSION = '2025-06-18';
 /** The one rule on a tiffin's name (subjectOf, src/track/track.ts), told to the app before it names one. */
-const NAMED = 'It is the tiffin\'s name: say what it is about, in any words or language you like, never who made it (not "From tiffin"), and short enough for the app\'s rail: at most 24 letters, 12 in Korean, Chinese or Japanese.';
+const NAMED = 'It is the tiffin\'s name: say what it is about, in any words or language you like, never who made it (not "From tiffin").';
 const TOOLS = [
   {
     name: 'keep_track',
@@ -151,7 +151,7 @@ const SAID: Record<string, string> = {
   NO_PRODUCTS: 'No products were found on that store\'s pages. tiffin reads stores that describe their products (schema.org Product).',
   MAKE_LIMIT: 'Enough tiffins made for today. Try again tomorrow.',
   BAD_PAGES: 'A tiffin is published with one to six product pages.',
-  BAD_SUBJECT: 'Give what the person tracks in a few words. ' + NAMED,
+  BAD_SUBJECT: 'Give what the person tracks in a few words (at most 80 characters). ' + NAMED,
   BAD_FIELD: 'Give the field in a few words (at most 80 characters).',
   BAD_CADENCE: 'Cadence is daily or weekly.',
   BAD_TITLE: 'Give the page a title of at most 80 characters.',

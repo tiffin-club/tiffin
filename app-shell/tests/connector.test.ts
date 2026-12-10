@@ -128,7 +128,6 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     const named = tools.flatMap((t) => t.inputSchema.properties.subject?.description ?? []);
     expect(named.length).toBe(2);
     for (const d of named) expect(d).toContain('never who made it');
-    for (const d of named) expect(d).toContain('at most 24 letters, 12 in Korean');
     const refused = await said('keep_track', { subject: 'From tiffin' });
     expect(refused.isError).toBe(true);
     expect(refused.content![0]!.text).toContain('never who made it');
