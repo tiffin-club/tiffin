@@ -140,13 +140,13 @@ export async function token(request: Request, db: D1Database): Promise<Response>
 export async function bearer(request: Request, db: D1Database): Promise<{ person: string; app: string } | null> {
   const t = (request.headers.get('authorization') ?? '').match(/^Bearer ([A-Za-z0-9_-]{20,100})$/)?.[1];
   if (!t) return null;
-  const r = await db.prepare("SELECT person_id, app_id FROM app_tokens WHERE hash = ? AND kind = 'access' AND expires_at > ?").bind(await sha(t), Date.now()).first<{ person_id: string; app_id: string }>();
+  const r = await db.prepare("SELECT t.person_id, t.app_id FROM app_tokens t WHERE t.hash = ? AND t.kind = 'access' AND t.expires_at > ? AND NOT EXISTS (SELECT 1 FROM app_paused p WHERE p.person_id = t.person_id AND p.app_id = t.app_id)").bind(await sha(t), Date.now()).first<{ person_id: string; app_id: string }>();
   return r && { person: r.person_id, app: r.app_id };
 }
 
-/** The apps a person has connected, each once, and whether it can still renew its access. */
-export async function connected(db: D1Database, person: string): Promise<{ name: string; live: boolean }[]> {
-  const rows = (await db.prepare("SELECT a.name AS name, MAX(CASE WHEN t.kind = 'refresh' AND t.expires_at > ? THEN 1 ELSE 0 END) AS live FROM app_tokens t JOIN apps a ON a.id = t.app_id WHERE t.person_id = ? GROUP BY a.id ORDER BY a.name").bind(Date.now(), person).all<{ name: string; live: number }>()).results;
-  return rows.map((r) => ({ name: r.name, live: r.live === 1 }));
+/** The apps a person has connected, each name once (an app that registers again is the same app), and whether it can still renew its access and is switched on. */
+export async function connected(db: D1Database, person: string): Promise<{ name: string; live: boolean; on: boolean }[]> {
+  const rows = (await db.prepare("SELECT a.name AS name, MAX(CASE WHEN t.kind = 'refresh' AND t.expires_at > ? THEN 1 ELSE 0 END) AS live, MIN(CASE WHEN p.app_id IS NULL THEN 1 ELSE 0 END) AS awake FROM app_tokens t JOIN apps a ON a.id = t.app_id LEFT JOIN app_paused p ON p.person_id = t.person_id AND p.app_id = t.app_id WHERE t.person_id = ? GROUP BY a.name ORDER BY a.name").bind(Date.now(), person).all<{ name: string; live: number; awake: number }>()).results;
+  // Switched off, an app is no longer connected as far as the apps' dial is concerned.
+  return rows.map((r) => ({ name: r.name, live: r.live === 1 && r.awake === 1, on: r.awake === 1 }));
 }
-

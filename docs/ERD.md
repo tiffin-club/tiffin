@@ -44,6 +44,8 @@ erDiagram
   tiffins ||--o{ published : "publishes"
   apps ||--o{ app_tokens : holds
   people ||--o{ app_tokens : allowed
+  people ||--o{ app_paused : "switched an app off"
+  apps ||--o{ app_paused : paused
 ```
 
 User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages` rows. The `tiffins` table is a store's tiffin (the store add-on, `src/store/`). It keeps its name for now, because it already has data on staging.
@@ -75,6 +77,7 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `beats` | `name`, `ok`, `code`, `release`, `at` | the system's last beat: each keeper tick reads the weather through the queue and writes it here; `/api/health` reads it |
 | `apps` | `id`, `name`, `redirects`, `made_at` | an AI app connected over MCP |
 | `app_tokens` | `hash`, `kind`, `person_id`, `app_id`, `expires_at` | a token a person let an app hold |
+| `app_paused` | `person_id`, `app_id` | an app a person switched off: connected still, refused until switched on |
 
 ## A run
 
