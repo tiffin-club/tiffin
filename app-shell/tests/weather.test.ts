@@ -46,6 +46,13 @@ describe('the weather a person sees first', () => {
     expect(w).toMatchObject({ now: 2, feels: -2, kind: 'cloud', day: true, hi: 6, lo: -3, wind: 11, uv: 2, sunrise: '07:33', sunset: '17:14' });
     expect(w.hours).toHaveLength(12);
     expect(w.hours[6]).toMatchObject({ kind: 'rain', rain: 48 });
+    // Kept ten minutes at the edge, by place, but only where it answered; the heartbeat asks the source itself.
+    const inits: (RequestInit | undefined)[] = [];
+    const spy = async (_u: RequestInfo | URL, init?: RequestInit): Promise<Response> => { inits.push(init); return Response.json(METEO); };
+    await readWeather(placeOf('KR'), spy);
+    await readWeather(placeOf('KR'), spy, true);
+    expect((inits[0] as { cf?: unknown }).cf).toEqual({ cacheEverything: true, cacheTtlByStatus: { '200-299': 600, '400-599': 0 } });
+    expect((inits[1] as { cf?: unknown }).cf).toBeUndefined();
     expect(await readWeather(placeOf('KR'), async () => new Response('no', { status: 500 }))).toBeNull();
     expect(await readWeather(placeOf('KR'), async () => { throw new Error('offline'); })).toBeNull();
   });

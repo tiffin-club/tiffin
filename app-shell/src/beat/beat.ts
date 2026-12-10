@@ -16,7 +16,7 @@ export const isBeat = (m: unknown): m is BeatMsg => typeof m === 'object' && m !
 
 export async function beat(env: BeatEnv, get: Fetch = fetch, now = Date.now()): Promise<boolean> {
   if (!env.DB) return false;
-  const w = await readWeather(placeOf('KR'), get);
+  const w = await readWeather(placeOf('KR'), get, true);
   await env.DB.prepare('INSERT INTO beats (name, ok, code, release, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (name) DO UPDATE SET ok = excluded.ok, code = excluded.code, release = excluded.release, at = excluded.at')
     .bind('weather', w ? 1 : 0, w ? '' : 'SOURCE', env.RELEASE ?? null, now).run();
   return Boolean(w);

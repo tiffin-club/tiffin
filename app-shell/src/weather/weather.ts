@@ -97,8 +97,13 @@ export function kindOf(code: number): Kind {
 const r = (n: unknown): number => Math.round(Number(n) || 0);
 const clock = (iso: unknown): string => String(iso ?? '').slice(11, 16);
 
-/** Today's weather and the next twelve hours at the place; null when Open-Meteo does not answer. */
-export async function readWeather(p: Place, get: Fetch = fetch): Promise<Weather | null> {
+/**
+ * Today's weather and the next twelve hours at the place; null when Open-Meteo does not answer. An answer is kept ten
+ * minutes at Cloudflare's edge, by place (already rounded to a kilometre): the first page of every new person is this one,
+ * and the same place is not asked of Open-Meteo for each of them (owner 12-10: speed). `fresh` asks the source itself,
+ * for the system's heartbeat, which must prove the source answers and not that a copy does (src/beat/beat.ts).
+ */
+export async function readWeather(p: Place, get: Fetch = fetch, fresh = false): Promise<Weather | null> {
   const q = new URLSearchParams({
     latitude: String(p.lat), longitude: String(p.lon), timezone: 'auto', forecast_days: '1', forecast_hours: '12',
     current: 'temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m',
@@ -107,7 +112,7 @@ export async function readWeather(p: Place, get: Fetch = fetch): Promise<Weather
     ...(p.unit === 'F' ? { temperature_unit: 'fahrenheit', wind_speed_unit: 'mph' } : {}),
   });
   try {
-    const res = await get('https://api.open-meteo.com/v1/forecast?' + q.toString(), { headers: { accept: 'application/json' } });
+    const res = await get('https://api.open-meteo.com/v1/forecast?' + q.toString(), { headers: { accept: 'application/json' }, ...(fresh ? {} : { cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': 600, '400-599': 0 } } }) } as RequestInit);
     if (!res.ok) return null;
     const a = (await res.json()) as {
       current: Record<string, number>;
