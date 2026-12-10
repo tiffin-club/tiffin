@@ -11,8 +11,9 @@ import { CHARACTERS, motionFaults, type Character } from '../track/character.js'
 import { MAKE, makeTiffin } from '../make/maker.js';
 import { REFERENCE } from '../make/reference.js';
 import { capture, type CSideEnv, type Picture } from '../make/capture.js';
-import { critique, lookAt, refine } from '../make/critic.js';
+import { CRITIC_ROUNDS, LOOK_BUDGET_MS, critique, lookAt, refine } from '../make/critic.js';
 import { lensFor, lensPart } from '../make/lens.js';
+import { references, referencesText } from '../make/refs.js';
 import { giveStance } from '../track/stance.js';
 import { readings } from '../make/tools.js';
 import { VISUAL_WAYS } from '../model/visual.js';
@@ -159,6 +160,8 @@ export const SPEC = [
   'Everything in it is binding: the maker builds to it, and a check reads the finished page against it, so write only what you want in the page: its colors, its words, its links, its pictures.',
   // Owner 12-11: past still cards, to pages the finger turns and plays with. The scene is fixed in numbers before a line is built.
   'Where the page\'s heart is something the finger moves (a 3D object, a shader, a physics toy), add "scene" and fix it in numbers before anything is built: {"kind": "three" | "shader" | "canvas", "region": {"w": px, "h": px} the part of the 390 by 844 screen it fills, "camera": {"fov": degrees, "position": [x, y, z], "target": [x, y, z]} (three), "lights": [{"kind": "key" | "fill" | "rim" | "ambient", "color": "#RRGGBB", "intensity": number, "position": [x, y, z]}] (three), "materials": [{"part": what it covers, "color": "#RRGGBB", "roughness": 0 to 1, "metalness": 0 to 1, "ref": the real thing it is made like, such as "anodised aluminium of a camera body"}], "gestures": [{"gesture": "drag" | "pinch" | "slider" | "tap" | "tilt", "changes": what it changes on the screen}], "budget": {"frameMs": 11, "pixelRatio": 2}}. Leave "scene" out for a page that only plays.',
+  // Owner 12-10: an editorial page in motion (as Le Monde d'Hermès is), never a widget or a still card, held in numbers.
+  'The page is an editorial page in motion, never a widget or a still card. Hold it to these in the order: side margins of 24 pixels or more; at most three blocks of text a face and a third of each face left open; display type at 32 pixels or more and body at 15 or more, in the kit\'s two typefaces; something on the front moves in every second of its length, one movement flowing into the next; and what the finger touches follows the finger and settles with inertia or a spring, its answer starting within 100 ms.',
   'Where things pull against each other, they give way in this order: look first, then the frame budget (11 ms a frame, 60 frames a second), then weight. A scene is described by references, never adjectives: hex colors, roughness and metalness, sizes in pixels or units, the real material or object it is like, and where each thing sits on the screen.',
 ].join('\n');
 
@@ -221,7 +224,7 @@ export function specOf(answer: string): Spec | null {
   return { title: o.title.trim().slice(0, 40), theme: o.theme, palette: palette.map((c) => c.toLowerCase()), kit: o.kit ?? null, front: String(o.front ?? ''), touch: String(o.touch ?? ''), back, pictures, copy: copy.map((c) => c.trim()).filter(Boolean).slice(0, 40), scene };
 }
 
-const text = (html: string): string => html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').toLowerCase();
+const text = (html: string, scripts = false): string => (scripts ? html : html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').toLowerCase();
 
 /** What the finished page does not keep of its work order: each is something a machine can see. Empty when it holds. */
 export function breaks(spec: Spec, html: string): string[] {
@@ -234,7 +237,11 @@ export function breaks(spec: Spec, html: string): string[] {
   for (const c of spec.palette) if (!has(c)) out.push(`the palette color ${c} is used`);
   for (const f of spec.pictures) if (!html.includes(f)) out.push(`the picture ${f} is shown`);
   for (const b of spec.back) if (b.link && !html.includes(b.link)) out.push(`the link ${b.link} is on the page`);
-  for (const c of spec.copy) if (!said.includes(c.replace(/\s+/g, ' ').toLowerCase())) out.push(`the line "${c.slice(0, 80)}" is on the page word for word`);
+  // A fact line is on the page when it is said whole, or when each of its words is there, as its text splits them across
+  // markup or its script draws them (staging 2026-12-10: a 3D page's labels, drawn by script, failed it twice).
+  const drawn = text(html, true);
+  const holds = (c: string): boolean => said.includes(c.replace(/\s+/g, ' ').toLowerCase()) || c.toLowerCase().split(/\s+/).filter(Boolean).every((w) => drawn.includes(w));
+  for (const c of spec.copy) if (!holds(c)) out.push(`the line "${c.slice(0, 80)}" is on the page word for word`);
   for (const svg of html.match(/<svg\b[^>]*\bclass=["'][^"']*\bdiagram\b[\s\S]*?<\/svg>/gi) ?? []) {
     if ((svg.match(/<g\b[^>]*\bclass=["'][^"']*\bnode\b/gi) ?? []).length > 9) out.push('the diagram has at most 9 nodes');
     if ((svg.match(/<path\b[^>]*\bclass=["'][^"']*\bedge\b/gi) ?? []).length > 12) out.push('the diagram has at most 12 edges');
@@ -280,7 +287,8 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
   // Their photos are the page's own files; the model sees them, and their documents, beside the material.
   const photos = files.filter((f) => EXT[f.type]).map((f, i) => ({ name: `photo-${i + 1}.${EXT[f.type]}`, base64: f.data }));
   // The expert and the pictures are looked up together; the page is written once both are in.
-  const [lens, shots] = await Promise.all([lensFor(rails, tell, a.brief, tiffinPart(place), a.talk), picturesFor(env, run, rails, tell, a, place.subject)]);
+  // The pictures of finished pages by editors are drawn with them, in the box the page will be looked at in.
+  const [lens, shots, refs] = await Promise.all([lensFor(rails, tell, a.brief, tiffinPart(place), a.talk), picturesFor(env, run, rails, tell, a, place.subject), references(env, `look-${run.id}`)]);
   if (shots === 'STOPPED' || lens === 'STOPPED') return { code: 'STOPPED' };
   // What the expert asked tiffin to read, read by tiffin's own code now, so the page is written after the facts and not before.
   const read = lens?.tools.length ? await readings(lens.tools) : null;
@@ -296,20 +304,25 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     ...(a.visual ? [{ name: 'visual', text: a.visual }] : []),
     ...(shots.length ? [{ name: 'pictures', text: shots.map((p) => `assets/${p.name}: ${p.alt || 'no caption'} (${p.w}x${p.h}, from ${new URL(p.from).hostname})`).join('\n') }] : []),
   ];
+  // The model that decides the page is shown the references beside the material; the builder is not.
+  const deciding = refs.length ? { user: [...material, { name: 'references', text: referencesText(refs.length) }], files: [...files, ...refs] } : { user: material, ...(files.length ? { files } : {}) };
   let said: { text: string; read?: readonly string[]; rail: string };
   try {
     // On tiffin's own key the page is made in two: the largest model gives the work order (short, with the research),
     // the middle one builds the page to it (the long output), and the page is held to the order by machine. A person
     // on their own plan, or an order that does not come back whole, is made as one call, as before.
-    const order = rails.house && !rails.plan ? await ask(rails, { tier: 'top', search: true, system: SPEC, maxTokens: 8000, effort: 'medium', own: ['name', 'likes', 'talk', 'brief'], user: material, ...(files.length ? { files } : {}) }, tell) : null;
+    // The order's thinking counts toward its tokens: at 8,000 three orders on staging came back cut (2026-12-10).
+    if (rails.house && !rails.plan) tell({ step: 'stage', stage: 'design' });
+    const order = rails.house && !rails.plan ? await ask(rails, { tier: 'top', search: true, system: SPEC, maxTokens: 16_000, effort: 'medium', own: ['name', 'likes', 'talk', 'brief'], ...deciding }, tell) : null;
     const spec = order ? specOf(order.text) : null;
     if (order && spec) {
       const parts: Part[] = [...material, { name: 'spec', text: JSON.stringify(spec) }];
       const build = (faults: string[]) => ask(rails, { tier: 'write', system: WRITE, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], user: faults.length ? [...parts, { name: 'faults', text: faults.join('\n') }] : parts }, tell);
       const faultsOf = (text: string): string[] => { const h = pageIn(text); return h ? breaks(spec, h) : ['the answer is one whole html document with a front face, a back face and tiffinTime']; };
+      tell({ step: 'stage', stage: 'build' });
       let w = await build([]), faults = faultsOf(w.text);
       // A page that kept less than its order is built again once, told what it missed; if it still does, nothing is kept.
-      if (faults.length) { w = await build(faults); faults = faultsOf(w.text); }
+      if (faults.length) { tell({ step: 'stage', stage: 'fix', round: 1, of: 1 }); w = await build(faults); faults = faultsOf(w.text); }
       if (faults.length) {
         console.error(JSON.stringify({ level: 'warn', event: 'page.off_spec', faults: faults.slice(0, 6) }));
         return { code: 'PAGE_FAILED' };
@@ -318,16 +331,18 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
       // names what is wrong, and the builder fixes the major faults until only minor ones are left (src/make/critic.ts).
       const own = [...photos, ...shots.map((p) => ({ name: p.name, base64: p.base64, type: p.type }))];
       const seen = await refine(pageIn(w.text)!, {
-        look: (h) => { tell({ step: 'check' }); return lookAt(env, `look-${run.id}`, h, own); },
+        look: (h, round) => { if (env.CSIDE) tell({ step: 'stage', stage: 'look', round, of: CRITIC_ROUNDS + 1 }); return lookAt(env, `look-${run.id}`, h, own); },
         critique: (l) => critique(rails, l).catch((e: unknown) => { if (e instanceof Stopped) throw e; return null; }),
-        build: async (f) => { const again = await build(f); const h = pageIn(again.text); if (!h || breaks(spec, h).length) return null; w = again; return h; },
+        build: async (f, round) => { tell({ step: 'stage', stage: 'fix', round, of: CRITIC_ROUNDS }); const again = await build(f); const h = pageIn(again.text); if (!h || breaks(spec, h).length) return null; w = again; return h; },
+        until: Date.now() + LOOK_BUDGET_MS,
         ...(spec.scene ? { frameMs: spec.scene.budget.frameMs } : {}),
       });
       console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, minor: seen.minor.length }), rounds: seen.rounds }));
       if ('failed' in seen) return { code: 'PAGE_FAILED' };
       said = { text: seen.html, rail: w.rail, read: order.read ?? [] };
     } else {
-      said = await ask(rails, { tier: 'top', search: true, system: PLAYBOOK, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], user: material, ...(files.length ? { files } : {}) }, tell);
+      tell({ step: 'stage', stage: 'build' });
+      said = await ask(rails, { tier: 'top', search: true, system: PLAYBOOK, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], ...deciding }, tell);
     }
   } catch (e) {
     if (e instanceof Stopped) return { code: 'STOPPED' };

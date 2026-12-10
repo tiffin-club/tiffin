@@ -19,6 +19,7 @@ import { stores } from './store/routes.js';
 import { connector } from './connector/routes.js';
 import { youtube } from './out/youtube.js';
 import { marks } from './marks/marks.js';
+import { comments } from './marks/comments.js';
 import { profile } from './account/profile.js';
 import { countryOf } from './account/age.js';
 import { cityOf, placeFound, placeOf, readWeather, weatherPage } from './weather/weather.js';
@@ -62,7 +63,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     return Response.json({ ok: beat ? beat.ok : true, release: env.RELEASE ?? null, ...(beat ? { beat } : {}) }, { headers: { 'cache-control': 'no-store', ...PUBLIC } });
   }
   if (url.pathname === '/manifest.webmanifest') return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=300', ...PUBLIC } });
-  const answered = (await account(request, env)) ?? (await rails(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await making(request, env)) ?? (await marks(request, env)) ?? (await profile(request, env)) ?? (await gateway(request, env)) ?? (await youtube(request));
+  const answered = (await account(request, env)) ?? (await rails(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await making(request, env)) ?? (await marks(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await gateway(request, env)) ?? (await youtube(request));
   if (answered) {
     for (const [k, v] of Object.entries(PUBLIC)) answered.headers.set(k, v);
     return answered;

@@ -71,8 +71,27 @@ export function joined<T extends TalkTurn>(turns: T[], lines: Heard[]): (T | Tal
 }
 
 /**
+ * The talk so far, given back when the app opens (owner 12-10: a reload showed only the greeting): it goes under the
+ * opening turn, above anything that came back before it (a making card of a run still going).
+ */
+export function restored<T extends TalkTurn & { making?: unknown }>(turns: T[], lines: Heard[]): (T | TalkTurn)[] {
+  // The opening turn is the first that is not a making card (a card kept over a start: talked.ts startOver).
+  const at = turns.findIndex((t) => !t.making) + 1;
+  return lines.length && at > 0 ? [...turns.slice(0, at - 1), ...joined(turns.slice(at - 1, at), lines), ...turns.slice(at)] : turns;
+}
+
+/**
  * What the way back at the curtain's top left does (owner 12-10: six taps to leave a talk). In the guided steps (hello,
  * a store's lead and count) it goes one step back; in free talk, and at the first step, it folds the curtain. Earlier
  * lines are read by scrolling up: the way back never takes them away.
  */
 export const backOf = (turns: readonly { step: string }[]): 'step' | 'fold' => (turns.length > 1 && !['talk', 'working'].includes(turns[turns.length - 1]!.step) ? 'step' : 'fold');
+
+/**
+ * The talk started over (a new step, or a fold after it ended) keeps a page still being made: its card ticks on to its
+ * end, made or failed, ahead of the new step. Before, starting over dropped it, and the run went on unseen (outside
+ * review 12-11: "New tiffin" while a page was being made lost its card, and its failure was never shown).
+ */
+export function startOver<T extends { making?: { made?: unknown; failed?: unknown } }>(turns: T[], next: T): T[] {
+  return [...turns.filter((t) => t.making && !t.making.made && !t.making.failed), next];
+}

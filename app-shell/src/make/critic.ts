@@ -13,19 +13,26 @@ import type { CSideEnv } from './capture.js';
  * Where C-Side is not bound (anywhere but staging), or it does not answer, the page is kept as the machine check left it.
  */
 export const CRITIC_ROUNDS = 2;
+/** How long the browser and the critic each have for one look (owner 12-10): past it, the page is kept as it is. */
+export const CSIDE_MS = 25_000;
+/** How long the whole loop may run once the page is built: past it, the page it has is kept. */
+export const LOOK_BUDGET_MS = 90_000;
 export const SHOT = { width: 390, height: 844 } as const;
 
 /** What the critic is told: it judges pictures of a phone screen. A constant of this repository. */
 export const CRITIC = [
   'You are the critic of one page made for a phone. You see only pictures of its screen, 390 by 844, taken as a person would see it: each picture is named by when it was taken. You never see its code.',
   'The app lays its own header over the top 96 pixels, its rail over the right 72 and the page\'s name over the bottom 150: these zones are meant to hold only background.',
-  'Name what a person would see as wrong. Major: text or a control under those zones; text cut off, overlapping or unreadable on its background; a region left blank, black or white where something should show; the main object cut by the screen\'s edge, too small to touch, or out of frame; a drag that changed nothing on the screen; a broken or missing picture; a layout that runs off the screen. Minor: matters of taste, spacing a few pixels off, a color that could be better.',
+  // Owner 12-10: the bar is an editorial page in motion (as Le Monde d'Hermès is), never a widget or a still card; it is
+  // written as what a picture shows, so the critic can see it.
+  'Name what a person would see as wrong. Major: a face that reads as a still card or a widget (a box of labels and numbers, a form, a list of rows) rather than a composed page; a face crowded: more than three blocks of text, or less than a third of it left as open space; a side margin under 24 pixels; body text under 15 pixels or display type under 32; more than two typefaces; nothing moved between the front at 1.5 s and at 6 s; text or a control under those zones; text cut off, overlapping or unreadable on its background; a region left blank, black or white where something should show; the main object cut by the screen\'s edge, too small to touch, or out of frame; a drag that changed nothing on the screen; a broken or missing picture; a layout that runs off the screen. Minor: matters of taste, spacing a few pixels off, a color that could be better.',
   'Say each as what to change on the screen, in one sentence, naming where it is (which picture, which part). Do not praise. Do not guess at code.',
   'Answer with JSON only: {"major":["…"],"minor":["…"]}. Empty lists when there is nothing.',
 ].join('\n');
 
 export interface Shot { at: string; b64: string }
-export interface Look { shots: Shot[]; frameMs: number | null; errors: string[] }
+/** still: the front was the same at 1.5 s and at 6 s; dead: a drag left the screen as it was. */
+export interface Look { shots: Shot[]; frameMs: number | null; errors: string[]; still?: boolean; dead?: boolean }
 export interface Critique { major: string[]; minor: string[] }
 
 /*
@@ -71,7 +78,7 @@ export async function lookAt(env: CSideEnv, box: string, html: string, files: re
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
       body: JSON.stringify({ loads: [{ html: forLook(html, files), net: 'work', settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps }] }),
-      signal: AbortSignal.timeout(90_000),
+      signal: AbortSignal.timeout(CSIDE_MS),
     });
     if (!r.ok) return null;
     const o = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[]; errors?: unknown[] }[] }).outs?.[0];
@@ -81,7 +88,8 @@ export async function lookAt(env: CSideEnv, box: string, html: string, files: re
     const shots = [out[1], out[3], out[5], out[7]].flatMap((b, i) => (typeof b === 'string' && b ? [{ at: at[i]!, b64: b }] : []));
     if (!shots.length) return null;
     const ms = out[8];
-    return { shots, frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: (o.errors ?? []).map(String).slice(0, 5) };
+    const same = (a: unknown, b: unknown): boolean => typeof a === 'string' && a !== '' && a === b;
+    return { shots, frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: (o.errors ?? []).map(String).slice(0, 5), still: same(out[1], out[3]), dead: dragged && same(out[3], out[5]) };
   } catch { return null; }
 }
 
@@ -96,19 +104,28 @@ export function critiqueOf(answer: string): Critique | null {
 }
 
 /** The critic's call: the pictures, named by when they were taken. It sees nothing else of the page. */
-export async function critique(rails: Rails, look: Look): Promise<Critique | null> {
-  const a = await ask(rails, {
-    tier: 'write', system: CRITIC, maxTokens: 1500, json: true,
-    user: [{ name: 'pictures', text: look.shots.map((s, i) => `${i + 1}. ${s.at}`).join('\n') }],
-    files: look.shots.map((s, i) => ({ type: 'image/jpeg', data: s.b64, name: `screen-${i + 1}.jpg` })),
-  });
-  return critiqueOf(a.text);
+export async function critique(rails: Rails, look: Look, ms = CSIDE_MS): Promise<Critique | null> {
+  // A critic that does not answer in time is stopped, and is no critique; the person's own stop still ends the run.
+  const late = AbortSignal.timeout(ms);
+  try {
+    const a = await ask(rails, {
+      tier: 'write', system: CRITIC, maxTokens: 1500, json: true,
+      user: [{ name: 'pictures', text: look.shots.map((s, i) => `${i + 1}. ${s.at}`).join('\n') }],
+      files: look.shots.map((s, i) => ({ type: 'image/jpeg', data: s.b64, name: `screen-${i + 1}.jpg` })),
+    }, undefined, late);
+    return critiqueOf(a.text);
+  } catch (e) {
+    if (late.aborted) return null;
+    throw e;
+  }
 }
 
 /** What a machine saw in the look, as faults the builder can fix. */
 export function machineFaults(look: Look, frameMs = 11): string[] {
   return [
     ...look.errors.map((e) => `the page throws: ${e}`),
+    ...(look.still ? ['the front does not move: its screen at 6 s is the same as at 1.5 s; make it a motion piece where something moves in every second'] : []),
+    ...(look.dead ? ['a drag across the largest touchable part changed nothing on the screen: make it follow the finger at once and settle with inertia or a spring'] : []),
     ...(look.frameMs !== null && look.frameMs > frameMs ? [`the page's own work in a frame is ${look.frameMs} ms at the 95th percentile, over the ${frameMs} ms budget: build geometry, materials and gradients once, never inside a frame`] : []),
   ];
 }
@@ -118,18 +135,23 @@ export type Refined = { html: string; rounds: number; minor: string[]; looked: b
 /**
  * The loop: look, criticise, fix the major faults, look again, at most `rounds` fixes. The page is kept once only minor
  * faults are left; a page that still has major ones after the last fix is not kept. No eyes (no C-Side, or it did
- * not answer, or the critic's answer could not be read: `critique` answers null) keep the page as it is.
+ * not answer, or the critic's answer could not be read: `critique` answers null) keep the page as it is, and so does
+ * a loop past `until` (owner 12-10: the person sees the page built to its order, not minutes of waiting or a failure).
+ * Each look and fix is given its round, from 1, so the run can tell it.
  */
-export async function refine(first: string, d: { look(html: string): Promise<Look | null>; critique(look: Look): Promise<Critique | null>; build(faults: string[]): Promise<string | null>; frameMs?: number }, rounds = CRITIC_ROUNDS): Promise<Refined> {
+export async function refine(first: string, d: { look(html: string, round: number): Promise<Look | null>; critique(look: Look): Promise<Critique | null>; build(faults: string[], round: number): Promise<string | null>; frameMs?: number; until?: number; now?: () => number }, rounds = CRITIC_ROUNDS): Promise<Refined> {
   let html = first;
+  const late = (): boolean => d.until !== undefined && (d.now ?? Date.now)() >= d.until;
   for (let i = 0; ; i++) {
-    const look = await d.look(html);
+    if (late()) return { html, rounds: i, minor: [], looked: false };
+    const look = await d.look(html, i + 1);
     const said = look ? await d.critique(look) : null;
     if (!look || !said) return { html, rounds: i, minor: [], looked: false };
     const major = [...machineFaults(look, d.frameMs), ...said.major];
     if (!major.length) return { html, rounds: i, minor: said.minor, looked: true };
     if (i === rounds) return { failed: major, rounds: i };
-    const next = await d.build(major);
+    if (late()) return { html, rounds: i, minor: [], looked: false };
+    const next = await d.build(major, i + 1);
     if (!next) return { failed: major, rounds: i + 1 };
     html = next;
   }

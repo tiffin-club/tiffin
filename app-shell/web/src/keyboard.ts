@@ -23,3 +23,13 @@ export function meet(s: Seen): { top: number; height: number } | null {
 /** The snap: past the keyboard's edge a little and back, as a magnet takes hold; a release falls back without it. */
 export const SNAP = { duration: 420, easing: 'cubic-bezier(.3, 1.45, .5, 1)' } as const;
 export const LET_GO = { duration: 320, easing: 'cubic-bezier(.2, .8, .2, 1)' } as const;
+
+/**
+ * The comment panel on the keyboard (owner 12-11): its foot rests on the visible viewport's bottom while the person types,
+ * and it is no taller than that viewport. `inner` is the layout window's height; a home-screen app's window shrinks with
+ * the keys, so there the bottom is already 0.
+ */
+export function lift(s: Seen & { inner: number }): { bottom: number; height: number } | null {
+  if (!s.typing || s.calm - s.vvHeight < KEYBOARD_MIN) return null;
+  return { bottom: Math.max(0, Math.round(s.inner - s.vvTop - s.vvHeight)), height: Math.max(0, Math.round(s.vvHeight) - 24) };
+}

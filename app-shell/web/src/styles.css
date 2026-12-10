@@ -126,10 +126,11 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .tabs[data-tab='mine'] .thumb { transform: translateX(88px); }
 
 /* The rail beside a page, and what the page is, at its foot. */
-.rail { position: absolute; z-index: 5; right: 12px; top: calc(61.8% - 96px); display: flex; flex-direction: column; align-items: center; gap: 4px; transition: opacity 200ms var(--ease); }
+.rail { position: absolute; z-index: 5; right: 12px; top: calc(61.8% - 96px); display: flex; flex-direction: column; align-items: center; gap: 0; transition: opacity 200ms var(--ease); }
 .rail button { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; color: #fff; }
 .rail button svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45)); }
-.rail span { height: 16px; margin-bottom: 8px; font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
+.rail button[data-bare] { margin-bottom: 16px; }
+.rail span { height: 16px; margin: 0; font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
 .info { position: absolute; z-index: 5; left: 16px; right: 88px; bottom: calc(var(--safe-bottom) + 16px); display: flex; flex-direction: column; gap: 8px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); transition: opacity 200ms var(--ease); pointer-events: none; }
 .info .from { font-size: 13px; line-height: 20px; color: rgba(255, 255, 255, .8); }
 .info .title { font-size: 16px; line-height: 22px; font-weight: 500; max-width: 32ch; }
@@ -569,6 +570,36 @@ body[data-player-full] { overflow: hidden; }
 .sheet .row[data-armed] .row-mark { color: var(--red); }
 .sheet .row[data-armed] .row-mark path { fill: currentColor; }
 @media (prefers-reduced-motion: reduce) { .sheet, .veil { animation: none; } }
+/* The Lounge's comments, as YouTube's panel: from the foot, its own head, the field with your face at the bottom. */
+.comments { position: fixed; z-index: 41; left: 50%; bottom: 0; width: min(var(--col), 100%); height: min(72dvh, 640px); transform: translateX(-50%); display: flex; flex-direction: column; border-radius: 24px 24px 0 0; background: var(--card); color: var(--t1); animation: sheet-up 360ms var(--ease) both; }
+:root[data-shell='screen'] .comments { position: absolute; }
+.comments .sheet-grip { margin: 8px auto 0; flex: none; }
+.c-head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 4px 20px; font-size: 18px; flex: none; }
+.c-head b { font-weight: 700; }
+.c-head span { color: var(--t3); font-size: 15px; font-variant-numeric: tabular-nums; }
+.c-x { margin-left: auto; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 22px; }
+.c-chips { display: flex; gap: 8px; padding: 4px 20px 8px; flex: none; }
+.c-chips button { height: 32px; padding: 0 14px; border-radius: 16px; background: var(--raised); color: var(--t1); font-size: 14px; font-weight: 500; }
+.c-chips button[aria-pressed='true'] { background: var(--t1); color: var(--card); }
+.c-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 18px; padding: 8px 20px 12px; }
+.c-row { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr) 36px; gap: 12px; align-items: start; }
+.c-row[data-menu] { z-index: 2; }
+.c-row[data-reply] { grid-template-columns: 24px minmax(0, 1fr) 36px; margin: 12px 0 0 52px; gap: 10px; }
+.c-face { flex: none; border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: var(--raised); color: var(--t2); font-weight: 600; aspect-ratio: 1; }
+.c-meta { display: flex; gap: 6px; align-items: baseline; font-size: 13px; line-height: 18px; color: var(--t3); }
+.c-meta b { font-weight: 600; color: var(--t1); }
+.c-text { margin-top: 2px; font-size: 15px; line-height: 21px; overflow-wrap: anywhere; }
+.c-actions { display: flex; align-items: center; gap: 2px; margin: 4px 0 0 -10px; color: var(--t2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.c-actions button { height: 36px; min-width: 36px; padding: 0 10px; border-radius: 18px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 500; }
+.c-fold { display: flex; align-items: center; gap: 6px; height: 36px; margin: 0 0 0 42px; padding: 0 12px 0 8px; border-radius: 18px; color: var(--accent); font-size: 14px; font-weight: 600; align-self: flex-start; }
+.c-to { display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 20px; min-height: 36px; background: var(--raised); color: var(--t2); font-size: 13px; flex: none; }
+.c-to button { width: 36px; height: 36px; display: grid; place-items: center; }
+.c-compose { display: flex; align-items: center; gap: 12px; padding: 10px 16px calc(var(--safe-bottom) + 10px) 20px; flex: none; box-shadow: inset 0 1px 0 var(--line); }
+.c-field { flex: 1; min-width: 0; display: flex; align-items: center; height: 44px; padding: 0 4px 0 16px; border-radius: 22px; background: var(--raised); }
+.c-field input { flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; background: none; font-size: 16px; }
+.c-field input::placeholder { color: var(--t3); }
+.c-send { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 18px; color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .comments { animation: none; } }
 
 /* Profile (settings), ported from Campsite's: one page over the app, a column of groups, rows the whole width of it. */
 .pf { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; background: var(--deep); animation: pf-in 360ms var(--ease); }
@@ -665,3 +696,14 @@ body[data-player-full] { overflow: hidden; }
 .cmd code { flex: 1 1 auto; min-width: 0; font: 13px/20px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--say-ink); overflow-wrap: anywhere; }
 .cmd-copy { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--t2); }
 .cmd-copy[data-done] { color: var(--ok); }
+.c-meta b[data-maker] { padding: 0 8px; border-radius: 10px; background: var(--raised); }
+.c-hearted { display: flex; align-items: center; height: 36px; padding: 0 10px; }
+.c-more { position: relative; margin-top: -6px; }
+.c-more > button:not(.c-catch) { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 18px; color: var(--t2); }
+.c-menu[data-up] { top: auto; bottom: 36px; }
+.c-catch { position: fixed; inset: 0; z-index: 1; cursor: default; }
+.c-menu { position: absolute; z-index: 2; right: 0; top: 36px; width: 200px; box-shadow: 0 8px 32px rgba(0, 0, 0, .28); }
+.c-menu .row { justify-content: flex-start; }
+.c-menu .row[data-armed] { color: var(--red); transition: color .2s cubic-bezier(.22,1,.36,1); }
+.c-menu .row[data-armed] .row-mark { color: var(--red); }
+.c-menu .row[data-armed] .row-mark path { fill: currentColor; }

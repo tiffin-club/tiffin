@@ -8,7 +8,7 @@ import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf, doingOf, holdWorking, o
 import { backFromPlan, talkFor, usesNext, WORDS, type Uses } from './who.js';
 import { shareLink } from './share.js';
 import { plain } from './markdown.js';
-import { backOf, joined, noModel, offered, paragraphs, WIN } from './talked.js';
+import { backOf, joined, noModel, offered, paragraphs, restored, startOver, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
 import { Profile, type Opens } from './Profile.js';
@@ -27,6 +27,7 @@ import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
 import { Pages, type Said as PageSaid } from './Pages.js';
 import { Player } from './Player.js';
+import { Comments } from './Comments.js';
 import { Info, Rail, Tiffins } from './Rail.js';
 import { moveOf, shownOf, tiffinsOf } from './reach.js';
 
@@ -162,6 +163,9 @@ export function App(): JSX.Element {
   // What the person marked, kept on the server (src/marks/marks.ts); the screen moves first, a refusal puts it back.
   const [marks, setMarks] = useState<Marks>({ like: [], favorite: [], report: [] });
   const [more, setMore] = useState(false);
+  // The Lounge's comments: whether the sheet is up, and each page's count as the person has left it (the feed's count is older).
+  const [said, setSaid] = useState(false);
+  const [counts, setCounts] = useState<Record<string, number>>({});
   const [notes, setNotes] = useState<Note[]>([]);
   const [flip, setFlip] = useState(0);
   const [started, setStarted] = useState(false);
@@ -213,7 +217,7 @@ export function App(): JSX.Element {
 
   // Where the talk goes forward: the answer shown (if any), then the next step.
   const advance = (answer: string | undefined, go: string): void => setTurns((t) => [...t.map((x, i) => (i === t.length - 1 ? { ...x, answer } : x)), { step: go }]);
-  const begin = (step: string, open = true): void => { setTurns([{ step }]); if (open) setCurtain('open'); };
+  const begin = (step: string, open = true): void => { setTurns((t) => startOver(t, { step })); if (open) setCurtain('open'); };
   // Signed out (or never in), the talk does not stay on a step for a person: it goes back to the start, where Google is.
   useEffect(() => {
     if (!me) return;
@@ -353,7 +357,8 @@ export function App(): JSX.Element {
   }, [me?.person?.email, hermes?.seats.length, curtain]);
   /*
    * One talk in every window (owner 12-09): the talk is kept on the server as it is said (src/model/lines.ts), and
-   * each window reads what came after its cursor, the lines it said itself aside. Opened, it starts a fresh talk.
+   * each window reads what came after its cursor, the lines it said itself aside. Opened, it gets the talk so far back
+   * (owner 12-10), under the greeting.
    * It listens closely while the talk is open, now and then while it is folded, and at once when the window is back.
    */
   const talkHeard = useRef<number | null>(null);
@@ -364,9 +369,11 @@ export function App(): JSX.Element {
     const look = async (): Promise<void> => {
       if (document.hidden || talkLooking.current) return;
       talkLooking.current = true;
+      const opened = talkHeard.current === null;
       const r = await api.talkLines(talkHeard.current).finally(() => { talkLooking.current = false; });
       if (!on || !r) return;
       talkHeard.current = r.cursor;
+      if (opened) { if (r.lines.length) setTurns((t) => restored(t, r.lines)); return; }
       const theirs = r.lines.filter((l) => l.win !== WIN);
       if (theirs.length) setTurns((t) => joined(t, theirs));
     };
@@ -614,7 +621,7 @@ export function App(): JSX.Element {
       card?.({ made: { id: v.page.id, title: v.page.title, color: v.page.color, link: v.link, took: (v.endedAt ?? Date.now()) - v.startedAt } });
       const p = v.page;
       if (curtainNow.current !== 'open' || !card) notify({ title: p.title, line: p.tiffin, color: p.color, onTap: () => openPage(p.id) });
-    } else card?.({ failed: STUMBLE[v.code] ?? STUMBLE.PAGE_FAILED! });
+    } else { const why = STUMBLE[v.code] ?? STUMBLE.PAGE_FAILED!; card?.({ failed: why }); if (curtainNow.current !== 'open' || !card) notify({ title: 'Page not made', line: why, onTap: () => setCurtain('open') }); }
   };
   /** A run still making when the app opened again: its card comes back in the talk, ticking, with its stop, to its end. */
   const follow = (v: RunView): void => {
@@ -657,7 +664,7 @@ export function App(): JSX.Element {
   // Folding after the talk ended starts it over next time it opens.
   useEffect(() => {
     const now = turns[turns.length - 1]?.step ?? '';
-    if (curtain === 'closed' && (steps[now]?.foldAfter || now === 'young')) setTurns([{ step: me?.person ? 'home' : 'hello' }]);
+    if (curtain === 'closed' && (steps[now]?.foldAfter || now === 'young')) setTurns((t) => startOver(t, { step: me?.person ? 'home' : 'hello' }));
   }, [curtain]);
 
   const page = pages[at];
@@ -695,13 +702,14 @@ export function App(): JSX.Element {
           const t: Tab = on ? tab : sl, sh = on ? shown : offShown, ps = on ? pages : offPages, pg = ps[v?.at ?? 0];
           const dest = lean && slotOf(tab) !== sl && moveOf(tab, tiffinsOf(all), shown, lean.step) !== null && 'tab' in (moveOf(tab, tiffinsOf(all), shown, lean.step) ?? {});
           return <div key={sl} className="face" data-on={on ? '' : undefined} data-lean={dest ? '' : undefined} inert={!on} style={{ transform: `rotateY(${faceAngle(sl)}deg) translateZ(50cqw)` }}>
-            {ps.length > 0 && <Pages feed={on ? sweepFeed : undefined} axis={axisOf(t)} pages={ps} at={v!.at} onAt={on ? setAt : () => undefined} covered={!on || stage === 'pushed' || more || profile} onFirst={first} flip={flip} autoNext={autoNext} book={t === 'mine'}
+            {ps.length > 0 && <Pages feed={on ? sweepFeed : undefined} axis={axisOf(t)} pages={ps} at={v!.at} onAt={on ? setAt : () => undefined} covered={!on || stage === 'pushed' || more || said || profile} onFirst={first} flip={flip} autoNext={autoNext} book={t === 'mine'}
               rail={on ? { can: (st) => moveOf(tab, tiffinsOf(all), shown, st) !== null,
                 cube: (st) => { const to = moveOf(tab, tiffinsOf(all), shown, st); return to !== null && 'tab' in to; },
                 lean: (st, p) => { if (p === null) setCubeTime(cubeMs(leanP.current, undefined, innerWidth)); leanP.current = p ?? 0; setLean(p === null ? null : { step: st, p }); },
                 go: (st, vel) => { const to = moveOf(tab, tiffinsOf(all), shown, st); if (!to) return; if ('tiffin' in to) { setChannel(to.tiffin); setAt(0); } else setTab(to.tab, vel); } } : undefined}
               onTone={on ? tone : undefined} />}
-            {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onMore={() => setMore(true)} />}
+            {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onMore={() => setMore(true)}
+              said={t === 'lounge' ? { count: counts[pg.id] ?? pg.comments ?? 0, onOpen: () => setSaid(true) } : undefined} />}
             {t === 'mine' && v && <Tiffins feed={on ? sweepFeed : undefined} pages={v.all} on={sh} onPick={(c) => { setChannel(c); setAt(0); }} />}
             {v && <Info pages={ps} at={v.at} railed={t === 'mine' && v.all.length > 0} />}
           </div>;
@@ -713,6 +721,7 @@ export function App(): JSX.Element {
     <Curtain docked={panel > 0} focus={panel > 0 && matchMedia('(hover: hover) and (pointer: fine)').matches} state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom}
       onApps={() => { if (turns[turns.length - 1]?.step !== 'apps') advance(undefined, 'apps'); }} onOpen={openPage} onStop={(run) => void api.stop(run)}
       onRefuse={(why) => notify(why === 'mic' ? { title: 'The microphone is off for tiffin' } : { title: 'That one can’t go along', line: 'Photos, or PDFs up to 3 MB, three at a time' })} />
+    {said && page && <Comments page={page} me={me?.person ? { name: me.person.name, picture: me.person.picture } : null} onClose={() => setSaid(false)} onCount={(n) => setCounts((c) => ({ ...c, [page.id]: n }))} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}
     {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => setMore(false)}
       onTurn={() => { setMore(false); setFlip((f) => f + 1); }} onFavorite={() => mark('favorite', !has('favorite'))} onReport={() => mark('report', true)} />}
     {profile && me && <Profile me={me} marks={marks} plan={rail?.chatgpt ?? null} hermes={hermes} onHermesOff={async (name) => { await api.hermesOff(name); setHermes(await api.hermes()); }} onHermesOn={() => { setProfile(false); begin('hermes'); }}

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { consume, handle } from '../src/worker.js';
 import { briefOf } from '../src/model/craft.js';
 import { breaks, PLAYBOOK, SPEC, specOf, WRITE } from '../src/page/make.js';
+import { REFERENCES } from '../src/make/refs.js';
 import { LENS } from '../src/make/lens.js';
 import { METEO } from './assets.js';
 import { VISUAL_WAYS } from '../src/model/visual.js';
@@ -308,6 +309,18 @@ describe('making a page is a run', () => {
     expect(WRITE).toMatch(/Look nothing up/);
   });
 
+  it('gives the order room to think and still write the whole order, and tells the stages as they start', async () => {
+    // Staging 2026-12-10: three orders ran out at 8,000 tokens (thinking counts), came back cut, and each page fell to
+    // one long Opus call that was silent for minutes.
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net((_n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))]));
+    const v = await made(s);
+    expect(v).toMatchObject({ state: 'made' });
+    expect((calls[0]!.body as { max_tokens: number }).max_tokens).toBeGreaterThanOrEqual(16_000);
+    const steps = JSON.parse((s.raw.prepare("SELECT steps FROM runs WHERE kind = 'make'").get() as { steps: string }).steps) as { step: string; stage?: string }[];
+    expect(steps.filter((x) => x.step === 'stage').map((x) => x.stage)).toEqual(['design', 'build']);
+  });
+
   it('holds the built page to its order by machine: what it missed goes back to the builder once, and a page that still misses is never kept', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     const off = page('Knitting, this winter').replace('#C8553D', '#123456');
@@ -328,6 +341,16 @@ describe('making a page is a run', () => {
     expect(await made(s)).toMatchObject({ state: 'made' });
     expect(calls.map((c) => c.body.model)).toEqual(['claude-opus-5-5', 'claude-opus-5-5']);
     expect((calls[1]!.body as { tools?: unknown }).tools).toBeDefined();
+  });
+
+  it('a fact line is on the page when its words are, in its text or drawn by its script', () => {
+    // Staging 2026-12-10, a 3D page of the planets: every speed was on the page, drawn by script or split by markup, and
+    // the page was failed twice for "수성 47.4 km/s" not being on it word for word.
+    const spec = { ...specOf(JSON.stringify({ ...ORDER('Planets'), copy: ['수성 47.4 km/s', '지구 29.8 km/s'] }))!, palette: [], back: [], pictures: [] };
+    const shell = (body: string): string => `<!doctype html><html><head><title>Planets</title><meta name="theme-color" content="#2B3A55"></head><body>${body}</body></html>`;
+    expect(breaks(spec, shell('<p><b>수성</b>47.4 km/s</p><p>지구 <span>29.8</span>&nbsp;km/s</p>'))).toEqual([]);
+    expect(breaks(spec, shell("<canvas></canvas><script>const P=[{n:'수성',v:47.4},{n:'지구',v:29.8}];label.textContent=p.n+' '+p.v+' km/s';</script>"))).toEqual([]);
+    expect(breaks(spec, shell('<p>수성 47.9 km/s</p><p>지구 29.8 km/s</p>'))).toEqual(['the line "수성 47.4 km/s" is on the page word for word']);
   });
 
   it('reads a work order only when it is whole, and says what a page keeps of it', () => {
@@ -493,7 +516,7 @@ describe('a page from what the person gives (owner 12-09: an album page made els
     expect(v).toMatchObject({ state: 'made', page: { title: 'Miami, lap by lap' } });
     // The scout ran first, on Haiku; then the largest model gave the work order, and the middle one built the page.
     expect(calls.map((c) => c.body.model)).toEqual(['claude-haiku-5-5', 'claude-opus-5-5', 'claude-sonnet-5-5']);
-    expect(asked_[0]!.body.loads[0]).toMatchObject({ url: 'https://f1.example/miami', net: 'open' });
+    expect(asked_.flatMap((a) => a.body.loads).find((l: { url: string }) => l.url === 'https://f1.example/miami')).toMatchObject({ net: 'open' });
     // The maker is told what it may show, by file, with what each shows and where from.
     const material = (calls[1]!.body as { messages: { content: string }[] }).messages[0]!.content;
     expect(material).toContain('assets/web-1.jpg: Kimi Antonelli, Mercedes (1600x900, from f1.example)');
@@ -718,5 +741,46 @@ describe('what the talk drew prepares the page (owner 12-09)', () => {
     const calls = net(() => streamed([text(page('Other'))]));
     await made(s);
     expect((calls[0]!.body as { messages: { content: string }[] }).messages[0]!.content).not.toContain('OLD SCREEN');
+  });
+});
+
+describe('the page is made against pictures of pages that editors made (owner 12-10: words about taste did not move the pages, a picture of the finish to reach can)', () => {
+  const SHOT = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 7]).toString('base64');
+  /** C-Side as the app reaches it: every load answers with one picture, or with nothing where `shot` is null. */
+  const cside = (seen: Record<string, any>[], shot: string | null = SHOT) => ({ fetch: async (_u: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    seen.push(body);
+    return Response.json({ outs: body.loads.map(() => (shot ? { ok: true, outputs: [shot] } : { ok: false, error: 'down' })) });
+  } });
+  const model = () => net((_n, body) => (body.model === 'claude-haiku-5-5'
+    ? streamed([text('Nothing found.')])
+    : streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))])));
+  type Content = { type: string; text?: string }[];
+
+  it('draws four pages of editors on a phone, and shows the model the pictures with its work order, never the page builder', async () => {
+    const seen: Record<string, any>[] = [];
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE: cside(seen) });
+    const calls = model();
+    expect(await made(s)).toMatchObject({ state: 'made', page: { title: 'Knitting, this winter' } });
+    // The critic's own load of the page itself (src/make/critic.ts) carries html and no address.
+    const loads = (seen.flatMap((b) => b.loads) as Record<string, any>[]).filter((l) => typeof l.url === 'string');
+    expect(loads.map((l) => l.url)).toEqual([...REFERENCES]);
+    expect(loads[0]).toMatchObject({ net: 'open', viewport: { width: 390, height: 844, isMobile: true } });
+    expect(loads[0]!.steps.map((x: Record<string, unknown>) => Object.keys(x)[0])).toEqual(['shot']);
+    // Scout, work order, build: the order sees the four pictures and what they are for; the build sees none.
+    expect(calls.map((c) => c.body.model)).toEqual(['claude-haiku-5-5', 'claude-opus-5-5', 'claude-sonnet-5-5']);
+    const order = (calls[1]!.body as { messages: { content: Content }[] }).messages[0]!.content;
+    expect(order.filter((b) => b.type === 'image')).toHaveLength(REFERENCES.length);
+    expect(order.find((b) => b.type === 'text')!.text).toContain('Pictures of ' + REFERENCES.length + ' pages that editors made');
+    expect(typeof (calls[2]!.body as { messages: { content: unknown }[] }).messages[0]!.content).toBe('string');
+    // They are a model's input only: none is kept with the page.
+    expect([...s.kept.keys()].filter((k) => k.includes('/assets/'))).toEqual([]);
+  });
+
+  it('makes the page as before where C-Side draws none of them', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE: cside([], null) });
+    const calls = model();
+    expect(await made(s)).toMatchObject({ state: 'made' });
+    expect(typeof (calls[1]!.body as { messages: { content: unknown }[] }).messages[0]!.content).toBe('string');
   });
 });
