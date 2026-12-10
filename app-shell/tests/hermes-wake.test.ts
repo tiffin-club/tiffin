@@ -13,9 +13,9 @@ describe('the talk while a Hermes is being connected', () => {
     for (const k of ['hermes', 'hermes-wake', 'hermes-lost']) { expect(step(k)).not.toContain("label: 'Copy'"); expect(step(k)).not.toContain('Copy the line'); }
   });
   it('keeps the message field while it waits for the gateway', () => {
-    expect(step('hermes-wake')).toContain("ask: 'How may I help?'");
+    expect(step('hermes-wake')).toContain("ask: 'Reply...'");
   });
   it('keeps it when the gateway never came, so the person can still ask something while the line is shown', () => {
-    expect(step('hermes-lost')).toContain("ask: 'How may I help?'");
+    expect(step('hermes-lost')).toContain("ask: 'Reply...'");
   });
 });
