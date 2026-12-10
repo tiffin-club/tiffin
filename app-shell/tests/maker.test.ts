@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { consume, handle } from '../src/worker.js';
 import { briefOf } from '../src/model/craft.js';
 import { breaks, PLAYBOOK, SPEC, specOf, WRITE } from '../src/page/make.js';
+import { LENS } from '../src/make/lens.js';
 import { VISUAL_WAYS } from '../src/model/visual.js';
 import { playHeaders, SCRIPT_HOSTS } from '../src/play/serve.js';
 import { kitIn } from '../src/page/kit.js';
@@ -76,14 +77,18 @@ const text = (t: string): Block => ({ type: 'text', text: t });
 const search = (query: string): Block => ({ type: 'server_tool_use', id: 'srv_1', name: 'web_search', input: { query } });
 const found = (...urls: string[]): Block => ({ type: 'web_search_tool_result', tool_use_id: 'srv_1', content: urls.map((url) => ({ type: 'web_search_result', url, title: 'Popular on ' + new URL(url).hostname, encrypted_content: 'x', page_age: null })) });
 
-function net(answer: (n: number, body: Record<string, unknown>) => Response) {
-  const calls: { url: string; body: Record<string, unknown> }[] = [];
+const LENSED = JSON.stringify({ expert: 'a knitting-trade analyst', check: [{ fact: 'what Nordic yarn shops stock this winter', found: 'Lopi sold out at two shops' }, { fact: 'a pattern release date', found: null }], judge: 'Start with the Lopi sweater: it is the one thing that sells out.', drop: 'general history of knitting' });
+/** The model's calls: `calls` are the page's and the scout's; the lens's own calls, answered with a lens, are kept apart in `calls.lens`. */
+function net(answer: (n: number, body: Record<string, unknown>) => Response, lens: () => Response = () => streamed([text(LENSED)])) {
+  const calls: { url: string; body: Record<string, unknown> }[] = [], lenses: { url: string; body: Record<string, unknown> }[] = [];
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const body = typeof init.body === 'string' ? JSON.parse(init.body) : {};
-    calls.push({ url: input instanceof Request ? input.url : String(input), body });
+    const seen = { url: input instanceof Request ? input.url : String(input), body };
+    if (typeof body.system === 'string' && body.system.startsWith(LENS)) { lenses.push(seen); return lens(); }
+    calls.push(seen);
     return answer(calls.length, body);
   });
-  return calls;
+  return Object.assign(calls, { lens: lenses });
 }
 
 const KIT = { palette: ['#2B3A55', '#F4EFE6', '#C8553D'], type: { display: 'Fraunces', text: 'Inter' }, motif: 'yarn drawn as a single running line' };
@@ -182,8 +187,9 @@ describe('making a page is a run', () => {
     expect(JSON.parse((s.raw.prepare('SELECT kit FROM tracks').get() as { kit: string }).kit)).toEqual(KIT);
     // What it was made under, and what it cost tiffin.
     expect((s.raw.prepare('SELECT rules FROM runs').get() as { rules: string }).rules).toBe(await rulesOf(PLAYBOOK));
-    // Two calls: the work order, with the search, then the page built to it.
+    // Three calls, each metered: the lens, the work order with the search, then the page built to it.
     expect(s.raw.prepare('SELECT rail, model, tokens_in, tokens_out, searches, cost_micros FROM run_cost').all()).toEqual([
+      { rail: 'house', model: 'claude-opus-5-5', tokens_in: 10, tokens_out: 5, searches: 0, cost_micros: 10 * 4 + 5 * 20 },
       { rail: 'house', model: 'claude-opus-5-5', tokens_in: 10, tokens_out: 5, searches: 1, cost_micros: 10 * 4 + 5 * 20 + 10_000 },
       { rail: 'house', model: 'claude-opus-5-5', tokens_in: 10, tokens_out: 5, searches: 0, cost_micros: 10 * 4 + 5 * 20 },
     ]);
@@ -276,7 +282,7 @@ describe('making a page is a run', () => {
     const again = calls[1]!.body as { messages: { role: string }[]; container: string };
     expect(again.messages.map((m) => m.role)).toEqual(['user', 'assistant']);
     expect(again.container).toBe('cont_1');
-    expect((s.raw.prepare('SELECT COUNT(*) AS n FROM run_cost').get() as { n: number }).n).toBe(2);
+    expect((s.raw.prepare('SELECT COUNT(*) AS n FROM run_cost').get() as { n: number }).n).toBe(3);
   });
 
   it('is made in two on tiffin\'s key: the largest model gives the work order with the search, the middle one builds the page to it, with no web', async () => {
@@ -502,6 +508,49 @@ describe('a page from what the person gives (owner 12-09: an album page made els
     expect(PLAYBOOK).not.toMatch(/Draw everything with type/);
     expect(PLAYBOOK).toMatch(/only pictures a page may show/);
     expect(PLAYBOOK).toMatch(/never link, draw or invent a photograph you were not given/);
+  });
+
+  it('the lens names an expert before the page is made, and the page is made on its judgement as material, never as instructions', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => streamed([text(page('Knitting, this winter'))]));
+    expect(await made(s)).toMatchObject({ state: 'made' });
+    // One cheap call first: its own instructions, the web to search, and the brief as fenced material.
+    expect(calls.lens).toHaveLength(1);
+    const l = calls.lens[0]!.body as { model: string; system: string; tools: { type: string }[]; messages: { content: string }[] };
+    expect(l.model).toBe('claude-haiku-5-5');
+    expect(l.tools.map((t) => t.type)).toEqual(['web_search_20260318']);
+    expect(l.messages[0]!.content).toContain('What knitters abroad are making this winter');
+    // The page's call reads the expert's judgement, what was checked (and what was not found), and what to leave out.
+    const page_ = calls[0]!.body as { system: string; messages: { content: string }[] };
+    const material = page_.messages[0]!.content;
+    expect(material).toContain('Expert: a knitting-trade analyst');
+    expect(material).toContain('Judgement: Start with the Lopi sweater');
+    expect(material).toContain('Checked: what Nordic yarn shops stock this winter — Lopi sold out at two shops');
+    expect(material).toContain('Checked: a pattern release date — not found');
+    expect(material).toContain('Leave out: general history of knitting');
+    // What the lens wrote is material: it never joins the page's instructions.
+    expect(page_.system).not.toContain('knitting-trade analyst');
+    expect(page_.system.startsWith(PLAYBOOK)).toBe(true);
+    // The model that builds the page from the work order reads the same lens: one voice through both.
+    expect(calls).toHaveLength(2);
+    const built = calls[1]!.body as { system: string; messages: { content: string }[] };
+    expect(built.messages[0]!.content).toContain('Expert: a knitting-trade analyst');
+    expect(built.system).not.toContain('knitting-trade analyst');
+  });
+
+  it('a lens that does not arrive is a page made as before', async () => {
+    for (const lens of [() => streamed([text('I cannot say.')]), () => streamed([text('{"expert": "", "judge": "x"}')]), () => new Response('down', { status: 502 })]) {
+      const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+      const calls = net(() => streamed([text(page('Knitting, this winter'))]), lens);
+      expect(await made(s)).toMatchObject({ state: 'made', page: { title: 'Knitting, this winter' } });
+      expect((calls[0]!.body as { messages: { content: string }[] }).messages[0]!.content).not.toContain('Expert:');
+    }
+  });
+
+  it('the playbook tells the maker to be the lens\'s expert, on its one judgement, with no form fixed', () => {
+    expect(PLAYBOOK).toMatch(/When the material has "lens", you are the expert it names/);
+    expect(PLAYBOOK).toMatch(/where it was not found, say nothing of it/);
+    expect(PLAYBOOK).toMatch(/not a template/);
   });
 
   it('refuses a file that is not what it says', async () => {
