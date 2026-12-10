@@ -165,9 +165,8 @@ export function Profile(p: ProfileProps): JSX.Element {
  */
 function HermesPage({ hermes, onOff, onOn }: { hermes: HermesView; onOff: (name: string) => Promise<void>; onOn: () => void }): JSX.Element {
   return <>
-    <div className="hermes-head"><HermesMark size={72} /></div>
     {hermes.seats.length > 0 && <div className="pf-group">
-      {hermes.seats.map((s) => <div key={s.name} className="pf-row"><span className="pf-live" data-on={s.live || undefined} aria-label={s.live ? 'listening' : 'away'} /><span className="pf-label">{s.name}</span>
+      {hermes.seats.map((s) => <div key={s.name} className="pf-row"><span className="hm-av"><HermesMark size={36} /><i data-on={s.live || undefined} aria-label={s.live ? 'listening' : 'away'} /></span><span className="pf-label">{s.name}</span>
         <button className="tap pf-off" type="button" onClick={() => void onOff(s.name)}>Disconnect</button></div>)}
     </div>}
     <div className="pf-group"><Row label="Connect" onClick={onOn} /></div>
