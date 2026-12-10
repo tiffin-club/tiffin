@@ -177,7 +177,7 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
     const seat = await seatOf(request, db);
     if (!seat) return json({ error: 'BAD_TOKEN' }, 401, CORS);
     const person = seat.person_id;
-    if (path === '/api/channel/me' && m === 'GET') return json({ name: seat.name, tiffin: TIFFIN, origin }, 200, CORS);
+    if (path === '/api/channel/me' && m === 'GET') return json({ name: seat.name, tiffin: TIFFIN, origin, live: Date.now() - seat.seen_at < LIVE_MS }, 200, CORS);
     if (path === '/api/channel/guide' && m === 'GET') return json({ text: GUIDE }, 200, CORS);
     if (path === '/api/channel/typing' && m === 'POST') {
       const on = (await body<{ on?: unknown }>()).on !== false;
