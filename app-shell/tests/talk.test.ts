@@ -130,6 +130,56 @@ describe('a visual comes with the reply (owner 12-09)', () => {
 });
 
 /*
+ * The curtain over a page the person has open (audit 12-10, pillar 4): asked "what matters most today?" over thirteen
+ * articles, the agent answered in general and offered a new page, as it knew nothing of what was open. The app sends the
+ * page's id only; the server reads the page itself, and only the person's own.
+ */
+describe('the page open under the curtain', () => {
+  const ASKED = { said: [{ who: 'agent', text: 'Hi.' }, { who: 'me', text: 'What matters most today?' }] };
+  const kept = (data: unknown) => ({ get: async () => ({ text: async () => JSON.stringify(data) }) }) as unknown as R2Bucket;
+  async function withPage(by: 'me' | 'other') {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    s.raw.prepare("INSERT INTO people (id, email, name, created_at) VALUES ('p_other', 'o@x.test', 'Other', 1)").run();
+    s.raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES ('tr_a', ?, 'ai chips', 'AI chip supply chain', 1, 1)").run(by === 'me' ? s.person : 'p_other');
+    s.raw.prepare("INSERT INTO pages (id, track_id, made_by, title, subtitle, made_at, updated_at) VALUES ('pg_abcdefghijkl', 'tr_a', ?, 'HBM supply tightens', 'Thirteen articles today', 1, 1)").run(by === 'me' ? s.person : 'p_other');
+    s.env.R2 = kept({ articles: [{ headline: 'TSMC adds CoWoS capacity' }] });
+    return s;
+  }
+  it('is named to the agent: its title, its tiffin and what its data says', async () => {
+    const s = await withPage('me');
+    const calls = net(() => claude('The HBM news first.'));
+    await s.go('/api/talk', { method: 'POST', body: { ...ASKED, open: 'pg_abcdefghijkl' } });
+    const sent = JSON.stringify(calls[0]!.body);
+    for (const w of ['HBM supply tightens', 'AI chip supply chain', 'Thirteen articles today', 'TSMC adds CoWoS capacity']) expect(sent).toContain(w);
+  });
+  it('is never read for a page that is not the person’s, or that is not there', async () => {
+    const s = await withPage('other');
+    const calls = net(() => claude('Say more.'));
+    await s.go('/api/talk', { method: 'POST', body: { ...ASKED, open: 'pg_abcdefghijkl' } });
+    await s.go('/api/talk', { method: 'POST', body: { ...ASKED, open: 'pg_nope' } });
+    await s.go('/api/talk', { method: 'POST', body: { ...ASKED, open: { title: 'PLANTED-TITLE-9' } } });
+    for (const c of calls) { const sent = JSON.stringify(c.body); expect(sent).not.toContain('HBM supply tightens'); expect(sent).not.toContain('PLANTED-TITLE-9'); }
+  });
+  it('is also a store’s page in the Lounge, whoever holds the tiffin', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    s.raw.prepare("INSERT INTO people (id, email, name, created_at) VALUES ('p_other', 'o@x.test', 'Other', 1)").run();
+    const store = { origin: 'https://yarn-a.example', host: 'yarn-a.example', name: 'Yarn A', mark: 'YARN-A', kit: { banners: [] }, videos: [], pieces: ['Nordic mohair'],
+      items: [{ name: 'Nordic mohair', url: 'https://yarn-a.example/m', price: 18, currency: 'USD', available: true, images: [], scenes: [], colours: [], about: 'Brushed mohair for a light Nordic sweater.' }] };
+    s.raw.prepare("INSERT INTO tiffins (id, origin, name, made_by, data, made_at) VALUES ('yarn-a-example', 'https://yarn-a.example', 'YARN-A', 'p_other', ?, 1)").run(JSON.stringify(store));
+    const calls = net(() => claude('The mohair first.'));
+    await s.go('/api/talk', { method: 'POST', body: { ...ASKED, open: 't-yarn-a-example.1' } });
+    await s.go('/api/talk', { method: 'POST', body: { ...ASKED, open: 't-yarn-a-example' } });
+    const [product, cover] = calls.map((c) => JSON.stringify(c.body));
+    for (const w of ['YARN-A', 'Nordic mohair', '18 USD', 'Brushed mohair for a light Nordic sweater']) expect(product).toContain(w);
+    expect(cover).toContain('Nordic mohair');
+  });
+  it('is told to the agent as a page to answer from, not an occasion for a new one', () => {
+    expect(TALK).toMatch(/"open"/);
+    expect(TALK).toMatch(/"open"[\s\S]*answered from it first/);
+  });
+});
+
+/*
  * Owner 12-09: "챗 창이 여러개의 창에서 열려있을때 연동되지 않음", and the talk kept on the server ("B로 해야하는 의무가
  * 있을걸? 그리고 그것이 개선에 도움이 될걸?"). The server writes each line itself; every window reads them after its cursor.
  */

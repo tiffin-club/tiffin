@@ -237,6 +237,21 @@ export async function pagesOf(db: D1Database, personId: string): Promise<{ id: s
   return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0 }));
 }
 
+/** How much of a page's data the curtain agent is handed: enough to answer from, not the whole of it. */
+const OPEN_DATA = 2500;
+/**
+ * The page the person has open under the curtain, as plain text for the agent: its title, its tiffin and what its data
+ * says. Only the person's own page, read here by its id; null for any other id, so what the app claims never reaches the
+ * model (the page's data is outside material and is sent as such).
+ */
+export async function openedPage(env: PageEnv, personId: string, id: unknown): Promise<string | null> {
+  if (!env.DB || typeof id !== 'string' || !new RegExp(`^${ID}$`).test(id)) return null;
+  const r = await env.DB.prepare('SELECT p.title, p.subtitle, t.subject FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ? AND p.made_by = ?').bind(id, personId).first<{ title: string; subtitle: string | null; subject: string }>();
+  if (!r) return null;
+  const data = env.R2 ? await dataOf(env.R2, id).catch(() => null) : null;
+  return [`tiffin: ${r.subject}`, `page: ${r.title}${r.subtitle ? ` (${r.subtitle})` : ''}`, ...(data === null ? [] : [`data: ${JSON.stringify(data).slice(0, OPEN_DATA)}`])].join('\n');
+}
+
 /** The pages of one of the person's tiffins, newest first: what the agent looks at before adding one or updating one. */
 export async function pagesIn(db: D1Database, personId: string, trackId: string, origin: string): Promise<Manifest[]> {
   const rows = (await db.prepare('SELECT id, track_id, made_by, title, subtitle, cover, color, updated_at FROM pages WHERE track_id = ? AND made_by = ? ORDER BY made_at DESC, rowid DESC LIMIT 50').bind(trackId, personId).all<Row>()).results;
