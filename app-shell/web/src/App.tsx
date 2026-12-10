@@ -330,14 +330,16 @@ export function App(): JSX.Element {
   }, [asking, turns]);
   // A new question leans in once, the way the first words do, once the pages are in.
   const leaned = useRef<string | null>(null);
+  const askKey = asking ? asking.id + asking.waiting : null;
   useEffect(() => {
-    const key = asking ? asking.id + asking.waiting : null;
-    if (!started || !key || leaned.current === key || curtain !== 'closed') return;
-    leaned.current = key;
+    if (!started || !askKey || leaned.current === askKey || curtain !== 'closed') return;
+    leaned.current = askKey;
     setCurtain('peek');
     const t = setTimeout(() => setCurtain((c) => (c === 'peek' ? 'closed' : c)), LEAN_OUT);
     return () => clearTimeout(t);
-  }, [asking, started]);
+    // By the question's key, not the object: the list is read again whenever the curtain moves, and a new object for
+    // the same question cleared this timer, leaving the lip down.
+  }, [askKey, started]);
   useEffect(() => { if (me?.person) void api.marks().then(setMarks, () => undefined); else setMarks({ like: [], favorite: [], report: [] }); }, [me?.person?.email]);
 
   useEffect(() => {
@@ -571,7 +573,7 @@ export function App(): JSX.Element {
 
   const pushed = open ? `translateY(calc(${bottom}px - var(--safe-top) * .94 + 8px)) scale(.94)` : curtain === 'peek' ? `translateY(${PEEK_PUSH}px)` : 'none';
   return <div className="app">
-    <div className="scene" data-behind={open ? '' : undefined} inert={open} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '600ms' : curtain === 'peek' ? '720ms' : undefined }}>
+    <div className="scene" data-behind={open ? '' : undefined} data-leaning={curtain === 'peek' ? '' : undefined} inert={open} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '600ms' : curtain === 'peek' ? '720ms' : undefined }}>
       {pages.length > 0 && <Pages axis={axisOf(tab)} pages={pages} at={at} onAt={setAt} covered={open || more || profile} onFirst={first} flip={flip} autoNext={autoNext} book={tab === 'mine'} onTone={tone} />}
       <Header tab={tab} onTab={setTab} waiting={waiting && curtain === 'closed'} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
       {page && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onMore={() => setMore(true)} />}

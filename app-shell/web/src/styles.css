@@ -75,6 +75,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 /* The scene: everything but the curtain. A curtain pushes it down to its own bottom edge. */
 .scene { position: absolute; inset: 0; overflow: hidden; background: var(--deep); transform-origin: 50% 0; will-change: transform; transition: transform var(--umbrella) var(--ease), border-radius var(--umbrella) var(--ease), background-color 320ms var(--ease); }
 .scene[data-behind]::after { content: ''; position: absolute; inset: 0; background: rgba(0, 0, 0, .44); pointer-events: none; animation: fade var(--umbrella) var(--ease); }
+.scene[data-leaning] .header { opacity: 0; pointer-events: none; }
 .scene[data-behind] .header, .scene[data-behind] .rail, .scene[data-behind] .info { opacity: 0; pointer-events: none; }
 @keyframes fade { from { opacity: 0; } }
 
