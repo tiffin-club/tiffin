@@ -15,7 +15,7 @@ export interface Tool { about: string; read(place: string, get: Fetch): Promise<
 const GEOCODER = 'https://geocoding-api.open-meteo.com/v1/search';
 
 /** The weather at a place, now and over the next twelve hours: Open-Meteo, as the first page already reads it. */
-async function weather(place: string, get: Fetch): Promise<string | null> {
+export async function weather(place: string, get: Fetch): Promise<string | null> {
   try {
     const res = await get(`${GEOCODER}?${new URLSearchParams({ name: place, count: '1', format: 'json' })}`, { headers: { accept: 'application/json' } });
     if (!res.ok) return null;

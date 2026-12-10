@@ -92,18 +92,18 @@ export function makeOf(reply: string): { text: string; make?: ToMake } {
   return m && subject ? { text, make: { character: m[1]!.toLowerCase() as ToMake['character'], subject } } : { text };
 }
 
-/** A search the agent asks the server to run on the person's connected Google: the reply's ⌕ line, `⌕ gmail: from:lee newer_than:7d`. */
-export interface Look { product: 'gmail'; query: string }
+/** A look the agent asks the server to make before it writes: the reply's ⌕ line, `⌕ gmail: from:lee newer_than:7d`, `⌕ weather Busan`, `⌕ price AAPL`, `⌕ news solid-state batteries`. */
+export interface Look { product: 'gmail' | 'weather' | 'price' | 'news'; query: string }
 
 /** Takes the search line off a reply, whether or not it will be run: it is never said. */
 export function lookOf(reply: string): { text: string; look?: Look } {
   const lines = reply.trim().split('\n');
   const i = lines.findIndex((l) => l.trim().startsWith('⌕'));
   if (i < 0) return { text: reply.trim() };
-  const m = lines[i]!.trim().match(/^⌕\s*gmail\s*:\s*(.+)$/i);
-  const query = m ? m[1]!.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+  const m = lines[i]!.trim().match(/^⌕\s*(gmail|weather|price|news)\b\s*:?\s*(.+)$/i);
+  const query = m ? m[2]!.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) : '';
   const text = lines.filter((_, j) => j !== i).join('\n').trim();
-  return query ? { text, look: { product: 'gmail', query } } : { text };
+  return query ? { text, look: { product: m![1]!.toLowerCase() as Look['product'], query } } : { text };
 }
 
 /**

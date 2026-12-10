@@ -109,3 +109,49 @@ describe('the connections route answers (owner 12-10: the sheet showed no list)'
     expect(await list()).toEqual([{ id: 'google', name: 'Google', on: false }]);
   });
 });
+
+describe('the agent looks the world up before it writes (network and model are stubbed: this proves the plumbing, not a live model)', () => {
+  const world = (model: string[], hosts: Record<string, () => Response> = {}) => {
+    const seen = net(model);
+    const base = globalThis.fetch;
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      const url = input instanceof Request ? input.url : String(input);
+      const h = Object.entries(hosts).find(([k]) => url.startsWith(k));
+      if (h) { seen.push({ url, body: null }); return h[1](); }
+      return base(input, init);
+    });
+    return seen;
+  };
+  const PRICE = 'Symbol,Date,Time,Open,High,Low,Close,Volume\nAAPL.US,2026-12-09,22:00:09,200,205,199,204.5,1000\n';
+  const FEED = '<rss><channel><item><title>Solid-state cell ships</title><link>https://n.example/a</link></item></channel></rss>';
+  it('reads a price when the agent writes a price line, hands it back as a named part, and shows only the answer', async () => {
+    const s = await signedIn(['calendar']); const seen = world(['Let me check.\n⌕ price AAPL', 'It last closed at 204.5.'], { 'https://stooq.com/': () => new Response(PRICE) });
+    const r = await (await s.go('/api/talk', { method: 'POST', body: SAID })).json() as { text: string };
+    expect(r.text).toBe('It last closed at 204.5.');
+    expect(seen.find((c) => c.url.startsWith('https://stooq.com/'))!.url).toContain('s=aapl.us');
+    const second = asked(seen)[1]!;
+    expect(second).toContain('price found');
+    expect(second).toContain('last 204.5');
+    expect(JSON.parse(second).system).not.toContain('last 204.5');
+  });
+  it('reads the news feed, and says "could not be read" when a look does not answer', async () => {
+    const s = await signedIn(['calendar']); let seen = world(['⌕ news solid-state batteries', 'One cell ships.'], { 'https://www.bing.com/news/': () => new Response(FEED) });
+    await s.go('/api/talk', { method: 'POST', body: SAID });
+    expect(asked(seen)[1]).toContain('Solid-state cell ships');
+    seen = world(['⌕ weather Busan', 'I could not check.'], { 'https://geocoding-api.open-meteo.com/': () => new Response('no', { status: 500 }) });
+    await s.go('/api/talk', { method: 'POST', body: SAID });
+    expect(asked(seen)[1]).toContain('weather found');
+    expect(asked(seen)[1]).toContain('could not be read');
+  });
+  it('drops a look it does not know, and looks only once per turn', async () => {
+    const s = await signedIn(['calendar']); let seen = world(['Fine.\n⌕ shell rm -rf /']);
+    expect((await (await s.go('/api/talk', { method: 'POST', body: SAID })).json() as { text: string }).text).toBe('Fine.');
+    expect(asked(seen)).toHaveLength(1);
+    seen = world(['⌕ price AAPL', 'Still.\n⌕ price MSFT'], { 'https://stooq.com/': () => new Response(PRICE) });
+    expect((await (await s.go('/api/talk', { method: 'POST', body: SAID })).json() as { text: string }).text).toBe('Still.');
+    expect(seen.filter((c) => c.url.startsWith('https://stooq.com/'))).toHaveLength(1);
+  });
+  it('never shows a look line while the answer is still being written', () => {
+    for (const l of ['⌕ weather Busan', '⌕ price AAPL', '⌕ news chips']) expect(shownOf(`Looking.\n${l}`)).toBe('Looking.');
+  });
+});
