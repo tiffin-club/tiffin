@@ -9,6 +9,7 @@ import { hold as keepPicture, spendLook } from '../make/held.js';
 import { quoted } from '../safety/outside.js';
 import { HERMES_FILES } from './files.js';
 import { winOf } from '../model/lines.js';
+import { VISUAL_MAX, VISUAL_WAYS, visualOf } from '../model/visual.js';
 import { unlabeled } from '../model/craft.js';
 
 /*
@@ -61,7 +62,7 @@ const LINK_RE = /^lk_[A-Za-z0-9_-]{16,40}$/, DEVICE_RE = /^dv_[A-Za-z0-9_-]{24,6
 
 interface LinkRecord { dev: string; code: string; host: string; status: 'pending' | 'approved' | 'declined'; pair?: string }
 interface Seat { hash: string; person_id: string; name: string; seen_at: number; typing_at: number }
-interface LineRow { n: number; who: 'me' | 'hermes'; win: string; seat: string | null; text: string; page_id: string | null; next: string | null; at: number }
+interface LineRow { n: number; who: 'me' | 'hermes'; win: string; seat: string | null; text: string; page_id: string | null; next: string | null; visual: string | null; at: number }
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, x-title', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store', ...headers } });
@@ -121,6 +122,7 @@ export function nextOf(raw: string): { text: string; next: string[] } {
 export const GUIDE = [
   'You are talking with the person in tiffin, on their phone. tiffin keeps a tiffin for them: a small magazine of playable pages on what they follow.',
   'Words go in the talk as plain short text: no markdown tables, no long lists.',
+  `When the person asks to compare, rank or choose between things, asks for figures, or asks how something moved over time, answer with a working screen as well as your sentences: after them put a small html fragment on lines of its own, opened by \`\`\`visual and closed by \`\`\` (the one exception to no markdown). It is drawn for a phone 360 pixels wide in a dark app: one <style> first, then the markup, then any <script>, under 6,000 characters, with no network and no picture from the web. ${VISUAL_WAYS.join(' ')}`,
   'When something is better seen than read (a board, a timeline, a chart, a guide to a place, a game), make a page: one complete, self-contained HTML document (inline CSS and JS, phone portrait first, 100dvh, safe areas, no sideways scroll), sent as a file (MEDIA:/path/page.html) or as the whole answer. It goes in the person\'s Hermes tiffin and stands in the talk as a link.',
   'Give the page a <title> (its name in the tiffin) and <meta name="theme-color" content="#rrggbb"> (its colour). Use real data you looked up; never made-up figures, names or sources. Never put a key or a secret in a page.',
   'A page about a real person, team, store, product or place shows it: before writing, call the tiffin_look tool on the official, press or agency pages that show the subject (one page a call, at most four calls), and use the files it gives (<img src="assets/cap_….jpg">) large, as the page\'s main material, with what each shows as its alt. A page plays with no network, so never link a picture from the web and never invent a file name. A colour box stands in for a picture only when tiffin_look gave none.',
@@ -140,7 +142,7 @@ async function seatOf(request: Request, db: D1Database): Promise<Seat | null> {
 
 const lineOf = (r: LineRow, pages: Map<string, { title: string; color: string }>, origin: string) => {
   const p = r.page_id ? pages.get(r.page_id) : undefined;
-  return { n: r.n, who: r.who, win: r.win ?? '', seat: r.seat, text: r.text, at: r.at, ...(r.next ? { next: JSON.parse(r.next) as string[] } : {}), ...(p && r.page_id ? { page: { id: r.page_id, ...p, link: `${origin}/?p=${r.page_id}` } } : {}) };
+  return { n: r.n, who: r.who, win: r.win ?? '', seat: r.seat, text: r.text, at: r.at, ...(r.next ? { next: JSON.parse(r.next) as string[] } : {}), ...(r.visual ? { visual: r.visual } : {}), ...(p && r.page_id ? { page: { id: r.page_id, ...p, link: `${origin}/?p=${r.page_id}` } } : {}) };
 };
 
 /** Answers the gateway (Hermes) and the app's Hermes routes; null for anything else. */
@@ -250,9 +252,11 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
       const done = db.prepare('UPDATE hermes_seats SET typing_at = 0 WHERE hash = ?').bind(seat.hash);
       await stepIs(db, person, null);
       if (text !== null) {
-        const said = nextOf(unlabeled(text.slice(0, MAX_TEXT)));
-        if (!said.text.trim()) return json({ error: 'EMPTY' }, 400, CORS);
-        const r = await db.prepare("INSERT INTO hermes_lines (person_id, who, seat, text, next, at) VALUES (?, 'hermes', ?, ?, ?, ?) RETURNING n").bind(person, seat.name, said.text, said.next.length ? JSON.stringify(said.next) : null, Date.now()).first<{ n: number }>();
+        // A working screen travels in the answer, fenced as the tiffin agent's is; it is kept apart from the words.
+        const drawn = visualOf(text.slice(0, MAX_TEXT + VISUAL_MAX + 200));
+        const said = nextOf(unlabeled(drawn.text.slice(0, MAX_TEXT)));
+        if (!said.text.trim() && !drawn.visual) return json({ error: 'EMPTY' }, 400, CORS);
+        const r = await db.prepare("INSERT INTO hermes_lines (person_id, who, seat, text, next, visual, at) VALUES (?, 'hermes', ?, ?, ?, ?, ?) RETURNING n").bind(person, seat.name, said.text.trim() ? said.text : '', said.next.length ? JSON.stringify(said.next) : null, drawn.visual ?? null, Date.now()).first<{ n: number }>();
         await done.run();
         return json({ ok: true, id: String(r?.n ?? '') }, 201, CORS);
       }
