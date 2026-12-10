@@ -23,4 +23,18 @@ describe('Hermes at work', () => {
     expect(doingOf('guide')).toBe('Planning the page');
     for (const odd of [null, undefined, '', 'toString', '__proto__', 7]) expect(doingOf(odd)).toBeNull();
   });
+  it('a page that comes after the person spoke to Hermes opens in Mine; one nobody asked for, or long after, does not', async () => {
+    const { opensOnArrival, ASKED_FOR_MS } = await import('../web/src/hermes.js');
+    const at = 1_000_000_000;
+    expect(opensOnArrival(at, at + 40_000)).toBe(true);
+    expect(opensOnArrival(at, at + ASKED_FOR_MS + 1)).toBe(false);
+    expect(opensOnArrival(0, at)).toBe(false);
+  });
+  it('the app asks it of each page, and a page once opened is not asked for again', async () => {
+    const { readFileSync } = await import('node:fs');
+    const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+    expect(app).toContain('opensOnArrival(askedHermes.current)');
+    expect(app).toContain('if (l.page && asked) { askedHermes.current = 0; openPage(l.page.id); continue; }');
+    expect(app).toContain('askedHermes.current = Date.now(); void api.hermesSay(text)');
+  });
 });
