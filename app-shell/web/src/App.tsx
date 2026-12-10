@@ -16,6 +16,7 @@ import { currentLook } from './look.js';
 import { Connections } from './Connections.js';
 import { Connect, CONNECTED } from './Connect.js';
 import { HermesMark } from './HermesMark.js';
+import { lit } from './lit.js';
 import { Scan } from './Scan.js';
 import { Curtain, linesOf, type Choice, type CurtainState, type Making, type Step, type Turn } from './Curtain.js';
 import { Header, type Tab } from './Header.js';
@@ -132,6 +133,8 @@ export function App(): JSX.Element {
   const [turns, setTurns] = useState<Turn[]>([{ step: 'hello' }]);
   const [me, setMe] = useState<Me | null>(null);
   const [waiting, setWaiting] = useState(true);
+  // What Hermes wrote while the talk was closed: the umbrella stays lit until the talk is opened on it.
+  const [unread, setUnread] = useState(false);
   // What the person marked, kept on the server (src/marks/marks.ts); the screen moves first, a refusal puts it back.
   const [marks, setMarks] = useState<Marks>({ like: [], favorite: [], report: [] });
   const [more, setMore] = useState(false);
@@ -299,7 +302,7 @@ export function App(): JSX.Element {
           if (turn.making && end?.step === 'talk' && end.lines?.length && !end.making && !end.answer) return [...t.slice(0, -1), { ...end, making: turn.making }];
           return [...t, turn];
         });
-        if (curtainNow.current !== 'open') notify(l.page ? { title: l.page.title, line: 'Hermes', color: l.page.color, onTap: () => openPage(l.page!.id) } : { title: l.seat ?? 'Hermes', line: l.text.slice(0, 80) });
+        if (curtainNow.current !== 'open') { setUnread(true); notify(l.page ? { title: l.page.title, line: 'Hermes', color: l.page.color, onTap: () => openPage(l.page!.id) } : { title: l.seat ?? 'Hermes', line: l.text.slice(0, 80), onTap: () => setCurtain('open') }); }
       }
     };
     void look();
@@ -396,7 +399,7 @@ export function App(): JSX.Element {
   }, [started]);
 
   const open = curtain === 'open';
-  useEffect(() => { if (open) setWaiting(false); }, [open]);
+  useEffect(() => { if (open) { setWaiting(false); setUnread(false); } }, [open]);
   useEffect(() => {
     const on = (e: KeyboardEvent): void => { if (e.key === 'Escape' && curtain !== 'closed') setCurtain('closed'); };
     addEventListener('keydown', on);
@@ -624,7 +627,7 @@ export function App(): JSX.Element {
   return <div className="app">
     <div className="scene" data-behind={open ? '' : undefined} inert={open} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '600ms' : curtain === 'peek' ? '720ms' : undefined }}>
       {pages.length > 0 && <Pages feed={sweepFeed} axis={axisOf(tab)} pages={pages} at={at} onAt={setAt} covered={open || more || profile} onFirst={first} flip={flip} autoNext={autoNext} book={tab === 'mine'} rail={{ can: (st) => moveOf(tab, tiffinsOf(all), shown, st) !== null, go: (st) => { const to = moveOf(tab, tiffinsOf(all), shown, st); if (!to) return; if ('tiffin' in to) { setChannel(to.tiffin); setAt(0); } else setTab(to.tab); } }} onTone={tone} />}
-      <Header tab={tab} onTab={setTab} waiting={waiting && curtain === 'closed'} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
+      <Header tab={tab} onTab={setTab} waiting={lit({ signedIn: Boolean(me?.person), opened: !waiting, asking: asking !== null, unread }) && curtain === 'closed'} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
       {page && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onMore={() => setMore(true)} />}
       {tab === 'mine' && <Tiffins feed={sweepFeed} pages={all} on={shown} onPick={(t) => { setChannel(t); setAt(0); }} />}
       <Info pages={pages} at={at} railed={tab === 'mine' && all.length > 0} />
