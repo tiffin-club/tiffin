@@ -93,10 +93,10 @@ describe('beside the stage, the arrows go two ways: pages up and down, tiffins l
     expect(keyDoes(k('ArrowRight', { editing: true }), 'open', dock, true)).toBeNull();
     expect(keyDoes(k('ArrowRight', { mod: true }), 'closed', dock, true)).toBeNull();
   });
-  it('the rail stands upright at the stage’s left edge where the panel docks, and the title clears it', () => {
+  it('the rail stands upright in the left bar where the panel docks, and the stage starts beside it', () => {
     expect(css).toMatch(/data-posture='medium'\] \.tiffins[^{]*\{[^}]*flex-direction: column[^}]*\}/);
     expect(css).toMatch(/data-posture='medium'\] \.tiffins[^{]*\{[^}]*overflow-y: auto/);
-    expect(css).toMatch(/data-posture='medium'\] \.info[^{]*\{[^}]*left: 100px/);
+    expect(css).toMatch(/data-posture='medium'\] \.stage[^{]*\{[^}]*left: 92px/);
     expect(app).toContain('moveOf(tab, tiffinsOf(all), shown,');
   });
 });

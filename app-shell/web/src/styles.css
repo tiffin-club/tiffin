@@ -353,16 +353,16 @@ html[data-posture='medium'] .header [aria-label='Talk to your tiffin agent']:not
 @keyframes notice-out { to { opacity: 0; transform: translate(-50%, -12px) scale(.42, .6); } }
 
 /*
- * Beside the stage (posture.ts), Mine's tiffins stand upright at the stage's left edge, the way the page turns: up and down are
+ * Beside the stage (posture.ts), Mine's tiffins stand upright in the left bar, under the wordmark, the way the page turns: up and down are
  * pages, left and right the neighbouring tiffin. The picked disk keeps its letter and turns solid; the name is the disk's title.
+ * The rail's box is laid from the stage's edge, which is the bar's width in: -76px puts its 60px in the middle of the 92px bar (owner 12-10: it floated over the page).
  */
-html[data-posture='medium'] .tiffins, html[data-posture='expanded'] .tiffins { left: 16px; right: auto; top: 50%; bottom: auto; transform: translateY(-50%); width: 60px; height: auto; max-height: calc(100% - 240px); flex-direction: column; justify-content: safe center; padding: 8px 0; overflow-x: hidden; overflow-y: auto; }
+html[data-posture='medium'] .tiffins, html[data-posture='expanded'] .tiffins { left: -76px; right: auto; top: 50%; bottom: auto; transform: translateY(-50%); width: 60px; height: auto; max-height: calc(100% - 240px); flex-direction: column; justify-content: safe center; padding: 8px 0; overflow-x: hidden; overflow-y: auto; }
 html[data-posture='medium'] .tiffins .disk[aria-pressed='true'], html[data-posture='expanded'] .tiffins .disk[aria-pressed='true'] { max-width: 44px; }
 html[data-posture='medium'] .tiffins .disk[aria-pressed='true'] b, html[data-posture='expanded'] .tiffins .disk[aria-pressed='true'] b { width: 44px; opacity: 1; }
 html[data-posture='medium'] .tiffins .disk[aria-pressed='true'] span, html[data-posture='expanded'] .tiffins .disk[aria-pressed='true'] span { display: none; }
-/* The upright rail stands in its own gutter (16 + 60 + 16): a page's text at its left edge is never under a disk. */
+/* The left bar is the rail's own (16 + 60 + 16): the stage, and so a page's text at its left edge, starts to its right. */
 html[data-posture='medium'] .stage, html[data-posture='expanded'] .stage { left: 92px; }
-html[data-posture='medium'] .info, html[data-posture='expanded'] .info { left: 100px; }
 html[data-posture='medium'] .info[data-railed], html[data-posture='expanded'] .info[data-railed] { bottom: 32px; }
 @media (min-width: 720px) {
   .rail { right: 24px; }

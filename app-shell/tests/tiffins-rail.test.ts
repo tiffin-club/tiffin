@@ -34,6 +34,22 @@ describe('the tiffins rail', () => {
   });
 });
 
+describe('the rail on a wide window', () => {
+  // Owner 12-10 (staging, desktop): the rail floated over the page, inside the stage's edge, while the left bar under the wordmark stood empty.
+  const wide = rule("html[data-posture='medium'] .tiffins, html[data-posture='expanded'] .tiffins");
+  const px = (re: RegExp, from: string): number => Number(from.match(re)?.[1]);
+  const bar = px(/left: (\d+)px/, rule("html[data-posture='medium'] .stage, html[data-posture='expanded'] .stage"));
+  it('stands in the left bar, centred in it, so no page lies under it', () => {
+    const left = px(/left: (-?\d+)px/, wide), width = px(/width: (\d+)px/, wide);
+    expect(bar).toBeGreaterThan(width);
+    // The rail's box is laid from the stage's edge: the bar is what lies to the left of it.
+    expect(left + bar).toBe((bar - width) / 2);
+  });
+  it('leaves the page’s foot its own margin, there being no rail on the stage', () => {
+    expect(css).not.toMatch(/html\[data-posture='medium'\] \.info, html\[data-posture='expanded'\] \.info \{/);
+  });
+});
+
 describe('a long name in the picked band', () => {
   // Owner 12-10 (#147 undone): the band keeps the rail's size, and a name longer than it moves inside it; no name is refused.
   it('runs only when it is longer than the band, back and forth at an even pace', async () => {
