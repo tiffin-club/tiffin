@@ -290,8 +290,10 @@ describe('making a page is a run', () => {
 describe('a tiffin kept from the talk, every day, in the app alone', () => {
   const TODAY = new Date().toISOString().slice(0, 10);
   let RSS = '<rss><channel><item><title>UCP adds agent checkout for EU merchants</title><link>https://news.google.com/a/ucp</link><pubDate>Tue, 08 Dec 2026 09:00:00 GMT</pubDate></item></channel></rss>';
-  const item = (title: string) => ({ title, why: 'It decides how your agent pays abroad.', source: 'https://news.google.com/a/ucp', at: TODAY });
-  const FIRST = { title: 'Agent shopping protocols', subtitle: 'What moved today', html: '<!doctype html><html><head></head><body><div class="face back"><button onclick="more()">More</button></div><script>function more(){}</script></body></html>', data: { asOf: TODAY, items: [item('UCP adds agent checkout for EU merchants'), item('ACP opens to Etsy sellers'), item('AP2 mandates reach Visa')] } };
+  const KIT = { ground: '#101418', surface: '#EEF2F5', ink: '#EEF2F5', accent: '#3FA7FF', accentSoft: '#16283A', fontDisplay: 'Inter', badgeLabel: 'SEMI', crestUrl: null };
+  const TODAYS = { kit: KIT, lede: 'Arizona fab 2 starts volume production', context: 'TSMC says the second Arizona fab is shipping N3 wafers.', since: 'first', parts: ['design', 'foundry', 'packaging', 'equipment'] };
+  const item = (title: string) => ({ title, why: 'It decides how your agent pays abroad.', source: 'https://news.google.com/a/ucp', at: TODAY, area: 'foundry' });
+  const FIRST = { title: 'Agent shopping protocols', subtitle: 'What moved today', html: '<!doctype html><html><head></head><body><div class="face back"><button onclick="more()">More</button></div><script>function more(){}</script></body></html>', data: { ...TODAYS, asOf: TODAY, items: [item('UCP adds agent checkout for EU merchants'), item('ACP opens to Etsy sellers'), item('AP2 mandates reach Visa')] } };
 
   /** The web and the model, as the talk, the maker and the keeper each ask them. */
   function world() {
@@ -303,7 +305,8 @@ describe('a tiffin kept from the talk, every day, in the app alone', () => {
       const body = JSON.stringify(typeof init.body === 'string' ? JSON.parse(init.body) : {});
       if (body.includes('You are the tiffin agent')) { asked.push('talk'); return once('I’ll follow the agent shopping protocols for you, every morning.\n⊕ tracking: agent shopping protocols'); }
       if (body.includes('You find sources for a tiffin')) { asked.push('find'); return once('{"sources":[]}'); }
-      if (body.includes('making the first page')) { asked.push('make'); return streamed([text(JSON.stringify(FIRST))]); }
+      if (body.includes('desk writer')) { asked.push('make'); return streamed([text(JSON.stringify(FIRST))]); }
+      if (body.includes('desk editor')) { asked.push('pick'); return once('{"events":[]}'); }
       if (body.includes('tiffin\'s keeper')) { asked.push('keep'); return streamed([text('{"pages":[],"add":null,"ask":null}')]); }
       return new Response('', { status: 500 });
     });

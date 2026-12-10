@@ -1,28 +1,27 @@
-/**
- * How a tab turns its pages (owner 12-09): the Lounge is swiped up and down, one page under the next; every other tab
- * turns sideways, like a magazine. The bridge reports a drag on its own axis only (dy for vertical, dx for sideways).
+/*
+ * Mine's page turn (owner 12-09: "책 넘기듯"): the pages lie in a stack; a sweep from the right edge inward lifts the page
+ * on stage and swings it over its left edge (the spine), uncovering the next. A sweep the other way brings the page
+ * behind back over. The angle follows the finger; Pages.tsx lets the transition carry it the rest of the way on release.
  */
-export type Axis = 'x' | 'y';
-export type Drag = { dx?: number; dy?: number; v?: number };
 
-export const axisOf = (tab: string): Axis => (tab === 'lounge' ? 'y' : 'x');
+/** A turned-over page lies at this angle, its back to the viewer (hidden). */
+const OVER = -180;
+/** At the first or last page there is nothing to uncover: the corner lifts this far, no more. */
+const EDGE_MAX = 36;
 
-const along = (axis: Axis, m: Drag): number | null => { const d = axis === 'y' ? m.dy : m.dx; return typeof d === 'number' ? d : null; };
+/** Layers: the page beneath, its shadow, the page on stage, the shadow when a page comes back, the page coming back. */
+const BENEATH = 1, SHADE_OVER = 2, STAGE = 3, SHADE_BACK = 4, BACK = 5;
 
-/** Where the page on stage sits under the finger; at the first or last page it gives a little, then stops. */
-export function offsetOf(axis: Axis, m: Drag, at: number, count: number): number | null {
-  const d = along(axis, m);
-  if (d === null) return null;
-  return (d > 0 && at === 0) || (d < 0 && at === count - 1) ? d * .24 : d;
+/** How far a sweep has turned a page, 0 (flat) to 1 (over), with a slow start so a small touch only lifts the corner. */
+const lift = (dx: number, w: number): number => { const t = Math.min(1, Math.abs(dx) / (w * .9)); return t * t * (3 - 2 * t); };
+
+/** Where page i lies, with page `at` on stage and the finger `dx` along: its angle about the left edge, and its layer. */
+export function turnOf(i: number, at: number, dx: number, w: number, edge: boolean): { angle: number; z: number } {
+  const t = lift(dx, w);
+  if (i === at) return { angle: dx < 0 ? Math.max(OVER, -t * (edge ? EDGE_MAX : 180)) : 0, z: STAGE };
+  if (i === at - 1) return { angle: dx > 0 && !edge ? OVER + t * 180 : OVER, z: BACK };
+  return { angle: 0, z: i < at ? BACK : BENEATH };
 }
 
-/** On release: +1 the next page (swipe up, or left), -1 the one before, 0 stays; null if the drag was not on this axis. */
-export function stepOf(axis: Axis, m: Drag, size: number): 1 | -1 | 0 | null {
-  const d = along(axis, m);
-  if (d === null) return null;
-  const v = m.v ?? 0;
-  return d < -size * .2 || v < -.45 ? 1 : d > size * .2 || v > .45 ? -1 : 0;
-}
-
-export const keyStep = (axis: Axis, key: string): 1 | -1 | 0 =>
-  key === (axis === 'y' ? 'ArrowDown' : 'ArrowRight') ? 1 : key === (axis === 'y' ? 'ArrowUp' : 'ArrowLeft') ? -1 : 0;
+/** How dark the page beneath lies while another passes over it: none at rest and none once it is turned, most midway. */
+export const shadeOf = (dx: number, w: number): number => { const t = lift(dx, w); return .4 * Math.sin(t * Math.PI); };

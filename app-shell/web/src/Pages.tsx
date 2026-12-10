@@ -1,6 +1,7 @@
-import { keyStep, offsetOf, stepOf, type Axis } from './turn.js';
+import { keyStep, offsetOf, stepOf, type Axis } from './swipe.js';
 import { useEffect, useRef, useState, type JSX } from 'react';
 import type { PageInfo } from './api.js';
+import { shadeOf, turnOf } from './turn.js';
 
 /** The device's own place, rounded to about a kilometre, once the person has asked for the weather where they are. */
 const HERE = 'tiffin.here';
@@ -28,10 +29,10 @@ async function answer(id: string, m: Said, to: Window): Promise<void> {
 
 /**
  * The pages of a tiffin, side by side (the Lounge: one under the next): a drag along the tab's axis turns the page and
- * settles on the nearest page (turn.ts). The page on stage and its two neighbours are loaded; the others wait. Only the page on stage is heard, and it
+ * settles on the nearest page (swipe.ts). The page on stage and its two neighbours are loaded; the others wait. Only the page on stage is heard, and it
  * is held while something covers it.
  */
-export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext, onTone }: { /** Which way the tab turns its pages (turn.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void }): JSX.Element {
+export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext, book = false, onTone }: { /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** Turn the pages like a book (Mine, sideways), not slide them (Lounge, one under the next). */ book?: boolean; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void }): JSX.Element {
   const frames = useRef<Record<string, HTMLIFrameElement | null>>({});
   const line = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState(0);
@@ -119,11 +120,18 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     return () => removeEventListener('keydown', on);
   }, [at, pages, covered, axis]);
 
-  return <div className="pages" data-settle={settle ? '' : undefined}>
-    {pages.map((p, i) => Math.abs(i - at) > 1 ? null : <iframe key={p.id} ref={(el) => { frames.current[p.id] = el; }} src={srcOf(p)} title={p.title}
-      sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at ? 0 : -1} aria-hidden={i !== at}
-      onLoad={(e) => { if (p.id === current?.id) onFirst(); else e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
-      style={{ transform: `translate${axis.toUpperCase()}(calc(${(i - at) * 100}% + ${drag}px))`, background: p.color }} />)}
+  const edge = (drag > 0 && at === 0) || (drag < 0 && at === pages.length - 1);
+  const w = innerWidth;
+  return <div className="pages" data-settle={settle ? '' : undefined} data-book={book ? '' : undefined}>
+    {pages.map((p, i) => {
+      if (Math.abs(i - at) > 1) return null;
+      const t = book ? turnOf(i, at, drag, w, edge) : null;
+      return <iframe key={p.id} ref={(el) => { frames.current[p.id] = el; }} src={srcOf(p)} title={p.title}
+        sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at ? 0 : -1} aria-hidden={i !== at}
+        onLoad={(e) => { if (p.id === current?.id) onFirst(); else e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
+        style={{ transform: t ? `rotateY(${t.angle}deg)` : `translate${axis.toUpperCase()}(calc(${(i - at) * 100}% + ${drag}px))`, zIndex: t?.z, background: p.color }} />;
+    })}
+    {book && <div className="fold" aria-hidden="true" style={{ opacity: edge ? 0 : shadeOf(drag, w), zIndex: drag > 0 ? 4 : 2 }} />}
     <div className="line" ref={line} />
   </div>;
 }

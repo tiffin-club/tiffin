@@ -36,10 +36,14 @@ export interface Ask {
   readonly search?: boolean;
   /** The words are heard as they are written (Heard 'say'), so a talk shows its answer as it comes. */
   readonly stream?: boolean;
+  /** How hard the model thinks before it answers, where the rail can say so: by default high for a page written whole, low otherwise. */
+  readonly effort?: Effort;
 }
 
+export type Effort = 'low' | 'medium' | 'high';
+
 /** A call as it leaves: the instructions whole, what it reads inside its fence. */
-export interface Sent { readonly tier: Tier; readonly system: string; readonly user: string; readonly maxTokens: number; readonly json?: boolean; readonly files?: readonly Attached[]; readonly search?: boolean; readonly stream?: boolean }
+export interface Sent { readonly tier: Tier; readonly system: string; readonly user: string; readonly maxTokens: number; readonly json?: boolean; readonly files?: readonly Attached[]; readonly search?: boolean; readonly stream?: boolean; readonly effort?: Effort }
 
 export interface Reply {
   readonly text: string;
@@ -91,7 +95,7 @@ export function dressed(q: Pick<Ask, 'system' | 'user' | 'own'>): { told: string
 
 export async function ask(rails: Rails, q0: Ask, hear?: (h: Heard) => void, stop?: AbortSignal): Promise<Answer> {
   const d = dressed(q0);
-  const q: Sent = { tier: q0.tier, system: d.system, user: d.user, maxTokens: q0.maxTokens, ...(q0.json ? { json: true } : {}), ...(q0.files?.length ? { files: q0.files } : {}), ...(q0.search ? { search: true } : {}), ...(q0.stream ? { stream: true } : {}) };
+  const q: Sent = { tier: q0.tier, system: d.system, user: d.user, maxTokens: q0.maxTokens, ...(q0.json ? { json: true } : {}), ...(q0.files?.length ? { files: q0.files } : {}), ...(q0.search ? { search: true } : {}), ...(q0.stream ? { stream: true } : {}), ...(q0.effort ? { effort: q0.effort } : {}) };
   const { reply, rail } = await routed(rails, q, hear, stop);
   // Data comes back with the reciting strings emptied; a page that tells its instructions comes back empty, which a
   // caller takes as a page that did not arrive.

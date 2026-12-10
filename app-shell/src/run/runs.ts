@@ -161,6 +161,18 @@ export function metered(db: D1Database, runId: string, rails: Rails, stop?: Abor
   return { ...(plan ? { plan } : {}), ...(house ? { house } : {}) };
 }
 
+/** One change a keeping made, or that the checks refused: what the person finds when they ask what happened while away. */
+export interface Act { what: 'patch' | 'add' | 'ask' | 'refused'; page?: string; code?: string }
+
+/** Writes a keeping's acts with the run, in the order they happened. */
+export async function logActs(db: D1Database, runId: string, acts: readonly Act[], now = Date.now()): Promise<void> {
+  for (const [n, a] of acts.entries()) await db.prepare('INSERT INTO run_acts (run_id, n, what, page_id, code, at) VALUES (?, ?, ?, ?, ?, ?)').bind(runId, n, a.what, a.page ?? null, a.code ?? '', now).run();
+}
+
+export async function actsOf(db: D1Database, runId: string): Promise<{ what: Act['what']; page: string | null; code: string }[]> {
+  return (await db.prepare('SELECT what, page_id AS page, code FROM run_acts WHERE run_id = ? ORDER BY n').bind(runId).all<{ what: Act['what']; page: string | null; code: string }>()).results;
+}
+
 /** A run as the app shows it. */
 export interface RunView {
   id: string; kind: Kind; state: State; steps: Step[]; tiffin: { name: string; fresh: boolean } | null; code: string;

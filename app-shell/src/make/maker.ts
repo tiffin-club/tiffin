@@ -2,15 +2,18 @@ import { ask, type Heard, type Rails } from '../model/ask.js';
 import { publishPage, type PageEnv } from '../page/bundle.js';
 import { SCRIPT_HOSTS } from '../play/serve.js';
 import type { Part } from '../safety/outside.js';
-import { readSources } from '../keep/keeper.js';
 import type { Step } from '../run/runs.js';
 import { align } from '../track/align.js';
 import { CHARACTERS, CONTRACTS, FRESH, dataFaults, type Character, type Fault } from '../track/character.js';
 import { readSource, sourcesOf, type Fetch, type Source } from '../track/sources.js';
 import { keepTrack } from '../track/track.js';
 import { capture, type CSideEnv } from './capture.js';
+import { REFERENCE } from './reference.js';
 import { dataSoFar, itemsOf } from './early.js';
-import { seeWords, sitesToSee } from './see.js';
+import { briefPage } from './brief.js';
+import { briefKitOf, readKit } from './briefkit.js';
+import { linesOf, pickEvents, toOpen, type Event } from './pick.js';
+import { readArticles, sitesToSee } from './see.js';
 
 /*
  * tiffin's own agent making a tiffin in the app (owner 12-09: "인앱 에이전트로도 만들 수 있긴 해야합니다", and the first two
@@ -33,14 +36,34 @@ export const TRIES = 3;
 export const MAKE = [
   'You are tiffin\'s curator, making the first page of a person\'s tiffin. A tiffin is a board of playable one-screen pages on one subject, kept up to date by tiffin from the sources in the material.',
   'The material holds the subject, its character ("character": what this sort of tiffin is for and the shape of its page data), what the person likes, today, and what each agreed source says now ("source 1"…).',
-  'It may also hold what was seen when the articles and pages the sources point to were opened in a browser ("seen 1"…), and the photographs captured there ("pictures": each file, what it shows, where from). Read what was seen for depth: the numbers, names and reasons a headline leaves out. A fact from a seen page is cited by the source address it was reached from.',
+  'It may hold "events": today\'s headlines grouped by the event they report, strongest first, by tiffin\'s desk editor. One event is one item, however many outlets carried it; an event left out of "events" is not on the page.',
+  'It may also hold what was seen when the articles and pages the sources point to were opened in a browser ("seen 1"…), and the photographs captured there ("pictures": each file, what it shows, where from). Read what was seen for depth: the numbers, names, dates and reasons a headline leaves out. A fact from a seen page is cited by the source address it was reached from. Say only what the article says; what you read into it is yours and is said as such.',
   'Make one page: a complete html document for a phone screen (height 100dvh, no scrolling, safe-area padding). It has two faces. The front plays: a motion graphic of about eight seconds that earns the open, driving window.tiffinTime(t, d) as it plays. The back (an element with class "face back", shown when body has class "turned") stays still and works like a small app on the subject: the facts, each with where it came from, and taps that do something.',
   'The app lays its header over the top 96 pixels, its rail over the right 72 and the page\'s name and the tiffins over the bottom 150: no text goes under them, on either face. Keep side margins; only backgrounds run edge to edge. Nothing scrolls: html and body hide overflow.',
   'Everything that will change goes in the data, and the page reads it from window.__INITIAL_DATA__ on its first frame and draws only from it, so tiffin can keep it up without making the page again. Data follows the character\'s shape exactly.',
   'Every fact comes from the sources: name its address in "source". What is not in the sources is not known: leave it out rather than guess. "why" says in one sentence why it matters to this person.',
   'Links are full https addresses. Buttons call functions the page defines. Photographs only from "pictures", by their names (such as assets/web-1.jpg), large, as the page\'s main material where they carry the story, and say what each shows; never link, draw or invent a photograph you were not given. No fonts but system ones, scripts only from ' + SCRIPT_HOSTS.join(', ') + '. Anything to buy or book says "sponsored": true or false.',
   'When "faults" is in the material, your last page was refused for them: make it again with every one fixed.',
+  REFERENCE,
   'Answer with JSON only, its keys in this order: {"data":{…},"title":"…","subtitle":"…","html":"<!doctype html>…"}. Write "data" first and whole: the person sees its items while the page is still being written, and the page draws from that same data.',
+].join('\n');
+
+/**
+ * How a tracking tiffin's page is written: tiffin draws it (src/make/brief.ts), so the model writes only what it found,
+ * as a desk writer would: the change first, what was reported apart from what it may mean, nothing the material does
+ * not hold (owner 12-09: a commodity-memory plant was written up as "the memory under AI chips").
+ */
+export const BRIEF = [
+  'You are tiffin\'s desk writer. You write today\'s brief of a tiffin someone follows every day. tiffin draws the page; you write its data, in the language of the subject.',
+  'The material holds the subject, its character (the shape of the page data), what the person likes, today, what each agreed source says now ("source 1"…), today\'s events grouped and ranked by the desk editor ("events"), the articles opened for them ("seen 1"…), and, when there was one, the last page\'s data ("previous").',
+  'lede: today\'s main change in one plain sentence, as reported: who did what. context: two sentences on what is going on, from what was read. parts: the subject\'s parts in the order they connect (for a supply chain, its stages), 3 to 8, short names; each item\'s area is one of them.',
+  'One item per event, in the desk\'s order and weight; leave out an event the articles show is not about the subject. title says what happened. source is the address of the article read for it, or of its first headline; also holds the other headlines\' addresses for the same event.',
+  'context and facts say only what the article says: the numbers, names, places and dates it gives, as it gives them, with who said so when it is a source\'s claim. An event whose article was not read gets its headline\'s words and no more. Never join an event to something the article does not name (no AI, HBM or any other link it does not make).',
+  'why says what it may mean for someone following the subject. sure is true only when the article itself says so, with whom it is from; otherwise it is your reading and sure is false. No praise, no hype, no adjectives the article does not use.',
+  'since: with "previous", say in one or two sentences what is new, what went on and what fell away since that page; without it, exactly "first". asOf is today.',
+  'kit: when the material has no "kit", write data.kit, the look of this subject: ground, surface, ink, accent, accentSoft as #RRGGBB (the subject\'s own official colors where it has them), fontDisplay (a typeface name), badgeLabel (one to four characters that stand for it), crestUrl null. ink must read on ground (contrast 4.5 or more). When the material has "kit", leave kit out: it is kept.',
+  'When "faults" is in the material, your last answer was refused for them: write it again with every one fixed.',
+  'Answer with JSON only, "data" first and whole: {"data":{…},"title":"the subject, short","subtitle":"today\'s change, a few words"}. The person sees its items while you finish.',
 ].join('\n');
 
 /** What the model may add to the sources tiffin brings, before they are proven. */
@@ -60,13 +83,20 @@ export async function placeNamed(name: string, get: Fetch, lang = 'en'): Promise
   return hit ? { name: hit.name, lat: hit.latitude, lon: hit.longitude, country: hit.country ?? '' } : null;
 }
 
-/** The sources tiffin knows are sound for a subject: a news feed for tracking, the forecast for a travel place. */
+/**
+ * The sources tiffin knows are sound for a subject: news feeds for tracking, the forecast for a travel place. Google
+ * News links are script redirects Google answers with a robot check; Bing's carry the article itself.
+ */
 export function knownSources(character: Character, subject: string, at: { lat: number; lon: number } | null, lang = 'en'): Source[] {
   if (character === 'travel') {
     if (!at) return [];
     return [{ kind: 'api', url: `https://api.open-meteo.com/v1/forecast?latitude=${at.lat.toFixed(2)}&longitude=${at.lon.toFixed(2)}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7`, gives: ['the week\'s forecast'], pick: ['daily.time', 'daily.weather_code', 'daily.temperature_2m_max', 'daily.temperature_2m_min', 'daily.precipitation_probability_max'] }];
   }
-  return [{ kind: 'feed', url: `https://news.google.com/rss/search?q=${encodeURIComponent(subject)}&hl=${encodeURIComponent(lang)}`, gives: ['news on ' + subject.slice(0, 40)] }];
+  const q = encodeURIComponent(subject), gives = ['news on ' + subject.slice(0, 40)];
+  return [
+    { kind: 'feed', url: `https://news.google.com/rss/search?q=${q}&hl=${encodeURIComponent(lang)}`, gives },
+    { kind: 'feed', url: `https://www.bing.com/news/search?q=${q}&format=rss&setlang=${encodeURIComponent(lang)}`, gives },
+  ];
 }
 
 const parse = <T>(text: string): T | null => { try { return JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '')) as T; } catch { return null; } };
@@ -130,6 +160,13 @@ export function listening(tell: (s: Step) => void, passes: (data: unknown) => bo
 }
 
 /** Makes a tiffin of one character for a person, in the app: its sources, its upkeep, its first page. */
+/** The data of the newest page of a tiffin, without what the app adds per person: what a brief is held against. */
+async function previousOf(env: Required<Pick<MakeEnv, 'DB' | 'R2'>>, tiffin: string): Promise<unknown> {
+  const row = await env.DB.prepare('SELECT id FROM pages WHERE track_id = ? ORDER BY made_at DESC LIMIT 1').bind(tiffin).first<{ id: string }>();
+  const o = row ? await env.R2.get(`pages/${row.id}/data.json`) : null;
+  try { return o ? JSON.parse(await o.text()) : null; } catch { return null; }
+}
+
 export async function makeTiffin(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & MakeEnv, person: { id: string; topics: string[] }, b: { subject: string; character: Character; lang?: string }, rails: Rails, get: Fetch, now = Date.now(), tell: (s: Step) => void = () => {}): Promise<Made | { error: string; faults?: Fault[] }> {
   const db = env.DB;
   const [tracked] = await keepTrack(db, person.id, { subject: b.subject });
@@ -146,11 +183,18 @@ export async function makeTiffin(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & Mak
     note: b.character === 'travel' ? `A guide to ${place!.name} kept to the week's weather and what is on.` : `What moved in ${b.subject}, from the agreed sources, and why it matters.`,
   } });
   if ('error' in t || !t.upkeep) return { error: 'error' in t ? t.error : 'BAD_UPKEEP' };
-  const { read, seen } = await readSources(db, { id: t.id, upkeep: t.upkeep }, get, now);
-  // What the sources point to, seen in C-Side: its words for depth, its photographs for the page (src/make/see.ts).
-  const sites = sitesToSee(read), box = `make-${t.id}-${now}`;
-  for (const s of sites) tell({ step: 'read', title: new URL(s.url).hostname.replace(/^www\./, ''), url: s.url });
-  const [looked, pictures] = await Promise.all([seeWords(env, box, sites), capture(env, box, sites.map((s) => s.url))]);
+  // A first page is made from what the sources say now, all of it, not only what is new since a mark: the marks it
+  // leaves are the keeper's start (src/keep/keeper.ts). Every source at once.
+  const read = await Promise.all(t.upkeep.sources.map((s) => readSource(s, {}, get, now)));
+  const seen = Object.fromEntries(read.map((r) => [r.source.url, r.mark]));
+  // Tracking: the headlines grouped by event and ranked, then each event's own article opened (src/make/pick.ts).
+  // Travel, or a desk that could not say: the newest articles the sources point to (src/make/see.ts).
+  const events: Event[] | null = b.character === 'tracking' ? await pickEvents(rails, b.subject, linesOf(read)) : null;
+  const sites = events ? toOpen(events) : sitesToSee(read).map((s) => ({ ...s, event: '' })), box = `make-${t.id}-${now}`;
+  for (const s of sites) tell({ step: 'read', title: s.event || new URL(s.url).hostname.replace(/^www\./, ''), url: s.url });
+  // Photographs only where they carry the story: a place's, for travel. A news article's photograph is the outlet's
+  // own (owner 12-09: photographs are not the point), so a tracking page is made from words.
+  const [looked, pictures] = await Promise.all([readArticles(env, box, sites, get), b.character === 'travel' ? capture(env, box, sites.map((s) => s.url)) : Promise.resolve([])]);
   if (pictures.length) tell({ step: 'pictures', n: pictures.length });
   const parts: Part[] = [
     { name: 'subject', text: b.subject + (place ? ` (${place.name}, ${place.country}; lat ${place.lat.toFixed(2)}, lon ${place.lon.toFixed(2)})` : '') },
@@ -158,14 +202,43 @@ export async function makeTiffin(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & Mak
     { name: 'likes', text: person.topics.join(', ') || 'not told yet' },
     { name: 'today', text: new Date(now).toISOString().slice(0, 10) },
     ...read.map((r, i) => ({ name: `source ${i + 1}`, text: `${r.source.kind} ${r.source.url} (gives ${r.source.gives.join(', ')})\n${r.text ?? '(did not answer now)'}` })),
-    ...looked.map((x, i) => ({ name: `seen ${i + 1}`, text: `${x.title} <${x.url}>, reached from ${x.from}\n${x.text}` })),
+    ...(events ? [{ name: 'events', text: events.map((e, i) => `${i + 1}. ${e.name} (weight ${e.weight})\n${e.lines.map((l) => `  - ${l.at ? l.at + ' · ' : ''}${l.host} · ${l.title} <${l.url}>`).join('\n')}`).join('\n') }] : []),
+    ...looked.map((x, i) => ({ name: `seen ${i + 1}`, text: `${x.title} <${x.url}>, reached from ${x.from}${sites.find((s) => s.from === x.from)?.event ? `, for the event "${sites.find((s) => s.from === x.from)!.event}"` : ''}\n${x.text}` })),
     ...(pictures.length ? [{ name: 'pictures', text: pictures.map((p) => `${p.name} (${p.w}×${p.h}): ${p.alt || 'no caption'} (from ${new URL(p.from).hostname})`).join('\n') }] : []),
   ];
+  // A tracking page is a brief tiffin draws: the model writes its data against the last page, if there is one.
+  const brief = b.character === 'tracking', previous = brief ? await previousOf(env, t.id) : null;
+  if (previous) parts.push({ name: 'previous', text: JSON.stringify(previous) });
+  // The tiffin's kit is written once, by its first page, and kept; a later page is made to the one kept.
+  const keptKit = brief ? briefKitOf((await db.prepare('SELECT kit FROM tracks WHERE id = ?').bind(t.id).first<{ kit: string | null }>())?.kit ?? null) : null;
+  if (keptKit) parts.push({ name: 'kit', text: JSON.stringify(keptKit) });
   let faults: Fault[] = [], shown = false;
   for (let tries = 1; tries <= TRIES; tries++) {
     // The card hears the page being written as it is (the longest wait of the make), and the first items as soon as the
     // data is whole and passes the contract: never a draft shown as done (src/make/early.ts).
     const hear = listening(tell, (data) => !shown && !dataFaults(b.character, data, sources).length && (shown = true));
+    if (brief) {
+      const a = await ask(rails, { tier: 'top', system: BRIEF, user: faults.length ? [...parts, { name: 'faults', text: JSON.stringify(faults) }] : parts, own: ['likes'], maxTokens: 32_000, effort: 'medium', json: true, stream: true }, hear);
+      tell({ step: 'write', chars: a.text.length });
+      const p = parse<{ title?: unknown; subtitle?: unknown; data?: unknown }>(a.text);
+      if (!p || !p.data || typeof p.data !== 'object') { faults = [{ code: 'SHALLOW', at: 'answer', says: 'answer with the JSON asked for, data included' }]; continue; }
+      const { kit: said, ...written } = p.data as Record<string, unknown>;
+      const asked = keptKit ? null : readKit(said);
+      // Said by tiffin, not the model: with no page before, this one is the first. The kit is kept on the tiffin, not here.
+      const data = { ...written, ...(previous ? {} : { since: 'first' }) };
+      // A kit that is not right goes back with the page's other faults at once, not one round each.
+      if (asked && 'faults' in asked) { faults = [...asked.faults, ...dataFaults(b.character, data, sources)]; continue; }
+      tell({ step: 'check' });
+      const [out] = await publishPage(env, person.id, { tiffin: t.id, title: p.title ?? b.subject, subtitle: p.subtitle ?? null, html: briefPage(b.subject, b.lang), data }, get, 'tiffin');
+      if (!('error' in out)) {
+        await db.prepare('UPDATE tracks SET seen = ? WHERE id = ?').bind(JSON.stringify(seen), t.id).run();
+        if (asked && 'kit' in asked) await db.prepare("UPDATE tracks SET kit = json_patch(COALESCE(kit, '{}'), ?) WHERE id = ?").bind(JSON.stringify(asked.kit), t.id).run();
+        return { tiffin: t.id, page: out.id, appUrl: out.appUrl, tries, sources: sources.length };
+      }
+      if (!out.faults) return { error: out.error };
+      faults = out.faults;
+      continue;
+    }
     const a = await ask(rails, { tier: 'top', system: MAKE, user: faults.length ? [...parts, { name: 'faults', text: JSON.stringify(faults) }] : parts, own: ['likes'], maxTokens: 32_000, json: true, stream: true }, hear);
     tell({ step: 'write', chars: a.text.length });
     const p = parse<{ title?: unknown; subtitle?: unknown; html?: unknown; data?: unknown }>(a.text);

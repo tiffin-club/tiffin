@@ -20,6 +20,13 @@
   --red: #ff8f80; --on-red: #1a0d0b; --ok: #6fd48b; --glyph: #d6d8dd;
   color-scheme: dark;
 }
+/* The tones (tone.ts), four darks the person picks from: each the same four steps of light, graphite the default. They tint the
+   dark look only (the root's own are left out where the look is light; a chip keeps its own anywhere), and not what sits over a page, which keeps the plain dark set above. A chip wears
+   its own by data-tone. The talk's bubble is the raised step, the well the deepest. */
+.tones [data-tone='graphite'], :root:not([data-look='light'])[data-tone='graphite'] { --deep: #0f0f10; --page: #141415; --card: #19191b; --raised: #232325; --say: #232325; --well: #0f0f10; }
+.tones [data-tone='espresso'], :root:not([data-look='light'])[data-tone='espresso'] { --deep: #14100c; --page: #1b1410; --card: #251e17; --raised: #33291f; --say: #33291f; --well: #14100c; }
+.tones [data-tone='navy'], :root:not([data-look='light'])[data-tone='navy'] { --deep: #0d1019; --page: #121622; --card: #1a1f2e; --raised: #252b3d; --say: #252b3d; --well: #0d1019; }
+.tones [data-tone='aubergine'], :root:not([data-look='light'])[data-tone='aubergine'] { --deep: #120d18; --page: #1a0f1d; --card: #23182e; --raised: #2e213c; --say: #2e213c; --well: #120d18; }
 /* Light is set on html (look.ts), by the phone's own setting or the person's choice.
    Apple's grouped light: the ground is system grey, groups and the talk's card are white, labels step down in three. */
 :root[data-look='light'] {
@@ -40,7 +47,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .tap { transition: transform 140ms var(--ease), opacity 140ms var(--ease), background-color 140ms var(--ease); }
 .tap:active { transform: scale(.97); opacity: .86; }
 
-.app { position: fixed; inset: 0; overflow: clip; background: var(--deep); }
+.app { position: fixed; inset: 0; overflow: clip; background: var(--deep); transition: background-color 320ms var(--ease); }
 
 /* iPhone home-screen app (from Campsite, owner 11-23..12-01, measured). The page itself never scrolls, so the fixed app
    cannot slide up and leave a band. Where iOS reports the page one status bar short and cuts position:fixed there
@@ -66,7 +73,7 @@ html:has(> body[data-player-open]), body[data-player-open] { background: #0b0b0c
 html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 
 /* The scene: everything but the curtain. A curtain pushes it down to its own bottom edge. */
-.scene { position: absolute; inset: 0; overflow: hidden; background: var(--deep); transform-origin: 50% 0; will-change: transform; transition: transform var(--umbrella) var(--ease), border-radius var(--umbrella) var(--ease); }
+.scene { position: absolute; inset: 0; overflow: hidden; background: var(--deep); transform-origin: 50% 0; will-change: transform; transition: transform var(--umbrella) var(--ease), border-radius var(--umbrella) var(--ease), background-color 320ms var(--ease); }
 .scene[data-behind]::after { content: ''; position: absolute; inset: 0; background: rgba(0, 0, 0, .44); pointer-events: none; animation: fade var(--umbrella) var(--ease); }
 .scene[data-behind] .header, .scene[data-behind] .rail, .scene[data-behind] .info { opacity: 0; pointer-events: none; }
 @keyframes fade { from { opacity: 0; } }
@@ -75,6 +82,12 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .pages { position: absolute; inset: 0; }
 .pages iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--deep); }
 .pages[data-settle] iframe { transition: transform 360ms var(--ease); }
+/* Mine: the pages are a stack, and a page turns over its left edge like a leaf of a book (src/turn.ts). */
+.pages[data-book] { perspective: 1600px; perspective-origin: 100% 50%; overflow: hidden; }
+.pages[data-book] iframe { transform-origin: 0 50%; backface-visibility: hidden; }
+.pages[data-book][data-settle] iframe { transition-duration: 520ms; }
+.fold { position: absolute; inset: 0; background: #000; pointer-events: none; }
+.pages[data-settle] .fold { transition: opacity 520ms var(--ease); }
 .line { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgb(var(--ink) / .72); transform-origin: left; transform: scaleX(0); pointer-events: none; z-index: 4; }
 
 /* Header: the mark, the two tabs, the agent and the person. */
@@ -104,25 +117,33 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .rail button { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; background: rgba(12, 13, 16, .28); color: #fff; }
 .rail button:hover { background: rgba(12, 13, 16, .44); }
 .rail span { height: 16px; margin-bottom: 8px; font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
-.foot { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; height: 160px; background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, .32)); pointer-events: none; transition: opacity 200ms var(--ease); }
-.scene[data-behind] .foot { opacity: 0; }
 .info { position: absolute; z-index: 5; left: 16px; right: 88px; bottom: calc(var(--safe-bottom) + 16px); display: flex; flex-direction: column; gap: 8px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); transition: opacity 200ms var(--ease); pointer-events: none; }
 .info .from { font-size: 13px; line-height: 20px; color: rgba(255, 255, 255, .8); }
 .info .title { font-size: 16px; line-height: 22px; font-weight: 500; max-width: 32ch; }
 .info .dots { display: flex; gap: 4px; }
 .info .dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .36); transition: width 300ms var(--ease), background-color 300ms var(--ease); }
 .info .dots i[data-on] { width: 16px; background: #fff; }
+/* On a light page the foot writes in graphite; nothing is laid over the page to make white readable. */
+:root[data-light-page] .info { color: #1c1c1e; text-shadow: none; }
+:root[data-light-page] .info .from { color: rgba(28, 28, 30, .72); }
+:root[data-light-page] .info .dots i { background: rgba(28, 28, 30, .26); }
+:root[data-light-page] .info .dots i[data-on] { background: #1c1c1e; }
 .info[data-railed] { bottom: calc(var(--safe-bottom) + 82px); }
 /* Mine's tiffins (Rail.tsx Tiffins): a glass pill of disks at the foot, the picked one ringed, as Campsite's camp rail. */
-.tiffins { position: absolute; z-index: 6; left: 12px; right: 12px; bottom: calc(var(--safe-bottom) + 10px); height: 56px; border-radius: 28px; background: rgba(30, 32, 38, .6); backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6); box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .16); display: flex; align-items: center; justify-content: safe center; gap: 10px; padding: 0 12px; overflow-x: auto; scrollbar-width: none; transition: opacity 200ms var(--ease); }
+.tiffins { position: absolute; z-index: 6; left: 12px; right: 12px; bottom: calc(var(--safe-bottom) + 10px); height: 56px; border-radius: 28px; background: var(--card); box-shadow: 0 2px 14px rgba(0, 0, 0, .14), inset 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: safe center; gap: 10px; padding: 0 12px; overflow-x: auto; scrollbar-width: none; transition: opacity 200ms var(--ease); }
 .tiffins::-webkit-scrollbar { display: none; }
-.tiffins .disk { flex: none; height: 40px; max-width: 40px; border-radius: 20px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; color: #fff; font-size: 15px; font-weight: 600; text-shadow: 0 1px 2px rgba(0, 0, 0, .4); box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .24); transition: max-width 420ms var(--ease), box-shadow 200ms var(--ease), transform 200ms var(--ease); }
+.tiffins .disk { flex: none; height: 40px; max-width: 40px; border-radius: 20px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; background: var(--raised); color: var(--t1); font-size: 15px; font-weight: 600; transition: max-width 420ms var(--ease), background-color 200ms var(--ease), color 200ms var(--ease), transform 200ms var(--ease); }
 .tiffins .disk b { flex: none; width: 40px; text-align: center; font-weight: 600; transition: width 420ms var(--ease), opacity 200ms var(--ease); }
 .tiffins .disk span { padding-right: 16px; font-weight: 500; opacity: 0; transition: opacity 240ms var(--ease); }
 /* The one picked opens from a disk into a band that holds its name. */
-.tiffins .disk[aria-pressed='true'] { max-width: 220px; box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .4); }
+.tiffins .disk[aria-pressed='true'] { max-width: min(220px, 100%); background: var(--t1); color: var(--on-t1); }
 .tiffins .disk[aria-pressed='true'] b { width: 18px; opacity: 0; }
 .tiffins .disk[aria-pressed='true'] span { min-width: 0; padding-right: 18px; overflow: hidden; text-overflow: ellipsis; opacity: 1; transition-delay: 140ms; }
+.tiffins .disk span i { display: inline-block; font-style: normal; }
+/* A name longer than the band moves inside it, back and forth, resting at each end (src/run.ts). */
+.tiffins .disk[data-runs] span { text-overflow: clip; }
+.tiffins .disk[data-runs] span i { animation: run var(--ms) linear 600ms infinite alternate; }
+@keyframes run { 0%, 15% { transform: none; } 85%, 100% { transform: translateX(var(--by)); } }
 .tiffins .disk:active { transform: scale(.94); }
 .scene[data-behind] .tiffins { opacity: 0; pointer-events: none; }
 
@@ -148,7 +169,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .canopy path { fill: var(--card); }
 /* Leaning in, its edge is as flat as open: the full arc reached over the header (owner 12-09: it must not cover the rest). */
 .curtain[data-state='open'] .canopy, .curtain[data-state='peek'] .canopy { transform: scaleY(.36); }
-.curtain-body { background: var(--card); padding: calc(var(--safe-top) + 4px) 0 4px; max-height: calc(100vh - 168px); max-height: calc(100dvh - 168px); display: flex; flex-direction: column; }
+.curtain-body { transition: background-color 320ms var(--ease); background: var(--card); padding: calc(var(--safe-top) + 4px) 0 4px; max-height: calc(100vh - 168px); max-height: calc(100dvh - 168px); display: flex; flex-direction: column; }
 .col { width: 100%; max-width: calc(var(--col) + var(--gutter) * 2); margin: 0 auto; padding: 0 var(--gutter); }
 .curtain-top { flex: none; height: 0; margin-bottom: 44px; display: flex; align-items: flex-start; justify-content: space-between; margin-left: -12px; }
 .curtain-top > * { height: 44px; }
@@ -170,10 +191,38 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 /* The agent writing: a live state, so it moves until the words come. */
 /* A visual the agent drew: a card the width of the talk that grows to what it holds. */
 .visual { display: block; width: 100%; border: 0; border-radius: 20px; background: var(--raised); color-scheme: dark; transition: height 240ms var(--ease); animation: rise 320ms var(--ease) both; }
-.say.typing { display: flex; gap: 4px; align-items: center; height: 44px; padding: 0 16px; }
-.say.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--say-ink); animation: writing 1200ms var(--ease) infinite both; }
-.say.typing i:nth-child(2) { animation-delay: 160ms; }
-.say.typing i:nth-child(3) { animation-delay: 320ms; }
+.say.typing { display: flex; align-items: center; height: 44px; padding: 0 12px; }
+/* An umbrella in the dots' place: ribs hinged at the apex under a perspective. It turns about its shaft, folds shut and
+   opens again. Drawn at 48x52, scaled to a dot-bubble's size, its layout box shrunk to match. Its ink is the bubble's, so it is
+   light on a dark look and dark on a light one; panels alternate in tone so the turn shows. */
+.brolly { position: relative; display: block; width: 48px; height: 52px; margin: -11px; scale: .55; perspective: 170px; perspective-origin: 50% 24%; }
+.brolly .turn { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(-20deg) rotateY(24deg); animation: turn 2800ms linear infinite; }
+.brolly .shaft { position: absolute; left: 23px; top: 12px; width: 2px; height: 31px; border-radius: 1px; background: color-mix(in srgb, var(--say-ink) 70%, var(--say)); }
+.brolly .hook { position: absolute; left: 16px; top: 41px; width: 9px; height: 7px; border: 2px solid color-mix(in srgb, var(--say-ink) 70%, var(--say)); border-top: 0; border-radius: 0 0 7px 7px; }
+.brolly b { position: absolute; left: 24px; top: 12px; width: 0; height: 0; transform-style: preserve-3d; transform: rotateY(calc(var(--k) * 60deg)); }
+.brolly i { position: absolute; left: -14px; top: 0; width: 28px; height: 24px; transform-origin: 50% 0; transform-style: preserve-3d; transform: rotateX(74deg) scaleX(.96); animation: fold 2800ms cubic-bezier(.5, 0, .2, 1) infinite; }
+.brolly i::before, .brolly i::after { content: ''; position: absolute; inset: 0; clip-path: polygon(50% 0, 100% 100%, 50% 93%, 0 100%); backface-visibility: hidden; }
+.brolly i::before { background: var(--say-ink); }
+.brolly b:nth-of-type(even) i::before { background: color-mix(in srgb, var(--say-ink) 58%, var(--say)); }
+.brolly i::after { background: color-mix(in srgb, var(--say-ink) 38%, var(--say)); transform: rotateY(180deg); }
+@keyframes turn { from { transform: rotateX(-20deg) rotateY(0deg); } to { transform: rotateX(-20deg) rotateY(360deg); } }
+@keyframes fold {
+  0%, 28% { transform: rotateX(74deg) scaleX(.96); }
+  44% { transform: rotateX(40deg) scaleX(.64); }
+  56%, 66% { transform: rotateX(6deg) scaleX(.1); }
+  82% { transform: rotateX(40deg) scaleX(.64); }
+  100% { transform: rotateX(74deg) scaleX(.96); }
+}
+/* Paint chips, as an interior shop lays them out: each tone a tall card of its four steps of colour, deepest above, the
+   bubble's step largest below. The chosen one is lifted and ringed in white. */
+.tones { display: flex; gap: 12px; align-items: flex-end; padding-top: 8px; }
+.tones button { flex: none; display: flex; flex-direction: column; width: 68px; height: 112px; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px rgb(var(--ink) / .14), 0 6px 14px rgba(0, 0, 0, .35); outline: 2px solid transparent; outline-offset: 0; transition: transform 260ms var(--ease), outline-offset 260ms var(--ease); }
+.tones button[aria-checked='true'] { transform: translateY(-8px); outline-color: var(--t1); outline-offset: 3px; }
+.tones i { display: block; }
+.tones i:nth-child(1) { flex: 2; background: var(--deep); }
+.tones i:nth-child(2) { flex: 2; background: var(--page); }
+.tones i:nth-child(3) { flex: 3; background: var(--card); }
+.tones i:nth-child(4) { flex: 4; background: var(--raised); }
 @keyframes writing { 0%, 100% { opacity: .28; } 40% { opacity: 1; } }
 .shown { display: flex; gap: 4px; justify-content: flex-end; animation: sent 320ms var(--ease) both; transform-origin: 100% 100%; }
 .shown img { width: 96px; height: 96px; border-radius: 16px; object-fit: cover; display: block; background: var(--raised); }
@@ -250,7 +299,12 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
   .say, .choices, .notice, .shown, .att, .adds, .heard, .tiles .tile svg { animation: none; }
   .wave i { transition: none; }
   .tiffins .disk, .tiffins .disk b, .tiffins .disk span { transition: none; }
+  .tiffins .disk span i { animation: none; display: inline; }
+  .tiffins .disk[data-runs] span { text-overflow: ellipsis; }
   .curtain[data-state='peek'] .grip i { animation: none; }
+  .app, .scene, .curtain-body, .pf-group { transition: none; }
+  .brolly .turn, .brolly i { animation: none; }
+  .brolly { animation: writing 1200ms var(--ease) infinite both; }
 }
 
 /* The answers a step asks for, inside the talk's column. */
@@ -423,7 +477,7 @@ body[data-player-full] { overflow: hidden; }
 .pf-body { flex: 1; min-height: 0; overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain; padding: 12px var(--gutter) max(24px, calc(var(--safe-bottom) + 8px)); display: flex; flex-direction: column; gap: 20px; }
 .pf-body::-webkit-scrollbar { display: none; }
 .pf-body > * { flex: none; width: 100%; max-width: var(--col); margin-inline: auto; }
-.pf-group { border-radius: 16px; background: var(--card); overflow: hidden; }
+.pf-group { border-radius: 16px; background: var(--card); overflow: hidden; transition: background-color 320ms var(--ease); }
 .pf-group > * + * { box-shadow: inset 0 1px 0 var(--line); }
 .pf-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 0 16px; color: var(--t1); font-size: 16px; text-align: left; text-decoration: none; }
 .pf-row[data-empty] { color: var(--t3); }

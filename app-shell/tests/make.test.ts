@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { account } from '../src/account/auth.js';
-import { FIND, MAKE, TRIES, findSources, makeTiffin, placeNamed } from '../src/make/maker.js';
+import { BRIEF, FIND, MAKE, TRIES, findSources, knownSources, makeTiffin, placeNamed } from '../src/make/maker.js';
 import { dataSoFar, itemsOf } from '../src/make/early.js';
+import { PICK, linesOf, toOpen } from '../src/make/pick.js';
 import type { Rail, Rails, Sent } from '../src/model/ask.js';
 import { makeOf } from '../src/model/craft.js';
 import { TALK } from '../src/model/talk.js';
 import { tiffinFor } from '../src/track/align.js';
 import { d1 } from './d1.js';
+import { briefKitOf } from '../src/make/briefkit.js';
 
 /*
  * tiffin's own agent making a tiffin in the app: sources found and proven, the upkeep and character agreed, and a
@@ -32,16 +34,18 @@ const web = { asked: [] as string[], get: async (u: string): Promise<Response> =
   return new Response('', { status: 404 });
 } };
 
-/** A model that answers the source finder and the page maker as the test says. */
-function model(find: unknown, pages: unknown[]) {
+/** A model that answers the source finder, the desk editor and the page maker as the test says. */
+function model(find: unknown, pages: unknown[], picked: unknown = { events: [] }) {
   const sent: Sent[] = [];
   let n = 0;
-  const rail: Rail = { chat: async (q) => { sent.push(q); return { text: JSON.stringify(q.system.startsWith(FIND.split('\n')[0]!) ? find : pages[Math.min(n++, pages.length - 1)]) }; } };
+  const rail: Rail = { chat: async (q) => { sent.push(q); return { text: JSON.stringify(q.system.startsWith(FIND.split('\n')[0]!) ? find : q.system.startsWith(PICK.split('\n')[0]!) ? picked : pages[Math.min(n++, pages.length - 1)]) }; } };
   return { sent, rails: { house: rail } as Rails };
 }
 
 const PAGE = '<!doctype html><html><head></head><body><div class="face back"><button onclick="more()">More</button></div><script>function more(){}</script></body></html>';
-const item = (o: Record<string, unknown> = {}) => ({ title: 'HBM4 orders double', why: 'Your memory suppliers sell out a year ahead.', source: 'https://news.google.com/a/1', at: TODAY, ...o });
+const KIT = { ground: '#101418', surface: '#EEF2F5', ink: '#EEF2F5', accent: '#3FA7FF', accentSoft: '#16283A', fontDisplay: 'Inter', badgeLabel: 'SEMI', crestUrl: null };
+const TODAYS = { kit: KIT, lede: 'Arizona fab 2 starts volume production', context: 'TSMC says the second Arizona fab is shipping N3 wafers.', since: 'first', parts: ['design', 'foundry', 'packaging', 'equipment'] };
+const item = (o: Record<string, unknown> = {}) => ({ title: 'HBM4 orders double', why: 'Your memory suppliers sell out a year ahead.', source: 'https://news.google.com/a/1', at: TODAY, area: 'foundry', ...o });
 
 async function world() {
   const shared = d1(), { r2, kept } = bucket();
@@ -63,6 +67,13 @@ describe('the talk asks tiffin to make what the agent agreed to keep', () => {
 });
 
 describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a first page that holds up', () => {
+  it('knows a second news feed for tracking, whose links are the articles themselves and not a redirect Google guards', () => {
+    expect(knownSources('tracking', 'HBM 공급', null, 'ko').map((s) => s.url)).toEqual([
+      'https://news.google.com/rss/search?q=HBM%20%EA%B3%B5%EA%B8%89&hl=ko',
+      'https://www.bing.com/news/search?q=HBM%20%EA%B3%B5%EA%B8%89&format=rss&setlang=ko',
+    ]);
+  });
+
   it('proves every source before agreeing it: tiffin\'s own news feed, and only the named ones that answer', async () => {
     const m = model({ sources: [
       { kind: 'feed', url: 'https://semi.example/rss', gives: ['fab news'] },
@@ -101,14 +112,16 @@ describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a firs
     const w = await world();
     const m = model({ sources: [] }, [
       { title: 'Chips', html: PAGE, data: { items: [item({ why: 'big' })] } },
-      { title: 'AI chip supply chain', subtitle: 'What moved today', html: PAGE, data: { asOf: TODAY, items: [item(), item({ title: 'TSMC CoWoS +40%' }), item({ title: 'SK hynix M15X opens' })] } },
+      { title: 'AI chip supply chain', subtitle: 'What moved today', html: PAGE, data: { ...TODAYS, asOf: TODAY, items: [item(), item({ title: 'TSMC CoWoS +40%' }), item({ title: 'SK hynix M15X opens' })] } },
     ]);
     const out = await makeTiffin(w.env, { id: 'p1', topics: ['semiconductors'] }, { subject: 'AI chip supply chain', character: 'tracking' }, m.rails, web.get);
     expect(out).toMatchObject({ page: expect.stringMatching(/^pg_/), tries: 2, sources: 1 });
-    const makes = m.sent.filter((q) => q.system.startsWith(MAKE.split('\n')[0]!));
+    const makes = m.sent.filter((q) => q.system.startsWith(BRIEF.split('\n')[0]!));
     expect(makes).toHaveLength(2);
     expect(makes[0]!.user).toContain('HBM4 orders double');
     expect(makes[1]!.user).toMatch(/STALE[\s\S]*SHALLOW|SHALLOW[\s\S]*STALE/);
+    // The first answer wrote no kit: that comes back with the rest, not in a round of its own.
+    expect(makes[1]!.user).toContain('"at":"kit"');
     const t = (await tiffinFor(w.shared.db, 'p1', { id: (out as { tiffin: string }).tiffin })) as { upkeep: { character: string; sources: { kind: string }[] }; keptBy: string };
     expect(t.upkeep).toMatchObject({ character: 'tracking', sources: [{ kind: 'feed' }] });
     expect(t.keptBy).toBe('tiffin');
@@ -116,36 +129,58 @@ describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a firs
     expect(JSON.parse((w.shared.raw.prepare('SELECT seen FROM tracks').get() as { seen: string }).seen)).toHaveProperty(['https://news.google.com/rss/search?q=AI%20chip%20supply%20chain&hl=en']);
   });
 
-  it('sees what the sources point to in C-Side: the article\'s words for depth and its photographs for the page (plumbing: a fake box and model)', async () => {
+  it('groups the headlines by event, opens each event\'s own article in C-Side, and makes the page from words (plumbing: a fake box and model)', async () => {
     const w = await world();
-    const asked: { box: string; url: string; steps: unknown[] }[] = [];
+    const feeds = async (u: string): Promise<Response> => {
+      if (u.startsWith('https://news.google.com/rss/search')) return new Response('<rss><channel>'
+        + '<item><title>HBM4 orders double - 전자신문</title><link>https://news.google.com/rss/articles/A1</link><pubDate>Tue, 08 Dec 2026 09:00:00 GMT</pubDate></item>'
+        + '<item><title>A game console sale</title><link>https://news.google.com/rss/articles/Z9</link><pubDate>Tue, 08 Dec 2026 08:00:00 GMT</pubDate></item></channel></rss>');
+      if (u === 'https://semi.example/rss') return new Response('<rss><channel><item><title>SK hynix: HBM4 orders for 2027 double</title><link>https://semi.example/hbm4</link><pubDate>2026-12-08 10:00:00</pubDate></item></channel></rss>');
+      // The article draws its words with scripts: a plain read finds none, so it is opened in C-Side.
+      if (u === 'https://semi.example/hbm4') return new Response('<html><body><div id="app"></div></body></html>', { headers: { 'content-type': 'text/html' } });
+      return web.get(u);
+    };
+    const asked: { url: string; steps: Record<string, unknown>[] }[] = [];
     const env = { ...w.env, CSIDE: { fetch: async (_u: string, init: RequestInit) => {
-      const box = (init.headers as Record<string, string>)['x-box']!;
       const b = JSON.parse(String(init.body)) as { loads: { url: string; steps: Record<string, unknown>[] }[] };
-      return Response.json({ outs: b.loads.map((l) => {
-        asked.push({ box, url: l.url, steps: l.steps });
-        if (l.url !== 'https://news.google.com/a/1') return { ok: false };
-        return 'eval' in l.steps[0]! ? { ok: true, url: 'https://chips.example/hbm4', outputs: [{ title: 'HBM4 orders double as AI servers ramp', text: 'SK hynix said on Tuesday that HBM4 orders for 2027 have doubled. '.repeat(8) }] }
-          : { ok: true, outputs: [[{ src: 'https://chips.example/img/fab.jpg', alt: 'The M15X fab in Cheongju', w: 1600, h: 900, type: 'image/jpeg', b64: btoa('jpeg-bytes') }]] };
-      }) });
+      return Response.json({ outs: b.loads.map((l) => { asked.push(l); return { ok: true, url: l.url, outputs: [`<html><head><title>SK hynix HBM4</title></head><body><main><p>${'SK hynix said on Tuesday that HBM4 orders for 2027 have doubled. '.repeat(8)}</p></main></body></html>`] }; }) });
     } } as unknown as Fetcher };
-    const shows = PAGE.replace('<body>', '<body><img src="assets/web-1.jpg" alt="The M15X fab">');
-    const good = { title: 'AI chip supply chain', data: { asOf: TODAY, items: [item(), item({ title: 'TSMC CoWoS +40%' }), item({ title: 'SK hynix M15X opens' })] } };
-    const m = model({ sources: [] }, [{ ...good, html: PAGE }, { ...good, html: shows }]);
-    const out = await makeTiffin(env, { id: 'p1', topics: [] }, { subject: 'AI chip supply chain', character: 'tracking' }, m.rails, web.get);
-    expect(out).toMatchObject({ page: expect.stringMatching(/^pg_/), tries: 2 });
-    // The feed's article was opened in one box for the make, for its words and for its photographs.
-    expect(asked.map((x) => x.url)).toEqual(['https://news.google.com/a/1', 'https://news.google.com/a/1']);
-    expect(new Set(asked.map((x) => x.box)).size).toBe(1);
-    const makes = m.sent.filter((q) => q.system.startsWith(MAKE.split('\n')[0]!));
-    expect(makes[0]!.user).toContain('HBM4 orders for 2027 have doubled');
-    expect(makes[0]!.user).toContain('reached from https://news.google.com/a/1');
-    expect(makes[0]!.user).toContain('web-1.jpg (1600×900): The M15X fab in Cheongju (from chips.example)');
-    // A page that shows none of them is sent back; the one that does keeps the photograph as its own file and cover.
-    expect(makes[1]!.user).toContain('"at":"pictures"');
-    const id = (out as { page: string }).page;
-    expect(w.kept.has(`pages/${id}/assets/web-1.jpg`)).toBe(true);
-    expect((w.shared.raw.prepare('SELECT cover FROM pages').get() as { cover: string }).cover).toBe('web-1.jpg');
+    const good = { title: 'AI chip supply chain', html: PAGE, data: { ...TODAYS, asOf: TODAY, items: [item(), item({ title: 'TSMC CoWoS +40%' }), item({ title: 'SK hynix M15X opens' })] } };
+    const m = model({ sources: [{ kind: 'feed', url: 'https://semi.example/rss', gives: ['fab news'] }] }, [good], { events: [{ name: 'HBM4 orders for 2027 double', lines: [1, 3], weight: 3 }] });
+    const out = await makeTiffin(env, { id: 'p1', topics: [] }, { subject: 'AI chip supply chain', character: 'tracking' }, m.rails, feeds);
+    expect(out).toMatchObject({ page: expect.stringMatching(/^pg_/), tries: 1 });
+    // The desk saw every headline, numbered; the game sale it left out is on no page.
+    const pick = m.sent.find((q) => q.system.startsWith(PICK.split('\n')[0]!))!;
+    expect(pick.user).toContain('[2]');
+    // The event's own article was opened, the publisher's address and not the aggregator's redirect; no photographs.
+    expect(asked.map((x) => x.url)).toEqual(['https://semi.example/hbm4']);
+    expect(asked.every((x) => x.steps.every((st) => !('pictures' in st)))).toBe(true);
+    const make = m.sent.find((q) => q.system.startsWith(BRIEF.split('\n')[0]!))!.user;
+    expect(make).toContain('1. HBM4 orders for 2027 double (weight 3)');
+    expect(make).toContain('HBM4 orders for 2027 have doubled');
+    expect(make).toContain('for the event "HBM4 orders for 2027 double"');
+    expect(make).not.toContain('A game console sale (weight');
+  });
+
+  it('the desk\'s headlines keep their day and site, and each event opens its publisher first, a second outlet for the strong ones', () => {
+    const read = [{ source: { kind: 'feed', url: 'https://news.google.com/rss/search?q=x', gives: [] }, same: false, mark: {}, text: 'Tue, 08 Dec 2026 09:00:00 GMT HBM4 orders double - 전자신문 <https://news.google.com/rss/articles/A1>\nno address here' },
+      { source: { kind: 'feed', url: 'https://www.thelec.kr/rss', gives: [] }, same: false, mark: {}, text: '2026-12-09 14:47:57 SK하이닉스, 페낭에 후공정 거점 <https://www.thelec.kr/news/articleView.html?idxno=66621>\n2026-12-09 HBM4 수주 두 배 <https://www.thelec.kr/news/articleView.html?idxno=66622>' }] as never;
+    const lines = linesOf(read);
+    expect(lines).toEqual([
+      { n: 1, at: 'Tue, 08 Dec 2026 09:00:00 GMT', title: 'HBM4 orders double - 전자신문', url: 'https://news.google.com/rss/articles/A1', host: 'news.google.com', from: 'https://news.google.com/rss/search?q=x' },
+      { n: 2, at: '2026-12-09 14:47:57', title: 'SK하이닉스, 페낭에 후공정 거점', url: 'https://www.thelec.kr/news/articleView.html?idxno=66621', host: 'thelec.kr', from: 'https://www.thelec.kr/rss' },
+      { n: 3, at: '2026-12-09', title: 'HBM4 수주 두 배', url: 'https://www.thelec.kr/news/articleView.html?idxno=66622', host: 'thelec.kr', from: 'https://www.thelec.kr/rss' },
+    ]);
+    const open = toOpen([{ name: 'HBM4', weight: 3, lines: [lines[0]!, lines[2]!] }, { name: 'Penang', weight: 1, lines: [lines[1]!] }]);
+    expect(open.map((o) => o.url)).toEqual(['https://www.thelec.kr/news/articleView.html?idxno=66622', 'https://www.thelec.kr/news/articleView.html?idxno=66621']);
+  });
+
+  it('reads every source at once, not one after another', async () => {
+    let now = 0, most = 0;
+    const slow = async (u: string): Promise<Response> => { now++; most = Math.max(most, now); await new Promise((r) => setTimeout(r, 20)); now--; return web.get(u); };
+    const m = model({ sources: [{ kind: 'feed', url: 'https://semi.example/rss', gives: ['fab news'] }, { kind: 'feed', url: 'https://made-up.example/rss', gives: ['x'] }] }, []);
+    await findSources('tracking', 'AI chip supply chain', null, m.rails, slow, 'ko');
+    expect(most).toBeGreaterThanOrEqual(3);
   });
 
   it('tells the card what the model does while it writes the first page, not only once it has finished (plumbing: a fake model that is heard)', async () => {
@@ -156,7 +191,7 @@ describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a firs
       // A rail that streams tells each stretch of the page as it is written; the answer comes after.
       hear?.({ step: 'write', chars: 2000 });
       hear?.({ step: 'write', chars: 4000 });
-      return { text: JSON.stringify({ title: 'Chips', html: PAGE, data: { asOf: TODAY, items: [item(), item({ title: 'B' }), item({ title: 'C' })] } }) };
+      return { text: JSON.stringify({ title: 'Chips', html: PAGE, data: { ...TODAYS, asOf: TODAY, items: [item(), item({ title: 'B' }), item({ title: 'C' })] } }) };
     } };
     await makeTiffin(w.env, { id: 'p1', topics: [] }, { subject: 'AI chip supply chain', character: 'tracking' }, { house: rail }, web.get, Date.now(), (s) => told.push(s as { step: string; chars?: number }));
     expect(told.filter((s) => s.step === 'write').map((s) => s.chars).slice(0, 2)).toEqual([2000, 4000]);
@@ -164,7 +199,7 @@ describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a firs
 
   it('shows the first items on the card once the data at the head of the answer closes and passes, while the page is still being written (plumbing: a fake model that streams)', async () => {
     const w = await world();
-    const data = { asOf: TODAY, items: [item(), item({ title: 'TSMC CoWoS +40%' }), item({ title: 'SK hynix M15X opens' })] };
+    const data = { ...TODAYS, asOf: TODAY, items: [item(), item({ title: 'TSMC CoWoS +40%' }), item({ title: 'SK hynix M15X opens' })] };
     const full = JSON.stringify({ data, title: 'Chips', subtitle: 'What moved', html: PAGE });
     const events: string[] = [];
     const rail: Rail = { chat: async (q, hear) => {
@@ -190,8 +225,8 @@ describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a firs
 
   it('shows no item for data that breaks the contract, and each item once when a later answer holds', async () => {
     const w = await world();
-    const bad = { asOf: TODAY, items: [item({ source: 'https://unagreed.example/x' }), item({ title: 'B' }), item({ title: 'C' })] };
-    const good = { asOf: TODAY, items: [item(), item({ title: 'B' }), item({ title: 'C' })] };
+    const bad = { ...TODAYS, asOf: TODAY, items: [item({ source: 'https://unagreed.example/x' }), item({ title: 'B' }), item({ title: 'C' })] };
+    const good = { ...TODAYS, asOf: TODAY, items: [item(), item({ title: 'B' }), item({ title: 'C' })] };
     const answers = [JSON.stringify({ data: bad, title: 'Chips', html: PAGE }), JSON.stringify({ data: good, title: 'Chips', html: PAGE }), JSON.stringify({ data: good, title: 'Chips', html: PAGE })];
     let n = 0;
     const rail: Rail = { chat: async (q, hear) => {
@@ -216,11 +251,47 @@ describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a firs
     expect(itemsOf({ items: [{ title: 'x', source: 'https://a.example/' }, { title: '', source: 'https://a.example/' }, { source: 'https://a.example/' }, 3] })).toEqual([{ title: 'x', url: 'https://a.example/' }]);
   });
 
+  it('a tracking page is drawn by tiffin from the brief the model writes; the first says it is the first, the next is held against the last', async () => {
+    const w = await world();
+    const brief = (since: string) => ({ title: 'AI chip supply chain', subtitle: 'Penang', html: '<p>ignored</p>', data: { ...TODAYS, since, asOf: TODAY, items: [item(), item({ title: 'TSMC CoWoS +40%' }), item({ title: 'SK hynix M15X opens' })] } });
+    const m = model({ sources: [] }, [brief('HBM4 moved from talk to orders.'), brief('Since Monday: CoWoS capacity added.')]);
+    const one = await makeTiffin(w.env, { id: 'p1', topics: [] }, { subject: 'AI chip supply chain', character: 'tracking', lang: 'ko' }, m.rails, web.get) as { page: string };
+    const html = w.kept.get(`pages/${one.page}/index.html`)!;
+    expect(html).toContain('data-lede');
+    expect(html).not.toContain('ignored');
+    expect(html).toContain('lang="ko"');
+    // Nothing was before it: tiffin says so, whatever the model wrote.
+    expect(JSON.parse(w.kept.get(`pages/${one.page}/data.json`)!)).toMatchObject({ since: 'first', lede: TODAYS.lede });
+    // Its kit is kept on the tiffin, never in the page's data; the next page is made to it and its own kit is not read.
+    expect(JSON.parse(w.kept.get(`pages/${one.page}/data.json`)!)).not.toHaveProperty('kit');
+    expect(briefKitOf((w.shared.raw.prepare('SELECT kit FROM tracks').get() as { kit: string }).kit)).toEqual(KIT);
+    const two = await makeTiffin(w.env, { id: 'p1', topics: [] }, { subject: 'AI chip supply chain', character: 'tracking', lang: 'ko' }, m.rails, web.get, Date.now() + 1000) as { page: string };
+    const writes = m.sent.filter((q) => q.system.startsWith(BRIEF.split('\n')[0]!));
+    expect(writes[0]!.user).not.toContain('previous');
+    expect(writes[1]!.user).toContain('previous');
+    expect(writes[1]!.user).toContain(TODAYS.lede);
+    expect(writes[0]!.user).not.toContain('SEMI');
+    expect(writes[1]!.user).toContain('SEMI');
+    expect(JSON.parse(w.kept.get(`pages/${two.page}/data.json`)!)).toMatchObject({ since: 'Since Monday: CoWoS capacity added.' });
+  });
+
+  it('writes the brief at medium effort with room to finish: its thinking is spent on today\'s data, not a page', async () => {
+    // Measured 12-09 on staging's runs: at high effort a page's answer was about a quarter of the tokens it spent (26,878 out
+    // for 18,794 characters), at 120 tokens a second. A brief is data from articles already read and events already picked.
+    const w = await world();
+    const m = model({ sources: [] }, [{ title: 'Chips', data: { ...TODAYS, asOf: TODAY, items: [item(), item({ title: 'B' }), item({ title: 'C' })] } }]);
+    await makeTiffin(w.env, { id: 'p1', topics: [] }, { subject: 'AI chip supply chain', character: 'tracking' }, m.rails, web.get);
+    const write = m.sent.find((q) => q.system.startsWith(BRIEF.split('\n')[0]!))!;
+    expect(write).toMatchObject({ tier: 'top', effort: 'medium' });
+    // Thinking counts against the cap: a brief cut off mid-answer is written again from the start.
+    expect(write.maxTokens).toBeGreaterThanOrEqual(32_000);
+  });
+
   it('makes the page from the sources\' words alone where there is no C-Side', async () => {
     const w = await world();
-    const m = model({ sources: [] }, [{ title: 'Chips', html: PAGE, data: { asOf: TODAY, items: [item(), item({ title: 'B' }), item({ title: 'C' })] } }]);
+    const m = model({ sources: [] }, [{ title: 'Chips', html: PAGE, data: { ...TODAYS, asOf: TODAY, items: [item(), item({ title: 'B' }), item({ title: 'C' })] } }]);
     expect(await makeTiffin(w.env, { id: 'p1', topics: [] }, { subject: 'AI chip supply chain', character: 'tracking' }, m.rails, web.get)).toMatchObject({ tries: 1 });
-    const u = m.sent.find((q) => q.system.startsWith(MAKE.split('\n')[0]!))!.user;
+    const u = m.sent.find((q) => q.system.startsWith(BRIEF.split('\n')[0]!))!.user;
     expect(u).not.toContain('seen 1');
     expect(u).not.toContain('web-1');
   });
@@ -230,7 +301,7 @@ describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a firs
     const m = model({ sources: [] }, [{ title: 'Chips', html: PAGE, data: { items: [] } }]);
     const out = await makeTiffin(w.env, { id: 'p1', topics: [] }, { subject: 'AI chips', character: 'tracking' }, m.rails, web.get);
     expect(out).toMatchObject({ error: 'CHECK_FAILED', faults: expect.arrayContaining([expect.objectContaining({ code: 'SHALLOW' })]) });
-    expect(m.sent.filter((q) => q.system.startsWith(MAKE.split('\n')[0]!))).toHaveLength(TRIES);
+    expect(m.sent.filter((q) => q.system.startsWith(BRIEF.split('\n')[0]!))).toHaveLength(TRIES);
     expect(w.shared.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
   });
 
@@ -254,5 +325,4 @@ describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a firs
     const t = (await tiffinFor(w.shared.db, 'p1', { subject: 'Lisbon' })) as { upkeep: { sources: { url: string }[] } };
     expect(t.upkeep.sources[0]!.url).toContain('latitude=38.72&longitude=-9.13');
   });
-
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { axisOf, offsetOf, stepOf, keyStep } from '../web/src/turn.js';
+import { axisOf, offsetOf, stepOf, keyStep } from '../web/src/swipe.js';
 
 // Owner 12-09: the Lounge is swiped up and down; Mine keeps its sideways turn.
 describe('how a tab turns its pages', () => {

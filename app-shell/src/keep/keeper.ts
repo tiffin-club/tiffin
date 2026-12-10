@@ -9,7 +9,7 @@ import type { Fault } from '../track/character.js';
 import { align, alignmentOf, tiffinFor } from '../track/align.js';
 import { CONTRACTS, FRESH } from '../track/character.js';
 import { kept } from '../track/upkeep.js';
-import { end, metered, openRun, rulesOf, send, stopWatch, type Row, type RunsEnv } from '../run/runs.js';
+import { end, logActs, metered, openRun, rulesOf, send, stopWatch, type Act, type Row, type RunsEnv } from '../run/runs.js';
 
 /*
  * The keeper (owner 12-09): tiffin's own agent keeps every tiffin on the upkeep agreed with its person, whoever made it
@@ -24,7 +24,7 @@ import { end, metered, openRun, rulesOf, send, stopWatch, type Row, type RunsEnv
  */
 export interface KeepEnv extends PageEnv, PlanEnv, HouseEnv { DB?: D1Database; R2?: R2Bucket }
 /** quiet: nothing it reads changed and nobody spoke, so no model was asked. faults: what the checks still refused. */
-export interface Kept { tiffin: string; outcome: 'kept' | 'busy' | 'failed'; changed: number; added?: string; error?: string; quiet?: true; faults?: number }
+export interface Kept { tiffin: string; outcome: 'kept' | 'busy' | 'failed'; changed: number; added?: string; error?: string; quiet?: true; faults?: number; acts?: Act[] }
 
 /** Who the keeper is and what it may decide: a constant; what it reads goes fenced. */
 export const KEEP = [
@@ -37,12 +37,16 @@ export const KEEP = [
 ].join('\n');
 
 const HOLD_MS = 20 * 60_000, WAIT_MS = 3 * 3600_000, PER_TICK = 5;
+/** The breaker: this many keepings in a row failed, and the tiffin is left alone for REST_MS from the last one. */
+export const TRIPS = 3, REST_MS = 24 * 3600_000;
 
-/** The tiffins due: an upkeep agreed, and a cadence past the last time anyone kept them (as nextKeep says). */
+/** The tiffins due: an upkeep agreed, a cadence past the last time anyone kept them (as nextKeep says), and the breaker not tripped. */
 export async function dueTiffins(db: D1Database, now: number, limit = PER_TICK): Promise<{ id: string; person: string }[]> {
   return (await db.prepare(`SELECT id, person_id AS person FROM tracks WHERE upkeep IS NOT NULL
       AND (kept_at IS NULL OR kept_at + (CASE cadence WHEN 'weekly' THEN 604800000 ELSE 86400000 END) <= ?)
-    ORDER BY COALESCE(kept_at, 0), rowid LIMIT ?`).bind(now, limit).all<{ id: string; person: string }>()).results;
+      AND NOT ((SELECT COUNT(*) FROM (SELECT state FROM runs WHERE track_id = tracks.id AND kind = 'keep' ORDER BY started_at DESC LIMIT ${TRIPS}) WHERE state = 'failed') = ${TRIPS}
+        AND (SELECT MAX(COALESCE(ended_at, started_at)) FROM runs WHERE track_id = tracks.id AND kind = 'keep') > ?)
+    ORDER BY COALESCE(kept_at, 0), rowid LIMIT ?`).bind(now, now - REST_MS, limit).all<{ id: string; person: string }>()).results;
 }
 
 /** Takes the keeping of a tiffin until `until`, or false when another run holds it. */
@@ -109,6 +113,8 @@ export async function keepTiffin(env: Required<Pick<KeepEnv, 'DB' | 'R2'>> & Kee
     // What it may touch: this tiffin's pages, its sources' sites and the libraries every page may load.
     const ours = new Set(pages.map((p) => p.id)), sites = [...upkeep.sources.map((s) => s.url), ...SCRIPT_HOSTS.map((h) => 'https://' + h + '/')];
     let changed = 0, added: string | undefined, faults: Fault[] = [];
+    // What it did, for the run's audit; a refusal stands only while the page is still refused when the rounds end.
+    const acts: Act[] = [], refused = new Map<string, Act>();
     // One answer, and one more when the checks refused part of it (src/track/character.ts): told what to fix.
     for (let round = 0; round < 2; round++) {
       let d: Decision;
@@ -124,18 +130,27 @@ export async function keepTiffin(env: Required<Pick<KeepEnv, 'DB' | 'R2'>> & Kee
       for (const p of Array.isArray(d.pages) ? d.pages.slice(0, 20) : []) {
         if (typeof p?.id !== 'string' || !ours.has(p.id) || p.data === undefined) continue;
         const [out] = await patchData(env, due.person, p.id, scrub(p.data, sites), 'tiffin');
-        if (!('error' in out)) { changed++; ours.delete(p.id); } else if (out.faults) faults.push(...out.faults.map((f) => ({ ...f, at: `${p.id} ${f.at}` })));
+        if (!('error' in out)) { changed++; ours.delete(p.id); refused.delete(p.id); acts.push({ what: 'patch', page: p.id }); } else {
+          refused.set(p.id, { what: 'refused', page: p.id, code: out.error });
+          if (out.faults) faults.push(...out.faults.map((f) => ({ ...f, at: `${p.id} ${f.at}` })));
+        }
       }
       if (!added && d.add && upkeep.grows !== 'one' && typeof d.add.html === 'string') {
         const [out] = await publishPage(env, due.person, { tiffin: t.id, title: d.add.title, subtitle: d.add.subtitle ?? null, html: noNewSites(d.add.html, '', sites), data: scrub(d.add.data ?? null, sites) }, get, 'tiffin');
-        if (!('error' in out)) added = out.id; else if (out.faults) faults.push(...out.faults.map((f) => ({ ...f, at: `add ${f.at}` })));
+        if (!('error' in out)) { added = out.id; refused.delete('add'); acts.push({ what: 'add', page: out.id }); } else {
+          refused.set('add', { what: 'refused', code: out.error });
+          if (out.faults) faults.push(...out.faults.map((f) => ({ ...f, at: `add ${f.at}` })));
+        }
       }
       // Never a second question while one waits for the person (NOISY).
       const waiting = lines[lines.length - 1]?.who === 'curator';
-      if (round === 0 && !waiting && typeof d.ask === 'string' && d.ask.trim()) await align(db, due.person, { tiffin: t.id, ask: withoutUnread(d.ask, sites).slice(0, 1000) });
+      if (round === 0 && !waiting && typeof d.ask === 'string' && d.ask.trim()) {
+        await align(db, due.person, { tiffin: t.id, ask: withoutUnread(d.ask, sites).slice(0, 1000) });
+        acts.push({ what: 'ask' });
+      }
       if (!faults.length) break;
     }
-    return done({ changed, ...(added ? { added } : {}), ...(faults.length ? { faults: faults.length } : {}) });
+    return done({ changed, ...(added ? { added } : {}), ...(faults.length ? { faults: faults.length } : {}), acts: [...acts, ...refused.values()] });
   } catch (e) {
     return failed(e instanceof Error ? e.message : 'KEEP_FAILED');
   }
@@ -181,6 +196,7 @@ export async function runKeep(env: KeepEnv, run: Row, get: Fetch = fetch): Promi
   try {
     const k = await keepTiffin({ ...env, DB: db, R2: env.R2 }, { id: run.track_id, person: run.person_id }, metered(db, run.id, await railsOf(env, run.person_id), watch.signal), get);
     await end(db, run.id, k.outcome === 'kept' ? { state: 'made', page: k.added ?? null } : { state: k.error === 'STOPPED' ? 'stopped' : 'failed', code: k.outcome === 'busy' ? 'BUSY' : (k.error ?? 'KEEP_FAILED').slice(0, 60) });
+    if (k.acts?.length) await logActs(db, run.id, k.acts).catch(() => undefined);
     return k;
   } finally {
     watch.done();
