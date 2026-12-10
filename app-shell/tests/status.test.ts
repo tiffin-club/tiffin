@@ -216,3 +216,20 @@ describe('the top edge matches Campsite\u2019s', () => {
     expect(rule('.app')).not.toMatch(/background/);
   });
 });
+
+/*
+ * Below the blur (owner 12-10, an idea of the owner's: lower the screen until the blur just stops). Measured on IMG_2273
+ * (header controls, 3x): the top edge of a control blurs over 28..35 px while its bottom edge is 1 px, and the controls'
+ * fill is still sloping until about y = 276 px (92 pt). The fade ends there. The header started at 66 pt, inside it. Every
+ * box that hangs from the top (header, notice, talk, profile) takes --safe-top, so it carries the lowering: 36 pt on a
+ * phone with a top inset puts the header's top at 102 pt, 10 pt clear of the fade.
+ */
+describe('the top controls start below the fade', () => {
+  it('lowers --safe-top by the length the fade needs, only where the phone has a top inset', () => {
+    expect(css).toMatch(/--lee: min\(36px, env\(safe-area-inset-top, 0px\)\);/);
+    expect(css).toMatch(/--safe-top: calc\(max\(8px, env\(safe-area-inset-top\)\) \+ var\(--lee\)\);/);
+  });
+  it('hangs the header from it', () => {
+    expect(rule('.header')).toMatch(/top: calc\(var\(--safe-top\) \+ 4px\)/);
+  });
+});
