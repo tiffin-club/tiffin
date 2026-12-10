@@ -62,4 +62,4 @@ export function joined<T extends TalkTurn>(turns: T[], lines: Heard[]): (T | Tal
  * a store's lead and count) it goes one step back; in free talk, and at the first step, it folds the curtain. Earlier
  * lines are read by scrolling up: the way back never takes them away.
  */
-export const backOf = (turns: readonly { step: string }[]): 'step' | 'fold' => (turns.length > 1 && turns[turns.length - 1]!.step !== 'talk' ? 'step' : 'fold');
+export const backOf = (turns: readonly { step: string }[]): 'step' | 'fold' => (turns.length > 1 && !['talk', 'working'].includes(turns[turns.length - 1]!.step) ? 'step' : 'fold');

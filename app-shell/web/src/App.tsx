@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { usePosture, useViewportHeal } from './viewport.js';
 import { keyDoes, stageOf } from './posture.js';
 import { isLight, isSolid, paintTop, tintsTop } from './top.js';
-import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf, doingOf, opensOnArrival } from './hermes.js';
+import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf, doingOf, holdWorking, opensOnArrival } from './hermes.js';
 import { backFromPlan, talkFor, usesNext, WORDS, type Uses } from './who.js';
 import { shareLink } from './share.js';
 import { plain } from './markdown.js';
@@ -343,6 +343,9 @@ export function App(): JSX.Element {
         if (l.page && asked) { askedHermes.current = 0; openPage(l.page.id); continue; }
         if (curtainNow.current !== 'open') { setUnread(true); notify(l.page ? { title: l.page.title, line: 'Hermes', color: l.page.color, onTap: () => openPage(l.page!.id) } : { title: l.seat ?? 'Hermes', line: l.text.slice(0, 80), onTap: () => setCurtain('open') }); }
       }
+      // Hermes still works after it has spoken (owner 12-10: no umbrella while it answered): the umbrella waits under its
+      // words until it is done, or until its next words take its place.
+      setTurns((t) => holdWorking(t, Boolean(r.working), opensOnArrival(askedHermes.current), doing));
     };
     void look();
     const t = setInterval(() => void look(), curtain === 'open' ? 2500 : 15000);
