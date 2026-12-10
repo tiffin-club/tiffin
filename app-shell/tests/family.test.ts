@@ -15,6 +15,8 @@ describe('the model portfolio', () => {
   it('names the latest Haiku for lookups and the latest Opus for making', () => {
     expect(LATEST.haiku).toBe('claude-haiku-5-5');
     expect(LATEST.opus).toBe('claude-opus-5-5');
+    // The middle family builds the page to the Opus's work order.
+    expect(LATEST.sonnet).toBe('claude-sonnet-5-5');
   });
 
   it('is the only place a Claude model id is written', () => {
@@ -25,6 +27,8 @@ describe('the model portfolio', () => {
   it('prices a call by the family of the model that answered it', () => {
     expect(priceOf('claude-opus-5-5').in).toBe(4);
     expect(priceOf('claude-haiku-5-5').in).toBe(0.1);
+    expect(priceOf('claude-sonnet-5-5').in).toBeGreaterThan(priceOf('claude-haiku-5-5').in);
+    expect(priceOf('claude-sonnet-5-5').in).toBeLessThan(priceOf('claude-opus-5-5').in);
     expect(priceOf('claude-haiku-6-0').in).toBe(0.1);
     expect(costOf('house', { text: 'x', model: 'claude-haiku-5-5', tokens: { in: 1_000_000, out: 1_000_000 } })).toBe(100_000 + 500_000);
     expect(costOf('house', { text: 'x', model: 'claude-opus-5-5', tokens: { in: 1_000_000, out: 0 } })).toBe(4_000_000);

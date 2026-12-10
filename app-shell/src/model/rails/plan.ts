@@ -94,10 +94,10 @@ export function planRail(src: PlanSource, ep: Endpoints = {}): Rail {
       if (stop?.aborted) throw new Stopped();
       const make = src.models[0] ?? 'gpt-5';
       // A lookup and a quick answer run on the newest small model the plan has (Luna or a mini); a page, on its main one.
-      const model = q.tier === 'top' ? make : newest(src.models, /luna|mini/i) ?? make;
+      const model = q.tier === 'top' || q.tier === 'write' ? make : newest(src.models, /luna|mini/i) ?? make;
       try {
         // A making call writes a whole page: it is given minutes. The plan's route has no search; the page keeps to what is known.
-        return { ...(await planChat(await src.token(), model, q.system, q.user, ep, q.files, q.tier === 'top' ? 600_000 : 60_000, hear, stop, q.stream)), model };
+        return { ...(await planChat(await src.token(), model, q.system, q.user, ep, q.files, q.tier === 'top' || q.tier === 'write' ? 600_000 : 60_000, hear, stop, q.stream)), model };
       } catch (e) {
         if (e instanceof RailDown && e.code === 'CHATGPT_RECONNECT') await src.ended();
         throw e;

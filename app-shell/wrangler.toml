@@ -49,7 +49,7 @@ max_retries = 0
 
 # staging.tiffin.club runs this same app as the staging twin, on its own data. Secrets set by the owner: STAGING_PASS
 # (marks a twin; opens nothing, src/gate.ts), ANTHROPIC_API_KEY (the house rail, src/model/rails/house.ts), GOOGLE_CLIENT_ID and
-# GOOGLE_CLIENT_SECRET (sign-in), and for a person's own ChatGPT plan OPENAI_SIWC_CLIENT_ID (+ _SECRET if confidential)
+# GOOGLE_CLIENT_SECRET (sign-in), GOOGLE_AGENT_CLIENT_ID and GOOGLE_AGENT_CLIENT_SECRET (Workspace, docs/GOOGLE-OAUTH.md), and for a person's own ChatGPT plan OPENAI_SIWC_CLIENT_ID (+ _SECRET if confidential)
 # and VAULT_SECRET (32+ random bytes, base64: openssl rand -base64 32). Deploy: wrangler deploy --env staging
 [env.staging]
 name = "tiffin-staging"
