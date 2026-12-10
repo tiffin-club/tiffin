@@ -48,6 +48,10 @@ describe('connecting Google Workspace', () => {
     expect(q.get('redirect_uri')).toBe('https://staging.tiffin.club/auth/google/workspace/callback');
     expect(q.get('code_challenge_method')).toBe('S256');
   });
+  it('comes back to the host it left from: Hermes\'s own callback is a redirect URI Google must be told of', async () => {
+    const { env } = world({ APP_ORIGIN: 'https://hermes.tiffin.club' });
+    expect(new URL(await workspaceStart(env, 'g_111', 'a@x.y')).searchParams.get('redirect_uri')).toBe('https://hermes.tiffin.club/auth/google/workspace/callback');
+  });
   it('uses the AI-agent client when there is one: Google\'s MCP servers refuse any other', async () => {
     const { env } = world({ GOOGLE_AGENT_CLIENT_ID: 'agent-id', GOOGLE_AGENT_CLIENT_SECRET: 'as' });
     expect(new URL(await workspaceStart(env, 'g_111', 'a@x.y')).searchParams.get('client_id')).toBe('agent-id');

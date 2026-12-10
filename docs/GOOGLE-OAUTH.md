@@ -89,3 +89,13 @@ Google's MCP servers refuse a client that is not marked as an AI agent's, so thi
    Gmail's are *restricted*: until Google's yearly security assessment, only **test users** of the project can allow them.
    Add the owner's account under Audience → Test users.
 4. `VAULT_SECRET` must be set (the same one the ChatGPT plan uses).
+
+## Workspace callbacks (Calendar, Gmail, Drive): one per host that connects Google
+
+The connection returns to the host it started from (`src/connector/workspace.ts`, `redirectUri` = that host's `APP_ORIGIN`), because the sign-in cookie lives there. Google refuses a host whose callback is not on the OAuth client (`Error 400: redirect_uri_mismatch`). Add every one, to the AI-agent client and the login client alike:
+
+- `https://app.tiffin.club/auth/google/workspace/callback`
+- `https://staging.tiffin.club/auth/google/workspace/callback`
+- `https://hermes.tiffin.club/auth/google/workspace/callback` (missing on 2026-12-10: Connect Google on Hermes fails at Google)
+
+Web-client redirect URIs are edited only in the Console (Auth Platform, Clients); no CLI or API does it.
