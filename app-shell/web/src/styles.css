@@ -587,6 +587,11 @@ body[data-player-full] { overflow: hidden; }
 .hm-av i[data-on] { background: var(--ok); opacity: 1; }
 .scan:not(:first-child), .hermes-mark + .scan { margin-top: 16px; }
 .pf-row .hermes-mark { flex: none; }
-/* In the talk it heads the agent's bubbles as a round picture, white lines on the dark look: no white tile on a dark page. */
-.from-agent .hermes-mark { border-radius: 9999px; overflow: hidden; margin-bottom: 4px; box-shadow: none; }
-:root:not([data-look='light']) .from-agent .hermes-mark { filter: invert(1); }
+/* A line to run on another machine: Hermes's picture, the line, one tap to copy it (turns into a check). The picture is round,
+   white lines on black in the dark look, so no white tile sits on the dark curtain. */
+.cmd { display: flex; align-items: center; gap: 12px; max-width: 92%; padding: 10px 8px 10px 12px; border-radius: 20px; background: var(--say); animation: rise 320ms var(--ease) both; }
+.cmd .hermes-mark { flex: none; border-radius: 9999px; overflow: hidden; box-shadow: none; }
+:root:not([data-look='light']) .cmd .hermes-mark { filter: invert(1); }
+.cmd code { flex: 1 1 auto; min-width: 0; font: 13px/20px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--say-ink); overflow-wrap: anywhere; }
+.cmd-copy { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--t2); }
+.cmd-copy[data-done] { color: var(--ok); }
