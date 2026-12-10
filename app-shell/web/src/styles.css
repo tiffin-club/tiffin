@@ -83,6 +83,11 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 @keyframes fade { from { opacity: 0; } }
 
 /* Pages, side by side: a page turns sideways. */
+/* The cube (cube.ts): Lounge and Mine are two faces; the header sits outside it. The cube is pushed back half its width, so the face on the front lies flat at full size. */
+.stage { position: absolute; inset: 0; perspective: 1200px; container-type: inline-size; }
+.cube { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform 450ms var(--ease); }
+.face { position: absolute; inset: 0; backface-visibility: hidden; overflow: hidden; background: var(--deep); pointer-events: none; visibility: hidden; transition: visibility 0s 450ms; }
+.face[data-on] { pointer-events: auto; visibility: visible; transition-delay: 0s; }
 .pages { position: absolute; inset: 0; }
 .pages iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--deep); }
 .pages[data-settle] iframe { transition: transform 360ms var(--ease); }
@@ -320,7 +325,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
   .tiffins .disk span i { animation: none; display: inline; }
   .tiffins .disk[data-runs] span { text-overflow: ellipsis; }
   .curtain[data-state='peek'] .grip i { animation: none; }
-  .app, .scene, .curtain-body, .pf-group { transition: none; }
+  .app, .scene, .curtain-body, .pf-group, .cube, .face { transition: none; }
   .brolly .turn, .brolly i { animation: none; }
   .brolly { animation: writing 1200ms var(--ease) infinite both; }
 }

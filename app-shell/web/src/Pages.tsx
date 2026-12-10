@@ -55,7 +55,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   }, () => undefined, { maximumAge: 30 * 60_000, timeout: 15_000 });
   const srcOf = (p: PageInfo): string => `/play/${p.id}${p.id === 'weather' && here ? `?at=${here}` : ''}`;
 
-  useEffect(() => { if (flip) tell({ tiffin: 'flip' }); }, [flip]);
+  useEffect(() => { if (flip && !coveredRef.current) tell({ tiffin: 'flip' }); }, [flip]);
   // Once the person moves on from a page, or leaves the app, what it held is what they saw: the next time, what came in
   // since is marked fresh for them (src/page/fresh.ts). Not when it comes on stage: it is still being served then.
   useEffect(() => {

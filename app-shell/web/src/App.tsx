@@ -1,4 +1,5 @@
 import { axisOf } from './swipe.js';
+import { cubeAngle, faceAngle, slotOf, type Slot } from './cube.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { useViewportHeal } from './viewport.js';
 import { isLight, isSolid, paintTop, tintsTop } from './top.js';
@@ -98,7 +99,20 @@ export function App(): JSX.Element {
   // Settings kept on this device (Profile.tsx): where the app opens, and whether a page that ended goes on to the next.
   const [opensOn, setOpensOn] = useState<Opens>(() => (localStorage.getItem(OPENS) === 'lounge' ? 'lounge' : 'mine'));
   const [autoNext, setAutoNext] = useState(() => localStorage.getItem(NEXT) === '1');
-  const [tab, setTab] = useState<Tab>(opensOn);
+  const [tab, setTabNow] = useState<Tab>(opensOn);
+  // The cube's other face keeps its own pages, where they stood, while this one is on the front (cube.ts).
+  type View = { all: PageInfo[]; at: number; channel: string | null };
+  const [held, setHeld] = useState<Partial<Record<Slot, View>>>({});
+  const live = useRef({ tab, all, at, channel, held }); live.current = { tab, all, at, channel, held };
+  const setTab = useCallback((t: Tab) => {
+    const was = live.current, from = slotOf(was.tab), to = slotOf(t);
+    if (from !== to) {
+      const v = was.held[to];
+      setHeld((h) => ({ ...h, [from]: { all: was.all, at: was.at, channel: was.channel }, [to]: undefined }));
+      setAll(v?.all ?? []); setAt(v?.at ?? 0); setChannel(v?.channel ?? null);
+    }
+    setTabNow(t);
+  }, []);
   const [profile, setProfile] = useState(false);
   // A tiffin asked for by name (Profile ▸ Tiffins): its cover is where the feed opens once it has loaded.
   const opening = useRef<string | null>(null);
@@ -166,6 +180,12 @@ export function App(): JSX.Element {
       setAt(i > 0 ? i : 0);
     }, () => notify({ title: 'Pages did not load', line: 'Pull down to try again' }));
   }, [tab, fresh, me?.person?.email]);
+
+  // The face turned away is loaded too, so the turn shows its pages.
+  useEffect(() => {
+    const o: Slot = slotOf(live.current.tab) === 'lounge' ? 'mine' : 'lounge';
+    feed(o).then((ps) => { if (slotOf(live.current.tab) !== o) setHeld((h) => ({ ...h, [o]: { all: ps, at: 0, channel: null } })); }, () => undefined);
+  }, [me?.person?.email]);
 
   const notify = useCallback((n: Omit<Note, 'id'>) => setNotes((q) => [...q, { ...n, id: Date.now() + Math.random() }]), []);
 
@@ -594,6 +614,8 @@ export function App(): JSX.Element {
   }, [curtain]);
 
   const page = pages[at];
+  // A face turned to the front gives the band its page's colour (the one turned away does not speak, Pages.tsx).
+  useEffect(() => { if (page?.color) tone(page.color); }, [slotOf(tab)]);
   const share = async (): Promise<void> => {
     if (!page) return;
     const url = `${location.origin}/?p=${page.id}`;
@@ -617,12 +639,20 @@ export function App(): JSX.Element {
   const pushed = open ? `translateY(calc(${bottom}px - var(--safe-top) * .94 + 8px)) scale(.94)` : curtain === 'peek' ? `translateY(${PEEK_PUSH}px)` : 'none';
   return <div className="app">
     <div className="scene" data-behind={open ? '' : undefined} inert={open} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '600ms' : curtain === 'peek' ? '720ms' : undefined }}>
-      {pages.length > 0 && <Pages axis={axisOf(tab)} pages={pages} at={at} onAt={setAt} covered={open || more || profile} onFirst={first} flip={flip} autoNext={autoNext} book={tab === 'mine'} onTone={tone} />}
+      <div className="stage"><div className="cube" style={{ transform: `translateZ(-50cqw) rotateY(${cubeAngle(tab)}deg)` }}>
+        {(['lounge', 'mine'] as Slot[]).map((s) => {
+          const on = s === slotOf(tab), v = on ? { all, at, channel } : held[s];
+          const ps = v ? (v.channel ? v.all.filter((p) => p.tiffin === v.channel) : v.all) : [], pg = ps[v?.at ?? 0], t: Tab = on ? tab : s;
+          return <div key={s} className="face" data-on={on ? '' : undefined} inert={!on} style={{ transform: `rotateY(${faceAngle(s)}deg) translateZ(50cqw)` }}>
+            {ps.length > 0 && <Pages axis={axisOf(t)} pages={ps} at={v!.at} onAt={on ? setAt : () => undefined} covered={!on || open || more || profile} onFirst={first} flip={flip} autoNext={autoNext} book={t === 'mine'} onTone={on ? tone : undefined} />}
+            {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onMore={() => setMore(true)} />}
+            {t === 'mine' && v && <Tiffins pages={v.all} on={v.channel} onPick={(c) => { setChannel((x) => (x === c ? null : c)); setAt(0); }} />}
+            {v && <Info pages={ps} at={v.at} railed={t === 'mine' && v.all.length > 0} />}
+          </div>;
+        })}
+      </div></div>
       <i className="lip" aria-hidden="true" />
       <Header tab={tab} onTab={setTab} waiting={waiting && curtain === 'closed'} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
-      {page && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onMore={() => setMore(true)} />}
-      {tab === 'mine' && <Tiffins pages={all} on={channel} onPick={(t) => { setChannel((c) => (c === t ? null : t)); setAt(0); }} />}
-      <Info pages={pages} at={at} railed={tab === 'mine' && all.length > 0} />
     </div>
     {open && <button className="curtain-back" type="button" aria-label="Back to the page" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
     <Curtain state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom}
