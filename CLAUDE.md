@@ -1,5 +1,7 @@
 # Tiffin (tiffin.club) — agent rules
 
+**Tiffin is not a rigid pipeline.** At its center is a friend who talks first and reads context. The screen (UI) and the code are the hands and feet that friend uses. When a design choice pulls the other way, the friend wins.
+
 Product pivot from Campsite (`campsite.ing`) → **tiffin.club**.  
 This repository is the Tiffin brand + edge surface + future app monorepo seed under org `tiffin-club`.
 
@@ -81,6 +83,10 @@ staging.tiffin.club → tiffin-staging  → D1_tiffin_stg + R2_tiffin_stg (when 
    It is Chromium emulating iPhones, not WebKit: say "simulated iPhone classes". Ask the owner only for what it cannot show (real Safari paint, touch feel, push).
 4. Prefer reversible choices; report what you chose. Ask the owner only for: production cutover of the Campsite app, paid spend over trivial registrar/dev, irreversible remote deletes, security incidents.
 5. Korean when talking to the owner; English ok in code/commits.
+
+## Where the model goes
+
+One test. Deterministic state (storage, permission boundaries, retries, schema and safety floors) is code. Judgment, curation and interaction that vary with context, or that would turn uniform and mechanical if coded, belong to the in-app agent. That includes its own proposals, the flow of the conversation, and choosing tools or specialists (intent and tool routing). No list of allowed seats, and no PR check for it.
 
 ## Permissions / autonomy
 
