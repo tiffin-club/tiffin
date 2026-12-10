@@ -27,7 +27,7 @@ describe('the lens: the expert a page needs, chosen by the model and read as mat
     expect(l.judge).toBe('Go. Now.');
   });
   it('goes to the page as one named part, with what was checked and what was not found', () => {
-    const p = lensPart({ expert: 'a pace coach', judge: 'Easy run.', drop: 'shoe talk', check: [{ fact: 'rain at 6', found: 'dry until 9' }, { fact: 'race date', found: null }] });
+    const p = lensPart({ expert: 'a pace coach', judge: 'Easy run.', drop: 'shoe talk', tools: [], check: [{ fact: 'rain at 6', found: 'dry until 9' }, { fact: 'race date', found: null }] });
     expect(p.name).toBe('lens');
     expect(p.text.split('\n')).toEqual(['Expert: a pace coach', 'Judgement: Easy run.', 'Leave out: shoe talk', 'Checked: rain at 6 — dry until 9', 'Checked: race date — not found']);
   });
