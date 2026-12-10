@@ -18,7 +18,7 @@
 <style>
   /* The mark first, drawn before any script, gone the moment the first page is in (owner: never an empty first second). */
   html, body { margin: 0; height: 100%; background: #0f0f10; }
-  /* Above everything of the app's, to every edge: html and body take the page's colour while the mark is still up (owner 12-10: a slate bar fading into black). */
+  /* Above the status band too (z-index of .status-strip + 1): the band took the page's colour while the mark was still on a black screen, a slate bar fading into black (owner 12-10). */
   #opening { position: fixed; inset: 0; display: grid; place-items: center; z-index: 2147483001; background: #0f0f10; transition: opacity .3s cubic-bezier(.22,1,.36,1); }
   #opening img { width: 120px; height: auto; }
   #opening.gone { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .3s cubic-bezier(.22,1,.36,1), visibility 0s .3s; }
@@ -27,6 +27,8 @@
 </head>
 <body>
 <div id="opening"><img src="/wordmark.png" alt="tiffin" width="120" height="52"></div>
+<!-- The status bar band (styles.css, .status-strip): the page's own colour under the status bar. -->
+<div class="status-strip" aria-hidden="true"></div>
 <div id="root"></div>
 <script type="module" src="/src/main.tsx"></script>
 </body>

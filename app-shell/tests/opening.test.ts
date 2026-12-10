@@ -164,9 +164,12 @@ describe('briefPage runs the code only in a worker, and falls back', () => {
   });
 });
 
-describe('the mark covers the whole screen, under the status bar too', () => {
+describe('the mark covers the whole screen, status bar band included', () => {
   const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
-  it('is fixed to every edge, so the first frames are one colour from the top edge', () => {
-    expect(html).toMatch(/#opening \{ position: fixed; inset: 0;/);
+  const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
+  it('sits above the band, so the first frames are one colour from the top edge', () => {
+    const band = Number(/\.status-strip \{[^}]*z-index: (\d+)/.exec(css)![1]);
+    const mark = Number(/#opening \{[^}]*z-index: (\d+)/.exec(html)![1]);
+    expect(mark).toBeGreaterThan(band);
   });
 });

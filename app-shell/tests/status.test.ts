@@ -3,29 +3,22 @@ import { describe, expect, it } from 'vitest';
 import { isSolid } from '../web/src/top.js';
 
 /*
- * Under the status bar of the iPhone home-screen app (owner 12-11, IMG_2346, iOS 27.2, icon added from Chrome: a soft
- * line across a picture page at the status bar's lower edge). iOS lays its own layer over a page drawn under the status
- * bar: a blur that grows toward the top, mixed with the colour of html and body, fading out some 40 pt below the bar.
- * A page cannot switch it off: WebKit hides it only in full screen, by a site quirk of its own, or behind a colour fill
- * it adds itself where the web view has an inset at the top that something covers (WKWebView.mm,
- * _shouldHideTopScrollPocket and _updateFixedColorExtensionViews; LocalFrameView.cpp, fixedContainerEdges), and on the
- * screenshot it is not hidden: it is drawn over the app's flat band (12-09), which that fill would have replaced.
- * So the band hid nothing: over a page whose top is one colour it was that colour and changed nothing, and over a
- * picture its lower edge was the line, measured as a step at 62 pt with the picture's colours drawn up into the band.
- * Nothing of the app's own stands there now: the page runs to the top edge, and iOS's layer over it has no edge to
- * show. html and body still carry the colour it is mixed with.
+ * Under the status bar of the iPhone home-screen app (owner 12-09, IMG_2241/2244: the header blurred). iOS 26 looks for
+ * a fixed element at the top edge, by hit-testing, to take the bar's colour from; where it finds none it lays a soft
+ * blur over the page there, far enough down to take the header with it. The band under the status bar is that
+ * element: fixed and solid in the page's colour (it takes no touches, as Campsite's, clean on the same phone).
  */
 const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
-const index = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
 const rule = (sel: string): string => css.match(new RegExp(`^${sel.replace('.', '\\.')} \\{([^}]*)\\}`, 'm'))?.[1] ?? '';
 
-describe('under the status bar', () => {
-  it('the app draws no band of its own', () => {
-    expect(css).not.toMatch(/\.status-strip/);
-    expect(index).not.toMatch(/status-strip/);
-  });
-  it('html and body carry the colour iOS mixes its layer with', () => {
-    expect(css).toMatch(/^html, body \{ background: var\(--tone, var\(--deep\)\); \}/m);
+describe('the band under the status bar', () => {
+  it('is a fixed, solid band iOS can find at the top edge', () => {
+    const s = rule('.status-strip');
+    expect(s).toMatch(/position: fixed/);
+    expect(s).toMatch(/top: 0/);
+    expect(s).toMatch(/height: env\(safe-area-inset-top/);
+    expect(s).toMatch(/background-color: inherit/);
+    expect(s).toMatch(/pointer-events: none/);
   });
 });
 
@@ -261,5 +254,25 @@ describe('the curtain is the whole chat', () => {
   it('keeps its input while it is open, whether the person has answered or the agent is still writing', () => {
     expect(curtain).toMatch(/state === 'open' && now\?\.ask && <Composer/);
     expect(curtain).not.toMatch(/!last\?\.answer && <Composer/);
+  });
+});
+
+/*
+ * The line and the soft header that stayed (owner 12-11, IMG_2346, iOS 27.2, icon added from Chrome). With the page drawn
+ * under the status bar, iOS lays its own layer over the top of it: a blur that grows toward the top, mixed with the colour
+ * of html and body, reaching some 40 pt below the bar and so over the header. A page cannot switch it off (WebKit
+ * WKWebView.mm, _shouldHideTopScrollPocket), and the flat band only gives it an edge over a page whose top is a picture.
+ * Campsite's top on the same phone is clean because its window starts below the status bar: measured on IMG_2309, its
+ * header starts at 74 pt (62 + 8 + 4, safe top 0), the bar is one flat colour and meets the page in one pixel (Campsite
+ * asked for `black` from 12-07 to 12-08, and an icon keeps the style it was added with). So the home-screen app asks for `black`: no page under
+ * the status bar, nothing for iOS to blur. The shell already lays itself out for safe top 0 (viewport.ts; the band is
+ * 0 tall). iOS reads the style when the icon is added: an icon added before keeps the translucent bar until it is
+ * deleted and added again. #201 made this change and #203 undid it five minutes later, before any icon was added again.
+ */
+describe('the home-screen app starts below the status bar', () => {
+  const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
+  it('asks for the black status bar, not the translucent one', () => {
+    expect(html).toMatch(/<meta name="apple-mobile-web-app-status-bar-style" content="black">/);
+    expect(html).not.toMatch(/black-translucent/);
   });
 });

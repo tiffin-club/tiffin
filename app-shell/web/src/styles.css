@@ -61,13 +61,15 @@ html, body { position: fixed; inset: 0; overflow: hidden; width: 100%; }
 :root[data-shell='screen'] .app, :root[data-shell='screen'] .out, :root[data-shell='screen'] .pf, :root[data-shell='screen'] .veil, :root[data-shell='screen'] .pf-veil { position: absolute; top: 0; left: 0; right: 0; bottom: auto; height: var(--screen-h); }
 :root[data-shell='screen'] .sheet, :root[data-shell='screen'] .pf-sheet { position: absolute; }
 
-/* Under the status bar. A phone that draws the page there (safe top 62) gets iOS's own layer over it, above every web
-   layer: a blur that grows toward the top, mixed about half and half with the colour of html and body, fading out some
-   40 pt below the bar. A page cannot switch it off (tests/status.test.ts), so the app draws nothing of its own up
-   there: a flat band's lower edge was a line across any page whose top is a picture (owner 12-11, IMG_2346). html and
-   body carry the colour of what is on top: the page's tone, the talk's card under an open curtain, the player's black
-   under the player. iOS tints from html as well as body (Campsite tone.ts paints both): html left in the opening's
-   black mixed it grey and its blur ran down over the header (owner 12-09, home-screen app). */
+/* Under the status bar. A phone that draws the page there (safe top 62) gets iOS 26's own layer over it, above every
+   web layer: it blurs what is there and mixes it about half and half with the page's background colour. A flat band in
+   the page's own colour has nothing to blur or mix. body carries the colour of what is on top: the talk's card under an
+   open curtain, the player's black under the player. Where the window starts below the status bar the band is 0 tall.
+   It takes no touches, as Campsite's band (owner 12-10: Campsite's top is clean on the same phone, tiffin's header
+   blurred with a hit-testable one; tests/status.test.ts). */
+.status-strip { position: fixed; z-index: 2147483000; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background-color: inherit; pointer-events: none; }
+/* iOS 26 tints that layer from html's background as well as body's (Campsite tone.ts paints both): html left in the
+   opening's black mixed it grey and its blur ran down over the header (owner 12-09, home-screen app). */
 html, body { background: var(--tone, var(--deep)); }
 html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 html:has(> body[data-player-open]), body[data-player-open] { background: #0b0b0c; }
