@@ -20,3 +20,11 @@ export function postureOf(width: number): { posture: Posture; panel: number } {
   if (width >= STAGE + PANEL.medium) return { posture: 'medium', panel: PANEL.medium };
   return { posture: 'compact', panel: 0 };
 }
+
+/**
+ * What an open talk does to the stage: the curtain pushes it down and covers it; a docked panel leaves it beside the
+ * panel, still alive. Folded or leaning in, it is left alone.
+ */
+export function stageOf(curtain: 'closed' | 'peek' | 'open', panel: number): 'pushed' | 'beside' | 'free' {
+  return curtain !== 'open' ? 'free' : panel > 0 ? 'beside' : 'pushed';
+}
