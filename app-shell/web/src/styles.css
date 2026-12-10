@@ -15,7 +15,7 @@
 }
 /* Colour, as tokens. Light or dark is set on html (look.ts): the phone's own setting, or the person's switch in the profile (owner 12-09). What sits
    over a page, a clip or a camera is made for dark whatever the phone says, so it keeps the dark set. */
-:root, .header, .notice, .pcurtain, .visual, .line, .att .x {
+:root, .header, .notice, .pcurtain, .visual, .line, .att .x, .tiffins {
   --deep: #0f0f10; --page: #141415; --card: #19191b; --raised: #232325;
   --t1: #ededed; --t2: #a1a1a6; --t3: #85858b; --ink: 237 237 237; --line: rgb(var(--ink) / .08);
   --on-t1: #141414; --on-accent: #141414; --knob: #ededed; --well: #0f0f10;
