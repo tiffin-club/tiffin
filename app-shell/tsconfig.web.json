@@ -4,5 +4,5 @@
     "jsx": "react-jsx", "strict": true, "noUncheckedIndexedAccess": true, "skipLibCheck": true, "isolatedModules": true,
     "types": ["vite/client"], "noEmit": true
   },
-  "include": ["web/src/**/*.ts", "web/src/**/*.tsx"]
+  "include": ["web/src/**/*.ts", "web/src/**/*.tsx", "tests/meanwhile.test.ts"]
 }
