@@ -2,7 +2,7 @@ import { describe, expect, it, vi, afterEach } from 'vitest';
 import { shownOf } from '../src/model/craft.js';
 import { TALK, talkFor } from '../src/model/talk.js';
 import { mannerOf } from '../src/market/packs.js';
-import { drawingOf, VISUAL_FRAME, VISUAL_MAX, visualOf } from '../src/model/visual.js';
+import { drawingOf, VISUAL_FRAME, VISUAL_MAX, VISUAL_WAYS, visualOf } from '../src/model/visual.js';
 import { handle } from '../src/worker.js';
 import { ASSETS } from './assets.js';
 
@@ -31,6 +31,12 @@ describe('a visual in the agent’s reply', () => {
     expect(TALK).toMatch(/```visual/);
     expect(TALK).toMatch(/clearer seen than said/);
     expect(TALK).toMatch(/no network/i);
+  });
+  // Owner 12-10: a comparison or a figure asked for came back as sentences alone. Asking is the trigger, not a hope.
+  it('a question that compares, lists, asks figures or a trend always gets one, and a chart answers a pointer as well as a tap', () => {
+    expect(TALK).toMatch(/compares options, ranks or lists things to choose between, asks for figures, or asks how something moved over time always gets a visual/);
+    expect(TALK).toMatch(/never sentences alone/);
+    expect(VISUAL_WAYS.join('\n')).toMatch(/a tap or a pointer over any mark showing its exact value in a tooltip/);
   });
 });
 
