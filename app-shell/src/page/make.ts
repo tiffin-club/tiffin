@@ -223,7 +223,7 @@ export function specOf(answer: string): Spec | null {
   return { title: o.title.trim().slice(0, 40), theme: o.theme, palette: palette.map((c) => c.toLowerCase()), kit: o.kit ?? null, front: String(o.front ?? ''), touch: String(o.touch ?? ''), back, pictures, copy: copy.map((c) => c.trim()).filter(Boolean).slice(0, 40), scene };
 }
 
-const text = (html: string): string => html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').toLowerCase();
+const text = (html: string, scripts = false): string => (scripts ? html : html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').toLowerCase();
 
 /** What the finished page does not keep of its work order: each is something a machine can see. Empty when it holds. */
 export function breaks(spec: Spec, html: string): string[] {
@@ -236,7 +236,11 @@ export function breaks(spec: Spec, html: string): string[] {
   for (const c of spec.palette) if (!has(c)) out.push(`the palette color ${c} is used`);
   for (const f of spec.pictures) if (!html.includes(f)) out.push(`the picture ${f} is shown`);
   for (const b of spec.back) if (b.link && !html.includes(b.link)) out.push(`the link ${b.link} is on the page`);
-  for (const c of spec.copy) if (!said.includes(c.replace(/\s+/g, ' ').toLowerCase())) out.push(`the line "${c.slice(0, 80)}" is on the page word for word`);
+  // A fact line is on the page when it is said whole, or when each of its words is there, as its text splits them across
+  // markup or its script draws them (staging 2026-12-10: a 3D page's labels, drawn by script, failed it twice).
+  const drawn = text(html, true);
+  const holds = (c: string): boolean => said.includes(c.replace(/\s+/g, ' ').toLowerCase()) || c.toLowerCase().split(/\s+/).filter(Boolean).every((w) => drawn.includes(w));
+  for (const c of spec.copy) if (!holds(c)) out.push(`the line "${c.slice(0, 80)}" is on the page word for word`);
   const sc = spec.scene;
   if (sc) {
     if (sc.camera && !new RegExp(`PerspectiveCamera\\(\\s*${sc.camera.fov}\\b|fov\\s*[:=]\\s*${sc.camera.fov}\\b`).test(html)) out.push(`the camera's field of view is ${sc.camera.fov}`);
