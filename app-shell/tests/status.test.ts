@@ -3,22 +3,29 @@ import { describe, expect, it } from 'vitest';
 import { isSolid } from '../web/src/top.js';
 
 /*
- * Under the status bar of the iPhone home-screen app (owner 12-09, IMG_2241/2244: the header blurred). iOS 26 looks for
- * a fixed element at the top edge, by hit-testing, to take the bar's colour from; where it finds none it lays a soft
- * blur over the page there, far enough down to take the header with it. The band under the status bar is that
- * element: fixed and solid in the page's colour (it takes no touches, as Campsite's, clean on the same phone).
+ * Under the status bar of the iPhone home-screen app (owner 12-11, IMG_2346, iOS 27.2, icon added from Chrome: a soft
+ * line across a picture page at the status bar's lower edge). iOS lays its own layer over a page drawn under the status
+ * bar: a blur that grows toward the top, mixed with the colour of html and body, fading out some 40 pt below the bar.
+ * A page cannot switch it off: WebKit hides it only in full screen, by a site quirk of its own, or behind a colour fill
+ * it adds itself where the web view has an inset at the top that something covers (WKWebView.mm,
+ * _shouldHideTopScrollPocket and _updateFixedColorExtensionViews; LocalFrameView.cpp, fixedContainerEdges), and on the
+ * screenshot it is not hidden: it is drawn over the app's flat band (12-09), which that fill would have replaced.
+ * So the band hid nothing: over a page whose top is one colour it was that colour and changed nothing, and over a
+ * picture its lower edge was the line, measured as a step at 62 pt with the picture's colours drawn up into the band.
+ * Nothing of the app's own stands there now: the page runs to the top edge, and iOS's layer over it has no edge to
+ * show. html and body still carry the colour it is mixed with.
  */
 const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
+const index = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
 const rule = (sel: string): string => css.match(new RegExp(`^${sel.replace('.', '\\.')} \\{([^}]*)\\}`, 'm'))?.[1] ?? '';
 
-describe('the band under the status bar', () => {
-  it('is a fixed, solid band iOS can find at the top edge', () => {
-    const s = rule('.status-strip');
-    expect(s).toMatch(/position: fixed/);
-    expect(s).toMatch(/top: 0/);
-    expect(s).toMatch(/height: env\(safe-area-inset-top/);
-    expect(s).toMatch(/background-color: inherit/);
-    expect(s).toMatch(/pointer-events: none/);
+describe('under the status bar', () => {
+  it('the app draws no band of its own', () => {
+    expect(css).not.toMatch(/\.status-strip/);
+    expect(index).not.toMatch(/status-strip/);
+  });
+  it('html and body carry the colour iOS mixes its layer with', () => {
+    expect(css).toMatch(/^html, body \{ background: var\(--tone, var\(--deep\)\); \}/m);
   });
 });
 

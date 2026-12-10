@@ -154,7 +154,7 @@ try {
   await ph.addInitScript((h) => {
     Object.defineProperty(navigator, 'standalone', { get: () => true });
     Object.defineProperty(screen, 'height', { get: () => h }); Object.defineProperty(screen, 'width', { get: () => 402 });
-    addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '.vp-probe{height:62px!important}.status-strip{height:62px!important}'; document.head.append(s); });
+    addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '.vp-probe{height:62px!important}'; document.head.append(s); });
   }, SCREEN);
   await ph.goto(BASE + '/');
   await ph.locator('.rail').waitFor(); await ph.waitForTimeout(400);
@@ -164,12 +164,13 @@ try {
   const info = await ph.locator('.info').boundingBox();
   if (SCREEN - (info.y + info.height) > 40) fail(`an empty band under the page info (${SCREEN - (info.y + info.height)} pt)`);
   if (await ph.evaluate(() => window.scrollY) !== 0) fail('the home-screen page scrolled');
-  const band = () => ph.evaluate(() => { const s = document.querySelector('.status-strip'), r = s.getBoundingClientRect(); return { h: r.height, w: r.width, bg: getComputedStyle(s).backgroundColor, page: getComputedStyle(document.body).backgroundColor }; });
-  const b1 = await band();
-  if (b1.h !== 62 || b1.w !== 402 || b1.bg !== b1.page || b1.bg !== 'rgb(15, 15, 16)') fail('no flat band in the page colour under the status bar: ' + JSON.stringify(b1));
+  // Under the status bar the app draws nothing of its own (tests/status.test.ts); html and body carry the colour iOS mixes its layer with.
+  const top = () => ph.evaluate(() => ({ band: document.querySelector('.status-strip') !== null, page: getComputedStyle(document.body).backgroundColor, root: getComputedStyle(document.documentElement).backgroundColor }));
+  const t1 = await top();
+  if (t1.band || t1.page !== 'rgb(15, 15, 16)' || t1.root !== t1.page) fail('under the status bar: a band of the app\'s own, or html and body not in the page colour: ' + JSON.stringify(t1));
   await ph.getByRole('button', { name: 'Talk to your tiffin agent' }).click(); await ph.waitForTimeout(600);
-  const b2 = await band();
-  if (b2.bg !== 'rgb(25, 25, 27)') fail('under an open curtain the band is not the curtain colour: ' + JSON.stringify(b2));
+  const t2 = await top();
+  if (t2.page !== 'rgb(25, 25, 27)' || t2.root !== t2.page) fail('under an open curtain html and body are not the curtain colour: ' + JSON.stringify(t2));
   if (process.env.SHOTS) await ph.screenshot({ path: `${process.env.SHOTS}/5-home-screen.png` });
   console.log('e2e ok', JSON.stringify(probe));
 } finally {
