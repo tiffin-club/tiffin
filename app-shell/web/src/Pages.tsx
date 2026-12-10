@@ -163,10 +163,17 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   };
   const gestureRef = useRef(gesture); gestureRef.current = gesture;
   useEffect(() => { if (feed) feed.current = (m) => gestureRef.current(m); return () => { if (feed) feed.current = null; }; }, [feed]);
+  /** Where each page last said it was: one that holds and says the same time again is not told twice. */
+  const said = useRef(new WeakMap<MessageEventSource, number | undefined>());
+  const moved = (who: MessageEventSource, t?: number): boolean => { const was = said.current.get(who), first = !said.current.has(who); said.current.set(who, t); return first || was !== t; };
   useEffect(() => {
     const on = (e: MessageEvent): void => {
       const m = e.data as Said;
-      if (!m || typeof m.tiffin !== 'string' || e.source !== win()) return;
+      if (!m || typeof m.tiffin !== 'string' || !e.source || !Object.values(frames.current).some((f) => f?.contentWindow === e.source)) return;
+      // A page of these that tells its time while it should hold (a neighbour, or the page on stage while covered) has not
+      // heard the hold: it was told before the page was there, or at `load`, which waits for its pictures while it plays.
+      if (m.tiffin === 'time' && (e.source !== win() || coveredRef.current) && moved(e.source, m.t)) (e.source as Window).postMessage({ tiffin: 'pause', on: true }, '*');
+      if (e.source !== win()) return;
       const w = innerWidth;
       if (m.tiffin === 'ask' && current && typeof m.n === 'number') { void answer(current.id, m, e.source as Window); return; }
       if (m.tiffin === 'tone' && typeof m.c === 'string' && /^rgba?\([\d.,\s]+\)$/.test(m.c)) { onTone?.(m.c); return; }
@@ -211,8 +218,9 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       const lit = f && s < 1 ? { cast: rampOf(w, h, f.m, f.n), flap: rampOf(w, h, f.m, [-f.n[0], -f.n[1]]) } : null;
       return <Fragment key={p.id}>
         <iframe ref={(el) => { frames.current[p.id] = el; }} src={srcOf(p)} title={p.title}
-          sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at ? 0 : -1} aria-hidden={i !== at}
-          onLoad={(e) => { if (p.id === current?.id) onFirst(); else e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
+          sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at && !covered ? 0 : -1} aria-hidden={i !== at || covered}
+          // A page that comes in covered is held from its first frame, like a neighbour: the hold told before it loaded was not heard.
+          onLoad={(e) => { if (p.id === current?.id) onFirst(); if (p.id !== current?.id || coveredRef.current) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
           style={folds ? { zIndex: z, clipPath: f ? clipOf(f.visible) : undefined, background: p.color || undefined }
             : { transform: `translate${axis.toUpperCase()}(calc(${(i - at) * 100}% + ${drag}px))`, background: p.color || undefined }} />
         {f && lit && <>

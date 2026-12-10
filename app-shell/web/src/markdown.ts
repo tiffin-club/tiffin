@@ -6,7 +6,7 @@
  * may name is decided on the server (safety/outside.ts) before it gets here.
  * Marks that never close (a reply still being written) stay as the characters they are.
  */
-export type Inline = string | { t: 'b' | 'i' | 's'; c: Inline[] } | { t: 'code'; text: string } | { t: 'a'; href: string; c: Inline[] };
+export type Inline = string | { t: 'b' | 'i' | 's'; c: Inline[] } | { t: 'code'; text: string } | { t: 'a'; href: string; c: Inline[] } | { t: 'br' };
 export type Block =
   | { t: 'p' | 'h' | 'quote'; c: Inline[] }
   | { t: 'ul' | 'ol'; items: Inline[][] }
@@ -46,6 +46,8 @@ export function inline(s: string): Inline[] {
       out.push({ t: 'a', href, c: /^https?:\/\//.test(m[1]!) ? [shortUrl(m[1]!)] : inline(m[1]!) });
       i += m[0].length;
     }
+    // An address written as <https://…> is a link; its brackets were only there to mark it.
+    else if ((m = rest.match(new RegExp(`^<(${URL_BODY})>`))) && safe(m[1]!)) { flush(); out.push({ t: 'a', href: safe(m[1]!)!, c: [shortUrl(m[1]!)] }); i += m[0].length; }
     else if (!word.test(prev) && (m = rest.match(new RegExp('^' + URL_BODY))) && safe(m[0].replace(/[.,;:!?]+$/, ''))) {
       flush();
       const raw = m[0].replace(/[.,;:!?]+$/, '');
@@ -60,11 +62,11 @@ export function inline(s: string): Inline[] {
 
 const UL = /^\s*[-*•]\s+(.*)$/, OL = /^\s*\d{1,3}[.)]\s+(.*)$/, HEAD = /^\s*#{1,6}\s+(.*)$/, QUOTE = /^\s*>\s?(.*)$/, FENCE = /^\s*```/;
 
-/** One bubble's text as blocks. A line break inside a paragraph is a space, as it always was. */
+/** One bubble's text as blocks. A line break inside a paragraph stays one (owner 12-11: two lines showed as one). */
 export function blocks(text: string): Block[] {
   const out: Block[] = [];
   let para: string[] = [], code: string[] | null = null;
-  const closePara = (): void => { if (para.length) { out.push({ t: 'p', c: inline(para.join(' ')) }); para = []; } };
+  const closePara = (): void => { if (para.length) { out.push({ t: 'p', c: para.flatMap((l, i) => (i ? [{ t: 'br' } as const, ...inline(l)] : inline(l))) }); para = []; } };
   for (const line of text.split('\n')) {
     if (code) {
       if (FENCE.test(line)) { out.push({ t: 'pre', text: code.join('\n') }); code = null; } else code.push(line);
@@ -94,6 +96,6 @@ export function blocks(text: string): Block[] {
 
 /** What a line says, as plain words: for a notification, which cannot show marks. */
 export const plain = (text: string): string => {
-  const flat = (c: Inline[]): string => c.map((x) => (typeof x === 'string' ? x : x.t === 'code' ? x.text : flat(x.c))).join('');
+  const flat = (c: Inline[]): string => c.map((x) => (typeof x === 'string' ? x : x.t === 'code' ? x.text : x.t === 'br' ? ' ' : flat(x.c))).join('');
   return blocks(text).map((b) => (b.t === 'pre' ? b.text : 'items' in b ? b.items.map(flat).join(' ') : flat(b.c))).join(' ');
 };
