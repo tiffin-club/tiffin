@@ -149,6 +149,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .tiffins { position: absolute; z-index: 6; left: 12px; right: 12px; bottom: var(--safe-bottom); height: 60px; border-radius: 30px; background: color-mix(in srgb, var(--card) 76%, transparent); box-shadow: 0 1px 8px rgba(0, 0, 0, .1), inset 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: safe center; gap: 8px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; touch-action: none; transition: opacity 200ms var(--ease); }
 .tiffins::-webkit-scrollbar { display: none; }
 .tiffins .disk { flex: none; height: 44px; max-width: 44px; border-radius: 22px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; background: rgb(var(--ink) / .12); color: var(--t1); font-size: 15px; font-weight: 600; transition: max-width 420ms var(--ease), background-color 200ms var(--ease), color 200ms var(--ease), transform 200ms var(--ease); }
+.tiffins .disk:not([aria-pressed='true']) { background: var(--tint); color: var(--ink-on); box-shadow: inset 0 0 0 1px var(--line); }
 .tiffins .disk b { flex: none; width: 44px; text-align: center; font-weight: 600; transition: width 420ms var(--ease), opacity 200ms var(--ease); }
 .tiffins .disk span { padding-right: 16px; font-weight: 500; opacity: 0; transition: opacity 240ms var(--ease); }
 /* The one picked opens from a disk into a band that holds its name. */
@@ -348,6 +349,8 @@ html[data-posture='medium'] .tiffins, html[data-posture='expanded'] .tiffins { l
 html[data-posture='medium'] .tiffins .disk[aria-pressed='true'], html[data-posture='expanded'] .tiffins .disk[aria-pressed='true'] { max-width: 44px; }
 html[data-posture='medium'] .tiffins .disk[aria-pressed='true'] b, html[data-posture='expanded'] .tiffins .disk[aria-pressed='true'] b { width: 44px; opacity: 1; }
 html[data-posture='medium'] .tiffins .disk[aria-pressed='true'] span, html[data-posture='expanded'] .tiffins .disk[aria-pressed='true'] span { display: none; }
+/* The upright rail stands in its own gutter (16 + 60 + 16): a page's text at its left edge is never under a disk. */
+html[data-posture='medium'] .stage, html[data-posture='expanded'] .stage { left: 92px; }
 html[data-posture='medium'] .info, html[data-posture='expanded'] .info { left: 100px; }
 html[data-posture='medium'] .info[data-railed], html[data-posture='expanded'] .info[data-railed] { bottom: 32px; }
 @media (min-width: 720px) {
