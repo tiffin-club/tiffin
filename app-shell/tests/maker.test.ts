@@ -4,6 +4,7 @@ import { consume, handle } from '../src/worker.js';
 import { briefOf } from '../src/model/craft.js';
 import { breaks, PLAYBOOK, SPEC, specOf, WRITE } from '../src/page/make.js';
 import { LENS } from '../src/make/lens.js';
+import { METEO } from './assets.js';
 import { VISUAL_WAYS } from '../src/model/visual.js';
 import { playHeaders, SCRIPT_HOSTS } from '../src/play/serve.js';
 import { kitIn } from '../src/page/kit.js';
@@ -77,18 +78,23 @@ const text = (t: string): Block => ({ type: 'text', text: t });
 const search = (query: string): Block => ({ type: 'server_tool_use', id: 'srv_1', name: 'web_search', input: { query } });
 const found = (...urls: string[]): Block => ({ type: 'web_search_tool_result', tool_use_id: 'srv_1', content: urls.map((url) => ({ type: 'web_search_result', url, title: 'Popular on ' + new URL(url).hostname, encrypted_content: 'x', page_age: null })) });
 
-const LENSED = JSON.stringify({ expert: 'a knitting-trade analyst', check: [{ fact: 'what Nordic yarn shops stock this winter', found: 'Lopi sold out at two shops' }, { fact: 'a pattern release date', found: null }], judge: 'Start with the Lopi sweater: it is the one thing that sells out.', drop: 'general history of knitting' });
-/** The model's calls: `calls` are the page's and the scout's; the lens's own calls, answered with a lens, are kept apart in `calls.lens`. */
+const LENSED = JSON.stringify({ expert: 'a knitting-trade analyst', check: [{ fact: 'what Nordic yarn shops stock this winter', found: 'Lopi sold out at two shops' }, { fact: 'a pattern release date', found: null }], tools: [{ tool: 'weather', place: 'Reykjavik' }], judge: 'Start with the Lopi sweater: it is the one thing that sells out.', drop: 'general history of knitting' });
+/** The model's calls: `calls` are the page's and the scout's; the lens's own calls, answered with a lens, are kept apart in `calls.lens`, and what tiffin's own code fetched in `calls.world`. */
 function net(answer: (n: number, body: Record<string, unknown>) => Response, lens: () => Response = () => streamed([text(LENSED)])) {
-  const calls: { url: string; body: Record<string, unknown> }[] = [], lenses: { url: string; body: Record<string, unknown> }[] = [];
+  const calls: { url: string; body: Record<string, unknown> }[] = [], lenses: { url: string; body: Record<string, unknown> }[] = [], world: string[] = [];
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const body = typeof init.body === 'string' ? JSON.parse(init.body) : {};
     const seen = { url: input instanceof Request ? input.url : String(input), body };
+    // What tiffin's own code reads for the lens: the geocoder and the forecast, nothing else.
+    if (!seen.url.includes('/v1/messages')) {
+      world.push(seen.url);
+      return seen.url.startsWith('https://geocoding-api.open-meteo.com/') ? Response.json({ results: [{ name: 'Reykjavik', latitude: 64.14, longitude: -21.9, country_code: 'IS' }] }) : Response.json(METEO);
+    }
     if (typeof body.system === 'string' && body.system.startsWith(LENS)) { lenses.push(seen); return lens(); }
     calls.push(seen);
     return answer(calls.length, body);
   });
-  return Object.assign(calls, { lens: lenses });
+  return Object.assign(calls, { lens: lenses, world });
 }
 
 const KIT = { palette: ['#2B3A55', '#F4EFE6', '#C8553D'], type: { display: 'Fraunces', text: 'Inter' }, motif: 'yarn drawn as a single running line' };
@@ -536,6 +542,20 @@ describe('a page from what the person gives (owner 12-09: an album page made els
     const built = calls[1]!.body as { system: string; messages: { content: string }[] };
     expect(built.messages[0]!.content).toContain('Expert: a knitting-trade analyst');
     expect(built.system).not.toContain('knitting-trade analyst');
+  });
+
+  it('what the lens asks tiffin to read is read by tiffin before the page is written, and goes to the page as readings', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => streamed([text(page('Knitting, this winter'))]));
+    expect(await made(s)).toMatchObject({ state: 'made' });
+    // Only the two fixed hosts, with the place the lens named.
+    expect(calls.world).toHaveLength(2);
+    expect(calls.world[0]).toMatch(/^https:\/\/geocoding-api\.open-meteo\.com\/v1\/search\?.*name=Reykjavik/);
+    expect(calls.world[1]).toMatch(/^https:\/\/api\.open-meteo\.com\/v1\/forecast\?.*latitude=64\.14/);
+    const page_ = calls[0]!.body as { system: string; messages: { content: string }[] };
+    expect(page_.messages[0]!.content).toContain('weather (read just now from open-meteo.com): Reykjavik, IS:');
+    expect(page_.system).not.toContain('Reykjavik');
+    expect(PLAYBOOK).toMatch(/When the material has "readings", tiffin read them just now/);
   });
 
   it('a lens that does not arrive is a page made as before', async () => {
