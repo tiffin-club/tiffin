@@ -231,6 +231,7 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), m
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(p.name)}</title>
 <style>
+  :root { --ty: max(14vh, calc(var(--tf-top, 0px) + 2vh)); }
   html, body { margin: 0; height: 100%; overflow: hidden; font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; color: #fff; background: ${bottom}; }
   .face { position: absolute; inset: 0; transition: opacity .6s ease; }
   .front { background: ${bottom}; }
@@ -238,10 +239,10 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), m
   .sky.on { opacity: 1; }
   .back { opacity: 0; visibility: hidden; background: linear-gradient(${top}, ${bottom}); display: flex; flex-direction: column; justify-content: center; gap: 4vh; padding: 0 calc(72px + 4vw) 0 8vw; box-sizing: border-box; }
   body.turned .front { opacity: 0; } body.turned .back { opacity: 1; visibility: visible; }
-  .place { position: absolute; left: 8vw; top: 14vh; font-size: 5vmin; font-weight: 600; letter-spacing: -.01em; opacity: var(--k, 0); }
-  .temp { position: absolute; left: 7vw; top: 19vh; font-size: 30vmin; font-weight: 200; letter-spacing: -.05em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .place { position: absolute; left: 8vw; top: var(--ty); font-size: 5vmin; font-weight: 600; letter-spacing: -.01em; opacity: var(--k, 0); }
+  .temp { position: absolute; left: 7vw; top: calc(var(--ty) + 5vh); font-size: 30vmin; font-weight: 200; letter-spacing: -.05em; line-height: 1; font-variant-numeric: tabular-nums; }
   .temp sup { font-size: .32em; font-weight: 300; vertical-align: .9em; }
-  .line { position: absolute; left: 8vw; top: calc(19vh + 32vmin); font-size: 4.4vmin; opacity: var(--k, 0); }
+  .line { position: absolute; left: 8vw; top: calc(var(--ty) + 5vh + 32vmin); font-size: 4.4vmin; opacity: var(--k, 0); }
   .sun { position: absolute; right: calc(72px + 12vw); top: 2vh; width: 24vmin; height: 24vmin; border-radius: 50%; background: radial-gradient(circle at 40% 38%, #FFE7A0, #F5B33A); box-shadow: 0 0 14vmin 2vmin #F5B33A77; animation: glow 6s ease-in-out infinite alternate; }
   .moon { position: absolute; right: calc(72px + 14vw); top: 3vh; width: 18vmin; height: 18vmin; border-radius: 50%; box-shadow: -4vmin 3vmin 0 0 #E9E4D4; transform: rotate(-20deg); }
   @keyframes glow { to { transform: scale(1.05); box-shadow: 0 0 22vmin 4vmin #F5B33A99; } }
@@ -284,7 +285,7 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), m
   .line b, .back h2 small b { font-weight: inherit; }
   /* The unit, °C or °F (owner 12-09): a button on both faces; under it a hairline the first sweep runs along once, then a
      short light under the unit that is on. */
-  .units { position: absolute; z-index: 2; top: calc(14vh - 1.6vh); right: calc(72px + 6vw); display: flex; border: 0; background: none; padding: 1.6vh 0; margin: 0; font: 600 3.6vmin/1 inherit; color: #fff; cursor: pointer; }
+  .units { position: absolute; z-index: 2; top: calc(var(--ty) - 1.6vh); right: calc(72px + 6vw); display: flex; border: 0; background: none; padding: 1.6vh 0; margin: 0; font: 600 3.6vmin/1 inherit; color: #fff; cursor: pointer; }
   .units span { padding: 0 2.6vmin; opacity: .45; transition: opacity .25s; } .units span.on { opacity: 1; }
   .units i { position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: #ffffff26; overflow: hidden; }
   .units i::before { content: ''; position: absolute; top: 0; bottom: 0; width: 45%; left: -45%; background: linear-gradient(90deg, transparent, #fff, transparent); animation: laser 3s ease-in-out .5s 1 both; }
