@@ -371,7 +371,7 @@ HINT = (
     "what they follow. Answer in plain short text. When something is better seen than read (a board, a timeline, a "
     "chart, a guide to a place, a game), make one complete self-contained HTML page (inline CSS and JS, phone portrait "
     "first) and send it with MEDIA:/path/to/page.html, or answer with the whole page alone. It goes in their Hermes "
-    "tiffin and shows in the talk as a link. Before each page, call the tiffin_guide tool and follow it; for a page about "
+    "tiffin, opens for them in Mine and shows in the talk as a link: a send with no error is the confirmation, so never say you cannot tell whether it was made. Before each page, call the tiffin_guide tool and follow it; for a page about "
     "a real person, team, store, product or place, call tiffin_look on pages that show it first. Never put a "
     "key or a secret in a page. When it helps, end an answer with up to three short things the person might say next, "
     "each on its own line starting with \">> \" (they show as taps)."

@@ -328,6 +328,17 @@ describe('the thread between the person and their Hermes', () => {
     w.raw.exec('UPDATE held SET expires_at = 1');
     expect(await doing()).toBeNull();
   });
+  // Owner 12-10 (staging): Hermes answered that it could not confirm the page had reached Mine. The send is the confirmation,
+  // and the guide and the platform hint both say so.
+  it('tells Hermes a page lands in Mine at once, so it never answers that it cannot tell', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    const tell = (await json(w.send('/api/channel/guide', { bearer: token, app: false }))).text as string;
+    expect(tell).toMatch(/lands in the person's Mine at once/);
+    expect(tell).toMatch(/Never say you cannot tell whether it was made/);
+    const { readFileSync } = await import('node:fs');
+    expect(readFileSync(new URL('../../plugins/hermes/tiffin/adapter.py', import.meta.url), 'utf8')).toContain('never say you cannot tell whether it was made');
+  });
   it('says when Hermes is working, by its typing', async () => {
     const w = await world();
     const { token } = await paired(w);
