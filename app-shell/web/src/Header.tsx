@@ -16,7 +16,7 @@ export function Header({ tab, onTab, onAgent, onPerson, waiting, me }: { tab: Ta
       <button className="tap" type="button" role="tab" aria-selected={tab === 'mine'} onClick={() => onTab('mine')}>Mine</button>
     </div>
     <div className="end">
-      <button className="round tap" type="button" aria-label="Talk to your tiffin agent" onClick={onAgent}><Canopy />{waiting && <i className="dot" aria-hidden="true" />}</button>
+      <button className="round tap" type="button" aria-label="Talk to your tiffin agent" data-lit={waiting ? '' : undefined} onClick={onAgent}><Canopy />{waiting && <i className="dot" aria-hidden="true" />}</button>
       <button className="round tap" type="button" aria-label="You" onClick={onPerson}>{p ? (p.picture ? <img className="face-me" src={p.picture} alt="" referrerPolicy="no-referrer" /> : <span className="face-me" aria-hidden="true">{p.name.slice(0, 1)}</span>) : <Person />}</button>
     </div>
   </header>;

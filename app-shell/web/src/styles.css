@@ -186,6 +186,18 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 html[data-posture='medium'] .curtain, html[data-posture='expanded'] .curtain { left: auto; right: 0; bottom: 0; width: var(--panel); }
 html[data-posture='medium'] .curtain-body, html[data-posture='expanded'] .curtain-body { height: 100%; max-height: none; box-shadow: -12px 0 32px rgba(0, 0, 0, .18); }
 html[data-posture='medium'] .canopy, html[data-posture='expanded'] .canopy { display: none; }
+/* Folded, the panel is not gone: its lip hangs in the column under the header, breathing in the accent as a lean-in does, and a tap or a pull opens it.
+   The umbrella up in the header is lit only for what waits in the talk (lit.ts); otherwise the lip is the way in. */
+html[data-posture='medium'] .curtain[data-state='closed'], html[data-posture='expanded'] .curtain[data-state='closed'],
+html[data-posture='medium'] .curtain[data-state='peek'], html[data-posture='expanded'] .curtain[data-state='peek'] { transform: translateY(calc(-100% + var(--safe-top) + 116px)); }
+/* The lip is a small rounded handle in the middle of the column, not the panel's whole width: only it takes a touch. */
+html[data-posture='medium'] .curtain:not([data-state='open']), html[data-posture='expanded'] .curtain:not([data-state='open']) { clip-path: inset(calc(100% - 44px) 32% 0 32% round 22px); }
+html[data-posture='medium'] .curtain:not([data-state='open']) .peek-hit, html[data-posture='expanded'] .curtain:not([data-state='open']) .peek-hit { left: 32%; right: 32%; height: 44px; }
+html[data-posture='medium'] .curtain[data-state='closed'] .talk, html[data-posture='expanded'] .curtain[data-state='closed'] .talk,
+html[data-posture='medium'] .curtain[data-state='closed'] .curtain-top, html[data-posture='expanded'] .curtain[data-state='closed'] .curtain-top { visibility: hidden; }
+html[data-posture='medium'] .curtain[data-state='closed'] .grip i, html[data-posture='expanded'] .curtain[data-state='closed'] .grip i { background: var(--accent); animation: breathe 2.4s ease-in-out infinite; }
+html[data-posture='medium'] .curtain[data-state='closed'] .peek-hit, html[data-posture='expanded'] .curtain[data-state='closed'] .peek-hit { pointer-events: auto; }
+html[data-posture='medium'] .header [aria-label='Talk to your tiffin agent']:not([data-lit]), html[data-posture='expanded'] .header [aria-label='Talk to your tiffin agent']:not([data-lit]) { display: none; }
 .scene[data-beside] { right: var(--panel); }
 .canopy { display: block; width: 100%; height: 28px; transform-origin: 50% 0; transition: transform var(--umbrella) var(--ease); }
 .canopy path { fill: var(--card); }
