@@ -31,8 +31,8 @@ const PEEK_PUSH = 40;
 /** A page shared as /?p={id} opens on that page. Back from Google, the address says how it went; it is read once. */
 const query = new URLSearchParams(location.search);
 const sharedPage = query.get('p');
-const arrival = { join: query.get('join') === '1', ok: query.get('auth') === 'ok', error: query.get('auth_error'), young: query.get('age') === 'no', chatgpt: query.get('chatgpt') };
-if (arrival.join || arrival.ok || arrival.error || arrival.young || arrival.chatgpt) history.replaceState(null, '', sharedPage ? `/?p=${sharedPage}` : '/');
+const arrival = { join: query.get('join') === '1', ok: query.get('auth') === 'ok', error: query.get('auth_error'), young: query.get('age') === 'no', chatgpt: query.get('chatgpt'), google: query.get('google') };
+if (arrival.join || arrival.ok || arrival.error || arrival.young || arrival.chatgpt || arrival.google) history.replaceState(null, '', sharedPage ? `/?p=${sharedPage}` : '/');
 /** A Hermes's QR opened the app (src/hermes/gateway.ts): kept ten minutes, so it survives the sign-in on the way (Campsite #361). */
 const LINK = 'hermes-link';
 {
@@ -42,6 +42,15 @@ const LINK = 'hermes-link';
 /** Set when the plan step sends someone to OpenAI, so the talk goes on when they are back. */
 const FROM_PLAN = 'tiffin:from-plan';
 const linkHeld = (): string | null => { try { const h = JSON.parse(sessionStorage.getItem(LINK) ?? 'null') as { link: string; until: number } | null; return h && h.until > Date.now() ? h.link : null; } catch { return null; } };
+
+/** Back from Google Workspace: what the person is told, once. */
+const GOOGLE: Record<string, { title: string; line?: string }> = {
+  ok: { title: 'Google connected' },
+  REFUSED: { title: 'Google refused tiffin', line: 'Its AI-agent access is not on yet' },
+  DENIED: { title: 'Google was not connected' },
+  NO_SCOPE: { title: 'Nothing was allowed', line: 'Tick Calendar, Drive or Gmail' },
+  WRONG_ACCOUNT: { title: 'That is another Google account', line: 'Use the one you signed in with' },
+};
 
 /** Back from OpenAI: what the person is told, once. */
 const CHATGPT: Record<string, { title: string; line?: string }> = {
@@ -356,6 +365,7 @@ export function App(): JSX.Element {
       else if (m.person) begin('home', false);
       if (arrival.ok && m.person) notify({ title: 'Signed in', line: m.person.email });
       if (arrival.chatgpt && m.person) notify(CHATGPT[arrival.chatgpt] ?? { title: 'ChatGPT did not connect' });
+      if (arrival.google && m.person) { notify(GOOGLE[arrival.google] ?? { title: 'Google did not connect' }); begin('apps'); }
     }).catch(() => undefined);
   }, []);
 
