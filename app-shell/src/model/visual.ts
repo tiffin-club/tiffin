@@ -23,7 +23,7 @@ export const VISUAL_WAYS = [
   '- a calendar: the month and year on top, a row of weekday names, each date under its own weekday (weeks begin as the person\'s country begins them), days outside the month left blank, stays and trips as tinted runs with their names on them, and a tapped day opening what it holds;',
   '- a comparison: the options side by side, the same rows for each (price, time, what each is best at), the best in each row marked by weight or a shape, and a tap that brings one forward with what it means;',
   '- a plan in time (a day, a trip, a timeline): time running down, each step with its time and place, the gaps between steps with their length, and the next step marked;',
-  '- numbers over time or between things: a chart drawn in SVG, its axis labelled in units, values written on the marks that matter, and a tap on any mark showing its exact value;',
+  '- numbers over time or between things: a chart drawn in SVG, its axis labelled in units, values written on the marks that matter, and a tap or a pointer over any mark showing its exact value in a tooltip;',
   '- a sum to work out (a budget, a split, a conversion): its inputs as sliders or steppers with their values shown, and the result large, worked out again as they move;',
   '- steps or a choice: one step or question at a time, moved through by tapping, always showing where they are and what is left;',
   '- a route: no map can be drawn from the web, so its stops on a line with the distance and time between them.',
