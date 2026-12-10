@@ -85,6 +85,15 @@ describe('a staging release is looked at on every iPhone class', () => {
     expect(job).toContain('--appearance "$mode"');
   });
 
+  it('looks again in WebKit, and a failed Chromium pass does not skip it', () => {
+    const step = job.indexOf('- name: Staging in WebKit');
+    expect(step).toBeGreaterThan(job.indexOf('- name: Staging on every iPhone class'));
+    const body = job.slice(step, job.indexOf('- uses:', step));
+    expect(body).toContain('npm run pwa:webkit');
+    expect(body).toContain('--device all');
+    expect(body).toMatch(/if: \$\{\{ !cancelled\(\) \}\}/);
+  });
+
   it('keeps the screens and the report even when a check fails', () => {
     const upload = job.slice(job.indexOf('actions/upload-artifact'));
     expect(upload).toMatch(/if: always\(\)/);
