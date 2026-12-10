@@ -83,7 +83,7 @@ const bridge = readFileSync(new URL('../src/play/bridge.client.js', import.meta.
 
 describe('the band carries the page, edge to edge', () => {
   it('starts from the page\u2019s own colour as it comes on stage', () => {
-    expect(pages).toMatch(/useEffect\(\(\) => \{ if \(current\) onTone\?\.\(current\.color\); \}, \[current\?\.id\]\)/);
+    expect(pages).toMatch(/useEffect\(\(\) => \{ if \(current\?\.color\) onTone\?\.\(current\.color\); \}, \[current\?\.id\]\)/);
   });
   it('says nothing, not white, when the bridge finds no colour at the top', () => {
     expect(bridge).not.toMatch(/return "rgb\(255, 255, 255\)"/);

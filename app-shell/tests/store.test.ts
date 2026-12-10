@@ -131,6 +131,17 @@ describe('a store becomes a tiffin', () => {
     expect(lounge.pages.map((p) => p.id)).toEqual(['t-knit-example', 'first']);
   });
 
+  // The page's colour is the brand's, never a colour of tiffin's own (owner 12-10): the band under the status bar and the
+  // page's backdrop start from what the store states, and from nothing where it states none, until the page tells its own.
+  it('gives each page the store\u2019s own brand colour, and none where the store states none', async () => {
+    const s = await signedIn();
+    await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } });
+    const feed = async (): Promise<{ id: string; color: string }[]> => ((await (await s.go('/api/feed?tab=mine')).json()) as { pages: { id: string; color: string }[] }).pages;
+    expect((await feed())[0]).toMatchObject({ id: 't-knit-example', color: '#b5462f' });
+    s.raw.prepare('UPDATE tiffins SET data = ?').run(JSON.stringify({ host: 'm.knit.example', mark: 'KNIT-A', at: 'x', pieces: [] }));
+    expect((await feed())[0]!.color).toBe('');
+  });
+
   it('publishes as many product pages as asked, the chosen one first, and meters every publish by its pages', async () => {
     const s = await signedIn();
     await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } });
@@ -254,7 +265,7 @@ describe('a store becomes a tiffin', () => {
     expect(JSON.parse(kept.get('tiffins/knit-example.json')!).items).toHaveLength(2);
     const row = s.raw.prepare('SELECT data FROM tiffins').get() as { data: string };
     // D1 keeps the index: the store's name and its pages' names, never what was read.
-    expect(JSON.parse(row.data)).toEqual({ host: 'm.knit.example', mark: 'KNIT-A', at: 'tiffins/knit-example.json', pieces: ['Silk Mohair 20g', 'Hook "4/0" & co'] });
+    expect(JSON.parse(row.data)).toEqual({ host: 'm.knit.example', mark: 'KNIT-A', color: '#b5462f', at: 'tiffins/knit-example.json', pieces: ['Silk Mohair 20g', 'Hook "4/0" & co'] });
     expect(((await (await s.go('/api/feed?tab=mine')).json()) as { pages: unknown[] }).pages[0]).toMatchObject({ id: 't-knit-example', tiffin: 'KNIT-A' });
     expect(await (await s.go('/play/t-knit-example.2')).text()).toContain('₩7,400');
   });
