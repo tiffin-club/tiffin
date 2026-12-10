@@ -66,9 +66,9 @@ describe('the weather a person sees first', () => {
     expect(capital).toContain('tiffinTime');
     expect(capital).toContain('class="locate"');
     expect(here).not.toContain('class="locate"');
-    expect((here.match(/class="hour"/g) ?? []).length).toBe(12);
+    expect((here.match(/class="hour( on)?"/g) ?? []).length).toBe(12);
     // The capital's back has the hours too (owner 12-09: "시간대 좋다"), above the way to say where they are.
-    expect((capital.match(/class="hour"/g) ?? []).length).toBe(12);
+    expect((capital.match(/class="hour( on)?"/g) ?? []).length).toBe(12);
     expect(capital.indexOf('class="hours"')).toBeLessThan(capital.indexOf('class="locate"'));
     // Nothing on it reaches the web: every picture is drawn.
     expect(capital).not.toMatch(/https?:\/\//);
@@ -166,26 +166,40 @@ describe('the weather a person sees first', () => {
     toggle.on.click!();
     expect([num.textContent, sup.textContent, hi.textContent]).toEqual(['2', '°C', '6°']);
   });
-  it('its back can be touched: an hour tapped shows that hour on the front, then comes back to now', async () => {
+  it('its back can be touched: an hour tapped stays on the back, is lit, and the facts below turn to that hour\'s', async () => {
     const w = (await readWeather(placeOf('KR', '37.5,127'), meteo)) as Weather;
+    // The hour's own detail is read from Open-Meteo with its sky: feels-like, wind, UV, rain in mm, humidity.
+    expect(w.hours[6]).toMatchObject({ feels: 1, wind: 15, uv: 1.4, mm: 0.4, humidity: 78 });
+    for (const where of [placeOf('KR', '37.5,127'), placeOf('KR')]) {
+      const page = weatherPage(where, w);
+      // Capital or here, the back has every fact; the first hour starts lit.
+      for (const f of ['feels', 'wind', 'uv', 'mm', 'humidity']) expect(page).toContain(`data-f="${f}"`);
+      expect(page).toContain('<button class="hour on" type="button" data-i="0"');
+    }
     const html = weatherPage(placeOf('KR', '37.5,127'), w);
     // Each hour is a button, so the app does not take the tap for the page turn.
-    expect((html.match(/<button class="hour" type="button" data-i="\d+"/g) ?? []).length).toBe(12);
+    expect((html.match(/<button class="hour( on)?" type="button" data-i="\d+"/g) ?? []).length).toBe(12);
     const script = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
-    type El = { textContent: string; style: Record<string, string>; dataset: Record<string, string>; on: Record<string, () => void>; classList: { toggle(): void }; setAttribute(): void; addEventListener(k: string, f: () => void): void };
-    const el = (i = ''): El => ({ textContent: '', style: { setProperty() {} } as never, dataset: { i }, on: {}, classList: { toggle() {} }, setAttribute() {}, addEventListener(k, f) { this.on[k] = f; } });
-    const num = el(), word = el(), hours = w.hours.map((_, i) => el(String(i))), body = { turned: false, style: { setProperty() {} }, classList: { toggle(c: string, on: boolean) { if (c === 'turned') body.turned = on; } } };
-    const doc = { hidden: false, body, querySelector: (q: string) => (q === '[data-locate]' ? null : el()), querySelectorAll: (q: string) => (q === '.back .hour' ? hours : []), getElementById: (id: string) => (id === 't' ? num : id === 'w' ? word : el()), addEventListener() {} };
+    type El = { textContent: string; style: Record<string, string>; dataset: Record<string, string>; on: Record<string, () => void>; lit: boolean; offsetWidth: number; classList: { toggle(c: string, on?: boolean): void; add(): void; remove(): void }; setAttribute(): void; addEventListener(k: string, f: () => void): void };
+    const el = (ds: Record<string, string> = {}): El => { const e: El = { textContent: '', style: { setProperty() {} } as never, dataset: ds, on: {}, lit: false, offsetWidth: 0, classList: { toggle(c: string, on?: boolean) { if (c === 'on') e.lit = !!on; }, add() {}, remove() {} }, setAttribute() {}, addEventListener(k, f) { e.on[k] = f; } }; return e; };
+    const num = el(), word = el(), hours = w.hours.map((_, i) => el({ i: String(i) }));
+    const feels = el({ f: 'feels', t: String(w.feels) }), wind = el({ f: 'wind' }), uv = el({ f: 'uv' }), mm = el({ f: 'mm' }), hum = el({ f: 'humidity' });
+    const body = { turned: false, style: { setProperty() {} }, classList: { toggle(c: string, on: boolean) { if (c === 'turned') body.turned = on; } } };
+    const doc = { hidden: false, body, querySelector: (q: string) => (q === '[data-locate]' ? null : el()), querySelectorAll: (q: string) => (q === '.back .hour' ? hours : q === '[data-f]' ? [feels, wind, uv, mm, hum] : q === '[data-t]' ? [feels] : []), getElementById: (id: string) => (id === 't' ? num : id === 'w' ? word : el()), addEventListener() {} };
     const on: Record<string, (e?: unknown) => void> = {};
     new Function('window', 'document', 'addEventListener', 'requestAnimationFrame', 'setInterval', 'Date', 'location', 'parent', script)(
       {}, doc, (k: string, f: () => void) => { on[k] = f; }, () => 0, () => 0, Date, { reload() {} }, { postMessage() {} });
     on.tiffinseek!({ detail: { t: 20 } });
     expect(body.turned).toBe(true);
     hours[6]!.on.click!();
-    expect(body.turned).toBe(false);
-    on.tiffinseek!({ detail: { t: 8.5 } });
-    expect(num.textContent).toBe(String(w.hours[6]!.temp));
-    expect(word.textContent).toBe('Rain');
+    // It stays on the back: nothing sends the person to the front.
+    expect(body.turned).toBe(true);
+    expect(hours.map((h) => h.lit)).toEqual(hours.map((_, i) => i === 6));
+    const h = w.hours[6]!;
+    expect([feels.dataset.t, wind.textContent, uv.textContent, mm.textContent, hum.textContent]).toEqual([String(h.feels), `${h.wind} km/h`, String(h.uv), `${h.mm} mm`, `${h.humidity}%`]);
+    // The first hour is now, from the current reading.
+    hours[0]!.on.click!();
+    expect([feels.dataset.t, wind.textContent]).toEqual([String(w.feels), `${w.wind} km/h`]);
   });
   it('finds a place the person asks about by name, from Open-Meteo\'s geocoder, in the unit its country reads', async () => {
     const seen: string[] = [];
