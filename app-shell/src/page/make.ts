@@ -11,6 +11,7 @@ import { CHARACTERS, type Character } from '../track/character.js';
 import { MAKE, makeTiffin } from '../make/maker.js';
 import { REFERENCE } from '../make/reference.js';
 import { capture, type CSideEnv, type Picture } from '../make/capture.js';
+import { critique, lookAt, refine } from '../make/critic.js';
 import { lensFor, lensPart } from '../make/lens.js';
 import { giveStance } from '../track/stance.js';
 import { readings } from '../make/tools.js';
@@ -304,7 +305,18 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
         console.error(JSON.stringify({ level: 'warn', event: 'page.off_spec', faults: faults.slice(0, 6) }));
         return { code: 'PAGE_FAILED' };
       }
-      said = { text: w.text, rail: w.rail, read: order.read ?? [] };
+      // Stage 3 (owner 12-11): the page is played on a phone's screen in C-Side, a critic that sees only its pictures
+      // names what is wrong, and the builder fixes the major faults until only minor ones are left (src/make/critic.ts).
+      const own = [...photos, ...shots.map((p) => ({ name: p.name, base64: p.base64, type: p.type }))];
+      const seen = await refine(pageIn(w.text)!, {
+        look: (h) => { tell({ step: 'check' }); return lookAt(env, `look-${run.id}`, h, own); },
+        critique: (l) => critique(rails, l).catch((e: unknown) => { if (e instanceof Stopped) throw e; return null; }),
+        build: async (f) => { const again = await build(f); const h = pageIn(again.text); if (!h || breaks(spec, h).length) return null; w = again; return h; },
+        ...(spec.scene ? { frameMs: spec.scene.budget.frameMs } : {}),
+      });
+      console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, minor: seen.minor.length }), rounds: seen.rounds }));
+      if ('failed' in seen) return { code: 'PAGE_FAILED' };
+      said = { text: seen.html, rail: w.rail, read: order.read ?? [] };
     } else {
       said = await ask(rails, { tier: 'top', search: true, system: PLAYBOOK, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], user: material, ...(files.length ? { files } : {}) }, tell);
     }
