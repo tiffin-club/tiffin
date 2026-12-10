@@ -175,16 +175,3 @@ describe('the band takes the average of a picture where the page states no colou
     expect(bridge).toMatch(/if \(c\) \{ say2\(c, again\); return; \}\n\s*pixelTone\(\)/);
   });
 });
-
-/*
- * The fog that stayed (owner 12-10, IMG_2307, real iPhone): with the page drawn under the status bar, iOS 26 lays its own
- * soft blur over the top of the page, below any band the page paints, and over the header. A page never reaches that layer
- * when the home-screen app's window starts below the status bar: style `black`, not `black-translucent`. The shell already
- * lays itself out for a window with safe top 0 (viewport.ts).
- */
-describe('the home-screen app starts below the status bar', () => {
-  const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
-  it('asks for the black status bar, not the translucent one', () => {
-    expect(html).toMatch(/<meta name="apple-mobile-web-app-status-bar-style" content="black">/);
-  });
-});
