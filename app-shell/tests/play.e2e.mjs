@@ -22,7 +22,7 @@ const FIXTURES = { first: 'Low tide, first light', ridge: 'Ridge line, last ligh
 const SANDBOX = "sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src blob: data:; frame-ancestors " + BASE;
 const fixtures = async (ctx) => {
   await ctx.route(BASE + '/api/feed*', (r) => r.fulfill({ json: { pages: Object.entries(FIXTURES).map(([id, title]) => ({ id, title, tiffin: 'Fixtures', color: '#36414F', likes: 0 })) } }));
-  await ctx.route(new RegExp('^' + BASE + '/play/(first|ridge|pour)$'), async (r) => {
+  await ctx.route(new RegExp('^' + BASE + '/play/(first|ridge|pour)(\\?.*)?$'), async (r) => {
     const id = new URL(r.request().url()).pathname.slice(6);
     if (r.request().headers()['sec-fetch-dest'] === 'document') return r.fulfill({ status: 302, headers: { location: BASE + '/' } });
     const html = readFileSync(new URL(`./fixtures/pages/${id}.html`, import.meta.url), 'utf8').replace('<head>', `<head><script>${BRIDGE}</script>`);
@@ -37,18 +37,21 @@ try {
   const app = await ctx.newPage();
   const seen = [];
   await app.exposeFunction('__seen', (m) => seen.push(m));
-  await app.addInitScript(() => addEventListener('message', (e) => { if (e.data && e.data.tiffin) window.__seen(e.data); }));
+  // What each page says, and whether it is said from the face turned away (`away`).
+  await app.addInitScript(() => addEventListener('message', (e) => { if (e.data && e.data.tiffin) window.__seen({ ...e.data, away: [...document.querySelectorAll('.face:not([data-on]) iframe')].some((f) => f.contentWindow === e.source) }); }));
   await app.goto(BASE + '/');
-  const frame = app.frameLocator('iframe[title="Low tide, first light"]');
+  // Lounge and Mine are two faces of one cube, and each keeps its own pages: the page played is the one on the face in front.
+  const ON = '.face[data-on] ', OFF = '.face:not([data-on]) ';
+  const frame = app.frameLocator(ON + 'iframe[title="Low tide, first light"]');
   await frame.locator('h1').waitFor();
 
   // 1. It plays: the bridge reports time, and the app draws it as a line.
-  await app.waitForFunction(() => /scaleX\(0\.[1-9]/.test(document.querySelector('.line').style.transform), null, { timeout: 8000 });
-  if (!seen.some((m) => m.tiffin === 'time' && m.d === 8)) fail('no time from the bridge');
+  await app.waitForFunction(() => /scaleX\(0\.[1-9]/.test(document.querySelector('.face[data-on] .line').style.transform), null, { timeout: 8000 });
+  if (!seen.some((m) => !m.away && m.tiffin === 'time' && m.d === 8)) fail('no time from the bridge');
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/1-front.png` });
 
   // 2. A page in the sandbox has no origin and cannot reach the web or move the app.
-  const inside = app.frames().find((f) => f.url().endsWith('/play/first'));
+  const inside = await (await app.locator(ON + 'iframe[title="Low tide, first light"]').elementHandle()).contentFrame();
   const probe = await inside.evaluate(async () => {
     const out = { origin: String(self.origin) };
     try { await fetch('https://example.com/'); out.fetch = 'reached'; } catch { out.fetch = 'blocked'; }
@@ -59,6 +62,13 @@ try {
   if (probe.origin !== 'null') fail('page has an origin: ' + probe.origin);
   if (probe.fetch !== 'blocked') fail('page reached the web');
   if (!app.url().startsWith(BASE)) fail('page moved the app to ' + app.url());
+
+  // 2b. The face turned away holds its pages (cube.ts), here the same page as the front's: it is loaded, so the turn shows
+  //     it, but it does not play behind the cube, and it is not the page told as shown.
+  const away = await app.locator(OFF + 'iframe[title="Low tide, first light"]').evaluate((f) => ({ hidden: f.getAttribute('aria-hidden'), tab: f.tabIndex, line: f.closest('.face').querySelector('.line').style.transform }));
+  const behind = Math.max(0, ...seen.filter((m) => m.away && m.tiffin === 'time').map((m) => m.t));
+  if (behind > .2 || away.line !== 'scaleX(0)') fail(`the page on the face turned away plays (${behind.toFixed(2)} s of it, line ${away.line})`);
+  if (away.hidden !== 'true' || away.tab !== -1) fail('the page on the face turned away is told as shown: ' + JSON.stringify(away));
 
   // 3. It turns to its back at the end, and its link leaves only through the app.
   await frame.locator('.face.back a').waitFor({ state: 'visible', timeout: 12000 });
@@ -75,21 +85,21 @@ try {
   await frame.locator('.face.back h2').tap();
   await app.waitForTimeout(400);
   if (await turned()) fail('a tap on the back did not bring the front');
-  const t0 = seen.filter((m) => m.tiffin === 'time').length;
+  const t0 = seen.filter((m) => !m.away && m.tiffin === 'time').length;
   await app.waitForTimeout(800);
-  if (seen.filter((m) => m.tiffin === 'time').length <= t0 + 3) fail('the front came back held, not playing');
+  if (seen.filter((m) => !m.away && m.tiffin === 'time').length <= t0 + 3) fail('the front came back held, not playing');
   await frame.locator('.face.front h1').tap();
   await app.waitForTimeout(400);
   if (!(await turned())) fail('a tap on the front did not turn it to the back');
 
   // 4. A sideways drag on the page turns it, and the next page starts from its front.
-  const box = await app.locator('iframe[title="Low tide, first light"]').boundingBox();
+  const box = await app.locator(ON + 'iframe[title="Low tide, first light"]').boundingBox();
   const cdp = await ctx.newCDPSession(app);
   const touch = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: box.height / 2 }] });
   await touch('touchStart', 320); for (const x of [300, 260, 200, 140, 90]) { await touch('touchMove', x); await app.waitForTimeout(16); } await touch('touchEnd');
   await app.waitForFunction(() => document.querySelector('.info .title')?.textContent === 'Ridge line, last light', null, { timeout: 4000 });
   await app.waitForTimeout(500);
-  const ridge = app.frames().find((f) => f.url().endsWith('/play/ridge'));
+  const ridge = await (await app.locator(ON + 'iframe[title="Ridge line, last light"]').elementHandle()).contentFrame();
   if (await ridge.evaluate(() => document.body.classList.contains('turned'))) fail('the next page came on stage already turned');
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/3-turned.png` });
 
