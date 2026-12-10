@@ -1,3 +1,4 @@
+import { headerBottom } from './stage.js';
 import { keyStep, offsetOf, stepOf, type Axis } from './swipe.js';
 import { useEffect, useRef, useState, type JSX } from 'react';
 import type { PageInfo } from './api.js';
@@ -53,7 +54,9 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     const at = `${p.coords.latitude.toFixed(2)},${p.coords.longitude.toFixed(2)}`;
     localStorage.setItem(HERE, at); setHere(at);
   }, () => undefined, { maximumAge: 30 * 60_000, timeout: 15_000 });
-  const srcOf = (p: PageInfo): string => `/play/${p.id}${p.id === 'weather' && here ? `?at=${here}` : ''}`;
+  // How far down the header reaches: the page runs to the top edge and starts its content below it (bridge: --tf-top).
+  const [top] = useState(headerBottom);
+  const srcOf = (p: PageInfo): string => `/play/${p.id}?tftop=${top}${p.id === 'weather' && here ? `&at=${here}` : ''}`;
 
   useEffect(() => { if (flip) tell({ tiffin: 'flip' }); }, [flip]);
   // Once the person moves on from a page, or leaves the app, what it held is what they saw: the next time, what came in

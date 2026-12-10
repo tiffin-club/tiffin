@@ -3,6 +3,13 @@
 // Ported from Campsite's bridge, keeping what playback, the page turn, the one way out (links) and offers need.
 // Left out until a feature here needs them: soundtrack, data and store, touch keys, pointing, blocks.
 (function() {
+  // Where the app's header ends, in pixels (?tftop=, from the app): content starts below it while backgrounds run to the
+  // top edge. A page reads var(--tf-top); with none given it is 0.
+  try {
+    var tt = Number(new URLSearchParams(location.search).get("tftop"));
+    if (tt > 0 && tt < 400) document.documentElement.style.setProperty("--tf-top", Math.round(tt) + "px");
+  } catch (_) {
+  }
 
   // Web Storage: the play origin's sandbox gives a work no origin, so touching localStorage throws and a page made
   // elsewhere stops on its first line. It gets a store of the same shape that keeps what it holds for this visit.
