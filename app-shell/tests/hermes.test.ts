@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { account } from '../src/account/auth.js';
 import { profile } from '../src/account/profile.js';
 import { gateway, hermesFiles, nextOf, qrRows } from '../src/hermes/gateway.js';
+import { HERMES_FILES } from '../src/hermes/files.js';
 import { d1 } from './d1.js';
 
 /*
@@ -119,6 +120,9 @@ describe('connecting a Hermes by its terminal\'s QR', () => {
     expect(await json(w.send('/api/channel/me', { bearer: token }))).toMatchObject({ live: false });
     await w.send('/api/channel/updates', { bearer: token });
     expect(await json(w.send('/api/channel/me', { bearer: token }))).toMatchObject({ live: true });
+  });
+  it('the plugin Hermes installs has no lunch-box mark or word: tiffin has no connection to one (owner 12-09)', () => {
+    for (const [name, text] of Object.entries(HERMES_FILES)) expect(text, name).not.toMatch(/🍱|도시락|bento|lunch ?box/i);
   });
   it('the installer waits for that and says which cause it is when the gateway never comes', () => {
     const sh = readFileSync(new URL('../../plugins/hermes/install.sh', import.meta.url), 'utf8');

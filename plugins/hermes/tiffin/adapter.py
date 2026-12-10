@@ -436,7 +436,7 @@ def register(ctx) -> None:
         cron_deliver_env_var="TIFFIN_HOME_CHANNEL",
         standalone_sender_fn=_standalone_send,
         allowed_users_env="TIFFIN_ALLOWED_USERS", allow_all_env="TIFFIN_ALLOW_ALL_USERS",
-        max_message_length=MAX_MESSAGE_LENGTH, emoji="🍱", pii_safe=True, allow_update_command=False,
+        max_message_length=MAX_MESSAGE_LENGTH, emoji="☂️", pii_safe=True, allow_update_command=False,
         platform_hint=HINT,
     )
     fields["target_ref_syntax_fn"] = _target_ref  # newer cores parse "tiffin:<target>" targets with this
@@ -454,5 +454,5 @@ def register(ctx) -> None:
     # One tool, only where tiffin is the platform: the guide, so pages follow tiffin's rules as they change.
     if hasattr(ctx, "register_tool"):
         ctx.register_tool(name="tiffin_guide", toolset="tiffin", schema=GUIDE_SCHEMA, handler=tiffin_guide,
-                          check_fn=check_requirements, description=GUIDE_SCHEMA["description"], emoji="🍱",
+                          check_fn=check_requirements, description=GUIDE_SCHEMA["description"], emoji="☂️",
                           default_platforms=("tiffin",))
