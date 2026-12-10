@@ -65,8 +65,9 @@ html, body { position: fixed; inset: 0; overflow: hidden; width: 100%; }
    and a band it cannot hit leaves the page there to its blur (owner 12-09; tests/status.test.ts). */
 .status-strip { position: fixed; z-index: 2147483000; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background-color: inherit; }
 /* iOS 26 tints that layer from html's background as well as body's (Campsite tone.ts paints both): html left in the
-   opening's black mixed it grey and its blur ran down over the header (owner 12-09, home-screen app). */
-html, body { background: var(--tone, var(--deep)); }
+   opening's black mixed it grey and its blur ran down over the header (owner 12-09, home-screen app). The band is the
+   ground's colour whatever page plays, and the pages start below it (.pages): it never changes with them (owner 12-10). */
+html, body { background: var(--deep); }
 html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 html:has(> body[data-player-open]), body[data-player-open] { background: #0b0b0c; }
 /* The profile covers the page in the deep colour; the band must carry that, not the page's tone behind it (owner 12-09, IMG_2258: Hermes). */
@@ -79,7 +80,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 @keyframes fade { from { opacity: 0; } }
 
 /* Pages, side by side: a page turns sideways. */
-.pages { position: absolute; inset: 0; }
+.pages { position: absolute; inset: env(safe-area-inset-top, 0px) 0 0 0; }
 .pages iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--deep); }
 .pages[data-settle] iframe { transition: transform 360ms var(--ease); }
 /* Mine: the pages are a stack, and a page turns over its left edge like a leaf of a book (src/turn.ts). */
