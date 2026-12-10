@@ -523,7 +523,8 @@ describe('the curator takes the expert\'s stance (docs/EXPERT-TOOLS.md)', () => 
   });
   it('offers the three angles only to a vague interest, never to someone who says what they need', () => {
     expect(told).toContain('Only when what they want is still vague');
-    expect(told).toContain('offer no angles');
+    expect(told).toContain('offer no angles and no list');
+    expect(told).toContain('the one or two things that matter most');
   });
   it('keeps the gentle voice: short, warm, no lists, no jargon or lecture', () => {
     expect(told).toContain('warm and exact');
