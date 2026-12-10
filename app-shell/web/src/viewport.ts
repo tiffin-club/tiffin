@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { postureOf } from './posture.js';
 
 /** A home-screen app (iPhone "Add to Home Screen"), not a page in Safari. */
@@ -65,14 +65,16 @@ export function useViewportHeal(): void {
   }, []);
 }
 
-/** Puts the window's posture on <html> (`data-posture`, `--panel`) for styles.css, and keeps it as the window changes. */
-export function usePosture(): void {
+/** Puts the window's posture on <html> (`data-posture`, `--panel`) for styles.css, keeps it as the window changes, and returns the panel's width (0: the talk is the curtain). */
+export function usePosture(): number {
+  const [panel, setPanel] = useState(() => postureOf(innerWidth).panel);
   useEffect(() => {
     const root = document.documentElement;
     const set = (): void => {
-      const { posture, panel } = postureOf(innerWidth);
-      root.dataset.posture = posture;
-      root.style.setProperty('--panel', panel + 'px');
+      const p = postureOf(innerWidth);
+      root.dataset.posture = p.posture;
+      root.style.setProperty('--panel', p.panel + 'px');
+      setPanel(p.panel);
     };
     set();
     addEventListener('resize', set);
@@ -82,4 +84,5 @@ export function usePosture(): void {
       delete root.dataset.posture; root.style.removeProperty('--panel');
     };
   }, []);
+  return panel;
 }

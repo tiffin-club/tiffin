@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { EXPANDED_FROM, PANEL, STAGE, postureOf } from '../web/src/posture.js';
+import { EXPANDED_FROM, PANEL, STAGE, postureOf, stageOf } from '../web/src/posture.js';
+
+const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
 
 describe('the window decides where the talk lives, not the device', () => {
   it('the talk docks at the side only where the stage keeps a phone’s width beside it', () => {
@@ -22,5 +26,21 @@ describe('the window decides where the talk lives, not the device', () => {
   });
   it('the stage never gets narrower than a phone when a panel is docked', () => {
     for (let w = 300; w <= 3000; w += 7) { const p = postureOf(w); if (p.panel) expect(w - p.panel).toBeGreaterThanOrEqual(STAGE); }
+  });
+});
+
+describe('an open talk moves the stage: down in the curtain, aside in the panel', () => {
+  it('the curtain pushes the stage down and covers it; a docked panel leaves it beside, alive', () => {
+    expect(stageOf('open', 0)).toBe('pushed');
+    expect(stageOf('open', PANEL.medium)).toBe('beside');
+    expect(stageOf('open', PANEL.expanded)).toBe('beside');
+  });
+  it('folded or leaning in, the stage is its own, wide or narrow', () => {
+    for (const c of ['closed', 'peek'] as const) for (const panel of [0, PANEL.medium]) expect(stageOf(c, panel)).toBe('free');
+  });
+  it('the stage narrows to what the panel leaves, and the panel drops from the top of its own column', () => {
+    expect(css).toMatch(/\.scene\[data-beside\]\s*\{[^}]*right: var\(--panel\)/);
+    expect(css).toMatch(/data-posture[^{]*\.curtain\s*\{[^}]*width: var\(--panel\)[^}]*\}/);
+    expect(app).toContain('stageOf(curtain, panel)');
   });
 });
