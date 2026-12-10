@@ -8,7 +8,7 @@ import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf, doingOf, holdWorking, o
 import { backFromPlan, talkFor, usesNext, WORDS, type Uses } from './who.js';
 import { shareLink } from './share.js';
 import { plain } from './markdown.js';
-import { backOf, joined, noModel, offered, paragraphs, WIN } from './talked.js';
+import { backOf, joined, noModel, offered, paragraphs, startOver, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
 import { Profile, type Opens } from './Profile.js';
@@ -213,7 +213,7 @@ export function App(): JSX.Element {
 
   // Where the talk goes forward: the answer shown (if any), then the next step.
   const advance = (answer: string | undefined, go: string): void => setTurns((t) => [...t.map((x, i) => (i === t.length - 1 ? { ...x, answer } : x)), { step: go }]);
-  const begin = (step: string, open = true): void => { setTurns([{ step }]); if (open) setCurtain('open'); };
+  const begin = (step: string, open = true): void => { setTurns((t) => startOver(t, { step })); if (open) setCurtain('open'); };
   // Signed out (or never in), the talk does not stay on a step for a person: it goes back to the start, where Google is.
   useEffect(() => {
     if (!me) return;
@@ -614,7 +614,7 @@ export function App(): JSX.Element {
       card?.({ made: { id: v.page.id, title: v.page.title, color: v.page.color, link: v.link, took: (v.endedAt ?? Date.now()) - v.startedAt } });
       const p = v.page;
       if (curtainNow.current !== 'open' || !card) notify({ title: p.title, line: p.tiffin, color: p.color, onTap: () => openPage(p.id) });
-    } else card?.({ failed: STUMBLE[v.code] ?? STUMBLE.PAGE_FAILED! });
+    } else { const why = STUMBLE[v.code] ?? STUMBLE.PAGE_FAILED!; card?.({ failed: why }); if (curtainNow.current !== 'open' || !card) notify({ title: 'Page not made', line: why, onTap: () => setCurtain('open') }); }
   };
   /** A run still making when the app opened again: its card comes back in the talk, ticking, with its stop, to its end. */
   const follow = (v: RunView): void => {
@@ -657,7 +657,7 @@ export function App(): JSX.Element {
   // Folding after the talk ended starts it over next time it opens.
   useEffect(() => {
     const now = turns[turns.length - 1]?.step ?? '';
-    if (curtain === 'closed' && (steps[now]?.foldAfter || now === 'young')) setTurns([{ step: me?.person ? 'home' : 'hello' }]);
+    if (curtain === 'closed' && (steps[now]?.foldAfter || now === 'young')) setTurns((t) => startOver(t, { step: me?.person ? 'home' : 'hello' }));
   }, [curtain]);
 
   const page = pages[at];
