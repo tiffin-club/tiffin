@@ -160,6 +160,19 @@ describe('the page open under the curtain', () => {
     await s.go('/api/talk', { method: 'POST', body: { ...ASKED, open: { title: 'PLANTED-TITLE-9' } } });
     for (const c of calls) { const sent = JSON.stringify(c.body); expect(sent).not.toContain('HBM supply tightens'); expect(sent).not.toContain('PLANTED-TITLE-9'); }
   });
+  it('is also a store’s page in the Lounge, whoever holds the tiffin', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    s.raw.prepare("INSERT INTO people (id, email, name, created_at) VALUES ('p_other', 'o@x.test', 'Other', 1)").run();
+    const store = { origin: 'https://yarn-a.example', host: 'yarn-a.example', name: 'Yarn A', mark: 'YARN-A', kit: { banners: [] }, videos: [], pieces: ['Nordic mohair'],
+      items: [{ name: 'Nordic mohair', url: 'https://yarn-a.example/m', price: 18, currency: 'USD', available: true, images: [], scenes: [], colours: [], about: 'Brushed mohair for a light Nordic sweater.' }] };
+    s.raw.prepare("INSERT INTO tiffins (id, origin, name, made_by, data, made_at) VALUES ('yarn-a-example', 'https://yarn-a.example', 'YARN-A', 'p_other', ?, 1)").run(JSON.stringify(store));
+    const calls = net(() => claude('The mohair first.'));
+    await s.go('/api/talk', { method: 'POST', body: { ...ASKED, open: 't-yarn-a-example.1' } });
+    await s.go('/api/talk', { method: 'POST', body: { ...ASKED, open: 't-yarn-a-example' } });
+    const [product, cover] = calls.map((c) => JSON.stringify(c.body));
+    for (const w of ['YARN-A', 'Nordic mohair', '18 USD', 'Brushed mohair for a light Nordic sweater']) expect(product).toContain(w);
+    expect(cover).toContain('Nordic mohair');
+  });
   it('is told to the agent as a page to answer from, not an occasion for a new one', () => {
     expect(TALK).toMatch(/"open"/);
     expect(TALK).toMatch(/"open"[\s\S]*answered from it first/);

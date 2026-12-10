@@ -13,6 +13,7 @@ import { mannerOf, type Manner } from '../market/packs.js';
 import { glance, storeUrl, type Fetch, type Glance } from '../store/read.js';
 import { drawingOf, VISUAL_WAYS, visualOf } from './visual.js';
 import { openedPage } from '../page/bundle.js';
+import { openedStore } from '../store/routes.js';
 import { keepLine, linesAfter, winOf, type Shows } from './lines.js';
 
 
@@ -238,8 +239,9 @@ async function replied(env: TalkEnv & { DB: D1Database }, p: Person, body: unkno
   try {
     const tiffins = (await env.DB.prepare('SELECT subject FROM tracks WHERE person_id = ? ORDER BY asked_at DESC LIMIT 20').bind(p.id).all<{ subject: string }>()).results.map((r) => r.subject);
     const stances = await stancesOf(env.DB, p.id);
-    // The page open under the curtain, by the id the app sends: read here, and only the person's own.
-    const opened = await openedPage(env, p.id, (body as { open?: unknown } | null)?.open).catch(() => null);
+    // The page open under the curtain, by the id the app sends: read here, a made page only if it is the person's own, a store's page as the Lounge shows it to everyone.
+    const at0 = (body as { open?: unknown } | null)?.open;
+    const opened = (await openedPage(env, p.id, at0).catch(() => null)) ?? (await openedStore(env, at0).catch(() => null));
     // Their Google, when connected and on: the next days of the calendar are handed over, and a mail search the agent writes is run once.
     const may = await reach(env, p.id).catch((): Reach => []);
     const google: Part[] = may.length ? [{ name: 'google', text: may.join(', ') }, ...(may.includes('calendar') ? [{ name: 'calendar', text: (await calendarAhead(env, p.id).catch(() => '')) || 'nothing in the next seven days' }] : [])] : [];

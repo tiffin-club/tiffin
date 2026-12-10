@@ -108,6 +108,26 @@ export async function publishTiffin(env: StoreEnv, personId: string, id: string,
   return [{ tiffin: { id: row.id, name: row.name }, pages: these.length }, 200];
 }
 
+/** How much of a product's own words the curtain agent is handed. */
+const OPEN_ABOUT = 800;
+/**
+ * A store's tiffin page open under the curtain (cover `t-{id}`, product `t-{id}.{n}`), as plain text for the agent. A
+ * store tiffin is the Lounge's, shown to everyone, so it is read whoever holds it; null for any other id.
+ */
+export async function openedStore(env: StoreEnv, id: unknown): Promise<string | null> {
+  const m = typeof id === 'string' ? id.match(/^t-([a-z0-9-]{1,48})(?:\.([1-9]\d?))?$/) : null;
+  if (!m || !env.DB) return null;
+  const row = await env.DB.prepare('SELECT id, name, data, made_by FROM tiffins WHERE id = ?').bind(m[1]!).first<Row>();
+  const s = row ? await storeOf(env, row).catch(() => null) : null;
+  if (!row || !s) return null;
+  const price = (it: { price: number | null; currency: string }): string => (it.price === null ? '' : ` ${it.price} ${it.currency}`);
+  const head = [`tiffin: ${s.mark} (${s.host})`];
+  if (!m[2]) return [...head, 'page: the store\'s cover', `products: ${s.items.slice(0, 12).map((it) => it.name + price(it)).join('; ')}`].join('\n');
+  const it = s.items.find((x) => x.name === piecesIn(row.data)[Number(m[2]) - 1]);
+  if (!it) return null;
+  return [...head, `page: ${it.name}`, `price:${price(it) || ' not listed'}${it.available ? '' : ' (sold out)'}`, ...(it.rating ? [`rating: ${it.rating.value} from ${it.rating.count}`] : []), ...(it.about ? [`about: ${it.about.slice(0, OPEN_ABOUT)}`] : [])].join('\n');
+}
+
 /** Answers the store routes; null for anything else. `house`: the pages a person sees when there is nothing else. */
 export async function stores(request: Request, env: StoreEnv, house: PageInfo[], get: Fetch = fetch): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname;
