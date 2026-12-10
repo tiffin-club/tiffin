@@ -283,7 +283,7 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), m
 </style></head>
 <body>
   <section class="face front">
-    ${looks.map((l) => { const [k, ph] = l.split('-') as [Kind, Phase]; const [a, b] = skyOf(k, ph); return `<div class="sky" data-look="${l}" style="background:linear-gradient(${a}, ${b})">${weatherLayer(k, ph !== 'night')}</div>`; }).join('')}
+    ${looks.map((l, i) => { const [k, ph] = l.split('-') as [Kind, Phase]; const [a, b] = skyOf(k, ph); return `<div class="sky${i === 0 ? ' on' : ''}" data-look="${l}" style="background:linear-gradient(${a}, ${b})">${weatherLayer(k, ph !== 'night')}</div>`; }).join('')}
     <div class="place">${esc(p.name)}</div>
     <div class="temp"><span id="t">${w.now}</span><sup id="u">${deg}</sup></div>
     <div class="line"><span id="w">${WORD[w.kind]}</span></div>
