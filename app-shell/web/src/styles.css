@@ -75,7 +75,6 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 /* The scene: everything but the curtain. A curtain pushes it down to its own bottom edge. */
 .scene { position: absolute; inset: 0; overflow: hidden; background: var(--deep); transform-origin: 50% 0; will-change: transform; transition: transform var(--umbrella) var(--ease), border-radius var(--umbrella) var(--ease), background-color 320ms var(--ease); }
 .scene[data-behind]::after { content: ''; position: absolute; inset: 0; background: rgba(0, 0, 0, .44); pointer-events: none; animation: fade var(--umbrella) var(--ease); }
-.scene[data-leaning] .header { opacity: 0; pointer-events: none; }
 .scene[data-behind] .header, .scene[data-behind] .rail, .scene[data-behind] .info { opacity: 0; pointer-events: none; }
 @keyframes fade { from { opacity: 0; } }
 
@@ -152,7 +151,10 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
  * The curtain: an umbrella. Closed, it is folded narrow above the screen; it drops and spreads at once, its canopy
  * edge flattening as it opens, and the scene below is pushed down to its edge. It grows with the talk.
  */
-.curtain { position: absolute; z-index: 20; left: 0; right: 0; top: 0; transform-origin: 50% 0; transition: transform var(--umbrella) var(--ease); pointer-events: none; }
+.curtain { position: absolute; z-index: 20; left: 0; right: 0; top: 0; transform-origin: 50% 0; transition: transform var(--umbrella) var(--ease), clip-path var(--umbrella) var(--ease); pointer-events: none; clip-path: inset(0 -50px -50px -50px); }
+/* Closed or leaning in, only the lip's last 52px is ever drawn: the curtain never paints the status bar's band, so what is up
+   there keeps the page's own colour and the lip comes down below it (owner 12-10: the top over the header changed colour). */
+.curtain:not([data-state='open']) { clip-path: inset(calc(100% - 52px) -50px -50px -50px); }
 .curtain > * { pointer-events: auto; }
 .curtain[data-state='closed'] { transform: translateY(calc(-100% - 8px)) scaleX(.88); transition-duration: 600ms; }
 .curtain[data-state='closed'] > * { pointer-events: none; }

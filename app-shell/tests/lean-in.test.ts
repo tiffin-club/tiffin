@@ -28,14 +28,16 @@ describe('the lean-in is brief', () => {
 });
 
 /*
- * The curtain's first lean-in stays (owner 12-10), but it came down over a header that stayed on the screen, pushed
- * down beside it: a bar and its grip above, "Lounge / Mine" below, both at once. The header gives way while the lip is down.
+ * The curtain's first lean-in stays (owner 12-10), but its lip painted the status bar's band dark and the header sat just
+ * under it: the top changed colour with a bar and grip over the header. Leaning in or closed, only the lip's last 52px is
+ * drawn, so the band keeps the page's colour and the lip comes down below it; the header stays.
  */
 const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
-describe('the lip comes down over an empty top', () => {
-  it('hides the header while the curtain leans in', () => {
-    expect(app).toMatch(/data-leaning=\{curtain === 'peek' \? '' : undefined\}/);
-    expect(css).toMatch(/^\.scene\[data-leaning\] \.header \{ opacity: 0; pointer-events: none; \}/m);
+describe('the lip never paints the status bar band', () => {
+  it('clips the curtain to its lip unless it is open, and animates the clip with the drop', () => {
+    expect(css).toMatch(/^\.curtain:not\(\[data-state='open'\]\) \{ clip-path: inset\(calc\(100% - 52px\) /m);
+    expect(css).toMatch(/^\.curtain \{[^}]*transition: transform var\(--umbrella\) var\(--ease\), clip-path var\(--umbrella\) var\(--ease\);/m);
+    expect(app).not.toMatch(/data-leaning/);
   });
 });
 
