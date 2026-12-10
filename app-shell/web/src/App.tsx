@@ -95,7 +95,7 @@ export function App(): JSX.Element {
   const gave = useRef<Attachment[]>([]);
   const [curtain, setCurtain] = useState<CurtainState>('closed');
   useViewportHeal();
-  // The browser's bar follows body's colour (top.ts): repainted when html's --tone, a curtain, the player or the profile changes it.
+  // The browser's bar follows body's colour (top.ts): repainted when a curtain, the player or the profile changes it.
   useEffect(() => {
     const paint = (): void => paintTop(document, (b) => getComputedStyle(b).backgroundColor);
     const o = new MutationObserver(paint);
@@ -107,11 +107,10 @@ export function App(): JSX.Element {
   // What is under the status bar takes the colour of what is on top there (styles.css, .status-strip).
   useEffect(() => { document.body.toggleAttribute('data-curtain', tintsTop(curtain)); }, [curtain]);
   useEffect(() => { document.body.toggleAttribute('data-profile', profile); }, [profile]);
-  // The page playing says its colour at the top (bridge, tone): the band under the status bar takes it, so iOS's blur
-  // of that band shows as nothing over the header (Campsite tone.ts, owner 12-01 and 12-09).
+  // The page playing says its colour at the top (bridge, tone): only the header's ink follows it. The band under the
+  // status bar stays the ground's colour (styles.css, .status-strip).
   const tone = useCallback((c: string) => {
     if (!isSolid(c)) return;
-    document.documentElement.style.setProperty('--tone', c);
     document.documentElement.toggleAttribute('data-light-page', isLight(c));
   }, []);
   const [bottom, setBottom] = useState(0);
