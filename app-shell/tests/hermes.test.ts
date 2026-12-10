@@ -281,16 +281,19 @@ mod('gateway.platform_registry', PlatformEntry=PlatformEntry)
 seen = []
 class Ctx:
     def register_platform(self, **kw): seen.append(PlatformEntry(**kw))
-    def register_tool(self, **kw): pass
+    # an older core's register_tool: a fixed list of fields, no default_platforms
+    def register_tool(self, name, toolset, schema, handler, check_fn=None, description='', emoji=''): tools.append(name)
+tools = []
 sys.path.insert(0, sys.argv[1])
 import tiffin
 tiffin.register(Ctx())
-print(json.dumps([e.name for e in seen]))
+print(json.dumps([[e.name for e in seen], tools]))
 `;
     const dir = fileURLToPath(new URL('../../plugins/hermes/', import.meta.url));
     const r = spawnSync('python3', ['-I', '-B', '-c', py, dir], { encoding: 'utf8' });
     expect(r.stderr).not.toMatch(/Traceback/);
     expect(r.stderr).toContain('does not take dotf_url');
-    expect(JSON.parse(r.stdout)).toEqual(['tiffin']);
+    expect(r.stderr).toContain('register_tool does not take default_platforms');
+    expect(JSON.parse(r.stdout)).toEqual([['tiffin'], ['tiffin_guide']]);
   });
 });

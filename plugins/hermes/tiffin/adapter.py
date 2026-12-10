@@ -453,6 +453,18 @@ def register(ctx) -> None:
     ctx.register_platform(**fields)
     # One tool, only where tiffin is the platform: the guide, so pages follow tiffin's rules as they change.
     if hasattr(ctx, "register_tool"):
-        ctx.register_tool(name="tiffin_guide", toolset="tiffin", schema=GUIDE_SCHEMA, handler=tiffin_guide,
-                          check_fn=check_requirements, description=GUIDE_SCHEMA["description"], emoji="🍱",
-                          default_platforms=("tiffin",))
+        tool = dict(name="tiffin_guide", toolset="tiffin", schema=GUIDE_SCHEMA, handler=tiffin_guide,
+                    check_fn=check_requirements, description=GUIDE_SCHEMA["description"], emoji="🍱",
+                    default_platforms=("tiffin",))
+        try:  # same rule as the platform: a core's register_tool takes only the fields it has, so an older one cannot stop tiffin loading
+            import inspect
+            params = inspect.signature(ctx.register_tool).parameters.values()
+            if not any(p.kind is p.VAR_KEYWORD for p in params):
+                known_tool = {p.name for p in params}
+                dropped_tool = sorted(k for k in tool if k not in known_tool)
+                tool = {k: v for k, v in tool.items() if k in known_tool}
+                if dropped_tool:
+                    logger.warning("[tiffin] this Hermes's register_tool does not take %s; registered without", ", ".join(dropped_tool))
+        except (TypeError, ValueError):
+            pass  # a signature that cannot be read: offer everything, as before
+        ctx.register_tool(**tool)
