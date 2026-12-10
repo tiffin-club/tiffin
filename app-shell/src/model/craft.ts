@@ -116,8 +116,23 @@ export function shownOf(partial: string): string {
   if ('You:'.startsWith(s.slice(0, 4)) && s.length < 4) return '';
   const lines = s.replace(/^You:\s*/, '').split('\n');
   const open = lines.pop() ?? '';
-  const sign = (l: string): boolean => /^[⊕▸»⌕]/.test(l.trim());
+  const sign = (l: string): boolean => /^[⊕▸»⌕✦]/.test(l.trim());
   const kept = lines.filter((l) => !sign(l));
   if (open.trim() && !sign(open)) kept.push(open);
   return kept.join('\n').trimEnd();
+}
+
+/** The stamps a reply may put on the person's last line (the same set the app draws: web/src/stamps.tsx). */
+export const STAMP_IDS = ['smile', 'grin', 'love', 'wink', 'wow', 'relief', 'thumbs', 'heart', 'spark'] as const;
+
+/** Takes a reaction off a reply: a line of its own, ✦ and a stamp's name. One that names no stamp is dropped, not shown. */
+export function stampOf(reply: string): { text: string; stamp?: (typeof STAMP_IDS)[number] } {
+  let stamp: (typeof STAMP_IDS)[number] | undefined;
+  const kept = reply.split('\n').filter((l) => {
+    const m = /^\s*✦\s*([a-z]+)\s*$/.exec(l);
+    if (!m) return !/^\s*✦/.test(l);
+    stamp = STAMP_IDS.find((id) => id === m[1]) ?? stamp;
+    return false;
+  });
+  return { text: kept.join('\n').trim(), ...(stamp ? { stamp } : {}) };
 }

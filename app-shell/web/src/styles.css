@@ -196,12 +196,17 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .talk-in { display: flex; flex-direction: column; gap: 12px; }
 /* The agent's lines, a group of bubbles on the left; the person's, on the right in the accent. Grouped bubbles meet at their inner corners. */
 .from-agent { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+/* A stamp sits on the bubble's lower left corner, half over its edge, and lands with a small pop. */
+.say.me .stamp { position: absolute; left: -17px; bottom: -9px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--raised); color: var(--t1); box-shadow: 0 0 0 2.5px var(--page); animation: stamped 360ms var(--ease) 240ms both; }
+.from-me:has(.stamp) { margin-bottom: 12px; }
+@keyframes stamped { from { transform: scale(.2) rotate(-24deg); opacity: 0; } 60% { transform: scale(1.18) rotate(6deg); opacity: 1; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .say.me .stamp { animation: none; } }
 .from-me { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .say { max-width: 85%; margin: 0; padding: 10px 16px; border-radius: 20px; background: var(--say); font-size: 16px; line-height: 24px; color: var(--say-ink); overflow-wrap: anywhere; animation: rise 320ms var(--ease) both; }
 .from-agent .say:not(:last-child) { border-bottom-left-radius: 8px; }
 .from-agent .say + .say { border-top-left-radius: 8px; }
 .say a { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--t3); }
-.say.me { max-width: 80%; background: var(--me); color: var(--on-me); border-bottom-right-radius: 8px; transform-origin: 100% 100%; animation: sent 320ms var(--ease) both; }
+.say.me { position: relative; max-width: 80%; background: var(--me); color: var(--on-me); border-bottom-right-radius: 8px; transform-origin: 100% 100%; animation: sent 320ms var(--ease) both; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes sent { from { opacity: 0; transform: translate(12px, 8px) scale(.96); } }
 /* The agent writing: a live state, so it moves until the words come. */
