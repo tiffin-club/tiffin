@@ -11,6 +11,7 @@
  * name. State is said by place, weight and type, never by a sentence about it.
  */
 import { MOTION_CSS, MOTION_JS } from './motion.js';
+import { OPENING_JS } from './opening.js';
 
 export interface Labels { parts: string; first: string; since: string; meaning: string; reading: string; unsure: string; sources: string; also: string; events: string; asOf: string; locale: string; score: string }
 
@@ -62,6 +63,8 @@ export function briefPage(subject: string, lang = 'en'): string {
   .toc li.w3 .num { color: var(--mark); }
   .toc li.w3 { background: var(--accent-soft, transparent); }
   .set, .toc li { opacity: 0; }
+  .open { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; display: block; touch-action: manipulation; }
+  .open[hidden] { display: none; }
 
   /* Blocks: what the sources gave in the shape of the thing: a match, a table, numbers. Words only from the data. */
   .deck { display: grid; gap: 12px; margin: 0; }
@@ -162,7 +165,7 @@ export function briefPage(subject: string, lang = 'en'): string {
   @media (prefers-reduced-motion: reduce) { body.turned .read article { animation: none; } }
 </style></head>
 <body>
-  <section class="face front" aria-label="${esc(subject)}"><div class="cover">
+  <section class="face front" aria-label="${esc(subject)}"><canvas class="open" data-open aria-hidden="true"></canvas><div class="cover">
     <div class="mast set"><div class="kicker"><span class="badge" data-badge hidden></span><b>${esc(subject)}</b><span data-day></span><span data-status></span></div><ol class="chain" data-chain></ol></div>
     <div class="story">
       <h1 class="lede set" data-lede></h1>
@@ -173,6 +176,7 @@ export function briefPage(subject: string, lang = 'en'): string {
   </div></section>
   <section class="face back" aria-hidden="true"><div class="read"><div class="wrap"><div class="col" data-read></div><aside class="side" data-side></aside></div></div></section>
 <script>${MOTION_JS}</script>
+<script>${OPENING_JS}</script>
 <script>
 (function () {
   var L = ${JSON.stringify(L)}, SUBJECT = ${JSON.stringify(subject)};
@@ -280,14 +284,24 @@ export function briefPage(subject: string, lang = 'en'): string {
     Array.prototype.forEach.call(sc.children, function (li, j) { var at = -1; items.forEach(function (it, i) { if (at < 0 && it.area === parts[j]) at = i + 1; }); if (at > 0) { li.style.cursor = 'pointer'; li.addEventListener('click', function () { document.getElementById('e' + at).scrollIntoView({ behavior: 'smooth', block: 'start' }); }); } }); }
 
   // Time: the cover sets in, holds, and at D seconds the page turns to the reader. Held, it waits; sought, it goes there.
-  var D = 9, t = 0, held = false, last = 0, back = document.querySelector('.back');
+  // The opening plays first: the page's own choreography if it wrote one, else the default of the same layers; 2.5 to 3.5 s,
+  // a tap skips it, reduced motion shows its end. The cover sets in after it, and the page turns 6.5 s after that.
+  var cv = document.querySelector('[data-open]'), g = cv.getContext('2d'), cs = getComputedStyle(document.documentElement);
+  var theme = { ground: cs.getPropertyValue('--paper').trim(), ink: cs.getPropertyValue('--ink').trim(), accent: cs.getPropertyValue('--mark').trim(), sans: cs.getPropertyValue('--sans').trim(), display: cs.getPropertyValue('--display').trim() || cs.getPropertyValue('--sans').trim() };
+  var kitIn = data.kit && typeof data.kit === 'object' ? data.kit : {}, texts = { subject: SUBJECT, lede: data.lede || SUBJECT };
+  var spec = window.tiffinOpening.clean(data.opening, [], texts) || window.tiffinOpening.fallback(theme, SUBJECT, typeof kitIn.badgeLabel === 'string' ? kitIn.badgeLabel.slice(0, 4) : '');
+  var OPEN = spec.dur, D = OPEN + 6.5, t = 0, held = false, last = 0, back = document.querySelector('.back');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) t = OPEN;
+  function sized() { var r = window.devicePixelRatio || 1, w = Math.round(innerWidth * r), h = Math.round(innerHeight * r); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
+  cv.addEventListener('click', function () { if (t < OPEN) { t = OPEN; show(); } });
   function show() {
-    var M = window.tiffinMotion;
-    M.reveal([document.querySelector('.mast')], t, { start: 0 });
-    M.reveal([document.querySelector('.lede')], t, { start: .12 });
-    M.reveal([document.querySelector('.context')], t, { start: .3 });
-    M.reveal(document.querySelectorAll('.cover .deck'), t, { start: .38 });
-    M.reveal(document.querySelectorAll('.toc li'), t, { start: .5, step: .05, dur: .5, rise: 8 });
+    var M = window.tiffinMotion, u = t - OPEN;
+    if (t < OPEN) { sized(); window.tiffinOpening.paint(g, spec, t, cv.width, cv.height, theme); cv.hidden = false; } else cv.hidden = true;
+    M.reveal([document.querySelector('.mast')], u, { start: 0 });
+    M.reveal([document.querySelector('.lede')], u, { start: .12 });
+    M.reveal([document.querySelector('.context')], u, { start: .3 });
+    M.reveal(document.querySelectorAll('.cover .deck'), u, { start: .38 });
+    M.reveal(document.querySelectorAll('.toc li'), u, { start: .5, step: .05, dur: .5, rise: 8 });
     var turned = t >= D; document.body.classList.toggle('turned', turned); back.setAttribute('aria-hidden', turned ? 'false' : 'true');
     if (window.tiffinTime) window.tiffinTime(t, D);
   }
