@@ -453,6 +453,7 @@ export function App(): JSX.Element {
     if (typeof c === 'string' && turns[turns.length - 1]?.step === 'hermes') { sayLetters(c); return; }
     if (typeof c === 'string') { talk(c, files); return; }
     if (c.say) { talk(c.label, [], true); return; }
+    if (c.retry) { talk(c.retry, [], true); return; }
     if (c.make) { makeStore(c.label, c.make); return; }
     if (c.copy) { void navigator.clipboard?.writeText(c.copy).then(() => notify({ title: 'Copied' }), () => undefined); return; }
     if (c.go?.startsWith('uses-')) { advance(c.label, usesNext(c.go.slice(5) as Uses, rail?.chatgpt)); return; }

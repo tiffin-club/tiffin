@@ -1,5 +1,5 @@
 /** A tap the agent offered, as the curtain takes it (Curtain.tsx Choice). */
-export interface Offer { label: string; kind: 'solid' | 'quiet'; say?: boolean; make?: string; href?: string }
+export interface Offer { label: string; kind: 'solid' | 'quiet'; say?: boolean; make?: string; href?: string; /** Said again as the person's line: the one that got no answer. */ retry?: string }
 /** The part of a turn of the talk (Curtain.tsx Turn) a line from another window fills. */
 export interface TalkTurn { step: string; answer?: string; tapped?: boolean; lines?: string[]; waiting?: boolean; choices?: Offer[]; visual?: string }
 
@@ -24,13 +24,16 @@ export const offered = (r: { offers?: string[]; unsure?: string; store?: { url: 
 /** Hangul in the last words, or no letters at all and a Korean phone: the talk is Korean. */
 const korean = (said: string, phone: string): boolean => /[가-힣]/.test(said) || (!/\p{L}/u.test(said) && /^ko/i.test(phone));
 
+/** With Hermes silent the first way out is the same line said again; with no model at all, saying it again changes nothing. */
+const again = (hermesAway: boolean, said: string, label: string): Offer[] => (hermesAway && said.trim() ? [{ label, kind: 'quiet', retry: said }] : []);
+
 /** No model here (no ChatGPT of theirs, no house key): what the agent says, in the state the person is in and the language they spoke, and the way out as a tap. */
 export const noModel = (hermesAway: boolean, said = '', phone = typeof navigator === 'undefined' ? '' : navigator.language): { lines: string[]; choices: Offer[] } =>
   korean(said, phone)
-    ? { lines: [hermesAway ? '죄송합니다, 지금 Hermes가 답하지 않고, 대신 말할 모델도 없습니다.' : '아직 대신 말할 모델이 없습니다.', 'ChatGPT로 이어갈까요?'], choices: [{ label: 'ChatGPT로 이어가기', kind: 'solid', href: '/auth/chatgpt/start' }] }
+    ? { lines: [hermesAway ? '죄송합니다, 지금 Hermes가 답하지 않고, 대신 말할 모델도 없습니다.' : '아직 대신 말할 모델이 없습니다.', 'ChatGPT로 이어갈까요?'], choices: [...again(hermesAway, said, '다시 시도'), { label: 'ChatGPT로 이어가기', kind: 'solid', href: '/auth/chatgpt/start' }] }
     : {
       lines: [hermesAway ? 'I’m sorry, Hermes isn’t answering just now, and I have no model to speak with.' : 'Pardon me, I have no model to speak with yet.', 'Shall I use your ChatGPT?'],
-      choices: [{ label: 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }],
+      choices: [...again(hermesAway, said, 'Try again'), { label: 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }],
     };
 
 /**
