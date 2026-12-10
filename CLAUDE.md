@@ -77,6 +77,13 @@ staging.tiffin.club → tiffin-staging  → D1_tiffin_stg + R2_tiffin_stg (when 
 4. Prefer reversible choices; report what you chose. Ask the owner only for: production cutover of the Campsite app, paid spend over trivial registrar/dev, irreversible remote deletes, security incidents.
 5. Korean when talking to the owner; English ok in code/commits.
 
+## Where the model goes (code by default, in-app agent by exception)
+
+The loop above is deterministic. The app must not become so too: pages that all look and read alike are a failure. The in-app agent is for judgment; code is for everything else.
+
+1. **List the seats.** The in-app agent runs only where the answer must differ from input to input: what page to make, what is worth tracking, curation, voice. Format, validation, routing, de-duplication, retries, scheduling and permissions are code. A new model call site needs its seat named in the PR's `## Grill`; a seat not on the list is code.
+2. **Same input, same output?** If yes, write code and a test. If the output should differ with the input, give it to the agent. If code could do it but the result would be uniform, that is a seat for the agent. Rules for the agent are kept to what code can measure on the result; the rest is left to it.
+
 ## Permissions / autonomy
 
 This project is configured for **open local development** (broad allow rules in `.claude/settings*.json`).  
