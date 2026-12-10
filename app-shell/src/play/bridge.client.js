@@ -64,6 +64,20 @@
     }
     return false;
   }
+  // A scroller that moved a moment ago (the hand just ran it to its end, or it is still gliding) keeps the next touch: a flick
+  // that reaches the end must not turn the page on the same breath. Only a scroller under the finger counts.
+  var scrolled = /* @__PURE__ */ new WeakMap(), settling = false;
+  addEventListener("scroll", function(e) {
+    var t = e.target;
+    scrolled.set(t === document ? document.documentElement : t, e.timeStamp);
+  }, { passive: true, capture: true });
+  function glides(t, now) {
+    for (var e = t; e && e.nodeType === 1; e = e.parentElement) {
+      var at = scrolled.get(e);
+      if (at != null && now - at < 300) return true;
+    }
+    return false;
+  }
   function moved() {
     for (var i = 0; i < sc.length; i++) if (sc[i][0].scrollTop !== sc[i][1]) return true;
     return false;
@@ -98,6 +112,7 @@
     pts = [[e.timeStamp, sy]];
     sc = scrolls(e.target);
     claimed = owns(e.target);
+    settling = glides(e.target, e.timeStamp);
     say({ tiffin: "touch", kit: !!window.tiffinKit });
   }, { passive: true, capture: true });
   addEventListener("touchmove", function(e) {
@@ -107,7 +122,7 @@
     lx = ddx;
     ly = ddy;
     if (axis == null && (Math.abs(ddx) > 10 || Math.abs(ddy) > 10)) {
-      axis = claimed ? "no" : Math.abs(ddy) > 1.5 * Math.abs(ddx) ? (canScroll(e.target, -ddy) ? "no" : "y") : Math.abs(ddx) > 1.5 * Math.abs(ddy) ? (canScrollX(e.target, -ddx) ? "no" : "x") : "no";
+      axis = claimed || settling ? "no" : Math.abs(ddy) > 1.5 * Math.abs(ddx) ? (canScroll(e.target, -ddy) ? "no" : "y") : Math.abs(ddx) > 1.5 * Math.abs(ddy) ? (canScrollX(e.target, -ddx) ? "no" : "x") : "no";
       if (axis === "x") pts = [[e.timeStamp, sx]];
     }
     if ((axis === "y" || axis === "x") && (claimed || moved())) {
@@ -176,7 +191,14 @@
       if ((o === "auto" || o === "scroll") && e.scrollHeight > e.clientHeight + 1 && (delta > 0 ? e.scrollTop + e.clientHeight < e.scrollHeight - 1 : e.scrollTop > 0)) return true;
     }
     var d = document.scrollingElement;
-    return !!d && d.scrollHeight > innerHeight + 1 && (delta > 0 ? d.scrollTop + innerHeight < d.scrollHeight - 1 : d.scrollTop > 0);
+    return !!d && fingerScrolls() && d.scrollHeight > innerHeight + 1 && (delta > 0 ? d.scrollTop + innerHeight < d.scrollHeight - 1 : d.scrollTop > 0);
+  }
+
+  // Whether a finger can scroll the page itself: not where html or body hides overflow (the page's contract is that nothing
+  // scrolls), however tall its content measures.
+  function fingerScrolls() {
+    var h = getComputedStyle(document.documentElement).overflowY, b = document.body ? getComputedStyle(document.body).overflowY : "visible", o = h === "visible" ? b : h;
+    return o !== "hidden" && o !== "clip";
   }
 
   function canScrollX(t, delta) {
