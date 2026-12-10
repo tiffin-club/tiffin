@@ -3,7 +3,7 @@ import type { Rail, Rails, Sent } from '../src/model/ask.js';
 import { keepDue } from '../src/keep/keeper.js';
 import { patchData, publishPage } from '../src/page/bundle.js';
 import { align, alignmentOf, say, tiffinFor } from '../src/track/align.js';
-import { DISAPPOINTMENTS, dataFaults, htmlFaults } from '../src/track/character.js';
+import { DISAPPOINTMENTS, dataFaults, htmlFaults, motionFaults } from '../src/track/character.js';
 import { briefPage } from '../src/make/brief.js';
 import { d1 } from './d1.js';
 
@@ -65,6 +65,15 @@ describe('a page that still holds the words of a template is sent back (placehol
     expect(at({ ...good, items: [item({ why: 'TBD, to be written later on' }), ...good.items.slice(1)] })).toEqual(['PLACEHOLDER items.0.why']);
     expect(at({ ...good, items: [good.items[0], good.items[0], good.items[2]] })).toEqual(['PLACEHOLDER items.1.title']);
     tested.add('PLACEHOLDER');
+  });
+  it('a page that just appears, like a static document, is a disappointment held off: it must move in, and be calmable', () => {
+    const still = '<html><body><h1>Norris</h1></body></html>';
+    expect(motionFaults(still).map((f) => f.code)).toEqual(['STILL']);
+    expect(motionFaults('<style>@keyframes up{from{opacity:0}}h1{animation:up 1s}</style>').map((f) => f.code)).toEqual(['NO_CALM']);
+    expect(motionFaults('<style>@keyframes up{from{opacity:0}}h1{animation:up 1s}@media (prefers-reduced-motion: reduce){h1{animation:none}}</style>')).toEqual([]);
+    // A hover transition on a page with no script is not an arrival.
+    expect(motionFaults('<style>a{transition:color .2s}</style><a>x</a>').map((f) => f.code)).toEqual(['STILL']);
+    tested.add('STILL').add('NO_CALM');
   });
   it('lets real words through, numbers and "today" among them', () => {
     expect(at({ ...good, items: [item({ title: 'TSMC says 2 fabs happened to open today in Arizona' }), ...good.items.slice(1)] })).toEqual([]);
