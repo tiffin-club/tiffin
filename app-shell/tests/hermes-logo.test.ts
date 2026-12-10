@@ -23,4 +23,7 @@ describe('Hermes Agent’s picture', () => {
     expect(src('Curtain.tsx')).toMatch(/\{lead\}/);
     expect(css).toMatch(/\.from-agent \.hermes-mark \{[^}]*border-radius: 9999px; overflow: hidden/);
   });
+  it('has Copy and Later 8px under the line they act on', () => {
+    expect(src('styles.css')).toMatch(/\.from-agent \+ \.choices \{ margin-top: -4px; \}/);
+  });
 });
