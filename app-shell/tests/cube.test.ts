@@ -4,6 +4,7 @@ import { cubeAngle, cubeMs, faceAngle, leanAngle, slotOf } from '../web/src/cube
 
 const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
 const line = (re: RegExp): string => css.split('\n').find((l) => re.test(l)) ?? '';
 
 // Owner 12-10: Lounge and Mine are two faces of a cube; a tap on the tab turns it a quarter.
@@ -27,6 +28,17 @@ describe('the tabs are a cube', () => {
     expect(line(/^\.face\[data-on\] \{/)).toMatch(/pointer-events: auto/);
     expect(app).toMatch(/inert=\{!on\}/);
     expect(app).toMatch(/covered=\{!on \|\|/);
+  });
+  // Held means held: the face turned away is told to hold before its page has loaded, so the page is told again when it
+  // comes in. Else it plays behind the cube (measured 12-10: 283 'time' in 5 s from the hidden weather page, 285 from the front's).
+  it('a page that comes in on the face turned away is held from its first frame, and is not the page told as shown', () => {
+    expect(pages).toMatch(/if \(p\.id !== current\?\.id \|\| coveredRef\.current\) e\.currentTarget\.contentWindow\?\.postMessage\(\{ tiffin: 'pause', on: true \}, '\*'\)/);
+    expect(pages).toMatch(/tabIndex=\{i === at && !covered \? 0 : -1\} aria-hidden=\{i !== at \|\| covered\}/);
+  });
+  // `load` comes after a page's pictures: on staging a store's page had played 2.9 s of its 16 behind the cube before it
+  // was held (12-10). A page that tells its time while it should hold has not heard the hold, and is told again.
+  it('a page that should hold is held when it begins to tell its time, not when its pictures are in', () => {
+    expect(pages).toMatch(/if \(m\.tiffin === 'time' && \(e\.source !== win\(\) \|\| coveredRef\.current\) && moved\(e\.source, m\.t\)\) \(e\.source as Window\)\.postMessage\(\{ tiffin: 'pause', on: true \}, '\*'\)/);
   });
   it('the header stays outside the cube, and nothing turns under reduced motion', () => {
     const scene = app.slice(app.indexOf('<div className="stage">'));

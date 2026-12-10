@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
-import type { Attachment, MakingStep } from './api.js';
+import type { Attachment, MakingStep, Meanwhile } from './api.js';
 import { Brolly } from './Brolly.js';
 import { Composer } from './Composer.js';
 import { Back, Canopy, Check, Clip, Copy, GoogleG } from './icons.js';
@@ -21,7 +21,7 @@ export interface Turn { step: string; answer?: string; shown?: Shown[]; lines?: 
  * A page being made from the talk, as its card shows it: when it began, the tiffin it goes in, each step so far; then
  * the page and its link, and how long it took, or why it did not come.
  */
-export interface Making { id: number; from: number; /** The run making it, once the server took the ask. */ run?: string; tiffin?: { name: string; fresh: boolean }; steps: MakingStep[]; made?: { id: string; title: string; color: string; link: string; took: number }; failed?: string }
+export interface Making { id: number; from: number; /** The run making it, once the server took the ask. */ run?: string; tiffin?: { name: string; fresh: boolean }; steps: MakingStep[]; made?: { id: string; title: string; color: string; link: string; took: number }; failed?: string; /** Pages of theirs, unopened, to look at until it is made. */ meanwhile?: Meanwhile[] }
 /** What the person sent along with an answer, as it shows in the talk. */
 export interface Shown { url: string; type: string; name: string }
 export const linesOf = (t: Turn, steps: Record<string, Step>): string[] => t.lines ?? steps[t.step]?.lines ?? [];
@@ -233,7 +233,7 @@ function Said({ command, lines, answer, shown, pics, writing, doing, card }: { c
 /**
  * A visual the agent drew: its own sandboxed frame (/play/visual). It is handed the html as it is written, each new
  * piece once (or all of it again when what came before changed), and told when it is whole, so it draws while the
- * reply is coming. The frame says how tall it is and the card grows to it; a link tapped in it opens outside.
+ * reply is coming. The frame says how tall it is and the card grows to it; a link tapped in it goes to the Player, as a page's does.
  */
 const VISUAL_LOW = 64, VISUAL_HIGH = 560;
 function Visual({ html, done }: { html: string; done: boolean }): JSX.Element {
@@ -249,10 +249,10 @@ function Visual({ html, done }: { html: string; done: boolean }): JSX.Element {
   useEffect(give, [html, done]);
   useEffect(() => {
     const on = (e: MessageEvent): void => {
-      const m = e.data as { tiffin?: unknown; h?: unknown; url?: unknown } | null;
+      const m = e.data as { tiffin?: unknown; h?: unknown } | null;
       if (!m || e.source !== frame.current?.contentWindow) return;
+      // A link tapped in it ({tiffin:'open'}) is the Player's, as from any page's frame: not opened here as well.
       if (m.tiffin === 'visual-size' && typeof m.h === 'number' && m.h > 0) setH(Math.min(VISUAL_HIGH, Math.max(VISUAL_LOW, Math.ceil(m.h))));
-      else if (m.tiffin === 'open' && typeof m.url === 'string' && /^https:\/\//.test(m.url)) window.open(m.url, '_blank', 'noopener,noreferrer');
     };
     addEventListener('message', on);
     return () => removeEventListener('message', on);
@@ -269,7 +269,7 @@ const host = (url: string): string => { try { return new URL(url).hostname.repla
  * The making, as one card: the tiffin it goes in and the time it has taken, ticking; under them the last few things
  * the model did (a search, a page read) and what it is doing now. When the page is in, the card is its link.
  */
-function MakingCard({ making, onOpen, onStop }: { making: Making; onOpen: (page: string) => void; onStop: (run: string) => void }): JSX.Element {
+export function MakingCard({ making, onOpen, onStop }: { making: Making; onOpen: (page: string) => void; onStop: (run: string) => void }): JSX.Element {
   const [now, setNow] = useState(Date.now());
   const going = !making.made && !making.failed;
   useEffect(() => {
@@ -291,13 +291,19 @@ function MakingCard({ making, onOpen, onStop }: { making: Making; onOpen: (page:
   const checking = making.steps.some((x) => x.step === 'check');
   const pictured = making.steps.some((x) => x.step === 'pictures');
   const doing = checking ? 'Checking the page' : wrote && wrote.step === 'write' ? `Writing · ${(wrote.chars / 1000).toFixed(1)}k` : pictured ? 'Capturing pictures' : seen.length ? 'Reading' : 'Starting';
-  return <div className="making" role="status" aria-live="polite" data-failed={making.failed ? '' : undefined}>
+  return <>
+  <div className="making" role="status" aria-live="polite" data-failed={making.failed ? '' : undefined}>
     <div className="making-top"><b>{making.tiffin ? making.tiffin.name : ' '}</b>{making.tiffin?.fresh && <span className="new">new</span>}<span className="clock tab">{clock(now - making.from)}</span>
       {going && making.run && <button className="stop tap" type="button" aria-label="Stop making this page" onClick={() => onStop(making.run!)}><i aria-hidden="true" /></button>}</div>
     {making.failed ? <p className="making-row">{making.failed}</p> : <>
       {seen.map((x, i) => <p key={i} className="making-row">{x.step === 'search' ? <><SearchMark />{x.query}</> : x.step === 'read' || x.step === 'item' ? <><span className="site">{host(x.url)}</span>{x.title}</> : null}</p>)}
       <p className="making-row now"><i aria-hidden="true" />{doing}</p>
     </>}
-  </div>;
+  </div>
+  {!making.failed && making.meanwhile?.map((w) => <a key={w.id} className="making made meanwhile tap" href={`/play/${w.id}`} onClick={(e) => { e.preventDefault(); onOpen(w.id); }}>
+    <i className="swatch" style={{ background: w.color }} aria-hidden="true" />
+    <span className="made-text"><b>{w.title}</b><span>{w.tiffin}</span></span>
+  </a>)}
+  </>;
 }
 const SearchMark = (): JSX.Element => <svg className="mark-s" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" /></svg>;

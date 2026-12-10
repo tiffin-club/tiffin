@@ -256,3 +256,23 @@ describe('the curtain is the whole chat', () => {
     expect(curtain).not.toMatch(/!last\?\.answer && <Composer/);
   });
 });
+
+/*
+ * The line and the soft header that stayed (owner 12-11, IMG_2346, iOS 27.2, icon added from Chrome). With the page drawn
+ * under the status bar, iOS lays its own layer over the top of it: a blur that grows toward the top, mixed with the colour
+ * of html and body, reaching some 40 pt below the bar and so over the header. A page cannot switch it off (WebKit
+ * WKWebView.mm, _shouldHideTopScrollPocket), and the flat band only gives it an edge over a page whose top is a picture.
+ * Campsite's top on the same phone is clean because its window starts below the status bar: measured on IMG_2309, its
+ * header starts at 74 pt (62 + 8 + 4, safe top 0), the bar is one flat colour and meets the page in one pixel (Campsite
+ * asked for `black` from 12-07 to 12-08, and an icon keeps the style it was added with). So the home-screen app asks for `black`: no page under
+ * the status bar, nothing for iOS to blur. The shell already lays itself out for safe top 0 (viewport.ts; the band is
+ * 0 tall). iOS reads the style when the icon is added: an icon added before keeps the translucent bar until it is
+ * deleted and added again. #201 made this change and #203 undid it five minutes later, before any icon was added again.
+ */
+describe('the home-screen app starts below the status bar', () => {
+  const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
+  it('asks for the black status bar, not the translucent one', () => {
+    expect(html).toMatch(/<meta name="apple-mobile-web-app-status-bar-style" content="black">/);
+    expect(html).not.toMatch(/black-translucent/);
+  });
+});

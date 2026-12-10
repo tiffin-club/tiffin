@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backOf, joined, noModel, offered, WIN, type TalkTurn as Turn } from '../web/src/talked.js';
+import { backOf, joined, noModel, offered, paragraphs, WIN, type TalkTurn as Turn } from '../web/src/talked.js';
 
 /* Owner 12-09: "챗 창이 여러개의 창에서 열려있을때 연동되지 않음". What another window said joins this one's talk. */
 describe('the talk said in another window', () => {
@@ -75,5 +75,18 @@ describe('the way back at the curtain\'s top left', () => {
   it('goes one step back in a guided step', () => {
     expect(backOf([{ step: 'hello' }, { step: 'birthday' }])).toBe('step');
     expect(backOf([{ step: 'talk' }, { step: 'lead' }])).toBe('step');
+  });
+});
+
+describe('the agent\'s words as bubbles', () => {
+  it('a paragraph to a bubble', () => {
+    expect(paragraphs('one\n\ntwo')).toEqual(['one', 'two']);
+  });
+  // Owner 12-11: a reply's fifth paragraph and on were never shown.
+  it('nothing past the fourth bubble is dropped: the last one holds the rest', () => {
+    expect(paragraphs('1\n\n2\n\n3\n\n4\n\n5\n\n6')).toEqual(['1', '2', '3', '4\n\n5\n\n6']);
+  });
+  it('a fence with blank lines in it stays one bubble', () => {
+    expect(paragraphs('see:\n\n```\na\n\nb\n```\n\nend')).toEqual(['see:', '```\na\n\nb\n```', 'end']);
   });
 });

@@ -331,7 +331,7 @@ export function App(): JSX.Element {
         const asked = l.page ? opensOnArrival(askedHermes.current) : false;
         const turn: Turn = l.page
           ? { step: 'talk', lines: [], making: { id: l.n, from: l.at, steps: [], tiffin: { name: l.page.tiffin, fresh: false }, made: { ...l.page, took: 0 } } }
-          : { step: 'talk', lines: l.text.split(/\n{2,}/).map((x) => x.trim()).filter(Boolean).slice(0, 6), ...(l.visual ? { visual: l.visual } : {}), ...(l.next?.length ? { choices: l.next.map((label) => ({ label, kind: 'quiet' as const, say: true })) } : {}) };
+          : { step: 'talk', lines: paragraphs(l.text), ...(l.visual ? { visual: l.visual } : {}), ...(l.next?.length ? { choices: l.next.map((label) => ({ label, kind: 'quiet' as const, say: true })) } : {}) };
         // A page that follows Hermes's words joins them as their card, so the taps under them stay.
         setTurns((t) => {
           const end = t.at(-1);
@@ -557,7 +557,7 @@ export function App(): JSX.Element {
       // A store's link is talked about as its field first; its own tiffin stays one tap away (owner 2026-12-09).
       const choices: Choice[] = off ? off.choices : offered(r);
       // The talk named a page: it is made now, from the talk as it stands, and its card joins the agent's reply.
-      const making: Making | undefined = r.make ? { id: Date.now() + Math.random(), from: Date.now(), steps: [] } : undefined;
+      const making: Making | undefined = r.make ? { id: Date.now() + Math.random(), from: Date.now(), steps: [], ...(r.meanwhile ? { meanwhile: r.meanwhile } : {}) } : undefined;
       setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines, ...(x.streamed ? { streamed: true } : {}), ...(choices.length ? { choices } : {}), ...(making ? { making } : {}), ...(r.visual ? { visual: r.visual } : {}) } : x)));
       if (r.error === 'HOUSE_LIMIT' || r.error === 'MODEL_OFF') void api.rail().then(setRail);
       if (r.make && making) makePage(making.id, r.make, [...said, ...lines.map((l) => ({ who: 'agent' as const, text: l }))]);
@@ -676,8 +676,8 @@ export function App(): JSX.Element {
     if (!me?.person) { setMore(false); begin('hello'); return; }
     const id = page.id, put = (yes: boolean) => setMarks((m) => ({ ...m, [kind]: yes ? [...m[kind].filter((x) => x !== id), id] : m[kind].filter((x) => x !== id) }));
     put(on);
-    void api.mark(id, kind, on).catch(() => put(!on));
-    if (kind === 'report') notify({ title: 'Reported', line: page.title });
+    // Said once it is kept, never before: a refused mark goes back and says nothing (outside review 12-11).
+    void api.mark(id, kind, on).then(() => { if (kind === 'report') notify({ title: 'Reported', line: page.title }); }, () => put(!on));
   };
   const has = (kind: keyof Marks): boolean => Boolean(page && marks[kind].includes(page.id));
 

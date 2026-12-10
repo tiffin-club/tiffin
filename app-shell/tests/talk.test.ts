@@ -126,6 +126,13 @@ describe('the talk, heard as it is written (owner 12-09: as fast as ChatGPT)', (
   it('tells the agent not to number or label its sentences', () => {
     expect(TALK).toContain('Never number or label a sentence.');
   });
+  it('does what the person asks of the form of a reply (length, bold, bullets, a link), and does not refuse it', () => {
+    // 2026-12-10 staging: "5문단, 굵은 글씨, 글머리 기호" was refused because the default said no markdown, one to three sentences.
+    expect(TALK).not.toMatch(/No lists, no markdown/);
+    expect(TALK).toMatch(/by default/i);
+    expect(TALK).toMatch(/asks for a length or a form[\s\S]*bold[\s\S]*bullets[\s\S]*do it/i);
+    expect(TALK).toMatch(/form of a reply is never one to refuse/i);
+  });
   it('does not show a label while it is still being written', () => {
     expect(shownOf('문장')).toBe('');
     expect(shownOf('문장 1')).toBe('');
@@ -637,5 +644,65 @@ describe('Google as the agent’s mission', () => {
   it('is told in the prompt as a mission to take up when it plainly helps, the judgment being the agent’s', () => {
     expect(TALK).toMatch(/Where "google" says not connected/);
     expect(TALK).not.toMatch(/\b(three|3) turns\b|fourteen|14 days/i);
+  });
+});
+
+/*
+ * While a page is made, the curtain shows pages of the person's own they have not opened, chosen by the agent for what
+ * they like. The code builds the candidates and keeps only what was offered; these tests use a fake model, so they prove
+ * the plumbing and not that the agent chooses well.
+ */
+describe('pages to look at while one is made', () => {
+  const ASKED = { said: [{ who: 'agent', text: 'Hi.' }, { who: 'me', text: 'Make me a ramen page' }] };
+  async function withPages() {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    s.raw.prepare("INSERT INTO people (id, email, name, created_at) VALUES ('p_other', 'o@x.test', 'Other', 1)").run();
+    s.raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES ('tr_a', ?, 'games', 'Word games', 1, 1), ('tr_o', 'p_other', 'x', 'Theirs', 1, 1)").run(s.person);
+    const page = (id: string, by: string, track: string, title: string, at: number) => s.raw.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, color, made_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(id, track, by, title, 'sub ' + title, '#223344', at, at);
+    page('pg_unseenaaaaaaa', s.person, 'tr_a', 'Daily crossword', 5);
+    page('pg_unseenbbbbbbb', s.person, 'tr_a', 'Quiz of the week', 4);
+    page('pg_seencccccccc', s.person, 'tr_a', 'Already read', 3);
+    page('pg_reportdddddd', s.person, 'tr_a', 'Reported one', 2);
+    page('pg_othereeeeeee', 'p_other', 'tr_o', 'Somebody else’s', 1);
+    s.raw.prepare("INSERT INTO page_seen (page_id, person_id, items, at) VALUES ('pg_seencccccccc', ?, '[]', 1)").run(s.person);
+    s.raw.prepare("INSERT INTO marks (page_id, person_id, kind, at) VALUES ('pg_reportdddddd', ?, 'report', 1)").run(s.person);
+    return s;
+  }
+  it('offers the model only their own pages they have not opened or reported', async () => {
+    const s = await withPages();
+    const calls = net(() => claude('Ramen it is.\n▸ Ramen — broth'));
+    await s.go('/api/talk', { method: 'POST', body: ASKED });
+    const sent = JSON.stringify(calls[0]!.body);
+    expect(sent).toContain('pg_unseenaaaaaaa');
+    expect(sent).toContain('pg_unseenbbbbbbb');
+    for (const out of ['pg_seencccccccc', 'pg_reportdddddd', 'pg_othereeeeeee']) expect(sent).not.toContain(out);
+  });
+  it('shows the ones the agent chose, in its order, and never the line that chose them', async () => {
+    const s = await withPages();
+    net(() => claude('Ramen it is.\n▹ pg_unseenbbbbbbb pg_unseenaaaaaaa\n▸ Ramen — broth'));
+    const r = (await (await s.go('/api/talk', { method: 'POST', body: ASKED })).json()) as { text: string; meanwhile?: unknown; make?: unknown };
+    expect(r.text).toBe('Ramen it is.');
+    expect(r.meanwhile).toEqual([
+      { id: 'pg_unseenbbbbbbb', title: 'Quiz of the week', tiffin: 'Word games', color: '#223344' },
+      { id: 'pg_unseenaaaaaaa', title: 'Daily crossword', tiffin: 'Word games', color: '#223344' },
+    ]);
+  });
+  it('drops an id it did not offer, however the model got it, and shows nothing when none is left', async () => {
+    const s = await withPages();
+    net(() => claude('Ramen it is.\n▹ pg_othereeeeeee pg_seencccccccc pg_madeup0000000\n▸ Ramen — broth'));
+    const r = (await (await s.go('/api/talk', { method: 'POST', body: ASKED })).json()) as { meanwhile?: unknown; make?: unknown };
+    expect(r.make).toEqual({ into: 'Ramen', brief: 'broth' });
+    expect(r.meanwhile).toBeUndefined();
+  });
+  it('shows none when no page is being made', async () => {
+    const s = await withPages();
+    net(() => claude('Ramen is good.\n▹ pg_unseenaaaaaaa'));
+    const r = await (await s.go('/api/talk', { method: 'POST', body: ASKED })).json();
+    expect(r).toEqual({ text: 'Ramen is good.', rail: 'house' });
+  });
+  it('is never said while the reply is still coming, and the prompt no longer promises that they can look around', () => {
+    expect(shownOf('On it.\n▹ pg_unseenaaaaaaa')).toBe('On it.');
+    expect(TALK).toContain('▹');
+    expect(TALK).not.toMatch(/look around/);
   });
 });

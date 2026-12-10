@@ -6,7 +6,7 @@ import { blocks, plain, type Block, type Inline } from '../web/src/markdown.js';
  * on web, iPad and phone alike: they share one Curtain. The tree is shown here as the html Words.tsx makes of it.
  */
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const run = (c: Inline[]): string => c.map((x) => (typeof x === 'string' ? esc(x) : x.t === 'code' ? `<code>${esc(x.text)}</code>` : x.t === 'a' ? `<a href="${x.href}">${run(x.c)}</a>` : `<${{ b: 'strong', i: 'em', s: 's' }[x.t]}>${run(x.c)}</${{ b: 'strong', i: 'em', s: 's' }[x.t]}>`)).join('');
+const run = (c: Inline[]): string => c.map((x) => (typeof x === 'string' ? esc(x) : x.t === 'code' ? `<code>${esc(x.text)}</code>` : x.t === 'br' ? '<br>' : x.t === 'a' ? `<a href="${x.href}">${run(x.c)}</a>` : `<${{ b: 'strong', i: 'em', s: 's' }[x.t]}>${run(x.c)}</${{ b: 'strong', i: 'em', s: 's' }[x.t]}>`)).join('');
 const one = (b: Block): string => b.t === 'p' ? `<p>${run(b.c)}</p>` : b.t === 'h' ? `<p class="md-h">${run(b.c)}</p>` : b.t === 'quote' ? `<p class="md-quote">${run(b.c)}</p>`
   : b.t === 'pre' ? `<pre><code>${esc(b.text)}</code></pre>` : 'items' in b ? `<${b.t}>${b.items.map((i) => `<li>${run(i)}</li>`).join('')}</${b.t}>` : '';
 const html = (text: string): string => { const bs = blocks(text); return bs.length === 1 && bs[0]!.t === 'p' ? run(bs[0]!.c) : bs.map(one).join(''); };
@@ -32,7 +32,15 @@ describe('a bubble shows markdown as what it means', () => {
     expect(html('```\nstill')).toBe('<pre><code>still</code></pre>');
   });
   it('a plain line is only its text, as before', () => {
-    expect(html('Just a line.\nSecond.')).toBe('Just a line. Second.');
+    expect(html('Just a line.')).toBe('Just a line.');
+  });
+  // Owner 12-11: a reply the agent wrote on two lines showed as one run-on line.
+  it('a line break the agent wrote stays a line break', () => {
+    expect(html('Just a line.\nSecond.')).toBe('Just a line.<br>Second.');
+    expect(html('오늘은 **볼드**입니다.\n자세한 건 아래.\n\n- 첫째')).toBe('<p>오늘은 <strong>볼드</strong>입니다.<br>자세한 건 아래.</p><ul><li>첫째</li></ul>');
+  });
+  it('an address in angle brackets is a link, without the brackets', () => {
+    expect(html('원문 <https://example.com/a/b>')).toBe('원문 <a href="https://example.com/a/b">example.com/…</a>');
   });
 });
 
@@ -78,6 +86,9 @@ describe('a link is a hyperlink, and only a safe one', () => {
 });
 
 describe('plain, for a notification', () => {
+  it('a line break is a space', () => {
+    expect(plain('one\ntwo')).toBe('one two');
+  });
   it('has no marks', () => {
     expect(plain('**Booked**, `Seongsu`\n- a\n- [b](https://example.com/x)')).toBe('Booked, Seongsu a b');
   });

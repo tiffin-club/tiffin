@@ -93,19 +93,32 @@ describe('beside the stage, the arrows go two ways: pages up and down, tiffins l
     expect(keyDoes(k('ArrowRight', { editing: true }), 'open', dock, true)).toBeNull();
     expect(keyDoes(k('ArrowRight', { mod: true }), 'closed', dock, true)).toBeNull();
   });
-  it('the rail stands upright at the stage’s left edge where the panel docks, and the title clears it', () => {
+  it('the rail stands upright in the left bar where the panel docks, and the stage starts beside it', () => {
     expect(css).toMatch(/data-posture='medium'\] \.tiffins[^{]*\{[^}]*flex-direction: column[^}]*\}/);
     expect(css).toMatch(/data-posture='medium'\] \.tiffins[^{]*\{[^}]*overflow-y: auto/);
-    expect(css).toMatch(/data-posture='medium'\] \.info[^{]*\{[^}]*left: 100px/);
+    expect(css).toMatch(/data-posture='medium'\] \.stage[^{]*\{[^}]*left: 92px/);
     expect(app).toContain('moveOf(tab, tiffinsOf(all), shown,');
   });
 });
 
 describe('beside the stage, the talk is not a button: its folded edge stays hanging under the header', () => {
   const docked = "html\\[data-posture='medium'\\] \\.curtain\\[data-state='closed'\\]";
-  it('closed, the panel leaves its lip in the column, below the header, and the stage is not pushed for a lean-in', () => {
+  it('closed, the panel leaves its lip in the header’s row, and the stage is not pushed for a lean-in', () => {
     expect(css).toMatch(new RegExp(docked + "[^{]*\\{[^}]*translateY\\(calc\\(-100% \\+ var\\(--safe-top\\) \\+ \\d+px\\)\\)"));
     expect(app).toMatch(/curtain === 'peek' && panel === 0/);
+  });
+  // Owner 12-10: the lip sat in the middle of the column, off the header's row and off its edge; it goes beside the profile, on the row of the tabs and the avatar.
+  it('the lip sits beside the profile: on the header’s row (4px + 44px under the safe top), 4px short of the avatar that is 12px + 44px from the edge', () => {
+    const lip = css.match(/data-posture='medium'\] \.curtain:not\(\[data-state='open'\]\)[^{]*\{[^}]*clip-path: inset\(calc\(100% - 44px\) (\d+)px 0 calc\(100% - (\d+)px\) round 22px\)/);
+    expect(lip).not.toBeNull();
+    expect(Number(lip![1])).toBe(12 + 44 + 4);
+    const hit = css.match(/data-posture='medium'\] \.curtain:not\(\[data-state='open'\]\) \.peek-hit[^{]*\{[^}]*left: calc\(100% - (\d+)px\); right: (\d+)px/);
+    expect(hit).not.toBeNull();
+    expect([hit![1], hit![2]]).toEqual([lip![2], lip![1]]);
+    expect(css).toMatch(new RegExp(docked + "[^{]*\\{[^}]*translateY\\(calc\\(-100% \\+ var\\(--safe-top\\) \\+ 48px\\)\\)"));
+  });
+  it('steps aside while the lit umbrella, which would stand where it is, is the way in', () => {
+    expect(css).toMatch(/\.app:has\(\.header \[data-lit\]\) \.curtain:not\(\[data-state='open'\]\)[^{]*\{[^}]*visibility: hidden/);
   });
   it('the lip breathes in the accent as a lean-in does, and a tap on it opens the panel', () => {
     expect(css).toMatch(new RegExp(docked + " \\.grip i[^{]*\\{[^}]*animation: breathe"));

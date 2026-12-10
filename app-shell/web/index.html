@@ -7,8 +7,14 @@
 <meta name="theme-color" content="#0f0f10">
 <script src="/look.js"></script>
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- The home-screen app's window starts below the status bar: no page under it, so iOS has nothing to blur there
+     (tests/status.test.ts). Read when the icon is added. -->
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="tiffin">
+<meta property="og:site_name" content="tiffin">
+<meta property="og:type" content="website">
+<meta property="og:title" content="tiffin">
+<meta name="twitter:card" content="summary">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>
