@@ -76,6 +76,8 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     if (state !== 'open' || !vv || !el || !b) return;
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let held: number | null = null;
+    // The window's height before any keyboard: a home-screen app's window shrinks with the keys, so it is kept from before.
+    let calm = Math.max(innerHeight, vv.height);
     const move = (from: number, to: string, how: typeof SNAP | typeof LET_GO): void => {
       b.style.height = to;
       const end = b.offsetHeight;
@@ -83,7 +85,9 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     };
     const follow = (): void => {
       const a = document.activeElement;
-      const m = meet({ inner: innerHeight, vvHeight: vv.height, vvTop: vv.offsetTop, typing: (a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement) && el.contains(a) });
+      const typing = (a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement) && el.contains(a);
+      if (!typing) calm = Math.max(innerHeight, vv.height);
+      const m = meet({ calm, vvHeight: vv.height, vvTop: vv.offsetTop, typing });
       if (m) {
         el.dataset.meet = '';
         el.style.setProperty('--meet-top', m.top + 'px');
