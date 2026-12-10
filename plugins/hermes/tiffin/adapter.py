@@ -371,7 +371,8 @@ HINT = (
     "what they follow. Answer in plain short text. When something is better seen than read (a board, a timeline, a "
     "chart, a guide to a place, a game), make one complete self-contained HTML page (inline CSS and JS, phone portrait "
     "first) and send it with MEDIA:/path/to/page.html, or answer with the whole page alone. It goes in their Hermes "
-    "tiffin and shows in the talk as a link. Before each page, call the tiffin_guide tool and follow it. Never put a "
+    "tiffin and shows in the talk as a link. Before each page, call the tiffin_guide tool and follow it; for a page about "
+    "a real person, team, store, product or place, call tiffin_look on pages that show it first. Never put a "
     "key or a secret in a page. When it helps, end an answer with up to three short things the person might say next, "
     "each on its own line starting with \">> \" (they show as taps)."
 )
@@ -399,6 +400,34 @@ GUIDE_SCHEMA = {
     "name": "tiffin_guide",
     "description": "tiffin's guide for making a page for the person's tiffin. Call it before each page you make for tiffin.",
     "parameters": {"type": "object", "properties": {}},
+}
+
+
+def tiffin_look(args: dict | None = None, **_kw) -> str:
+    """The tool: tiffin's browser (C-Side) opens a public page and keeps the photographs it shows, named for use in a page."""
+    url = str((args or {}).get("url") or "").strip()
+    token = (_get_scoped_secret("TIFFIN_TOKEN", "") or "").strip()
+    base = (_get_scoped_secret("TIFFIN_URL", "") or DEFAULT_URL).rstrip("/")
+    if not _TOKEN.match(token):
+        return "tiffin is not connected: run hermes gateway setup and pick tiffin."
+    if not is_safe_origin(base):
+        return "TIFFIN_URL must be https:// (plain http only to localhost)."
+    try:
+        with httpx.Client(timeout=90.0) as client:  # the browser draws the page first: up to a minute
+            r = client.post(f"{base}/api/channel/look", headers=_headers(token), json={"url": url})
+        if r.status_code == 429:
+            return "tiffin has opened as many pages for you as it will today. Draw the page with type, CSS and SVG."
+        if r.status_code >= 300:
+            return f"tiffin HTTP {r.status_code}: the page could not be looked at."
+        return str(r.json().get("text") or "")
+    except Exception as e:
+        return f"tiffin look unavailable: {e}"
+
+
+LOOK_SCHEMA = {
+    "name": "tiffin_look",
+    "description": "Open a public https page in tiffin's browser and keep the photographs it shows (a driver, a team, a store, a product, a place). Returns a file path for each, to use in a page as <img src=\"assets/...\">. Call it on official, press or agency pages before making a page about a real subject.",
+    "parameters": {"type": "object", "properties": {"url": {"type": "string", "description": "A public https address"}}, "required": ["url"]},
 }
 
 
@@ -478,14 +507,15 @@ def register(ctx) -> None:
     except Exception:  # a core that has no registry to ask is an older one
         fields = {k: v for k, v in fields.items() if k in older}
     ctx.register_platform(**fields)
-    # One tool, only where tiffin is the platform: the guide, so pages follow tiffin's rules as they change. Offered what this
-    # core's register_tool takes (v0.23.1 has no default_platforms), and never worth the platform: a tool that cannot be
-    # registered is said in the log and the gateway still comes up.
+    # Two tools, only where tiffin is the platform: the guide, so pages follow tiffin's rules as they change, and the look, the
+    # browser that gives a page its pictures. Offered what this core's register_tool takes (v0.23.1 has no default_platforms),
+    # and never worth the platform: a tool that cannot be registered is said in the log and the gateway still comes up.
     if hasattr(ctx, "register_tool"):
-        try:
-            tool = dict(name="tiffin_guide", toolset="tiffin", schema=GUIDE_SCHEMA, handler=tiffin_guide,
-                        check_fn=check_requirements, description=GUIDE_SCHEMA["description"], emoji="☂️",
-                        default_platforms=("tiffin",))
-            ctx.register_tool(**_offer(ctx.register_tool, "tiffin_guide", tool, TOOL_FLOOR))
-        except Exception as e:
-            logger.warning("[tiffin] tiffin_guide not registered: %s", e)
+        for schema, handler in ((GUIDE_SCHEMA, tiffin_guide), (LOOK_SCHEMA, tiffin_look)):
+            try:
+                tool = dict(name=schema["name"], toolset="tiffin", schema=schema, handler=handler,
+                            check_fn=check_requirements, description=schema["description"], emoji="☂️",
+                            default_platforms=("tiffin",))
+                ctx.register_tool(**_offer(ctx.register_tool, schema["name"], tool, TOOL_FLOOR))
+            except Exception as e:
+                logger.warning("[tiffin] %s not registered: %s", schema["name"], e)
