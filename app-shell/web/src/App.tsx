@@ -8,7 +8,7 @@ import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf, doingOf, opensOnArrival
 import { backFromPlan, talkFor, usesNext, WORDS, type Uses } from './who.js';
 import { shareLink } from './share.js';
 import { plain } from './markdown.js';
-import { joined, noModel, offered, paragraphs, WIN } from './talked.js';
+import { backOf, joined, noModel, offered, paragraphs, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
 import { Profile, type Opens } from './Profile.js';
@@ -648,7 +648,7 @@ export function App(): JSX.Element {
     });
   };
   const back = (): void => {
-    if (turns.length <= 1) { setCurtain('closed'); return; }
+    if (backOf(turns) === 'fold') { setCurtain('closed'); return; }
     setTurns((t) => t.slice(0, -1).map((x, i, a) => (i === a.length - 1 ? { step: x.step, ...(x.lines ? { lines: x.lines } : {}), ...(x.making ? { making: x.making } : {}) } : x)));
   };
   // Folding after the talk ended starts it over next time it opens.

@@ -5,6 +5,7 @@ import { Composer } from './Composer.js';
 import { Back, Canopy, Check, Clip, Copy, GoogleG } from './icons.js';
 import { HermesMark } from './HermesMark.js';
 import { Markdown } from './Markdown.js';
+import { backOf } from './talked.js';
 import { LET_GO, SNAP, meet } from './keyboard.js';
 import { followTo, outgrown } from './reach.js';
 
@@ -155,7 +156,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
   return <div className="curtain" ref={whole} data-state={state} aria-hidden={state === 'closed' && !docked}>
     <div className="curtain-body" ref={body} role="dialog" aria-label="Your tiffin agent">
       <div className="col curtain-top">
-        <button className="round tap" type="button" aria-label={turns.length > 1 ? 'Back' : 'Fold'} onClick={onBack}><Back /></button>
+        <button className="round tap" type="button" aria-label={backOf(turns) === 'step' ? 'Back' : 'Fold'} onClick={onBack}><Back /></button>
         <img src="/wordmark.png" alt="" width="42" height="18" />
         <span className="spacer" />
       </div>

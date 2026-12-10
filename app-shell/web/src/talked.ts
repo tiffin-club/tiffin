@@ -56,3 +56,10 @@ export function joined<T extends TalkTurn>(turns: T[], lines: Heard[]): (T | Tal
   }
   return t;
 }
+
+/**
+ * What the way back at the curtain's top left does (owner 12-10: six taps to leave a talk). In the guided steps (hello,
+ * a store's lead and count) it goes one step back; in free talk, and at the first step, it folds the curtain. Earlier
+ * lines are read by scrolling up: the way back never takes them away.
+ */
+export const backOf = (turns: readonly { step: string }[]): 'step' | 'fold' => (turns.length > 1 && turns[turns.length - 1]!.step !== 'talk' ? 'step' : 'fold');
