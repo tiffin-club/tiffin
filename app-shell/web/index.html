@@ -23,7 +23,8 @@
 <style>
   /* The mark first, drawn before any script, gone the moment the first page is in (owner: never an empty first second). */
   html, body { margin: 0; height: 100%; background: #0f0f10; }
-  #opening { position: fixed; inset: 0; display: grid; place-items: center; z-index: 100; background: #0f0f10; transition: opacity .3s cubic-bezier(.22,1,.36,1); }
+  /* Above the status band too (z-index of .status-strip + 1): the band took the page's colour while the mark was still on a black screen, a slate bar fading into black (owner 12-10). */
+  #opening { position: fixed; inset: 0; display: grid; place-items: center; z-index: 2147483001; background: #0f0f10; transition: opacity .3s cubic-bezier(.22,1,.36,1); }
   #opening img { width: 120px; height: auto; }
   #opening.gone { opacity: 0; pointer-events: none; }
   html[data-look='light'], html[data-look='light'] body, html[data-look='light'] #opening { background: #f2f2f7; } html[data-look='light'] #opening img { filter: invert(1); }
