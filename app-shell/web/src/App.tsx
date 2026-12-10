@@ -250,7 +250,7 @@ export function App(): JSX.Element {
       // address (Connect.tsx), and the ChatGPT plan the agent can run on.
       apps: {
         lines: ['Connect your AI app and it makes tiffins for you.'],
-        body: <><Connections /><Connect /></>,
+        body: <><Connect /><Connections /></>,
         choices: [...planChoice, ...(plan?.connected ? [{ label: 'Disconnect ChatGPT', kind: 'quiet', go: 'unplug' } satisfies Choice] : [])],
         ask: 'Anything else?',
       },

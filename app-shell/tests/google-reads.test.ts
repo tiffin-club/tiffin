@@ -98,3 +98,14 @@ describe('the agent reads the Google the person connected', () => {
     expect(shownOf('Let me look.\n⌕ gmail: from:lee')).toBe('Let me look.');
   });
 });
+
+describe('the connections route answers (owner 12-10: the sheet showed no list)', () => {
+  it('lists Google through the router, and a switch flips it', async () => {
+    const { go } = await signedIn();
+    const list = async () => ((await (await go('/api/connections')).json()) as { connections: { id: string; on: boolean }[] }).connections;
+    expect(await list()).toEqual([{ id: 'google', name: 'Google', on: true }]);
+    const r = await go('/api/connections', { method: 'POST', body: { id: 'google', on: false } });
+    expect(r.status).toBe(200);
+    expect(await list()).toEqual([{ id: 'google', name: 'Google', on: false }]);
+  });
+});
