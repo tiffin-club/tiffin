@@ -85,7 +85,7 @@ describe('the band carries the page, edge to edge', () => {
   });
   it('says nothing, not white, when the bridge finds no colour at the top', () => {
     expect(bridge).not.toMatch(/return "rgb\(255, 255, 255\)"/);
-    expect(bridge).toMatch(/if \(c\) \{ told = c;|if \(!c\) return;/);
+    expect(bridge).toMatch(/function say2\(c, again\) \{ if \(c && /);
   });
 });
 
@@ -144,5 +144,29 @@ describe('the band does not take a colour from a layer still fading', () => {
   it('skips an element whose opacity is below solid when the bridge reads the top colour', () => {
     expect(bridge).toMatch(/function settled\(e\)/);
     expect(bridge).toMatch(/!shown\(all\[i\]\) \|\| !settled\(all\[i\]\)/);
+  });
+});
+
+/*
+ * A page that paints its top with a picture states no colour in CSS (owner 12-10, a knitted page in the light look: the band
+ * stayed the app's light grey over a navy page). The bridge then tells the average of the picture at the top.
+ */
+describe('the band takes the average of a picture where the page states no colour', () => {
+  const src = bridge.match(/\/\/ pixelTone:start\n([\s\S]*?)\/\/ pixelTone:end/)![1]!;
+  const load = (data: number[]) => {
+    const g = { drawImage() {}, getImageData: () => ({ data: Uint8ClampedArray.from(data) }) };
+    const doc = { createElement: () => ({ width: 0, height: 0, getContext: () => g }) };
+    return new Function('document', `${src}; return average;`)(doc) as (el: unknown) => string;
+  };
+  it('averages the opaque pixels', () => {
+    expect(load([10, 20, 30, 255, 30, 40, 50, 255])({})).toBe('rgb(20, 30, 40)');
+  });
+  it('says nothing for a clear picture or one it may not read', () => {
+    expect(load([10, 20, 30, 0])({})).toBe('');
+    const taint = new Function('document', `${src}; return average;`)({ createElement: () => ({ getContext: () => ({ drawImage() { throw new Error('tainted'); } }) }) }) as (el: unknown) => string;
+    expect(taint({})).toBe('');
+  });
+  it('is asked only when no CSS colour was found', () => {
+    expect(bridge).toMatch(/if \(c\) \{ say2\(c, again\); return; \}\n\s*pixelTone\(\)/);
   });
 });
