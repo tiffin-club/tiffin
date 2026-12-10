@@ -30,8 +30,8 @@ export const linesOf = (t: Turn, steps: Record<string, Step>): string[] => t.lin
  * is pushed to exactly its edge and moves on as the talk grows. A way back is always at its top left: one step of
  * the talk back, or, at the first step, the curtain folds.
  */
-export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBottom, onApps, onRefuse, onOpen, onStop }: {
-  state: CurtainState; steps: Record<string, Step>; turns: Turn[];
+export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBottom, onApps, onRefuse, onOpen, onStop, focus }: {
+  state: CurtainState; focus?: boolean; steps: Record<string, Step>; turns: Turn[];
   onState: (s: CurtainState) => void; onAnswer: (c: Choice | string, files?: Attachment[]) => void; onBack: () => void; onBottom: (px: number) => void;
   onApps: () => void; onRefuse: (why: 'file' | 'mic') => void; onOpen: (page: string) => void; onStop: (run: string) => void;
 }): JSX.Element {
@@ -167,7 +167,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
         </div>}
         {state !== 'peek' && !telling && !last?.answer && now?.body}
       </div></div>
-      {state === 'open' && now?.ask && <Composer placeholder={now.ask} busy={Boolean(last?.waiting)} onSend={(text, files) => onAnswer(text, files)} onApps={onApps} onRefuse={onRefuse} />}
+      {state === 'open' && now?.ask && <Composer focus={focus} placeholder={now.ask} busy={Boolean(last?.waiting)} onSend={(text, files) => onAnswer(text, files)} onApps={onApps} onRefuse={onRefuse} />}
       <button className="grip" type="button" aria-label="Fold" tabIndex={state === 'open' ? 0 : -1} aria-hidden={state !== 'open'} onClick={() => onState('closed')}><i /></button>
     </div>
     <svg className="canopy" viewBox="0 0 390 28" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H390V4C390 18 300 28 195 28C90 28 0 18 0 4Z" /></svg>

@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { EXPANDED_FROM, PANEL, STAGE, postureOf, stageOf } from '../web/src/posture.js';
+import { EXPANDED_FROM, PANEL, STAGE, keyDoes, postureOf, stageOf } from '../web/src/posture.js';
 
 const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+const composer = readFileSync(new URL('../web/src/Composer.tsx', import.meta.url), 'utf8');
 
 describe('the window decides where the talk lives, not the device', () => {
   it('the talk docks at the side only where the stage keeps a phone’s width beside it', () => {
@@ -42,5 +43,33 @@ describe('an open talk moves the stage: down in the curtain, aside in the panel'
     expect(css).toMatch(/\.scene\[data-beside\]\s*\{[^}]*right: var\(--panel\)/);
     expect(css).toMatch(/data-posture[^{]*\.curtain\s*\{[^}]*width: var\(--panel\)[^}]*\}/);
     expect(app).toContain('stageOf(curtain, panel)');
+  });
+});
+
+describe('a hardware keyboard talks to the panel without a tap', () => {
+  const k = (key: string, over: Partial<{ mod: boolean; editing: boolean }> = {}) => ({ key, mod: false, editing: false, ...over });
+  const dock = PANEL.expanded;
+  it('Escape folds an open talk, in the curtain or the panel, with or without a mouse', () => {
+    expect(keyDoes(k('Escape'), 'open', 0, false)).toBe('fold');
+    expect(keyDoes(k('Escape'), 'open', dock, true)).toBe('fold');
+    expect(keyDoes(k('Escape'), 'peek', dock, true)).toBe('fold');
+    expect(keyDoes(k('Escape'), 'closed', dock, true)).toBeNull();
+  });
+  it('a slash opens the docked talk; typing while it is open goes to its line', () => {
+    expect(keyDoes(k('/'), 'closed', dock, true)).toBe('open');
+    expect(keyDoes(k('h'), 'open', dock, true)).toBe('type');
+  });
+  it('never takes a key from a field, a shortcut, a touch screen or the curtain', () => {
+    expect(keyDoes(k('/', { editing: true }), 'closed', dock, true)).toBeNull();
+    expect(keyDoes(k('h', { editing: true }), 'open', dock, true)).toBeNull();
+    expect(keyDoes(k('r', { mod: true }), 'open', dock, true)).toBeNull();
+    expect(keyDoes(k('/'), 'closed', dock, false)).toBeNull();
+    expect(keyDoes(k('/'), 'closed', 0, true)).toBeNull();
+    expect(keyDoes(k('Enter'), 'open', dock, true)).toBeNull();
+    expect(keyDoes(k(' '), 'open', dock, true)).toBeNull();
+  });
+  it('the app asks keyDoes, and the line takes the cursor when a mouse opened the panel', () => {
+    expect(app).toContain('keyDoes(');
+    expect(composer).toContain('autoFocus');
   });
 });

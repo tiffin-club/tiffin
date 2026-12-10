@@ -28,3 +28,16 @@ export function postureOf(width: number): { posture: Posture; panel: number } {
 export function stageOf(curtain: 'closed' | 'peek' | 'open', panel: number): 'pushed' | 'beside' | 'free' {
   return curtain !== 'open' ? 'free' : panel > 0 ? 'beside' : 'pushed';
 }
+
+/**
+ * What a key does for the talk. Escape folds it wherever it is. Beside the stage and with a mouse (so, a keyboard to
+ * match), a slash opens it and typing while it is open goes to its line; a key meant for a field, a shortcut, or a
+ * touch screen's keyboard is left alone.
+ */
+export function keyDoes(k: { key: string; mod: boolean; editing: boolean }, curtain: 'closed' | 'peek' | 'open', panel: number, fine: boolean): 'fold' | 'open' | 'type' | null {
+  if (k.key === 'Escape') return curtain !== 'closed' ? 'fold' : null;
+  if (!fine || panel === 0 || k.mod || k.editing) return null;
+  if (curtain === 'closed' && k.key === '/') return 'open';
+  if (curtain === 'open' && k.key.length === 1 && k.key !== ' ') return 'type';
+  return null;
+}
