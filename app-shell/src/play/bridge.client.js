@@ -549,11 +549,45 @@
     }
     return "";
   }
+  // pixelTone:start
+  // A page that paints its top with a picture (a knitted pattern, a photo, a canvas) states no colour in CSS. What the band
+  // under the status bar needs is the colour of what is there: the average of that picture, so the page runs under the band
+  // as one screen instead of ending at a light bar (owner 12-10, a knitted page in the light look).
+  function average(src) {
+    try {
+      var d = document.createElement("canvas");
+      d.width = d.height = 8;
+      var g = d.getContext("2d");
+      g.drawImage(src, 0, 0, 8, 8);
+      var p = g.getImageData(0, 0, 8, 8).data, r = 0, gr = 0, b = 0, n = 0;
+      for (var i = 0; i < p.length; i += 4) { if (p[i + 3] < 200) continue; r += p[i]; gr += p[i + 1]; b += p[i + 2]; n++; }
+      return n ? "rgb(" + Math.round(r / n) + ", " + Math.round(gr / n) + ", " + Math.round(b / n) + ")" : "";
+    } catch (_) { return ""; }
+  }
+  function pictureAverage(e) {
+    return new Promise(function(done) {
+      var tag = e.tagName;
+      if (tag === "CANVAS" || tag === "VIDEO" || tag === "IMG" && e.complete && e.naturalWidth) { done(average(e)); return; }
+      var m = /url\(["']?([^"')]+)["']?\)/.exec(getComputedStyle(e).backgroundImage || "");
+      if (!m) { done(""); return; }
+      var im = new Image();
+      im.addEventListener("load", function() { done(im.naturalWidth ? average(im) : ""); });
+      im.addEventListener("error", function() { done(""); });
+      im.src = m[1];
+    });
+  }
+  function pixelTone() {
+    var all = document.elementsFromPoint ? document.elementsFromPoint(innerWidth / 2, 2) : [document.elementFromPoint(innerWidth / 2, 2)];
+    var seen = all.filter(function(e) { return e && shown(e) && settled(e); });
+    return seen.reduce(function(chain, e) { return chain.then(function(c) { return c || pictureAverage(e); }); }, Promise.resolve(""));
+  }
+  // pixelTone:end
   var told = "";
+  function say2(c, again) { if (c && (again || c !== told)) { told = c; say({ tiffin: "tone", c: c }); } }
   function sayTone(again) {
     var c = tone();
-    if (!c) return;
-    if (again || c !== told) { told = c; say({ tiffin: "tone", c: c }); }
+    if (c) { say2(c, again); return; }
+    pixelTone().then(function(p) { say2(p, again); }, function() {});
   }
   addEventListener("load", function() {
     sayTone(true);
