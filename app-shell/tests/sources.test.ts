@@ -75,6 +75,12 @@ describe('sources: where a tiffin\'s facts come from, and the rules for reading 
     expect(itemsOf(JSON.stringify({ version: 'https://jsonfeed.org/version/1.1', items: [{ title: 'D', url: 'https://x.example/3', date_published: '2026-12-08' }] }))).toEqual([{ title: 'D', link: 'https://x.example/3', at: '2026-12-08' }]);
   });
 
+  it('keeps a news click-through as the article it wraps, and an http article at its https address', () => {
+    // Bing News links each headline through apiclick.aspx with the article in `url`; the box opens no http:// page.
+    const click = 'http://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;aid=&amp;tid=t1&amp;url=http%3a%2f%2fwww.jemin.com%2fnews%2farticleView.html%3fidxno%3d1&amp;c=1&amp;mkt=ko-kr';
+    expect(itemsOf(RSS([['HBM4 orders double', click], ['Fab news', 'http://fab.example/1']])).map((i) => i.link)).toEqual(['https://www.jemin.com/news/articleView.html?idxno=1', 'https://fab.example/1']);
+  });
+
   it('reads a page only where its site\'s robots.txt lets it, and only its words', async () => {
     expect(robotsAllow('User-agent: *\nDisallow: /news', '/news/today')).toBe(false);
     expect(robotsAllow('User-agent: *\nDisallow: /news\nAllow: /news/open', '/news/open/1')).toBe(true);

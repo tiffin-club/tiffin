@@ -83,13 +83,20 @@ export async function placeNamed(name: string, get: Fetch, lang = 'en'): Promise
   return hit ? { name: hit.name, lat: hit.latitude, lon: hit.longitude, country: hit.country ?? '' } : null;
 }
 
-/** The sources tiffin knows are sound for a subject: a news feed for tracking, the forecast for a travel place. */
+/**
+ * The sources tiffin knows are sound for a subject: news feeds for tracking, the forecast for a travel place. Google
+ * News links are script redirects Google answers with a robot check; Bing's carry the article itself.
+ */
 export function knownSources(character: Character, subject: string, at: { lat: number; lon: number } | null, lang = 'en'): Source[] {
   if (character === 'travel') {
     if (!at) return [];
     return [{ kind: 'api', url: `https://api.open-meteo.com/v1/forecast?latitude=${at.lat.toFixed(2)}&longitude=${at.lon.toFixed(2)}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7`, gives: ['the week\'s forecast'], pick: ['daily.time', 'daily.weather_code', 'daily.temperature_2m_max', 'daily.temperature_2m_min', 'daily.precipitation_probability_max'] }];
   }
-  return [{ kind: 'feed', url: `https://news.google.com/rss/search?q=${encodeURIComponent(subject)}&hl=${encodeURIComponent(lang)}`, gives: ['news on ' + subject.slice(0, 40)] }];
+  const q = encodeURIComponent(subject), gives = ['news on ' + subject.slice(0, 40)];
+  return [
+    { kind: 'feed', url: `https://news.google.com/rss/search?q=${q}&hl=${encodeURIComponent(lang)}`, gives },
+    { kind: 'feed', url: `https://www.bing.com/news/search?q=${q}&format=rss&setlang=${encodeURIComponent(lang)}`, gives },
+  ];
 }
 
 const parse = <T>(text: string): T | null => { try { return JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '')) as T; } catch { return null; } };
