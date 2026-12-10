@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { account } from '../src/account/auth.js';
 import { profile } from '../src/account/profile.js';
 import { gateway, hermesFiles, nextOf, qrRows } from '../src/hermes/gateway.js';
+import { HERMES_FILES } from '../src/hermes/files.js';
 import { d1 } from './d1.js';
 
 /*
@@ -292,5 +293,13 @@ print(json.dumps([e.name for e in seen]))
     expect(r.stderr).not.toMatch(/Traceback/);
     expect(r.stderr).toContain('does not take dotf_url');
     expect(JSON.parse(r.stdout)).toEqual(['tiffin']);
+  });
+});
+
+describe('the plugin carries no lunch box (owner 12-10: tiffin has zero connection to one, in a word or a picture)', () => {
+  it('names no food-box mark for the platform or its tool', () => {
+    const adapter = HERMES_FILES['tiffin/adapter.py'] ?? '';
+    for (const mark of ['🍱', '🥡', '🍙', '🍛']) expect(adapter).not.toContain(mark);
+    expect(adapter).toMatch(/emoji="[^"]+"/);
   });
 });
