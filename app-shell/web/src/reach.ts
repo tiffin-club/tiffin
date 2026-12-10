@@ -6,3 +6,12 @@ export const shownOf = (names: string[], picked: string | null): string | null =
 
 /** Where a sweep along the screen takes the rail: the next disk (+1) or the one before (-1). Undefined at either end. */
 export const neighbour = (names: string[], on: string | null, step: 1 | -1): string | undefined => names[names.indexOf(on ?? '') + step];
+
+/** Where a sweep along the screen takes the person: another tiffin on Mine's rail, or across to the other tab (Lounge is before the first tiffin, Mine after it). */
+export type Move = { tiffin: string } | { tab: 'lounge' | 'mine' } | null;
+export function moveOf(tab: string, names: string[], on: string | null, step: 1 | -1): Move {
+  if (tab === 'lounge') return step === 1 ? { tab: 'mine' } : null;
+  if (tab !== 'mine') return null;
+  const to = neighbour(names, on, step);
+  return to !== undefined ? { tiffin: to } : step === -1 ? { tab: 'lounge' } : null;
+}

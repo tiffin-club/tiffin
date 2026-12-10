@@ -22,7 +22,7 @@ import { Notice, type Note } from './Notice.js';
 import { Pages, type Said as PageSaid } from './Pages.js';
 import { Player } from './Player.js';
 import { Info, Rail, Tiffins } from './Rail.js';
-import { neighbour, shownOf, tiffinsOf } from './reach.js';
+import { moveOf, shownOf, tiffinsOf } from './reach.js';
 
 /** How long after the first page is in that the agent leans in, and how long it waits there before stepping back. */
 const LEAN_IN = 2800, LEAN_OUT = 1500;
@@ -581,7 +581,7 @@ export function App(): JSX.Element {
   const pushed = open ? `translateY(calc(${bottom}px - var(--safe-top) * .94 + 8px)) scale(.94)` : curtain === 'peek' ? `translateY(${PEEK_PUSH}px)` : 'none';
   return <div className="app">
     <div className="scene" data-behind={open ? '' : undefined} inert={open} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '600ms' : curtain === 'peek' ? '720ms' : undefined }}>
-      {pages.length > 0 && <Pages feed={sweepFeed} axis={axisOf(tab)} pages={pages} at={at} onAt={setAt} covered={open || more || profile} onFirst={first} flip={flip} autoNext={autoNext} book={tab === 'mine'} rail={{ can: (st) => neighbour(tiffinsOf(all), shown, st) !== undefined, go: (st) => { const to = neighbour(tiffinsOf(all), shown, st); if (to !== undefined) { setChannel(to); setAt(0); } } }} onTone={tone} />}
+      {pages.length > 0 && <Pages feed={sweepFeed} axis={axisOf(tab)} pages={pages} at={at} onAt={setAt} covered={open || more || profile} onFirst={first} flip={flip} autoNext={autoNext} book={tab === 'mine'} rail={{ can: (st) => moveOf(tab, tiffinsOf(all), shown, st) !== null, go: (st) => { const to = moveOf(tab, tiffinsOf(all), shown, st); if (!to) return; if ('tiffin' in to) { setChannel(to.tiffin); setAt(0); } else setTab(to.tab); } }} onTone={tone} />}
       <Header tab={tab} onTab={setTab} waiting={waiting && curtain === 'closed'} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
       {page && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onMore={() => setMore(true)} />}
       {tab === 'mine' && <Tiffins feed={sweepFeed} pages={all} on={shown} onPick={(t) => { setChannel(t); setAt(0); }} />}
