@@ -5,6 +5,7 @@ import { profile } from '../src/account/profile.js';
 import { gateway, hermesFiles, nextOf, qrRows } from '../src/hermes/gateway.js';
 import { HERMES_FILES } from '../src/hermes/files.js';
 import { d1 } from './d1.js';
+import { LOOKS_PER_DAY } from '../src/make/held.js';
 import { BANNED, EMOJI } from '../src/model/persona.js';
 
 /*
@@ -288,7 +289,7 @@ describe('the thread between the person and their Hermes', () => {
     expect((await look(w, 'tf_' + 'a'.repeat(24), 'https://x.example/')).status).toBe(401);
     const { token } = await paired(w);
     w.eyes.pictures.push(shot('one'));
-    for (let i = 0; i < 40; i++) expect((await json(look(w, token, 'https://x.example/'))).pictures).toHaveLength(1);
+    for (let i = 0; i < LOOKS_PER_DAY; i++) expect((await json(look(w, token, 'https://x.example/'))).pictures).toHaveLength(1);
     expect((await look(w, token, 'https://x.example/')).status).toBe(429);
   });
   // Owner 12-10: a page must not just appear, like a static document. The guide says how one arrives; this is the floor.
