@@ -1,5 +1,5 @@
 /** A tap the agent offered, as the curtain takes it (Curtain.tsx Choice). */
-export interface Offer { label: string; kind: 'solid' | 'quiet'; say?: boolean; make?: string }
+export interface Offer { label: string; kind: 'solid' | 'quiet'; say?: boolean; make?: string; href?: string }
 /** The part of a turn of the talk (Curtain.tsx Turn) a line from another window fills. */
 export interface TalkTurn { step: string; answer?: string; tapped?: boolean; lines?: string[]; waiting?: boolean; choices?: Offer[]; visual?: string }
 
@@ -18,6 +18,12 @@ export const offered = (r: { offers?: string[]; unsure?: string; store?: { url: 
   ...(r.offers && r.unsure ? [{ label: r.unsure, kind: 'quiet' as const, say: true }] : []),
   ...(r.store ? [{ label: `${r.store.name} tiffin`, kind: 'quiet' as const, make: r.store.url }] : []),
 ];
+
+/** No model here (no ChatGPT of theirs, no house key): what the agent says, in the state the person is in, and the way out as a tap. */
+export const noModel = (hermesAway: boolean): { lines: string[]; choices: Offer[] } => ({
+  lines: [hermesAway ? 'Hermes isn’t answering, and no model is connected here yet.' : 'No model is connected here yet.', 'Connect your ChatGPT and I can answer.'],
+  choices: [{ label: 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }],
+});
 
 /**
  * Lines said in another window join this one's talk as if said here: the person's words answer the last turn, the
