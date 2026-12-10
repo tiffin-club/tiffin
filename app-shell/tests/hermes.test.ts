@@ -14,6 +14,7 @@ import { d1 } from './d1.js';
  */
 const ORIGIN = 'https://hermes.tiffin.club';
 /** What a page arrives with, to pass the floor (src/track/character.ts motionFaults): a stagger, and its calm. */
+const FACES = '<section class="face front"><h1>Front</h1></section><section class="face back"><a href="https://example.com/source">Source</a></section>';
 const ARRIVES = '<style>@keyframes up{from{opacity:0;transform:translateY(8px)}}h1{animation:up .4s both}@media (prefers-reduced-motion:reduce){h1{animation:none}}</style>';
 
 afterEach(() => vi.useRealTimers());
@@ -205,7 +206,7 @@ describe('the thread between the person and their Hermes', () => {
   it('a page Hermes sends goes in the person\'s Hermes tiffin and stands in the thread as a link', async () => {
     const w = await world();
     const { token } = await paired(w);
-    const html = `<!doctype html><html><head><title>Tonight at the Barbican</title><meta name="theme-color" content="#223344">${ARRIVES}</head><body>Reich</body></html>`;
+    const html = `<!doctype html><html><head><title>Tonight at the Barbican</title><meta name="theme-color" content="#223344">${ARRIVES}</head><body>${FACES}Reich</body></html>`;
     const r = await w.send('/api/channel', { method: 'POST', bearer: token, html });
     expect(r.status).toBe(201);
     const page = (await r.json() as { page: string }).page;
@@ -220,7 +221,7 @@ describe('the thread between the person and their Hermes', () => {
   const PHOTO = Buffer.from('not a real jpeg, but bytes').toString('base64');
   const shot = (alt: string) => ({ src: 'https://cdn.example/' + alt.replace(/\W/g, '') + '.jpg', alt, w: 1600, h: 900, type: 'image/jpeg', b64: PHOTO });
   const look = (w: Awaited<ReturnType<typeof world>>, token: string, url: unknown) => w.send('/api/channel/look', { method: 'POST', bearer: token, body: { url }, app: false });
-  const page = (body: string) => `<!doctype html><html><head><title>Norris, Monza</title>${ARRIVES}</head><body>${body}</body></html>`;
+  const page = (body: string) => `<!doctype html><html><head><title>Norris, Monza</title>${ARRIVES}</head><body>${FACES}${body}</body></html>`;
 
   it('lends Hermes the browser: the pictures a page shows come back named, ready to use in a page', async () => {
     const w = await world();
@@ -284,22 +285,32 @@ describe('the thread between the person and their Hermes', () => {
   it('refuses a page that just appears, and a motion that cannot be calmed, saying what to add', async () => {
     const w = await world();
     const { token } = await paired(w);
-    const bare = '<!doctype html><html><head><title>Still</title></head><body><h1>Still</h1></body></html>';
+    const bare = `<!doctype html><html><head><title>Still</title></head><body>${FACES}<h1>Still</h1></body></html>`;
     const r = await w.send('/api/channel', { method: 'POST', bearer: token, html: bare });
     expect(r.status).toBe(422);
     expect(await r.json()).toMatchObject({ error: 'CHECK_FAILED', faults: [{ code: 'STILL' }] });
-    const loud = '<!doctype html><html><head><title>Loud</title><style>@keyframes a{from{opacity:0}}h1{animation:a 1s}</style></head><body><h1>Loud</h1></body></html>';
+    const loud = `<!doctype html><html><head><title>Loud</title><style>@keyframes a{from{opacity:0}}h1{animation:a 1s}</style></head><body>${FACES}<h1>Loud</h1></body></html>`;
     expect(await json(w.send('/api/channel', { method: 'POST', bearer: token, html: loud }))).toMatchObject({ error: 'CHECK_FAILED', faults: [{ code: 'NO_CALM' }] });
     expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
     const tell = await json(w.send('/api/channel/guide', { bearer: token, app: false }));
     expect(tell.text).toMatch(/Nothing just appears/);
     expect(tell.text).toMatch(/full-bleed/);
   });
+  // Owner 12-10 (real phone): "F1 2026 Top 4 Drivers" came with a front and no back. A page has two faces, and the back has a way on.
+  it('refuses a page with a front and no back, or a back with no link, and the guide says both faces', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    const send = (body: string) => json(w.send('/api/channel', { method: 'POST', bearer: token, html: `<!doctype html><html><head><title>One</title>${ARRIVES}</head><body>${body}</body></html>` }));
+    expect(await send('<section class="face front">x</section>')).toMatchObject({ error: 'CHECK_FAILED', faults: [{ code: 'ONE_FACED' }] });
+    expect(await send('<section class="face front">x</section><section class="face back">detail</section>')).toMatchObject({ error: 'CHECK_FAILED', faults: [{ code: 'ONE_FACED', at: 'back' }] });
+    expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
+    expect((await json(w.send('/api/channel/guide', { bearer: token, app: false }))).text).toMatch(/two faces.*tiffinTime.*ONE_FACED/s);
+  });
   it('lets a page move by a script that drives a transition, and by the frame loop', async () => {
     const w = await world();
     const { token } = await paired(w);
     const calm = '@media (prefers-reduced-motion: reduce){*{transition:none}}';
-    const a = `<!doctype html><html><head><title>A</title><style>h1{opacity:0;transition:opacity .4s}${calm}</style></head><body><h1>A</h1><script>requestAnimationFrame(function(){document.querySelector('h1').style.opacity=1})</script></body></html>`;
+    const a = `<!doctype html><html><head><title>A</title><style>h1{opacity:0;transition:opacity .4s}${calm}</style></head><body>${FACES}<h1>A</h1><script>requestAnimationFrame(function(){document.querySelector('h1').style.opacity=1})</script></body></html>`;
     expect((await w.send('/api/channel', { method: 'POST', bearer: token, html: a })).status).toBe(201);
   });
   // Owner 12-10 (staging, Hermes): a page took 30 to 110 s and the curtain showed an empty bubble. What Hermes is doing is
