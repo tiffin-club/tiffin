@@ -374,7 +374,10 @@ export function App(): JSX.Element {
   const first = useCallback(() => {
     if (started) return;
     setStarted(true);
-    document.getElementById('opening')?.classList.add('gone');
+    const mark = document.getElementById('opening');
+    mark?.classList.add('gone');
+    // Gone from the page, not left over the top edge as an opaque full-screen box at opacity 0.
+    window.setTimeout(() => mark?.remove(), 400);
   }, [started]);
   useEffect(() => {
     if (!started) return;
