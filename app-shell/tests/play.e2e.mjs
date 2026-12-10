@@ -19,13 +19,15 @@ const fail = (m) => { throw new Error(m); };
 const { bridgeModule } = await import('../scripts/build-bridge.mjs');
 const BRIDGE = JSON.parse(bridgeModule().match(/= (".*");\n$/)[1]);
 const FIXTURES = { first: 'Low tide, first light', ridge: 'Ridge line, last light', pour: 'The pour-over, slowly' };
-const SANDBOX = "sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src blob: data:; frame-ancestors " + BASE;
+const SANDBOX = "sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: " + BASE + "; connect-src blob: data:; frame-ancestors " + BASE;
 const fixtures = async (ctx) => {
   await ctx.route(BASE + '/api/feed*', (r) => r.fulfill({ json: { pages: Object.entries(FIXTURES).map(([id, title]) => ({ id, title, tiffin: 'Fixtures', color: '#36414F', likes: 0 })) } }));
+  await ctx.route(BASE + '/slow.png', async (r) => { await new Promise((ok) => setTimeout(ok, 3000)); await r.fulfill({ status: 404, body: '' }).catch(() => undefined); });
   await ctx.route(new RegExp('^' + BASE + '/play/(first|ridge|pour)(\\?.*)?$'), async (r) => {
     const id = new URL(r.request().url()).pathname.slice(6);
     if (r.request().headers()['sec-fetch-dest'] === 'document') return r.fulfill({ status: 302, headers: { location: BASE + '/' } });
-    const html = readFileSync(new URL(`./fixtures/pages/${id}.html`, import.meta.url), 'utf8').replace('<head>', `<head><script>${BRIDGE}</script>`);
+    // Each page waits on a picture, as a store's does: its `load` comes 3 s after it has begun to play.
+    const html = readFileSync(new URL(`./fixtures/pages/${id}.html`, import.meta.url), 'utf8').replace('<head>', `<head><script>${BRIDGE}</script>`).replace('</body>', `<img src="${BASE}/slow.png" alt="" hidden></body>`);
     return r.fulfill({ body: html, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': SANDBOX } });
   });
 };
@@ -37,8 +39,9 @@ try {
   const app = await ctx.newPage();
   const seen = [];
   await app.exposeFunction('__seen', (m) => seen.push(m));
-  // What each page says, and whether it is said from the face turned away (`away`).
-  await app.addInitScript(() => addEventListener('message', (e) => { if (e.data && e.data.tiffin) window.__seen({ ...e.data, away: [...document.querySelectorAll('.face:not([data-on]) iframe')].some((f) => f.contentWindow === e.source) }); }));
+  // What each page says, and whether it is said by a page that is not the one on stage (`away`): one on the face turned
+  // away, or a neighbour waiting beside the page on stage.
+  await app.addInitScript(() => addEventListener('message', (e) => { if (e.data && e.data.tiffin) window.__seen({ ...e.data, away: document.querySelector('.face[data-on] iframe[aria-hidden="false"]')?.contentWindow !== e.source }); }));
   await app.goto(BASE + '/');
   // Lounge and Mine are two faces of one cube, and each keeps its own pages: the page played is the one on the face in front.
   const ON = '.face[data-on] ', OFF = '.face:not([data-on]) ';
@@ -64,11 +67,12 @@ try {
   if (!app.url().startsWith(BASE)) fail('page moved the app to ' + app.url());
 
   // 2b. The face turned away holds its pages (cube.ts), here the same page as the front's: it is loaded, so the turn shows
-  //     it, but it does not play behind the cube, and it is not the page told as shown.
+  //     it, but it does not play behind the cube, and it is not the page told as shown. Nor does a neighbour play. None of
+  //     them has loaded yet (the picture): a page is held when it begins, not when its pictures are in.
   const away = await app.locator(OFF + 'iframe[title="Low tide, first light"]').evaluate((f) => ({ hidden: f.getAttribute('aria-hidden'), tab: f.tabIndex, line: f.closest('.face').querySelector('.line').style.transform }));
-  // It may run a frame or two before it has loaded and hears the hold; the front's is past 0.8 s by now.
+  // It may run a frame or two before it hears the hold; the front's is past 0.8 s by now.
   const behind = Math.max(0, ...seen.filter((m) => m.away && m.tiffin === 'time').map((m) => m.t));
-  if (behind > .2 || !(Number(/scaleX\(([\d.e-]+)\)/.exec(away.line)?.[1]) < .05)) fail(`the page on the face turned away plays (${behind.toFixed(2)} s of it, line ${away.line})`);
+  if (behind > .2 || !(Number(/scaleX\(([\d.e-]+)\)/.exec(away.line)?.[1]) < .05)) fail(`a page that is not on stage plays (${behind.toFixed(2)} s of it, line ${away.line})`);
   if (away.hidden !== 'true' || away.tab !== -1) fail('the page on the face turned away is told as shown: ' + JSON.stringify(away));
 
   // 3. It turns to its back at the end, and its link leaves only through the app.
