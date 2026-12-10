@@ -197,7 +197,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 /* The agent's lines, a group of bubbles on the left; the person's, on the right in the accent. Grouped bubbles meet at their inner corners. */
 .from-agent { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 /* A stamp sits on the bubble's lower left corner, half over its edge, and lands with a small pop. */
-.say.me .stamp { position: absolute; left: -17px; bottom: -9px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--raised); color: var(--t1); box-shadow: 0 0 0 2.5px var(--page); animation: stamped 360ms var(--ease) 240ms both; }
+.say.me .stamp { position: absolute; right: -10px; bottom: -9px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--raised); color: var(--t1); box-shadow: 0 0 0 2.5px var(--page); animation: stamped 360ms var(--ease) 240ms both; }
 .from-me:has(.stamp) { margin-bottom: 12px; }
 @keyframes stamped { from { transform: scale(.2) rotate(-24deg); opacity: 0; } 60% { transform: scale(1.18) rotate(6deg); opacity: 1; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .say.me .stamp { animation: none; } }
