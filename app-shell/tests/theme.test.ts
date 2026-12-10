@@ -32,7 +32,7 @@ describe('light mode', () => {
 
   it('paints the opening and the status bar for both', () => {
     expect(html).toMatch(/<meta name="theme-color" content="#0f0f10">/);
-    expect(html).toMatch(/'#f2f2f7' : '#0f0f10'/);
+    expect(readFileSync(new URL('../web/public/look.js', import.meta.url), 'utf8')).toMatch(/'#f2f2f7' : '#0f0f10'/);
     expect(html).toMatch(/html\[data-look='light'\][^}]*#opening/);
   });
 

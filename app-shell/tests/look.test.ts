@@ -20,7 +20,12 @@ describe('light or dark', () => {
     expect(css).not.toMatch(/@media \(prefers-color-scheme: light\)/);
     expect(css).toContain(":root[data-look='light'] {");
     expect(read('index.html')).not.toMatch(/media="\(prefers-color-scheme/);
-    expect(read('index.html')).toContain("dataset.look = l");
+    expect(read('public/look.js')).toContain('dataset.look = l');
+  });
+  it('keeps no inline script in the shell page: the CSP is script-src \'self\', so the look script is a served file', () => {
+    expect(read('index.html')).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);
+    expect(read('index.html')).toMatch(/<script src="\/look\.js"><\/script>/);
+    expect(readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8')).toContain("'/look.js'");
   });
   it('has its switch in the profile', () => {
     expect(read('src/Profile.tsx')).toContain('chooseLook(id)');

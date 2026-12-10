@@ -5,6 +5,7 @@ export const ASSETS = {
     if (path === '/') return new Response('<!doctype html><div id="opening"></div><div id="root"></div><script type="module" src="/assets/index-abc.js"></script>', { headers: { 'content-type': 'text/html' } });
     if (path === '/assets/index-abc.js') return new Response('/* app */', { headers: { 'content-type': 'text/javascript' } });
     if (['/wordmark.png', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'].includes(path)) return new Response('png', { headers: { 'content-type': 'image/png' } });
+    if (path === '/look.js') return new Response('/* look */', { headers: { 'content-type': 'text/javascript' } });
     return new Response('Not found', { status: 404 });
   },
 } as unknown as Fetcher;

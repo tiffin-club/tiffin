@@ -7,7 +7,7 @@ import { TONES, TONE_KEY, TONE_NAMES, toneOf } from '../web/src/tone.js';
  * that starts a person's tiffin, and later in their profile. A tap recolours the app at once, so the choice is seen.
  */
 const read = (f: string): string => readFileSync(new URL(`../web/${f}`, import.meta.url), 'utf8');
-const css = read('src/styles.css'), html = read('index.html'), app = read('src/App.tsx'), profile = read('src/Profile.tsx');
+const css = read('src/styles.css'), html = read('public/look.js'), app = read('src/App.tsx'), profile = read('src/Profile.tsx');
 const STEPS = ['--deep', '--page', '--card', '--raised'] as const;
 const VARS = [...STEPS, '--say', '--well'] as const;
 const tone = (name: string): Record<string, string> => {
