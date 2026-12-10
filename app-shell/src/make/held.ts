@@ -29,8 +29,15 @@ export async function take(r2: R2Bucket, person: string, id: unknown, now = Date
   return o ? { type: o.httpMetadata?.contentType ?? 'application/octet-stream', bytes: new Uint8Array(await o.arrayBuffer()) } : null;
 }
 
+/**
+ * A day's captures per person. Raised from 40 for the night of 12-10 (owner): a look is about a minute of C-Side's box,
+ * some cents at most, so 400 stays a guard against a runaway agent, not a measure of use. A look is one call (a page or a clip), however many photographs it keeps. The real count is the row
+ * `spend` keeps for `look:<person>` on each UTC day; set the number from that.
+ */
+export const LOOKS_PER_DAY = 400;
+
 /** Counts one capture against the person's day; false once the day's are spent. */
-export async function spendLook(db: D1Database, person: string, perDay = 40): Promise<boolean> {
+export async function spendLook(db: D1Database, person: string, perDay = LOOKS_PER_DAY): Promise<boolean> {
   const n = (await db.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind('look:' + person, new Date().toISOString().slice(0, 10)).first<{ n: number }>())?.n ?? 0;
   return n <= perDay;
 }

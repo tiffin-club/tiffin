@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
-import { hold, take, HELD_MS } from '../src/make/held.js';
+import { hold, take, HELD_MS, LOOKS_PER_DAY } from '../src/make/held.js';
 import { d1 } from './d1.js';
 
 /*
@@ -104,7 +104,7 @@ describe('the eyes tiffin lends a connected agent', () => {
 
   it('counts each look against the person\'s day', async () => {
     const w = await world({ CSIDE: cside() });
-    w.raw.prepare("INSERT INTO spend (key, day, n) VALUES ('look:p1', ?, 40)").run(new Date().toISOString().slice(0, 10));
+    w.raw.prepare("INSERT INTO spend (key, day, n) VALUES ('look:p1', ?, ?)").run(new Date().toISOString().slice(0, 10), LOOKS_PER_DAY);
     const r = (await w.tool('look_at_page', { url: 'https://f1.example/' })).result;
     expect(r.isError).toBe(true);
     expect(r.content![0]!.text).toContain('Enough pages and clips');
