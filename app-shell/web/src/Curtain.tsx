@@ -30,8 +30,8 @@ export const linesOf = (t: Turn, steps: Record<string, Step>): string[] => t.lin
  * is pushed to exactly its edge and moves on as the talk grows. A way back is always at its top left: one step of
  * the talk back, or, at the first step, the curtain folds.
  */
-export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBottom, onApps, onRefuse, onOpen, onStop, focus }: {
-  state: CurtainState; focus?: boolean; steps: Record<string, Step>; turns: Turn[];
+export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBottom, onApps, onRefuse, onOpen, onStop, focus, docked }: {
+  state: CurtainState; focus?: boolean; /** A panel beside the stage: folded, its lip stays hanging in the column and is the way in. */ docked?: boolean; steps: Record<string, Step>; turns: Turn[];
   onState: (s: CurtainState) => void; onAnswer: (c: Choice | string, files?: Attachment[]) => void; onBack: () => void; onBottom: (px: number) => void;
   onApps: () => void; onRefuse: (why: 'file' | 'mic') => void; onOpen: (page: string) => void; onStop: (run: string) => void;
 }): JSX.Element {
@@ -145,7 +145,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     return () => clearTimeout(t);
   }, [state, last?.step, now?.foldAfter]);
 
-  return <div className="curtain" ref={whole} data-state={state} aria-hidden={state === 'closed'}>
+  return <div className="curtain" ref={whole} data-state={state} aria-hidden={state === 'closed' && !docked}>
     <div className="curtain-body" ref={body} role="dialog" aria-label="Your tiffin agent">
       <div className="col curtain-top">
         <button className="round tap" type="button" aria-label={turns.length > 1 ? 'Back' : 'Fold'} onClick={onBack}><Back /></button>
@@ -171,7 +171,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
       <button className="grip" type="button" aria-label="Fold" tabIndex={state === 'open' ? 0 : -1} aria-hidden={state !== 'open'} onClick={() => onState('closed')}><i /></button>
     </div>
     <svg className="canopy" viewBox="0 0 390 28" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H390V4C390 18 300 28 195 28C90 28 0 18 0 4Z" /></svg>
-    {state === 'peek' && <button className="peek-hit" type="button" aria-label="Open" onClick={() => onState('open')} />}
+    {(state === 'peek' || (docked && state === 'closed')) && <button className="peek-hit" type="button" aria-label="Open" onClick={() => onState('open')} />}
   </div>;
 }
 
