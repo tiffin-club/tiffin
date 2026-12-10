@@ -139,7 +139,8 @@ alignment.
 _Avoid_: comment, review, report
 
 **Lounge**:
-The tab that holds everyone's tiffins.
+The tab that holds everyone's tiffins. Its pages are swiped up and down, one under the next; every other tab turns
+its pages sideways (`web/src/swipe.ts`).
 _Avoid_: Discover, explore
 
 **Mine**:
