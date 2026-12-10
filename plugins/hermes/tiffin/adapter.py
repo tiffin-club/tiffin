@@ -424,17 +424,35 @@ def _target_ref(ref: str):
     return (ref, None) if ref else None
 
 
-def _entry_fields() -> set:
-    """The keyword names this Hermes's PlatformEntry takes, whether the core made it a dataclass or a plain class."""
+PLATFORM_NEWER = ("target_ref_syntax_fn", "docs_url")  # what only the newer cores take
+TOOL_FLOOR = ("name", "toolset", "schema", "handler")
+
+
+def _takes(fn):
+    """The keyword names a core's callable takes: a set, or None when it takes any (**kwargs). Raises when it cannot be asked."""
     import dataclasses
     import inspect
-    from gateway.platform_registry import PlatformEntry
-    if dataclasses.is_dataclass(PlatformEntry):
-        return {f.name for f in dataclasses.fields(PlatformEntry)}
-    params = inspect.signature(PlatformEntry).parameters.values()
+    if isinstance(fn, type) and dataclasses.is_dataclass(fn):
+        return {f.name for f in dataclasses.fields(fn)}
+    params = inspect.signature(fn).parameters.values()
     if any(p.kind is p.VAR_KEYWORD for p in params):
-        raise TypeError("takes any keyword")  # nothing to filter by
+        return None
     return {p.name for p in params if p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)}
+
+
+def _offer(fn, what: str, fields: dict, floor: tuple) -> dict:
+    """``fields`` cut to what ``fn`` takes, so a renamed or newer field cannot stop tiffin loading (Hermes 0.22 to 0.23 each
+    changed one). A core that cannot be asked gets only ``floor``, what every core has."""
+    try:
+        known = _takes(fn)
+    except Exception:
+        return {k: v for k, v in fields.items() if k in floor}
+    if known is None:
+        return dict(fields)
+    dropped = sorted(k for k in fields if k not in known)
+    if dropped:
+        logger.warning("[tiffin] this Hermes does not take %s for %s; registered without", ", ".join(dropped), what)
+    return {k: v for k, v in fields.items() if k in known}
 
 
 def register(ctx) -> None:
@@ -453,18 +471,21 @@ def register(ctx) -> None:
         platform_hint=HINT,
     )
     fields["target_ref_syntax_fn"] = _target_ref  # newer cores parse "tiffin:<target>" targets with this
-    try:  # a core takes only the fields its PlatformEntry has: offer those, so a renamed or newer field cannot stop tiffin loading
-        known = _entry_fields()
-        dropped = sorted(k for k in fields if k not in known)
-        fields = {k: v for k, v in fields.items() if k in known}
-        if dropped:
-            logger.warning("[tiffin] this Hermes does not take %s; registered without", ", ".join(dropped))
-    except Exception:
-        fields.pop("target_ref_syntax_fn", None)  # a core that cannot be asked is an older one
-        fields.pop("docs_url", None)  # and so is one that cannot say which fields it takes: only what every core has
+    older = tuple(k for k in fields if k not in PLATFORM_NEWER)
+    try:
+        from gateway.platform_registry import PlatformEntry
+        fields = _offer(PlatformEntry, "the platform", fields, older)
+    except Exception:  # a core that has no registry to ask is an older one
+        fields = {k: v for k, v in fields.items() if k in older}
     ctx.register_platform(**fields)
-    # One tool, only where tiffin is the platform: the guide, so pages follow tiffin's rules as they change.
+    # One tool, only where tiffin is the platform: the guide, so pages follow tiffin's rules as they change. Offered what this
+    # core's register_tool takes (v0.23.1 has no default_platforms), and never worth the platform: a tool that cannot be
+    # registered is said in the log and the gateway still comes up.
     if hasattr(ctx, "register_tool"):
-        ctx.register_tool(name="tiffin_guide", toolset="tiffin", schema=GUIDE_SCHEMA, handler=tiffin_guide,
-                          check_fn=check_requirements, description=GUIDE_SCHEMA["description"], emoji="☂️",
-                          default_platforms=("tiffin",))
+        try:
+            tool = dict(name="tiffin_guide", toolset="tiffin", schema=GUIDE_SCHEMA, handler=tiffin_guide,
+                        check_fn=check_requirements, description=GUIDE_SCHEMA["description"], emoji="☂️",
+                        default_platforms=("tiffin",))
+            ctx.register_tool(**_offer(ctx.register_tool, "tiffin_guide", tool, TOOL_FLOOR))
+        except Exception as e:
+            logger.warning("[tiffin] tiffin_guide not registered: %s", e)
