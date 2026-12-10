@@ -558,6 +558,9 @@ body[data-player-full] { overflow: hidden; }
 .row-mark { display: grid; place-items: center; width: 24px; margin-right: 4px; color: var(--t2); }
 .sheet .row { justify-content: flex-start; width: 100%; }
 .row[data-done] { opacity: .42; }
+.sheet .row[data-armed] { color: var(--red); transition: color .2s cubic-bezier(.22,1,.36,1); }
+.sheet .row[data-armed] .row-mark { color: var(--red); }
+.sheet .row[data-armed] .row-mark path { fill: currentColor; }
 @media (prefers-reduced-motion: reduce) { .sheet, .veil { animation: none; } }
 
 /* Profile (settings), ported from Campsite's: one page over the app, a column of groups, rows the whole width of it. */
