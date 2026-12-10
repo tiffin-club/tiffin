@@ -676,8 +676,8 @@ export function App(): JSX.Element {
     if (!me?.person) { setMore(false); begin('hello'); return; }
     const id = page.id, put = (yes: boolean) => setMarks((m) => ({ ...m, [kind]: yes ? [...m[kind].filter((x) => x !== id), id] : m[kind].filter((x) => x !== id) }));
     put(on);
-    void api.mark(id, kind, on).catch(() => put(!on));
-    if (kind === 'report') notify({ title: 'Reported', line: page.title });
+    // Said once it is kept, never before: a refused mark goes back and says nothing (outside review 12-11).
+    void api.mark(id, kind, on).then(() => { if (kind === 'report') notify({ title: 'Reported', line: page.title }); }, () => put(!on));
   };
   const has = (kind: keyof Marks): boolean => Boolean(page && marks[kind].includes(page.id));
 
