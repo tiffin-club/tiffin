@@ -90,3 +90,25 @@ describe('the band carries the page, edge to edge', () => {
     expect(bridge).toMatch(/if \(c\) \{ told = c;|if \(!c\) return;/);
   });
 });
+
+/*
+ * The band's colour at a gradient page (owner 12-10, IMG_2289: a lighter haze over the top of a dark radial cover). A
+ * gradient's first colour is not its top: a radial's is the centre, a linear pointing up starts at the bottom.
+ */
+describe('the top colour of a gradient page', () => {
+  const src = bridge.match(/\/\/ gradientTop:start\n([\s\S]*?)\/\/ gradientTop:end/)![1]!;
+  const top = new Function(`${src}; return gradientTop;`)() as (img: string) => string;
+  it('is a radial gradient’s edge, not its centre', () => {
+    expect(top('radial-gradient(circle at 50% 30%, rgb(40, 90, 120), rgb(8, 14, 24))')).toBe('rgb(8, 14, 24)');
+  });
+  it('is a linear gradient’s start going down, its end going up', () => {
+    expect(top('linear-gradient(rgb(1, 2, 3), rgb(9, 9, 9))')).toBe('rgb(1, 2, 3)');
+    expect(top('linear-gradient(to bottom, rgb(1, 2, 3), rgb(9, 9, 9))')).toBe('rgb(1, 2, 3)');
+    expect(top('linear-gradient(0deg, rgb(1, 2, 3), rgb(9, 9, 9))')).toBe('rgb(9, 9, 9)');
+    expect(top('linear-gradient(to top, rgb(1, 2, 3), rgb(9, 9, 9))')).toBe('rgb(9, 9, 9)');
+  });
+  it('skips a transparent stop and finds no colour in no gradient', () => {
+    expect(top('linear-gradient(rgba(0, 0, 0, 0), rgb(5, 6, 7))')).toBe('rgb(5, 6, 7)');
+    expect(top('none')).toBe('');
+  });
+});
