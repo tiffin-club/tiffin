@@ -99,3 +99,23 @@ elif command -v hermes >/dev/null && [ -n "$TTY" ]; then
 else
   echo "tiffin connected ($TITLE). Restart the gateway: $HERMES gateway restart"
 fi
+
+# Connected is when the gateway has reached tiffin, not when the files are written: ask tiffin until it has (a gateway
+# answers within seconds of its start), and say which of the usual causes it is when it has not.
+printf '  Waiting for the gateway to reach tiffin '
+i=0
+while [ "$i" -lt 20 ]; do
+  if curl -fsS -H "authorization: Bearer $TOKEN" "$ORIGIN/api/channel/me" 2>/dev/null | grep -Eq '"live" *: *true'; then
+    printf '\n  \033[32m✓ the gateway is on tiffin\033[0m\n'; exit 0
+  fi
+  printf '.'; sleep 2; i=$((i + 1))
+done
+printf '\n  The gateway has not reached tiffin yet.\n' >&2
+if [ -f /.dockerenv ]; then
+  echo "  This Hermes runs in a container: a gateway there loads the plugin only when the container starts." >&2
+  echo "  Restart the container from outside it (docker restart <name>), then run this line again to check." >&2
+else
+  echo "  Restart it: $HERMES gateway restart" >&2
+  command -v hermes >/dev/null && { echo "  The plugin should be listed and enabled:" >&2; $HERMES plugins list 2>&1 | grep -i tiffin >&2 || echo "  (tiffin-platform is not listed)" >&2; }
+fi
+exit 1
