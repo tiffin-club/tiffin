@@ -2,7 +2,7 @@
 import { WIN, type Heard } from './talked.js';
 export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; comments?: number }
 /** One comment under a Lounge page, with the replies folded under it. */
-export interface Remark { id: string; name: string; picture: string; text: string; at: number; mine: boolean }
+export interface Remark { id: string; name: string; picture: string; text: string; at: number; mine: boolean; likes: number; liked: boolean; disliked: boolean }
 export interface Thread { count: number; items: (Remark & { replies: Remark[] })[] }
 
 export async function feed(tab: 'lounge' | 'mine' | 'like' | 'favorite' = 'lounge'): Promise<PageInfo[]> {
@@ -123,6 +123,7 @@ export const api = {
   mark: (page: string, kind: keyof Marks, on: boolean) => post<{ ok: boolean }>('/api/mark', { page, kind, on }),
   comments: async (page: string): Promise<Thread> => { const r = await fetch('/api/comments?page=' + encodeURIComponent(page), { credentials: 'same-origin' }); if (!r.ok) throw new Error('comments ' + r.status); return r.json() as Promise<Thread>; },
   comment: (page: string, text: string, replyTo?: string) => post<Thread>('/api/comment', { page, text, ...(replyTo ? { replyTo } : {}) }),
+  voteComment: (id: string, vote: 'up' | 'down' | 'none') => post<Thread>('/api/comment/vote', { id, vote }),
   deleteComment: async (id: string): Promise<Thread> => { const r = await fetch('/api/comment?id=' + encodeURIComponent(id), { method: 'DELETE', credentials: 'same-origin', headers: { 'x-tiffin': '1' } }); if (!r.ok) throw new Error('comment ' + r.status); return r.json() as Promise<Thread>; },
   rail: async (): Promise<Rail | null> => { const r = await fetch('/api/rail', { credentials: 'same-origin' }); return r.ok ? r.json() as Promise<Rail> : null; },
   connections: async (): Promise<Connection[]> => { const r = await fetch('/api/connections', { credentials: 'same-origin' }); return r.ok ? ((await r.json()) as { connections: Connection[] }).connections : []; },

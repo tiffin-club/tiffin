@@ -14,8 +14,8 @@ export function Rail({ page, liked, onLike, onShare, onMore, said }: { page: Pag
     <span>{likes > 0 ? likes.toLocaleString('en-US') : ''}</span>
     {said && <><button className="tap" type="button" aria-label="Comments" onClick={said.onOpen}><Bubble /></button>
       <span>{said.count > 0 ? said.count.toLocaleString('en-US') : ''}</span></>}
-    <button className="tap" type="button" aria-label="Share" onClick={onShare}><Share /></button>
-    <button className="tap" type="button" aria-label="More" onClick={onMore}><More /></button>
+    <button className="tap" type="button" data-bare aria-label="Share" onClick={onShare}><Share /></button>
+    <button className="tap" type="button" data-bare aria-label="More" onClick={onMore}><More /></button>
   </div>;
 }
 

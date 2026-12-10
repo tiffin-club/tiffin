@@ -79,6 +79,25 @@ describe('comments on a Lounge page', () => {
     expect((await ask(db, 'DELETE', '/api/comment?id=' + reply.id, a))!.status).toBe(200);
   });
 
+  it('a thumb up or down on a comment: one per person, switched or taken back, counted as likes', async () => {
+    const { db, raw } = d1(), a = await signedIn(db);
+    raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('g_2', 'b@x.example', 'B', '', 1)").run();
+    await ask(db, 'POST', '/api/comment', a, { page: 'weather', text: 'hi' });
+    const id = (await read(db, 'weather', a)).items[0]!.id;
+    raw.prepare("INSERT INTO comment_votes (comment_id, person_id, vote) VALUES (?, 'g_2', 'up')").run(id);
+    expect((await ask(db, 'POST', '/api/comment/vote', null, { id, vote: 'up' }))!.status).toBe(401);
+    const up = (await (await ask(db, 'POST', '/api/comment/vote', a, { id, vote: 'up' }))!.json()) as { items: { likes: number; liked: boolean; disliked: boolean }[] };
+    expect(up.items[0]).toMatchObject({ likes: 2, liked: true, disliked: false });
+    const down = (await (await ask(db, 'POST', '/api/comment/vote', a, { id, vote: 'down' }))!.json()) as typeof up;
+    expect(down.items[0]).toMatchObject({ likes: 1, liked: false, disliked: true });
+    const none = (await (await ask(db, 'POST', '/api/comment/vote', a, { id, vote: 'none' }))!.json()) as typeof up;
+    expect(none.items[0]).toMatchObject({ likes: 1, liked: false, disliked: false });
+    expect(((await read(db, 'weather', null)).items[0] as unknown as { liked: boolean }).liked).toBe(false);
+    expect((await ask(db, 'POST', '/api/comment/vote', a, { id: 'nope', vote: 'up' }))!.status).toBe(404);
+    await ask(db, 'DELETE', '/api/comment?id=' + id, a);
+    expect(raw.prepare('SELECT COUNT(*) AS n FROM comment_votes').get()).toEqual({ n: 0 });
+  });
+
   it('the feed carries each page\'s comment count', async () => {
     const { db } = d1(), a = await signedIn(db);
     await ask(db, 'POST', '/api/comment', a, { page: 'weather', text: 'one' });

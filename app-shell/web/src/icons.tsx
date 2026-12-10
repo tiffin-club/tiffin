@@ -8,6 +8,8 @@ export const Heart = ({ on, size = 28 }: { on?: boolean; size?: number }): JSX.E
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P} fill={on ? 'var(--heart)' : 'none'} stroke={on ? 'var(--heart)' : 'currentColor'}><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg>;
 export const Bubble = ({ size = 26 }: { size?: number }): JSX.Element =>
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H11l-4 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" /></svg>;
+export const ThumbUp = ({ on }: { on?: boolean }): JSX.Element => <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" {...P} fill={on ? 'currentColor' : 'none'}><path d="M7 10v10H4V10zM7 10l4-7c1.4 0 2.3 1 2 2.4L12.5 9H19a2 2 0 0 1 2 2.3l-1.3 7A2 2 0 0 1 17.7 20H7" /></svg>;
+export const ThumbDown = ({ on }: { on?: boolean }): JSX.Element => <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" {...P} fill={on ? 'currentColor' : 'none'}><path d="M17 14V4h3v10zM17 14l-4 7c-1.4 0-2.3-1-2-2.4l.5-3.6H5a2 2 0 0 1-2-2.3l1.3-7A2 2 0 0 1 6.3 4H17" /></svg>;
 export const Send = (): JSX.Element => <I><path d="M12 19V5m0 0-6 6m6-6 6 6" /></I>;
 export const Share = ({ size = 26 }: { size?: number }): JSX.Element =>
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}><path d="M12 15V4m0 0-4 4m4-4 4 4M5 13v6h14v-6" /></svg>;
