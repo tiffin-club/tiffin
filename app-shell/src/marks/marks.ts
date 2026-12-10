@@ -8,8 +8,11 @@ import { personOf } from '../account/auth.js';
 export interface MarksEnv { DB?: D1Database }
 export const KINDS = ['like', 'favorite', 'report'] as const;
 export type Kind = (typeof KINDS)[number];
-/** The ids tiffin gives pages: the weather, and a store tiffin's cover and product pages (src/store/routes.ts). */
-const PAGE = /^(?:weather|t-[a-z0-9-]{1,48}(?:\.[1-9]\d?)?)$/;
+/**
+ * The ids tiffin gives pages: the weather, a store tiffin's cover and product pages (src/store/routes.ts), and the pages
+ * a person's tiffins make (src/page/bundle.ts, pg_…). Those last were refused until 12-11, so no mark on them was kept.
+ */
+const PAGE = /^(?:weather|t-[a-z0-9-]{1,48}(?:\.[1-9]\d?)?|pg_[a-z0-9]{12,32})$/;
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
 export async function marks(request: Request, env: MarksEnv): Promise<Response | null> {
