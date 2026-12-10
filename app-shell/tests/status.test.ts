@@ -34,10 +34,7 @@ describe('the top of a page', () => {
     expect(header).not.toMatch(/className="shade"/);
     expect(rule('.shade')).toBe('');
   });
-  it('keeps the header readable on a light page: each control on its own dark disc', () => {
-    expect(rule('.header .mark')).toMatch(/background: rgba\(12, 13, 16/);
-    expect(rule('.header .round')).toMatch(/background: rgba\(12, 13, 16/);
-  });
+  // The header's readability on a light page is now by colour, not by a disc: see "controls over a page carry no disc".
   it('gives the browser bar the colour the page shows at its top', async () => {
     const { paintTop } = await import('../web/src/top.js');
     let theme = '#0f0f10';
@@ -110,5 +107,20 @@ describe('the top colour of a gradient page', () => {
   it('skips a transparent stop and finds no colour in no gradient', () => {
     expect(top('linear-gradient(rgba(0, 0, 0, 0), rgb(5, 6, 7))')).toBe('rgb(5, 6, 7)');
     expect(top('none')).toBe('');
+  });
+});
+
+/*
+ * Bare controls (owner 12-10: the dark look "floats": every control sat on its own disc). What sits over a page has no
+ * background of its own; it is white, and dark on a light page (data-light-page, from the page's tone).
+ */
+describe('controls over a page carry no disc', () => {
+  it('the header’s mark and buttons, and the rail’s, have no background', () => {
+    for (const sel of ['.header .mark', '.header .round', '.rail button']) expect(rule(sel), sel).not.toMatch(/background/);
+  });
+  it('turn dark on a light page', () => {
+    expect(css).toMatch(/:root\[data-light-page\] \.header \.round \{ color: #1c1c1e; \}/);
+    expect(css).toMatch(/:root\[data-light-page\] \.rail button \{ color: #1c1c1e; \}/);
+    expect(css).toMatch(/:root\[data-light-page\] \.header \.mark img \{ filter: invert\(1\); \}/);
   });
 });
