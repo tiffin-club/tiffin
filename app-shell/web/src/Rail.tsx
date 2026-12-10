@@ -35,8 +35,11 @@ export function Tiffins({ pages, on, onPick }: { pages: PageInfo[]; on: string |
   const name = useRef<HTMLElement>(null);
   const [run, setRun] = useState<ReturnType<typeof runOf>>(null);
   useLayoutEffect(() => { setRun(on && name.current ? runOf(name.current.scrollWidth) : null); }, [on, pages]);
+  // A tiffin picked by the arrow keys comes into sight in the rail.
+  const rail = useRef<HTMLElement>(null);
+  useLayoutEffect(() => { rail.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }, [on]);
   if (!tiffins.length) return null;
-  return <nav className="tiffins" aria-label="Your tiffins">
+  return <nav className="tiffins" ref={rail} aria-label="Your tiffins">
     {tiffins.map((p) => {
       const picked = on === p.tiffin, runs = picked && run;
       return <button key={p.tiffin} className="tap disk" type="button" aria-label={p.tiffin} title={p.tiffin} aria-pressed={picked} data-runs={runs ? '' : undefined}

@@ -1,7 +1,7 @@
 import { axisOf } from './swipe.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { usePosture, useViewportHeal } from './viewport.js';
-import { keyDoes, stageOf } from './posture.js';
+import { keyDoes, neighbor, stageOf } from './posture.js';
 import { isLight, isSolid, paintTop, tintsTop } from './top.js';
 import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf } from './hermes.js';
 import { backFromPlan, talkFor, usesNext, type Uses } from './who.js';
@@ -394,14 +394,18 @@ export function App(): JSX.Element {
     const on = (e: KeyboardEvent): void => {
       const a = e.target instanceof HTMLElement ? e.target : null;
       const editing = Boolean(a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)));
-      const did = keyDoes({ key: e.key, mod: e.ctrlKey || e.metaKey || e.altKey, editing }, curtain, panel, matchMedia('(hover: hover) and (pointer: fine)').matches);
+      const did = keyDoes({ key: e.key, mod: e.ctrlKey || e.metaKey || e.altKey, editing, mine: tab === 'mine' }, curtain, panel, matchMedia('(hover: hover) and (pointer: fine)').matches);
       if (did === 'fold') setCurtain('closed');
       else if (did === 'open') { e.preventDefault(); setCurtain('open'); }
       else if (did === 'type') document.querySelector<HTMLInputElement>('.curtain .compose input[type="text"]')?.focus();
+      else if (did === 'previous' || did === 'next') {
+        const to = neighbor([...new Set(all.map((p) => p.tiffin))], channel, did === 'next' ? 1 : -1);
+        if (to !== undefined) { e.preventDefault(); setChannel(to); setAt(0); }
+      }
     };
     addEventListener('keydown', on);
     return () => removeEventListener('keydown', on);
-  }, [curtain, panel]);
+  }, [curtain, panel, tab, all, channel]);
 
   /*
    * The talk waits, writing, until the approved machine's gateway asks for words (hermes.ts): only then is it here.

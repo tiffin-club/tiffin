@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { EXPANDED_FROM, PANEL, STAGE, keyDoes, postureOf, stageOf } from '../web/src/posture.js';
+import { EXPANDED_FROM, PANEL, STAGE, keyDoes, neighbor, postureOf, stageOf } from '../web/src/posture.js';
 
 const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
@@ -47,7 +47,7 @@ describe('an open talk moves the stage: down in the curtain, aside in the panel'
 });
 
 describe('a hardware keyboard talks to the panel without a tap', () => {
-  const k = (key: string, over: Partial<{ mod: boolean; editing: boolean }> = {}) => ({ key, mod: false, editing: false, ...over });
+  const k = (key: string, over: Partial<{ mod: boolean; editing: boolean; mine: boolean }> = {}) => ({ key, mod: false, editing: false, mine: true, ...over });
   const dock = PANEL.expanded;
   it('Escape folds an open talk, in the curtain or the panel, with or without a mouse', () => {
     expect(keyDoes(k('Escape'), 'open', 0, false)).toBe('fold');
@@ -71,5 +71,40 @@ describe('a hardware keyboard talks to the panel without a tap', () => {
   it('the app asks keyDoes, and the line takes the cursor when a mouse opened the panel', () => {
     expect(app).toContain('keyDoes(');
     expect(composer).toContain('autoFocus');
+  });
+});
+
+describe('beside the stage, the arrows go two ways: pages up and down, tiffins left and right', () => {
+  const k = (key: string, over: Partial<{ mod: boolean; editing: boolean; mine: boolean }> = {}) => ({ key, mod: false, editing: false, mine: true, ...over });
+  const dock = PANEL.medium;
+  it('left and right step to the neighbouring tiffin in Mine, with a panel docked, with or without a mouse', () => {
+    expect(keyDoes(k('ArrowLeft'), 'closed', dock, false)).toBe('previous');
+    expect(keyDoes(k('ArrowRight'), 'open', dock, true)).toBe('next');
+  });
+  it('up and down are the page’s own: not this one’s', () => {
+    expect(keyDoes(k('ArrowUp'), 'closed', dock, true)).toBeNull();
+    expect(keyDoes(k('ArrowDown'), 'closed', dock, true)).toBeNull();
+  });
+  it('not in the curtain’s width, not outside Mine, not in a field, not with a shortcut', () => {
+    expect(keyDoes(k('ArrowRight'), 'closed', 0, true)).toBeNull();
+    expect(keyDoes(k('ArrowRight', { mine: false }), 'closed', dock, true)).toBeNull();
+    expect(keyDoes(k('ArrowRight', { editing: true }), 'open', dock, true)).toBeNull();
+    expect(keyDoes(k('ArrowRight', { mod: true }), 'closed', dock, true)).toBeNull();
+  });
+  it('the neighbour is the next in the rail, all of them first; at either end the key stays', () => {
+    const names = ['Knitting', 'Tides', 'Maps'];
+    expect(neighbor(names, null, 1)).toBe('Knitting');
+    expect(neighbor(names, 'Knitting', 1)).toBe('Tides');
+    expect(neighbor(names, 'Tides', -1)).toBe('Knitting');
+    expect(neighbor(names, 'Knitting', -1)).toBeNull();
+    expect(neighbor(names, null, -1)).toBeUndefined();
+    expect(neighbor(names, 'Maps', 1)).toBeUndefined();
+    expect(neighbor([], null, 1)).toBeUndefined();
+  });
+  it('the rail stands upright at the stage’s left edge where the panel docks, and the title clears it', () => {
+    expect(css).toMatch(/data-posture='medium'\] \.tiffins[^{]*\{[^}]*flex-direction: column[^}]*\}/);
+    expect(css).toMatch(/data-posture='medium'\] \.tiffins[^{]*\{[^}]*overflow-y: auto/);
+    expect(css).toMatch(/data-posture='medium'\] \.info[^{]*\{[^}]*left: 100px/);
+    expect(app).toContain('neighbor(');
   });
 });
