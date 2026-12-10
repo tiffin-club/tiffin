@@ -2,6 +2,7 @@ import { personOf, type Person } from '../account/auth.js';
 import { ask, RailDown, type Attached, type Heard } from './ask.js';
 import type { Part } from '../safety/outside.js';
 import { listConnections, setConnection } from '../connector/connections.js';
+import { workspaceCallback, workspaceOn, workspaceStart, type WorkspaceEnv } from '../connector/workspace.js';
 import { chatgptCallback, chatgptDisconnect, chatgptLogout, chatgptOn, chatgptStart, chatgptView, planRailOf, useChatgpt, type PlanEnv } from './chatgpt.js';
 import { houseOn, houseRail, type HouseEnv } from './rails/house.js';
 import { briefOf, CRAFT, makeOf, offersOf, pulse, shownOf, type Offered } from './craft.js';
@@ -17,7 +18,7 @@ import { keepLine, linesAfter, winOf, type Shows } from './lines.js';
  * person's own ChatGPT plan first, tiffin's key when there is none or it cannot answer now. What goes wrong comes back
  * as one code the app says plainly, never a provider's text and never a made-up answer in place of a reply.
  */
-export interface TalkEnv extends PlanEnv, HouseEnv {}
+export interface TalkEnv extends PlanEnv, HouseEnv, WorkspaceEnv {}
 
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const back = (env: TalkEnv, query: string): Response => new Response(null, { status: 302, headers: { location: `${env.APP_ORIGIN ?? ''}/?${query}`, 'cache-control': 'no-store' } });
@@ -129,7 +130,7 @@ export const linkedStore = (body: unknown): URL | null => {
 /** Answers the talk and rail routes; null for anything else. */
 export async function rails(request: Request, env: TalkEnv, get: Fetch = fetch): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname;
-  if (!/^\/(auth\/chatgpt\/(start|callback|logout)|api\/(talk|talk\/lines|rail|plan))$/.test(path)) return null;
+  if (!/^\/(auth\/chatgpt\/(start|callback|logout)|auth\/google\/workspace\/(start|callback)|api\/(talk|talk\/lines|rail|plan))$/.test(path)) return null;
   if (!env.DB) return json({ error: 'NOT_HERE' }, 404);
 
   // OpenAI's server, with no cookie and no app header: the notice proves itself by its signature.
@@ -146,6 +147,16 @@ export async function rails(request: Request, env: TalkEnv, get: Fetch = fetch):
     if (!p) return back(env, 'chatgpt=SIGN_IN');
     try { return new Response(null, { status: 302, headers: { location: await chatgptStart(env, p.id), 'cache-control': 'no-store' } }); }
     catch { return back(env, 'chatgpt=FAILED'); }
+  }
+  if (path === '/auth/google/workspace/start' && request.method === 'GET') {
+    if (!workspaceOn(env)) return back(env, 'google=OFF');
+    if (!p) return back(env, 'google=SIGN_IN');
+    try { return new Response(null, { status: 302, headers: { location: await workspaceStart(env, p.id, p.email), 'cache-control': 'no-store' } }); }
+    catch { return back(env, 'google=FAILED'); }
+  }
+  if (path === '/auth/google/workspace/callback' && request.method === 'GET') {
+    if (!workspaceOn(env)) return json({ error: 'NOT_FOUND' }, 404);
+    return back(env, 'google=' + await workspaceCallback(env, url, p?.id ?? null));
   }
   if (path === '/auth/chatgpt/callback' && request.method === 'GET') {
     if (!chatgptOn(env)) return json({ error: 'NOT_FOUND' }, 404);
