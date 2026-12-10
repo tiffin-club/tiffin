@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { isSolid } from '../web/src/top.js';
 
 /*
  * Under the status bar of the iPhone home-screen app (owner 12-09, IMG_2241/2244: the header blurred). iOS 26 looks for
@@ -110,5 +111,26 @@ describe('the top colour of a gradient page', () => {
   it('skips a transparent stop and finds no colour in no gradient', () => {
     expect(top('linear-gradient(rgba(0, 0, 0, 0), rgb(5, 6, 7))')).toBe('rgb(5, 6, 7)');
     expect(top('none')).toBe('');
+  });
+});
+
+/*
+ * The first seconds (owner 12-10, Hermes on staging, device recording): the phone's home screen showed through behind the status
+ * bar. A page's colour that is transparent painted html and body clear; only a solid colour may stand there.
+ */
+describe('the colour under the status bar is always solid', () => {
+  it('refuses a transparent colour and keeps an opaque one', () => {
+    for (const c of ['', 'transparent', 'rgba(0, 0, 0, 0)', 'rgba(10, 20, 30, .5)', 'rgba(10 20 30 / 0)']) expect(isSolid(c), c).toBe(false);
+    for (const c of ['#0f0f10', 'rgb(8, 14, 24)', 'rgba(8, 14, 24, 1)']) expect(isSolid(c), c).toBe(true);
+  });
+  it('is checked where a page\u2019s colour is taken', () => {
+    expect(readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8')).toMatch(/if \(!isSolid\(c\)\) return;\n\s*document\.documentElement\.style\.setProperty\('--tone'/);
+  });
+});
+
+describe('the band does not take a colour from a layer still fading', () => {
+  it('skips an element whose opacity is below solid when the bridge reads the top colour', () => {
+    expect(bridge).toMatch(/function settled\(e\)/);
+    expect(bridge).toMatch(/!shown\(all\[i\]\) \|\| !settled\(all\[i\]\)/);
   });
 });
