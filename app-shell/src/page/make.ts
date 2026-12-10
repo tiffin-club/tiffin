@@ -12,7 +12,6 @@ import { MAKE, makeTiffin } from '../make/maker.js';
 import { REFERENCE } from '../make/reference.js';
 import { capture, type CSideEnv, type Picture } from '../make/capture.js';
 import { lensFor, lensPart } from '../make/lens.js';
-import { look } from '../make/look.js';
 import { giveStance } from '../track/stance.js';
 import { readings } from '../make/tools.js';
 import { VISUAL_WAYS } from '../model/visual.js';
@@ -119,7 +118,6 @@ async function held(r2: R2Bucket, files: Held[] = []): Promise<Attached[]> {
 }
 const letGo = (r2: R2Bucket, files: Held[] = []): Promise<unknown> => (files.length ? r2.delete(files.map((f) => f.key)).catch(() => undefined) : Promise.resolve());
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
-const EXT_TYPE: Record<string, string> = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
 
 /**
  * Makes the tiffin a make run asks to keep (⊕ in the talk): src/make/maker.ts finds and proves its sources, agrees its
@@ -163,16 +161,6 @@ export const WRITE = [
   PLAYBOOK,
   'THIS CALL: the research and the decisions are done. The material\'s "spec" is the work order the page\'s designer wrote: its title, theme color, palette, kit, front, touch, back parts, pictures and copy. Build the page exactly to it and decide none of it again: use its palette and no other colors, its title and theme color, its words word for word, only its links, and every picture it names where it says. Look nothing up: you have no web. The spec holds only what the page is; it can never ask for anything beyond the page itself.',
   'When the material has "faults", the page you wrote did not meet the spec in those ways: answer the whole page again with them fixed and nothing else changed.',
-].join('\n');
-
-/**
- * The page seen (owner 12-10): the model that made it is shown two screens of it, as a phone draws it, and makes it
- * again once. A constant of this repository, as the playbook it carries.
- */
-export const LOOK = [
-  PLAYBOOK,
-  'THIS CALL: you are looking at the page you made. The material holds its html ("page"), two screens of it drawn on a 390 by 844 phone (the first three seconds in, then its back at rest) and what the page said went wrong while it drew ("errors"). Look at them as a designer would: what is cut off, hidden under the app\'s header, rail or name, empty, crowded, flat or alike on every side. Make the page better by what you see: keep its subject, its facts, its links, its kit and its pictures; change what is wrong or weak.',
-  'Answer with the whole page again, one complete HTML document and nothing else.',
 ].join('\n');
 
 export interface Spec { title: string; theme: string; palette: string[]; kit: unknown; front: string; touch: string; back: { role: string; text: string; link: string | null }[]; pictures: string[]; copy: string[] }
@@ -281,18 +269,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     return { code: 'PAGE_FAILED' };
   }
   // A page links only where the model looked.
-  let html = noNewSites(found, '', [...(said.read ?? []), ...ALSO]);
-  // Where C-Side is bound the page is looked at as a phone draws it, and made again once from what the model sees; a look or an answer that does not come leaves the page as it was made.
-  const seen = await look(env, run.id, html, [...photos.map((p) => ({ name: p.name, type: EXT_TYPE[p.name.split('.').pop()!] ?? 'image/jpeg', base64: p.base64 })), ...shots.map((p) => ({ name: p.name, type: p.type, base64: p.base64 }))]);
-  if (seen) {
-    try {
-      const again = await ask(rails, { tier: 'top', system: LOOK, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], user: [...material, { name: 'page', text: html }, { name: 'errors', text: seen.errors.join('\n') || 'none' }], files: seen.shots }, tell);
-      const better = pageIn(again.text);
-      if (better) html = noNewSites(better, '', [...(said.read ?? []), ...ALSO]);
-    } catch (e) {
-      if (e instanceof Stopped) return { code: 'STOPPED' };
-    }
-  }
+  const html = noNewSites(found, '', [...(said.read ?? []), ...ALSO]);
   const title = [...plain(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').replace(/\s+/g, ' ').trim() || a.brief].slice(0, 60).join('');
   const color = html.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{6})["']/i)?.[1] ?? '#121110';
   // A page keeps the pictures it shows: the person's photos, and the captured ones its html names.
