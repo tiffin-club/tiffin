@@ -37,4 +37,16 @@ describe('no model connected here', () => {
   it('with a Hermes that is not answering, it says that first', () => {
     expect(noModel(true).lines[0]).toMatch(/^I’m sorry, Hermes isn’t answering/);
   });
+  // Owner 12-10: a question asked in Korean came back in English, "Hermes isn't answering", with no word of what to do.
+  it('answers in the language the person spoke, plainly, with the way out as a tap', () => {
+    const away = noModel(true, '오늘 환율이 왜 올랐어요?');
+    expect(away.lines).toEqual(['죄송합니다, 지금 Hermes가 답하지 않고, 대신 말할 모델도 없습니다.', 'ChatGPT로 이어갈까요?']);
+    expect(away.choices).toEqual([{ label: 'ChatGPT로 이어가기', kind: 'solid', href: '/auth/chatgpt/start' }]);
+    expect(noModel(false, '안녕하세요').lines[0]).toBe('아직 대신 말할 모델이 없습니다.');
+  });
+  it('follows the phone when the last words say nothing of a language', () => {
+    expect(noModel(false, '👍', 'ko-KR').lines[0]).toBe('아직 대신 말할 모델이 없습니다.');
+    expect(noModel(false, '👍', 'en-US').lines[0]).toBe('Pardon me, I have no model to speak with yet.');
+    expect(noModel(false, 'What matters today?', 'ko-KR').lines[0]).toBe('Pardon me, I have no model to speak with yet.');
+  });
 });
