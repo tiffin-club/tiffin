@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type JSX, type PointerEvent as RPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { outOf, playerSrc, playtimeOf, type Media } from './out.js';
+import { backCloses, OUT } from './opener.js';
 
 /*
  * Links out of a page (ported from Campsite next/web/src/Outlink.tsx, as its PRs #96–#353 left it). A page runs
@@ -76,17 +77,15 @@ export function Player(): JSX.Element | null {
   useEffect(() => { if (!media) { setFull(false); setPaused(false); } rescued.current = false; unmuted.current = 0; }, [media]);
   useEffect(() => { document.body.toggleAttribute('data-player-full', full); }, [full]);
   useEffect(() => {
-    const heard = (e: MessageEvent): void => {
-      const m = e.data as { tiffin?: string; url?: unknown } | null;
-      if (m?.tiffin !== 'open' || !e.source) return;
-      if (![...document.querySelectorAll('iframe')].some((f) => f.contentWindow === e.source && f !== player.current)) return;
-      const o = outOf(m.url); if (!o) return;
+    // Where an address goes, whoever asked: a page's frame (which then hears the player's time) or the app (src/opener.ts).
+    const route = (url: unknown, from: Window | null): void => {
+      const o = outOf(url); if (!o) return;
       if (o.kind === 'link') {
         const w = window.open(o.url, '_blank');
         if (w) { try { w.opener = null; } catch { /* other origin */ } return; }
         setLink(o.url); return;
       }
-      asker.current = e.source as Window; setTucked(false);
+      asker.current = from; setTucked(false);
       if (o.kind === 'audio') { setMedia(o); return; }
       // Whether its owner lets it play elsewhere: until the answer comes the frame waits, then plays or hands over.
       setMedia({ ...o, embed: undefined });
@@ -95,6 +94,13 @@ export function Player(): JSX.Element | null {
         .then((j) => setMedia((cur) => (mine(cur) ? { ...o, embed: j.embeddable === true } : cur)))
         .catch(() => setMedia((cur) => (mine(cur) ? { ...o, embed: false } : cur)));
     };
+    const heard = (e: MessageEvent): void => {
+      const m = e.data as { tiffin?: string; url?: unknown } | null;
+      if (m?.tiffin !== 'open' || !e.source) return;
+      if (![...document.querySelectorAll('iframe')].some((f) => f.contentWindow === e.source && f !== player.current)) return;
+      route(m.url, e.source as Window);
+    };
+    const asked = (e: Event): void => route((e as CustomEvent<unknown>).detail, null);
     // The player's time goes to the page that asked for it, and only to that one.
     const played = (e: MessageEvent): void => {
       if (!player.current || e.source !== player.current.contentWindow) return;
@@ -106,8 +112,8 @@ export function Player(): JSX.Element | null {
       }
       if (at && media) asker.current?.postMessage({ tiffin: 'playtime', url: media.url, t: at.t, playing: at.playing }, '*');
     };
-    addEventListener('message', heard); addEventListener('message', played);
-    return () => { removeEventListener('message', heard); removeEventListener('message', played); };
+    addEventListener('message', heard); addEventListener('message', played); addEventListener(OUT, asked);
+    return () => { removeEventListener('message', heard); removeEventListener('message', played); removeEventListener(OUT, asked); };
   }, [media]);
   // Like the agent curtain, the app steps down under the player by the curtain's height (owner 12-02).
   useEffect(() => {
@@ -123,6 +129,10 @@ export function Player(): JSX.Element | null {
     const ro = new ResizeObserver(read); ro.observe(el);
     return () => ro.disconnect();
   }, [media, tucked]);
+  // The system's back (a phone's gesture or button) closes the sheet, then lifts the player away (src/opener.ts).
+  const up_ = Boolean(media) && !tucked;
+  useEffect(() => (link ? backCloses(() => setLink(null)) : undefined), [link]);
+  useEffect(() => (up_ ? backCloses(() => { setFull(false); setTucked(true); }) : undefined), [up_]);
   useEffect(() => {
     if (!media && !link) return;
     const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { if (link) setLink(null); else if (full) leaveFull(); else setTucked(true); } };
