@@ -129,11 +129,11 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 :root[data-light-page] .info .dots i { background: rgba(28, 28, 30, .26); }
 :root[data-light-page] .info .dots i[data-on] { background: #1c1c1e; }
 .info[data-railed] { bottom: calc(var(--safe-bottom) + 82px); }
-/* Mine's tiffins (Rail.tsx Tiffins): a glass pill of disks at the foot, the picked one ringed, as Campsite's camp rail. */
-.tiffins { position: absolute; z-index: 6; left: 12px; right: 12px; bottom: calc(var(--safe-bottom) + 10px); height: 56px; border-radius: 28px; background: var(--card); box-shadow: 0 2px 14px rgba(0, 0, 0, .14), inset 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: safe center; gap: 10px; padding: 0 12px; overflow-x: auto; scrollbar-width: none; transition: opacity 200ms var(--ease); }
+/* Mine's tiffins (Rail.tsx Tiffins): a see-through pill of disks at the foot (owner 12-10: the solid one was heavy). The page shows behind it crisp, never blurred (12-09); the disks are a tint of the ink, only the picked one is solid. */
+.tiffins { position: absolute; z-index: 6; left: 12px; right: 12px; bottom: calc(var(--safe-bottom) + 10px); height: 52px; border-radius: 26px; background: color-mix(in srgb, var(--card) 76%, transparent); box-shadow: 0 1px 8px rgba(0, 0, 0, .1), inset 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: safe center; gap: 8px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; transition: opacity 200ms var(--ease); }
 .tiffins::-webkit-scrollbar { display: none; }
-.tiffins .disk { flex: none; height: 40px; max-width: 40px; border-radius: 20px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; background: var(--raised); color: var(--t1); font-size: 15px; font-weight: 600; transition: max-width 420ms var(--ease), background-color 200ms var(--ease), color 200ms var(--ease), transform 200ms var(--ease); }
-.tiffins .disk b { flex: none; width: 40px; text-align: center; font-weight: 600; transition: width 420ms var(--ease), opacity 200ms var(--ease); }
+.tiffins .disk { flex: none; height: 36px; max-width: 36px; border-radius: 18px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; background: rgb(var(--ink) / .12); color: var(--t1); font-size: 15px; font-weight: 600; transition: max-width 420ms var(--ease), background-color 200ms var(--ease), color 200ms var(--ease), transform 200ms var(--ease); }
+.tiffins .disk b { flex: none; width: 36px; text-align: center; font-weight: 600; transition: width 420ms var(--ease), opacity 200ms var(--ease); }
 .tiffins .disk span { padding-right: 16px; font-weight: 500; opacity: 0; transition: opacity 240ms var(--ease); }
 /* The one picked opens from a disk into a band that holds its name. */
 .tiffins .disk[aria-pressed='true'] { max-width: min(220px, 100%); background: var(--t1); color: var(--on-t1); }

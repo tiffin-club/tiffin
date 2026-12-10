@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 
 /*
  * Mine's tiffins at the foot (owner 12-09, IMG_2272: "still blur", and the letters sat inside black discs, which grated).
- * The rail is a solid pill of the app's own tokens: no glass to blur what is behind it, no black disc round a letter, and
+ * The rail is a pill of the app's own tokens: nothing blurs what is behind it, no black disc round a letter, and
  * the picked one is the inverse (as the Lounge/Mine thumb), so the state is carried by shape and tone, not by a page colour.
+ * Owner 12-10: the solid pill was heavy and let nothing through. It is now see-through, still unblurred: the page shows
+ * behind it crisp, the disks are a tint of the ink, and only the picked one is solid.
  */
 const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
 const rail = readFileSync(new URL('../web/src/Rail.tsx', import.meta.url), 'utf8');
@@ -13,11 +15,17 @@ const rule = (sel: string): string => css.match(new RegExp(`^${sel.replace(/[.\[
 describe('the tiffins rail', () => {
   it('has no glass: nothing blurs what lies behind it', () => {
     expect(rule('.tiffins')).not.toMatch(/backdrop-filter/);
-    expect(rule('.tiffins')).toMatch(/background: var\(--card\)/);
+  });
+  it('lets the page show through: a translucent card, no solid fill, a light shadow', () => {
+    const bg = rule('.tiffins').match(/background: color-mix\(in srgb, var\(--card\) (\d+)%, transparent\)/);
+    expect(bg).not.toBeNull();
+    expect(Number(bg![1])).toBeLessThanOrEqual(80);
+    expect(rule('.tiffins')).not.toMatch(/background: var\(--card\)/);
+    expect(rule('.tiffins')).not.toMatch(/0 2px 14px/);
   });
   it('puts no black disc round a letter: a disc is a neutral token, not the page colour', () => {
     expect(rail).not.toMatch(/background: p\.color/);
-    expect(rule('.tiffins .disk')).toMatch(/background: var\(--raised\)/);
+    expect(rule('.tiffins .disk')).toMatch(/background: rgb\(var\(--ink\) \/ \.\d+\)/);
     expect(rule('.tiffins .disk')).not.toMatch(/text-shadow/);
   });
   it('shows the picked one as the inverse', () => {
