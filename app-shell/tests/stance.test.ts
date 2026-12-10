@@ -7,7 +7,7 @@ import { d1 } from './d1.js';
 async function tiffins() {
   const { db, raw } = d1();
   raw.prepare("INSERT INTO people (id, email, name, created_at) VALUES ('p1', 'a@b.c', 'A', 1)").run();
-  for (const [id, subject] of [['tr_a', 'Watches'], ['tr_b', 'Ramen nights']]) raw.prepare('INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES (?, ?, ?, ?, 1, 1)').run(id, 'p1', subject!.toLowerCase(), subject);
+  for (const [id, subject] of [['tr_a', 'Watches'], ['tr_b', 'Ramen nights']] as const) raw.prepare('INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES (?, ?, ?, ?, 1, 1)').run(id, 'p1', subject.toLowerCase(), subject);
   return db;
 }
 
