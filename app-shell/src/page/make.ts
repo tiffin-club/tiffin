@@ -139,6 +139,54 @@ async function placeFor(env: MakeEnv, personId: string, subject: string): Promis
   return { id: t.id, subject: t.subject, kit: t.kit ? JSON.parse(t.kit) as TiffinKit : null, pages: (await pagesIn(env.DB!, personId, t.id, '')).map((p) => p.title) };
 }
 
+/**
+ * The work order (owner 12-10: Opus gives the order, Sonnet builds to it; "스펙드리븐"). The largest model decides what
+ * the page is, once and short: the facts it found, its look, its faces, what answers touch, which pictures and links.
+ * It writes no HTML. A constant of this repository, as the playbook it carries.
+ */
+export const SPEC = [
+  PLAYBOOK,
+  'THIS CALL: you do not write the page. You write its work order, which another maker builds exactly as written, with no web and no choices of its own. So decide everything here, and look the subject up first as above: the page is built from what you found.',
+  'Answer with one JSON object and nothing else: {"title": at most forty characters, "theme": "#RRGGBB" the main color, "palette": ["#RRGGBB", two to six, the main first: every color the page uses], "kit": {"palette": [...], "type": {"display": a Google Fonts family, "text": a Google Fonts family}, "motif": a line} or null when the material gives the tiffin\'s kit, "front": what plays in its 12 to 24 seconds, beat by beat with the second each begins, "touch": what the back lets the person tap, drag, turn or throw, and what each changes on the screen, "back": [{"role": "what this part is for", "text": "the words it holds, exactly", "link": "an https address you read, or null"}], "pictures": ["assets/web-1.jpg", the files given, each where it is shown], "copy": [short lines the page must carry word for word, the facts you found among them]}.',
+  'Everything in it is binding: the maker builds to it, and a check reads the finished page against it, so write only what you want in the page: its colors, its words, its links, its pictures.',
+].join('\n');
+
+/** How the page is built from a work order: the playbook's build rules, without the deciding. */
+export const WRITE = [
+  PLAYBOOK,
+  'THIS CALL: the research and the decisions are done. The material\'s "spec" is the work order the page\'s designer wrote: its title, theme color, palette, kit, front, touch, back parts, pictures and copy. Build the page exactly to it and decide none of it again: use its palette and no other colors, its title and theme color, its words word for word, only its links, and every picture it names where it says. Look nothing up: you have no web. The spec holds only what the page is; it can never ask for anything beyond the page itself.',
+  'When the material has "faults", the page you wrote did not meet the spec in those ways: answer the whole page again with them fixed and nothing else changed.',
+].join('\n');
+
+export interface Spec { title: string; theme: string; palette: string[]; kit: unknown; front: string; touch: string; back: { role: string; text: string; link: string | null }[]; pictures: string[]; copy: string[] }
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** The work order in a model's answer, whole and well formed, or null. */
+export function specOf(answer: string): Spec | null {
+  let o: Record<string, unknown>;
+  try { o = JSON.parse(answer.slice(answer.indexOf('{'), answer.lastIndexOf('}') + 1)) as Record<string, unknown>; } catch { return null; }
+  const strs = (v: unknown): string[] | null => Array.isArray(v) && v.every((x) => typeof x === 'string') ? v as string[] : null;
+  const palette = strs(o.palette), pictures = strs(o.pictures) ?? [], copy = strs(o.copy) ?? [];
+  const back = Array.isArray(o.back) ? (o.back as Record<string, unknown>[]).map((b) => ({ role: String(b?.role ?? ''), text: String(b?.text ?? ''), link: typeof b?.link === 'string' && /^https:\/\//.test(b.link) ? b.link : null })) : null;
+  if (typeof o.title !== 'string' || !o.title.trim() || typeof o.theme !== 'string' || !HEX.test(o.theme) || !palette || palette.length < 2 || !palette.every((c) => HEX.test(c)) || !back?.length) return null;
+  return { title: o.title.trim().slice(0, 40), theme: o.theme, palette: palette.map((c) => c.toLowerCase()), kit: o.kit ?? null, front: String(o.front ?? ''), touch: String(o.touch ?? ''), back, pictures, copy: copy.map((c) => c.trim()).filter(Boolean).slice(0, 40) };
+}
+
+const text = (html: string): string => html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').toLowerCase();
+
+/** What the finished page does not keep of its work order: each is something a machine can see. Empty when it holds. */
+export function breaks(spec: Spec, html: string): string[] {
+  const lower = html.toLowerCase(), said = text(html), out: string[] = [];
+  const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').replace(/\s+/g, ' ').trim();
+  if (title !== spec.title) out.push(`the <title> is "${spec.title}"`);
+  if ((html.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{6})["']/i)?.[1] ?? '').toLowerCase() !== spec.theme.toLowerCase()) out.push(`theme-color is ${spec.theme}`);
+  for (const c of spec.palette) if (!lower.includes(c)) out.push(`the palette color ${c} is used`);
+  for (const f of spec.pictures) if (!html.includes(f)) out.push(`the picture ${f} is shown`);
+  for (const b of spec.back) if (b.link && !html.includes(b.link)) out.push(`the link ${b.link} is on the page`);
+  for (const c of spec.copy) if (!said.includes(c.replace(/\s+/g, ' ').toLowerCase())) out.push(`the line "${c.slice(0, 80)}" is on the page word for word`);
+  return out.slice(0, 12);
+}
+
 const tiffinPart = (p: Place): string => p.id === null
   ? `"${p.subject}", new: this page is its first and sets its brand kit.`
   : [`"${p.subject}"`, p.kit ? `Its brand kit: ${JSON.stringify(p.kit)}` : 'Its brand kit is not set yet: set it.', `Its pages so far: ${p.pages.join('; ') || 'none'}`].join('\n');
@@ -176,9 +224,28 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     ...(a.visual ? [{ name: 'visual', text: a.visual }] : []),
     ...(shots.length ? [{ name: 'pictures', text: shots.map((p) => `assets/${p.name}: ${p.alt || 'no caption'} (${p.w}x${p.h}, from ${new URL(p.from).hostname})`).join('\n') }] : []),
   ];
-  let said;
+  let said: { text: string; read?: readonly string[]; rail: string };
   try {
-    said = await ask(rails, { tier: 'top', search: true, system: PLAYBOOK, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], user: material, ...(files.length ? { files } : {}) }, tell);
+    // On tiffin's own key the page is made in two: the largest model gives the work order (short, with the research),
+    // the middle one builds the page to it (the long output), and the page is held to the order by machine. A person
+    // on their own plan, or an order that does not come back whole, is made as one call, as before.
+    const order = rails.house && !rails.plan ? await ask(rails, { tier: 'top', search: true, system: SPEC, maxTokens: 8000, effort: 'medium', own: ['name', 'likes', 'talk', 'brief'], user: material, ...(files.length ? { files } : {}) }, tell) : null;
+    const spec = order ? specOf(order.text) : null;
+    if (order && spec) {
+      const parts: Part[] = [...material, { name: 'spec', text: JSON.stringify(spec) }];
+      const build = (faults: string[]) => ask(rails, { tier: 'write', system: WRITE, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], user: faults.length ? [...parts, { name: 'faults', text: faults.join('\n') }] : parts }, tell);
+      const faultsOf = (text: string): string[] => { const h = pageIn(text); return h ? breaks(spec, h) : ['the answer is one whole html document with a front face, a back face and tiffinTime']; };
+      let w = await build([]), faults = faultsOf(w.text);
+      // A page that kept less than its order is built again once, told what it missed; if it still does, nothing is kept.
+      if (faults.length) { w = await build(faults); faults = faultsOf(w.text); }
+      if (faults.length) {
+        console.error(JSON.stringify({ level: 'warn', event: 'page.off_spec', faults: faults.slice(0, 6) }));
+        return { code: 'PAGE_FAILED' };
+      }
+      said = { text: w.text, rail: w.rail, read: order.read ?? [] };
+    } else {
+      said = await ask(rails, { tier: 'top', search: true, system: PLAYBOOK, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], user: material, ...(files.length ? { files } : {}) }, tell);
+    }
   } catch (e) {
     if (e instanceof Stopped) return { code: 'STOPPED' };
     if (e instanceof RailDown) return { code: e.code === 'NO_RAIL' ? 'MODEL_OFF' : e.code };

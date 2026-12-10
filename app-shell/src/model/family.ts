@@ -7,14 +7,15 @@
  * Prices are US dollars per million tokens, for prompts up to 100K tokens; cache reads and writes are a tenth and one
  * and a quarter of the input price.
  */
-export const LATEST = { opus: 'claude-opus-5-5', haiku: 'claude-haiku-5-5' } as const;
+export const LATEST = { opus: 'claude-opus-5-5', sonnet: 'claude-sonnet-5-5', haiku: 'claude-haiku-5-5' } as const;
 
 export interface Price { readonly in: number; readonly out: number; readonly cacheRead: number; readonly cacheWrite: number; readonly search: number }
 const priced = (input: number, out: number): Price => ({ in: input, out, cacheRead: input / 10, cacheWrite: input * 1.25, search: 0.01 });
 
 /** What a call costs by the family of the model that answered it; a call that names no model is priced as the Opus. */
 export function priceOf(model = ''): Price {
-  return /haiku/i.test(model) ? priced(0.1, 0.5) : priced(4, 20);
+  // The Sonnet's price is an estimate between the two (not read off a price list): the ledger's cost for it is to be confirmed.
+  return /haiku/i.test(model) ? priced(0.1, 0.5) : /sonnet/i.test(model) ? priced(1, 5) : priced(4, 20);
 }
 
 /**
