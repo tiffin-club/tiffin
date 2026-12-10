@@ -14,4 +14,7 @@ describe('the talk while a Hermes is being connected', () => {
   it('keeps the message field while it waits for the gateway', () => {
     expect(step('hermes-wake')).toContain("ask: 'Say something'");
   });
+  it('keeps it when the gateway never came, so the person can still ask something while the line is shown', () => {
+    expect(step('hermes-lost')).toContain("ask: 'Say something'");
+  });
 });
