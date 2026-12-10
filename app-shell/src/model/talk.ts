@@ -99,7 +99,7 @@ export function talkOf(body: unknown, them = true): string | null {
   return last === 'me' || (!them && lines.length) ? lines.join('\n') : null;
 }
 
-function material(p: Person, talk: string, beat: string, store: Glance | null, tiffins: string[], pages: string[] = [], open: string | null = null, wake: string | null = null): Part[] {
+export function material(p: Person, talk: string, beat: string, store: Glance | null, tiffins: string[], pages: string[] = [], open: string | null = null, wake: string | null = null): Part[] {
   return [
     ...(wake ? [{ name: 'wake', text: wake }] : []),
     ...(open ? [{ name: 'open', text: open }] : []),

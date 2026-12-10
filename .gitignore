@@ -9,3 +9,4 @@ app-shell/dist/
 
 # local simulator / web screenshots
 .shots/
+eval-curtain-open.json
