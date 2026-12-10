@@ -4,10 +4,10 @@ import { ask, RailDown, type Attached, type Heard } from './ask.js';
 import type { Part } from '../safety/outside.js';
 import { listConnections, setConnection } from '../connector/connections.js';
 import { calendarAhead, mailFound, reach, type Reach } from '../connector/workspace-read.js';
-import { workspaceCallback, workspaceOn, workspaceStart, type WorkspaceEnv } from '../connector/workspace.js';
+import { workspaceCallback, workspaceOn, workspaceStart, workspaceView, type WorkspaceEnv } from '../connector/workspace.js';
 import { chatgptCallback, chatgptDisconnect, chatgptLogout, chatgptOn, chatgptStart, chatgptView, planRailOf, useChatgpt, type PlanEnv } from './chatgpt.js';
 import { houseOn, houseRail, type HouseEnv } from './rails/house.js';
-import { briefOf, CRAFT, lookOf, makeOf, offersOf, pulse, shownOf, unlabeled, type Offered } from './craft.js';
+import { briefOf, CRAFT, googleOf, lookOf, makeOf, offersOf, pulse, shownOf, unlabeled, type Offered } from './craft.js';
 import { countryOf } from '../account/age.js';
 import { mannerOf, type Manner } from '../market/packs.js';
 import { glance, storeUrl, type Fetch, type Glance } from '../store/read.js';
@@ -39,6 +39,7 @@ export const TALK = [
   'For the field they bring, be the practitioner who would be asked about it (for their books, an accountant; for a league, a statistician), and let it show in what you notice and ask, never in jargon or a lecture. Before you say what you will watch, think it through quickly: what that expert relies on, what each of those does for them, whether the work suffers without it, and whether something else gives the same. Say what you will watch in the field\'s own words. When something the expert would check is out of your reach (it lives in their own software or login), say so plainly and kindly in a clause and invite them to bring it; never claim to have checked what you cannot. All of it fits in those few sentences, spoken as plain talk: what you see first, what you will watch, what is out of reach. Never number or label a sentence.',
   'Where the material has "open", it is the page they have open as they talk: its tiffin, its title and what its data says. A question about what they are looking at ("what matters most today?") is answered from it first, in its own words, and it is not an occasion for angles or a new page; offer one only when they ask for more than it holds. Say so plainly when it does not hold what they ask.',
   'Where the material has "wake", the person has just connected an AI to tiffin, and "wake" names it. Speak first. In one to three sentences, from what they like ("likes") and what they already keep ("tiffins"), say what you will start on and ask the one thing that would sharpen it. Do not announce the connection, thank them or explain how you work. Where "likes" is not told yet, ask what they keep checking.',
+  'Where "google" says not connected, reading their Google (calendar, mail) is a mission you may take up when it would plainly help what they are telling you: a plan, a trip, a booking, a subscription. Name what they said, say it only reads and that the choice is theirs, then end with one line: ⊞, then two short labels in their language separated by |, the first to connect and the second to put it off. Ask once. Where "google" says when you asked, or they put it off, leave it alone unless they bring it up. Never in a first talk, and never beside a tiffin or a page you are making.',
   'Where the material has "stances", it names the expert each tiffin is kept as: speak of that tiffin as that expert would, and keep to it.',
   'You can make two sorts of tiffin from talk: tracking (an industry or interest they want followed every day) and travel (a place they are going to or exploring). When they want one of these kept for them and have said yes to it, say in one line what you will watch, and add a line by itself: ⊕ tracking: the subject in a few words, or ⊕ travel: the place\'s name. The subject is the tiffin\'s name: say what it is about, in your own words, never who made it (not "From tiffin"). tiffin finds its sources, makes its first page and keeps it on from then on, and shows them how it goes, so never say it is made yourself, and offer nothing in that reply. A kept tiffin is not a page: put no ▸ line in that reply.',
   'You make pages, and each goes in a tiffin of theirs. When they ask for one, tap an angle, take the way out, or plainly want to see more of a field, and you know what the page should hold: say in one line what you are putting in and that they can look around while it is made, then put its brief on the last line by itself, written as ▸, the tiffin it goes in, " — ", and one line naming what the page holds, in the language of your reply. The tiffin is one of theirs in "tiffins", written exactly as there, when the page belongs with it; otherwise name a new one in two to four words after its field. tiffin then makes it and shows them how it goes; never say it is made, saved or sent, and put no offer of three in that reply. Ask first only when you cannot tell what the page should hold. When they attached a page of their own ("pages" names it) and want it in tiffin, it goes in as it is: its brief names it, and the tiffin is where it belongs (such as their album series). Their photos or documents with the line go into the page you brief.',
@@ -219,7 +220,7 @@ export async function rails(request: Request, env: TalkEnv, get: Fetch = fetch):
     const run = async (hear?: (h: Heard) => void): Promise<{ status: number; body: Record<string, unknown> }> => {
       const r = await replied({ ...env, DB: db }, p, body, talk, files, request, get, hear);
       const b = r.body as { text?: string } & Shows;
-      if (r.status === 200 && b.text) await keepLine(db, p.id, win, { who: 'agent', text: b.text, shows: { ...(b.offers ? { offers: b.offers, ...(b.unsure ? { unsure: b.unsure } : {}) } : {}), ...(b.store ? { store: b.store } : {}), ...(b.visual ? { visual: b.visual } : {}) } });
+      if (r.status === 200 && b.text) await keepLine(db, p.id, win, { who: 'agent', text: b.text, shows: { ...(b.google ? { google: true } : {}), ...(b.offers ? { offers: b.offers, ...(b.unsure ? { unsure: b.unsure } : {}) } : {}), ...(b.store ? { store: b.store } : {}), ...(b.visual ? { visual: b.visual } : {}) } });
       return r;
     };
     if ((body as { stream?: unknown }).stream !== true) { const r = await run(); return json(r.body, r.status); }
@@ -267,7 +268,11 @@ async function replied(env: TalkEnv & { DB: D1Database }, p: Person, body: unkno
     const opened = (await openedPage(env, p.id, at0).catch(() => null)) ?? (await openedStore(env, at0).catch(() => null));
     // Their Google, when connected and on: the next days of the calendar are handed over, and a mail search the agent writes is run once.
     const may = await reach(env, p.id).catch((): Reach => []);
-    const google: Part[] = may.length ? [{ name: 'google', text: may.join(', ') }, ...(may.includes('calendar') ? [{ name: 'calendar', text: (await calendarAhead(env, p.id).catch(() => '')) || 'nothing in the next seven days' }] : [])] : [];
+    // Not connected where it can be: a fact for the agent, with when it last asked (kept on its own lines), and no rule about when to ask.
+    const gv = may.length ? null : await workspaceView(env, p.id).catch(() => null);
+    const askedAt = gv?.fix ? (await env.DB.prepare("SELECT MAX(at) AS at FROM talk_lines WHERE person_id = ? AND who = 'agent' AND shows LIKE '%\"google\":true%'").bind(p.id).first<{ at: number | null }>())?.at ?? null : null;
+    const google: Part[] = may.length ? [{ name: 'google', text: may.join(', ') }, ...(may.includes('calendar') ? [{ name: 'calendar', text: (await calendarAhead(env, p.id).catch(() => '')) || 'nothing in the next seven days' }] : [])]
+      : gv?.fix ? [{ name: 'google', text: `not connected; ${askedAt ? `asked ${Math.floor((Date.now() - askedAt) / 86_400_000)} days ago` : 'never asked'}` }] : [];
     const call = (more: Part[], stream?: typeof hear) => ask({ plan, house }, { tier: 'data', system: talkFor(manner), user: [...material(p, talk, pulse(linesOf(body)), store, tiffins, pages, opened, woke), ...stances, ...google, ...more], own: ['name', 'likes', 'talk'], maxTokens: 8000, ...(seen.length ? { files: seen } : {}), ...(stream ? { stream: true } : {}) }, stream);
     let a = await call([], hear);
     let said0 = lookOf(a.text);
@@ -282,13 +287,16 @@ async function replied(env: TalkEnv & { DB: D1Database }, p: Person, body: unkno
     // A reply that starts something carries it on its own line: a tiffin kept from now on (⊕), or a page (▸); no
     // offers beside it. Either is made next, as a run (src/page/make.ts).
     const drawn = visualOf(unlabeled(a.text.trim().replace(/^You:\s*/, '')));
-    const kept = makeOf(drawn.text);
+    // The Google line is honoured only where Google can be connected and is not; whatever else, it is never said.
+    const asked = googleOf(drawn.text);
+    const kept = makeOf(asked.text);
     const named = kept.make ? { text: kept.text } : briefOf(kept.text);
     const said: Offered = kept.make || named.brief ? { text: named.text } : offersOf(named.text);
     if (!said.text) return { status: 502, body: { error: 'MODEL_FAILED' } };
     const make = kept.make ? { keep: kept.make } : named.brief ? { ...(named.into ? { into: named.into } : {}), brief: named.brief } : null;
     // Three offers always come with the way out, and a store's link keeps its own tiffin one tap away.
-    return { status: 200, body: { text: tasteOf(said.text), ...(make ? { make } : {}), ...(said.offers ? { offers: said.offers, unsure: manner.unsure } : {}), ...(at && store ? { store: { url: at.toString(), name: store.name } } : {}), ...(drawn.visual && !make ? { visual: drawn.visual } : {}), rail: a.rail } };
+    const toGoogle = asked.google && gv?.fix && !make ? asked.google : undefined;
+    return { status: 200, body: { text: tasteOf(said.text), ...(make ? { make } : {}), ...(toGoogle ? { google: toGoogle } : {}), ...(said.offers ? { offers: said.offers, unsure: manner.unsure } : {}), ...(at && store ? { store: { url: at.toString(), name: store.name } } : {}), ...(drawn.visual && !make ? { visual: drawn.visual } : {}), rail: a.rail } };
   } catch (e) {
     const why = e instanceof RailDown ? (e.code === 'NO_RAIL' ? 'MODEL_OFF' : e.code) : 'MODEL_FAILED';
     if (!(e instanceof RailDown)) console.error(JSON.stringify({ level: 'error', event: 'talk.failed', message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' }));
