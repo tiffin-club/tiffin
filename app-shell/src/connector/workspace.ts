@@ -65,18 +65,38 @@ const tokenCall = async (env: WorkspaceEnv, kind: 'agent' | 'login', form: Recor
   return t;
 };
 
-/** What a read of Google's MCP says: fine, refused as an app, or the token ended. One call, no retries: it only proves the connection. */
-async function prove(env: WorkspaceEnv, token: string): Promise<'ok' | 'refused' | 'reconnect' | 'failed'> {
-  const from = new Date().toISOString();
-  const r = await fetch(env.GOOGLE_MCP_BASE ? env.GOOGLE_MCP_BASE + '/calendar' : 'https://calendarmcp.googleapis.com/mcp/v1self', {
+const ENDPOINT = { calendar: 'calendarmcp', gmail: 'gmailmcp', drive: 'drivemcp' } as const;
+export type McpProduct = keyof typeof ENDPOINT;
+
+/**
+ * One tool call on one product's MCP server, one request: Google's stateless Streamable HTTP, as Campsite measured it
+ * (workspaceMcp.ts). The status is Google's; the result is the tool's structured content (or the JSON in its first text
+ * block), null when there is none.
+ */
+export async function mcpCall(env: WorkspaceEnv, token: string, product: McpProduct, tool: string, args: Record<string, unknown>): Promise<{ status: number; result: Record<string, unknown> | null }> {
+  const r = await fetch(env.GOOGLE_MCP_BASE ? `${env.GOOGLE_MCP_BASE}/${product}` : `https://${ENDPOINT[product]}.googleapis.com/mcp/v1self`, {
     method: 'POST', signal: AbortSignal.timeout(15_000),
-    headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'mcp-protocol-version': PROTOCOL, 'mcp-method': 'tools/call', 'mcp-name': 'list_events' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'list_events', arguments: { startTime: from, endTime: new Date(Date.now() + 86_400_000).toISOString(), pageSize: 1 }, _meta: {
+    headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'mcp-protocol-version': PROTOCOL, 'mcp-method': 'tools/call', 'mcp-name': tool },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: args, _meta: {
       'io.modelcontextprotocol/protocolVersion': PROTOCOL, 'io.modelcontextprotocol/clientInfo': { name: 'tiffin', version: '1' }, 'io.modelcontextprotocol/clientCapabilities': {} } } }),
   }).catch(() => null);
-  if (!r) return 'failed';
-  await r.body?.cancel();
-  return r.ok ? 'ok' : r.status === 401 ? 'reconnect' : r.status === 403 ? 'refused' : 'failed';
+  if (!r) return { status: 0, result: null };
+  const body = await r.text();
+  const parse = (x: string): Record<string, unknown> | null => { try { return JSON.parse(x) as Record<string, unknown>; } catch { return null; } };
+  // The answer is JSON, or an event stream whose `data:` lines hold it.
+  const data = /event-stream/.test(r.headers.get('content-type') ?? '')
+    ? body.split(/\r?\n\r?\n/).map((blk) => blk.split(/\r?\n/).filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trimStart()).join('\n')).map(parse).find((j) => j?.id === 1) ?? null
+    : parse(body);
+  const res = data?.result as { structuredContent?: unknown; content?: { type?: string; text?: string }[]; isError?: boolean } | undefined;
+  if (!r.ok || data?.error || res?.isError) return { status: r.ok ? 502 : r.status, result: null };
+  const text = res?.content?.find((c) => c.type === 'text')?.text ?? '';
+  return { status: r.status, result: res?.structuredContent && typeof res.structuredContent === 'object' ? res.structuredContent as Record<string, unknown> : parse(text) ?? {} };
+}
+
+/** What a read of Google's MCP says: fine, refused as an app, or the token ended. It only proves the connection. */
+async function prove(env: WorkspaceEnv, token: string): Promise<'ok' | 'refused' | 'reconnect' | 'failed'> {
+  const { status } = await mcpCall(env, token, 'calendar', 'list_events', { startTime: new Date().toISOString().slice(0, 19), endTime: new Date(Date.now() + 86_400_000).toISOString().slice(0, 19), timeZone: 'UTC', pageSize: 1 });
+  return status >= 200 && status < 300 ? 'ok' : status === 401 ? 'reconnect' : status === 403 ? 'refused' : 'failed';
 }
 
 /** Back from Google: our own result code for the app, never Google's text. */

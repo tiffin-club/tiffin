@@ -92,6 +92,20 @@ export function makeOf(reply: string): { text: string; make?: ToMake } {
   return m && subject ? { text, make: { character: m[1]!.toLowerCase() as ToMake['character'], subject } } : { text };
 }
 
+/** A search the agent asks the server to run on the person's connected Google: the reply's ⌕ line, `⌕ gmail: from:lee newer_than:7d`. */
+export interface Look { product: 'gmail'; query: string }
+
+/** Takes the search line off a reply, whether or not it will be run: it is never said. */
+export function lookOf(reply: string): { text: string; look?: Look } {
+  const lines = reply.trim().split('\n');
+  const i = lines.findIndex((l) => l.trim().startsWith('⌕'));
+  if (i < 0) return { text: reply.trim() };
+  const m = lines[i]!.trim().match(/^⌕\s*gmail\s*:\s*(.+)$/i);
+  const query = m ? m[1]!.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+  const text = lines.filter((_, j) => j !== i).join('\n').trim();
+  return query ? { text, look: { product: 'gmail', query } } : { text };
+}
+
 /**
  * What of a reply still being written may show: what is said, without the lines that start something (⊕, ▸) or offer
  * (»), and without a line until it is plain it is not one of them. The finished reply is read by the functions above.
@@ -102,7 +116,7 @@ export function shownOf(partial: string): string {
   if ('You:'.startsWith(s.slice(0, 4)) && s.length < 4) return '';
   const lines = s.replace(/^You:\s*/, '').split('\n');
   const open = lines.pop() ?? '';
-  const sign = (l: string): boolean => /^[⊕▸»]/.test(l.trim());
+  const sign = (l: string): boolean => /^[⊕▸»⌕]/.test(l.trim());
   const kept = lines.filter((l) => !sign(l));
   if (open.trim() && !sign(open)) kept.push(open);
   return kept.join('\n').trimEnd();
