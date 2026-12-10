@@ -30,7 +30,7 @@ export function openable(u: unknown): URL | null {
  * The pictures of the pages given, one box for the make (`box`), at most PICTURES_AT_MOST, the larger first, each once.
  * Never throws: a box that is down, slow or refused gives no pictures, and the page is made without them.
  */
-export async function capture(env: CSideEnv, box: string, urls: readonly string[]): Promise<Picture[]> {
+export async function capture(env: CSideEnv, box: string, urls: readonly string[], want: { kind?: 'logo' | 'portrait'; about?: string } = {}): Promise<Picture[]> {
   if (!env.CSIDE) return [];
   const pages = [...new Set(urls.map((u) => openable(u)?.href).filter((h): h is string => !!h))].slice(0, PAGES_AT_MOST);
   if (!pages.length) return [];
@@ -39,7 +39,7 @@ export async function capture(env: CSideEnv, box: string, urls: readonly string[
     const r = await env.CSIDE.fetch('https://cside/load', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
-      body: JSON.stringify({ loads: pages.map((url) => ({ url, net: 'open', settleMs: 4000, viewport: { width: 1280, height: 900 }, steps: [{ pictures: { max: 6 } }] })) }),
+      body: JSON.stringify({ loads: pages.map((url) => ({ url, net: 'open', settleMs: 4000, viewport: { width: 1280, height: 900 }, steps: [{ pictures: { max: 6, ...(want.kind ? { kind: want.kind } : {}), ...(want.about ? { about: want.about } : {}) } }] })) }),
       signal: AbortSignal.timeout(60_000),
     });
     if (!r.ok) return [];
@@ -56,5 +56,6 @@ export async function capture(env: CSideEnv, box: string, urls: readonly string[
       found.push({ type, base64: b64, alt: String(p.alt ?? '').replace(/\s+/g, ' ').trim().slice(0, 160), from: src.href, w: Number(p.w) | 0, h: Number(p.h) | 0 });
     }
   }
-  return found.sort((a, b) => b.w * b.h - a.w * a.h).slice(0, PICTURES_AT_MOST).map((p, i) => ({ ...p, name: `web-${i + 1}.${EXT[p.type]}` }));
+  // With a want, the box has already put what was asked for first: keep its order.
+  return (want.kind || want.about ? found : found.sort((a, b) => b.w * b.h - a.w * a.h)).slice(0, PICTURES_AT_MOST).map((p, i) => ({ ...p, name: `web-${i + 1}.${EXT[p.type]}` }));
 }

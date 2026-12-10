@@ -22,13 +22,26 @@ export const SCROLL_JS = `(async () => { var h = Math.min(document.documentEleme
 
 const TYPES = /^image\/(jpeg|png|webp|avif)$/;
 
+/** What a picture's own words say it is: a mark, or a moment that is not a face (a spray, a podium, a crowd, a helmet). */
+const MARK = /\b(logo|logos|crest|badge|emblem|wordmark|icon)\b/i;
+const MOMENT = /champagne|podium|celebrat|trophy|spray|crowd|helmet|from behind|back of|silhouette/i;
+const WORDS = (v) => String(v || '').toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [];
+
 /**
  * Which of what a page shows to keep: photographs of a size worth showing (the big ones first; a picture whose size the
  * page does not say, such as its og:image, after them), each once, within the bytes allowed. `have(url)` is what the
  * browser already received for it, `get(url)` fetches one it did not; both give { type, bytes } or nothing.
+ *
+ * Owner 12-10: a team's official logo was dropped as too small, and a champagne shot was kept for a driver. `kind`
+ * 'logo' lowers the floor for a mark and puts what calls itself one first; 'portrait' puts a face-on shot (upright,
+ * not a spray or a podium) first; `about` (a name) puts what names it first. Without them nothing here changes.
  */
-export async function pickPictures(found, have, get, { max = 6, maxBytes = 1_500_000, minBytes = 8_000, minW = 480, minH = 320 } = {}) {
-  const sized = found.filter((f) => f.w >= minW && f.h >= minH).sort((a, b) => b.w * b.h - a.w * a.h);
+export async function pickPictures(found, have, get, { max = 6, maxBytes = 1_500_000, minBytes = 8_000, minW = 480, minH = 320, kind, about } = {}) {
+  if (kind === 'logo') { minW = 64; minH = 64; minBytes = 500; }
+  const names = WORDS(about);
+  const rank = (f) => (kind === 'logo' ? (MARK.test(f.alt) ? 2 : 0) : kind === 'portrait' ? (MOMENT.test(f.alt) ? -9 : 0) + (f.h >= f.w * 0.9 && f.h > 0 ? 1 : 0) : 0) + (names.length ? Math.min(3, WORDS(f.alt).filter((w) => names.includes(w)).length) * 2 : 0);
+  const bySize = (a, b) => b.w * b.h - a.w * a.h;
+  const sized = found.filter((f) => f.w >= minW && f.h >= minH).sort(kind || names.length ? (a, b) => rank(b) - rank(a) || bySize(a, b) : bySize);
   const unsized = found.filter((f) => !(f.w >= minW && f.h >= minH) && f.w === 0 && f.h === 0);
   const out = [], seenBytes = new Set();
   for (const f of [...sized, ...unsized]) {

@@ -66,6 +66,34 @@ describe('the box side of capture', () => {
     expect(got.map((p) => p.alt)).toEqual(['a']);
   });
 
+  // Owner 12-10 (real phone): a team's official logo was dropped as too small, and a champagne shot was kept for a driver.
+  it('keeps a small mark when it is asked for a logo, and puts what calls itself one first', async () => {
+    const found = [{ src: 'https://a/photo.jpg', alt: 'McLaren garage', w: 1600, h: 900 }, { src: 'https://a/mark.png', alt: 'McLaren logo', w: 200, h: 120 }];
+    const small = async () => held('image/png', new Uint8Array(900).fill(3));
+    expect((await pickPictures(found, () => null, small)).map((p) => p.src)).toEqual([]);
+    expect((await pickPictures(found, () => null, small, { kind: 'logo' })).map((p) => p.src)).toEqual(['https://a/mark.png']);
+    const big = async (u: string) => held('image/jpeg', new Uint8Array(30_000).fill(u.length));
+    expect((await pickPictures([...found, { src: 'https://a/other.jpg', alt: 'Team', w: 1000, h: 700 }], () => null, big, { kind: 'logo' })).map((p) => p.src)[0]).toBe('https://a/mark.png');
+  });
+  it('puts a face-on photograph of the person first, never a spray of champagne, and what names them before what does not', async () => {
+    const found = [
+      { src: 'https://a/podium.jpg', alt: 'Norris celebrates with champagne on the podium', w: 3000, h: 2000 },
+      { src: 'https://a/wide.jpg', alt: 'McLaren at Monza', w: 2400, h: 1600 },
+      { src: 'https://a/face.jpg', alt: 'Lando Norris portrait', w: 800, h: 1000 },
+    ];
+    const get = async (u: string) => held('image/jpeg', new Uint8Array(30_000).fill(u.charCodeAt(10)));
+    const got = await pickPictures(found, () => null, get, { kind: 'portrait', about: 'Lando Norris' });
+    expect(got.map((p) => p.src)).toEqual(['https://a/face.jpg', 'https://a/wide.jpg', 'https://a/podium.jpg']);
+    // Asked for nothing, the order is the old one: the large first.
+    expect((await pickPictures(found, () => null, get)).map((p) => p.src)[0]).toBe('https://a/podium.jpg');
+  });
+  it('tells the box what is wanted, and keeps the box\'s order when it was', async () => {
+    const b = box([{ ok: true, outputs: [[seen('https://x.example/s.png', 200, 100, 'logo'), seen('https://x.example/l.jpg', 2000, 1000, 'big')]] }]);
+    const got = await capture({ CSIDE: b.CSIDE }, 'r', ['https://x.example/'], { kind: 'logo', about: 'McLaren' });
+    expect(b.asked[0]!.body.loads[0]!.steps).toEqual([{ pictures: { max: 6, kind: 'logo', about: 'McLaren' } }]);
+    expect(got.map((p) => p.alt)).toEqual(['logo', 'big']);
+  });
+
   it('reads a page only through its own network: capture is a step of C-Side, and the box wires it to what the browser received', () => {
     const server = at('cside/box/server.mjs');
     expect(server).toContain("import { FIND_JS, SCROLL_JS, pickPictures } from './pictures.mjs'");
