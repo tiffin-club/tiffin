@@ -1,6 +1,7 @@
 import { axisOf } from './swipe.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { usePosture, useViewportHeal } from './viewport.js';
+import { stageOf } from './posture.js';
 import { isLight, isSolid, paintTop, tintsTop } from './top.js';
 import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf } from './hermes.js';
 import { backFromPlan, talkFor, usesNext, type Uses } from './who.js';
@@ -105,7 +106,7 @@ export function App(): JSX.Element {
   const gave = useRef<Attachment[]>([]);
   const [curtain, setCurtain] = useState<CurtainState>('closed');
   useViewportHeal();
-  usePosture();
+  const panel = usePosture();
   // The browser's bar follows body's colour (top.ts): repainted when html's --tone, a curtain, the player or the profile changes it.
   useEffect(() => {
     const paint = (): void => paintTop(document, (b) => getComputedStyle(b).backgroundColor);
@@ -588,17 +589,18 @@ export function App(): JSX.Element {
   };
   const has = (kind: keyof Marks): boolean => Boolean(page && marks[kind].includes(page.id));
 
-  const pushed = open ? `translateY(calc(${bottom}px - var(--safe-top) * .94 + 8px)) scale(.94)` : curtain === 'peek' ? `translateY(${PEEK_PUSH}px)` : 'none';
+  const stage = stageOf(curtain, panel);
+  const pushed = stage === 'pushed' ? `translateY(calc(${bottom}px - var(--safe-top) * .94 + 8px)) scale(.94)` : curtain === 'peek' ? `translateY(${PEEK_PUSH}px)` : 'none';
   return <div className="app">
-    <div className="scene" data-behind={open ? '' : undefined} inert={open} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '600ms' : curtain === 'peek' ? '720ms' : undefined }}>
-      {pages.length > 0 && <Pages axis={axisOf(tab)} pages={pages} at={at} onAt={setAt} covered={open || more || profile} onFirst={first} flip={flip} autoNext={autoNext} book={tab === 'mine'} onTone={tone} />}
+    <div className="scene" data-behind={stage === 'pushed' ? '' : undefined} data-beside={stage === 'beside' ? '' : undefined} inert={stage === 'pushed'} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '600ms' : curtain === 'peek' ? '720ms' : undefined }}>
+      {pages.length > 0 && <Pages axis={axisOf(tab)} pages={pages} at={at} onAt={setAt} covered={stage === 'pushed' || more || profile} onFirst={first} flip={flip} autoNext={autoNext} book={tab === 'mine'} onTone={tone} />}
       <i className="lip" aria-hidden="true" />
       <Header tab={tab} onTab={setTab} waiting={waiting && curtain === 'closed'} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
       {page && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onMore={() => setMore(true)} />}
       {tab === 'mine' && <Tiffins pages={all} on={channel} onPick={(t) => { setChannel((c) => (c === t ? null : t)); setAt(0); }} />}
       <Info pages={pages} at={at} railed={tab === 'mine' && all.length > 0} />
     </div>
-    {open && <button className="curtain-back" type="button" aria-label="Back to the page" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
+    {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
     <Curtain state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom}
       onApps={() => { if (turns[turns.length - 1]?.step !== 'apps') advance(undefined, 'apps'); }} onOpen={openPage} onStop={(run) => void api.stop(run)}
       onRefuse={(why) => notify(why === 'mic' ? { title: 'The microphone is off for tiffin' } : { title: 'That one can’t go along', line: 'Photos, or PDFs up to 3 MB, three at a time' })} />
