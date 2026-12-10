@@ -7,7 +7,7 @@ import type { Part } from '../safety/outside.js';
 import { noNewSites, plain } from '../safety/outside.js';
 import { spendMake } from '../store/routes.js';
 import { keyOf, subjectOf } from '../track/track.js';
-import { CHARACTERS, type Character } from '../track/character.js';
+import { CHARACTERS, motionFaults, type Character } from '../track/character.js';
 import { MAKE, makeTiffin } from '../make/maker.js';
 import { REFERENCE } from '../make/reference.js';
 import { capture, type CSideEnv, type Picture } from '../make/capture.js';
@@ -48,6 +48,7 @@ export const PLAYBOOK = [
   'It keeps its own time: t in seconds and its length d. Each animation frame moves t on, unless held, and calls window.tiffinTime(t, d) when there is one. It listens for the window events tiffinhold (stop), tiffinresume (go on) and tiffinseek (jump to event.detail.t). When t reaches d the body takes the class turned: the front fades and the back shows.',
   'The back face answers touch. Every page gives the person something to tap, drag, turn or throw that changes what the screen shows, and the answer starts within 100 milliseconds, with no loading screen. Nothing on the back plays by itself: a motion starts from a touch and comes to rest.',
   'Where the subject is something held, thrown, spun or opened (dice, cards, a coin, a yut set, a globe, a product), make it a real 3D object with three.js, loaded from the script hosts: lit, with a shadow, that the finger can throw or turn and that settles by physics worked out in its script. What it lands on picks what the person sees next (a die\'s face picks the option, a throw picks the move). The 3D scene fills its own region and no text sits under it; its canvas runs at a pixel ratio of 2 at most.',
+  'Under prefers-reduced-motion: reduce the page starts with its motion finished (t at d) and nothing moves by itself, and touch still answers.',
   'A page is HTML in motion and never a video file: no mp4, webm or gif is made or shown, and nothing is recorded; every movement is drawn by the page itself.',
   'The app lays its header over the top of the page, with the Lounge and Mine capsule in the middle and its own marks on either side: the CSS variable --tf-top is how far down it reaches (at least 96 pixels: write max(96px, var(--tf-top, 0px))). Its rail covers the right 72 and the page\'s name and the tiffins the bottom 150. No text, mark or control goes under them, on either face, left, middle or right; only backgrounds run edge to edge. Keep side margins. Nothing scrolls: html and body hide overflow.',
   'When the material has "pictures" (photographs captured from the pages your subject was found on: each file, what it shows, and where it came from) or "photos" (the person\'s own), they are this page\'s own files. Show them by those names (such as assets/web-1.jpg), large, as the page\'s main material, where they serve it and say what the picture shows. They are the only pictures a page may show: never link, draw or invent a photograph you were not given. Their documents, also sent, are material like the rest.',
@@ -242,6 +243,8 @@ export function breaks(spec: Spec, html: string): string[] {
     if (sc.gestures.some((g) => g.gesture === 'drag' || g.gesture === 'pinch') && !/touch-action\s*:\s*none|touchAction\s*=\s*['"]none/i.test(html)) out.push('the dragged element takes touch-action: none, so a drag moves the scene and not the page');
     if (!/['"]pointer(?:down|move)['"]|onpointer(?:down|move)|['"]touchstart['"]|type=["']range/i.test(html)) out.push('the page listens for pointer events, so the finger moves the scene');
   }
+  // The floor of src/track/character.ts motionFaults, kept to its calm half: a page that does not move is the order's to decide.
+  if (motionFaults(html).some((f) => f.code === 'NO_CALM')) out.push('the page moves, so it has a prefers-reduced-motion rule that shows the final state at once');
   return out.slice(0, 12);
 }
 
