@@ -409,14 +409,18 @@ export function App(): JSX.Element {
     const on = (e: KeyboardEvent): void => {
       const a = e.target instanceof HTMLElement ? e.target : null;
       const editing = Boolean(a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)));
-      const did = keyDoes({ key: e.key, mod: e.ctrlKey || e.metaKey || e.altKey, editing }, curtain, panel, matchMedia('(hover: hover) and (pointer: fine)').matches);
+      const did = keyDoes({ key: e.key, mod: e.ctrlKey || e.metaKey || e.altKey, editing, line: tab === 'lounge' || tab === 'mine' }, curtain, panel, matchMedia('(hover: hover) and (pointer: fine)').matches);
       if (did === 'fold') setCurtain('closed');
       else if (did === 'open') { e.preventDefault(); setCurtain('open'); }
       else if (did === 'type') document.querySelector<HTMLInputElement>('.curtain .compose input[type="text"]')?.focus();
+      else if (did === 'previous' || did === 'next') {
+        const to = moveOf(tab, tiffinsOf(all), shown, did === 'next' ? 1 : -1);
+        if (to) { e.preventDefault(); if ('tiffin' in to) { setChannel(to.tiffin); setAt(0); } else setTab(to.tab); }
+      }
     };
     addEventListener('keydown', on);
     return () => removeEventListener('keydown', on);
-  }, [curtain, panel]);
+  }, [curtain, panel, tab, all, shown]);
 
   /*
    * The talk waits, writing, until the approved machine's gateway asks for words (hermes.ts): only then is it here.
