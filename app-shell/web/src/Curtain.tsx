@@ -233,7 +233,7 @@ function Said({ command, lines, answer, shown, pics, writing, doing, card }: { c
 /**
  * A visual the agent drew: its own sandboxed frame (/play/visual). It is handed the html as it is written, each new
  * piece once (or all of it again when what came before changed), and told when it is whole, so it draws while the
- * reply is coming. The frame says how tall it is and the card grows to it; a link tapped in it opens outside.
+ * reply is coming. The frame says how tall it is and the card grows to it; a link tapped in it goes to the Player, as a page's does.
  */
 const VISUAL_LOW = 64, VISUAL_HIGH = 560;
 function Visual({ html, done }: { html: string; done: boolean }): JSX.Element {
@@ -249,10 +249,10 @@ function Visual({ html, done }: { html: string; done: boolean }): JSX.Element {
   useEffect(give, [html, done]);
   useEffect(() => {
     const on = (e: MessageEvent): void => {
-      const m = e.data as { tiffin?: unknown; h?: unknown; url?: unknown } | null;
+      const m = e.data as { tiffin?: unknown; h?: unknown } | null;
       if (!m || e.source !== frame.current?.contentWindow) return;
+      // A link tapped in it ({tiffin:'open'}) is the Player's, as from any page's frame: not opened here as well.
       if (m.tiffin === 'visual-size' && typeof m.h === 'number' && m.h > 0) setH(Math.min(VISUAL_HIGH, Math.max(VISUAL_LOW, Math.ceil(m.h))));
-      else if (m.tiffin === 'open' && typeof m.url === 'string' && /^https:\/\//.test(m.url)) window.open(m.url, '_blank', 'noopener,noreferrer');
     };
     addEventListener('message', on);
     return () => removeEventListener('message', on);
