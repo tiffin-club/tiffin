@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { briefPage } from '../src/make/brief.js';
 import { MOTION_JS } from '../src/make/motion.js';
-import { OPENING_JS, openingFaults } from '../src/make/opening.js';
+import { OPENING_CODE_MAX, OPENING_JS, OPENING_WORKER_JS, openingFaults } from '../src/make/opening.js';
 import { dataFaults, shapeFaults } from '../src/track/character.js';
 
 /* The opening of a brief (owner 12-09): not one preset for every page. The model writes the choreography as layers
@@ -102,5 +102,63 @@ describe('briefPage plays its opening', () => {
     expect(html).toMatch(/addEventListener\('click'[^)]*\)/);
     expect(html).toContain('prefers-reduced-motion');
     expect(html).toMatch(/t - OPEN/);
+  });
+});
+
+/* The second step: a choreography the score cannot say is written as canvas code, run where it cannot reach the app. */
+
+/** The worker as the page makes it: its source run with a `self` of ours, and what the page posts to it. */
+function worker() {
+  const sent: unknown[] = [], self: Record<string, unknown> = {};
+  new Function('self', 'postMessage', OPENING_WORKER_JS)(self, (m: unknown) => sent.push(m));
+  const post = (data: object) => (self.onmessage as (e: { data: object }) => void)({ data });
+  return { post, sent, self };
+}
+const canvasStub = () => { const { g, log } = recorder(); return { cv: { width: 0, height: 0, getContext: () => g }, log }; };
+
+describe('opening as code: what is accepted of it', () => {
+  const at = (o: unknown) => openingFaults(o).map((f) => f.at);
+  it('takes code as a string in place of layers, up to a size, and nothing else in its place', () => {
+    expect(at({ dur: 3, code: 'ctx.fillRect(0, 0, W * t / 3, 10);' })).toEqual([]);
+    expect(at({ dur: 3, code: 42 })).toEqual(['opening.code']);
+    expect(at({ dur: 3, code: 'x'.repeat(OPENING_CODE_MAX + 1) })).toEqual(['opening.code']);
+    expect(at({ dur: 3 })).toEqual(['opening']);
+  });
+});
+
+describe('the opening worker', () => {
+  it('draws the model’s code at the time it is given, over the ground, and says when it is done', () => {
+    const w = worker(), { cv, log } = canvasStub();
+    w.post({ init: 1, canvas: cv, code: 'ctx.fillStyle = th.accent; ctx.fillRect(0, 0, W * M.ease.out(M.span(t, 0, 2)), 10);' });
+    expect(w.sent).toEqual([{ ready: 1 }]);
+    w.post({ t: 1, W: 400, H: 800, th: THEME });
+    const one = log.join('|'); log.length = 0;
+    w.post({ t: 2, W: 400, H: 800, th: THEME });
+    expect(log.join('|')).not.toBe(one);
+    expect(one).toContain('fillRect(0,0,400,800)');
+    expect(w.sent.at(-1)).toEqual({ done: 2 });
+  });
+  it('says so when the code does not parse or throws, so the page plays its fallback', () => {
+    const a = worker(); a.post({ init: 1, canvas: canvasStub().cv, code: 'this is not code (' });
+    expect(a.sent[0]).toMatchObject({ error: expect.any(String) });
+    const b = worker(); b.post({ init: 1, canvas: canvasStub().cv, code: 'throw new Error("no")' });
+    b.post({ t: 1, W: 10, H: 10, th: THEME });
+    expect(b.sent.at(-1)).toMatchObject({ error: 'no' });
+  });
+  it('has easing and nothing of the page: the code gets M, and no window, document or tiffin', () => {
+    const w = worker(), { cv } = canvasStub();
+    w.post({ init: 1, canvas: cv, code: 'if (typeof document !== "undefined" || typeof tiffin !== "undefined" || typeof parent !== "undefined") throw new Error("reached"); M.bez(.22, 1, .36, 1)(.5);' });
+    w.post({ t: 1, W: 10, H: 10, th: THEME });
+    expect(w.sent.at(-1)).toEqual({ done: 1 });
+  });
+});
+
+describe('briefPage runs the code only in a worker, and falls back', () => {
+  const html = briefPage('FC Seoul', 'en');
+  it('makes a worker from a blob, hands it an offscreen canvas, ends it with the opening, and plays the score or the default if it fails', () => {
+    expect(html).toContain('new Worker(');
+    expect(html).toContain('transferControlToOffscreen');
+    expect(html).toContain('.terminate()');
+    expect(html).toContain('data-open-code');
   });
 });
