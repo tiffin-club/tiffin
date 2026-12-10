@@ -74,6 +74,11 @@ staging.tiffin.club → tiffin-staging  → D1_tiffin_stg + R2_tiffin_stg (when 
 1. **Say it before you build** when the request is ambiguous or a simpler path exists.
 2. **Least code that does it.** No drive-by refactors.
 3. **Done means checked** on the real host (`tiffin.club` / `app` / `staging`), not only “deploy said ok”.
+   For anything the owner sees on an iPhone, check it yourself on the installed app, on every iPhone screen class, in light and dark. Then report with the screenshots you opened. Never end with "restart the app and check on your phone".
+   A staging release already does it (job `iphone` in `release.yml`: every screen class, light and dark; artifact `iphone-screens`): read that job's result and open its PNGs.
+   For a change not yet released, use PWA Stage, installed at `/opt/pwa-stage` by the cloud environment (else `add_repo` `ReliOptic/pwa-stage`, `npm ci && npm run build`):
+   `cd /opt/pwa-stage && npm run pwa:check --silent -- <url> --device all [--appearance dark]`. Open the printed `screens/*.png`; a `fail` line or exit 1 means fix before reporting.
+   It is Chromium emulating iPhones, not WebKit: say "simulated iPhone classes". Ask the owner only for what it cannot show (real Safari paint, touch feel, push).
 4. Prefer reversible choices; report what you chose. Ask the owner only for: production cutover of the Campsite app, paid spend over trivial registrar/dev, irreversible remote deletes, security incidents.
 5. Korean when talking to the owner; English ok in code/commits.
 

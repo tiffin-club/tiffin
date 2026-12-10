@@ -64,3 +64,43 @@ describe('a PR is checked as the release checks it', () => {
     for (const run of gate) expect(app).toContain('- run: ' + run);
   });
 });
+
+describe('a staging release is looked at on every iPhone class', () => {
+  // Owner 12-10: the sessions kept ending with "check it on your phone". The release checks, and shows the screens.
+  const at = release.indexOf('\n  iphone:');
+  const job = at < 0 ? '' : release.slice(at);
+
+  it('runs after the release job, for staging only, on main', () => {
+    expect(at).toBeGreaterThan(0);
+    expect(job).toMatch(/needs: release/);
+    expect(job).toMatch(/inputs\.target == 'staging'/);
+    expect(job).toMatch(/github\.ref == 'refs\/heads\/main'/);
+  });
+
+  it('opens staging with PWA Stage on every screen class, light and dark', () => {
+    expect(job).toMatch(/repository: ReliOptic\/pwa-stage/);
+    expect(job).toContain('--device all');
+    expect(job).toContain('https://staging.tiffin.club');
+    expect(job).toContain('for mode in light dark');
+    expect(job).toContain('--appearance "$mode"');
+  });
+
+  it('looks again in WebKit, and a failed Chromium pass does not skip it', () => {
+    const step = job.indexOf('- name: Staging in WebKit');
+    expect(step).toBeGreaterThan(job.indexOf('- name: Staging on every iPhone class'));
+    const body = job.slice(step, job.indexOf('- uses:', step));
+    expect(body).toContain('npm run pwa:webkit');
+    expect(body).toContain('--device all');
+    expect(body).toMatch(/if: \$\{\{ !cancelled\(\) \}\}/);
+  });
+
+  it('keeps the screens and the report even when a check fails', () => {
+    const upload = job.slice(job.indexOf('actions/upload-artifact'));
+    expect(upload).toMatch(/if: always\(\)/);
+    expect(upload).toMatch(/path: iphone/);
+  });
+
+  it('is not an npm step of the release gate, which the PR must repeat', () => {
+    expect(job).not.toMatch(/^\s+- run: npm /m);
+  });
+});
