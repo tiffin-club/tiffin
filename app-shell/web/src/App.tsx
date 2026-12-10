@@ -331,7 +331,7 @@ export function App(): JSX.Element {
         const asked = l.page ? opensOnArrival(askedHermes.current) : false;
         const turn: Turn = l.page
           ? { step: 'talk', lines: [], making: { id: l.n, from: l.at, steps: [], tiffin: { name: l.page.tiffin, fresh: false }, made: { ...l.page, took: 0 } } }
-          : { step: 'talk', lines: l.text.split(/\n{2,}/).map((x) => x.trim()).filter(Boolean).slice(0, 6), ...(l.visual ? { visual: l.visual } : {}), ...(l.next?.length ? { choices: l.next.map((label) => ({ label, kind: 'quiet' as const, say: true })) } : {}) };
+          : { step: 'talk', lines: paragraphs(l.text), ...(l.visual ? { visual: l.visual } : {}), ...(l.next?.length ? { choices: l.next.map((label) => ({ label, kind: 'quiet' as const, say: true })) } : {}) };
         // A page that follows Hermes's words joins them as their card, so the taps under them stay.
         setTurns((t) => {
           const end = t.at(-1);

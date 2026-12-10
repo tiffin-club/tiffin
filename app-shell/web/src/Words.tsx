@@ -4,6 +4,7 @@ import { blocks, type Inline } from './markdown.js';
 const run = (c: Inline[]): ReactNode[] => c.map((x, i) => {
   if (typeof x === 'string') return x;
   if (x.t === 'code') return <code key={i}>{x.text}</code>;
+  if (x.t === 'br') return <br key={i} />;
   const kids = run(x.c);
   if (x.t === 'a') return <a key={i} href={x.href} target="_blank" rel="noopener noreferrer">{kids}</a>;
   return x.t === 'b' ? <strong key={i}>{kids}</strong> : x.t === 'i' ? <em key={i}>{kids}</em> : <s key={i}>{kids}</s>;
