@@ -394,3 +394,21 @@ describe('a store link opens its field, in the way the person’s country talks'
     expect(asked(model)).toContain('warm');
   });
 });
+
+describe('the agent equips the expert the subject needs before it answers', () => {
+  it('is told, in every market, to answer as an expert it invents, lead with one judgement, and never guess what changes', async () => {
+    for (const country of ['KR', 'JP', 'US']) {
+      const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+      const calls = net(() => claude('Seoul it is.'));
+      await s.go('/api/talk', { method: 'POST', country, body: SAID });
+      const system = (calls[0]!.body as { system: string }).system;
+      expect(system).toContain('decide which expert this subject needs');
+      expect(system).toContain('there is no list');
+      expect(system).toContain('Lead with the one judgement the person most needs now, and leave out the rest');
+      expect(system).toContain('say you cannot see it from here and offer a page that checks it; never guess it');
+    }
+  });
+  it('holds no list of experts in it: any subject gets the expert that fits', () => {
+    expect(TALK).not.toMatch(/analyst \||coach \||planner \||one of: /);
+  });
+});
