@@ -1,18 +1,22 @@
 import type { Fault } from '../track/character.js';
+import { MOTION_JS } from './motion.js';
 
 /*
  * The opening of a brief (owner 12-09: "모션그래픽은 주제와 에디토리얼 톤에 맞는 다양성과 창의성이 생명"). It is not one
  * preset: the model that writes the brief's data may also write its opening as a choreography, layers of text (split
  * into letters, words or lines, each arriving after the one before), shapes, drawn paths, light sweeps and pictures,
  * each on its own keyframes with any bezier ease. tiffin keeps only the shell's rules (below), and a default made of
- * the same layers for a page that wrote none. The data is a score, not code: nothing in it runs. (Code is the second
- * step, src/make/opening.worker.ts, kept in a worker that cannot reach the app.)
+ * the same layers for a page that wrote none. A score is data: nothing in it runs. For a choreography a score cannot
+ * say, the writer may give `code` instead: the body of a canvas function of time, run (OPENING_WORKER_JS) in a worker
+ * that has an offscreen canvas and easing helpers and nothing else: no page, no app, no network. If it fails, the page
+ * plays the score, or the default.
  *
  * The shell's rules: it lasts 2.5 to 3.5 seconds, a tap skips it, reduced motion shows the end, and it is a pure
  * function of time t, so a held or sought page shows the same frame. Nothing here judges whether a score is good.
  */
 export const OPENING_KINDS = ['text', 'shape', 'path', 'image', 'sweep'] as const;
 export const OPENING_LAYERS = 12;
+export const OPENING_CODE_MAX = 6000;
 const PATH = /^[MLCQZ0-9eE.,\s+-]*$/;
 
 const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -21,6 +25,7 @@ const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'o
 export function openingFaults(raw: unknown): Fault[] {
   if (raw === undefined) return [];
   const f = (at: string, says: string): Fault => ({ code: 'SHALLOW', at, says });
+  if (obj(raw) && raw.code !== undefined) return typeof raw.code === 'string' && raw.code.length > 0 && raw.code.length <= OPENING_CODE_MAX ? [] : [f('opening.code', `code is a string of at most ${OPENING_CODE_MAX} characters`)];
   if (!obj(raw) || !Array.isArray(raw.layers)) return [f('opening', `opening is {dur, layers}: layers of ${OPENING_KINDS.join(', ')}`)];
   if (raw.layers.length < 1 || raw.layers.length > OPENING_LAYERS) return [f('opening.layers', `an opening has one to ${OPENING_LAYERS} layers`)];
   const out: Fault[] = [];
@@ -160,4 +165,28 @@ window.tiffinOpening = (function () {
   }
   return { clean: clean, fallback: fallback, paint: paint };
 })();
+`;
+
+/**
+ * What runs in the worker. The page sends {init, canvas, code} once and {t, W, H, th} per frame; the worker answers
+ * {ready}, {done: t} or {error}. The code is the body of function (ctx, t, W, H, th, M): ctx a 2D context on an
+ * offscreen canvas already filled with th.ground, M the easing helpers of tiffinMotion. The worker has no window,
+ * document, parent or app, and the page's policy leaves it no network.
+ */
+export const OPENING_WORKER_JS = 'self.matchMedia = function () { return { matches: false }; }; var window = self;\n' + MOTION_JS + String.raw`
+var fn = null, ctx = null, cv = null, M = self.tiffinMotion;
+self.onmessage = function (e) {
+  var m = e.data;
+  if (m.init) {
+    try { cv = m.canvas; ctx = cv.getContext('2d'); fn = new Function('ctx', 't', 'W', 'H', 'th', 'M', String(m.code)); postMessage({ ready: 1 }); }
+    catch (err) { postMessage({ error: String(err && err.message || err) }); }
+    return;
+  }
+  if (!fn || typeof m.t !== 'number') return;
+  try {
+    if (cv.width !== m.W) cv.width = m.W; if (cv.height !== m.H) cv.height = m.H;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.clearRect(0, 0, m.W, m.H); ctx.fillStyle = m.th.ground; ctx.fillRect(0, 0, m.W, m.H);
+    fn(ctx, m.t, m.W, m.H, m.th, M); postMessage({ done: m.t });
+  } catch (err) { postMessage({ error: String(err && err.message || err) }); }
+};
 `;
