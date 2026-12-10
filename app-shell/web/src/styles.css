@@ -4,8 +4,9 @@
  */
 :root {
   --ease: cubic-bezier(.22, 1, .36, 1);
-  /* A leaf of paper: it starts slowly, swings, and comes to rest gently (the page turn in Mine). */
-  --paper: cubic-bezier(.45, .05, .3, 1);
+  /* The back of a turned page: paper, a step off the dark ground, a warm white in the light look. */
+  --leaf: #cfcabd;
+  --leaf: #d9d5cb;
   --umbrella: 440ms;
   --safe-top: max(8px, env(safe-area-inset-top)); --safe-bottom: max(8px, env(safe-area-inset-bottom));
   --col: 400px; --gutter: 24px;
@@ -32,6 +33,7 @@
 /* Light is set on html (look.ts), by the phone's own setting or the person's choice.
    Apple's grouped light: the ground is system grey, groups and the talk's card are white, labels step down in three. */
 :root[data-look='light'] {
+  --leaf: #f4f0e6;
   --deep: #f2f2f7; --page: #f2f2f7; --card: #fff; --raised: #ececf1; --well: #fff;
   --t1: #1c1c1e; --t2: #6c6c70; --t3: #86868b; --ink: 60 60 67; --line: rgb(var(--ink) / .14);
   --on-t1: #fff; --peak: #000; --hover: #e4e4ea; --track: #d1d1d6; --knob: #fff;
@@ -84,15 +86,13 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .pages { position: absolute; inset: 0; }
 .pages iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--deep); }
 .pages[data-settle] iframe { transition: transform 360ms var(--ease); }
-/* Mine: the pages are a stack, and a page turns over its left edge like a leaf of a book (src/turn.ts). */
-.pages[data-book] { perspective: 1600px; perspective-origin: 100% 50%; overflow: hidden; }
-.pages[data-book] iframe { transform-origin: 0 50%; backface-visibility: hidden; }
-.pages[data-book][data-settle] iframe { transition: transform 900ms var(--paper); }
+/* Mine: the pages are a stack, and a page is turned as paper, from its bottom right corner (src/fold.ts): the page is clipped to what is
+   still flat, the fold's back and the shadow it throws are shapes of their own. */
+.pages[data-book] { overflow: hidden; }
+.cast, .flap { position: absolute; inset: 0; pointer-events: none; }
 /* A tiffin reached by a sweep along the screen comes in from the side the sweep was heading. */
 @keyframes rail-in-a { from { translate: var(--from) 0; opacity: .3; } }
 @keyframes rail-in-b { from { translate: var(--from) 0; opacity: .3; } }
-.fold { position: absolute; inset: 0; background: #000; pointer-events: none; }
-.pages[data-settle] .fold { transition: opacity 900ms var(--paper); }
 .line { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgb(var(--ink) / .72); transform-origin: left; transform: scaleX(0); pointer-events: none; z-index: 4; }
 
 /* Header: the mark, the two tabs, the agent and the person. */

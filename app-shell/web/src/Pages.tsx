@@ -1,8 +1,8 @@
 import { headerBottom } from './stage.js';
 import { keyStep, offsetOf, stepOf, type Axis } from './swipe.js';
-import { useEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
-import { shadeOf, sweepOf, turnOf } from './turn.js';
+import { clipOf, foldOf, rampOf } from './fold.js';
 
 /** The device's own place, rounded to about a kilometre, once the person has asked for the weather where they are. */
 const HERE = 'tiffin.here';
@@ -42,6 +42,52 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   const [side, setSide] = useState(0);
   const [enter, setEnter] = useState<{ dir: 1 | -1; n: number } | null>(null);
   const railRef = useRef(rail); railRef.current = rail;
+  /** Mine's leaves, each how far over it is (0 flat, 1 turned) while a finger or a settling has hold of it; else it lies by its place (turned if behind the page on stage). */
+  const [leaf, setLeaf] = useState<Record<string, number>>({});
+  const leafRef = useRef(leaf); leafRef.current = leaf;
+  /** The size of the stage itself: the pages lie below the status bar, so it is not the window's (the fold is drawn in the stage's own pixels). */
+  const stage = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: innerWidth, h: innerHeight });
+  const sizeRef = useRef(size); sizeRef.current = size;
+  useLayoutEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    const read = (): void => setSize((o) => (o.w === el.clientWidth && o.h === el.clientHeight ? o : { w: el.clientWidth, h: el.clientHeight }));
+    read();
+    const ro = new ResizeObserver(read); ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const settling = useRef(new Map<string, { from: number; to: number; t0: number; ms: number }>());
+  const frame = useRef(0);
+  const still = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const leafOf = (id: string): number => leafRef.current[id] ?? ((pages.findIndex((p) => p.id === id) < at) ? 1 : 0);
+  const step = (now: number): void => {
+    frame.current = 0;
+    const vals: Record<string, number> = {}, done: string[] = [];
+    settling.current.forEach((a, id) => { const t = Math.min(1, (now - a.t0) / a.ms); vals[id] = a.from + (a.to - a.from) * t * t * (3 - 2 * t); if (t >= 1) done.push(id); });
+    done.forEach((id) => settling.current.delete(id));
+    setLeaf((l) => { const n = { ...l, ...vals }; done.forEach((id) => delete n[id]); return n; });
+    if (settling.current.size) frame.current = requestAnimationFrame(step);
+  };
+  /** Lets a leaf go on to `to` from wherever it is, as slowly as its way is long: the paper settles, it is not thrown. */
+  const settleLeaf = (id: string, to: number): void => {
+    const from = leafOf(id);
+    if (still.current || from === to) { settling.current.delete(id); setLeaf((l) => { const n = { ...l }; delete n[id]; return n; }); return; }
+    settling.current.set(id, { from, to, t0: performance.now(), ms: Math.max(320, 900 * Math.abs(to - from)) });
+    setLeaf((l) => ({ ...l, [id]: from }));
+    if (!frame.current) frame.current = requestAnimationFrame(step);
+  };
+  useEffect(() => { settling.current.clear(); setLeaf({}); }, [pages]);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  /** Mine turns a leaf over: on to the next page (1), back to the one behind (-1), or the leaf let go where it was (0). */
+  const turn = (st: number): void => {
+    const stage = pages[at], back = pages[at - 1];
+    const ok = (st === 1 && at < pages.length - 1) || (st === -1 && at > 0);
+    if (ok && st === 1) settleLeaf(stage!.id, 1);
+    else if (ok) settleLeaf(back!.id, 0);
+    else { if (stage) settleLeaf(stage.id, 0); if (back) settleLeaf(back.id, 1); }
+    if (ok) onAt(at + st);
+  };
   const paused = useRef(false);
   /** The page playing keeps its own time (it said 'time'), so it has a front and a back a tap can turn between. */
   const timed = useRef(false);
@@ -51,7 +97,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   const win = (): Window | null => (current ? frames.current[current.id]?.contentWindow ?? null : null);
   const tell = (m: object): void => { win()?.postMessage(m, '*'); };
 
-  const go = (i: number): void => { setSettle(true); setDrag(0); if (i >= 0 && i < pages.length && i !== at) onAt(i); };
+  const go = (i: number): void => { if (book && axis === 'y') { turn(Math.sign(i - at)); return; } setSettle(true); setDrag(0); if (i >= 0 && i < pages.length && i !== at) onAt(i); };
   // Where the person is, for the weather, once they have said so on the weather page: kept on this device, roughly.
   const [here, setHere] = useState<string | null>(() => localStorage.getItem(HERE));
   const locate = (): void => navigator.geolocation?.getCurrentPosition((p) => {
@@ -111,6 +157,14 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
         const st = stepOf('x', m, w);
         setSettle(true); setSide(0);
         if (st && railRef.current?.can(st)) { railRef.current.go(st); setEnter((e) => ({ dir: st, n: (e?.n ?? 0) + 1 })); }
+      } else if (book && axis === 'y' && m.tiffin === 'drag' && typeof m.dy === 'number') {
+        // The corner follows the finger: up takes the page on stage over, down brings the one behind back. At the last page the corner only lifts.
+        const raw = Math.min(1, Math.abs(m.dy) / (sizeRef.current.h * .6)), up = m.dy < 0;
+        const stage = pages[at], back = pages[at - 1];
+        settling.current.clear();
+        setLeaf({ ...(stage ? { [stage.id]: up ? (at === pages.length - 1 ? Math.min(raw, .1) : raw) : 0 } : {}), ...(back ? { [back.id]: up ? 1 : 1 - raw } : {}) });
+      } else if (book && axis === 'y' && m.tiffin === 'release' && typeof m.dy === 'number') {
+        turn(stepOf(axis, m, innerHeight) ?? 0);
       } else if (m.tiffin === 'drag') {
         const o = offsetOf(axis, m, at, pages.length);
         if (o !== null) { setSettle(false); setDrag(o); }
@@ -134,21 +188,28 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     return () => removeEventListener('keydown', on);
   }, [at, pages, covered, axis]);
 
-  const edge = (drag > 0 && at === 0) || (drag < 0 && at === pages.length - 1);
-  const w = innerWidth;
-  // Mine turns its leaf to a sweep up or down: that sweep, in the sideways measure the turn is drawn from (turn.ts).
-  const sweep = book && axis === 'y' ? sweepOf(drag, w, innerHeight) : drag;
-  return <div className="pages" data-settle={settle ? '' : undefined} data-book={book ? '' : undefined}
+  const { w, h } = size;
+  const folds = book && axis === 'y';
+  return <div className="pages" ref={stage} data-settle={settle ? '' : undefined} data-book={book ? '' : undefined}
     style={book ? ({ translate: `${side}px`, transition: settle ? 'translate 360ms var(--ease)' : 'none', ...(enter ? { '--from': `${enter.dir * 30}%`, animation: `rail-in-${enter.n % 2 ? 'a' : 'b'} 420ms var(--ease)` } : {}) } as CSSProperties) : undefined}>
     {pages.map((p, i) => {
       if (Math.abs(i - at) > 1) return null;
-      const t = book ? turnOf(i, at, sweep, w, edge) : null;
-      return <iframe key={p.id} ref={(el) => { frames.current[p.id] = el; }} src={srcOf(p)} title={p.title}
-        sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at ? 0 : -1} aria-hidden={i !== at}
-        onLoad={(e) => { if (p.id === current?.id) onFirst(); else e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
-        style={{ transform: t ? `rotateY(${t.angle}deg)` : `translate${axis.toUpperCase()}(calc(${(i - at) * 100}% + ${drag}px))`, zIndex: t?.z, background: p.color || undefined }} />;
+      const s = folds ? leaf[p.id] ?? (i < at ? 1 : 0) : 0;
+      const f = folds && s > 0 ? foldOf(w, h, s) : null;
+      const z = i < at ? 12 : i === at ? 6 : 1;
+      const lit = f && s < 1 ? { cast: rampOf(w, h, f.m, f.n), flap: rampOf(w, h, f.m, [-f.n[0], -f.n[1]]) } : null;
+      return <Fragment key={p.id}>
+        <iframe ref={(el) => { frames.current[p.id] = el; }} src={srcOf(p)} title={p.title}
+          sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at ? 0 : -1} aria-hidden={i !== at}
+          onLoad={(e) => { if (p.id === current?.id) onFirst(); else e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
+          style={folds ? { zIndex: z, clipPath: f ? clipOf(f.visible) : undefined, background: p.color || undefined }
+            : { transform: `translate${axis.toUpperCase()}(calc(${(i - at) * 100}% + ${drag}px))`, background: p.color || undefined }} />
+        {f && lit && <>
+          <div className="cast" aria-hidden="true" style={{ zIndex: z - 1, clipPath: clipOf(f.revealed), opacity: Math.sin(Math.PI * s) ** .6, background: `linear-gradient(${lit.cast.deg}deg, rgba(0,0,0,.45) ${lit.cast.from}px, rgba(0,0,0,0) ${lit.cast.from + 130}px)` }} />
+          <div className="flap" aria-hidden="true" style={{ zIndex: z + 1, clipPath: clipOf(f.flap), background: `linear-gradient(${lit.flap.deg}deg, rgba(0,0,0,.34) ${lit.flap.from}px, rgba(0,0,0,0) ${lit.flap.from + 90}px), var(--leaf)` }} />
+        </>}
+      </Fragment>;
     })}
-    {book && <div className="fold" aria-hidden="true" style={{ opacity: edge ? 0 : shadeOf(sweep, w), zIndex: drag > 0 ? 4 : 2 }} />}
     <div className="line" ref={line} />
   </div>;
 }
