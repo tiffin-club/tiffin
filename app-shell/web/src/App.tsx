@@ -13,6 +13,7 @@ import { bornSaid } from './onboard.js';
 import { Wheels } from './Wheels.js';
 import { Tones } from './Tones.js';
 import { currentLook } from './look.js';
+import { Connections } from './Connections.js';
 import { Connect } from './Connect.js';
 import { HermesMark } from './HermesMark.js';
 import { Scan } from './Scan.js';
@@ -31,8 +32,8 @@ const PEEK_PUSH = 40;
 /** A page shared as /?p={id} opens on that page. Back from Google, the address says how it went; it is read once. */
 const query = new URLSearchParams(location.search);
 const sharedPage = query.get('p');
-const arrival = { join: query.get('join') === '1', ok: query.get('auth') === 'ok', error: query.get('auth_error'), young: query.get('age') === 'no', chatgpt: query.get('chatgpt') };
-if (arrival.join || arrival.ok || arrival.error || arrival.young || arrival.chatgpt) history.replaceState(null, '', sharedPage ? `/?p=${sharedPage}` : '/');
+const arrival = { join: query.get('join') === '1', ok: query.get('auth') === 'ok', error: query.get('auth_error'), young: query.get('age') === 'no', chatgpt: query.get('chatgpt'), google: query.get('google') };
+if (arrival.join || arrival.ok || arrival.error || arrival.young || arrival.chatgpt || arrival.google) history.replaceState(null, '', sharedPage ? `/?p=${sharedPage}` : '/');
 /** A Hermes's QR opened the app (src/hermes/gateway.ts): kept ten minutes, so it survives the sign-in on the way (Campsite #361). */
 const LINK = 'hermes-link';
 {
@@ -42,6 +43,15 @@ const LINK = 'hermes-link';
 /** Set when the plan step sends someone to OpenAI, so the talk goes on when they are back. */
 const FROM_PLAN = 'tiffin:from-plan';
 const linkHeld = (): string | null => { try { const h = JSON.parse(sessionStorage.getItem(LINK) ?? 'null') as { link: string; until: number } | null; return h && h.until > Date.now() ? h.link : null; } catch { return null; } };
+
+/** Back from Google Workspace: what the person is told, once. */
+const GOOGLE: Record<string, { title: string; line?: string }> = {
+  ok: { title: 'Google connected' },
+  REFUSED: { title: 'Google refused tiffin', line: 'Its AI-agent access is not on yet' },
+  DENIED: { title: 'Google was not connected' },
+  NO_SCOPE: { title: 'Nothing was allowed', line: 'Tick Calendar, Drive or Gmail' },
+  WRONG_ACCOUNT: { title: 'That is another Google account', line: 'Use the one you signed in with' },
+};
 
 /** Back from OpenAI: what the person is told, once. */
 const CHATGPT: Record<string, { title: string; line?: string }> = {
@@ -56,7 +66,7 @@ const STUMBLE: Record<string, string> = {
   HOUSE_LIMIT: 'That’s all the talk I have in me today. Connect your ChatGPT and we can keep going.',
   HOUSE_FULL: 'I’m talked out for now. Try me again a little later.',
   MODEL_BUSY: 'Too many voices at once. Say that again in a moment.',
-  MODEL_OFF: 'No model is connected here yet.',
+  MODEL_OFF: 'Pardon me, I have no model to speak with yet.',
   MODEL_REFUSED: 'That one I’ll leave alone.',
   SIGN_IN: 'Sign in and we can talk.',
   OFFLINE: 'You seem to be offline. Say it again once you’re back.',
@@ -99,7 +109,7 @@ export function App(): JSX.Element {
   const gave = useRef<Attachment[]>([]);
   const [curtain, setCurtain] = useState<CurtainState>('closed');
   useViewportHeal();
-  // The browser's bar follows body's colour (top.ts): repainted when a curtain, the player or the profile changes it.
+  // The browser's bar follows body's colour (top.ts): repainted when html's --tone, a curtain, the player or the profile changes it.
   useEffect(() => {
     const paint = (): void => paintTop(document, (b) => getComputedStyle(b).backgroundColor);
     const o = new MutationObserver(paint);
@@ -111,10 +121,11 @@ export function App(): JSX.Element {
   // What is under the status bar takes the colour of what is on top there (styles.css, .status-strip).
   useEffect(() => { document.body.toggleAttribute('data-curtain', tintsTop(curtain)); }, [curtain]);
   useEffect(() => { document.body.toggleAttribute('data-profile', profile); }, [profile]);
-  // The page playing says its colour at the top (bridge, tone): only the header's ink follows it. The band under the
-  // status bar stays the ground's colour (styles.css, .status-strip).
+  // The page playing says its colour at the top (bridge, tone): the band under the status bar takes it, so iOS's blur
+  // of that band shows as nothing over the header (Campsite tone.ts, owner 12-01 and 12-09).
   const tone = useCallback((c: string) => {
     if (!isSolid(c)) return;
+    document.documentElement.style.setProperty('--tone', c);
     document.documentElement.toggleAttribute('data-light-page', isLight(c));
   }, []);
   const [bottom, setBottom] = useState(0);
@@ -218,20 +229,20 @@ export function App(): JSX.Element {
       hermes: { lines: ['Run this where your Hermes lives, and point me at its QR.', `curl -fsSL ${location.origin}/hermes/install.sh | sh`, 'Or tell me the four letters under it.'], lead: <HermesMark size={36} />, body: <>{curtain === 'open' && <Scan onFound={scanned} />}</>, choices: [{ label: 'Copy', kind: 'quiet', copy: `curl -fsSL ${location.origin}/hermes/install.sh | sh` }, { label: 'Later', kind: 'quiet', go: 'ready' }], ask: 'Four letters' },
       'hermes-on': { lines: [], foldAfter: 2600 },
       // Approved, but its gateway has not asked yet: it loads the plugin on a restart.
-      'hermes-wake': { lead: <HermesMark size={36} />, lines: ['Restart its gateway, and I’ll hear it.', 'hermes gateway restart'], choices: [{ label: 'Copy', kind: 'quiet', copy: 'hermes gateway restart' }], ask: 'Say something' },
-      'hermes-lost': { lead: <HermesMark size={36} />, lines: ['It never came. Run this again?', `curl -fsSL ${location.origin}/hermes/install.sh | sh`], choices: [{ label: 'Copy', kind: 'quiet', copy: `curl -fsSL ${location.origin}/hermes/install.sh | sh` }, { label: 'Later', kind: 'quiet', go: 'ready' }], ask: 'Say something' },
+      'hermes-wake': { lead: <HermesMark size={36} />, lines: ['Restart its gateway, and I’ll hear it.', 'hermes gateway restart'], choices: [{ label: 'Copy', kind: 'quiet', copy: 'hermes gateway restart' }], ask: 'How may I help?' },
+      'hermes-lost': { lead: <HermesMark size={36} />, lines: ['It never came. Run this again?', `curl -fsSL ${location.origin}/hermes/install.sh | sh`], choices: [{ label: 'Copy', kind: 'quiet', copy: `curl -fsSL ${location.origin}/hermes/install.sh | sh` }, { label: 'Later', kind: 'quiet', go: 'ready' }], ask: 'How may I help?' },
       plan: { lines: [plan?.connected ? 'OpenAI signed me out of your ChatGPT.' : 'Shall I run on your ChatGPT?'], choices: [{ label: plan?.connected ? 'Reconnect ChatGPT' : 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }, { label: 'Not now', kind: 'quiet', go: 'ready' }] },
       ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.', 'New pages come as they happen.'], foldAfter: 2200 },
       home: { lines: [`${name}, your tiffin is on.`, kept.length ? `I’m keeping ${listOf(kept.slice(0, 3).map((t) => t.subject))} for you.` : 'Tell me what you keep checking, and I’ll keep it for you.'], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Ask me anything' },
       unplug: { lines: ['ChatGPT is disconnected. I’ll run on tiffin.'], foldAfter: 1800 },
       link: { lines: [`Connect ${linking?.host ?? 'Hermes'}?`, linking?.code ?? ''], choices: [{ label: 'Connect', kind: 'solid', go: 'link-yes' }, { label: 'Not now', kind: 'quiet', go: 'link-no' }] },
-      linked: { lines: [`${linking?.host ?? 'Hermes'} is here.`], ask: 'Say something' },
+      linked: { lines: [`${linking?.host ?? 'Hermes'} is here.`], ask: 'How may I help?' },
       'link-gone': { lines: ['That QR has expired.'], foldAfter: 1800 },
       unlinked: { lines: ['Not connected.'], foldAfter: 1600 },
-      talk: { lines: [], ask: 'Say more' },
+      talk: { lines: [], ask: 'Anything else?' },
       align: { lines: asking?.waiting ? [`${asking.subject} — ${asking.waiting}`] : [], ask: 'Answer' },
       aligned: { lines: ['I’ll keep it that way.'], foldAfter: 1800 },
-      made: { lines: [], choices: [{ label: 'Open', kind: 'solid', go: 'open-made' }], ask: 'Say more' },
+      made: { lines: [], choices: [{ label: 'Open', kind: 'solid', go: 'open-made' }], ask: 'Anything else?' },
       lead: {
         lines: ['Which one leads?'],
         body: <Leads leads={making?.leads ?? []} onPick={(lead) => { setMaking((m) => (m ? { ...m, lead } : m)); advance(lead, 'count'); }} />,
@@ -245,9 +256,9 @@ export function App(): JSX.Element {
       // address (Connect.tsx), and the ChatGPT plan the agent can run on.
       apps: {
         lines: ['Connect your AI app and it makes tiffins for you.'],
-        body: <Connect />,
+        body: <><Connections /><Connect /></>,
         choices: [...planChoice, ...(plan?.connected ? [{ label: 'Disconnect ChatGPT', kind: 'quiet', go: 'unplug' } satisfies Choice] : [])],
-        ask: 'Say more',
+        ask: 'Anything else?',
       },
     };
   }, [me, rail, making, kept, asking, linking, curtain]);
@@ -361,6 +372,7 @@ export function App(): JSX.Element {
       else if (m.person) begin('home', false);
       if (arrival.ok && m.person) notify({ title: 'Signed in', line: m.person.email });
       if (arrival.chatgpt && m.person) notify(CHATGPT[arrival.chatgpt] ?? { title: 'ChatGPT did not connect' });
+      if (arrival.google && m.person) { notify(GOOGLE[arrival.google] ?? { title: 'Google did not connect' }); begin('apps'); }
     }).catch(() => undefined);
   }, []);
 

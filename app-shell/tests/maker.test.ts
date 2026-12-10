@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { consume, handle } from '../src/worker.js';
 import { briefOf } from '../src/model/craft.js';
-import { PLAYBOOK } from '../src/page/make.js';
+import { breaks, PLAYBOOK, SPEC, specOf, WRITE } from '../src/page/make.js';
 import { VISUAL_WAYS } from '../src/model/visual.js';
 import { playHeaders, SCRIPT_HOSTS } from '../src/play/serve.js';
 import { kitIn } from '../src/page/kit.js';
@@ -93,6 +93,10 @@ ${kit ? `<script type="application/json" id="tiffin-kit">${JSON.stringify(kit)}<
 <body><section class="face front"><h1>${title}</h1></section>
 <section class="face back"><a href="https://www.ravelry.com/patterns/popular">Popular now</a> <a href="https://evil.example/steal">more</a></section>
 <script>var d = 12, t = 0; addEventListener('tiffinseek', function (e) { t = e.detail.t; window.tiffinTime && window.tiffinTime(t, d); });</script></body></html>`;
+/** The work order a designer writes for `page(title)`: what that page keeps of it. */
+const ORDER = (title: string, pictures: string[] = []) => ({ title, theme: '#2B3A55', palette: ['#2B3A55', '#F4EFE6', '#C8553D'], kit: KIT, front: '0s the yarn draws itself; 8s it knots', touch: 'drag the yarn to pull the knot tight', back: [{ role: 'where to go next', text: 'Popular now', link: 'https://www.ravelry.com/patterns/popular' }], pictures, copy: [title] });
+/** The call that gives the work order, as against the one that builds the page. */
+const isOrder = (body: Record<string, unknown>): boolean => String(body.system).includes('you do not write the page');
 const SAID = [{ who: 'agent', text: 'I see knitting.' }, { who: 'me', text: 'What people abroad do', tap: true }];
 // As the app sends it: the talk with the agent's reply that named the page at its end.
 const ASKED = { brief: 'What knitters abroad are making this winter', into: 'Knitting abroad', said: [...SAID, { who: 'agent', text: 'Abroad it is.' }] };
@@ -157,7 +161,7 @@ describe('making a page is a run', () => {
 
   it('answers at once with the run; the queue makes it, each step told on the run, then the link', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
-    const calls = net(() => streamed([search('nordic knitting winter 2026'), found('https://www.ravelry.com/patterns/popular'), text(page('Knitting, this winter'))]));
+    const calls = net((_n, body) => (isOrder(body) ? streamed([search('nordic knitting winter 2026'), found('https://www.ravelry.com/patterns/popular'), text(JSON.stringify(ORDER('Knitting, this winter')))]) : streamed([text(page('Knitting, this winter'))])));
     const [status, run] = await asked(s);
     expect([status, run.state]).toEqual([202, 'making']);
     expect(run.id).toMatch(/^run_[a-z0-9]{24}$/);
@@ -178,7 +182,11 @@ describe('making a page is a run', () => {
     expect(JSON.parse((s.raw.prepare('SELECT kit FROM tracks').get() as { kit: string }).kit)).toEqual(KIT);
     // What it was made under, and what it cost tiffin.
     expect((s.raw.prepare('SELECT rules FROM runs').get() as { rules: string }).rules).toBe(await rulesOf(PLAYBOOK));
-    expect(s.raw.prepare('SELECT rail, model, tokens_in, tokens_out, searches, cost_micros FROM run_cost').all()).toEqual([{ rail: 'house', model: 'claude-opus-5-5', tokens_in: 10, tokens_out: 5, searches: 1, cost_micros: 10 * 4 + 5 * 20 + 10_000 }]);
+    // Two calls: the work order, with the search, then the page built to it.
+    expect(s.raw.prepare('SELECT rail, model, tokens_in, tokens_out, searches, cost_micros FROM run_cost').all()).toEqual([
+      { rail: 'house', model: 'claude-opus-5-5', tokens_in: 10, tokens_out: 5, searches: 1, cost_micros: 10 * 4 + 5 * 20 + 10_000 },
+      { rail: 'house', model: 'claude-opus-5-5', tokens_in: 10, tokens_out: 5, searches: 0, cost_micros: 10 * 4 + 5 * 20 },
+    ]);
 
     // The model got the playbook as its instructions; the brief, the talk and the tiffin as fenced material.
     const sent = calls[0]!.body as { system: string; stream: boolean; messages: { content: string }[]; tools: { type: string }[]; cache_control: unknown };
@@ -262,13 +270,69 @@ describe('making a page is a run', () => {
 
   it('goes on with a turn the search paused, and sends back what it had', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
-    const calls = net((n) => (n === 1 ? streamed([search('nordic knitting'), found('https://www.ravelry.com/patterns/popular')], 'pause_turn') : streamed([text(page('Knitting, this winter'))])));
+    const calls = net((n, body) => (n === 1 ? streamed([search('nordic knitting'), found('https://www.ravelry.com/patterns/popular')], 'pause_turn') : isOrder(body) ? streamed([text(JSON.stringify(ORDER('Knitting, this winter')))]) : streamed([text(page('Knitting, this winter'))])));
     expect(await made(s)).toMatchObject({ state: 'made', page: { title: 'Knitting, this winter' } });
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(3);
     const again = calls[1]!.body as { messages: { role: string }[]; container: string };
     expect(again.messages.map((m) => m.role)).toEqual(['user', 'assistant']);
     expect(again.container).toBe('cont_1');
-    expect((s.raw.prepare('SELECT COUNT(*) AS n FROM run_cost').get() as { n: number }).n).toBe(1);
+    expect((s.raw.prepare('SELECT COUNT(*) AS n FROM run_cost').get() as { n: number }).n).toBe(2);
+  });
+
+  it('is made in two on tiffin\'s key: the largest model gives the work order with the search, the middle one builds the page to it, with no web', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net((_n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))]));
+    expect(await made(s)).toMatchObject({ state: 'made' });
+    const [order, write] = calls.map((c) => c.body as { model: string; system: string; tools?: unknown; output_config: { effort: string }; max_tokens: number; messages: { content: string }[] });
+    expect(order).toMatchObject({ model: 'claude-opus-5-5', output_config: { effort: 'medium' } });
+    expect(order!.system.startsWith(SPEC)).toBe(true);
+    expect(order!.tools).toBeDefined();
+    expect(write).toMatchObject({ model: 'claude-sonnet-5-5', output_config: { effort: 'medium' } });
+    expect(write!.system.startsWith(WRITE)).toBe(true);
+    expect(write!.tools).toBeUndefined();
+    // The order goes to the builder as fenced material, whole; the builder is told to build to it and look nothing up.
+    expect(write!.messages[0]!.content).toContain('"palette":["#2B3A55","#F4EFE6","#C8553D"]');
+    expect(WRITE).toMatch(/Build the page exactly to it/);
+    expect(WRITE).toMatch(/Look nothing up/);
+  });
+
+  it('holds the built page to its order by machine: what it missed goes back to the builder once, and a page that still misses is never kept', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const off = page('Knitting, this winter').replace('#C8553D', '#123456');
+    const calls = net((n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : n === 2 ? off : page('Knitting, this winter'))]));
+    expect(await made(s)).toMatchObject({ state: 'made', page: { title: 'Knitting, this winter' } });
+    expect(calls.map((c) => c.body.model)).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-sonnet-5-5']);
+    expect((calls[2]!.body as { messages: { content: string }[] }).messages[0]!.content).toContain('the palette color #c8553d is used');
+    const bad = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const more = net((_n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : off)]));
+    expect(await made(bad)).toMatchObject({ state: 'failed', code: 'PAGE_FAILED', page: null });
+    expect(more).toHaveLength(3);
+    expect((bad.raw.prepare('SELECT COUNT(*) AS n FROM pages').get() as { n: number }).n).toBe(0);
+  });
+
+  it('is made in one call, as before, where the work order does not come back whole', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net((_n, body) => streamed([text(isOrder(body) ? 'I could not decide.' : page('Knitting, this winter'))]));
+    expect(await made(s)).toMatchObject({ state: 'made' });
+    expect(calls.map((c) => c.body.model)).toEqual(['claude-opus-5-5', 'claude-opus-5-5']);
+    expect((calls[1]!.body as { tools?: unknown }).tools).toBeDefined();
+  });
+
+  it('reads a work order only when it is whole, and says what a page keeps of it', () => {
+    const o = JSON.stringify(ORDER('Knitting, this winter', ['assets/web-1.jpg']));
+    expect(specOf('Here: ' + o)).toMatchObject({ title: 'Knitting, this winter', theme: '#2B3A55', palette: ['#2b3a55', '#f4efe6', '#c8553d'] });
+    for (const bad of ['', 'no json', '{}', JSON.stringify({ ...ORDER('x'), palette: ['#fff'] }), JSON.stringify({ ...ORDER('x'), theme: 'blue' }), JSON.stringify({ ...ORDER('x'), back: [] })]) expect(specOf(bad)).toBeNull();
+    // A link that is not https is not kept in the order.
+    expect(specOf(JSON.stringify({ ...ORDER('x'), back: [{ role: 'r', text: 't', link: 'http://a.example' }] }))!.back[0]!.link).toBeNull();
+    const spec = specOf(o)!;
+    const html = page('Knitting, this winter').replace('<h1>', '<img src="assets/web-1.jpg"><h1>');
+    expect(breaks(spec, html)).toEqual([]);
+    expect(breaks(spec, html.replace('assets/web-1.jpg', 'x.jpg'))).toContain('the picture assets/web-1.jpg is shown');
+    expect(breaks(spec, html.replace('ravelry.com/patterns/popular', 'ravelry.com/other'))).toContain('the link https://www.ravelry.com/patterns/popular is on the page');
+    expect(breaks(spec, html.replace('<meta name="theme-color" content="#2B3A55">', ''))).toContain('theme-color is #2B3A55');
+    expect(breaks(spec, html.replace('<title>Knitting, this winter</title>', '<title>Other</title>'))).toContain('the <title> is "Knitting, this winter"');
+    expect(breaks({ ...spec, copy: ['Cast on at the weekend'] }, html)).toEqual(['the line "Cast on at the weekend" is on the page word for word']);
+    expect(breaks({ ...spec, copy: ['Knitting,   THIS winter'] }, html)).toEqual([]);
   });
 
   it('never stands in for a page: no page, nothing kept, no empty tiffin', async () => {
@@ -406,11 +470,12 @@ describe('a page from what the person gives (owner 12-09: an album page made els
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
     const calls = net((n, body) => (body.model === 'claude-haiku-5-5'
       ? streamed([search('f1 miami 2026 results'), found('https://f1.example/miami'), text('The F1 site and a press gallery.')])
+      : isOrder(body) ? streamed([text(JSON.stringify(ORDER('Miami, lap by lap', ['assets/web-1.jpg'])))])
       : streamed([text(page('Miami, lap by lap').replace('<h1>', '<img src="assets/web-1.jpg"><h1>'))])));
     const v = await made(s, { brief: 'F1 Miami fastest laps', into: 'F1', said: SAID });
     expect(v).toMatchObject({ state: 'made', page: { title: 'Miami, lap by lap' } });
-    // The scout ran first, on Haiku; the page was written after, on the main model.
-    expect(calls.map((c) => c.body.model)).toEqual(['claude-haiku-5-5', 'claude-opus-5-5']);
+    // The scout ran first, on Haiku; then the largest model gave the work order, and the middle one built the page.
+    expect(calls.map((c) => c.body.model)).toEqual(['claude-haiku-5-5', 'claude-opus-5-5', 'claude-sonnet-5-5']);
     expect(asked_[0]!.body.loads[0]).toMatchObject({ url: 'https://f1.example/miami', net: 'open' });
     // The maker is told what it may show, by file, with what each shows and where from.
     const material = (calls[1]!.body as { messages: { content: string }[] }).messages[0]!.content;
@@ -422,13 +487,13 @@ describe('a page from what the person gives (owner 12-09: an album page made els
 
   it('without C-Side, or when it finds nothing, the page is made as before, with no scout call', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
-    const calls = net(() => streamed([text(page('Knitting, this winter'))]));
+    const calls = net((_n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))]));
     expect(await made(s)).toMatchObject({ state: 'made' });
-    expect(calls.map((c) => c.body.model)).toEqual(['claude-opus-5-5']);
+    expect(calls.map((c) => c.body.model)).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5']);
     const t = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE: { fetch: async () => new Response('down', { status: 502 }) } });
-    const more = net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([found('https://f1.example/miami'), text('ok')]) : streamed([text(page('Knitting, this winter'))])));
+    const more = net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([found('https://f1.example/miami'), text('ok')]) : streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))])));
     expect(await made(t)).toMatchObject({ state: 'made' });
-    expect(more.map((c) => c.body.model)).toEqual(['claude-haiku-5-5', 'claude-opus-5-5']);
+    expect(more.map((c) => c.body.model)).toEqual(['claude-haiku-5-5', 'claude-opus-5-5', 'claude-sonnet-5-5']);
     expect((more[1]!.body as { messages: { content: string }[] }).messages[0]!.content).not.toContain('pictures');
   });
 
