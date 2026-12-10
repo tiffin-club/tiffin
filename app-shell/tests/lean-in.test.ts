@@ -52,3 +52,20 @@ describe('the question\u2019s lean-in always closes', () => {
     expect(app).not.toMatch(/\}, \[asking, started\]\);/);
   });
 });
+
+/*
+ * Owner 12-10 (real phone): leaning in showed a 36×4 bar and nothing said a chat was there. The lip names itself, and until the
+ * person has opened the talk once it stays down instead of stepping back after a second and a half.
+ */
+const curtainSrc = readFileSync(new URL('../web/src/Curtain.tsx', import.meta.url), 'utf8');
+describe('the lip says there is a chat', () => {
+  it('carries the agent\u2019s mark and what to tell it, shown leaning in and in the docked pill only', () => {
+    expect(curtainSrc).toMatch(/<span className="hint"><Canopy size=\{16\} \/>\{docked \? 'Ask me' : 'Tell me what to keep'\}<\/span>/);
+    expect(css).toMatch(/^\.grip \.hint \{ display: none;/m);
+    expect(css).toMatch(/\.curtain\[data-state='peek'\] \.grip \.hint, [^{]*\.curtain\[data-state='closed'\] \.grip \.hint \{ display: flex; \}/);
+  });
+  it('stays down until the talk has been opened once, then leans in and out as before', () => {
+    expect(app).toMatch(/localStorage\.getItem\(TALKED\) \? setTimeout\(\(\) => setCurtain\(\(c\) => \(c === 'peek' \? 'closed' : c\)\), LEAN_IN \+ LEAN_OUT\) : undefined/);
+    expect(app).toMatch(/if \(open\) \{[^}]*localStorage\.setItem\(TALKED, '1'\);/);
+  });
+});

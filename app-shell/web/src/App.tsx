@@ -91,7 +91,7 @@ const STUMBLE: Record<string, string> = {
 /** A few names as a sentence says them: a, b and c. */
 const listOf = (xs: string[]): string => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const firstName = (name: string): string => name.split(/\s+/)[0] || 'there';
-const OPENS = 'tiffin.opens', NEXT = 'tiffin.next', SEEN = 'tiffin.runs.seen';
+const TALKED = 'tiffin.talked', OPENS = 'tiffin.opens', NEXT = 'tiffin.next', SEEN = 'tiffin.runs.seen';
 
 export function App(): JSX.Element {
   // Every page of the tab, and the tiffin picked on Mine's rail. A tiffin is its pages, 1, 2, 3 …: Mine shows one at a time
@@ -432,12 +432,14 @@ export function App(): JSX.Element {
   useEffect(() => {
     if (!started) return;
     const a = setTimeout(() => setCurtain((c) => (c === 'closed' ? 'peek' : c)), LEAN_IN);
-    const b = setTimeout(() => setCurtain((c) => (c === 'peek' ? 'closed' : c)), LEAN_IN + LEAN_OUT);
+    // Until the person has opened the talk once, the lean-in stays and names itself: a lip that steps back after a second and a
+    // half left nothing to find (owner 12-10: no way to tell there is a chat). After that it leans in and out as before.
+    const b = localStorage.getItem(TALKED) ? setTimeout(() => setCurtain((c) => (c === 'peek' ? 'closed' : c)), LEAN_IN + LEAN_OUT) : undefined;
     return () => { clearTimeout(a); clearTimeout(b); };
   }, [started]);
 
   const open = curtain === 'open';
-  useEffect(() => { if (open) { setWaiting(false); setUnread(false); } }, [open]);
+  useEffect(() => { if (open) { setWaiting(false); setUnread(false); localStorage.setItem(TALKED, '1'); } }, [open]);
   useEffect(() => {
     const on = (e: KeyboardEvent): void => {
       const a = e.target instanceof HTMLElement ? e.target : null;
