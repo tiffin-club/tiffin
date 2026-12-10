@@ -96,13 +96,15 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 /* iOS 26 blurs under a wide, transparent box at the top as if it were a toolbar (Campsite #124, measured: a haze ending in a
    hard edge at the header's bottom). Those boxes (the header, the talk's top, the profile's) are zero tall: what they hold hangs
    from them, and the space below them is a margin. */
-/* Nothing washes the top of the page (Campsite #126: a dark gradient there read as grey fog on a light page): each
-   control carries its own dark disc, as the rail does. */
-.header .mark { justify-self: start; height: 44px; padding: 0 12px; display: grid; place-items: center; border-radius: 22px; background: rgba(12, 13, 16, .28); }
+/* Nothing washes the top of the page (Campsite #126) and no control carries a disc (owner 12-10: boxes float): what sits
+   over a page is bare, white, and dark on a light page (data-light-page, from the page's own tone). */
+.header .mark { justify-self: start; height: 44px; padding: 0 12px; display: grid; place-items: center; }
 .header .mark img { height: 20px; width: auto; display: block; }
 .header .end { justify-self: end; display: flex; gap: 4px; }
-.header .round { background: rgba(12, 13, 16, .28); color: #fff; }
-.header .round:hover { background: rgba(12, 13, 16, .44); }
+.header .round { color: #fff; }
+.header .round:hover { background: none; }
+:root[data-light-page] .header .round { color: #1c1c1e; }
+:root[data-light-page] .header .mark img { filter: invert(1); }
 .round { position: relative; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 22px; color: var(--t1); }
 .round:hover { background: rgb(var(--ink) / .08); }
 .round .dot { position: absolute; top: 10px; right: 10px; width: 8px; height: 8px; border-radius: 4px; background: var(--accent); box-shadow: 0 0 0 2px rgba(15, 15, 16, .6); }
@@ -114,8 +116,8 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 
 /* The rail beside a page, and what the page is, at its foot. */
 .rail { position: absolute; z-index: 5; right: 12px; top: calc(61.8% - 96px); display: flex; flex-direction: column; align-items: center; gap: 4px; transition: opacity 200ms var(--ease); }
-.rail button { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; background: rgba(12, 13, 16, .28); color: #fff; }
-.rail button:hover { background: rgba(12, 13, 16, .44); }
+.rail button { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; color: #fff; }
+.rail button svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45)); }
 .rail span { height: 16px; margin-bottom: 8px; font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
 .info { position: absolute; z-index: 5; left: 16px; right: 88px; bottom: calc(var(--safe-bottom) + 16px); display: flex; flex-direction: column; gap: 8px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); transition: opacity 200ms var(--ease); pointer-events: none; }
 .info .from { font-size: 13px; line-height: 20px; color: rgba(255, 255, 255, .8); }
@@ -125,6 +127,9 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .info .dots i[data-on] { width: 16px; background: #fff; }
 /* On a light page the foot writes in graphite; nothing is laid over the page to make white readable. */
 :root[data-light-page] .info { color: #1c1c1e; text-shadow: none; }
+:root[data-light-page] .rail button { color: #1c1c1e; }
+:root[data-light-page] .rail button svg { filter: none; }
+:root[data-light-page] .rail span { color: #1c1c1e; text-shadow: none; }
 :root[data-light-page] .info .from { color: rgba(28, 28, 30, .72); }
 :root[data-light-page] .info .dots i { background: rgba(28, 28, 30, .26); }
 :root[data-light-page] .info .dots i[data-on] { background: #1c1c1e; }
@@ -151,7 +156,10 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
  * The curtain: an umbrella. Closed, it is folded narrow above the screen; it drops and spreads at once, its canopy
  * edge flattening as it opens, and the scene below is pushed down to its edge. It grows with the talk.
  */
-.curtain { position: absolute; z-index: 20; left: 0; right: 0; top: 0; transform-origin: 50% 0; transition: transform var(--umbrella) var(--ease); pointer-events: none; }
+.curtain { position: absolute; z-index: 20; left: 0; right: 0; top: 0; transform-origin: 50% 0; transition: transform var(--umbrella) var(--ease), clip-path var(--umbrella) var(--ease); pointer-events: none; clip-path: inset(0 -50px -50px -50px); }
+/* Closed or leaning in, only the lip's last 52px is ever drawn: the curtain never paints the status bar's band, so what is up
+   there keeps the page's own colour and the lip comes down below it (owner 12-10: the top over the header changed colour). */
+.curtain:not([data-state='open']) { clip-path: inset(calc(100% - 52px) -50px -50px -50px); }
 .curtain > * { pointer-events: auto; }
 .curtain[data-state='closed'] { transform: translateY(calc(-100% - 8px)) scaleX(.88); transition-duration: 600ms; }
 .curtain[data-state='closed'] > * { pointer-events: none; }
@@ -338,7 +346,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 @keyframes mark { 40% { transform: scale(1.18); } }
 .tile:hover { background: var(--hover); }
 .tile[aria-pressed='true'] { background: var(--t1); color: var(--on-t1); }
-.face-me { width: 28px; height: 28px; border-radius: 14px; object-fit: cover; display: grid; place-items: center; background: var(--raised); font-size: 13px; font-weight: 500; }
+.face-me { width: 28px; height: 28px; border-radius: 14px; object-fit: cover; display: grid; place-items: center; background: var(--raised); font-size: 13px; font-weight: 500; color: var(--t1); }
 
 /* A store's photos, joining the talk as they are read (Curtain.tsx Loom). */
 .loom { display: grid; grid-template-columns: repeat(4, 64px); grid-auto-rows: 64px; gap: 4px; padding: 4px; border-radius: 16px; background: var(--raised); width: max-content; }

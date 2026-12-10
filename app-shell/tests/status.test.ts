@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { isSolid } from '../web/src/top.js';
 
 /*
  * Under the status bar of the iPhone home-screen app (owner 12-09, IMG_2241/2244: the header blurred). iOS 26 looks for
@@ -34,10 +35,7 @@ describe('the top of a page', () => {
     expect(header).not.toMatch(/className="shade"/);
     expect(rule('.shade')).toBe('');
   });
-  it('keeps the header readable on a light page: each control on its own dark disc', () => {
-    expect(rule('.header .mark')).toMatch(/background: rgba\(12, 13, 16/);
-    expect(rule('.header .round')).toMatch(/background: rgba\(12, 13, 16/);
-  });
+  // The header's readability on a light page is now by colour, not by a disc: see "controls over a page carry no disc".
   it('gives the browser bar the colour the page shows at its top', async () => {
     const { paintTop } = await import('../web/src/top.js');
     let theme = '#0f0f10';
@@ -110,5 +108,41 @@ describe('the top colour of a gradient page', () => {
   it('skips a transparent stop and finds no colour in no gradient', () => {
     expect(top('linear-gradient(rgba(0, 0, 0, 0), rgb(5, 6, 7))')).toBe('rgb(5, 6, 7)');
     expect(top('none')).toBe('');
+  });
+});
+
+/*
+ * Bare controls (owner 12-10: the dark look "floats": every control sat on its own disc). What sits over a page has no
+ * background of its own; it is white, and dark on a light page (data-light-page, from the page's tone).
+ */
+describe('controls over a page carry no disc', () => {
+  it('the header’s mark and buttons, and the rail’s, have no background', () => {
+    for (const sel of ['.header .mark', '.header .round', '.rail button']) expect(rule(sel), sel).not.toMatch(/background/);
+  });
+  it('turn dark on a light page', () => {
+    expect(css).toMatch(/:root\[data-light-page\] \.header \.round \{ color: #1c1c1e; \}/);
+    expect(css).toMatch(/:root\[data-light-page\] \.rail button \{ color: #1c1c1e; \}/);
+    expect(css).toMatch(/:root\[data-light-page\] \.header \.mark img \{ filter: invert\(1\); \}/);
+  });
+});
+
+/*
+ * The first seconds (owner 12-10, Hermes on staging, device recording): the phone's home screen showed through behind the status
+ * bar. A page's colour that is transparent painted html and body clear; only a solid colour may stand there.
+ */
+describe('the colour under the status bar is always solid', () => {
+  it('refuses a transparent colour and keeps an opaque one', () => {
+    for (const c of ['', 'transparent', 'rgba(0, 0, 0, 0)', 'rgba(10, 20, 30, .5)', 'rgba(10 20 30 / 0)']) expect(isSolid(c), c).toBe(false);
+    for (const c of ['#0f0f10', 'rgb(8, 14, 24)', 'rgba(8, 14, 24, 1)']) expect(isSolid(c), c).toBe(true);
+  });
+  it('is checked where a page\u2019s colour is taken', () => {
+    expect(readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8')).toMatch(/if \(!isSolid\(c\)\) return;\n\s*document\.documentElement\.style\.setProperty\('--tone'/);
+  });
+});
+
+describe('the band does not take a colour from a layer still fading', () => {
+  it('skips an element whose opacity is below solid when the bridge reads the top colour', () => {
+    expect(bridge).toMatch(/function settled\(e\)/);
+    expect(bridge).toMatch(/!shown\(all\[i\]\) \|\| !settled\(all\[i\]\)/);
   });
 });
