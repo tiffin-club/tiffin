@@ -1,5 +1,5 @@
 import { keyStep, offsetOf, stepOf, type Axis } from './swipe.js';
-import { Fragment, useEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { clipOf, foldOf, rampOf } from './fold.js';
 
@@ -44,6 +44,18 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   /** Mine's leaves, each how far over it is (0 flat, 1 turned) while a finger or a settling has hold of it; else it lies by its place (turned if behind the page on stage). */
   const [leaf, setLeaf] = useState<Record<string, number>>({});
   const leafRef = useRef(leaf); leafRef.current = leaf;
+  /** The size of the stage itself: the pages lie below the status bar, so it is not the window's (the fold is drawn in the stage's own pixels). */
+  const stage = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: innerWidth, h: innerHeight });
+  const sizeRef = useRef(size); sizeRef.current = size;
+  useLayoutEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    const read = (): void => setSize((o) => (o.w === el.clientWidth && o.h === el.clientHeight ? o : { w: el.clientWidth, h: el.clientHeight }));
+    read();
+    const ro = new ResizeObserver(read); ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const settling = useRef(new Map<string, { from: number; to: number; t0: number; ms: number }>());
   const frame = useRef(0);
   const still = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -144,7 +156,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
         if (st && railRef.current?.can(st)) { railRef.current.go(st); setEnter((e) => ({ dir: st, n: (e?.n ?? 0) + 1 })); }
       } else if (book && axis === 'y' && m.tiffin === 'drag' && typeof m.dy === 'number') {
         // The corner follows the finger: up takes the page on stage over, down brings the one behind back. At the last page the corner only lifts.
-        const raw = Math.min(1, Math.abs(m.dy) / (innerHeight * .6)), up = m.dy < 0;
+        const raw = Math.min(1, Math.abs(m.dy) / (sizeRef.current.h * .6)), up = m.dy < 0;
         const stage = pages[at], back = pages[at - 1];
         settling.current.clear();
         setLeaf({ ...(stage ? { [stage.id]: up ? (at === pages.length - 1 ? Math.min(raw, .1) : raw) : 0 } : {}), ...(back ? { [back.id]: up ? 1 : 1 - raw } : {}) });
@@ -173,9 +185,9 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     return () => removeEventListener('keydown', on);
   }, [at, pages, covered, axis]);
 
-  const w = innerWidth, h = innerHeight;
+  const { w, h } = size;
   const folds = book && axis === 'y';
-  return <div className="pages" data-settle={settle ? '' : undefined} data-book={book ? '' : undefined}
+  return <div className="pages" ref={stage} data-settle={settle ? '' : undefined} data-book={book ? '' : undefined}
     style={book ? ({ translate: `${side}px`, transition: settle ? 'translate 360ms var(--ease)' : 'none', ...(enter ? { '--from': `${enter.dir * 30}%`, animation: `rail-in-${enter.n % 2 ? 'a' : 'b'} 420ms var(--ease)` } : {}) } as CSSProperties) : undefined}>
     {pages.map((p, i) => {
       if (Math.abs(i - at) > 1) return null;
