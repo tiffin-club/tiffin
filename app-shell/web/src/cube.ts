@@ -1,0 +1,31 @@
+/**
+ * The two tabs are two faces of one cube (owner 12-10): Lounge on the front, Mine on the face to its right. Switching turns the
+ * cube a quarter about its vertical axis. The profile's shelves (liked, favorites) ride Mine's face.
+ */
+export type Slot = 'lounge' | 'mine';
+
+export const slotOf = (tab: string): Slot => (tab === 'lounge' ? 'lounge' : 'mine');
+
+/** Where a face sits on the cube, in degrees about the vertical axis. */
+export const faceAngle = (slot: Slot): 0 | 90 => (slot === 'mine' ? 90 : 0);
+
+/** How far the cube has turned to show the tab's face: the opposite of that face's place. */
+export const cubeAngle = (tab: string): 0 | -90 => (slotOf(tab) === 'mine' ? -90 : 0);
+
+const clamp = (x: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, x));
+
+/** The cube's angle while a finger has it: `p` of the way (0 to 1) from this tab's face toward the next, to the left (step 1) or the right (-1). */
+export const leanAngle = (tab: string, step: 1 | -1, p: number): number => cubeAngle(tab) - step * 90 * clamp(p, 0, 1);
+
+/** Below this speed (px per ms) the hand was resting, not flicking. */
+const FLICK = .3;
+/**
+ * How long the cube takes to settle, in ms: `dist` is how much of its quarter turn is left (0 to 1), `v` the hand's speed on
+ * letting go, `w` the width it is swept across. A tap takes the whole 450; a slow hand takes as long as the way is long (at
+ * least 240); a flick goes on at its own speed, never under 160 and never slower than the slow pace.
+ */
+export function cubeMs(dist: number, v: number | undefined, w: number): number {
+  const slow = Math.max(240, 450 * dist), speed = Math.abs(v ?? 0);
+  if (speed < FLICK) return slow;
+  return Math.min(slow, Math.max(160, (dist * w) / speed));
+}
