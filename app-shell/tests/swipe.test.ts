@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { axisOf, offsetOf, stepOf, keyStep, sweeper } from '../web/src/swipe.js';
+import { arrowOf, axisOf, offsetOf, stepOf, keyStep, sweeper, wheeler } from '../web/src/swipe.js';
 
 // Owner 12-09: the Lounge is swiped up and down; Mine keeps its sideways turn.
 describe('how a tab turns its pages', () => {
@@ -76,5 +76,32 @@ describe('a sweep told from the touch alone, for a surface that is not a page', 
     s.start(100, 600, 0);
     s.move(100, 500, 20);
     expect(s.cancel()).toEqual({ dy: 0, v: 0 });
+  });
+});
+
+// Owner 12-10: on the web a swipe works in every direction, by a wheel or a trackpad as by a finger.
+describe('a wheel or a trackpad swipe', () => {
+  it('a notch of a wheel is a step, down or right goes on, up or left goes back', () => {
+    expect(wheeler()({ dy: 100 }, 0)).toEqual({ axis: 'y', step: 1 });
+    expect(wheeler()({ dy: -100 }, 0)).toEqual({ axis: 'y', step: -1 });
+    expect(wheeler()({ dx: 100 }, 0)).toEqual({ axis: 'x', step: 1 });
+    expect(wheeler()({ dx: -100 }, 0)).toEqual({ axis: 'x', step: -1 });
+  });
+  it('a long glide is one step, and a hand that rests and swipes again is another', () => {
+    const w = wheeler();
+    const got = [0, 16, 32, 48, 64, 80, 96, 112].map((t) => w({ dx: 12 }, t));
+    expect(got.filter(Boolean)).toHaveLength(1);
+    expect(w({ dx: 12 }, 400)).toBeNull();
+    const again = [700, 716, 732, 748].map((t) => w({ dx: 12 }, t));
+    expect(again.filter(Boolean)).toHaveLength(1);
+  });
+  it('a tremor of the fingers on the pad is no step', () => {
+    const w = wheeler();
+    expect([0, 16, 32].map((t) => w({ dy: 3 }, t)).filter(Boolean)).toHaveLength(0);
+  });
+  it('the arrow keys are steps along their own axis', () => {
+    expect(arrowOf('ArrowDown')).toEqual({ axis: 'y', step: 1 });
+    expect(arrowOf('ArrowLeft')).toEqual({ axis: 'x', step: -1 });
+    expect(arrowOf('a')).toBeNull();
   });
 });

@@ -24,6 +24,31 @@ export function stepOf(axis: Axis, m: Drag, size: number): 1 | -1 | 0 | null {
   return d < -size * .2 || v < -.45 ? 1 : d > size * .2 || v > .45 ? -1 : 0;
 }
 
+/**
+ * A wheel or a trackpad swipe told as one step (owner 12-10: a swipe works in every direction on the web, not only under a
+ * finger). It adds up along the axis it leans to; at 40 px it is a step (+1 down or right, -1 up or left) and the rest of
+ * that swipe, its glide included, is let go until the hand has been off for 160 ms. So a notch of a wheel is a step, and a
+ * long glide is still one.
+ */
+export function wheeler() {
+  let sum = 0, on: Axis | null = null, spent = false, seen = -1e9;
+  return (m: Drag, t: number): { axis: Axis; step: 1 | -1 } | null => {
+    if (t - seen > 160) { sum = 0; on = null; spent = false; }
+    seen = t;
+    const dx = m.dx ?? 0, dy = m.dy ?? 0, axis: Axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    if (spent) return null;
+    if (axis !== on) { on = axis; sum = 0; }
+    sum += axis === 'x' ? dx : dy;
+    if (Math.abs(sum) < 40) return null;
+    spent = true;
+    return { axis, step: sum > 0 ? 1 : -1 };
+  };
+}
+
+/** The arrow keys as steps: down and right go on, up and left go back. */
+export const arrowOf = (key: string): { axis: Axis; step: 1 | -1 } | null =>
+  key === 'ArrowDown' ? { axis: 'y', step: 1 } : key === 'ArrowUp' ? { axis: 'y', step: -1 } : key === 'ArrowRight' ? { axis: 'x', step: 1 } : key === 'ArrowLeft' ? { axis: 'x', step: -1 } : null;
+
 export const keyStep = (axis: Axis, key: string): 1 | -1 | 0 =>
   key === (axis === 'y' ? 'ArrowDown' : 'ArrowRight') ? 1 : key === (axis === 'y' ? 'ArrowUp' : 'ArrowLeft') ? -1 : 0;
 

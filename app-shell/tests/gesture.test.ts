@@ -54,3 +54,46 @@ describe.skipIf(!chromium)('a vertical swipe in a played page', () => {
     expect(rested).toContain('drag');
   });
 });
+
+// Owner 12-10 (web): a mouse drags a page the way a finger does, in every direction, and a trackpad swipe along either axis is heard.
+describe.skipIf(!chromium)('a mouse and a wheel in a played page', () => {
+  const run = async (act: (page: any) => Promise<void>, html = '<style>html,body{margin:0;overflow:hidden}</style><body><div style="height:700px">page</div>') => {
+    const browser = await chromium!.launch();
+    try {
+      const page = await (await browser.newContext({ viewport: { width: 800, height: 700 } })).newPage();
+      await page.setContent(`<!doctype html><html><head><script>${BRIDGE}</script>${html}`);
+      await page.evaluate("window.__got = []; window.__clicks = 0; addEventListener('click', function () { window.__clicks++; }); addEventListener('message', function (e) { if (e.data && e.data.tiffin) window.__got.push(e.data); });");
+      await act(page);
+      return (await page.evaluate('window.__got')) as { tiffin: string; dx?: number; dy?: number }[];
+    } finally { await browser.close(); }
+  };
+  const drag = async (page: any, to: [number, number]) => {
+    await page.mouse.move(400, 350); await page.mouse.down();
+    await page.mouse.move(400 + to[0] / 2, 350 + to[1] / 2, { steps: 4 }); await page.mouse.move(400 + to[0], 350 + to[1], { steps: 4 });
+    await page.mouse.up();
+  };
+  for (const [name, to, key] of [['up', [0, -200], 'dy'], ['down', [0, 200], 'dy'], ['left', [-200, 0], 'dx'], ['right', [200, 0], 'dx']] as const) {
+    it(`a mouse dragged ${name} is a drag along its axis and a release, and no click`, async () => {
+      const got = await run((p) => drag(p, [to[0], to[1]]));
+      const d = got.filter((m) => m.tiffin === 'drag');
+      expect(d.length).toBeGreaterThan(0);
+      expect(Math.sign(d[d.length - 1]![key]!)).toBe(Math.sign(to[0] || to[1]));
+      expect(got.some((m) => m.tiffin === 'release' && typeof m[key] === 'number')).toBe(true);
+    });
+  }
+  it('a mouse drag does not click the page, and a plain click still does', async () => {
+    const html = '<style>html,body{margin:0;overflow:hidden}</style><body><div style="height:700px">page</div>';
+    const clicks = async (act: (p: any) => Promise<void>) => { let n = 0; await run(async (p) => { await act(p); await p.waitForTimeout(120); n = await p.evaluate('window.__clicks'); }, html); return n; };
+    expect(await clicks((p) => drag(p, [0, -200]))).toBe(0);
+    expect(await clicks(async (p) => { await p.mouse.click(400, 350); })).toBe(1);
+  });
+  it('a mouse drag on a page that claims the pointer (touch-action none) is the page’s', async () => {
+    const got = await run((p) => drag(p, [0, -200]), '<style>html,body{margin:0;overflow:hidden;touch-action:none}</style><body><div style="height:700px">canvas</div>');
+    expect(got.filter((m) => m.tiffin === 'drag')).toHaveLength(0);
+  });
+  it('a wheel is heard along either axis', async () => {
+    const got = await run(async (p) => { await p.mouse.move(400, 350); await p.mouse.wheel(0, 120); await p.waitForTimeout(100); await p.mouse.wheel(120, 0); await p.waitForTimeout(100); });
+    expect(got.some((m) => m.tiffin === 'wheel' && m.dy === 120)).toBe(true);
+    expect(got.some((m) => m.tiffin === 'wheel' && m.dx === 120)).toBe(true);
+  });
+});

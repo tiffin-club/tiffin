@@ -47,7 +47,7 @@
 
   // Drag: a clearly sideways drag (the page turn) or vertical drag (the next tiffin) that scrolled nothing, on an element
   // the work does not claim, is the app's. Sideways drags carry dx, vertical ones dy.
-  var sy, sx, sc, claimed, axis, dy, dx, pts, lx = 0, ly = 0;
+  var sy, sx, sc, claimed, axis, dy, dx, pts, lx = 0, ly = 0, mouse = false, grab = false;
   function scrolls(t) {
     var s = [];
     for (var e = t; e && e.nodeType === 1; e = e.parentElement) {
@@ -94,14 +94,7 @@
   function x(t) {
     return t.screenX || t.clientX;
   }
-  addEventListener("touchstart", function(e) {
-    if (e.touches.length !== 1) {
-      if (axis === "y") say({ tiffin: "release", dy: 0, v: 0 });
-      if (axis === "x") say({ tiffin: "release", dx: 0, v: 0 });
-      sy = null;
-      return;
-    }
-    var t = e.touches[0];
+  function begin(t, target, ts) {
     sx = x(t);
     sy = y(t);
     axis = null;
@@ -109,21 +102,34 @@
     dx = 0;
     lx = 0;
     ly = 0;
-    pts = [[e.timeStamp, sy]];
-    sc = scrolls(e.target);
-    claimed = owns(e.target);
-    settling = glides(e.target, e.timeStamp);
+    pts = [[ts, sy]];
+    sc = scrolls(target);
+    claimed = owns(target);
+    settling = glides(target, ts);
+  }
+  addEventListener("touchstart", function(e) {
+    if (e.touches.length !== 1) {
+      if (axis === "y") say({ tiffin: "release", dy: 0, v: 0 });
+      if (axis === "x") say({ tiffin: "release", dx: 0, v: 0 });
+      sy = null;
+      return;
+    }
+    mouse = false;
+    begin(e.touches[0], e.target, e.timeStamp);
     say({ tiffin: "touch", kit: !!window.tiffinKit });
   }, { passive: true, capture: true });
-  addEventListener("touchmove", function(e) {
+  // One hand's drag, told the same way whether it is a finger or a mouse (a mouse drags nothing along, so under it only the
+  // work's own claim keeps a drag from being the app's).
+  function track(t, e) {
     if (sy == null || window.tiffinInside) return;
     if (e.defaultPrevented) claimed = true;
-    var t = e.touches[0], ddx = x(t) - sx, ddy = y(t) - sy, now = e.timeStamp;
+    var ddx = x(t) - sx, ddy = y(t) - sy, now = e.timeStamp;
     lx = ddx;
     ly = ddy;
     if (axis == null && (Math.abs(ddx) > 10 || Math.abs(ddy) > 10)) {
-      axis = claimed || settling ? "no" : Math.abs(ddy) > 1.5 * Math.abs(ddx) ? (canScroll(e.target, -ddy) ? "no" : "y") : Math.abs(ddx) > 1.5 * Math.abs(ddy) ? (canScrollX(e.target, -ddx) ? "no" : "x") : "no";
+      axis = claimed || settling ? "no" : Math.abs(ddy) > 1.5 * Math.abs(ddx) ? (!mouse && canScroll(e.target, -ddy) ? "no" : "y") : Math.abs(ddx) > 1.5 * Math.abs(ddy) ? (!mouse && canScrollX(e.target, -ddx) ? "no" : "x") : "no";
       if (axis === "x") pts = [[e.timeStamp, sx]];
+      if (mouse && (axis === "x" || axis === "y")) { grab = true; try { document.documentElement.setPointerCapture(e.pointerId); getSelection().removeAllRanges(); } catch (_) {} }
     }
     if ((axis === "y" || axis === "x") && (claimed || moved())) {
       say(axis === "y" ? { tiffin: "release", dy: 0, v: 0 } : { tiffin: "release", dx: 0, v: 0 });
@@ -136,7 +142,8 @@
     while (pts.length > 2 && now - pts[0][0] > 100) pts.shift();
     if (axis === "y") { dy = ddy; say({ tiffin: "drag", dy, at: performance.timeOrigin + e.timeStamp }); }
     else { dx = ddx; say({ tiffin: "drag", dx, at: performance.timeOrigin + e.timeStamp }); }
-  }, { passive: false });
+  }
+  addEventListener("touchmove", function(e) { if (!mouse) track(e.touches[0], e); }, { passive: false });
   function end(e) {
     if (sy == null) return;
     sy = null;
@@ -155,6 +162,39 @@
     sy = null;
     axis = null;
   }, { passive: true, capture: true });
+
+  // A mouse or a pen drags the page the way a finger does, in every direction. It drags nothing along itself, so the app
+  // owns the drag from the first clear move; the click that ends a drag is not a tap, and no text is picked up on the way.
+  addEventListener("pointerdown", function(e) {
+    if (e.pointerType === "touch" || e.button || !e.isPrimary || window.tiffinInside) return;
+    mouse = true;
+    grab = false;
+    begin(e, e.target, e.timeStamp);
+  }, { passive: true, capture: true });
+  addEventListener("pointermove", function(e) {
+    if (mouse && sy != null && e.pointerType !== "touch" && e.buttons & 1) track(e, e);
+  }, { passive: false });
+  function let_go(e) {
+    if (!mouse) return;
+    mouse = false;
+    var was = grab;
+    grab = false;
+    if (sy == null) return;
+    if (e.type === "pointercancel") {
+      if (axis === "y") say({ tiffin: "release", dy: 0, v: 0 });
+      if (axis === "x") say({ tiffin: "release", dx: 0, v: 0 });
+      sy = null;
+      axis = null;
+      return;
+    }
+    end(e);
+    if (was) { swallow = true; setTimeout(function() { swallow = false; }, 60); }
+  }
+  var swallow = false;
+  addEventListener("pointerup", let_go, { passive: true, capture: true });
+  addEventListener("pointercancel", let_go, { passive: true, capture: true });
+  addEventListener("click", function(e) { if (swallow) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  addEventListener("selectstart", function(e) { if (mouse && (axis === "x" || axis === "y")) e.preventDefault(); }, true);
 
   // Touch and a moving mouse: the app only hears that they happened.
   addEventListener("pointerdown", function(e) {
@@ -217,9 +257,12 @@
     if (window.tiffinInside && k !== "Escape") return;
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Escape", "j", "k"].indexOf(k) > -1) say({ tiffin: "key", key: k });
   });
+  // A wheel or a trackpad swipe, along either axis: the app turns it into a step (vertical dy, sideways dx).
   addEventListener("wheel", function(e) {
-    if (e.defaultPrevented || window.tiffinInside || e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX) || canScroll(e.target, e.deltaY)) return;
-    say({ tiffin: "wheel", dy: e.deltaY * (e.deltaMode === 1 ? 16 : 1) });
+    if (e.defaultPrevented || window.tiffinInside || e.ctrlKey) return;
+    var k = e.deltaMode === 1 ? 16 : 1, sideways = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+    if (sideways ? canScrollX(e.target, e.deltaX) : canScroll(e.target, e.deltaY)) return;
+    say(sideways ? { tiffin: "wheel", dx: e.deltaX * k } : { tiffin: "wheel", dy: e.deltaY * k });
   }, { passive: true });
 
   // The work's timeline. A touch holds the story; 3.5 s after the hand leaves it goes on, or is sent to its end.

@@ -1,5 +1,5 @@
 import { headerBottom } from './stage.js';
-import { keyStep, offsetOf, stepOf, type Axis } from './swipe.js';
+import { arrowOf, keyStep, offsetOf, stepOf, wheeler, type Axis } from './swipe.js';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { clipOf, foldOf, rampOf, REACH, settleMs } from './fold.js';
@@ -162,6 +162,9 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     }
   };
   const gestureRef = useRef(gesture); gestureRef.current = gesture;
+  /** A step along either axis from a wheel, a trackpad or a key in the page: told as the release of a full-length drag, so the page turns, or the rail goes on, exactly as a hand would. */
+  const wheel = useRef(wheeler());
+  const nudge = (a: Axis, st: 1 | -1): void => gestureRef.current({ tiffin: 'release', [a === 'x' ? 'dx' : 'dy']: -st * (a === 'x' ? innerWidth : innerHeight), v: 0 });
   useEffect(() => { if (feed) feed.current = (m) => gestureRef.current(m); return () => { if (feed) feed.current = null; }; }, [feed]);
   useEffect(() => {
     const on = (e: MessageEvent): void => {
@@ -182,7 +185,9 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       else if (m.tiffin === 'tap' && timed.current) { paused.current = false; tell({ tiffin: 'flip' }); }
       else if (m.tiffin === 'tap') { paused.current = !paused.current; tell({ tiffin: 'pause', on: paused.current }); }
       else if (m.tiffin === 'drag' || m.tiffin === 'release') gestureRef.current(m);
+      else if (m.tiffin === 'wheel') { const w = wheel.current(m, e.timeStamp); if (w) nudge(w.axis, w.step); }
       else if (m.tiffin === 'key' && typeof m.key === 'string' && keyStep(axis, m.key)) go(at + keyStep(axis, m.key));
+      else if (m.tiffin === 'key' && typeof m.key === 'string') { const a = arrowOf(m.key); if (a) nudge(a.axis, a.step); }
     };
     addEventListener('message', on);
     return () => removeEventListener('message', on);
