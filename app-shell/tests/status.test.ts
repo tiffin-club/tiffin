@@ -127,3 +127,10 @@ describe('the colour under the status bar is always solid', () => {
     expect(readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8')).toMatch(/if \(!isSolid\(c\)\) return;\n\s*document\.documentElement\.style\.setProperty\('--tone'/);
   });
 });
+
+describe('the band does not take a colour from a layer still fading', () => {
+  it('skips an element whose opacity is below solid when the bridge reads the top colour', () => {
+    expect(bridge).toMatch(/function settled\(e\)/);
+    expect(bridge).toMatch(/!shown\(all\[i\]\) \|\| !settled\(all\[i\]\)/);
+  });
+});

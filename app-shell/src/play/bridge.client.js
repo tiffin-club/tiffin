@@ -502,6 +502,12 @@
     }
     return true;
   }
+  // A layer part-way through a fade is not the colour of the top: a sky fading in over .9 s reported its light gradient while
+  // it was still mostly clear, and the band under the status bar flashed that light colour over a dark page.
+  function settled(e) {
+    for (; e && e.nodeType === 1; e = e.parentElement) if (+getComputedStyle(e).opacity < 0.99) return false;
+    return true;
+  }
   // gradientTop:start
   // The colour a background-image paints along its top edge. Not its first colour: a radial gradient's first stop is its
   // centre (lighter than the edge the status bar sits on), and a linear one pointing up starts at the bottom.
@@ -532,7 +538,7 @@
   function tone() {
     var all = document.elementsFromPoint ? document.elementsFromPoint(innerWidth / 2, 2) : [document.elementFromPoint(innerWidth / 2, 2)];
     for (var i = 0; i < all.length; i++) {
-      if (!all[i] || !shown(all[i])) continue;
+      if (!all[i] || !shown(all[i]) || !settled(all[i])) continue;
       for (var e = all[i]; e && e.nodeType === 1; e = e.parentElement) {
         var st = getComputedStyle(e), c = st.backgroundColor;
         if (c && c !== "transparent" && !/rgba\(.*,\s*0\)$/.test(c)) return c;
@@ -553,7 +559,8 @@
     sayTone(true);
     setTimeout(function() { sayTone(true); }, 600);
     setTimeout(function() { sayTone(true); }, 2000);
-    try { new MutationObserver(function() { setTimeout(sayTone, 400); setTimeout(sayTone, 900); }).observe(document.body, { attributes: true, attributeFilter: ["class"] }); } catch (_) {}
+    setTimeout(function() { sayTone(true); }, 3000);
+    try { new MutationObserver(function() { setTimeout(sayTone, 400); setTimeout(sayTone, 900); setTimeout(sayTone, 1400); }).observe(document.body, { attributes: true, attributeFilter: ["class"] }); } catch (_) {}
   });
   ADD.call(window, "message", function(e) {
     if (e.source === parent && e.data && e.data.tiffin === "seek") setTimeout(function() { sayTone(true); }, 50);
