@@ -13,8 +13,14 @@ describe('Hermes Agent’s picture', () => {
   });
   it('is on the connect steps and in the profile', () => {
     const app = src('App.tsx'), pf = src('Profile.tsx');
-    for (const k of ['hermes', 'hermes-wake', 'hermes-lost']) expect(app.match(new RegExp(`'?${k}'?: \\{ [^\\n]*`))?.[0], k).toContain('<HermesMark />');
+    for (const k of ['hermes', 'hermes-wake', 'hermes-lost']) expect(app.match(new RegExp(`'?${k}'?: \\{ [^\\n]*`))?.[0], k).toContain('<HermesMark size={36} />');
     expect(pf).toContain('<HermesMark size={36} />');
     expect(pf).toContain('icon={<HermesMark size={22} />}');
+  });
+  it('heads the agent’s bubbles as a round picture, not a tile under the buttons', () => {
+    const app = src('App.tsx'), css = src('styles.css');
+    for (const k of ['hermes', 'hermes-wake', 'hermes-lost']) expect(app.match(new RegExp(`'?${k}'?: \\{ [^\\n]*`))?.[0], k).toMatch(/lead: <HermesMark/);
+    expect(src('Curtain.tsx')).toMatch(/\{lead\}/);
+    expect(css).toMatch(/\.from-agent \.hermes-mark \{[^}]*border-radius: 9999px; overflow: hidden/);
   });
 });

@@ -563,3 +563,6 @@ body[data-player-full] { overflow: hidden; }
 .hm-av i[data-on] { background: var(--ok); opacity: 1; }
 .scan:not(:first-child), .hermes-mark + .scan { margin-top: 16px; }
 .pf-row .hermes-mark { flex: none; }
+/* In the talk it heads the agent's bubbles as a round picture, white lines on the dark look: no white tile on a dark page. */
+.from-agent .hermes-mark { border-radius: 9999px; overflow: hidden; margin-bottom: 4px; box-shadow: none; }
+:root:not([data-look='light']) .from-agent .hermes-mark { filter: invert(1); }
