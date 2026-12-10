@@ -61,9 +61,6 @@ describe('the talk asks tiffin to make what the agent agreed to keep', () => {
     // The subject is the tiffin's name: it says what it is about, never who made it (owner 12-09). The agent is told so.
     expect(TALK).toContain('never who made it');
     expect(makeOf('On it.\n⊕ tracking: From tiffin')).toEqual({ text: 'On it.' });
-    // …and short enough for Mine's rail (owner 12-09).
-    expect(TALK).toContain('at most 24 letters, 12 in Korean');
-    expect(makeOf('On it.\n⊕ tracking: Universal Commerce Protocol (UCP)')).toEqual({ text: 'On it.' });
     expect(makeOf('On it.\n⊕ tracking: 뜨개질 요즘')).toMatchObject({ make: { subject: '뜨개질 요즘' } });
     expect(makeOf('Just talk.')).toEqual({ text: 'Just talk.' });
   });
@@ -132,12 +129,14 @@ describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a firs
         + '<item><title>HBM4 orders double - 전자신문</title><link>https://news.google.com/rss/articles/A1</link><pubDate>Tue, 08 Dec 2026 09:00:00 GMT</pubDate></item>'
         + '<item><title>A game console sale</title><link>https://news.google.com/rss/articles/Z9</link><pubDate>Tue, 08 Dec 2026 08:00:00 GMT</pubDate></item></channel></rss>');
       if (u === 'https://semi.example/rss') return new Response('<rss><channel><item><title>SK hynix: HBM4 orders for 2027 double</title><link>https://semi.example/hbm4</link><pubDate>2026-12-08 10:00:00</pubDate></item></channel></rss>');
+      // The article draws its words with scripts: a plain read finds none, so it is opened in C-Side.
+      if (u === 'https://semi.example/hbm4') return new Response('<html><body><div id="app"></div></body></html>', { headers: { 'content-type': 'text/html' } });
       return web.get(u);
     };
     const asked: { url: string; steps: Record<string, unknown>[] }[] = [];
     const env = { ...w.env, CSIDE: { fetch: async (_u: string, init: RequestInit) => {
       const b = JSON.parse(String(init.body)) as { loads: { url: string; steps: Record<string, unknown>[] }[] };
-      return Response.json({ outs: b.loads.map((l) => { asked.push(l); return { ok: true, url: l.url, outputs: [{ title: 'SK hynix HBM4', text: 'SK hynix said on Tuesday that HBM4 orders for 2027 have doubled. '.repeat(8) }] }; }) });
+      return Response.json({ outs: b.loads.map((l) => { asked.push(l); return { ok: true, url: l.url, outputs: [`<html><head><title>SK hynix HBM4</title></head><body><main><p>${'SK hynix said on Tuesday that HBM4 orders for 2027 have doubled. '.repeat(8)}</p></main></body></html>`] }; }) });
     } } as unknown as Fetcher };
     const good = { title: 'AI chip supply chain', html: PAGE, data: { ...TODAYS, asOf: TODAY, items: [item(), item({ title: 'TSMC CoWoS +40%' }), item({ title: 'SK hynix M15X opens' })] } };
     const m = model({ sources: [{ kind: 'feed', url: 'https://semi.example/rss', gives: ['fab news'] }] }, [good], { events: [{ name: 'HBM4 orders for 2027 double', lines: [1, 3], weight: 3 }] });

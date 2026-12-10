@@ -25,3 +25,21 @@ describe('the tiffins rail', () => {
     expect(rule(".tiffins .disk[aria-pressed='true']")).toMatch(/color: var\(--on-t1\)/);
   });
 });
+
+describe('a long name in the picked band', () => {
+  // Owner 12-10 (#147 undone): the band keeps the rail's size, and a name longer than it moves inside it; no name is refused.
+  it('runs only when it is longer than the band, back and forth at an even pace', async () => {
+    const { runOf, FIT } = await import('../web/src/run.js');
+    expect(runOf(120)).toBeNull();
+    expect(runOf(FIT)).toBeNull();
+    const r = runOf(FIT + 90)!;
+    expect(r.by).toBe(-90);
+    expect(r.ms).toBeGreaterThan(runOf(FIT + 30)!.ms);
+  });
+  it('is held by the band\'s size, moves only for those who allow motion, and the band never outgrows the rail', () => {
+    expect(rule(".tiffins .disk[aria-pressed='true']")).toMatch(/max-width: min\(220px, 100%\)/);
+    expect(css).toMatch(/\.tiffins \.disk\[data-runs\] span i \{[^}]*animation: run /);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]*\.tiffins \.disk span i \{ animation: none/);
+    expect(rail).toContain('data-runs');
+  });
+});

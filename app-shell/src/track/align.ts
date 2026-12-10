@@ -1,5 +1,5 @@
 import { personOf } from '../account/auth.js';
-import { CADENCES, keyOf, nameable, subjectOf, type Cadence } from './track.js';
+import { CADENCES, keyOf, subjectOf, type Cadence } from './track.js';
 import { nextKeep, storedUpkeep, upkeepOf, type Upkeep } from './upkeep.js';
 
 /*
@@ -38,7 +38,7 @@ export async function tiffinFor(db: D1Database, personId: string, by: { id?: unk
     return r ? tiffinOf(r) : { error: 'NOT_FOUND' };
   }
   const subject = subjectOf(by.subject);
-  if (!subject || !(await nameable(db, personId, subject))) return { error: 'BAD_SUBJECT' };
+  if (!subject) return { error: 'BAD_SUBJECT' };
   const field = typeof by.field === 'string' ? subjectOf(by.field) : null;
   const now = Date.now();
   await db.prepare('INSERT INTO tracks (id, person_id, key, subject, field, made_at, asked_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (person_id, key) DO NOTHING')
