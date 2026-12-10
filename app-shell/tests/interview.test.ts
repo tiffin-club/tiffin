@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backFromPlan, talkFor, usesNext } from '../web/src/who.js';
+import { backFromPlan, talkFor, usesNext, WORDS } from '../web/src/who.js';
 
 /*
  * Owner 12-09: "온보딩 모델 연결로 이어지는 과정이 매끄럽지가 않아 없는듯", then "큐알을 찍을 수가 없네 모델연결 자연스럽게
@@ -27,5 +27,15 @@ describe('joining runs into an interview that connects the AI they use', () => {
   });
   it('the interview\'s steps need a person', () => {
     for (const step of ['model', 'plan', 'app', 'hermes', 'hermes-on']) expect(talkFor(step, false)).toBe('hello');
+  });
+});
+
+/*
+ * Owner 12-09: the first steps are a word each (Date of birth, Interests), then the AI they use, with no made-up
+ * questions between. The wheel and the topics say what they are, and the agreement carries its own words.
+ */
+describe('the quiet start: a word each, then the AI they use', () => {
+  it('the wheel and the topics say nothing but what they are', () => {
+    expect(WORDS).toEqual({ born: 'Date of birth', about: 'Interests' });
   });
 });

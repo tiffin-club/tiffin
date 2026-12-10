@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'rea
 import { useViewportHeal } from './viewport.js';
 import { isLight, isSolid, paintTop, tintsTop } from './top.js';
 import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf } from './hermes.js';
-import { backFromPlan, talkFor, usesNext, type Uses } from './who.js';
+import { backFromPlan, talkFor, usesNext, WORDS, type Uses } from './who.js';
 import { joined, noModel, offered, paragraphs, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
@@ -201,18 +201,18 @@ export function App(): JSX.Element {
       watch: { lines: ['Enjoy the pages. Pull me down whenever you want a tiffin of your own.'], foldAfter: 1600 },
       test: { lines: ['One moment.'] },
       born: {
-        lines: [`Good to meet you, ${name}.`, 'When were you born?'],
+        lines: [WORDS.born],
         body: <Wheels onDone={async (b) => { const r = await api.age(b); setMe(await api.me()); advance(bornSaid(b), r.ok ? 'agree' : 'young'); }} onSkip={() => advance('Skip', 'agree')} />,
       },
       young: { lines: ['Accounts open at a later age where you are.', 'The pages are still yours to watch.'], choices: [{ label: 'Keep watching', kind: 'quiet', fold: true }] },
       agree: {
-        lines: ['One yes, and I start your tiffin.'],
+        lines: [],
         body: <Agree onAgree={async () => { const r = await api.join(false); if (!r.ok) { begin('hello'); return; } if (r.then) { location.assign(r.then); return; } setMe(await api.me()); advance('Agreed', currentLook() === 'dark' ? 'tone' : 'about'); }} />,
       },
       // Its tone, chosen right after the yes: the curtain the person stands in changes as they tap (owner 12-09). The light look has none to choose.
       tone: { lines: ['Which tone for your tiffin?'], body: <Tones />, choices: [{ label: 'Keep this', kind: 'solid', go: 'about' }] },
       about: {
-        lines: [`Your tiffin is yours now, ${name}.`, 'What would you like more of? Your first pages start there.'],
+        lines: [WORDS.about],
         body: <Topics start={me?.person?.topics ?? []} onDone={async (t) => { await api.about(t); setMe(await api.me()); advance(t.length ? TOPICS.filter(([k]) => t.includes(k)).map(([, l]) => l).join(', ') : 'Rather not say', 'model'); }} />,
       },
       // The interview that connects the AI they use (owner 12-09): asked, then each answer leads to its own connection.
