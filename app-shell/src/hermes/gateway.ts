@@ -3,7 +3,7 @@ import { personOf } from '../account/auth.js';
 import { randomId } from '../account/google.js';
 import { drop, held, hold, take } from '../account/held.js';
 import { publishPage } from '../page/bundle.js';
-import { motionFaults } from '../track/character.js';
+import { faceFaults, motionFaults } from '../track/character.js';
 import { capture, openable, type CSideEnv } from '../make/capture.js';
 import { hold as keepPicture, spendLook } from '../make/held.js';
 import { quoted } from '../safety/outside.js';
@@ -128,6 +128,7 @@ export const GUIDE = [
   'Give the page a <title> (its name in the tiffin) and <meta name="theme-color" content="#rrggbb"> (its colour), and <meta name="tiffin" content="F1 2026"> naming the tiffin it belongs to: the subject the person keeps coming back to, in a few words and in their language (F1 2026, Seongsu cafés), the same name for every page on that subject and a different one for another subject. Pages on one subject stack in one tiffin; never put every page in one. Use real data you looked up; never made-up figures, names or sources. Never put a key or a secret in a page.',
   'A page about a real person, team, store, product or place shows it: before writing, call the tiffin_look tool on the official, press or agency pages that show the subject (one page a call, at most four calls), and use the files it gives (<img src="assets/cap_….jpg">) large, as the page\'s main material, with what each shows as its alt. A page plays with no network, so never link a picture from the web and never invent a file name. A colour box stands in for a picture only when tiffin_look gave none.',
   'A page is a broadcast or magazine stage, never a stack of plain cards: one full-bleed scene in which the subject itself (its real photograph from tiffin_look, its own colours as a gradient, its official mark where tiffin_look gave one) and a bold type hierarchy (one large headline, a clear second and third level) share the screen. Rows of single-colour boxes, and plain text on a flat ground, are below the floor. How far above it goes is yours.',
+  'A page has two faces, always. <section class="face front"> is the stage that plays (12 to 24 seconds, the first three are the hook). <section class="face back"> stands still: the detail, a comparison or table of the figures, and at least one link (https) to a source or the next thing to open; a back the person can touch (tap a row, switch a tab) is better than text. The page keeps its own time t of d, calls window.tiffinTime(t, d) as it moves, obeys the events tiffinhold, tiffinresume and tiffinseek (detail.t), and adds class "turned" to body when t reaches d. A page with a front only is refused (CHECK_FAILED, ONE_FACED).',
   'Nothing just appears. Within its first two seconds the page moves: elements enter in a stagger (about 60 ms apart), layers move at different speeds for depth, and a number counts up to its value. Animate transform, opacity and clip-path only, with an ease-out curve such as cubic-bezier(.16,1,.3,1); what has come in stays still. Under prefers-reduced-motion show the final state at once. A page with no motion, or motion with no such rule, is refused (CHECK_FAILED).',
   'The app lays its header over the top of every page: the Lounge and Mine capsule in the middle, its own marks at the left and right. The CSS variable --tf-top is how far down it reaches (it is 0 until the app sets it, so write max(96px, var(--tf-top, 0px)) and add env(safe-area-inset-top) inside it). No text, mark, badge or control of the page, top left, middle or top right, starts above that line; only backgrounds run to the top edge. The rail covers the right 72 pixels and the bottom 150 are the tiffins: keep text out of them too.',
   'A page you send lands in the person\'s Mine at once, in their Hermes tiffin, and the app opens it for them while they wait. You cannot read Mine and need not: a send that raised no error is the confirmation. After it, say in one line what the page is and what to try on it. Never say you cannot tell whether it was made.',
@@ -265,7 +266,7 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
       const named = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
       const color = html.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{6})["']/i)?.[1] ?? '#121110';
       // A page that just appears, like a static document, is not made (the guide says how it arrives; this holds the floor).
-      const still = motionFaults(html);
+      const still = [...motionFaults(html), ...faceFaults(html)];
       if (still.length) return json({ error: 'CHECK_FAILED', faults: still }, 422, CORS);
       // The pictures the page names (tiffin_look) become its own files; one gone or not this person's refuses the page.
       const assets = [...new Set([...html.matchAll(KEPT)].map((x) => x[0].slice('assets/'.length)))].map((name) => ({ name, capture: name.slice(0, name.indexOf('.')) }));

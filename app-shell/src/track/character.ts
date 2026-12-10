@@ -45,7 +45,7 @@ export const CONTRACTS: Record<Character, Contract> = {
 /** Told with every character's page data: what the app adds to it, person by person (src/page/fresh.ts). */
 export const FRESH = 'An item new since this person last looked is served with "fresh":true: the app adds it, never write it. Show a fresh item by place, weight or motion (it comes first, it arrives), never with a word like "new" or "updated".';
 
-export type FaultCode = 'STALE' | 'SHALLOW' | 'UNSOURCED' | 'UNMARKED_AD' | 'SHAPE_CHANGED' | 'DEAD_TAP' | 'NOT_GRANTED' | 'PLACEHOLDER' | 'STILL' | 'NO_CALM';
+export type FaultCode = 'STALE' | 'SHALLOW' | 'UNSOURCED' | 'UNMARKED_AD' | 'SHAPE_CHANGED' | 'DEAD_TAP' | 'NOT_GRANTED' | 'PLACEHOLDER' | 'STILL' | 'NO_CALM' | 'ONE_FACED';
 export interface Fault { code: FaultCode; at: string; says: string }
 
 /**
@@ -61,6 +61,7 @@ export const DISAPPOINTMENTS = [
   { felt: '광고와 추천이 구분되지 않음 (ads look like recommendations)', faults: ['UNMARKED_AD'] },
   { felt: '채워지지 않은 자리표시 문구가 그대로 보임 (a template\'s words left on the page)', faults: ['PLACEHOLDER'] },
   { felt: '정적인 문서처럼 한 번에 툭 뜨는 화면 (a page that just appears and never moves)', faults: ['STILL', 'NO_CALM'] },
+  { felt: '앞면만 있고 뒷면(상세·비교·링크)이 없는 페이지 (a page with a front and no back)', faults: ['ONE_FACED'] },
 ] as const;
 
 const fault = (code: FaultCode, at: string, says: string): Fault => ({ code, at, says });
@@ -225,4 +226,17 @@ export function htmlFaults(html: string, character: Character | null): Fault[] {
 export function needsMet(character: Character, sources: readonly Source[]): string | null {
   const needs = CONTRACTS[character].needs;
   return sources.some((s) => needs.includes(s.kind)) ? null : `a ${character} tiffin is kept from at least one ${needs.join(' or ')} source`;
+}
+
+/**
+ * The floor for the shape of a page (owner 12-10: a Hermes page came with a front and nothing behind it). A page has two
+ * faces: the front stage that plays, and a back that stands still with the detail, the comparison and a way on (a link
+ * to a source). It looks for the faces and the link, not for how they look.
+ */
+export function faceFaults(html: string): Fault[] {
+  const face = (side: string) => new RegExp(`class=["'][^"']*\\bface\\b[^"']*\\b${side}\\b`, 'i').exec(html);
+  const front = face('front'), back = face('back');
+  if (!front) return [fault('ONE_FACED', 'page', 'no <section class="face front">: the page needs a front stage that plays')];
+  if (!back) return [fault('ONE_FACED', 'page', 'no <section class="face back">: add the back with the detail, the comparison and a link (https) to a source')];
+  return /<a\b[^>]*\bhref=["']https:\/\//i.test(html.slice(back.index)) ? [] : [fault('ONE_FACED', 'back', 'the back has no link (https) to a source: add one the person can open')];
 }
