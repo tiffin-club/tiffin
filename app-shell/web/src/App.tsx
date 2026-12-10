@@ -1,7 +1,7 @@
 import { axisOf } from './swipe.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { usePosture, useViewportHeal } from './viewport.js';
-import { stageOf } from './posture.js';
+import { keyDoes, stageOf } from './posture.js';
 import { isLight, isSolid, paintTop, tintsTop } from './top.js';
 import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf } from './hermes.js';
 import { backFromPlan, talkFor, usesNext, type Uses } from './who.js';
@@ -391,10 +391,17 @@ export function App(): JSX.Element {
   const open = curtain === 'open';
   useEffect(() => { if (open) setWaiting(false); }, [open]);
   useEffect(() => {
-    const on = (e: KeyboardEvent): void => { if (e.key === 'Escape' && curtain !== 'closed') setCurtain('closed'); };
+    const on = (e: KeyboardEvent): void => {
+      const a = e.target instanceof HTMLElement ? e.target : null;
+      const editing = Boolean(a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)));
+      const did = keyDoes({ key: e.key, mod: e.ctrlKey || e.metaKey || e.altKey, editing }, curtain, panel, matchMedia('(hover: hover) and (pointer: fine)').matches);
+      if (did === 'fold') setCurtain('closed');
+      else if (did === 'open') { e.preventDefault(); setCurtain('open'); }
+      else if (did === 'type') document.querySelector<HTMLInputElement>('.curtain .compose input[type="text"]')?.focus();
+    };
     addEventListener('keydown', on);
     return () => removeEventListener('keydown', on);
-  }, [curtain]);
+  }, [curtain, panel]);
 
   /*
    * The talk waits, writing, until the approved machine's gateway asks for words (hermes.ts): only then is it here.
@@ -601,7 +608,7 @@ export function App(): JSX.Element {
       <Info pages={pages} at={at} railed={tab === 'mine' && all.length > 0} />
     </div>
     {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
-    <Curtain state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom}
+    <Curtain focus={panel > 0 && matchMedia('(hover: hover) and (pointer: fine)').matches} state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom}
       onApps={() => { if (turns[turns.length - 1]?.step !== 'apps') advance(undefined, 'apps'); }} onOpen={openPage} onStop={(run) => void api.stop(run)}
       onRefuse={(why) => notify(why === 'mic' ? { title: 'The microphone is off for tiffin' } : { title: 'That one can’t go along', line: 'Photos, or PDFs up to 3 MB, three at a time' })} />
     {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => setMore(false)}

@@ -58,8 +58,8 @@ const sharedMic = !/iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.use
  * becomes the send button once there is something to send. While it hears, the line becomes a cancel, a live line of
  * how loud they are, a stop that keeps the words to edit, and send.
  */
-export function Composer({ placeholder, busy, onSend, onApps, onRefuse }: {
-  placeholder: string; busy: boolean;
+export function Composer({ placeholder, busy, onSend, onApps, onRefuse, focus }: {
+  placeholder: string; busy: boolean; /** The cursor is in the line as it comes (a panel beside the stage, with a mouse). */ focus?: boolean;
   onSend: (text: string, files: Attachment[]) => void; onApps: () => void; onRefuse: (why: 'file' | 'mic') => void;
 }): JSX.Element {
   const [draft, setDraft] = useState('');
@@ -201,7 +201,7 @@ export function Composer({ placeholder, busy, onSend, onApps, onRefuse }: {
         </div>
         : <div className="compose-row">
           <button className="icon tap plus" type="button" aria-label="Add" aria-haspopup="menu" aria-expanded={menu} disabled={files.length >= MAX} onClick={() => setMenu((m) => !m)}><Plus /></button>
-          <input type="text" enterKeyHint="send" aria-label={placeholder} placeholder={placeholder} value={draft} onChange={(e) => setDraft(e.target.value)}
+          <input type="text" autoFocus={focus} enterKeyHint="send" aria-label={placeholder} placeholder={placeholder} value={draft} onChange={(e) => setDraft(e.target.value)}
             onPaste={(e) => { const p = pasted(e.clipboardData); if (!p.files.length) return; if (!p.keepText) e.preventDefault(); void add(p.files); }} />
           {!ready && Speech
             ? <button className="icon tap hear" type="button" aria-label="Speak" onClick={hear}><Mic /></button>
