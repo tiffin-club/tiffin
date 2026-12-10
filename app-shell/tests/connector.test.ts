@@ -156,6 +156,22 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     expect((await app('/oauth/token', { form: again })).status).toBe(400);
   });
 
+  it('hands the app back its state whole, however long its client made it', async () => {
+    // Gemini's state is over 500 characters; cut short, Google cannot read its own state and the link fails.
+    const { browser, app } = world();
+    const reg = await (await app('/oauth/register', { json: { redirect_uris: [BACK], client_name: 'Gemini' } })).json() as { client_id: string };
+    const state = 'g'.repeat(1500);
+    const q = new URLSearchParams({ response_type: 'code', client_id: reg.client_id, redirect_uri: BACK, code_challenge: await challengeOf(VERIFIER), code_challenge_method: 'S256', state });
+    await browser('/api/me');
+    await browser('/auth/test', { method: 'POST', json: {} });
+    await browser('/api/age', { method: 'POST', json: { year: 1990 } });
+    await browser('/api/join', { method: 'POST', json: {} });
+    const consent = await (await browser('/oauth/authorize?' + q)).text();
+    const csrf = consent.match(/name="csrf" value="([^"]+)"/)![1]!;
+    const back = new URL((await browser('/oauth/authorize', { method: 'POST', form: { csrf, decision: 'allow' } })).headers.get('location')!);
+    expect(back.searchParams.get('state')).toBe(state);
+  });
+
   it('refuses an app that is not signed in, a return address it did not register, and a wrong verifier', async () => {
     const { browser, app } = world();
     const r = await app('/mcp', { json: rpc('tools/list') });

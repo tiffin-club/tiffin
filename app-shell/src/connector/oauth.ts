@@ -92,7 +92,7 @@ export async function authorize(request: Request, env: ConnectorEnv): Promise<Re
     if (!app || !app.redirects.includes(redirect)) return fail('invalid_client');
     const challenge = q.get('code_challenge') ?? '';
     if (q.get('response_type') !== 'code' || q.get('code_challenge_method') !== 'S256' || !/^[A-Za-z0-9_-]{43,128}$/.test(challenge)) return fail('invalid_request');
-    ask = { app: app.id, name: app.name, redirect, challenge, state: (q.get('state') ?? '').slice(0, 500) };
+    ask = { app: app.id, name: app.name, redirect, challenge, state: (q.get('state') ?? '').slice(0, 4096) };
     askId = randomId(24);
   }
   if (!ask) return fail('invalid_request');
