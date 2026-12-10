@@ -5,6 +5,7 @@ import { drop, held, hold, take } from '../account/held.js';
 import { publishPage } from '../page/bundle.js';
 import { HERMES_FILES } from './files.js';
 import { winOf } from '../model/lines.js';
+import { unlabeled } from '../model/craft.js';
 
 /*
  * tiffin as a gateway for a person's own Hermes Agent (owner 12-09: "hermes.tiffin.club에서 제 hermes agent의
@@ -209,7 +210,7 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
       } else html = await request.text();
       const done = db.prepare('UPDATE hermes_seats SET typing_at = 0 WHERE hash = ?').bind(seat.hash);
       if (text !== null) {
-        const said = nextOf(text.slice(0, MAX_TEXT));
+        const said = nextOf(unlabeled(text.slice(0, MAX_TEXT)));
         if (!said.text.trim()) return json({ error: 'EMPTY' }, 400, CORS);
         const r = await db.prepare("INSERT INTO hermes_lines (person_id, who, seat, text, next, at) VALUES (?, 'hermes', ?, ?, ?, ?) RETURNING n").bind(person, seat.name, said.text, said.next.length ? JSON.stringify(said.next) : null, Date.now()).first<{ n: number }>();
         await done.run();

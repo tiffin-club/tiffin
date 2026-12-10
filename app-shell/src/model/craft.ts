@@ -107,6 +107,15 @@ export function lookOf(reply: string): { text: string; look?: Look } {
 }
 
 /**
+ * The count of the writer's sentences ("문장 1:", "Sentence 2)") is an instruction to the model, never words to the
+ * person (owner 12-10, staging): where one leaks into a reply, only the label goes, at a line's start or after a full stop.
+ */
+const LABEL = /(^|\n|[.!?。] )[ \t]*(?:[-*•]\s*)?(?:문장|sentences?|satz|phrase|frase|oración)\s*\d+\s*(?:[:：)\].-]|–|—)\s*/giu;
+export const unlabeled = (text: string): string => text.replace(LABEL, '$1');
+/** A label begun and not yet finished, while a reply is still coming in. */
+const LABEL_OPEN = /^[ \t]*(?:[-*•]\s*)?(?:문장|sentences?|satz|phrase|frase|oración)\s*\d*\s*$/iu;
+
+/**
  * What of a reply still being written may show: what is said, without the lines that start something (⊕, ▸) or offer
  * (»), and without a line until it is plain it is not one of them. The finished reply is read by the functions above.
  */
@@ -114,10 +123,10 @@ export function shownOf(partial: string): string {
   // A visual is drawn, never shown as words: what follows its fence is not said.
   const s = partial.replace(/^\s+/, '').replace(/(^|\n)[ \t]*`[\s\S]*$/, '');
   if ('You:'.startsWith(s.slice(0, 4)) && s.length < 4) return '';
-  const lines = s.replace(/^You:\s*/, '').split('\n');
+  const lines = unlabeled(s.replace(/^You:\s*/, '')).split('\n');
   const open = lines.pop() ?? '';
   const sign = (l: string): boolean => /^[⊕▸»⌕]/.test(l.trim());
   const kept = lines.filter((l) => !sign(l));
-  if (open.trim() && !sign(open)) kept.push(open);
+  if (open.trim() && !sign(open) && !LABEL_OPEN.test(open)) kept.push(open);
   return kept.join('\n').trimEnd();
 }
