@@ -23,13 +23,16 @@ export const SHOT = { width: 390, height: 844 } as const;
 export const CRITIC = [
   'You are the critic of one page made for a phone. You see only pictures of its screen, 390 by 844, taken as a person would see it: each picture is named by when it was taken. You never see its code.',
   'The app lays its own header over the top 96 pixels, its rail over the right 72 and the page\'s name over the bottom 150: these zones are meant to hold only background.',
-  'Name what a person would see as wrong. Major: text or a control under those zones; text cut off, overlapping or unreadable on its background; a region left blank, black or white where something should show; the main object cut by the screen\'s edge, too small to touch, or out of frame; a drag that changed nothing on the screen; a broken or missing picture; a layout that runs off the screen. Minor: matters of taste, spacing a few pixels off, a color that could be better.',
+  // Owner 12-10: the bar is an editorial page in motion (as Le Monde d'Hermès is), never a widget or a still card; it is
+  // written as what a picture shows, so the critic can see it.
+  'Name what a person would see as wrong. Major: a face that reads as a still card or a widget (a box of labels and numbers, a form, a list of rows) rather than a composed page; a face crowded: more than three blocks of text, or less than a third of it left as open space; a side margin under 24 pixels; body text under 15 pixels or display type under 32; more than two typefaces; nothing moved between the front at 1.5 s and at 6 s; text or a control under those zones; text cut off, overlapping or unreadable on its background; a region left blank, black or white where something should show; the main object cut by the screen\'s edge, too small to touch, or out of frame; a drag that changed nothing on the screen; a broken or missing picture; a layout that runs off the screen. Minor: matters of taste, spacing a few pixels off, a color that could be better.',
   'Say each as what to change on the screen, in one sentence, naming where it is (which picture, which part). Do not praise. Do not guess at code.',
   'Answer with JSON only: {"major":["…"],"minor":["…"]}. Empty lists when there is nothing.',
 ].join('\n');
 
 export interface Shot { at: string; b64: string }
-export interface Look { shots: Shot[]; frameMs: number | null; errors: string[] }
+/** still: the front was the same at 1.5 s and at 6 s; dead: a drag left the screen as it was. */
+export interface Look { shots: Shot[]; frameMs: number | null; errors: string[]; still?: boolean; dead?: boolean }
 export interface Critique { major: string[]; minor: string[] }
 
 /*
@@ -85,7 +88,8 @@ export async function lookAt(env: CSideEnv, box: string, html: string, files: re
     const shots = [out[1], out[3], out[5], out[7]].flatMap((b, i) => (typeof b === 'string' && b ? [{ at: at[i]!, b64: b }] : []));
     if (!shots.length) return null;
     const ms = out[8];
-    return { shots, frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: (o.errors ?? []).map(String).slice(0, 5) };
+    const same = (a: unknown, b: unknown): boolean => typeof a === 'string' && a !== '' && a === b;
+    return { shots, frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: (o.errors ?? []).map(String).slice(0, 5), still: same(out[1], out[3]), dead: dragged && same(out[3], out[5]) };
   } catch { return null; }
 }
 
@@ -120,6 +124,8 @@ export async function critique(rails: Rails, look: Look, ms = CSIDE_MS): Promise
 export function machineFaults(look: Look, frameMs = 11): string[] {
   return [
     ...look.errors.map((e) => `the page throws: ${e}`),
+    ...(look.still ? ['the front does not move: its screen at 6 s is the same as at 1.5 s; make it a motion piece where something moves in every second'] : []),
+    ...(look.dead ? ['a drag across the largest touchable part changed nothing on the screen: make it follow the finger at once and settle with inertia or a spring'] : []),
     ...(look.frameMs !== null && look.frameMs > frameMs ? [`the page's own work in a frame is ${look.frameMs} ms at the 95th percentile, over the ${frameMs} ms budget: build geometry, materials and gradients once, never inside a frame`] : []),
   ];
 }
