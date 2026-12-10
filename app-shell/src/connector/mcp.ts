@@ -9,6 +9,7 @@ import { quoted } from '../safety/outside.js';
 import { capture, type CSideEnv } from '../make/capture.js';
 import { watch } from '../make/watch.js';
 import { hold, spendLook } from '../make/held.js';
+import { VOICE } from '../model/persona.js';
 
 /*
  * tiffin's MCP server (Streamable HTTP, answered as plain JSON). An AI app the person connected hands tiffin what the
@@ -200,7 +201,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
     switch (m.method) {
       case 'initialize':
         return ok(m.id, { protocolVersion: m.params?.protocolVersion ?? VERSION, capabilities: { tools: {} }, serverInfo: { name: 'tiffin', version: '1' },
-          instructions: 'tiffin keeps what a person tracks again and again, and its curator brings them pages as it moves. When the person comes back to the same thing, hand it to tiffin with keep_track. Each thing they track is a tiffin: make pages into it with publish_page, keep them current with set_page_data, and agree with the person how it is kept (align, alignment): whether one page keeps up or pages are added like a catalog depends on the subject, so ask. A brand\'s own store can also become a tiffin, with make_tiffin.' });
+          instructions: 'tiffin keeps what a person tracks again and again, and its curator brings them pages as it moves. When the person comes back to the same thing, hand it to tiffin with keep_track. Each thing they track is a tiffin: make pages into it with publish_page, keep them current with set_page_data, and agree with the person how it is kept (align, alignment): whether one page keeps up or pages are added like a catalog depends on the subject, so ask. A brand\'s own store can also become a tiffin, with make_tiffin.\n' + VOICE.join('\n') });
       case 'ping': return ok(m.id, {});
       case 'tools/list': return ok(m.id, { tools: env.CSIDE ? [...TOOLS, ...EYES] : TOOLS });
       case 'tools/call': {

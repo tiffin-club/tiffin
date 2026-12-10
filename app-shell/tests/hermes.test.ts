@@ -5,6 +5,7 @@ import { profile } from '../src/account/profile.js';
 import { gateway, hermesFiles, nextOf, qrRows } from '../src/hermes/gateway.js';
 import { HERMES_FILES } from '../src/hermes/files.js';
 import { d1 } from './d1.js';
+import { BANNED, EMOJI } from '../src/model/persona.js';
 
 /*
  * tiffin as a gateway for a Hermes Agent (owner 12-09: "hermes.tiffin.club에서 제 hermes agent의 게이트웨이로",
@@ -427,6 +428,45 @@ describe('the thread between the person and their Hermes', () => {
     w.raw.prepare("INSERT INTO talk_lines (person_id, who, text, at) VALUES (?, 'me', 'hi', 1)").run(w.person);
     expect((await w.send('/api/delete', { method: 'POST' })).status).toBe(200);
     for (const t of ['hermes_seats', 'hermes_lines', 'talk_lines']) expect(w.raw.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get(), t).toEqual({ n: 0 });
+  });
+});
+
+/*
+ * Owner 12-10: Hermes in tiffin speaks in tiffin's voice, not only its own persona (the marathon scores it against tiffin's
+ * concierge curator). Two holds. Said: the plugin's hint (every turn) and the guide (before a page) carry the voice. Heard:
+ * whatever Hermes answers, the call-centre lines and stray emoji never reach the talk. These are plumbing checks: the
+ * model's own manner is judged on real answers (the marathon), never on the words a test plants.
+ */
+describe('Hermes speaks in the curator’s voice', () => {
+  const adapter = readFileSync(new URL('../../plugins/hermes/tiffin/adapter.py', import.meta.url), 'utf8');
+  it('the hint Hermes carries in every turn names the concierge curator and every line it never says', () => {
+    expect(adapter).toMatch(/concierge curator/);
+    expect(adapter).toMatch(/one or two sentences/);
+    for (const phrase of BANNED) expect(adapter, phrase).toContain(phrase);
+    for (const e of EMOJI) expect(adapter, e).toContain(e);
+  });
+  it('the guide carries the same voice, the character’s own lines', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    const tell = (await json(w.send('/api/channel/guide', { bearer: token, app: false }))).text as string;
+    expect(tell).toMatch(/concierge/i);
+    expect(tell).toMatch(/one line from them gets one or two sentences/i);
+    for (const phrase of BANNED) expect(tell, phrase).toContain(phrase);
+  });
+  it('an answer never reaches the talk with a call-centre line or an emoji outside the house set', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    const post = (text: string) => w.send('/api/channel', { method: 'POST', bearer: token, body: { text } });
+    expect((await post('Great question! Norris leads on points. 🔥😂 ☕\n무엇을 도와드릴까요?\n>> Show the gaps')).status).toBe(201);
+    expect((await json(w.send('/api/hermes/lines'))).lines.at(-1)).toMatchObject({ who: 'hermes', text: 'Norris leads on points. ☕', next: ['Show the gaps'] });
+  });
+  it('an answer that was only a call-centre line is taken, not refused: Hermes is not told it failed', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    const before = (await json(w.send('/api/hermes/lines'))).lines.length;
+    expect((await w.send('/api/channel', { method: 'POST', bearer: token, body: { text: 'How can I help you?' } })).status).toBe(201);
+    expect((await json(w.send('/api/hermes/lines'))).lines.length).toBe(before);
+    expect((await w.send('/api/channel', { method: 'POST', bearer: token, body: { text: '   ' } })).status).toBe(400);
   });
 });
 

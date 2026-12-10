@@ -12,6 +12,7 @@ import { winOf } from '../model/lines.js';
 import { subjectOf } from '../track/track.js';
 import { VISUAL_MAX, VISUAL_WAYS, visualOf } from '../model/visual.js';
 import { unlabeled } from '../model/craft.js';
+import { tasteOf, VOICE, withoutBanned } from '../model/persona.js';
 
 /*
  * tiffin as a gateway for a person's own Hermes Agent (owner 12-09: "hermes.tiffin.club에서 제 hermes agent의
@@ -122,6 +123,7 @@ export function nextOf(raw: string): { text: string; next: string[] } {
 /** How pages go on this gateway: what the plugin's tiffin_guide tool reads before each page. */
 export const GUIDE = [
   'You are talking with the person in tiffin, on their phone. tiffin keeps a tiffin for them: a small magazine of playable pages on what they follow.',
+  ...VOICE,
   'Words go in the talk as plain short text: no markdown tables, no long lists.',
   `When the person asks to compare, rank or choose between things, asks for figures, or asks how something moved over time, answer with a working screen as well as your sentences: after them put a small html fragment on lines of its own, opened by \`\`\`visual and closed by \`\`\` (the one exception to no markdown). It is drawn for a phone 360 pixels wide in a dark app: one <style> first, then the markup, then any <script>, under 6,000 characters, with no network and no picture from the web. ${VISUAL_WAYS.join(' ')}`,
   'When something is better seen than read (a board, a timeline, a chart, a guide to a place, a game), make a page: one complete, self-contained HTML document (inline CSS and JS, phone portrait first, 100dvh, safe areas, no sideways scroll), sent as a file (MEDIA:/path/page.html) or as the whole answer. It goes in the person\'s Hermes tiffin and stands in the talk as a link.',
@@ -258,8 +260,13 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
       if (text !== null) {
         // A working screen travels in the answer, fenced as the tiffin agent's is; it is kept apart from the words.
         const drawn = visualOf(text.slice(0, MAX_TEXT + VISUAL_MAX + 200));
-        const said = nextOf(unlabeled(drawn.text.slice(0, MAX_TEXT)));
-        if (!said.text.trim() && !drawn.visual) return json({ error: 'EMPTY' }, 400, CORS);
+        // tiffin's voice holds whatever Hermes keeps as its own (owner 12-10): no call-centre line, no emoji outside the house set.
+        const said = nextOf(unlabeled(tasteOf(withoutBanned(drawn.text.slice(0, MAX_TEXT)))));
+        if (!said.text.trim() && !drawn.visual) {
+          if (!drawn.text.trim()) return json({ error: 'EMPTY' }, 400, CORS);
+          await done.run(); // it was a call-centre line and nothing else: taken, not refused, so Hermes is not told it failed
+          return json({ ok: true, id: '' }, 201, CORS);
+        }
         const r = await db.prepare("INSERT INTO hermes_lines (person_id, who, seat, text, next, visual, at) VALUES (?, 'hermes', ?, ?, ?, ?, ?) RETURNING n").bind(person, seat.name, said.text.trim() ? said.text : '', said.next.length ? JSON.stringify(said.next) : null, drawn.visual ?? null, Date.now()).first<{ n: number }>();
         await done.run();
         return json({ ok: true, id: String(r?.n ?? '') }, 201, CORS);

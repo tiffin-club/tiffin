@@ -5,6 +5,7 @@ import { connector } from '../src/connector/routes.js';
 import { handle } from '../src/worker.js';
 import { ASSETS } from './assets.js';
 import { d1 } from './d1.js';
+import { BANNED } from '../src/model/persona.js';
 
 const ORIGIN = 'https://staging.tiffin.club';
 const BACK = 'https://claude.ai/api/mcp/auth_callback';
@@ -84,6 +85,12 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     const call = async (body: unknown) => (await app('/mcp', { json: body, token: t.access_token })).json() as Promise<{ result: { tools?: { name: string }[]; content?: { text: string }[]; isError?: boolean } }>;
     // What a person tracks comes first; a store's tiffin is an add-on.
     expect((await call(rpc('tools/list'))).result.tools!.map((x) => x.name)).toEqual(['keep_track', 'my_tracks', 'make_tiffin', 'my_tiffins', 'publish_page', 'set_page_data', 'tiffin_pages', 'alignment', 'align']);
+    // Owner 12-10: a connected app (ChatGPT, Claude) speaks in tiffin's voice too. Its instructions carry the voice, the
+    // one place tiffin can say it to an app (plumbing check: the app's own manner is judged on its real answers).
+    const hello = (await call(rpc('initialize', { protocolVersion: '2025-06-18' }))).result as unknown as { instructions: string };
+    expect(hello.instructions).toMatch(/concierge/i);
+    expect(hello.instructions).toMatch(/one line from them gets one or two sentences/i);
+    for (const phrase of BANNED) expect(hello.instructions, phrase).toContain(phrase);
     // The curator's pages: an app publishes one into the person's tiffin, then keeps its data current.
     const page = (await call(rpc('tools/call', { name: 'publish_page', arguments: { subject: 'Banff trip', title: 'Banff, this week', html: '<html><head></head><body>Banff</body></html>', assets: [{ name: 'dot.png', base64: 'iVBORw0KGgo=' }], cover: 'dot.png', data: { n: 1 } } }))).result;
     expect(page.isError).toBeUndefined();
