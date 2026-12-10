@@ -22,6 +22,7 @@ import { Notice, type Note } from './Notice.js';
 import { Pages } from './Pages.js';
 import { Player } from './Player.js';
 import { Info, Rail, Tiffins } from './Rail.js';
+import { neighbour, shownOf, tiffinsOf } from './reach.js';
 
 /** How long after the first page is in that the agent leans in, and how long it waits there before stepping back. */
 const LEAN_IN = 2800, LEAN_OUT = 1500;
@@ -79,16 +80,17 @@ const firstName = (name: string): string => name.split(/\s+/)[0] || 'there';
 const OPENS = 'tiffin.opens', NEXT = 'tiffin.next', SEEN = 'tiffin.runs.seen';
 
 export function App(): JSX.Element {
-  // Every page of the tab, and the tiffin picked on Mine's rail (null: all of them). A tiffin is a channel: picked,
-  // only its pages turn (owner 12-09: what Campsite's camp rail gave).
+  // Every page of the tab, and the tiffin picked on Mine's rail. A tiffin is its pages, 1, 2, 3 …: Mine shows one at a time
+  // (the first until another is picked), and only its pages turn (owner 12-09, 12-10).
   const [all, setAll] = useState<PageInfo[]>([]);
   const [channel, setChannel] = useState<string | null>(null);
-  const pages = useMemo(() => (channel ? all.filter((p) => p.tiffin === channel) : all), [all, channel]);
   const [at, setAt] = useState(0);
   // Settings kept on this device (Profile.tsx): where the app opens, and whether a page that ended goes on to the next.
   const [opensOn, setOpensOn] = useState<Opens>(() => (localStorage.getItem(OPENS) === 'lounge' ? 'lounge' : 'mine'));
   const [autoNext, setAutoNext] = useState(() => localStorage.getItem(NEXT) === '1');
   const [tab, setTab] = useState<Tab>(opensOn);
+  const shown = tab === 'mine' ? shownOf(tiffinsOf(all), channel) : null;
+  const pages = useMemo(() => (shown ? all.filter((p) => p.tiffin === shown) : all), [all, shown]);
   const [profile, setProfile] = useState(false);
   // A tiffin asked for by name (Profile ▸ Tiffins): its cover is where the feed opens once it has loaded.
   const opening = useRef<string | null>(null);
@@ -147,10 +149,12 @@ export function App(): JSX.Element {
     feed(tab).then((ps) => {
       setAll(ps);
       const want = opening.current ?? (!opened.current ? sharedPage : null);
-      // A page asked for opens among all of them; a tiffin that has no page left lets go of the rail.
-      const keep = !want && channel && ps.some((p) => p.tiffin === channel) ? channel : null;
+      // A page asked for opens in its own tiffin; a tiffin that has no page left lets go of the rail.
+      const target = want ? ps.find((p) => p.id === want)?.tiffin : undefined;
+      const keep = target ?? (channel && ps.some((p) => p.tiffin === channel) ? channel : null);
       setChannel(keep);
-      const shown = keep ? ps.filter((p) => p.tiffin === keep) : ps;
+      const on = tab === 'mine' ? shownOf(tiffinsOf(ps), keep) : null;
+      const shown = on ? ps.filter((p) => p.tiffin === on) : ps;
       const i = want ? shown.findIndex((p) => p.id === want) : -1;
       opened.current = true; opening.current = null;
       setAt(i > 0 ? i : 0);
@@ -576,10 +580,10 @@ export function App(): JSX.Element {
   const pushed = open ? `translateY(calc(${bottom}px - var(--safe-top) * .94 + 8px)) scale(.94)` : curtain === 'peek' ? `translateY(${PEEK_PUSH}px)` : 'none';
   return <div className="app">
     <div className="scene" data-behind={open ? '' : undefined} inert={open} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '600ms' : curtain === 'peek' ? '720ms' : undefined }}>
-      {pages.length > 0 && <Pages axis={axisOf(tab)} pages={pages} at={at} onAt={setAt} covered={open || more || profile} onFirst={first} flip={flip} autoNext={autoNext} book={tab === 'mine'} onTone={tone} />}
+      {pages.length > 0 && <Pages axis={axisOf(tab)} pages={pages} at={at} onAt={setAt} covered={open || more || profile} onFirst={first} flip={flip} autoNext={autoNext} book={tab === 'mine'} rail={{ can: (st) => neighbour(tiffinsOf(all), shown, st) !== undefined, go: (st) => { const to = neighbour(tiffinsOf(all), shown, st); if (to !== undefined) { setChannel(to); setAt(0); } } }} onTone={tone} />}
       <Header tab={tab} onTab={setTab} waiting={waiting && curtain === 'closed'} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
       {page && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onMore={() => setMore(true)} />}
-      {tab === 'mine' && <Tiffins pages={all} on={channel} onPick={(t) => { setChannel((c) => (c === t ? null : t)); setAt(0); }} />}
+      {tab === 'mine' && <Tiffins pages={all} on={shown} onPick={(t) => { setChannel(t); setAt(0); }} />}
       <Info pages={pages} at={at} railed={tab === 'mine' && all.length > 0} />
     </div>
     {open && <button className="curtain-back" type="button" aria-label="Back to the page" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}

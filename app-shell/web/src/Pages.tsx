@@ -1,5 +1,5 @@
 import { keyStep, offsetOf, stepOf, type Axis } from './swipe.js';
-import { useEffect, useRef, useState, type JSX } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { shadeOf, sweepOf, turnOf } from './turn.js';
 
@@ -32,11 +32,15 @@ async function answer(id: string, m: Said, to: Window): Promise<void> {
  * settles on the nearest page (swipe.ts). The page on stage and its two neighbours are loaded; the others wait. Only the page on stage is heard, and it
  * is held while something covers it.
  */
-export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext, book = false, onTone }: { /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** Turn the pages like a book (Mine, sideways), not slide them (Lounge, one under the next). */ book?: boolean; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void }): JSX.Element {
+export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext, book = false, rail, onTone }: { /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** Turn the pages like a book (Mine, sideways), not slide them (Lounge, one under the next). */ book?: boolean; /** Mine only: a sweep along the screen moves along the rail of tiffins (+1 on, -1 back); can says whether there is a place to go. */ rail?: { can: (step: 1 | -1) => boolean; go: (step: 1 | -1) => void }; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void }): JSX.Element {
   const frames = useRef<Record<string, HTMLIFrameElement | null>>({});
   const line = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState(0);
   const [settle, setSettle] = useState(false);
+  /** How far a sweep along the screen has carried the stage, and which way the tiffin that came in is from (n alternates so each one plays). */
+  const [side, setSide] = useState(0);
+  const [enter, setEnter] = useState<{ dir: 1 | -1; n: number } | null>(null);
+  const railRef = useRef(rail); railRef.current = rail;
   const paused = useRef(false);
   /** The page playing keeps its own time (it said 'time'), so it has a front and a back a tap can turn between. */
   const timed = useRef(false);
@@ -97,7 +101,14 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       // A hand held on the page still holds its story (the bridge). A page with no front and back pauses instead.
       else if (m.tiffin === 'tap' && timed.current) { paused.current = false; tell({ tiffin: 'flip' }); }
       else if (m.tiffin === 'tap') { paused.current = !paused.current; tell({ tiffin: 'pause', on: paused.current }); }
-      else if (m.tiffin === 'drag') {
+      else if (book && axis === 'y' && m.tiffin === 'drag' && typeof m.dx === 'number') {
+        const none = !railRef.current?.can(m.dx < 0 ? 1 : -1);
+        setSettle(false); setSide(none ? m.dx * .24 : m.dx);
+      } else if (book && axis === 'y' && m.tiffin === 'release' && typeof m.dx === 'number') {
+        const st = stepOf('x', m, w);
+        setSettle(true); setSide(0);
+        if (st && railRef.current?.can(st)) { railRef.current.go(st); setEnter((e) => ({ dir: st, n: (e?.n ?? 0) + 1 })); }
+      } else if (m.tiffin === 'drag') {
         const o = offsetOf(axis, m, at, pages.length);
         if (o !== null) { setSettle(false); setDrag(o); }
       } else if (m.tiffin === 'release') {
@@ -124,7 +135,8 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   const w = innerWidth;
   // Mine turns its leaf to a sweep up or down: that sweep, in the sideways measure the turn is drawn from (turn.ts).
   const sweep = book && axis === 'y' ? sweepOf(drag, w, innerHeight) : drag;
-  return <div className="pages" data-settle={settle ? '' : undefined} data-book={book ? '' : undefined}>
+  return <div className="pages" data-settle={settle ? '' : undefined} data-book={book ? '' : undefined}
+    style={book ? ({ translate: `${side}px`, transition: settle ? 'translate 360ms var(--ease)' : 'none', ...(enter ? { '--from': `${enter.dir * 30}%`, animation: `rail-in-${enter.n % 2 ? 'a' : 'b'} 420ms var(--ease)` } : {}) } as CSSProperties) : undefined}>
     {pages.map((p, i) => {
       if (Math.abs(i - at) > 1) return null;
       const t = book ? turnOf(i, at, sweep, w, edge) : null;
