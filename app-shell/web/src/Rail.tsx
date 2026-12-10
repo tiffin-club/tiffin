@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
+import { badgeOf, inkOn } from './badge.js';
 import { Heart, More, Share } from './icons.js';
 import type { Said } from './Pages.js';
 import { runOf } from './run.js';
@@ -50,9 +51,9 @@ export function Tiffins({ pages, on, onPick, feed }: { pages: PageInfo[]; on: st
     {tiffins.map((p) => {
       const picked = on === p.tiffin, runs = picked && run;
       return <button key={p.tiffin} className="tap disk" type="button" aria-label={p.tiffin} title={p.tiffin} aria-pressed={picked} data-runs={runs ? '' : undefined}
-        style={runs ? ({ '--by': `${run.by}px`, '--ms': `${run.ms}ms` } as CSSProperties) : undefined}
+        style={{ '--tint': p.color, '--ink-on': inkOn(p.color), ...(runs ? { '--by': `${run.by}px`, '--ms': `${run.ms}ms` } : {}) } as CSSProperties}
         onClick={(e) => { onPick(p.tiffin); e.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }}>
-        <b>{[...p.tiffin.trim()][0]?.toUpperCase() ?? ''}</b><span aria-hidden><i ref={picked ? name : undefined}>{p.tiffin}</i></span>
+        <b>{badgeOf(p.tiffin)}</b><span aria-hidden><i ref={picked ? name : undefined}>{p.tiffin}</i></span>
       </button>;
     })}
   </nav>;
