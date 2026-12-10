@@ -14,7 +14,7 @@ import { Wheels } from './Wheels.js';
 import { Tones } from './Tones.js';
 import { currentLook } from './look.js';
 import { Connections } from './Connections.js';
-import { Connect } from './Connect.js';
+import { Connect, CONNECTED } from './Connect.js';
 import { HermesMark } from './HermesMark.js';
 import { Scan } from './Scan.js';
 import { Curtain, linesOf, type Choice, type CurtainState, type Making, type Step, type Turn } from './Curtain.js';
@@ -362,8 +362,11 @@ export function App(): JSX.Element {
       const fromPlan = sessionStorage.getItem(FROM_PLAN) === '1';
       sessionStorage.removeItem(FROM_PLAN);
       const resume = m.person ? backFromPlan(arrival.chatgpt, fromPlan) : null;
-      if (resume) begin(resume);
+      const woke = Boolean(m.person && (arrival.chatgpt === 'first' || arrival.chatgpt === 'ok'));
+      if (resume && woke) wake('plan', true);
+      else if (resume) begin(resume);
       else if (m.person) begin('home', false);
+      if (woke && !resume) wake('plan');
       if (arrival.ok && m.person) notify({ title: 'Signed in', line: m.person.email });
       if (arrival.chatgpt && m.person) notify(CHATGPT[arrival.chatgpt] ?? { title: 'ChatGPT did not connect' });
       if (arrival.google && m.person) { notify(GOOGLE[arrival.google] ?? { title: 'Google did not connect' }); begin('apps'); }
@@ -495,6 +498,30 @@ export function App(): JSX.Element {
       if (r.make && making) makePage(making.id, r.make, [...said, ...lines.map((l) => ({ who: 'agent' as const, text: l }))]);
     });
   };
+  /*
+   * An AI has just been connected (ChatGPT's plan, or an app such as Claude): the agent speaks first, from what the person
+   * likes, and the server hands it which one came (talk.ts). `fresh` starts the talk over, for the way back from OpenAI.
+   * A reply that does not come leaves nothing behind: the connection stands, and nothing is said in place of it.
+   */
+  const wake = useCallback((kind: 'plan' | 'app', fresh = false): void => {
+    const waiting: Turn = { step: 'talk', lines: [], waiting: true };
+    setTurns((t) => (fresh ? [waiting] : [...t, waiting]));
+    if (fresh) setCurtain('open');
+    const hear = (shown: string, drawn: string): void => {
+      setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { ...x, lines: paragraphs(shown), streamed: true, visual: drawn || undefined } : x)));
+    };
+    void api.talk([], [], hear, undefined, kind).then((r) => {
+      if (r.text === undefined) { setTurns((t) => t.filter((x) => !x.waiting)); return; }
+      const lines = paragraphs(r.text), choices: Choice[] = offered(r);
+      setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines, ...(x.streamed ? { streamed: true } : {}), ...(choices.length ? { choices } : {}), ...(r.visual ? { visual: r.visual } : {}) } : x)));
+      if (curtainNow.current !== 'open') notify({ title: 'tiffin', line: lines[0]?.slice(0, 80) ?? '' });
+    });
+  }, []);
+  useEffect(() => {
+    const on = (): void => wake('app');
+    addEventListener(CONNECTED, on);
+    return () => removeEventListener(CONNECTED, on);
+  }, [wake]);
   /*
    * A page being made: each step the maker tells joins its card in the talk, the card ticks the time it has taken,
    * and when the page is in, the card becomes its link (owner 12-09, as Pickle shows a mini app being made). The page

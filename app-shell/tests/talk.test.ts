@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { account } from '../src/account/auth.js';
-import { filesOf, GLANCES_PER_DAY, rails, talkOf, TALK, talkFor } from '../src/model/talk.js';
+import { filesOf, GLANCES_PER_DAY, rails, talkOf, TALK, talkFor, WAKES_PER_DAY } from '../src/model/talk.js';
 import { shownOf } from '../src/model/craft.js';
 import { mannerOf } from '../src/market/packs.js';
 import { open, seal } from '../src/model/vault.js';
@@ -509,5 +509,46 @@ describe('the curator takes the expert\'s stance (docs/EXPERT-TOOLS.md)', () => 
     expect(told).toContain('warm and exact');
     expect(told).toContain('one to three short sentences');
     expect(told).toContain('never in jargon or a lecture');
+  });
+});
+
+/*
+ * Owner 12-10: when a model is first connected, not only Hermes but ChatGPT, Claude or any app, the agent speaks first
+ * from what the person likes, or onboarding is not finished. The server sets no rule for when or what; it hands over the
+ * fact (which AI just came, from its own state, never the app's words) and the prompt leaves the judgment to the agent.
+ */
+describe('the agent speaks first when an AI has just been connected', () => {
+  it('is handed what was connected and what they like, and keeps only its own line of it', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => claude('Food and travel, then. Which place first?'));
+    const r = await s.go('/api/talk', { method: 'POST', body: { said: [], wake: 'plan' } });
+    expect(r.status).toBe(200);
+    expect((await r.json() as { text: string }).text).toContain('Which place first?');
+    const sent = JSON.stringify(calls[0]!.body);
+    expect(sent).toContain('wake');
+    expect(sent).toContain('ChatGPT');
+    expect(sent).toContain('food');
+    const kept = s.raw.prepare('SELECT who FROM talk_lines').all() as { who: string }[];
+    expect(kept.map((k) => k.who)).toEqual(['agent']);
+  });
+  it('takes the kind of connection only from a short list, so the app cannot put words in the prompt', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => claude('Hello.'));
+    for (const wake of ['PLANTED-WAKE-7', { x: 1 }, 7]) {
+      const r = await s.go('/api/talk', { method: 'POST', body: { said: [], wake } });
+      expect(r.status).toBe(400);
+    }
+    expect(calls).toHaveLength(0);
+  });
+  it('is asked only so many times a day for one person', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', HOUSE_PER_PERSON: '999' });
+    net(() => claude('Hello.'));
+    const codes: number[] = [];
+    for (let i = 0; i < WAKES_PER_DAY + 2; i++) codes.push((await s.go('/api/talk', { method: 'POST', body: { said: [], wake: 'app' } })).status);
+    expect(codes.filter((c) => c === 200)).toHaveLength(WAKES_PER_DAY);
+    expect(codes.at(-1)).toBe(429);
+  });
+  it('is told in the prompt to speak from what they like, the judgment being the agent’s', () => {
+    expect(TALK).toMatch(/Where the material has "wake"/);
   });
 });
