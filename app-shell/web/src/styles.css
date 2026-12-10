@@ -318,6 +318,14 @@ html[data-posture='medium'] .header [aria-label='Talk to your tiffin agent']:not
 .grip i { width: 36px; height: 4px; border-radius: 2px; background: var(--t3); transition: transform 300ms var(--ease), background-color 300ms var(--ease); }
 .grip:hover i { background: var(--t2); }
 .curtain[data-state='peek'] .grip { pointer-events: none; }
+/* The lip names itself (owner 12-10: a bare 36×4 bar did not say a chat was there): the agent's mark and what to tell it, in the
+   lip's one free row, clear of the header under it. Docked, the pill is narrower, so the words are fewer. */
+.grip .hint { display: none; align-items: center; gap: 8px; font-size: 13px; line-height: 16px; font-weight: 500; color: var(--t2); white-space: nowrap; }
+.grip .hint svg { color: var(--accent); animation: glow 2.4s ease-in-out infinite; }
+@keyframes glow { 0%, 100% { opacity: .6; } 50% { opacity: 1; } }
+.curtain[data-state='peek'] .grip, html[data-posture='medium'] .curtain[data-state='closed'] .grip, html[data-posture='expanded'] .curtain[data-state='closed'] .grip { width: auto; }
+.curtain[data-state='peek'] .grip i, html[data-posture='medium'] .curtain[data-state='closed'] .grip i, html[data-posture='expanded'] .curtain[data-state='closed'] .grip i { display: none; }
+.curtain[data-state='peek'] .grip .hint, html[data-posture='medium'] .curtain[data-state='closed'] .grip .hint, html[data-posture='expanded'] .curtain[data-state='closed'] .grip .hint { display: flex; }
 .curtain[data-state='peek'] .grip i { background: var(--accent); }
 .curtain[data-state='peek'] .compose-wrap, .curtain[data-state='peek'] .choices, .curtain[data-state='peek'] .curtain-top { visibility: hidden; }
 .peek-hit { position: absolute; left: 0; right: 0; bottom: 0; height: 104px; z-index: 2; }
@@ -355,7 +363,7 @@ html[data-posture='medium'] .info[data-railed], html[data-posture='expanded'] .i
   .tiffins .disk, .tiffins .disk b, .tiffins .disk span { transition: none; }
   .tiffins .disk span i { animation: none; display: inline; }
   .tiffins .disk[data-runs] span { text-overflow: ellipsis; }
-  .curtain[data-state='peek'] .grip i { animation: none; }
+  .curtain[data-state='peek'] .grip i, .grip .hint svg { animation: none; }
   .app, .scene, .curtain-body, .pf-group, .cube, .face { transition: none; }
   .brolly .turn, .brolly i { animation: none; }
   .brolly { animation: writing 1200ms var(--ease) infinite both; }
