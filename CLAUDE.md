@@ -108,6 +108,13 @@ Secrets: Cloudflare + local env files only (mode 0600). Never in git, chat dumps
   `## Grill`, and `feat`/`fix` carry a test — the rule is `tools/pr/rules.mjs`, not these lines
 - Co-author trailer with the model name when Claude authors the commit
 
+## Where the model goes
+
+Code holds what must be the same every time: state, storage, permission, the safety floor. What the agent chooses is the agent's:
+which expert the field calls for and which tools it reaches for first, what to curate, what to offer, how the talk goes. No fixed list of
+topics, experts or replies stands in for that choice. Where a rule in the agent's
+words (`app-shell/src/model/talk.ts`) pulls two ways, the narrower one says when it applies; it is not left for the model to guess.
+
 ## Repo map (now)
 
 - `holding/` — Worker `tiffin-web`
