@@ -10,7 +10,6 @@ export function Rail({ page, liked, onLike, onShare, onMore }: { page: PageInfo;
     <button className="tap" type="button" aria-label="Like" aria-pressed={liked} onClick={onLike}><Heart on={liked} /></button>
     <span>{likes > 0 ? likes.toLocaleString('en-US') : ''}</span>
     <button className="tap" type="button" aria-label="Share" onClick={onShare}><Share /></button>
-    <span />
     <button className="tap" type="button" aria-label="Turn this page over" onClick={onMore}><More /></button>
   </div>;
 }
