@@ -285,7 +285,7 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), m
   <section class="face front">
     ${looks.map((l) => { const [k, ph] = l.split('-') as [Kind, Phase]; const [a, b] = skyOf(k, ph); return `<div class="sky" data-look="${l}" style="background:linear-gradient(${a}, ${b})">${weatherLayer(k, ph !== 'night')}</div>`; }).join('')}
     <div class="place">${esc(p.name)}</div>
-    <div class="temp"><span id="t">${miss ? w.now : 0}</span><sup id="u">${deg}</sup></div>
+    <div class="temp"><span id="t">${w.now}</span><sup id="u">${deg}</sup></div>
     <div class="line"><span id="w">${WORD[w.kind]}</span></div>
     <div class="when" aria-hidden="true"><i id="cur"><b id="mh"></b></i></div>
   </section>
@@ -320,8 +320,8 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), m
   function at(a, f) { var i = Math.floor(f), j = Math.min(a.length - 1, i + 1), u = f - i; return a[i] + (a[j] - a[i]) * u; }
   function auto() { return t < 3.5 ? 0 : t < 7.5 ? M * ease((t - 3.5) / 4) : t < 10 ? M : M * (1 - ease((t - 10) / 2)); }
   function show() {
-    var rise = 1 - Math.pow(1 - c01(t / 2.5), 3), f = hand != null ? hand : auto();
-    num.textContent = String(Math.round(t < 2.5 && hand == null ? cv(now) * rise : cv(at(H, f))));
+    var f = hand != null ? hand : auto();
+    num.textContent = String(Math.round(cv(at(H, f))));
     word.textContent = W[Math.round(f)] || W[0];
     var on = L[Math.round(f)] || 0;
     if (on !== lit) { for (var s = 0; s < skies.length; s++) skies[s].classList.toggle('on', s === on); lit = on; }
