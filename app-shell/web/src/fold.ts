@@ -70,3 +70,19 @@ export function rampOf(w: number, h: number, m: Pt, d: Pt): { deg: number; from:
   const length = w * Math.abs(d[0]) + h * Math.abs(d[1]);
   return { deg: (Math.atan2(d[0], -d[1]) * 180) / Math.PI, from: length / 2 + (m[0] - w / 2) * d[0] + (m[1] - h / 2) * d[1] };
 }
+
+/** How far the finger carries a leaf: its whole way is this many page heights of drag (Pages.tsx). */
+export const REACH = .6;
+/** Below this speed (px per ms) the hand was resting, not flicking. */
+const FLICK = .3;
+
+/**
+ * How long a leaf takes to go on to where it is going, in ms: `dist` is how much of its way is left (0 to 1), `v` the hand's
+ * speed on letting go (px per ms, either way). The paper's own pace is as slow as the way is long (at least 320, at most 900);
+ * a flick carries the leaf on at its own speed, never shorter than 200 and never slower than the paper.
+ */
+export function settleMs(dist: number, v: number | undefined, h: number): number {
+  const paper = Math.max(320, 900 * dist), speed = Math.abs(v ?? 0);
+  if (speed < FLICK) return paper;
+  return Math.min(paper, Math.max(200, (dist * REACH * h) / speed));
+}
