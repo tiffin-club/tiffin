@@ -49,7 +49,8 @@ export function houseRail(env: HouseEnv, person: string): Rail | undefined {
         // A turn the search paused is sent back as it came, in the same container, and goes on; three times at most.
         for (let resumed = 0; ; resumed++) {
           const params = {
-            model: q.tier === 'scout' ? LATEST.haiku : MODEL,
+            // A quick answer and a lookup run on the small family; only a page written whole runs on the Opus (owner 12-10).
+            model: q.tier === 'top' ? MODEL : LATEST.haiku,
             max_tokens: Math.max(q.maxTokens, 4000),
             output_config: { effort: q.effort ?? (q.tier === 'top' ? 'high' as const : 'low' as const) },
             system: q.system,
