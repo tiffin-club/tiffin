@@ -80,7 +80,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   // Covered by the curtain or a sheet: the page holds; uncovered, it goes on unless the person paused it. (After the
   // seek above: a page let go on before it is back at its start would be judged stuck and sent to its end.)
   useEffect(() => { tell({ tiffin: 'pause', on: covered || paused.current }); }, [covered, at]);
-  // The band under the status bar starts from the page's own colour, so it reads as the page running to the top; the bridge's tone refines it.
+  // The header's ink starts from the page's own colour; the bridge's tone refines it.
   useEffect(() => { if (current?.color) onTone?.(current.color); }, [current?.id]);
 
   useEffect(() => {
