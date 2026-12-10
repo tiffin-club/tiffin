@@ -123,7 +123,7 @@ export const api = {
   switchConnection: (id: string, on: boolean) => post<{ connections: Connection[] }>('/api/connections', { id, on }),
   plan: (b: { use?: boolean; off?: boolean }) => post<{ chatgpt: PlanView | null }>('/api/plan', b),
   hermes: async (): Promise<HermesView | null> => { const r = await fetch('/api/hermes', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<HermesView> : null; },
-  hermesLines: async (after: number): Promise<{ lines: HermesLine[]; working: boolean; cursor: number }> => (await fetch(`/api/hermes/lines?after=${after}`, { credentials: 'same-origin' })).json() as Promise<{ lines: HermesLine[]; working: boolean; cursor: number }>,
+  hermesLines: async (after: number): Promise<{ lines: HermesLine[]; working: boolean; step: string | null; cursor: number }> => (await fetch(`/api/hermes/lines?after=${after}`, { credentials: 'same-origin' })).json() as Promise<{ lines: HermesLine[]; working: boolean; step: string | null; cursor: number }>,
   hermesSay: (text: string): Promise<boolean> => post<{ n?: number }>('/api/hermes/say', { text }).then((r) => Boolean(r.n), () => false),
   hermesOff: (name: string) => post<{ ok: boolean }>('/api/hermes/off', { name }),
   /** A Hermes's QR: the machine and the four letters its terminal shows, or null once it is gone. */
