@@ -6,6 +6,7 @@ import { keyDoes, stageOf } from './posture.js';
 import { isLight, isSolid, paintTop, tintsTop } from './top.js';
 import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf, doingOf, opensOnArrival } from './hermes.js';
 import { backFromPlan, talkFor, usesNext, WORDS, type Uses } from './who.js';
+import { shareLink } from './share.js';
 import { joined, noModel, offered, paragraphs, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
@@ -659,11 +660,9 @@ export function App(): JSX.Element {
   const share = async (): Promise<void> => {
     if (!page) return;
     const url = `${location.origin}/?p=${page.id}`;
-    try {
-      if (navigator.share) { await navigator.share({ title: page.title, url }); return; }
-      await navigator.clipboard.writeText(url);
-      notify({ title: 'Link copied', line: page.title, color: page.color });
-    } catch { /* the person closed the share sheet */ }
+    const done = await shareLink(navigator, { title: page.title, url });
+    if (done === 'copied') notify({ title: 'Link copied', line: page.title, color: page.color });
+    else if (done === 'failed') notify({ title: 'Link not copied', line: url, color: page.color });
   };
   // Marking needs an account: someone not signed in is brought to the talk, where signing in is.
   const mark = (kind: keyof Marks, on: boolean): void => {
