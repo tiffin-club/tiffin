@@ -13,6 +13,7 @@ import { REFERENCE } from '../make/reference.js';
 import { capture, type CSideEnv, type Picture } from '../make/capture.js';
 import { critique, lookAt, refine } from '../make/critic.js';
 import { lensFor, lensPart } from '../make/lens.js';
+import { references, referencesText } from '../make/refs.js';
 import { giveStance } from '../track/stance.js';
 import { readings } from '../make/tools.js';
 import { VISUAL_WAYS } from '../model/visual.js';
@@ -274,7 +275,8 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
   // Their photos are the page's own files; the model sees them, and their documents, beside the material.
   const photos = files.filter((f) => EXT[f.type]).map((f, i) => ({ name: `photo-${i + 1}.${EXT[f.type]}`, base64: f.data }));
   // The expert and the pictures are looked up together; the page is written once both are in.
-  const [lens, shots] = await Promise.all([lensFor(rails, tell, a.brief, tiffinPart(place), a.talk), picturesFor(env, run, rails, tell, a, place.subject)]);
+  // The pictures of finished pages by editors are drawn with them, in the box the page will be looked at in.
+  const [lens, shots, refs] = await Promise.all([lensFor(rails, tell, a.brief, tiffinPart(place), a.talk), picturesFor(env, run, rails, tell, a, place.subject), references(env, `look-${run.id}`)]);
   if (shots === 'STOPPED' || lens === 'STOPPED') return { code: 'STOPPED' };
   // What the expert asked tiffin to read, read by tiffin's own code now, so the page is written after the facts and not before.
   const read = lens?.tools.length ? await readings(lens.tools) : null;
@@ -290,12 +292,14 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     ...(a.visual ? [{ name: 'visual', text: a.visual }] : []),
     ...(shots.length ? [{ name: 'pictures', text: shots.map((p) => `assets/${p.name}: ${p.alt || 'no caption'} (${p.w}x${p.h}, from ${new URL(p.from).hostname})`).join('\n') }] : []),
   ];
+  // The model that decides the page is shown the references beside the material; the builder is not.
+  const deciding = refs.length ? { user: [...material, { name: 'references', text: referencesText(refs.length) }], files: [...files, ...refs] } : { user: material, ...(files.length ? { files } : {}) };
   let said: { text: string; read?: readonly string[]; rail: string };
   try {
     // On tiffin's own key the page is made in two: the largest model gives the work order (short, with the research),
     // the middle one builds the page to it (the long output), and the page is held to the order by machine. A person
     // on their own plan, or an order that does not come back whole, is made as one call, as before.
-    const order = rails.house && !rails.plan ? await ask(rails, { tier: 'top', search: true, system: SPEC, maxTokens: 8000, effort: 'medium', own: ['name', 'likes', 'talk', 'brief'], user: material, ...(files.length ? { files } : {}) }, tell) : null;
+    const order = rails.house && !rails.plan ? await ask(rails, { tier: 'top', search: true, system: SPEC, maxTokens: 8000, effort: 'medium', own: ['name', 'likes', 'talk', 'brief'], ...deciding }, tell) : null;
     const spec = order ? specOf(order.text) : null;
     if (order && spec) {
       const parts: Part[] = [...material, { name: 'spec', text: JSON.stringify(spec) }];
@@ -321,7 +325,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
       if ('failed' in seen) return { code: 'PAGE_FAILED' };
       said = { text: seen.html, rail: w.rail, read: order.read ?? [] };
     } else {
-      said = await ask(rails, { tier: 'top', search: true, system: PLAYBOOK, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], user: material, ...(files.length ? { files } : {}) }, tell);
+      said = await ask(rails, { tier: 'top', search: true, system: PLAYBOOK, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], ...deciding }, tell);
     }
   } catch (e) {
     if (e instanceof Stopped) return { code: 'STOPPED' };

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { consume, handle } from '../src/worker.js';
 import { briefOf } from '../src/model/craft.js';
 import { breaks, PLAYBOOK, SPEC, specOf, WRITE } from '../src/page/make.js';
+import { REFERENCES } from '../src/make/refs.js';
 import { LENS } from '../src/make/lens.js';
 import { METEO } from './assets.js';
 import { VISUAL_WAYS } from '../src/model/visual.js';
@@ -493,7 +494,7 @@ describe('a page from what the person gives (owner 12-09: an album page made els
     expect(v).toMatchObject({ state: 'made', page: { title: 'Miami, lap by lap' } });
     // The scout ran first, on Haiku; then the largest model gave the work order, and the middle one built the page.
     expect(calls.map((c) => c.body.model)).toEqual(['claude-haiku-5-5', 'claude-opus-5-5', 'claude-sonnet-5-5']);
-    expect(asked_[0]!.body.loads[0]).toMatchObject({ url: 'https://f1.example/miami', net: 'open' });
+    expect(asked_.flatMap((a) => a.body.loads).find((l: { url: string }) => l.url === 'https://f1.example/miami')).toMatchObject({ net: 'open' });
     // The maker is told what it may show, by file, with what each shows and where from.
     const material = (calls[1]!.body as { messages: { content: string }[] }).messages[0]!.content;
     expect(material).toContain('assets/web-1.jpg: Kimi Antonelli, Mercedes (1600x900, from f1.example)');
@@ -690,5 +691,46 @@ describe('what the talk drew prepares the page (owner 12-09)', () => {
     const calls = net(() => streamed([text(page('Other'))]));
     await made(s);
     expect((calls[0]!.body as { messages: { content: string }[] }).messages[0]!.content).not.toContain('OLD SCREEN');
+  });
+});
+
+describe('the page is made against pictures of pages that editors made (owner 12-10: words about taste did not move the pages, a picture of the finish to reach can)', () => {
+  const SHOT = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 7]).toString('base64');
+  /** C-Side as the app reaches it: every load answers with one picture, or with nothing where `shot` is null. */
+  const cside = (seen: Record<string, any>[], shot: string | null = SHOT) => ({ fetch: async (_u: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    seen.push(body);
+    return Response.json({ outs: body.loads.map(() => (shot ? { ok: true, outputs: [shot] } : { ok: false, error: 'down' })) });
+  } });
+  const model = () => net((_n, body) => (body.model === 'claude-haiku-5-5'
+    ? streamed([text('Nothing found.')])
+    : streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))])));
+  type Content = { type: string; text?: string }[];
+
+  it('draws four pages of editors on a phone, and shows the model the pictures with its work order, never the page builder', async () => {
+    const seen: Record<string, any>[] = [];
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE: cside(seen) });
+    const calls = model();
+    expect(await made(s)).toMatchObject({ state: 'made', page: { title: 'Knitting, this winter' } });
+    // The critic's own load of the page itself (src/make/critic.ts) carries html and no address.
+    const loads = (seen.flatMap((b) => b.loads) as Record<string, any>[]).filter((l) => typeof l.url === 'string');
+    expect(loads.map((l) => l.url)).toEqual([...REFERENCES]);
+    expect(loads[0]).toMatchObject({ net: 'open', viewport: { width: 390, height: 844, isMobile: true } });
+    expect(loads[0]!.steps.map((x: Record<string, unknown>) => Object.keys(x)[0])).toEqual(['shot']);
+    // Scout, work order, build: the order sees the four pictures and what they are for; the build sees none.
+    expect(calls.map((c) => c.body.model)).toEqual(['claude-haiku-5-5', 'claude-opus-5-5', 'claude-sonnet-5-5']);
+    const order = (calls[1]!.body as { messages: { content: Content }[] }).messages[0]!.content;
+    expect(order.filter((b) => b.type === 'image')).toHaveLength(REFERENCES.length);
+    expect(order.find((b) => b.type === 'text')!.text).toContain('Pictures of ' + REFERENCES.length + ' pages that editors made');
+    expect(typeof (calls[2]!.body as { messages: { content: unknown }[] }).messages[0]!.content).toBe('string');
+    // They are a model's input only: none is kept with the page.
+    expect([...s.kept.keys()].filter((k) => k.includes('/assets/'))).toEqual([]);
+  });
+
+  it('makes the page as before where C-Side draws none of them', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE: cside([], null) });
+    const calls = model();
+    expect(await made(s)).toMatchObject({ state: 'made' });
+    expect(typeof (calls[1]!.body as { messages: { content: unknown }[] }).messages[0]!.content).toBe('string');
   });
 });
