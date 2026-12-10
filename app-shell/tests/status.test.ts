@@ -172,25 +172,15 @@ describe('the band takes the average of a picture where the page states no colou
 });
 
 /*
- * The thin layer under the status bar (owner 12-10, IMG_2308, real iPhone: the header sat in the soft fade iOS draws below
- * the band, ~37 pt of dark turning to sky, and read as fog; Campsite's white page hid the same fade because it blurred a flat
- * colour). One solid row in the page's tone, as tall as the header's bottom (safe top + 48), behind the header and over the
- * pages, so the fade falls on flat colour. Nothing moves: pages still run to the top, the header keeps its place.
+ * Full bleed to the top (audit 12-10, pillar 2): a solid row in the page's tone (.lip) sat over the pages from the top of the
+ * screen down to the header's bottom, so the page never ran under the status bar and read as a band of fog. It is gone: the
+ * pages run to env(safe-area-inset-top) and past it, and the only blur left at the top is inside the header's own controls.
  */
-describe('the thin layer behind the header', () => {
+describe('no layer behind the header', () => {
   const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-  it('is a solid row in the page tone, safe top plus the header, under the header and over the pages', () => {
-    const l = rule('.lip');
-    expect(l).toMatch(/position: absolute/);
-    expect(l).toMatch(/height: calc\(env\(safe-area-inset-top, 0px\) \+ 48px\)/);
-    expect(l).toMatch(/background: var\(--tone, var\(--deep\)\)/);
-    expect(l).not.toMatch(/gradient|opacity|backdrop/);
-    const z = Number(/z-index: (\d+)/.exec(l)![1]);
-    expect(z).toBeGreaterThan(0);
-    expect(z).toBeLessThan(Number(/z-index: (\d+)/.exec(rule('.header'))![1]));
-  });
-  it('sits in the scene, before the header', () => {
-    expect(app).toMatch(/<i className="lip" aria-hidden="true" \/>\s*\n?\s*<Header /);
+  it('has no row over the pages at the top', () => {
+    expect(css).not.toMatch(/\.lip\b/);
+    expect(app).not.toMatch(/className="lip"/);
   });
 });
 
@@ -218,18 +208,51 @@ describe('the top edge matches Campsite\u2019s', () => {
 });
 
 /*
- * Below the blur (owner 12-10, an idea of the owner's: lower the screen until the blur just stops). Measured on IMG_2273
- * (header controls, 3x): the top edge of a control blurs over 28..35 px while its bottom edge is 1 px, and the controls'
- * fill is still sloping until about y = 276 px (92 pt). The fade ends there. The header started at 66 pt, inside it. Every
- * box that hangs from the top (header, notice, talk, profile) takes --safe-top, so it carries the lowering: 36 pt on a
- * phone with a top inset puts the header's top at 102 pt, 10 pt clear of the fade.
+ * Nothing is lowered to clear the fade any more (audit 12-10): --safe-top is the inset itself (at least 8 px), and every box
+ * that hangs from the top (header, notice, talk, profile) takes it as it is. The page behind it is full bleed.
  */
-describe('the top controls start below the fade', () => {
-  it('lowers --safe-top by the length the fade needs, only where the phone has a top inset', () => {
-    expect(css).toMatch(/--lee: min\(36px, env\(safe-area-inset-top, 0px\)\);/);
-    expect(css).toMatch(/--safe-top: calc\(max\(8px, env\(safe-area-inset-top\)\) \+ var\(--lee\)\);/);
+describe('the top controls hang from the inset itself', () => {
+  it('has no extra lowering in --safe-top', () => {
+    expect(css).not.toMatch(/--lee/);
+    expect(css).toMatch(/--safe-top: max\(8px, env\(safe-area-inset-top\)\);/);
   });
   it('hangs the header from it', () => {
     expect(rule('.header')).toMatch(/top: calc\(var\(--safe-top\) \+ 4px\)/);
+  });
+});
+
+/*
+ * The band in the light look (owner 12-10, IMG_2311 and IMG_2312, real iPhone: dark at 4:09, near-white over the same dark page at
+ * 4:20). index.html's own style for the opening screen painted html and body #f2f2f7 in the light look, with a higher
+ * specificity than the app's `html, body { background: var(--tone, var(--deep)) }`, so in the light look the band, html and
+ * the status bar's tint were always the light ground and never the page's tone (staging, light look, dark page: tone
+ * rgb(22, 28, 40), band rgb(242, 242, 247)). The opening's ground for html and body must give way to the app's rule.
+ */
+describe('the band follows the page in the light look', () => {
+  const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
+  it('lets the opening’s light ground for html and body lose to the app’s rule', () => {
+    expect(html).toMatch(/:where\(html\[data-look='light'\], html\[data-look='light'\] body\) \{ background: #f2f2f7; \}/);
+    expect(html).not.toMatch(/^\s*html\[data-look='light'\], html\[data-look='light'\] body/m);
+  });
+  it('keeps the opening’s own light ground', () => {
+    expect(html).toMatch(/html\[data-look='light'\] #opening \{ background: #f2f2f7; \}/);
+  });
+});
+
+/*
+ * The curtain as a whole chat (audit 12-10, pillar 4): its body stopped 168 px short of the screen, so a long talk showed
+ * half a window with the page peeking under it, and the input was drawn only while the person had not yet answered, so a
+ * tap on an offer, or Hermes still silent, left the curtain without a way to type.
+ */
+describe('the curtain is the whole chat', () => {
+  const curtain = readFileSync(new URL('../web/src/Curtain.tsx', import.meta.url), 'utf8');
+  it('grows with the talk up to the whole screen', () => {
+    const b = rule('.curtain-body');
+    expect(b).not.toMatch(/168px/);
+    expect(b).toMatch(/max-height: 100dvh/);
+  });
+  it('keeps its input while it is open, whether the person has answered or the agent is still writing', () => {
+    expect(curtain).toMatch(/state === 'open' && now\?\.ask && <Composer/);
+    expect(curtain).not.toMatch(/!last\?\.answer && <Composer/);
   });
 });

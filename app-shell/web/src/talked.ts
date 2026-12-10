@@ -13,17 +13,25 @@ export const WIN = 'w_' + Array.from(crypto.getRandomValues(new Uint8Array(12)),
 export const paragraphs = (text: string): string[] => text.split(/\n{2,}/).map((l) => l.trim()).filter(Boolean).slice(0, 4);
 
 /** What the agent offered with its words, as taps: its offers, the way out with them, and a store's own tiffin one tap away. */
-export const offered = (r: { offers?: string[]; unsure?: string; store?: { url: string; name: string } }): Offer[] => [
+export const offered = (r: { offers?: string[]; unsure?: string; store?: { url: string; name: string }; google?: [string, string] }): Offer[] => [
+  // Google, in the agent's own words: one tap to connect (the address is the app's, never the model's), one to put it off.
+  ...(r.google ? [{ label: r.google[0], kind: 'solid' as const, href: '/auth/google/workspace/start' }, { label: r.google[1], kind: 'quiet' as const }] : []),
   ...(r.offers ?? []).map((label) => ({ label, kind: 'quiet' as const, say: true })),
   ...(r.offers && r.unsure ? [{ label: r.unsure, kind: 'quiet' as const, say: true }] : []),
   ...(r.store ? [{ label: `${r.store.name} tiffin`, kind: 'quiet' as const, make: r.store.url }] : []),
 ];
 
-/** No model here (no ChatGPT of theirs, no house key): what the agent says, in the state the person is in, and the way out as a tap. */
-export const noModel = (hermesAway: boolean): { lines: string[]; choices: Offer[] } => ({
-  lines: [hermesAway ? 'I’m sorry, Hermes isn’t answering just now, and I have no model to speak with.' : 'Pardon me, I have no model to speak with yet.', 'Shall I use your ChatGPT?'],
-  choices: [{ label: 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }],
-});
+/** Hangul in the last words, or no letters at all and a Korean phone: the talk is Korean. */
+const korean = (said: string, phone: string): boolean => /[가-힣]/.test(said) || (!/\p{L}/u.test(said) && /^ko/i.test(phone));
+
+/** No model here (no ChatGPT of theirs, no house key): what the agent says, in the state the person is in and the language they spoke, and the way out as a tap. */
+export const noModel = (hermesAway: boolean, said = '', phone = typeof navigator === 'undefined' ? '' : navigator.language): { lines: string[]; choices: Offer[] } =>
+  korean(said, phone)
+    ? { lines: [hermesAway ? '죄송합니다, 지금 Hermes가 답하지 않고, 대신 말할 모델도 없습니다.' : '아직 대신 말할 모델이 없습니다.', 'ChatGPT로 이어갈까요?'], choices: [{ label: 'ChatGPT로 이어가기', kind: 'solid', href: '/auth/chatgpt/start' }] }
+    : {
+      lines: [hermesAway ? 'I’m sorry, Hermes isn’t answering just now, and I have no model to speak with.' : 'Pardon me, I have no model to speak with yet.', 'Shall I use your ChatGPT?'],
+      choices: [{ label: 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }],
+    };
 
 /**
  * Lines said in another window join this one's talk as if said here: the person's words answer the last turn, the

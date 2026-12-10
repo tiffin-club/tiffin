@@ -131,6 +131,17 @@ describe('connecting a Hermes by its terminal\'s QR', () => {
     expect(sh).toContain('/.dockerenv');
     expect(sh).toContain('gateway restart');
   });
+  // Railway 12-10 logged a permission error on /opt/data/.env, over and over: the installer, run as root, left the file
+  // to root while Hermes runs as another user (or ran as that user over a root-owned file).
+  it('leaves the .env to the user who owns the Hermes home, and says so when it is not its to write', async () => {
+    const { spawnSync } = await import('node:child_process');
+    const { fileURLToPath } = await import('node:url');
+    const sh = readFileSync(new URL('../../plugins/hermes/install.sh', import.meta.url), 'utf8');
+    expect(sh).toContain('chown "$OWNER" "$ENV"');
+    expect(sh.indexOf('chown "$OWNER" "$ENV"')).toBeGreaterThan(sh.indexOf('chmod 600 "$ENV"'));
+    expect(spawnSync('sh', ['-n', fileURLToPath(new URL('../../plugins/hermes/install.sh', import.meta.url))]).status).toBe(0);
+    expect(sh).toContain('belongs to another user');
+  });
   it('keeps the person waiting nowhere: pending until they answer, and a no is final', async () => {
     const w = await world();
     const start = await json(w.send('/api/channel/link', { method: 'POST', body: { host: 'pi' }, app: false }));
@@ -259,11 +270,10 @@ describe('the plugin as served', () => {
 
 describe('the plugin as Hermes loads it', () => {
   // Hermes 12-09: the gateway log said PlatformEntry took no `dotf_url`, so tiffin never registered: no poll, a grey seat.
-  it('registers on a core whose PlatformEntry lacks a field the plugin offers', async () => {
-    const { spawnSync } = await import('node:child_process');
-    const { fileURLToPath } = await import('node:url');
-    const py = String.raw`
-import sys, types, dataclasses, json
+  // Railway 12-10 still logged it: that core's PlatformEntry is not a dataclass, so asking dataclasses.fields() failed
+  // and nothing was filtered. The plugin now asks the constructor itself, whatever the core made it with.
+  const CORE_HEAD = String.raw`
+import sys, types, dataclasses, json, inspect
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
 def mod(name, **kw):
@@ -274,8 +284,21 @@ mod('gateway.platforms.base', BasePlatformAdapter=type('B', (), {'__init__': lam
 mod('gateway.platforms.event', MessageEvent=object, MessageType=object)
 mod('gateway.platforms.helpers', MessageDeduplicator=object)
 mod('gateway.platforms._shared', extra_or_secret=lambda *a, **k: '', get_scoped_secret=lambda *a, **k: '', seed_extra_from_env=lambda *a, **k: {}, send_error=lambda *a, **k: {})
-@dataclass
-class PlatformEntry:
+`;
+  const CORE_TAIL = String.raw`
+mod('gateway.platform_registry', PlatformEntry=PlatformEntry)
+seen = []
+tools = []
+if 'Ctx' not in globals():
+    class Ctx:
+        def register_platform(self, **kw): seen.append(PlatformEntry(**kw))
+        def register_tool(self, **kw): tools.append(kw)
+sys.path.insert(0, sys.argv[1])
+import tiffin
+tiffin.register(Ctx())
+print(json.dumps({"platforms": [e.name for e in seen], "tools": [sorted(t) for t in tools]}))
+`;
+  const FIELDS = String.raw`
     name: str
     label: str
     adapter_factory: Callable
@@ -296,20 +319,54 @@ class PlatformEntry:
     allow_update_command: bool = True
     platform_hint: str = ''
     dashboard_description: str = ''
-mod('gateway.platform_registry', PlatformEntry=PlatformEntry)
-seen = []
+    docs_url: str = ''
+`;
+  const load = async (core: string) => {
+    const { spawnSync } = await import('node:child_process');
+    const { fileURLToPath } = await import('node:url');
+    const dir = fileURLToPath(new URL('../../plugins/hermes/', import.meta.url));
+    return spawnSync('python3', ['-I', '-B', '-c', CORE_HEAD + core + CORE_TAIL, dir], { encoding: 'utf8' });
+  };
+  it('registers on a core whose PlatformEntry is a dataclass lacking a field the plugin offers', async () => {
+    const r = await load('@dataclass\nclass PlatformEntry:' + FIELDS.replace('    docs_url: str = \'\'\n', ''));
+    expect(r.stderr).not.toMatch(/Traceback/);
+    expect(JSON.parse(r.stdout).platforms).toEqual(['tiffin']);
+  });
+  it('registers on a core whose PlatformEntry is a plain class with a constructor, as the Railway one is', async () => {
+    const ctor = 'class PlatformEntry:\n    def __init__(self, name, label, adapter_factory, check_fn, validate_config=None, is_connected=None, required_env=None, install_hint="", env_enablement_fn=None, setup_fn=None, cron_deliver_env_var="", standalone_sender_fn=None, allowed_users_env="", allow_all_env="", max_message_length=0, emoji="", pii_safe=False, allow_update_command=True, platform_hint="", dashboard_description="", docs_url=""):\n        self.name = name\n';
+    const r = await load(ctor);
+    expect(r.stderr).not.toMatch(/Traceback/);
+    expect(JSON.parse(r.stdout).platforms).toEqual(['tiffin']);
+  });
+  // Railway 12-10 (hermes-agent v0.23.1): after the platform registered, "register_tool() got an unexpected keyword
+  // argument 'default_platforms'" failed the whole plugin load. The tool is offered what that core's register_tool takes.
+  const PLAIN_ENTRY = '@dataclass\nclass PlatformEntry:' + FIELDS;
+  const ctxWith = (tool: string) => PLAIN_ENTRY + `
 class Ctx:
     def register_platform(self, **kw): seen.append(PlatformEntry(**kw))
-    def register_tool(self, **kw): pass
-sys.path.insert(0, sys.argv[1])
-import tiffin
-tiffin.register(Ctx())
-print(json.dumps([e.name for e in seen]))
+${tool}
 `;
-    const dir = fileURLToPath(new URL('../../plugins/hermes/', import.meta.url));
-    const r = spawnSync('python3', ['-I', '-B', '-c', py, dir], { encoding: 'utf8' });
+  it('registers its tool on a core whose register_tool lacks default_platforms, as v0.23.1 does', async () => {
+    const r = await load(ctxWith('    def register_tool(self, name, toolset, schema, handler, check_fn=None, requires_env=None, is_async=False, description="", emoji=""): tools.append(dict(name=name, toolset=toolset, schema=schema, handler=handler, check_fn=check_fn, description=description, emoji=emoji))'));
+    expect(r.stderr).not.toMatch(/Traceback|unexpected keyword/);
+    const out = JSON.parse(r.stdout);
+    expect(out.platforms).toEqual(['tiffin']);
+    expect(out.tools).toEqual([['check_fn', 'description', 'emoji', 'handler', 'name', 'schema', 'toolset']]);
+    expect(r.stderr).toContain('does not take default_platforms');
+  });
+  it('keeps the platform when the tool cannot be registered at all', async () => {
+    const r = await load(ctxWith('    def register_tool(self, name, toolset, schema, handler): raise RuntimeError("no tools here")'));
     expect(r.stderr).not.toMatch(/Traceback/);
-    expect(r.stderr).toContain('does not take dotf_url');
-    expect(JSON.parse(r.stdout)).toEqual(['tiffin']);
+    expect(JSON.parse(r.stdout).platforms).toEqual(['tiffin']);
+    expect(r.stderr).toContain('tiffin_guide');
+  });
+  it('offers the tool everything when the core takes any keyword', async () => {
+    const r = await load(ctxWith('    def register_tool(self, **kw): tools.append(kw)'));
+    expect(JSON.parse(r.stdout).tools[0]).toContain('default_platforms');
+  });
+  it('offers the install line under the name the core knows, docs_url, not dotf_url', async () => {
+    const adapter = (await import('node:fs')).readFileSync(new URL('../../plugins/hermes/tiffin/adapter.py', import.meta.url), 'utf8');
+    expect(adapter).toContain('docs_url="https://hermes.tiffin.club/hermes/install.sh"');
+    expect(adapter).not.toContain('dotf_url');
   });
 });

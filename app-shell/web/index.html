@@ -18,7 +18,7 @@
   #opening { position: fixed; inset: 0; display: grid; place-items: center; z-index: 2147483001; background: #0f0f10; transition: opacity .3s cubic-bezier(.22,1,.36,1); }
   #opening img { width: 120px; height: auto; }
   #opening.gone { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .3s cubic-bezier(.22,1,.36,1), visibility 0s .3s; }
-  html[data-look='light'], html[data-look='light'] body, html[data-look='light'] #opening { background: #f2f2f7; } html[data-look='light'] #opening img { filter: invert(1); }
+  /* Zero specificity for html and body: the app's own rule (the page's tone) wins once its CSS is in; only #opening keeps this. */ :where(html[data-look='light'], html[data-look='light'] body) { background: #f2f2f7; } html[data-look='light'] #opening { background: #f2f2f7; } html[data-look='light'] #opening img { filter: invert(1); }
 </style>
 </head>
 <body>

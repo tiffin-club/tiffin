@@ -5,6 +5,7 @@ import { Composer } from './Composer.js';
 import { Back, Check, Clip, Copy, GoogleG } from './icons.js';
 import { HermesMark } from './HermesMark.js';
 import { LET_GO, SNAP, meet } from './keyboard.js';
+import { outgrown } from './reach.js';
 
 export type CurtainState = 'closed' | 'peek' | 'open';
 
@@ -134,6 +135,10 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  // Leaning in, a short talk stays at the top; one that would fill more than half the screen goes on to Full by itself.
+  useEffect(() => {
+    if (state === 'peek' && last && outgrown(linesOf(last, steps), innerWidth, innerHeight)) onState('open');
+  }, [state, last?.step, last?.lines?.join('\n')]);
   useEffect(() => {
     if (state !== 'open' || !now?.foldAfter) return;
     const t = setTimeout(() => onState('closed'), now.foldAfter);
@@ -162,7 +167,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
         </div>}
         {state !== 'peek' && !telling && !last?.answer && now?.body}
       </div></div>
-      {state === 'open' && now?.ask && !last?.answer && <Composer focus={focus} placeholder={now.ask} busy={Boolean(last?.waiting)} onSend={(text, files) => onAnswer(text, files)} onApps={onApps} onRefuse={onRefuse} />}
+      {state === 'open' && now?.ask && <Composer focus={focus} placeholder={now.ask} busy={Boolean(last?.waiting)} onSend={(text, files) => onAnswer(text, files)} onApps={onApps} onRefuse={onRefuse} />}
       <button className="grip" type="button" aria-label="Fold" tabIndex={state === 'open' ? 0 : -1} aria-hidden={state !== 'open'} onClick={() => onState('closed')}><i /></button>
     </div>
     <svg className="canopy" viewBox="0 0 390 28" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H390V4C390 18 300 28 195 28C90 28 0 18 0 4Z" /></svg>
