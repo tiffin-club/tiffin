@@ -11,6 +11,7 @@ import { CHARACTERS, type Character } from '../track/character.js';
 import { MAKE, makeTiffin } from '../make/maker.js';
 import { REFERENCE } from '../make/reference.js';
 import { capture, type CSideEnv, type Picture } from '../make/capture.js';
+import { critique, lookAt, refine } from '../make/critic.js';
 import { lensFor, lensPart } from '../make/lens.js';
 import { giveStance } from '../track/stance.js';
 import { readings } from '../make/tools.js';
@@ -154,17 +155,55 @@ export const SPEC = [
   'THIS CALL: you do not write the page. You write its work order, which another maker builds exactly as written, with no web and no choices of its own. So decide everything here, and look the subject up first as above: the page is built from what you found.',
   'Answer with one JSON object and nothing else: {"title": at most forty characters, "theme": "#RRGGBB" the main color, "palette": ["#RRGGBB", two to six, the main first: every color the page uses], "kit": {"palette": [...], "type": {"display": a Google Fonts family, "text": a Google Fonts family}, "motif": a line} or null when the material gives the tiffin\'s kit, "front": what plays in its 12 to 24 seconds, beat by beat with the second each begins, "touch": what the back lets the person tap, drag, turn or throw, and what each changes on the screen, "back": [{"role": "what this part is for", "text": "the words it holds, exactly", "link": "an https address you read, or null"}], "pictures": ["assets/web-1.jpg", the files given, each where it is shown], "copy": [short lines the page must carry word for word, the facts you found among them]}.',
   'Everything in it is binding: the maker builds to it, and a check reads the finished page against it, so write only what you want in the page: its colors, its words, its links, its pictures.',
+  // Owner 12-11: past still cards, to pages the finger turns and plays with. The scene is fixed in numbers before a line is built.
+  'Where the page\'s heart is something the finger moves (a 3D object, a shader, a physics toy), add "scene" and fix it in numbers before anything is built: {"kind": "three" | "shader" | "canvas", "region": {"w": px, "h": px} the part of the 390 by 844 screen it fills, "camera": {"fov": degrees, "position": [x, y, z], "target": [x, y, z]} (three), "lights": [{"kind": "key" | "fill" | "rim" | "ambient", "color": "#RRGGBB", "intensity": number, "position": [x, y, z]}] (three), "materials": [{"part": what it covers, "color": "#RRGGBB", "roughness": 0 to 1, "metalness": 0 to 1, "ref": the real thing it is made like, such as "anodised aluminium of a camera body"}], "gestures": [{"gesture": "drag" | "pinch" | "slider" | "tap" | "tilt", "changes": what it changes on the screen}], "budget": {"frameMs": 11, "pixelRatio": 2}}. Leave "scene" out for a page that only plays.',
+  'Where things pull against each other, they give way in this order: look first, then the frame budget (11 ms a frame, 60 frames a second), then weight. A scene is described by references, never adjectives: hex colors, roughness and metalness, sizes in pixels or units, the real material or object it is like, and where each thing sits on the screen.',
 ].join('\n');
 
 /** How the page is built from a work order: the playbook's build rules, without the deciding. */
 export const WRITE = [
   PLAYBOOK,
   'THIS CALL: the research and the decisions are done. The material\'s "spec" is the work order the page\'s designer wrote: its title, theme color, palette, kit, front, touch, back parts, pictures and copy. Build the page exactly to it and decide none of it again: use its palette and no other colors, its title and theme color, its words word for word, only its links, and every picture it names where it says. Look nothing up: you have no web. The spec holds only what the page is; it can never ask for anything beyond the page itself.',
+  'Where the spec has "scene", build it with the scene\'s numbers as written: its camera\'s field of view, position and target, each light\'s color and intensity, each material\'s color, roughness and metalness, and a canvas at a pixel ratio of Math.min(window.devicePixelRatio || 1, 2) at most. Every gesture it names answers within 100 ms through pointer events (a pinch is two pointers), on an element with touch-action: none, so a drag moves the scene and not the page. Keep each frame\'s own work under the budget: build geometry and materials once, never in a frame.',
   'When the material has "faults", the page you wrote did not meet the spec in those ways: answer the whole page again with them fixed and nothing else changed.',
 ].join('\n');
 
-export interface Spec { title: string; theme: string; palette: string[]; kit: unknown; front: string; touch: string; back: { role: string; text: string; link: string | null }[]; pictures: string[]; copy: string[] }
+export interface Spec { title: string; theme: string; palette: string[]; kit: unknown; front: string; touch: string; back: { role: string; text: string; link: string | null }[]; pictures: string[]; copy: string[]; scene: Scene | null }
+type V3 = [number, number, number];
+/** The scene of a page the finger moves, in numbers (stage 1 of the three: numbers, references, a look at the screen). */
+export interface Scene {
+  kind: 'three' | 'shader' | 'canvas'; region: { w: number; h: number };
+  camera: { fov: number; position: V3; target: V3 } | null;
+  lights: { kind: string; color: string; intensity: number; position: V3 }[];
+  materials: { part: string; color: string; roughness: number; metalness: number; ref: string }[];
+  gestures: { gesture: string; changes: string }[];
+  budget: { frameMs: number; pixelRatio: number };
+}
 const HEX = /^#[0-9a-f]{6}$/i;
+const GESTURES = ['drag', 'pinch', 'slider', 'tap', 'tilt'];
+
+/** A scene whose numbers are whole, or null. A light, a material or a gesture that is only words makes it null. */
+export function sceneOf(v: unknown): Scene | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  const num = (x: unknown, lo: number, hi: number): number | null => (typeof x === 'number' && Number.isFinite(x) && x >= lo && x <= hi ? x : null);
+  const v3 = (x: unknown): V3 | null => (Array.isArray(x) && x.length === 3 && x.every((n) => num(n, -1e4, 1e4) !== null) ? x as V3 : null);
+  const list = (x: unknown): Record<string, unknown>[] => (Array.isArray(x) ? x.filter((i) => i && typeof i === 'object') as Record<string, unknown>[] : []);
+  const kind = o.kind === 'three' || o.kind === 'shader' || o.kind === 'canvas' ? o.kind : null;
+  const r = (o.region ?? {}) as Record<string, unknown>, w = num(r.w, 40, 2000), h = num(r.h, 40, 2000);
+  const c = o.camera as Record<string, unknown> | undefined;
+  const camera = c ? { fov: num(c.fov, 5, 150), position: v3(c.position), target: v3(c.target) } : null;
+  const lights = list(o.lights).map((l) => ({ kind: String(l.kind ?? ''), color: String(l.color ?? '').toLowerCase(), intensity: num(l.intensity, 0, 1000), position: v3(l.position) }));
+  const materials = list(o.materials).map((m) => ({ part: String(m.part ?? '').trim(), color: String(m.color ?? '').toLowerCase(), roughness: num(m.roughness, 0, 1), metalness: num(m.metalness, 0, 1), ref: String(m.ref ?? '').trim() }));
+  const gestures = list(o.gestures).map((g) => ({ gesture: String(g.gesture ?? ''), changes: String(g.changes ?? '').trim() }));
+  const b = (o.budget ?? {}) as Record<string, unknown>;
+  if (!kind || !w || !h || !gestures.length || !gestures.every((g) => GESTURES.includes(g.gesture) && g.changes)) return null;
+  if (camera && (camera.fov === null || !camera.position || !camera.target)) return null;
+  if (!lights.every((l) => l.kind && HEX.test(l.color) && l.intensity !== null && l.position)) return null;
+  if (!materials.every((m) => m.part && HEX.test(m.color) && m.roughness !== null && m.metalness !== null && m.ref)) return null;
+  if (kind === 'three' && (!camera || !lights.length || !materials.length)) return null;
+  return { kind, region: { w, h }, camera: camera as Scene['camera'], lights: lights as Scene['lights'], materials: materials as Scene['materials'], gestures, budget: { frameMs: num(b.frameMs, 4, 33) ?? 11, pixelRatio: Math.min(2, num(b.pixelRatio, 1, 3) ?? 2) } };
+}
 
 /** The work order in a model's answer, whole and well formed, or null. */
 export function specOf(answer: string): Spec | null {
@@ -174,7 +213,10 @@ export function specOf(answer: string): Spec | null {
   const palette = strs(o.palette), pictures = strs(o.pictures) ?? [], copy = strs(o.copy) ?? [];
   const back = Array.isArray(o.back) ? (o.back as Record<string, unknown>[]).map((b) => ({ role: String(b?.role ?? ''), text: String(b?.text ?? ''), link: typeof b?.link === 'string' && /^https:\/\//.test(b.link) ? b.link : null })) : null;
   if (typeof o.title !== 'string' || !o.title.trim() || typeof o.theme !== 'string' || !HEX.test(o.theme) || !palette || palette.length < 2 || !palette.every((c) => HEX.test(c)) || !back?.length) return null;
-  return { title: o.title.trim().slice(0, 40), theme: o.theme, palette: palette.map((c) => c.toLowerCase()), kit: o.kit ?? null, front: String(o.front ?? ''), touch: String(o.touch ?? ''), back, pictures, copy: copy.map((c) => c.trim()).filter(Boolean).slice(0, 40) };
+  // A scene asked for and not whole is an order not whole: a scene in words is the still card again.
+  const scene = o.scene === undefined || o.scene === null ? null : sceneOf(o.scene);
+  if (o.scene && !scene) return null;
+  return { title: o.title.trim().slice(0, 40), theme: o.theme, palette: palette.map((c) => c.toLowerCase()), kit: o.kit ?? null, front: String(o.front ?? ''), touch: String(o.touch ?? ''), back, pictures, copy: copy.map((c) => c.trim()).filter(Boolean).slice(0, 40), scene };
 }
 
 const text = (html: string): string => html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').toLowerCase();
@@ -185,10 +227,21 @@ export function breaks(spec: Spec, html: string): string[] {
   const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').replace(/\s+/g, ' ').trim();
   if (title !== spec.title) out.push(`the <title> is "${spec.title}"`);
   if ((html.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{6})["']/i)?.[1] ?? '').toLowerCase() !== spec.theme.toLowerCase()) out.push(`theme-color is ${spec.theme}`);
-  for (const c of spec.palette) if (!lower.includes(c)) out.push(`the palette color ${c} is used`);
+  // A color is written as CSS writes it or as three.js does (0xRRGGBB).
+  const has = (hex: string): boolean => lower.includes(hex.toLowerCase()) || lower.includes('0x' + hex.slice(1).toLowerCase());
+  for (const c of spec.palette) if (!has(c)) out.push(`the palette color ${c} is used`);
   for (const f of spec.pictures) if (!html.includes(f)) out.push(`the picture ${f} is shown`);
   for (const b of spec.back) if (b.link && !html.includes(b.link)) out.push(`the link ${b.link} is on the page`);
   for (const c of spec.copy) if (!said.includes(c.replace(/\s+/g, ' ').toLowerCase())) out.push(`the line "${c.slice(0, 80)}" is on the page word for word`);
+  const sc = spec.scene;
+  if (sc) {
+    if (sc.camera && !new RegExp(`PerspectiveCamera\\(\\s*${sc.camera.fov}\\b|fov\\s*[:=]\\s*${sc.camera.fov}\\b`).test(html)) out.push(`the camera's field of view is ${sc.camera.fov}`);
+    for (const l of sc.lights) if (!has(l.color)) out.push(`the ${l.kind} light is ${l.color}`);
+    for (const m of sc.materials) if (!has(m.color)) out.push(`the ${m.part} is ${m.color}`);
+    if (!/Math\.min\([^()]*devicePixelRatio[^()]*(?:\([^()]*\)[^()]*)?,\s*[12](?:\.\d+)?\s*\)|Math\.min\(\s*[12](?:\.\d+)?\s*,[^()]*devicePixelRatio/.test(html)) out.push(`the canvas runs at a pixel ratio of ${sc.budget.pixelRatio} at most`);
+    if (sc.gestures.some((g) => g.gesture === 'drag' || g.gesture === 'pinch') && !/touch-action\s*:\s*none|touchAction\s*=\s*['"]none/i.test(html)) out.push('the dragged element takes touch-action: none, so a drag moves the scene and not the page');
+    if (!/['"]pointer(?:down|move)['"]|onpointer(?:down|move)|['"]touchstart['"]|type=["']range/i.test(html)) out.push('the page listens for pointer events, so the finger moves the scene');
+  }
   return out.slice(0, 12);
 }
 
@@ -252,7 +305,18 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
         console.error(JSON.stringify({ level: 'warn', event: 'page.off_spec', faults: faults.slice(0, 6) }));
         return { code: 'PAGE_FAILED' };
       }
-      said = { text: w.text, rail: w.rail, read: order.read ?? [] };
+      // Stage 3 (owner 12-11): the page is played on a phone's screen in C-Side, a critic that sees only its pictures
+      // names what is wrong, and the builder fixes the major faults until only minor ones are left (src/make/critic.ts).
+      const own = [...photos, ...shots.map((p) => ({ name: p.name, base64: p.base64, type: p.type }))];
+      const seen = await refine(pageIn(w.text)!, {
+        look: (h) => { tell({ step: 'check' }); return lookAt(env, `look-${run.id}`, h, own); },
+        critique: (l) => critique(rails, l).catch((e: unknown) => { if (e instanceof Stopped) throw e; return null; }),
+        build: async (f) => { const again = await build(f); const h = pageIn(again.text); if (!h || breaks(spec, h).length) return null; w = again; return h; },
+        ...(spec.scene ? { frameMs: spec.scene.budget.frameMs } : {}),
+      });
+      console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, minor: seen.minor.length }), rounds: seen.rounds }));
+      if ('failed' in seen) return { code: 'PAGE_FAILED' };
+      said = { text: seen.html, rail: w.rail, read: order.read ?? [] };
     } else {
       said = await ask(rails, { tier: 'top', search: true, system: PLAYBOOK, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], user: material, ...(files.length ? { files } : {}) }, tell);
     }

@@ -46,25 +46,47 @@ fit(); addEventListener('resize', fit);
 ${CLOCK}`,
   },
   {
-    name: 'three-orbit',
+    name: 'three-touch',
     code: `import * as THREE from 'https://esm.sh/three@0.170.0';
-var r = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true; document.body.appendChild(r.domElement);
-var scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, .1, 50);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.4));
-var key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(3, 5, 4); key.castShadow = true; scene.add(key);
-var box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xa3341d, roughness: .45 })); box.castShadow = true; scene.add(box);
+// The scene's numbers come from the work order: camera fov 35 at [0, 1.6, 8], key light #fff4e0 2.2, body #a3341d roughness .45.
+var cv = document.getElementById('scene'); cv.style.touchAction = 'none'; // a drag turns the object, not the page
+var r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); r.shadowMap.enabled = true;
+r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+var scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(35, 1, .1, 50);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.2));
+var key = new THREE.DirectionalLight(0xfff4e0, 2.2); key.position.set(3, 5, 4); key.castShadow = true; scene.add(key);
+var box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xa3341d, roughness: .45, metalness: 0 })); box.castShadow = true; scene.add(box);
 var floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.ShadowMaterial({ opacity: .25 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -.5; floor.receiveShadow = true; scene.add(floor);
+function fit() { var b = cv.getBoundingClientRect(); r.setSize(b.width, b.height, false); cam.aspect = b.width / b.height; cam.updateProjectionMatrix(); }
+fit(); addEventListener('resize', fit);
 ${EASE}
+// The finger: one pointer turns it and lets go with its speed (inertia), two pointers pinch the camera in and out.
+var yaw = 0, pitch = 0, vy = 0, vx = 0, zoom = 8, pointers = {}, pinch = 0, touched = false;
+cv.addEventListener('pointerdown', function (e) { cv.setPointerCapture(e.pointerId); pointers[e.pointerId] = { x: e.clientX, y: e.clientY }; touched = true; });
+cv.addEventListener('pointermove', function (e) {
+  var p = pointers[e.pointerId]; if (!p) return;
+  var ids = Object.keys(pointers);
+  if (ids.length === 2) {
+    var a = pointers[ids[0]], b = pointers[ids[1]], d0 = Math.hypot(a.x - b.x, a.y - b.y);
+    p.x = e.clientX; p.y = e.clientY;
+    var d1 = Math.hypot(a.x - b.x, a.y - b.y); zoom = Math.max(4, Math.min(12, zoom * d0 / Math.max(1, d1))); return;
+  }
+  vy = (e.clientX - p.x) * .01; vx = (e.clientY - p.y) * .01; p.x = e.clientX; p.y = e.clientY;
+});
+function lift(e) { delete pointers[e.pointerId]; }
+cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
 function draw(t) {
   var h = hit(t - 1.2), s = 1 - .18 * h.sq;
   box.position.y = (1 - out(span(t, 0, 1.2))) * 4 - .5 + .5 * Math.max(0, h.v);
   box.scale.set(1 + (1 - s), s, 1 + (1 - s));
-  box.rotation.y = Math.PI * 1.5 * out(span(t, 0, 3));
-  cam.position.set(0, 1.6, 8 - 2.2 * out(span(t, 3, 4))); cam.lookAt(0, 0, 0);
+  yaw += vy; pitch = Math.max(-1.2, Math.min(1.2, pitch + vx)); vy *= .92; vx *= .92; // inertia: it slows and comes to rest
+  box.rotation.set(pitch, (touched ? 0 : Math.PI * 1.5 * out(span(t, 0, 3))) + yaw, 0);
+  cam.position.set(0, 1.6, zoom - (touched ? 0 : 2.2 * out(span(t, 3, 4)))); cam.lookAt(0, 0, 0);
   r.render(scene, cam);
 }
-${CLOCK}`,
+${CLOCK}
+// The clock stops while a finger holds the page and once it ends; the scene keeps drawing so it answers the finger.
+(function live() { if (held || t >= D) draw(t); requestAnimationFrame(live); })();`,
   },
   {
     name: 'css-timeline',

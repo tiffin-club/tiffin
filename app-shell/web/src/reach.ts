@@ -29,3 +29,17 @@ export function moveOf(tab: string, names: string[], on: string | null, step: 1 
   const to = neighbour(names, on, step);
   return to !== undefined ? { tiffin: to } : step === -1 ? { tab: 'lounge' } : null;
 }
+
+/** The gap between the top of the talk and the top of the reply being read, in pixels. */
+export const READ_GAP = 8;
+
+/**
+ * Where the talk scrolls to as it grows (owner 12-10): to its end while the newest reply is short, but never past the
+ * top of that reply, so a long answer is read from its first line, just under the person's own. It only ever moves
+ * down: a person who scrolled on to read is not pulled back.
+ */
+export function followTo(m: { scrollTop: number; scrollHeight: number; clientHeight: number; replyTop: number | null }): number | null {
+  const end = Math.max(0, m.scrollHeight - m.clientHeight);
+  const to = Math.max(0, m.replyTop === null ? end : Math.min(end, m.replyTop - READ_GAP));
+  return to > m.scrollTop + 1 ? to : null;
+}

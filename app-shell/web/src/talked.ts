@@ -9,8 +9,21 @@ export interface Heard { n: number; win: string; who: 'me' | 'agent'; text: stri
 /** This window's id, so the lines it said come back to it without showing twice. */
 export const WIN = 'w_' + Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 56]).join('');
 
-/** The agent's words as they show: a paragraph to a bubble, four at most. */
-export const paragraphs = (text: string): string[] => text.split(/\n{2,}/).map((l) => l.trim()).filter(Boolean).slice(0, 4);
+/**
+ * The agent's words as they show: a paragraph to a bubble, four at most, the last holding the rest (owner 12-11: past
+ * the fourth, words were lost). A fence is one paragraph, whatever blank lines it holds.
+ */
+export const paragraphs = (text: string): string[] => {
+  const out: string[] = [];
+  let fenced = false;
+  for (const part of text.split(/(\n{2,})/)) {
+    if (/^\n+$/.test(part)) { if (fenced) out[out.length - 1] += part; continue; }
+    if (fenced) out[out.length - 1] += part; else out.push(part);
+    if (((part.match(/^\s*```/gm) ?? []).length) % 2) fenced = !fenced;
+  }
+  const kept = out.map((l) => l.trim()).filter(Boolean);
+  return kept.length > 4 ? [...kept.slice(0, 3), kept.slice(3).join('\n\n')] : kept;
+};
 
 /** What the agent offered with its words, as taps: its offers, the way out with them, and a store's own tiffin one tap away. */
 export const offered = (r: { offers?: string[]; unsure?: string; store?: { url: string; name: string }; google?: [string, string] }): Offer[] => [
@@ -56,3 +69,10 @@ export function joined<T extends TalkTurn>(turns: T[], lines: Heard[]): (T | Tal
   }
   return t;
 }
+
+/**
+ * What the way back at the curtain's top left does (owner 12-10: six taps to leave a talk). In the guided steps (hello,
+ * a store's lead and count) it goes one step back; in free talk, and at the first step, it folds the curtain. Earlier
+ * lines are read by scrolling up: the way back never takes them away.
+ */
+export const backOf = (turns: readonly { step: string }[]): 'step' | 'fold' => (turns.length > 1 && !['talk', 'working'].includes(turns[turns.length - 1]!.step) ? 'step' : 'fold');

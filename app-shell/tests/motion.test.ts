@@ -98,7 +98,7 @@ describe('reference code for the pages a model writes', () => {
   const by = Object.fromEntries(REFERENCES.map((r) => [r.name, r.code]));
 
   it('there are three, and each is valid script', () => {
-    expect(REFERENCES.map((r) => r.name)).toEqual(['canvas-pulse', 'three-orbit', 'css-timeline']);
+    expect(REFERENCES.map((r) => r.name)).toEqual(['canvas-pulse', 'three-touch', 'css-timeline']);
     for (const r of REFERENCES) expect(() => transformSync(r.code, { loader: 'js', format: 'esm' }), r.name).not.toThrow();
   });
 

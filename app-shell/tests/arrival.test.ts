@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrivalOf } from '../web/src/hermes.js';
+import { arrivalOf, holdWorking } from '../web/src/hermes.js';
 
 describe('a Hermes just approved', () => {
   it('is here only once its gateway asks for words (a live seat)', () => {
@@ -36,5 +36,24 @@ describe('Hermes at work', () => {
     expect(app).toContain('opensOnArrival(askedHermes.current)');
     expect(app).toContain('if (l.page && asked) { askedHermes.current = 0; openPage(l.page.id); continue; }');
     expect(app).toContain('askedHermes.current = Date.now(); void api.hermesSay(text)');
+  });
+});
+
+/* Owner 12-10: "답변할때 우산 안보이던데" — Hermes spoke, kept working, and nothing said so. */
+describe('the umbrella stays while Hermes works after it has spoken', () => {
+  const spoke = [{ step: 'talk', answer: 'hi' }, { step: 'talk' }];
+  it('stands under its words while it works for someone who asked', () => {
+    expect(holdWorking(spoke, true, true, 'Building the page').at(-1)).toMatchObject({ step: 'working', waiting: true, doing: 'Building the page' });
+  });
+  it('not for a Hermes nobody spoke to (a cron job), and not twice', () => {
+    expect(holdWorking(spoke, true, false, null)).toHaveLength(2);
+    const held = holdWorking(spoke, true, true, null);
+    expect(holdWorking(held, true, true, null)).toHaveLength(3);
+  });
+  it('goes when Hermes is done, and a stale one the person answered past stops waiting', () => {
+    const held = holdWorking(spoke, true, true, null);
+    expect(holdWorking(held, false, true, null)).toHaveLength(2);
+    const past = [...held.map((x, i) => (i === 2 ? { ...x, answer: 'more' } : x)), { step: 'talk', waiting: true }];
+    expect(holdWorking(past, true, true, null)[2]).toMatchObject({ waiting: false });
   });
 });

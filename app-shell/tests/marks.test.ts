@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { marks } from '../src/marks/marks.js';
 import { d1 } from './d1.js';
@@ -29,6 +30,16 @@ describe('what a person marks on a page', () => {
     await ask(db, '/api/mark', sid, { page: 'weather', kind: 'like', on: false });
     await ask(db, '/api/mark', sid, { page: 't-yarn-a', kind: 'report', on: false });
     expect(await (await ask(db, '/api/marks', sid))!.json()).toEqual({ like: [], favorite: ['t-yarn-a.2'], report: ['t-yarn-a'] });
+  });
+  it('a page a person made is marked like any other (outside review 12-11: a report on one said "Reported" and was never kept)', async () => {
+    const { db } = d1(), sid = await signedIn(db);
+    for (const kind of ['like', 'favorite', 'report']) expect((await ask(db, '/api/mark', sid, { page: 'pg_602o726k620l1e6g5p', kind, on: true }))!.status).toBe(200);
+    expect(await (await ask(db, '/api/marks', sid))!.json()).toEqual({ like: ['pg_602o726k620l1e6g5p'], favorite: ['pg_602o726k620l1e6g5p'], report: ['pg_602o726k620l1e6g5p'] });
+    expect((await ask(db, '/api/mark', sid, { page: 'pg_short', kind: 'like', on: true }))!.status).toBe(400);
+  });
+  it('the app says "Reported" only once the report is kept', () => {
+    const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+    expect(app).toMatch(/api\.mark\(id, kind, on\)\.then\(\(\) => \{ if \(kind === 'report'\) notify\(\{ title: 'Reported'/);
   });
   it('only a signed-in person marks, only pages tiffin can name, only the three kinds', async () => {
     const { db } = d1(), sid = await signedIn(db);
