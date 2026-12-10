@@ -6,7 +6,7 @@ import { Back, Canopy, Check, Clip, Copy, GoogleG } from './icons.js';
 import { HermesMark } from './HermesMark.js';
 import { Markdown } from './Markdown.js';
 import { LET_GO, SNAP, meet } from './keyboard.js';
-import { outgrown } from './reach.js';
+import { followTo, outgrown } from './reach.js';
 
 export type CurtainState = 'closed' | 'peek' | 'open';
 
@@ -125,12 +125,18 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  // The newest line and what it asks for are always in sight: whenever the talk grows, it follows to its end.
+  // Whenever the talk grows it follows: to its end, or for a long reply to the reply's first line.
   const inner = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = talk.current, content = inner.current;
     if (!el || !content) return;
-    const end = (): void => el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    // A long reply is read from its first line, under the person's own, not from its end: the follow stops at its top.
+    const end = (): void => {
+      const reply = content.querySelectorAll('.from-agent');
+      const top = reply.length ? reply[reply.length - 1]!.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop : null;
+      const to = followTo({ scrollTop: el.scrollTop, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight, replyTop: top });
+      if (to !== null) el.scrollTo({ top: to, behavior: 'smooth' });
+    };
     const ro = new ResizeObserver(end);
     ro.observe(content);
     ro.observe(el);
