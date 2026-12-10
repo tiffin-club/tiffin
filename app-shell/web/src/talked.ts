@@ -21,7 +21,7 @@ export const offered = (r: { offers?: string[]; unsure?: string; store?: { url: 
 
 /** No model here (no ChatGPT of theirs, no house key): what the agent says, in the state the person is in, and the way out as a tap. */
 export const noModel = (hermesAway: boolean): { lines: string[]; choices: Offer[] } => ({
-  lines: [hermesAway ? 'Hermes isn’t answering, and no model is connected here yet.' : 'No model is connected here yet.', 'Connect your ChatGPT and I can answer.'],
+  lines: [hermesAway ? 'I’m sorry, Hermes isn’t answering just now, and I have no model to speak with.' : 'Pardon me, I have no model to speak with yet.', 'Shall I use your ChatGPT?'],
   choices: [{ label: 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }],
 });
 

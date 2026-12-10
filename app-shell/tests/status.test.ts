@@ -71,22 +71,17 @@ describe('no wide transparent box at the top edge', () => {
 });
 
 /*
- * The band does not follow the page (owner 12-10: its colour kept changing, and iOS's tint over it with it). It is one
- * colour, the app's ground, and the page plays below it: the pages' box starts where the status bar ends, so nothing
- * of a page ever sits under iOS's blur. The bridge still tells the page's tone, for the header's ink alone.
+ * Full-bleed under the status bar (owner 12-09, IMG_2271: a light band and a blur over the weather page's dark sky). The
+ * band is only as good as the colour it is told: it takes the page's own colour the moment the page is on stage, and the
+ * bridge refines that from what it sees at the top. The bridge never answers "white" for what it could not find: that
+ * painted a pale band over a dark page.
  */
 const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
 const bridge = readFileSync(new URL('../src/play/bridge.client.js', import.meta.url), 'utf8');
-const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
 
-describe('the band is one colour, and the page plays below it', () => {
-  it('html and body wear the ground, never a page\u2019s tone', () => {
-    expect(css).not.toMatch(/--tone/);
-    expect(app).not.toMatch(/--tone/);
-    expect(css).toMatch(/^html, body \{ background: var\(--deep\); \}/m);
-  });
-  it('starts the pages where the status bar ends', () => {
-    expect(rule('.pages')).toMatch(/inset: env\(safe-area-inset-top, 0px\) 0 0 0/);
+describe('the band carries the page, edge to edge', () => {
+  it('starts from the page\u2019s own colour as it comes on stage', () => {
+    expect(pages).toMatch(/useEffect\(\(\) => \{ if \(current\?\.color\) onTone\?\.\(current\.color\); \}, \[current\?\.id\]\)/);
   });
   it('says nothing, not white, when the bridge finds no colour at the top', () => {
     expect(bridge).not.toMatch(/return "rgb\(255, 255, 255\)"/);
@@ -141,7 +136,7 @@ describe('the colour under the status bar is always solid', () => {
     for (const c of ['#0f0f10', 'rgb(8, 14, 24)', 'rgba(8, 14, 24, 1)']) expect(isSolid(c), c).toBe(true);
   });
   it('is checked where a page\u2019s colour is taken', () => {
-    expect(readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8')).toMatch(/if \(!isSolid\(c\)\) return;\n\s*document\.documentElement\.toggleAttribute\('data-light-page'/);
+    expect(readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8')).toMatch(/if \(!isSolid\(c\)\) return;\n\s*document\.documentElement\.style\.setProperty\('--tone'/);
   });
 });
 

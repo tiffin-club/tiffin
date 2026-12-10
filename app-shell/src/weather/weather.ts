@@ -7,7 +7,8 @@
 export type Unit = 'C' | 'F';
 export interface Place { name: string; lat: number; lon: number; unit: Unit; /** The person's own place, not the capital. */ here: boolean }
 export type Kind = 'clear' | 'cloud' | 'fog' | 'rain' | 'snow' | 'storm';
-export interface Hour { at: string; temp: number; kind: Kind; rain: number }
+/** One hour ahead: its sky, and what its detail shows when tapped (feels-like, wind, UV, rain in mm, humidity in %). */
+export interface Hour { at: string; temp: number; kind: Kind; rain: number; feels: number; wind: number; uv: number; mm: number; humidity: number }
 export interface Weather { now: number; feels: number; kind: Kind; day: boolean; hi: number; lo: number; wind: number; uv: number; sunrise: string; sunset: string; hours: Hour[] }
 export type Fetch = (u: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
@@ -95,23 +96,29 @@ export function kindOf(code: number): Kind {
 }
 
 const r = (n: unknown): number => Math.round(Number(n) || 0);
+const r1 = (n: unknown): number => Math.round((Number(n) || 0) * 10) / 10;
 const clock = (iso: unknown): string => String(iso ?? '').slice(11, 16);
 
-/** Today's weather and the next twelve hours at the place; null when Open-Meteo does not answer. */
-export async function readWeather(p: Place, get: Fetch = fetch): Promise<Weather | null> {
+/**
+ * Today's weather and the next twelve hours at the place; null when Open-Meteo does not answer. An answer is kept ten
+ * minutes at Cloudflare's edge, by place (already rounded to a kilometre): the first page of every new person is this one,
+ * and the same place is not asked of Open-Meteo for each of them (owner 12-10: speed). `fresh` asks the source itself,
+ * for the system's heartbeat, which must prove the source answers and not that a copy does (src/beat/beat.ts).
+ */
+export async function readWeather(p: Place, get: Fetch = fetch, fresh = false): Promise<Weather | null> {
   const q = new URLSearchParams({
     latitude: String(p.lat), longitude: String(p.lon), timezone: 'auto', forecast_days: '1', forecast_hours: '12',
     current: 'temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m',
-    hourly: 'temperature_2m,weather_code,precipitation_probability',
+    hourly: 'temperature_2m,weather_code,precipitation_probability,apparent_temperature,wind_speed_10m,uv_index,precipitation,relative_humidity_2m',
     daily: 'temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max',
     ...(p.unit === 'F' ? { temperature_unit: 'fahrenheit', wind_speed_unit: 'mph' } : {}),
   });
   try {
-    const res = await get('https://api.open-meteo.com/v1/forecast?' + q.toString(), { headers: { accept: 'application/json' } });
+    const res = await get('https://api.open-meteo.com/v1/forecast?' + q.toString(), { headers: { accept: 'application/json' }, ...(fresh ? {} : { cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': 600, '400-599': 0 } } }) } as RequestInit);
     if (!res.ok) return null;
     const a = (await res.json()) as {
       current: Record<string, number>;
-      hourly: { time: string[]; temperature_2m: number[]; weather_code: number[]; precipitation_probability: number[] };
+      hourly: { time: string[]; temperature_2m: number[]; weather_code: number[]; precipitation_probability: number[]; apparent_temperature: number[]; wind_speed_10m: number[]; uv_index: number[]; precipitation: number[]; relative_humidity_2m: number[] };
       daily: { temperature_2m_max: number[]; temperature_2m_min: number[]; sunrise: string[]; sunset: string[]; uv_index_max: number[] };
     };
     const c = a.current, h = a.hourly, d = a.daily;
@@ -120,7 +127,7 @@ export async function readWeather(p: Place, get: Fetch = fetch): Promise<Weather
       now: r(c.temperature_2m), feels: r(c.apparent_temperature), kind: kindOf(Number(c.weather_code)), day: c.is_day === 1,
       hi: r(d.temperature_2m_max[0]), lo: r(d.temperature_2m_min[0]), wind: r(c.wind_speed_10m), uv: r(d.uv_index_max[0]),
       sunrise: clock(d.sunrise[0]), sunset: clock(d.sunset[0]),
-      hours: h.time.slice(0, 12).map((t, i) => ({ at: clock(t), temp: r(h.temperature_2m[i]), kind: kindOf(Number(h.weather_code[i])), rain: r(h.precipitation_probability[i]) })),
+      hours: h.time.slice(0, 12).map((t, i) => ({ at: clock(t), temp: r(h.temperature_2m[i]), kind: kindOf(Number(h.weather_code[i])), rain: r(h.precipitation_probability[i]), feels: r(h.apparent_temperature?.[i]), wind: r(h.wind_speed_10m?.[i]), uv: r1(h.uv_index?.[i]), mm: r1(h.precipitation?.[i]), humidity: r(h.relative_humidity_2m?.[i]) })),
     };
   } catch { return null; }
 }
@@ -207,13 +214,18 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), m
   const [top, bottom] = skyOf(w.kind, nowPhase);
   const deg = `°${p.unit}`, speed = p.unit === 'F' ? 'mph' : 'km/h';
   const moment = momentOf(w);
-  const hours = `<div class="hours">${w.hours.map((h, i) => `<button class="hour" type="button" data-i="${i}"><span>${esc(h.at.slice(0, 2))}</span>${icon(h.kind)}<b data-t="${h.temp}">${h.temp}°</b><small>${h.rain ? h.rain + '%' : ''}</small></button>`).join('')}</div>`;
+  const hours = `<div class="hours">${w.hours.map((h, i) => `<button class="hour${i === 0 ? ' on' : ''}" type="button" data-i="${i}"><span>${esc(h.at.slice(0, 2))}</span>${icon(h.kind)}<b data-t="${h.temp}">${h.temp}°</b><small>${h.rain ? h.rain + '%' : ''}</small></button>`).join('')}</div>`;
   const search = `<form class="search${miss ? ' miss' : ''}" data-search action="#"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="60" aria-label="Search a place" placeholder="City"></form>`;
+  // What an hour tapped on the back shows (owner 12-10: it gave nothing new and sent the person back to the front): the
+  // facts below turn to that hour's. The first hour is now, from the current reading. Sunrise and sunset belong to the day.
+  const first = w.hours[0];
+  const fact = (key: string, name: string, v: number | string, unit = '', t = false): string => `<div><dt>${name}</dt><dd data-f="${key}"${t ? ` data-t="${v}"` : ''}>${t ? v + '°' : v + unit}</dd></div>`;
+  const facts = `<dl class="facts">${fact('feels', 'Feels like', w.feels, '', true)}${fact('wind', 'Wind', w.wind, ' ' + speed)}${fact('uv', 'UV', first ? first.uv : w.uv)}${fact('mm', 'Rain', first ? first.mm : 0, ' mm')}${fact('humidity', 'Humidity', first ? first.humidity : 0, '%')}<div><dt>Sunrise</dt><dd>${esc(w.sunrise)}</dd></div><div><dt>Sunset</dt><dd>${esc(w.sunset)}</dd></div></dl>`;
   const back = p.here
     ? `${hours}
-      <dl class="facts"><div><dt>Feels like</dt><dd data-t="${w.feels}">${w.feels}°</dd></div><div><dt>Wind</dt><dd>${w.wind} ${speed}</dd></div><div><dt>UV</dt><dd>${w.uv}</dd></div><div><dt>Sunrise</dt><dd>${esc(w.sunrise)}</dd></div><div><dt>Sunset</dt><dd>${esc(w.sunset)}</dd></div></dl>`
+      ${facts}`
     : `${hours}
-      <dl class="facts"><div><dt>Feels like</dt><dd data-t="${w.feels}">${w.feels}°</dd></div><div><dt>Sunrise</dt><dd>${esc(w.sunrise)}</dd></div><div><dt>Sunset</dt><dd>${esc(w.sunset)}</dd></div></dl>
+      ${facts}
       <button class="locate" type="button" data-locate><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4L3 11l7 3 3 7z" fill="currentColor"/></svg>Weather where I am</button>`;
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -252,8 +264,9 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), m
   .back h2 { margin: 0; font-size: 5vmin; font-weight: 600; } .back h2 small { font-weight: 400; opacity: .75; margin-left: 2vmin; }
   .hours { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3vh 2vw; }
   .hour { display: grid; justify-items: center; gap: .8vh; font: inherit; font-size: 3.4vmin; color: inherit; background: none; border: 0; padding: 1vh 0; border-radius: 3vmin; cursor: pointer; transition: background .15s; }
-  .hour:active { background: #ffffff22; } .hour span { opacity: .75; } .hour small { color: #BFD7F5; min-height: 1.2em; }
+  .hour:active { background: #ffffff22; } .hour.on { background: #ffffff2e; } .hour span { opacity: .75; } .hour small { color: #BFD7F5; min-height: 1.2em; }
   .facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(22vmin, 1fr)); gap: 3vh 4vw; }
+  .facts dd.swap { animation: swap .28s ease; } @keyframes swap { from { opacity: 0; transform: translateY(1vmin); } }
   .facts dt { font-size: 3vmin; opacity: .7; } .facts dd { margin: .6vh 0 0; font-size: 5.4vmin; font-weight: 500; }
   .locate { align-self: flex-start; display: inline-flex; align-items: center; gap: 2vmin; border: 0; border-radius: 999px; padding: 2vh 5vmin; font: 600 4vmin/1 inherit; color: #141414; background: #fff; cursor: pointer; }
   .search { display: flex; align-items: center; gap: 2.4vmin; box-sizing: border-box; width: 100%; max-width: 70vmin; padding: 0 3.6vmin; height: 7.4vh; min-height: 44px; border-radius: 999px; background: #ffffff1f; color: #fff; }
@@ -279,7 +292,7 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), m
   @keyframes laser { to { left: 100%; } }
   @keyframes settle { from { opacity: 0; } to { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .units i::before { animation: none; display: none; } .units i::after { animation: none; } }
-  @media (prefers-reduced-motion: reduce) { .sun, .clouds i, .fall i, .stars i, .flash, .search.miss { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .sun, .clouds i, .fall i, .stars i, .flash, .search.miss, .facts dd.swap { animation: none; } }
 </style></head>
 <body>
   <section class="face front">
@@ -360,9 +373,21 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), m
     if (last && !held && t < d && sx == null) { t = Math.min(d, t + Math.min(.1, (ms - last) / 1000)); show(); }
     last = ms; requestAnimationFrame(frame);
   }
-  // An hour tapped on the back: the front comes back with the sky going on to that hour, stays, returns to now.
-  var hours = document.querySelectorAll('.back .hour');
-  function pick(i) { return function () { M = i; held = false; hand = null; home = null; t = 6.5; show(); }; }
+  // An hour tapped on the back stays on the back: it is lit, and the facts below turn to that hour's.
+  var hours = document.querySelectorAll('.back .hour'), facts = document.querySelectorAll('[data-f]');
+  var F = ${JSON.stringify(w.hours.map((h, i) => (i === 0 ? { feels: w.feels, wind: w.wind, uv: h.uv, mm: h.mm, humidity: h.humidity } : { feels: h.feels, wind: h.wind, uv: h.uv, mm: h.mm, humidity: h.humidity })))};
+  var UNIT = { wind: ${JSON.stringify(' ' + speed)}, mm: ' mm', humidity: '%' };
+  function pick(i) { return function () {
+    var f = F[i]; if (!f) return;
+    for (var k = 0; k < hours.length; k++) hours[k].classList.toggle('on', k === i);
+    for (var m = 0; m < facts.length; m++) {
+      var key = facts[m].dataset.f;
+      if (key === 'feels') facts[m].dataset.t = String(f.feels);
+      else facts[m].textContent = f[key] + (UNIT[key] || '');
+      facts[m].classList.remove('swap'); void facts[m].offsetWidth; facts[m].classList.add('swap');
+    }
+    paint();
+  }; }
   for (var j = 0; j < hours.length; j++) hours[j].addEventListener('click', pick(Number(hours[j].dataset.i) || 0));
   addEventListener('tiffinhold', function () { held = true; show(); });
   addEventListener('tiffinresume', function () { held = false; show(); });

@@ -17,6 +17,12 @@ describe('the beat', () => {
     await beat({ DB: db }, async () => new Response('', { status: 503 }), 2000);
     expect(await beatOf(db, 3000)).toMatchObject({ ok: false, code: 'SOURCE' });
   });
+  it('asks the source itself, never a copy kept at the edge: it proves the source answers', async () => {
+    const { db } = d1();
+    let init: (RequestInit & { cf?: unknown }) | undefined;
+    await beat({ DB: db }, async (_u, i) => { init = i; return Response.json(METEO); }, 1000);
+    expect(init?.cf).toBeUndefined();
+  });
   it('is not ok when it has not beaten lately, or never has', async () => {
     const { db } = d1();
     expect(await beatOf(db, 5000)).toMatchObject({ ok: false, code: 'NEVER' });

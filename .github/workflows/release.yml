@@ -71,11 +71,13 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_AGENT_CLIENT_ID: ${{ secrets.GOOGLE_AGENT_CLIENT_ID }}
+          GOOGLE_AGENT_CLIENT_SECRET: ${{ secrets.GOOGLE_AGENT_CLIENT_SECRET }}
           OPENAI_SIWC_CLIENT_ID: ${{ secrets.OPENAI_SIWC_CLIENT_ID }}
           OPENAI_SIWC_CLIENT_SECRET: ${{ secrets.OPENAI_SIWC_CLIENT_SECRET }}
           VAULT_SECRET: ${{ secrets.VAULT_SECRET }}
         run: |
-          node -e 'const k=["STAGING_PASS","ANTHROPIC_API_KEY","GOOGLE_CLIENT_ID","GOOGLE_CLIENT_SECRET","OPENAI_SIWC_CLIENT_ID","OPENAI_SIWC_CLIENT_SECRET","VAULT_SECRET"];const o=Object.fromEntries(k.filter(n=>process.env[n]).map(n=>[n,process.env[n]]));require("fs").writeFileSync(process.env.RUNNER_TEMP+"/s.json",JSON.stringify(o));console.log("setting",Object.keys(o).join(", ")||"nothing")'
+          node -e 'const k=["STAGING_PASS","ANTHROPIC_API_KEY","GOOGLE_CLIENT_ID","GOOGLE_CLIENT_SECRET","GOOGLE_AGENT_CLIENT_ID","GOOGLE_AGENT_CLIENT_SECRET","OPENAI_SIWC_CLIENT_ID","OPENAI_SIWC_CLIENT_SECRET","VAULT_SECRET"];const o=Object.fromEntries(k.filter(n=>process.env[n]).map(n=>[n,process.env[n]]));require("fs").writeFileSync(process.env.RUNNER_TEMP+"/s.json",JSON.stringify(o));console.log("setting",Object.keys(o).join(", ")||"nothing")'
           if [ "$(cat "$RUNNER_TEMP/s.json")" != "{}" ]; then npx wrangler secret bulk "$RUNNER_TEMP/s.json" ${{ env.TARGET == 'staging' && '--env staging' || '' }}; fi
           rm -f "$RUNNER_TEMP/s.json"
       - name: Deploy
@@ -96,11 +98,13 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_AGENT_CLIENT_ID: ${{ secrets.GOOGLE_AGENT_CLIENT_ID }}
+          GOOGLE_AGENT_CLIENT_SECRET: ${{ secrets.GOOGLE_AGENT_CLIENT_SECRET }}
           VAULT_SECRET: ${{ secrets.VAULT_SECRET }}
         run: |
           npx wrangler queues info tiffin-runs-hermes >/dev/null 2>&1 || npx wrangler queues create tiffin-runs-hermes || echo "::warning::could not make the queue tiffin-runs-hermes"
           npx wrangler deploy --env hermes --var RELEASE:$(git rev-parse HEAD)
-          node -e 'const k=["STAGING_PASS","ANTHROPIC_API_KEY","GOOGLE_CLIENT_ID","GOOGLE_CLIENT_SECRET","VAULT_SECRET"];const o=Object.fromEntries(k.filter(n=>process.env[n]).map(n=>[n,process.env[n]]));require("fs").writeFileSync(process.env.RUNNER_TEMP+"/h.json",JSON.stringify(o))'
+          node -e 'const k=["STAGING_PASS","ANTHROPIC_API_KEY","GOOGLE_CLIENT_ID","GOOGLE_CLIENT_SECRET","GOOGLE_AGENT_CLIENT_ID","GOOGLE_AGENT_CLIENT_SECRET","VAULT_SECRET"];const o=Object.fromEntries(k.filter(n=>process.env[n]).map(n=>[n,process.env[n]]));require("fs").writeFileSync(process.env.RUNNER_TEMP+"/h.json",JSON.stringify(o))'
           if [ "$(cat "$RUNNER_TEMP/h.json")" != "{}" ]; then npx wrangler secret bulk "$RUNNER_TEMP/h.json" --env hermes; fi
           rm -f "$RUNNER_TEMP/h.json"
           SHA=$(git rev-parse HEAD)

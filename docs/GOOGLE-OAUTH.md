@@ -74,3 +74,18 @@ Open: https://console.cloud.google.com/auth/overview?project=tiffin-club-58df75
 curl -sS 'https://app.tiffin.club/auth/google/start'   # becomes 302 when wired
 curl -sSI 'https://tiffin.club/privacy' | head
 ```
+
+## Workspace connection (Calendar, Drive, Gmail for the agent)
+
+The Apps sheet's Google row (`app-shell/src/connector/workspace.ts`). It is off until the vault and a Google client are set.
+Google's MCP servers refuse a client that is not marked as an AI agent's, so this needs its own client:
+
+1. **Enable the MCP services** in project `tiffin-club-58df75`: Calendar, Drive and Gmail MCP (APIs & Services → Library; each is "… MCP API").
+2. **Client: Tiffin Agent (Web application)** with "AI agent" on, redirect URIs
+   `https://app.tiffin.club/auth/google/workspace/callback` and `https://staging.tiffin.club/auth/google/workspace/callback`.
+   Secrets `GOOGLE_AGENT_CLIENT_ID` / `GOOGLE_AGENT_CLIENT_SECRET` beside the sign-in ones. Without it the sign-in client
+   is used and Google's MCP will answer "refused" (the app tells you so).
+3. **Scopes** on the consent screen: `calendar.events.readonly`, `drive.readonly`, `gmail.readonly`. Drive's read scope and
+   Gmail's are *restricted*: until Google's yearly security assessment, only **test users** of the project can allow them.
+   Add the owner's account under Audience → Test users.
+4. `VAULT_SECRET` must be set (the same one the ChatGPT plan uses).
