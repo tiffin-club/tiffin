@@ -141,19 +141,33 @@ function at(v: unknown, path: string): unknown {
 const decode = (s: string): string => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const tag = (xml: string, name: string): string => decode(xml.match(new RegExp(`<${name}\\b[^>]*>([\\s\\S]*?)<\\/${name}>`, 'i'))?.[1] ?? '');
 
+/**
+ * The article an item's link stands for. A news search's click-through (Bing's apiclick.aspx) carries the article in
+ * `url`, and an http:// article is asked at https://: the box opens no http page, and the publishers serve both.
+ */
+function articleOf(link: string): string {
+  let a = link;
+  try {
+    const u = new URL(link);
+    const inner = /(^|\.)bing\.com$/i.test(u.hostname) ? u.searchParams.get('url') : null;
+    if (inner && /^https?:\/\//i.test(inner)) a = inner;
+  } catch { return link; }
+  return a.replace(/^http:\/\//i, 'https://');
+}
+
 /** The items of an RSS, Atom or JSON feed, newest as the feed orders them. */
 export function itemsOf(text: string): { title: string; link: string; at: string }[] {
   const t = text.trim();
   if (t.startsWith('{')) {
     try {
       const items = (JSON.parse(t) as { items?: { title?: unknown; url?: unknown; id?: unknown; date_published?: unknown }[] }).items;
-      return (Array.isArray(items) ? items : []).map((i) => ({ title: String(i.title ?? ''), link: String(i.url ?? i.id ?? ''), at: String(i.date_published ?? '') }));
+      return (Array.isArray(items) ? items : []).map((i) => ({ title: String(i.title ?? ''), link: articleOf(String(i.url ?? i.id ?? '')), at: String(i.date_published ?? '') }));
     } catch { return []; }
   }
   const blocks = t.match(/<item\b[\s\S]*?<\/item>/gi) ?? t.match(/<entry\b[\s\S]*?<\/entry>/gi) ?? [];
   return blocks.map((b) => ({
     title: tag(b, 'title'),
-    link: tag(b, 'link') || (b.match(/<link\b[^>]*href=["']([^"']+)["']/i)?.[1] ?? ''),
+    link: articleOf(tag(b, 'link') || (b.match(/<link\b[^>]*href=["']([^"']+)["']/i)?.[1] ?? '')),
     at: tag(b, 'pubDate') || tag(b, 'updated') || tag(b, 'published') || tag(b, 'dc:date'),
   }));
 }

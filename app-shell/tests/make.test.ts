@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { account } from '../src/account/auth.js';
-import { BRIEF, FIND, MAKE, TRIES, findSources, makeTiffin, placeNamed } from '../src/make/maker.js';
+import { BRIEF, FIND, MAKE, TRIES, findSources, knownSources, makeTiffin, placeNamed } from '../src/make/maker.js';
 import { dataSoFar, itemsOf } from '../src/make/early.js';
 import { PICK, linesOf, toOpen } from '../src/make/pick.js';
 import type { Rail, Rails, Sent } from '../src/model/ask.js';
@@ -67,6 +67,13 @@ describe('the talk asks tiffin to make what the agent agreed to keep', () => {
 });
 
 describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a first page that holds up', () => {
+  it('knows a second news feed for tracking, whose links are the articles themselves and not a redirect Google guards', () => {
+    expect(knownSources('tracking', 'HBM 공급', null, 'ko').map((s) => s.url)).toEqual([
+      'https://news.google.com/rss/search?q=HBM%20%EA%B3%B5%EA%B8%89&hl=ko',
+      'https://www.bing.com/news/search?q=HBM%20%EA%B3%B5%EA%B8%89&format=rss&setlang=ko',
+    ]);
+  });
+
   it('proves every source before agreeing it: tiffin\'s own news feed, and only the named ones that answer', async () => {
     const m = model({ sources: [
       { kind: 'feed', url: 'https://semi.example/rss', gives: ['fab news'] },
