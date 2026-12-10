@@ -7,6 +7,7 @@ import { isLight, isSolid, paintTop, tintsTop } from './top.js';
 import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf, doingOf, opensOnArrival } from './hermes.js';
 import { backFromPlan, talkFor, usesNext, WORDS, type Uses } from './who.js';
 import { shareLink } from './share.js';
+import { plain } from './markdown.js';
 import { joined, noModel, offered, paragraphs, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
@@ -575,7 +576,7 @@ export function App(): JSX.Element {
       if (r.text === undefined) { setTurns((t) => t.filter((x) => !x.waiting)); return; }
       const lines = paragraphs(r.text), choices: Choice[] = offered(r);
       setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines, ...(x.streamed ? { streamed: true } : {}), ...(choices.length ? { choices } : {}), ...(r.visual ? { visual: r.visual } : {}) } : x)));
-      if (curtainNow.current !== 'open') notify({ title: 'tiffin', line: lines[0]?.slice(0, 80) ?? '' });
+      if (curtainNow.current !== 'open') notify({ title: 'tiffin', line: plain(lines[0] ?? '').slice(0, 80) });
     });
   }, []);
   useEffect(() => {

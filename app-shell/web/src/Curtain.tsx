@@ -4,6 +4,7 @@ import { Brolly } from './Brolly.js';
 import { Composer } from './Composer.js';
 import { Back, Canopy, Check, Clip, Copy, GoogleG } from './icons.js';
 import { HermesMark } from './HermesMark.js';
+import { Markdown } from './Markdown.js';
 import { LET_GO, SNAP, meet } from './keyboard.js';
 import { outgrown } from './reach.js';
 
@@ -208,7 +209,7 @@ function Said({ command, lines, answer, shown, pics, writing, doing, card }: { c
   return <>
     {(lines.length > 0 || writing || pics?.length || card || command) && <div className="from-agent">
       {pics?.length ? <Loom pics={pics} /> : null}
-      {lines.map((l, i) => <p key={i} className="say">{l}</p>)}
+      {lines.map((l, i) => <div key={i} className="say"><Markdown text={l} /></div>)}
       {writing && <p className="say typing" aria-label="Writing"><Brolly />{doing && <span className="doing" key={doing}>{doing}</span>}</p>}
       {command}
       {card}
