@@ -37,6 +37,10 @@ The curator's lookup before a page is made: on the cheapest current model family
 it searches the web for the page's subject and finds the pages that show it. It never writes the page.
 _Avoid_: crawler, researcher, scraper
 
+**Lens**:
+The expert a page is made by, chosen before it is made (src/make/lens.ts). On the scout's cheap family, a call names the expert the subject needs in its own words (never from a list), searches the web for the few facts that expert must check first, and says the one judgement the page serves and what to leave out. The page is made on that judgement, in the form that expert would show it. A fact it did not find is not shown. A lens that does not arrive is a page made without one.
+_Avoid_: persona, template, category
+
 **Capture**:
 The photographs C-Side keeps from the pages the scout found, as its browser received them, and the only web pictures a
 page may show. They become the page's own files when it is made (src/make/capture.ts). Where C-Side is not bound, a page
