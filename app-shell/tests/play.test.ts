@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { withBridge } from '../src/play/bridge.js';
 import { marked, MODEL_PAGE, modelPage, pictureHosts, picturesOf, playHeaders } from '../src/play/serve.js';
 import { handle } from '../src/worker.js';
+import { subjectOf } from '../src/track/track.js';
 import { ASSETS, METEO } from './assets.js';
 
 describe('a page plays sandboxed, with no way out but the bridge', () => {
@@ -56,18 +57,21 @@ describe('the app serves it', () => {
     expect(r.status).toBe(302);
     expect(r.headers.get('location')).toBe('https://app.tiffin.club/');
   });
-  it('a page it does not hold is not found, and the app page frames its own pages and the three players only', async () => {
+  it('a page it does not hold is not found, and the app page frames its own pages and the four players only', async () => {
     expect((await get('/play/nope')).status).toBe(404);
     const app = await get('/', 'document');
     const csp = app.headers.get('content-security-policy')!;
-    expect(csp).toContain("frame-src 'self' https://www.youtube-nocookie.com https://open.spotify.com https://embed.music.apple.com;");
+    expect(csp).toContain("frame-src 'self' https://www.youtube-nocookie.com https://open.spotify.com https://embed.music.apple.com https://w.soundcloud.com;");
     expect(csp).toContain("script-src 'self';");
     expect(app.headers.get('content-type')).toContain('text/html');
     expect(await app.text()).toContain('id="root"');
   });
   it('the app asks for its pages, and every page it is given plays', async () => {
-    const { pages } = await (await get('/api/feed', 'empty')).json() as { pages: { id: string; title: string; color: string }[] };
+    const { pages } = await (await get('/api/feed', 'empty')).json() as { pages: { id: string; title: string; tiffin: string; color: string }[] };
     expect(pages.length).toBeGreaterThan(0);
+    // tiffin's own tiffin follows the same rule as everyone's: it says what it is about (owner 12-09: "from tiffin 아님").
+    for (const p of pages) expect(subjectOf(p.tiffin)).toBe(p.tiffin);
+    expect(pages[0]!.tiffin).toBe('Weather');
     for (const p of pages) {
       expect(p.color).toMatch(/^#[0-9A-F]{6}$/i);
       expect((await get('/play/' + p.id)).status).toBe(200);
@@ -90,15 +94,16 @@ describe('the app serves it', () => {
       expect(r.headers.get('x-content-type-options')).toBe('nosniff');
     }
   });
-  it('the app page and the manifest keep the public hardening: HSTS, no framing, no sniffing, no device access but the app hearing the person and asking where they are', async () => {
+  it('the app page and the manifest keep the public hardening: HSTS, no framing, no sniffing, no device access but the app hearing the person, asking where they are and reading a QR', async () => {
     const [app, manifest] = [await get('/', 'document'), await get('/manifest.webmanifest', 'manifest')];
     for (const r of [app, manifest]) {
       expect(r.headers.get('strict-transport-security')).toBe('max-age=31536000; includeSubDomains; preload');
       expect(r.headers.get('x-frame-options')).toBe('DENY');
       expect(r.headers.get('x-content-type-options')).toBe('nosniff');
     }
-    // Speaking to the agent: the app's own page may use the microphone; nothing it frames may, and nothing may use the camera.
-    expect(app.headers.get('permissions-policy')).toBe('camera=(), microphone=(self), geolocation=(self), payment=()');
+    // Speaking to the agent: the app's own page may use the microphone; nothing it frames may. The camera is the app's
+    // own too, to read a Hermes terminal's QR (owner 12-09, Campsite's ScanCurtain); a page it frames never gets it.
+    expect(app.headers.get('permissions-policy')).toBe('camera=(self), microphone=(self), geolocation=(self), payment=()');
     expect(manifest.headers.get('permissions-policy')).toBe('camera=(), microphone=(), geolocation=(), payment=()');
     expect(app.headers.get('content-security-policy')).toContain("img-src 'self' data: blob: ");
     // A page is framed by the app, so it is not denied framing; HSTS still holds.

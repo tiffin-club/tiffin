@@ -1,0 +1,35 @@
+name: tiffin cside
+run-name: C-Side box
+# C-Side, the browser tiffin brought from Campsite (cside/): a Cloudflare Container behind the Worker tiffin-cside,
+# staging only. Built and deployed when cside/ changes, apart from the app's release: a box that cannot deploy (the
+# token needs Containers edit) never holds back staging. Its image is built here with Docker.
+on:
+  push:
+    branches: [main]
+    paths: ['cside/**', '.github/workflows/cside.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tiffin-cside
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.repository == 'tiffin-club/tiffin' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    defaults:
+      run:
+        working-directory: cside
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: cside/package-lock.json
+      - run: npm ci
+      - run: npx wrangler deploy

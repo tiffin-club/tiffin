@@ -502,6 +502,33 @@
     }
     return true;
   }
+  // gradientTop:start
+  // The colour a background-image paints along its top edge. Not its first colour: a radial gradient's first stop is its
+  // centre (lighter than the edge the status bar sits on), and a linear one pointing up starts at the bottom.
+  function gradientTop(img) {
+    var at = /(linear|radial|conic)-gradient\(/.exec(img || "");
+    if (!at) return "";
+    var i = at.index + at[0].length, depth = 1, j = i;
+    for (; j < img.length && depth; j++) depth += img[j] === "(" ? 1 : img[j] === ")" ? -1 : 0;
+    var body = img.slice(i, j - 1), cols = body.match(/rgba?\([^)]*\)/g) || [];
+    var first = true;
+    if (at[1] === "radial") first = false;
+    else if (at[1] === "linear") {
+      var d = /^\s*(-?[\d.]+)deg/.exec(body), a = 180;
+      if (d) a = +d[1];
+      else {
+        var t = /^\s*to\s+([a-z ]+?)\s*(,|$)/.exec(body);
+        var dirs = { top: 0, right: 90, bottom: 180, left: 270, "top right": 45, "right top": 45, "bottom right": 135, "right bottom": 135, "bottom left": 225, "left bottom": 225, "top left": 315, "left top": 315 };
+        if (t && t[1] in dirs) a = dirs[t[1]];
+      }
+      a = ((a % 360) + 360) % 360;
+      first = a > 90 && a < 270 || a === 90 || a === 270;
+    }
+    if (!first) cols = cols.slice().reverse();
+    for (var k = 0; k < cols.length; k++) if (!/^rgba\(.*,\s*0\)$/.test(cols[k])) return cols[k];
+    return "";
+  }
+  // gradientTop:end
   function tone() {
     var all = document.elementsFromPoint ? document.elementsFromPoint(innerWidth / 2, 2) : [document.elementFromPoint(innerWidth / 2, 2)];
     for (var i = 0; i < all.length; i++) {
@@ -510,15 +537,16 @@
         var st = getComputedStyle(e), c = st.backgroundColor;
         if (c && c !== "transparent" && !/rgba\(.*,\s*0\)$/.test(c)) return c;
         // A gradient's first stop is its top: what stands under the status bar.
-        var g = /gradient\(/.test(st.backgroundImage) && st.backgroundImage.match(/rgba?\([^)]*\)/);
-        if (g && !/rgba\(.*,\s*0\)$/.test(g[0])) return g[0];
+        var g = gradientTop(st.backgroundImage);
+        if (g) return g;
       }
     }
-    return "rgb(255, 255, 255)";
+    return "";
   }
   var told = "";
   function sayTone(again) {
     var c = tone();
+    if (!c) return;
     if (again || c !== told) { told = c; say({ tiffin: "tone", c: c }); }
   }
   addEventListener("load", function() {

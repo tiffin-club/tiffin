@@ -28,8 +28,26 @@ _Avoid_: assistant, bot, chatbot
 **Visual**:
 A small working screen the curator draws in the talk when a thing is clearer seen than said: a calendar whose days
 open, a comparison, a sum worked out (src/model/visual.ts). It lives only in that reply; it plays sandboxed like a
-page, with no network and no picture from the web. It is not a page and is not kept in a tiffin.
+page, with no network and no picture from the web. It is not a page and is not kept in a tiffin, but a page made while it is still fresh in the talk is built on it, and a
+page's back face takes the same forms (src/page/make.ts).
 _Avoid_: widget, artifact, chart (it is any of these)
+
+**Scout**:
+The curator's lookup before a page is made: on the cheapest current model family (the latest Haiku, src/model/family.ts),
+it searches the web for the page's subject and finds the pages that show it. It never writes the page.
+_Avoid_: crawler, researcher, scraper
+
+**Capture**:
+The photographs C-Side keeps from the pages the scout found, as its browser received them, and the only web pictures a
+page may show. They become the page's own files when it is made (src/make/capture.ts). Where C-Side is not bound, a page
+has none and is drawn with type, CSS and SVG.
+_Avoid_: scrape, hotlink, stock photo
+
+**Watch**:
+What the curator does with a YouTube clip: it reads what the clip says by time, from its captions, and keeps stills of its
+picture at the seconds it chooses, by playing the clip in C-Side (src/make/watch.ts). A still is a capture. No video is
+made or kept.
+_Avoid_: download, rip, transcribe
 
 **Hermes**:
 A person's own Hermes Agent, on their machine, talking with them through tiffin: connected by a QR its terminal
@@ -41,7 +59,8 @@ The curator's board for one track, or one store: pages under one name that keep 
 sit in a channel. How it grows depends on its subject: one page kept up to date, a page added at a time like a
 catalog, or both. That is judged by the agent and agreed with the person (alignment), never fixed in code. Each page
 stands on its own, and is what people usually share. What other apps call a mini app, tiffin
-calls a tiffin, and each screen of it a page.
+calls a tiffin, and each screen of it a page. Its name says what it is about (Weather, 날씨), never who made it
+(not "From tiffin"); the wording beyond that is the maker's (`subjectOf`, src/track/track.ts).
 _Avoid_: magazine, camp, feed, mini app
 
 **Page**:
@@ -55,8 +74,9 @@ The playing side of a page: a promotional motion graphic with depth and timing. 
 _Avoid_: hero, intro
 
 **Back face**:
-The standing side of a page: a still composition that works like a mini app, made to the brand kit. Things can be tapped
-on it, but nothing plays.
+The standing side of a page: a still composition that works like a mini app, made to the brand kit. Things can be tapped,
+turned or thrown on it, and what it does answers a touch; nothing on it plays by itself. Where the subject is held or
+thrown (dice, a yut set, a product), it is a real 3D object the finger moves, and what it lands on picks what comes next.
 _Avoid_: details page, description, about
 
 **Alignment**:
@@ -82,6 +102,13 @@ The contract of one sort of tiffin, on top of its upkeep (src/track/character.ts
 may ask the app for, and what their data holds. Tracking (an industry or interest followed daily) and travel (a place
 someone is going to) are the first.
 _Avoid_: template, genre, type, category
+
+**Brief**:
+A tracking tiffin's page: today's main change first, held against the last page ("first" when there is none), the
+subject's parts in the order they connect with each event placed on one, and every event with what was reported, the
+numbers, what it may mean (marked where it is tiffin's reading) and its articles. tiffin draws it (src/make/brief.ts);
+the maker writes only its data, after a desk editor groups the day's headlines by event (src/make/pick.ts).
+_Avoid_: digest, newsletter, feed
 
 **Fault**:
 What a page sent by any agent breaks of its tiffin's upkeep or character, sent back to that agent to fix. Each is one
@@ -112,7 +139,8 @@ alignment.
 _Avoid_: comment, review, report
 
 **Lounge**:
-The tab that holds everyone's tiffins.
+The tab that holds everyone's tiffins. Its pages are swiped up and down, one under the next; every other tab turns
+its pages sideways (`web/src/swipe.ts`).
 _Avoid_: Discover, explore
 
 **Mine**:
@@ -217,6 +245,11 @@ One piece of model work for a person, made away from the app: a page made from a
 keep (its sources, its upkeep and its first page), or a tiffin kept on its upkeep. It is asked for, then made on its own; the app only watches it. A person has one page being made at a time,
 can stop it, and finds it again after closing the app. What it cost is written with it.
 _Avoid_: job, task, generation
+
+**Beat**:
+The system's own beat: each keeper tick reads today's weather through the runs queue and writes what it got. A fresh,
+ok beat says the cron, the queue, a source and the database all worked; health reports it. It calls no model.
+_Avoid_: heartbeat, ping, canary, pulse (that is how a person is answering)
 
 **Making card**:
 What the agent shows while a page is made: the tiffin it goes in, the time it has taken, and each step as it happens

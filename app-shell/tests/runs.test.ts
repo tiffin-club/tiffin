@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Rail, Rails } from '../src/model/ask.js';
 import { patchData, publishPage } from '../src/page/bundle.js';
 import { align, tiffinFor } from '../src/track/align.js';
-import { KEEP, queueDue, runKeep } from '../src/keep/keeper.js';
-import { costOf, metered, openRun, rulesOf, runOf, type Row } from '../src/run/runs.js';
+import { KEEP, dueTiffins, queueDue, runKeep } from '../src/keep/keeper.js';
+import { actsOf, costOf, logActs, metered, openRun, rulesOf, runOf, teller, type Row } from '../src/run/runs.js';
 import { d1 } from './d1.js';
 
 /*
@@ -83,3 +83,77 @@ describe('a page’s data keeps every version', () => {
 });
 
 export type { Row };
+
+describe('a run says where its time goes', () => {
+  it('stamps each step it tells and remembers when each kind was first told, even past the steps kept', async () => {
+    const w = await world();
+    const { row } = await openRun(w.env.DB, { person: 'p1', kind: 'make', lock: 'make:p1', asked: {}, rules: 'r' });
+    const t = teller(w.env.DB, row.id);
+    t.tell({ step: 'read', title: 'a', url: 'https://a.example/' });
+    for (let i = 0; i < 20; i++) t.tell({ step: 'write', chars: i * 2000 });
+    await t.flush();
+    const steps = JSON.parse((w.raw.prepare('SELECT steps FROM runs WHERE id = ?').get(row.id) as { steps: string }).steps) as { at?: number }[];
+    expect(steps.every((x) => typeof x.at === 'number')).toBe(true);
+    // The first read was pushed out of the twelve kept steps, but its mark stays.
+    expect(Object.keys(t.marks()).sort()).toEqual(['read', 'write']);
+    expect(t.marks().write!).toBeGreaterThanOrEqual(t.marks().read!);
+  });
+
+  it('keeps the first items of a make while a long write pushes the other steps out', async () => {
+    const w = await world();
+    const { row } = await openRun(w.env.DB, { person: 'p1', kind: 'make', lock: 'make:p1', asked: {}, rules: 'r' });
+    const t = teller(w.env.DB, row.id);
+    t.tell({ step: 'item', title: 'HBM4 orders double', url: 'https://a.example/1' });
+    for (let i = 0; i < 40; i++) t.tell({ step: 'write', chars: i * 2000 });
+    await t.flush();
+    const steps = JSON.parse((w.raw.prepare('SELECT steps FROM runs WHERE id = ?').get(row.id) as { steps: string }).steps) as { step: string }[];
+    expect(steps.filter((x) => x.step === 'item')).toHaveLength(1);
+    expect(steps.filter((x) => x.step === 'write')).toHaveLength(12);
+  });
+});
+
+describe('the keeper’s audit: what it changed while the person was away', () => {
+  it('a keeping tells each change it made, and the run keeps them in order', async () => {
+    const w = await world();
+    const { keepDue } = await import('../src/keep/keeper.js');
+    const answer = JSON.stringify({ pages: [{ id: w.page, data: { last: 'Seoul 2–1 Ulsan' } }, { id: 'pg_not_ours', data: {} }], add: null, ask: 'Derbies too?' });
+    const get = async () => new Response('<p>Sat: Seoul 2–1 Ulsan</p>', { headers: { 'content-type': 'text/html' } });
+    const [k] = await keepDue(w.env, Date.now(), { rails: () => ({ house: { chat: async () => ({ text: answer }) } }), get });
+    expect(k!.acts).toEqual([{ what: 'patch', page: w.page }, { what: 'ask' }]);
+
+    const run = (await openRun(w.env.DB, { person: 'p1', kind: 'keep', lock: 'keep:' + w.tiffin, track: w.tiffin, asked: {}, rules: 'x' })).row;
+    await logActs(w.env.DB, run.id, k!.acts!);
+    expect(await actsOf(w.env.DB, run.id)).toEqual([{ what: 'patch', page: w.page, code: '' }, { what: 'ask', page: null, code: '' }]);
+  });
+
+  it('a change the checks refused is told too, with why', async () => {
+    const w = await world();
+    const { keepDue } = await import('../src/keep/keeper.js');
+    // The page's data had a shape; an answer of another shape is refused (CHECK_FAILED), twice.
+    const answer = JSON.stringify({ pages: [{ id: w.page, data: 'not the shape' }], add: null, ask: null });
+    const [k] = await keepDue(w.env, Date.now(), { rails: () => ({ house: { chat: async () => ({ text: answer }) } }), get: async () => new Response('<p>x</p>', { headers: { 'content-type': 'text/html' } }) });
+    expect(k!.acts).toEqual([{ what: 'refused', page: w.page, code: 'CHECK_FAILED' }]);
+  });
+});
+
+describe('the keeper’s breaker: a tiffin whose keepings keep failing is left alone', () => {
+  const runs = (w: Awaited<ReturnType<typeof world>>, states: string[], endedAt: number) => states.forEach((state, i) =>
+    w.raw.prepare("INSERT INTO runs (id, person_id, kind, lock, track_id, state, rules, started_at, ended_at) VALUES (?, 'p1', 'keep', ?, ?, ?, 'x', ?, ?)")
+      .run('run_' + i, 'keep:' + w.tiffin + ':' + i, w.tiffin, state, endedAt - (states.length - i) * 1000, endedAt));
+
+  it('after three failed keepings in a row it is not due, until a day has passed', async () => {
+    const w = await world(), now = Date.now();
+    runs(w, ['failed', 'failed', 'failed'], now - H);
+    expect(await dueTiffins(w.env.DB, now)).toEqual([]);
+    expect(await queueDue(w.env, now)).toEqual([]);
+    expect(await dueTiffins(w.env.DB, now + 24 * H)).toEqual([{ id: w.tiffin, person: 'p1' }]);
+  });
+
+  it('a keeping that worked in between, or only two failures, does not trip it', async () => {
+    const a = await world(), b = await world(), now = Date.now();
+    runs(a, ['failed', 'made', 'failed', 'failed'], now - H);
+    runs(b, ['failed', 'failed'], now - H);
+    expect(await dueTiffins(a.env.DB, now)).toHaveLength(1);
+    expect(await dueTiffins(b.env.DB, now)).toHaveLength(1);
+  });
+});

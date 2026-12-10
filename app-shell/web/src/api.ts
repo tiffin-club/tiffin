@@ -42,7 +42,7 @@ export type ToMake = { character: 'tracking' | 'travel'; subject: string };
 export type MakeAsk = { brief: string; into?: string } | { keep: ToMake };
 export type Talked = { text: string; rail: 'plan' | 'house'; offers?: string[]; unsure?: string; store?: { url: string; name: string }; /** What the talk asked tiffin to make next: a page into a tiffin, or a tiffin kept from now on (tracking, travel). */ make?: MakeAsk; /** A small working screen drawn in the talk, as html (src/model/visual.ts). */ visual?: string; error?: undefined } | { error: string; text?: undefined; offers?: undefined; unsure?: undefined; store?: undefined; make?: undefined; visual?: undefined };
 /** What the making does, as it does it. */
-export type MakingStep = { step: 'tiffin'; name: string; fresh: boolean } | { step: 'search'; query: string } | { step: 'read'; title: string; url: string } | { step: 'write'; chars: number } | { step: 'check' };
+export type MakingStep = { step: 'tiffin'; name: string; fresh: boolean } | { step: 'search'; query: string } | { step: 'read'; title: string; url: string } | { step: 'write'; chars: number } | { step: 'pictures'; n: number } | { step: 'check' } | { step: 'item'; title: string; url: string };
 /** A page being made, as its run stands (src/run/runs.ts RunView): it is made on the server, the app only watches. */
 export interface RunView {
   id: string; kind: 'make' | 'keep'; state: 'making' | 'made' | 'failed' | 'stopped'; steps: MakingStep[]; tiffin: { name: string; fresh: boolean } | null; code: string;

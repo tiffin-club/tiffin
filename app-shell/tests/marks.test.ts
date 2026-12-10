@@ -42,7 +42,7 @@ describe('what a person marks on a page', () => {
     await ask(shared.db, '/api/mark', a, { page: 'weather', kind: 'like', on: true });
     shared.raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('g_2', 'b@x.example', 'B', '', 1)").run();
     shared.raw.prepare("INSERT INTO marks (page_id, person_id, kind, at) VALUES ('weather', 'g_2', 'like', 1)").run();
-    const feed = async (cookie: string | null) => ((await (await stores(new Request(ORIGIN + '/api/feed', { headers: cookie ? { cookie } : {} }), { DB: shared.db }, [{ id: 'weather', title: 'Seoul', tiffin: 'From tiffin', color: '#000', likes: 0 }]))!.json()) as { pages: { likes: number }[] }).pages[0]!.likes;
+    const feed = async (cookie: string | null) => ((await (await stores(new Request(ORIGIN + '/api/feed', { headers: cookie ? { cookie } : {} }), { DB: shared.db }, [{ id: 'weather', title: 'Seoul', tiffin: 'Weather', color: '#000', likes: 0 }]))!.json()) as { pages: { likes: number }[] }).pages[0]!.likes;
     expect(await feed(a)).toBe(1);
     expect(await feed(null)).toBe(2);
   });

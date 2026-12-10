@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { kindOf, momentOf, placeOf, readWeather, weatherPage, type Weather } from '../src/weather/weather.js';
+import { cityOf, kindOf, momentOf, phaseOf, placeFound, placeOf, readWeather, weatherPage, type Weather } from '../src/weather/weather.js';
 import { handle } from '../src/worker.js';
 import { ASSETS, METEO } from './assets.js';
 
@@ -14,6 +14,28 @@ describe('the weather a person sees first', () => {
     for (const bad of ['91,0', '0,181', 'x,y', '1,2,3', '']) expect(placeOf('KR', bad).here).toBe(false);
     // A country it has no capital for still opens on a real place.
     expect(placeOf('ZZ').name).toBeTruthy();
+  });
+  it('names where the person is by its city, read from OpenStreetMap, and says "Here" when that does not answer', async () => {
+    const seen: string[] = [];
+    const osm = (address: Record<string, string>) => async (u: RequestInfo | URL): Promise<Response> => { seen.push(String(u)); return Response.json({ address }); };
+    expect(await cityOf(placeOf('KR', '35.18,129.08'), osm({ city: 'Busan', state: 'x' }))).toBe('Busan');
+    expect(seen[0]).toMatch(/^https:\/\/nominatim\.openstreetmap\.org\/reverse\?/);
+    expect(seen[0]).toContain('lat=35.18');
+    expect(seen[0]).toContain('zoom=10');
+    expect(await cityOf(placeOf('KR', '37.43,127.13'), osm({ town: 'Seongnam' }))).toBe('Seongnam');
+    expect(await cityOf(placeOf('KR', '37.4,128.1'), osm({ county: 'Hongcheon County' }))).toBe('Hongcheon County');
+    // A Korean place's administrative ending is not part of its name (owner 12-09): Seongnam-si is Seongnam.
+    expect(await cityOf(placeOf('KR', '37.43,127.13'), osm({ city: 'Seongnam-si' }))).toBe('Seongnam');
+    expect(await cityOf(placeOf('KR', '37.4,128.1'), osm({ county: 'Hongcheon-gun' }))).toBe('Hongcheon');
+    expect(await cityOf(placeOf('KR', '37.5,127.0'), osm({ city: 'Gangnam-gu' }))).toBe('Gangnam');
+    expect(await cityOf(placeOf('KR', '37.4,128.1'), osm({ city: 'Gusi' }))).toBe('Gusi');
+    expect(await cityOf(placeOf('KR', '37.4,128.1'), osm({}))).toBeNull();
+    expect(await cityOf(placeOf('KR', '37.4,128.1'), async () => new Response('', { status: 429 }))).toBeNull();
+    expect(await cityOf(placeOf('KR', '37.4,128.1'), async () => { throw new Error('offline'); })).toBeNull();
+    // The capital is never asked about: it has its name.
+    seen.length = 0;
+    expect(await cityOf(placeOf('KR'), osm({ city: 'x' }))).toBeNull();
+    expect(seen).toEqual([]);
   });
   it('is read from Open-Meteo for that place, in its unit, today and the next twelve hours', async () => {
     asked.length = 0;
@@ -44,7 +66,7 @@ describe('the weather a person sees first', () => {
     // Nothing on it reaches the web: every picture is drawn.
     expect(capital).not.toMatch(/https?:\/\//);
   });
-  it('plays a front as long as any tiffin page\'s, that draws the next hours and travels to the one that matters', async () => {
+  it('plays a front as long as any tiffin page\'s: the sky alone goes on to the hour that matters, no graph, no H and L', async () => {
     const w = (await readWeather(placeOf('KR'), meteo)) as Weather;
     // Rain at even odds or more: the first hour it is most likely. Otherwise the hour furthest from now in temperature.
     expect(momentOf(w)).toBe(11);
@@ -54,9 +76,76 @@ describe('the weather a person sees first', () => {
     const d = Number(html.match(/var d = (\d+)/)?.[1]);
     expect(d).toBeGreaterThanOrEqual(12);
     expect(d).toBeLessThanOrEqual(24);
-    expect((html.match(/class="tick"/g) ?? []).length).toBe(12);
-    expect(html).toMatch(/<path id="c" d="M0 [\d.]+( L[\d.]+ [\d.]+){11}"/);
     expect(html).toContain('var d = 14, t = 0, held = false, last = 0, now = 2, M = 11');
+    // Owner 12-09: the graph read as a typical chart ("이걸 내가 왜보지"); the front is the sky, the number and its word.
+    expect(html).not.toMatch(/class="tick"|<path id="c"|>H <b|>L <b/);
+    expect(html).toContain('<div class="when"');
+  });
+  it('holds the hours in the hand: a sideways drag moves the sky through them, and it comes home when let go', async () => {
+    const w = (await readWeather(placeOf('KR', '37.5,127'), meteo)) as Weather;
+    const html = weatherPage(placeOf('KR', '37.5,127'), w);
+    const script = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
+    type El = { textContent: string; style: Record<string, unknown>; dataset: Record<string, string>; on: Record<string, (e?: unknown) => void>; classList: { toggle(c: string, on?: boolean): void }; setAttribute(): void; addEventListener(k: string, f: (e?: unknown) => void): void };
+    const el = (): El => ({ textContent: '', style: { setProperty() {} }, dataset: {}, on: {}, classList: { toggle() {} }, setAttribute() {}, addEventListener(k, f) { this.on[k] = f; } });
+    const num = el(), word = el(), front = el(), lit: number[] = [];
+    const skies = [0, 1, 2, 3].map((n) => ({ ...el(), classList: { toggle: (c: string, on?: boolean) => { if (c === 'on' && on) lit.push(n); } } }));
+    const body = { style: { setProperty() {} }, classList: { toggle() {} } };
+    const doc = { hidden: false, body, querySelector: (q: string) => (q === '.front' ? front : q === '[data-locate]' || q === '[data-units]' ? null : el()), querySelectorAll: (q: string) => (q === '.sky' ? skies : []), getElementById: (id: string) => (id === 't' ? num : id === 'w' ? word : el()), addEventListener() {} };
+    const on: Record<string, (e?: unknown) => void> = {};
+    let clock = 0, prevented = 0;
+    const touch = (x: number, y = 400) => ({ touches: [{ clientX: x, clientY: y }], cancelable: true, preventDefault: () => { prevented++; } });
+    new Function('window', 'document', 'addEventListener', 'requestAnimationFrame', 'setInterval', 'Date', 'location', 'parent', 'innerWidth', script)(
+      {}, doc, (k: string, f: () => void) => { on[k] = f; }, () => 0, () => 0, { now: () => clock }, { reload() {} }, { postMessage() {} }, 400);
+    on.tiffinseek!({ detail: { t: 3 } });
+    expect(num.textContent).toBe('2');
+    // A sideways drag of 0.8 of the width goes through all the hours; it is the page's, so the app does not turn it.
+    front.on.touchstart!(touch(40));
+    front.on.touchmove!(touch(40 + 320 * 8 / 11));
+    expect(prevented).toBe(1);
+    expect(num.textContent).toBe(String(w.hours[8]!.temp));
+    expect(word.textContent).toBe('Rain');
+    expect(lit.at(-1)).toBe(2);
+    // An upward drag is not the page's: the app takes it for the next tiffin.
+    front.on.touchend!();
+    front.on.touchstart!(touch(200, 600));
+    front.on.touchmove!(touch(202, 400));
+    expect(prevented).toBe(1);
+  });
+  it('its sky follows the hour the mark is on, as the sky would look then: day, night, or the glow at either edge', async () => {
+    // Sunrise 07:33, sunset 17:14 (the fixture): within an hour of either is the glow, between them day, else night.
+    expect(['07:00', '08:00', '09:00', '16:00', '17:00', '18:00', '23:00', '03:00'].map((at) => phaseOf(at, '07:33', '17:14')))
+      .toEqual(['glow', 'glow', 'day', 'day', 'glow', 'glow', 'night', 'night']);
+    const w = (await readWeather(placeOf('KR', '37.5,127'), meteo)) as Weather;
+    const html = weatherPage(placeOf('KR', '37.5,127'), w);
+    // One sky for each look the next hours have (here cloudy by day, rainy by day, rainy at the glow, rainy at night),
+    // and which sky each hour shows.
+    const skies = [...html.matchAll(/<div class="sky" data-look="([a-z]+-[a-z]+)"/g)].map((m) => m[1]);
+    expect(skies).toEqual(['cloud-day', 'rain-day', 'rain-glow', 'rain-night']);
+    expect(html).toMatch(/var L = \[0,0,0,0,0,0,1,1,2,2,3,3\]/);
+  });
+  it('turns between °C and °F with a toggle on both faces, which shows itself once with a sweep along its line', async () => {
+    const w = (await readWeather(placeOf('KR', '37.5,127'), meteo)) as Weather;
+    const html = weatherPage(placeOf('KR', '37.5,127'), w);
+    // A button, so the app does not take its tap for the page turn; outside both faces, so it is there front and back.
+    expect(html).toMatch(/<\/section>\s*<button class="units" type="button"[^>]*><span data-u="C" class="on">°C<\/span><span data-u="F">°F<\/span><i><\/i><\/button>/);
+    expect(html).toMatch(/@keyframes laser/);
+    // Every temperature on the page carries its value, so all of them turn together: feels-like, now, 12 hours.
+    expect((html.match(/data-t="-?\d+"/g) ?? []).length).toBe(14);
+    const script = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
+    type El = { textContent: string; style: Record<string, string>; dataset: Record<string, string>; on: Record<string, () => void>; classList: { toggle(): void }; setAttribute(): void; addEventListener(k: string, f: () => void): void };
+    const el = (ds: Record<string, string> = {}): El => ({ textContent: '', style: { setProperty() {} } as never, dataset: ds, on: {}, classList: { toggle() {} }, setAttribute() {}, addEventListener(k, f) { this.on[k] = f; } });
+    const num = el(), sup = el(), toggle = el(), hi = el({ t: '6' }), feels = el({ t: '-2' });
+    const body = { style: { setProperty() {} }, classList: { toggle() {} } };
+    const doc = { hidden: false, body, querySelector: (q: string) => (q === '[data-units]' ? toggle : q === '[data-locate]' ? null : el()), querySelectorAll: (q: string) => (q === '[data-t]' ? [hi, feels] : []), getElementById: (id: string) => (id === 't' ? num : id === 'u' ? sup : el()), addEventListener() {} };
+    const on: Record<string, (e?: unknown) => void> = {};
+    new Function('window', 'document', 'addEventListener', 'requestAnimationFrame', 'setInterval', 'Date', 'location', 'parent', script)(
+      {}, doc, (k: string, f: () => void) => { on[k] = f; }, () => 0, () => 0, Date, { reload() {} }, { postMessage() {} });
+    on.tiffinseek!({ detail: { t: 4 } });
+    expect(num.textContent).toBe('2');
+    toggle.on.click!();
+    expect([num.textContent, sup.textContent, hi.textContent, feels.textContent]).toEqual(['36', '°F', '43°', '28°']);
+    toggle.on.click!();
+    expect([num.textContent, sup.textContent, hi.textContent]).toEqual(['2', '°C', '6°']);
   });
   it('its back can be touched: an hour tapped shows that hour on the front, then comes back to now', async () => {
     const w = (await readWeather(placeOf('KR', '37.5,127'), meteo)) as Weather;
@@ -64,8 +153,8 @@ describe('the weather a person sees first', () => {
     // Each hour is a button, so the app does not take the tap for the page turn.
     expect((html.match(/<button class="hour" type="button" data-i="\d+"/g) ?? []).length).toBe(12);
     const script = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
-    type El = { textContent: string; style: Record<string, string>; dataset: Record<string, string>; on: Record<string, () => void>; setAttribute(): void; addEventListener(k: string, f: () => void): void };
-    const el = (i = ''): El => ({ textContent: '', style: {}, dataset: { i }, on: {}, setAttribute() {}, addEventListener(k, f) { this.on[k] = f; } });
+    type El = { textContent: string; style: Record<string, string>; dataset: Record<string, string>; on: Record<string, () => void>; classList: { toggle(): void }; setAttribute(): void; addEventListener(k: string, f: () => void): void };
+    const el = (i = ''): El => ({ textContent: '', style: { setProperty() {} } as never, dataset: { i }, on: {}, classList: { toggle() {} }, setAttribute() {}, addEventListener(k, f) { this.on[k] = f; } });
     const num = el(), word = el(), hours = w.hours.map((_, i) => el(String(i))), body = { turned: false, style: { setProperty() {} }, classList: { toggle(c: string, on: boolean) { if (c === 'turned') body.turned = on; } } };
     const doc = { hidden: false, body, querySelector: (q: string) => (q === '[data-locate]' ? null : el()), querySelectorAll: (q: string) => (q === '.back .hour' ? hours : []), getElementById: (id: string) => (id === 't' ? num : id === 'w' ? word : el()), addEventListener() {} };
     const on: Record<string, (e?: unknown) => void> = {};
@@ -75,9 +164,57 @@ describe('the weather a person sees first', () => {
     expect(body.turned).toBe(true);
     hours[6]!.on.click!();
     expect(body.turned).toBe(false);
-    on.tiffinseek!({ detail: { t: 10.6 } });
+    on.tiffinseek!({ detail: { t: 8.5 } });
     expect(num.textContent).toBe(String(w.hours[6]!.temp));
     expect(word.textContent).toBe('Rain');
+  });
+  it('finds a place the person asks about by name, from Open-Meteo\'s geocoder, in the unit its country reads', async () => {
+    const seen: string[] = [];
+    const geo = (results?: unknown[]) => async (u: RequestInfo | URL): Promise<Response> => { seen.push(String(u)); return Response.json(results ? { results } : {}); };
+    expect(await placeFound('Boston', geo([{ name: 'Boston', latitude: 42.358, longitude: -71.0598, country_code: 'US' }]))).toEqual({ name: 'Boston', lat: 42.36, lon: -71.06, unit: 'F', here: false });
+    expect(seen[0]).toMatch(/^https:\/\/geocoding-api\.open-meteo\.com\/v1\/search\?/);
+    expect(seen[0]).toContain('name=Boston');
+    expect(seen[0]).toContain('language=en');
+    // Asked in Korean, it is asked in Korean: the geocoder finds "부산" only then.
+    expect(await placeFound('부산', geo([{ name: '부산', latitude: 35.1, longitude: 129.04, country_code: 'KR' }]))).toMatchObject({ name: '부산', unit: 'C' });
+    expect(seen[1]).toContain('language=ko');
+    // Nothing found, nothing asked, no answer: no place, never a guess.
+    expect(await placeFound('zzzzqq', geo())).toBeNull();
+    seen.length = 0;
+    expect(await placeFound('   ', geo([]))).toBeNull();
+    expect(seen).toEqual([]);
+    expect(await placeFound('Paris', async () => new Response('', { status: 500 }))).toBeNull();
+    expect(await placeFound('Paris', async () => { throw new Error('offline'); })).toBeNull();
+  });
+  it('has a search on its back that opens the weather of another place, drawn by the page, reaching nothing', async () => {
+    const w = (await readWeather(placeOf('KR'), meteo)) as Weather;
+    for (const html of [weatherPage(placeOf('KR'), w), weatherPage(placeOf('KR', '37.5,127'), w)]) {
+      expect(html).toMatch(/<form class="search" data-search[^>]*><svg[^>]*aria-hidden="true">[\s\S]*<\/svg><input id="q" type="search"/);
+      expect(html.indexOf('class="search"')).toBeGreaterThan(html.indexOf('<section class="face back"'));
+      expect(html).not.toMatch(/https?:\/\//);
+    }
+    // Submitting goes to the app's own weather route for that name; an empty field goes nowhere.
+    const html = weatherPage(placeOf('KR'), w);
+    const script = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
+    const el = () => ({ textContent: '', value: '', style: { setProperty() {} }, dataset: {}, on: {} as Record<string, (e?: unknown) => void>, classList: { toggle() {}, add() {} }, setAttribute() {}, addEventListener(k: string, f: (e?: unknown) => void) { this.on[k] = f; } });
+    const form = el(), input = el(), loc: { href: string; reload(): void } = { href: '', reload() {} };
+    const doc = { hidden: false, body: { style: { setProperty() {} }, classList: { toggle() {} } }, querySelector: (q: string) => (q === '[data-search]' ? form : q === '[data-locate]' ? null : el()), querySelectorAll: () => [], getElementById: (id: string) => (id === 'q' ? input : el()), addEventListener() {} };
+    new Function('window', 'document', 'addEventListener', 'requestAnimationFrame', 'setInterval', 'Date', 'location', 'parent', script)(
+      {}, doc, () => undefined, () => 0, () => 0, Date, loc, { postMessage() {} });
+    let prevented = 0;
+    input.value = '  ';
+    form.on.submit!({ preventDefault() { prevented++; } });
+    expect([prevented, loc.href]).toEqual([1, '']);
+    input.value = ' 부산 ';
+    form.on.submit!({ preventDefault() { prevented++; } });
+    expect(loc.href).toBe('/play/weather?q=' + encodeURIComponent('부산'));
+  });
+  it('opens on the back with the field shaking when the place is not found, and on the front otherwise', async () => {
+    const w = (await readWeather(placeOf('KR'), meteo)) as Weather;
+    expect(weatherPage(placeOf('KR'), w, Date.now(), true)).toMatch(/var d = 14, t = 14,/);
+    expect(weatherPage(placeOf('KR'), w, Date.now(), true)).toContain('class="search miss"');
+    expect(weatherPage(placeOf('KR'), w)).toMatch(/var d = 14, t = 0,/);
+    expect(weatherPage(placeOf('KR'), w)).not.toContain('miss"');
   });
   it('is never kept past half an hour: left open, it reads the weather again when it is next seen', async () => {
     const w = (await readWeather(placeOf('KR'), meteo)) as Weather;
@@ -85,7 +222,7 @@ describe('the weather a person sees first', () => {
     const html = weatherPage(placeOf('KR'), w, at);
     const script = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
     const run = (now: number, hidden = false): { reloaded: boolean } => {
-      const out = { reloaded: false }, on: Record<string, () => void> = {}, el = { textContent: '', style: {}, dataset: {}, setAttribute() {}, addEventListener() {} };
+      const out = { reloaded: false }, on: Record<string, () => void> = {}, el = { textContent: '', style: { setProperty() {} }, dataset: {}, classList: { toggle() {} }, setAttribute() {}, addEventListener() {} };
       const doc = { hidden, querySelector: (q: string) => (q === '[data-locate]' ? null : el), querySelectorAll: () => [el, el], getElementById: () => el, body: { style: { setProperty() {} }, classList: { toggle() {} } }, addEventListener: (k: string, f: () => void) => { on[k] = f; } };
       new Function('window', 'document', 'addEventListener', 'requestAnimationFrame', 'setInterval', 'Date', 'location', 'parent', script)(
         {}, doc, (k: string, f: () => void) => { on[k] = f; }, () => 0, () => 0, { now: () => now }, { reload: () => { out.reloaded = true; } }, { postMessage() {} });
@@ -116,8 +253,28 @@ describe('the app serves it first', () => {
     expect(r.status).toBe(200);
     expect(r.headers.get('content-security-policy')).toContain('sandbox allow-scripts');
     expect(asked[0]).toContain('latitude=35.1');
+    // Where the person is, by its city's name.
+    const named = await (async () => { vi.stubGlobal('fetch', async (u: RequestInfo | URL) => (String(u).includes('nominatim') ? Response.json({ address: { city: 'Busan' } }) : meteo(u))); return (await get('/play/weather?at=35.1,129.04')).text(); })();
+    expect(named).toContain('<div class="place">Busan</div>');
     expect(await r.text()).toContain('tiffin:"open"');
     vi.stubGlobal('fetch', async () => new Response('', { status: 503 }));
     expect((await get('/play/weather')).status).toBe(503);
+  });
+  it('plays the weather of a place asked for by name, and when there is no such place, the weather it had, turned to the back', async () => {
+    const find = (hit: boolean) => async (u: RequestInfo | URL): Promise<Response> => (String(u).includes('geocoding-api') ? Response.json(hit ? { results: [{ name: 'Boston', latitude: 42.36, longitude: -71.06, country_code: 'US' }] } : {}) : meteo(u));
+    vi.stubGlobal('fetch', find(true));
+    asked.length = 0;
+    const found = await get('/play/weather?q=Boston');
+    const html = await found.text();
+    expect(found.status).toBe(200);
+    expect(html).toContain('<div class="place">Boston</div>');
+    expect(asked.find((u) => u.includes('open-meteo.com/v1/forecast'))).toContain('latitude=42.36');
+    expect(asked.find((u) => u.includes('forecast'))).toContain('temperature_unit=fahrenheit');
+    expect(html).toMatch(/var d = 14, t = 0,/);
+    vi.stubGlobal('fetch', find(false));
+    const miss = await (await get('/play/weather?q=zzzzqq')).text();
+    expect(miss).toContain('<div class="place">Seoul</div>');
+    expect(miss).toMatch(/var d = 14, t = 14,/);
+    expect(miss).toContain('class="search miss"');
   });
 });

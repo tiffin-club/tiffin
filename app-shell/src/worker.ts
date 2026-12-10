@@ -1,9 +1,11 @@
+import type { CSideEnv } from './make/capture.js';
 import { tracks } from './track/track.js';
 import { pages } from './page/bundle.js';
 import { tiffins } from './track/align.js';
 import { keepDue, queueDue, runKeep } from './keep/keeper.js';
 import { making, runMake } from './page/make.js';
 import { runOf, type RunMsg, type RunsEnv } from './run/runs.js';
+import { beat, isBeat, beatOf, type BeatMsg } from './beat/beat.js';
 import { withBridge } from './play/bridge.js';
 import { playHeaders } from './play/serve.js';
 import { visualFrame } from './model/visual.js';
@@ -17,7 +19,7 @@ import { youtube } from './out/youtube.js';
 import { marks } from './marks/marks.js';
 import { profile } from './account/profile.js';
 import { countryOf } from './account/age.js';
-import { placeOf, readWeather, weatherPage } from './weather/weather.js';
+import { cityOf, placeFound, placeOf, readWeather, weatherPage } from './weather/weather.js';
 import { gateway, hermesFiles } from './hermes/gateway.js';
 
 /*
@@ -25,20 +27,21 @@ import { gateway, hermesFiles } from './hermes/gateway.js';
  * plays, and what the app asks for. Before a person has tiffins of their own, the one page tiffin itself plays is
  * today's weather (src/weather/weather.ts): real, read when it is asked for, never a made-up page (owner 12-09).
  */
-const HOUSE = 'From tiffin';
+/** The weather tiffin is named for what it is about, like every tiffin (subjectOf), not for tiffin. */
+const HOUSE = 'Weather';
 const WEATHER_COLOR = '#59677A';
 
 const MANIFEST = JSON.stringify({ name: 'tiffin', short_name: 'tiffin', description: 'The concierge curator', start_url: '/', display: 'standalone', background_color: '#0f0f10', theme_color: '#0f0f10', lang: 'en',
   // The icon on a home screen: the mark on the app's own dark, small enough to sit inside a maskable icon's circle.
   icons: ['192', '512'].flatMap((n) => ['any', 'maskable'].map((purpose) => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose }))) });
-const MARKS = new Set(['/wordmark.png', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png']);
+const MARKS = new Set(['/wordmark.png', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/hermes.png']);
 
 /** The hardening every public tiffin worker carries (docs/SECURITY-HARDENING.md). Pages are framed by the app, so they skip the framing deny. */
 const HSTS = { 'strict-transport-security': 'max-age=31536000; includeSubDomains; preload' };
 const PUBLIC = { ...HSTS, 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()' };
 
 /** What the worker is given. Production sets none of the staging names. */
-export interface Env extends GateEnv, AccountEnv, TalkEnv, RunsEnv { APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string }
+export interface Env extends GateEnv, AccountEnv, TalkEnv, RunsEnv, CSideEnv { APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string }
 
 /** A static file of the app with the public hardening; the hashed build files are kept for a year. */
 async function asset(request: Request, env: Env, path: string, extra: Record<string, string> = {}): Promise<Response> {
@@ -51,7 +54,11 @@ async function asset(request: Request, env: Env, path: string, extra: Record<str
 
 export async function handle(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
-  if (url.pathname === '/api/health') return Response.json({ ok: true, release: env.RELEASE ?? null }, { headers: { 'cache-control': 'no-store', ...PUBLIC } });
+  // Always 200 with the release (the release workflow reads it); ok also says whether the system beat lately (src/beat/beat.ts).
+  if (url.pathname === '/api/health') {
+    const beat = env.DB ? await beatOf(env.DB) : null;
+    return Response.json({ ok: beat ? beat.ok : true, release: env.RELEASE ?? null, ...(beat ? { beat } : {}) }, { headers: { 'cache-control': 'no-store', ...PUBLIC } });
+  }
   if (url.pathname === '/manifest.webmanifest') return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=300', ...PUBLIC } });
   const answered = (await account(request, env)) ?? (await rails(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await making(request, env)) ?? (await marks(request, env)) ?? (await profile(request, env)) ?? (await gateway(request, env)) ?? (await youtube(request));
   if (answered) {
@@ -68,14 +75,19 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     // A page plays inside the app only: opened by itself, it is sent to the app.
     // The answer depends on how it was asked for, so a copy cached for the frame is never reused for a tab.
     if (request.headers.get('sec-fetch-dest') === 'document') return new Response(null, { status: 302, headers: { location: url.origin + '/', vary: 'Sec-Fetch-Dest' } });
-    const place = placeOf(countryOf(request), url.searchParams.get('at'));
-    const w = await readWeather(place);
+    // A place asked for by name (the page's search); when none is found, the weather it had, and the page says so by turning to its back.
+    const asked = url.searchParams.get('q');
+    const found = asked ? await placeFound(asked) : null;
+    const miss = !!asked && !found;
+    const at = found ?? placeOf(countryOf(request), miss ? null : url.searchParams.get('at'));
+    const [w, city] = await Promise.all([readWeather(at), cityOf(at)]);
+    const place = city ? { ...at, name: city } : at;
     if (!w) return new Response('', { status: 503, headers: { 'cache-control': 'no-store', ...HSTS } });
     const headers = playHeaders(url.origin);
     headers.set('vary', 'Sec-Fetch-Dest');
     headers.set('cache-control', 'private, max-age=300');
     headers.set('strict-transport-security', HSTS['strict-transport-security']);
-    return new Response(withBridge(weatherPage(place, w)), { headers });
+    return new Response(withBridge(weatherPage(place, w, Date.now(), miss)), { headers });
   }
   if (url.pathname === '/play/visual') {
     const r = visualFrame(request, url.origin);
@@ -107,14 +119,17 @@ export default {
    * the runs queue each keeping is handed on as a run; without it, the tick keeps them itself.
    */
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    // The beat (src/beat/beat.ts): one beat a tick, through the queue when there is one, so the queue is checked too.
+    if (env.DB) ctx.waitUntil(env.RUNS ? (env.RUNS as unknown as Queue<BeatMsg>).send({ beat: 'weather' }) : beat(env));
     if (env.RUNS) ctx.waitUntil(queueDue(env).then((sent) => { if (sent.length) console.log(JSON.stringify({ event: 'keep_queued', runs: sent })); }));
     else ctx.waitUntil(keepDue(env).then((kept) => { if (kept.length) console.log(JSON.stringify({ event: 'kept', kept })); }));
   },
   /** The runs queue's consumer: one run a message, never retried (a run that failed says so on its row). */
-  async queue(batch: MessageBatch<RunMsg>, env: Env): Promise<void> {
+  async queue(batch: MessageBatch<RunMsg | BeatMsg>, env: Env): Promise<void> {
     for (const m of batch.messages) {
+      if (isBeat(m.body)) { try { await beat(env); } catch (e) { console.error(JSON.stringify({ level: 'error', event: 'beat_failed', message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' })); } m.ack(); continue; }
       try { await consume(env, m.body); } catch (e) { console.error(JSON.stringify({ level: 'error', event: 'run_failed', run: m.body.run, message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' })); }
       m.ack();
     }
   },
-} satisfies ExportedHandler<Env, RunMsg>;
+} satisfies ExportedHandler<Env, RunMsg | BeatMsg>;

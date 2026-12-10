@@ -5,6 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>tiffin</title>
 <meta name="theme-color" content="#0f0f10">
+<script>
+  /* Light or dark before the first paint (src/look.ts): a kept choice, else dark. */
+  (function () {
+    var k = localStorage.getItem('tiffin.look'), l = k === 'light' ? 'light' : 'dark';
+    document.documentElement.dataset.look = l;
+    document.querySelector('meta[name="theme-color"]').setAttribute('content', l === 'light' ? '#f2f2f7' : '#0f0f10');
+  })();
+  /* The tone of the dark look (src/tone.ts), set the same way. */
+  try { var t = localStorage.getItem('tiffin.tone'); if (t) document.documentElement.dataset.tone = t; } catch (e) {}
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="tiffin">
@@ -16,6 +26,7 @@
   #opening { position: fixed; inset: 0; display: grid; place-items: center; z-index: 100; background: #0f0f10; transition: opacity .3s cubic-bezier(.22,1,.36,1); }
   #opening img { width: 120px; height: auto; }
   #opening.gone { opacity: 0; pointer-events: none; }
+  html[data-look='light'], html[data-look='light'] body, html[data-look='light'] #opening { background: #f2f2f7; } html[data-look='light'] #opening img { filter: invert(1); }
 </style>
 </head>
 <body>

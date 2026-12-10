@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseTitle, labelsFor, check, glossaryScopes, scopes } from './rules.mjs';
+import { parseTitle, labelsFor, check, glossaryScopes, scopes, mergeable } from './rules.mjs';
 
 const glossary = readFileSync(new URL('../../CONTEXT.md', import.meta.url), 'utf8');
 const grilled = '## Grill\n- Q: one page or many? A: one page, two faces.\n';
@@ -69,4 +69,20 @@ test('the grill may be headed as the decisions it chose', () => {
 
 test('making and playing are code surfaces', () => {
   for (const s of ['make', 'play']) assert.ok(scopes(glossary).includes(s), s);
+});
+
+test('a PR merges only when task and app both passed on its head, and nothing on it failed or still runs', () => {
+  const run = (name, status, conclusion) => ({ name, status, conclusion });
+  assert.deepEqual(mergeable([run('task', 'completed', 'success'), run('app', 'completed', 'success')]), []);
+  assert.deepEqual(mergeable([run('task', 'completed', 'success')]), ['app has not run on this commit']);
+  assert.deepEqual(mergeable([run('task', 'completed', 'success'), run('app', 'completed', 'failure')]), ['app: failure']);
+  assert.deepEqual(mergeable([run('task', 'in_progress', null), run('app', 'completed', 'success')]), ['task: still running']);
+  assert.deepEqual(mergeable([run('task', 'completed', 'success'), run('app', 'completed', 'success'), run('cside', 'completed', 'failure')]), ['cside: failure']);
+  assert.deepEqual(mergeable([run('task', 'completed', 'success'), run('app', 'completed', 'success'), run('cside', 'completed', 'skipped')]), []);
+});
+
+test('a run superseded by a later run of the same check does not block the merge', () => {
+  const run = (id, name, status, conclusion) => ({ id, name, status, conclusion });
+  assert.deepEqual(mergeable([run(1, 'task', 'completed', 'cancelled'), run(2, 'task', 'completed', 'success'), run(3, 'app', 'completed', 'success')]), []);
+  assert.deepEqual(mergeable([run(1, 'task', 'completed', 'success'), run(2, 'task', 'completed', 'cancelled'), run(3, 'app', 'completed', 'success')]), ['task: cancelled']);
 });

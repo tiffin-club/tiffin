@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { account } from '../src/account/auth.js';
 import { itemOf, markOf, readStore, storeUrl } from '../src/store/read.js';
-import { pageChoices } from '../src/store/piece.js';
+import { pageChoices, titleOf } from '../src/store/piece.js';
 import { stores } from '../src/store/routes.js';
 import { d1 } from './d1.js';
 
@@ -61,7 +61,7 @@ async function signedIn(r2?: R2Bucket, shared = d1()) {
     if (init.method === 'POST') headers.set('x-tiffin', '1');
     if (init.stream) headers.set('accept', 'application/x-ndjson');
     const req = new Request(ORIGIN + path, { method: init.method ?? 'GET', headers, ...(init.body ? { body: JSON.stringify(init.body) } : {}) });
-    const r = (await account(req, env as never)) ?? (await stores(req, env, [{ id: 'first', title: 'House', tiffin: 'From tiffin', color: '#000', likes: 0 }], get))!;
+    const r = (await account(req, env as never)) ?? (await stores(req, env, [{ id: 'first', title: 'House', tiffin: 'Weather', color: '#000', likes: 0 }], get))!;
     for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const [k, v] = kv!.split('='); if (v) jar.set(k!, v); else jar.delete(k!); }
     return r;
   };
@@ -129,6 +129,17 @@ describe('a store becomes a tiffin', () => {
     expect(mine.pages).toEqual([expect.objectContaining({ id: 't-knit-example', tiffin: 'KNIT-A' })]);
     const lounge = (await (await s.go('/api/feed')).json()) as { pages: { id: string }[] };
     expect(lounge.pages.map((p) => p.id)).toEqual(['t-knit-example', 'first']);
+  });
+
+  // The page's colour is the brand's, never a colour of tiffin's own (owner 12-10): the band under the status bar and the
+  // page's backdrop start from what the store states, and from nothing where it states none, until the page tells its own.
+  it('gives each page the store\u2019s own brand colour, and none where the store states none', async () => {
+    const s = await signedIn();
+    await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } });
+    const feed = async (): Promise<{ id: string; color: string }[]> => ((await (await s.go('/api/feed?tab=mine')).json()) as { pages: { id: string; color: string }[] }).pages;
+    expect((await feed())[0]).toMatchObject({ id: 't-knit-example', color: '#b5462f' });
+    s.raw.prepare('UPDATE tiffins SET data = ?').run(JSON.stringify({ host: 'm.knit.example', mark: 'KNIT-A', at: 'x', pieces: [] }));
+    expect((await feed())[0]!.color).toBe('');
   });
 
   it('publishes as many product pages as asked, the chosen one first, and meters every publish by its pages', async () => {
@@ -254,7 +265,7 @@ describe('a store becomes a tiffin', () => {
     expect(JSON.parse(kept.get('tiffins/knit-example.json')!).items).toHaveLength(2);
     const row = s.raw.prepare('SELECT data FROM tiffins').get() as { data: string };
     // D1 keeps the index: the store's name and its pages' names, never what was read.
-    expect(JSON.parse(row.data)).toEqual({ host: 'm.knit.example', mark: 'KNIT-A', at: 'tiffins/knit-example.json', pieces: ['Silk Mohair 20g', 'Hook "4/0" & co'] });
+    expect(JSON.parse(row.data)).toEqual({ host: 'm.knit.example', mark: 'KNIT-A', color: '#b5462f', at: 'tiffins/knit-example.json', pieces: ['Silk Mohair 20g', 'Hook "4/0" & co'] });
     expect(((await (await s.go('/api/feed?tab=mine')).json()) as { pages: unknown[] }).pages[0]).toMatchObject({ id: 't-knit-example', tiffin: 'KNIT-A' });
     expect(await (await s.go('/play/t-knit-example.2')).text()).toContain('₩7,400');
   });
@@ -266,5 +277,16 @@ describe('a store becomes a tiffin', () => {
     expect([r.status, await r.json()]).toEqual([502, { error: 'STORE_UNREACHABLE' }]);
     for (let i = 0; i < 11; i++) await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } });
     expect((await s.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } })).status).toBe(429);
+  });
+});
+
+describe('a product page is called by its name, not by the store\'s codes', () => {
+  // Owner 12-09, of the store's pages at the foot: "중간에 너무 긴것 있음". The page itself keeps the store's whole name.
+  it('leaves out what the store puts in brackets: product codes, brand tags', () => {
+    expect(titleOf('니트프로 마인드풀 회전형 조립식 바늘용 케이블 [36601 ~ 36607]')).toBe('니트프로 마인드풀 회전형 조립식 바늘용 케이블');
+    expect(titleOf('[Chiaogoo] 치아오구 트위스트 블루 쇼티 세트 [7230-S]')).toBe('치아오구 트위스트 블루 쇼티 세트');
+    expect(titleOf('튤립 에티모 무라사키 모사용 코바늘[TEM-010e~105e]')).toBe('튤립 에티모 무라사키 모사용 코바늘');
+    expect(titleOf('Silk Mohair 20g')).toBe('Silk Mohair 20g');
+    expect(titleOf('[SALE]')).toBe('[SALE]');
   });
 });

@@ -1,5 +1,6 @@
 import type { Answer, Heard, Rail, Rails, Reply, Sent } from '../model/ask.js';
 import { Stopped } from '../model/ask.js';
+import { priceOf } from '../model/family.js';
 
 /*
  * A run: one piece of model work for a person, made outside the request that asked for it (Campsite #160 → #263 →
@@ -19,7 +20,7 @@ export interface RunMsg { readonly run: string }
 export type Kind = 'make' | 'keep';
 export type State = 'making' | 'made' | 'failed' | 'stopped';
 /** A step a run told: what the model did (Heard), the tiffin it makes into, or the check after the model. */
-export type Step = Heard | { step: 'tiffin'; name: string; fresh: boolean } | { step: 'check' };
+export type Step = (Heard | { step: 'tiffin'; name: string; fresh: boolean } | { step: 'pictures'; n: number } | { step: 'check' } | { step: 'item'; title: string; url: string }) & { at?: number };
 
 export interface Row {
   id: string; person_id: string; kind: Kind; lock: string; track_id: string | null; asked: string; state: State; stop: number;
@@ -29,10 +30,6 @@ export interface Row {
 export const STALE_MS = 20 * 60_000;
 export const STOP_LOOK_MS = 3_000;
 const STEPS_KEPT = 12, WRITE_MS = 1_500;
-
-/** Claude Opus 5.5 as the house rail bills it: US dollars per million tokens, and per search. */
-/** Dollars per million tokens (cache: a read at a tenth of input, a five-minute write at 1.25 times), and per search. */
-const PRICE = { in: 4, out: 20, cacheRead: 0.4, cacheWrite: 5, search: 0.01 };
 
 const id = (): string => 'run_' + Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(36).padStart(2, '0')).join('');
 
@@ -98,10 +95,12 @@ export async function askStop(db: D1Database, personId: string, runId: string): 
 
 /**
  * What a run tells as it goes, written to its row: the tiffin once known, and the last steps, at most every WRITE_MS
- * so a long write costs a handful of rows, not one per chunk. `flush` writes what is left.
+ * so a long write costs a handful of rows, not one per chunk. `flush` writes what is left. Each step carries `at`, and
+ * `marks` says in ms from the start when each kind was first told (logged at a run's end: src/page/make.ts runMake).
  */
-export function teller(db: D1Database, runId: string): { tell: (s: Step) => void; flush: () => Promise<void> } {
+export function teller(db: D1Database, runId: string): { tell: (s: Step) => void; flush: () => Promise<void>; marks: () => Record<string, number> } {
   let steps: Step[] = [], tiffin: string | null = null, last = 0, pending: Promise<void> | null = null, dirty = false;
+  const began = Date.now(), first: Record<string, number> = {};
   const write = async (): Promise<void> => {
     dirty = false; last = Date.now();
     await db.prepare('UPDATE runs SET steps = ?, tiffin = COALESCE(?, tiffin) WHERE id = ?').bind(JSON.stringify(steps), tiffin, runId).run().catch(() => undefined);
@@ -109,11 +108,18 @@ export function teller(db: D1Database, runId: string): { tell: (s: Step) => void
   return {
     tell: (s) => {
       if (s.step === 'tiffin') tiffin = JSON.stringify({ name: s.name, fresh: s.fresh });
-      else steps = [...steps, s].slice(-STEPS_KEPT);
+      else {
+        const all = [...steps, { ...s, at: Date.now() }];
+        // The first items of a make stay while a long write pushes the other steps out.
+        steps = [...all.filter((x) => x.step === 'item'), ...all.filter((x) => x.step !== 'item').slice(-STEPS_KEPT)];
+      }
+      // When each kind of step was first told, in ms from the start: where a run's time goes (kept past STEPS_KEPT).
+      first[s.step] ??= Date.now() - began;
       dirty = true;
       if (!pending && Date.now() - last >= WRITE_MS) pending = write().finally(() => { pending = null; });
     },
     flush: async () => { await pending; if (dirty) await write(); },
+    marks: () => ({ ...first }),
   };
 }
 
@@ -132,7 +138,7 @@ export function stopWatch(db: D1Database, runId: string, every = STOP_LOOK_MS): 
 /** What one call cost tiffin, in US dollars × 1,000,000: nothing on the person's plan. */
 export function costOf(rail: Answer['rail'], r: Reply): number {
   if (rail === 'plan') return 0;
-  const t = r.tokens ?? { in: 0, out: 0 };
+  const t = r.tokens ?? { in: 0, out: 0 }, PRICE = priceOf(r.model);
   return Math.round(t.in * PRICE.in + t.out * PRICE.out + (t.cacheRead ?? 0) * PRICE.cacheRead + (t.cacheWrite ?? 0) * PRICE.cacheWrite + (r.searches ?? 0) * PRICE.search * 1_000_000);
 }
 
@@ -153,6 +159,18 @@ export function metered(db: D1Database, runId: string, rails: Rails, stop?: Abor
   };
   const plan = wrap(rails.plan, 'plan'), house = wrap(rails.house, 'house');
   return { ...(plan ? { plan } : {}), ...(house ? { house } : {}) };
+}
+
+/** One change a keeping made, or that the checks refused: what the person finds when they ask what happened while away. */
+export interface Act { what: 'patch' | 'add' | 'ask' | 'refused'; page?: string; code?: string }
+
+/** Writes a keeping's acts with the run, in the order they happened. */
+export async function logActs(db: D1Database, runId: string, acts: readonly Act[], now = Date.now()): Promise<void> {
+  for (const [n, a] of acts.entries()) await db.prepare('INSERT INTO run_acts (run_id, n, what, page_id, code, at) VALUES (?, ?, ?, ?, ?, ?)').bind(runId, n, a.what, a.page ?? null, a.code ?? '', now).run();
+}
+
+export async function actsOf(db: D1Database, runId: string): Promise<{ what: Act['what']; page: string | null; code: string }[]> {
+  return (await db.prepare('SELECT what, page_id AS page, code FROM run_acts WHERE run_id = ? ORDER BY n').bind(runId).all<{ what: Act['what']; page: string | null; code: string }>()).results;
 }
 
 /** A run as the app shows it. */

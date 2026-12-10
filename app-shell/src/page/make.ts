@@ -9,6 +9,10 @@ import { spendMake } from '../store/routes.js';
 import { keyOf, subjectOf } from '../track/track.js';
 import { CHARACTERS, type Character } from '../track/character.js';
 import { MAKE, makeTiffin } from '../make/maker.js';
+import { REFERENCE } from '../make/reference.js';
+import { capture, type CSideEnv, type Picture } from '../make/capture.js';
+import { VISUAL_WAYS } from '../model/visual.js';
+import { recentVisual } from '../model/lines.js';
 import { askStop, end, metered, openRun, recentRuns, rulesOf, runOf, send, stopWatch, teller, viewOf, type Row, type RunsEnv, type Step } from '../run/runs.js';
 import { publishPage, pagesIn, type PageEnv } from './bundle.js';
 import { kitIn, type TiffinKit } from './kit.js';
@@ -25,7 +29,7 @@ import { kitIn, type TiffinKit } from './kit.js';
  * The person sees it being made (owner 12-09, as Pickle makes a mini app): the tiffin, each search, each page read,
  * how much is written, the check, then the page's link, with the time it has taken. Closing the app loses nothing.
  */
-export interface MakeEnv extends TalkEnv, PageEnv, KeepEnv, RunsEnv {}
+export interface MakeEnv extends TalkEnv, PageEnv, KeepEnv, RunsEnv, CSideEnv {}
 
 /** How every page is made: a constant of this repository, the same for every person, tiffin and market. */
 export const PLAYBOOK = [
@@ -35,13 +39,40 @@ export const PLAYBOOK = [
   'A tiffin has a brand kit: its colors, its two typefaces and its motif. Make the page to the kit the material gives, so it sits with the tiffin\'s other pages, and do not make again a page it already has.',
   'Where the tiffin is new or its kit is not set, set it, fitted to the subject: put in the head <script type="application/json" id="tiffin-kit">{"palette": ["#RRGGBB", two to six, the main one first], "type": {"display": "a Google Fonts family", "text": "a Google Fonts family"}, "motif": "what recurs in its pictures and motion, in a line"}</script>, and make the page to it.',
   'Answer with one complete HTML document and nothing else: from <!doctype html> to </html>, no fence, no words before or after. It holds a <title> with the page\'s name, at most forty characters, and <meta name="theme-color" content="#RRGGBB"> with its main color.',
-  `It is self-contained: styles and scripts inline. Libraries only from ${SCRIPT_HOSTS.join(', ')}, fonts only from Google Fonts. It plays sandboxed with no network: any fetch fails, and no picture or video from the web shows. Draw everything with type, CSS, SVG or canvas.`,
+  `It is self-contained: styles and scripts inline. Libraries only from ${SCRIPT_HOSTS.join(', ')}, fonts only from Google Fonts. It plays sandboxed with no network: any fetch fails, and the only pictures it shows are the files it is given. Where it is given none, draw with type, CSS, SVG or canvas.`,
   'It has two faces. <section class="face front"> plays: a motion piece with depth and timing, 12 to 24 seconds long, every value drawn from the time so it can be held and scrubbed; its first three seconds are the moment that makes the person stay. <section class="face back"> stands still: a composition that works like a small app, what to read, watch or open next, each with a link (https) to a page your search found.',
   'It keeps its own time: t in seconds and its length d. Each animation frame moves t on, unless held, and calls window.tiffinTime(t, d) when there is one. It listens for the window events tiffinhold (stop), tiffinresume (go on) and tiffinseek (jump to event.detail.t). When t reaches d the body takes the class turned: the front fades and the back shows.',
+  'The back face answers touch. Every page gives the person something to tap, drag, turn or throw that changes what the screen shows, and the answer starts within 100 milliseconds, with no loading screen. Nothing on the back plays by itself: a motion starts from a touch and comes to rest.',
+  'Where the subject is something held, thrown, spun or opened (dice, cards, a coin, a yut set, a globe, a product), make it a real 3D object with three.js, loaded from the script hosts: lit, with a shadow, that the finger can throw or turn and that settles by physics worked out in its script. What it lands on picks what the person sees next (a die\'s face picks the option, a throw picks the move). The 3D scene fills its own region and no text sits under it; its canvas runs at a pixel ratio of 2 at most.',
+  'A page is HTML in motion and never a video file: no mp4, webm or gif is made or shown, and nothing is recorded; every movement is drawn by the page itself.',
   'The app lays its header over the top 96 pixels, its rail over the right 72 and the page\'s name and the tiffins over the bottom 150: no text goes under them. Keep side margins; only backgrounds run edge to edge. Nothing scrolls: html and body hide overflow.',
-  'When the material has "photos", they are the person\'s own, sent with this call, and this page\'s own files: show them by those names (such as assets/photo-1.jpg) where they serve the page; they are the only pictures it may show. Their documents, also sent, are material like the rest.',
+  'When the material has "pictures" (photographs captured from the pages your subject was found on: each file, what it shows, and where it came from) or "photos" (the person\'s own), they are this page\'s own files. Show them by those names (such as assets/web-1.jpg), large, as the page\'s main material, where they serve it and say what the picture shows. They are the only pictures a page may show: never link, draw or invent a photograph you were not given. Their documents, also sent, are material like the rest.',
+  `The back face takes the form the subject asks for, the same forms the talk draws its working screens in. ${VISUAL_WAYS.slice(1, -1).join(' ')}`,
+  'When the material has "visual", it is a working screen the curator drew in the talk. Build the page on it: keep what it works out and how it answers touch, and give it this page\'s brand kit, pictures and depth.',
+  REFERENCE,
   'Set type with care and leave room. One idea at a time. No bullet lists of facts, no emoji, no placeholder text, no words about tiffin or about how the page was made.',
 ].join('\n');
+
+/** What the scout is told: a lookup that reads and never writes the page. A constant of this repository. */
+export const SCOUT = 'You are the scout for one page. The material holds its brief ("brief"), the tiffin it goes in ("tiffin") and the talk so far ("talk"). Search the web for the subject, and find the pages that show real photographs of it: the subject\'s own and official pages, and press or agency galleries. Do not write the page. Answer in one line naming what you found.';
+
+/**
+ * The pictures for a page, where C-Side is bound (staging): the scout, on the cheap family, searches for the subject;
+ * the pages it read are opened in C-Side and their photographs kept. Nothing found, or no C-Side, is no pictures, and the
+ * page is made without them. 'STOPPED' where the person stopped the run meanwhile.
+ */
+async function picturesFor(env: MakeEnv, run: Row, rails: Rails, tell: (s: Step) => void, a: MakeAsk, tiffin: string): Promise<Picture[] | 'STOPPED'> {
+  if (!env.CSIDE) return [];
+  try {
+    const out = await ask(rails, { tier: 'scout', search: true, system: SCOUT, maxTokens: 600, own: ['brief', 'talk'], user: [{ name: 'brief', text: a.brief }, { name: 'tiffin', text: tiffin }, { name: 'talk', text: a.talk || 'none' }] }, tell);
+    const got = await capture(env, run.id, out.read ?? []);
+    if (got.length) tell({ step: 'pictures', n: got.length });
+    return got;
+  } catch (e) {
+    if (e instanceof Stopped) return 'STOPPED';
+    return [];
+  }
+}
 
 /** Sites any page may name besides those it read: libraries, fonts, and SVG's own namespace. */
 const ALSO = [...SCRIPT_HOSTS, 'fonts.googleapis.com', 'fonts.gstatic.com', 'www.w3.org'].map((h) => 'https://' + h);
@@ -58,7 +89,7 @@ export function pageIn(answer: string): string | null {
 }
 
 /** What a make run was asked: kept on its row, so the consumer needs nothing else. */
-export interface MakeAsk { brief: string; into: string; talk: string; name: string; likes: string[]; keep?: { character: Character; subject: string; lang: string }; files?: Held[] }
+export interface MakeAsk { visual?: string; brief: string; into: string; talk: string; name: string; likes: string[]; keep?: { character: Character; subject: string; lang: string }; files?: Held[] }
 
 /**
  * What the person attached, held in R2 for the run (a row cannot carry it): their own page, photos or documents
@@ -133,6 +164,8 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
 
   // Their photos are the page's own files; the model sees them, and their documents, beside the material.
   const photos = files.filter((f) => EXT[f.type]).map((f, i) => ({ name: `photo-${i + 1}.${EXT[f.type]}`, base64: f.data }));
+  const shots = await picturesFor(env, run, rails, tell, a, place.subject);
+  if (shots === 'STOPPED') return { code: 'STOPPED' };
   const material: Part[] = [
     { name: 'name', text: a.name || 'there' },
     { name: 'likes', text: a.likes.join(', ') || 'not told yet' },
@@ -140,6 +173,8 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     { name: 'brief', text: a.brief },
     { name: 'tiffin', text: tiffinPart(place) },
     ...(photos.length ? [{ name: 'photos', text: photos.map((p) => 'assets/' + p.name).join(', ') }] : []),
+    ...(a.visual ? [{ name: 'visual', text: a.visual }] : []),
+    ...(shots.length ? [{ name: 'pictures', text: shots.map((p) => `assets/${p.name}: ${p.alt || 'no caption'} (${p.w}x${p.h}, from ${new URL(p.from).hostname})`).join('\n') }] : []),
   ];
   let said;
   try {
@@ -160,7 +195,9 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
   const html = noNewSites(found, '', [...(said.read ?? []), ...ALSO]);
   const title = [...plain(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').replace(/\s+/g, ' ').trim() || a.brief].slice(0, 60).join('');
   const color = html.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{6})["']/i)?.[1] ?? '#121110';
-  const [out] = await publishPage({ ...env, DB: env.DB!, R2: env.R2! }, run.person_id, { ...into, title, html, color, ...(photos.length ? { assets: photos, cover: photos[0]!.name } : {}) }, fetch, 'tiffin');
+  // A page keeps the pictures it shows: the person's photos, and the captured ones its html names.
+  const files_ = [...photos, ...shots.filter((p) => html.includes('assets/' + p.name)).map((p) => ({ name: p.name, base64: p.base64 }))];
+  const [out] = await publishPage({ ...env, DB: env.DB!, R2: env.R2! }, run.person_id, { ...into, title, html, color, ...(files_.length ? { assets: files_, cover: files_[0]!.name } : {}) }, fetch, 'tiffin');
   if ('error' in out) return { code: out.error };
   // The first kit a page brings becomes its tiffin's.
   const kit = kitIn(html);
@@ -182,6 +219,8 @@ export async function runMake(env: MakeEnv, run: Row): Promise<void> {
     await letGo(env.R2!, (JSON.parse(run.asked) as MakeAsk).files);
   }
   await t.flush();
+  // Where the time went: when each kind of step was first told, and when the run ended, in ms from its start.
+  console.log(JSON.stringify({ level: 'info', event: 'run.timing', run: run.id, kind: run.kind, ok: 'page' in out, code: 'code' in out ? out.code : '', first: t.marks(), total: Date.now() - run.started_at }));
   await end(db, run.id, 'page' in out ? { state: 'made', page: out.page } : { state: out.code === 'STOPPED' ? 'stopped' : 'failed', code: out.code });
 }
 
@@ -223,7 +262,8 @@ export async function making(request: Request, env: MakeEnv): Promise<Response |
   const files = keep ? [] : filesOf(body);
   if (!files) return json({ error: 'FILE_REFUSED' }, 400);
   const kept = files.length ? await hold(env.R2, files) : [];
-  const asked: MakeAsk = { brief, into, talk: talkOf(body, false) ?? '', name: p.name.split(/\s+/)[0] ?? '', likes: p.topics, ...(keep ? { keep } : {}), ...(kept.length ? { files: kept } : {}) };
+  const visual = keep ? undefined : await recentVisual(env.DB, p.id);
+  const asked: MakeAsk = { ...(visual ? { visual } : {}), brief, into, talk: talkOf(body, false) ?? '', name: p.name.split(/\s+/)[0] ?? '', likes: p.topics, ...(keep ? { keep } : {}), ...(kept.length ? { files: kept } : {}) };
   const { row, fresh } = await openRun(env.DB, { person: p.id, kind: 'make', lock: 'make:' + p.id, asked, rules: await rulesOf(keep ? MAKE : PLAYBOOK), release: env.RELEASE ?? null });
   // A second tap on the same ask is the run already making it; another ask waits until it ends.
   if (!fresh) await letGo(env.R2, kept);

@@ -1,13 +1,13 @@
 /*
  * Where a link a page asks for leads (ported from Campsite next/worker/wiring.ts and web/src/Outlink.tsx, owner 12-03:
- * "as much as possible experienced in-app"). A YouTube video, a YouTube playlist, Spotify and Apple Music play in the
+ * "as much as possible experienced in-app"). A YouTube video, a YouTube playlist, Spotify, Apple Music and SoundCloud play in the
  * app's own player curtain; every other https link opens in the in-app browser; anything else goes nowhere.
  * Pure: no browser, no network, so tests hold it.
  */
 export type Out =
   | { kind: 'video'; id: string; url: string; start?: number; embed?: boolean }
   /** A player that is only an address. `h` is its height in px where it is not the default. */
-  | { kind: 'audio'; from: 'spotify' | 'apple' | 'youtube'; src: string; url: string; h?: number }
+  | { kind: 'audio'; from: 'spotify' | 'apple' | 'youtube' | 'soundcloud'; src: string; url: string; h?: number }
   | { kind: 'link'; url: string };
 export type Media = Exclude<Out, { kind: 'link' }>;
 
@@ -41,8 +41,17 @@ export function outOf(raw: unknown): Out | null {
     const q = track && /^\d+$/.test(track) ? `?i=${track}` : '';
     return { kind: 'audio', from: 'apple', src: `https://embed.music.apple.com${u.pathname}${q}`, url: u.toString(), h: ap[1]!.toLowerCase() === 'song' || q ? 175 : 380 };
   }
+  const sc = host === 'soundcloud.com' ? u.pathname.replace(/\/$/, '').match(/^\/([\w-]+)\/(?:sets\/([\w-]+)|([\w-]+))$/) : null;
+  if (sc && !SC_NOT_PEOPLE.has(sc[1]!) && !SC_NOT_TRACKS.has(sc[3] ?? '')) {
+    const page = `https://soundcloud.com/${sc[1]}/${sc[2] ? 'sets/' + sc[2] : sc[3]}`;
+    return { kind: 'audio', from: 'soundcloud', src: `https://w.soundcloud.com/player/?url=${encodeURIComponent(page)}`, url: u.toString(), h: sc[2] ? 450 : 166 };
+  }
   return { kind: 'link', url: u.toString() };
 }
+
+/** SoundCloud's own pages, which are not a person, and a person's pages, which are not a track. */
+const SC_NOT_PEOPLE = new Set(['discover', 'search', 'stream', 'you', 'upload', 'charts', 'pages', 'settings', 'messages', 'notifications', 'people', 'tags', 'signin', 'mobile', 'jobs', 'imprint', 'terms-of-use']);
+const SC_NOT_TRACKS = new Set(['likes', 'reposts', 'tracks', 'albums', 'sets', 'popular-tracks', 'followers', 'following', 'comments', 'spotlight']);
 
 /**
  * The player's address. YouTube starts muted, because a phone lets a frame start on its own only without sound; the app
@@ -52,16 +61,25 @@ export function playerSrc(o: Media, origin: string): string {
   const yt = `autoplay=1&mute=1&playsinline=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(origin)}`;
   return o.kind === 'video'
     ? `https://www.youtube-nocookie.com/embed/${o.id}?${yt}&fs=0${o.start ? `&start=${o.start}` : ''}`
-    : o.from === 'youtube' ? `${o.src}&${yt}` : o.src;
+    : o.from === 'youtube' ? `${o.src}&${yt}`
+    : o.from === 'soundcloud' ? `${o.src}&auto_play=true&visual=false&show_comments=false&hide_related=true` : o.src;
 }
 
-/** Where the episode is, from a player's own message: YouTube's info delivery or Spotify's playback update. */
+/** Where the episode is, from a player's own message: YouTube's info delivery, Spotify's playback update or SoundCloud's widget events. */
 export function playtimeOf(origin: string, data: unknown): { t: number; playing: boolean } | null {
   if (origin === 'https://www.youtube-nocookie.com' && typeof data === 'string') {
     try {
       const m = JSON.parse(data) as { event?: string; info?: { currentTime?: number; playerState?: number } };
       const t = m.info?.currentTime;
       return m.event === 'infoDelivery' && typeof t === 'number' ? { t, playing: m.info?.playerState !== 2 } : null;
+    } catch { return null; }
+  }
+  if (origin === 'https://w.soundcloud.com' && typeof data === 'string') {
+    try {
+      const m = JSON.parse(data) as { method?: string; value?: { currentPosition?: number } };
+      const t = m.value?.currentPosition;
+      return typeof t === 'number' && ['play', 'pause', 'finish', 'playProgress'].includes(m.method ?? '')
+        ? { t: t / 1000, playing: m.method === 'play' || m.method === 'playProgress' } : null;
     } catch { return null; }
   }
   const m = data as { type?: string; payload?: { position?: number; isPaused?: boolean } } | null;
@@ -72,4 +90,4 @@ export function playtimeOf(origin: string, data: unknown): { t: number; playing:
 }
 
 /** The hosts whose players the app frames (the shell's frame-src lists exactly these). */
-export const PLAYER_HOSTS = ['https://www.youtube-nocookie.com', 'https://open.spotify.com', 'https://embed.music.apple.com'] as const;
+export const PLAYER_HOSTS = ['https://www.youtube-nocookie.com', 'https://open.spotify.com', 'https://embed.music.apple.com', 'https://w.soundcloud.com'] as const;
