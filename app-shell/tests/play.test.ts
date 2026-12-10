@@ -80,6 +80,7 @@ describe('the app serves it', () => {
   it('the build files are kept for a year; an address it does not know goes to the app', async () => {
     expect((await get('/assets/index-abc.js', 'script')).headers.get('cache-control')).toContain('immutable');
     expect((await get('/wordmark.png', 'image')).headers.get('x-content-type-options')).toBe('nosniff');
+    expect((await get('/look.js', 'script')).status).toBe(200);
     expect((await get('/somewhere', 'document')).status).toBe(302);
   });
   it('the app put on a home screen has its icon: the manifest names it, the page links it for iOS, and each is served', async () => {
