@@ -43,7 +43,7 @@ describe('the work order fixes the scene in numbers first', () => {
 
   it('holds the built page to the scene: its camera, lights, materials, pixel ratio and the touch it answers', () => {
     const s = specOf(order())!;
-    const html = `<!doctype html><html><head><title>A die you throw</title><meta name="theme-color" content="#1f2a44"></head><body>
+    const html = `<!doctype html><html><head><title>A die you throw</title><meta name="theme-color" content="#1f2a44"><style>@media (prefers-reduced-motion: reduce) { * { animation: none } }</style></head><body>
 <section class="face front"><canvas style="touch-action:none"></canvas></section><section class="face back">t</section>
 <script type="module">import * as THREE from 'https://esm.sh/three@0.170.0';
 var cam = new THREE.PerspectiveCamera(35, 1, .1, 50); var k = new THREE.DirectionalLight(0xfff4e0, 2.4), f = new THREE.DirectionalLight(0x9db4ff, .6);

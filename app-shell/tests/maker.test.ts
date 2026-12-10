@@ -339,6 +339,11 @@ describe('making a page is a run', () => {
     const spec = specOf(o)!;
     const html = page('Knitting, this winter').replace('<h1>', '<img src="assets/web-1.jpg"><h1>');
     expect(breaks(spec, html)).toEqual([]);
+    // Motion without a way to calm it is sent back to the builder: someone who asked their phone for less motion is shown the end at once.
+    const moving = html.replace('</body>', '<script>requestAnimationFrame(function f(){requestAnimationFrame(f)})</script></body>');
+    expect(breaks(spec, moving)).toEqual(['the page moves, so it has a prefers-reduced-motion rule that shows the final state at once']);
+    expect(breaks(spec, moving.replace('</head>', '<style>@media (prefers-reduced-motion: reduce){*{animation:none}}</style></head>'))).toEqual([]);
+    expect(PLAYBOOK).toMatch(/prefers-reduced-motion/);
     expect(breaks(spec, html.replace('assets/web-1.jpg', 'x.jpg'))).toContain('the picture assets/web-1.jpg is shown');
     expect(breaks(spec, html.replace('ravelry.com/patterns/popular', 'ravelry.com/other'))).toContain('the link https://www.ravelry.com/patterns/popular is on the page');
     expect(breaks(spec, html.replace('<meta name="theme-color" content="#2B3A55">', ''))).toContain('theme-color is #2B3A55');
