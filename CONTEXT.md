@@ -181,6 +181,12 @@ What a signed-in person leaves on a page: a like, a favorite, or a report. A lik
 report cannot.
 _Avoid_: reaction, flag, bookmark
 
+**Comment**:
+What a person says under a page in the Lounge, in YouTube's grammar: a comment, its replies folded under it, a thumb up
+or down, a report, and for the maker of the page's tiffin a heart. It goes to everyone, unlike Feedback, which goes to
+the curator.
+_Avoid_: review, post, message
+
 ### Stores and brands (an add-on)
 
 **Store**:
