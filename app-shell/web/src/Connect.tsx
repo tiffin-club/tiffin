@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
 import { MARKS } from '../../src/connector/marks.js';
+import { arrived } from './arrived.js';
 
 /*
  * Connecting an AI app to tiffin (owner 12-08: Campsite Studio's address and turning dial, "MCP 연결 누르면 나오면 좋겠어"),
@@ -34,6 +35,9 @@ const AGENTS: Agent[] = [
   { id: 'grok', name: 'Grok', face: mark(MARKS.grok), seen: /grok|xai/i, chat: 'https://grok.com/', add: () => 'https://grok.com/connectors', copy: true },
 ];
 
+/** Fired on the window when an app has just been connected; the talk answers it (App.tsx). */
+export const CONNECTED = 'tiffin:connected';
+
 export function Connect(): JSX.Element {
   const url = location.origin + '/mcp';
   const [said, setSaid] = useState<{ id: string; text: string } | null>(null);
@@ -42,8 +46,15 @@ export function Connect(): JSX.Element {
   const copy = (id: string, text: string, done: string): void => { void navigator.clipboard?.writeText(text).then(() => say(id, done), () => undefined); };
   // Which apps this person connected, read again whenever they come back from an app.
   const [apps, setApps] = useState<{ name: string; live: boolean }[]>([]);
+  // An app that is live now and was not at the last reading has just been connected: the talk is told, so the agent speaks first (App.tsx).
+  const live = useRef<Set<string> | null>(null);
   useEffect(() => {
-    const read = (): void => { if (document.visibilityState === 'visible') void fetch('/api/connectors', { credentials: 'same-origin' }).then((r) => r.json() as Promise<{ apps: { name: string; live: boolean }[] }>).then((c) => setApps(c.apps), () => undefined); };
+    const read = (): void => { if (document.visibilityState === 'visible') void fetch('/api/connectors', { credentials: 'same-origin' }).then((r) => r.json() as Promise<{ apps: { name: string; live: boolean }[] }>).then((c) => {
+      const { now, fresh } = arrived(live.current, c.apps);
+      if (fresh) window.dispatchEvent(new Event(CONNECTED));
+      live.current = now;
+      setApps(c.apps);
+    }, () => undefined); };
     read();
     document.addEventListener('visibilitychange', read);
     return () => { document.removeEventListener('visibilitychange', read); clearTimeout(timer.current); };

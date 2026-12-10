@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { axisOf, offsetOf, stepOf, keyStep } from '../web/src/swipe.js';
+import { axisOf, offsetOf, stepOf, keyStep, sweeper } from '../web/src/swipe.js';
 
 // Owner 12-09: the Lounge is swiped up and down; Mine keeps its sideways turn.
 describe('how a tab turns its pages', () => {
@@ -35,5 +35,46 @@ describe('how a tab turns its pages', () => {
     expect(keyStep('x', 'ArrowRight')).toBe(1);
     expect(keyStep('x', 'ArrowLeft')).toBe(-1);
     expect(keyStep('x', 'ArrowDown')).toBe(0);
+  });
+});
+
+// Owner 12-10: one hand. The thumb starts at the foot, on the rail, so a sweep that starts there turns the page as well.
+describe('a sweep told from the touch alone, for a surface that is not a page', () => {
+  it('a tap or a small move tells nothing', () => {
+    const s = sweeper();
+    s.start(100, 700, 0);
+    expect(s.move(104, 697, 20)).toBeNull();
+    expect(s.end(40)).toBeNull();
+  });
+
+  it('a sweep up locks to the vertical axis and tells how far and how fast', () => {
+    const s = sweeper();
+    s.start(200, 700, 0);
+    expect(s.move(201, 690, 16)).toBeNull(); // not yet clearly along one way
+    expect(s.move(203, 660, 32)).toEqual({ dy: -40 });
+    expect(s.move(205, 600, 48)).toEqual({ dy: -100 });
+    const end = s.end(60);
+    expect(end?.dy).toBe(-100);
+    expect(end?.v).toBeLessThan(-.45); // a flick
+  });
+
+  it('a sweep along locks to the horizontal axis, and a slow one has no speed', () => {
+    const s = sweeper();
+    s.start(300, 400, 0);
+    expect(s.move(250, 402, 400)).toEqual({ dx: -50 });
+    expect(s.move(200, 404, 800)).toEqual({ dx: -100 });
+    const end = s.end(1200);
+    expect(end?.dx).toBe(-100);
+    expect(end?.v).toBe(0);
+  });
+
+  it('a diagonal that is clearly neither tells nothing, and a cancel lets a locked sweep go', () => {
+    const s = sweeper();
+    s.start(100, 100, 0);
+    expect(s.move(140, 140, 20)).toBeNull();
+    expect(s.end(30)).toBeNull();
+    s.start(100, 600, 0);
+    s.move(100, 500, 20);
+    expect(s.cancel()).toEqual({ dy: 0, v: 0 });
   });
 });

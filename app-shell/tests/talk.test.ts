@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { account } from '../src/account/auth.js';
-import { filesOf, GLANCES_PER_DAY, rails, talkOf, TALK, talkFor } from '../src/model/talk.js';
-import { shownOf } from '../src/model/craft.js';
+import { filesOf, GLANCES_PER_DAY, rails, talkOf, TALK, talkFor, WAKES_PER_DAY } from '../src/model/talk.js';
+import { shownOf, unlabeled } from '../src/model/craft.js';
 import { mannerOf } from '../src/market/packs.js';
 import { open, seal } from '../src/model/vault.js';
 import { forgetOld, keepLine, TALK_DAYS } from '../src/model/lines.js';
@@ -71,6 +71,16 @@ const claudeStream = (pieces: string[]) => {
 };
 const linesOfStream = async (r: Response) => (await r.text()).trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
 
+describe('the agent’s emoji (owner 12-09: allowed when quiet and always the same)', () => {
+  it('a reply keeps one emoji of the house set and loses the others, in what is said and in what is kept', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => claude('😂 Good grain 🔥 for the weekend ☕ and 🌿'));
+    const r = await s.go('/api/talk', { method: 'POST', body: SAID });
+    expect((await r.json() as { text: string }).text).toBe('Good grain for the weekend ☕ and');
+    expect((s.raw.prepare("SELECT text FROM talk_lines WHERE who = 'agent'").get() as { text: string }).text).toBe('Good grain for the weekend ☕ and');
+  });
+});
+
 describe('the talk, heard as it is written (owner 12-09: as fast as ChatGPT)', () => {
   it('shows what is said as it comes, never a line that starts something or offers, and then the answer whole', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
@@ -101,6 +111,26 @@ describe('the talk, heard as it is written (owner 12-09: as fast as ChatGPT)', (
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     net(() => Response.json({ type: 'error', error: { type: 'rate_limit_error', message: 'slow down' } }, { status: 429 }));
     expect(await linesOfStream(await s.go('/api/talk', { method: 'POST', body: { ...SAID, stream: true } }))).toEqual([{ error: 'MODEL_BUSY', status: 429 }]);
+  });
+
+  // Owner 12-10, staging: the curtain answered about the open page as "문장 1: ... 문장 2: ...". The count of sentences is
+  // an instruction to the writer, never words to the person.
+  it('never says the count of its sentences out loud', () => {
+    expect(unlabeled('문장 1: 오늘은 이 기사가 중요합니다.\n문장 2: 환율도 함께 봅니다.')).toBe('오늘은 이 기사가 중요합니다.\n환율도 함께 봅니다.');
+    expect(unlabeled('Sentence 1: A good grain.\nSentence 2) I will weave it in.')).toBe('A good grain.\nI will weave it in.');
+    expect(unlabeled('- 문장 3 - 마지막입니다.')).toBe('마지막입니다.');
+    expect(unlabeled('문장 1: 하나. 문장 2: 둘.')).toBe('하나. 둘.');
+    expect(unlabeled('한 문장 1개로는 부족합니다.')).toBe('한 문장 1개로는 부족합니다.');
+    expect(unlabeled('Sentence structure matters.')).toBe('Sentence structure matters.');
+  });
+  it('tells the agent not to number or label its sentences', () => {
+    expect(TALK).toContain('Never number or label a sentence.');
+  });
+  it('does not show a label while it is still being written', () => {
+    expect(shownOf('문장')).toBe('');
+    expect(shownOf('문장 1')).toBe('');
+    expect(shownOf('문장 1: 오늘은')).toBe('오늘은');
+    expect(shownOf('Sure.\n문장 2:')).toBe('Sure.');
   });
 
   it('holds a line until it is plain it is said, not a sign', () => {
@@ -493,11 +523,119 @@ describe('the curator takes the expert\'s stance (docs/EXPERT-TOOLS.md)', () => 
   });
   it('offers the three angles only to a vague interest, never to someone who says what they need', () => {
     expect(told).toContain('Only when what they want is still vague');
-    expect(told).toContain('offer no angles');
+    expect(told).toContain('offer no angles and no list');
+    expect(told).toContain('the one or two things that matter most');
   });
   it('keeps the gentle voice: short, warm, no lists, no jargon or lecture', () => {
     expect(told).toContain('warm and exact');
     expect(told).toContain('one to three short sentences');
     expect(told).toContain('never in jargon or a lecture');
+  });
+});
+
+/*
+ * Owner 12-10: when a model is first connected, not only Hermes but ChatGPT, Claude or any app, the agent speaks first
+ * from what the person likes, or onboarding is not finished. The server sets no rule for when or what; it hands over the
+ * fact (which AI just came, from its own state, never the app's words) and the prompt leaves the judgment to the agent.
+ */
+describe('the agent speaks first when an AI has just been connected', () => {
+  it('is handed what was connected and what they like, and keeps only its own line of it', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => claude('Food and travel, then. Which place first?'));
+    const r = await s.go('/api/talk', { method: 'POST', body: { said: [], wake: 'plan' } });
+    expect(r.status).toBe(200);
+    expect((await r.json() as { text: string }).text).toContain('Which place first?');
+    const sent = JSON.stringify(calls[0]!.body);
+    expect(sent).toContain('wake');
+    expect(sent).toContain('ChatGPT');
+    expect(sent).toContain('food');
+    const kept = s.raw.prepare('SELECT who FROM talk_lines').all() as { who: string }[];
+    expect(kept.map((k) => k.who)).toEqual(['agent']);
+  });
+  it('takes the kind of connection only from a short list, so the app cannot put words in the prompt', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => claude('Hello.'));
+    for (const wake of ['PLANTED-WAKE-7', { x: 1 }, 7]) {
+      const r = await s.go('/api/talk', { method: 'POST', body: { said: [], wake } });
+      expect(r.status).toBe(400);
+    }
+    expect(calls).toHaveLength(0);
+  });
+  it('is asked only so many times a day for one person', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', HOUSE_PER_PERSON: '999' });
+    net(() => claude('Hello.'));
+    const codes: number[] = [];
+    for (let i = 0; i < WAKES_PER_DAY + 2; i++) codes.push((await s.go('/api/talk', { method: 'POST', body: { said: [], wake: 'app' } })).status);
+    expect(codes.filter((c) => c === 200)).toHaveLength(WAKES_PER_DAY);
+    expect(codes.at(-1)).toBe(429);
+  });
+  it('is told in the prompt to speak from what they like, the judgment being the agent’s', () => {
+    expect(TALK).toMatch(/Where the material has "wake"/);
+  });
+});
+
+/*
+ * Owner 12-10: Google is the agent's first mission, but no rule in code decides when ("after three turns", "held off
+ * fourteen days"). The server hands over facts (connected or not, when it last asked) and the prompt leaves the sense
+ * of it to the agent. What stays in code is deterministic: a line is honoured only where Google can be connected.
+ */
+describe('Google as the agent’s mission', () => {
+  // Signed in first (the staging test person), then Google is configured: the sign-in is not the point here.
+  const withGoogle = async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    Object.assign(s.env, { VAULT_SECRET: btoa('v'.repeat(32)), GOOGLE_CLIENT_ID: 'login-id', GOOGLE_CLIENT_SECRET: 's' });
+    return s;
+  };
+  /** What the model was given as material, not its instructions (which name the part too). */
+  const materialOf = (call: { body: unknown }): string => JSON.stringify((call.body as { messages: unknown }).messages);
+  const ASK = { said: [{ who: 'me', text: 'I fly to Lisbon next month.' }] };
+  const REPLY = 'Lisbon next month, then. I could read your calendar to fit the pages around the trip; it only reads, and it is yours to say.\n⊞ Connect Google | Not now';
+
+  it('is handed as facts: not connected, and never asked', async () => {
+    const s = await withGoogle();
+    const calls = net(() => claude('Lisbon, then.'));
+    await s.go('/api/talk', { method: 'POST', body: ASK });
+    expect(materialOf(calls[0]!)).toContain('not connected; never asked');
+  });
+  it('is not handed over where Google cannot be connected', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => claude('Lisbon, then.'));
+    await s.go('/api/talk', { method: 'POST', body: ASK });
+    expect(materialOf(calls[0]!)).not.toContain('not connected');
+  });
+  it('comes as two taps in the agent’s own words, the line itself never said', async () => {
+    const s = await withGoogle();
+    net(() => claude(REPLY));
+    const r = await (await s.go('/api/talk', { method: 'POST', body: ASK })).json() as { text: string; google?: string[] };
+    expect(r.google).toEqual(['Connect Google', 'Not now']);
+    expect(r.text).not.toContain('⊞');
+    expect(r.text).toContain('Lisbon');
+  });
+  it('is remembered as asked, and handed over so the agent can step back', async () => {
+    const s = await withGoogle();
+    const calls = net(() => claude(REPLY));
+    await s.go('/api/talk', { method: 'POST', body: ASK });
+    await s.go('/api/talk', { method: 'POST', body: ASK });
+    expect(materialOf(calls[1]!)).toContain('not connected; asked 0 days ago');
+  });
+  it('is dropped where Google is already connected, or cannot be, whatever the model wrote', async () => {
+    const off = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => claude(REPLY));
+    const a = await (await off.go('/api/talk', { method: 'POST', body: ASK })).json() as { text: string; google?: string[] };
+    expect(a.google).toBeUndefined();
+    expect(a.text).not.toContain('⊞');
+  });
+  it('takes only two short, distinct labels', async () => {
+    const s = await withGoogle();
+    for (const bad of ['⊞ Connect Google', '⊞ A | A', '⊞ ' + 'x'.repeat(60) + ' | Not now', '⊞ One | Two | Three']) {
+      net(() => claude('Lisbon, then.\n' + bad));
+      const r = await (await s.go('/api/talk', { method: 'POST', body: ASK })).json() as { text: string; google?: string[] };
+      expect(r.google).toBeUndefined();
+      expect(r.text).not.toContain('⊞');
+    }
+  });
+  it('is told in the prompt as a mission to take up when it plainly helps, the judgment being the agent’s', () => {
+    expect(TALK).toMatch(/Where "google" says not connected/);
+    expect(TALK).not.toMatch(/\b(three|3) turns\b|fourteen|14 days/i);
   });
 });

@@ -4,12 +4,11 @@
  */
 :root {
   --ease: cubic-bezier(.22, 1, .36, 1);
-  /* A leaf of paper: it starts slowly, swings, and comes to rest gently (the page turn in Mine). */
-  --paper: cubic-bezier(.45, .05, .3, 1);
+  /* The back of a turned page: paper, a step off the dark ground, a warm white in the light look. */
+  --leaf: #cfcabd;
+  --leaf: #d9d5cb;
   --umbrella: 440ms;
-  /* The fade under the status bar ends about 92 pt down (measured, tests/status.test.ts); what hangs from the top starts 36 pt lower than the inset, clear of it. */
-  --lee: min(36px, env(safe-area-inset-top, 0px));
-  --safe-top: calc(max(8px, env(safe-area-inset-top)) + var(--lee)); --safe-bottom: max(8px, env(safe-area-inset-bottom));
+  --safe-top: max(8px, env(safe-area-inset-top)); --safe-bottom: max(8px, env(safe-area-inset-bottom));
   --col: 400px; --gutter: 24px;
   --font: ui-sans-serif, -apple-system, 'SF Pro Text', system-ui, sans-serif;
 }
@@ -34,6 +33,7 @@
 /* Light is set on html (look.ts), by the phone's own setting or the person's choice.
    Apple's grouped light: the ground is system grey, groups and the talk's card are white, labels step down in three. */
 :root[data-look='light'] {
+  --leaf: #f4f0e6;
   --deep: #f2f2f7; --page: #f2f2f7; --card: #fff; --raised: #ececf1; --well: #fff;
   --t1: #1c1c1e; --t2: #6c6c70; --t3: #86868b; --ink: 60 60 67; --line: rgb(var(--ink) / .14);
   --on-t1: #fff; --peak: #000; --hover: #e4e4ea; --track: #d1d1d6; --knob: #fff;
@@ -86,18 +86,15 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .pages { position: absolute; inset: 0; }
 .pages iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--deep); }
 .pages[data-settle] iframe { transition: transform 360ms var(--ease); }
-/* Mine: the pages are a stack, and a page turns over its left edge like a leaf of a book (src/turn.ts). */
-.pages[data-book] { perspective: 1600px; perspective-origin: 100% 50%; overflow: hidden; }
-.pages[data-book] iframe { transform-origin: 0 50%; backface-visibility: hidden; }
-.pages[data-book][data-settle] iframe { transition: transform 900ms var(--paper); }
-.fold { position: absolute; inset: 0; background: #000; pointer-events: none; }
-.pages[data-settle] .fold { transition: opacity 900ms var(--paper); }
+/* Mine: the pages are a stack, and a page is turned as paper, from its bottom right corner (src/fold.ts): the page is clipped to what is
+   still flat, the fold's back and the shadow it throws are shapes of their own. */
+.pages[data-book] { overflow: hidden; }
+.cast, .flap { position: absolute; inset: 0; pointer-events: none; }
+/* A tiffin reached by a sweep along the screen comes in from the side the sweep was heading. */
+@keyframes rail-in-a { from { translate: var(--from) 0; opacity: .3; } }
+@keyframes rail-in-b { from { translate: var(--from) 0; opacity: .3; } }
 .line { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgb(var(--ink) / .72); transform-origin: left; transform: scaleX(0); pointer-events: none; z-index: 4; }
 
-/* The thin layer behind the header (owner 12-10, IMG_2308): iOS fades its own layer into the page for ~37 pt below the band, and the
-   header sat in that fade, which read as fog. This row is flat, in the page's tone (the band's colour), as tall as the header's
-   bottom, so the fade falls on flat colour. It sits over the pages and under the header; nothing moves. */
-.lip { position: absolute; z-index: 9; left: 0; right: 0; top: 0; height: calc(env(safe-area-inset-top, 0px) + 48px); background: var(--tone, var(--deep)); pointer-events: none; }
 /* Header: the mark, the two tabs, the agent and the person. */
 .header { position: absolute; z-index: 10; left: 12px; right: 12px; top: calc(var(--safe-top) + 4px); height: 0; display: grid; grid-template-columns: 1fr auto 1fr; grid-template-rows: 0; align-items: start; transition: opacity 200ms var(--ease); pointer-events: none; }
 .header > * { pointer-events: auto; height: 44px; align-self: start; }
@@ -143,7 +140,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 :root[data-light-page] .info .dots i[data-on] { background: #1c1c1e; }
 .info[data-railed] { bottom: calc(var(--safe-bottom) + 76px); }
 /* Mine's tiffins (Rail.tsx Tiffins): a see-through pill of disks at the foot (owner 12-10: the solid one was heavy). The page shows behind it crisp, never blurred (12-09); the disks are a tint of the ink, only the picked one is solid. */
-.tiffins { position: absolute; z-index: 6; left: 12px; right: 12px; bottom: var(--safe-bottom); height: 60px; border-radius: 30px; background: color-mix(in srgb, var(--card) 76%, transparent); box-shadow: 0 1px 8px rgba(0, 0, 0, .1), inset 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: safe center; gap: 8px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; transition: opacity 200ms var(--ease); }
+.tiffins { position: absolute; z-index: 6; left: 12px; right: 12px; bottom: var(--safe-bottom); height: 60px; border-radius: 30px; background: color-mix(in srgb, var(--card) 76%, transparent); box-shadow: 0 1px 8px rgba(0, 0, 0, .1), inset 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: safe center; gap: 8px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; touch-action: none; transition: opacity 200ms var(--ease); }
 .tiffins::-webkit-scrollbar { display: none; }
 .tiffins .disk { flex: none; height: 44px; max-width: 44px; border-radius: 22px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; background: rgb(var(--ink) / .12); color: var(--t1); font-size: 15px; font-weight: 600; transition: max-width 420ms var(--ease), background-color 200ms var(--ease), color 200ms var(--ease), transform 200ms var(--ease); }
 .tiffins .disk b { flex: none; width: 44px; text-align: center; font-weight: 600; transition: width 420ms var(--ease), opacity 200ms var(--ease); }
@@ -185,7 +182,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .canopy path { fill: var(--card); }
 /* Leaning in, its edge is as flat as open: the full arc reached over the header (owner 12-09: it must not cover the rest). */
 .curtain[data-state='open'] .canopy, .curtain[data-state='peek'] .canopy { transform: scaleY(.36); }
-.curtain-body { transition: background-color 320ms var(--ease); background: var(--card); padding: calc(var(--safe-top) + 4px) 0 4px; max-height: calc(100vh - 168px); max-height: calc(100dvh - 168px); display: flex; flex-direction: column; }
+.curtain-body { transition: background-color 320ms var(--ease); background: var(--card); padding: calc(var(--safe-top) + 4px) 0 4px; max-height: 100vh; max-height: 100dvh; display: flex; flex-direction: column; }
 .col { width: 100%; max-width: calc(var(--col) + var(--gutter) * 2); margin: 0 auto; padding: 0 var(--gutter); }
 .curtain-top { flex: none; height: 0; margin-bottom: 44px; display: flex; align-items: flex-start; justify-content: space-between; margin-left: -12px; }
 .curtain-top > * { height: 44px; }

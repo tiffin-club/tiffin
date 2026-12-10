@@ -65,6 +65,13 @@ fi
 printf '%s' "$TOKEN" | grep -Eq '^tf_[A-Za-z0-9_-]{20,64}$' || { echo "tiffin answered without a token" >&2; exit 1; }
 
 ENV="$HOME_DIR/.env"
+# Whoever owns the Hermes home is who runs Hermes (in a container, often not root). A file this script cannot read and
+# write is that user's: say so, with the line to run it as them, before anything is half done.
+OWNER="$(stat -c '%u:%g' "$HOME_DIR" 2>/dev/null || stat -f '%u:%g' "$HOME_DIR" 2>/dev/null || true)"
+if [ -e "$ENV" ] && { [ ! -r "$ENV" ] || [ ! -w "$ENV" ]; }; then
+  echo "$ENV belongs to another user than $(id -un). Run this line as the user Hermes runs as (in Docker: docker exec -u <user> -it <name> sh)." >&2
+  exit 1
+fi
 umask 077
 touch "$ENV"
 grep -Ev '^(TIFFIN_TOKEN|TIFFIN_URL|TIFFIN_HOME_CHANNEL|TIFFIN_ALLOWED_USERS|TIFFIN_ALLOW_ALL_USERS)=' "$ENV" > "$ENV.part" || true
@@ -76,6 +83,9 @@ grep -Ev '^(TIFFIN_TOKEN|TIFFIN_URL|TIFFIN_HOME_CHANNEL|TIFFIN_ALLOWED_USERS|TIF
 } >> "$ENV.part"
 mv "$ENV.part" "$ENV"
 chmod 600 "$ENV"
+# Run as root over a Hermes that is not root: what this script wrote must stay the Hermes user's to read, or the gateway
+# cannot load the token and the dashboard cannot save its own settings beside it.
+if [ "$(id -u)" = 0 ] && [ -n "$OWNER" ] && [ "$OWNER" != "0:0" ]; then chown "$OWNER" "$ENV" && chown -R "$OWNER" "$DIR"; fi
 printf '  \033[32m✓ tiffin connected (%s)\033[0m\n' "$TITLE"
 
 if command -v hermes >/dev/null; then
