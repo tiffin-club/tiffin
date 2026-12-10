@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { shadeOf, turnOf } from '../web/src/turn.js';
 
@@ -45,5 +46,27 @@ describe('Mine turns pages like a book', () => {
     expect(shadeOf(0, W)).toBe(0);
     expect(shadeOf(-4000, W)).toBeCloseTo(0, 6);
     expect(shadeOf(-200, W)).toBeGreaterThan(shadeOf(-40, W));
+  });
+});
+
+/* The leaf settles like paper (owner 12-10: it went over stiffly, in a snap): slowly, and gently at both ends, not thrown. */
+describe('a page settles like paper', () => {
+  const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
+  const rule = (sel: string): string => css.split('\n').find((l) => l.startsWith(sel)) ?? '';
+  const ms = (l: string): number => Number(/transform (\d+)ms/.exec(l)?.[1]);
+
+  it('takes most of a second, and the shadow keeps its time', () => {
+    const d = ms(rule(".pages[data-book][data-settle] iframe"));
+    expect(d).toBeGreaterThanOrEqual(800);
+    expect(rule('.pages[data-settle] .fold')).toContain(`${d}ms`);
+  });
+
+  it('eases in as well as out: the curve does not start at full speed', () => {
+    const m = /--paper: cubic-bezier\(([\d.]+), ([\d.]+), ([\d.]+), ([\d.]+)\)/.exec(css);
+    expect(m).not.toBeNull();
+    // A curve that throws (second control point at 1 and no slow start) reads as a snap.
+    expect(Number(m![2])).toBeLessThan(.5);
+    expect(Number(m![4])).toBeLessThanOrEqual(1);
+    expect(rule(".pages[data-book][data-settle] iframe")).toContain('var(--paper)');
   });
 });
