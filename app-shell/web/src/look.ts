@@ -13,7 +13,8 @@ export function currentLook(): Look { return lookOf(localStorage.getItem(LOOK), 
 /** Sets the attribute the colours key on, and the status bar's own colour. */
 export function showLook(look: Look): void {
   document.documentElement.dataset.look = look;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', look === 'light' ? '#f2f2f7' : '#0f0f10');
+  // The bar takes the ground's own colour, whichever look and tone it is (--deep).
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--deep').trim());
 }
 
 export function chooseLook(look: Look): void { localStorage.setItem(LOOK, look); showLook(look); }

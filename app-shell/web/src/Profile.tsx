@@ -3,6 +3,7 @@ import { chooseLook, currentLook, type Look } from './look.js';
 import { api, type HermesView, type Marks, type Me, type PlanView } from './api.js';
 import { HermesMark } from './HermesMark.js';
 import { Connect } from './Connect.js';
+import { Tones } from './Tones.js';
 import { GoogleG, Heart, Star } from './icons.js';
 
 /*
@@ -102,6 +103,11 @@ export function Profile(p: ProfileProps): JSX.Element {
               <button key={id} className="tap" type="button" role="radio" aria-checked={p.opensOn === id} onClick={() => p.onOpensOn(id)}>{label}</button>)}
           </div>
         </section>
+
+        {look === 'dark' && <section className="pf-sec">
+          <h2 id="pf-tone">Tone</h2>
+          <Tones />
+        </section>}
 
         <section className="pf-sec">
           <h2 id="pf-look">Look</h2>
