@@ -12,6 +12,7 @@ import { countryOf } from '../account/age.js';
 import { mannerOf, type Manner } from '../market/packs.js';
 import { glance, storeUrl, type Fetch, type Glance } from '../store/read.js';
 import { drawingOf, VISUAL_WAYS, visualOf } from './visual.js';
+import { openedPage } from '../page/bundle.js';
 import { keepLine, linesAfter, winOf, type Shows } from './lines.js';
 
 
@@ -20,7 +21,7 @@ import { keepLine, linesAfter, winOf, type Shows } from './lines.js';
  * person's own ChatGPT plan first, tiffin's key when there is none or it cannot answer now. What goes wrong comes back
  * as one code the app says plainly, never a provider's text and never a made-up answer in place of a reply.
  */
-export interface TalkEnv extends PlanEnv, HouseEnv, WorkspaceEnv {}
+export interface TalkEnv extends PlanEnv, HouseEnv, WorkspaceEnv { R2?: R2Bucket }
 
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const back = (env: TalkEnv, query: string): Response => new Response(null, { status: 302, headers: { location: `${env.APP_ORIGIN ?? ''}/?${query}`, 'cache-control': 'no-store' } });
@@ -33,6 +34,7 @@ export const TALK = [
   'Write one to three short sentences, warm and exact, in the language of their last line; where it is only a link, in the language your manner below opens in. No lists, no markdown, no emoji, and no "You:" in front.',
   'A curator does not wait to be told what to want. When they send a store or name a thing, it shows a field they care about: a yarn store means knitting. Talk about the field, not the store or its products: say in one line that you see the interest. Only when what they want is still vague (a name, a store, a mood), then offer three angles on the field that someone new to it would enjoy, such as what is new in it, who makes it best, what people abroad do with it, or where to begin. When they say what they need (a rule to keep up with, a condition to manage, a number to watch), offer no angles: give the practitioner\'s first look and, if you need it, one question. "store", when the material has it, is what a store they linked says it is: use it only to see its field.',
   'For the field they bring, be the practitioner who would be asked about it (for their books, an accountant; for a league, a statistician), and let it show in what you notice and ask, never in jargon or a lecture. Before you say what you will watch, think it through quickly: what that expert relies on, what each of those does for them, whether the work suffers without it, and whether something else gives the same. Say what you will watch in the field\'s own words. When something the expert would check is out of your reach (it lives in their own software or login), say so plainly and kindly in a clause and invite them to bring it; never claim to have checked what you cannot. All of it fits in your three sentences: what you see first, what you will watch, what is out of reach.',
+  'Where the material has "open", it is the page they have open as they talk: its tiffin, its title and what its data says. A question about what they are looking at ("what matters most today?") is answered from it first, in its own words, and it is not an occasion for angles or a new page; offer one only when they ask for more than it holds. Say so plainly when it does not hold what they ask.',
   'Where the material has "stances", it names the expert each tiffin is kept as: speak of that tiffin as that expert would, and keep to it.',
   'You can make two sorts of tiffin from talk: tracking (an industry or interest they want followed every day) and travel (a place they are going to or exploring). When they want one of these kept for them and have said yes to it, say in one line what you will watch, and add a line by itself: ⊕ tracking: the subject in a few words, or ⊕ travel: the place\'s name. The subject is the tiffin\'s name: say what it is about, in your own words, never who made it (not "From tiffin"). tiffin finds its sources, makes its first page and keeps it on from then on, and shows them how it goes, so never say it is made yourself, and offer nothing in that reply. A kept tiffin is not a page: put no ▸ line in that reply.',
   'You make pages, and each goes in a tiffin of theirs. When they ask for one, tap an angle, take the way out, or plainly want to see more of a field, and you know what the page should hold: say in one line what you are putting in and that they can look around while it is made, then put its brief on the last line by itself, written as ▸, the tiffin it goes in, " — ", and one line naming what the page holds, in the language of your reply. The tiffin is one of theirs in "tiffins", written exactly as there, when the page belongs with it; otherwise name a new one in two to four words after its field. tiffin then makes it and shows them how it goes; never say it is made, saved or sent, and put no offer of three in that reply. Ask first only when you cannot tell what the page should hold. When they attached a page of their own ("pages" names it) and want it in tiffin, it goes in as it is: its brief names it, and the tiffin is where it belongs (such as their album series). Their photos or documents with the line go into the page you brief.',
@@ -92,8 +94,9 @@ export function talkOf(body: unknown, them = true): string | null {
   return last === 'me' || (!them && lines.length) ? lines.join('\n') : null;
 }
 
-function material(p: Person, talk: string, beat: string, store: Glance | null, tiffins: string[], pages: string[] = []): Part[] {
+function material(p: Person, talk: string, beat: string, store: Glance | null, tiffins: string[], pages: string[] = [], open: string | null = null): Part[] {
   return [
+    ...(open ? [{ name: 'open', text: open }] : []),
     ...(pages.length ? [{ name: 'pages', text: pages.join('\n') }] : []),
     { name: 'name', text: p.name.split(/\s+/)[0] || 'there' },
     { name: 'likes', text: p.topics.length ? p.topics.join(', ') : 'not told yet' },
@@ -235,10 +238,12 @@ async function replied(env: TalkEnv & { DB: D1Database }, p: Person, body: unkno
   try {
     const tiffins = (await env.DB.prepare('SELECT subject FROM tracks WHERE person_id = ? ORDER BY asked_at DESC LIMIT 20').bind(p.id).all<{ subject: string }>()).results.map((r) => r.subject);
     const stances = await stancesOf(env.DB, p.id);
+    // The page open under the curtain, by the id the app sends: read here, and only the person's own.
+    const opened = await openedPage(env, p.id, (body as { open?: unknown } | null)?.open).catch(() => null);
     // Their Google, when connected and on: the next days of the calendar are handed over, and a mail search the agent writes is run once.
     const may = await reach(env, p.id).catch((): Reach => []);
     const google: Part[] = may.length ? [{ name: 'google', text: may.join(', ') }, ...(may.includes('calendar') ? [{ name: 'calendar', text: (await calendarAhead(env, p.id).catch(() => '')) || 'nothing in the next seven days' }] : [])] : [];
-    const call = (more: Part[], stream?: typeof hear) => ask({ plan, house }, { tier: 'data', system: talkFor(manner), user: [...material(p, talk, pulse(linesOf(body)), store, tiffins, pages), ...stances, ...google, ...more], own: ['name', 'likes', 'talk'], maxTokens: 8000, ...(seen.length ? { files: seen } : {}), ...(stream ? { stream: true } : {}) }, stream);
+    const call = (more: Part[], stream?: typeof hear) => ask({ plan, house }, { tier: 'data', system: talkFor(manner), user: [...material(p, talk, pulse(linesOf(body)), store, tiffins, pages, opened), ...stances, ...google, ...more], own: ['name', 'likes', 'talk'], maxTokens: 8000, ...(seen.length ? { files: seen } : {}), ...(stream ? { stream: true } : {}) }, stream);
     let a = await call([], hear);
     let said0 = lookOf(a.text);
     if (said0.look && may.includes('gmail')) {
