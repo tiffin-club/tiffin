@@ -1,0 +1,136 @@
+import { ask, type Rails } from '../model/ask.js';
+import type { CSideEnv } from './capture.js';
+
+/*
+ * Stage 3 of making a page the finger moves (owner 12-11): after it is built, tiffin's browser (C-Side) plays it on a
+ * phone's screen and takes pictures of what a person would see; a critic that sees only those pictures, never the
+ * code, names what is wrong; the builder fixes the major ones, and the page is kept once only minor ones are left.
+ * Stages 1 and 2 (the scene in numbers, references not adjectives) are in the work order (src/page/make.ts SPEC).
+ *
+ * What a machine can say without a model is said by the machine: a script error, and the page's own work per frame
+ * over its budget. That time is the page's script inside requestAnimationFrame, measured in C-Side's Chromium (software
+ * WebGL, no phone GPU): it says when a frame's own work is too heavy, never that a phone holds 60 frames a second.
+ * Where C-Side is not bound (anywhere but staging), or it does not answer, the page is kept as the machine check left it.
+ */
+export const CRITIC_ROUNDS = 2;
+export const SHOT = { width: 390, height: 844 } as const;
+
+/** What the critic is told: it judges pictures of a phone screen. A constant of this repository. */
+export const CRITIC = [
+  'You are the critic of one page made for a phone. You see only pictures of its screen, 390 by 844, taken as a person would see it: each picture is named by when it was taken. You never see its code.',
+  'The app lays its own header over the top 96 pixels, its rail over the right 72 and the page\'s name over the bottom 150: these zones are meant to hold only background.',
+  'Name what a person would see as wrong. Major: text or a control under those zones; text cut off, overlapping or unreadable on its background; a region left blank, black or white where something should show; the main object cut by the screen\'s edge, too small to touch, or out of frame; a drag that changed nothing on the screen; a broken or missing picture; a layout that runs off the screen. Minor: matters of taste, spacing a few pixels off, a color that could be better.',
+  'Say each as what to change on the screen, in one sentence, naming where it is (which picture, which part). Do not praise. Do not guess at code.',
+  'Answer with JSON only: {"major":["…"],"minor":["…"]}. Empty lists when there is nothing.',
+].join('\n');
+
+export interface Shot { at: string; b64: string }
+export interface Look { shots: Shot[]; frameMs: number | null; errors: string[] }
+export interface Critique { major: string[]; minor: string[] }
+
+/*
+ * Put in the page for the look only. It times the page's own work in each frame, and lets a synthetic touch be
+ * captured (a real browser refuses to capture a pointer it did not see pressed).
+ */
+const METER = `<script>(function(){var raf=window.requestAnimationFrame.bind(window),by={};window.__tiffinFrames=by;
+window.requestAnimationFrame=function(f){return raf(function(ts){var a=performance.now();try{f(ts)}finally{by[ts]=(by[ts]||0)+performance.now()-a}})};
+var cap=Element.prototype.setPointerCapture;Element.prototype.setPointerCapture=function(id){try{cap.call(this,id)}catch(e){}};})();</script>`;
+
+const settle = 'new Promise(function(r){requestAnimationFrame(function(){requestAnimationFrame(function(){setTimeout(r,120)})})})';
+const seek = (t: number): string => `(dispatchEvent(new CustomEvent('tiffinseek',{detail:{t:${t}}})), ${settle})`;
+/** A finger drags across the largest thing on the screen that takes touch (a canvas, or what has touch-action none). */
+const DRAG = `(async function(){
+  var best=null,area=0;document.querySelectorAll('canvas,[style*="touch-action"],input[type=range],*').forEach(function(e){
+    var s=getComputedStyle(e);if(!(e.tagName==='CANVAS'||s.touchAction==='none'||e.type==='range'))return;
+    var b=e.getBoundingClientRect();if(s.visibility==='hidden'||+s.opacity===0||b.width<40||b.height<40)return;
+    var a=Math.min(b.width,390)*Math.min(b.height,844);if(a>area){area=a;best=e}});
+  if(!best)return false;var b=best.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height/2;
+  function p(t,dx,dy){best.dispatchEvent(new PointerEvent(t,{pointerId:7,pointerType:'touch',isPrimary:true,bubbles:true,cancelable:true,clientX:x+dx,clientY:y+dy,buttons:t==='pointerup'?0:1}))}
+  p('pointerdown',0,0);for(var i=1;i<=10;i++){await new Promise(function(r){requestAnimationFrame(r)});p('pointermove',i*14,i*4)}p('pointerup',140,40);
+  await new Promise(function(r){setTimeout(r,450)});return true;})()`;
+const FRAMES = `(function(){var v=Object.values(window.__tiffinFrames||{}).slice(10).sort(function(a,b){return a-b});return v.length?v[Math.floor(v.length*.95)]:null})()`;
+const SHOOT = { shot: { qualities: [70, 50], maxChars: 500_000 } };
+
+/** The page as the look plays it: its own files inline (it has no address of its own there), and the meter first. */
+export function forLook(html: string, files: readonly { name: string; base64: string; type?: string }[] = []): string {
+  let h = html;
+  for (const f of files) {
+    const type = f.type ?? (/\.png$/i.test(f.name) ? 'image/png' : /\.webp$/i.test(f.name) ? 'image/webp' : 'image/jpeg');
+    h = h.split('assets/' + f.name).join(`data:${type};base64,${f.base64}`);
+  }
+  const head = h.match(/<head[^>]*>/i);
+  return head?.index !== undefined ? h.slice(0, head.index + head[0].length) + METER + h.slice(head.index + head[0].length) : METER + h;
+}
+
+/** Plays the page in C-Side and takes its pictures: the front early and late, after a drag, and the back. */
+export async function lookAt(env: CSideEnv, box: string, html: string, files: readonly { name: string; base64: string; type?: string }[] = []): Promise<Look | null> {
+  if (!env.CSIDE) return null;
+  const steps = [{ eval: seek(1.5) }, SHOOT, { eval: seek(6) }, SHOOT, { eval: DRAG }, SHOOT, { eval: `(${seek(999)}).then(function(){return new Promise(function(r){setTimeout(r,700)})})` }, SHOOT, { eval: FRAMES }];
+  try {
+    const r = await env.CSIDE.fetch('https://cside/load', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
+      body: JSON.stringify({ loads: [{ html: forLook(html, files), net: 'work', settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps }] }),
+      signal: AbortSignal.timeout(90_000),
+    });
+    if (!r.ok) return null;
+    const o = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[]; errors?: unknown[] }[] }).outs?.[0];
+    if (!o?.ok || !Array.isArray(o.outputs)) return null;
+    const out = o.outputs, dragged = out[4] === true;
+    const at = ['the front at 1.5 s', 'the front at 6 s', dragged ? 'the same screen after a finger dragged across its largest touchable part' : 'the front later (nothing on it takes a drag)', 'the back, once the front has played'];
+    const shots = [out[1], out[3], out[5], out[7]].flatMap((b, i) => (typeof b === 'string' && b ? [{ at: at[i]!, b64: b }] : []));
+    if (!shots.length) return null;
+    const ms = out[8];
+    return { shots, frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: (o.errors ?? []).map(String).slice(0, 5) };
+  } catch { return null; }
+}
+
+/** What the critic said, read strictly, or null. */
+export function critiqueOf(answer: string): Critique | null {
+  try {
+    const o = JSON.parse(answer.slice(answer.indexOf('{'), answer.lastIndexOf('}') + 1)) as { major?: unknown; minor?: unknown };
+    const strs = (v: unknown): string[] | null => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map((x) => x.trim().slice(0, 300)) : null);
+    const major = strs(o.major), minor = strs(o.minor);
+    return major && minor ? { major: major.slice(0, 8), minor: minor.slice(0, 8) } : null;
+  } catch { return null; }
+}
+
+/** The critic's call: the pictures, named by when they were taken. It sees nothing else of the page. */
+export async function critique(rails: Rails, look: Look): Promise<Critique | null> {
+  const a = await ask(rails, {
+    tier: 'write', system: CRITIC, maxTokens: 1500, json: true,
+    user: [{ name: 'pictures', text: look.shots.map((s, i) => `${i + 1}. ${s.at}`).join('\n') }],
+    files: look.shots.map((s, i) => ({ type: 'image/jpeg', data: s.b64, name: `screen-${i + 1}.jpg` })),
+  });
+  return critiqueOf(a.text);
+}
+
+/** What a machine saw in the look, as faults the builder can fix. */
+export function machineFaults(look: Look, frameMs = 11): string[] {
+  return [
+    ...look.errors.map((e) => `the page throws: ${e}`),
+    ...(look.frameMs !== null && look.frameMs > frameMs ? [`the page's own work in a frame is ${look.frameMs} ms at the 95th percentile, over the ${frameMs} ms budget: build geometry, materials and gradients once, never inside a frame`] : []),
+  ];
+}
+
+export type Refined = { html: string; rounds: number; minor: string[]; looked: boolean } | { failed: string[]; rounds: number };
+
+/**
+ * The loop: look, criticise, fix the major faults, look again, at most `rounds` fixes. The page is kept once only minor
+ * faults are left; a page that still has major ones after the last fix is not kept. No eyes (no C-Side, or it did
+ * not answer, or the critic's answer could not be read: `critique` answers null) keep the page as it is.
+ */
+export async function refine(first: string, d: { look(html: string): Promise<Look | null>; critique(look: Look): Promise<Critique | null>; build(faults: string[]): Promise<string | null>; frameMs?: number }, rounds = CRITIC_ROUNDS): Promise<Refined> {
+  let html = first;
+  for (let i = 0; ; i++) {
+    const look = await d.look(html);
+    const said = look ? await d.critique(look) : null;
+    if (!look || !said) return { html, rounds: i, minor: [], looked: false };
+    const major = [...machineFaults(look, d.frameMs), ...said.major];
+    if (!major.length) return { html, rounds: i, minor: said.minor, looked: true };
+    if (i === rounds) return { failed: major, rounds: i };
+    const next = await d.build(major);
+    if (!next) return { failed: major, rounds: i + 1 };
+    html = next;
+  }
+}

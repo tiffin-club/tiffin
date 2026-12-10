@@ -1,11 +1,14 @@
 import type { JSX, ReactNode } from 'react';
 import { blocks, type Inline } from './markdown.js';
+import { inApp, openOut } from './opener.js';
 
 const run = (c: Inline[]): ReactNode[] => c.map((x, i) => {
   if (typeof x === 'string') return x;
   if (x.t === 'code') return <code key={i}>{x.text}</code>;
+  if (x.t === 'br') return <br key={i} />;
   const kids = run(x.c);
-  if (x.t === 'a') return <a key={i} href={x.href} target="_blank" rel="noopener noreferrer">{kids}</a>;
+  // A tap goes where a page's link would: a clip into the player, a page into the in-app browser (src/opener.ts).
+  if (x.t === 'a') return <a key={i} href={x.href} target="_blank" rel="noopener noreferrer" onClick={(e) => { if (inApp(e)) { e.preventDefault(); openOut(x.href); } }}>{kids}</a>;
   return x.t === 'b' ? <strong key={i}>{kids}</strong> : x.t === 'i' ? <em key={i}>{kids}</em> : <s key={i}>{kids}</s>;
 });
 

@@ -497,6 +497,46 @@ describe('a page from what the person gives (owner 12-09: an album page made els
     expect(v.steps).toContainEqual({ ...{ step: 'pictures', n: 2 }, at: expect.any(Number) });
   });
 
+  // Stage 3 (owner 12-11). Plumbing only: the critic here is a fake answering what the test wrote.
+  it('on staging the built page is played in C-Side, a critic sees only its pictures, and its major faults go back to the builder before the page is kept', async () => {
+    const looks: Record<string, any>[] = [];
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      if (!body.loads[0].html) return Response.json({ outs: [] });
+      looks.push(body.loads[0]);
+      return Response.json({ outs: [{ ok: true, outputs: [null, 'SHOT1', null, 'SHOT2', true, 'SHOT3', null, 'SHOT4', 3.1], errors: [] }] });
+    } } as unknown as Fetcher;
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
+    let critiques = 0;
+    const calls = net((_n, body) => {
+      if (body.model === 'claude-haiku-5-5') return streamed([text('nothing found')]);
+      if (String(body.system).startsWith('You are the critic')) return streamed([text(JSON.stringify(critiques++ ? { major: [], minor: ['the accent could be warmer'] } : { major: ['the title runs under the header in picture 1'], minor: [] }))]);
+      return streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))]);
+    });
+    expect(await made(s)).toMatchObject({ state: 'made', page: { title: 'Knitting, this winter' } });
+    // Order, build, critic (major), build again told the fault, critic (minor only): kept.
+    const critic = calls.filter((c) => String(c.body.system).startsWith('You are the critic'));
+    expect(critic).toHaveLength(2);
+    const content = (critic[0]!.body as { messages: { content: unknown }[] }).messages[0]!.content;
+    expect(JSON.stringify(content)).toContain('"data":"SHOT1"');
+    expect(JSON.stringify(content)).not.toContain('<!doctype');
+    const builds = calls.filter((c) => c.body.model === 'claude-sonnet-5-5' && !String(c.body.system).startsWith('You are the critic'));
+    expect(builds).toHaveLength(2);
+    expect((builds[1]!.body as { messages: { content: string }[] }).messages[0]!.content).toContain('the title runs under the header in picture 1');
+    expect(looks).toHaveLength(2);
+    expect(looks[0]!.viewport).toMatchObject({ width: 390, height: 844 });
+  });
+
+  it('a page the critic still finds wrong after the last fix is never kept', async () => {
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html ? Response.json({ outs: [{ ok: true, outputs: [null, 'S', null, 'S', false, 'S', null, 'S', 2] }] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
+    net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([text('none')])
+      : String(body.system).startsWith('You are the critic') ? streamed([text('{"major":["the back is blank"],"minor":[]}')])
+      : streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))])));
+    expect(await made(s)).toMatchObject({ state: 'failed', code: 'PAGE_FAILED', page: null });
+    expect((s.raw.prepare('SELECT COUNT(*) AS n FROM pages').get() as { n: number }).n).toBe(0);
+  });
+
   it('without C-Side, or when it finds nothing, the page is made as before, with no scout call', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     const calls = net((_n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))]));
