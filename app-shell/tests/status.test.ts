@@ -6,7 +6,7 @@ import { isSolid } from '../web/src/top.js';
  * Under the status bar of the iPhone home-screen app (owner 12-09, IMG_2241/2244: the header blurred). iOS 26 looks for
  * a fixed element at the top edge, by hit-testing, to take the bar's colour from; where it finds none it lays a soft
  * blur over the page there, far enough down to take the header with it. The band under the status bar is that
- * element: fixed, solid in the page's colour, and hit-testable (pointer-events none hid it from iOS).
+ * element: fixed and solid in the page's colour (it takes no touches, as Campsite's, clean on the same phone).
  */
 const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
 const rule = (sel: string): string => css.match(new RegExp(`^${sel.replace('.', '\\.')} \\{([^}]*)\\}`, 'm'))?.[1] ?? '';
@@ -18,7 +18,7 @@ describe('the band under the status bar', () => {
     expect(s).toMatch(/top: 0/);
     expect(s).toMatch(/height: env\(safe-area-inset-top/);
     expect(s).toMatch(/background-color: inherit/);
-    expect(s).not.toMatch(/pointer-events: none/);
+    expect(s).toMatch(/pointer-events: none/);
   });
 });
 
@@ -191,5 +191,28 @@ describe('the thin layer behind the header', () => {
   });
   it('sits in the scene, before the header', () => {
     expect(app).toMatch(/<i className="lip" aria-hidden="true" \/>\s*\n?\s*<Header /);
+  });
+});
+
+/*
+ * The top edge, pixel by pixel against Campsite on the same phone (owner 12-10, IMG_2273 and IMG_2284). Measured on the
+ * two screenshots: Campsite's header controls have 1 px edges and a hard band above them, tiffin's header controls have
+ * 4 px edges while the rail's buttons, a few cm lower, keep 1 px: the blur is local to the header. What differs at that
+ * edge in code, and is taken to Campsite's own, which is clean on the same phone and OS:
+ *  - the band takes no touches, as Campsite's (the hit-testable band measured clean on nothing);
+ *  - the opening mark leaves the page when the first page is in (Campsite hides .boot with visibility; here it stayed a
+ *    full-screen fixed box, opaque, above the band, at opacity 0);
+ *  - the app box carries no background of its own (Campsite's .app has none; html and body carry the colour).
+ */
+const indexHtml = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
+const appTsx = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+
+describe('the top edge matches Campsite\u2019s', () => {
+  it('has no full-screen opaque box left over it once the first page is in', () => {
+    expect(indexHtml).toMatch(/#opening\.gone \{[^}]*visibility: hidden/);
+    expect(appTsx).toMatch(/mark\?\.remove\(\)/);
+  });
+  it('has an app box with no background of its own', () => {
+    expect(rule('.app')).not.toMatch(/background/);
   });
 });
