@@ -6,9 +6,9 @@
 <title>tiffin</title>
 <meta name="theme-color" content="#0f0f10">
 <script>
-  /* Light or dark before the first paint (src/look.ts): a kept choice, else the phone's own setting. */
+  /* Light or dark before the first paint (src/look.ts): a kept choice, else dark. */
   (function () {
-    var k = localStorage.getItem('tiffin.look'), l = k === 'light' || k === 'dark' ? k : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    var k = localStorage.getItem('tiffin.look'), l = k === 'light' ? 'light' : 'dark';
     document.documentElement.dataset.look = l;
     document.querySelector('meta[name="theme-color"]').setAttribute('content', l === 'light' ? '#f2f2f7' : '#0f0f10');
   })();
