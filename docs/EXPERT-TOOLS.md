@@ -59,3 +59,16 @@ All three are easy to reverse.
 
 Failing test first on the source rules (a made-up expert tool is refused) and on the handover (named tools reach the
 material and are never called), a fake-model replay of the scout, then staging. One live model run, once.
+
+## Before and after
+
+| | Before | After |
+|---|---|---|
+| What the agent asks first | Which sources exist for this subject | Who am I for this subject, and what does that expert rely on |
+| Sources | Whatever the model names and the read proves | Chosen by the function an expert needs, each with a reason |
+| What is missing | Silent: the page just lacks it | Said: a gap, with what it would have told the expert |
+| The talk | Offers angles on the field | Also says what it will watch, why, and what it cannot see, in the field's words |
+| Pages | Same depth whatever the subject | Held to what that expert would check; thin where a gap is, and says so |
+| The person's part | Answers questions about taste | Corrects the expert's view ("my accountant also checks X") |
+
+The largest change is the silent gap becoming a said gap: tiffin stops pretending to know what it cannot check.
