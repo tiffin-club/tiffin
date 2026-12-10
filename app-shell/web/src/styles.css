@@ -7,7 +7,9 @@
   /* A leaf of paper: it starts slowly, swings, and comes to rest gently (the page turn in Mine). */
   --paper: cubic-bezier(.45, .05, .3, 1);
   --umbrella: 440ms;
-  --safe-top: max(8px, env(safe-area-inset-top)); --safe-bottom: max(8px, env(safe-area-inset-bottom));
+  /* The fade under the status bar ends about 92 pt down (measured, tests/status.test.ts); what hangs from the top starts 36 pt lower than the inset, clear of it. */
+  --lee: min(36px, env(safe-area-inset-top, 0px));
+  --safe-top: calc(max(8px, env(safe-area-inset-top)) + var(--lee)); --safe-bottom: max(8px, env(safe-area-inset-bottom));
   --col: 400px; --gutter: 24px;
   --font: ui-sans-serif, -apple-system, 'SF Pro Text', system-ui, sans-serif;
 }
