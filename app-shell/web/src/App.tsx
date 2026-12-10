@@ -4,10 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { usePosture, useViewportHeal } from './viewport.js';
 import { keyDoes, stageOf } from './posture.js';
 import { isLight, isSolid, paintTop, tintsTop } from './top.js';
-import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf, doingOf, opensOnArrival } from './hermes.js';
+import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf, doingOf, holdWorking, opensOnArrival } from './hermes.js';
 import { backFromPlan, talkFor, usesNext, WORDS, type Uses } from './who.js';
 import { shareLink } from './share.js';
-import { joined, noModel, offered, paragraphs, WIN } from './talked.js';
+import { plain } from './markdown.js';
+import { backOf, joined, noModel, offered, paragraphs, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
 import { Profile, type Opens } from './Profile.js';
@@ -342,6 +343,9 @@ export function App(): JSX.Element {
         if (l.page && asked) { askedHermes.current = 0; openPage(l.page.id); continue; }
         if (curtainNow.current !== 'open') { setUnread(true); notify(l.page ? { title: l.page.title, line: 'Hermes', color: l.page.color, onTap: () => openPage(l.page!.id) } : { title: l.seat ?? 'Hermes', line: l.text.slice(0, 80), onTap: () => setCurtain('open') }); }
       }
+      // Hermes still works after it has spoken (owner 12-10: no umbrella while it answered): the umbrella waits under its
+      // words until it is done, or until its next words take its place.
+      setTurns((t) => holdWorking(t, Boolean(r.working), opensOnArrival(askedHermes.current), doing));
     };
     void look();
     const t = setInterval(() => void look(), curtain === 'open' ? 2500 : 15000);
@@ -575,7 +579,7 @@ export function App(): JSX.Element {
       if (r.text === undefined) { setTurns((t) => t.filter((x) => !x.waiting)); return; }
       const lines = paragraphs(r.text), choices: Choice[] = offered(r);
       setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines, ...(x.streamed ? { streamed: true } : {}), ...(choices.length ? { choices } : {}), ...(r.visual ? { visual: r.visual } : {}) } : x)));
-      if (curtainNow.current !== 'open') notify({ title: 'tiffin', line: lines[0]?.slice(0, 80) ?? '' });
+      if (curtainNow.current !== 'open') notify({ title: 'tiffin', line: plain(lines[0] ?? '').slice(0, 80) });
     });
   }, []);
   useEffect(() => {
@@ -647,7 +651,7 @@ export function App(): JSX.Element {
     });
   };
   const back = (): void => {
-    if (turns.length <= 1) { setCurtain('closed'); return; }
+    if (backOf(turns) === 'fold') { setCurtain('closed'); return; }
     setTurns((t) => t.slice(0, -1).map((x, i, a) => (i === a.length - 1 ? { step: x.step, ...(x.lines ? { lines: x.lines } : {}), ...(x.making ? { making: x.making } : {}) } : x)));
   };
   // Folding after the talk ended starts it over next time it opens.

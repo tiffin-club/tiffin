@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { heightOf, outgrown } from '../web/src/reach.js';
+import { followTo, heightOf, outgrown } from '../web/src/reach.js';
 
 describe('a talk is Full by its length, not by a button', () => {
   it('a line or two stays at the top', () => {
@@ -18,5 +18,24 @@ describe('a talk is Full by its length, not by a button', () => {
   it('the curtain leans into Full when the talk outgrows the peek', () => {
     const c = readFileSync(new URL('../web/src/Curtain.tsx', import.meta.url), 'utf8');
     expect(c).toMatch(/state === 'peek' && last && outgrown\(.*\)\) onState\('open'\)/);
+  });
+});
+
+describe('a long reply is read from its first line (owner 12-10)', () => {
+  const view = { clientHeight: 600 };
+  it('a short reply: the talk goes to its end', () => {
+    expect(followTo({ ...view, scrollTop: 0, scrollHeight: 900, replyTop: 820 })).toBe(300);
+  });
+  it('a long reply: the talk stops with its first line just under the top', () => {
+    expect(followTo({ ...view, scrollTop: 0, scrollHeight: 2400, replyTop: 500 })).toBe(492);
+    // as it keeps growing, the place does not move
+    expect(followTo({ ...view, scrollTop: 492, scrollHeight: 3200, replyTop: 500 })).toBeNull();
+  });
+  it('never pulls back up a person who read on', () => {
+    expect(followTo({ ...view, scrollTop: 1200, scrollHeight: 3200, replyTop: 500 })).toBeNull();
+  });
+  it('with no reply yet, it follows to the end; a talk that fits stays put', () => {
+    expect(followTo({ ...view, scrollTop: 0, scrollHeight: 1000, replyTop: null })).toBe(400);
+    expect(followTo({ ...view, scrollTop: 0, scrollHeight: 500, replyTop: 100 })).toBeNull();
   });
 });

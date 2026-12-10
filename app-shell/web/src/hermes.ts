@@ -27,3 +27,15 @@ export const doingOf = (step: unknown): string | null => (typeof step === 'strin
  */
 export const ASKED_FOR_MS = 15 * 60_000;
 export const opensOnArrival = (askedAt: number, now = Date.now()): boolean => askedAt > 0 && now - askedAt <= ASKED_FOR_MS;
+
+/**
+ * The umbrella while Hermes works (owner 12-10: it showed none while Hermes answered): once it has spoken and is still
+ * at it, a waiting turn stands under its words; it goes when Hermes is done, and one the person has answered past stops waiting.
+ */
+export function holdWorking<T extends { step: string; waiting?: boolean; doing?: string }>(turns: T[], working: boolean, asked: boolean, doing: string | null): (T | { step: string; lines: string[]; waiting: true; doing?: string })[] {
+  const t = turns.map((x, i) => (x.step === 'working' && x.waiting && i < turns.length - 1 ? { ...x, waiting: false } : x));
+  const end = t.at(-1);
+  if (working && asked && end && !end.waiting) return [...t, { step: 'working', lines: [], waiting: true, ...(doing ? { doing } : {}) }];
+  if (!working && end?.step === 'working') return t.slice(0, -1);
+  return t;
+}

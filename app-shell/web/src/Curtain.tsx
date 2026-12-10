@@ -4,8 +4,10 @@ import { Brolly } from './Brolly.js';
 import { Composer } from './Composer.js';
 import { Back, Canopy, Check, Clip, Copy, GoogleG } from './icons.js';
 import { HermesMark } from './HermesMark.js';
+import { Markdown } from './Words.js';
+import { backOf } from './talked.js';
 import { LET_GO, SNAP, meet } from './keyboard.js';
-import { outgrown } from './reach.js';
+import { followTo, outgrown } from './reach.js';
 
 export type CurtainState = 'closed' | 'peek' | 'open';
 
@@ -124,12 +126,18 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  // The newest line and what it asks for are always in sight: whenever the talk grows, it follows to its end.
+  // Whenever the talk grows it follows: to its end, or for a long reply to the reply's first line.
   const inner = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = talk.current, content = inner.current;
     if (!el || !content) return;
-    const end = (): void => el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    // A long reply is read from its first line, under the person's own, not from its end: the follow stops at its top.
+    const end = (): void => {
+      const reply = content.querySelectorAll('.from-agent');
+      const top = reply.length ? reply[reply.length - 1]!.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop : null;
+      const to = followTo({ scrollTop: el.scrollTop, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight, replyTop: top });
+      if (to !== null) el.scrollTo({ top: to, behavior: 'smooth' });
+    };
     const ro = new ResizeObserver(end);
     ro.observe(content);
     ro.observe(el);
@@ -148,7 +156,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
   return <div className="curtain" ref={whole} data-state={state} aria-hidden={state === 'closed' && !docked}>
     <div className="curtain-body" ref={body} role="dialog" aria-label="Your tiffin agent">
       <div className="col curtain-top">
-        <button className="round tap" type="button" aria-label={turns.length > 1 ? 'Back' : 'Fold'} onClick={onBack}><Back /></button>
+        <button className="round tap" type="button" aria-label={backOf(turns) === 'step' ? 'Back' : 'Fold'} onClick={onBack}><Back /></button>
         <img src="/wordmark.png" alt="" width="42" height="18" />
         <span className="spacer" />
       </div>
@@ -208,7 +216,7 @@ function Said({ command, lines, answer, shown, pics, writing, doing, card }: { c
   return <>
     {(lines.length > 0 || writing || pics?.length || card || command) && <div className="from-agent">
       {pics?.length ? <Loom pics={pics} /> : null}
-      {lines.map((l, i) => <p key={i} className="say">{l}</p>)}
+      {lines.map((l, i) => <div key={i} className="say"><Markdown text={l} /></div>)}
       {writing && <p className="say typing" aria-label="Writing"><Brolly />{doing && <span className="doing" key={doing}>{doing}</span>}</p>}
       {command}
       {card}
