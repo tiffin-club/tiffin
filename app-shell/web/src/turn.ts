@@ -25,3 +25,6 @@ export function turnOf(i: number, at: number, dx: number, w: number, edge: boole
 
 /** How dark the page beneath lies while another passes over it: none at rest and none once it is turned, most midway. */
 export const shadeOf = (dx: number, w: number): number => { const t = lift(dx, w); return .4 * Math.sin(t * Math.PI); };
+
+/** A sweep up or down the screen as the sweep along it a page turn is made of: three fifths of the height is all the way across. */
+export const sweepOf = (dy: number, w: number, h: number): number => dy * (w / (h * .6));

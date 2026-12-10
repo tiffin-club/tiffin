@@ -48,7 +48,7 @@ describe('the keeper’s runs', () => {
     const w = await world();
     const [id] = await queueDue(w.env);
     const answer = JSON.stringify({ pages: [{ id: w.page, data: { last: 'Seoul 2–1 Ulsan' } }], add: null, ask: null });
-    const house: Rail = { chat: async () => ({ text: answer, model: 'claude-opus-5-5', tokens: { in: 1000, out: 200 } }) };
+    const house: Rail = { chat: async () => ({ text: answer, model: 'claude-opus-5-5', tokens: { in: 1000, out: 200 }, firstMs: 640 }) };
     const k = await runKeep({ ...w.env, ANTHROPIC_API_KEY: undefined }, (await runOf(w.env.DB, id!))!, async () => new Response('<p>Sat: Seoul 2–1 Ulsan</p>', { headers: { 'content-type': 'text/html' } }));
     // No rail on this deployment: the keeping failed and the run says so.
     expect(k?.outcome).toBe('failed');
@@ -60,6 +60,10 @@ describe('the keeper’s runs', () => {
     const got = await rails.house!.chat({ tier: 'top', system: '', user: '', maxTokens: 1 });
     expect(got.text).toBe(answer);
     expect(again.raw.prepare('SELECT rail, tokens_in, tokens_out, cost_micros FROM run_cost').all()).toEqual([{ rail: 'house', tokens_in: 1000, tokens_out: 200, cost_micros: 8000 }]);
+    // Its speed is on the ledger beside its cost: how long the call took, and how long to its first word.
+    const speed = again.raw.prepare('SELECT ms, first_ms FROM run_cost').get() as { ms: number; first_ms: number };
+    expect(speed.first_ms).toBe(640);
+    expect(speed.ms).toBeGreaterThanOrEqual(0);
   });
 
   it('a turn on the person’s own plan costs tiffin nothing', () => {

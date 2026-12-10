@@ -199,7 +199,7 @@ describe('the talk in the curtain', () => {
     expect((await s.go('/api/talk', { method: 'POST', body: SAID, header: false })).status).toBe(403);
   });
 
-  it('runs on the house Claude key: the current Opus at low effort, refusals re-run on the fallback, the person and their words as fenced material', async () => {
+  it('runs on the house Claude key: the current Haiku at low effort, refusals re-run on the fallback, the person and their words as fenced material', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     const calls = net(() => claude('Broth first, then the noodle, then who makes it best near you.'));
     const r = await s.go('/api/talk', { method: 'POST', body: SAID });
@@ -207,7 +207,8 @@ describe('the talk in the curtain', () => {
     const sent = calls[0]!;
     expect(sent.url).toMatch(/^https:\/\/api\.anthropic\.com\/v1\/messages/);
     expect(sent.headers.get('anthropic-beta')).toContain('server-side-fallback-2026-07-01');
-    expect(sent.body).toMatchObject({ model: 'claude-opus-5-5', fallbacks: 'default', output_config: { effort: 'low' } });
+    // A quick turn of the talk runs on the small family (owner 12-10: too slow beside other agent services); only a page written whole runs on the Opus.
+    expect(sent.body).toMatchObject({ model: 'claude-haiku-5-5', fallbacks: 'default', output_config: { effort: 'low' } });
     // The instructions are the constant; who the person is and what they said go fenced, as material.
     const body = sent.body as { system: string; messages: { content: string }[] };
     expect(body.system.startsWith(TALK)).toBe(true);

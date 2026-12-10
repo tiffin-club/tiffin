@@ -4,6 +4,8 @@
  */
 :root {
   --ease: cubic-bezier(.22, 1, .36, 1);
+  /* A leaf of paper: it starts slowly, swings, and comes to rest gently (the page turn in Mine). */
+  --paper: cubic-bezier(.45, .05, .3, 1);
   --umbrella: 440ms;
   --safe-top: max(8px, env(safe-area-inset-top)); --safe-bottom: max(8px, env(safe-area-inset-bottom));
   --col: 400px; --gutter: 24px;
@@ -85,9 +87,9 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 /* Mine: the pages are a stack, and a page turns over its left edge like a leaf of a book (src/turn.ts). */
 .pages[data-book] { perspective: 1600px; perspective-origin: 100% 50%; overflow: hidden; }
 .pages[data-book] iframe { transform-origin: 0 50%; backface-visibility: hidden; }
-.pages[data-book][data-settle] iframe { transition-duration: 520ms; }
+.pages[data-book][data-settle] iframe { transition: transform 900ms var(--paper); }
 .fold { position: absolute; inset: 0; background: #000; pointer-events: none; }
-.pages[data-settle] .fold { transition: opacity 520ms var(--ease); }
+.pages[data-settle] .fold { transition: opacity 900ms var(--paper); }
 .line { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgb(var(--ink) / .72); transform-origin: left; transform: scaleX(0); pointer-events: none; z-index: 4; }
 
 /* Header: the mark, the two tabs, the agent and the person. */
@@ -382,6 +384,22 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .mcp-said { position: absolute; left: 0; right: 0; bottom: 0; height: 32px; display: grid; place-items: center; background: var(--card); font-size: 13px; color: var(--t1); pointer-events: none; transition: opacity 160ms var(--ease); }
 .mcp-said:empty { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .mcp-icon { transition: none; } }
+
+/* Connected: a row each, its switch the only state. The knob slides and the track fills; no words. */
+.conns { list-style: none; margin: 4px 0 8px; padding: 0; display: flex; flex-direction: column; border-radius: 16px; background: var(--raised); }
+.conns li { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 12px 0 14px; }
+.conns li + li { box-shadow: inset 0 1px 0 var(--line); }
+.conn-face { display: grid; place-items: center; width: 28px; color: var(--t2); transition: opacity 200ms var(--ease); }
+.conn-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; color: var(--t1); transition: opacity 200ms var(--ease); }
+.conns li[data-on='false'] .conn-face, .conns li[data-on='false'] .conn-name { opacity: .4; }
+.switch { position: relative; flex: none; width: 52px; height: 32px; border: 0; border-radius: 16px; background: var(--line); transition: background 200ms var(--ease); }
+.switch i { position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--t1); transition: transform 200ms var(--ease); }
+.switch[aria-checked='true'] { background: var(--t2); }
+.switch[aria-checked='true'] i { transform: translateX(20px); }
+.switch:focus-visible { outline: 2px solid var(--t1); outline-offset: 2px; }
+a.fix { flex: none; display: grid; place-items: center; width: 52px; height: 32px; border-radius: 16px; background: var(--line); color: var(--t1); text-decoration: none; }
+a.fix[data-fix='reconnect'] { background: var(--t1); color: var(--deep); }
+@media (prefers-reduced-motion: reduce) { .switch, .switch i, .conn-face, .conn-name { transition: none; } }
 
 /* The player curtain (Player.tsx, from Campsite's): it comes down from the top and the app steps down under it. */
 .out { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 16px; }

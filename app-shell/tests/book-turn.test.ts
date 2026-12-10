@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { shadeOf, turnOf } from '../web/src/turn.js';
+import { shadeOf, sweepOf, turnOf } from '../web/src/turn.js';
 
 /* Mine turns its pages like a book (owner 12-09): a sweep from the right edge inward lifts the page and swings it over its left edge. */
 const W = 400;
@@ -45,5 +46,43 @@ describe('Mine turns pages like a book', () => {
     expect(shadeOf(0, W)).toBe(0);
     expect(shadeOf(-4000, W)).toBeCloseTo(0, 6);
     expect(shadeOf(-200, W)).toBeGreaterThan(shadeOf(-40, W));
+  });
+});
+
+/* The leaf settles like paper (owner 12-10: it went over stiffly, in a snap): slowly, and gently at both ends, not thrown. */
+describe('a page settles like paper', () => {
+  const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
+  const rule = (sel: string): string => css.split('\n').find((l) => l.startsWith(sel)) ?? '';
+  const ms = (l: string): number => Number(/transform (\d+)ms/.exec(l)?.[1]);
+
+  it('takes most of a second, and the shadow keeps its time', () => {
+    const d = ms(rule(".pages[data-book][data-settle] iframe"));
+    expect(d).toBeGreaterThanOrEqual(800);
+    expect(rule('.pages[data-settle] .fold')).toContain(`${d}ms`);
+  });
+
+  it('eases in as well as out: the curve does not start at full speed', () => {
+    const m = /--paper: cubic-bezier\(([\d.]+), ([\d.]+), ([\d.]+), ([\d.]+)\)/.exec(css);
+    expect(m).not.toBeNull();
+    // A curve that throws (second control point at 1 and no slow start) reads as a snap.
+    expect(Number(m![2])).toBeLessThan(.5);
+    expect(Number(m![4])).toBeLessThanOrEqual(1);
+    expect(rule(".pages[data-book][data-settle] iframe")).toContain('var(--paper)');
+  });
+});
+
+/* The thumb turns the page (owner 12-10, one hand): a sweep up from below is the page turn, as the sweep in from the right edge was. */
+describe('the page turns to a sweep up the screen', () => {
+  const H = 800;
+
+  it('a sweep up is a sweep in, a sweep down is a sweep back, and three fifths of the height is all the way across', () => {
+    expect(sweepOf(-100, W, H)).toBeLessThan(0);
+    expect(sweepOf(100, W, H)).toBeGreaterThan(0);
+    expect(sweepOf(-H * .6, W, H)).toBeCloseTo(-W, 6);
+    expect(sweepOf(0, W, H)).toBe(0);
+  });
+
+  it('the sweep up lifts the page on stage as far as the sweep in did', () => {
+    expect(turnOf(3, 3, sweepOf(-H * .3, W, H), W, false).angle).toBeLessThan(-30);
   });
 });

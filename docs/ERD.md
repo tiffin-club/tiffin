@@ -44,6 +44,9 @@ erDiagram
   tiffins ||--o{ published : "publishes"
   apps ||--o{ app_tokens : holds
   people ||--o{ app_tokens : allowed
+  people ||--o{ app_paused : "switched an app off"
+  apps ||--o{ app_paused : paused
+  people ||--o| google_grants : "connects Google Workspace"
 ```
 
 User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages` rows. The `tiffins` table is a store's tiffin (the store add-on, `src/store/`). It keeps its name for now, because it already has data on staging.
@@ -68,13 +71,15 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `alignment` | `id`, `track_id`, `who`, `text`, `page_id`, `state`, `made_at` | a line between the curator and the person about one tiffin |
 | `marks` | `page_id`, `person_id`, `kind`, `at` | a like, favorite or report |
 | `runs` | `id`, `person_id`, `kind`, `lock`, `track_id`, `asked`, `state`, `stop`, `steps`, `tiffin`, `page_id`, `code`, `rules`, `release`, `started_at`, `ended_at` | one piece of model work, made outside the request that asked for it |
-| `run_cost` | `run_id`, `rail`, `model`, `tokens_in`, `tokens_out`, `searches`, `cost_micros`, `at`, `cache_read`, `cache_write` | what one model call of a run cost tiffin, its input split into fresh, read from the prompt cache and written to it |
+| `run_cost` | `run_id`, `rail`, `model`, `tokens_in`, `tokens_out`, `searches`, `cost_micros`, `at`, `cache_read`, `cache_write`, `ms`, `first_ms` | what one model call of a run cost tiffin, its input split into fresh, read from the prompt cache and written to it, and how long it took whole and to its first word |
 | `run_acts` | `run_id`, `n`, `what`, `page_id`, `code`, `at` | one change a keeping made while the person was away (patch, add, ask) or the checks refused (refused), in order |
 | `tiffins` | `id`, `origin`, `name`, `made_by`, `verified`, `data`, `made_at` | a store's tiffin |
 | `published` | `id`, `tiffin_id`, `person_id`, `pages`, `lead`, `at` | a publish of a store tiffin: the meter brands are billed from |
 | `beats` | `name`, `ok`, `code`, `release`, `at` | the system's last beat: each keeper tick reads the weather through the queue and writes it here; `/api/health` reads it |
 | `apps` | `id`, `name`, `redirects`, `made_at` | an AI app connected over MCP |
 | `app_tokens` | `hash`, `kind`, `person_id`, `app_id`, `expires_at` | a token a person let an app hold |
+| `app_paused` | `person_id`, `app_id` | an app a person switched off: connected still, refused until switched on |
+| `google_grants` | `person_id`, `email`, `scopes`, `access_enc`, `refresh_enc`, `expires_at`, `status`, `use`, `connected_at` | a person's Google Workspace connection: which of Calendar, Drive and Gmail Google granted, tokens sealed, whether it works and whether the agent may read |
 
 ## A run
 

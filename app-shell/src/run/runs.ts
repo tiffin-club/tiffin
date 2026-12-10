@@ -151,9 +151,11 @@ export function metered(db: D1Database, runId: string, rails: Rails, stop?: Abor
     async chat(q: Sent, hear?: (h: Heard) => void, own?: AbortSignal): Promise<Reply> {
       const signal = stop && own ? AbortSignal.any([stop, own]) : stop ?? own;
       if (signal?.aborted) throw new Stopped();
+      const t0 = Date.now();
       const r = await rail.chat(q, hear, signal);
-      await db.prepare('INSERT INTO run_cost (run_id, rail, model, tokens_in, tokens_out, cache_read, cache_write, searches, cost_micros, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        .bind(runId, name, r.model ?? '', r.tokens?.in ?? 0, r.tokens?.out ?? 0, r.tokens?.cacheRead ?? 0, r.tokens?.cacheWrite ?? 0, r.searches ?? 0, costOf(name, r), Date.now()).run().catch(() => undefined);
+      // How long the call took, and how long to its first word: the speed of every model call is on the ledger (owner 12-10).
+      await db.prepare('INSERT INTO run_cost (run_id, rail, model, tokens_in, tokens_out, cache_read, cache_write, searches, cost_micros, at, ms, first_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(runId, name, r.model ?? '', r.tokens?.in ?? 0, r.tokens?.out ?? 0, r.tokens?.cacheRead ?? 0, r.tokens?.cacheWrite ?? 0, r.searches ?? 0, costOf(name, r), Date.now(), Date.now() - t0, r.firstMs ?? 0).run().catch(() => undefined);
       return r;
     },
   };
