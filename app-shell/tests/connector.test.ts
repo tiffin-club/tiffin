@@ -172,6 +172,25 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     expect(back.searchParams.get('state')).toBe(state);
   });
 
+  it('tells an app the sources agreed for a tiffin, so it publishes only links the contract allows', async () => {
+    const { browser, app } = world();
+    const reg = await (await app('/oauth/register', { json: { redirect_uris: [BACK], client_name: 'ChatGPT' } })).json() as { client_id: string };
+    const q = new URLSearchParams({ response_type: 'code', client_id: reg.client_id, redirect_uri: BACK, code_challenge: await challengeOf(VERIFIER), code_challenge_method: 'S256' });
+    await browser('/api/me');
+    await browser('/auth/test', { method: 'POST', json: {} });
+    await browser('/api/age', { method: 'POST', json: { year: 1990 } });
+    await browser('/api/join', { method: 'POST', json: {} });
+    const csrf = (await (await browser('/oauth/authorize?' + q)).text()).match(/name="csrf" value="([^"]+)"/)![1]!;
+    const code = new URL((await browser('/oauth/authorize', { method: 'POST', form: { csrf, decision: 'allow' } })).headers.get('location')!).searchParams.get('code')!;
+    const t = await (await app('/oauth/token', { form: { grant_type: 'authorization_code', code, client_id: reg.client_id, redirect_uri: BACK, code_verifier: VERIFIER } })).json() as { access_token: string };
+    const told = async (name: string, a: Record<string, unknown>) => ((await (await app('/mcp', { json: rpc('tools/call', { name, arguments: a }), token: t.access_token })).json()) as { result: { content: { text: string }[] } }).result.content[0]!.text;
+    await told('keep_track', { subject: 'AI chips' });
+    const agreed = await told('align', { tiffin: 'AI chips', upkeep: { grows: 'catalog', watch: ['supply chain'], note: 'A page per news.', sources: [{ kind: 'feed', url: 'https://news.example/chips.xml', gives: ['title', 'link'] }] } });
+    expect(agreed).toContain('sources: feed https://news.example/chips.xml (title, link)');
+    expect(await told('alignment', { tiffin: 'AI chips' })).toContain('sources: feed https://news.example/chips.xml (title, link)');
+    expect(await told('my_tracks', {})).toContain('sources: feed https://news.example/chips.xml (title, link)');
+  });
+
   it('refuses an app that is not signed in, a return address it did not register, and a wrong verifier', async () => {
     const { browser, app } = world();
     const r = await app('/mcp', { json: rpc('tools/list') });
