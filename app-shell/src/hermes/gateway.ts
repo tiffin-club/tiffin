@@ -3,6 +3,7 @@ import { personOf } from '../account/auth.js';
 import { randomId } from '../account/google.js';
 import { drop, held, hold, take } from '../account/held.js';
 import { publishPage } from '../page/bundle.js';
+import { motionFaults } from '../track/character.js';
 import { capture, openable, type CSideEnv } from '../make/capture.js';
 import { hold as keepPicture, spendLook } from '../make/held.js';
 import { quoted } from '../safety/outside.js';
@@ -113,6 +114,8 @@ export const GUIDE = [
   'When something is better seen than read (a board, a timeline, a chart, a guide to a place, a game), make a page: one complete, self-contained HTML document (inline CSS and JS, phone portrait first, 100dvh, safe areas, no sideways scroll), sent as a file (MEDIA:/path/page.html) or as the whole answer. It goes in the person\'s Hermes tiffin and stands in the talk as a link.',
   'Give the page a <title> (its name in the tiffin) and <meta name="theme-color" content="#rrggbb"> (its colour). Use real data you looked up; never made-up figures, names or sources. Never put a key or a secret in a page.',
   'A page about a real person, team, store, product or place shows it: before writing, call the tiffin_look tool on the official, press or agency pages that show the subject (one page a call, at most four calls), and use the files it gives (<img src="assets/cap_….jpg">) large, as the page\'s main material, with what each shows as its alt. A page plays with no network, so never link a picture from the web and never invent a file name. A colour box stands in for a picture only when tiffin_look gave none.',
+  'A page is a broadcast or magazine stage, never a stack of plain cards: one full-bleed scene in which the subject itself (its real photograph from tiffin_look, its own colours as a gradient, its official mark where tiffin_look gave one) and a bold type hierarchy (one large headline, a clear second and third level) share the screen. Rows of single-colour boxes, and plain text on a flat ground, are below the floor. How far above it goes is yours.',
+  'Nothing just appears. Within its first two seconds the page moves: elements enter in a stagger (about 60 ms apart), layers move at different speeds for depth, and a number counts up to its value. Animate transform, opacity and clip-path only, with an ease-out curve such as cubic-bezier(.16,1,.3,1); what has come in stays still. Under prefers-reduced-motion show the final state at once. A page with no motion, or motion with no such rule, is refused (CHECK_FAILED).',
   'When it helps, end an answer with up to three short things the person might say next, each on its own line starting with ">> ".',
 ].join('\n');
 
@@ -240,6 +243,9 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
       if (!html || !/<\/html>/i.test(html) || !env.R2) return json({ error: 'BAD_HTML' }, 400, CORS);
       const named = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
       const color = html.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{6})["']/i)?.[1] ?? '#121110';
+      // A page that just appears, like a static document, is not made (the guide says how it arrives; this holds the floor).
+      const still = motionFaults(html);
+      if (still.length) return json({ error: 'CHECK_FAILED', faults: still }, 422, CORS);
       // The pictures the page names (tiffin_look) become its own files; one gone or not this person's refuses the page.
       const assets = [...new Set([...html.matchAll(KEPT)].map((x) => x[0].slice('assets/'.length)))].map((name) => ({ name, capture: name.slice(0, name.indexOf('.')) }));
       const [out, status] = await publishPage({ ...env, DB: db, R2: env.R2 }, person, { subject: TIFFIN, title: (title.trim() || named || 'A page from ' + seat.name).slice(0, 80), html, color, assets }, fetch, 'hermes');

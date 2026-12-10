@@ -45,7 +45,7 @@ export const CONTRACTS: Record<Character, Contract> = {
 /** Told with every character's page data: what the app adds to it, person by person (src/page/fresh.ts). */
 export const FRESH = 'An item new since this person last looked is served with "fresh":true: the app adds it, never write it. Show a fresh item by place, weight or motion (it comes first, it arrives), never with a word like "new" or "updated".';
 
-export type FaultCode = 'STALE' | 'SHALLOW' | 'UNSOURCED' | 'UNMARKED_AD' | 'SHAPE_CHANGED' | 'DEAD_TAP' | 'NOT_GRANTED' | 'PLACEHOLDER';
+export type FaultCode = 'STALE' | 'SHALLOW' | 'UNSOURCED' | 'UNMARKED_AD' | 'SHAPE_CHANGED' | 'DEAD_TAP' | 'NOT_GRANTED' | 'PLACEHOLDER' | 'STILL' | 'NO_CALM';
 export interface Fault { code: FaultCode; at: string; says: string }
 
 /**
@@ -60,6 +60,7 @@ export const DISAPPOINTMENTS = [
   { felt: '인터랙션이 작동하지 않음 (taps do nothing)', faults: ['DEAD_TAP', 'NOT_GRANTED'] },
   { felt: '광고와 추천이 구분되지 않음 (ads look like recommendations)', faults: ['UNMARKED_AD'] },
   { felt: '채워지지 않은 자리표시 문구가 그대로 보임 (a template\'s words left on the page)', faults: ['PLACEHOLDER'] },
+  { felt: '정적인 문서처럼 한 번에 툭 뜨는 화면 (a page that just appears and never moves)', faults: ['STILL', 'NO_CALM'] },
 ] as const;
 
 const fault = (code: FaultCode, at: string, says: string): Fault => ({ code, at, says });
@@ -186,6 +187,19 @@ export function shapeFaults(was: unknown, now: unknown, at = 'data'): Fault[] {
 }
 
 /** Taps that would do nothing in a page (DEAD_TAP), and asks of the app its character does not grant (NOT_GRANTED). */
+/**
+ * The floor for how a page arrives (owner 12-10: a page must not just appear, like a static document). It looks for the
+ * means, not the look: keyframes, an animation, the frame loop, the Web Animations API, a motion library, or a transition
+ * a script can start. The ceiling (what moves, how far, in what style) stays the maker's. Motion without a way to calm it
+ * is refused too: someone who asks their phone for less motion is shown the final state at once.
+ */
+const MOVES = /@keyframes|\banimation(?:-name)?\s*:|requestAnimationFrame|\.animate\s*\(|\bgsap\b|\banime\s*[.(]|\bTHREE\./i;
+export function motionFaults(html: string): Fault[] {
+  const moves = MOVES.test(html) || (/\btransition\s*:/i.test(html) && /<script\b/i.test(html));
+  if (!moves) return [fault('STILL', 'page', 'nothing on the page arrives: enter in a stagger within two seconds (transform, opacity, clip-path)')];
+  return /prefers-reduced-motion/i.test(html) ? [] : [fault('NO_CALM', 'page', 'add a prefers-reduced-motion rule that shows the final state at once')];
+}
+
 export function htmlFaults(html: string, character: Character | null): Fault[] {
   const out: Fault[] = [];
   for (const m of html.matchAll(/<a\b[^>]*\bhref\s*=\s*["']([^"']*)["']/gi)) {
