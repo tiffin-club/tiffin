@@ -85,7 +85,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     if (!w) return new Response('', { status: 503, headers: { 'cache-control': 'no-store', ...HSTS } });
     const headers = playHeaders(url.origin);
     headers.set('vary', 'Sec-Fetch-Dest');
-    headers.set('cache-control', 'private, max-age=300');
+    headers.set('cache-control', 'private, no-cache');
     headers.set('strict-transport-security', HSTS['strict-transport-security']);
     return new Response(withBridge(weatherPage(place, w, Date.now(), miss)), { headers });
   }

@@ -123,6 +123,12 @@ describe('the weather a person sees first', () => {
     expect(skies).toEqual(['cloud-day', 'rain-day', 'rain-glow', 'rain-night']);
     expect(html).toMatch(/var L = \[0,0,0,0,0,0,1,1,2,2,3,3\]/);
   });
+  it('draws the number once, as it is: no count-up from nothing and no second value over the first (owner 12-10, recording: 2, 3, 4, 5)', async () => {
+    const w = (await readWeather(placeOf('KR', '37.5,127'), meteo)) as Weather;
+    const html = weatherPage(placeOf('KR', '37.5,127'), w);
+    expect(html).toContain(`<span id="t">${w.now}</span>`);
+    expect(html).not.toMatch(/\* rise|var rise/);
+  });
   it('turns between °C and °F with a toggle on both faces, which shows itself once with a sweep along its line', async () => {
     const w = (await readWeather(placeOf('KR', '37.5,127'), meteo)) as Weather;
     const html = weatherPage(placeOf('KR', '37.5,127'), w);
