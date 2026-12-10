@@ -1,0 +1,22 @@
+/*
+ * Where the talk lives follows the window's width, never the device (owner 12-10): an iPad has no name Safari will
+ * tell, and a split view, a Stage Manager window or an unfolded phone is just a width. A page is phone-shaped, so a
+ * wide window has room beside the stage: where a panel fits there without taking the stage below a phone's width,
+ * the talk docks at the side; otherwise it stays the curtain from the top.
+ */
+
+/** The narrowest the stage gets while a panel is docked: a phone's width. */
+export const STAGE = 390;
+/** The docked panel's width, by posture. */
+export const PANEL = { medium: 340, expanded: 400 } as const;
+/** From this window width, the wider panel (an iPad mini on its side, a browser). */
+export const EXPANDED_FROM = 1024;
+
+export type Posture = 'compact' | 'medium' | 'expanded';
+
+/** The posture of a window `width` px wide, and the width of the panel docked in it (0 when the talk is the curtain). */
+export function postureOf(width: number): { posture: Posture; panel: number } {
+  if (width >= EXPANDED_FROM) return { posture: 'expanded', panel: PANEL.expanded };
+  if (width >= STAGE + PANEL.medium) return { posture: 'medium', panel: PANEL.medium };
+  return { posture: 'compact', panel: 0 };
+}

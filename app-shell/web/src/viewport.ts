@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { postureOf } from './posture.js';
 
 /** A home-screen app (iPhone "Add to Home Screen"), not a page in Safari. */
 export const standalone = (): boolean =>
@@ -60,6 +61,25 @@ export function useViewportHeal(): void {
       removeEventListener('pageshow', onVisible); document.removeEventListener('visibilitychange', onVisible);
       removeEventListener('orientationchange', onResize); removeEventListener('resize', onResize);
       clearTimeout(t); late.forEach(clearTimeout); probe.remove();
+    };
+  }, []);
+}
+
+/** Puts the window's posture on <html> (`data-posture`, `--panel`) for styles.css, and keeps it as the window changes. */
+export function usePosture(): void {
+  useEffect(() => {
+    const root = document.documentElement;
+    const set = (): void => {
+      const { posture, panel } = postureOf(innerWidth);
+      root.dataset.posture = posture;
+      root.style.setProperty('--panel', panel + 'px');
+    };
+    set();
+    addEventListener('resize', set);
+    addEventListener('orientationchange', set);
+    return () => {
+      removeEventListener('resize', set); removeEventListener('orientationchange', set);
+      delete root.dataset.posture; root.style.removeProperty('--panel');
     };
   }, []);
 }
