@@ -76,3 +76,12 @@ export function joined<T extends TalkTurn>(turns: T[], lines: Heard[]): (T | Tal
  * lines are read by scrolling up: the way back never takes them away.
  */
 export const backOf = (turns: readonly { step: string }[]): 'step' | 'fold' => (turns.length > 1 && !['talk', 'working'].includes(turns[turns.length - 1]!.step) ? 'step' : 'fold');
+
+/**
+ * The talk started over (a new step, or a fold after it ended) keeps a page still being made: its card ticks on to its
+ * end, made or failed, ahead of the new step. Before, starting over dropped it, and the run went on unseen (outside
+ * review 12-11: "New tiffin" while a page was being made lost its card, and its failure was never shown).
+ */
+export function startOver<T extends { making?: { made?: unknown; failed?: unknown } }>(turns: T[], next: T): T[] {
+  return [...turns.filter((t) => t.making && !t.making.made && !t.making.failed), next];
+}
