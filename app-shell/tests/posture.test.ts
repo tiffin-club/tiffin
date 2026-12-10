@@ -4,6 +4,8 @@ import { EXPANDED_FROM, PANEL, STAGE, keyDoes, postureOf, stageOf } from '../web
 
 const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+const curtainSrc = readFileSync(new URL('../web/src/Curtain.tsx', import.meta.url), 'utf8');
+const header = readFileSync(new URL('../web/src/Header.tsx', import.meta.url), 'utf8');
 const composer = readFileSync(new URL('../web/src/Composer.tsx', import.meta.url), 'utf8');
 
 describe('the window decides where the talk lives, not the device', () => {
@@ -96,5 +98,23 @@ describe('beside the stage, the arrows go two ways: pages up and down, tiffins l
     expect(css).toMatch(/data-posture='medium'\] \.tiffins[^{]*\{[^}]*overflow-y: auto/);
     expect(css).toMatch(/data-posture='medium'\] \.info[^{]*\{[^}]*left: 100px/);
     expect(app).toContain('moveOf(tab, tiffinsOf(all), shown,');
+  });
+});
+
+describe('beside the stage, the talk is not a button: its folded edge stays hanging under the header', () => {
+  const docked = "html\\[data-posture='medium'\\] \\.curtain\\[data-state='closed'\\]";
+  it('closed, the panel leaves its lip in the column, below the header, and the stage is not pushed for a lean-in', () => {
+    expect(css).toMatch(new RegExp(docked + "[^{]*\\{[^}]*translateY\\(calc\\(-100% \\+ var\\(--safe-top\\) \\+ \\d+px\\)\\)"));
+    expect(app).toMatch(/curtain === 'peek' && panel === 0/);
+  });
+  it('the lip breathes in the accent as a lean-in does, and a tap on it opens the panel', () => {
+    expect(css).toMatch(new RegExp(docked + " \\.grip i[^{]*\\{[^}]*animation: breathe"));
+    expect(css).toMatch(new RegExp(docked + " \\.peek-hit[^{]*\\{[^}]*pointer-events: auto"));
+    expect(curtainSrc).toMatch(/\(state === 'peek' \|\| \(docked && state === 'closed'\)\) && <button className="peek-hit"/);
+    expect(app).toContain('docked={panel > 0}');
+  });
+  it('the umbrella in the header is for what waits (lit) only; the lip is the way in otherwise', () => {
+    expect(header).toContain("data-lit={waiting ? '' : undefined}");
+    expect(css).toMatch(/data-posture='medium'\] \.header \[aria-label='Talk to your tiffin agent'\]:not\(\[data-lit\]\)[^{]*\{[^}]*display: none/);
   });
 });
