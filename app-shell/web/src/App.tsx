@@ -142,11 +142,11 @@ export function App(): JSX.Element {
     paint();
     return () => o.disconnect();
   }, []);
-  // What is under the status bar takes the colour of what is on top there (styles.css, .status-strip).
+  // html and body take the colour of what is on top under the status bar: iOS mixes its own layer there with it (styles.css).
   useEffect(() => { document.body.toggleAttribute('data-curtain', tintsTop(curtain)); }, [curtain]);
   useEffect(() => { document.body.toggleAttribute('data-profile', profile); }, [profile]);
-  // The page playing says its colour at the top (bridge, tone): the band under the status bar takes it, so iOS's blur
-  // of that band shows as nothing over the header (Campsite tone.ts, owner 12-01 and 12-09).
+  // The page playing says its colour at the top (bridge, tone): html and body take it, so what iOS mixes into the page
+  // under the status bar is the page's own colour (Campsite tone.ts, owner 12-01 and 12-09).
   const tone = useCallback((c: string) => {
     if (!isSolid(c)) return;
     document.documentElement.style.setProperty('--tone', c);
