@@ -1,6 +1,6 @@
 import { axisOf } from './swipe.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { useViewportHeal } from './viewport.js';
+import { usePosture, useViewportHeal } from './viewport.js';
 import { isLight, isSolid, paintTop, tintsTop } from './top.js';
 import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf } from './hermes.js';
 import { backFromPlan, talkFor, usesNext, WORDS, type Uses } from './who.js';
@@ -110,6 +110,7 @@ export function App(): JSX.Element {
   const gave = useRef<Attachment[]>([]);
   const [curtain, setCurtain] = useState<CurtainState>('closed');
   useViewportHeal();
+  usePosture();
   // The browser's bar follows body's colour (top.ts): repainted when html's --tone, a curtain, the player or the profile changes it.
   useEffect(() => {
     const paint = (): void => paintTop(document, (b) => getComputedStyle(b).backgroundColor);
