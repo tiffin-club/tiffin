@@ -21,6 +21,12 @@ export function More({ page, favorite, reported, onTurn, onFavorite, onReport, o
   const [armed, setArmed] = useState(false);
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), ARMED_FOR); return () => clearTimeout(t); }, [armed]);
   const report = (): void => { if (reportTap(armed) === 'arm') setArmed(true); else { setArmed(false); onReport(); } };
+  // Escape closes the sheet before the app hears it, so the talk under it does not fold too (outside review 12-11).
+  useEffect(() => {
+    const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    addEventListener('keydown', key, true);
+    return () => removeEventListener('keydown', key, true);
+  }, [onClose]);
   return <>
     <button className="veil tap" type="button" aria-label="Close" onClick={onClose} />
     <div className="sheet" role="dialog" aria-label={page.title}>
