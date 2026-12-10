@@ -309,6 +309,18 @@ describe('making a page is a run', () => {
     expect(WRITE).toMatch(/Look nothing up/);
   });
 
+  it('gives the order room to think and still write the whole order, and tells the stages as they start', async () => {
+    // Staging 2026-12-10: three orders ran out at 8,000 tokens (thinking counts), came back cut, and each page fell to
+    // one long Opus call that was silent for minutes.
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net((_n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))]));
+    const v = await made(s);
+    expect(v).toMatchObject({ state: 'made' });
+    expect((calls[0]!.body as { max_tokens: number }).max_tokens).toBeGreaterThanOrEqual(16_000);
+    const steps = JSON.parse((s.raw.prepare("SELECT steps FROM runs WHERE kind = 'make'").get() as { steps: string }).steps) as { step: string; stage?: string }[];
+    expect(steps.filter((x) => x.step === 'stage').map((x) => x.stage)).toEqual(['design', 'build']);
+  });
+
   it('holds the built page to its order by machine: what it missed goes back to the builder once, and a page that still misses is never kept', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     const off = page('Knitting, this winter').replace('#C8553D', '#123456');

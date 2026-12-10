@@ -11,7 +11,7 @@ import { CHARACTERS, motionFaults, type Character } from '../track/character.js'
 import { MAKE, makeTiffin } from '../make/maker.js';
 import { REFERENCE } from '../make/reference.js';
 import { capture, type CSideEnv, type Picture } from '../make/capture.js';
-import { critique, lookAt, refine } from '../make/critic.js';
+import { CRITIC_ROUNDS, LOOK_BUDGET_MS, critique, lookAt, refine } from '../make/critic.js';
 import { lensFor, lensPart } from '../make/lens.js';
 import { references, referencesText } from '../make/refs.js';
 import { giveStance } from '../track/stance.js';
@@ -299,15 +299,18 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     // On tiffin's own key the page is made in two: the largest model gives the work order (short, with the research),
     // the middle one builds the page to it (the long output), and the page is held to the order by machine. A person
     // on their own plan, or an order that does not come back whole, is made as one call, as before.
-    const order = rails.house && !rails.plan ? await ask(rails, { tier: 'top', search: true, system: SPEC, maxTokens: 8000, effort: 'medium', own: ['name', 'likes', 'talk', 'brief'], ...deciding }, tell) : null;
+    // The order's thinking counts toward its tokens: at 8,000 three orders on staging came back cut (2026-12-10).
+    if (rails.house && !rails.plan) tell({ step: 'stage', stage: 'design' });
+    const order = rails.house && !rails.plan ? await ask(rails, { tier: 'top', search: true, system: SPEC, maxTokens: 16_000, effort: 'medium', own: ['name', 'likes', 'talk', 'brief'], ...deciding }, tell) : null;
     const spec = order ? specOf(order.text) : null;
     if (order && spec) {
       const parts: Part[] = [...material, { name: 'spec', text: JSON.stringify(spec) }];
       const build = (faults: string[]) => ask(rails, { tier: 'write', system: WRITE, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], user: faults.length ? [...parts, { name: 'faults', text: faults.join('\n') }] : parts }, tell);
       const faultsOf = (text: string): string[] => { const h = pageIn(text); return h ? breaks(spec, h) : ['the answer is one whole html document with a front face, a back face and tiffinTime']; };
+      tell({ step: 'stage', stage: 'build' });
       let w = await build([]), faults = faultsOf(w.text);
       // A page that kept less than its order is built again once, told what it missed; if it still does, nothing is kept.
-      if (faults.length) { w = await build(faults); faults = faultsOf(w.text); }
+      if (faults.length) { tell({ step: 'stage', stage: 'fix', round: 1, of: 1 }); w = await build(faults); faults = faultsOf(w.text); }
       if (faults.length) {
         console.error(JSON.stringify({ level: 'warn', event: 'page.off_spec', faults: faults.slice(0, 6) }));
         return { code: 'PAGE_FAILED' };
@@ -316,15 +319,17 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
       // names what is wrong, and the builder fixes the major faults until only minor ones are left (src/make/critic.ts).
       const own = [...photos, ...shots.map((p) => ({ name: p.name, base64: p.base64, type: p.type }))];
       const seen = await refine(pageIn(w.text)!, {
-        look: (h) => { tell({ step: 'check' }); return lookAt(env, `look-${run.id}`, h, own); },
+        look: (h, round) => { if (env.CSIDE) tell({ step: 'stage', stage: 'look', round, of: CRITIC_ROUNDS + 1 }); return lookAt(env, `look-${run.id}`, h, own); },
         critique: (l) => critique(rails, l).catch((e: unknown) => { if (e instanceof Stopped) throw e; return null; }),
-        build: async (f) => { const again = await build(f); const h = pageIn(again.text); if (!h || breaks(spec, h).length) return null; w = again; return h; },
+        build: async (f, round) => { tell({ step: 'stage', stage: 'fix', round, of: CRITIC_ROUNDS }); const again = await build(f); const h = pageIn(again.text); if (!h || breaks(spec, h).length) return null; w = again; return h; },
+        until: Date.now() + LOOK_BUDGET_MS,
         ...(spec.scene ? { frameMs: spec.scene.budget.frameMs } : {}),
       });
       console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, minor: seen.minor.length }), rounds: seen.rounds }));
       if ('failed' in seen) return { code: 'PAGE_FAILED' };
       said = { text: seen.html, rail: w.rail, read: order.read ?? [] };
     } else {
+      tell({ step: 'stage', stage: 'build' });
       said = await ask(rails, { tier: 'top', search: true, system: PLAYBOOK, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], ...deciding }, tell);
     }
   } catch (e) {
