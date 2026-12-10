@@ -126,6 +126,13 @@ describe('the talk, heard as it is written (owner 12-09: as fast as ChatGPT)', (
   it('tells the agent not to number or label its sentences', () => {
     expect(TALK).toContain('Never number or label a sentence.');
   });
+  it('does what the person asks of the form of a reply (length, bold, bullets, a link), and does not refuse it', () => {
+    // 2026-12-10 staging: "5문단, 굵은 글씨, 글머리 기호" was refused because the default said no markdown, one to three sentences.
+    expect(TALK).not.toMatch(/No lists, no markdown/);
+    expect(TALK).toMatch(/by default/i);
+    expect(TALK).toMatch(/asks for a length or a form[\s\S]*bold[\s\S]*bullets[\s\S]*do it/i);
+    expect(TALK).toMatch(/form of a reply is never one to refuse/i);
+  });
   it('does not show a label while it is still being written', () => {
     expect(shownOf('문장')).toBe('');
     expect(shownOf('문장 1')).toBe('');
