@@ -138,6 +138,12 @@ What a tiffin's person tells the curator from inside a page, with where the page
 alignment.
 _Avoid_: comment, review, report
 
+**Work order**:
+What the largest model decides about one page before it is built: title, colors, kit, what the front plays, what the back
+holds and answers to touch, its pictures, links and words (`SPEC` in `app-shell/src/page/make.ts`). The middle model builds
+the page to it, and a check reads the finished page against it (`breaks`); a page that misses it twice is not kept.
+_Avoid_: spec, brief (a brief is what the talk says a page will hold)
+
 **Lounge**:
 The tab that holds everyone's tiffins. Its pages are swiped up and down, one under the next; every other tab turns
 its pages sideways (`web/src/swipe.ts`).

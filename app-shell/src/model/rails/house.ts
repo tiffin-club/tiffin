@@ -39,7 +39,7 @@ export function houseRail(env: HouseEnv, person: string): Rail | undefined {
       if (stop?.aborted) throw new Stopped();
       await spend(env, person);
       // A making call looks things up and writes a whole page: it is given minutes, not seconds.
-      const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY!, maxRetries: 1, timeout: q.tier === 'top' ? 600_000 : q.tier === 'scout' ? 300_000 : 120_000, ...(env.MODEL_API_BASE ? { baseURL: env.MODEL_API_BASE.replace(/\/$/, '') + '/anthropic' } : {}) });
+      const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY!, maxRetries: 1, timeout: q.tier === 'top' || q.tier === 'write' ? 600_000 : q.tier === 'scout' ? 300_000 : 120_000, ...(env.MODEL_API_BASE ? { baseURL: env.MODEL_API_BASE.replace(/\/$/, '') + '/anthropic' } : {}) });
       const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content: q.files?.length ? [...q.files.map(block), { type: 'text', text: q.user }] : q.user }];
       const said: string[] = [], read = new Set<string>();
       const t0 = Date.now();
@@ -50,9 +50,9 @@ export function houseRail(env: HouseEnv, person: string): Rail | undefined {
         for (let resumed = 0; ; resumed++) {
           const params = {
             // A quick answer and a lookup run on the small family; only a page written whole runs on the Opus (owner 12-10).
-            model: q.tier === 'top' ? MODEL : LATEST.haiku,
+            model: q.tier === 'top' ? MODEL : q.tier === 'write' ? LATEST.sonnet : LATEST.haiku,
             max_tokens: Math.max(q.maxTokens, 4000),
-            output_config: { effort: q.effort ?? (q.tier === 'top' ? 'high' as const : 'low' as const) },
+            output_config: { effort: q.effort ?? (q.tier === 'top' ? 'high' as const : q.tier === 'write' ? 'medium' as const : 'low' as const) },
             system: q.system,
             messages,
             ...(q.search ? { tools: [{ type: 'web_search_20260318' as const, name: 'web_search' as const, max_uses: 4 }] } : {}),
