@@ -71,4 +71,7 @@ describe('a picker is the only pill', () => {
     expect(rule('.tabs')).toMatch(/border-radius: 22px/);
     expect(rule('.tiffins')).toMatch(/border-radius: 30px/);
   });
+  it('is made for dark whatever the phone says, as everything that floats over a page', () => {
+    expect(css).toMatch(/^:root, \.header, [^{]*\.tiffins[^{]*\{/m);
+  });
 });
