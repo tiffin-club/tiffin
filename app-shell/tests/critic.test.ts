@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CRITIC, critiqueOf, forLook, lookAt, machineFaults, refine, type Look } from '../src/make/critic.js';
+import { CRITIC, CSIDE_MS, critique, critiqueOf, forLook, lookAt, machineFaults, refine, type Look } from '../src/make/critic.js';
 
 /*
  * Stage 3 (owner 12-11): a page the finger moves is played on a phone's screen, a critic that sees only its pictures
@@ -39,6 +39,19 @@ describe('the look', () => {
       { at: 'the front at 1.5 s', b64: 'S1' }, { at: 'the front at 6 s', b64: 'S2' },
       { at: 'the same screen after a finger dragged across its largest touchable part', b64: 'S3' }, { at: 'the back, once the front has played', b64: 'S4' },
     ], frameMs: 6.2, errors: ['boom'] });
+  });
+  it('gives the browser 25 seconds, and a look that runs over is no look', async () => {
+    expect(CSIDE_MS).toBe(25_000);
+    let signal: AbortSignal | undefined;
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => { signal = init.signal ?? undefined; throw new DOMException('timed out', 'TimeoutError'); } } as unknown as Fetcher;
+    expect(await lookAt({ CSIDE }, 'b', '<html></html>')).toBeNull();
+    expect(signal).toBeDefined();
+  });
+  it('a critic that does not answer in 25 seconds is no critique, and the call is stopped', async () => {
+    let stopped = false;
+    const rails = { house: { chat: (_q: unknown, _h: unknown, stop?: AbortSignal) => new Promise<never>((_, no) => stop!.addEventListener('abort', () => { stopped = true; no(new Error('aborted')); })) } };
+    expect(await critique(rails as never, look(), 20)).toBeNull();
+    expect(stopped).toBe(true);
   });
   it('no browser, or one that does not answer, is no look', async () => {
     expect(await lookAt({}, 'b', '<html></html>')).toBeNull();
@@ -82,6 +95,27 @@ describe('the loop: look, criticise, fix, until only minor faults are left', () 
     const r = await refine('<p>1</p>', { look: async () => look({ frameMs: 30 }), critique: async () => ({ major: [], minor: [] }), build: async () => { built += 1; return `<p>${built + 1}</p>`; } }, 2);
     expect(built).toBe(2);
     expect(r).toMatchObject({ failed: [expect.stringMatching(/30 ms/)], rounds: 2 });
+  });
+  it('past its time the loop keeps the page it has, built to the order, instead of failing it', async () => {
+    let clock = 0, built = 0;
+    const r = await refine('<p>1</p>', {
+      look: async () => { clock += 30_000; return look(); },
+      critique: async () => ({ major: ['the title runs under the header'], minor: [] }),
+      build: async () => { built += 1; clock += 50_000; return '<p>2</p>'; },
+      until: 60_000, now: () => clock,
+    });
+    expect(built).toBe(1);
+    expect(r).toEqual({ html: '<p>2</p>', rounds: 1, minor: [], looked: false });
+  });
+  it('tells each look and each fix as it starts, with its round', async () => {
+    const said: [string, number][] = [];
+    let n = 0;
+    await refine('<p>1</p>', {
+      look: async (_h, round) => { said.push(['look', round]); return look(); },
+      critique: async () => (n++ === 0 ? { major: ['x'], minor: [] } : { major: [], minor: [] }),
+      build: async (_f, round) => { said.push(['fix', round]); return '<p>2</p>'; },
+    });
+    expect(said).toEqual([['look', 1], ['fix', 1], ['look', 2]]);
   });
   it('no eyes keep the page as the machine check left it', async () => {
     expect(await refine('<p>1</p>', { look: async () => null, critique: async () => null, build: async () => null })).toEqual({ html: '<p>1</p>', rounds: 0, minor: [], looked: false });

@@ -1,4 +1,5 @@
 import { privateHost } from '../play/serve.js';
+import { CSIDE_MS } from './critic.js';
 
 /*
  * Capture (owner 12-09): when a page is made, tiffin's browser, C-Side, opens the pages that were found for its subject
@@ -40,7 +41,7 @@ export async function capture(env: CSideEnv, box: string, urls: readonly string[
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
       body: JSON.stringify({ loads: pages.map((url) => ({ url, net: 'open', settleMs: 4000, viewport: { width: 1280, height: 900 }, steps: [{ pictures: { max: 6, ...(want.kind ? { kind: want.kind } : {}), ...(want.about ? { about: want.about } : {}) } }] })) }),
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.timeout(CSIDE_MS),
     });
     if (!r.ok) return [];
     outs = ((await r.json()) as { outs?: Out[] }).outs ?? [];

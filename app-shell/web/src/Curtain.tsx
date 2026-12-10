@@ -5,6 +5,7 @@ import { Composer } from './Composer.js';
 import { Back, Canopy, Check, Clip, Copy, GoogleG } from './icons.js';
 import { HermesMark } from './HermesMark.js';
 import { Markdown } from './Words.js';
+import { doingOf } from './doing.js';
 import { backOf } from './talked.js';
 import { LET_GO, SNAP, meet } from './keyboard.js';
 import { followTo, outgrown } from './reach.js';
@@ -287,10 +288,7 @@ export function MakingCard({ making, onOpen, onStop }: { making: Making; onOpen:
   }
   const items = making.steps.filter((x) => x.step === 'item');
   const seen = items.length ? items : making.steps.filter((x) => x.step === 'search' || x.step === 'read').slice(-3);
-  const wrote = [...making.steps].reverse().find((x) => x.step === 'write');
-  const checking = making.steps.some((x) => x.step === 'check');
-  const pictured = making.steps.some((x) => x.step === 'pictures');
-  const doing = checking ? 'Checking the page' : wrote && wrote.step === 'write' ? `Writing · ${(wrote.chars / 1000).toFixed(1)}k` : pictured ? 'Capturing pictures' : seen.length ? 'Reading' : 'Starting';
+  const doing = doingOf(making.steps);
   return <>
   <div className="making" role="status" aria-live="polite" data-failed={making.failed ? '' : undefined}>
     <div className="making-top"><b>{making.tiffin ? making.tiffin.name : ' '}</b>{making.tiffin?.fresh && <span className="new">new</span>}<span className="clock tab">{clock(now - making.from)}</span>

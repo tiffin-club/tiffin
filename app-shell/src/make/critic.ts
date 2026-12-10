@@ -13,6 +13,10 @@ import type { CSideEnv } from './capture.js';
  * Where C-Side is not bound (anywhere but staging), or it does not answer, the page is kept as the machine check left it.
  */
 export const CRITIC_ROUNDS = 2;
+/** How long the browser and the critic each have for one look (owner 12-10): past it, the page is kept as it is. */
+export const CSIDE_MS = 25_000;
+/** How long the whole loop may run once the page is built: past it, the page it has is kept. */
+export const LOOK_BUDGET_MS = 90_000;
 export const SHOT = { width: 390, height: 844 } as const;
 
 /** What the critic is told: it judges pictures of a phone screen. A constant of this repository. */
@@ -71,7 +75,7 @@ export async function lookAt(env: CSideEnv, box: string, html: string, files: re
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
       body: JSON.stringify({ loads: [{ html: forLook(html, files), net: 'work', settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps }] }),
-      signal: AbortSignal.timeout(90_000),
+      signal: AbortSignal.timeout(CSIDE_MS),
     });
     if (!r.ok) return null;
     const o = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[]; errors?: unknown[] }[] }).outs?.[0];
@@ -96,13 +100,20 @@ export function critiqueOf(answer: string): Critique | null {
 }
 
 /** The critic's call: the pictures, named by when they were taken. It sees nothing else of the page. */
-export async function critique(rails: Rails, look: Look): Promise<Critique | null> {
-  const a = await ask(rails, {
-    tier: 'write', system: CRITIC, maxTokens: 1500, json: true,
-    user: [{ name: 'pictures', text: look.shots.map((s, i) => `${i + 1}. ${s.at}`).join('\n') }],
-    files: look.shots.map((s, i) => ({ type: 'image/jpeg', data: s.b64, name: `screen-${i + 1}.jpg` })),
-  });
-  return critiqueOf(a.text);
+export async function critique(rails: Rails, look: Look, ms = CSIDE_MS): Promise<Critique | null> {
+  // A critic that does not answer in time is stopped, and is no critique; the person's own stop still ends the run.
+  const late = AbortSignal.timeout(ms);
+  try {
+    const a = await ask(rails, {
+      tier: 'write', system: CRITIC, maxTokens: 1500, json: true,
+      user: [{ name: 'pictures', text: look.shots.map((s, i) => `${i + 1}. ${s.at}`).join('\n') }],
+      files: look.shots.map((s, i) => ({ type: 'image/jpeg', data: s.b64, name: `screen-${i + 1}.jpg` })),
+    }, undefined, late);
+    return critiqueOf(a.text);
+  } catch (e) {
+    if (late.aborted) return null;
+    throw e;
+  }
 }
 
 /** What a machine saw in the look, as faults the builder can fix. */
@@ -118,18 +129,23 @@ export type Refined = { html: string; rounds: number; minor: string[]; looked: b
 /**
  * The loop: look, criticise, fix the major faults, look again, at most `rounds` fixes. The page is kept once only minor
  * faults are left; a page that still has major ones after the last fix is not kept. No eyes (no C-Side, or it did
- * not answer, or the critic's answer could not be read: `critique` answers null) keep the page as it is.
+ * not answer, or the critic's answer could not be read: `critique` answers null) keep the page as it is, and so does
+ * a loop past `until` (owner 12-10: the person sees the page built to its order, not minutes of waiting or a failure).
+ * Each look and fix is given its round, from 1, so the run can tell it.
  */
-export async function refine(first: string, d: { look(html: string): Promise<Look | null>; critique(look: Look): Promise<Critique | null>; build(faults: string[]): Promise<string | null>; frameMs?: number }, rounds = CRITIC_ROUNDS): Promise<Refined> {
+export async function refine(first: string, d: { look(html: string, round: number): Promise<Look | null>; critique(look: Look): Promise<Critique | null>; build(faults: string[], round: number): Promise<string | null>; frameMs?: number; until?: number; now?: () => number }, rounds = CRITIC_ROUNDS): Promise<Refined> {
   let html = first;
+  const late = (): boolean => d.until !== undefined && (d.now ?? Date.now)() >= d.until;
   for (let i = 0; ; i++) {
-    const look = await d.look(html);
+    if (late()) return { html, rounds: i, minor: [], looked: false };
+    const look = await d.look(html, i + 1);
     const said = look ? await d.critique(look) : null;
     if (!look || !said) return { html, rounds: i, minor: [], looked: false };
     const major = [...machineFaults(look, d.frameMs), ...said.major];
     if (!major.length) return { html, rounds: i, minor: said.minor, looked: true };
     if (i === rounds) return { failed: major, rounds: i };
-    const next = await d.build(major);
+    if (late()) return { html, rounds: i, minor: [], looked: false };
+    const next = await d.build(major, i + 1);
     if (!next) return { failed: major, rounds: i + 1 };
     html = next;
   }

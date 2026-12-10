@@ -20,7 +20,9 @@ export interface RunMsg { readonly run: string }
 export type Kind = 'make' | 'keep';
 export type State = 'making' | 'made' | 'failed' | 'stopped';
 /** A step a run told: what the model did (Heard), the tiffin it makes into, or the check after the model. */
-export type Step = (Heard | { step: 'tiffin'; name: string; fresh: boolean } | { step: 'pictures'; n: number } | { step: 'check' } | { step: 'item'; title: string; url: string }) & { at?: number };
+export type Step = (Heard | { step: 'tiffin'; name: string; fresh: boolean } | { step: 'pictures'; n: number } | { step: 'check' } | { step: 'item'; title: string; url: string } | Stage) & { at?: number };
+/** The stage a make is in, so the card names it while the model thinks in silence: designing, building, a look at the screen, a fix. */
+export type Stage = { step: 'stage'; stage: 'design' | 'build' | 'look' | 'fix'; round?: number; of?: number };
 
 export interface Row {
   id: string; person_id: string; kind: Kind; lock: string; track_id: string | null; asked: string; state: State; stop: number;
@@ -100,7 +102,16 @@ export async function askStop(db: D1Database, personId: string, runId: string): 
  */
 export function teller(db: D1Database, runId: string): { tell: (s: Step) => void; flush: () => Promise<void>; marks: () => Record<string, number> } {
   let steps: Step[] = [], tiffin: string | null = null, last = 0, pending: Promise<void> | null = null, dirty = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
   const began = Date.now(), first: Record<string, number> = {};
+  // A step told within WRITE_MS of the last write is written when that time is up, not when the next step comes: a
+  // model that thinks for minutes tells nothing meanwhile (staging 2026-12-10).
+  const soon = (): void => {
+    if (pending || timer || !dirty) return;
+    const wait = WRITE_MS - (Date.now() - last);
+    if (wait <= 0) pending = write().finally(() => { pending = null; soon(); });
+    else timer = setTimeout(() => { timer = null; soon(); }, wait);
+  };
   const write = async (): Promise<void> => {
     dirty = false; last = Date.now();
     await db.prepare('UPDATE runs SET steps = ?, tiffin = COALESCE(?, tiffin) WHERE id = ?').bind(JSON.stringify(steps), tiffin, runId).run().catch(() => undefined);
@@ -116,9 +127,9 @@ export function teller(db: D1Database, runId: string): { tell: (s: Step) => void
       // When each kind of step was first told, in ms from the start: where a run's time goes (kept past STEPS_KEPT).
       first[s.step] ??= Date.now() - began;
       dirty = true;
-      if (!pending && Date.now() - last >= WRITE_MS) pending = write().finally(() => { pending = null; });
+      soon();
     },
-    flush: async () => { await pending; if (dirty) await write(); },
+    flush: async () => { if (timer) clearTimeout(timer); timer = null; await pending; if (dirty) await write(); },
     marks: () => ({ ...first }),
   };
 }
