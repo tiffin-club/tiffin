@@ -27,14 +27,27 @@ describe('the talk said in another window', () => {
   });
 });
 
-/* Owner 12-10: "I can't talk here yet." came back for every line, saying nothing of why or what to do. */
-describe('no model connected here', () => {
-  it('says what is missing and offers the way out as a tap, not the same line again', () => {
-    const a = noModel(false);
-    expect(a.lines.join(' ')).toContain('no model to speak with');
+/*
+ * Owner 12-10: "I can't talk here yet." came back for every line, saying nothing of why or what to do. And (audit 12-10,
+ * hermes.tiffin.club): with Hermes silent the curtain fell to one fixed English apology and a single tap, whatever language
+ * the person wrote in, and no way to just try again.
+ */
+describe('no model answering here', () => {
+  it('names what is missing and offers the way out as taps, not the same line again', () => {
+    const a = noModel(false, 'Any news?');
+    expect(a.lines.join(' ')).toContain('no model');
     expect(a.choices).toEqual([{ label: 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }]);
   });
-  it('with a Hermes that is not answering, it says that first', () => {
-    expect(noModel(true).lines[0]).toMatch(/^I’m sorry, Hermes isn’t answering/);
+  it('with a Hermes that is not answering, says that first and offers to try again with the same line', () => {
+    const a = noModel(true, 'Any news?');
+    expect(a.lines[0]).toBe('Hermes isn’t answering just now.');
+    expect(a.choices).toEqual([{ label: 'Try again', kind: 'quiet', retry: 'Any news?' }, { label: 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }]);
+  });
+  it('speaks the language of the person’s last line: Korean for Hangul', () => {
+    const a = noModel(true, '반도체 공급망 오늘 뭐가 제일 중요해?');
+    expect(a.lines[0]).toBe('Hermes가 지금 답하지 않아요.');
+    expect(a.choices.map((c) => c.label)).toEqual(['다시 시도', 'ChatGPT로 이어가기']);
+    expect(a.choices[0]).toMatchObject({ retry: '반도체 공급망 오늘 뭐가 제일 중요해?' });
+    expect(noModel(false, '안녕').lines.join(' ')).toMatch(/[가-힣]/);
   });
 });

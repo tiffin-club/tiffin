@@ -432,6 +432,7 @@ export function App(): JSX.Element {
     if (typeof c === 'string' && turns[turns.length - 1]?.step === 'hermes') { sayLetters(c); return; }
     if (typeof c === 'string') { talk(c, files); return; }
     if (c.say) { talk(c.label, [], true); return; }
+    if (c.retry) { talk(c.retry, [], true); return; }
     if (c.make) { makeStore(c.label, c.make); return; }
     if (c.copy) { void navigator.clipboard?.writeText(c.copy).then(() => notify({ title: 'Copied' }), () => undefined); return; }
     if (c.go?.startsWith('uses-')) { advance(c.label, usesNext(c.go.slice(5) as Uses, rail?.chatgpt)); return; }
@@ -484,7 +485,7 @@ export function App(): JSX.Element {
       setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { ...x, lines, streamed: true, visual: drawn || undefined } : x)));
     };
     void api.talk(said, files, hear).then((r) => {
-      const off = r.error === 'MODEL_OFF' ? noModel(Boolean(hermes?.seats.length) && !hermes?.seats.some((x) => x.live)) : null;
+      const off = r.error === 'MODEL_OFF' ? noModel(Boolean(hermes?.seats.length) && !hermes?.seats.some((x) => x.live), text) : null;
       const lines = off ? off.lines : r.text !== undefined ? paragraphs(r.text) : [STUMBLE[r.error] ?? 'I lost that one. Say it again?'];
       // A store's link is talked about as its field first; its own tiffin stays one tap away (owner 2026-12-09).
       const choices: Choice[] = off ? off.choices : offered(r);

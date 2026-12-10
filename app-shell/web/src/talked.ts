@@ -1,5 +1,5 @@
 /** A tap the agent offered, as the curtain takes it (Curtain.tsx Choice). */
-export interface Offer { label: string; kind: 'solid' | 'quiet'; say?: boolean; make?: string; href?: string }
+export interface Offer { label: string; kind: 'solid' | 'quiet'; say?: boolean; make?: string; href?: string; /** Said again as the person's line: the one that got no answer. */ retry?: string }
 /** The part of a turn of the talk (Curtain.tsx Turn) a line from another window fills. */
 export interface TalkTurn { step: string; answer?: string; tapped?: boolean; lines?: string[]; waiting?: boolean; choices?: Offer[]; visual?: string }
 
@@ -19,11 +19,20 @@ export const offered = (r: { offers?: string[]; unsure?: string; store?: { url: 
   ...(r.store ? [{ label: `${r.store.name} tiffin`, kind: 'quiet' as const, make: r.store.url }] : []),
 ];
 
-/** No model here (no ChatGPT of theirs, no house key): what the agent says, in the state the person is in, and the way out as a tap. */
-export const noModel = (hermesAway: boolean): { lines: string[]; choices: Offer[] } => ({
-  lines: [hermesAway ? 'I’m sorry, Hermes isn’t answering just now, and I have no model to speak with.' : 'Pardon me, I have no model to speak with yet.', 'Shall I use your ChatGPT?'],
-  choices: [{ label: 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }],
-});
+/**
+ * No model answering here (no Hermes of theirs awake, no ChatGPT, no house key): what the agent says in the state the
+ * person is in, in the language of their last line, and the ways out as taps. With Hermes silent, the first is to try the
+ * same line again.
+ */
+export const noModel = (hermesAway: boolean, said = ''): { lines: string[]; choices: Offer[] } => {
+  const ko = /[\u3131-\u318e\uac00-\ud7a3]/.test(said);
+  const chat: Offer = { label: ko ? 'ChatGPT로 이어가기' : 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' };
+  if (hermesAway) return {
+    lines: ko ? ['Hermes가 지금 답하지 않아요.', '다시 시도하시거나, ChatGPT로 이어갈 수 있어요.'] : ['Hermes isn’t answering just now.', 'Try again, or I can run on your ChatGPT.'],
+    choices: [{ label: ko ? '다시 시도' : 'Try again', kind: 'quiet', retry: said }, chat],
+  };
+  return { lines: ko ? ['아직 이야기를 이어갈 모델이 연결되지 않았어요.', 'ChatGPT로 이어갈까요?'] : ['I have no model to talk with yet.', 'Shall I use your ChatGPT?'], choices: [chat] };
+};
 
 /**
  * Lines said in another window join this one's talk as if said here: the person's words answer the last turn, the
