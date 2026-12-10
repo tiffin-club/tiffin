@@ -13,17 +13,18 @@ describe('Hermes Agent’s picture', () => {
   });
   it('is on the connect steps and in the profile', () => {
     const app = src('App.tsx'), pf = src('Profile.tsx');
-    for (const k of ['hermes', 'hermes-wake', 'hermes-lost']) expect(app.match(new RegExp(`'?${k}'?: \\{ [^\\n]*`))?.[0], k).toContain('<HermesMark size={36} />');
+    for (const k of ['hermes', 'hermes-wake', 'hermes-lost']) expect(app.match(new RegExp(`'?${k}'?: \\{ [^\\n]*`))?.[0], k).toContain('command:');
+    expect(src('Curtain.tsx')).toContain('<HermesMark size={32} />');
     expect(pf).toContain('<HermesMark size={36} />');
     expect(pf).toContain('icon={<HermesMark size={22} />}');
   });
-  it('heads the agent’s bubbles as a round picture, not a tile under the buttons', () => {
-    const app = src('App.tsx'), css = src('styles.css');
-    for (const k of ['hermes', 'hermes-wake', 'hermes-lost']) expect(app.match(new RegExp(`'?${k}'?: \\{ [^\\n]*`))?.[0], k).toMatch(/lead: <HermesMark/);
-    expect(src('Curtain.tsx')).toMatch(/\{lead\}/);
-    expect(css).toMatch(/\.from-agent \.hermes-mark \{[^}]*border-radius: 9999px; overflow: hidden/);
+  it('sits in the card of the line to run, round, with the copy tap in the card and no tile under the buttons', () => {
+    const cur = src('Curtain.tsx'), css = src('styles.css');
+    expect(cur).toMatch(/<HermesMark size=\{32\} \/>\s*<code>\{text\}<\/code>\s*<button className="cmd-copy/);
+    expect(css).toMatch(/\.cmd \.hermes-mark \{[^}]*border-radius: 9999px; overflow: hidden/);
+    expect(css).toMatch(/:root:not\(\[data-look='light'\]\) \.cmd \.hermes-mark \{ filter: invert\(1\); \}/);
   });
-  it('has Copy and Later 8px under the line they act on', () => {
+  it('has the taps an agent offers 8px under the line they act on', () => {
     expect(src('styles.css')).toMatch(/\.from-agent \+ \.choices \{ margin-top: -4px; \}/);
   });
 });
