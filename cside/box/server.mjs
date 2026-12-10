@@ -164,7 +164,7 @@ async function one(b, l) {
         await new Promise((r) => setTimeout(r, 400));
         const found = await page.evaluate(FIND_JS).catch(() => []);
         const get = async (u) => { if (!publicHttps(u)) return null; const x = await context.request.get(u, { timeout: 8000, headers: { referer: page.url() } }); return x.ok() ? { type: (x.headers()['content-type'] ?? '').split(';')[0].trim(), bytes: await x.body() } : null; };
-        outputs.push(await pickPictures(found, (u) => received.get(u), get, { max: Math.min(8, +s.pictures.max || 6) }));
+        outputs.push(await pickPictures(found, (u) => received.get(u), get, { max: Math.min(8, +s.pictures.max || 6), kind: s.pictures.kind === 'logo' || s.pictures.kind === 'portrait' ? s.pictures.kind : undefined, about: typeof s.pictures.about === 'string' ? s.pictures.about.slice(0, 120) : undefined }));
       } else if (typeof s.text === 'number') outputs.push(await page.evaluate(`({ title: document.title || '', text: ((document.body && document.body.innerText) || '').slice(0, ${Math.min(100_000, +s.text)}) })`));
       else outputs.push(null);
     }

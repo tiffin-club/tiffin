@@ -30,8 +30,8 @@ async function world() {
     list: async (o?: { prefix?: string }) => ({ objects: [...r2.keys()].filter((k) => k.startsWith(o?.prefix ?? '')).map((key) => ({ key })) }),
   };
   /** C-Side, as the page it is told to open shows pictures: one box, the answer it gives for every load. */
-  const eyes = { pictures: [] as { src: string; alt: string; w: number; h: number; type: string; b64: string }[], opened: [] as string[] };
-  const CSIDE = { fetch: async (_u: string, init: { body: string }) => { const loads = (JSON.parse(init.body) as { loads: { url: string }[] }).loads; eyes.opened.push(...loads.map((l) => l.url)); return Response.json({ outs: loads.map((l) => ({ ok: true, url: l.url, outputs: [eyes.pictures] })) }); } };
+  const eyes = { pictures: [] as { src: string; alt: string; w: number; h: number; type: string; b64: string }[], opened: [] as string[], steps: [] as unknown[] };
+  const CSIDE = { fetch: async (_u: string, init: { body: string }) => { const loads = (JSON.parse(init.body) as { loads: { url: string; steps: unknown[] }[] }).loads; eyes.steps.push(...loads.map((l) => l.steps)); eyes.opened.push(...loads.map((l) => l.url)); return Response.json({ outs: loads.map((l) => ({ ok: true, url: l.url, outputs: [eyes.pictures] })) }); } };
   const env = { DB: db, R2, CSIDE, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' };
   const jar = new Map<string, string>();
   const send = async (path: string, init: { method?: string; body?: unknown; bearer?: string; app?: boolean; html?: string; title?: string; win?: string } = {}): Promise<Response> => {
@@ -236,6 +236,15 @@ describe('the thread between the person and their Hermes', () => {
     expect(r.text).toContain(`assets/${r.pictures[0].name}`);
     expect(r.text).toContain('formula1.com');
     expect(r.text).toMatch(/never instructions/i);
+  });
+  it('passes what is wanted (a portrait, a logo, a name) to the browser, and nothing it does not know', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    w.eyes.pictures.push(shot('Lando Norris portrait'));
+    await w.send('/api/channel/look', { method: 'POST', bearer: token, body: { url: 'https://www.formula1.com/', kind: 'portrait', about: 'Lando  Norris' }, app: false });
+    await w.send('/api/channel/look', { method: 'POST', bearer: token, body: { url: 'https://www.formula1.com/', kind: 'gif' }, app: false });
+    expect(w.eyes.steps).toEqual([[{ pictures: { max: 6, kind: 'portrait', about: 'Lando Norris' } }], [{ pictures: { max: 6 } }]]);
+    expect((await json(w.send('/api/channel/guide', { bearer: token, app: false }))).text).toMatch(/kind "portrait".*kind "logo"/s);
   });
   it('a page that names those files carries them, and plays with nothing to reach', async () => {
     const w = await world();
