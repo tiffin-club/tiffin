@@ -31,10 +31,10 @@ describe('the talk said in another window', () => {
 describe('no model connected here', () => {
   it('says what is missing and offers the way out as a tap, not the same line again', () => {
     const a = noModel(false);
-    expect(a.lines.join(' ')).toContain('No model is connected');
+    expect(a.lines.join(' ')).toContain('no model to speak with');
     expect(a.choices).toEqual([{ label: 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }]);
   });
   it('with a Hermes that is not answering, it says that first', () => {
-    expect(noModel(true).lines[0]).toMatch(/^Hermes isn’t answering/);
+    expect(noModel(true).lines[0]).toMatch(/^I’m sorry, Hermes isn’t answering/);
   });
 });
