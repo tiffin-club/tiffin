@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type JSX } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { shadeOf, stepOf, sweepOf, turnOf } from './turn.js';
 
@@ -31,11 +31,15 @@ async function answer(id: string, m: Said, to: Window): Promise<void> {
  * page. The page on stage and its two neighbours are loaded; the others wait. Only the page on stage is heard, and it
  * is held while something covers it.
  */
-export function Pages({ pages, at, onAt, covered, onFirst, flip, autoNext, book = false, onTone }: { pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** Turn the pages like a book (Mine), not slide them side by side (Lounge). */ book?: boolean; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void }): JSX.Element {
+export function Pages({ pages, at, onAt, covered, onFirst, flip, autoNext, book = false, rail, onTone }: { pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** Turn the pages like a book (Mine), not slide them side by side (Lounge). */ book?: boolean; /** Mine only: a sweep along the screen moves along the rail of tiffins (+1 on, -1 back); can says whether there is a place to go. */ rail?: { can: (step: 1 | -1) => boolean; go: (step: 1 | -1) => void }; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void }): JSX.Element {
   const frames = useRef<Record<string, HTMLIFrameElement | null>>({});
   const line = useRef<HTMLDivElement>(null);
   const [dx, setDx] = useState(0);
   const [settle, setSettle] = useState(false);
+  /** How far a sweep along the screen has carried the stage, and which way the tiffin that came in is from (n alternates so each one plays). */
+  const [side, setSide] = useState(0);
+  const [enter, setEnter] = useState<{ dir: 1 | -1; n: number } | null>(null);
+  const railRef = useRef(rail); railRef.current = rail;
   const paused = useRef(false);
   /** The page playing keeps its own time (it said 'time'), so it has a front and a back a tap can turn between. */
   const timed = useRef(false);
@@ -103,6 +107,13 @@ export function Pages({ pages, at, onAt, covered, onFirst, flip, autoNext, book 
         setSettle(false); setDx(edge ? d * .24 : d);
       } else if (m.tiffin === 'release' && (book ? typeof m.dy === 'number' : typeof m.dx === 'number')) {
         go(at + stepOf(book ? sweepOf(m.dy!, w, innerHeight) : m.dx!, m.v ?? 0, w));
+      } else if (book && m.tiffin === 'drag' && typeof m.dx === 'number') {
+        const none = !railRef.current?.can(m.dx < 0 ? 1 : -1);
+        setSettle(false); setSide(none ? m.dx * .24 : m.dx);
+      } else if (book && m.tiffin === 'release' && typeof m.dx === 'number') {
+        const st = stepOf(m.dx, m.v ?? 0, w);
+        setSettle(true); setSide(0);
+        if (st && railRef.current?.can(st)) { railRef.current.go(st); setEnter((e) => ({ dir: st, n: (e?.n ?? 0) + 1 })); }
       } else if (m.tiffin === 'key' && m.key === 'ArrowRight') go(at + 1);
       else if (m.tiffin === 'key' && m.key === 'ArrowLeft') go(at - 1);
     };
@@ -123,7 +134,8 @@ export function Pages({ pages, at, onAt, covered, onFirst, flip, autoNext, book 
 
   const edge = (dx > 0 && at === 0) || (dx < 0 && at === pages.length - 1);
   const w = innerWidth;
-  return <div className="pages" data-settle={settle ? '' : undefined} data-book={book ? '' : undefined}>
+  return <div className="pages" data-settle={settle ? '' : undefined} data-book={book ? '' : undefined}
+    style={book ? ({ translate: `${side}px`, transition: settle ? 'translate 360ms var(--ease)' : 'none', ...(enter ? { '--from': `${enter.dir * 30}%`, animation: `rail-in-${enter.n % 2 ? 'a' : 'b'} 420ms var(--ease)` } : {}) } as CSSProperties) : undefined}>
     {pages.map((p, i) => {
       if (Math.abs(i - at) > 1) return null;
       const t = book ? turnOf(i, at, dx, w, edge) : null;

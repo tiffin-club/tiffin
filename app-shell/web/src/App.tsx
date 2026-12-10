@@ -19,6 +19,7 @@ import { Notice, type Note } from './Notice.js';
 import { Pages } from './Pages.js';
 import { Player } from './Player.js';
 import { Info, Rail, Tiffins } from './Rail.js';
+import { neighbour, tiffinsOf } from './reach.js';
 
 /** How long after the first page is in that the agent leans in, and how long it waits there before stepping back. */
 const LEAN_IN = 2800, LEAN_OUT = 1500;
@@ -567,7 +568,7 @@ export function App(): JSX.Element {
   const pushed = open ? `translateY(calc(${bottom}px - var(--safe-top) * .94 + 8px)) scale(.94)` : curtain === 'peek' ? `translateY(${PEEK_PUSH}px)` : 'none';
   return <div className="app">
     <div className="scene" data-behind={open ? '' : undefined} inert={open} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '600ms' : curtain === 'peek' ? '720ms' : undefined }}>
-      {pages.length > 0 && <Pages pages={pages} at={at} onAt={setAt} covered={open || more || profile} onFirst={first} flip={flip} autoNext={autoNext} book={tab === 'mine'} onTone={tone} />}
+      {pages.length > 0 && <Pages pages={pages} at={at} onAt={setAt} covered={open || more || profile} onFirst={first} flip={flip} autoNext={autoNext} book={tab === 'mine'} rail={{ can: (st) => neighbour(tiffinsOf(all), channel, st) !== undefined, go: (st) => { const to = neighbour(tiffinsOf(all), channel, st); if (to !== undefined) { setChannel(to); setAt(0); } } }} onTone={tone} />}
       <Header tab={tab} onTab={setTab} waiting={waiting && curtain === 'closed'} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
       {page && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onMore={() => setMore(true)} />}
       {tab === 'mine' && <Tiffins pages={all} on={channel} onPick={(t) => { setChannel((c) => (c === t ? null : t)); setAt(0); }} />}

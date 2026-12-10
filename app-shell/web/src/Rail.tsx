@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { Heart, More, Share } from './icons.js';
 import { runOf } from './run.js';
@@ -32,12 +32,15 @@ export function Info({ pages, at, railed = false }: { pages: PageInfo[]; at: num
  */
 export function Tiffins({ pages, on, onPick }: { pages: PageInfo[]; on: string | null; onPick: (tiffin: string) => void }): JSX.Element | null {
   const tiffins = pages.filter((p, i) => pages.findIndex((q) => q.tiffin === p.tiffin) === i);
+  // A sweep along the screen moves the pick too: the picked disk comes into view.
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => { nav.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }, [on]);
   // The picked name's own width, measured once it is picked: longer than the band, it moves inside it (src/run.ts).
   const name = useRef<HTMLElement>(null);
   const [run, setRun] = useState<ReturnType<typeof runOf>>(null);
   useLayoutEffect(() => { setRun(on && name.current ? runOf(name.current.scrollWidth) : null); }, [on, pages]);
   if (!tiffins.length) return null;
-  return <nav className="tiffins" aria-label="Your tiffins">
+  return <nav className="tiffins" aria-label="Your tiffins" ref={nav}>
     {tiffins.map((p) => {
       const picked = on === p.tiffin, runs = picked && run;
       return <button key={p.tiffin} className="tap disk" type="button" aria-label={p.tiffin} title={p.tiffin} aria-pressed={picked} data-runs={runs ? '' : undefined}
