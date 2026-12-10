@@ -134,7 +134,7 @@ export const linkedStore = (body: unknown): URL | null => {
 /** Answers the talk and rail routes; null for anything else. */
 export async function rails(request: Request, env: TalkEnv, get: Fetch = fetch): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname;
-  if (!/^\/(auth\/chatgpt\/(start|callback|logout)|auth\/google\/workspace\/(start|callback)|api\/(talk|talk\/lines|rail|plan))$/.test(path)) return null;
+  if (!/^\/(auth\/chatgpt\/(start|callback|logout)|auth\/google\/workspace\/(start|callback)|api\/(talk|talk\/lines|rail|plan|connections))$/.test(path)) return null;
   if (!env.DB) return json({ error: 'NOT_HERE' }, 404);
 
   // OpenAI's server, with no cookie and no app header: the notice proves itself by its signature.
