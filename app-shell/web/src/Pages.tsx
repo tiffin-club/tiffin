@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
 import type { PageInfo } from './api.js';
-import { shadeOf, turnOf } from './turn.js';
+import { shadeOf, stepOf, sweepOf, turnOf } from './turn.js';
 
 /** The device's own place, rounded to about a kilometre, once the person has asked for the weather where they are. */
 const HERE = 'tiffin.here';
@@ -96,19 +96,19 @@ export function Pages({ pages, at, onAt, covered, onFirst, flip, autoNext, book 
       // A hand held on the page still holds its story (the bridge). A page with no front and back pauses instead.
       else if (m.tiffin === 'tap' && timed.current) { paused.current = false; tell({ tiffin: 'flip' }); }
       else if (m.tiffin === 'tap') { paused.current = !paused.current; tell({ tiffin: 'pause', on: paused.current }); }
-      else if (m.tiffin === 'drag' && typeof m.dx === 'number') {
-        // At the first or last page the drag gives a little, then stops.
-        const edge = (m.dx > 0 && at === 0) || (m.dx < 0 && at === pages.length - 1);
-        setSettle(false); setDx(edge ? m.dx * .24 : m.dx);
-      } else if (m.tiffin === 'release' && typeof m.dx === 'number') {
-        const v = m.v ?? 0;
-        go(m.dx < -w * .2 || v < -.45 ? at + 1 : m.dx > w * .2 || v > .45 ? at - 1 : at);
+      else if (m.tiffin === 'drag' && (book ? typeof m.dy === 'number' : typeof m.dx === 'number')) {
+        // Mine turns to a sweep up or down (the thumb), Lounge to one along. At the first or last page the drag gives a little, then stops.
+        const d = book ? sweepOf(m.dy!, w, innerHeight) : m.dx!;
+        const edge = (d > 0 && at === 0) || (d < 0 && at === pages.length - 1);
+        setSettle(false); setDx(edge ? d * .24 : d);
+      } else if (m.tiffin === 'release' && (book ? typeof m.dy === 'number' : typeof m.dx === 'number')) {
+        go(at + stepOf(book ? sweepOf(m.dy!, w, innerHeight) : m.dx!, m.v ?? 0, w));
       } else if (m.tiffin === 'key' && m.key === 'ArrowRight') go(at + 1);
       else if (m.tiffin === 'key' && m.key === 'ArrowLeft') go(at - 1);
     };
     addEventListener('message', on);
     return () => removeEventListener('message', on);
-  }, [at, pages, autoNext]);
+  }, [at, pages, autoNext, book]);
   useEffect(() => () => { clearTimeout(next.current); next.current = 0; }, [at]);
 
   useEffect(() => {

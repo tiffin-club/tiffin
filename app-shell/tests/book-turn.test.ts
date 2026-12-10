@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { shadeOf, turnOf } from '../web/src/turn.js';
+import { shadeOf, stepOf, sweepOf, turnOf } from '../web/src/turn.js';
 
 /* Mine turns its pages like a book (owner 12-09): a sweep from the right edge inward lifts the page and swings it over its left edge. */
 const W = 400;
@@ -68,5 +68,29 @@ describe('a page settles like paper', () => {
     expect(Number(m![2])).toBeLessThan(.5);
     expect(Number(m![4])).toBeLessThanOrEqual(1);
     expect(rule(".pages[data-book][data-settle] iframe")).toContain('var(--paper)');
+  });
+});
+
+/* The thumb turns the page (owner 12-10, one hand): a sweep up from below is the page turn, as the sweep in from the right edge was. */
+describe('the page turns to a sweep up the screen', () => {
+  const H = 800;
+
+  it('a sweep up is a sweep in, a sweep down is a sweep back, and three fifths of the height is all the way across', () => {
+    expect(sweepOf(-100, W, H)).toBeLessThan(0);
+    expect(sweepOf(100, W, H)).toBeGreaterThan(0);
+    expect(sweepOf(-H * .6, W, H)).toBeCloseTo(-W, 6);
+    expect(sweepOf(0, W, H)).toBe(0);
+  });
+
+  it('the sweep up lifts the page on stage by the same angle as the sweep in did', () => {
+    expect(turnOf(3, 3, sweepOf(-H * .3, W, H), W, false).angle).toBeLessThan(-30);
+  });
+
+  it('going on is up past an eighth of the screen, or a flick; coming back is down the same; a short slow move stays', () => {
+    expect(stepOf(sweepOf(-H * .14, W, H), 0, W)).toBe(1);
+    expect(stepOf(sweepOf(H * .14, W, H), 0, W)).toBe(-1);
+    expect(stepOf(sweepOf(-H * .04, W, H), -.6, W)).toBe(1);
+    expect(stepOf(sweepOf(H * .04, W, H), .6, W)).toBe(-1);
+    expect(stepOf(sweepOf(-H * .04, W, H), -.1, W)).toBe(0);
   });
 });
