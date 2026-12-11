@@ -220,7 +220,7 @@
     var dy = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1 }[k], dx = { ArrowRight: 1, ArrowLeft: -1 }[k];
     var at = document.activeElement && document.activeElement !== document.body ? document.activeElement : t;
     if ((dy && canScroll(at, dy)) || (dx && canScrollX(at, dx)) || ((dy || dx) && glides(at, e.timeStamp))) return;
-    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Escape", "j", "k"].indexOf(k) > -1) say({ tiffin: "key", key: k });
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Escape"].indexOf(k) > -1) say({ tiffin: "key", key: k });
   });
   addEventListener("wheel", function(e) {
     if (e.defaultPrevented || window.tiffinInside || e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX) || canScroll(e.target, e.deltaY)) return;
