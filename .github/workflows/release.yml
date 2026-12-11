@@ -160,6 +160,19 @@ jobs:
             { echo "### iPhone classes · $mode"; echo '```'; grep -E '^(PASS|FAIL|warn) ' "$GITHUB_WORKSPACE/iphone/$mode.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           done
           exit $rc
+      # `--device all` is one phone per screen class: the iPhone Duo (cover 466x678, inner 951x669) is asked for by name.
+      - name: Staging on iPhone Duo
+        if: ${{ !cancelled() }}
+        working-directory: pwa-stage
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/iphone"
+          rc=0
+          for mode in light dark; do
+            npm run pwa:check --silent -- https://staging.tiffin.club --device iphone-duo-folded,iphone-duo-unfolded --appearance "$mode" --out "$GITHUB_WORKSPACE/iphone/duo-$mode" > "$GITHUB_WORKSPACE/iphone/duo-$mode.txt" 2>&1 || rc=1
+            cat "$GITHUB_WORKSPACE/iphone/duo-$mode.txt"
+            { echo "### iPhone Duo · $mode"; echo '```'; grep -E '^(PASS|FAIL|warn) ' "$GITHUB_WORKSPACE/iphone/duo-$mode.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done
+          exit $rc
       - name: Fetch WebKit
         if: ${{ !cancelled() }}
         working-directory: pwa-stage
@@ -175,6 +188,18 @@ jobs:
             npm run pwa:webkit --silent -- https://staging.tiffin.club --device all --appearance "$mode" --out "$GITHUB_WORKSPACE/iphone/webkit-$mode" > "$GITHUB_WORKSPACE/iphone/webkit-$mode.txt" 2>&1 || rc=1
             cat "$GITHUB_WORKSPACE/iphone/webkit-$mode.txt"
             { echo "### WebKit · $mode"; echo '```'; grep -E '^(PASS|FAIL|warn) ' "$GITHUB_WORKSPACE/iphone/webkit-$mode.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done
+          exit $rc
+      - name: Staging on iPhone Duo in WebKit
+        if: ${{ !cancelled() }}
+        working-directory: pwa-stage
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/iphone"
+          rc=0
+          for mode in light dark; do
+            npm run pwa:webkit --silent -- https://staging.tiffin.club --device iphone-duo-folded,iphone-duo-unfolded --appearance "$mode" --out "$GITHUB_WORKSPACE/iphone/duo-webkit-$mode" > "$GITHUB_WORKSPACE/iphone/duo-webkit-$mode.txt" 2>&1 || rc=1
+            cat "$GITHUB_WORKSPACE/iphone/duo-webkit-$mode.txt"
+            { echo "### iPhone Duo · WebKit · $mode"; echo '```'; grep -E '^(PASS|FAIL|warn) ' "$GITHUB_WORKSPACE/iphone/duo-webkit-$mode.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           done
           exit $rc
       - uses: actions/upload-artifact@v4
