@@ -42,6 +42,8 @@ export const scopeMay = (turns: ScopeTurn[]): boolean =>
 export function scopeAt(turns: ScopeTurn[], tiffin: string): 'over' | 'after' | 'swap' | null {
   if (scopeMay(turns)) return turns[0]!.scope === tiffin ? null : 'over';
   const last = turns.at(-1);
+  // Another tiffin's proposal still on its way is replaced, so its answer, when it comes, finds no place under this capsule.
+  if (last?.waiting && last.scope) return last.scope === tiffin ? null : 'swap';
   if (!last || last.step !== 'talk' || last.waiting || last.making || last.answer) return null;
   if (last.scope) return last.scope === tiffin ? null : 'swap';
   return last.choices?.length ? null : 'after';
