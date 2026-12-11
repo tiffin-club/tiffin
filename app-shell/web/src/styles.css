@@ -342,7 +342,7 @@ html[data-posture='medium'] .header [aria-label='Talk to your tiffin agent']:not
 @keyframes glow { 0%, 100% { opacity: .6; } 50% { opacity: 1; } }
 .curtain[data-state='peek'] .grip, html[data-posture='medium'] .curtain[data-state='closed'] .grip, html[data-posture='expanded'] .curtain[data-state='closed'] .grip { width: auto; }
 /* The label is laid in the lip: 120px wide, 60px from the panel's right edge (the lip's clip above), its middle on the avatar's. */
-html[data-posture='medium'] .curtain[data-state='closed'] .grip, html[data-posture='expanded'] .curtain[data-state='closed'] .grip { align-self: flex-end; width: 120px; margin: 0 60px 6px 0; }
+html[data-posture='medium'] .curtain:not([data-state='open']) .grip, html[data-posture='expanded'] .curtain:not([data-state='open']) .grip { align-self: flex-end; width: 120px; margin: 0 60px 6px 0; }
 .curtain[data-state='peek'] .grip i, html[data-posture='medium'] .curtain[data-state='closed'] .grip i, html[data-posture='expanded'] .curtain[data-state='closed'] .grip i { display: none; }
 .curtain[data-state='peek'] .grip .hint, html[data-posture='medium'] .curtain[data-state='closed'] .grip .hint, html[data-posture='expanded'] .curtain[data-state='closed'] .grip .hint { display: flex; }
 .curtain[data-state='peek'] .grip i { background: var(--accent); }
