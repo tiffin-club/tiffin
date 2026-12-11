@@ -633,13 +633,19 @@ describe('a page from what the person gives (owner 12-09: an album page made els
     } } as unknown as Fetcher;
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
     let critiques = 0;
+    const shownAtCritic: unknown[] = [];
     const calls = net((_n, body) => {
       if (body.model === 'claude-haiku-5-5') return streamed([text('nothing found')]);
-      if (String(body.system).startsWith('You are the critic')) return streamed([text(JSON.stringify(critiques++ ? { major: [], minor: ['the accent could be warmer'] } : { major: ['the title runs under the header in picture 1'], minor: [] }))]);
+      if (String(body.system).startsWith('You are the critic')) {
+        // Owner 12-11: the page is shown once the machine finds it keepable; the critic reads it behind the person.
+        shownAtCritic.push((s.raw.prepare("SELECT page_id FROM runs WHERE kind = 'make'").get() as { page_id: string | null }).page_id);
+        return streamed([text(JSON.stringify(critiques++ ? { major: [], minor: ['the accent could be warmer'] } : { major: ['the title runs under the header in picture 1'], minor: [] }))]);
+      }
       if (isPatch(body)) return streamed([text('{"edits":[{"find":"<h1>Knitting, this winter</h1>","replace":"<h1 style=\\"margin-top:96px\\">Knitting, this winter</h1>"}]}')]);
       return streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))]);
     });
-    expect(await made(s)).toMatchObject({ state: 'made', page: { title: 'Knitting, this winter' } });
+    const v = await made(s);
+    expect(v).toMatchObject({ state: 'made', page: { title: 'Knitting, this winter' } });
     // Order, build, critic (major), edits to the page told the fault, critic (minor only): kept, as edited.
     const critic = calls.filter((c) => String(c.body.system).startsWith('You are the critic'));
     expect(critic).toHaveLength(2);
@@ -653,6 +659,10 @@ describe('a page from what the person gives (owner 12-09: an album page made els
     expect(fix).toContain('<h1>Knitting, this winter</h1>');
     expect(looks).toHaveLength(2);
     expect(looks[1]!.html).toContain('margin-top:96px');
+    // Shown before the first critique, the same page all through; the fixed page took its place under the same link.
+    expect(shownAtCritic).toEqual([v.page!.id, v.page!.id]);
+    expect((s.raw.prepare('SELECT COUNT(*) AS n FROM pages').get() as { n: number }).n).toBe(1);
+    expect(s.kept.get(`pages/${v.page!.id}/index.html`)).toContain('margin-top:96px');
     expect(looks[0]!.viewport).toMatchObject({ width: 390, height: 844 });
   });
 

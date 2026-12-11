@@ -235,12 +235,14 @@ const fixTime = (d: { until?: number; grace?: number; now?: () => number }): Abo
  * a loop past `until` (owner 12-10: the person sees the page built to its order, not minutes of waiting or a failure).
  * Each look and fix is given its round, from 1, so the run can tell it.
  */
-export async function refine(first: string, d: { look(html: string, round: number): Promise<Look | null>; critique(look: Look): Promise<Critique | null>; build(faults: string[], round: number, html: string, stop?: AbortSignal): Promise<string | null>; frameMs?: number; until?: number; grace?: number; now?: () => number }, rounds = CRITIC_ROUNDS): Promise<Refined> {
+export async function refine(first: string, d: { look(html: string, round: number): Promise<Look | null>; critique(look: Look): Promise<Critique | null>; build(faults: string[], round: number, html: string, stop?: AbortSignal): Promise<string | null>; show?(html: string): Promise<void>; frameMs?: number; until?: number; grace?: number; now?: () => number }, rounds = CRITIC_ROUNDS): Promise<Refined> {
   let html = first;
   const late = (): boolean => d.until !== undefined && (d.now ?? Date.now)() >= d.until;
   for (let i = 0; ; i++) {
     if (late()) return { html, rounds: i, minor: [], looked: false };
     const look = await d.look(html, i + 1);
+    // The first page the machine finds keepable is shown at once; the critic and the fixes go on behind it (owner 12-11).
+    if (look && !unkeepable(look)) await d.show?.(html);
     const said = look ? await d.critique(look) : null;
     if (!look || !said) return { html, rounds: i, minor: [], looked: false };
     const major = [...machineFaults(look, d.frameMs), ...said.major];
