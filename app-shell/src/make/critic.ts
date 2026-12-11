@@ -1,5 +1,6 @@
 import { ask, type Rails } from '../model/ask.js';
 import type { CSideEnv } from './capture.js';
+import { withKitInline } from '../play/microkit.js';
 
 /*
  * Stage 3 of making a page the finger moves (owner 12-11): after it is built, tiffin's browser (C-Side) plays it on a
@@ -128,7 +129,7 @@ const SHOOT = { shot: { qualities: [70, 50], maxChars: 500_000 } };
 
 /** The page as the look plays it: its own files inline (it has no address of its own there), and the meter first. */
 export function forLook(html: string, files: readonly { name: string; base64: string; type?: string }[] = []): string {
-  let h = html;
+  let h = withKitInline(html);
   for (const f of files) {
     const type = f.type ?? (/\.png$/i.test(f.name) ? 'image/png' : /\.webp$/i.test(f.name) ? 'image/webp' : 'image/jpeg');
     h = h.split('assets/' + f.name).join(`data:${type};base64,${f.base64}`);

@@ -1,0 +1,16 @@
+/* tiffin-kit.css: surfaces and a flipping element a page may use and never has to. */
+:root {
+  --tk-tint: #9c4a36;
+  --tk-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
+  --tk-brick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='32'%3E%3Cpath d='M0 .5H64M0 16.5H64M32 0V16M16 16V32M48 16V32' stroke='%23e8dccb' stroke-opacity='.55' stroke-width='2' fill='none'/%3E%3C/svg%3E");
+  --tk-steel: repeating-linear-gradient(90deg, rgba(255,255,255,.09) 0 1px, rgba(0,0,0,.08) 1px 2px), linear-gradient(115deg, #e3e7eb, #8f98a1 38%, #d3d8dd 55%, #7b848d);
+  --tk-glass: linear-gradient(135deg, rgba(255,255,255,.4), rgba(255,255,255,.08) 55%, rgba(255,255,255,.2));
+}
+/* Brick: --tk-tint is the brick, the mortar is fixed. Steel: brushed. Glass: sits over what is behind it. */
+.tk-brick { background: var(--tk-brick), var(--tk-noise), var(--tk-tint); background-size: 64px 32px, 120px 120px, auto; }
+.tk-steel { background: var(--tk-noise), var(--tk-steel); background-size: 120px 120px, auto, auto; box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 -1px 0 rgba(0,0,0,.25); }
+.tk-glass { background: var(--tk-glass); -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); border: 1px solid rgba(255,255,255,.45); box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 10px 30px rgba(0,0,0,.22); }
+/* A flipping element: tk.flip(el) turns it, its angle is --tk-a. Give it a size. */
+.tk-flip { position: relative; transform-style: preserve-3d; transform: perspective(900px) rotateY(var(--tk-a, 0deg)); }
+.tk-flip > .tk-front, .tk-flip > .tk-back { position: absolute; inset: 0; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.tk-flip > .tk-back { transform: rotateY(180deg); }
