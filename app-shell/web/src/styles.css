@@ -138,11 +138,21 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .tabs[data-tab='lounge'] .thumb { transform: translateX(88px); }
 
 /* The rail beside a page, and what the page is, at its foot. */
-.rail { position: absolute; z-index: 5; right: 12px; top: calc(61.8% - 96px); display: flex; flex-direction: column; align-items: center; gap: 0; transition: opacity 200ms var(--ease); }
+.rail { position: absolute; z-index: 5; right: 12px; bottom: calc(var(--safe-bottom) + 76px); display: flex; flex-direction: column; align-items: center; gap: 0; transition: opacity 200ms var(--ease); }
 .rail button { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; color: #fff; }
 .rail button svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45)); }
 .rail button[data-bare] { margin-bottom: 16px; }
 .rail span { height: 16px; margin: 0; font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
+/* Focus (owner 12-11): a page played with the hands has the whole screen. The header, the rail, the page's name and the tiffins go
+   (hidden, so no tap or focus reaches them), the one button that leads back comes, and the page's own touches stay its own (Pages). */
+.app[data-focus] :is(.header, .rail, .info, .tiffins) { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
+.focus-exit { position: absolute; z-index: 11; top: calc(var(--safe-top) + 4px); right: 12px; width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; scale: .8; transition: opacity 200ms var(--ease), scale 300ms var(--ease), visibility 0s linear 200ms; }
+.focus-exit i { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; background: rgba(0, 0, 0, .3); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); color: rgba(255, 255, 255, .88); }
+.focus-exit i svg { width: 18px; height: 18px; }
+.focus-exit[data-on] { opacity: 1; visibility: visible; pointer-events: auto; scale: 1; transition-delay: 160ms, 160ms, 0s; }
+.rail button[data-play] { background: rgba(255, 255, 255, .18); animation: playing 1.4s var(--ease) 1; }
+:root[data-light-page] .rail button[data-play] { background: rgba(28, 28, 30, .1); }
+@keyframes playing { 0% { scale: 1; } 35% { scale: 1.18; } 100% { scale: 1; } }
 .info { position: absolute; z-index: 5; left: 16px; right: 88px; bottom: calc(var(--safe-bottom) + 16px); display: flex; flex-direction: column; gap: 8px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); transition: opacity 200ms var(--ease); pointer-events: none; }
 .info .from { font-size: 13px; line-height: 20px; color: rgba(255, 255, 255, .8); }
 .info .title { font-size: 16px; line-height: 22px; font-weight: 500; max-width: 32ch; }
@@ -403,6 +413,8 @@ html[data-posture='medium'] .info[data-railed], html[data-posture='expanded'] .i
   .curtain[data-state='peek'] .grip i, .grip .hint svg { animation: none; }
   .app, .scene, .curtain-body, .pf-group, .cube, .face { transition: none; }
   .brolly .turn, .brolly i { animation: none; }
+  .rail button[data-play] { animation: none; }
+  .focus-exit { transition: none; }
   .brolly { animation: writing 1200ms var(--ease) infinite both; }
 }
 

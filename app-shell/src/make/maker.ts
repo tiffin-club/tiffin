@@ -12,7 +12,7 @@ import { keepTrack } from '../track/track.js';
 import { capture, type CSideEnv } from './capture.js';
 import { REFERENCE } from './reference.js';
 import { STAGE } from './stage.js';
-import { SAFE } from './safe.js';
+import { PLAY, SAFE } from './safe.js';
 import { dataSoFar, itemsOf } from './early.js';
 import { briefPage } from './brief.js';
 import { briefKitOf, readKit } from './briefkit.js';
@@ -45,6 +45,7 @@ export const MAKE = [
   'Make one page: a complete html document for a phone screen (height 100dvh, no scrolling, safe-area padding). It has two faces. The front plays: a motion graphic of about eight seconds that earns the open, driving window.tiffinTime(t, d) as it plays. The back (an element with class "face back", shown when body has class "turned") stays still and works like a small app on the subject: the facts, each with where it came from, and taps that do something.',
   'The app lays its header over the top of the page: the CSS variable --tf-top is how far down it reaches (at least 96 pixels: write max(96px, var(--tf-top, 0px))), its rail over the right 72 and the page\'s name and the tiffins over the bottom 150: no text goes under them, on either face; the background runs to every edge, the top too. Keep side margins; only backgrounds run edge to edge. Nothing scrolls: html and body hide overflow.',
   SAFE,
+  PLAY,
   STAGE,
   'Everything that will change goes in the data, and the page reads it from window.__INITIAL_DATA__ on its first frame and draws only from it, so tiffin can keep it up without making the page again. Data follows the character\'s shape exactly.',
   'Every fact comes from the sources: name its address in "source". What is not in the sources is not known: leave it out rather than guess. "why" says in one sentence why it matters to this person.',

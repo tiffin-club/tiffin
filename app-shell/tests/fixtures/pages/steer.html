@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="tiffin-mode" content="play">
+<title>Steer the line</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #12202B; color: #F7F5EF; font: 16px system-ui; overflow: hidden; }
+  /* A game: the whole screen is the track, the score and the brake keep inside the safe box the app tells. */
+  #track { position: absolute; inset: 0; background: linear-gradient(#12202B, #2A4A5E); }
+  #hud { position: absolute; left: max(16px, var(--tf-safe-left, 0px)); right: max(16px, var(--tf-safe-right, 72px)); top: var(--tf-safe-top, 96px); display: flex; justify-content: space-between; }
+  #brake { position: absolute; left: max(16px, var(--tf-safe-left, 0px)); bottom: max(16px, var(--tf-safe-bottom, 150px)); width: 96px; height: 96px; border-radius: 48px; border: 0; background: #E8553D; color: #fff; }
+</style>
+</head>
+<body>
+<div id="track"></div>
+<div id="hud"><b>Lap 1</b><b id="n">0</b></div>
+<button id="brake" type="button">Brake</button>
+<script>
+  // Steering is a drag across the whole screen; it counts what reaches it.
+  window.__moves = 0; window.__dx = 0; var x0 = 0;
+  addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+  addEventListener('touchmove', function (e) { window.__moves++; window.__dx = e.touches[0].clientX - x0; document.getElementById('n').textContent = window.__moves; }, { passive: true });
+</script>
+</body>
+</html>

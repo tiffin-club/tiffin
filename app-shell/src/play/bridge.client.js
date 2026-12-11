@@ -102,6 +102,23 @@
     } catch (_) {
     }
   }
+  // Focus (the app's {tiffin:'inside', on}): the person plays the page with their hands and the app lets it keep every
+  // drag, key, wheel and tap, as for a work that has entered itself (window.tiffinInside, which the page sets and the app never overwrites).
+  var focused = false;
+  function inside() {
+    return focused || !!window.tiffinInside;
+  }
+  addEventListener("message", function(e) {
+    if (e.source === parent && e.data && e.data.tiffin === "inside") focused = e.data.on === true;
+  });
+  // A page played with the hands (a game, a simulator) says so with <meta name="tiffin-mode" content="play">, or posts {tiffin:'play'}
+  // itself: the app then offers it full screen. It only changes how that offer looks; the app never enters for the person.
+  function declare() {
+    var m = document.querySelector('meta[name="tiffin-mode"]');
+    if (m && m.getAttribute("content") === "play") say({ tiffin: "play" });
+  }
+  if (document.readyState === "loading") addEventListener("DOMContentLoaded", declare);
+  else declare();
   function y(t) {
     return t.screenY || t.clientY;
   }
@@ -130,7 +147,7 @@
     say({ tiffin: "touch", kit: !!window.tiffinKit });
   }, { passive: true, capture: true });
   addEventListener("touchmove", function(e) {
-    if (sy == null || window.tiffinInside) return;
+    if (sy == null || inside()) return;
     if (e.defaultPrevented) claimed = true;
     var t = e.touches[0], ddx = x(t) - sx, ddy = y(t) - sy, now = e.timeStamp;
     lx = ddx;
@@ -228,7 +245,7 @@
     var k = e.key, t = e.target;
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || faking) return;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-    if (window.tiffinInside && k !== "Escape") return;
+    if (inside() && k !== "Escape") return;
     // A page that can still scroll keeps the key, as it keeps the finger: only at its end, once its scroll has stood a
     // moment, does the key go to the page turn (a held arrow that runs the page to its end does not turn it on the same breath).
     var dy = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1 }[k], dx = { ArrowRight: 1, ArrowLeft: -1 }[k];
@@ -237,7 +254,7 @@
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Escape"].indexOf(k) > -1) say({ tiffin: "key", key: k });
   });
   addEventListener("wheel", function(e) {
-    if (e.defaultPrevented || window.tiffinInside || e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX) || canScroll(e.target, e.deltaY)) return;
+    if (e.defaultPrevented || inside() || e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX) || canScroll(e.target, e.deltaY)) return;
     say({ tiffin: "wheel", dy: e.deltaY * (e.deltaMode === 1 ? 16 : 1) });
   }, { passive: true });
 
@@ -262,7 +279,7 @@
     dispatchEvent(new CustomEvent("tiffinseek", { detail: { t: T.d + 0.01 } }));
   }
   function hold() {
-    if (!T.api || !(T.d > 0) || window.tiffinInside || !front()) return;
+    if (!T.api || !(T.d > 0) || inside() || !front()) return;
     clearTimeout(L.k);
     if (L.held) return;
     L.held = true;
@@ -272,7 +289,7 @@
   function goOn() {
     L.held = false;
     say({ tiffin: "hold", on: false });
-    if (window.tiffinInside || !front()) return;
+    if (inside() || !front()) return;
     var t0 = T.t;
     if (t0 >= T.d - 0.05) {
       seekEnd();
@@ -500,7 +517,7 @@
   })();
   var LIVE = "a,button,input,select,textarea,label,summary,video,audio,canvas,iframe,[role=button],[role=link],[role=slider],[role=tab],[contenteditable],[tabindex],[onclick]";
   function inert(t) {
-    if (wide || window.tiffinKit || window.tiffinInside) return false;
+    if (wide || window.tiffinKit || inside()) return false;
     for (var e = t; e && e.nodeType === 1; e = e.parentElement) {
       if (e === document.body || e === document.documentElement) break;
       if (heard.has(e) || e.onclick || e.onpointerdown || e.onmousedown || e.ontouchstart) return false;
@@ -513,7 +530,7 @@
   }
   ADD.call(window, "click", function(e) {
     // A still tap on a 3D work not yet entered is the way in: the app answers 'enter'. A drag never clicks.
-    if (window.tiffinKit && !window.tiffinInside && !e.button) return say({ tiffin: "knock" });
+    if (window.tiffinKit && !inside() && !e.button) return say({ tiffin: "knock" });
     if (e.defaultPrevented || e.button || !e.isTrusted) return;
     if (inert(e.target)) say({ tiffin: "tap" });
   });

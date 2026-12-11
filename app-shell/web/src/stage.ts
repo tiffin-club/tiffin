@@ -7,3 +7,14 @@ export function headerBottom(): number {
   probe.remove();
   return Math.round(safe + 4 + 44 + 8);
 }
+
+/** What the device itself takes of each edge (the notch or island, the home bar, a rounded side), in pixels: all a page in focus keeps clear of. */
+export function deviceInsets(): { top: number; right: number; bottom: number; left: number } {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+  document.body.appendChild(probe);
+  const c = getComputedStyle(probe), n = (v: string): number => Math.round(parseFloat(v) || 0);
+  const insets = { top: n(c.paddingTop), right: n(c.paddingRight), bottom: n(c.paddingBottom), left: n(c.paddingLeft) };
+  probe.remove();
+  return insets;
+}

@@ -37,6 +37,8 @@ import { Opened, type Stow } from './Opened.js';
 import { hasGallery, inPage, type Box } from './stow.js';
 import type { Rail as Lane } from './across.js';
 import { Player } from './Player.js';
+import { Focus } from './icons.js';
+import { backCloses } from './opener.js';
 import { Comments } from './Comments.js';
 import { Info, Rail, Tiffins } from './Rail.js';
 import { moveOf, shownOf, tiffinsOf, type Floor, type Move } from './reach.js';
@@ -212,6 +214,11 @@ export function App(): JSX.Element {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [notes, setNotes] = useState<Note[]>([]);
   const [flip, setFlip] = useState(0);
+  // Focus (owner 12-11): a page played with the hands (a game, a simulator) takes the whole screen, its header, rail and swipes
+  // put away, and every touch on it is its own. `plays` are the pages that said they are played so (the bridge's 'play').
+  const [focus, setFocus] = useState(false);
+  const [plays, setPlays] = useState<ReadonlySet<string>>(() => new Set());
+  const focusNow = useRef(false); focusNow.current = focus;
   const [started, setStarted] = useState(false);
   const [rail, setRail] = useState<Rails | null>(null);
   // The person's own Hermes (src/hermes/gateway.ts): its seats, and a QR waiting for their yes.
@@ -465,7 +472,7 @@ export function App(): JSX.Element {
   const leaned = useRef<string | null>(null);
   const askKey = asking ? asking.id + asking.waiting : null;
   useEffect(() => {
-    if (!started || !askKey || leaned.current === askKey || curtain !== 'closed') return;
+    if (!started || !askKey || leaned.current === askKey || curtain !== 'closed' || focusNow.current) return;
     leaned.current = askKey;
     setCurtain('peek');
     const t = setTimeout(() => setCurtain((c) => (c === 'peek' ? 'closed' : c)), LEAN_OUT);
@@ -506,7 +513,7 @@ export function App(): JSX.Element {
   }, [started]);
   useEffect(() => {
     if (!started) return;
-    const a = setTimeout(() => setCurtain((c) => (c === 'closed' ? 'peek' : c)), LEAN_IN);
+    const a = setTimeout(() => setCurtain((c) => (c === 'closed' && !focusNow.current ? 'peek' : c)), LEAN_IN);
     // Docked, until the person has opened the talk once, the lean-in stays and names itself in its pill (owner 12-10: no way to
     // tell there is a chat). On a phone it steps back: a lip that stayed was a band over the page's picture (owner 12-11), and
     // the lit umbrella in the header already says the talk waits.
@@ -745,7 +752,7 @@ export function App(): JSX.Element {
         const turn: Turn = { step: 'talk', scope: shown, lines: paragraphs(r.text), choices: offered({ ...r, unsure: undefined }).slice(0, 3) };
         scopes.current.set(shown, turn);
         setTurns((x) => (here(x) ? [...x.slice(0, -1), turn] : x));
-        if (curtainNow.current === 'closed') { setCurtain('peek'); window.setTimeout(() => setCurtain((c) => (c === 'peek' ? 'closed' : c)), LEAN_IN); }
+        if (curtainNow.current === 'closed' && !focusNow.current) { setCurtain('peek'); window.setTimeout(() => setCurtain((c) => (c === 'peek' ? 'closed' : c)), LEAN_IN); }
       });
     }, 1200);
     return () => clearTimeout(t);
@@ -845,6 +852,17 @@ export function App(): JSX.Element {
   }, [curtain]);
 
   const page = pages[at];
+  // Another page or tab on stage, or anything laid over it (the talk, a sheet, the profile), ends focus.
+  useEffect(() => { setFocus(false); }, [page?.id, tab]);
+  useEffect(() => { if (curtain !== 'closed' || more || said || profile) setFocus(false); }, [curtain, more, said, profile]);
+  // Escape (the page's own, which the bridge hands up, or the keyboard's) and the system's back lead out of it.
+  useEffect(() => {
+    if (!focus) return;
+    const esc = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopImmediatePropagation(); setFocus(false); } };
+    addEventListener('keydown', esc, true);
+    const undo = backCloses(() => setFocus(false));
+    return () => { removeEventListener('keydown', esc, true); undo(); };
+  }, [focus]);
   // A face turned to the front gives the band its page's colour (the one turned away does not speak, Pages.tsx).
   useEffect(() => { if (page?.color) tone(page.color); }, [slotOf(tab)]);
   // Mine's gallery is the floor, on the app's own ground and not a page's colour: the band and the header follow it (styles.css, data-floor).
@@ -895,7 +913,7 @@ export function App(): JSX.Element {
   const offShown = useMemo(() => (offSlot === 'mine' && off ? shownOf(tiffinsOf(off.all), off.channel) : null), [off, offSlot]);
   const offPages = useMemo(() => (off ? (offShown ? off.all.filter((p) => p.tiffin === offShown) : off.all) : []), [off, offShown]);
   const pushed = stage === 'pushed' ? `translateY(calc(${bottom}px - var(--safe-top) * .94 + 8px)) scale(.94)` : curtain === 'peek' && panel === 0 ? `translateY(${PEEK_PUSH}px)` : 'none';
-  return <div className="app">
+  return <div className="app" data-focus={focus ? '' : undefined}>
     <div className="scene" data-behind={stage === 'pushed' ? '' : undefined} data-beside={stage === 'beside' ? '' : undefined} inert={stage === 'pushed'} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '600ms' : curtain === 'peek' ? '720ms' : undefined }}>
       <div className="stage"><div className="cube" style={{ transform: cubeTransform(rest && !lean, lean ? leanAngle(tab, lean.step, lean.p) : cubeAngle(drawn)), transition: lean || !turning ? 'none' : `transform ${cubeTime}ms var(--ease)`, '--cube-ms': `${cubeTime}ms` } as CSSProperties}>
         {(['lounge', 'mine'] as Slot[]).map((sl) => {
@@ -909,9 +927,10 @@ export function App(): JSX.Element {
             lean: (st, p) => { if (p === null) { setCubeTime(cubeMs(leanP.current, undefined, innerWidth)); setTurning(true); } else setRest(false); leanP.current = p ?? 0; setLean(p === null ? null : { step: st, p }); },
             go: (st, vel) => { const to = moveOf(tab, floor, st); if (to) go(to, vel); } } : undefined;
           const page = (stow?: Stow): JSX.Element => <>
-            <Pages feed={on ? sweepFeed : undefined} axis={axisOf(t)} pages={ps} at={v!.at} onAt={on ? setAt : () => undefined} covered={!on || stage === 'pushed' || more || said || profile} onFirst={first} flip={flip} autoNext={autoNext} book={t === 'mine'}
+            <Pages feed={on ? sweepFeed : undefined} axis={axisOf(t)} pages={ps} at={v!.at} onAt={on ? setAt : () => undefined} covered={!on || stage === 'pushed' || more || said || profile} onFirst={first} flip={flip} autoNext={autoNext} book={t === 'mine'} focus={on && focus}
+              onPlay={on ? (id) => setPlays((s) => (s.has(id) ? s : new Set(s).add(id))) : undefined}
               rail={lane} stow={stow} onTone={on ? tone : undefined} />
-            {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onTurn={() => setFlip((f) => f + 1)} onMore={() => setMore(true)}
+            {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onTurn={() => setFlip((f) => f + 1)} onMore={() => setMore(true)} onFocus={() => setFocus(true)} play={plays.has(pg.id)}
               said={t === 'lounge' ? { count: counts[pg.id] ?? pg.comments ?? 0, onOpen: () => setSaid(true) } : undefined} onFork={forkable(t, pg.id) ? fork : undefined} />}
             {v && <Info pages={ps} at={v.at} railed={t === 'mine' && v.all.length > 0} />}
           </>;
@@ -925,6 +944,7 @@ export function App(): JSX.Element {
         })}
       </div></div>
       <Header tab={tab} onTab={setTab} waiting={lit({ signedIn: Boolean(me?.person), opened: !waiting, asking: asking !== null, unread }) && curtain === 'closed'} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
+      <button className="focus-exit tap" type="button" aria-label="Exit focus" data-on={focus ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={() => setFocus(false)}><i><Focus out={false} /></i></button>
     </div>
     {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
     <Curtain picked={me?.person && tab === 'mine' ? shown : null} docked={panel > 0} focus={panel > 0 && matchMedia('(hover: hover) and (pointer: fine)').matches} state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom}
@@ -944,7 +964,7 @@ export function App(): JSX.Element {
       onDelete={() => { setProfile(false); void api.wipe().then(async () => { setMe(await api.me()); notify({ title: 'Your data is deleted' }); }, () => notify({ title: 'That did not go through' })); }}
       onTest={() => { setProfile(false); setTurns([{ step: 'test' }]); setCurtain('open'); void api.testIn().then(async () => { setMe(await api.me()); setTurns([{ step: 'born' }]); }); }}
       onSay={(title) => notify({ title })} />}
-    <Notice note={notes[0] ?? null} onDone={() => setNotes((q) => q.slice(1))} />
+    <Notice note={focus ? null : notes[0] ?? null} onDone={() => setNotes((q) => q.slice(1))} />
     <Player />
   </div>;
 }

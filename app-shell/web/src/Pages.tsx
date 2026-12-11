@@ -1,6 +1,6 @@
 import { turnsPage } from './posture.js';
 import { turnOver as turnFrame } from './turn.js';
-import { headerBottom } from './stage.js';
+import { deviceInsets, headerBottom } from './stage.js';
 import { safeOf, safeQuery } from './safe.js';
 import { edgeOf, keyStep, offsetOf, stepOf, type Axis } from './swipe.js';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
@@ -38,7 +38,7 @@ async function answer(id: string, m: Said, to: Window): Promise<void> {
  * settles on the nearest page (swipe.ts). The page on stage and its two neighbours are loaded; the others wait. Only the page on stage is heard, and it
  * is held while something covers it.
  */
-export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext, book = false, rail, stow, feed, onTone }: { /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** Turn the pages like a book (Mine, sideways), not slide them (Lounge, one under the next). */ book?: boolean; /** A sweep along the screen of an up-and-down tab goes on (+1) or back (-1) along the line of tiffins and tabs; can says whether there is a place to go. */ rail?: Rail; /** Mine's page over its gallery (stow.ts): a sweep to the right folds it into its card, a sweep to the left goes along the rail; up turns to the next page. */ stow?: { drag: (m: Hand) => void; release: (m: Hand) => void }; /** Where a sweep that begins off the page (the rail) is handed in, told as the bridge tells a drag. */ feed?: { current: ((m: Said) => void) | null }; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void }): JSX.Element {
+export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext, book = false, rail, stow, feed, onTone, focus = false, onPlay }: { /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** Turn the pages like a book (Mine, sideways), not slide them (Lounge, one under the next). */ book?: boolean; /** A sweep along the screen of an up-and-down tab goes on (+1) or back (-1) along the line of tiffins and tabs; can says whether there is a place to go. */ rail?: Rail; /** Mine's page over its gallery (stow.ts): a sweep to the right folds it into its card, a sweep to the left goes along the rail; up turns to the next page. */ stow?: { drag: (m: Hand) => void; release: (m: Hand) => void }; /** Where a sweep that begins off the page (the rail) is handed in, told as the bridge tells a drag. */ feed?: { current: ((m: Said) => void) | null }; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void; /** Focus (focus.ts): the page has the whole screen and every drag, key and tap on it is its own, none the app's. */ focus?: boolean; /** A page says it is played with the hands (the bridge's 'play'): its id. */ onPlay?: (id: string) => void }): JSX.Element {
   const frames = useRef<Record<string, HTMLIFrameElement | null>>({});
   const line = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState(0);
@@ -124,13 +124,17 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   const [top] = useState(headerBottom);
   // The box the page keeps its controls in (safe.ts). The address carries only what the first frame needs: a changed
   // address loads the page again, so every later change goes by message, to the pages loaded and to each as it loads.
-  const safe = safeOf(top), first = safeQuery(safe);
-  const [told] = useState(first);
+  const [insets] = useState(deviceInsets);
+  const safe = safeOf(top, focus ? insets : null), now = safeQuery(safe);
+  const [told] = useState(() => safeQuery(safeOf(top)));
+  const focusRef = useRef(focus); focusRef.current = focus;
   const srcOf = (p: PageInfo): string => `/play/${p.id}?tfsafe=${told}${p.id === 'weather' && here ? `&at=${here}` : ''}`;
   const tellSafe = (w: Window | null | undefined): void => w?.postMessage({ tiffin: 'safe', ...safe }, '*');
-  useEffect(() => { for (const f of Object.values(frames.current)) tellSafe(f?.contentWindow); }, [first]);
+  useEffect(() => { for (const f of Object.values(frames.current)) tellSafe(f?.contentWindow); }, [now]);
 
   useEffect(() => { if (flip && !coveredRef.current && timed.current) turnOver(); }, [flip]);
+  // In focus the page keeps every drag, key, wheel and tap (the bridge's `inside`); the app's own listening for them is shut here too.
+  useEffect(() => { tell({ tiffin: 'inside', on: focus }); }, [focus, at]);
   // Once the person moves on from a page, or leaves the app, what it held is what they saw: the next time, what came in
   // since is marked fresh for them (src/page/fresh.ts). Not when it comes on stage: it is still being served then.
   useEffect(() => {
@@ -156,6 +160,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
 
   /** A drag or a release, from the page's bridge or from the rail (feed): the leaf follows the finger, the stage goes sideways with it, or the page slides. */
   const gesture = (said: Said): void => {
+    if (focusRef.current) return;
     let m = said;
     // Mine's page full screen (stow.ts): right or down folds it into the gallery, left goes across to the Lounge, up turns it on.
     if (stowRef.current && (m.tiffin === 'drag' || m.tiffin === 'release') && (typeof m.dx === 'number' || typeof m.dy === 'number')) {
@@ -202,15 +207,17 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       // A page of these that tells its time while it should hold (a neighbour, or the page on stage while covered) has not
       // heard the hold: it was told before the page was there, or at `load`, which waits for its pictures while it plays.
       if (m.tiffin === 'time' && (e.source !== win() || coveredRef.current) && moved(e.source, m.t)) (e.source as Window).postMessage({ tiffin: 'pause', on: true }, '*');
+      if (m.tiffin === 'play') { const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source); if (id) onPlay?.(id); return; }
       if (e.source !== win()) return;
       const w = innerWidth;
+      if (focusRef.current && (m.tiffin === 'tap' || m.tiffin === 'drag' || m.tiffin === 'release')) return;
       if (m.tiffin === 'ask' && current && typeof m.n === 'number') { void answer(current.id, m, e.source as Window); return; }
       if (m.tiffin === 'tone' && typeof m.c === 'string' && /^rgba?\([\d.,\s]+\)$/.test(m.c)) { onTone?.(m.c); return; }
       if (m.tiffin === 'time' && m.d && m.d > 0) timed.current = true;
       if (m.tiffin === 'time' && m.d && m.d > 0 && line.current) {
         line.current.style.transform = `scaleX(${Math.min(1, (m.t ?? 0) / m.d)})`;
         // Play the next one (Profile): a page that played to its end stands a moment, then the next comes on.
-        if (autoNext && (m.t ?? 0) >= m.d && at < pages.length - 1 && !next.current) next.current = window.setTimeout(() => { next.current = 0; if (!paused.current && !coveredRef.current) go(at + 1); }, NEXT_AFTER);
+        if (autoNext && (m.t ?? 0) >= m.d && at < pages.length - 1 && !next.current) next.current = window.setTimeout(() => { next.current = 0; if (!paused.current && !coveredRef.current && !focusRef.current) go(at + 1); }, NEXT_AFTER);
       }
       else if (m.tiffin === 'locate') locate();
       // A tap on what the page does not use turns it (owner 12-09): front to back, back to the front playing again.
@@ -219,7 +226,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       else if (m.tiffin === 'tap') { paused.current = !paused.current; tell({ tiffin: 'pause', on: paused.current }); }
       else if (m.tiffin === 'drag' || m.tiffin === 'release') gestureRef.current(m);
       // A key the page turn does not take (left and right on the line, Escape) goes on to the app, as if pressed outside the page.
-      else if (m.tiffin === 'key' && typeof m.key === 'string') { const s = keyStep(axis, m.key); if (s) key(s); else dispatchEvent(new KeyboardEvent('keydown', { key: m.key })); }
+      else if (m.tiffin === 'key' && typeof m.key === 'string') { const s = focusRef.current ? 0 : keyStep(axis, m.key); if (s) key(s); else dispatchEvent(new KeyboardEvent('keydown', { key: m.key })); }
     };
     addEventListener('message', on);
     return () => removeEventListener('message', on);
@@ -228,7 +235,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
 
   useEffect(() => {
     const on = (e: KeyboardEvent): void => {
-      if (covered || !turnsPage(e)) return;
+      if (covered || focusRef.current || !turnsPage(e)) return;
       const s = keyStep(axis, e.key);
       if (s) key(s);
     };
@@ -250,7 +257,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
         <iframe ref={(el) => { frames.current[p.id] = el; }} src={srcOf(p)} title={p.title}
           sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at && !covered ? 0 : -1} aria-hidden={i !== at || covered}
           // A page that comes in covered is held from its first frame, like a neighbour: the hold told before it loaded was not heard.
-          onLoad={(e) => { tellSafe(e.currentTarget.contentWindow); if (p.id === current?.id) onFirst(); if (p.id !== current?.id || coveredRef.current) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
+          onLoad={(e) => { tellSafe(e.currentTarget.contentWindow); if (focusRef.current && p.id === current?.id) e.currentTarget.contentWindow?.postMessage({ tiffin: 'inside', on: true }, '*'); if (p.id === current?.id) onFirst(); if (p.id !== current?.id || coveredRef.current) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
           style={folds ? { zIndex: z, clipPath: f ? clipOf(f.visible) : undefined, background: p.color || undefined }
             : { transform: `translate${axis.toUpperCase()}(calc(${(i - at) * 100}% + ${drag}px))`, background: p.color || undefined }} />
         {f && lit && <>

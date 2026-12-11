@@ -26,9 +26,9 @@ describe('the box the app tells a page', () => {
   it('is told to each page as it loads, and again whenever it changes, never by a new address', () => {
     const pages = read('../web/src/Pages.tsx');
     expect(pages).toMatch(/tfsafe=\$\{told\}/);
-    expect(pages).toMatch(/useState\(first\)/);
+    expect(pages).toMatch(/useState\(\(\) => safeQuery\(safeOf\(top\)\)\)/);
     expect(pages).toMatch(/tellSafe\(e\.currentTarget\.contentWindow\)/);
-    expect(pages).toMatch(/useEffect\(\(\) => \{ for \(const f of Object\.values\(frames\.current\)\) tellSafe\(f\?\.contentWindow\); \}, \[first\]\)/);
+    expect(pages).toMatch(/useEffect\(\(\) => \{ for \(const f of Object\.values\(frames\.current\)\) tellSafe\(f\?\.contentWindow\); \}, \[now\]\)/);
   });
 });
 
