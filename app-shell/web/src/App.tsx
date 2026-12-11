@@ -8,7 +8,7 @@ import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf, doingOf, hasGoneQuiet, 
 import { backFromPlan, talkFor, usesNext, WORDS, type Uses } from './who.js';
 import { shareLink } from './share.js';
 import { plain } from './markdown.js';
-import { backOf, hermesSilent, joined, noModel, offered, paragraphs, restored, scopeAt, scopeMay, startOver, WIN } from './talked.js';
+import { backOf, hermesSilent, joined, limited, noModel, offered, paragraphs, restored, scopeAt, scopeMay, startOver, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
 import { forkAsked, forkable } from './fork.js';
@@ -81,7 +81,7 @@ const CHATGPT: Record<string, { title: string; line?: string }> = {
 };
 /** When the agent cannot answer, it says why in its own voice: never a code, never a stand-in reply. */
 const STUMBLE: Record<string, string> = {
-  HOUSE_LIMIT: 'That’s all the talk I have in me today. Connect your ChatGPT and we can keep going.',
+  HOUSE_LIMIT: 'We’ve reached today’s free limit.',
   HOUSE_FULL: 'I’m talked out for now. Try me again a little later.',
   MODEL_BUSY: 'Too many voices at once. Say that again in a moment.',
   MODEL_OFF: 'Pardon me, I have no model to speak with yet.',
@@ -355,6 +355,17 @@ export function App(): JSX.Element {
   }, [me, rail, making, asking, linking, curtain, turns]);
   // What the agent runs on is asked once someone is signed in.
   useEffect(() => { if (me?.person) void api.rail().then(setRail); else setRail(null); }, [me?.person?.email]);
+  /** The house's share reached (owner 12-11): what the agent says, with the tap on to the person's own ChatGPT where it can be of use. */
+  const limit = (share: 'talk' | 'make'): { lines: string[]; choices: Choice[] } => {
+    const plan = rail?.chatgpt;
+    return limited(share, !plan?.connected ? 'connect' : plan.status === 'reconnect' ? 'reconnect' : 'none', Date.now());
+  };
+  /** Why a page was not made, for its card: the share reached carries its tap along. */
+  const failure = (code: string): Pick<Making, 'failed' | 'help'> => {
+    if (code !== 'HOUSE_LIMIT') return { failed: STUMBLE[code] ?? STUMBLE.PAGE_FAILED! };
+    const h = limit('make'), tap = h.choices[0];
+    return { failed: h.lines[0]!, ...(tap?.href ? { help: { label: tap.label, href: tap.href } } : {}) };
+  };
   useEffect(() => { if (me?.person) void api.hermes().then(setHermes); else setHermes(null); }, [me?.person?.email, curtain]);
   // A QR waiting for a yes is asked first, once someone is signed in.
   useEffect(() => {
@@ -653,9 +664,10 @@ export function App(): JSX.Element {
     };
     void api.talk(said, files, hear, pages[at]?.id).then((r) => {
       const off = r.error === 'MODEL_OFF' ? noModel(Boolean(hermes?.seats.length) && !hermes?.seats.some((x) => x.live), text) : null;
-      const lines = off ? off.lines : r.text !== undefined ? paragraphs(r.text) : [STUMBLE[r.error] ?? 'I lost that one. Say it again?'];
+      const held = r.error === 'HOUSE_LIMIT' ? limit('talk') : null;
+      const lines = off ? off.lines : r.text !== undefined ? paragraphs(r.text) : held ? held.lines : [STUMBLE[r.error] ?? 'I lost that one. Say it again?'];
       // A store's link is talked about as its field first; its own tiffin stays one tap away (owner 2026-12-09).
-      const choices: Choice[] = off ? off.choices : offered(r);
+      const choices: Choice[] = off ? off.choices : held ? held.choices : offered(r);
       // The talk named a page: it is made now, from the talk as it stands, and its card joins the agent's reply.
       const making: Making | undefined = r.make ? { id: Date.now() + Math.random(), from: Date.now(), steps: [], ...(r.meanwhile ? { meanwhile: r.meanwhile } : {}) } : undefined;
       setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines, ...(x.streamed ? { streamed: true } : {}), ...(choices.length ? { choices } : {}), ...(making ? { making } : {}), ...(r.visual ? { visual: r.visual } : {}) } : x)));
@@ -707,7 +719,7 @@ export function App(): JSX.Element {
     setCurtain('open');
     void api.talk([], [], undefined, undefined, 'home').then((r) => {
       setFirsting(false);
-      if (r.text === undefined) { setTurns([{ step: 'talk', lines: [STUMBLE[r.error] ?? 'I lost that one. Say it again?'] }]); return; }
+      if (r.text === undefined) { const held = r.error === 'HOUSE_LIMIT' ? limit('talk') : null; setTurns([{ step: 'talk', lines: held ? held.lines : [STUMBLE[r.error] ?? 'I lost that one. Say it again?'], ...(held?.choices.length ? { choices: held.choices } : {}) }]); return; }
       const lines = greetingOf(r.text), make = r.card && 'brief' in r.card ? r.card : undefined;
       const said: Turn = { step: 'talk', lines, ...(r.sources?.length ? { sources: r.sources } : {}), ...(make ? {} : { choices: offered({ ...r, unsure: undefined }).slice(0, 3) }) };
       if (!make) { setTurns([said]); return; }
@@ -773,7 +785,7 @@ export function App(): JSX.Element {
     const files = gave.current;
     gave.current = [];
     void api.page(make, said, files).then(async (r) => {
-      if ('error' in r) { on((m) => ({ ...m, failed: STUMBLE[r.error] ?? STUMBLE.PAGE_FAILED! })); return; }
+      if ('error' in r) { on((m) => ({ ...m, ...failure(r.error) })); return; }
       // The run is made on the server: the card follows it, and a closed app finds it again (runs, below).
       const v = await api.watch(r.id, (v) => { on((m) => ({ ...m, run: v.id, from: v.startedAt, steps: v.steps, ...(v.tiffin ? { tiffin: v.tiffin } : {}), ...cardShownOf(v, m) })); shownNotice(v); });
       ended(v, (made) => on((m) => (m.made ? m : { ...m, ...made })));
@@ -783,9 +795,9 @@ export function App(): JSX.Element {
   const again = (m: Making): void => {
     if (!m.run) return;
     const on = (f: (m: Making) => Making): void => setTurns((t) => t.map((x) => (x.making?.id === m.id ? { ...x, making: f(x.making) } : x)));
-    on(({ failed: _failed, ...rest }) => ({ ...rest, from: Date.now(), steps: [] }));
+    on(({ failed: _failed, help: _help, ...rest }) => ({ ...rest, from: Date.now(), steps: [] }));
     void api.again(m.run).then(async (r) => {
-      if ('error' in r) { on((x) => ({ ...x, failed: STUMBLE[r.error] ?? STUMBLE.PAGE_FAILED! })); return; }
+      if ('error' in r) { on((x) => ({ ...x, ...failure(r.error) })); return; }
       const v = await api.watch(r.id, (w) => on((x) => ({ ...x, run: w.id, from: w.startedAt, steps: w.steps, ...(w.tiffin ? { tiffin: w.tiffin } : {}) })));
       ended(v, (made) => on((x) => ({ ...x, ...made })));
     });
@@ -804,7 +816,7 @@ export function App(): JSX.Element {
       card?.({ made: { id: v.page.id, title: v.page.title, color: v.page.color, link: v.link, took: (v.endedAt ?? Date.now()) - v.startedAt } });
       const p = v.page;
       if ((curtainNow.current !== 'open' || !card) && !shownRuns.current.has(v.id)) notify({ title: p.title, line: p.tiffin, color: p.color, onTap: () => openPage(p.id) });
-    } else { const why = STUMBLE[v.code] ?? STUMBLE.PAGE_FAILED!; card?.({ failed: why }); if (curtainNow.current !== 'open' || !card) notify({ title: 'Page not made', line: why, onTap: () => setCurtain('open') }); }
+    } else { const why = failure(v.code); card?.(why); if (curtainNow.current !== 'open' || !card) notify({ title: 'Page not made', line: why.failed, onTap: () => setCurtain('open') }); }
   };
   /** A run still making when the app opened again: its card comes back in the talk, ticking, with its stop, to its end. */
   const follow = (v: RunView): void => {

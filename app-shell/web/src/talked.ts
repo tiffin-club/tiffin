@@ -58,6 +58,32 @@ export const offered = (r: { offers?: string[]; unsure?: string; store?: { url: 
   ...(r.store ? [{ label: `${r.store.name} tiffin`, kind: 'quiet' as const, make: r.store.url }] : []),
 ];
 
+/** When the house's day ends: UTC midnight, where the server counts it (src/model/rails/house.ts `day`). */
+export const dayEnds = (now: number): number => (Math.floor(now / 86_400_000) + 1) * 86_400_000;
+
+/** When the share is back, as the person's own clock says it: "9:00 AM", and "9:00 AM tomorrow" where that is another day for them. */
+function comesBack(now: number, tz?: string): string {
+  const at = new Date(dayEnds(now)), zone = tz ? { timeZone: tz } : {};
+  const time = at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', ...zone }).replace(/\s/g, ' ');
+  const day = (d: Date): string => d.toLocaleDateString('en-US', zone);
+  return day(at) === day(new Date(now)) ? time : `${time} tomorrow`;
+}
+
+/**
+ * A share of the house used up (owner 12-11): the agent says which one it is, when it is back in the person's clock,
+ * and the tap to go on at once on their own ChatGPT where that can be of use (`way`: none yet, signed out by OpenAI,
+ * or one that works, which has nothing to offer).
+ */
+export function limited(share: 'talk' | 'make', way: 'connect' | 'reconnect' | 'none', now: number, tz?: string): { lines: string[]; choices: Offer[] } {
+  const back = comesBack(now, tz);
+  const what = share === 'talk' ? 'We’ve reached today’s free chat limit.' : 'Today’s free page-making limit is reached.';
+  const on = share === 'talk' ? 'to keep going right away' : 'to create more now';
+  if (way === 'none') return { lines: [`${what} It resets at ${back}.`], choices: [] };
+  const verb = way === 'reconnect' ? 'reconnect' : 'connect';
+  const ask = share === 'talk' ? `you can ${verb} your ChatGPT ${on}` : `${verb} your ChatGPT ${on}`;
+  return { lines: [`${what} It resets at ${back}, or ${ask}.`], choices: [{ label: way === 'reconnect' ? 'Reconnect ChatGPT' : 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }] };
+}
+
 /** Hangul in the last words, or no letters at all and a Korean phone: the talk is Korean. */
 const korean = (said: string, phone: string): boolean => /[가-힣]/.test(said) || (!/\p{L}/u.test(said) && /^ko/i.test(phone));
 

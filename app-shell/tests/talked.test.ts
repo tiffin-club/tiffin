@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backOf, joined, noModel, offered, paragraphs, restored, WIN, type TalkTurn as Turn } from '../web/src/talked.js';
+import { backOf, dayEnds, joined, limited, noModel, offered, paragraphs, restored, WIN, type TalkTurn as Turn } from '../web/src/talked.js';
 
 /* Owner 12-09: "챗 창이 여러개의 창에서 열려있을때 연동되지 않음". What another window said joins this one's talk. */
 describe('the talk said in another window', () => {
@@ -116,5 +116,43 @@ describe('the agent\'s words as bubbles', () => {
   });
   it('a fence with blank lines in it stays one bubble', () => {
     expect(paragraphs('see:\n\n```\na\n\nb\n```\n\nend')).toEqual(['see:', '```\na\n\nb\n```', 'end']);
+  });
+});
+
+/*
+ * Owner 12-11: a person who reaches the house's share must not take it for a fault. The agent says which share it is, when
+ * it comes back in the person's own clock, and the tap to go on at once is always there where it can be of use.
+ */
+describe('the house share reached', () => {
+  const seoul = 'Asia/Seoul';
+  // 22:00 in Seoul on the 11th: the share comes back at 09:00 on the 12th, the next day.
+  const night = Date.UTC(2026, 11, 11, 13);
+  // 05:00 in Seoul on the 12th: the same share comes back at 09:00 that morning.
+  const dawn = Date.UTC(2026, 11, 11, 20);
+
+  it('the day ends at UTC midnight, where the house counts it', () => {
+    expect(dayEnds(night)).toBe(Date.UTC(2026, 11, 12));
+    expect(dayEnds(Date.UTC(2026, 11, 12))).toBe(Date.UTC(2026, 11, 13));
+  });
+
+  it('says the time in the person\'s clock, with tomorrow only where it is another day there', () => {
+    expect(limited('talk', 'connect', night, seoul).lines).toEqual(['We’ve reached today’s free chat limit. It resets at 9:00 AM tomorrow, or you can connect your ChatGPT to keep going right away.']);
+    expect(limited('talk', 'connect', dawn, seoul).lines[0]).toContain('It resets at 9:00 AM, or');
+    expect(limited('talk', 'connect', night, 'America/Los_Angeles').lines[0]).toContain('It resets at 4:00 PM, or');
+  });
+
+  it('says the making share as its own, and keeps the way on at hand', () => {
+    expect(limited('make', 'connect', night, seoul)).toEqual({
+      lines: ['Today’s free page-making limit is reached. It resets at 9:00 AM tomorrow, or connect your ChatGPT to create more now.'],
+      choices: [{ label: 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }],
+    });
+    expect(limited('talk', 'connect', night, seoul).choices).toEqual([{ label: 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }]);
+  });
+
+  it('a ChatGPT OpenAI signed out is reconnected, and one that works is not offered again', () => {
+    const r = limited('make', 'reconnect', night, seoul);
+    expect(r.choices).toEqual([{ label: 'Reconnect ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }]);
+    expect(r.lines[0]).toBe('Today’s free page-making limit is reached. It resets at 9:00 AM tomorrow, or reconnect your ChatGPT to create more now.');
+    expect(limited('talk', 'none', night, seoul)).toEqual({ lines: ['We’ve reached today’s free chat limit. It resets at 9:00 AM tomorrow.'], choices: [] });
   });
 });
