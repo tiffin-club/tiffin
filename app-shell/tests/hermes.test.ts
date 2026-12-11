@@ -15,9 +15,9 @@ import { BANNED, EMOJI } from '../src/model/persona.js';
  * terminal shows and the person approves on the phone; nothing is typed or pasted.
  */
 const ORIGIN = 'https://hermes.tiffin.club';
-/** What a page arrives with, to pass the floor (src/track/character.ts motionFaults): a stagger, and its calm. */
+/** What a page arrives with, to pass the floor (src/track/character.ts motionFaults, stageFaults): a stagger, and its calm. */
 const FACES = '<section class="face front"><h1>Front</h1></section><section class="face back"><a href="https://example.com/source">Source</a></section>';
-const ARRIVES = '<style>@keyframes up{from{opacity:0;transform:translateY(8px)}}h1{animation:up .4s both}@media (prefers-reduced-motion:reduce){h1{animation:none}}</style>';
+const ARRIVES = '<style>@keyframes up{from{opacity:0;transform:translateY(8px)}}h1{animation:up .6s cubic-bezier(.22,1,.36,1) .06s both}h2{animation:up .6s cubic-bezier(.22,1,.36,1) .12s both}@media (prefers-reduced-motion:reduce){h1{animation:none}}</style>';
 
 afterEach(() => vi.useRealTimers());
 
@@ -314,10 +314,15 @@ describe('the thread between the person and their Hermes', () => {
     expect(r.status).toBe(422);
     expect(await r.json()).toMatchObject({ error: 'CHECK_FAILED', faults: [{ code: 'STILL' }] });
     const loud = `<!doctype html><html><head><meta name="tiffin" content="F1 2026"><title>Loud</title><style>@keyframes a{from{opacity:0}}h1{animation:a 1s}</style></head><body>${FACES}<h1>Loud</h1></body></html>`;
-    expect(await json(w.send('/api/channel', { method: 'POST', bearer: token, html: loud }))).toMatchObject({ error: 'CHECK_FAILED', faults: [{ code: 'NO_CALM' }] });
+    expect(await json(w.send('/api/channel', { method: 'POST', bearer: token, html: loud }))).toMatchObject({ error: 'CHECK_FAILED', faults: expect.arrayContaining([expect.objectContaining({ code: 'NO_CALM' })]) });
+    // The front stage (owner 12-11): the linear timing function and an entrance that comes all together are sent back too.
+    const flat = `<!doctype html><html><head><meta name="tiffin" content="F1 2026"><title>Flat</title>${ARRIVES.replace(/cubic-bezier\(\.22,1,\.36,1\)/g, 'linear')}</head><body>${FACES}<h1>Flat</h1></body></html>`;
+    expect(await json(w.send('/api/channel', { method: 'POST', bearer: token, html: flat }))).toMatchObject({ error: 'CHECK_FAILED', faults: [{ code: 'LINEAR' }] });
     expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
     const tell = await json(w.send('/api/channel/guide', { bearer: token, app: false }));
     expect(tell.text).toMatch(/Nothing just appears/);
+    expect(tell.text).toMatch(/50 to 80 ms apart/);
+    expect(tell.text).toMatch(/five depths/);
     expect(tell.text).toMatch(/full-bleed/);
   });
   // Owner 12-10 (real phone): "F1 2026 Top 4 Drivers" came with a front and no back. A page has two faces, and the back has a way on.
