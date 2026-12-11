@@ -162,8 +162,20 @@ its pages sideways (`web/src/swipe.ts`).
 _Avoid_: Discover, explore
 
 **Mine**:
-The tab that holds the tiffins of what a person tracks, and those they made. It opens first.
+The tab that holds the tiffins of what a person tracks, and those they made. It opens first, on its Gallery.
 _Avoid_: On demand, my feed
+
+**Gallery**:
+Mine's floor (owner 12-11): the pages of one tiffin as cards, each the first frame of its page, held, in the screen's own
+shape. It scrolls; a sideways sweep on it goes along the line (the next tiffin, then the Lounge), and a tap on a card opens
+that page as a Reader. Coming back from a Reader it stands where it stood (`web/src/Gallery.tsx`).
+_Avoid_: grid, overview, thumbnails
+
+**Reader**:
+A page opened from a Gallery card, laid over it at full screen (owner 12-11). In it a sideways drag, or a drag down from
+the first page, folds it back into its card (it shrinks and rounds under the finger) and never reaches the other tab; a
+drag up turns the page, and a drag down from a later page brings the one behind back (`web/src/reader.ts`).
+_Avoid_: overlay, modal, detail view
 
 **Fork**:
 A Lounge store tiffin a person made their own with one tap on its rail: what the Lounge showed then is kept 1:1 in their

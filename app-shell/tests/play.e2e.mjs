@@ -43,6 +43,20 @@ try {
   // away, or a neighbour waiting beside the page on stage.
   await app.addInitScript(() => addEventListener('message', (e) => { if (e.data && e.data.tiffin) window.__seen({ ...e.data, away: document.querySelector('.face[data-on] iframe[aria-hidden="false"]')?.contentWindow !== e.source }); }));
   await app.goto(BASE + '/');
+  // Mine opens on its gallery (reader.ts): a tap on a card opens that page as a reader, which is where a page plays.
+  const openCard = async (page, n = 0) => {
+    const card = page.locator('.face[data-on] .gallery .card').nth(n);
+    await card.waitFor();
+    // The talk leans in at the start and the page is out of reach until it folds: a tap is made again till the reader is open.
+    for (let i = 0; i < 12; i++) {
+      if (await page.locator('.face[data-on] .reader[data-open]').count()) return;
+      const b = await card.boundingBox();
+      await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+      await page.waitForTimeout(500);
+    }
+    fail('a card did not open its page');
+  };
+  await openCard(app);
   // Lounge and Mine are two faces of one cube, and each keeps its own pages: the page played is the one on the face in front.
   const ON = '.face[data-on] ', OFF = '.face:not([data-on]) ';
   const frame = app.frameLocator(ON + 'iframe[title="Low tide, first light"]');
@@ -116,6 +130,11 @@ try {
   //     and the page on the face now turned away holds.
   const slot = () => app.evaluate(() => [...document.querySelectorAll('.face')].findIndex((f) => f.hasAttribute('data-on')));
   const was = await slot();
+  // In the reader a sideways sweep only folds it back into the gallery: it stays on Mine (reader.ts). The sweep along the line is the gallery's.
+  await sweep([mid[0] - 120, mid[1]], [mid[0] + 120, mid[1]]);
+  await app.waitForFunction(() => !document.querySelector('.face[data-on] .reader')?.hasAttribute('data-open'), null, { timeout: 4000 }).catch(() => fail('a sideways sweep in the reader did not fold it back'));
+  if ((await slot()) !== was) fail('a sideways sweep in the reader left Mine');
+  await app.waitForTimeout(600);
   await sweep([mid[0] - 120, mid[1]], [mid[0] + 120, mid[1]]);
   await app.waitForFunction((was) => [...document.querySelectorAll('.face')].findIndex((f) => f.hasAttribute('data-on')) !== was, was, { timeout: 4000 }).catch(() => fail('a sweep along the screen did not turn the cube'));
   await titled('Low tide, first light');
@@ -148,7 +167,7 @@ try {
   if (!made?.id) fail('publish: ' + JSON.stringify(made));
   await ctx.unroute(BASE + '/api/feed*'); // the real feed from here: the published page is in it
   await app.goto(BASE + '/?p=' + made.id);
-  const bundle = app.frameLocator(ON + `iframe[src^="/play/${made.id}?"]`);
+  const bundle = app.frameLocator(ON + `.reader iframe[src^="/play/${made.id}?"]`);
   await bundle.locator('#s').filter({ hasText: 'mine' }).waitFor({ timeout: 15000 });
   if ((await bundle.locator('#t').textContent()) !== 'lakes 3') fail('initial data not in the page');
   const ran = JSON.parse(await bundle.locator('#s').textContent());
@@ -193,14 +212,18 @@ try {
     addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '.vp-probe{height:62px!important}.status-strip{height:62px!important}'; document.head.append(s); });
   }, SCREEN);
   await ph.goto(BASE + '/');
-  await ph.locator(ON + '.rail').waitFor(); await ph.waitForTimeout(400);
+  await ph.locator(ON + '.gallery .card').first().waitFor(); await ph.waitForTimeout(400);
+  // The gallery stands on the deep ground, not a page's colour; the band under the status bar follows what is on top.
+  const floor = await ph.evaluate(() => ({ h: document.querySelector('.status-strip').getBoundingClientRect().height, bg: getComputedStyle(document.querySelector('.status-strip')).backgroundColor, page: getComputedStyle(document.body).backgroundColor }));
+  if (floor.bg !== floor.page) fail('the band under the status bar is not the gallery ground: ' + JSON.stringify(floor));
+  await openCard(ph); await ph.locator(ON + '.reader[data-open] .rail').waitFor(); await ph.waitForTimeout(600);
   const shell = await ph.evaluate(() => ({ mode: document.documentElement.dataset.shell, pos: [document.documentElement, document.body, document.querySelector('.app')].map((e) => getComputedStyle(e).position), h: document.querySelector('.app').getBoundingClientRect().height }));
   if (shell.mode !== 'screen' || shell.pos.includes('fixed')) fail('the home-screen shell is still fixed: ' + JSON.stringify(shell));
   if (Math.abs(shell.h - SCREEN) > 1) fail(`the shell is not the screen's height (${shell.h})`);
-  // The app opens on Mine, where the page info stands over the tiffins' rail (.info[data-railed]): the rail is what sits on the bottom edge.
-  const info = await ph.locator(ON + '.info').boundingBox(), foot = await ph.locator(ON + '.tiffins').boundingBox();
+  // The app opens on Mine's gallery, where the tiffins' rail sits on the bottom edge; the page opened over it fills the screen.
+  const foot = await ph.locator(ON + '.tiffins').boundingBox(), full = await ph.locator(ON + '.reader').boundingBox();
   if (SCREEN - (foot.y + foot.height) > 40) fail(`an empty band under the tiffins' rail (${SCREEN - (foot.y + foot.height)} pt)`);
-  if (foot.y - (info.y + info.height) > 40) fail(`an empty band between the page info and the tiffins' rail (${foot.y - (info.y + info.height)} pt)`);
+  if (Math.abs(full.height - SCREEN) > 1) fail(`the reader is not the screen's height (${full.height})`);
   if (await ph.evaluate(() => window.scrollY) !== 0) fail('the home-screen page scrolled');
   const band = () => ph.evaluate(() => { const s = document.querySelector('.status-strip'), r = s.getBoundingClientRect(); return { h: r.height, w: r.width, bg: getComputedStyle(s).backgroundColor, page: getComputedStyle(document.body).backgroundColor }; });
   // The page's own colour (the fixtures' #36414F), which the band takes from the page on the face in front.
