@@ -38,6 +38,17 @@ describe('the curtain leaves no gap above the keys', () => {
   });
 });
 
+// Owner 12-11: with the keys up, the ↳ taps were cut by the talk's edge and rolled under the line (measured 390x844 -> 390x500: the talk
+// ended at 402, the taps stood at 380..424 and 432..476). The talk alone gives way; the taps stay above the line.
+describe('the taps stay above the line while the keys are up', () => {
+  it('pins them to the talk\'s bottom edge, in the card\'s colour, over what scrolls behind', () => {
+    expect(css).toMatch(/\.curtain\[data-meet\] \.choices \{ position: sticky; bottom: 0; z-index: 1; background: var\(--card\); box-shadow: 0 -8px 0 var\(--card\), 0 16px 0 var\(--card\); \}/);
+  });
+  it('only with the keys up: a talk without them keeps its taps under the last bubble', () => {
+    expect(css).not.toMatch(/^\.choices \{[^}]*position: sticky/m);
+  });
+});
+
 // Owner 12-11: the comment panel's field was under the keys.
 describe('the comment panel rests on the keyboard', () => {
   it('while typing with keys up, its foot is on the visible bottom and it is no taller than what shows', () => {

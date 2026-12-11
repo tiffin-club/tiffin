@@ -212,6 +212,10 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
    and a frame of lag in the follow showed the page between the grip and the keyboard's bar (owner 12-11). */
 .curtain[data-state='open'][data-meet] .canopy { transform: scaleY(0); }
 html[data-posture='compact'] .curtain[data-meet] .curtain-body { box-shadow: 0 48px 0 var(--card); }
+/* The talk is the only thing that gives way to the keys: the agent's taps stay on the talk's bottom edge above the line, never cut by it or
+   rolled under it, and the bubbles scroll behind them. The shadows are the card's colour: the 8px above and the talk's 16px of padding below
+   the taps hide what scrolls past them. */
+.curtain[data-meet] .choices { position: sticky; bottom: 0; z-index: 1; background: var(--card); box-shadow: 0 -8px 0 var(--card), 0 16px 0 var(--card); }
 /*
  * Docked (posture.ts): with room beside a phone-wide stage, the talk is a panel in the right column instead of a curtain across
  * the top. It still drops from the top of that column, as the umbrella does, and the stage narrows to what is left and stays
