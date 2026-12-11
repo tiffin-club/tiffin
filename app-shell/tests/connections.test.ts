@@ -27,7 +27,8 @@ describe('the Apps sheet shows them', () => {
     expect(src).toMatch(/role="switch" aria-checked=\{c\.on\}/);
     expect(src).toMatch(/api\.switchConnection\(c\.id, !c\.on\)/);
   });
-  it('sits below the dial in the Apps step', () => {
-    expect(read('../web/src/App.tsx')).toMatch(/body: <><Connect \/><Connections \/><\/>/);
+  it('sits below the dial, folded under the connections screen in the Apps step (baseline 3)', () => {
+    expect(read('../web/src/App.tsx')).toMatch(/body: <Linkup \/>/);
+    expect(read('../web/src/Linkup.tsx')).toMatch(/<Connect \/><Connections \/>/);
   });
 });

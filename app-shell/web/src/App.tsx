@@ -17,8 +17,8 @@ import { bornSaid } from './onboard.js';
 import { Wheels } from './Wheels.js';
 import { Tones } from './Tones.js';
 import { currentLook } from './look.js';
-import { Connections } from './Connections.js';
-import { Connect, CONNECTED } from './Connect.js';
+import { CONNECTED } from './Connect.js';
+import { Linkup } from './Linkup.js';
 import { HermesMark } from './HermesMark.js';
 import { lit } from './lit.js';
 import { Scan } from './Scan.js';
@@ -265,7 +265,7 @@ export function App(): JSX.Element {
       model: { lines: ['Which AI do you talk to most?'], choices: [
         { label: 'ChatGPT', kind: 'quiet', go: 'uses-chatgpt' }, { label: 'Claude', kind: 'quiet', go: 'uses-claude' },
         { label: 'Hermes', kind: 'quiet', go: 'uses-hermes' }, { label: 'None yet', kind: 'quiet', go: 'ready' }] },
-      app: { lines: ['Add me to it, and it makes tiffins with you.'], body: <Connect />, choices: [{ label: 'Done', kind: 'solid', go: 'ready' }] },
+      app: { lines: ['Add me to it, and it makes tiffins with you.'], body: <Linkup want={turns.find((t) => t.step === 'model')?.answer?.toLowerCase()} />, choices: [{ label: 'Done', kind: 'solid', go: 'ready' }] },
       hermes: { lines: ['Run this where your Hermes lives, and point me at its QR.'], command: `curl -fsSL ${location.origin}/hermes/install.sh | sh`, body: <>{curtain === 'open' && <Scan onFound={scanned} />}</>, choices: [{ label: 'Later', kind: 'quiet', go: 'ready' }], ask: 'Four letters' },
       'hermes-on': { lines: [], foldAfter: 2600 },
       // Approved, but its gateway has not asked yet: it loads the plugin on a restart.
@@ -296,12 +296,12 @@ export function App(): JSX.Element {
       // address (Connect.tsx), and the ChatGPT plan the agent can run on.
       apps: {
         lines: ['Connect your AI app and it makes tiffins for you.'],
-        body: <><Connect /><Connections /></>,
+        body: <Linkup />,
         choices: [...planChoice, ...(plan?.connected ? [{ label: 'Disconnect ChatGPT', kind: 'quiet', go: 'unplug' } satisfies Choice] : [])],
         ask: 'Reply...',
       },
     };
-  }, [me, rail, making, kept, asking, linking, curtain]);
+  }, [me, rail, making, kept, asking, linking, curtain, turns]);
   // What the agent runs on is asked once someone is signed in.
   useEffect(() => { if (me?.person) void api.rail().then(setRail); else setRail(null); }, [me?.person?.email]);
   useEffect(() => { if (me?.person) void api.hermes().then(setHermes); else setHermes(null); }, [me?.person?.email, curtain]);
