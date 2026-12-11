@@ -24,8 +24,9 @@ export function stepOf(axis: Axis, m: Drag, size: number): 1 | -1 | 0 | null {
   return d < -size * .2 || v < -.45 ? 1 : d > size * .2 || v > .45 ? -1 : 0;
 }
 
+/** What an arrow does to the pages: down and up turn them on every tab; left and right on a sideways tab only (on the Lounge and Mine they step the line). */
 export const keyStep = (axis: Axis, key: string): 1 | -1 | 0 =>
-  key === (axis === 'y' ? 'ArrowDown' : 'ArrowRight') ? 1 : key === (axis === 'y' ? 'ArrowUp' : 'ArrowLeft') ? -1 : 0;
+  key === 'ArrowDown' || (axis === 'x' && key === 'ArrowRight') ? 1 : key === 'ArrowUp' || (axis === 'x' && key === 'ArrowLeft') ? -1 : 0;
 
 /**
  * A finger's path told the way the bridge tells a drag, for a surface that is not a page (the rail): it locks to an axis

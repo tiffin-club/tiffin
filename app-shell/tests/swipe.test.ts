@@ -34,7 +34,15 @@ describe('how a tab turns its pages', () => {
     expect(keyStep('y', 'ArrowRight')).toBe(0);
     expect(keyStep('x', 'ArrowRight')).toBe(1);
     expect(keyStep('x', 'ArrowLeft')).toBe(-1);
-    expect(keyStep('x', 'ArrowDown')).toBe(0);
+  });
+  // Owner 12-11: a sideways tab has nothing else for up and down, so they turn its pages too; no arrow is left dead.
+  it('on a sideways tab, down and up turn the pages as well', () => {
+    expect(keyStep('x', 'ArrowDown')).toBe(1);
+    expect(keyStep('x', 'ArrowUp')).toBe(-1);
+  });
+  it('on the Lounge and Mine, left and right stay the line\'s, not the page\'s', () => {
+    expect(keyStep('y', 'ArrowLeft')).toBe(0);
+    expect(keyStep('y', 'ArrowRight')).toBe(0);
   });
 });
 
