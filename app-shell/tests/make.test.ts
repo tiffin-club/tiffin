@@ -325,4 +325,35 @@ describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a firs
     const t = (await tiffinFor(w.shared.db, 'p1', { subject: 'Lisbon' })) as { upkeep: { sources: { url: string }[] } };
     expect(t.upkeep.sources[0]!.url).toContain('latitude=38.72&longitude=-9.13');
   });
+
+  describe('a travel page the model wrote is held to the stage floor and played before it is kept', () => {
+    const spot = (title: string) => ({ title, why: 'Dry mornings this week, and quiet before ten.', source: 'https://api.open-meteo.com/' });
+    const data = { asOf: TODAY, place: { name: 'Lisbon', lat: 38.72, lon: -9.13 }, items: [spot('Alfama at 9'), spot('Belém by tram'), spot('Sintra on the dry day')] };
+    const good = '<!doctype html><html><body><h1>Lisbon</h1><button onclick="here()">Here</button><script>function here(){}</script></body></html>';
+    const linear = '<!doctype html><html><head><style>@keyframes a{from{opacity:0;transform:translateY(8px)}to{opacity:1}}h1{animation:a 1s linear}</style></head><body><h1>Lisbon</h1></body></html>';
+    it('a page that breaks the stage floor is written again, told what it broke', async () => {
+      const w = await world();
+      const m = model({ sources: [] }, [{ title: 'Lisbon', html: linear, data }, { title: 'Lisbon', html: good, data }]);
+      const out = await makeTiffin(w.env, { id: 'p1', topics: [] }, { subject: 'Lisbon', character: 'travel' }, m.rails, web.get);
+      expect(out).toMatchObject({ page: expect.stringMatching(/^pg_/), tries: 2 });
+      expect(m.sent.at(-1)!.user).toContain('no linear timing');
+    });
+    it('the page is played with its pictures and kept as the look mended it', async () => {
+      const w = await world();
+      const m = model({ sources: [] }, [{ title: 'Lisbon', html: good, data }]);
+      const seen: string[] = [];
+      const out = await makeTiffin(w.env, { id: 'p1', topics: [] }, { subject: 'Lisbon', character: 'travel' }, m.rails, web.get, Date.now(), () => {}, async (html) => { seen.push(html); return { html: html.replace('<h1>Lisbon</h1>', '<h1 id="mended">Lisbon</h1>') }; });
+      expect(seen).toEqual([good]);
+      expect(out).toMatchObject({ page: expect.stringMatching(/^pg_/), tries: 1 });
+      expect(w.kept.get(`pages/${(out as { page: string }).page}/index.html`)).toContain('id="mended"');
+    });
+    it('a page the look cannot keep goes back to the model with what the look found', async () => {
+      const w = await world();
+      const m = model({ sources: [] }, [{ title: 'Lisbon', html: good, data }, { title: 'Lisbon', html: good + '<!-- again -->', data }]);
+      let n = 0;
+      const out = await makeTiffin(w.env, { id: 'p1', topics: [] }, { subject: 'Lisbon', character: 'travel' }, m.rails, web.get, Date.now(), () => {}, async (html) => (n++ ? { html } : { failed: ['the page throws: THREE is not defined'] }));
+      expect(out).toMatchObject({ page: expect.stringMatching(/^pg_/), tries: 2 });
+      expect(m.sent.at(-1)!.user).toContain('the page throws: THREE is not defined');
+    });
+  });
 });

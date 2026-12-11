@@ -6,7 +6,7 @@ import { KIT_NOTE } from '../play/microkit.js';
 import type { Part } from '../safety/outside.js';
 import type { Step } from '../run/runs.js';
 import { align } from '../track/align.js';
-import { CHARACTERS, CONTRACTS, FRESH, dataFaults, type Character, type Fault } from '../track/character.js';
+import { CHARACTERS, CONTRACTS, FRESH, dataFaults, stageFaults, type Character, type Fault } from '../track/character.js';
 import { readSource, sourcesOf, type Fetch, type Source } from '../track/sources.js';
 import { keepTrack } from '../track/track.js';
 import { capture, type CSideEnv } from './capture.js';
@@ -166,6 +166,9 @@ export function listening(tell: (s: Step) => void, passes: (data: unknown) => bo
   };
 }
 
+/** Plays a page the model wrote, with the pictures it was given, and mends it: the page to keep, or what still breaks it (src/make/critic.ts). */
+export type Look = (html: string, files: readonly { name: string; base64: string; type?: string }[]) => Promise<{ html: string } | { failed: string[] }>;
+
 /** Makes a tiffin of one character for a person, in the app: its sources, its upkeep, its first page. */
 /** The data of the newest page of a tiffin, without what the app adds per person: what a brief is held against. */
 async function previousOf(env: Required<Pick<MakeEnv, 'DB' | 'R2'>>, tiffin: string): Promise<unknown> {
@@ -174,7 +177,7 @@ async function previousOf(env: Required<Pick<MakeEnv, 'DB' | 'R2'>>, tiffin: str
   try { return o ? JSON.parse(await o.text()) : null; } catch { return null; }
 }
 
-export async function makeTiffin(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & MakeEnv, person: { id: string; topics: string[] }, b: { subject: string; character: Character; lang?: string }, rails: Rails, get: Fetch, now = Date.now(), tell: (s: Step) => void = () => {}): Promise<Made | { error: string; faults?: Fault[] }> {
+export async function makeTiffin(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & MakeEnv, person: { id: string; topics: string[] }, b: { subject: string; character: Character; lang?: string }, rails: Rails, get: Fetch, now = Date.now(), tell: (s: Step) => void = () => {}, look?: Look): Promise<Made | { error: string; faults?: Fault[] }> {
   const db = env.DB;
   const [tracked] = await keepTrack(db, person.id, { subject: b.subject });
   if ('error' in tracked) return tracked;
@@ -253,8 +256,19 @@ export async function makeTiffin(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & Mak
     // Photographs were captured for it: a page that shows none of them gives up what was seen.
     const used = pictures.filter((x) => (p.html as string).includes('assets/' + x.name));
     if (pictures.length && !used.length) { faults = [{ code: 'SHALLOW', at: 'pictures', says: 'show the photographs that carry the story, by their names in "pictures"' }]; continue; }
+    // The front stage's floor holds this page as it holds a page made from the talk (src/track/character.ts).
+    const off = stageFaults(p.html);
+    if (off.length) { faults = off; continue; }
+    // Played on a phone's screen and mended by edits; a page that still throws, or holds an empty box, canvas or broken
+    // picture, goes back as faults like any other (src/make/critic.ts).
+    let html = p.html;
+    if (look) {
+      const seen = await look(p.html, used.map((x) => ({ name: x.name, base64: x.base64, type: x.type })));
+      if ('failed' in seen) { faults = seen.failed.map((says) => ({ code: 'SHALLOW', at: 'look', says: says.slice(0, 300) })); continue; }
+      html = seen.html;
+    }
     tell({ step: 'check' });
-    const [out] = await publishPage(env, person.id, { tiffin: t.id, title: p.title, subtitle: p.subtitle ?? null, html: p.html, data: p.data ?? null, ...(used.length ? { assets: used.map((x) => ({ name: x.name, base64: x.base64 })), cover: used[0]!.name } : {}) }, get, 'tiffin');
+    const [out] = await publishPage(env, person.id, { tiffin: t.id, title: p.title, subtitle: p.subtitle ?? null, html, data: p.data ?? null, ...(used.length ? { assets: used.map((x) => ({ name: x.name, base64: x.base64 })), cover: used[0]!.name } : {}) }, get, 'tiffin');
     if (!('error' in out)) {
       await db.prepare('UPDATE tracks SET seen = ? WHERE id = ?').bind(JSON.stringify(seen), t.id).run();
       return { tiffin: t.id, page: out.id, appUrl: out.appUrl, tries, sources: sources.length };
