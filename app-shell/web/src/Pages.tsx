@@ -1,3 +1,4 @@
+import { turnsPage } from './posture.js';
 import { headerBottom } from './stage.js';
 import { keyStep, offsetOf, stepOf, type Axis } from './swipe.js';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
@@ -198,7 +199,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
 
   useEffect(() => {
     const on = (e: KeyboardEvent): void => {
-      if (covered || e.target instanceof HTMLInputElement) return;
+      if (covered || !turnsPage(e)) return;
       const s = keyStep(axis, e.key);
       if (s) go(at + s);
     };

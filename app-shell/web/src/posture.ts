@@ -29,6 +29,17 @@ export function stageOf(curtain: 'closed' | 'peek' | 'open', panel: number): 'pu
   return curtain !== 'open' ? 'free' : panel > 0 ? 'beside' : 'pushed';
 }
 
+/** Whether a key goes into something being written: a field, a text area, a list or an editable block. */
+export function writing(t: unknown): boolean {
+  const a = t as { tagName?: string; isContentEditable?: boolean } | null;
+  return Boolean(a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName ?? '')));
+}
+
+/** Whether a key may turn the page on stage: not while writing, not held with a modifier (Alt and the left arrow goes back). */
+export function turnsPage(e: { target: unknown; ctrlKey: boolean; metaKey: boolean; altKey: boolean }): boolean {
+  return !writing(e.target) && !(e.ctrlKey || e.metaKey || e.altKey);
+}
+
 /**
  * What a key does beside the stage. Escape folds the talk wherever it is. Left and right step along the line
  * (reach.ts moveOf: Lounge, then the tiffins; up and down are the page's own), as the rail stands at the stage's edge. With a mouse, a slash opens the talk
