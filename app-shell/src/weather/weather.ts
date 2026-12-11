@@ -237,7 +237,10 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), m
   .front { background: ${bottom}; }
   .sky { position: absolute; inset: 0; opacity: 0; transition: opacity .9s ease; overflow: hidden; }
   .sky.on { opacity: 1; }
-  .back { opacity: 0; visibility: hidden; background: linear-gradient(${top}, ${bottom}); display: flex; flex-direction: column; justify-content: center; gap: 4vh; padding: 0 calc(72px + 4vw) 0 8vw; box-sizing: border-box; }
+  .back { opacity: 0; visibility: hidden; background: linear-gradient(${top}, ${bottom}); }
+  /* The back's column stands between the app's header (--tf-top) and its foot (the page's name and the dock, 150px), centred
+     where it fits and scrolled where it does not, so nothing runs under either (owner 12-11). */
+  .leaf { position: absolute; left: 0; right: 0; top: calc(var(--tf-top, 0px) + 2vh); bottom: calc(150px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; justify-content: center; justify-content: safe center; gap: 4vh; padding: 0 calc(72px + 4vw) 0 8vw; box-sizing: border-box; overflow-y: auto; scrollbar-width: none; }
   body.turned .front { opacity: 0; } body.turned .back { opacity: 1; visibility: visible; }
   .place { position: absolute; left: 8vw; top: var(--ty); font-size: 5vmin; font-weight: 600; letter-spacing: -.01em; opacity: var(--k, 0); }
   .temp { position: absolute; left: 7vw; top: calc(var(--ty) + 5vh); font-size: 30vmin; font-weight: 200; letter-spacing: -.05em; line-height: 1; font-variant-numeric: tabular-nums; }
@@ -303,11 +306,11 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), m
     <div class="line"><span id="w">${WORD[w.kind]}</span></div>
     <div class="when" aria-hidden="true"><i id="cur"><b id="mh"></b></i></div>
   </section>
-  <section class="face back" aria-hidden="true">
+  <section class="face back" aria-hidden="true"><div class="leaf">
     <h2>${esc(p.name)}<small><b data-t="${w.now}">${w.now}°</b> · ${WORD[w.kind]}</small></h2>
     ${search}
     ${back}
-  </section>
+  </div></section>
   <button class="units" type="button" aria-label="Temperature unit" data-units><span data-u="C"${p.unit === 'C' ? ' class="on"' : ''}>°C</span><span data-u="F"${p.unit === 'F' ? ' class="on"' : ''}>°F</span><i></i></button>
 <script>
   // The page keeps its own time (tiffinTime). 0-2.5 s: the sky, and the temperature rising to what it is. 3.5-7.5 s:
