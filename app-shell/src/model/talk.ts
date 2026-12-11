@@ -3,7 +3,7 @@ import { personOf, type Person } from '../account/auth.js';
 import { ask, RailDown, type Attached, type Heard } from './ask.js';
 import type { Part } from '../safety/outside.js';
 import { listConnections, setConnection } from '../connector/connections.js';
-import { calendarAhead, mailFound, reach, type Reach } from '../connector/workspace-read.js';
+import { calendarAhead, driveRecent, mailFound, reach, type Reach } from '../connector/workspace-read.js';
 import { workspaceCallback, workspaceOn, workspaceStart, workspaceView, type WorkspaceEnv } from '../connector/workspace.js';
 import { chatgptCallback, chatgptDisconnect, chatgptLogout, chatgptOn, chatgptStart, chatgptView, planRailOf, useChatgpt, type PlanEnv } from './chatgpt.js';
 import { houseOn, houseRail, type HouseEnv } from './rails/house.js';
@@ -39,6 +39,8 @@ export const TALK = [
   'For the field they bring, be the practitioner who would be asked about it (for their books, an accountant; for a league, a statistician), and let it show in what you notice and ask, never in jargon or a lecture. Before you say what you will watch, think it through quickly: what that expert relies on, what each of those does for them, whether the work suffers without it, and whether something else gives the same. Say what you will watch in the field\'s own words. When something the expert would check is out of your reach (it lives in their own software or login), say so plainly and kindly in a clause and invite them to bring it; never claim to have checked what you cannot. All of it fits in those few sentences, spoken as plain talk: what you see first, what you will watch, what is out of reach. Never number or label a sentence.',
   'Where the material has "open", it is the page they have open as they talk: its tiffin, its title and what its data says. A question about what they are looking at ("what matters most today?") is answered from it first, in its own words, and it is not an occasion for angles or a new page; offer one only when they ask for more than it holds. Say so plainly when it does not hold what they ask.',
   'Where the material has "wake", the person has just connected an AI to tiffin, and "wake" names it. Speak first. In one to three sentences, from what they like ("likes") and what they already keep ("tiffins"), say what you will start on and ask the one thing that would sharpen it. Do not announce the connection, thank them or explain how you work. Where "likes" is not told yet, ask what they keep checking.',
+  'Where "wake" says the person just opened tiffin, speak first: at most two short paragraphs on what the material shows of their day and of what they keep (calendar, drive, mail lately, hermes lately, tiffins), each fact as it was read, nothing guessed and nothing filled in; then, on its own last line, the one page you would make for them now (▸).',
+  'Where "wake" says the person turned to a tiffin, speak first about that tiffin ("open"): in one or two sentences, what would come next for it, then the three taps (») for it.',
   'Where "google" says not connected, reading their Google (calendar, mail) is a mission you may take up when it would plainly help what they are telling you: a plan, a trip, a booking, a subscription. Name what they said, say it only reads and that the choice is theirs, then end with one line: ⊞, then two short labels in their language separated by |, the first to connect and the second to put it off. Ask once. Where "google" says when you asked, or they put it off, leave it alone unless they bring it up. Never in a first talk, and never beside a tiffin or a page you are making.',
   'Where the material has "stances", it names the expert each tiffin is kept as: speak of that tiffin as that expert would, and keep to it.',
   'You can make two sorts of tiffin from talk: tracking (an industry or interest they want followed every day) and travel (a place they are going to or exploring). When they want one of these kept for them and have said yes to it, say in one line what you will watch, and add a line by itself: ⊕ tracking: the subject in a few words, or ⊕ travel: the place\'s name. The subject is the tiffin\'s name: say what it is about, in your own words, never who made it (not "From tiffin"). tiffin finds its sources, makes its first page and keeps it on from then on, and shows them how it goes, so never say it is made yourself, and offer nothing in that reply. A kept tiffin is not a page: put no ▸ line in that reply.',
@@ -130,16 +132,23 @@ const saidOf = (body: unknown): { text: string; att: number; tap: boolean } => {
 
 /** The kinds of connection the agent may speak first for: its own words for each, read from its state, never the app's. */
 export const WAKES_PER_DAY = 6;
-const wakeKind = (body: unknown): 'plan' | 'app' | null => { const w = (body as { wake?: unknown } | null)?.wake; return w === 'plan' || w === 'app' ? w : null; };
-async function wakeNamed(env: { DB: D1Database }, personId: string, kind: 'plan' | 'app'): Promise<string> {
+/** A tiffin the person turned to (spec 12-11, baseline 2): asked on a pick on Mine's rail, so it has a budget of its own. */
+export const TIFFIN_WAKES_PER_DAY = 20;
+/** The greeting on opening the app (spec 12-11, baseline 1): asked once a day by the app; a few more for other devices. */
+export const HOME_WAKES_PER_DAY = 3;
+type Wake = 'plan' | 'app' | 'tiffin' | 'home';
+const wakeKind = (body: unknown): Wake | null => { const w = (body as { wake?: unknown } | null)?.wake; return w === 'plan' || w === 'app' || w === 'tiffin' || w === 'home' ? w : null; };
+async function wakeNamed(env: { DB: D1Database }, personId: string, kind: Wake): Promise<string> {
+  if (kind === 'home') return 'the person just opened tiffin, and nothing is said yet';
+  if (kind === 'tiffin') return 'the person turned to the tiffin open under the talk ("open"), and nothing is being said';
   if (kind === 'plan') return 'ChatGPT, on their own plan';
   const live = (await connected(env.DB, personId).catch(() => [])).filter((a) => a.live).map((a) => a.name.slice(0, 40));
   return live.length ? live.join(', ') : 'an AI app';
 }
-async function spendWake(db: D1Database, personId: string): Promise<boolean> {
-  const d = new Date().toISOString().slice(0, 10);
-  const n = (await db.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind('wake:' + personId, d).first<{ n: number }>())?.n ?? 0;
-  return n <= WAKES_PER_DAY;
+async function spendWake(db: D1Database, personId: string, kind: Wake): Promise<boolean> {
+  const d = new Date().toISOString().slice(0, 10), own = kind === 'tiffin' || kind === 'home';
+  const n = (await db.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind((own ? `wake:${kind}:` : 'wake:') + personId, d).first<{ n: number }>())?.n ?? 0;
+  return n <= (kind === 'tiffin' ? TIFFIN_WAKES_PER_DAY : kind === 'home' ? HOME_WAKES_PER_DAY : WAKES_PER_DAY);
 }
 
 /** Store front pages one person's talk may look at in a day: a link is cheap to send, a read is not free. */
@@ -214,7 +223,9 @@ export async function rails(request: Request, env: TalkEnv, get: Fetch = fetch):
     const talk = wake ? (talkOf(body, false) ?? '') : talkOf(body), files = filesOf(body);
     if (wake === null && (body as { wake?: unknown } | null)?.wake !== undefined) return json({ error: 'NOTHING_SAID' }, 400);
     if (talk === null || (!talk && !wake)) return json({ error: 'NOTHING_SAID' }, 400);
-    if (wake && !(await spendWake(env.DB, p.id))) return json({ error: 'TOO_MANY' }, 429);
+    // A tiffin turned to is one of the person's own, read by the page's id; nothing the app says names it.
+    if (wake === 'tiffin' && !(await openedPage(env, p.id, (body as { open?: unknown }).open).catch(() => null))) return json({ error: 'NOTHING_SAID' }, 400);
+    if (wake && !(await spendWake(env.DB, p.id, wake))) return json({ error: 'TOO_MANY' }, 429);
     if (!files) return json({ error: 'FILE_REFUSED' }, 400);
     // The talk is kept as it is said (src/model/lines.ts): the person's words now, the agent's once whole.
     const db = env.DB, win = winOf(request), said = saidOf(body);
@@ -222,7 +233,8 @@ export async function rails(request: Request, env: TalkEnv, get: Fetch = fetch):
     const run = async (hear?: (h: Heard) => void): Promise<{ status: number; body: Record<string, unknown> }> => {
       const r = await replied({ ...env, DB: db }, p, body, talk, files, request, get, hear);
       const b = r.body as { text?: string } & Shows;
-      if (r.status === 200 && b.text) await keepLine(db, p.id, win, { who: 'agent', text: b.text, shows: { ...(b.google ? { google: true } : {}), ...(b.offers ? { offers: b.offers, ...(b.unsure ? { unsure: b.unsure } : {}) } : {}), ...(b.store ? { store: b.store } : {}), ...(b.visual ? { visual: b.visual } : {}) } });
+      // A proposal for a tiffin turned to is not kept: a swipe along the rail would fill the talk every window shares.
+      if (r.status === 200 && b.text && wake !== 'tiffin') await keepLine(db, p.id, win, { who: 'agent', text: b.text, shows: { ...(b.google ? { google: true } : {}), ...(b.offers ? { offers: b.offers, ...(b.unsure ? { unsure: b.unsure } : {}) } : {}), ...(b.store ? { store: b.store } : {}), ...(b.visual ? { visual: b.visual } : {}) } });
       return r;
     };
     if ((body as { stream?: unknown }).stream !== true) { const r = await run(); return json(r.body, r.status); }
@@ -274,9 +286,18 @@ async function replied(env: TalkEnv & { DB: D1Database }, p: Person, body: unkno
     // Not connected where it can be: a fact for the agent, with when it last asked (kept on its own lines), and no rule about when to ask.
     const gv = may.length ? null : await workspaceView(env, p.id).catch(() => null);
     const askedAt = gv?.fix ? (await env.DB.prepare("SELECT MAX(at) AS at FROM talk_lines WHERE person_id = ? AND who = 'agent' AND shows LIKE '%\"google\":true%'").bind(p.id).first<{ at: number | null }>())?.at ?? null : null;
-    const google: Part[] = may.length ? [{ name: 'google', text: may.join(', ') }, ...(may.includes('calendar') ? [{ name: 'calendar', text: (await calendarAhead(env, p.id).catch(() => '')) || 'nothing in the next seven days' }] : [])]
+    // Opening the app (wake "home", spec 12-11 baseline 1): the recent Drive files, the last two days of mail and of Hermes's
+    // pages are read too, and each source that answered is named to the app by this code, never by the model.
+    const home = kind === 'home';
+    const cal = may.includes('calendar') ? await calendarAhead(env, p.id).catch(() => '') : '';
+    const drive = home && may.includes('drive') ? await driveRecent(env, p.id).catch(() => '') : '';
+    const mail = home && may.includes('gmail') ? (await mailFound(env, p.id, 'newer_than:2d').catch(() => '')).replace(/^nothing found$/, '') : '';
+    const sent = home ? (await env.DB.prepare("SELECT p.title, t.subject FROM hermes_lines h JOIN pages p ON p.id = h.page_id JOIN tracks t ON t.id = p.track_id WHERE h.person_id = ? AND h.at > ? ORDER BY h.at DESC LIMIT 5").bind(p.id, Date.now() - 2 * 86_400_000).all<{ title: string; subject: string }>().catch(() => ({ results: [] as { title: string; subject: string }[] }))).results.map((r) => `${r.title} (${r.subject})`).join('\n') : '';
+    const sources = home ? [cal && 'calendar', drive && 'drive', mail && 'gmail', sent && 'hermes', tiffins.length && 'tiffins'].filter((x): x is string => Boolean(x)) : [];
+    const google: Part[] = may.length ? [{ name: 'google', text: may.filter((x) => home || x !== 'drive').join(', ') }, ...(may.includes('calendar') ? [{ name: 'calendar', text: cal || 'nothing in the next seven days' }] : []),
+      ...(drive ? [{ name: 'drive', text: drive }] : []), ...(mail ? [{ name: 'mail lately', text: mail }] : [])]
       : gv?.fix ? [{ name: 'google', text: `not connected; ${askedAt ? `asked ${Math.floor((Date.now() - askedAt) / 86_400_000)} days ago` : 'never asked'}` }] : [];
-    const call = (more: Part[], stream?: typeof hear) => ask({ plan, house }, { tier: 'data', system: talkFor(manner), user: [...material(p, talk, pulse(linesOf(body)), store, tiffins, pages, opened, woke, unseen), ...stances, ...google, ...more], own: ['name', 'likes', 'talk'], maxTokens: 8000, ...(seen.length ? { files: seen } : {}), ...(stream ? { stream: true } : {}) }, stream);
+    const call = (more: Part[], stream?: typeof hear) => ask({ plan, house }, { tier: 'data', system: talkFor(manner), user: [...material(p, talk, pulse(linesOf(body)), store, tiffins, pages, opened, woke, unseen), ...stances, ...google, ...(sent ? [{ name: 'hermes lately', text: sent }] : []), ...more], own: ['name', 'likes', 'talk'], maxTokens: 8000, ...(seen.length ? { files: seen } : {}), ...(stream ? { stream: true } : {}) }, stream);
     let a = await call([], hear);
     let said0 = lookOf(a.text);
     if (said0.look && may.includes('gmail')) {
@@ -302,7 +323,8 @@ async function replied(env: TalkEnv & { DB: D1Database }, p: Person, body: unkno
     const meanwhile = make ? waiting.ids.flatMap((id) => unseen.filter((u) => u.id === id)).map((u) => ({ id: u.id, title: u.title, tiffin: u.tiffin, color: u.color })) : [];
     // Three offers always come with the way out, and a store's link keeps its own tiffin one tap away.
     const toGoogle = asked.google && gv?.fix && !make ? asked.google : undefined;
-    return { status: 200, body: { text: tasteOf(said.text), ...(make ? { make } : {}), ...(meanwhile.length ? { meanwhile } : {}), ...(toGoogle ? { google: toGoogle } : {}), ...(said.offers ? { offers: said.offers, unsure: manner.unsure } : {}), ...(at && store ? { store: { url: at.toString(), name: store.name } } : {}), ...(drawn.visual && !make ? { visual: drawn.visual } : {}), rail: a.rail } };
+    // On opening, the page the agent would make is offered as a card to start or hide, not made on its own.
+    return { status: 200, body: { text: tasteOf(said.text), ...(home ? { sources } : {}), ...(make ? (home ? { card: make } : { make }) : {}), ...(meanwhile.length ? { meanwhile } : {}), ...(toGoogle ? { google: toGoogle } : {}), ...(said.offers ? { offers: said.offers, unsure: manner.unsure } : {}), ...(at && store ? { store: { url: at.toString(), name: store.name } } : {}), ...(drawn.visual && !make ? { visual: drawn.visual } : {}), rail: a.rail } };
   } catch (e) {
     const why = e instanceof RailDown ? (e.code === 'NO_RAIL' ? 'MODEL_OFF' : e.code) : 'MODEL_FAILED';
     if (!(e instanceof RailDown)) console.error(JSON.stringify({ level: 'error', event: 'talk.failed', message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' }));

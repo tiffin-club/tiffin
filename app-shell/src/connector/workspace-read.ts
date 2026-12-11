@@ -13,7 +13,7 @@ export async function reach(env: WorkspaceEnv, person: string): Promise<Reach> {
   const v = await workspaceView(env, person);
   if (!v || !v.on || v.fix) return [];
   const r = await env.DB!.prepare('SELECT scopes FROM google_grants WHERE person_id = ?').bind(person).first<{ scopes: string }>();
-  return (JSON.parse(r?.scopes ?? '[]') as McpProduct[]).filter((p) => p === 'calendar' || p === 'gmail');
+  return (JSON.parse(r?.scopes ?? '[]') as McpProduct[]).filter((p) => p === 'calendar' || p === 'gmail' || p === 'drive');
 }
 
 const clip = (s: unknown, n: number): string => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().slice(0, n) : '');
@@ -42,4 +42,13 @@ export async function mailFound(env: WorkspaceEnv, person: string, query: string
     return `${stamp(m.date ?? '')} ${who}: ${clip(m.subject, 160)} — ${clip(m.snippet, 240)}`;
   });
   return lines.length ? lines.join('\n') : 'nothing found';
+}
+
+/** Documents the person changed lately, one to a line (name, kind, when), never their content; '' when there are none. */
+export async function driveRecent(env: WorkspaceEnv, person: string): Promise<string> {
+  const { result } = await mcpCall(env, await workspaceToken(env, person), 'drive', 'list_recent_files', { orderBy: 'lastModifiedByMe', pageSize: 10, excludeContentSnippets: true });
+  type File = { title?: string; mimeType?: string; modifiedTime?: string; trashed?: boolean };
+  // A photo or a video is not what the person is working on: documents, sheets, slides and files are.
+  return arr<File>(result?.files).filter((f) => f.title && !f.trashed && !/^(image|video|audio)\//.test(f.mimeType ?? '')).slice(0, 6)
+    .map((f) => `${stamp(f.modifiedTime ?? '')} ${clip(f.title, 120)} (${(f.mimeType ?? '').split(/[./]/).pop() || 'file'})`).join('\n');
 }

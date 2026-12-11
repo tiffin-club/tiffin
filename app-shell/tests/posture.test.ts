@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { EXPANDED_FROM, PANEL, STAGE, keyDoes, postureOf, stageOf } from '../web/src/posture.js';
+import { EXPANDED_FROM, PANEL, STAGE, inTalk, keyDoes, postureOf, stageOf, turnsPage } from '../web/src/posture.js';
 
 const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
@@ -57,8 +57,12 @@ describe('a hardware keyboard talks to the panel without a tap', () => {
     expect(keyDoes(k('Escape'), 'peek', dock, true)).toBe('fold');
     expect(keyDoes(k('Escape'), 'closed', dock, true)).toBeNull();
   });
-  it('a slash opens the docked talk; typing while it is open goes to its line', () => {
+  // Owner 12-11: a first visit keeps the talk leaning in until it is opened once, so a slash that only opened a folded
+  // talk never worked for a newcomer.
+  it('a slash opens the docked talk, folded or leaning in; typing while it is open goes to its line', () => {
     expect(keyDoes(k('/'), 'closed', dock, true)).toBe('open');
+    expect(keyDoes(k('/'), 'peek', dock, true)).toBe('open');
+    expect(keyDoes(k('/'), 'open', dock, true)).toBe('type');
     expect(keyDoes(k('h'), 'open', dock, true)).toBe('type');
   });
   it('never takes a key from a field, a shortcut, a touch screen or the curtain', () => {
@@ -76,7 +80,7 @@ describe('a hardware keyboard talks to the panel without a tap', () => {
   });
 });
 
-describe('beside the stage, the arrows go two ways: pages up and down, tiffins left and right', () => {
+describe('the arrows go two ways: pages up and down, the line left and right', () => {
   const k = (key: string, over: Partial<{ mod: boolean; editing: boolean; line: boolean }> = {}) => ({ key, mod: false, editing: false, line: true, ...over });
   const dock = PANEL.medium;
   it('left and right step along the line (Lounge, then the tiffins), with a panel docked, with or without a mouse', () => {
@@ -87,8 +91,16 @@ describe('beside the stage, the arrows go two ways: pages up and down, tiffins l
     expect(keyDoes(k('ArrowUp'), 'closed', dock, true)).toBeNull();
     expect(keyDoes(k('ArrowDown'), 'closed', dock, true)).toBeNull();
   });
-  it('not in the curtain’s width, not where a tab has no line, not in a field, not with a shortcut', () => {
-    expect(keyDoes(k('ArrowRight'), 'closed', 0, true)).toBeNull();
+  // Owner 12-11: the keys follow the finger, which turns the cube at any width; only a curtain over the stage takes them.
+  it('in the curtain’s width too, while the stage shows', () => {
+    expect(keyDoes(k('ArrowRight'), 'closed', 0, true)).toBe('next');
+    expect(keyDoes(k('ArrowLeft'), 'peek', 0, false)).toBe('previous');
+  });
+  it('from inside a page too: a key the page turn does not take goes on to the app', () => {
+    expect(readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8')).toContain("dispatchEvent(new KeyboardEvent('keydown', { key: m.key }))");
+  });
+  it('not under an open curtain, not where a tab has no line, not in a field, not with a shortcut', () => {
+    expect(keyDoes(k('ArrowRight'), 'open', 0, true)).toBeNull();
     expect(keyDoes(k('ArrowRight', { line: false }), 'closed', dock, true)).toBeNull();
     expect(keyDoes(k('ArrowRight', { editing: true }), 'open', dock, true)).toBeNull();
     expect(keyDoes(k('ArrowRight', { mod: true }), 'closed', dock, true)).toBeNull();
@@ -129,5 +141,51 @@ describe('beside the stage, the talk is not a button: its folded edge stays hang
   it('the umbrella in the header is for what waits (lit) only; the lip is the way in otherwise', () => {
     expect(header).toContain("data-lit={waiting ? '' : undefined}");
     expect(css).toMatch(/data-posture='medium'\] \.header \[aria-label='Talk to your tiffin agent'\]:not\(\[data-lit\]\)[^{]*\{[^}]*display: none/);
+  });
+});
+
+// A key meant for what is being written, or for the browser, is not the stage's (a text area turned the page under the typing).
+describe('a key turns the page only when nothing else is its', () => {
+  const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
+  const e = (target: unknown, over: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean }> = {}) => ({ target, ctrlKey: false, metaKey: false, altKey: false, ...over });
+  it('not while writing: a field, a text area, a list or an editable block', () => {
+    for (const tagName of ['INPUT', 'TEXTAREA', 'SELECT']) expect(turnsPage(e({ tagName }))).toBe(false);
+    expect(turnsPage(e({ tagName: 'DIV', isContentEditable: true }))).toBe(false);
+  });
+  it('not with a modifier: Alt and the left arrow is the browser going back', () => {
+    for (const m of ['ctrlKey', 'metaKey', 'altKey'] as const) expect(turnsPage(e({ tagName: 'BODY' }, { [m]: true }))).toBe(false);
+  });
+  it('anywhere else on the stage it does', () => {
+    expect(turnsPage(e({ tagName: 'BODY' }))).toBe(true);
+    expect(turnsPage(e(null))).toBe(true);
+  });
+  it('the pages ask it', () => {
+    expect(pages).toContain('turnsPage(e)');
+  });
+});
+
+// Owner 12-11: the side clicked last has the arrows. A click in the talk gives it the keys, and it scrolls; the stage stays.
+describe('a click in the talk gives it the arrows', () => {
+  const inside = { tagName: 'DIV', closest: (q: string) => (q === '.curtain' ? {} : null) };
+  const outside = { tagName: 'DIV', closest: () => null };
+  const e = (target: unknown) => ({ target, ctrlKey: false, metaKey: false, altKey: false });
+  const k = (key: string, talk: boolean) => ({ key, mod: false, editing: false, line: true, talk });
+  it('a key in the talk is the talk’s', () => {
+    expect(inTalk(inside)).toBe(true);
+    expect(inTalk(outside)).toBe(false);
+    expect(inTalk(null)).toBe(false);
+  });
+  it('the page does not turn under it, and the line does not step', () => {
+    expect(turnsPage(e(inside))).toBe(false);
+    expect(turnsPage(e(outside))).toBe(true);
+    expect(keyDoes(k('ArrowRight', true), 'open', PANEL.expanded, true)).toBeNull();
+    expect(keyDoes(k('ArrowRight', false), 'open', PANEL.expanded, true)).toBe('next');
+  });
+  it('Escape still folds it from inside', () => {
+    expect(keyDoes(k('Escape', true), 'open', PANEL.expanded, true)).toBe('fold');
+  });
+  it('the talk takes the keys when clicked, and the app asks where the key landed', () => {
+    expect(curtainSrc).toMatch(/className="talk col" ref=\{talk\} tabIndex=\{-1\}/);
+    expect(app).toContain('talk: inTalk(e.target)');
   });
 });

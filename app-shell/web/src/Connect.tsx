@@ -25,9 +25,9 @@ const mark = (d: string): JSX.Element => <svg width="28" height="28" viewBox="0 
  * add-connector form opens filled in, on the phone too); ChatGPT adds custom servers on the web only; Gemini in its web
  * app's settings; Grok at grok.com/connectors. For those the address is copied on the way.
  */
-type Agent = { id: string; name: string; face: JSX.Element; seen: RegExp; add: (u: string) => string; chat: string; copy?: boolean };
-const ASK = 'Make a tiffin from this store: ';
-const AGENTS: Agent[] = [
+export type Agent = { id: string; name: string; face: JSX.Element; seen: RegExp; add: (u: string) => string; chat: string; copy?: boolean };
+export const ASK = 'Make a tiffin from this store: ';
+export const AGENTS: Agent[] = [
   { id: 'claude', name: 'Claude', face: mark(MARKS.claude), seen: /claude/i, chat: 'https://claude.ai/new?q=' + encodeURIComponent(ASK),
     add: (u) => 'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=tiffin&connectorUrl=' + encodeURIComponent(u) },
   { id: 'chatgpt', name: 'ChatGPT', face: mark(MARKS.openai), seen: /chatgpt|openai/i, chat: 'https://chatgpt.com/', add: () => 'https://chatgpt.com/plugins?no_universal_links=1', copy: true },

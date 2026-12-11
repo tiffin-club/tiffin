@@ -1,5 +1,5 @@
 /** The steps a making card reads, as the run tells them (api.ts MakingStep); kept here so tests read it without the app's fetch. */
-type MakingStep = ({ step: 'tiffin' | 'search' | 'read' | 'pictures' | 'check' | 'item' } & Record<string, unknown>) | { step: 'write'; chars: number } | { step: 'stage'; stage: 'design' | 'build' | 'look' | 'fix'; round?: number; of?: number };
+type MakingStep = ({ step: 'tiffin' | 'search' | 'read' | 'pictures' | 'check' | 'item' } & Record<string, unknown>) | { step: 'write'; chars: number; at?: number } | { step: 'stage'; stage: 'design' | 'build' | 'look' | 'fix'; round?: number; of?: number; at?: number };
 
 const k = (chars: number): string => `${(chars / 1000).toFixed(1)}k`;
 const STAGE = { design: 'Designing the page', build: 'Building the page', look: 'Checking the screen', fix: 'Refining the details' } as const;
@@ -8,15 +8,27 @@ const WROTE = { design: 'Designing', build: 'Building', look: 'Checking', fix: '
 /**
  * What the making card says the run is doing: the stage it is in, from the last step told (staging 2026-12-10: the card
  * said "Writing · 3.4k" for minutes while the page was designed and built in silence). A stage's round shows as 1/3,
- * and what it has written so far as 12.0k.
+ * what it has written so far as 12.0k, and, given the time now, how long it has been in the stage as 42s, so a stage
+ * that thinks before it writes still moves on the card (owner 12-11).
  */
-export function doingOf(steps: readonly MakingStep[]): string {
+export function doingOf(steps: readonly MakingStep[], time?: number): string {
   const at = steps.findLastIndex((x) => x.step === 'stage' || x.step === 'write' || x.step === 'check');
   const now = steps[at];
   if (!now) return steps.some((x) => x.step === 'pictures') ? 'Capturing pictures' : steps.some((x) => x.step === 'search' || x.step === 'read' || x.step === 'item') ? 'Reading' : 'Starting';
   if (now.step === 'check') return 'Checking the page';
   const stage = steps.slice(0, at).findLast((x) => x.step === 'stage');
-  if (now.step === 'write') return stage?.step === 'stage' ? `${WROTE[stage.stage]} · ${k(now.chars)}` : `Writing · ${k(now.chars)}`;
+  if (now.step === 'write') return stage?.step === 'stage' ? `${WROTE[stage.stage]} · ${k(now.chars)}${since(stage, time)}` : `Writing · ${k(now.chars)}`;
   if (now.step !== 'stage') return 'Starting';
-  return STAGE[now.stage] + (now.round && now.of ? ` · ${now.round}/${now.of}` : '');
+  return STAGE[now.stage] + (now.round && now.of ? ` · ${now.round}/${now.of}` : '') + since(now, time);
+}
+
+/** How long a stage has run, as " · 42s", or nothing where the time is not known. */
+const since = (s: { at?: number }, now?: number): string => (now !== undefined && typeof s.at === 'number' ? ` · ${Math.max(0, Math.floor((now - s.at) / 1000))}s` : '');
+
+/**
+ * The page a run shows while it still works on it (owner 12-11: the first keepable page is shown at once, the critic and
+ * the fixes go on behind it): the card's link, once, from the run's page; nothing before it has one, or once the card has it.
+ */
+export function cardShownOf(v: { page: { id: string; title: string; color: string } | null; link: string | null; startedAt: number }, card: { made?: unknown }, now = Date.now()): { made: { id: string; title: string; color: string; link: string; took: number } } | null {
+  return !card.made && v.page && v.link ? { made: { id: v.page.id, title: v.page.title, color: v.page.color, link: v.link, took: now - v.startedAt } } : null;
 }

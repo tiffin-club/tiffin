@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
 import type { Attachment, MakingStep, Meanwhile } from './api.js';
 import { Brolly } from './Brolly.js';
 import { Composer } from './Composer.js';
@@ -7,6 +7,8 @@ import { HermesMark } from './HermesMark.js';
 import { Markdown } from './Words.js';
 import { doingOf } from './doing.js';
 import { backOf } from './talked.js';
+import { badgeOf } from './badge.js';
+import { BADGES } from './hello.js';
 import { LET_GO, SNAP, meet } from './keyboard.js';
 import { followTo, outgrown } from './reach.js';
 
@@ -17,7 +19,7 @@ export interface Choice { label: string; kind: 'solid' | 'quiet'; icon?: 'google
 /** One step of the talk: what the agent says on reaching it, and what can be answered. */
 export interface Step { lines: string[]; choices?: Choice[]; body?: JSX.Element; /** A line to run elsewhere, as a card: Hermes's picture, the line, a tap to copy it. */ command?: string; ask?: string; foldAfter?: number }
 /** The talk so far: each step reached, with the answer given to it. A step of free talk carries its own lines. */
-export interface Turn { step: string; answer?: string; shown?: Shown[]; lines?: string[]; waiting?: boolean; pics?: string[]; /** The answer was tapped from an offer. */ tapped?: boolean; /** What the agent offered with its own lines. */ choices?: Choice[]; /** A page this turn set making. */ making?: Making; /** Its lines came as they were written. */ streamed?: boolean; /** What Hermes is doing while the turn waits (hermes.ts doingOf). */ doing?: string; /** A small working screen the agent drew with its lines. */ visual?: string }
+export interface Turn { step: string; answer?: string; shown?: Shown[]; lines?: string[]; waiting?: boolean; pics?: string[]; /** The answer was tapped from an offer. */ tapped?: boolean; /** What the agent offered with its own lines. */ choices?: Choice[]; /** A page this turn set making. */ making?: Making; /** Its lines came as they were written. */ streamed?: boolean; /** What Hermes is doing while the turn waits (hermes.ts doingOf). */ doing?: string; /** A small working screen the agent drew with its lines. */ visual?: string; /** The tiffin the talk is turned to (spec 12-11): its capsule takes the curtain's top. */ scope?: string; /** On opening: the sources the greeting was read from (hello.ts). */ sources?: string[]; /** On opening: the one page the agent would make now, to start or hide. */ card?: { brief: string; into?: string }; /** After a Lounge Fork (spec 12-11): the page a twist makes. */ twist?: { brief: string; into: string; from: string } }
 /**
  * A page being made from the talk, as its card shows it: when it began, the tiffin it goes in, each step so far; then
  * the page and its link, and how long it took, or why it did not come.
@@ -33,10 +35,10 @@ export const linesOf = (t: Turn, steps: Record<string, Step>): string[] => t.lin
  * is pushed to exactly its edge and moves on as the talk grows. A way back is always at its top left: one step of
  * the talk back, or, at the first step, the curtain folds.
  */
-export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBottom, onApps, onRefuse, onOpen, onStop, focus, docked }: {
-  state: CurtainState; focus?: boolean; /** A panel beside the stage: folded, its lip stays hanging in the column and is the way in. */ docked?: boolean; steps: Record<string, Step>; turns: Turn[];
+export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBottom, onApps, onRefuse, onOpen, onStop, onAgain, focus, docked, picked }: {
+  state: CurtainState; focus?: boolean; /** The tiffin picked on Mine (spec 12-11): the curtain's top always shows it. */ picked?: string | null; /** A panel beside the stage: folded, its lip stays hanging in the column and is the way in. */ docked?: boolean; steps: Record<string, Step>; turns: Turn[];
   onState: (s: CurtainState) => void; onAnswer: (c: Choice | string, files?: Attachment[]) => void; onBack: () => void; onBottom: (px: number) => void;
-  onApps: () => void; onRefuse: (why: 'file' | 'mic') => void; onOpen: (page: string) => void; onStop: (run: string) => void;
+  onApps: () => void; onRefuse: (why: 'file' | 'mic') => void; onOpen: (page: string) => void; onStop: (run: string) => void; onAgain: (making: Making) => void;
 }): JSX.Element {
   const body = useRef<HTMLDivElement>(null);
   const talk = useRef<HTMLDivElement>(null);
@@ -158,20 +160,20 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     <div className="curtain-body" ref={body} role="dialog" aria-label="Your tiffin agent">
       <div className="col curtain-top">
         <button className="round tap" type="button" aria-label={backOf(turns) === 'step' ? 'Back' : 'Fold'} onClick={onBack}><Back /></button>
-        <img src="/wordmark.png" alt="" width="42" height="18" />
+        {(picked ?? last?.scope) ? <span className="scope" aria-label={(picked ?? last?.scope)!}><b>{badgeOf((picked ?? last?.scope)!)}</b><span>{picked ?? last?.scope}</span></span> : <img src="/wordmark.png" alt="" width="42" height="18" />}
         <span className="spacer" />
       </div>
-      <div className="talk col" ref={talk}><div className="talk-in" ref={inner}>
+      <div className="talk col" ref={talk} tabIndex={-1}><div className="talk-in" ref={inner}>
         {/* Leaning in, it shows only the first words of where the talk stands. */}
         {state === 'peek' && last
           ? <Said lines={linesOf(last, steps).slice(0, 1)} />
           : turns.map((t, i) => {
             const end = i === turns.length - 1;
             // A turn being made keeps its place when it is done, so its photos stay laid.
-            return <Said key={i + (t.pics ? 'pics' : t.step)} command={steps[t.step]?.command ? <Command text={steps[t.step]!.command!} onCopy={() => onAnswer({ label: 'Copy', kind: 'quiet', copy: steps[t.step]!.command! })} /> : undefined} lines={end && !t.streamed ? said.slice(0, told) : linesOf(t, steps)} answer={t.answer} shown={t.shown} pics={t.pics} writing={end && ((Boolean(t.waiting) && !(t.streamed && t.lines?.length)) || telling)} doing={end && t.waiting ? t.doing : undefined}
-              card={t.making && !(end && telling) ? <MakingCard making={t.making} onOpen={onOpen} onStop={onStop} /> : t.visual && !(end && telling) ? <Visual html={t.visual} done={!t.waiting} /> : undefined} />;
+            return <Fragment key={i + (t.pics ? 'pics' : t.step)}>{t.sources?.length ? <Badges of={t.sources} /> : null}<Said command={steps[t.step]?.command ? <Command text={steps[t.step]!.command!} onCopy={() => onAnswer({ label: 'Copy', kind: 'quiet', copy: steps[t.step]!.command! })} /> : undefined} lines={end && !t.streamed ? said.slice(0, told) : linesOf(t, steps)} answer={t.answer} shown={t.shown} pics={t.pics} writing={end && ((Boolean(t.waiting) && !(t.streamed && t.lines?.length)) || telling)} doing={end && t.waiting ? t.doing : undefined}
+              card={t.making && !(end && telling) ? <MakingCard making={t.making} onOpen={onOpen} onStop={onStop} onAgain={onAgain} /> : t.card && end && !telling ? <StartCard brief={t.card.brief} into={t.card.into} onAnswer={onAnswer} /> : t.visual && !(end && telling) ? <Visual html={t.visual} done={!t.waiting} /> : undefined} /></Fragment>;
           })}
-        {state !== 'peek' && !telling && now?.choices && !last?.answer && !last?.waiting && <div className="choices">
+        {state !== 'peek' && !telling && now?.choices && !last?.answer && !last?.waiting && <div className="choices" data-scope={last?.scope ? '' : undefined}>
           {now.choices.map((c) => <button key={c.label} className={'btn tap ' + c.kind} type="button" onClick={() => onAnswer(c)}>{c.icon === 'google' && <GoogleG />}{c.label}</button>)}
         </div>}
         {state !== 'peek' && !telling && !last?.answer && now?.body}
@@ -270,7 +272,7 @@ const host = (url: string): string => { try { return new URL(url).hostname.repla
  * The making, as one card: the tiffin it goes in and the time it has taken, ticking; under them the last few things
  * the model did (a search, a page read) and what it is doing now. When the page is in, the card is its link.
  */
-export function MakingCard({ making, onOpen, onStop }: { making: Making; onOpen: (page: string) => void; onStop: (run: string) => void }): JSX.Element {
+export function MakingCard({ making, onOpen, onStop, onAgain }: { making: Making; onOpen: (page: string) => void; onStop: (run: string) => void; onAgain: (making: Making) => void }): JSX.Element {
   const [now, setNow] = useState(Date.now());
   const going = !making.made && !making.failed;
   useEffect(() => {
@@ -288,12 +290,12 @@ export function MakingCard({ making, onOpen, onStop }: { making: Making; onOpen:
   }
   const items = making.steps.filter((x) => x.step === 'item');
   const seen = items.length ? items : making.steps.filter((x) => x.step === 'search' || x.step === 'read').slice(-3);
-  const doing = doingOf(making.steps);
+  const doing = doingOf(making.steps, now);
   return <>
   <div className="making" role="status" aria-live="polite" data-failed={making.failed ? '' : undefined}>
     <div className="making-top"><b>{making.tiffin ? making.tiffin.name : ' '}</b>{making.tiffin?.fresh && <span className="new">new</span>}<span className="clock tab">{clock(now - making.from)}</span>
       {going && making.run && <button className="stop tap" type="button" aria-label="Stop making this page" onClick={() => onStop(making.run!)}><i aria-hidden="true" /></button>}</div>
-    {making.failed ? <p className="making-row">{making.failed}</p> : <>
+    {making.failed ? <><p className="making-row">{making.failed}</p>{making.run && <button className="again tap" type="button" onClick={() => onAgain(making)}>Try again</button>}</> : <>
       {seen.map((x, i) => <p key={i} className="making-row">{x.step === 'search' ? <><SearchMark />{x.query}</> : x.step === 'read' || x.step === 'item' ? <><span className="site">{host(x.url)}</span>{x.title}</> : null}</p>)}
       <p className="making-row now"><i aria-hidden="true" />{doing}</p>
     </>}
@@ -305,3 +307,19 @@ export function MakingCard({ making, onOpen, onStop }: { making: Making; onOpen:
   </>;
 }
 const SearchMark = (): JSX.Element => <svg className="mark-s" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" /></svg>;
+
+/** Where the greeting was read from (spec 12-11): a mark and a word each, as the server named them. */
+function Badges({ of }: { of: string[] }): JSX.Element {
+  return <div className="badges">{of.filter((k) => BADGES[k]).map((k) => <span key={k} className="badge"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={BADGES[k]!.d} /></svg>{BADGES[k]!.label}</span>)}</div>;
+}
+
+/** The one page the agent would make now (spec 12-11): what it holds, and two taps, Hide and Start. */
+function StartCard({ brief, into, onAnswer }: { brief: string; into?: string; onAnswer: (c: Choice) => void }): JSX.Element {
+  return <div className="start-card">
+    <div className="start-what">{into && <small>{into}</small>}<span>{brief}</span></div>
+    <div className="start-taps">
+      <button className="btn tap quiet" type="button" onClick={() => onAnswer({ label: 'Hide', kind: 'quiet', go: 'card-hide' })}>Hide</button>
+      <button className="btn tap solid" type="button" onClick={() => onAnswer({ label: 'Start', kind: 'solid', go: 'card-start' })}>Start</button>
+    </div>
+  </div>;
+}

@@ -1,13 +1,17 @@
 import { personOf } from '../account/auth.js';
 import { ask, RailDown, Stopped, type Attached, type Rails } from '../model/ask.js';
+import { forkText } from '../store/fork.js';
 import { filesOf, htmlOf, talkOf, titleOf, type TalkEnv } from '../model/talk.js';
 import { railsOf, type KeepEnv } from '../keep/keeper.js';
 import { SCRIPT_HOSTS } from '../play/serve.js';
+import { FONTS_NOTE } from '../play/fonts.js';
+import { KIT_NOTE } from '../play/microkit.js';
 import type { Part } from '../safety/outside.js';
 import { noNewSites, plain } from '../safety/outside.js';
 import { spendMake } from '../store/routes.js';
 import { keyOf, subjectOf } from '../track/track.js';
-import { CHARACTERS, motionFaults, type Character } from '../track/character.js';
+import { CHARACTERS, motionFaults, stageFaults, type Character } from '../track/character.js';
+import { STAGE } from '../make/stage.js';
 import { MAKE, makeTiffin } from '../make/maker.js';
 import { REFERENCE } from '../make/reference.js';
 import { capture, type CSideEnv, type Picture } from '../make/capture.js';
@@ -18,8 +22,8 @@ import { giveStance } from '../track/stance.js';
 import { readings } from '../make/tools.js';
 import { VISUAL_WAYS } from '../model/visual.js';
 import { recentVisual } from '../model/lines.js';
-import { askStop, end, metered, openRun, recentRuns, rulesOf, runOf, send, stopWatch, teller, viewOf, type Row, type RunsEnv, type Step } from '../run/runs.js';
-import { publishPage, pagesIn, type PageEnv } from './bundle.js';
+import { askStop, end, metered, openRun, recentRuns, rulesOf, runOf, send, showing, stopWatch, teller, viewOf, type Row, type RunsEnv, type Step } from '../run/runs.js';
+import { publishPage, pagesIn, replaceHtml, type PageEnv } from './bundle.js';
 import { kitIn, type TiffinKit } from './kit.js';
 
 /*
@@ -44,12 +48,13 @@ export const PLAYBOOK = [
   'A tiffin has a brand kit: its colors, its two typefaces and its motif. Make the page to the kit the material gives, so it sits with the tiffin\'s other pages, and do not make again a page it already has.',
   'Where the tiffin is new or its kit is not set, set it, fitted to the subject: put in the head <script type="application/json" id="tiffin-kit">{"palette": ["#RRGGBB", two to six, the main one first], "type": {"display": "a Google Fonts family", "text": "a Google Fonts family"}, "motif": "what recurs in its pictures and motion, in a line"}</script>, and make the page to it.',
   'Answer with one complete HTML document and nothing else: from <!doctype html> to </html>, no fence, no words before or after. It holds a <title> with the page\'s name, at most forty characters, and <meta name="theme-color" content="#RRGGBB"> with its main color.',
-  `It is self-contained: styles and scripts inline. Libraries only from ${SCRIPT_HOSTS.join(', ')}, fonts only from Google Fonts. It plays sandboxed with no network: any fetch fails, and the only pictures it shows are the files it is given. Where it is given none, draw with type, CSS, SVG or canvas.`,
+  `It is self-contained: styles and scripts inline. Libraries only from ${SCRIPT_HOSTS.join(', ')}. Fonts: ${FONTS_NOTE}; any other only from Google Fonts. ${KIT_NOTE}. It plays sandboxed with no network: any fetch fails, and the only pictures it shows are the files it is given. Where it is given none, draw with type, CSS, SVG or canvas.`,
   'It has two faces. <section class="face front"> plays: a motion piece with depth and timing, 12 to 24 seconds long, every value drawn from the time so it can be held and scrubbed; its first three seconds are the moment that makes the person stay. <section class="face back"> stands still: a composition that works like a small app, what to read, watch or open next, each with a link (https) to a page your search found.',
   'It keeps its own time: t in seconds and its length d. Each animation frame moves t on, unless held, and calls window.tiffinTime(t, d) when there is one. It listens for the window events tiffinhold (stop), tiffinresume (go on) and tiffinseek (jump to event.detail.t). When t reaches d the body takes the class turned: the front fades and the back shows.',
   'The back face answers touch. Every page gives the person something to tap, drag, turn or throw that changes what the screen shows, and the answer starts within 100 milliseconds, with no loading screen. Nothing on the back plays by itself: a motion starts from a touch and comes to rest.',
   'Where the subject is something held, thrown, spun or opened (dice, cards, a coin, a yut set, a globe, a product), make it a real 3D object with three.js, loaded from the script hosts: lit, with a shadow, that the finger can throw or turn and that settles by physics worked out in its script. What it lands on picks what the person sees next (a die\'s face picks the option, a throw picks the move). The 3D scene fills its own region and no text sits under it; its canvas runs at a pixel ratio of 2 at most.',
   'Where the subject is a structure, a flow or a relation (a system, a process, a lineage, who depends on whom), draw it as one inline <svg class="diagram"> and not as a list: at most 9 nodes and 12 edges, each node a <g class="node"> and each edge a <path class="edge">. Draw it flat: a one-pixel line for every border, no shadow and no blur, corners rounded 8 pixels at most, one accent color from the palette on the one or two nodes the person should look at and the rest in the ink color. Edges run at right angles, never cross a node they do not start or end at, and a label on an edge sits on a background that hides the line under it. Type in a node is 12 pixels or more, fits inside it and is never cut off.',
+  STAGE,
   'Under prefers-reduced-motion: reduce the page starts with its motion finished (t at d) and nothing moves by itself, and touch still answers.',
   'A page is HTML in motion and never a video file: no mp4, webm or gif is made or shown, and nothing is recorded; every movement is drawn by the page itself.',
   'The app lays its header over the top of the page, with the Lounge and Mine capsule in the middle and its own marks on either side: the CSS variable --tf-top is how far down it reaches (at least 96 pixels: write max(96px, var(--tf-top, 0px))). Its rail covers the right 72 and the page\'s name and the tiffins the bottom 150. No text, mark or control goes under them, on either face, left, middle or right; only backgrounds run edge to edge. Keep side margins. Nothing scrolls: html and body hide overflow.',
@@ -90,15 +95,32 @@ const json = (body: unknown, status = 200): Response => Response.json(body, { st
 
 /** The page in a model's answer: the document whole, with two faces and its own time, or null. */
 export function pageIn(answer: string): string | null {
+  return pageFaults(answer).length ? null : wholeIn(answer);
+}
+
+const wholeIn = (answer: string): string | null => {
   const start = answer.search(/<!doctype html|<html[\s>]/i), end = answer.toLowerCase().lastIndexOf('</html>');
-  if (start < 0 || end < start) return null;
-  const html = answer.slice(start, end + 7);
-  const face = (side: string): boolean => new RegExp(`class=["'][^"']*\\bface\\b[^"']*\\b${side}\\b`, 'i').test(html);
-  return html.length <= MAX_PAGE && face('front') && face('back') && /tiffinTime/.test(html) ? html : null;
+  return start < 0 || end < start ? null : answer.slice(start, end + 7);
+};
+
+/**
+ * What an answer lacks to be a page, each as the builder can fix it (staging 2026-12-11: "not one whole html document"
+ * told it nothing, twice). A face's classes are taken in either order: "face front" or "front face".
+ */
+export function pageFaults(answer: string): string[] {
+  const html = wholeIn(answer);
+  if (!html) return ['the answer is one whole html document, from <!doctype html> to </html>'];
+  const face = (side: string): boolean => [...html.matchAll(/class=["']([^"']*)["']/gi)].some((m) => { const c = m[1]!.split(/\s+/); return c.includes('face') && c.includes(side); }) || new RegExp(`class=["'][^"']*\\bface\\b[^"']*\\b${side}\\b`, 'i').test(html);
+  return [
+    ...(html.length > MAX_PAGE ? [`the page is under ${MAX_PAGE} characters`] : []),
+    ...(face('front') ? [] : ['the page has <section class="face front">']),
+    ...(face('back') ? [] : ['the page has <section class="face back">']),
+    ...(/tiffinTime/.test(html) ? [] : ['the page calls window.tiffinTime(t, d) every frame']),
+  ];
 }
 
 /** What a make run was asked: kept on its row, so the consumer needs nothing else. */
-export interface MakeAsk { visual?: string; brief: string; into: string; talk: string; name: string; likes: string[]; keep?: { character: Character; subject: string; lang: string }; files?: Held[] }
+export interface MakeAsk { visual?: string; /** A twist (Lounge Fork step 2): the person's fork page it is made on, as the server read it (src/store/fork.ts). */ original?: string; brief: string; into: string; talk: string; name: string; likes: string[]; keep?: { character: Character; subject: string; lang: string }; files?: Held[] }
 
 /**
  * What the person attached, held in R2 for the run (a row cannot carry it): their own page, photos or documents
@@ -173,6 +195,36 @@ export const WRITE = [
   'When the material has "faults", the page you wrote did not meet the spec in those ways: answer the whole page again with them fixed and nothing else changed.',
 ].join('\n');
 
+/**
+ * The fixer's instructions (owner 12-11: a fix is not a whole page written again). It sees the page and its faults and
+ * answers edits, applied by `patched`; an edit that does not fit sends the fix back to a whole build.
+ */
+export const PATCH = [
+  'You fix a page that is already built. The material holds its work order ("spec"), the page whole ("page") and what is wrong with it ("faults").',
+  'Change only what the faults name, and keep everything else as it is, word for word. Keep the page whole: its doctype, its front and back faces, its call to window.tiffinTime, and no address on the web it did not have.',
+  'Answer with JSON only: {"edits":[{"find":"...","replace":"..."}]}. Each "find" is copied exactly from the page as the edits before it leave it, and occurs in it exactly once: as short as that allows. "replace" is what goes in its place. Edits apply in order.',
+].join('\n');
+
+/** The page with a fixer's edits applied, or why they do not fit: an edit not found once, or no whole page after. */
+export function patchOf(html: string, answer: string): { html: string } | { why: string } {
+  let o: { edits?: unknown };
+  try { o = JSON.parse(answer.slice(answer.indexOf('{'), answer.lastIndexOf('}') + 1)) as { edits?: unknown }; } catch { return { why: `the answer is not JSON: ${JSON.stringify(answer.slice(0, 120))}` }; }
+  if (!Array.isArray(o.edits) || !o.edits.length) return { why: 'the answer has no edits' };
+  let h = html;
+  for (const [n, e] of (o.edits as { find?: unknown; replace?: unknown }[]).entries()) {
+    if (typeof e?.find !== 'string' || !e.find || typeof e.replace !== 'string') return { why: `edit ${n + 1} has no find or no replace` };
+    const times = h.split(e.find).length - 1;
+    if (times !== 1) return { why: `edit ${n + 1}'s find is on the page ${times} times, not once: ${JSON.stringify(e.find.slice(0, 120))}` };
+    const at = h.indexOf(e.find);
+    h = h.slice(0, at) + e.replace + h.slice(at + e.find.length);
+  }
+  const whole = pageIn(h);
+  return whole ? { html: whole } : { why: `the edited page is not whole: ${pageFaults(h).join('; ')}` };
+}
+
+/** The page with a fixer's edits applied, or null where they do not fit (patchOf says why). */
+export const patched = (html: string, answer: string): string | null => { const r = patchOf(html, answer); return 'html' in r ? r.html : null; };
+
 export interface Spec { title: string; theme: string; palette: string[]; kit: unknown; front: string; touch: string; back: { role: string; text: string; link: string | null }[]; pictures: string[]; copy: string[]; scene: Scene | null }
 type V3 = [number, number, number];
 /** The scene of a page the finger moves, in numbers (stage 1 of the three: numbers, references, a look at the screen). */
@@ -215,7 +267,9 @@ export function specOf(answer: string): Spec | null {
   let o: Record<string, unknown>;
   try { o = JSON.parse(answer.slice(answer.indexOf('{'), answer.lastIndexOf('}') + 1)) as Record<string, unknown>; } catch { return null; }
   const strs = (v: unknown): string[] | null => Array.isArray(v) && v.every((x) => typeof x === 'string') ? v as string[] : null;
-  const palette = strs(o.palette), pictures = strs(o.pictures) ?? [], copy = strs(o.copy) ?? [];
+  // A picture is its file, whatever the order wrote beside it (staging 2026-12-11: "assets/web-1.jpg: 앞면 15~18초, …").
+  const pictures = [...new Set((strs(o.pictures) ?? []).flatMap((p) => { const m = p.match(/(?:assets\/)?([\w-]+\.(?:jpe?g|png|webp|gif))/i); return m ? ['assets/' + m[1]] : []; }))];
+  const palette = strs(o.palette), copy = strs(o.copy) ?? [];
   const back = Array.isArray(o.back) ? (o.back as Record<string, unknown>[]).map((b) => ({ role: String(b?.role ?? ''), text: String(b?.text ?? ''), link: typeof b?.link === 'string' && /^https:\/\//.test(b.link) ? b.link : null })) : null;
   if (typeof o.title !== 'string' || !o.title.trim() || typeof o.theme !== 'string' || !HEX.test(o.theme) || !palette || palette.length < 2 || !palette.every((c) => HEX.test(c)) || !back?.length) return null;
   // A scene asked for and not whole is an order not whole: a scene in words is the still card again.
@@ -225,6 +279,23 @@ export function specOf(answer: string): Spec | null {
 }
 
 const text = (html: string, scripts = false): string => (scripts ? html : html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').toLowerCase();
+
+const SUP: Record<string, string> = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9' };
+/** The figures in a text, thousands commas out and superscripts as their own figures (10⁶ holds 10 and 6). */
+const figuresIn = (t: string): string[] => t.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, (d) => ' ' + SUP[d]!).replace(/(\d),(?=\d{3}\b)/g, '$1').match(/\d+(?:\.\d+)?/g) ?? [];
+/**
+ * A line of figures is on the page when each of its figures is, at the line's precision (87.97 drawn by toFixed(1) holds
+ * 88.0), and each of its words of two letters or more: a page that draws its data by script holds the facts, not the
+ * line's spelling (staging 2026-12-11).
+ */
+function figuresHeld(line: string, page: string): boolean {
+  const there = figuresIn(page).map(Number);
+  const figures = figuresIn(line).every((f) => {
+    const d = f.split('.')[1]?.length ?? 0, n = Number(f);
+    return there.some((p) => Math.abs(p - n) <= 0.5 * 10 ** -d + 1e-9);
+  });
+  return figures && (line.match(/\p{L}{2,}/gu) ?? []).every((w) => page.includes(w));
+}
 
 /** What the finished page does not keep of its work order: each is something a machine can see. Empty when it holds. */
 export function breaks(spec: Spec, html: string): string[] {
@@ -240,7 +311,7 @@ export function breaks(spec: Spec, html: string): string[] {
   // A fact line is on the page when it is said whole, or when each of its words is there, as its text splits them across
   // markup or its script draws them (staging 2026-12-10: a 3D page's labels, drawn by script, failed it twice).
   const drawn = text(html, true);
-  const holds = (c: string): boolean => said.includes(c.replace(/\s+/g, ' ').toLowerCase()) || c.toLowerCase().split(/\s+/).filter(Boolean).every((w) => drawn.includes(w));
+  const holds = (c: string): boolean => said.includes(c.replace(/\s+/g, ' ').toLowerCase()) || (/\d/.test(c) ? figuresHeld(c.toLowerCase(), drawn) : c.toLowerCase().split(/\s+/).filter(Boolean).every((w) => drawn.includes(w)));
   for (const c of spec.copy) if (!holds(c)) out.push(`the line "${c.slice(0, 80)}" is on the page word for word`);
   for (const svg of html.match(/<svg\b[^>]*\bclass=["'][^"']*\bdiagram\b[\s\S]*?<\/svg>/gi) ?? []) {
     if ((svg.match(/<g\b[^>]*\bclass=["'][^"']*\bnode\b/gi) ?? []).length > 9) out.push('the diagram has at most 9 nodes');
@@ -258,6 +329,8 @@ export function breaks(spec: Spec, html: string): string[] {
   }
   // The floor of src/track/character.ts motionFaults, kept to its calm half: a page that does not move is the order's to decide.
   if (motionFaults(html).some((f) => f.code === 'NO_CALM')) out.push('the page moves, so it has a prefers-reduced-motion rule that shows the final state at once');
+  // The front stage's floor (src/make/stage.ts): the linear timing function, a fade for an entrance, parts that all come in together.
+  for (const f of stageFaults(html)) out.push(f.says);
   return out.slice(0, 12);
 }
 
@@ -297,6 +370,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     { name: 'likes', text: a.likes.join(', ') || 'not told yet' },
     { name: 'talk', text: a.talk || 'none' },
     { name: 'brief', text: a.brief },
+    ...(a.original ? [{ name: 'original', text: a.original }] : []),
     { name: 'tiffin', text: tiffinPart(place) },
     ...(lens ? [lensPart(lens)] : []),
     ...(read ? [read] : []),
@@ -306,6 +380,27 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
   ];
   // The model that decides the page is shown the references beside the material; the builder is not.
   const deciding = refs.length ? { user: [...material, { name: 'references', text: referencesText(refs.length) }], files: [...files, ...refs] } : { user: material, ...(files.length ? { files } : {}) };
+  // A page as it goes out: it links only where the model looked, and keeps the pictures it shows (the person's photos,
+  // and the captured ones its html names).
+  const outgoing = (h: string, read: readonly string[]): { html: string; files: { name: string; base64: string }[] } => {
+    const html = noNewSites(h, '', [...read, ...ALSO]);
+    return { html, files: [...photos, ...shots.filter((p) => html.includes('assets/' + p.name)).map((p) => ({ name: p.name, base64: p.base64 }))] };
+  };
+  const publish = async (h: string, read: readonly string[]): Promise<{ page: string } | { code: string }> => {
+    const { html, files: files_ } = outgoing(h, read);
+    const title = [...plain(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').replace(/\s+/g, ' ').trim() || a.brief].slice(0, 60).join('');
+    const color = html.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{6})["']/i)?.[1] ?? '#121110';
+    const [out] = await publishPage({ ...env, DB: env.DB!, R2: env.R2! }, run.person_id, { ...into, title, html, color, ...(files_.length ? { assets: files_, cover: files_[0]!.name } : {}) }, fetch, 'tiffin');
+    if ('error' in out) return { code: out.error };
+    // The first kit a page brings becomes its tiffin's.
+    const kit = kitIn(html);
+    // The first expert a page was made by becomes its tiffin's stance.
+    if (lens) await giveStance(env.DB!, out.tiffin, lens.expert);
+    if (kit) await env.DB!.prepare('UPDATE tracks SET kit = ? WHERE id = ? AND kit IS NULL').bind(JSON.stringify(kit), out.tiffin).run();
+    return { page: out.id };
+  };
+  // The page shown while the critic and the fixes go on (owner 12-11): once shown, the run ends on it whatever follows.
+  let shown: { page: string; html: string } | null = null;
   let said: { text: string; read?: readonly string[]; rail: string };
   try {
     // On tiffin's own key the page is made in two: the largest model gives the work order (short, with the research),
@@ -317,12 +412,44 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     const spec = order ? specOf(order.text) : null;
     if (order && spec) {
       const parts: Part[] = [...material, { name: 'spec', text: JSON.stringify(spec) }];
-      const build = (faults: string[]) => ask(rails, { tier: 'write', system: WRITE, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], user: faults.length ? [...parts, { name: 'faults', text: faults.join('\n') }] : parts }, tell);
-      const faultsOf = (text: string): string[] => { const h = pageIn(text); return h ? breaks(spec, h) : ['the answer is one whole html document with a front face, a back face and tiffinTime']; };
+      // The order has done the thinking; the builder writes it out. At its default effort it thought 150 s of a 198 s
+      // build in silence (staging 2026-12-11, owner: a first build within 60 s).
+      const build = (faults: string[], stop?: AbortSignal) => ask(rails, { tier: 'write', system: WRITE, maxTokens: 32_000, effort: 'low', own: ['name', 'likes', 'talk', 'brief'], user: faults.length ? [...parts, { name: 'faults', text: faults.join('\n') }] : parts }, tell, stop);
+      const faultsOf = (text: string): string[] => { const h = pageIn(text); return h ? breaks(spec, h) : pageFaults(text); };
+      // A fix is edits to the page as it is (staging 2026-12-11: a fix written whole took 235 s); where they do not fit,
+      // or leave the page off its order, the page is built again whole, told its faults, as before.
+      // Each fix is logged as `page.patch`: where it was (the order check or the critic's round), whether the edits held,
+      // why not (the edit that did not fit, what the edited page missed, the model's error), and how the build after went.
+      const mend = async (h: string | null, f: string[], at: string, stop?: AbortSignal): Promise<string | null> => {
+        const log: Record<string, unknown> = { level: 'info', event: 'page.patch', run: run.id, at, faults: f.length };
+        if (h) {
+          const t0 = Date.now();
+          try {
+            const p = await ask(rails, { tier: 'write', system: PATCH, maxTokens: 16_000, effort: 'low', json: true, user: [{ name: 'spec', text: JSON.stringify(spec) }, { name: 'page', text: h }, { name: 'faults', text: f.join('\n') }] }, tell, stop);
+            const r = patchOf(h, p.text), off = 'html' in r ? breaks(spec, r.html) : [];
+            Object.assign(log, { model: p.model, ms: Date.now() - t0, chars: p.text.length });
+            if ('html' in r && !off.length) { console.log(JSON.stringify({ ...log, ok: true })); return r.html; }
+            log.why = 'why' in r ? r.why : `the edited page is off its order: ${off.slice(0, 4).join('; ')}`;
+          } catch (e) {
+            if (e instanceof Stopped) throw e;
+            Object.assign(log, { ms: Date.now() - t0, why: `the fixer's call failed: ${e instanceof RailDown ? e.code : e instanceof Error ? e.message.slice(0, 200) : 'unknown'}` });
+          }
+        } else log.why = 'the page was not whole, so there was nothing to edit';
+        const again = await build(f, stop), g = pageIn(again.text), off = g ? breaks(spec, g) : [];
+        log.rebuilt = !g ? `not whole: ${pageFaults(again.text).join('; ')}` : off.length ? `off its order: ${off.slice(0, 4).join('; ')}` : 'ok';
+        console.error(JSON.stringify({ ...log, level: 'warn', ok: false }));
+        if (!g || off.length) return null;
+        w = again;
+        return g;
+      };
       tell({ step: 'stage', stage: 'build' });
-      let w = await build([]), faults = faultsOf(w.text);
-      // A page that kept less than its order is built again once, told what it missed; if it still does, nothing is kept.
-      if (faults.length) { tell({ step: 'stage', stage: 'fix', round: 1, of: 1 }); w = await build(faults); faults = faultsOf(w.text); }
+      let w = await build([]), faults = faultsOf(w.text), kept = pageIn(w.text);
+      // A page that kept less than its order is fixed once, told what it missed; if it still misses, nothing is kept.
+      if (faults.length) {
+        tell({ step: 'stage', stage: 'fix', round: 1, of: 1 });
+        const m = await mend(kept, faults, 'order');
+        if (m) { kept = m; faults = []; } else faults = faultsOf(w.text);
+      }
       if (faults.length) {
         console.error(JSON.stringify({ level: 'warn', event: 'page.off_spec', faults: faults.slice(0, 6) }));
         return { code: 'PAGE_FAILED' };
@@ -330,14 +457,36 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
       // Stage 3 (owner 12-11): the page is played on a phone's screen in C-Side, a critic that sees only its pictures
       // names what is wrong, and the builder fixes the major faults until only minor ones are left (src/make/critic.ts).
       const own = [...photos, ...shots.map((p) => ({ name: p.name, base64: p.base64, type: p.type }))];
-      const seen = await refine(pageIn(w.text)!, {
+      const seen = await refine(kept!, {
         look: (h, round) => { if (env.CSIDE) tell({ step: 'stage', stage: 'look', round, of: CRITIC_ROUNDS + 1 }); return lookAt(env, `look-${run.id}`, h, own); },
         critique: (l) => critique(rails, l).catch((e: unknown) => { if (e instanceof Stopped) throw e; return null; }),
-        build: async (f, round) => { tell({ step: 'stage', stage: 'fix', round, of: CRITIC_ROUNDS }); const again = await build(f); const h = pageIn(again.text); if (!h || breaks(spec, h).length) return null; w = again; return h; },
+        // A fix still running when its time is up is stopped, and the page it had is kept (src/make/critic.ts refine);
+        // the person's own stop is not this signal, and still ends the run.
+        build: async (f, round, h, stop) => {
+          tell({ step: 'stage', stage: 'fix', round, of: CRITIC_ROUNDS, found: f.slice(0, 8).map((x) => x.slice(0, 140)) });
+          try { return await mend(h, f, `critic ${round}`, stop); } catch (e) { if (e instanceof Stopped && stop?.aborted) return null; throw e; }
+        },
+        show: async (h) => {
+          if (shown) return;
+          const p = await publish(h, order.read ?? []);
+          if (!('page' in p)) { console.error(JSON.stringify({ level: 'warn', event: 'page.show_failed', run: run.id, code: p.code })); return; }
+          shown = { page: p.page, html: h };
+          await showing(env.DB!, run.id, p.page);
+          console.log(JSON.stringify({ level: 'info', event: 'page.shown', run: run.id, page: p.page }));
+        },
         until: Date.now() + LOOK_BUDGET_MS,
         ...(spec.scene ? { frameMs: spec.scene.budget.frameMs } : {}),
       });
-      console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, minor: seen.minor.length }), rounds: seen.rounds }));
+      console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, minor: seen.minor.length, ...(seen.left ? { kept_with: seen.left.slice(0, 6) } : {}) }), rounds: seen.rounds }));
+      if (shown) {
+        // What was shown stays, unless a fixed page met its order since: that takes its place under the same link.
+        const was: { page: string; html: string } = shown;
+        if ('failed' in seen || seen.html === was.html) return { page: was.page };
+        const { html, files: files_ } = outgoing(seen.html, order.read ?? []);
+        const r = await replaceHtml({ ...env, DB: env.DB!, R2: env.R2! }, run.person_id, was.page, html, files_);
+        console.log(JSON.stringify({ level: 'error' in r ? 'warn' : 'info', event: 'page.replaced', run: run.id, page: was.page, ...('error' in r ? { error: r.error } : {}) }));
+        return { page: was.page };
+      }
       if ('failed' in seen) return { code: 'PAGE_FAILED' };
       said = { text: seen.html, rail: w.rail, read: order.read ?? [] };
     } else {
@@ -345,6 +494,8 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
       said = await ask(rails, { tier: 'top', search: true, system: PLAYBOOK, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], ...deciding }, tell);
     }
   } catch (e) {
+    // A page already shown is the run's, whatever stopped the work behind it.
+    if (shown) return { page: (shown as { page: string }).page };
     if (e instanceof Stopped) return { code: 'STOPPED' };
     if (e instanceof RailDown) return { code: e.code === 'NO_RAIL' ? 'MODEL_OFF' : e.code };
     console.error(JSON.stringify({ level: 'error', event: 'page.failed', message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' }));
@@ -356,20 +507,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     console.error(JSON.stringify({ level: 'warn', event: 'page.unmade', rail: said.rail, chars: said.text.length }));
     return { code: 'PAGE_FAILED' };
   }
-  // A page links only where the model looked.
-  const html = noNewSites(found, '', [...(said.read ?? []), ...ALSO]);
-  const title = [...plain(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').replace(/\s+/g, ' ').trim() || a.brief].slice(0, 60).join('');
-  const color = html.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{6})["']/i)?.[1] ?? '#121110';
-  // A page keeps the pictures it shows: the person's photos, and the captured ones its html names.
-  const files_ = [...photos, ...shots.filter((p) => html.includes('assets/' + p.name)).map((p) => ({ name: p.name, base64: p.base64 }))];
-  const [out] = await publishPage({ ...env, DB: env.DB!, R2: env.R2! }, run.person_id, { ...into, title, html, color, ...(files_.length ? { assets: files_, cover: files_[0]!.name } : {}) }, fetch, 'tiffin');
-  if ('error' in out) return { code: out.error };
-  // The first kit a page brings becomes its tiffin's.
-  const kit = kitIn(html);
-  // The first expert a page was made by becomes its tiffin's stance.
-  if (lens) await giveStance(env.DB!, out.tiffin, lens.expert);
-  if (kit) await env.DB!.prepare('UPDATE tracks SET kit = ? WHERE id = ? AND kit IS NULL').bind(JSON.stringify(kit), out.tiffin).run();
-  return { page: out.id };
+  return publish(found, said.read ?? []);
 }
 
 /** The queue's consumer for a make run: makes it, telling its row, and ends it. */
@@ -391,10 +529,22 @@ export async function runMake(env: MakeEnv, run: Row): Promise<void> {
   await end(db, run.id, 'page' in out ? { state: 'made', page: out.page } : { state: out.code === 'STOPPED' ? 'stopped' : 'failed', code: out.code });
 }
 
+/**
+ * A run that did not make its page, asked again as it was asked (the card's Try again): what the person attached went
+ * when the run ended, so the ask is made without it. A run that is still making, or made, is not asked again.
+ */
+async function again(env: MakeEnv, person: string, runId: string, origin: string): Promise<Response> {
+  const r = await runOf(env.DB!, runId);
+  if (!r || r.person_id !== person || r.kind !== 'make') return json({ error: 'NOT_FOUND' }, 404);
+  if (r.state === 'making' || r.state === 'made') return json({ error: 'NOT_FAILED' }, 409);
+  const { files: _gone, ...asked } = JSON.parse(r.asked) as MakeAsk;
+  return begin(env, person, asked, [], origin);
+}
+
 /** Answers asking for a page, reading the person's runs, and stopping one; null for anything else. */
 export async function making(request: Request, env: MakeEnv): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname;
-  const one = path.match(/^\/api\/runs\/(run_[a-z0-9]{12,32})(\/stop)?$/);
+  const one = path.match(/^\/api\/runs\/(run_[a-z0-9]{12,32})(\/stop|\/again)?$/);
   if (path !== '/api/runs' && !one) return null;
   if (!env.DB) return json({ error: 'NOT_HERE' }, 404);
   if (request.method !== 'GET' && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
@@ -403,7 +553,8 @@ export async function making(request: Request, env: MakeEnv): Promise<Response |
   const origin = env.APP_ORIGIN ?? url.origin;
 
   if (one) {
-    if (one[2] && request.method === 'POST') await askStop(env.DB, p.id, one[1]!);
+    if (one[2] === '/again' && request.method === 'POST') return again(env, p.id, one[1]!, origin);
+    if (one[2] === '/stop' && request.method === 'POST') await askStop(env.DB, p.id, one[1]!);
     else if (one[2] || request.method !== 'GET') return json({ error: 'NOT_FOUND' }, 404);
     const r = await runOf(env.DB, one[1]!);
     return r && r.person_id === p.id ? json(await viewOf(env.DB, r, origin)) : json({ error: 'NOT_FOUND' }, 404);
@@ -411,7 +562,7 @@ export async function making(request: Request, env: MakeEnv): Promise<Response |
   if (request.method === 'GET') return json({ runs: await Promise.all((await recentRuns(env.DB, p.id)).map((r) => viewOf(env.DB!, r, origin))) });
   if (request.method !== 'POST') return json({ error: 'NOT_FOUND' }, 404);
 
-  const body = await request.json().catch(() => null) as { brief?: unknown; into?: unknown; keep?: { character?: unknown; subject?: unknown } } | null;
+  const body = await request.json().catch(() => null) as { brief?: unknown; into?: unknown; from?: unknown; keep?: { character?: unknown; subject?: unknown } } | null;
   const line = (v: unknown, n: number): string => [...String(v ?? '').replace(/\s+/g, ' ').trim()].slice(0, n).join('');
   // A page into a tiffin ({brief, into}), or a tiffin kept from now on ({keep: {character, subject}}).
   let keep: MakeAsk['keep'];
@@ -423,6 +574,9 @@ export async function making(request: Request, env: MakeEnv): Promise<Response |
   }
   const brief = keep ? keep.subject : line(body?.brief, 300), into = keep ? '' : line(body?.into, 60);
   if (!brief) return json({ error: 'NO_BRIEF' }, 400);
+  // A twist names the page of their fork it is made on; the server reads it, and nothing is made without it.
+  const original = !keep && body?.from !== undefined ? await forkText(env, p.id, body.from) : undefined;
+  if (original === null) return json({ error: 'NOT_FOUND' }, 404);
   if (!env.RUNS || !env.R2) return json({ error: 'NOT_HERE' }, 404);
   const rails = await railsOf(env, p.id);
   if (!rails.plan && !rails.house) return json({ error: 'MODEL_OFF' }, 503);
@@ -430,12 +584,18 @@ export async function making(request: Request, env: MakeEnv): Promise<Response |
   if (!files) return json({ error: 'FILE_REFUSED' }, 400);
   const kept = files.length ? await hold(env.R2, files) : [];
   const visual = keep ? undefined : await recentVisual(env.DB, p.id);
-  const asked: MakeAsk = { ...(visual ? { visual } : {}), brief, into, talk: talkOf(body, false) ?? '', name: p.name.split(/\s+/)[0] ?? '', likes: p.topics, ...(keep ? { keep } : {}), ...(kept.length ? { files: kept } : {}) };
-  const { row, fresh } = await openRun(env.DB, { person: p.id, kind: 'make', lock: 'make:' + p.id, asked, rules: await rulesOf(keep ? MAKE : PLAYBOOK), release: env.RELEASE ?? null });
+  const asked: MakeAsk = { ...(visual ? { visual } : {}), ...(original ? { original } : {}), brief, into, talk: talkOf(body, false) ?? '', name: p.name.split(/\s+/)[0] ?? '', likes: p.topics, ...(keep ? { keep } : {}), ...(kept.length ? { files: kept } : {}) };
+  return begin(env, p.id, asked, kept, origin);
+}
+
+/** Opens the run for an ask and hands it to the queue: the run making it, or why not. */
+async function begin(env: MakeEnv, person: string, asked: MakeAsk, kept: Held[], origin: string): Promise<Response> {
+  const db = env.DB!;
+  const { row, fresh } = await openRun(db, { person, kind: 'make', lock: 'make:' + person, asked, rules: await rulesOf(asked.keep ? MAKE : PLAYBOOK), release: env.RELEASE ?? null });
   // A second tap on the same ask is the run already making it; another ask waits until it ends.
-  if (!fresh) await letGo(env.R2, kept);
-  if (!fresh) return (JSON.parse(row.asked) as MakeAsk).brief === brief ? json(await viewOf(env.DB, row, origin), 202) : json({ error: 'MAKING', run: row.id }, 409);
-  if (!(await spendMake(env.DB, p.id))) { await end(env.DB, row.id, { state: 'failed', code: 'MAKE_LIMIT' }); await letGo(env.R2, kept); return json({ error: 'MAKE_LIMIT' }, 429); }
-  if (!(await send(env, row))) { await letGo(env.R2, kept); return json({ error: 'QUEUE_DOWN' }, 503); }
-  return json(await viewOf(env.DB, row, origin), 202);
+  if (!fresh) await letGo(env.R2!, kept);
+  if (!fresh) return (JSON.parse(row.asked) as MakeAsk).brief === asked.brief ? json(await viewOf(db, row, origin), 202) : json({ error: 'MAKING', run: row.id }, 409);
+  if (!(await spendMake(db, person))) { await end(db, row.id, { state: 'failed', code: 'MAKE_LIMIT' }); await letGo(env.R2!, kept); return json({ error: 'MAKE_LIMIT' }, 429); }
+  if (!(await send(env, row))) { await letGo(env.R2!, kept); return json({ error: 'QUEUE_DOWN' }, 503); }
+  return json(await viewOf(db, row, origin), 202);
 }

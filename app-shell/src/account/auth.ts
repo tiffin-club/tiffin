@@ -11,7 +11,7 @@ import { TEST_DOMAIN, testLoginOn } from '../gate.js';
  * A sign-in's token lives only in its HttpOnly cookie; the database keeps its SHA-256. On staging, behind the gate, a
  * test sign-in stands in for Google so the whole way in can be walked without a Google account.
  */
-export interface AccountEnv { DB?: D1Database; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string; APP_ORIGIN?: string; STAGING_PASS?: string }
+export interface AccountEnv { DB?: D1Database; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string; APP_ORIGIN?: string; STAGING_PASS?: string; TEST_KEY?: string }
 /** `name` is the one shown (their own, else Google's); `googleName` is Google's; `picture` is '' when none is shown. */
 export interface Person { id: string; email: string; name: string; googleName: string; picture: string; topics: string[] }
 
@@ -125,7 +125,7 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
   }
 
   if (path === '/auth/test' && request.method === 'POST') {
-    if (!testLoginOn(env)) return json({ error: 'NOT_HERE' }, 404);
+    if (!testLoginOn(env, request.headers.get('x-test-key') ?? '')) return json({ error: 'NOT_HERE' }, 404);
     const sub = 'test-' + randomId(6);
     await hold(db, 'join:' + device, { sub, email: `${sub}@${TEST_DOMAIN}`, name: 'Test Person', picture: '' } satisfies GoogleClaims, JOIN_S);
     return json({ ok: true }, 200, minted);

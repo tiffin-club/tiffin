@@ -1,6 +1,7 @@
 import { freshFor, looked, seenOf, withoutFresh } from './fresh.js';
 import { personOf } from '../account/auth.js';
 import { withBridge } from '../play/bridge.js';
+import { withFonts } from '../play/fonts.js';
 import { playHeaders, privateHost } from '../play/serve.js';
 import type { Fetch } from '../store/read.js';
 import { say, tiffinFor } from '../track/align.js';
@@ -225,6 +226,27 @@ export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
   return [manifestOf({ ...row, updated_at: now }, env.APP_ORIGIN ?? ''), 200];
 }
 
+/**
+ * A page's html made better under the same link: the maker's fixed page takes the place of the one it showed first
+ * (owner 12-11). Only its maker may; it is held to its tiffin's character as a new page is, and its new pictures go in first.
+ */
+export async function replaceHtml(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, html: string, assets: { name: string; base64: string }[] = []): Promise<{ ok: true } | { error: string; faults?: Fault[] }> {
+  const row = await rowOf(env.DB, id);
+  if (!row) return { error: 'NOT_FOUND' };
+  if (row.made_by !== personId) return { error: 'NOT_YOURS' };
+  if (!html.trim() || html.length > MAX_HTML) return { error: 'BAD_HTML' };
+  const upkeep = storedUpkeep((await env.DB.prepare('SELECT upkeep FROM tracks WHERE id = ?').bind(row.track_id).first<{ upkeep: string | null }>())?.upkeep ?? null);
+  const faults = htmlFaults(html, upkeep?.character ?? null);
+  if (faults.length) return { error: 'CHECK_FAILED', faults };
+  const got = await Promise.all(assets.map((a) => bring(a, fetch)));
+  const bad = got.find((g): g is { error: string } => 'error' in g);
+  if (bad) return bad;
+  await Promise.all((got as Asset[]).map((a) => env.R2.put(key(id, 'assets/' + a.name), a.bytes, { httpMetadata: { contentType: a.type } })));
+  await env.R2.put(key(id, 'index.html'), html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
+  await env.DB.prepare('UPDATE pages SET updated_at = ? WHERE id = ?').bind(Math.max(Date.now(), row.updated_at), id).run();
+  return { ok: true };
+}
+
 async function dataOf(r2: R2Bucket, id: string): Promise<unknown> {
   const o = await r2.get(key(id, 'data.json'));
   return o ? JSON.parse(await o.text()) : null;
@@ -320,7 +342,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const headers = playHeaders(url.origin, { own: `${url.origin}/play/${id}/assets/` });
     headers.set('vary', 'Sec-Fetch-Dest, Cookie');
     headers.set('cache-control', 'no-cache, private');
-    return new Response(withBridge(withInitialData(await html.text(), data, `/play/${id}/`)), { headers });
+    return new Response(withBridge(withInitialData(withFonts(await html.text()), data, `/play/${id}/`)), { headers });
   }
 
   const id = api![1], what = api![2];

@@ -1,6 +1,7 @@
 /**
  * How a tab turns its pages (owner 12-09): the Lounge is swiped up and down, one page under the next; Mine too (owner 12-10,
- * the thumb's way), but its page turns over like a leaf of a book; every other tab turns sideways, like a magazine. The bridge reports a drag on its own axis only (dy for vertical, dx for sideways).
+ * the thumb's way), but its page turns over like a leaf of a book, and only from a page opened over the gallery (stow.ts), where a
+ * drag down folds the page back instead of turning it back; every other tab turns sideways, like a magazine. The bridge reports a drag on its own axis only (dy for vertical, dx for sideways).
  */
 export type Axis = 'x' | 'y';
 export type Drag = { dx?: number; dy?: number; v?: number };
@@ -13,8 +14,15 @@ const along = (axis: Axis, m: Drag): number | null => { const d = axis === 'y' ?
 export function offsetOf(axis: Axis, m: Drag, at: number, count: number): number | null {
   const d = along(axis, m);
   if (d === null) return null;
-  return (d > 0 && at === 0) || (d < 0 && at === count - 1) ? d * .24 : d;
+  return (d > 0 && at === 0) || (d < 0 && at === count - 1) ? d * GIVE : d;
 }
+
+/** How much of a drag the first or last page gives. */
+const GIVE = .24;
+
+/** What a key at the first or last page moves the page by, as a 100 px drag there would; 0 where the key turns the page. */
+export const edgeOf = (at: number, count: number, step: 1 | -1): number =>
+  (step < 0 && at === 0) || (step > 0 && at === count - 1) ? -step * 100 * GIVE : 0;
 
 /** On release: +1 the next page (swipe up, or left), -1 the one before, 0 stays; null if the drag was not on this axis. */
 export function stepOf(axis: Axis, m: Drag, size: number): 1 | -1 | 0 | null {
@@ -24,8 +32,9 @@ export function stepOf(axis: Axis, m: Drag, size: number): 1 | -1 | 0 | null {
   return d < -size * .2 || v < -.45 ? 1 : d > size * .2 || v > .45 ? -1 : 0;
 }
 
+/** What a key does to the pages: down, up, Page Down and Page Up turn them on every tab; left and right on a sideways tab only (on the Lounge and Mine they step the line). */
 export const keyStep = (axis: Axis, key: string): 1 | -1 | 0 =>
-  key === (axis === 'y' ? 'ArrowDown' : 'ArrowRight') ? 1 : key === (axis === 'y' ? 'ArrowUp' : 'ArrowLeft') ? -1 : 0;
+  key === 'ArrowDown' || key === 'PageDown' || (axis === 'x' && key === 'ArrowRight') ? 1 : key === 'ArrowUp' || key === 'PageUp' || (axis === 'x' && key === 'ArrowLeft') ? -1 : 0;
 
 /**
  * A finger's path told the way the bridge tells a drag, for a surface that is not a page (the rail): it locks to an axis

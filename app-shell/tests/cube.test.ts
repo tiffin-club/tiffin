@@ -21,7 +21,7 @@ describe('the tabs are a cube', () => {
     expect(line(/^\.stage \{/)).toMatch(/perspective: 1200px/);
     expect(line(/^\.cube \{/)).toMatch(/transform-style: preserve-3d/);
     expect(line(/^\.cube \{/)).toMatch(/transition: transform 450ms var\(--ease\)/);
-    expect(app).toContain('translateZ(-50cqw) rotateY(');
+    expect(readFileSync(new URL('../web/src/cube.ts', import.meta.url), 'utf8')).toContain('translateZ(-50cqw) rotateY(');
   });
   it('the face turned away takes no touch, hides once turned, and holds its pages', () => {
     expect(line(/^\.face \{/)).toMatch(/pointer-events: none/);
@@ -76,10 +76,10 @@ describe('the cube under a finger', () => {
     expect(cubeMs(.6, -.31, 390)).toBeLessThanOrEqual(cubeMs(.6, 0, 390));
   });
   it('is drawn without a transition while a finger has it, and with its own time after', () => {
-    expect(app).toMatch(/transition: lean \? 'none' : `transform \$\{cubeTime\}ms var\(--ease\)`/);
+    expect(app).toMatch(/transition: lean \|\| !turning \? 'none' : `transform \$\{cubeTime\}ms var\(--ease\)`/);
   });
   it('lets a sweep that falls short settle back over only the way it had gone', () => {
-    expect(app).toMatch(/if \(p === null\) setCubeTime\(cubeMs\(leanP\.current, undefined, innerWidth\)\)/);
+    expect(app).toMatch(/if \(p === null\) \{ setCubeTime\(cubeMs\(leanP\.current, undefined, innerWidth\)\);/);
   });
   it('hands each face\'s Pages one list while its view holds, so a leaf settling is not cut short by a render', () => {
     expect(app).toMatch(/const offPages = useMemo\(/);
@@ -88,5 +88,33 @@ describe('the cube under a finger', () => {
   it('shows the face it turns toward while the finger is down', () => {
     expect(line(/^\.face\[data-on\], \.face\[data-lean\]/)).toMatch(/visibility: visible/);
     expect(css).toMatch(/\.face\[data-lean\]/);
+  });
+});
+
+/*
+ * WebKit paints no page in a face turned in 3D (release 12-11: every WebKit iPhone class blank under the header). At rest
+ * the cube's quarter and its face's quarter cancel, so the face shown is drawn flat, with no 3D at all; 3D is only for
+ * the turn.
+ */
+describe('the cube at rest is drawn flat', () => {
+  it('has no transform at rest, and turns in 3D otherwise', async () => {
+    const { cubeTransform, faceTransform } = await import('../web/src/cube.js');
+    expect(cubeTransform(true, -90)).toBe('none');
+    expect(faceTransform(true, true, 'mine')).toBe('none');
+    expect(cubeTransform(false, -90)).toBe('translateZ(-50cqw) rotateY(-90deg)');
+    expect(faceTransform(false, true, 'mine')).toBe('rotateY(90deg) translateZ(50cqw)');
+    expect(faceTransform(true, false, 'lounge')).toBe('rotateY(0deg) translateZ(50cqw)');
+  });
+
+  it('cancels out at rest for either tab, so lying flat changes nothing seen', async () => {
+    const { cubeAngle, faceAngle, slotOf } = await import('../web/src/cube.js');
+    for (const tab of ['lounge', 'mine']) expect(cubeAngle(tab) + faceAngle(slotOf(tab))).toBe(0);
+  });
+
+  it('is what the app draws', async () => {
+    const { readFileSync } = await import('node:fs');
+    const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+    expect(app).toMatch(/transform: cubeTransform\(/);
+    expect(app).toMatch(/transform: faceTransform\(/);
   });
 });

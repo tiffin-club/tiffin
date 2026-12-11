@@ -1,0 +1,26 @@
+/*
+ * Turning a page over (owner 12-11: one spatial turn in every page, never a cut). The app turns the page's frame a
+ * quarter away, the page changes face (bridge 'flip') while it stands edge-on, and the frame comes round the last quarter
+ * from the other side. The frame's own transform (its place on the line) is kept under the turn.
+ */
+export const TURN_MS = 210;
+const PERSPECTIVE = 'perspective(1400px)';
+
+type Frames = { transform: string }[];
+export function turnFrames(base: string): [Frames, Frames] {
+  const at = (deg: number): { transform: string } => ({ transform: `${base} ${PERSPECTIVE} rotateY(${deg}deg)`.trim() });
+  return [[at(0), at(90)], [at(-90), at(0)]];
+}
+
+/** What turnOver needs of the frame (its tests run without a DOM). */
+type Turnable = { style: { transform: string }; animate?: (k: Frames, o: { duration: number; easing: string }) => { finished: Promise<unknown> } };
+/** Turns `el` over, telling the page to change face at the edge-on moment. Without motion (reduced), it only tells. */
+export function turnOver(el: Turnable | null | undefined, change: () => void): void {
+  if (!el?.animate || (globalThis as { matchMedia?: (q: string) => { matches: boolean } }).matchMedia?.('(prefers-reduced-motion: reduce)').matches !== false) { change(); return; }
+  const [away, back] = turnFrames(el.style.transform);
+  const animate = el.animate.bind(el);
+  animate(away, { duration: TURN_MS, easing: 'cubic-bezier(.55,0,.75,.2)' }).finished.then(() => {
+    change();
+    animate(back, { duration: TURN_MS + 60, easing: 'cubic-bezier(.16,1,.3,1)' });
+  }, change);
+}

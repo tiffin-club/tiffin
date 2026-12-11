@@ -5,8 +5,12 @@
  *
  * STAGING_PASS no longer opens anything; set, it marks a twin where the test sign-in may run. The test sign-in exists
  * only where Google sign-in is not set up (a local run), never on the production origin.
+ *
+ * TEST_KEY (owner 12-11): a twin with Google set up also opens it, to a request that carries the key in x-test-key, so a
+ * session can check signed-in screens on staging and Hermes itself. It is set on the Worker by hand, never in git; each
+ * sign-in is a new test person at TEST_DOMAIN, never anyone's account.
  */
-export interface GateEnv { STAGING_PASS?: string; APP_ORIGIN?: string; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string }
+export interface GateEnv { TEST_KEY?: string; STAGING_PASS?: string; APP_ORIGIN?: string; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string }
 
 const PRODUCTION = 'https://app.tiffin.club';
 
@@ -21,5 +25,17 @@ export function twin(r: Response, env: GateEnv): Response {
   return out;
 }
 
-export const testLoginOn = (env: GateEnv): boolean =>
-  Boolean(env.STAGING_PASS) && !(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) && env.APP_ORIGIN !== PRODUCTION;
+const KEY_MIN = 32;
+
+/** Compared in time that does not depend on where the two first differ. */
+function same(a: string, b: string): boolean {
+  let d = a.length ^ b.length;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return d === 0;
+}
+
+export const testLoginOn = (env: GateEnv, key = ''): boolean => {
+  if (env.APP_ORIGIN === PRODUCTION) return false;
+  if (env.TEST_KEY && env.TEST_KEY.length >= KEY_MIN && key && same(key, env.TEST_KEY)) return true;
+  return Boolean(env.STAGING_PASS) && !(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+};

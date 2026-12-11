@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { consume, handle } from '../src/worker.js';
 import { briefOf } from '../src/model/craft.js';
-import { breaks, PLAYBOOK, SPEC, specOf, WRITE } from '../src/page/make.js';
+import { breaks, pageFaults, pageIn, PATCH, patched, patchOf, PLAYBOOK, SPEC, specOf, WRITE } from '../src/page/make.js';
 import { REFERENCES } from '../src/make/refs.js';
 import { LENS } from '../src/make/lens.js';
 import { METEO } from './assets.js';
@@ -109,6 +109,7 @@ ${kit ? `<script type="application/json" id="tiffin-kit">${JSON.stringify(kit)}<
 const ORDER = (title: string, pictures: string[] = []) => ({ title, theme: '#2B3A55', palette: ['#2B3A55', '#F4EFE6', '#C8553D'], kit: KIT, front: '0s the yarn draws itself; 8s it knots', touch: 'drag the yarn to pull the knot tight', back: [{ role: 'where to go next', text: 'Popular now', link: 'https://www.ravelry.com/patterns/popular' }], pictures, copy: [title] });
 /** The call that gives the work order, as against the one that builds the page. */
 const isOrder = (body: Record<string, unknown>): boolean => String(body.system).includes('you do not write the page');
+const isPatch = (body: Record<string, unknown>): boolean => String(body.system).startsWith(PATCH);
 const SAID = [{ who: 'agent', text: 'I see knitting.' }, { who: 'me', text: 'What people abroad do', tap: true }];
 // As the app sends it: the talk with the agent's reply that named the page at its end.
 const ASKED = { brief: 'What knitters abroad are making this winter', into: 'Knitting abroad', said: [...SAID, { who: 'agent', text: 'Abroad it is.' }] };
@@ -155,6 +156,29 @@ describe('a brand kit, as a page carries it', () => {
 });
 
 describe('making a page is a run', () => {
+  // Lounge Fork step 2 (spec 12-11): the twist is a page made into the fork's tiffin on the original as the server
+  // reads it from the person's own copy: what the app claims of it never reaches the model, and another's copy is no one's to twist.
+  it('a twist is made on the original the server reads from the person’s own fork, and on no one else’s', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const store = { origin: 'https://m.knit.example', host: 'm.knit.example', name: 'KNIT-A', mark: 'KNIT-A', kit: { color: '#b5462f' }, videos: [],
+      items: [{ name: 'Silk Mohair 20g', url: 'https://knit.example/p/101', price: 16000, currency: 'KRW', available: true, images: [], scenes: [], colours: [], about: 'Fine, light mohair.' }] };
+    s.raw.prepare('INSERT INTO forks (id, person_id, tiffin_id, name, data, made_at, kept_at) VALUES (?, ?, ?, ?, ?, 0, 0)').run('abcdefghijkl', s.person, 'knit-example', 'KNIT-A', JSON.stringify({ ...store, pieces: ['Silk Mohair 20g'] }));
+    const calls = net((_n, body) => (isOrder(body) ? streamed([text(JSON.stringify(ORDER('Mohair, for you')))]) : streamed([text(page('Mohair, for you'))])));
+    const twist = { brief: 'Silk Mohair 20g, fitted to me', into: 'KNIT-A', from: 'f-abcdefghijkl.1', original: 'made up by the app', said: [] };
+    const [status] = await asked(s, twist);
+    expect(status).toBe(202);
+    const kept = JSON.parse((s.raw.prepare('SELECT asked FROM runs').get() as { asked: string }).asked) as { original: string };
+    expect(kept.original).toContain('Silk Mohair 20g');
+    expect(kept.original).toContain('16000 KRW');
+    expect(kept.original).not.toContain('made up by the app');
+    await s.drain();
+    expect(JSON.stringify(calls.find((c) => isOrder(c.body))!.body)).toContain('Fine, light mohair.');
+    // Not theirs, or no fork at all: nothing is made.
+    const other = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    expect(await asked(other, twist)).toEqual([404, { error: 'NOT_FOUND' }]);
+    expect(await asked(s, { ...twist, from: 't-knit-example' })).toEqual([404, { error: 'NOT_FOUND' }]);
+  });
+
   it('is only for someone signed in, from the app, with a brief, within the day’s makes, with a model to make it', async () => {
     const { db } = d1();
     const anon = await handle(new Request(ORIGIN + '/api/runs', { method: 'POST', headers: { 'x-tiffin': '1' }, body: JSON.stringify(ASKED) }), { DB: db, APP_ORIGIN: ORIGIN } as never);
@@ -300,7 +324,8 @@ describe('making a page is a run', () => {
     expect(order).toMatchObject({ model: 'claude-opus-5-5', output_config: { effort: 'medium' } });
     expect(order!.system.startsWith(SPEC)).toBe(true);
     expect(order!.tools).toBeDefined();
-    expect(write).toMatchObject({ model: 'claude-sonnet-5-5', output_config: { effort: 'medium' } });
+    // The builder writes the order out and thinks little (staging 2026-12-11: 150 s of a 198 s build was silent thought).
+    expect(write).toMatchObject({ model: 'claude-sonnet-5-5', output_config: { effort: 'low' } });
     expect(write!.system.startsWith(WRITE)).toBe(true);
     expect(write!.tools).toBeUndefined();
     // The order goes to the builder as fenced material, whole; the builder is told to build to it and look nothing up.
@@ -324,14 +349,17 @@ describe('making a page is a run', () => {
   it('holds the built page to its order by machine: what it missed goes back to the builder once, and a page that still misses is never kept', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     const off = page('Knitting, this winter').replace('#C8553D', '#123456');
-    const calls = net((n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : n === 2 ? off : page('Knitting, this winter'))]));
+    const calls = net((_n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : isPatch(body) ? '{"edits":[{"find":"#123456","replace":"#C8553D"}]}' : off)]));
     expect(await made(s)).toMatchObject({ state: 'made', page: { title: 'Knitting, this winter' } });
+    // What it missed is fixed by edits to the page it built, not by a page written again.
     expect(calls.map((c) => c.body.model)).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-sonnet-5-5']);
+    expect(isPatch(calls[2]!.body)).toBe(true);
     expect((calls[2]!.body as { messages: { content: string }[] }).messages[0]!.content).toContain('the palette color #c8553d is used');
     const bad = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
-    const more = net((_n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : off)]));
+    const more = net((_n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : isPatch(body) ? '{"edits":[{"find":"not on the page","replace":"x"}]}' : off)]));
     expect(await made(bad)).toMatchObject({ state: 'failed', code: 'PAGE_FAILED', page: null });
-    expect(more).toHaveLength(3);
+    // Edits that do not fit send it to a whole build, told its faults; a page still off its order is never kept.
+    expect(more.map((c) => isPatch(c.body) ? 'patch' : c.body.model)).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5', 'patch', 'claude-sonnet-5-5']);
     expect((bad.raw.prepare('SELECT COUNT(*) AS n FROM pages').get() as { n: number }).n).toBe(0);
   });
 
@@ -343,6 +371,44 @@ describe('making a page is a run', () => {
     expect((calls[1]!.body as { tools?: unknown }).tools).toBeDefined();
   });
 
+  it('a fixer\'s edits are applied in order, each found once in the page as the edits before it leave it, and the page must stay whole', () => {
+    // Staging 2026-12-11: a fix written as a whole page again took 235 s of the 540 s; a fix is now edits to the page.
+    const h = page('Knitting');
+    const edit = (...edits: [string, string][]) => JSON.stringify({ edits: edits.map(([find, replace]) => ({ find, replace })) });
+    expect(patched(h, edit(['<h1>Knitting</h1>', '<h1>Knitting, again</h1>'], ['again</h1>', 'again!</h1>']))).toContain('<h1>Knitting, again!</h1>');
+    expect(patched(h, 'Here are the edits:\n' + edit(['<h1>Knitting</h1>', '<h1>K</h1>']))).toContain('<h1>K</h1>');
+    expect(patched(h, edit(['not on the page', 'x']))).toBeNull();
+    expect(patched(h, edit(['section', 'div']))).toBeNull();
+    expect(patched(h, edit(['</html>', '']))).toBeNull();
+    expect(patched(h, '{"edits":[]}')).toBeNull();
+    expect(patched(h, page('Knitting'))).toBeNull();
+    expect(PATCH).toMatch(/Change only what the faults name/);
+  });
+
+  it('says why a fixer\'s edits do not fit: the answer, the edit and its find, or what the edited page lacks', () => {
+    // Staging 2026-12-11: a critic's fix was edits that did not fit, and the log said nothing of why.
+    const h = page('Knitting');
+    const edit = (find: string, replace = 'x') => JSON.stringify({ edits: [{ find: '<h1>', replace: '<h1>' }, { find, replace }] });
+    expect(patchOf(h, 'I fixed the title.')).toEqual({ why: 'the answer is not JSON: "I fixed the title."' });
+    expect(patchOf(h, '{"edits":[]}')).toEqual({ why: 'the answer has no edits' });
+    expect(patchOf(h, edit('not on the page'))).toEqual({ why: 'edit 2\'s find is on the page 0 times, not once: "not on the page"' });
+    expect(patchOf(h, edit('section'))).toEqual({ why: 'edit 2\'s find is on the page 4 times, not once: "section"' });
+    expect(patchOf(h, edit('</html>', ''))).toEqual({ why: expect.stringMatching(/^the edited page is not whole: .*<\/html>/) });
+  });
+
+  it('logs each fix: where it was, why the edits did not hold, and how the whole build after went', async () => {
+    const logs: string[] = [];
+    const warn = vi.spyOn(console, 'error').mockImplementation((l: unknown) => { logs.push(String(l)); });
+    try {
+      const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+      const off = page('Knitting, this winter').replace('#C8553D', '#123456');
+      net((_n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : isPatch(body) ? '{"edits":[{"find":"not on the page","replace":"x"}]}' : off)]));
+      await made(s);
+    } finally { warn.mockRestore(); }
+    const patch = logs.map((l) => { try { return JSON.parse(l) as Record<string, unknown>; } catch { return null; } }).find((l) => l?.event === 'page.patch');
+    expect(patch).toMatchObject({ level: 'warn', ok: false, at: 'order', model: expect.any(String), why: 'edit 1\'s find is on the page 0 times, not once: "not on the page"', rebuilt: expect.stringMatching(/^off its order: the palette color #c8553d is used/) });
+  });
+
   it('a fact line is on the page when its words are, in its text or drawn by its script', () => {
     // Staging 2026-12-10, a 3D page of the planets: every speed was on the page, drawn by script or split by markup, and
     // the page was failed twice for "수성 47.4 km/s" not being on it word for word.
@@ -351,6 +417,37 @@ describe('making a page is a run', () => {
     expect(breaks(spec, shell('<p><b>수성</b>47.4 km/s</p><p>지구 <span>29.8</span>&nbsp;km/s</p>'))).toEqual([]);
     expect(breaks(spec, shell("<canvas></canvas><script>const P=[{n:'수성',v:47.4},{n:'지구',v:29.8}];label.textContent=p.n+' '+p.v+' km/s';</script>"))).toEqual([]);
     expect(breaks(spec, shell('<p>수성 47.9 km/s</p><p>지구 29.8 km/s</p>'))).toEqual(['the line "수성 47.4 km/s" is on the page word for word']);
+  });
+
+  it('a line of figures is on the page when its figures are, at the line\'s precision, and its words', () => {
+    // Staging 2026-12-11: "수성 47.4 km/s · 88.0일 · 이심률 0.206 · 57.9 (10^6 km)" was drawn by script from its data
+    // (toFixed, 10⁶), and the page was failed for not holding the line word for word.
+    const line = '수성 47.4 km/s · 88.0일 · 이심률 0.206 · 57.9 (10^6 km)';
+    const spec = { ...specOf(JSON.stringify({ ...ORDER('Planets'), copy: [line] }))!, palette: [], back: [], pictures: [] };
+    const shell = (body: string): string => `<!doctype html><html><head><title>Planets</title><meta name="theme-color" content="#2B3A55"></head><body>${body}</body></html>`;
+    const drawn = (v: string, d: string, e: string, a: string): string => shell(`<script>const P=[{n:'수성',v:${v},d:${d},e:${e},a:${a}}];el.textContent=p.n+' '+p.v+' km/s · '+p.d.toFixed(1)+'일 · 이심률 '+p.e+' · '+p.a+' (10⁶ km)';</script>`);
+    expect(breaks(spec, drawn('47.4', '87.97', '0.2056', '57.9'))).toEqual([]);
+    expect(breaks(spec, shell('<p>수성 47.4 km/s · 88.0일 · 이심률 0.206 · 57.9 (10^6 km)</p>'))).toEqual([]);
+    // A figure that is not there, or not at the line's precision, still fails it; so does a word that is not there.
+    expect(breaks(spec, drawn('47.9', '87.97', '0.2056', '57.9'))).toHaveLength(1);
+    expect(breaks(spec, drawn('47.4', '87.97', '0.31', '57.9'))).toHaveLength(1);
+    expect(breaks(spec, drawn('47.4', '87.97', '0.2056', '57.9').replace('이심률', 'ecc'))).toHaveLength(1);
+  });
+
+  it('reads a picture of the order as its file, whatever the order wrote after it', () => {
+    // Staging 2026-12-11: the order wrote "assets/web-1.jpg: 앞면 15~18초, 가운데에 크게…" and the page that showed
+    // assets/web-1.jpg was failed for not holding that whole sentence.
+    const spec = specOf(JSON.stringify({ ...ORDER('Planets'), pictures: ["assets/web-1.jpg: 앞면 15~18초, 가운데에 크게(좌우 24px 여백), 캡션 '행성들의 모습'", 'assets/web-2.jpg', 'a photo of Mars'] }))!;
+    expect(spec.pictures).toEqual(['assets/web-1.jpg', 'assets/web-2.jpg']);
+  });
+
+  it('says which part of a whole page an answer is missing, and takes the faces in either order of their classes', () => {
+    // Staging 2026-12-11: a 3D page was failed twice as "not one whole html document", which told the builder nothing.
+    const doc = (body: string): string => `<!doctype html><html><head><title>x</title></head><body>${body}<script>window.tiffinTime&&tiffinTime(0,12)</script></body></html>`;
+    expect(pageIn(doc('<section class="front face"></section><section class="back face"></section>'))).not.toBeNull();
+    expect(pageFaults(doc('<section class="face front"></section>'))).toEqual(['the page has <section class="face back">']);
+    expect(pageFaults(doc('<section class="face front"></section><section class="face back"></section>').replace(/tiffinTime/g, 'x'))).toEqual(['the page calls window.tiffinTime(t, d) every frame']);
+    expect(pageFaults('<!doctype html><html><body><section class="face front">')).toEqual(['the answer is one whole html document, from <!doctype html> to </html>']);
   });
 
   it('reads a work order only when it is whole, and says what a page keeps of it', () => {
@@ -536,30 +633,94 @@ describe('a page from what the person gives (owner 12-09: an album page made els
     } } as unknown as Fetcher;
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
     let critiques = 0;
+    const shownAtCritic: unknown[] = [];
     const calls = net((_n, body) => {
       if (body.model === 'claude-haiku-5-5') return streamed([text('nothing found')]);
-      if (String(body.system).startsWith('You are the critic')) return streamed([text(JSON.stringify(critiques++ ? { major: [], minor: ['the accent could be warmer'] } : { major: ['the title runs under the header in picture 1'], minor: [] }))]);
+      if (String(body.system).startsWith('You are the critic')) {
+        // Owner 12-11: the page is shown once the machine finds it keepable; the critic reads it behind the person.
+        shownAtCritic.push((s.raw.prepare("SELECT page_id FROM runs WHERE kind = 'make'").get() as { page_id: string | null }).page_id);
+        return streamed([text(JSON.stringify(critiques++ ? { major: [], minor: ['the accent could be warmer'] } : { major: ['the title runs under the header in picture 1'], minor: [] }))]);
+      }
+      if (isPatch(body)) return streamed([text('{"edits":[{"find":"<h1>Knitting, this winter</h1>","replace":"<h1 style=\\"margin-top:96px\\">Knitting, this winter</h1>"}]}')]);
       return streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))]);
     });
-    expect(await made(s)).toMatchObject({ state: 'made', page: { title: 'Knitting, this winter' } });
-    // Order, build, critic (major), build again told the fault, critic (minor only): kept.
+    const v = await made(s);
+    expect(v).toMatchObject({ state: 'made', page: { title: 'Knitting, this winter' } });
+    // Order, build, critic (major), edits to the page told the fault, critic (minor only): kept, as edited.
     const critic = calls.filter((c) => String(c.body.system).startsWith('You are the critic'));
     expect(critic).toHaveLength(2);
     const content = (critic[0]!.body as { messages: { content: unknown }[] }).messages[0]!.content;
     expect(JSON.stringify(content)).toContain('"data":"SHOT1"');
     expect(JSON.stringify(content)).not.toContain('<!doctype');
     const builds = calls.filter((c) => c.body.model === 'claude-sonnet-5-5' && !String(c.body.system).startsWith('You are the critic'));
-    expect(builds).toHaveLength(2);
-    expect((builds[1]!.body as { messages: { content: string }[] }).messages[0]!.content).toContain('the title runs under the header in picture 1');
+    expect(builds.map((c) => isPatch(c.body))).toEqual([false, true]);
+    const fix = (builds[1]!.body as { messages: { content: string }[] }).messages[0]!.content;
+    expect(fix).toContain('the title runs under the header in picture 1');
+    expect(fix).toContain('<h1>Knitting, this winter</h1>');
     expect(looks).toHaveLength(2);
+    expect(looks[1]!.html).toContain('margin-top:96px');
+    // Shown before the first critique, the same page all through; the fixed page took its place under the same link.
+    expect(shownAtCritic).toEqual([v.page!.id, v.page!.id]);
+    expect((s.raw.prepare('SELECT COUNT(*) AS n FROM pages').get() as { n: number }).n).toBe(1);
+    expect(s.kept.get(`pages/${v.page!.id}/index.html`)).toContain('margin-top:96px');
     expect(looks[0]!.viewport).toMatchObject({ width: 390, height: 844 });
   });
 
-  it('a page the critic still finds wrong after the last fix is never kept', async () => {
+  it('a run that failed is asked again as it was asked, by its owner only, and a run that made its page is not (the card\'s Try again)', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const off = page('Knitting, this winter').replace('#C8553D', '#123456');
+    net((_n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : off)]));
+    const first = await made(s);
+    expect(first).toMatchObject({ state: 'failed', code: 'PAGE_FAILED' });
+    net((_n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))]));
+    const r = await s.go(`/api/runs/${first.id}/again`, { method: 'POST' });
+    const second = await r.json() as View;
+    expect(r.status).toBe(202);
+    expect(second.id).not.toBe(first.id);
+    await s.drain();
+    expect(await (await s.go('/api/runs/' + second.id)).json()).toMatchObject({ state: 'made', page: { title: 'Knitting, this winter' } });
+    // The ask is the same one, so its brief and tiffin are as they were.
+    expect(JSON.parse((s.raw.prepare('SELECT asked FROM runs WHERE id = ?').get(second.id) as { asked: string }).asked)).toMatchObject({ brief: ASKED.brief, into: ASKED.into });
+    expect((await s.go(`/api/runs/${second.id}/again`, { method: 'POST' })).status).toBe(409);
+    expect((await s.go(`/api/runs/${first.id}/again`)).status).toBe(404);
+    expect((await s.go(`/api/runs/${first.id}/again`, { method: 'POST', header: false })).status).toBe(403);
+    const other = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    expect((await other.go(`/api/runs/${first.id}/again`, { method: 'POST' })).status).toBe(404);
+  });
+
+  it('what the browser measured of its layout goes to the builder with the critic\'s words, and the run\'s row keeps what each fix was sent', async () => {
+    let n = 0;
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html
+      ? Response.json({ outs: [{ ok: true, outputs: [null, 'S', null, 'S1', true, 'S2', null, 'S3', 2, [], n++ ? [] : [['no-size', 'canvas#scene, 0×0 at 0,96']], null, []] }] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
+    const calls = net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([text('none')])
+      : String(body.system).startsWith('You are the critic') ? streamed([text('{"major":[],"minor":[]}')])
+      : isPatch(body) ? streamed([text('{"edits":[{"find":"<h1>Knitting, this winter</h1>","replace":"<h1 style=\\"margin-top:96px\\">Knitting, this winter</h1>"}]}')])
+      : streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))])));
+    const v = await made(s);
+    expect(v).toMatchObject({ state: 'made' });
+    const fix = calls.find((c) => isPatch(c.body))!.body as { messages: { content: string }[] };
+    expect(fix.messages[0]!.content).toContain('an element with no size: canvas#scene, 0×0 at 0,96');
+    const steps = JSON.parse((s.raw.prepare('SELECT steps FROM runs WHERE id = ?').get(v.id) as { steps: string }).steps) as { stage?: string; found?: string[] }[];
+    expect(steps.find((x) => x.stage === 'fix')?.found?.[0]).toMatch(/^an element with no size: canvas#scene/);
+  });
+
+  it('a page the critic still finds wrong after the last fix is kept, as the person is not left with nothing (staging 2026-12-11)', async () => {
     const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html ? Response.json({ outs: [{ ok: true, outputs: [null, 'S', null, 'S', false, 'S', null, 'S', 2] }] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
     net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([text('none')])
       : String(body.system).startsWith('You are the critic') ? streamed([text('{"major":["the back is blank"],"minor":[]}')])
+      : isPatch(body) ? streamed([text('{"edits":[{"find":"<h1>Knitting, this winter</h1>","replace":"<h1 style=\\"margin-top:96px\\">Knitting, this winter</h1>"}]}')])
+      : streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))])));
+    expect(await made(s)).toMatchObject({ state: 'made', page: { title: 'Knitting, this winter' } });
+  });
+
+  it('a page the machine still finds throwing after the last fix is never kept', async () => {
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html ? Response.json({ outs: [{ ok: true, outputs: [null, 'S', null, 'S', false, 'S', null, 'S', 2], errors: ['x is not defined'] }] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
+    net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([text('none')])
+      : String(body.system).startsWith('You are the critic') ? streamed([text('{"major":[],"minor":[]}')])
+      : isPatch(body) ? streamed([text('{"edits":[{"find":"<h1>Knitting, this winter</h1>","replace":"<h1 style=\\"margin-top:96px\\">Knitting, this winter</h1>"}]}')])
       : streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))])));
     expect(await made(s)).toMatchObject({ state: 'failed', code: 'PAGE_FAILED', page: null });
     expect((s.raw.prepare('SELECT COUNT(*) AS n FROM pages').get() as { n: number }).n).toBe(0);

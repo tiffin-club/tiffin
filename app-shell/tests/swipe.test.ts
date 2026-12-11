@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { axisOf, offsetOf, stepOf, keyStep, sweeper } from '../web/src/swipe.js';
+import { readFileSync } from 'node:fs';
+import { axisOf, edgeOf, offsetOf, stepOf, keyStep, sweeper } from '../web/src/swipe.js';
 
 // Owner 12-09: the Lounge is swiped up and down; Mine keeps its sideways turn.
 describe('how a tab turns its pages', () => {
@@ -34,7 +35,24 @@ describe('how a tab turns its pages', () => {
     expect(keyStep('y', 'ArrowRight')).toBe(0);
     expect(keyStep('x', 'ArrowRight')).toBe(1);
     expect(keyStep('x', 'ArrowLeft')).toBe(-1);
-    expect(keyStep('x', 'ArrowDown')).toBe(0);
+  });
+  // Owner 12-11: a sideways tab has nothing else for up and down, so they turn its pages too; no arrow is left dead.
+  it('on a sideways tab, down and up turn the pages as well', () => {
+    expect(keyStep('x', 'ArrowDown')).toBe(1);
+    expect(keyStep('x', 'ArrowUp')).toBe(-1);
+  });
+  // Owner 12-11: Page Down and Page Up turn the page on every tab; the one-letter keys are left to typing.
+  it('Page Down is the next page and Page Up the one before, on every tab', () => {
+    for (const a of ['x', 'y'] as const) { expect(keyStep(a, 'PageDown')).toBe(1); expect(keyStep(a, 'PageUp')).toBe(-1); }
+    expect(keyStep('y', 'j')).toBe(0);
+  });
+  it('a page sends up no one-letter keys', () => {
+    const bridge = readFileSync(new URL('../src/play/bridge.client.js', import.meta.url), 'utf8');
+    expect(bridge).toContain('["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Escape"]');
+  });
+  it('on the Lounge and Mine, left and right stay the line\'s, not the page\'s', () => {
+    expect(keyStep('y', 'ArrowLeft')).toBe(0);
+    expect(keyStep('y', 'ArrowRight')).toBe(0);
   });
 });
 
@@ -76,5 +94,20 @@ describe('a sweep told from the touch alone, for a surface that is not a page', 
     s.start(100, 600, 0);
     s.move(100, 500, 20);
     expect(s.cancel()).toEqual({ dy: 0, v: 0 });
+  });
+});
+
+// Owner 12-11: a key at the first or last page gets the little give a finger gets there, then lets go. The end is felt, not told.
+describe('a key at the end of the pages gives a little', () => {
+  it('up at the first page or down at the last moves the page as a 100 px drag there would', () => {
+    expect(edgeOf(0, 3, -1)).toBe(offsetOf('y', { dy: 100 }, 0, 3));
+    expect(edgeOf(2, 3, 1)).toBe(offsetOf('y', { dy: -100 }, 2, 3));
+  });
+  it('anywhere else it turns the page and gives nothing', () => {
+    expect(edgeOf(0, 3, 1)).toBe(0);
+    expect(edgeOf(1, 3, -1)).toBe(0);
+  });
+  it('the pages ask it before they turn on a key', () => {
+    expect(readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8')).toMatch(/edgeOf\(at, pages\.length, s\)/);
   });
 });

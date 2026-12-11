@@ -45,7 +45,7 @@ export const CONTRACTS: Record<Character, Contract> = {
 /** Told with every character's page data: what the app adds to it, person by person (src/page/fresh.ts). */
 export const FRESH = 'An item new since this person last looked is served with "fresh":true: the app adds it, never write it. Show a fresh item by place, weight or motion (it comes first, it arrives), never with a word like "new" or "updated".';
 
-export type FaultCode = 'STALE' | 'SHALLOW' | 'UNSOURCED' | 'UNMARKED_AD' | 'SHAPE_CHANGED' | 'DEAD_TAP' | 'NOT_GRANTED' | 'PLACEHOLDER' | 'STILL' | 'NO_CALM' | 'ONE_FACED';
+export type FaultCode = 'STALE' | 'SHALLOW' | 'UNSOURCED' | 'UNMARKED_AD' | 'SHAPE_CHANGED' | 'DEAD_TAP' | 'NOT_GRANTED' | 'PLACEHOLDER' | 'STILL' | 'NO_CALM' | 'ONE_FACED' | 'NO_TIFFIN' | 'LINEAR' | 'FADE_ONLY' | 'NO_STAGGER';
 export interface Fault { code: FaultCode; at: string; says: string }
 
 /**
@@ -199,6 +199,43 @@ export function motionFaults(html: string): Fault[] {
   const moves = MOVES.test(html) || (/\btransition\s*:/i.test(html) && /<script\b/i.test(html));
   if (!moves) return [fault('STILL', 'page', 'nothing on the page arrives: enter in a stagger within two seconds (transform, opacity, clip-path)')];
   return /prefers-reduced-motion/i.test(html) ? [] : [fault('NO_CALM', 'page', 'add a prefers-reduced-motion rule that shows the final state at once')];
+}
+
+/**
+ * The floor for the front stage's rules (owner 12-11, src/make/stage.ts), read from a page's own code: the linear timing
+ * function, an entrance that is a fade and nothing else, and a CSS entrance whose parts all come in together. It looks
+ * for the means, as motionFaults does: a page whose entrance a script draws (a canvas, three.js) is judged by its
+ * easing only, and by the look on the phone for the rest. linear() as the CSS spring easing, and linear-gradient, pass.
+ */
+const LINEAR = /(?:animation|transition)(?:-timing-function)?\s*[:=]\s*["']?[^;}"']*\blinear\b(?![-(\w])|\beasing\s*:\s*["']linear["']|\bease\s*:\s*["'](?:linear|none)["']|\bease\.linear\b/i;
+const TIME = '(\\d*\\.?\\d+m?s)';
+const STAGGERED = /\bstagger\b|--(?:i|n|idx|index|delay|stagger)\b|\bi\s*\*\s*[\d.]+|[\d.]+\s*\*\s*i\b|\btiffinMotion\b|\breveal\s*\(|\banimationDelay\b|\.delay\s*=/i;
+function keyframeProps(html: string): Set<string>[] {
+  const out: Set<string>[] = [];
+  for (const m of html.matchAll(/@keyframes\s+[\w-]+\s*\{/gi)) {
+    let depth = 1, i = m.index! + m[0].length;
+    const from = i;
+    for (; i < html.length && depth; i++) depth += html[i] === '{' ? 1 : html[i] === '}' ? -1 : 0;
+    const props = new Set([...html.slice(from, i - 1).matchAll(/([a-z-]+)\s*:/gi)].map((p) => p[1]!.toLowerCase()).filter((p) => p !== 'animation-timing-function'));
+    out.push(props);
+  }
+  return out;
+}
+export function stageFaults(html: string): Fault[] {
+  const out: Fault[] = [];
+  if (LINEAR.test(html)) out.push(fault('LINEAR', 'page', 'no linear timing: ease every animation and transition with cubic-bezier(0.22, 1, 0.36, 1) or a spring'));
+  const frames = keyframeProps(html);
+  if (frames.length && frames.every((p) => [...p].every((x) => x === 'opacity')))
+    out.push(fault('FADE_ONLY', 'page', 'an entrance moves two or three properties at once: opacity with translateY or scale and clip-path or blur, not a fade alone'));
+  if (frames.length) {
+    const delays = new Set<string>();
+    for (const m of html.matchAll(/(?:animation|transition)-delay\s*:\s*([^;}]+)/gi)) delays.add(m[1]!.trim());
+    for (const m of html.matchAll(/\bdelay\s*:\s*([\d.]+)/gi)) delays.add(m[1]!);
+    for (const m of html.matchAll(new RegExp(`\\banimation\\s*:[^;}]*?${TIME}\\s+[^;}]*?${TIME}`, 'gi'))) delays.add(m[2]!);
+    if (delays.size < 2 && !STAGGERED.test(html))
+      out.push(fault('NO_STAGGER', 'page', 'bring each part in one after another, 50 to 80 ms apart (animation-delay, or a delay worked out from its index), never all together'));
+  }
+  return out;
 }
 
 export function htmlFaults(html: string, character: Character | null): Fault[] {

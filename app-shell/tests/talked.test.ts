@@ -22,20 +22,33 @@ describe('the talk said in another window', () => {
       { step: 'talk', lines: [], waiting: true },
     ]);
   });
-  it('the talk so far comes back under the greeting, above a making card that came back first', () => {
+  it('the talk so far stands in place of the home greeting, above a making card that came back first (owner 12-11)', () => {
     const turns: Turn[] = [{ step: 'home' }, { step: 'talk', lines: [], making: { id: 1 } } as Turn];
     expect(restored(turns, [
       { n: 1, win: other, who: 'me', text: 'A 3D page of the planets?' },
       { n: 2, win: other, who: 'agent', text: 'Making it now.' },
     ])).toEqual([
-      { step: 'home', answer: 'A 3D page of the planets?' },
+      { step: 'talk', lines: [], answer: 'A 3D page of the planets?' },
       { step: 'talk', lines: ['Making it now.'] },
       { step: 'talk', lines: [], making: { id: 1 } },
     ]);
     expect(restored(turns, [])).toBe(turns);
-    // A card kept over the start stays above the greeting; the talk goes under the greeting.
+    // A card kept over the start stays above; the kept talk takes the home's place.
     const kept = [{ step: 'talk', lines: [], making: { id: 2 } } as Turn, { step: 'home' }];
-    expect(restored(kept, [{ n: 3, win: other, who: 'agent', text: 'Back.' }])).toEqual([kept[0], { step: 'home' }, { step: 'talk', lines: ['Back.'] }]);
+    expect(restored(kept, [{ n: 3, win: other, who: 'agent', text: 'Back.' }])).toEqual([kept[0], { step: 'talk', lines: ['Back.'] }]);
+  });
+  it('a talk that opens with the agent\'s line (the greeting kept) leaves no empty turn before it', () => {
+    expect(restored([{ step: 'home' }], [{ n: 1, win: other, who: 'agent', text: 'Abu Dhabi on Sunday.' }])).toEqual([{ step: 'talk', lines: ['Abu Dhabi on Sunday.'] }]);
+  });
+  it('a step the person was led to (not the home) keeps its turn, the talk goes under it', () => {
+    expect(restored([{ step: 'apps' }], [{ n: 1, win: other, who: 'me', text: 'Hi' }])).toEqual([{ step: 'apps', answer: 'Hi' }]);
+  });
+  it('a second line from the person before any answer is a turn of its own, the first stays (QA 2026-12-11)', () => {
+    expect(joined([{ step: 'home' }], [
+      { n: 1, win: other, who: 'me', text: 'first' },
+      { n: 2, win: other, who: 'me', text: 'second' },
+      { n: 3, win: other, who: 'agent', text: 'answer' },
+    ])).toEqual([{ step: 'home', answer: 'first' }, { step: 'talk', lines: [], answer: 'second' }, { step: 'talk', lines: ['answer'] }]);
   });
   it('each window has its own id, in the shape the server keeps', () => {
     expect(WIN).toMatch(/^w_[A-Za-z0-9]{8,32}$/);

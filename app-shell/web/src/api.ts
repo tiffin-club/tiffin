@@ -42,13 +42,13 @@ export interface Said { who: 'me' | 'agent'; text: string; att?: number; /** Tap
 /** A photo or document ready to go: its bytes in base64, and an address of its own for the thumbnail. */
 export interface Attachment { name: string; type: string; data: string; url: string }
 export type ToMake = { character: 'tracking' | 'travel'; subject: string };
-export type MakeAsk = { brief: string; into?: string } | { keep: ToMake };
+export type MakeAsk = { brief: string; into?: string; /** A twist: the page of the person's fork it is made on (src/store/fork.ts). */ from?: string } | { keep: ToMake };
 /** What a person has connected, and whether it is switched on (src/connector/connections.ts). */
 export interface Connection { id: string; name: string; on: boolean; fix?: 'connect' | 'reconnect' }
 export interface Meanwhile { id: string; title: string; tiffin: string; color: string }
-export type Talked = { text: string; rail: 'plan' | 'house'; /** Google asked about, as two labels: connect, and put it off. */ google?: [string, string]; offers?: string[]; unsure?: string; store?: { url: string; name: string }; /** What the talk asked tiffin to make next: a page into a tiffin, or a tiffin kept from now on (tracking, travel). */ make?: MakeAsk; /** A small working screen drawn in the talk, as html (src/model/visual.ts). */ visual?: string; /** Pages of theirs to look at while the page is made (src/model/talk.ts). */ meanwhile?: Meanwhile[]; error?: undefined } | { error: string; text?: undefined; offers?: undefined; unsure?: undefined; store?: undefined; make?: undefined; visual?: undefined; meanwhile?: undefined };
+export type Talked = { text: string; rail: 'plan' | 'house'; /** Google asked about, as two labels: connect, and put it off. */ google?: [string, string]; offers?: string[]; unsure?: string; store?: { url: string; name: string }; /** What the talk asked tiffin to make next: a page into a tiffin, or a tiffin kept from now on (tracking, travel). */ make?: MakeAsk; /** A small working screen drawn in the talk, as html (src/model/visual.ts). */ visual?: string; /** Pages of theirs to look at while the page is made (src/model/talk.ts). */ meanwhile?: Meanwhile[]; /** On opening (wake home): the sources that answered, named by the server, and the page offered as a card. */ sources?: string[]; card?: MakeAsk; error?: undefined } | { error: string; sources?: undefined; card?: undefined; text?: undefined; offers?: undefined; unsure?: undefined; store?: undefined; make?: undefined; visual?: undefined; meanwhile?: undefined };
 /** What the making does, as it does it. */
-export type MakingStep = { step: 'tiffin'; name: string; fresh: boolean } | { step: 'search'; query: string } | { step: 'read'; title: string; url: string } | { step: 'write'; chars: number } | { step: 'pictures'; n: number } | { step: 'check' } | { step: 'item'; title: string; url: string } | { step: 'stage'; stage: 'design' | 'build' | 'look' | 'fix'; round?: number; of?: number };
+export type MakingStep = { step: 'tiffin'; name: string; fresh: boolean } | { step: 'search'; query: string } | { step: 'read'; title: string; url: string } | { step: 'write'; chars: number; at?: number } | { step: 'pictures'; n: number } | { step: 'check' } | { step: 'item'; title: string; url: string } | { step: 'stage'; stage: 'design' | 'build' | 'look' | 'fix'; round?: number; of?: number; at?: number };
 /** A page being made, as its run stands (src/run/runs.ts RunView): it is made on the server, the app only watches. */
 export interface RunView {
   id: string; kind: 'make' | 'keep'; state: 'making' | 'made' | 'failed' | 'stopped'; steps: MakingStep[]; tiffin: { name: string; fresh: boolean } | null; code: string;
@@ -81,6 +81,11 @@ export const api = {
     }
   },
   stop: (id: string) => post<RunView>(`/api/runs/${id}/stop`, {}).catch(() => null),
+  /** A run that did not make its page, asked again as it was asked: the new run, or why not. */
+  again: async (id: string): Promise<RunView | { error: string }> => {
+    const r = await fetch(`/api/runs/${id}/again`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body: '{}' }).catch(() => null);
+    return r ? (await r.json().catch(() => ({ error: 'PAGE_FAILED' }))) as RunView | { error: string } : { error: 'OFFLINE' };
+  },
   /** The person's runs of the last hour: what the app picks up again when it opens. */
   runs: async (): Promise<RunView[]> => { const r = await fetch('/api/runs', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { runs: RunView[] }).runs : []; },
   make: async (url: string, seen: (image: string) => void = () => {}): Promise<Made> => {
@@ -122,6 +127,8 @@ export const api = {
   wipe: () => post<{ ok: boolean }>('/api/delete'),
   marks: async (): Promise<Marks> => (await fetch('/api/marks', { credentials: 'same-origin' })).json() as Promise<Marks>,
   mark: (page: string, kind: keyof Marks, on: boolean) => post<{ ok: boolean }>('/api/mark', { page, kind, on }),
+  /** A Lounge tiffin made the person's own (src/store/fork.ts): the page of theirs that stands where it stood. */
+  fork: (page: string) => post<{ page: string } | { error: string }>('/api/fork', { id: page }).catch(() => ({ error: 'OFFLINE' })),
   comments: async (page: string): Promise<Thread> => { const r = await fetch('/api/comments?page=' + encodeURIComponent(page), { credentials: 'same-origin' }); if (!r.ok) throw new Error('comments ' + r.status); return r.json() as Promise<Thread>; },
   comment: (page: string, text: string, replyTo?: string) => post<Thread>('/api/comment', { page, text, ...(replyTo ? { replyTo } : {}) }),
   heartComment: (id: string, on: boolean) => post<Thread>('/api/comment/heart', { id, on }),
@@ -144,7 +151,7 @@ export const api = {
   /** The kept talk after a cursor; with none, the last lines of the talk so far and their cursor (src/model/lines.ts). */
   talkLines: async (after: number | null): Promise<{ lines: Heard[]; cursor: number } | null> => { const r = await fetch(after === null ? '/api/talk/lines' : `/api/talk/lines?after=${after}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<{ lines: Heard[]; cursor: number }> : null; },
   /** One turn of the talk; with `hear`, the reply is heard as it is written (what may show so far), then comes whole. */
-  talk: async (said: Said[], files: Attachment[] = [], hear?: (shown: string, drawn: string) => void, open?: string, wake?: 'plan' | 'app'): Promise<Talked> => {
+  talk: async (said: Said[], files: Attachment[] = [], hear?: (shown: string, drawn: string) => void, open?: string, wake?: 'plan' | 'app' | 'tiffin' | 'home'): Promise<Talked> => {
     const body = JSON.stringify({ said, ...(wake ? { wake } : {}), ...(open ? { open } : {}), ...(files.length ? { files: files.map(({ name, type, data }) => ({ name, type, data })) } : {}), ...(hear ? { stream: true } : {}) });
     const r = await fetch('/api/talk', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1', 'x-tiffin-window': WIN }, body }).catch(() => null);
     if (!r) return { error: 'OFFLINE' };

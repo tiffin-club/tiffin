@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { account } from '../src/account/auth.js';
-import { filesOf, GLANCES_PER_DAY, rails, talkOf, TALK, talkFor, WAKES_PER_DAY } from '../src/model/talk.js';
+import { filesOf, GLANCES_PER_DAY, rails, talkOf, TALK, talkFor, HOME_WAKES_PER_DAY, TIFFIN_WAKES_PER_DAY, WAKES_PER_DAY } from '../src/model/talk.js';
 import { shownOf, unlabeled } from '../src/model/craft.js';
 import { mannerOf } from '../src/market/packs.js';
 import { open, seal } from '../src/model/vault.js';
@@ -264,6 +264,23 @@ describe('the talk is one talk in every window', () => {
     const later = await (await s.go('/api/talk/lines')).json() as { lines: { who: string; text: string }[]; cursor: number };
     expect(later.lines.map((l) => [l.who, l.text])).toEqual([['me', 'What would you put in a page on ramen?'], ['agent', 'Tonkotsu, then shoyu.']]);
     expect(later.cursor).toBe((s.raw.prepare('SELECT MAX(n) AS n FROM talk_lines').get() as { n: number }).n);
+  });
+  it('the talk with the person\'s Hermes comes back too, with the agent\'s, in the order it was said (QA 2026-12-11: a reload kept the older lines and lost the last two turns)', async () => {
+    const s = await signedIn();
+    const id = (s.raw.prepare('SELECT id FROM people').get() as { id: string }).id, t = Date.now();
+    const talk = (text: string, at: number) => s.raw.prepare("INSERT INTO talk_lines (person_id, win, who, text, att, tap, shows, at) VALUES (?, ?, 'agent', ?, 0, 0, NULL, ?)").run(id, A, text, at);
+    const hermes = (who: 'me' | 'hermes', text: string, at: number, next: string | null = null) => s.raw.prepare('INSERT INTO hermes_lines (person_id, who, win, seat, text, next, at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, who, who === 'me' ? A : '', who === 'hermes' ? 'my-mac' : null, text, next, at);
+    talk('Older talk with the agent.', t - 3000);
+    hermes('me', 'first question', t - 2000);
+    hermes('hermes', 'first answer', t - 1500, JSON.stringify(['Go on']));
+    hermes('me', 'second question', t - 1000);
+    hermes('hermes', 'second answer', t - 500);
+    s.raw.prepare("INSERT INTO hermes_lines (person_id, who, seat, text, page_id, at) VALUES (?, 'hermes', 'my-mac', '', 'pg_none', ?)").run(id, t - 400);
+    const back = await (await s.go('/api/talk/lines')).json() as { lines: { who: string; text: string; offers?: string[] }[]; cursor: number };
+    expect(back.lines.map((l) => [l.who, l.text])).toEqual([['agent', 'Older talk with the agent.'], ['me', 'first question'], ['agent', 'first answer'], ['me', 'second question'], ['agent', 'second answer']]);
+    expect(back.lines[2]!.offers).toEqual(['Go on']);
+    // Only the talk's own cursor: Hermes's lines are read on by its own listening, so nothing shows twice.
+    expect(back.cursor).toBe((s.raw.prepare('SELECT MAX(n) AS n FROM talk_lines').get() as { n: number }).n);
   });
   it('gives back only the last lines of a long talk, oldest first', async () => {
     const s = await signedIn();
@@ -588,6 +605,73 @@ describe('the agent speaks first when an AI has just been connected', () => {
   });
   it('is told in the prompt to speak from what they like, the judgment being the agent’s', () => {
     expect(TALK).toMatch(/Where the material has "wake"/);
+  });
+});
+
+/*
+ * Spec 12-11 (baseline 2): the person turns to another of their tiffins and no talk is going on; the agent speaks first about
+ * that tiffin, from its open page, with taps for what comes next. Code hands over which tiffin (read from the person's own
+ * page by its id); what to propose is the agent's.
+ */
+describe('the agent speaks first when the person turns to one of their tiffins', () => {
+  const mine = (s: Awaited<ReturnType<typeof signedIn>>): void => {
+    s.raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES ('tr_f1', ?, 'f1 2026', 'F1 2026', 1, 1)").run(s.person);
+    s.raw.prepare("INSERT INTO pages (id, track_id, made_by, title, made_at, updated_at) VALUES ('pg_f1f1f1f1f1f1', 'tr_f1', ?, 'Singapore GP', 1, 1)").run(s.person);
+  };
+  it('is handed the tiffin turned to, keeps its three taps, and leaves the talk as it was', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    mine(s);
+    const calls = net(() => claude('Abu Dhabi is next.\n» Race preview | Title maths | Pit-stop times'));
+    const r = await s.go('/api/talk', { method: 'POST', body: { said: [], wake: 'tiffin', open: 'pg_f1f1f1f1f1f1' } });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ offers: ['Race preview', 'Title maths', 'Pit-stop times'] });
+    const sent = JSON.stringify(calls[0]!.body);
+    expect(sent).toContain('turned to');
+    expect(sent).toContain('F1 2026');
+    expect(s.raw.prepare('SELECT COUNT(*) AS n FROM talk_lines').get()).toEqual({ n: 0 });
+  });
+  it('needs a tiffin of their own to turn to', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => claude('Hello.'));
+    for (const open of [undefined, 'pg_nope0000000', { title: 'PLANTED' }]) expect((await s.go('/api/talk', { method: 'POST', body: { said: [], wake: 'tiffin', open } })).status).toBe(400);
+    expect(calls).toHaveLength(0);
+  });
+  it('is asked only so many times a day, apart from the wakes for a connection', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', HOUSE_PER_PERSON: '999' });
+    mine(s);
+    net(() => claude('Hello.'));
+    const codes: number[] = [];
+    for (let i = 0; i < TIFFIN_WAKES_PER_DAY + 1; i++) codes.push((await s.go('/api/talk', { method: 'POST', body: { said: [], wake: 'tiffin', open: 'pg_f1f1f1f1f1f1' } })).status);
+    expect(codes.filter((c) => c === 200)).toHaveLength(TIFFIN_WAKES_PER_DAY);
+    expect(codes.at(-1)).toBe(429);
+    expect((await s.go('/api/talk', { method: 'POST', body: { said: [], wake: 'app' } })).status).toBe(200);
+  });
+});
+
+describe('the greeting on opening the app (spec 12-11, baseline 1)', () => {
+  it('names the tiffins it keeps as a source, offers its page as a card, and keeps the greeting as the first line of the talk', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    s.raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES ('tr_f1', ?, 'f1 2026', 'F1 2026', 1, 1)").run(s.person);
+    const calls = net(() => claude('F1 2026 has Abu Dhabi on Sunday.\n▸ F1 2026 — the title decider, what each driver needs'));
+    const r = await (await s.go('/api/talk', { method: 'POST', body: { said: [], wake: 'home' } })).json() as Record<string, unknown>;
+    expect(r).toMatchObject({ sources: ['tiffins'], card: { brief: expect.stringContaining('title decider') } });
+    expect(r.make).toBeUndefined();
+    expect(JSON.stringify(calls[0]!.body)).toContain('just opened');
+    // Owner 12-11: the greeting is the first line of the talk, so a reload gives it back and nothing asks for it again.
+    expect(s.raw.prepare('SELECT who, text FROM talk_lines').all()).toEqual([{ who: 'agent', text: expect.stringContaining('Abu Dhabi on Sunday') }]);
+  });
+  it('names no source when nothing was read', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => claude('Tell me what you keep checking.'));
+    expect(await (await s.go('/api/talk', { method: 'POST', body: { said: [], wake: 'home' } })).json()).toMatchObject({ sources: [] });
+  });
+  it('is asked only a few times a day', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', HOUSE_PER_PERSON: '999' });
+    net(() => claude('Hello.'));
+    const codes: number[] = [];
+    for (let i = 0; i < HOME_WAKES_PER_DAY + 1; i++) codes.push((await s.go('/api/talk', { method: 'POST', body: { said: [], wake: 'home' } })).status);
+    expect(codes.at(-1)).toBe(429);
+    expect(codes.filter((c) => c === 200)).toHaveLength(HOME_WAKES_PER_DAY);
   });
 });
 

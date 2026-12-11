@@ -15,9 +15,9 @@ import { BANNED, EMOJI } from '../src/model/persona.js';
  * terminal shows and the person approves on the phone; nothing is typed or pasted.
  */
 const ORIGIN = 'https://hermes.tiffin.club';
-/** What a page arrives with, to pass the floor (src/track/character.ts motionFaults): a stagger, and its calm. */
+/** What a page arrives with, to pass the floor (src/track/character.ts motionFaults, stageFaults): a stagger, and its calm. */
 const FACES = '<section class="face front"><h1>Front</h1></section><section class="face back"><a href="https://example.com/source">Source</a></section>';
-const ARRIVES = '<style>@keyframes up{from{opacity:0;transform:translateY(8px)}}h1{animation:up .4s both}@media (prefers-reduced-motion:reduce){h1{animation:none}}</style>';
+const ARRIVES = '<style>@keyframes up{from{opacity:0;transform:translateY(8px)}}h1{animation:up .6s cubic-bezier(.22,1,.36,1) .06s both}h2{animation:up .6s cubic-bezier(.22,1,.36,1) .12s both}@media (prefers-reduced-motion:reduce){h1{animation:none}}</style>';
 
 afterEach(() => vi.useRealTimers());
 
@@ -192,6 +192,19 @@ describe('the thread between the person and their Hermes', () => {
     expect(Number(got.cursor)).toBeGreaterThan(Number(first.cursor));
     expect((await json(w.send(`/api/channel/updates?after=${got.cursor}&wait=0`, { bearer: token }))).messages).toEqual([]);
   });
+  it('hands Hermes a long message whole, and refuses one past the limit instead of cutting it (12-11 marathon: an 11.5K manual was cut at 2,000)', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    const first = await json(w.send('/api/channel/updates?wait=0', { bearer: token }));
+    const long = 'Section 2.2 '.repeat(960); // 11,520 characters
+    expect((await w.send('/api/hermes/say', { method: 'POST', body: { text: long } })).status).toBe(200);
+    const got = await json(w.send(`/api/channel/updates?after=${first.cursor}&wait=0`, { bearer: token }));
+    expect(got.messages[0].text.length).toBe(long.trim().length);
+    const over = await w.send('/api/hermes/say', { method: 'POST', body: { text: 'x'.repeat(20_001) } });
+    expect(over.status).toBe(413);
+    expect(await json(Promise.resolve(over))).toMatchObject({ error: 'TOO_LONG' });
+    expect((await json(w.send(`/api/channel/updates?after=${got.cursor}&wait=0`, { bearer: token }))).messages).toEqual([]);
+  });
   it('the person\'s words show in their other windows, each knowing the window it was said in (owner 12-09)', async () => {
     const w = await world();
     await paired(w);
@@ -205,14 +218,14 @@ describe('the thread between the person and their Hermes', () => {
     const t = await json(w.send('/api/hermes/lines'));
     expect(t.lines).toMatchObject([{ who: 'hermes', seat: 'studio-mac', text: 'A Reich night.', next: ['Book two seats', 'What else is on'] }]);
   });
-  it('a page Hermes sends goes in the person\'s Hermes tiffin and stands in the thread as a link', async () => {
+  it('a page Hermes sends goes in the tiffin it names and stands in the thread as a link', async () => {
     const w = await world();
     const { token } = await paired(w);
-    const html = `<!doctype html><html><head><title>Tonight at the Barbican</title><meta name="theme-color" content="#223344">${ARRIVES}</head><body>${FACES}Reich</body></html>`;
+    const html = `<!doctype html><html><head><title>Tonight at the Barbican</title><meta name="tiffin" content="London concerts"><meta name="theme-color" content="#223344">${ARRIVES}</head><body>${FACES}Reich</body></html>`;
     const r = await w.send('/api/channel', { method: 'POST', bearer: token, html });
     expect(r.status).toBe(201);
     const page = (await r.json() as { page: string }).page;
-    expect(w.raw.prepare('SELECT p.title, p.color, t.subject FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ?').get(page)).toEqual({ title: 'Tonight at the Barbican', color: '#223344', subject: 'Hermes' });
+    expect(w.raw.prepare('SELECT p.title, p.color, t.subject FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ?').get(page)).toEqual({ title: 'Tonight at the Barbican', color: '#223344', subject: 'London concerts' });
     expect([...w.r2.keys()]).toContain(`pages/${page}/index.html`);
     const t = await json(w.send('/api/hermes/lines'));
     expect(t.lines.at(-1)).toMatchObject({ who: 'hermes', page: { id: page, title: 'Tonight at the Barbican', color: '#223344', link: `${ORIGIN}/?p=${page}` } });
@@ -223,7 +236,7 @@ describe('the thread between the person and their Hermes', () => {
   const PHOTO = Buffer.from('not a real jpeg, but bytes').toString('base64');
   const shot = (alt: string) => ({ src: 'https://cdn.example/' + alt.replace(/\W/g, '') + '.jpg', alt, w: 1600, h: 900, type: 'image/jpeg', b64: PHOTO });
   const look = (w: Awaited<ReturnType<typeof world>>, token: string, url: unknown) => w.send('/api/channel/look', { method: 'POST', bearer: token, body: { url }, app: false });
-  const page = (body: string) => `<!doctype html><html><head><title>Norris, Monza</title>${ARRIVES}</head><body>${FACES}${body}</body></html>`;
+  const page = (body: string) => `<!doctype html><html><head><title>Norris, Monza</title><meta name="tiffin" content="F1 2026">${ARRIVES}</head><body>${FACES}${body}</body></html>`;
 
   it('lends Hermes the browser: the pictures a page shows come back named, ready to use in a page', async () => {
     const w = await world();
@@ -296,22 +309,27 @@ describe('the thread between the person and their Hermes', () => {
   it('refuses a page that just appears, and a motion that cannot be calmed, saying what to add', async () => {
     const w = await world();
     const { token } = await paired(w);
-    const bare = `<!doctype html><html><head><title>Still</title></head><body>${FACES}<h1>Still</h1></body></html>`;
+    const bare = `<!doctype html><html><head><meta name="tiffin" content="F1 2026"><title>Still</title></head><body>${FACES}<h1>Still</h1></body></html>`;
     const r = await w.send('/api/channel', { method: 'POST', bearer: token, html: bare });
     expect(r.status).toBe(422);
     expect(await r.json()).toMatchObject({ error: 'CHECK_FAILED', faults: [{ code: 'STILL' }] });
-    const loud = `<!doctype html><html><head><title>Loud</title><style>@keyframes a{from{opacity:0}}h1{animation:a 1s}</style></head><body>${FACES}<h1>Loud</h1></body></html>`;
-    expect(await json(w.send('/api/channel', { method: 'POST', bearer: token, html: loud }))).toMatchObject({ error: 'CHECK_FAILED', faults: [{ code: 'NO_CALM' }] });
+    const loud = `<!doctype html><html><head><meta name="tiffin" content="F1 2026"><title>Loud</title><style>@keyframes a{from{opacity:0}}h1{animation:a 1s}</style></head><body>${FACES}<h1>Loud</h1></body></html>`;
+    expect(await json(w.send('/api/channel', { method: 'POST', bearer: token, html: loud }))).toMatchObject({ error: 'CHECK_FAILED', faults: expect.arrayContaining([expect.objectContaining({ code: 'NO_CALM' })]) });
+    // The front stage (owner 12-11): the linear timing function and an entrance that comes all together are sent back too.
+    const flat = `<!doctype html><html><head><meta name="tiffin" content="F1 2026"><title>Flat</title>${ARRIVES.replace(/cubic-bezier\(\.22,1,\.36,1\)/g, 'linear')}</head><body>${FACES}<h1>Flat</h1></body></html>`;
+    expect(await json(w.send('/api/channel', { method: 'POST', bearer: token, html: flat }))).toMatchObject({ error: 'CHECK_FAILED', faults: [{ code: 'LINEAR' }] });
     expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
     const tell = await json(w.send('/api/channel/guide', { bearer: token, app: false }));
     expect(tell.text).toMatch(/Nothing just appears/);
+    expect(tell.text).toMatch(/50 to 80 ms apart/);
+    expect(tell.text).toMatch(/five depths/);
     expect(tell.text).toMatch(/full-bleed/);
   });
   // Owner 12-10 (real phone): "F1 2026 Top 4 Drivers" came with a front and no back. A page has two faces, and the back has a way on.
   it('refuses a page with a front and no back, or a back with no link, and the guide says both faces', async () => {
     const w = await world();
     const { token } = await paired(w);
-    const send = (body: string) => json(w.send('/api/channel', { method: 'POST', bearer: token, html: `<!doctype html><html><head><title>One</title>${ARRIVES}</head><body>${body}</body></html>` }));
+    const send = (body: string) => json(w.send('/api/channel', { method: 'POST', bearer: token, html: `<!doctype html><html><head><meta name="tiffin" content="F1 2026"><title>One</title>${ARRIVES}</head><body>${body}</body></html>` }));
     expect(await send('<section class="face front">x</section>')).toMatchObject({ error: 'CHECK_FAILED', faults: [{ code: 'ONE_FACED' }] });
     expect(await send('<section class="face front">x</section><section class="face back">detail</section>')).toMatchObject({ error: 'CHECK_FAILED', faults: [{ code: 'ONE_FACED', at: 'back' }] });
     expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
@@ -321,7 +339,7 @@ describe('the thread between the person and their Hermes', () => {
     const w = await world();
     const { token } = await paired(w);
     const calm = '@media (prefers-reduced-motion: reduce){*{transition:none}}';
-    const a = `<!doctype html><html><head><title>A</title><style>h1{opacity:0;transition:opacity .4s}${calm}</style></head><body>${FACES}<h1>A</h1><script>requestAnimationFrame(function(){document.querySelector('h1').style.opacity=1})</script></body></html>`;
+    const a = `<!doctype html><html><head><meta name="tiffin" content="F1 2026"><title>A</title><style>h1{opacity:0;transition:opacity .4s}${calm}</style></head><body>${FACES}<h1>A</h1><script>requestAnimationFrame(function(){document.querySelector('h1').style.opacity=1})</script></body></html>`;
     expect((await w.send('/api/channel', { method: 'POST', bearer: token, html: a })).status).toBe(201);
   });
   // Owner 12-10 (staging, Hermes): a page took 30 to 110 s and the curtain showed an empty bubble. What Hermes is doing is
@@ -384,7 +402,8 @@ describe('the thread between the person and their Hermes', () => {
   });
   // Owner 12-10 (real phone, staging): every Hermes page went in one tiffin named Hermes, so F1, cafés and the rest were one
   // basket of dots. A page names its subject, and pages on one subject stack in one tiffin.
-  it('puts each page in the tiffin of its own subject, and in Hermes only when it names none', async () => {
+  // Spec 12-11 (baseline 2): never one Hermes basket. A page that names no subject (or names the basket) is sent back to be named.
+  it('puts each page in the tiffin of its own subject, and sends back one that names none', async () => {
     const w = await world();
     const { token } = await paired(w);
     const named = (subject: string, title: string) => page(`<h1>${title}</h1>`).replace('<head>', `<head><meta name="tiffin" content="${subject}">`).replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`);
@@ -392,10 +411,13 @@ describe('the thread between the person and their Hermes', () => {
     await send(named('F1 2026', 'Top 4 drivers'));
     await send(named('F1 2026', 'Singapore GP'));
     await send(named('Seongsu cafés', 'Seongsu, 5 cafés'));
-    await send(named('by tiffin', 'Whoever'));
-    await send(page('<h1>No subject</h1>'));
+    for (const html of [named('by tiffin', 'Whoever'), named('Hermes', 'A basket'), page('<h1>No subject</h1>').replace(/<meta name="tiffin"[^>]*>/, '')]) {
+      const r = await send(html);
+      expect(r.status).toBe(422);
+      expect(await r.json()).toMatchObject({ error: 'CHECK_FAILED', faults: [{ code: 'NO_TIFFIN' }] });
+    }
     const tiffins = w.raw.prepare('SELECT t.subject, COUNT(*) AS n FROM pages p JOIN tracks t ON t.id = p.track_id GROUP BY t.subject ORDER BY t.subject').all();
-    expect(tiffins).toEqual([{ subject: 'F1 2026', n: 2 }, { subject: 'Hermes', n: 2 }, { subject: 'Seongsu cafés', n: 1 }]);
+    expect(tiffins).toEqual([{ subject: 'F1 2026', n: 2 }, { subject: 'Seongsu cafés', n: 1 }]);
     // The card in the talk names the tiffin the page went into.
     const lines = (await json(w.send('/api/hermes/lines'))).lines;
     expect(lines[0].page.tiffin).toBe('F1 2026');

@@ -150,3 +150,17 @@ describe('comments on a Lounge page', () => {
     expect(rail).toMatch(/aria-label="Comments"/);
   });
 });
+
+// Owner 12-11, on a real iPhone: signed out, the field raised a keyboard with a "?" for a face and a home bar's room under it.
+describe('the comment field, signed out and over the keys', () => {
+  const src = readFileSync(new URL('../web/src/Comments.tsx', import.meta.url), 'utf8');
+  it('signed out, the field is read-only and a tap on it goes to signing in; the face is not a "?"', () => {
+    expect(src).toMatch(/readOnly=\{!me\}/);
+    expect(src).toMatch(/onClick=\{\(\) => \{ if \(!me\) onNeedSignIn\(\); \}\}/);
+    expect(src).not.toContain("'?'");
+  });
+  it('over the keys the field keeps no room for the home bar', () => {
+    expect(src).toMatch(/dataset\.keys/);
+    expect(readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8')).toMatch(/\.comments\[data-keys\] \.c-compose \{ padding-bottom: 10px; \}/);
+  });
+});

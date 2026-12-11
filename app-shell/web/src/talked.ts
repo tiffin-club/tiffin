@@ -25,6 +25,15 @@ export const paragraphs = (text: string): string[] => {
   return kept.length > 4 ? [...kept.slice(0, 3), kept.slice(3).join('\n\n')] : kept;
 };
 
+/** The turns of the talk as far as a scope needs them (Curtain.tsx Turn). */
+type ScopeTurn = { step: string; answer?: string; waiting?: boolean; making?: unknown; scope?: string; lines?: string[] };
+/**
+ * Whether a tiffin turned to may speak first (spec 12-11, baseline 2): only over the talk at rest, the greeting, a question
+ * waiting or another tiffin's proposal, nothing answered in it; never over a talk the person is in, a page being made, or joining.
+ */
+export const scopeMay = (turns: ScopeTurn[]): boolean =>
+  turns.length === 1 && !turns[0]!.answer && !turns[0]!.waiting && !turns[0]!.making && (turns[0]!.step === 'home' || turns[0]!.step === 'align' || Boolean(turns[0]!.scope));
+
 /** What the agent offered with its words, as taps: its offers, the way out with them, and a store's own tiffin one tap away. */
 export const offered = (r: { offers?: string[]; unsure?: string; store?: { url: string; name: string }; google?: [string, string] }): Offer[] => [
   // Google, in the agent's own words: one tap to connect (the address is the app's, never the model's), one to put it off.
@@ -39,6 +48,12 @@ const korean = (said: string, phone: string): boolean => /[가-힣]/.test(said) 
 
 /** With Hermes silent the first way out is the same line said again; with no model at all, saying it again changes nothing. */
 const again = (hermesAway: boolean, said: string, label: string): Offer[] => (hermesAway && said.trim() ? [{ label, kind: 'quiet', retry: said }] : []);
+
+/** Hermes gave no sign for too long (hermes.ts hasGoneQuiet): said once, with the person's line to say again. */
+export const hermesSilent = (said: string, phone = typeof navigator === 'undefined' ? '' : navigator.language): { lines: string[]; choices: Offer[] } =>
+  korean(said, phone)
+    ? { lines: ['지금 Hermes가 답하지 않습니다.'], choices: again(true, said, '다시 시도') }
+    : { lines: ['Hermes isn’t answering just now.'], choices: again(true, said, 'Try again') };
 
 /** No model here (no ChatGPT of theirs, no house key): what the agent says, in the state the person is in and the language they spoke, and the way out as a tap. */
 export const noModel = (hermesAway: boolean, said = '', phone = typeof navigator === 'undefined' ? '' : navigator.language): { lines: string[]; choices: Offer[] } =>
@@ -61,7 +76,8 @@ export function joined<T extends TalkTurn>(turns: T[], lines: Heard[]): (T | Tal
     const rest = waiting.length ? t.slice(0, -1) : t;
     if (l.who === 'me') {
       const last = rest.at(-1);
-      t = last ? [...rest.slice(0, -1), { ...last, answer: l.text, ...(l.tap ? { tapped: true } : {}) }, ...waiting] : t;
+      // Said again before any answer: a turn of its own, so the first stays.
+      t = last ? [...rest.slice(0, last.answer === undefined ? -1 : rest.length), ...(last.answer === undefined ? [{ ...last, answer: l.text, ...(l.tap ? { tapped: true } : {}) }] : [{ step: 'talk', lines: [], answer: l.text, ...(l.tap ? { tapped: true } : {}) }]), ...waiting] : t;
     } else {
       const choices = offered(l);
       t = [...rest, { step: 'talk', lines: paragraphs(l.text), ...(choices.length ? { choices } : {}), ...(l.visual ? { visual: l.visual } : {}) }, ...waiting];
@@ -72,12 +88,17 @@ export function joined<T extends TalkTurn>(turns: T[], lines: Heard[]): (T | Tal
 
 /**
  * The talk so far, given back when the app opens (owner 12-10: a reload showed only the greeting): it goes under the
- * opening turn, above anything that came back before it (a making card of a run still going).
+ * opening turn, above anything that came back before it (a making card of a run still going). The talk at rest gives way to it.
  */
 export function restored<T extends TalkTurn & { making?: unknown }>(turns: T[], lines: Heard[]): (T | TalkTurn)[] {
   // The opening turn is the first that is not a making card (a card kept over a start: talked.ts startOver).
   const at = turns.findIndex((t) => !t.making) + 1;
-  return lines.length && at > 0 ? [...turns.slice(0, at - 1), ...joined(turns.slice(at - 1, at), lines), ...turns.slice(at)] : turns;
+  if (!lines.length || at <= 0) return turns;
+  // The talk at rest (home) is only where a talk begins: with a talk kept, it is that talk that stands, not a greeting above it (owner 12-11).
+  const rest = turns[at - 1]!.step === 'home' && turns[at - 1]!.answer === undefined;
+  const talk = joined<TalkTurn>(rest ? [{ step: 'talk', lines: [] }] : turns.slice(at - 1, at), lines);
+  const head = talk[0]!;
+  return [...turns.slice(0, at - 1), ...(rest && head.answer === undefined && !head.lines?.length ? talk.slice(1) : talk), ...turns.slice(at)];
 }
 
 /**

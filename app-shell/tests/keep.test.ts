@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Rail, Rails, Sent } from '../src/model/ask.js';
 import { RailDown } from '../src/model/ask.js';
 import { publishPage } from '../src/page/bundle.js';
@@ -120,13 +120,21 @@ describe('the keeper: tiffin\'s own agent keeps every tiffin on its agreed upkee
     expect((await keepDue(w.env, Date.now() + 3 * H + 1000, { rails: () => up.rails, get: web.get }))[0]).toMatchObject({ outcome: 'kept' });
   });
 
+  // The tick also beats (src/beat/beat.ts), and the beat reads the weather from the web: unanswered, it held this test
+  // past its 5 s about once in three runs. Here the web is not reached; whatever the tick asks of it is answered at once.
+  afterEach(() => { vi.unstubAllGlobals(); });
   it('runs on the worker\'s scheduled tick', async () => {
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', async (u: RequestInfo | URL) => { asked.push(String(u)); return new Response('', { status: 503 }); });
     const w = await world();
     const waits: Promise<unknown>[] = [];
     await worker.scheduled({} as ScheduledController, { ...w.env, ASSETS: {} as Fetcher } as never, { waitUntil: (p: Promise<unknown>) => waits.push(p) } as never);
     await Promise.all(waits);
     // No rail in this deployment: the keeping failed, and the tiffin waits before the next try.
     expect(w.shared.raw.prepare('SELECT key FROM held').all()).toEqual([{ key: 'keep:' + w.tiffin }]);
+    // The beat ran on the same tick and wrote what it got: no weather, so not ok.
+    expect(asked.some((u) => u.startsWith('https://api.open-meteo.com/'))).toBe(true);
+    expect(w.shared.raw.prepare('SELECT ok, code FROM beats').all()).toEqual([{ ok: 0, code: 'SOURCE' }]);
   });
 });
 

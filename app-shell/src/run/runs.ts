@@ -22,7 +22,8 @@ export type State = 'making' | 'made' | 'failed' | 'stopped';
 /** A step a run told: what the model did (Heard), the tiffin it makes into, or the check after the model. */
 export type Step = (Heard | { step: 'tiffin'; name: string; fresh: boolean } | { step: 'pictures'; n: number } | { step: 'check' } | { step: 'item'; title: string; url: string } | Stage) & { at?: number };
 /** The stage a make is in, so the card names it while the model thinks in silence: designing, building, a look at the screen, a fix. */
-export type Stage = { step: 'stage'; stage: 'design' | 'build' | 'look' | 'fix'; round?: number; of?: number };
+/** `found`: on a fix, the faults it was sent to mend (a look's words, kept on the run's row so what the look saw can be read later). */
+export type Stage = { step: 'stage'; stage: 'design' | 'build' | 'look' | 'fix'; round?: number; of?: number; found?: string[] };
 
 export interface Row {
   id: string; person_id: string; kind: Kind; lock: string; track_id: string | null; asked: string; state: State; stop: number;
@@ -120,7 +121,9 @@ export function teller(db: D1Database, runId: string): { tell: (s: Step) => void
     tell: (s) => {
       if (s.step === 'tiffin') tiffin = JSON.stringify({ name: s.name, fresh: s.fresh });
       else {
-        const all = [...steps, { ...s, at: Date.now() }];
+        // A write says how much is written so far: it takes the place of the write just before it, so a long build
+        // does not push its stage out (staging 2026-12-11: the card lost "Building" and only counted characters).
+        const all = [...(s.step === 'write' && steps.at(-1)?.step === 'write' ? steps.slice(0, -1) : steps), { ...s, at: Date.now() }];
         // The first items of a make stay while a long write pushes the other steps out.
         steps = [...all.filter((x) => x.step === 'item'), ...all.filter((x) => x.step !== 'item').slice(-STEPS_KEPT)];
       }
@@ -132,6 +135,11 @@ export function teller(db: D1Database, runId: string): { tell: (s: Step) => void
     flush: async () => { if (timer) clearTimeout(timer); timer = null; await pending; if (dirty) await write(); },
     marks: () => ({ ...first }),
   };
+}
+
+/** A page the run shows while it still works on it: the person can open it now, and the run ends on it (owner 12-11). */
+export async function showing(db: D1Database, runId: string, pageId: string): Promise<void> {
+  await db.prepare("UPDATE runs SET page_id = ? WHERE id = ? AND state = 'making'").bind(pageId, runId).run();
 }
 
 /** A signal that fires once the person asks the run to stop: it looks at the row every STOP_LOOK_MS. */

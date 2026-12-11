@@ -3,7 +3,8 @@ import { personOf } from '../account/auth.js';
 import { randomId } from '../account/google.js';
 import { drop, held, hold, take } from '../account/held.js';
 import { publishPage } from '../page/bundle.js';
-import { faceFaults, motionFaults } from '../track/character.js';
+import { faceFaults, motionFaults, stageFaults } from '../track/character.js';
+import { STAGE } from '../make/stage.js';
 import { capture, openable, type CSideEnv } from '../make/capture.js';
 import { hold as keepPicture, spendLook } from '../make/held.js';
 import { quoted } from '../safety/outside.js';
@@ -42,7 +43,8 @@ const SEATS_MAX = 4;
 const ANSWERS_PER_DAY = 400;
 const WAIT_MAX_S = 25, STEP_MS = 2000;
 const LIVE_MS = 90_000, TYPING_MS = 90_000;
-const MAX_TEXT = 4000, MAX_SAY = 2000;
+// MAX_SAY was 2000 and cut a longer message without a word (owner 12-11 marathon: an 11.5K manual reached Hermes as 2K); past it now, the person is told.
+const MAX_TEXT = 4000, MAX_SAY = 20_000;
 const TIFFIN = 'Hermes';
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' };
 const NO_EYES = 'tiffin has no browser here, so no pictures of the web: draw the page with type, CSS and SVG.';
@@ -131,7 +133,7 @@ export const GUIDE = [
   'A page about a real person, team, store, product or place shows it: before writing, call the tiffin_look tool on the official, press or agency pages that show the subject (one page a call, at most four calls; pass about: the subject\'s name, so pictures that name it come first), and use the files it gives (<img src="assets/cap_….jpg">) large, as the page\'s main material, with what each shows as its alt. A page plays with no network, so never link a picture from the web and never invent a file name. A colour box stands in for a picture only when tiffin_look gave none. For a person, ask with kind "portrait" and choose a face-on photograph by its caption and its shape (upright, the name in the caption), never a celebration, podium, champagne or the back of a head. For a team or brand mark, ask with kind "logo" on its official page: small files are kept then, and a caption that says logo, crest or badge is the mark.',
   'A page is a broadcast or magazine stage, never a stack of plain cards: one full-bleed scene in which the subject itself (its real photograph from tiffin_look, its own colours as a gradient, its official mark where tiffin_look gave one) and a bold type hierarchy (one large headline, a clear second and third level) share the screen. Rows of single-colour boxes, and plain text on a flat ground, are below the floor. How far above it goes is yours.',
   'A page has two faces, always. <section class="face front"> is the stage that plays (12 to 24 seconds, the first three are the hook). <section class="face back"> stands still: the detail, a comparison or table of the figures, and at least one link (https) to a source or the next thing to open; a back the person can touch (tap a row, switch a tab) is better than text. The page keeps its own time t of d, calls window.tiffinTime(t, d) as it moves, obeys the events tiffinhold, tiffinresume and tiffinseek (detail.t), and adds class "turned" to body when t reaches d. A page with a front only is refused (CHECK_FAILED, ONE_FACED).',
-  'Nothing just appears. Within its first two seconds the page moves: elements enter in a stagger (about 60 ms apart), layers move at different speeds for depth, and a number counts up to its value. Animate transform, opacity and clip-path only, with an ease-out curve such as cubic-bezier(.16,1,.3,1); what has come in stays still. Under prefers-reduced-motion show the final state at once. A page with no motion, or motion with no such rule, is refused (CHECK_FAILED).',
+  STAGE,
   'The app lays its header over the top of every page: the Lounge and Mine capsule in the middle, its own marks at the left and right. The CSS variable --tf-top is how far down it reaches (it is 0 until the app sets it, so write max(96px, var(--tf-top, 0px)) and add env(safe-area-inset-top) inside it). No text, mark, badge or control of the page, top left, middle or top right, starts above that line; only backgrounds run to the top edge. The rail covers the right 72 pixels and the bottom 150 are the tiffins: keep text out of them too.',
   'A page you send lands in the person\'s Mine at once, in their Hermes tiffin, and the app opens it for them while they wait. You cannot read Mine and need not: a send that raised no error is the confirmation. After it, say in one line what the page is and what to try on it. Never say you cannot tell whether it was made.',
   'When it helps, end an answer with up to three short things the person might say next, each on its own line starting with ">> ".',
@@ -275,13 +277,14 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
       const named = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
       const color = html.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{6})["']/i)?.[1] ?? '#121110';
       // A page that just appears, like a static document, is not made (the guide says how it arrives; this holds the floor).
-      const still = [...motionFaults(html), ...faceFaults(html)];
-      if (still.length) return json({ error: 'CHECK_FAILED', faults: still }, 422, CORS);
+      // The page names the tiffin it belongs to (<meta name="tiffin" content="F1 2026">): one a subject, never one basket for all
+      // of Hermes's pages (owner 12-10; spec 12-11 baseline 2). One that names none, or names the basket, is sent back to be named.
+      const meta = subjectOf(html.match(/<meta\s+name=["']tiffin["']\s+content=["']([^"']*)["']/i)?.[1]?.replace(/&amp;/g, '&'));
+      const subject = meta && meta.toLowerCase() !== TIFFIN.toLowerCase() ? meta : null;
+      const still = [...motionFaults(html), ...stageFaults(html), ...faceFaults(html), ...(subject ? [] : [{ code: 'NO_TIFFIN' as const, at: 'head', says: 'name the tiffin this page belongs to: <meta name="tiffin" content="F1 2026">, the subject in a few words, the same name for every page on it, never Hermes' }])];
+      if (still.length || !subject) return json({ error: 'CHECK_FAILED', faults: still }, 422, CORS);
       // The pictures the page names (tiffin_look) become its own files; one gone or not this person's refuses the page.
       const assets = [...new Set([...html.matchAll(KEPT)].map((x) => x[0].slice('assets/'.length)))].map((name) => ({ name, capture: name.slice(0, name.indexOf('.')) }));
-      // The page names the tiffin it belongs to (<meta name="tiffin" content="F1 2026">): one a subject, never one basket for all
-      // of Hermes's pages. Without it, or with a name tiffin does not take, it goes in the Hermes tiffin as before.
-      const subject = subjectOf(html.match(/<meta\s+name=["']tiffin["']\s+content=["']([^"']*)["']/i)?.[1]?.replace(/&amp;/g, '&')) ?? TIFFIN;
       const [out, status] = await publishPage({ ...env, DB: db, R2: env.R2 }, person, { subject, title: (title.trim() || named || 'A page from ' + seat.name).slice(0, 80), html, color, assets }, fetch, 'hermes');
       if ('error' in out) return json(out, status, CORS);
       const r = await db.prepare("INSERT INTO hermes_lines (person_id, who, seat, text, page_id, at) VALUES (?, 'hermes', ?, '', ?, ?) RETURNING n").bind(person, seat.name, out.id, Date.now()).first<{ n: number }>();
@@ -310,8 +313,9 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
     return json({ lines: rows.map((r) => lineOf(r, pages, origin)), working: busy, step: busy ? await held<Step>(db, stepKey(p.id)) : null, cursor: rows.at(-1)?.n ?? after });
   }
   if (path === '/api/hermes/say' && m === 'POST') {
-    const text = String((await body<{ text?: unknown }>()).text ?? '').trim().slice(0, MAX_SAY);
+    const text = String((await body<{ text?: unknown }>()).text ?? '').trim();
     if (!text) return json({ error: 'NOTHING_SAID' }, 400);
+    if (text.length > MAX_SAY) return json({ error: 'TOO_LONG', max: MAX_SAY }, 413);
     const r = await db.prepare("INSERT INTO hermes_lines (person_id, who, win, text, at) VALUES (?, 'me', ?, ?, ?) RETURNING n").bind(p.id, winOf(request), text, now).first<{ n: number }>();
     return json({ n: r?.n ?? 0 });
   }
