@@ -76,7 +76,8 @@ export function joined<T extends TalkTurn>(turns: T[], lines: Heard[]): (T | Tal
     const rest = waiting.length ? t.slice(0, -1) : t;
     if (l.who === 'me') {
       const last = rest.at(-1);
-      t = last ? [...rest.slice(0, -1), { ...last, answer: l.text, ...(l.tap ? { tapped: true } : {}) }, ...waiting] : t;
+      // Said again before any answer: a turn of its own, so the first stays.
+      t = last ? [...rest.slice(0, last.answer === undefined ? -1 : rest.length), ...(last.answer === undefined ? [{ ...last, answer: l.text, ...(l.tap ? { tapped: true } : {}) }] : [{ step: 'talk', lines: [], answer: l.text, ...(l.tap ? { tapped: true } : {}) }]), ...waiting] : t;
     } else {
       const choices = offered(l);
       t = [...rest, { step: 'talk', lines: paragraphs(l.text), ...(choices.length ? { choices } : {}), ...(l.visual ? { visual: l.visual } : {}) }, ...waiting];
