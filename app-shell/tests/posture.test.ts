@@ -76,7 +76,7 @@ describe('a hardware keyboard talks to the panel without a tap', () => {
   });
 });
 
-describe('beside the stage, the arrows go two ways: pages up and down, tiffins left and right', () => {
+describe('the arrows go two ways: pages up and down, the line left and right', () => {
   const k = (key: string, over: Partial<{ mod: boolean; editing: boolean; line: boolean }> = {}) => ({ key, mod: false, editing: false, line: true, ...over });
   const dock = PANEL.medium;
   it('left and right step along the line (Lounge, then the tiffins), with a panel docked, with or without a mouse', () => {
@@ -87,8 +87,16 @@ describe('beside the stage, the arrows go two ways: pages up and down, tiffins l
     expect(keyDoes(k('ArrowUp'), 'closed', dock, true)).toBeNull();
     expect(keyDoes(k('ArrowDown'), 'closed', dock, true)).toBeNull();
   });
-  it('not in the curtain’s width, not where a tab has no line, not in a field, not with a shortcut', () => {
-    expect(keyDoes(k('ArrowRight'), 'closed', 0, true)).toBeNull();
+  // Owner 12-11: the keys follow the finger, which turns the cube at any width; only a curtain over the stage takes them.
+  it('in the curtain’s width too, while the stage shows', () => {
+    expect(keyDoes(k('ArrowRight'), 'closed', 0, true)).toBe('next');
+    expect(keyDoes(k('ArrowLeft'), 'peek', 0, false)).toBe('previous');
+  });
+  it('from inside a page too: a key the page turn does not take goes on to the app', () => {
+    expect(readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8')).toContain("dispatchEvent(new KeyboardEvent('keydown', { key: m.key }))");
+  });
+  it('not under an open curtain, not where a tab has no line, not in a field, not with a shortcut', () => {
+    expect(keyDoes(k('ArrowRight'), 'open', 0, true)).toBeNull();
     expect(keyDoes(k('ArrowRight', { line: false }), 'closed', dock, true)).toBeNull();
     expect(keyDoes(k('ArrowRight', { editing: true }), 'open', dock, true)).toBeNull();
     expect(keyDoes(k('ArrowRight', { mod: true }), 'closed', dock, true)).toBeNull();
