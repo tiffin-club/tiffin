@@ -81,7 +81,8 @@ const CHATGPT: Record<string, { title: string; line?: string }> = {
 };
 /** When the agent cannot answer, it says why in its own voice: never a code, never a stand-in reply. */
 const STUMBLE: Record<string, string> = {
-  HOUSE_LIMIT: 'We’ve reached today’s free limit.',
+  HOUSE_LIMIT: 'We’ve reached today’s free chat limit.',
+  HOUSE_MAKE_LIMIT: 'Today’s free page-making limit is reached.',
   HOUSE_FULL: 'I’m talked out for now. Try me again a little later.',
   MODEL_BUSY: 'Too many voices at once. Say that again in a moment.',
   MODEL_OFF: 'Pardon me, I have no model to speak with yet.',
@@ -362,8 +363,8 @@ export function App(): JSX.Element {
   };
   /** Why a page was not made, for its card: the share reached carries its tap along. */
   const failure = (code: string): Pick<Making, 'failed' | 'help'> => {
-    if (code !== 'HOUSE_LIMIT') return { failed: STUMBLE[code] ?? STUMBLE.PAGE_FAILED! };
-    const h = limit('make'), tap = h.choices[0];
+    if (code !== 'HOUSE_LIMIT' && code !== 'HOUSE_MAKE_LIMIT') return { failed: STUMBLE[code] ?? STUMBLE.PAGE_FAILED! };
+    const h = limit(code === 'HOUSE_MAKE_LIMIT' ? 'make' : 'talk'), tap = h.choices[0];
     return { failed: h.lines[0]!, ...(tap?.href ? { help: { label: tap.label, href: tap.href } } : {}) };
   };
   useEffect(() => { if (me?.person) void api.hermes().then(setHermes); else setHermes(null); }, [me?.person?.email, curtain]);
