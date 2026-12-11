@@ -18,4 +18,13 @@ describe('the making card says the stage it is in', () => {
     expect(doingOf([{ step: 'write', chars: 4000 }])).toBe('Writing · 4.0k');
     expect(doingOf([{ step: 'write', chars: 4000 }, { step: 'check' }])).toBe('Checking the page');
   });
+
+  it('given the time, says how long the run has been in its stage, so a stage that thinks before it writes still moves', () => {
+    // Owner 12-11: "Building the page" stood still for 200 s while the builder thought.
+    const at = 1_000_000;
+    expect(doingOf([{ step: 'stage', stage: 'build', at }], at + 42_400)).toBe('Building the page · 42s');
+    expect(doingOf([{ step: 'stage', stage: 'build', at }, { step: 'write', chars: 6000, at: at + 50_000 }], at + 61_000)).toBe('Building · 6.0k · 61s');
+    expect(doingOf([{ step: 'stage', stage: 'fix', round: 1, of: 2, at }], at - 3000)).toBe('Refining the details · 1/2 · 0s');
+    expect(doingOf([{ step: 'stage', stage: 'build' }], at)).toBe('Building the page');
+  });
 });
