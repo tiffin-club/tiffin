@@ -152,7 +152,8 @@ export async function refine(first: string, d: { look(html: string, round: numbe
     if (i === rounds) return { failed: major, rounds: i };
     if (late()) return { html, rounds: i, minor: [], looked: false };
     const next = await d.build(major, i + 1);
-    if (!next) return { failed: major, rounds: i + 1 };
+    // A fix that could not be made, once the time is up, keeps the page it had: it met its order (owner 12-10).
+    if (!next) return late() ? { html, rounds: i + 1, minor: [], looked: false } : { failed: major, rounds: i + 1 };
     html = next;
   }
 }
