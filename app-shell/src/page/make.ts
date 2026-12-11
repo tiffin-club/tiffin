@@ -215,7 +215,9 @@ export function specOf(answer: string): Spec | null {
   let o: Record<string, unknown>;
   try { o = JSON.parse(answer.slice(answer.indexOf('{'), answer.lastIndexOf('}') + 1)) as Record<string, unknown>; } catch { return null; }
   const strs = (v: unknown): string[] | null => Array.isArray(v) && v.every((x) => typeof x === 'string') ? v as string[] : null;
-  const palette = strs(o.palette), pictures = strs(o.pictures) ?? [], copy = strs(o.copy) ?? [];
+  // A picture is its file, whatever the order wrote beside it (staging 2026-12-11: "assets/web-1.jpg: 앞면 15~18초, …").
+  const pictures = [...new Set((strs(o.pictures) ?? []).flatMap((p) => { const m = p.match(/(?:assets\/)?([\w-]+\.(?:jpe?g|png|webp|gif))/i); return m ? ['assets/' + m[1]] : []; }))];
+  const palette = strs(o.palette), copy = strs(o.copy) ?? [];
   const back = Array.isArray(o.back) ? (o.back as Record<string, unknown>[]).map((b) => ({ role: String(b?.role ?? ''), text: String(b?.text ?? ''), link: typeof b?.link === 'string' && /^https:\/\//.test(b.link) ? b.link : null })) : null;
   if (typeof o.title !== 'string' || !o.title.trim() || typeof o.theme !== 'string' || !HEX.test(o.theme) || !palette || palette.length < 2 || !palette.every((c) => HEX.test(c)) || !back?.length) return null;
   // A scene asked for and not whole is an order not whole: a scene in words is the still card again.
