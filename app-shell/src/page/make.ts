@@ -90,11 +90,28 @@ const json = (body: unknown, status = 200): Response => Response.json(body, { st
 
 /** The page in a model's answer: the document whole, with two faces and its own time, or null. */
 export function pageIn(answer: string): string | null {
+  return pageFaults(answer).length ? null : wholeIn(answer);
+}
+
+const wholeIn = (answer: string): string | null => {
   const start = answer.search(/<!doctype html|<html[\s>]/i), end = answer.toLowerCase().lastIndexOf('</html>');
-  if (start < 0 || end < start) return null;
-  const html = answer.slice(start, end + 7);
-  const face = (side: string): boolean => new RegExp(`class=["'][^"']*\\bface\\b[^"']*\\b${side}\\b`, 'i').test(html);
-  return html.length <= MAX_PAGE && face('front') && face('back') && /tiffinTime/.test(html) ? html : null;
+  return start < 0 || end < start ? null : answer.slice(start, end + 7);
+};
+
+/**
+ * What an answer lacks to be a page, each as the builder can fix it (staging 2026-12-11: "not one whole html document"
+ * told it nothing, twice). A face's classes are taken in either order: "face front" or "front face".
+ */
+export function pageFaults(answer: string): string[] {
+  const html = wholeIn(answer);
+  if (!html) return ['the answer is one whole html document, from <!doctype html> to </html>'];
+  const face = (side: string): boolean => [...html.matchAll(/class=["']([^"']*)["']/gi)].some((m) => { const c = m[1]!.split(/\s+/); return c.includes('face') && c.includes(side); }) || new RegExp(`class=["'][^"']*\\bface\\b[^"']*\\b${side}\\b`, 'i').test(html);
+  return [
+    ...(html.length > MAX_PAGE ? [`the page is under ${MAX_PAGE} characters`] : []),
+    ...(face('front') ? [] : ['the page has <section class="face front">']),
+    ...(face('back') ? [] : ['the page has <section class="face back">']),
+    ...(/tiffinTime/.test(html) ? [] : ['the page calls window.tiffinTime(t, d) every frame']),
+  ];
 }
 
 /** What a make run was asked: kept on its row, so the consumer needs nothing else. */
@@ -337,7 +354,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     if (order && spec) {
       const parts: Part[] = [...material, { name: 'spec', text: JSON.stringify(spec) }];
       const build = (faults: string[]) => ask(rails, { tier: 'write', system: WRITE, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], user: faults.length ? [...parts, { name: 'faults', text: faults.join('\n') }] : parts }, tell);
-      const faultsOf = (text: string): string[] => { const h = pageIn(text); return h ? breaks(spec, h) : ['the answer is one whole html document with a front face, a back face and tiffinTime']; };
+      const faultsOf = (text: string): string[] => { const h = pageIn(text); return h ? breaks(spec, h) : pageFaults(text); };
       tell({ step: 'stage', stage: 'build' });
       let w = await build([]), faults = faultsOf(w.text);
       // A page that kept less than its order is built again once, told what it missed; if it still does, nothing is kept.
