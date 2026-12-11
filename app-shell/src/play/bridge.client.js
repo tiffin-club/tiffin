@@ -215,6 +215,11 @@
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || faking) return;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     if (window.tiffinInside && k !== "Escape") return;
+    // A page that can still scroll keeps the key, as it keeps the finger: only at its end, once its scroll has stood a
+    // moment, does the key go to the page turn (a held arrow that runs the page to its end does not turn it on the same breath).
+    var dy = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1 }[k], dx = { ArrowRight: 1, ArrowLeft: -1 }[k];
+    var at = document.activeElement && document.activeElement !== document.body ? document.activeElement : t;
+    if ((dy && canScroll(at, dy)) || (dx && canScrollX(at, dx)) || ((dy || dx) && glides(at, e.timeStamp))) return;
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Escape", "j", "k"].indexOf(k) > -1) say({ tiffin: "key", key: k });
   });
   addEventListener("wheel", function(e) {
