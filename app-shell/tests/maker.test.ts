@@ -4,6 +4,7 @@ import { consume, handle } from '../src/worker.js';
 import { briefOf } from '../src/model/craft.js';
 import { breaks, withPictures, pageFaults, pageIn, PATCH, PATCH_PLAIN, patched, patchOf, PLAYBOOK, SPEC, specOf, WRITE } from '../src/page/make.js';
 import { REFERENCES } from '../src/make/refs.js';
+import { PHONE } from '../src/make/critic.js';
 import { LENS } from '../src/make/lens.js';
 import { METEO } from './assets.js';
 import { VISUAL_WAYS } from '../src/model/visual.js';
@@ -125,6 +126,11 @@ async function made(s: Awaited<ReturnType<typeof signedIn>>, body: unknown = ASK
 }
 
 afterEach(() => vi.unstubAllGlobals());
+
+/** What the first screen's steps answer in a fake C-Side, by step name (src/make/critic.ts PHONE): the rest are null. */
+const looked = (o: Record<string, unknown> = {}, errors: string[] = []) => ({ ok: true, errors, outputs: PHONE.names.map((n) => ({ p1: 'S', p2: 'S1', drag: true, p3: 'S2', p4: 'S3', frames: 2, voids: [], ...o })[n] ?? null) });
+/** A call that carries a picture: no look is to cost one (the zero-token floor). */
+const hasPicture = (c: { body: unknown }): boolean => JSON.stringify(c.body).includes('"type":"image"');
 
 describe('the talk names a page and its tiffin', () => {
   it('a reply that ends on a brief gives the tiffin and the brief apart, and says the rest', () => {
@@ -382,10 +388,9 @@ describe('making a page is a run', () => {
   it('a page made in one call is played in C-Side too: what the look measured is mended by edits to it, and the page is kept as edited', async () => {
     let n = 0;
     const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html
-      ? Response.json({ outs: [{ ok: true, outputs: [null, 'S', null, 'S1', true, 'S2', null, 'S3', 2, [], n++ ? [] : [['no-size', 'canvas#scene, 0×0 at 0,96']], null, []] }] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
+      ? Response.json({ outs: [looked({ mback: n++ ? [] : [['no-size', 'canvas#scene, 0×0 at 0,96']] })] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
     const calls = net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([text('none')])
-      : String(body.system).startsWith('You are the critic') ? streamed([text('{"major":[],"minor":[]}')])
       : String(body.system).startsWith(PATCH_PLAIN) ? streamed([text('{"edits":[{"find":"<h1>Knitting, this winter</h1>","replace":"<h1 style=\\"margin-top:96px\\">Knitting, this winter</h1>"}]}')])
       : streamed([text(isOrder(body) ? 'I could not decide.' : page('Knitting, this winter'))])));
     const v = await made(s);
@@ -393,6 +398,7 @@ describe('making a page is a run', () => {
     const fix = calls.find((c) => String(c.body.system).startsWith(PATCH_PLAIN))!.body as { messages: { content: string }[] };
     expect(fix.messages[0]!.content).toContain('an element with no size: canvas#scene, 0×0 at 0,96');
     expect(fix.messages[0]!.content).not.toContain('"spec"');
+    expect(calls.filter(hasPicture)).toEqual([]);
     expect(s.kept.get(`pages/${v.page!.id}/index.html`)).toContain('margin-top:96px');
     const steps = JSON.parse((s.raw.prepare('SELECT steps FROM runs WHERE id = ?').get(v.id) as { steps: string }).steps) as { stage?: string }[];
     expect(steps.map((x) => x.stage)).toContain('look');
@@ -400,10 +406,9 @@ describe('making a page is a run', () => {
 
   it('a page made in one call that the look finds throwing is not kept', async () => {
     const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html
-      ? Response.json({ outs: [{ ok: true, errors: ['ReferenceError: THREE is not defined'], outputs: [null, 'S', null, 'S1', true, 'S2', null, 'S3', 2, [], [], null, []] }] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
+      ? Response.json({ outs: [looked({}, ['ReferenceError: THREE is not defined'])] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
     net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([text('none')])
-      : String(body.system).startsWith('You are the critic') ? streamed([text('{"major":[],"minor":[]}')])
       : String(body.system).startsWith(PATCH_PLAIN) ? streamed([text('{"edits":[]}')])
       : streamed([text(isOrder(body) ? 'I could not decide.' : page('Knitting, this winter'))])));
     expect(await made(s)).toMatchObject({ state: 'failed', code: 'PAGE_FAILED' });
@@ -674,48 +679,43 @@ describe('a page from what the person gives (an album page made elsewhere had no
     expect(v.steps).toContainEqual({ ...{ step: 'pictures', n: 2 }, at: expect.any(Number) });
   });
 
-  // Stage 3. Plumbing only: the critic here is a fake answering what the test wrote.
-  it('on staging the built page is played in C-Side, a critic sees only its pictures, and its major faults go back to the builder before the page is kept', async () => {
+  // Stage 3 . Plumbing only: the browser here is a fake answering what the test wrote.
+  it('on staging the built page is played in C-Side, its layout faults go back to the builder as JSON, and no model reads a picture', async () => {
     const looks: Record<string, any>[] = [];
+    let n = 0;
     const CSIDE = { fetch: async (_u: string, init: RequestInit) => {
       const body = JSON.parse(String(init.body));
       if (!body.loads[0].html) return Response.json({ outs: [] });
       looks.push(body.loads[0]);
-      return Response.json({ outs: [{ ok: true, outputs: [null, 'SHOT1', null, 'SHOT2', true, 'SHOT3', null, 'SHOT4', 3.1], errors: [] }] });
+      return Response.json({ outs: [looked({ front: n++ ? [] : [{ kind: 'OCCLUDED', selector: 'h1 "Knitting"', px: "40px under the app's top (96px)", css: 'position:absolute; top:20px' }], frames: 3.1 })] });
     } } as unknown as Fetcher;
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
-    let critiques = 0;
-    const shownAtCritic: unknown[] = [];
+    const shownAtFix: unknown[] = [];
     const calls = net((_n, body) => {
       if (body.model === 'claude-haiku-5-5') return streamed([text('nothing found')]);
-      if (String(body.system).startsWith('You are the critic')) {
-        // Owner 12-11: the page is shown once the machine finds it keepable; the critic reads it behind the person.
-        shownAtCritic.push((s.raw.prepare("SELECT page_id FROM runs WHERE kind = 'make'").get() as { page_id: string | null }).page_id);
-        return streamed([text(JSON.stringify(critiques++ ? { major: [], minor: ['the accent could be warmer'] } : { major: ['the title runs under the header in picture 1'], minor: [] }))]);
+      if (isPatch(body)) {
+        // the page is shown once the machine finds it keepable; the fixes go on behind the person.
+        shownAtFix.push((s.raw.prepare("SELECT page_id FROM runs WHERE kind = 'make'").get() as { page_id: string | null }).page_id);
+        return streamed([text('{"edits":[{"find":"<h1>Knitting, this winter</h1>","replace":"<h1 style=\\"margin-top:96px\\">Knitting, this winter</h1>"}]}')]);
       }
-      if (isPatch(body)) return streamed([text('{"edits":[{"find":"<h1>Knitting, this winter</h1>","replace":"<h1 style=\\"margin-top:96px\\">Knitting, this winter</h1>"}]}')]);
       return streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))]);
     });
     const v = await made(s);
     expect(v).toMatchObject({ state: 'made', page: { title: 'Knitting, this winter' } });
-    // Order, build, critic (major), edits to the page told the fault, critic (minor only): kept, as edited.
-    const critic = calls.filter((c) => String(c.body.system).startsWith('You are the critic'));
-    expect(critic).toHaveLength(2);
-    const content = (critic[0]!.body as { messages: { content: unknown }[] }).messages[0]!.content;
-    expect(JSON.stringify(content)).toContain('"data":"SHOT1"');
-    expect(JSON.stringify(content)).not.toContain('<!doctype');
-    const builds = calls.filter((c) => c.body.model === 'claude-sonnet-5-5' && !String(c.body.system).startsWith('You are the critic'));
+    // Order, build, a look that finds a fault, edits to the page told it, a look that finds none: kept, as edited. Not one picture to a model.
+    expect(calls.filter(hasPicture)).toEqual([]);
+    const builds = calls.filter((c) => c.body.model === 'claude-sonnet-5-5');
     expect(builds.map((c) => isPatch(c.body))).toEqual([false, true]);
     const fix = (builds[1]!.body as { messages: { content: string }[] }).messages[0]!.content;
-    expect(fix).toContain('the title runs under the header in picture 1');
+    expect(fix).toContain('layout defect {"kind":"OCCLUDED","selector":"h1 \\"Knitting\\"","px":"40px under the app\'s top (96px)","css":"position:absolute; top:20px","at":"iPhone 16 front"}');
     expect(fix).toContain('<h1>Knitting, this winter</h1>');
     expect(looks).toHaveLength(2);
     expect(looks[1]!.html).toContain('margin-top:96px');
-    // Shown before the first critique, the same page all through; the fixed page took its place under the same link.
-    expect(shownAtCritic).toEqual([v.page!.id, v.page!.id]);
+    expect(looks[0]!.viewport).toMatchObject({ width: 390, height: 844 });
+    // The page was shown before its fix, and the fixed page took its place under the same link.
+    expect(shownAtFix).toEqual([v.page!.id]);
     expect((s.raw.prepare('SELECT COUNT(*) AS n FROM pages').get() as { n: number }).n).toBe(1);
     expect(s.kept.get(`pages/${v.page!.id}/index.html`)).toContain('margin-top:96px');
-    expect(looks[0]!.viewport).toMatchObject({ width: 390, height: 844 });
   });
 
   it('a run that failed is asked again as it was asked, by its owner only, and a run that made its page is not (the card\'s Try again)', async () => {
@@ -740,13 +740,12 @@ describe('a page from what the person gives (an album page made elsewhere had no
     expect((await other.go(`/api/runs/${first.id}/again`, { method: 'POST' })).status).toBe(404);
   });
 
-  it('what the browser measured of its layout goes to the builder with the critic\'s words, and the run\'s row keeps what each fix was sent', async () => {
+  it('what the browser measured of its layout goes to the builder, and the run\'s row keeps what each fix was sent', async () => {
     let n = 0;
     const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html
-      ? Response.json({ outs: [{ ok: true, outputs: [null, 'S', null, 'S1', true, 'S2', null, 'S3', 2, [], n++ ? [] : [['no-size', 'canvas#scene, 0×0 at 0,96']], null, []] }] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
+      ? Response.json({ outs: [looked({ mback: n++ ? [] : [['no-size', 'canvas#scene, 0×0 at 0,96']] })] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
     const calls = net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([text('none')])
-      : String(body.system).startsWith('You are the critic') ? streamed([text('{"major":[],"minor":[]}')])
       : isPatch(body) ? streamed([text('{"edits":[{"find":"<h1>Knitting, this winter</h1>","replace":"<h1 style=\\"margin-top:96px\\">Knitting, this winter</h1>"}]}')])
       : streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))])));
     const v = await made(s);
@@ -757,21 +756,19 @@ describe('a page from what the person gives (an album page made elsewhere had no
     expect(steps.find((x) => x.stage === 'fix')?.found?.[0]).toMatch(/^an element with no size: canvas#scene/);
   });
 
-  it('a page the critic still finds wrong after the last fix is kept, as the person is not left with nothing (staging 2026-12-11)', async () => {
-    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html ? Response.json({ outs: [{ ok: true, outputs: [null, 'S', null, 'S', false, 'S', null, 'S', 2] }] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
+  it('a page the look still finds wrong after the last fix is kept, as the person is not left with nothing (staging 2026-12-11)', async () => {
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html ? Response.json({ outs: [looked({ front: [{ kind: 'TEXT_OVERLAP', selector: 'span "COMBUSTION"', px: '94×14px over "battery"', css: '' }] })] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
     net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([text('none')])
-      : String(body.system).startsWith('You are the critic') ? streamed([text('{"major":["the back is blank"],"minor":[]}')])
       : isPatch(body) ? streamed([text('{"edits":[{"find":"<h1>Knitting, this winter</h1>","replace":"<h1 style=\\"margin-top:96px\\">Knitting, this winter</h1>"}]}')])
       : streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))])));
     expect(await made(s)).toMatchObject({ state: 'made', page: { title: 'Knitting, this winter' } });
   });
 
   it('a page the machine still finds throwing after the last fix is never kept', async () => {
-    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html ? Response.json({ outs: [{ ok: true, outputs: [null, 'S', null, 'S', false, 'S', null, 'S', 2], errors: ['x is not defined'] }] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html ? Response.json({ outs: [looked({}, ['x is not defined'])] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
     net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([text('none')])
-      : String(body.system).startsWith('You are the critic') ? streamed([text('{"major":[],"minor":[]}')])
       : isPatch(body) ? streamed([text('{"edits":[{"find":"<h1>Knitting, this winter</h1>","replace":"<h1 style=\\"margin-top:96px\\">Knitting, this winter</h1>"}]}')])
       : streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))])));
     expect(await made(s)).toMatchObject({ state: 'failed', code: 'PAGE_FAILED', page: null });
@@ -975,7 +972,7 @@ describe('the page is made against pictures of pages that editors made (words ab
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE: cside(seen) });
     const calls = model();
     expect(await made(s)).toMatchObject({ state: 'made', page: { title: 'Knitting, this winter' } });
-    // The critic's own load of the page itself (src/make/critic.ts) carries html and no address.
+    // The look's own load of the page itself (src/make/critic.ts) carries html and no address.
     const loads = (seen.flatMap((b) => b.loads) as Record<string, any>[]).filter((l) => typeof l.url === 'string');
     expect(loads.map((l) => l.url)).toEqual([...REFERENCES]);
     expect(loads[0]).toMatchObject({ net: 'open', viewport: { width: 390, height: 844, isMobile: true } });

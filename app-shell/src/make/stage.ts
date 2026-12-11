@@ -3,7 +3,7 @@
  * poster or a slide. One text, carried by every call that makes a page (the in-app maker's playbook, the keeper's
  * maker, Hermes's guide), so no call has its own, older idea of motion. What a machine can read in a page's own code
  * is held as a floor (src/track/character.ts stageFaults); the first sentence of each rule is the one the floor
- * checks, the look (src/make/critic.ts) judges the rest on the phone's screen. A constant of this repository.
+ * checks, the look (src/make/critic.ts, src/make/geometry.ts) measures the rest on the phone's screen. A constant of this repository.
  */
 export const STAGE = [
   'Nothing just appears: the front face is a live broadcast or magazine stage, never a still poster or a slide, and these six rules hold on it.',

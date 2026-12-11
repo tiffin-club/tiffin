@@ -1,45 +1,48 @@
 import { describe, expect, it } from 'vitest';
 import { SPEC } from '../src/page/make.js';
-import { BACK_USE, CRITIC, CSIDE_MS, MEASURE, SPREAD, VOIDS, WIDE, critique, critiqueOf, forLook, lookAt, machineFaults, refine, type Look } from '../src/make/critic.js';
+import { BACK_USE, CSIDE_MS, MEASURE, PHONE, SPREAD, VIEWPORTS, VOIDS, WIDE, forLook, lookAt, machineFaults, refine, type Look } from '../src/make/critic.js';
+import { GEOMETRY } from '../src/make/geometry.js';
 
 /*
- * Stage 3: a page the finger moves is played on a phone's screen, a critic that sees only its pictures
- * names what is wrong, the major faults go back to the builder, and the page is kept once only minor ones are left.
- * These hold the loop and the plumbing with a fake browser and fake critic: they say nothing of a real critic's eye.
+ * Stage 3 (the zero-token floor): a page the finger moves is played on four phone screens, its
+ * own layout says what is wrong (src/make/geometry.ts), the faults go back to the builder, and the page is kept once
+ * nothing is left. No model reads a picture. These hold the loop and the plumbing with a fake browser: they say nothing
+ * of a real page, which tests/geometry.test.ts measures in a real browser.
  */
-const look = (over: Partial<Look> = {}): Look => ({ shots: [{ at: 'the front at 1.5 s', b64: 'AAA' }], frameMs: 4, errors: [], ...over });
+const look = (over: Partial<Look> = {}): Look => ({ frameMs: 4, errors: [], ...over });
+const defect = { kind: 'OCCLUDED', selector: 'div#k "FORMULA 1"', px: "8px under the app's top (96px)", css: 'position:static; top:auto', at: 'iPhone 16 front' };
+/** What the first screen's steps answer, by step name: the rest are null. */
+const phone = (o: Record<string, unknown> = {}): unknown[] => PHONE.names.map((n) => o[n] ?? null);
+const same = { p1: 'S1', p2: 'S2', drag: true, p3: 'S3', p4: 'B', frames: 4 };
+const fake = (outs: unknown[], seen?: (b: { loads: { html: string; net: string; viewport: { width: number; height: number }; steps: Record<string, unknown>[] }[] }, box: string) => void): Fetcher => ({ fetch: async (_u: string, init: RequestInit) => {
+  seen?.(JSON.parse(String(init.body)), new Headers(init.headers).get('x-box')!);
+  return Response.json({ outs });
+} }) as unknown as Fetcher;
 
-describe('the critic sees the screen, never the code', () => {
-  it('is told it sees pictures only, the app\'s zones, and what is major', () => {
-    expect(CRITIC).toMatch(/You see only pictures of its screen/);
-    expect(CRITIC).toMatch(/You never see its code/);
-    expect(CRITIC).toMatch(/a drag that changed nothing on the screen/);
+describe('the screens it plays', () => {
+  it('are the iPhone 16 and the iPhone Duo folded and unfolded', () => {
+    expect(VIEWPORTS.map((v) => [v.width, v.height])).toEqual([[390, 844], [466, 678], [626, 890], [890, 626]]);
   });
-  it('its answer is read strictly', () => {
-    expect(critiqueOf('ok {"major":["the title runs under the header"],"minor":[]}')).toEqual({ major: ['the title runs under the header'], minor: [] });
-    for (const bad of ['', 'no', '{"major":"x"}', '{"minor":[]}']) expect(critiqueOf(bad)).toBeNull();
+  it('the oracle is one script a face, with no model and no picture', () => {
+    expect(GEOMETRY('front')).toContain('"front"');
+    expect(GEOMETRY('back')).toContain('"back"');
   });
 });
 
 describe('the look', () => {
-  it('plays the page with its own files inline and the meter first, at 390 by 844, and takes four pictures', async () => {
+  it('plays the page with its own files inline and the meter first, on four phone screens and a wide screen, at once', async () => {
     const sent: { body: { loads: { html: string; net: string; viewport: { width: number; height: number }; steps: Record<string, unknown>[] }[] }; box: string }[] = [];
-    const CSIDE = { fetch: async (_u: string, init: RequestInit) => {
-      sent.push({ body: JSON.parse(String(init.body)), box: new Headers(init.headers).get('x-box')! });
-      return Response.json({ outs: [{ ok: true, outputs: [null, 'S1', null, 'S2', true, 'S3', null, 'S4', 6.24], errors: ['boom'] }] });
-    } } as unknown as Fetcher;
+    const CSIDE = fake([{ ok: true, outputs: phone({ ...same, p1: 'S1', p2: 'S2', frames: 6.24 }), errors: ['boom'] }], (body, box) => sent.push({ body, box }));
     const got = await lookAt({ CSIDE }, 'look-run_1', '<!doctype html><html><head><title>x</title></head><body><img src="assets/web-1.jpg"></body></html>', [{ name: 'web-1.jpg', base64: 'QUJD' }]);
-    const load = sent[0]!.body.loads[0]!;
+    const loads = sent[0]!.body.loads;
     expect(sent[0]!.box).toBe('look-run_1');
-    expect(load.net).toBe('work');
-    expect(load.viewport).toMatchObject({ width: 390, height: 844 });
-    expect(load.html).toContain('src="data:image/jpeg;base64,QUJD"');
-    expect(load.html.indexOf('__tiffinFrames')).toBeLessThan(load.html.indexOf('<title>'));
-    expect(load.steps.filter((s) => s.shot)).toHaveLength(4);
-    expect(got).toEqual({ shots: [
-      { at: 'the front at 1.5 s', b64: 'S1' }, { at: 'the front at 6 s', b64: 'S2' },
-      { at: 'the same screen after a finger dragged across its largest touchable part', b64: 'S3' }, { at: 'the back, once the front has played', b64: 'S4' },
-    ], frameMs: 6.2, errors: ['boom'], still: false, dead: false, voids: [], floor: [], wide: null });
+    expect(loads.map((l) => [l.viewport.width, l.viewport.height])).toEqual([[390, 844], [466, 678], [626, 890], [890, 626], [1440, 900]]);
+    expect(loads[0]!.net).toBe('work');
+    expect(loads[0]!.html).toContain('src="data:image/jpeg;base64,QUJD"');
+    expect(loads[0]!.html.indexOf('__tiffinFrames')).toBeLessThan(loads[0]!.html.indexOf('<title>'));
+    expect(loads[0]!.steps.filter((s) => s.shot)).toHaveLength(4);
+    expect(got).toMatchObject({ frameMs: 6.2, errors: ['boom'], still: false, dead: false, voids: [], floor: [], wide: null, defects: [] });
+    expect(got?.ms).toBeGreaterThanOrEqual(0);
   });
   it('gives the browser 25 seconds, and a look that runs over is no look', async () => {
     expect(CSIDE_MS).toBe(25_000);
@@ -48,33 +51,22 @@ describe('the look', () => {
     expect(await lookAt({ CSIDE }, 'b', '<html></html>')).toBeNull();
     expect(signal).toBeDefined();
   });
-  it('a critic that does not answer in 25 seconds is no critique, and the call is stopped', async () => {
-    let stopped = false;
-    const rails = { house: { chat: (_q: unknown, _h: unknown, stop?: AbortSignal) => new Promise<never>((_, no) => stop!.addEventListener('abort', () => { stopped = true; no(new Error('aborted')); })) } };
-    expect(await critique(rails as never, look(), 20)).toBeNull();
-    expect(stopped).toBe(true);
-  });
   it('no browser, or one that does not answer, is no look', async () => {
     expect(await lookAt({}, 'b', '<html></html>')).toBeNull();
     expect(await lookAt({ CSIDE: { fetch: async () => new Response('down', { status: 502 }) } as unknown as Fetcher }, 'b', '<html></html>')).toBeNull();
   });
-  it('the meter goes in even without a head', () => {
+  it('the meter goes in even without a head, and a WebGL canvas is made to keep what it drew', () => {
     expect(forLook('<body>x</body>').startsWith('<script>')).toBe(true);
+    expect(forLook('<body>x</body>')).toMatch(/preserveDrawingBuffer:true/);
   });
 });
 
 describe('the bar is an editorial page in motion, not a widget or a still card', () => {
-  it('the critic sends back a crowded face, cramped type and a still card as major, in what a picture shows', () => {
-    expect(CRITIC).toMatch(/Major:[\s\S]*side margin[\s\S]*24 pixels/);
-    expect(CRITIC).toMatch(/more than three blocks of text/);
-    expect(CRITIC).toMatch(/still card or a widget/);
-    expect(CRITIC).toMatch(/nothing moved between the front at 1\.5 s and at 6 s/);
-  });
   it('the look says when the front did not move, and when a drag changed nothing', async () => {
-    const at = (outputs: unknown[]) => lookAt({ CSIDE: { fetch: async () => Response.json({ outs: [{ ok: true, outputs }] }) } as unknown as Fetcher }, 'b', '<html></html>');
-    expect(await at([null, 'S', null, 'S', true, 'S', null, 'B', 4])).toMatchObject({ still: true, dead: true });
-    expect(await at([null, 'S1', null, 'S2', true, 'S3', null, 'B', 4])).toMatchObject({ still: false, dead: false });
-    expect(await at([null, 'S1', null, 'S2', false, 'S2', null, 'B', 4])).toMatchObject({ dead: false });
+    const at = (o: Record<string, unknown>) => lookAt({ CSIDE: fake([{ ok: true, outputs: phone(o) }]) }, 'b', '<html></html>');
+    expect(await at({ p1: 'S', p2: 'S', drag: true, p3: 'S', p4: 'B' })).toMatchObject({ still: true, dead: true });
+    expect(await at(same)).toMatchObject({ still: false, dead: false });
+    expect(await at({ ...same, drag: false, p3: 'S2' })).toMatchObject({ dead: false });
   });
   it('a front that stands still, or a touch that changes nothing, is a fault the machine names', () => {
     expect(machineFaults(look({ still: true }))).toEqual([expect.stringMatching(/front does not move/)]);
@@ -89,6 +81,11 @@ describe('the bar is an editorial page in motion, not a widget or a still card',
 });
 
 describe('what a machine sees is said by the machine', () => {
+  it('a layout defect goes back as the kind, where it is, by how much, and the CSS that makes it so', () => {
+    const [said] = machineFaults(look({ defects: [defect] }));
+    expect(said).toMatch(/^layout defect /);
+    expect(JSON.parse(said!.slice('layout defect '.length))).toEqual({ kind: 'OCCLUDED', selector: 'div#k "FORMULA 1"', px: "8px under the app's top (96px)", css: 'position:static; top:auto', at: 'iPhone 16 front' });
+  });
   it('a script error, and a frame\'s own work over the budget', () => {
     expect(machineFaults(look())).toEqual([]);
     expect(machineFaults(look({ errors: ['THREE is not defined'], frameMs: 14.2 }))).toEqual([
@@ -98,89 +95,88 @@ describe('what a machine sees is said by the machine', () => {
   });
 });
 
-describe('the loop: look, criticise, fix, until only minor faults are left', () => {
-  it('a page with only minor faults is kept as it is, after one look', async () => {
+describe('the loop: look, fix what the look found, until nothing is left', () => {
+  it('a page the look finds nothing wrong with is kept as it is, after one look, and no fix is asked', async () => {
     let built = 0;
-    const r = await refine('<p>1</p>', { look: async () => look(), critique: async () => ({ major: [], minor: ['the accent could be warmer'] }), build: async () => { built += 1; return null; } });
-    expect(r).toEqual({ html: '<p>1</p>', rounds: 0, minor: ['the accent could be warmer'], looked: true });
+    const r = await refine('<p>1</p>', { look: async () => look(), build: async () => { built += 1; return null; } });
+    expect(r).toEqual({ html: '<p>1</p>', rounds: 0, looked: true });
     expect(built).toBe(0);
   });
-  it('major faults go back to the builder, and the fixed page is looked at again', async () => {
+  it('faults go back to the builder, and the fixed page is looked at again', async () => {
     const told: string[][] = [], looked: string[] = [];
     const r = await refine('<p>1</p>', {
-      look: async (h) => { looked.push(h); return look(); },
-      critique: async () => (looked.length === 1 ? { major: ['the title runs under the header'], minor: [] } : { major: [], minor: [] }),
+      look: async (h) => { looked.push(h); return look(looked.length === 1 ? { defects: [defect] } : {}); },
       build: async (f) => { told.push(f); return '<p>2</p>'; },
     });
-    expect(told).toEqual([['the title runs under the header']]);
+    expect(told).toHaveLength(1);
+    expect(told[0]![0]).toMatch(/^layout defect \{"kind":"OCCLUDED"/);
     expect(looked).toEqual(['<p>1</p>', '<p>2</p>']);
-    expect(r).toMatchObject({ html: '<p>2</p>', rounds: 1 });
+    expect(r).toMatchObject({ html: '<p>2</p>', rounds: 1, looked: true });
   });
-  it('a page still wrong after the last fix is kept where only the critic\'s eye or its frame time faults it', async () => {
-    // Staging 2026-12-11: two runs built a page, were sent back twice by the critic and then failed whole after 3 to 4 minutes.
+  it('a page still wrong after the last fix is kept, with what it was left with', async () => {
+    // Staging 2026-12-11: two runs built a page, were sent back twice and then failed whole after 3 to 4 minutes.
     let built = 0;
-    const r = await refine('<p>1</p>', { look: async () => look({ frameMs: 30 }), critique: async () => ({ major: ['the title runs under the header'], minor: [] }), build: async () => { built += 1; return `<p>${built + 1}</p>`; } }, 2);
+    const r = await refine('<p>1</p>', { look: async () => look({ frameMs: 30, defects: [defect] }), build: async () => { built += 1; return `<p>${built + 1}</p>`; } }, 2);
     expect(built).toBe(2);
-    expect(r).toEqual({ html: '<p>3</p>', rounds: 2, minor: [], looked: false, left: [expect.stringMatching(/30 ms/), 'the title runs under the header'] });
+    expect(r).toEqual({ html: '<p>3</p>', rounds: 2, looked: false, left: [expect.stringMatching(/^layout defect /), expect.stringMatching(/30 ms/)] });
   });
-  it('hands each page the machine finds keepable to be shown before the critic reads it, and never one that throws', async () => {
+  it('hands each page the machine finds keepable to be shown, and never one that throws', async () => {
     const said: string[] = [];
     const r = await refine('<p>1</p>', {
-      look: async (h) => { said.push('look ' + h); return look(h === '<p>1</p>' ? { errors: ['x is not defined'] } : {}); },
-      critique: async () => { said.push('critic'); return said.filter((x) => x === 'critic').length < 3 ? { major: ['the title runs under the header'], minor: [] } : { major: [], minor: [] }; },
+      look: async (h) => { said.push('look ' + h); return look(h === '<p>1</p>' ? { errors: ['x is not defined'] } : h === '<p>2</p>' ? { defects: [defect] } : {}); },
       build: async (_f, round) => `<p>${round + 1}</p>`,
       show: async (h) => { said.push('show ' + h); },
     }, 2);
-    expect(said).toEqual(['look <p>1</p>', 'critic', 'look <p>2</p>', 'show <p>2</p>', 'critic', 'look <p>3</p>', 'show <p>3</p>', 'critic']);
+    expect(said).toEqual(['look <p>1</p>', 'look <p>2</p>', 'show <p>2</p>', 'look <p>3</p>', 'show <p>3</p>']);
     expect(r).toMatchObject({ html: '<p>3</p>', looked: true });
   });
-  it('a page still throwing, or still holding a void, after the last fix is not kept', async () => {
-    const thrown = await refine('<p>1</p>', { look: async () => look({ errors: ['x is not defined'] }), critique: async () => ({ major: [], minor: [] }), build: async () => '<p>2</p>' }, 2);
+  it('a page still throwing, holding a void, a broken picture or a blank canvas after the last fix is not kept', async () => {
+    const thrown = await refine('<p>1</p>', { look: async () => look({ errors: ['x is not defined'] }), build: async () => '<p>2</p>' }, 2);
     expect(thrown).toMatchObject({ failed: [expect.stringMatching(/x is not defined/)], rounds: 2 });
-    const void_ = await refine('<p>1</p>', { look: async () => look({ voids: ['an empty box (div.a, 300×200 at 0,0)'] }), critique: async () => ({ major: [], minor: [] }), build: async () => '<p>2</p>' }, 2);
+    const void_ = await refine('<p>1</p>', { look: async () => look({ voids: ['an empty box (div.a, 300×200 at 0,0)'] }), build: async () => '<p>2</p>' }, 2);
     expect(void_).toMatchObject({ failed: [expect.stringMatching(/an empty box/)], rounds: 2 });
+    for (const kind of ['IMG_BROKEN', 'CANVAS_BLANK']) {
+      const r = await refine('<p>1</p>', { look: async () => look({ defects: [{ ...defect, kind }] }), build: async () => '<p>2</p>' }, 2);
+      expect(r, kind).toMatchObject({ failed: [expect.stringContaining(kind)], rounds: 2 });
+    }
   });
   it('past its time the loop keeps the page it has, built to the order, instead of failing it', async () => {
     let clock = 0, built = 0;
     const r = await refine('<p>1</p>', {
-      look: async () => { clock += 30_000; return look(); },
-      critique: async () => ({ major: ['the title runs under the header'], minor: [] }),
+      look: async () => { clock += 30_000; return look({ defects: [defect] }); },
       build: async () => { built += 1; clock += 50_000; return '<p>2</p>'; },
       until: 60_000, now: () => clock,
     });
     expect(built).toBe(1);
-    expect(r).toEqual({ html: '<p>2</p>', rounds: 1, minor: [], looked: false });
+    expect(r).toEqual({ html: '<p>2</p>', rounds: 1, looked: false });
   });
   it('a fix that comes back unusable after its time is up keeps the page it had', async () => {
-    // Staging 2026-12-11: the page met its order, the critic sent it back, the fix came back at 410 s (the loop's time
+    // Staging 2026-12-11: the page met its order, the look sent it back, the fix came back at 410 s (the loop's time
     // was up at 296 s) and did not hold the order, and the whole page was failed.
     let clock = 0;
     const r = await refine('<p>1</p>', {
-      look: async () => { clock += 20_000; return look(); },
-      critique: async () => ({ major: ['the title runs under the header'], minor: [] }),
+      look: async () => { clock += 20_000; return look({ defects: [defect] }); },
       build: async () => { clock += 180_000; return null; },
       until: 90_000, now: () => clock,
     });
-    expect(r).toEqual({ html: '<p>1</p>', rounds: 1, minor: [], looked: false });
+    expect(r).toEqual({ html: '<p>1</p>', rounds: 1, looked: false });
     // Within its time, a fix that could not be made keeps the page too, unless the machine found it throwing or empty.
-    const early = await refine('<p>1</p>', { look: async () => look(), critique: async () => ({ major: ['x'], minor: [] }), build: async () => null, until: Infinity });
-    expect(early).toEqual({ html: '<p>1</p>', rounds: 1, minor: [], looked: false, left: ['x'] });
-    const empty = await refine('<p>1</p>', { look: async () => look({ voids: ['an empty box (div.a, 300×200 at 0,0)'] }), critique: async () => ({ major: [], minor: [] }), build: async () => null, until: Infinity });
+    const early = await refine('<p>1</p>', { look: async () => look({ defects: [defect] }), build: async () => null, until: Infinity });
+    expect(early).toMatchObject({ html: '<p>1</p>', rounds: 1, looked: false, left: [expect.stringMatching(/^layout defect /)] });
+    const empty = await refine('<p>1</p>', { look: async () => look({ voids: ['an empty box (div.a, 300×200 at 0,0)'] }), build: async () => null, until: Infinity });
     expect(empty).toMatchObject({ failed: [expect.stringMatching(/an empty box/)] });
   });
   it('tells each look and each fix as it starts, with its round', async () => {
     const said: [string, number][] = [];
     let n = 0;
     await refine('<p>1</p>', {
-      look: async (_h, round) => { said.push(['look', round]); return look(); },
-      critique: async () => (n++ === 0 ? { major: ['x'], minor: [] } : { major: [], minor: [] }),
+      look: async (_h, round) => { said.push(['look', round]); return look(n++ === 0 ? { defects: [defect] } : {}); },
       build: async (_f, round) => { said.push(['fix', round]); return '<p>2</p>'; },
     });
     expect(said).toEqual([['look', 1], ['fix', 1], ['look', 2]]);
   });
   it('no eyes keep the page as the machine check left it', async () => {
-    expect(await refine('<p>1</p>', { look: async () => null, critique: async () => null, build: async () => null })).toEqual({ html: '<p>1</p>', rounds: 0, minor: [], looked: false });
-    expect(await refine('<p>1</p>', { look: async () => look(), critique: async () => null, build: async () => null })).toMatchObject({ html: '<p>1</p>', looked: false });
+    expect(await refine('<p>1</p>', { look: async () => null, build: async () => null })).toEqual({ html: '<p>1</p>', rounds: 0, looked: false });
   });
 });
 
@@ -189,30 +185,28 @@ describe('the loop: look, criticise, fix, until only minor faults are left', () 
  * picture is never kept. The machine finds them in the played page (both faces, by layout), not the critic by eye.
  */
 describe('a void on the page is a fault the machine names', () => {
-  it('the look runs the void finder last, and reads what it found', async () => {
+  it('the look runs the void finder, and reads what it found', async () => {
     const sent: { steps: Record<string, unknown>[] }[] = [];
-    const CSIDE = { fetch: async (_u: string, init: RequestInit) => {
-      sent.push(JSON.parse(String(init.body)).loads[0]);
-      return Response.json({ outs: [{ ok: true, outputs: [null, 'S1', null, 'S2', true, 'S3', null, 'B', 4, ['an empty box (div.globe-slot, 340×220 at 25,610)']] }] });
-    } } as unknown as Fetcher;
+    const CSIDE = fake([{ ok: true, outputs: phone({ ...same, voids: ['an empty box (div.globe-slot, 340×220 at 25,610)'] }) }], (b) => sent.push(b.loads[0]!));
     const got = await lookAt({ CSIDE }, 'b', '<html></html>');
     expect(sent[0]!.steps.some((s) => s.eval === VOIDS)).toBe(true);
     expect(got).toMatchObject({ voids: ['an empty box (div.globe-slot, 340×220 at 25,610)'] });
   });
   it('what the finder could not answer is no void', async () => {
-    const got = await lookAt({ CSIDE: { fetch: async () => Response.json({ outs: [{ ok: true, outputs: [null, 'S1', null, 'S2', true, 'S3', null, 'B', 4, 'nope'] }] }) } as unknown as Fetcher }, 'b', '<html></html>');
+    const got = await lookAt({ CSIDE: fake([{ ok: true, outputs: phone({ ...same, voids: 'nope' }) }]) }, 'b', '<html></html>');
     expect(got).toMatchObject({ voids: [] });
   });
   it('each void goes back to the builder as a major fault, saying where it is', () => {
-    expect(machineFaults(look({ voids: ['a canvas that was never drawn (canvas#earth, 390×390 at 0,420)'] }))).toEqual([
-      expect.stringMatching(/^nothing shows where something should: a canvas that was never drawn \(canvas#earth, 390×390 at 0,420\); fill it/),
+    expect(machineFaults(look({ voids: ['an empty box (div.globe-slot, 390×390 at 0,420)'] }))).toEqual([
+      expect.stringMatching(/^nothing shows where something should: an empty box \(div\.globe-slot, 390×390 at 0,420\); fill it/),
     ]);
   });
-  it('the finder looks for empty boxes, undrawn canvases and broken pictures', () => {
-    expect(VOIDS).toMatch(/naturalWidth/);
-    expect(VOIDS).toMatch(/getImageData/);
+  it('the finder looks for empty boxes; pictures that did not load and canvases that never drew are the geometry\'s', () => {
     expect(VOIDS).toMatch(/an empty box/);
     expect(VOIDS).toMatch(/parseFloat\(s\.opacity\)<1/);
+    expect(VOIDS).not.toMatch(/getImageData|naturalWidth/);
+    expect(GEOMETRY('front')).toMatch(/IMG_BROKEN/);
+    expect(GEOMETRY('front')).toMatch(/CANVAS_BLANK/);
   });
 });
 
@@ -225,18 +219,15 @@ describe('a void on the page is a fault the machine names', () => {
 describe('the front fills a wide screen', () => {
   it('the look also plays the page at 1440 by 900 and measures the front there', async () => {
     const sent: { loads: { viewport: { width: number }; steps: Record<string, unknown>[] }[] }[] = [];
-    const CSIDE = { fetch: async (_u: string, init: RequestInit) => {
-      sent.push(JSON.parse(String(init.body)));
-      return Response.json({ outs: [{ ok: true, outputs: [null, 'S1', null, 'S2', true, 'S3', null, 'B', 4, []] }, { ok: true, outputs: [null, { span: 0.31, from: 24, to: 470 }] }] });
-    } } as unknown as Fetcher;
+    const CSIDE = fake([{ ok: true, outputs: phone(same) }, { ok: true, outputs: [] }, { ok: true, outputs: [] }, { ok: true, outputs: [] }, { ok: true, outputs: [null, { span: 0.31, from: 24, to: 470 }] }], (b) => sent.push(b));
     const got = await lookAt({ CSIDE }, 'b', '<html></html>');
     expect(WIDE).toEqual({ width: 1440, height: 900 });
-    expect(sent[0]!.loads[1]!.viewport).toMatchObject(WIDE);
-    expect(sent[0]!.loads[1]!.steps.at(-1)).toEqual({ eval: SPREAD });
+    expect(sent[0]!.loads[4]!.viewport).toMatchObject(WIDE);
+    expect(sent[0]!.loads[4]!.steps.at(-1)).toEqual({ eval: SPREAD });
     expect(got).toMatchObject({ wide: { span: 0.31, from: 24, to: 470 } });
   });
   it('a wide look that did not answer is no fault', async () => {
-    const got = await lookAt({ CSIDE: { fetch: async () => Response.json({ outs: [{ ok: true, outputs: [null, 'S1', null, 'S2', true, 'S3', null, 'B', 4, []] }, { ok: false }] }) } as unknown as Fetcher }, 'b', '<html></html>');
+    const got = await lookAt({ CSIDE: fake([{ ok: true, outputs: phone(same) }, { ok: false }, { ok: false }, { ok: false }]) }, 'b', '<html></html>');
     expect(got).toMatchObject({ wide: null });
     expect(machineFaults(look({ wide: null }))).toEqual([]);
   });
@@ -252,18 +243,47 @@ describe('the front fills a wide screen', () => {
 });
 
 /*
+ * Spec 12-11: the Duo folded and unfolded are played too, with the geometry of each face; what each screen found is told
+ * once, with the screens it was found on.
+ */
+describe('the iPhone Duo screens', () => {
+  it('each Duo screen (folded, unfolded, on its side) plays the front at 6 s and the back at the end, with the geometry of each, and no pictures', async () => {
+    const sent: { loads: { steps: Record<string, unknown>[] }[] }[] = [];
+    await lookAt({ CSIDE: fake([{ ok: true, outputs: phone(same) }], (b) => sent.push(b)) }, 'b', '<html></html>');
+    for (const n of [1, 2, 3]) {
+      const steps = sent[0]!.loads[n]!.steps;
+      expect(steps.map((s) => s.eval === GEOMETRY('front') ? 'front' : s.eval === GEOMETRY('back') ? 'back' : s.shot ? 'shot' : 'other')).toEqual(['other', 'front', 'other', 'back']);
+    }
+  });
+  it('a defect found on several screens is told once, with the screens', async () => {
+    const d = { kind: 'OCCLUDED', selector: 'b#wb "3400 mm"', px: "48px under the app's right (72px)", css: 'position:static' };
+    const got = await lookAt({ CSIDE: fake([
+      { ok: true, outputs: phone({ ...same, front: [d] }) },
+      { ok: true, outputs: [null, [d], null, []] },
+      { ok: true, outputs: [null, [d, { kind: 'TEXT_OVERLAP', selector: 'span "COMBUSTION"', px: '94×14px over "battery"', css: '' }], null, []] },
+      { ok: false },
+    ]) }, 'b', '<html></html>');
+    expect(got?.defects).toEqual([
+      { ...d, at: 'iPhone 16 front, Duo folded front, Duo unfolded front' },
+      { kind: 'TEXT_OVERLAP', selector: 'span "COMBUSTION"', px: '94×14px over "battery"', css: '', at: 'Duo unfolded front' },
+    ]);
+  });
+  it('a screen that did not answer, or answered nonsense, adds nothing', async () => {
+    const got = await lookAt({ CSIDE: fake([{ ok: true, outputs: phone({ ...same, front: 'nope' }) }, { ok: false }, { ok: true, outputs: [null, [{ kind: 3 }, null], null, 'x'] }]) }, 'b', '<html></html>');
+    expect(got?.defects).toEqual([]);
+  });
+});
+
+/*
  * The floor of the look (2026-12-11, QA of the staging make): what a machine can say of a played page without a model.
  * Measured in the same browser call as the pictures, by one more eval each, so a look costs about the same. These
  * faults are major and go back to the builder inside the rounds it already has; none of them is "never kept"
  * (that would fail pages whole again, as the 2/2 of that QA), a page that still has one is kept and says so.
  */
-describe('the floor of the look: sizes, edges, fonts and the turn', () => {
+describe('the floor of the look: sizes, fonts and the turn', () => {
   it('the look measures the turned back, then the way back to the front, after the void finder', async () => {
     const sent: { steps: Record<string, unknown>[] }[] = [];
-    const CSIDE = { fetch: async (_u: string, init: RequestInit) => {
-      sent.push(JSON.parse(String(init.body)).loads[0]);
-      return Response.json({ outs: [{ ok: true, outputs: [null, 'S1', null, 'S2', true, 'S3', null, 'B', 4, [], [['back-hidden', '.face.back']], null, [['no-size', 'canvas#scene, 0×0 at 0,96']]] }] });
-    } } as unknown as Fetcher;
+    const CSIDE = fake([{ ok: true, outputs: phone({ ...same, voids: [], mback: [['back-hidden', '.face.back']], mfront: [['no-size', 'canvas#scene, 0×0 at 0,96']] }) }], (b) => sent.push(b.loads[0]!));
     const got = await lookAt({ CSIDE }, 'b', '<html></html>');
     const steps = sent[0]!.steps, v = steps.findIndex((s) => s.eval === VOIDS);
     expect(steps[v + 1]).toEqual({ eval: MEASURE('back') });
@@ -271,32 +291,31 @@ describe('the floor of the look: sizes, edges, fonts and the turn', () => {
     expect(got?.floor).toEqual([{ code: 'back-hidden', at: '.face.back' }, { code: 'no-size', at: 'canvas#scene, 0×0 at 0,96' }]);
   });
   it('what the measures could not answer is no fault', async () => {
-    const got = await lookAt({ CSIDE: { fetch: async () => Response.json({ outs: [{ ok: true, outputs: [null, 'S1', null, 'S2', true, 'S3', null, 'B', 4, [], 'nope', null, [['x']]] }] }) } as unknown as Fetcher }, 'b', '<html></html>');
+    const got = await lookAt({ CSIDE: fake([{ ok: true, outputs: phone({ ...same, mback: 'nope', mfront: [['x']] }) }]) }, 'b', '<html></html>');
     expect(got?.floor).toEqual([]);
   });
   it('each goes back to the builder as one major fault, saying what and where', () => {
     const f = machineFaults(look({ floor: [
       { code: 'back-hidden', at: '.face.back' }, { code: 'front-over-back', at: '.face.front' }, { code: 'front-hidden', at: '.face.front' },
-      { code: 'back-over-front', at: '.face.back' }, { code: 'no-size', at: 'canvas#scene, 0×0 at 0,96' }, { code: 'cut', at: 'h1.title, 41% shown' }, { code: 'font', at: 'Bebas Neue' },
+      { code: 'back-over-front', at: '.face.back' }, { code: 'no-size', at: 'canvas#scene, 0×0 at 0,96' }, { code: 'font', at: 'Bebas Neue' },
     ] }));
-    expect(f).toHaveLength(7);
+    expect(f).toHaveLength(6);
     expect(f[0]).toMatch(/turn does not show the back/);
     expect(f[1]).toMatch(/front still shows after the turn/);
     expect(f[2]).toMatch(/front does not come back/);
     expect(f[3]).toMatch(/back still shows after the way back/);
     expect(f[4]).toMatch(/no size: canvas#scene, 0×0 at 0,96/);
-    expect(f[5]).toMatch(/cut off by the screen's edge: h1\.title, 41% shown/);
-    expect(f[6]).toMatch(/typeface did not load: Bebas Neue/);
+    expect(f[5]).toMatch(/typeface did not load: Bebas Neue/);
   });
   it('a page that still has one after its last fix is kept and says so, never failed', async () => {
     const floor = look({ floor: [{ code: 'no-size', at: 'canvas#scene, 0×0 at 0,96' }] });
-    const r = await refine('<p>1</p>', { look: async () => floor, critique: async () => ({ major: [], minor: [] }), build: async (_f, _n, h) => h + '.' });
+    const r = await refine('<p>1</p>', { look: async () => floor, build: async (_f, _n, h) => h + '.' });
     expect(r).toMatchObject({ looked: false, rounds: 2, left: [expect.stringMatching(/no size/)] });
   });
   it('a fix in flight is stopped at the budget and the page it had is kept', async () => {
     let signal: AbortSignal | undefined;
     const r = await refine('<p>1</p>', {
-      look: async () => look({ floor: [{ code: 'cut', at: 'h1' }] }), critique: async () => ({ major: [], minor: [] }),
+      look: async () => look({ floor: [{ code: 'no-size', at: 'h1' }] }),
       build: (_f, _n, _h, stop) => { signal = stop; return new Promise<string | null>((done) => stop!.addEventListener('abort', () => done(null))); },
       until: Date.now() + 20, grace: 20,
     });
@@ -338,10 +357,6 @@ describe.skipIf(!launch)('the measures, in a real browser', { timeout: 30_000 },
     expect(await measured(shell('.gone .back{opacity:1;visibility:visible}', '<p>front</p>', '<p>back</p>', 'var d=3;addEventListener("tiffinseek",function(e){var u=e.detail.t>=d;document.body.classList.toggle("turned",u);if(u)document.body.classList.add("gone")});'))).toContain('back-over-front');
   });
   it('a canvas with no size is named', async () => { expect(await measured(shell('', '<div style="height:0"><canvas id="scene" style="width:100%;height:100%"></canvas></div>', '<p>back</p>'))).toContain('no-size'); });
-  it('text cut by the screen edge is named, and a parked or clipped piece is not', async () => {
-    expect(await measured(shell('', '<p>f</p>', '<h1 style="position:absolute;left:200px;top:300px;font:700 60px sans-serif;white-space:nowrap">Espresso extraction</h1>'))).toContain('cut');
-    expect(await measured(shell('', '<p>f</p>', '<h1 style="position:absolute;left:500px;top:300px;white-space:nowrap">parked</h1><div style="overflow:hidden;width:390px"><h2 style="white-space:nowrap;margin-left:300px">clipped by design</h2></div>'))).toEqual([]);
-  });
 });
 
 /*
@@ -352,10 +367,7 @@ describe.skipIf(!launch)('the measures, in a real browser', { timeout: 30_000 },
 describe('the back is a surface to decide on', () => {
   it('the look turns to the back again and taps it, last', async () => {
     const sent: { steps: Record<string, unknown>[] }[] = [];
-    const CSIDE = { fetch: async (_u: string, init: RequestInit) => {
-      sent.push(JSON.parse(String(init.body)).loads[0]);
-      return Response.json({ outs: [{ ok: true, outputs: [null, 'S1', null, 'S2', true, 'S3', null, 'B', 4, [], [], null, [], null, [['back-inert', '1 control, none changes the back']]] }] });
-    } } as unknown as Fetcher;
+    const CSIDE = fake([{ ok: true, outputs: phone({ ...same, use: [['back-inert', '1 control, none changes the back']] }) }], (b) => sent.push(b.loads[0]!));
     const got = await lookAt({ CSIDE }, 'b', '<html></html>');
     expect(sent[0]!.steps.at(-1)).toEqual({ eval: BACK_USE });
     expect(got).toMatchObject({ floor: [{ code: 'back-inert', at: '1 control, none changes the back' }] });

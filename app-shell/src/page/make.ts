@@ -16,7 +16,7 @@ import { PLAY, SAFE } from '../make/safe.js';
 import { MAKE, makeTiffin } from '../make/maker.js';
 import { REFERENCE } from '../make/reference.js';
 import { capture, PAGES_AT_MOST, type CSideEnv, type Picture } from '../make/capture.js';
-import { CRITIC_ROUNDS, LOOK_BUDGET_MS, critique, lookAt, refine } from '../make/critic.js';
+import { CRITIC_ROUNDS, LOOK_BUDGET_MS, lookAt, machineFaults, refine } from '../make/critic.js';
 import { lensFor, lensPart } from '../make/lens.js';
 import { references, referencesText } from '../make/refs.js';
 import { giveStance } from '../track/stance.js';
@@ -161,16 +161,21 @@ const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', '
 interface Playing { env: MakeEnv; run: Row; rails: Rails; tell: (s: Step) => void }
 
 /**
- * The page is played on a phone's screen in C-Side, a critic that sees only its pictures names what is wrong, and the
- * builder fixes the major faults (src/make/critic.ts): for a page made to a work order, in one call, or for a tiffin.
+ * The page is played on four phone screens in C-Side, its layout measures what is wrong with no model, and the
+ * builder fixes the faults (src/make/critic.ts): for a page made to a work order, in one call, or for a tiffin.
  * A fix still running when its time is up is stopped and the page it had is kept; the person's own stop is not that
  * signal, and still ends the run.
  */
 function playAndMend(c: Playing, files: readonly { name: string; base64: string; type?: string }[], html: string, fix: (h: string, f: string[], round: number, stop?: AbortSignal) => Promise<string | null>, more: Partial<Parameters<typeof refine>[1]> = {}): ReturnType<typeof refine> {
-  const { env, run, rails, tell } = c;
+  const { env, run, tell } = c;
   return refine(html, {
-    look: (h, round) => { if (env.CSIDE) tell({ step: 'stage', stage: 'look', round, of: CRITIC_ROUNDS + 1 }); return lookAt(env, `look-${run.id}`, h, files); },
-    critique: (l) => critique(rails, l).catch((e: unknown) => { if (e instanceof Stopped) throw e; return null; }),
+    look: async (h, round) => {
+      if (env.CSIDE) tell({ step: 'stage', stage: 'look', round, of: CRITIC_ROUNDS + 1 });
+      const l = await lookAt(env, `look-${run.id}`, h, files);
+      // What a look cost and found, for the run's log: no model is asked, so there is no token to count.
+      if (env.CSIDE) console.log(JSON.stringify({ level: 'info', event: 'page.look', run: run.id, round, ms: l?.ms ?? null, answered: !!l, faults: l ? machineFaults(l).length : null, defects: l?.defects?.map((d) => d.kind) ?? [] }));
+      return l;
+    },
     build: async (f, round, h, stop) => {
       tell({ step: 'stage', stage: 'fix', round, of: CRITIC_ROUNDS, found: f.slice(0, 8).map((x) => x.slice(0, 140)) });
       try { return await fix(h, f, round, stop); } catch (e) { if (e instanceof Stopped && stop?.aborted) return null; throw e; }
@@ -202,7 +207,7 @@ async function keepAsked(env: MakeEnv, run: Row, rails: Rails, tell: (s: Step) =
     // A page made in the talk's tiffin is played too (travel: the model writes its html; tracking is drawn by tiffin).
     const look = async (html: string, files: readonly { name: string; base64: string; type?: string }[]): Promise<{ html: string } | { failed: string[] }> => {
       const seen = await playAndMend(c, files, html, plainFix(c));
-      console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, path: 'tiffin', ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, minor: seen.minor.length, ...(seen.left ? { kept_with: seen.left.slice(0, 6) } : {}) }), rounds: seen.rounds }));
+      console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, path: 'tiffin', ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, ...(seen.left ? { kept_with: seen.left.slice(0, 6) } : {}) }), rounds: seen.rounds }));
       return 'failed' in seen ? { failed: seen.failed } : { html: seen.html };
     };
     const out = await makeTiffin({ ...env, DB: env.DB!, R2: env.R2! }, { id: run.person_id, topics: a.likes }, k, rails, fetch, Date.now(), tell, look);
@@ -469,7 +474,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     if (kit) await env.DB!.prepare('UPDATE tracks SET kit = ? WHERE id = ? AND kit IS NULL').bind(JSON.stringify(kit), out.tiffin).run();
     return { page: out.id };
   };
-  // The page shown while the critic and the fixes go on: once shown, the run ends on it whatever follows.
+  // The page shown while the look and the fixes go on: once shown, the run ends on it whatever follows.
   let shown: { page: string; html: string } | null = null;
   const lookFiles = [...photos, ...shots.map((p) => ({ name: p.name, base64: p.base64, type: p.type }))];
   const playing: Playing = { env, run, rails, tell };
@@ -491,7 +496,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
       const faultsOf = (text: string): string[] => { const h = pageIn(text); return h ? breaks(spec, h) : pageFaults(text); };
       // A fix is edits to the page as it is (staging 2026-12-11: a fix written whole took 235 s); where they do not fit,
       // or leave the page off its order, the page is built again whole, told its faults, as before.
-      // Each fix is logged as `page.patch`: where it was (the order check or the critic's round), whether the edits held,
+      // Each fix is logged as `page.patch`: where it was (the order check or the look's round), whether the edits held,
       // why not (the edit that did not fit, what the edited page missed, the model's error), and how the build after went.
       const mend = async (h: string | null, f: string[], at: string, stop?: AbortSignal): Promise<string | null> => {
         const log: Record<string, unknown> = { level: 'info', event: 'page.patch', run: run.id, at, faults: f.length };
@@ -527,9 +532,9 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
         console.error(JSON.stringify({ level: 'warn', event: 'page.off_spec', faults: faults.slice(0, 6) }));
         return { code: 'PAGE_FAILED' };
       }
-      // Stage 3: the page is played on a phone's screen in C-Side, a critic that sees only its pictures
-      // names what is wrong, and the builder fixes the major faults until only minor ones are left (src/make/critic.ts).
-      const seen = await refineWith(kept!, (h, f, round, stop) => mend(h, f, `critic ${round}`, stop), {
+      // Stage 3: the page is played on four phone screens in C-Side, its layout says what is wrong with
+      // no model, and the builder fixes the faults until none is left (src/make/critic.ts).
+      const seen = await refineWith(kept!, (h, f, round, stop) => mend(h, f, `look ${round}`, stop), {
         show: async (h) => {
           if (shown) return;
           const p = await publish(h, order.read ?? []);
@@ -540,7 +545,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
         },
         ...(spec.scene ? { frameMs: spec.scene.budget.frameMs } : {}),
       });
-      console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, minor: seen.minor.length, ...(seen.left ? { kept_with: seen.left.slice(0, 6) } : {}) }), rounds: seen.rounds }));
+      console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, ...(seen.left ? { kept_with: seen.left.slice(0, 6) } : {}) }), rounds: seen.rounds }));
       if (shown) {
         // What was shown stays, unless a fixed page met its order since: that takes its place under the same link.
         const was: { page: string; html: string } = shown;
@@ -573,7 +578,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
       const whole = pageIn(said.text);
       if (whole) {
         const seen = await refineWith(whole, plainFix(playing));
-        console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, path: 'one-call', ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, minor: seen.minor.length, ...(seen.left ? { kept_with: seen.left.slice(0, 6) } : {}) }), rounds: seen.rounds }));
+        console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, path: 'one-call', ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, ...(seen.left ? { kept_with: seen.left.slice(0, 6) } : {}) }), rounds: seen.rounds }));
         if ('failed' in seen) return { code: 'PAGE_FAILED' };
         said = { ...said, text: seen.html };
       }
