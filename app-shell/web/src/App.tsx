@@ -724,7 +724,7 @@ export function App(): JSX.Element {
                 lean: (st, p) => { if (p === null) setCubeTime(cubeMs(leanP.current, undefined, innerWidth)); leanP.current = p ?? 0; setLean(p === null ? null : { step: st, p }); },
                 go: (st, vel) => { const to = moveOf(tab, tiffinsOf(all), shown, st); if (!to) return; if ('tiffin' in to) { setChannel(to.tiffin); setAt(0); } else setTab(to.tab, vel); } } : undefined}
               onTone={on ? tone : undefined} />}
-            {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onMore={() => setMore(true)}
+            {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onTurn={() => setFlip((f) => f + 1)} onMore={() => setMore(true)}
               said={t === 'lounge' ? { count: counts[pg.id] ?? pg.comments ?? 0, onOpen: () => setSaid(true) } : undefined} />}
             {t === 'mine' && v && <Tiffins feed={on ? sweepFeed : undefined} pages={v.all} on={sh} onPick={(c) => { setChannel(c); setAt(0); }} />}
             {v && <Info pages={ps} at={v.at} railed={t === 'mine' && v.all.length > 0} />}
@@ -739,7 +739,7 @@ export function App(): JSX.Element {
       onRefuse={(why) => notify(why === 'mic' ? { title: 'The microphone is off for tiffin' } : { title: 'That one can’t go along', line: 'Photos, or PDFs up to 3 MB, three at a time' })} />
     {said && page && <Comments page={page} me={me?.person ? { name: me.person.name, picture: me.person.picture } : null} onClose={() => setSaid(false)} onCount={(n) => setCounts((c) => ({ ...c, [page.id]: n }))} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}
     {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => setMore(false)}
-      onTurn={() => { setMore(false); setFlip((f) => f + 1); }} onFavorite={() => mark('favorite', !has('favorite'))} onReport={() => mark('report', true)} />}
+      onFavorite={() => mark('favorite', !has('favorite'))} onReport={() => mark('report', true)} />}
     {profile && me && <Profile me={me} marks={marks} plan={rail?.chatgpt ?? null} hermes={hermes} onHermesOff={async (name) => { await api.hermesOff(name); setHermes(await api.hermes()); }} onHermesOn={() => { setProfile(false); begin('hermes'); }}
       opensOn={opensOn} onOpensOn={(t) => { localStorage.setItem(OPENS, t); setOpensOn(t); }}
       autoNext={autoNext} onAutoNext={(on) => { localStorage.setItem(NEXT, on ? '1' : '0'); setAutoNext(on); }}

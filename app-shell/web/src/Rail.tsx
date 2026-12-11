@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { badgeOf, inkOn } from './badge.js';
-import { Bubble, Heart, More, Share } from './icons.js';
+import { Bubble, Heart, More, Share, Turn } from './icons.js';
 import type { Said } from './Pages.js';
 import { runOf } from './run.js';
 import { sweeper } from './swipe.js';
 
-/** Beside the page: like (its count only when there is one), share, and the page's back. Ported from Campsite's FeedRail. */
-export function Rail({ page, liked, onLike, onShare, onMore, said }: { page: PageInfo; liked: boolean; onLike: () => void; onShare: () => void; onMore: () => void; /** The Lounge's comments: how many, and the tap that opens them. */ said?: { count: number; onOpen: () => void } }): JSX.Element {
+/** Beside the page: like (its count only when there is one), share, the way over to the page's back, and More. Ported from Campsite's FeedRail. */
+export function Rail({ page, liked, onLike, onShare, onTurn, onMore, said }: { page: PageInfo; liked: boolean; onLike: () => void; onShare: () => void; /** Turns the page over: on the front itself, never only in More (owner 12-11). */ onTurn: () => void; onMore: () => void; /** The Lounge's comments: how many, and the tap that opens them. */ said?: { count: number; onOpen: () => void } }): JSX.Element {
   const likes = page.likes + (liked ? 1 : 0);
   return <div className="rail">
     <button className="tap" type="button" aria-label="Like" aria-pressed={liked} onClick={onLike}><Heart on={liked} /></button>
@@ -15,6 +15,7 @@ export function Rail({ page, liked, onLike, onShare, onMore, said }: { page: Pag
     {said && <><button className="tap" type="button" aria-label="Comments" onClick={said.onOpen}><Bubble /></button>
       <span>{said.count > 0 ? said.count.toLocaleString('en-US') : ''}</span></>}
     <button className="tap" type="button" data-bare aria-label="Share" onClick={onShare}><Share /></button>
+    <button className="tap" type="button" data-bare aria-label="Turn over" onClick={onTurn}><Turn /></button>
     <button className="tap" type="button" data-bare aria-label="More" onClick={onMore}><More /></button>
   </div>;
 }
