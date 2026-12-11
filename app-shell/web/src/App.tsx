@@ -22,6 +22,7 @@ import { Tones } from './Tones.js';
 import { currentLook } from './look.js';
 import { CONNECTED } from './Connect.js';
 import { Linkup } from './Linkup.js';
+import { Mini } from './Mini.js';
 import { HermesMark } from './HermesMark.js';
 import { lit } from './lit.js';
 import { Scan } from './Scan.js';
@@ -246,7 +247,7 @@ export function App(): JSX.Element {
     const signIn: Choice[] = me?.google ? [{ label: 'Continue with Google', kind: 'solid', icon: 'google', href: '/auth/google/start' }]
       : me?.test ? [{ label: 'Continue as a test person', kind: 'solid', go: 'test' }] : [];
     return {
-      hello: { lines: ['Hi, I’m your tiffin agent.', 'I keep a tiffin of pages on what you follow, and bring the new ones as they happen.'], choices: [...signIn, { label: 'Just watch', kind: 'quiet', go: 'watch' }] },
+      hello: { lines: ['Hi, I’m your tiffin agent.'], body: <Mini kind="flip" />, choices: [...signIn, { label: 'Just watch', kind: 'quiet', go: 'watch' }] },
       watch: { lines: ['Enjoy the pages. Pull me down whenever you want a tiffin of your own.'], foldAfter: 1600 },
       test: { lines: ['One moment.'] },
       born: {
@@ -275,7 +276,7 @@ export function App(): JSX.Element {
       'hermes-wake': { lines: ['Restart its gateway, and I’ll hear it.'], command: 'hermes gateway restart', ask: 'Reply...' },
       'hermes-lost': { lines: ['It never came. Run this again?'], command: `curl -fsSL ${location.origin}/hermes/install.sh | sh`, choices: [{ label: 'Later', kind: 'quiet', go: 'ready' }], ask: 'Reply...' },
       plan: { lines: [plan?.connected ? 'OpenAI signed me out of your ChatGPT.' : 'Shall I run on your ChatGPT?'], choices: [{ label: plan?.connected ? 'Reconnect ChatGPT' : 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }, { label: 'Not now', kind: 'quiet', go: 'ready' }] },
-      ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.', 'New pages come as they happen.'], foldAfter: 2200 },
+      ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.'], body: <Mini kind="note" />, foldAfter: 3400 },
       home: { lines: [`${name}, your tiffin is on.`, kept.length ? `I’m keeping ${listOf(kept.slice(0, 3).map((t) => t.subject))} for you.` : 'Tell me what you keep checking, and I’ll keep it for you.'], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Reply...' },
       unplug: { lines: ['ChatGPT is disconnected. I’ll run on tiffin.'], foldAfter: 1800 },
       link: { lines: [`Connect ${linking?.host ?? 'Hermes'}?`, linking?.code ?? ''], choices: [{ label: 'Connect', kind: 'solid', go: 'link-yes' }, { label: 'Not now', kind: 'quiet', go: 'link-no' }] },

@@ -13,7 +13,7 @@ describe('onboarding shows, in one small moving screen', () => {
   });
 
   it('sees a person off with a new page arriving, not a sentence about it', () => {
-    expect(read('App.tsx')).toMatch(/ready: \{ lines: \['[^']+'\], body: <Mini kind="note" \/>/);
+    expect(read('App.tsx')).toMatch(/ready: \{ lines: \[[^\]]+\], body: <Mini kind="note" \/>/);
   });
 
   it('draws shapes only, hidden from screen readers, still when motion is reduced', () => {
