@@ -596,6 +596,7 @@ body[data-player-full] { overflow: hidden; }
 .c-to button { width: 36px; height: 36px; display: grid; place-items: center; }
 .c-compose { display: flex; align-items: center; gap: 12px; padding: 10px 16px calc(var(--safe-bottom) + 10px) 20px; flex: none; box-shadow: inset 0 1px 0 var(--line); }
 .c-field { flex: 1; min-width: 0; display: flex; align-items: center; height: 44px; padding: 0 4px 0 16px; border-radius: 22px; background: var(--raised); }
+.comments[data-keys] .c-compose { padding-bottom: 10px; }
 .c-field input { flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; background: none; font-size: 16px; }
 .c-field input::placeholder { color: var(--t3); }
 .c-send { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 18px; color: var(--accent); }

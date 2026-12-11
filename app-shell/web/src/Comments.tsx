@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
 import { api, type PageInfo, type Remark, type Thread } from './api.js';
-import { Close, Dots, Heart, Send, ThumbDown, ThumbUp, Trash } from './icons.js';
+import { Close, Dots, Heart, Person, Send, ThumbDown, ThumbUp, Trash } from './icons.js';
 import { lift } from './keyboard.js';
 import { ReportRow } from './More.js';
 import { ARMED_FOR, reportTap } from './report.js';
@@ -44,6 +44,8 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn }: { page: P
       const l = lift({ calm, inner: innerHeight, vvHeight: vv.height, vvTop: vv.offsetTop, typing });
       el.style.bottom = l ? l.bottom + 'px' : '';
       el.style.maxHeight = l ? l.height + 'px' : '';
+      // Over the keys there is no home bar under the field: no room is left for it.
+      if (l) el.dataset.keys = ''; else delete el.dataset.keys;
     };
     vv.addEventListener('resize', follow); vv.addEventListener('scroll', follow);
     field.current?.addEventListener('focus', follow); field.current?.addEventListener('blur', follow);
@@ -129,9 +131,11 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn }: { page: P
       </div>
       {to && <div className="c-to"><span>@{to.name}</span><button className="tap" type="button" aria-label="Cancel reply" onClick={() => setTo(null)}><Close /></button></div>}
       <div className="c-compose">
-        <Face name={me?.name ?? '?'} picture={me?.picture ?? ''} size={36} />
+        {me ? <Face name={me.name} picture={me.picture} size={36} /> : <span className="c-face" style={{ width: 36, height: 36 }}><Person /></span>}
         <div className="c-field">
+          {/* Not signed in, a tap on the field goes to signing in, never to a keyboard that cannot send. */}
           <input ref={field} type="text" enterKeyHint="send" maxLength={500} placeholder={to ? 'Add a reply…' : 'Add a comment…'} aria-label="Add a comment" value={draft}
+            readOnly={!me} onClick={() => { if (!me) onNeedSignIn(); }}
             onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void post(); }} />
           {draft.trim() && <button className="tap c-send" type="button" aria-label="Post" onClick={() => void post()}><Send /></button>}
         </div>
