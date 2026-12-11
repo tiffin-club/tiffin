@@ -13,7 +13,7 @@ import { api, type HermesView, feed, type Attachment, type Lead, type Marks, typ
 import { More } from './More.js';
 import { Profile, type Opens } from './Profile.js';
 import { Agree, TOPICS, Topics } from './Join.js';
-import { bornSaid } from './onboard.js';
+import { bornSaid, homeLine } from './onboard.js';
 import { Wheels } from './Wheels.js';
 import { Tones } from './Tones.js';
 import { currentLook } from './look.js';
@@ -91,7 +91,6 @@ const STUMBLE: Record<string, string> = {
   CHECK_FAILED: 'The first page didn’t hold up, so I kept it back. Ask me again later.',
 };
 /** A few names as a sentence says them: a, b and c. */
-const listOf = (xs: string[]): string => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const firstName = (name: string): string => name.split(/\s+/)[0] || 'there';
 const TALKED = 'tiffin.talked', OPENS = 'tiffin.opens', NEXT = 'tiffin.next', SEEN = 'tiffin.runs.seen';
 
@@ -273,7 +272,7 @@ export function App(): JSX.Element {
       'hermes-lost': { lines: ['It never came. Run this again?'], command: `curl -fsSL ${location.origin}/hermes/install.sh | sh`, choices: [{ label: 'Later', kind: 'quiet', go: 'ready' }], ask: 'Reply...' },
       plan: { lines: [plan?.connected ? 'OpenAI signed me out of your ChatGPT.' : 'Shall I run on your ChatGPT?'], choices: [{ label: plan?.connected ? 'Reconnect ChatGPT' : 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }, { label: 'Not now', kind: 'quiet', go: 'ready' }] },
       ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.', 'New pages come as they happen.'], foldAfter: 2200 },
-      home: { lines: [`${name}, your tiffin is on.`, kept.length ? `I’m keeping ${listOf(kept.slice(0, 3).map((t) => t.subject))} for you.` : 'Tell me what you keep checking, and I’ll keep it for you.'], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Reply...' },
+      home: { lines: [`${name}, your tiffin is on.`, homeLine(kept.map((t) => t.subject))], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Reply...' },
       unplug: { lines: ['ChatGPT is disconnected. I’ll run on tiffin.'], foldAfter: 1800 },
       link: { lines: [`Connect ${linking?.host ?? 'Hermes'}?`, linking?.code ?? ''], choices: [{ label: 'Connect', kind: 'solid', go: 'link-yes' }, { label: 'Not now', kind: 'quiet', go: 'link-no' }] },
       linked: { lines: [`${linking?.host ?? 'Hermes'} is here.`], ask: 'Reply...' },
