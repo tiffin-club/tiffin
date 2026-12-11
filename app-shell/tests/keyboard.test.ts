@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { LIP, lift, meet } from '../web/src/keyboard.js';
+import { readFileSync } from 'node:fs';
+import { lift, meet } from '../web/src/keyboard.js';
+
+const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
 
 describe('the curtain meets the keyboard', () => {
-  it('with a keyboard up while typing, the curtain ends where the keys begin, its lip resting on them', () => {
+  it('with a keyboard up while typing, the curtain ends exactly where the keys begin: no lip, no gap', () => {
     // iPhone 16 Pro: 874 pt tall, keyboard and its bar take 336.
-    expect(meet({ calm: 874, vvHeight: 538, vvTop: 0, typing: true })).toEqual({ top: 0, height: 538 - LIP });
+    expect(meet({ calm: 874, vvHeight: 538, vvTop: 0, typing: true })).toEqual({ top: 0, height: 538 });
   });
-  it('when iOS scrolls the page under the keyboard, the curtain follows the visible top', () => {
-    expect(meet({ calm: 874, vvHeight: 538, vvTop: 64.4, typing: true })).toEqual({ top: 64, height: 528 });
+  it('when iOS scrolls the page under the keyboard, the curtain follows the visible top and still ends on the keys', () => {
+    // Top 64 and a body of 539 end at 603, the first whole pixel under the visible bottom (602.4): never a sliver of page.
+    expect(meet({ calm: 874, vvHeight: 538, vvTop: 64.4, typing: true })).toEqual({ top: 64, height: 539 });
+  });
+  it('a visible height that is not a whole number is rounded up, so the curtain never stops short of the keys', () => {
+    expect(meet({ calm: 844, vvHeight: 499.67, vvTop: 0, typing: true })).toEqual({ top: 0, height: 500 });
   });
   it('no keyboard, no pull: not typing, or only a bar’s worth of difference', () => {
     expect(meet({ calm: 874, vvHeight: 538, vvTop: 0, typing: false })).toBeNull();
@@ -16,7 +23,18 @@ describe('the curtain meets the keyboard', () => {
   it('when the window itself shrinks to the keys (a home-screen app: window and visible area are one), the curtain still reaches them', () => {
     // Measured on a phone 12-10: the page ends at the keyboard bar, innerHeight equals the visual height, so the window's
     // own height can tell nothing; what it was before the keyboard can.
-    expect(meet({ calm: 874, vvHeight: 478, vvTop: 0, typing: true })).toEqual({ top: 0, height: 478 - LIP });
+    expect(meet({ calm: 874, vvHeight: 478, vvTop: 0, typing: true })).toEqual({ top: 0, height: 478 });
+  });
+});
+
+// Owner 12-11: on iOS the page showed between the grip bar and the keyboard's bar. The arc of the canopy stood short of the keys at the
+// corners, so with the keys up it lies flat and the body is drawn past the keys' edge, under them.
+describe('the curtain leaves no gap above the keys', () => {
+  it('lies its canopy flat while the keys are up, over the open state\'s own rule', () => {
+    expect(css).toMatch(/\.curtain\[data-state='open'\]\[data-meet\] \.canopy \{ transform: scaleY\(0\); \}/);
+  });
+  it('draws the body past the keys\' edge in the curtain\'s own colour', () => {
+    expect(css).toMatch(/html\[data-posture='compact'\] \.curtain\[data-meet\] \.curtain-body \{ box-shadow: 0 48px 0 var\(--card\); \}/);
   });
 });
 

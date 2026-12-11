@@ -9,7 +9,7 @@ import { doingOf } from './doing.js';
 import { backOf } from './talked.js';
 import { badgeOf } from './badge.js';
 import { BADGES } from './hello.js';
-import { LET_GO, SNAP, meet } from './keyboard.js';
+import { LET_GO, SETTLE, SNAP, meet } from './keyboard.js';
 import { followTo, outgrown } from './reach.js';
 
 export type CurtainState = 'closed' | 'peek' | 'open';
@@ -107,14 +107,23 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
         move(from, '', LET_GO);
       }
     };
-    const later = (): void => { requestAnimationFrame(follow); };
-    vv.addEventListener('resize', follow);
-    vv.addEventListener('scroll', follow);
+    // iOS reports the visible area a beat after the keyboard has moved, and its scroll events trail the pan: while the keys come or go
+    // the curtain is read every frame, so no frame draws the page between it and the keys.
+    let raf = 0, until = 0;
+    const settle = (): void => {
+      follow();
+      if (performance.now() < until) raf = requestAnimationFrame(settle); else raf = 0;
+    };
+    const later = (): void => { until = performance.now() + SETTLE; if (!raf) raf = requestAnimationFrame(settle); };
+    const on = (): void => { follow(); later(); };
+    vv.addEventListener('resize', on);
+    vv.addEventListener('scroll', on);
     document.addEventListener('focusin', later);
     document.addEventListener('focusout', later);
     follow();
     return () => {
-      vv.removeEventListener('resize', follow); vv.removeEventListener('scroll', follow);
+      cancelAnimationFrame(raf);
+      vv.removeEventListener('resize', on); vv.removeEventListener('scroll', on);
       document.removeEventListener('focusin', later); document.removeEventListener('focusout', later);
       delete el.dataset.meet; el.style.removeProperty('--meet-top'); b.style.height = '';
     };
