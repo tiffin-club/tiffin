@@ -202,6 +202,15 @@ jobs:
             { echo "### iPhone Duo · WebKit · $mode"; echo '```'; grep -E '^(PASS|FAIL|warn) ' "$GITHUB_WORKSPACE/iphone/duo-webkit-$mode.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           done
           exit $rc
+      # PWA Stage's WebKit pass measures overflow only: it said PASS while every class was blank under the header (12-11).
+      - uses: actions/checkout@v4
+        if: ${{ !cancelled() }}
+        with:
+          path: tiffin
+          sparse-checkout: tools/iphone
+      - name: WebKit painted the page
+        if: ${{ !cancelled() }}
+        run: node tiffin/tools/iphone/blank.mjs iphone/webkit-light iphone/webkit-dark iphone/duo-webkit-light iphone/duo-webkit-dark
       - uses: actions/upload-artifact@v4
         if: always()
         with:
