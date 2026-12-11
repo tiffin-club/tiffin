@@ -16,6 +16,6 @@ describe('a page being made stays in the talk when it starts over (outside revie
     expect(app).toMatch(/setTurns\(\(t\) => startOver\(t, \{ step: me\?\.person \? 'home' : 'hello' \}\)\)/);
   });
   it('a page that fails while the talk is folded says so, as a made one does', () => {
-    expect(app).toMatch(/else \{ const why = STUMBLE\[v\.code\] \?\? STUMBLE\.PAGE_FAILED!; card\?\.\(\{ failed: why \}\); if \(curtainNow\.current !== 'open' \|\| !card\) notify/);
+    expect(app).toMatch(/else \{ const why = failure\(v\.code\); card\?\.\(why\); if \(curtainNow\.current !== 'open' \|\| !card\) notify/);
   });
 });
