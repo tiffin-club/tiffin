@@ -133,6 +133,21 @@ describe('the loop: look, criticise, fix, until only minor faults are left', () 
     expect(built).toBe(1);
     expect(r).toEqual({ html: '<p>2</p>', rounds: 1, minor: [], looked: false });
   });
+  it('a fix that comes back unusable after its time is up keeps the page it had', async () => {
+    // Staging 2026-12-11: the page met its order, the critic sent it back, the fix came back at 410 s (the loop's time
+    // was up at 296 s) and did not hold the order, and the whole page was failed.
+    let clock = 0;
+    const r = await refine('<p>1</p>', {
+      look: async () => { clock += 20_000; return look(); },
+      critique: async () => ({ major: ['the title runs under the header'], minor: [] }),
+      build: async () => { clock += 180_000; return null; },
+      until: 90_000, now: () => clock,
+    });
+    expect(r).toEqual({ html: '<p>1</p>', rounds: 1, minor: [], looked: false });
+    // Within its time, a fix that could not be made still fails the page, as before.
+    const early = await refine('<p>1</p>', { look: async () => look(), critique: async () => ({ major: ['x'], minor: [] }), build: async () => null, until: Infinity });
+    expect(early).toMatchObject({ failed: ['x'] });
+  });
   it('tells each look and each fix as it starts, with its round', async () => {
     const said: [string, number][] = [];
     let n = 0;
