@@ -80,9 +80,7 @@ staging.tiffin.club → tiffin-staging  → D1_tiffin_stg + R2_tiffin_stg (when 
    A staging release already does it (job `iphone` in `release.yml`: every screen class, light and dark; artifact `iphone-screens`): read that job's result and open its PNGs.
    For a change not yet released: `scripts/iphone-check.sh <url>` (PWA Stage, installed at `/opt/pwa-stage` by the cloud environment; every screen class, light and dark). Open the PNGs it lists; the last line `IPHONE-CHECK: FAIL` means fix before reporting. If it cannot run, `scripts/iphone-check.sh --selftest` says whether the machine or the page is at fault.
    It is Chromium emulating iPhones, not WebKit: say "simulated iPhone classes". Ask the owner only for what it cannot show (real Safari paint, touch feel, push).
-   Staging check: run `/opt/pwa-stage` (devices: `16`, `18 Pro Max`, `SE 3`, `Duo 466x678/626x890`); never ask for `TEST_KEY`.
-   Live staging/Hermes verification: always run `/opt/pwa-stage` against `https://staging.tiffin.club` and `https://hermes.tiffin.club` first; never ask the user for `TEST_KEY` or push live checks back to them.
-   Standard iOS check targets: `iPhone 16`, `iPhone 18 Pro Max`, `iPhone SE 3`, `iPhone Duo` (`466×678` closed / `626×890` open).
+   Live staging/Hermes: run `/opt/pwa-stage` yourself on `staging.tiffin.club` and `hermes.tiffin.club` (`iPhone 16`, `18 Pro Max`, `SE 3`, Duo `466×678` / `626×890`); never ask for `TEST_KEY` or hand the check back.
 4. Prefer reversible choices; report what you chose. Ask the owner only for: production cutover of the Campsite app, paid spend over trivial registrar/dev, irreversible remote deletes, security incidents.
 5. Korean when talking to the owner; English ok in code/commits.
 
