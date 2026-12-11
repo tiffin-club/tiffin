@@ -28,6 +28,9 @@ jobs:
       TARGET: ${{ github.event_name == 'push' && 'staging' || inputs.target }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    # Whether this merge can change what a phone paints (tools/iphone/ui-changed.mjs); `iphone` and `keyboard` run only when it can.
+    outputs:
+      ui: ${{ steps.ui.outputs.ui }}
     defaults:
       run:
         working-directory: app-shell
@@ -35,6 +38,25 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # The phone checks cost about 15 runner minutes; a merge that touches no UI file is not looked at on the phones again. The base is the
+      # commit staging runs now (not the push's parent: a run replaced while it waited would otherwise leave its UI change unchecked).
+      # Fails open: a manual run, the same commit again, or a base this clone cannot name checks.
+      - name: Does this release change what a phone paints
+        id: ui
+        run: |
+          ui=true
+          if [ "${{ github.event_name }}" = push ]; then
+            LIVE=$(curl -fsS https://staging.tiffin.club/api/health | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).release||"")}catch{console.log("")}})' || true)
+            HEAD_SHA=$(git rev-parse HEAD)
+            if [ -n "$LIVE" ] && [ "$LIVE" != "$HEAD_SHA" ] && git cat-file -e "$LIVE^{commit}" 2>/dev/null; then
+              ui=$(git diff --name-only "$LIVE" HEAD | node ../tools/iphone/ui-changed.mjs || true)
+              [ "$ui" = false ] || ui=true
+              echo "Staging runs \`$LIVE\`; changed files:" >> "$GITHUB_STEP_SUMMARY"
+              git diff --name-only "$LIVE" HEAD | head -40 | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          echo "iPhone and keyboard checks: $ui" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "ui=$ui" >> "$GITHUB_OUTPUT"
       - name: Production ships the commit staging runs
         if: env.TARGET == 'production'
         run: |
@@ -125,7 +147,7 @@ jobs:
   # emulating iPhones, not WebKit. A red job means a screen is broken (sideways scroll, a page that does not open or reopen).
   iphone:
     needs: release
-    if: github.repository == 'tiffin-club/tiffin' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.target == 'staging')
+    if: github.repository == 'tiffin-club/tiffin' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.target == 'staging') && needs.release.outputs.ui == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -236,7 +258,7 @@ jobs:
   # that carried it, 12-11). The page is the real bundle, signed in by a stand-in; tools/iphone/keyboard.mjs says what it measures.
   keyboard:
     needs: release
-    if: github.repository == 'tiffin-club/tiffin' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.target == 'staging')
+    if: github.repository == 'tiffin-club/tiffin' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.target == 'staging') && needs.release.outputs.ui == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
