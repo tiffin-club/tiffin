@@ -1,0 +1,63 @@
+// The curtain with the keyboard up (owner 12-11): what tools/iphone/keyboard.mjs counts as right, and that the release runs it.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { CLASSES, judge } from './keyboard.mjs';
+
+const chip = (top, over = {}) => ({ top, bottom: top + 44, height: 44, seen: true, ...over });
+const calm = { body: { height: 700 }, talk: { height: 556 }, compose: { height: 60 }, chips: [chip(500), chip(552), chip(552)] };
+// 390x844 -> 390x500, as measured on the build before the fix (the curtain 10px short, the taps under the line) and after it.
+const right = {
+  vv: { top: 0, bottom: 500 }, body: { top: 0, bottom: 500 }, canopy: 0, edge: { 1: true, 195: true, 388: true },
+  talk: { top: 56, bottom: 412, height: 356 }, compose: { top: 412, bottom: 472, height: 60 }, grip: { bottom: 496 },
+  chips: [chip(300), chip(352), chip(352)], leak: [], sideways: 0,
+  scrolled: { top: [chip(300), chip(352), chip(352)], end: [chip(300), chip(352), chip(352)] },
+  after: { data: false, body: 700, canopy: 10 },
+};
+
+test('a curtain on the keys, its taps whole above the line, the talk alone giving way, is right', () => {
+  assert.deepEqual(judge(calm, right), []);
+});
+
+test('a curtain 10px short of the keys, its canopy hanging under it, shows the page between', () => {
+  const wrong = judge(calm, { ...right, body: { top: 0, bottom: 490 }, canopy: 10.1, edge: { 1: false, 195: false, 388: false } });
+  assert.ok(wrong.some((w) => /10\.0px above the keys/.test(w)));
+  assert.ok(wrong.some((w) => /canopy still hangs/.test(w)));
+  assert.ok(wrong.some((w) => /keys' edge at x=1/.test(w)));
+});
+
+test('anything but the curtain reached between the visible top and the keys is the page showing through', () => {
+  const wrong = judge(calm, { ...right, leak: ['3,497', '195,497'] });
+  assert.ok(wrong.some((w) => /the page shows through at 3,497, 195,497/.test(w)));
+});
+
+test('taps scrolled out of the talk and under the line are cut', () => {
+  const under = [chip(380), chip(432), chip(432)];
+  const wrong = judge(calm, { ...right, chips: under.map((c) => ({ ...c, seen: false })), scrolled: { top: under, end: right.scrolled.end } });
+  assert.ok(wrong.some((w) => /tap 1 is cut by the talk/.test(w)));
+  assert.ok(wrong.some((w) => /tap 2 goes under the line/.test(w)));
+  assert.ok(wrong.some((w) => /scrolled to the talk's top, tap 1/.test(w)));
+});
+
+test('the line or a tap changing size, or the talk not giving way, is wrong', () => {
+  assert.ok(judge(calm, { ...right, compose: { top: 400, bottom: 484, height: 84 } }).some((w) => /the line changed height/.test(w)));
+  assert.ok(judge(calm, { ...right, talk: { top: 56, bottom: 612, height: 556 } }).some((w) => /the talk did not give way/.test(w)));
+  assert.ok(judge(calm, { ...right, chips: [chip(300, { height: 30 }), chip(352), chip(352)] }).some((w) => /tap 1 changed height/.test(w)));
+});
+
+test('a curtain that keeps holding the keyboard, or does not come back, is wrong', () => {
+  assert.ok(judge(calm, { ...right, after: { data: true, body: 700, canopy: 10 } }).some((w) => /still holds the keyboard/.test(w)));
+  assert.ok(judge(calm, { ...right, after: { data: false, body: 640, canopy: 0 } }).some((w) => /did not return/.test(w)));
+});
+
+test('it covers the 390x844 to 390x500 phone, two other phones and the iPhone Duo\'s inner display stood upright', () => {
+  assert.ok(CLASSES.some((c) => c.width === 390 && c.height === 844 && c.keys === 500));
+  assert.ok(CLASSES.some((c) => c.width === 669 && c.height === 951));
+  assert.ok(CLASSES.length >= 4);
+});
+
+test('the release runs it on staging and on hermes, in WebKit', () => {
+  const yml = readFileSync(new URL('../../.github/workflows/release.yml', import.meta.url), 'utf8');
+  assert.match(yml, /for host in staging hermes/);
+  assert.match(yml, /tiffin\/tools\/iphone\/keyboard\.mjs https:\/\/\$host\.tiffin\.club --engine webkit/);
+});
