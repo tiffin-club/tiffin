@@ -1,6 +1,7 @@
 /**
  * How a tab turns its pages (owner 12-09): the Lounge is swiped up and down, one page under the next; Mine too (owner 12-10,
- * the thumb's way), but its page turns over like a leaf of a book; every other tab turns sideways, like a magazine. The bridge reports a drag on its own axis only (dy for vertical, dx for sideways).
+ * the thumb's way), but its page turns over like a leaf of a book, and only from a page opened over the gallery (stow.ts), where a
+ * drag down folds the page back instead of turning it back; every other tab turns sideways, like a magazine. The bridge reports a drag on its own axis only (dy for vertical, dx for sideways).
  */
 export type Axis = 'x' | 'y';
 export type Drag = { dx?: number; dy?: number; v?: number };

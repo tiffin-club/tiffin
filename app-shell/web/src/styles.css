@@ -99,6 +99,18 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 /* A tiffin reached by a sweep along the screen comes in from the side the sweep was heading. */
 @keyframes rail-in-a { from { translate: var(--from) 0; opacity: .3; } }
 @keyframes rail-in-b { from { translate: var(--from) 0; opacity: .3; } }
+/* Mine's floor (stow.ts): a tiffin's pages as cards in the stage's own proportions, so a page folds back into its card without
+   stretching, in the margins of a column. A page opens over it and goes back into its card. */
+.gallery { position: absolute; inset: 0; z-index: 1; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-auto-rows: max-content; gap: 12px; align-content: start; padding: var(--top) 16px calc(var(--safe-bottom) + 96px); scroll-padding: var(--top) 0 calc(var(--safe-bottom) + 96px); }
+/* The cards go under the header as they scroll: they fade out above it, so no title runs through the mark and the tabs. */
+.gallery { -webkit-mask-image: linear-gradient(to bottom, transparent calc(var(--top) - 20px), #000 calc(var(--top) + 4px)); mask-image: linear-gradient(to bottom, transparent calc(var(--top) - 20px), #000 calc(var(--top) + 4px)); }
+.gallery::-webkit-scrollbar { display: none; }
+.card { aspect-ratio: var(--ratio); border-radius: 20px; overflow: hidden; background: var(--tint); color: var(--ink-on); display: flex; align-items: flex-end; padding: 14px; text-align: left; box-shadow: inset 0 0 0 1px var(--line); }
+.card span { font-size: 15px; line-height: 20px; font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.opened { position: absolute; inset: 0; z-index: 7; overflow: hidden; transform-origin: 0 0; background: var(--deep); will-change: transform; }
+/* Over the gallery the header sits on the app's own ground, not on a page: dark ink in the light look. */
+:root[data-floor][data-look='light'] .header .round { color: #1c1c1e; }
+:root[data-floor][data-look='light'] .header .mark img { filter: invert(1); }
 .line { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgb(var(--ink) / .72); transform-origin: left; transform: scaleX(0); pointer-events: none; z-index: 4; }
 
 /* Header: the mark, the two tabs, the agent and the person. */
