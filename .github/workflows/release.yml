@@ -224,22 +224,45 @@ jobs:
       - name: WebKit painted the page
         if: ${{ !cancelled() }}
         run: node tiffin/tools/iphone/blank.mjs iphone/webkit-light iphone/webkit-dark iphone/duo-webkit-light iphone/duo-webkit-dark
-      # The curtain with the keyboard up (owner 12-11): the visible area shrunk as a phone's keyboard shrinks it, on staging and on hermes
-      # (they ship together). The page is the real bundle, signed in by a stand-in; tools/iphone/keyboard.mjs says what it measures.
-      - name: Keyboard on staging and hermes
-        if: ${{ !cancelled() }}
-        working-directory: pwa-stage
-        run: |
-          rc=0
-          for host in staging hermes; do
-            node ../tiffin/tools/iphone/keyboard.mjs https://$host.tiffin.club --engine webkit --out "$GITHUB_WORKSPACE/iphone/keyboard-$host" > "$GITHUB_WORKSPACE/iphone/keyboard-$host.txt" 2>&1 || rc=1
-            cat "$GITHUB_WORKSPACE/iphone/keyboard-$host.txt"
-            { echo "### Keyboard · $host"; echo '```'; grep -E '^(PASS|FAIL|KEYBOARD-CHECK)|^  - ' "$GITHUB_WORKSPACE/iphone/keyboard-$host.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          done
-          exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: iphone-screens
           path: iphone
+          retention-days: 14
+
+  # The curtain with the keyboard up (owner 12-11): the visible area shrunk as a phone's keyboard shrinks it, on staging and on hermes (they
+  # ship together), in WebKit. Its own job: it ran as the last step of `iphone` and was cut off by that job's 20 minutes (the first release
+  # that carried it, 12-11). The page is the real bundle, signed in by a stand-in; tools/iphone/keyboard.mjs says what it measures.
+  keyboard:
+    needs: release
+    if: github.repository == 'tiffin-club/tiffin' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.target == 'staging')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/iphone
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: WebKit
+        run: |
+          npm i --no-save --no-audit --no-fund playwright-core
+          npx playwright-core install --with-deps webkit
+      - name: Keyboard on staging and hermes
+        run: |
+          mkdir -p keyboard
+          rc=0
+          for host in staging hermes; do
+            node tools/iphone/keyboard.mjs https://$host.tiffin.club --engine webkit --out "keyboard/$host" > "keyboard/$host.txt" 2>&1 || rc=1
+            cat "keyboard/$host.txt"
+            { echo "### Keyboard · $host"; echo '```'; grep -E '^(PASS|FAIL|KEYBOARD-CHECK)|^  - ' "keyboard/$host.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done
+          exit $rc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: keyboard-screens
+          path: keyboard
           retention-days: 14

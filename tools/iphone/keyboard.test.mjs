@@ -56,8 +56,12 @@ test('it covers the 390x844 to 390x500 phone, two other phones and the iPhone Du
   assert.ok(CLASSES.length >= 4);
 });
 
-test('the release runs it on staging and on hermes, in WebKit', () => {
+test('the release runs it on staging and on hermes, in WebKit, as a job of its own (as a step of `iphone` it was cut off by that job\'s 20 minutes)', () => {
   const yml = readFileSync(new URL('../../.github/workflows/release.yml', import.meta.url), 'utf8');
-  assert.match(yml, /for host in staging hermes/);
-  assert.match(yml, /tiffin\/tools\/iphone\/keyboard\.mjs https:\/\/\$host\.tiffin\.club --engine webkit/);
+  const job = /^  keyboard:\n([\s\S]*?)(?=^  [#\w]|(?![\s\S]))/m.exec(yml)?.[1] ?? '';
+  assert.match(job, /needs: release/);
+  assert.match(job, /for host in staging hermes/);
+  assert.match(job, /node tools\/iphone\/keyboard\.mjs https:\/\/\$host\.tiffin\.club --engine webkit/);
+  const iphone = /^  iphone:\n([\s\S]*?)(?=^  [#\w]|(?![\s\S]))/m.exec(yml)?.[1] ?? '';
+  assert.doesNotMatch(iphone, /keyboard\.mjs/);
 });
