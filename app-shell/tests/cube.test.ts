@@ -90,3 +90,31 @@ describe('the cube under a finger', () => {
     expect(css).toMatch(/\.face\[data-lean\]/);
   });
 });
+
+/*
+ * WebKit paints no page in a face turned in 3D (release 12-11: every WebKit iPhone class blank under the header). At rest
+ * the cube's quarter and its face's quarter cancel, so the face shown is drawn flat, with no 3D at all; 3D is only for
+ * the turn.
+ */
+describe('the cube at rest is drawn flat', () => {
+  it('has no transform at rest, and turns in 3D otherwise', async () => {
+    const { cubeTransform, faceTransform } = await import('../web/src/cube.js');
+    expect(cubeTransform(true, -90)).toBe('none');
+    expect(faceTransform(true, true, 'mine')).toBe('none');
+    expect(cubeTransform(false, -90)).toBe('translateZ(-50cqw) rotateY(-90deg)');
+    expect(faceTransform(false, true, 'mine')).toBe('rotateY(90deg) translateZ(50cqw)');
+    expect(faceTransform(true, false, 'lounge')).toBe('rotateY(0deg) translateZ(50cqw)');
+  });
+
+  it('cancels out at rest for either tab, so lying flat changes nothing seen', async () => {
+    const { cubeAngle, faceAngle, slotOf } = await import('../web/src/cube.js');
+    for (const tab of ['lounge', 'mine']) expect(cubeAngle(tab) + faceAngle(slotOf(tab))).toBe(0);
+  });
+
+  it('is what the app draws', async () => {
+    const { readFileSync } = await import('node:fs');
+    const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+    expect(app).toMatch(/transform: cubeTransform\(/);
+    expect(app).toMatch(/transform: faceTransform\(/);
+  });
+});
