@@ -15,6 +15,8 @@ import { Profile, type Opens } from './Profile.js';
 import { Agree, TOPICS, Topics } from './Join.js';
 import { bornSaid } from './onboard.js';
 import { helloDue, helloMark } from './hello.js';
+import { firstDue } from './first.js';
+import { First } from './First.js';
 import { Wheels } from './Wheels.js';
 import { Tones } from './Tones.js';
 import { currentLook } from './look.js';
@@ -631,6 +633,26 @@ export function App(): JSX.Element {
       setTurns((x) => (home(x) ? [{ step: 'talk', lines: paragraphs(r.text), ...(r.sources?.length ? { sources: r.sources } : {}), ...(card ? { card } : {}), ...(choices.length ? { choices } : {}) }] : x));
     });
   }, []);
+  /*
+   * An empty Mine's one button (spec 12-11, baseline 4): the agent reads what it can (the same wake as the greeting) and
+   * names the page; that page is made at once, its card in the talk. Naming none, its words stand as they are.
+   */
+  const [firsting, setFirsting] = useState(false);
+  const makeFirst = (): void => {
+    setFirsting(true);
+    setTurns([{ step: 'talk', lines: [], waiting: true }]);
+    setCurtain('open');
+    void api.talk([], [], undefined, undefined, 'home').then((r) => {
+      setFirsting(false);
+      if (r.text === undefined) { setTurns([{ step: 'talk', lines: [STUMBLE[r.error] ?? 'I lost that one. Say it again?'] }]); return; }
+      const lines = paragraphs(r.text), make = r.card && 'brief' in r.card ? r.card : undefined;
+      const said: Turn = { step: 'talk', lines, ...(r.sources?.length ? { sources: r.sources } : {}), ...(make ? {} : { choices: offered({ ...r, unsure: undefined }).slice(0, 3) }) };
+      if (!make) { setTurns([said]); return; }
+      const id = Date.now() + Math.random();
+      setTurns([said, { step: 'talk', lines: [], making: { id, from: Date.now(), steps: [] } }]);
+      makePage(id, make, lines.map((l) => ({ who: 'agent' as const, text: l })));
+    }, () => setFirsting(false));
+  };
   useEffect(() => {
     const on = (): void => wake('app');
     addEventListener(CONNECTED, on);
@@ -785,7 +807,7 @@ export function App(): JSX.Element {
               onTone={on ? tone : undefined} />}
             {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onMore={() => setMore(true)}
               said={t === 'lounge' ? { count: counts[pg.id] ?? pg.comments ?? 0, onOpen: () => setSaid(true) } : undefined} />}
-            {t === 'mine' && v && <Tiffins feed={on ? sweepFeed : undefined} pages={v.all} on={sh} onPick={(c) => { setChannel(c); setAt(0); }} />}
+            {t === 'mine' && v && (firstDue(v.all, Boolean(me?.person)) ? <First busy={firsting} onGo={makeFirst} /> : <Tiffins feed={on ? sweepFeed : undefined} pages={v.all} on={sh} onPick={(c) => { setChannel(c); setAt(0); }} />)}
             {v && <Info pages={ps} at={v.at} railed={t === 'mine' && v.all.length > 0} />}
           </div>;
         })}
