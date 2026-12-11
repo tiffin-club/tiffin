@@ -8,7 +8,7 @@ import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf, doingOf, hasGoneQuiet, 
 import { backFromPlan, talkFor, usesNext, WORDS, type Uses } from './who.js';
 import { shareLink } from './share.js';
 import { plain } from './markdown.js';
-import { backOf, hermesSilent, joined, noModel, offered, paragraphs, restored, startOver, WIN } from './talked.js';
+import { backOf, hermesSilent, joined, noModel, offered, paragraphs, restored, scopeMay, startOver, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
 import { Profile, type Opens } from './Profile.js';
@@ -608,6 +608,37 @@ export function App(): JSX.Element {
     addEventListener(CONNECTED, on);
     return () => removeEventListener(CONNECTED, on);
   }, [wake]);
+  /*
+   * Turning to another tiffin on Mine turns the talk to it (spec 12-11, baseline 2): over a talk at rest (scopeMay), the
+   * curtain's top takes the tiffin's capsule and the agent speaks first about it, from its open page, with three taps.
+   * A swipe along the rail is not a call per disk (it waits 1.2 s); each tiffin's proposal is kept for the session.
+   */
+  const turnsNow = useRef(turns); turnsNow.current = turns;
+  const scopes = useRef(new Map<string, Turn>());
+  const scopedOn = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!me?.person || tab !== 'mine' || !shown) return;
+    const was = scopedOn.current; scopedOn.current = shown;
+    if (was === undefined || was === shown) return;
+    const t = setTimeout(() => {
+      if (!scopeMay(turnsNow.current)) return;
+      const kept = scopes.current.get(shown);
+      if (kept) { setTurns([kept]); return; }
+      const inIt = live.current.all.filter((p) => p.tiffin === shown), open = (inIt[live.current.at] ?? inIt[0])?.id;
+      if (!open) return;
+      const here = (x: Turn[]): boolean => x.length === 1 && x[0]!.scope === shown && Boolean(x[0]!.waiting);
+      setTurns([{ step: 'talk', scope: shown, lines: [], waiting: true }]);
+      void api.talk([], [], undefined, open, 'tiffin').then((r) => {
+        if (r.text === undefined) { setTurns((x) => (here(x) ? [{ step: 'home' }] : x)); return; }
+        // Three taps at most (spec 12-11): the agent's three, without the way out a reply in the talk carries.
+        const turn: Turn = { step: 'talk', scope: shown, lines: paragraphs(r.text), choices: offered({ ...r, unsure: undefined }).slice(0, 3) };
+        scopes.current.set(shown, turn);
+        setTurns((x) => (here(x) ? [turn] : x));
+        if (curtainNow.current === 'closed') { setCurtain('peek'); window.setTimeout(() => setCurtain((c) => (c === 'peek' ? 'closed' : c)), LEAN_IN); }
+      });
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [shown, tab, me?.person?.email]);
   /*
    * A page being made: each step the maker tells joins its card in the talk, the card ticks the time it has taken,
    * and when the page is in, the card becomes its link (owner 12-09, as Pickle shows a mini app being made). The page

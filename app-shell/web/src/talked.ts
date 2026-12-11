@@ -25,6 +25,15 @@ export const paragraphs = (text: string): string[] => {
   return kept.length > 4 ? [...kept.slice(0, 3), kept.slice(3).join('\n\n')] : kept;
 };
 
+/** The turns of the talk as far as a scope needs them (Curtain.tsx Turn). */
+type ScopeTurn = { step: string; answer?: string; waiting?: boolean; making?: unknown; scope?: string; lines?: string[] };
+/**
+ * Whether a tiffin turned to may speak first (spec 12-11, baseline 2): only over the talk at rest, the greeting, a question
+ * waiting or another tiffin's proposal, nothing answered in it; never over a talk the person is in, a page being made, or joining.
+ */
+export const scopeMay = (turns: ScopeTurn[]): boolean =>
+  turns.length === 1 && !turns[0]!.answer && !turns[0]!.waiting && !turns[0]!.making && (turns[0]!.step === 'home' || turns[0]!.step === 'align' || Boolean(turns[0]!.scope));
+
 /** What the agent offered with its words, as taps: its offers, the way out with them, and a store's own tiffin one tap away. */
 export const offered = (r: { offers?: string[]; unsure?: string; store?: { url: string; name: string }; google?: [string, string] }): Offer[] => [
   // Google, in the agent's own words: one tap to connect (the address is the app's, never the model's), one to put it off.

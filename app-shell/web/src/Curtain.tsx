@@ -7,6 +7,7 @@ import { HermesMark } from './HermesMark.js';
 import { Markdown } from './Words.js';
 import { doingOf } from './doing.js';
 import { backOf } from './talked.js';
+import { badgeOf } from './badge.js';
 import { LET_GO, SNAP, meet } from './keyboard.js';
 import { followTo, outgrown } from './reach.js';
 
@@ -17,7 +18,7 @@ export interface Choice { label: string; kind: 'solid' | 'quiet'; icon?: 'google
 /** One step of the talk: what the agent says on reaching it, and what can be answered. */
 export interface Step { lines: string[]; choices?: Choice[]; body?: JSX.Element; /** A line to run elsewhere, as a card: Hermes's picture, the line, a tap to copy it. */ command?: string; ask?: string; foldAfter?: number }
 /** The talk so far: each step reached, with the answer given to it. A step of free talk carries its own lines. */
-export interface Turn { step: string; answer?: string; shown?: Shown[]; lines?: string[]; waiting?: boolean; pics?: string[]; /** The answer was tapped from an offer. */ tapped?: boolean; /** What the agent offered with its own lines. */ choices?: Choice[]; /** A page this turn set making. */ making?: Making; /** Its lines came as they were written. */ streamed?: boolean; /** What Hermes is doing while the turn waits (hermes.ts doingOf). */ doing?: string; /** A small working screen the agent drew with its lines. */ visual?: string }
+export interface Turn { step: string; answer?: string; shown?: Shown[]; lines?: string[]; waiting?: boolean; pics?: string[]; /** The answer was tapped from an offer. */ tapped?: boolean; /** What the agent offered with its own lines. */ choices?: Choice[]; /** A page this turn set making. */ making?: Making; /** Its lines came as they were written. */ streamed?: boolean; /** What Hermes is doing while the turn waits (hermes.ts doingOf). */ doing?: string; /** A small working screen the agent drew with its lines. */ visual?: string; /** The tiffin the talk is turned to (spec 12-11): its capsule takes the curtain's top. */ scope?: string }
 /**
  * A page being made from the talk, as its card shows it: when it began, the tiffin it goes in, each step so far; then
  * the page and its link, and how long it took, or why it did not come.
@@ -158,7 +159,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     <div className="curtain-body" ref={body} role="dialog" aria-label="Your tiffin agent">
       <div className="col curtain-top">
         <button className="round tap" type="button" aria-label={backOf(turns) === 'step' ? 'Back' : 'Fold'} onClick={onBack}><Back /></button>
-        <img src="/wordmark.png" alt="" width="42" height="18" />
+        {last?.scope ? <span className="scope" aria-label={last.scope}><b>{badgeOf(last.scope)}</b><span>{last.scope}</span></span> : <img src="/wordmark.png" alt="" width="42" height="18" />}
         <span className="spacer" />
       </div>
       <div className="talk col" ref={talk} tabIndex={-1}><div className="talk-in" ref={inner}>
@@ -171,7 +172,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
             return <Said key={i + (t.pics ? 'pics' : t.step)} command={steps[t.step]?.command ? <Command text={steps[t.step]!.command!} onCopy={() => onAnswer({ label: 'Copy', kind: 'quiet', copy: steps[t.step]!.command! })} /> : undefined} lines={end && !t.streamed ? said.slice(0, told) : linesOf(t, steps)} answer={t.answer} shown={t.shown} pics={t.pics} writing={end && ((Boolean(t.waiting) && !(t.streamed && t.lines?.length)) || telling)} doing={end && t.waiting ? t.doing : undefined}
               card={t.making && !(end && telling) ? <MakingCard making={t.making} onOpen={onOpen} onStop={onStop} /> : t.visual && !(end && telling) ? <Visual html={t.visual} done={!t.waiting} /> : undefined} />;
           })}
-        {state !== 'peek' && !telling && now?.choices && !last?.answer && !last?.waiting && <div className="choices">
+        {state !== 'peek' && !telling && now?.choices && !last?.answer && !last?.waiting && <div className="choices" data-scope={last?.scope ? '' : undefined}>
           {now.choices.map((c) => <button key={c.label} className={'btn tap ' + c.kind} type="button" onClick={() => onAnswer(c)}>{c.icon === 'google' && <GoogleG />}{c.label}</button>)}
         </div>}
         {state !== 'peek' && !telling && !last?.answer && now?.body}
