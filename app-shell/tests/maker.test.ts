@@ -368,6 +368,13 @@ describe('making a page is a run', () => {
     expect(breaks(spec, drawn('47.4', '87.97', '0.2056', '57.9').replace('이심률', 'ecc'))).toHaveLength(1);
   });
 
+  it('reads a picture of the order as its file, whatever the order wrote after it', () => {
+    // Staging 2026-12-11: the order wrote "assets/web-1.jpg: 앞면 15~18초, 가운데에 크게…" and the page that showed
+    // assets/web-1.jpg was failed for not holding that whole sentence.
+    const spec = specOf(JSON.stringify({ ...ORDER('Planets'), pictures: ["assets/web-1.jpg: 앞면 15~18초, 가운데에 크게(좌우 24px 여백), 캡션 '행성들의 모습'", 'assets/web-2.jpg', 'a photo of Mars'] }))!;
+    expect(spec.pictures).toEqual(['assets/web-1.jpg', 'assets/web-2.jpg']);
+  });
+
   it('reads a work order only when it is whole, and says what a page keeps of it', () => {
     const o = JSON.stringify(ORDER('Knitting, this winter', ['assets/web-1.jpg']));
     expect(specOf('Here: ' + o)).toMatchObject({ title: 'Knitting, this winter', theme: '#2B3A55', palette: ['#2b3a55', '#f4efe6', '#c8553d'] });
