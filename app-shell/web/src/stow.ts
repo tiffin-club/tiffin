@@ -1,0 +1,67 @@
+/*
+ * Mine has two floors (owner 12-11, spatial grammar). The floor is the gallery of a tiffin's pages, one card each; a card
+ * opens its page over it, and the page folds back into its card the way a YouTube video minimises: it follows the finger,
+ * grows small and round, and lands where the card is. Along the screen a sweep means one thing on each floor: on the
+ * gallery it steps the line (the next tiffin, the Lounge: reach.ts); on an opened page it only ever folds the page back,
+ * so it can never throw the person to the Lounge from a page.
+ */
+
+/** A page the person keeps (pg_) or a store tiffin of theirs (t-): its tiffin has a gallery. The house page alone is the floor itself and plays at once. */
+export const hasGallery = (pages: { id: string }[]): boolean => pages.some((p) => /^(pg_|t-)/.test(p.id));
+
+/** A drag as the page's bridge tells it: how far along its axis, and on release how fast (px per ms). */
+export type Hand = { dx?: number; dy?: number; v?: number };
+/** What a finger on an opened page is doing: taking it back to its card, or turning on to the next page. */
+export type Grip = 'stow' | 'turn';
+
+/** A finger's first move decides its grip, and it keeps it to the end: sideways or down folds back, up turns. A still finger is neither yet. */
+export function gripOf(m: Hand): Grip | null {
+  if (typeof m.dx === 'number') return 'stow';
+  if (typeof m.dy === 'number') return m.dy > 0 ? 'stow' : m.dy < 0 ? 'turn' : null;
+  return null;
+}
+
+/** What an input does on an opened page. Sideways, down, left, right and Escape fold it back; up turns to the next page (up and down keys turn pages in Pages). */
+export function inPage(i: { drag: Hand } | { key: string }): Grip | null {
+  return 'drag' in i ? gripOf(i.drag) : keyIn(i.key);
+}
+export const keyIn = (key: string): 'stow' | null => (key === 'ArrowLeft' || key === 'ArrowRight' || key === 'Escape' ? 'stow' : null);
+
+/** Where a page stands on the stage: its top left corner, how much of its size, and how round its corners are (drawn before the scale). */
+export type Pose = { x: number; y: number; s: number; r: number };
+export const IDENTITY: Pose = { x: 0, y: 0, s: 1, r: 0 };
+export type Size = { w: number; h: number };
+/** A card's place on the stage, in the stage's own pixels. */
+export type Box = { x: number; y: number; w: number; h: number };
+
+/** How small the page gets under a finger, and how round (px on the screen) at the furthest. */
+const SHRINK = .18, ROUND = 28;
+/** The radius of a card on the screen. */
+export const CARD_RADIUS = 20;
+const clamp = (x: number): number => Math.min(1, Math.max(0, x));
+
+/** How far along the fold a drag is, 0 to 1: sideways over about half the width, down over about a third of the height. */
+export function progressOf(m: Hand, size: Size): number {
+  return typeof m.dx === 'number' ? clamp(Math.abs(m.dx) / (size.w * .6)) : clamp(Math.max(0, m.dy ?? 0) / (size.h * .4));
+}
+
+/** The page while a finger has it: it shrinks about its own middle and goes where the finger goes (sideways either way, down, never up). */
+export function holdOf(m: Hand, size: Size): Pose {
+  const p = progressOf(m, size), s = 1 - SHRINK * p;
+  const fx = typeof m.dx === 'number' ? m.dx : 0, fy = Math.max(0, m.dy ?? 0);
+  return { x: fx + (size.w * (1 - s)) / 2, y: fy + (size.h * (1 - s)) / 2, s, r: (ROUND * p) / s };
+}
+
+/** On release: far enough, or quick enough in the way it was going, folds the page back; a short slow drag falls back. */
+export function lets(m: Hand, size: Size): 'stow' | 'stay' {
+  const along = (m.v ?? 0) * (typeof m.dx === 'number' ? Math.sign(m.dx) || 1 : 1);
+  return progressOf(m, size) > .3 || along > .45 ? 'stow' : 'stay';
+}
+
+/** Where the page lands when it is folded into a card: that card's corner, width and round corners (the stage and the card share their proportions). */
+export function landOn(card: Box, stage: Size): Pose {
+  const s = card.w / stage.w;
+  return { x: card.x, y: card.y, s, r: CARD_RADIUS / s };
+}
+
+export const poseCss = (p: Pose): { transform: string; borderRadius: string } => ({ transform: `translate(${p.x}px, ${p.y}px) scale(${p.s})`, borderRadius: `${p.r}px` });
