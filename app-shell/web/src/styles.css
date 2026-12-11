@@ -221,6 +221,8 @@ html[data-posture='medium'] .header [aria-label='Talk to your tiffin agent']:not
 .curtain-top .spacer { width: 44px; }
 .talk { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; padding-top: 16px; padding-bottom: 16px; }
 .talk::-webkit-scrollbar { display: none; }
+/* A click gives the talk the arrows (tabIndex -1); it is not a field, so it shows no focus ring. */
+.talk:focus { outline: none; }
 .talk-in { display: flex; flex-direction: column; gap: 12px; }
 /* The agent's lines, a group of bubbles on the left; the person's, on the right in the accent. Grouped bubbles meet at their inner corners. */
 .from-agent { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }

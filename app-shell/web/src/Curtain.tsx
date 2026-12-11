@@ -161,7 +161,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
         <img src="/wordmark.png" alt="" width="42" height="18" />
         <span className="spacer" />
       </div>
-      <div className="talk col" ref={talk}><div className="talk-in" ref={inner}>
+      <div className="talk col" ref={talk} tabIndex={-1}><div className="talk-in" ref={inner}>
         {/* Leaning in, it shows only the first words of where the talk stands. */}
         {state === 'peek' && last
           ? <Said lines={linesOf(last, steps).slice(0, 1)} />
