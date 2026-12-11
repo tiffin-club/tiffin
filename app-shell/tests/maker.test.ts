@@ -300,7 +300,8 @@ describe('making a page is a run', () => {
     expect(order).toMatchObject({ model: 'claude-opus-5-5', output_config: { effort: 'medium' } });
     expect(order!.system.startsWith(SPEC)).toBe(true);
     expect(order!.tools).toBeDefined();
-    expect(write).toMatchObject({ model: 'claude-sonnet-5-5', output_config: { effort: 'medium' } });
+    // The builder writes the order out and thinks little (staging 2026-12-11: 150 s of a 198 s build was silent thought).
+    expect(write).toMatchObject({ model: 'claude-sonnet-5-5', output_config: { effort: 'low' } });
     expect(write!.system.startsWith(WRITE)).toBe(true);
     expect(write!.tools).toBeUndefined();
     // The order goes to the builder as fenced material, whole; the builder is told to build to it and look nothing up.

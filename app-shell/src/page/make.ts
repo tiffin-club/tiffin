@@ -353,7 +353,9 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     const spec = order ? specOf(order.text) : null;
     if (order && spec) {
       const parts: Part[] = [...material, { name: 'spec', text: JSON.stringify(spec) }];
-      const build = (faults: string[]) => ask(rails, { tier: 'write', system: WRITE, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], user: faults.length ? [...parts, { name: 'faults', text: faults.join('\n') }] : parts }, tell);
+      // The order has done the thinking; the builder writes it out. At its default effort it thought 150 s of a 198 s
+      // build in silence (staging 2026-12-11, owner: a first build within 60 s).
+      const build = (faults: string[]) => ask(rails, { tier: 'write', system: WRITE, maxTokens: 32_000, effort: 'low', own: ['name', 'likes', 'talk', 'brief'], user: faults.length ? [...parts, { name: 'faults', text: faults.join('\n') }] : parts }, tell);
       const faultsOf = (text: string): string[] => { const h = pageIn(text); return h ? breaks(spec, h) : pageFaults(text); };
       tell({ step: 'stage', stage: 'build' });
       let w = await build([]), faults = faultsOf(w.text);
