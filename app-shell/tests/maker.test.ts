@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { consume, handle } from '../src/worker.js';
 import { briefOf } from '../src/model/craft.js';
-import { breaks, pageFaults, pageIn, PLAYBOOK, SPEC, specOf, WRITE } from '../src/page/make.js';
+import { breaks, pageFaults, pageIn, PATCH, patched, PLAYBOOK, SPEC, specOf, WRITE } from '../src/page/make.js';
 import { REFERENCES } from '../src/make/refs.js';
 import { LENS } from '../src/make/lens.js';
 import { METEO } from './assets.js';
@@ -109,6 +109,7 @@ ${kit ? `<script type="application/json" id="tiffin-kit">${JSON.stringify(kit)}<
 const ORDER = (title: string, pictures: string[] = []) => ({ title, theme: '#2B3A55', palette: ['#2B3A55', '#F4EFE6', '#C8553D'], kit: KIT, front: '0s the yarn draws itself; 8s it knots', touch: 'drag the yarn to pull the knot tight', back: [{ role: 'where to go next', text: 'Popular now', link: 'https://www.ravelry.com/patterns/popular' }], pictures, copy: [title] });
 /** The call that gives the work order, as against the one that builds the page. */
 const isOrder = (body: Record<string, unknown>): boolean => String(body.system).includes('you do not write the page');
+const isPatch = (body: Record<string, unknown>): boolean => String(body.system).startsWith(PATCH);
 const SAID = [{ who: 'agent', text: 'I see knitting.' }, { who: 'me', text: 'What people abroad do', tap: true }];
 // As the app sends it: the talk with the agent's reply that named the page at its end.
 const ASKED = { brief: 'What knitters abroad are making this winter', into: 'Knitting abroad', said: [...SAID, { who: 'agent', text: 'Abroad it is.' }] };
@@ -325,14 +326,17 @@ describe('making a page is a run', () => {
   it('holds the built page to its order by machine: what it missed goes back to the builder once, and a page that still misses is never kept', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     const off = page('Knitting, this winter').replace('#C8553D', '#123456');
-    const calls = net((n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : n === 2 ? off : page('Knitting, this winter'))]));
+    const calls = net((_n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : isPatch(body) ? '{"edits":[{"find":"#123456","replace":"#C8553D"}]}' : off)]));
     expect(await made(s)).toMatchObject({ state: 'made', page: { title: 'Knitting, this winter' } });
+    // What it missed is fixed by edits to the page it built, not by a page written again.
     expect(calls.map((c) => c.body.model)).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-sonnet-5-5']);
+    expect(isPatch(calls[2]!.body)).toBe(true);
     expect((calls[2]!.body as { messages: { content: string }[] }).messages[0]!.content).toContain('the palette color #c8553d is used');
     const bad = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
-    const more = net((_n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : off)]));
+    const more = net((_n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : isPatch(body) ? '{"edits":[{"find":"not on the page","replace":"x"}]}' : off)]));
     expect(await made(bad)).toMatchObject({ state: 'failed', code: 'PAGE_FAILED', page: null });
-    expect(more).toHaveLength(3);
+    // Edits that do not fit send it to a whole build, told its faults; a page still off its order is never kept.
+    expect(more.map((c) => isPatch(c.body) ? 'patch' : c.body.model)).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5', 'patch', 'claude-sonnet-5-5']);
     expect((bad.raw.prepare('SELECT COUNT(*) AS n FROM pages').get() as { n: number }).n).toBe(0);
   });
 
@@ -342,6 +346,20 @@ describe('making a page is a run', () => {
     expect(await made(s)).toMatchObject({ state: 'made' });
     expect(calls.map((c) => c.body.model)).toEqual(['claude-opus-5-5', 'claude-opus-5-5']);
     expect((calls[1]!.body as { tools?: unknown }).tools).toBeDefined();
+  });
+
+  it('a fixer\'s edits are applied in order, each found once in the page as the edits before it leave it, and the page must stay whole', () => {
+    // Staging 2026-12-11: a fix written as a whole page again took 235 s of the 540 s; a fix is now edits to the page.
+    const h = page('Knitting');
+    const edit = (...edits: [string, string][]) => JSON.stringify({ edits: edits.map(([find, replace]) => ({ find, replace })) });
+    expect(patched(h, edit(['<h1>Knitting</h1>', '<h1>Knitting, again</h1>'], ['again</h1>', 'again!</h1>']))).toContain('<h1>Knitting, again!</h1>');
+    expect(patched(h, 'Here are the edits:\n' + edit(['<h1>Knitting</h1>', '<h1>K</h1>']))).toContain('<h1>K</h1>');
+    expect(patched(h, edit(['not on the page', 'x']))).toBeNull();
+    expect(patched(h, edit(['section', 'div']))).toBeNull();
+    expect(patched(h, edit(['</html>', '']))).toBeNull();
+    expect(patched(h, '{"edits":[]}')).toBeNull();
+    expect(patched(h, page('Knitting'))).toBeNull();
+    expect(PATCH).toMatch(/Change only what the faults name/);
   });
 
   it('a fact line is on the page when its words are, in its text or drawn by its script', () => {
@@ -571,19 +589,23 @@ describe('a page from what the person gives (owner 12-09: an album page made els
     const calls = net((_n, body) => {
       if (body.model === 'claude-haiku-5-5') return streamed([text('nothing found')]);
       if (String(body.system).startsWith('You are the critic')) return streamed([text(JSON.stringify(critiques++ ? { major: [], minor: ['the accent could be warmer'] } : { major: ['the title runs under the header in picture 1'], minor: [] }))]);
+      if (isPatch(body)) return streamed([text('{"edits":[{"find":"<h1>Knitting, this winter</h1>","replace":"<h1 style=\\"margin-top:96px\\">Knitting, this winter</h1>"}]}')]);
       return streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))]);
     });
     expect(await made(s)).toMatchObject({ state: 'made', page: { title: 'Knitting, this winter' } });
-    // Order, build, critic (major), build again told the fault, critic (minor only): kept.
+    // Order, build, critic (major), edits to the page told the fault, critic (minor only): kept, as edited.
     const critic = calls.filter((c) => String(c.body.system).startsWith('You are the critic'));
     expect(critic).toHaveLength(2);
     const content = (critic[0]!.body as { messages: { content: unknown }[] }).messages[0]!.content;
     expect(JSON.stringify(content)).toContain('"data":"SHOT1"');
     expect(JSON.stringify(content)).not.toContain('<!doctype');
     const builds = calls.filter((c) => c.body.model === 'claude-sonnet-5-5' && !String(c.body.system).startsWith('You are the critic'));
-    expect(builds).toHaveLength(2);
-    expect((builds[1]!.body as { messages: { content: string }[] }).messages[0]!.content).toContain('the title runs under the header in picture 1');
+    expect(builds.map((c) => isPatch(c.body))).toEqual([false, true]);
+    const fix = (builds[1]!.body as { messages: { content: string }[] }).messages[0]!.content;
+    expect(fix).toContain('the title runs under the header in picture 1');
+    expect(fix).toContain('<h1>Knitting, this winter</h1>');
     expect(looks).toHaveLength(2);
+    expect(looks[1]!.html).toContain('margin-top:96px');
     expect(looks[0]!.viewport).toMatchObject({ width: 390, height: 844 });
   });
 

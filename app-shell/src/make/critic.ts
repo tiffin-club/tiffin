@@ -139,7 +139,7 @@ export type Refined = { html: string; rounds: number; minor: string[]; looked: b
  * a loop past `until` (owner 12-10: the person sees the page built to its order, not minutes of waiting or a failure).
  * Each look and fix is given its round, from 1, so the run can tell it.
  */
-export async function refine(first: string, d: { look(html: string, round: number): Promise<Look | null>; critique(look: Look): Promise<Critique | null>; build(faults: string[], round: number): Promise<string | null>; frameMs?: number; until?: number; now?: () => number }, rounds = CRITIC_ROUNDS): Promise<Refined> {
+export async function refine(first: string, d: { look(html: string, round: number): Promise<Look | null>; critique(look: Look): Promise<Critique | null>; build(faults: string[], round: number, html: string): Promise<string | null>; frameMs?: number; until?: number; now?: () => number }, rounds = CRITIC_ROUNDS): Promise<Refined> {
   let html = first;
   const late = (): boolean => d.until !== undefined && (d.now ?? Date.now)() >= d.until;
   for (let i = 0; ; i++) {
@@ -151,7 +151,7 @@ export async function refine(first: string, d: { look(html: string, round: numbe
     if (!major.length) return { html, rounds: i, minor: said.minor, looked: true };
     if (i === rounds) return { failed: major, rounds: i };
     if (late()) return { html, rounds: i, minor: [], looked: false };
-    const next = await d.build(major, i + 1);
+    const next = await d.build(major, i + 1, html);
     // A fix that could not be made, once the time is up, keeps the page it had: it met its order (owner 12-10).
     if (!next) return late() ? { html, rounds: i + 1, minor: [], looked: false } : { failed: major, rounds: i + 1 };
     html = next;
