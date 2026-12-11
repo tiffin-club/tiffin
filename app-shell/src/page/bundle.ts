@@ -9,6 +9,7 @@ import { dataFaults, htmlFaults, shapeFaults, type Fault } from '../track/charac
 import { kept, storedUpkeep } from '../track/upkeep.js';
 import { take } from '../make/held.js';
 import { briefKitOf, withKit, withoutKit } from '../make/briefkit.js';
+import { metaOf, recordReported, reportedOf } from './meta.js';
 
 /*
  * The page runtime (owner 12-09). A page the curator makes is a bundle: its own index.html, its own files (pictures,
@@ -193,6 +194,8 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     .bind(id, tiffin.id, personId, title, subtitle, cover, color, now, now).run();
   await revise(env, id, data, by, now);
   await kept(env.DB, tiffin.id, by, now);
+  // A connected app's word on its own work is kept with the page; the app's own agent is measured from its run (src/page/meta.ts).
+  if (by !== 'tiffin') await recordReported(env.DB, id, by, reportedOf(b.meta), now).catch(() => undefined);
   return [manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover, color, updated_at: now }, env.APP_ORIGIN ?? ''), 200];
 }
 
@@ -314,7 +317,7 @@ const json = (body: unknown, status = 200): Response => Response.json(body, { st
 export async function pages(request: Request, env: PageEnv, get: Fetch = fetch): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname, method = request.method;
   const play = path.match(new RegExp(`^/play/(${ID})(?:/assets/([^/]+))?$`));
-  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen))?)?$`));
+  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta))?)?$`));
   if (!play && !api) return null;
   if (!env.DB || !env.R2) return play ? new Response('Not found', { status: 404 }) : json({ error: 'NOT_HERE' }, 404);
   const store = { ...env, DB: env.DB, R2: env.R2 };
@@ -370,6 +373,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     return json({ data: freshFor(await dataOf(env.R2, id), await seenOf(env.DB, id, p.id)), mine: s ? JSON.parse(s.state) : {} });
   }
   // The app says the page came on stage: what it holds now is what this person has seen.
+  if (what === 'meta' && method === 'GET') { const m = await metaOf(env.DB, p.id, id); return m ? json(m) : json({ error: 'NOT_FOUND' }, 404); }
   if (what === 'seen' && method === 'POST') { await looked(env.DB, id, p.id, await dataOf(env.R2, id)); return json({ ok: true }); }
   if (what === 'action' && method === 'POST') {
     const set = plainObject(body) ? body.set : undefined;

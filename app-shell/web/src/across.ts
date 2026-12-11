@@ -8,7 +8,7 @@ export type Rail = { can: (step: 1 | -1) => boolean; cube?: (step: 1 | -1) => bo
  * A floor that is swept along the screen to the next tiffin or across to the other tab (owner 12-10): the Lounge's page and
  * Mine's gallery. The stage goes with the finger (a little at the end of the line), the cube turns where the sweep leads to the
  * other tab, and on release it goes on at the hand's speed or falls back. `style` is the floor's own transform; a floor given no
- * rail stays put. Not for an opened page: that never goes along the line (stow.ts).
+ * rail stays put. On Mine's page full screen only the sweep to the left goes on, to the Lounge (stow.ts).
  */
 export function useAcross(rail: Rail | undefined): { drag: (dx: number) => void; release: (m: { dx: number; v?: number }) => void; style: CSSProperties } {
   /** How far a sweep has carried the stage, and which way the tiffin that came in is from (n alternates so each one plays). */

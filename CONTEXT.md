@@ -162,16 +162,17 @@ its pages sideways (`web/src/swipe.ts`).
 _Avoid_: Discover, explore
 
 **Mine**:
-The tab that holds the tiffins of what a person tracks, and those they made. It opens first, on the gallery of the tiffin
-picked at the foot (the house page alone has none, and plays at once).
+The tab that holds the tiffins of what a person tracks, and those they made. It sits left of the Lounge and opens first,
+on the active page playing full screen: that is what tiffin is. The gallery of the tiffin picked at the foot lies to the
+left of the page (the house page alone has none).
 _Avoid_: On demand, my feed
 
 **Gallery**:
-Mine's floor for one tiffin: its pages as cards, each in its page's colour with its title and in the stage's own
-proportions (`web/src/stow.ts`). A tap opens that page over the gallery; the page folds back into its card, as a YouTube
-video minimises: a drag sideways either way or down takes it back, growing small and round, and the gallery is where it was.
-On the gallery a sweep along the screen steps the line (the next tiffin, the Lounge); on an opened page it only folds the
-page back, so it never throws the person to the Lounge. Up still turns to the next page, and the finger no longer turns back.
+Mine's floor for one tiffin, to the left of its page: its pages as cards, each in its page's colour with its title and in
+the stage's own proportions (`web/src/stow.ts`). It is one line, gallery, Mine's page full screen, Lounge. On the page a
+finger to the right (or down) folds it into its card, as a YouTube video minimises, growing small and round, and the gallery
+is where it was; a finger to the left goes on to the Lounge; up turns to the next page. On the gallery a finger to the left
+(or a tap on a card) brings a page back out full screen. Another tiffin is picked at the foot.
 _Avoid_: grid, overview, album
 
 **Fork**:
@@ -181,7 +182,7 @@ Mine, front and back, and their agent keeps it up from the store a day apart. Th
 _Avoid_: copy, clone, remix
 
 **Picker**:
-What lets a person choose one of several and shows which: the Lounge/Mine tabs, and Mine's tiffins at the foot. A picker is
+What lets a person choose one of several and shows which: the Mine/Lounge tabs, and Mine's tiffins at the foot. A picker is
 the only thing laid over a page in a pill; a control that does one thing (the logo, the profile, like, share, turn over)
 is bare, with no disc or pill behind it. The pill is see-through and never blurred (owner 12-10).
 _Avoid_: toolbar, tab bar, dock

@@ -26,13 +26,28 @@ export const paragraphs = (text: string): string[] => {
 };
 
 /** The turns of the talk as far as a scope needs them (Curtain.tsx Turn). */
-type ScopeTurn = { step: string; answer?: string; waiting?: boolean; making?: unknown; scope?: string; lines?: string[] };
+type ScopeTurn = { step: string; answer?: string; waiting?: boolean; making?: unknown; scope?: string; lines?: string[]; choices?: unknown[] };
 /**
  * Whether a tiffin turned to may speak first (spec 12-11, baseline 2): only over the talk at rest, the greeting, a question
  * waiting or another tiffin's proposal, nothing answered in it; never over a talk the person is in, a page being made, or joining.
  */
 export const scopeMay = (turns: ScopeTurn[]): boolean =>
   turns.length === 1 && !turns[0]!.answer && !turns[0]!.waiting && !turns[0]!.making && (turns[0]!.step === 'home' || turns[0]!.step === 'align' || Boolean(turns[0]!.scope));
+
+/**
+ * Where a tiffin turned to speaks (staging 12-11): over a talk at rest (scopeMay), after a finished talk, or in place of
+ * another tiffin's proposal nobody answered. Null where a talk is going on in it: mid-answer, making a page, waiting on
+ * the agent's own taps, already turned to this tiffin, or a step of joining.
+ */
+export function scopeAt(turns: ScopeTurn[], tiffin: string): 'over' | 'after' | 'swap' | null {
+  if (scopeMay(turns)) return turns[0]!.scope === tiffin ? null : 'over';
+  const last = turns.at(-1);
+  // Another tiffin's proposal still on its way is replaced, so its answer, when it comes, finds no place under this capsule.
+  if (last?.waiting && last.scope) return last.scope === tiffin ? null : 'swap';
+  if (!last || last.step !== 'talk' || last.waiting || last.making || last.answer) return null;
+  if (last.scope) return last.scope === tiffin ? null : 'swap';
+  return last.choices?.length ? null : 'after';
+}
 
 /** What the agent offered with its words, as taps: its offers, the way out with them, and a store's own tiffin one tap away. */
 export const offered = (r: { offers?: string[]; unsure?: string; store?: { url: string; name: string }; google?: [string, string] }): Offer[] => [

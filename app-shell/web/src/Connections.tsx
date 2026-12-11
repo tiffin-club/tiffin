@@ -18,7 +18,8 @@ export const face = (name: string): JSX.Element => {
   return d ? <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" fillRule="evenodd" aria-hidden="true"><path d={d} /></svg> : <McpLogo size={22} />;
 };
 
-export function Connections(): JSX.Element | null {
+/** `skip`: the app already offered big above (Linkup.tsx), not listed again (staging 12-11). */
+export function Connections({ skip }: { skip?: string } = {}): JSX.Element | null {
   const [list, setList] = useState<Connection[]>([]);
   useEffect(() => {
     const read = (): void => { if (document.visibilityState === 'visible') void api.connections().then(setList); };
@@ -30,8 +31,9 @@ export function Connections(): JSX.Element | null {
     setList((l) => l.map((x) => (x.id === c.id ? { ...x, on: !c.on } : x)));
     void api.switchConnection(c.id, !c.on).then((r) => setList(r.connections), () => setList((l) => l.map((x) => (x.id === c.id ? c : x))));
   };
-  if (!list.length) return null;
-  return <ul className="conns" aria-label="Connected">{list.map((c) => <li key={c.id} data-on={c.on}>
+  const shown = list.filter((c) => c.name !== skip);
+  if (!shown.length) return null;
+  return <ul className="conns" aria-label="Connected">{shown.map((c) => <li key={c.id} data-on={c.on}>
     <span className="conn-face">{face(c.name)}</span>
     <span className="conn-name">{c.name}</span>
     {c.fix

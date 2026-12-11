@@ -1,6 +1,7 @@
 import { turnsPage } from './posture.js';
 import { turnOver as turnFrame } from './turn.js';
 import { headerBottom } from './stage.js';
+import { safeOf, safeQuery } from './safe.js';
 import { edgeOf, keyStep, offsetOf, stepOf, type Axis } from './swipe.js';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
@@ -37,12 +38,12 @@ async function answer(id: string, m: Said, to: Window): Promise<void> {
  * settles on the nearest page (swipe.ts). The page on stage and its two neighbours are loaded; the others wait. Only the page on stage is heard, and it
  * is held while something covers it.
  */
-export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext, book = false, rail, stow, feed, onTone }: { /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** Turn the pages like a book (Mine, sideways), not slide them (Lounge, one under the next). */ book?: boolean; /** A sweep along the screen of an up-and-down tab goes on (+1) or back (-1) along the line of tiffins and tabs; can says whether there is a place to go. */ rail?: Rail; /** A page opened over Mine's gallery (stow.ts): a sweep along the screen only folds it back into its card, never goes along the line; up still turns to the next page. */ stow?: { drag: (m: Hand) => void; release: (m: Hand) => void }; /** Where a sweep that begins off the page (the rail) is handed in, told as the bridge tells a drag. */ feed?: { current: ((m: Said) => void) | null }; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void }): JSX.Element {
+export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext, book = false, rail, stow, feed, onTone }: { /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** Turn the pages like a book (Mine, sideways), not slide them (Lounge, one under the next). */ book?: boolean; /** A sweep along the screen of an up-and-down tab goes on (+1) or back (-1) along the line of tiffins and tabs; can says whether there is a place to go. */ rail?: Rail; /** Mine's page over its gallery (stow.ts): a sweep to the right folds it into its card, a sweep to the left goes along the rail; up turns to the next page. */ stow?: { drag: (m: Hand) => void; release: (m: Hand) => void }; /** Where a sweep that begins off the page (the rail) is handed in, told as the bridge tells a drag. */ feed?: { current: ((m: Said) => void) | null }; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void }): JSX.Element {
   const frames = useRef<Record<string, HTMLIFrameElement | null>>({});
   const line = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState(0);
   const [settle, setSettle] = useState(false);
-  const across = useAcross(stow ? undefined : rail);
+  const across = useAcross(rail);
   const stowRef = useRef(stow); stowRef.current = stow;
   /** What the finger now on an opened page is doing, from its first move to its release. */
   const grip = useRef<Grip | null>(null);
@@ -121,7 +122,13 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   }, () => undefined, { maximumAge: 30 * 60_000, timeout: 15_000 });
   // How far down the header reaches: the page runs to the top edge and starts its content below it (bridge: --tf-top).
   const [top] = useState(headerBottom);
-  const srcOf = (p: PageInfo): string => `/play/${p.id}?tftop=${top}${p.id === 'weather' && here ? `&at=${here}` : ''}`;
+  // The box the page keeps its controls in (safe.ts). The address carries only what the first frame needs: a changed
+  // address loads the page again, so every later change goes by message, to the pages loaded and to each as it loads.
+  const safe = safeOf(top), first = safeQuery(safe);
+  const [told] = useState(first);
+  const srcOf = (p: PageInfo): string => `/play/${p.id}?tfsafe=${told}${p.id === 'weather' && here ? `&at=${here}` : ''}`;
+  const tellSafe = (w: Window | null | undefined): void => w?.postMessage({ tiffin: 'safe', ...safe }, '*');
+  useEffect(() => { for (const f of Object.values(frames.current)) tellSafe(f?.contentWindow); }, [first]);
 
   useEffect(() => { if (flip && !coveredRef.current && timed.current) turnOver(); }, [flip]);
   // Once the person moves on from a page, or leaves the app, what it held is what they saw: the next time, what came in
@@ -150,13 +157,15 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   /** A drag or a release, from the page's bridge or from the rail (feed): the leaf follows the finger, the stage goes sideways with it, or the page slides. */
   const gesture = (said: Said): void => {
     let m = said;
-    // Opened over a gallery: the finger folds the page back or turns it on, and goes no further along the line (stow.ts).
+    // Mine's page full screen (stow.ts): right or down folds it into the gallery, left goes across to the Lounge, up turns it on.
     if (stowRef.current && (m.tiffin === 'drag' || m.tiffin === 'release') && (typeof m.dx === 'number' || typeof m.dy === 'number')) {
       const hand: Hand = { dx: m.dx, dy: m.dy, v: m.v };
       if (m.tiffin === 'drag') grip.current ??= inPage({ drag: hand });
       const g = grip.current ?? gripOf(hand);
       if (m.tiffin === 'release') grip.current = null;
-      if (g === 'stow') { (m.tiffin === 'drag' ? stowRef.current.drag : stowRef.current.release)(hand); return; }
+      if (g === 'stow') { (m.tiffin === 'drag' ? stowRef.current.drag : stowRef.current.release)({ ...hand, dx: hand.dx === undefined ? undefined : Math.max(0, hand.dx) }); return; }
+      // Going on to the Lounge: only leftward, as the rail has it (Mine's floor of pages is a face of the cube).
+      if (g === 'across') { if (typeof m.dx === 'number') { if (m.tiffin === 'drag') across.drag(Math.min(-1, m.dx)); else across.release({ dx: Math.min(-1, m.dx), v: Math.min(0, m.v ?? 0) }); } return; }
       if (g !== 'turn') return;
       // Turning on: the finger only goes up. Coming back down never brings the page behind back: that is the gallery's.
       m = { ...m, dx: undefined, dy: Math.min(0, m.dy ?? 0) };
@@ -241,7 +250,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
         <iframe ref={(el) => { frames.current[p.id] = el; }} src={srcOf(p)} title={p.title}
           sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at && !covered ? 0 : -1} aria-hidden={i !== at || covered}
           // A page that comes in covered is held from its first frame, like a neighbour: the hold told before it loaded was not heard.
-          onLoad={(e) => { if (p.id === current?.id) onFirst(); if (p.id !== current?.id || coveredRef.current) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
+          onLoad={(e) => { tellSafe(e.currentTarget.contentWindow); if (p.id === current?.id) onFirst(); if (p.id !== current?.id || coveredRef.current) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
           style={folds ? { zIndex: z, clipPath: f ? clipOf(f.visible) : undefined, background: p.color || undefined }
             : { transform: `translate${axis.toUpperCase()}(calc(${(i - at) * 100}% + ${drag}px))`, background: p.color || undefined }} />
         {f && lit && <>

@@ -13,10 +13,18 @@ export function boxOf(card: Element, stage: Element): Box {
   return { x: c.left - s.left, y: c.top - s.top, w: c.width, h: c.height };
 }
 
+/** Where the card of a page stands in its face (scrolled into view first), or none where no card is there. */
+export function cardBoxOf(face: Element, id: string): Box | null {
+  const card = face.querySelector(`.gallery [data-page="${CSS.escape(id)}"]`);
+  if (!card) return null;
+  card.scrollIntoView({ block: 'nearest' });
+  return boxOf(card, face);
+}
+
 /**
  * The floor of Mine (stow.ts): a tiffin's pages as cards, each in its page's colour with its title, in the stage's own
- * proportions so a page folds back into its card without stretching. A tap opens that page over the gallery. A sweep along the
- * screen steps the line like the page did before (the next tiffin, the Lounge), and the cards scroll up and down. Nothing
+ * proportions so a page folds back into its card without stretching. A tap opens that page over the gallery. A sweep to the left
+ * goes on to the page (the line: reach.ts), and the cards scroll up and down. Nothing
  * here is played: a card is colour and title, and no card holds a page.
  */
 export function Gallery({ pages, at, rail, feed, onOpen, onShown, reading }: {
@@ -46,7 +54,8 @@ export function Gallery({ pages, at, rail, feed, onOpen, onShown, reading }: {
   }, []);
   // The card of the page last on stage is in view where the gallery first lies: a page asked for by name, or one come back to.
   useLayoutEffect(() => { root.current?.querySelector(`[data-page="${CSS.escape(pages[at]?.id ?? '')}"]`)?.scrollIntoView({ block: 'nearest' }); }, []);
-  useEffect(() => { onShown(); }, []);
+  // Where Mine opens on its page, the page is what the app shows first; the gallery is only that once it is the floor in view.
+  useEffect(() => { if (!reading) onShown(); }, [reading]);
   // The rail below hands its sweeps here while the gallery is the floor in view (a page opened over it takes them back).
   useEffect(() => {
     if (!feed || reading) return;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { scopeMay } from '../web/src/talked.js';
 
 /*
@@ -26,5 +27,41 @@ describe('the curtain’s top', () => {
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
     expect(app).toMatch(/<Curtain picked=\{me\?\.person && tab === 'mine' \? shown : null\}/);
     expect(readFileSync(new URL('../web/src/Curtain.tsx', import.meta.url), 'utf8')).toMatch(/\(picked \?\? last\?\.scope\) \? <span className="scope"/);
+  });
+});
+
+/*
+ * Staging 12-11, a test person with a real model: after any talk at all, turning to a tiffin brought no taps, because the
+ * talk comes back on every load and the proposal spoke only over an empty one. A talk is "going on in that tiffin" only
+ * when it is mid-answer, making a page, waiting on its own taps, or already turned to that tiffin.
+ */
+describe('where a tiffin turned to speaks', () => {
+  it('over a talk at rest, as before', async () => {
+    const { scopeAt } = await import('../web/src/talked.js');
+    expect(scopeAt([{ step: 'home' }], 'F1 2026')).toBe('over');
+  });
+  it('after a finished talk about something else', async () => {
+    const { scopeAt } = await import('../web/src/talked.js');
+    expect(scopeAt([{ step: 'home', answer: 'Keep F1' }, { step: 'talk', lines: ['On it.'] }], 'Sports technology')).toBe('after');
+  });
+  it('in place of another tiffin’s proposal left unanswered', async () => {
+    const { scopeAt } = await import('../web/src/talked.js');
+    expect(scopeAt([{ step: 'talk', answer: 'Hi' }, { step: 'talk', scope: 'F1 2026', lines: ['Abu Dhabi is next.'] }], 'Sports technology')).toBe('swap');
+  });
+  it('in place of another tiffin’s proposal still on its way, so its late answer lands nowhere', async () => {
+    const { scopeAt } = await import('../web/src/talked.js');
+    expect(scopeAt([{ step: 'talk', answer: 'Hi' }, { step: 'talk', scope: 'Sports technology', lines: [], waiting: true }], 'F1 2026')).toBe('swap');
+    expect(scopeAt([{ step: 'talk', answer: 'Hi' }, { step: 'talk', scope: 'F1 2026', lines: [], waiting: true }], 'F1 2026')).toBeNull();
+  });
+  it('never over a talk going on in it', async () => {
+    const { scopeAt } = await import('../web/src/talked.js');
+    expect(scopeAt([{ step: 'talk', answer: 'Hi' }, { step: 'talk', waiting: true }], 'F1 2026')).toBeNull();
+    expect(scopeAt([{ step: 'talk', lines: [], making: { id: 1 } }], 'F1 2026')).toBeNull();
+    expect(scopeAt([{ step: 'talk', answer: 'Hi' }, { step: 'talk', lines: ['Which one?'], choices: [{ label: 'A' }] }], 'F1 2026')).toBeNull();
+    expect(scopeAt([{ step: 'talk', answer: 'Hi' }, { step: 'talk', scope: 'F1 2026', lines: ['Abu Dhabi is next.'] }], 'F1 2026')).toBeNull();
+    expect(scopeAt([{ step: 'home', answer: 'x' }, { step: 'born' }], 'F1 2026')).toBeNull();
+  });
+  it('is what the app asks', () => {
+    expect(readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8')).toMatch(/const at = scopeAt\(turnsNow\.current, shown\)/);
   });
 });

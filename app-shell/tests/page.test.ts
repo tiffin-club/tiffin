@@ -242,6 +242,18 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect(await (await go('/api/pages', { method: 'POST', body: { ...BANFF, subject: undefined } })).json()).toEqual({ error: 'BAD_TIFFIN' });
   });
 
+  it('keeps what a page cost, as its maker reports it, and tells it to nobody else', async () => {
+    const w = await world(), go = await w.someone(), other = await w.someone();
+    const r = await go('/api/pages', { method: 'POST', body: { ...BANFF, meta: { model: 'gpt-5', turns: 6, tokens_in: 90000, tokens_out: 12000, cost_usd: 0.42, ms: 63000, first_ms: 21000, first_pass: false, extra: 'x' } } });
+    const m = (await r.json()) as Manifest;
+    // A model name the provider gave, as it gave it, with no price of tiffin's guessed for it; the app's own price is the one it said.
+    expect(await (await go(`/api/pages/${m.id}/meta`)).json()).toMatchObject({ source: 'person', reported: true, models: ['gpt-5'], turns: 6, tokens: { in: 90000, out: 12000 }, listUsd: 0.42, costUsd: null, ms: 63000, firstMs: 21000, enriched: true });
+    expect((await other(`/api/pages/${m.id}/meta`)).status).toBe(404);
+    // What is not a number or a name is left out, never kept.
+    const odd = (await (await go('/api/pages', { method: 'POST', body: { ...BANFF, meta: { model: '<script>', turns: -3, tokens_in: 'many', ms: 1e12 } } })).json()) as Manifest;
+    expect(await (await go(`/api/pages/${odd.id}/meta`)).json()).toMatchObject({ models: [], turns: null, tokens: null, ms: null });
+  });
+
   it('forgets every bundle of a person when their data goes', async () => {
     const w = await world(), go = await w.someone();
     const m = await published(w, go);

@@ -54,6 +54,6 @@ export function Linkup({ want }: { /** The AI the person said they talk to most,
       <span className="next-face">{markOf(next.id, next.name)}</span><span className="next-name">{next.name}</span><span className="next-plus">{PLUS}</span>
     </button>}
     {(rest.length > 0 || on.length > 0) && <button className="tap all-links" type="button" aria-expanded={all} onClick={() => setAll((x) => !x)}>All</button>}
-    <div className="all-fold" hidden={!all}><Connect /><Connections /></div>
+    <div className="all-fold" hidden={!all}><Connect /><Connections skip={next?.name} /></div>
   </div>;
 }

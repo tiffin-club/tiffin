@@ -18,16 +18,17 @@ export const tiffinsOf = (pages: { tiffin: string }[]): string[] => pages.map((p
 /** Which tiffin Mine shows: the one picked, else the first on the rail. A tiffin is its pages, 1, 2, 3 …, never mixed with another's. */
 export const shownOf = (names: string[], picked: string | null): string | null => (picked && names.includes(picked) ? picked : names[0] ?? null);
 
-/** Where a sweep along the screen takes the rail: the next disk (+1) or the one before (-1). Undefined at either end. */
-export const neighbour = (names: string[], on: string | null, step: 1 | -1): string | undefined => names[names.indexOf(on ?? '') + step];
+/** Where Mine stands: its gallery, or a page full screen (stow.ts). A tiffin with no gallery (the house page) has no floor: its page is all there is. */
+export type Floor = 'gallery' | 'page';
 
-/** Where a sweep along the screen takes the person: another tiffin on Mine's rail, or across to the other tab (Lounge is before the first tiffin, Mine after it). */
-export type Move = { tiffin: string } | { tab: 'lounge' | 'mine' } | null;
-export function moveOf(tab: string, names: string[], on: string | null, step: 1 | -1): Move {
-  if (tab === 'lounge') return step === 1 ? { tab: 'mine' } : null;
+/** Where a sweep along the screen takes the person, along the one line (owner 12-11): Mine's gallery, Mine's page full screen, the Lounge. */
+export type Move = { tab: 'lounge' | 'mine' } | { floor: Floor } | null;
+export function moveOf(tab: string, floor: Floor | null, step: 1 | -1): Move {
+  if (tab === 'lounge') return step === -1 ? { tab: 'mine' } : null;
   if (tab !== 'mine') return null;
-  const to = neighbour(names, on, step);
-  return to !== undefined ? { tiffin: to } : step === -1 ? { tab: 'lounge' } : null;
+  if (floor === 'gallery') return step === 1 ? { floor: 'page' } : null;
+  if (floor === 'page') return step === 1 ? { tab: 'lounge' } : { floor: 'gallery' };
+  return step === 1 ? { tab: 'lounge' } : null;
 }
 
 /** The gap between the top of the talk and the top of the reply being read, in pixels. */

@@ -225,6 +225,13 @@ describe('making a page is a run', () => {
       { rail: 'house', model: 'claude-opus-5-5', tokens_in: 10, tokens_out: 5, searches: 0, cost_micros: 10 * 4 + 5 * 20 },
     ]);
 
+    // What the page cost and how fast, summed from that ledger: one row a page, measured by tiffin, read back by its maker alone (src/page/meta.ts).
+    const meta = await (await s.go(`/api/pages/${v.page!.id}/meta`)).json() as { firstMs: number; ms: number; costUsd: number; listUsd: number };
+    expect(meta).toMatchObject({ source: 'app', run: run.id, models: ['claude-opus-5-5'], turns: 3, tokens: { in: 30, out: 15, cacheRead: 0, cacheWrite: 0 }, enriched: false, reported: false });
+    expect(meta.costUsd).toBeCloseTo((3 * (10 * 4 + 5 * 20) + 10_000) / 1e6, 6);
+    expect(meta.listUsd).toBe(meta.costUsd);
+    expect(meta.firstMs).toBeGreaterThanOrEqual(0);
+    expect(meta.ms).toBeGreaterThanOrEqual(meta.firstMs);
     // The model got the playbook as its instructions; the brief, the talk and the tiffin as fenced material.
     const sent = calls[0]!.body as { system: string; stream: boolean; messages: { content: string }[]; tools: { type: string }[]; cache_control: unknown };
     expect(sent.system.startsWith(PLAYBOOK)).toBe(true);
@@ -369,6 +376,21 @@ describe('making a page is a run', () => {
     expect(await made(s)).toMatchObject({ state: 'made' });
     expect(calls.map((c) => c.body.model)).toEqual(['claude-opus-5-5', 'claude-opus-5-5']);
     expect((calls[1]!.body as { tools?: unknown }).tools).toBeDefined();
+  });
+
+  // The front stage's floor (src/make/stage.ts) holds the one-call page too: told what it broke, it is written again once.
+  it('a page made in one call that breaks the stage floor is written again once, told what it broke; one that still breaks is not kept', async () => {
+    const linear = (title: string) => page(title).replace('</head>', '<style>@keyframes up{from{opacity:0;transform:translateY(8px)}}h1{animation:up 1s linear both .06s}h2{animation-delay:.12s}@media (prefers-reduced-motion:reduce){h1{animation:none}}</style></head>');
+    const eased = (title: string) => linear(title).replace('1s linear both', '1s cubic-bezier(.22,1,.36,1) both');
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net((_n, body) => streamed([text(isOrder(body) ? 'I could not decide.' : String((body as { messages: { content: string }[] }).messages[0]!.content).includes('no linear timing') ? eased('Knitting, this winter') : linear('Knitting, this winter'))]));
+    expect(await made(s)).toMatchObject({ state: 'made' });
+    expect(calls).toHaveLength(3);
+    expect(String((calls[2]!.body as { system: string }).system).startsWith(PLAYBOOK)).toBe(true);
+    expect((calls[2]!.body as { tools?: unknown }).tools).toBeUndefined();
+    const still = signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net((_n, body) => streamed([text(isOrder(body) ? 'I could not decide.' : linear('Knitting, this winter'))]));
+    expect(await made(await still)).toMatchObject({ state: 'failed', code: 'PAGE_FAILED' });
   });
 
   it('a fixer\'s edits are applied in order, each found once in the page as the edits before it leave it, and the page must stay whole', () => {

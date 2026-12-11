@@ -66,6 +66,18 @@ try {
   if (probe.fetch !== 'blocked') fail('page reached the web');
   if (!app.url().startsWith(BASE)) fail('page moved the app to ' + app.url());
 
+  // 2a. The page hears its safe box (safe.ts): in its first frame from the address, then by message, and the page is not loaded again.
+  const safeBox = () => inside.evaluate(() => ['top', 'right', 'bottom', 'left'].map((k) => getComputedStyle(document.documentElement).getPropertyValue('--tf-safe-' + k)).join(' '));
+  if (!/^\d+px 72px 150px 0px$/.test(await safeBox())) fail('the page was not told its safe box: ' + (await safeBox()));
+  await inside.evaluate(() => { window.__same = 1; });
+  await app.evaluate(() => document.querySelector('.face[data-on] iframe[aria-hidden="false"]').contentWindow.postMessage({ tiffin: 'safe', top: 10, right: 20, bottom: 30, left: 40 }, '*'));
+  await app.waitForTimeout(100);
+  if ((await safeBox()) !== '10px 20px 30px 40px') fail('the safe box did not change by message: ' + (await safeBox()));
+  if (!(await inside.evaluate(() => window.__same === 1))) fail('telling the safe box loaded the page again');
+  await app.evaluate(() => document.querySelector('.face[data-on] iframe[aria-hidden="false"]').contentWindow.postMessage({ tiffin: 'safe', top: -5, right: 'x', bottom: 30, left: 40 }, '*'));
+  await app.waitForTimeout(100);
+  if ((await safeBox()) !== '10px 20px 30px 40px') fail('a bad safe box was taken: ' + (await safeBox()));
+
   // 2b. The face turned away holds its pages (cube.ts), here the same page as the front's: it is loaded, so the turn shows
   //     it, but it does not play behind the cube, and it is not the page told as shown. Nor does a neighbour play. None of
   //     them has loaded yet (the picture): a page is held when it begins, not when its pictures are in.

@@ -12,6 +12,7 @@ import { spendMake } from '../store/routes.js';
 import { keyOf, subjectOf } from '../track/track.js';
 import { CHARACTERS, motionFaults, stageFaults, type Character } from '../track/character.js';
 import { STAGE } from '../make/stage.js';
+import { SAFE } from '../make/safe.js';
 import { MAKE, makeTiffin } from '../make/maker.js';
 import { REFERENCE } from '../make/reference.js';
 import { capture, type CSideEnv, type Picture } from '../make/capture.js';
@@ -25,6 +26,7 @@ import { recentVisual } from '../model/lines.js';
 import { askStop, end, metered, openRun, recentRuns, rulesOf, runOf, send, showing, stopWatch, teller, viewOf, type Row, type RunsEnv, type Step } from '../run/runs.js';
 import { publishPage, pagesIn, replaceHtml, type PageEnv } from './bundle.js';
 import { kitIn, type TiffinKit } from './kit.js';
+import { recordRun } from './meta.js';
 
 /*
  * A page made from the talk (ledger step 5). Campsite never quite got here: a brand kit, then the playbook, then one
@@ -58,6 +60,7 @@ export const PLAYBOOK = [
   'Under prefers-reduced-motion: reduce the page starts with its motion finished (t at d) and nothing moves by itself, and touch still answers.',
   'A page is HTML in motion and never a video file: no mp4, webm or gif is made or shown, and nothing is recorded; every movement is drawn by the page itself.',
   'The app lays its header over the top of the page, with the Lounge and Mine capsule in the middle and its own marks on either side: the CSS variable --tf-top is how far down it reaches (at least 96 pixels: write max(96px, var(--tf-top, 0px))). Its rail covers the right 72 and the page\'s name and the tiffins the bottom 150. No text, mark or control goes under them, on either face, left, middle or right; only backgrounds run edge to edge. Keep side margins. Nothing scrolls: html and body hide overflow.',
+  SAFE,
   'When the material has "pictures" (photographs captured from the pages your subject was found on: each file, what it shows, and where it came from) or "photos" (the person\'s own), they are this page\'s own files. Show them by those names (such as assets/web-1.jpg), large, as the page\'s main material, where they serve it and say what the picture shows. They are the only pictures a page may show: never link, draw or invent a photograph you were not given. Their documents, also sent, are material like the rest.',
   `The back face takes the form the subject asks for, the same forms the talk draws its working screens in. ${VISUAL_WAYS.slice(1, -1).join(' ')}`,
   'When the material has "lens", you are the expert it names. The brief says what the page holds; the lens says what that expert judges first and leaves out. Build the page on that one judgement and drop what the lens leaves out. Show a checked fact only where it was found; where it was not found, say nothing of it. Choose the form that expert would show it in (a map, a chart, a timeline, a poster), not a template.',
@@ -66,6 +69,9 @@ export const PLAYBOOK = [
   REFERENCE,
   'Set type with care and leave room. One idea at a time. No bullet lists of facts, no emoji, no placeholder text, no words about tiffin or about how the page was made.',
 ].join('\n');
+
+/** Added to the playbook when a page made in one call is written again (the stage's floor, src/make/stage.ts). */
+const REDO = 'When the material has "faults", the page in "page" broke these rules: answer the whole page again with them fixed and nothing else changed. Look nothing up.';
 
 /** What the scout is told: a lookup that reads and never writes the page. A constant of this repository. */
 export const SCOUT = 'You are the scout for one page. The material holds its brief ("brief"), the tiffin it goes in ("tiffin") and the talk so far ("talk"). Search the web for the subject, and find the pages that show real photographs of it: the subject\'s own and official pages, and press or agency galleries. Do not write the page. Answer in one line naming what you found.';
@@ -339,7 +345,10 @@ const tiffinPart = (p: Place): string => p.id === null
   : [`"${p.subject}"`, ...(p.stance ? [`Its expert: ${p.stance}`] : []), p.kit ? `Its brand kit: ${JSON.stringify(p.kit)}` : 'Its brand kit is not set yet: set it.', `Its pages so far: ${p.pages.join('; ') || 'none'}`].join('\n');
 
 /** Makes the page a make run asks for, telling each step; the page's id, or the code it ended on. */
-export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: Step) => void): Promise<{ page: string } | { code: string }> {
+/** A page a run made, with when it could first be opened and whether a fixed page took the first one's place (src/page/meta.ts). */
+export type Made = { page: string; firstMs?: number; enriched?: boolean } | { code: string };
+
+export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: Step) => void): Promise<Made> {
   const a = JSON.parse(run.asked) as MakeAsk;
   const place = await placeFor(env, run.person_id, a.into || a.brief.slice(0, 60));
   tell({ step: 'tiffin', name: place.subject, fresh: place.id === null });
@@ -386,12 +395,15 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     const html = noNewSites(h, '', [...read, ...ALSO]);
     return { html, files: [...photos, ...shots.filter((p) => html.includes('assets/' + p.name)).map((p) => ({ name: p.name, base64: p.base64 }))] };
   };
+  // When the first page could be opened, in ms from the run's start.
+  let firstMs: number | undefined;
   const publish = async (h: string, read: readonly string[]): Promise<{ page: string } | { code: string }> => {
     const { html, files: files_ } = outgoing(h, read);
     const title = [...plain(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').replace(/\s+/g, ' ').trim() || a.brief].slice(0, 60).join('');
     const color = html.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{6})["']/i)?.[1] ?? '#121110';
     const [out] = await publishPage({ ...env, DB: env.DB!, R2: env.R2! }, run.person_id, { ...into, title, html, color, ...(files_.length ? { assets: files_, cover: files_[0]!.name } : {}) }, fetch, 'tiffin');
     if ('error' in out) return { code: out.error };
+    firstMs ??= Date.now() - run.started_at;
     // The first kit a page brings becomes its tiffin's.
     const kit = kitIn(html);
     // The first expert a page was made by becomes its tiffin's stance.
@@ -481,21 +493,34 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
       if (shown) {
         // What was shown stays, unless a fixed page met its order since: that takes its place under the same link.
         const was: { page: string; html: string } = shown;
-        if ('failed' in seen || seen.html === was.html) return { page: was.page };
+        if ('failed' in seen || seen.html === was.html) return { page: was.page, firstMs: firstMs!, enriched: false };
         const { html, files: files_ } = outgoing(seen.html, order.read ?? []);
         const r = await replaceHtml({ ...env, DB: env.DB!, R2: env.R2! }, run.person_id, was.page, html, files_);
         console.log(JSON.stringify({ level: 'error' in r ? 'warn' : 'info', event: 'page.replaced', run: run.id, page: was.page, ...('error' in r ? { error: r.error } : {}) }));
-        return { page: was.page };
+        return { page: was.page, firstMs: firstMs!, enriched: !('error' in r) };
       }
       if ('failed' in seen) return { code: 'PAGE_FAILED' };
       said = { text: seen.html, rail: w.rail, read: order.read ?? [] };
     } else {
       tell({ step: 'stage', stage: 'build' });
       said = await ask(rails, { tier: 'top', search: true, system: PLAYBOOK, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], ...deciding }, tell);
+      // The front stage's floor (src/make/stage.ts) holds this page too: told what it broke, it is written again once,
+      // and a page that still breaks it is not kept, as in the order's path.
+      const broke = (t: string): string[] => { const h = pageIn(t); return h ? stageFaults(h).map((f) => f.says) : []; };
+      const faults = broke(said.text);
+      if (faults.length) {
+        tell({ step: 'stage', stage: 'fix', round: 1, of: 1 });
+        const again = await ask(rails, { tier: 'top', system: PLAYBOOK + '\n' + REDO, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], ...deciding, user: [...deciding.user, { name: 'page', text: pageIn(said.text)! }, { name: 'faults', text: faults.join('\n') }] }, tell);
+        if (broke(again.text).length || !pageIn(again.text)) {
+          console.error(JSON.stringify({ level: 'warn', event: 'page.off_spec', faults: faults.slice(0, 6) }));
+          return { code: 'PAGE_FAILED' };
+        }
+        said = again;
+      }
     }
   } catch (e) {
     // A page already shown is the run's, whatever stopped the work behind it.
-    if (shown) return { page: (shown as { page: string }).page };
+    if (shown) return { page: (shown as { page: string }).page, firstMs: firstMs!, enriched: false };
     if (e instanceof Stopped) return { code: 'STOPPED' };
     if (e instanceof RailDown) return { code: e.code === 'NO_RAIL' ? 'MODEL_OFF' : e.code };
     console.error(JSON.stringify({ level: 'error', event: 'page.failed', message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' }));
@@ -507,13 +532,14 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     console.error(JSON.stringify({ level: 'warn', event: 'page.unmade', rail: said.rail, chars: said.text.length }));
     return { code: 'PAGE_FAILED' };
   }
-  return publish(found, said.read ?? []);
+  const last = await publish(found, said.read ?? []);
+  return 'page' in last ? { ...last, firstMs: firstMs!, enriched: false } : last;
 }
 
 /** The queue's consumer for a make run: makes it, telling its row, and ends it. */
 export async function runMake(env: MakeEnv, run: Row): Promise<void> {
   const db = env.DB!, t = teller(db, run.id), watch = stopWatch(db, run.id);
-  let out: { page: string } | { code: string };
+  let out: Made;
   try {
     const rails = metered(db, run.id, await railsOf(env, run.person_id), watch.signal);
     out = await ((JSON.parse(run.asked) as MakeAsk).keep ? keepAsked : makePage)(env, run, rails, t.tell);
@@ -526,6 +552,8 @@ export async function runMake(env: MakeEnv, run: Row): Promise<void> {
   await t.flush();
   // Where the time went: when each kind of step was first told, and when the run ended, in ms from its start.
   console.log(JSON.stringify({ level: 'info', event: 'run.timing', run: run.id, kind: run.kind, ok: 'page' in out, code: 'code' in out ? out.code : '', first: t.marks(), total: Date.now() - run.started_at }));
+  // What the page cost and how fast; never a reason for the run to fail.
+  if ('page' in out && out.firstMs !== undefined) await recordRun(db, run, out.page, { firstMs: out.firstMs, enriched: out.enriched ?? false }).catch(() => undefined);
   await end(db, run.id, 'page' in out ? { state: 'made', page: out.page } : { state: out.code === 'STOPPED' ? 'stopped' : 'failed', code: out.code });
 }
 

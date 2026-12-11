@@ -1,0 +1,66 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { bridgeModule } from '../scripts/build-bridge.mjs';
+import { GUIDE } from '../src/hermes/gateway.js';
+import { MAKE } from '../src/make/maker.js';
+import { SAFE } from '../src/make/safe.js';
+import { PLAYBOOK } from '../src/page/make.js';
+import { BRIDGE_CLIENT } from '../src/play/bridge.gen.js';
+import { FOOT, RAIL, safeOf, safeQuery } from '../web/src/safe.js';
+
+/*
+ * The safe box (owner 12-11): games and simulators put sliders, HUDs and steering under the rail. The app now tells each page
+ * how much of every edge it lies over, as --tf-safe-top|right|bottom|left, and every call that makes a page is told to keep
+ * its controls inside. Held in a real browser by tests/play.e2e.mjs (the variables arrive, first by address, then by message).
+ */
+const read = (p: string): string => readFileSync(new URL(p, import.meta.url), 'utf8');
+
+describe('the box the app tells a page', () => {
+  it('is the header down to the top, the rail on the right, the foot at the bottom, and nothing on the left', () => {
+    expect(safeOf(64)).toEqual({ top: 64, right: RAIL, bottom: FOOT, left: 0 });
+    expect([RAIL, FOOT]).toEqual([72, 150]);
+  });
+  it('goes into the address as top,right,bottom,left', () => {
+    expect(safeQuery({ top: 64, right: 72, bottom: 150, left: 0 })).toBe('64,72,150,0');
+  });
+  it('is told to each page as it loads, and again whenever it changes, never by a new address', () => {
+    const pages = read('../web/src/Pages.tsx');
+    expect(pages).toMatch(/tfsafe=\$\{told\}/);
+    expect(pages).toMatch(/useState\(first\)/);
+    expect(pages).toMatch(/tellSafe\(e\.currentTarget\.contentWindow\)/);
+    expect(pages).toMatch(/useEffect\(\(\) => \{ for \(const f of Object\.values\(frames\.current\)\) tellSafe\(f\?\.contentWindow\); \}, \[first\]\)/);
+  });
+});
+
+describe('the bridge sets it', () => {
+  const src = read('../src/play/bridge.client.js');
+  it('reads the address and the message, and keeps --tf-top for the pages made before the box', () => {
+    expect(src).toMatch(/get\("tfsafe"\)/);
+    expect(src).toMatch(/e\.data\.tiffin === "safe"/);
+    expect(src).toMatch(/"--tf-safe-" \+ k\[i\]/);
+    expect(src).toMatch(/setProperty\("--tf-top"/);
+  });
+  it('takes only four numbers from 0 to 400, so a page cannot be handed anything else', () => {
+    expect(src).toMatch(/typeof v !== "number" \|\| !isFinite\(v\) \|\| v < 0 \|\| v > 400/);
+  });
+  it('is the bridge the worker serves', () => {
+    expect(bridgeModule()).toBe(read('../src/play/bridge.gen.ts'));
+    expect(BRIDGE_CLIENT).toContain('--tf-safe-');
+  });
+});
+
+describe('every call that makes a page is told to keep its controls in the box', () => {
+  it('says the four variables with the app\'s usual room as their fallbacks', () => {
+    for (const v of ['--tf-safe-top', '--tf-safe-right', '--tf-safe-bottom', '--tf-safe-left']) expect(SAFE).toContain(v);
+    expect(SAFE).toContain('var(--tf-safe-right, 72px)');
+    expect(SAFE).toContain('var(--tf-safe-bottom, 150px)');
+    expect(SAFE).toContain('max(96px, var(--tf-top, 0px))');
+    expect(SAFE).toMatch(/Every control the person touches/);
+  });
+  it('is in the in-app playbook, the keeper\'s maker and Hermes\'s guide, once each', () => {
+    for (const text of [PLAYBOOK, MAKE, GUIDE]) expect(text.split(SAFE).length - 1).toBe(1);
+  });
+  it('is in the connector\'s make-page skill too', () => {
+    expect(read('../../plugins/tiffin/skills/make-page/SKILL.md')).toMatch(/var\(--tf-safe-right, 72px\)[\s\S]*var\(--tf-safe-bottom, 150px\)/);
+  });
+});

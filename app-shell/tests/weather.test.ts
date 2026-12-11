@@ -311,3 +311,21 @@ describe('the app serves it first', () => {
     expect(miss).toContain('class="search miss"');
   });
 });
+
+/*
+ * Owner 12-11: turned over, the weather's back ran under the app's header (its place line sat behind the Lounge/Mine
+ * capsule) and under the page's name and the dock at the foot. Its column was centred in the whole screen with no room
+ * kept. The back keeps the header's height (--tf-top, the bridge) above and the foot's 150px below, centres only what
+ * fits, and scrolls what does not.
+ */
+describe('the back keeps clear of the app', () => {
+  it('keeps the header and the foot clear, and scrolls what does not fit', async () => {
+    const w = (await readWeather(placeOf('KR'), meteo)) as Weather;
+    const html = weatherPage(placeOf('KR', '37.5,127'), w);
+    const back = /\.leaf \{[^}]*\}/.exec(html)![0];
+    expect(html).toMatch(/<section class="face back" aria-hidden="true"><div class="leaf">/);
+    expect(back).toMatch(/top: calc\(var\(--tf-top, 0px\) \+ 2vh\); bottom: calc\(150px \+ env\(safe-area-inset-bottom\)\);/);
+    expect(back).toMatch(/justify-content: safe center;/);
+    expect(back).toMatch(/overflow-y: auto;/);
+  });
+});

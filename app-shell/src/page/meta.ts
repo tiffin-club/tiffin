@@ -1,0 +1,125 @@
+import { priceOf } from '../model/family.js';
+import type { Row } from '../run/runs.js';
+
+/*
+ * What a page cost to make and how fast (owner 12-11: the in-app agent set against a connected one, page by page).
+ * One row of page_meta a page, written when the page is made and read back with its page (GET /api/pages/{id}/meta,
+ * `tiffin_pages`), and told to the server log as one `page.meta` line so a run can be read from `wrangler tail`.
+ *
+ * Two kinds of number, never mixed: made in the app, tiffin measured them from the run's ledger (run_cost); made by a
+ * connected app, they are that app's word on its own work (publish_page's `meta`), marked `reported`. The first page
+ * that could be opened is what `firstMs` times; `enriched` says a fixed page took its place behind it.
+ */
+export interface Reported { model?: string; turns?: number; tokensIn?: number; tokensOut?: number; cacheRead?: number; cacheWrite?: number; costUsd?: number; ms?: number; firstMs?: number; firstPass?: boolean }
+
+export interface PageMeta {
+  page: string; source: string; run: string | null; models: string[]; turns: number | null;
+  tokens: { in: number; out: number; cacheRead: number; cacheWrite: number } | null;
+  /** US dollars: what tiffin paid (0 on the person's own plan), and the same tokens at list price. */
+  costUsd: number | null; listUsd: number | null;
+  ms: number | null; firstMs: number | null; enriched: boolean | null; reported: boolean; at: number;
+}
+
+const count = (v: unknown, max: number): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max ? Math.round(v) : undefined);
+const MODEL = /^[\w.:/ -]{1,80}$/;
+
+/** What a connected app said of its own work, read strictly: a field that is not what it should be is left out. Null when nothing is left. */
+export function reportedOf(raw: unknown): Reported | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const o = raw as Record<string, unknown>;
+  const cost = typeof o.cost_usd === 'number' && Number.isFinite(o.cost_usd) && o.cost_usd >= 0 && o.cost_usd <= 1000 ? o.cost_usd : undefined;
+  const r: Reported = {
+    ...(typeof o.model === 'string' && MODEL.test(o.model.trim()) ? { model: o.model.trim() } : {}),
+    ...(count(o.turns, 1000) !== undefined ? { turns: count(o.turns, 1000)! } : {}),
+    ...(count(o.tokens_in, 1e9) !== undefined ? { tokensIn: count(o.tokens_in, 1e9)! } : {}),
+    ...(count(o.tokens_out, 1e9) !== undefined ? { tokensOut: count(o.tokens_out, 1e9)! } : {}),
+    ...(count(o.cache_read, 1e9) !== undefined ? { cacheRead: count(o.cache_read, 1e9)! } : {}),
+    ...(count(o.cache_write, 1e9) !== undefined ? { cacheWrite: count(o.cache_write, 1e9)! } : {}),
+    ...(cost !== undefined ? { costUsd: cost } : {}),
+    ...(count(o.ms, 1e8) !== undefined ? { ms: count(o.ms, 1e8)! } : {}),
+    ...(count(o.first_ms, 1e8) !== undefined ? { firstMs: count(o.first_ms, 1e8)! } : {}),
+    ...(typeof o.first_pass === 'boolean' ? { firstPass: o.first_pass } : {}),
+  };
+  return Object.keys(r).length ? r : null;
+}
+
+/** Tokens at list price, in US dollars × 1,000,000; null for a model that is not one of the families whose price tiffin knows. */
+const listMicros = (model: string, t: { in: number; out: number; cacheRead: number; cacheWrite: number }, searches = 0): number | null => {
+  if (!/haiku|sonnet|opus/i.test(model)) return null;
+  const p = priceOf(model);
+  return Math.round(t.in * p.in + t.out * p.out + t.cacheRead * p.cacheRead + t.cacheWrite * p.cacheWrite + searches * p.search * 1_000_000);
+};
+
+const usd = (micros: number | null): number | null => (micros === null ? null : Math.round(micros) / 1_000_000);
+
+interface Written { page: string; source: string; run: string | null; models: string[]; turns: number | null; tokens: { in: number; out: number; cacheRead: number; cacheWrite: number } | null; cost: number | null; list: number | null; ms: number | null; firstMs: number | null; enriched: boolean | null; reported: boolean }
+
+async function write(db: D1Database, w: Written, now: number): Promise<void> {
+  await db.prepare('INSERT OR REPLACE INTO page_meta (page_id, source, run_id, models, turns, tokens_in, tokens_out, cache_read, cache_write, cost_micros, list_micros, ms, first_ms, enriched, reported, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(w.page, w.source, w.run, JSON.stringify(w.models), w.turns, w.tokens?.in ?? null, w.tokens?.out ?? null, w.tokens?.cacheRead ?? null, w.tokens?.cacheWrite ?? null, w.cost, w.list, w.ms, w.firstMs, w.enriched === null ? null : Number(w.enriched), Number(w.reported), now).run();
+  console.log(JSON.stringify({ level: 'info', event: 'page.meta', page: w.page, source: w.source, run: w.run, models: w.models, turns: w.turns, tokens_in: w.tokens?.in ?? null, tokens_out: w.tokens?.out ?? null, cost_usd: usd(w.cost), list_usd: usd(w.list), ms: w.ms, first_ms: w.firstMs, enriched: w.enriched, reported: w.reported }));
+}
+
+/** Where a page came from, as `page_meta.source` says it: the app's own agent, a connected app by name, or the person. */
+export const sourceOf = (by: string): string => (by === 'tiffin' ? 'app' : by.startsWith('app:') ? by.slice(4) : by);
+
+/**
+ * A page a connected app published: what it reported of its work, as it said it (reported). The page's own time to be
+ * made is what tiffin cannot see, so `ms` is only what the app reported.
+ */
+export async function recordReported(db: D1Database, page: string, by: string, r: Reported | null, now = Date.now()): Promise<void> {
+  const t = r && (r.tokensIn !== undefined || r.tokensOut !== undefined) ? { in: r.tokensIn ?? 0, out: r.tokensOut ?? 0, cacheRead: r.cacheRead ?? 0, cacheWrite: r.cacheWrite ?? 0 } : null;
+  const list = r?.costUsd !== undefined ? Math.round(r.costUsd * 1_000_000) : t && r?.model ? listMicros(r.model, t) : null;
+  await write(db, {
+    page, source: sourceOf(by), run: null, models: r?.model ? [r.model] : [], turns: r?.turns ?? null, tokens: t, cost: null, list,
+    ms: r?.ms ?? null, firstMs: r?.firstMs ?? null, enriched: r?.firstPass === undefined ? null : !r.firstPass, reported: true,
+  }, now);
+}
+
+/** A page the app made: summed from the run's ledger, with when the first page could be opened and whether a fixed one took its place. */
+export async function recordRun(db: D1Database, run: Row, page: string, shown: { firstMs: number; enriched: boolean }, now = Date.now()): Promise<void> {
+  const calls = (await db.prepare('SELECT model, tokens_in AS tin, tokens_out AS tout, cache_read AS cr, cache_write AS cw, searches, cost_micros AS cost FROM run_cost WHERE run_id = ? ORDER BY at, rowid').bind(run.id).all<{ model: string; tin: number; tout: number; cr: number; cw: number; searches: number; cost: number }>()).results;
+  const tokens = calls.reduce((a, c) => ({ in: a.in + c.tin, out: a.out + c.tout, cacheRead: a.cacheRead + c.cr, cacheWrite: a.cacheWrite + c.cw }), { in: 0, out: 0, cacheRead: 0, cacheWrite: 0 });
+  // Every call at its own model's price: a page is made by more than one (the work order on one, the page on another).
+  const list = calls.reduce((n, c) => n + (listMicros(c.model, { in: c.tin, out: c.tout, cacheRead: c.cr, cacheWrite: c.cw }, c.searches) ?? 0), 0);
+  await write(db, {
+    page, source: 'app', run: run.id, models: [...new Set(calls.map((c) => c.model).filter(Boolean))], turns: calls.length, tokens,
+    cost: calls.reduce((n, c) => n + c.cost, 0), list, ms: now - run.started_at, firstMs: shown.firstMs, enriched: shown.enriched, reported: false,
+  }, now);
+}
+
+interface Stored { source: string; run_id: string | null; models: string; turns: number | null; tokens_in: number | null; tokens_out: number | null; cache_read: number | null; cache_write: number | null; cost_micros: number | null; list_micros: number | null; ms: number | null; first_ms: number | null; enriched: number | null; reported: number; at: number }
+
+const fromRow = (page: string, r: Stored): PageMeta => ({
+  page, source: r.source, run: r.run_id, models: JSON.parse(r.models) as string[], turns: r.turns,
+  tokens: r.tokens_in === null && r.tokens_out === null ? null : { in: r.tokens_in ?? 0, out: r.tokens_out ?? 0, cacheRead: r.cache_read ?? 0, cacheWrite: r.cache_write ?? 0 },
+  costUsd: usd(r.cost_micros), listUsd: usd(r.list_micros), ms: r.ms, firstMs: r.first_ms, enriched: r.enriched === null ? null : r.enriched === 1, reported: r.reported === 1, at: r.at,
+});
+
+/** A page's meta, for the person who made it only; null for any other page or a page without one. */
+export async function metaOf(db: D1Database, personId: string, page: string): Promise<PageMeta | null> {
+  const r = await db.prepare('SELECT m.* FROM page_meta m JOIN pages p ON p.id = m.page_id WHERE m.page_id = ? AND p.made_by = ?').bind(page, personId).first<Stored>();
+  return r ? fromRow(page, r) : null;
+}
+
+/** The meta of several of a person's pages at once, by page id. */
+export async function metasOf(db: D1Database, personId: string, pages: readonly string[]): Promise<Map<string, PageMeta>> {
+  if (!pages.length) return new Map();
+  const rows = (await db.prepare(`SELECT m.*, m.page_id AS pid FROM page_meta m JOIN pages p ON p.id = m.page_id WHERE p.made_by = ? AND m.page_id IN (${pages.map(() => '?').join(', ')})`).bind(personId, ...pages).all<Stored & { pid: string }>()).results;
+  return new Map(rows.map((r) => [r.pid, fromRow(r.pid, r)]));
+}
+
+/** One line of it, for an agent that asked about a page (`tiffin_pages`). */
+export function metaLine(m: PageMeta): string {
+  const n = (v: number | null, unit: string): string | null => (v === null ? null : `${v}${unit}`);
+  return [
+    m.reported ? `${m.source} reported` : 'measured',
+    m.models.length ? m.models.join('+') : null,
+    m.turns === null ? null : `${m.turns} turn${m.turns === 1 ? '' : 's'}`,
+    m.tokens ? `${m.tokens.in}+${m.tokens.out} tokens` : null,
+    m.listUsd === null ? null : `$${m.listUsd.toFixed(3)} at list price`,
+    m.costUsd === null ? null : `$${m.costUsd.toFixed(3)} paid`,
+    n(m.ms, ' ms'), m.firstMs === null ? null : `first page ${m.firstMs} ms`,
+    m.enriched === null ? null : m.enriched ? 'made better behind the first page' : 'first page stayed',
+  ].filter(Boolean).join(', ');
+}
