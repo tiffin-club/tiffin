@@ -15,6 +15,7 @@ export const RESTORED = 40;
 export interface Shows { offers?: string[]; unsure?: string; store?: { url: string; name: string }; visual?: string; /** The agent asked about Google in this line (kept, so it can tell how long ago). */ google?: boolean }
 /** One line of the talk, as every window reads it. */
 export interface TalkLine extends Shows { n: number; win: string; who: 'me' | 'agent'; text: string; att?: number; tap?: boolean; at: number }
+interface HermesRow { n: number; win: string; who: 'me' | 'hermes'; text: string; next: string | null; visual: string | null; at: number }
 interface Row { n: number; win: string; who: 'me' | 'agent'; text: string; att: number; tap: number; shows: string | null; at: number }
 
 export const winOf = (request: Request): string => {
@@ -35,14 +36,24 @@ const lineOf = (r: Row): TalkLine => ({
   ...(r.att ? { att: r.att } : {}), ...(r.tap ? { tap: true } : {}), ...(r.shows ? JSON.parse(r.shows) as Shows : {}),
 });
 
+const hermesLine = (r: HermesRow): TalkLine => ({
+  n: r.n, win: r.win, who: r.who === 'me' ? 'me' : 'agent', text: r.text, at: r.at,
+  ...(r.next ? { offers: JSON.parse(r.next) as string[] } : {}), ...(r.visual ? { visual: r.visual } : {}),
+});
+
 /**
  * The lines after a cursor. With none, a window just opened (or the app was reloaded): it gets the last RESTORED lines
- * back, oldest first, and reads on from the last one.
+ * back, oldest first, and reads on from the last one. The talk with the person's Hermes is kept in its own table
+ * (src/hermes/gateway.ts) and read on by its own listening, so it comes back here, in its place by time, and is no part
+ * of the cursor (QA 2026-12-11: a reload kept the older lines and lost the last turns said to Hermes). A page Hermes
+ * sent has no words and is already in Mine.
  */
 export async function linesAfter(db: D1Database, personId: string, after: number | null): Promise<{ lines: TalkLine[]; cursor: number }> {
   if (after === null) {
     const rows = (await db.prepare('SELECT * FROM talk_lines WHERE person_id = ? ORDER BY n DESC LIMIT ?').bind(personId, RESTORED).all<Row>()).results.reverse();
-    return { lines: rows.map(lineOf), cursor: rows.at(-1)?.n ?? 0 };
+    const hermes = (await db.prepare("SELECT n, win, who, text, next, visual, at FROM hermes_lines WHERE person_id = ? AND text != '' ORDER BY n DESC LIMIT ?").bind(personId, RESTORED).all<HermesRow>().catch(() => ({ results: [] as HermesRow[] }))).results.reverse();
+    const lines = [...rows.map((r) => ({ at: r.at, line: lineOf(r) })), ...hermes.map((r) => ({ at: r.at, line: hermesLine(r) }))].sort((a, b) => a.at - b.at).slice(-RESTORED).map((x) => x.line);
+    return { lines, cursor: rows.at(-1)?.n ?? 0 };
   }
   const rows = (await db.prepare('SELECT * FROM talk_lines WHERE person_id = ? AND n > ? ORDER BY n LIMIT ?').bind(personId, after, AFTER_MAX).all<Row>()).results;
   return { lines: rows.map(lineOf), cursor: rows.at(-1)?.n ?? after };
