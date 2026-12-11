@@ -6,7 +6,7 @@ import { publishPage } from '../page/bundle.js';
 import { faceFaults, motionFaults, stageFaults } from '../track/character.js';
 import { STAGE } from '../make/stage.js';
 import { PLAY, SAFE } from '../make/safe.js';
-import { FRAME } from '../make/frame.js';
+import { FRAME, SCRIM } from '../make/frame.js';
 import { capture, openable, type CSideEnv } from '../make/capture.js';
 import { hold as keepPicture, spendLook } from '../make/held.js';
 import { quoted } from '../safety/outside.js';
@@ -140,6 +140,7 @@ export const GUIDE = [
   SAFE,
   PLAY,
   FRAME,
+  SCRIM,
   'A page you send lands in the person\'s Mine at once, in their Hermes tiffin, and the app opens it for them while they wait. You cannot read Mine and need not: a send that raised no error is the confirmation. After it, say in one line what the page is and what to try on it. Never say you cannot tell whether it was made.',
   'When it helps, end an answer with up to three short things the person might say next, each on its own line starting with ">> ".',
 ].join('\n');

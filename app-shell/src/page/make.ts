@@ -13,7 +13,7 @@ import { keyOf, subjectOf } from '../track/track.js';
 import { CHARACTERS, motionFaults, stageFaults, type Character } from '../track/character.js';
 import { STAGE } from '../make/stage.js';
 import { PLAY, SAFE } from '../make/safe.js';
-import { FRAME } from '../make/frame.js';
+import { FRAME, SCRIM } from '../make/frame.js';
 import { MAKE, makeTiffin } from '../make/maker.js';
 import { REFERENCE } from '../make/reference.js';
 import { capture, PAGES_AT_MOST, type CSideEnv, type Picture } from '../make/capture.js';
@@ -64,6 +64,7 @@ export const PLAYBOOK = [
   SAFE,
   PLAY,
   FRAME,
+  SCRIM,
   'When the material has "pictures" (photographs captured from the pages your subject was found on: each file, what it shows, and where it came from) or "photos" (the person\'s own), they are this page\'s own files. Show them by those names (such as assets/web-1.jpg), large, as the page\'s main material, where they serve it and say what the picture shows. They are the only pictures a page may show: never link, draw or invent a photograph you were not given. Their documents, also sent, are material like the rest.',
   `The back face takes the form the subject asks for, the same forms the talk draws its working screens in. ${VISUAL_WAYS.slice(1, -1).join(' ')}`,
   'When the material has "lens", you are the expert it names. The brief says what the page holds; the lens says what that expert judges first and leaves out. Build the page on that one judgement and drop what the lens leaves out. Show a checked fact only where it was found; where it was not found, say nothing of it. Choose the form that expert would show it in (a map, a chart, a timeline, a poster), not a template.',

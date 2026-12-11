@@ -13,7 +13,7 @@ import { capture, type CSideEnv } from './capture.js';
 import { REFERENCE } from './reference.js';
 import { STAGE } from './stage.js';
 import { PLAY, SAFE } from './safe.js';
-import { FRAME } from './frame.js';
+import { FRAME, SCRIM } from './frame.js';
 import { dataSoFar, itemsOf } from './early.js';
 import { briefPage } from './brief.js';
 import { briefKitOf, readKit } from './briefkit.js';
@@ -48,6 +48,7 @@ export const MAKE = [
   SAFE,
   PLAY,
   FRAME,
+  SCRIM,
   STAGE,
   'Everything that will change goes in the data, and the page reads it from window.__INITIAL_DATA__ on its first frame and draws only from it, so tiffin can keep it up without making the page again. Data follows the character\'s shape exactly.',
   'Every fact comes from the sources: name its address in "source". What is not in the sources is not known: leave it out rather than guess. "why" says in one sentence why it matters to this person.',
