@@ -80,6 +80,7 @@ staging.tiffin.club → tiffin-staging  → D1_tiffin_stg + R2_tiffin_stg (when 
    A staging release already does it (job `iphone` in `release.yml`: every screen class, light and dark; artifact `iphone-screens`): read that job's result and open its PNGs.
    For a change not yet released: `scripts/iphone-check.sh <url>` (PWA Stage, installed at `/opt/pwa-stage` by the cloud environment; every screen class, light and dark). Open the PNGs it lists; the last line `IPHONE-CHECK: FAIL` means fix before reporting. If it cannot run, `scripts/iphone-check.sh --selftest` says whether the machine or the page is at fault.
    It is Chromium emulating iPhones, not WebKit: say "simulated iPhone classes". Ask the owner only for what it cannot show (real Safari paint, touch feel, push).
+   Staging check: run `/opt/pwa-stage` (devices: `16`, `18 Pro Max`, `SE 3`, `Duo 466x678/626x890`); never ask for `TEST_KEY`.
 4. Prefer reversible choices; report what you chose. Ask the owner only for: production cutover of the Campsite app, paid spend over trivial registrar/dev, irreversible remote deletes, security incidents.
 5. Korean when talking to the owner; English ok in code/commits.
 
