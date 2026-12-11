@@ -729,3 +729,9 @@ body[data-player-full] { overflow: hidden; }
 .all-links[aria-expanded='true'] { color: var(--t1); }
 .all-fold { align-self: stretch; }
 @media (prefers-reduced-motion: reduce) { .next-link:active { transform: none; } }
+
+/* The tiffin the talk is turned to (spec 12-11): its capsule at the curtain's top, and the agent's taps for it as ↳ chips. */
+.scope { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 60vw; height: 32px; padding: 0 12px 0 4px; border-radius: 16px; background: var(--raised); color: var(--t1); font-size: 14px; }
+.scope b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 12px; background: var(--line); font-size: 11px; font-weight: 600; }
+.scope span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.choices[data-scope] .btn.quiet::before { content: '↳'; margin-right: 6px; opacity: .55; }

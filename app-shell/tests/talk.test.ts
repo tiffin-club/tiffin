@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { account } from '../src/account/auth.js';
-import { filesOf, GLANCES_PER_DAY, rails, talkOf, TALK, talkFor, WAKES_PER_DAY } from '../src/model/talk.js';
+import { filesOf, GLANCES_PER_DAY, rails, talkOf, TALK, talkFor, TIFFIN_WAKES_PER_DAY, WAKES_PER_DAY } from '../src/model/talk.js';
 import { shownOf, unlabeled } from '../src/model/craft.js';
 import { mannerOf } from '../src/market/packs.js';
 import { open, seal } from '../src/model/vault.js';
@@ -588,6 +588,46 @@ describe('the agent speaks first when an AI has just been connected', () => {
   });
   it('is told in the prompt to speak from what they like, the judgment being the agent’s', () => {
     expect(TALK).toMatch(/Where the material has "wake"/);
+  });
+});
+
+/*
+ * Spec 12-11 (baseline 2): the person turns to another of their tiffins and no talk is going on; the agent speaks first about
+ * that tiffin, from its open page, with taps for what comes next. Code hands over which tiffin (read from the person's own
+ * page by its id); what to propose is the agent's.
+ */
+describe('the agent speaks first when the person turns to one of their tiffins', () => {
+  const mine = (s: Awaited<ReturnType<typeof signedIn>>): void => {
+    s.raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES ('tr_f1', ?, 'f1 2026', 'F1 2026', 1, 1)").run(s.person);
+    s.raw.prepare("INSERT INTO pages (id, track_id, made_by, title, made_at, updated_at) VALUES ('pg_f1f1f1f1f1f1', 'tr_f1', ?, 'Singapore GP', 1, 1)").run(s.person);
+  };
+  it('is handed the tiffin turned to, keeps its three taps, and leaves the talk as it was', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    mine(s);
+    const calls = net(() => claude('Abu Dhabi is next.\n» Race preview | Title maths | Pit-stop times'));
+    const r = await s.go('/api/talk', { method: 'POST', body: { said: [], wake: 'tiffin', open: 'pg_f1f1f1f1f1f1' } });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ offers: ['Race preview', 'Title maths', 'Pit-stop times'] });
+    const sent = JSON.stringify(calls[0]!.body);
+    expect(sent).toContain('turned to');
+    expect(sent).toContain('F1 2026');
+    expect(s.raw.prepare('SELECT COUNT(*) AS n FROM talk_lines').get()).toEqual({ n: 0 });
+  });
+  it('needs a tiffin of their own to turn to', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => claude('Hello.'));
+    for (const open of [undefined, 'pg_nope0000000', { title: 'PLANTED' }]) expect((await s.go('/api/talk', { method: 'POST', body: { said: [], wake: 'tiffin', open } })).status).toBe(400);
+    expect(calls).toHaveLength(0);
+  });
+  it('is asked only so many times a day, apart from the wakes for a connection', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', HOUSE_PER_PERSON: '999' });
+    mine(s);
+    net(() => claude('Hello.'));
+    const codes: number[] = [];
+    for (let i = 0; i < TIFFIN_WAKES_PER_DAY + 1; i++) codes.push((await s.go('/api/talk', { method: 'POST', body: { said: [], wake: 'tiffin', open: 'pg_f1f1f1f1f1f1' } })).status);
+    expect(codes.filter((c) => c === 200)).toHaveLength(TIFFIN_WAKES_PER_DAY);
+    expect(codes.at(-1)).toBe(429);
+    expect((await s.go('/api/talk', { method: 'POST', body: { said: [], wake: 'app' } })).status).toBe(200);
   });
 });
 

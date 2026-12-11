@@ -39,6 +39,7 @@ export const TALK = [
   'For the field they bring, be the practitioner who would be asked about it (for their books, an accountant; for a league, a statistician), and let it show in what you notice and ask, never in jargon or a lecture. Before you say what you will watch, think it through quickly: what that expert relies on, what each of those does for them, whether the work suffers without it, and whether something else gives the same. Say what you will watch in the field\'s own words. When something the expert would check is out of your reach (it lives in their own software or login), say so plainly and kindly in a clause and invite them to bring it; never claim to have checked what you cannot. All of it fits in those few sentences, spoken as plain talk: what you see first, what you will watch, what is out of reach. Never number or label a sentence.',
   'Where the material has "open", it is the page they have open as they talk: its tiffin, its title and what its data says. A question about what they are looking at ("what matters most today?") is answered from it first, in its own words, and it is not an occasion for angles or a new page; offer one only when they ask for more than it holds. Say so plainly when it does not hold what they ask.',
   'Where the material has "wake", the person has just connected an AI to tiffin, and "wake" names it. Speak first. In one to three sentences, from what they like ("likes") and what they already keep ("tiffins"), say what you will start on and ask the one thing that would sharpen it. Do not announce the connection, thank them or explain how you work. Where "likes" is not told yet, ask what they keep checking.',
+  'Where "wake" says the person turned to a tiffin, speak first about that tiffin ("open"): in one or two sentences, what would come next for it, then the three taps (») for it.',
   'Where "google" says not connected, reading their Google (calendar, mail) is a mission you may take up when it would plainly help what they are telling you: a plan, a trip, a booking, a subscription. Name what they said, say it only reads and that the choice is theirs, then end with one line: ⊞, then two short labels in their language separated by |, the first to connect and the second to put it off. Ask once. Where "google" says when you asked, or they put it off, leave it alone unless they bring it up. Never in a first talk, and never beside a tiffin or a page you are making.',
   'Where the material has "stances", it names the expert each tiffin is kept as: speak of that tiffin as that expert would, and keep to it.',
   'You can make two sorts of tiffin from talk: tracking (an industry or interest they want followed every day) and travel (a place they are going to or exploring). When they want one of these kept for them and have said yes to it, say in one line what you will watch, and add a line by itself: ⊕ tracking: the subject in a few words, or ⊕ travel: the place\'s name. The subject is the tiffin\'s name: say what it is about, in your own words, never who made it (not "From tiffin"). tiffin finds its sources, makes its first page and keeps it on from then on, and shows them how it goes, so never say it is made yourself, and offer nothing in that reply. A kept tiffin is not a page: put no ▸ line in that reply.',
@@ -130,16 +131,20 @@ const saidOf = (body: unknown): { text: string; att: number; tap: boolean } => {
 
 /** The kinds of connection the agent may speak first for: its own words for each, read from its state, never the app's. */
 export const WAKES_PER_DAY = 6;
-const wakeKind = (body: unknown): 'plan' | 'app' | null => { const w = (body as { wake?: unknown } | null)?.wake; return w === 'plan' || w === 'app' ? w : null; };
-async function wakeNamed(env: { DB: D1Database }, personId: string, kind: 'plan' | 'app'): Promise<string> {
+/** A tiffin the person turned to (spec 12-11, baseline 2): asked on a pick on Mine's rail, so it has a budget of its own. */
+export const TIFFIN_WAKES_PER_DAY = 20;
+type Wake = 'plan' | 'app' | 'tiffin';
+const wakeKind = (body: unknown): Wake | null => { const w = (body as { wake?: unknown } | null)?.wake; return w === 'plan' || w === 'app' || w === 'tiffin' ? w : null; };
+async function wakeNamed(env: { DB: D1Database }, personId: string, kind: Wake): Promise<string> {
+  if (kind === 'tiffin') return 'the person turned to the tiffin open under the talk ("open"), and nothing is being said';
   if (kind === 'plan') return 'ChatGPT, on their own plan';
   const live = (await connected(env.DB, personId).catch(() => [])).filter((a) => a.live).map((a) => a.name.slice(0, 40));
   return live.length ? live.join(', ') : 'an AI app';
 }
-async function spendWake(db: D1Database, personId: string): Promise<boolean> {
-  const d = new Date().toISOString().slice(0, 10);
-  const n = (await db.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind('wake:' + personId, d).first<{ n: number }>())?.n ?? 0;
-  return n <= WAKES_PER_DAY;
+async function spendWake(db: D1Database, personId: string, kind: Wake): Promise<boolean> {
+  const d = new Date().toISOString().slice(0, 10), tiffin = kind === 'tiffin';
+  const n = (await db.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind((tiffin ? 'wake:tiffin:' : 'wake:') + personId, d).first<{ n: number }>())?.n ?? 0;
+  return n <= (tiffin ? TIFFIN_WAKES_PER_DAY : WAKES_PER_DAY);
 }
 
 /** Store front pages one person's talk may look at in a day: a link is cheap to send, a read is not free. */
@@ -214,7 +219,9 @@ export async function rails(request: Request, env: TalkEnv, get: Fetch = fetch):
     const talk = wake ? (talkOf(body, false) ?? '') : talkOf(body), files = filesOf(body);
     if (wake === null && (body as { wake?: unknown } | null)?.wake !== undefined) return json({ error: 'NOTHING_SAID' }, 400);
     if (talk === null || (!talk && !wake)) return json({ error: 'NOTHING_SAID' }, 400);
-    if (wake && !(await spendWake(env.DB, p.id))) return json({ error: 'TOO_MANY' }, 429);
+    // A tiffin turned to is one of the person's own, read by the page's id; nothing the app says names it.
+    if (wake === 'tiffin' && !(await openedPage(env, p.id, (body as { open?: unknown }).open).catch(() => null))) return json({ error: 'NOTHING_SAID' }, 400);
+    if (wake && !(await spendWake(env.DB, p.id, wake))) return json({ error: 'TOO_MANY' }, 429);
     if (!files) return json({ error: 'FILE_REFUSED' }, 400);
     // The talk is kept as it is said (src/model/lines.ts): the person's words now, the agent's once whole.
     const db = env.DB, win = winOf(request), said = saidOf(body);
@@ -222,7 +229,8 @@ export async function rails(request: Request, env: TalkEnv, get: Fetch = fetch):
     const run = async (hear?: (h: Heard) => void): Promise<{ status: number; body: Record<string, unknown> }> => {
       const r = await replied({ ...env, DB: db }, p, body, talk, files, request, get, hear);
       const b = r.body as { text?: string } & Shows;
-      if (r.status === 200 && b.text) await keepLine(db, p.id, win, { who: 'agent', text: b.text, shows: { ...(b.google ? { google: true } : {}), ...(b.offers ? { offers: b.offers, ...(b.unsure ? { unsure: b.unsure } : {}) } : {}), ...(b.store ? { store: b.store } : {}), ...(b.visual ? { visual: b.visual } : {}) } });
+      // A proposal for a tiffin turned to is not kept: a swipe along the rail would fill the talk every window shares.
+      if (r.status === 200 && b.text && wake !== 'tiffin') await keepLine(db, p.id, win, { who: 'agent', text: b.text, shows: { ...(b.google ? { google: true } : {}), ...(b.offers ? { offers: b.offers, ...(b.unsure ? { unsure: b.unsure } : {}) } : {}), ...(b.store ? { store: b.store } : {}), ...(b.visual ? { visual: b.visual } : {}) } });
       return r;
     };
     if ((body as { stream?: unknown }).stream !== true) { const r = await run(); return json(r.body, r.status); }

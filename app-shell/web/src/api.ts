@@ -144,7 +144,7 @@ export const api = {
   /** The kept talk after a cursor; with none, the last lines of the talk so far and their cursor (src/model/lines.ts). */
   talkLines: async (after: number | null): Promise<{ lines: Heard[]; cursor: number } | null> => { const r = await fetch(after === null ? '/api/talk/lines' : `/api/talk/lines?after=${after}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<{ lines: Heard[]; cursor: number }> : null; },
   /** One turn of the talk; with `hear`, the reply is heard as it is written (what may show so far), then comes whole. */
-  talk: async (said: Said[], files: Attachment[] = [], hear?: (shown: string, drawn: string) => void, open?: string, wake?: 'plan' | 'app'): Promise<Talked> => {
+  talk: async (said: Said[], files: Attachment[] = [], hear?: (shown: string, drawn: string) => void, open?: string, wake?: 'plan' | 'app' | 'tiffin'): Promise<Talked> => {
     const body = JSON.stringify({ said, ...(wake ? { wake } : {}), ...(open ? { open } : {}), ...(files.length ? { files: files.map(({ name, type, data }) => ({ name, type, data })) } : {}), ...(hear ? { stream: true } : {}) });
     const r = await fetch('/api/talk', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1', 'x-tiffin-window': WIN }, body }).catch(() => null);
     if (!r) return { error: 'OFFLINE' };
