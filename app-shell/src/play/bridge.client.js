@@ -241,7 +241,8 @@
     var b = document.querySelector(".face.back");
     if (!b) return T.t < T.d - 0.05;
     var c = getComputedStyle(b);
-    return c.visibility === "hidden" || c.display === "none" || b.getAttribute("aria-hidden") === "true";
+    // A back face is away when it is hidden, not drawn, or faded out (a page that turns by opacity never sets the first two).
+    return c.visibility === "hidden" || c.display === "none" || parseFloat(c.opacity) < 0.05 || b.getAttribute("aria-hidden") === "true";
   }
   function seekEnd() {
     dispatchEvent(new CustomEvent("tiffinseek", { detail: { t: T.d + 0.01 } }));
