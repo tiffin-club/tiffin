@@ -53,3 +53,7 @@ Open this directory (or `~/projects/tiffin`) in Claude Code.
 - Rules: `CLAUDE.md`
 - Permissions: `.claude/settings.json` + `.claude/settings.local.json` (broad allow for development)
 - Hooks: secrets-only outbound guard
+
+## License
+
+[Elastic License 2.0](LICENSE). Copyright 2026 tiffin.club. Self-hosting and internal use are allowed; offering the software to third parties as a hosted or managed service is not.
