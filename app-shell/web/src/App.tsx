@@ -319,9 +319,12 @@ export function App(): JSX.Element {
    */
   useEffect(() => {
     if (!me?.person || !hermes?.seats.length) return;
-    let on = true;
+    let on = true, looking = false;
     const look = async (): Promise<void> => {
-      const r = await api.hermesLines(heard.current ?? 0).catch(() => null);
+      // One look at a time: a slow answer must not be overtaken by the next tick or a return, which would send the cursor back.
+      if (looking) return;
+      looking = true;
+      const r = await api.hermesLines(heard.current ?? 0).catch(() => null).finally(() => { looking = false; });
       if (!on || !r) return;
       if (heard.current === null) { heard.current = r.cursor; return; }
       heard.current = r.cursor;
@@ -353,7 +356,13 @@ export function App(): JSX.Element {
     };
     void look();
     const t = setInterval(() => void look(), curtain === 'open' ? 2500 : 15000);
-    return () => { on = false; clearInterval(t); };
+    // Back in the window (a tab shown again, a page restored, the network back) it asks at once, as the talk's listening does,
+    // so a timer a phone held still is not waited out (owner 12-11 marathon: the umbrella kept turning after Hermes had answered).
+    const back = (): void => { if (!document.hidden) void look(); };
+    document.addEventListener('visibilitychange', back);
+    addEventListener('pageshow', back);
+    addEventListener('online', back);
+    return () => { on = false; clearInterval(t); document.removeEventListener('visibilitychange', back); removeEventListener('pageshow', back); removeEventListener('online', back); };
   }, [me?.person?.email, hermes?.seats.length, curtain]);
   /*
    * One talk in every window (owner 12-09): the talk is kept on the server as it is said (src/model/lines.ts), and

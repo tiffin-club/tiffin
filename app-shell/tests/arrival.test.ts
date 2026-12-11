@@ -30,6 +30,17 @@ describe('Hermes at work', () => {
     expect(opensOnArrival(at, at + ASKED_FOR_MS + 1)).toBe(false);
     expect(opensOnArrival(0, at)).toBe(false);
   });
+  // Marathon 12-11: Hermes's lines were polled by a timer alone; the talk's own listening already asked at once on return.
+  it('asks for its lines at once when the window is back, one look at a time', async () => {
+    const { readFileSync } = await import('node:fs');
+    const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+    const effect = app.slice(app.indexOf('if (!me?.person || !hermes?.seats.length) return;'), app.indexOf('One talk in every window'));
+    expect(effect).toContain("document.addEventListener('visibilitychange', back)");
+    expect(effect).toContain("addEventListener('pageshow', back)");
+    expect(effect).toContain("addEventListener('online', back)");
+    expect(effect).toContain("removeEventListener('online', back)");
+    expect(effect).toMatch(/if \(looking\) return;/);
+  });
   it('the app asks it of each page, and a page once opened is not asked for again', async () => {
     const { readFileSync } = await import('node:fs');
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
