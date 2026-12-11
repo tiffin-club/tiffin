@@ -7,6 +7,7 @@ import { making, runMake } from './page/make.js';
 import { runOf, type RunMsg, type RunsEnv } from './run/runs.js';
 import { beat, isBeat, beatOf, type BeatMsg } from './beat/beat.js';
 import { withBridge } from './play/bridge.js';
+import { FONT_DIR } from './play/fonts.js';
 import { playHeaders } from './play/serve.js';
 import { visualFrame } from './model/visual.js';
 import { SHELL_CSP, SHELL_PERMISSIONS } from './shell.js';
@@ -53,6 +54,8 @@ async function asset(request: Request, env: Env, path: string, extra: Record<str
   const h = new Headers(r.headers);
   for (const [k, v] of Object.entries({ ...PUBLIC, ...extra })) h.set(k, v);
   if (path.startsWith('/assets/') && r.ok) h.set('cache-control', 'public, max-age=31536000, immutable');
+  // A page plays with no origin, so it reads the typefaces it is given (src/play/fonts.ts) across origins.
+  if (path.startsWith(FONT_DIR) && r.ok) { h.set('access-control-allow-origin', '*'); h.set('cross-origin-resource-policy', 'cross-origin'); }
   return new Response(r.body, { status: r.status, headers: h });
 }
 

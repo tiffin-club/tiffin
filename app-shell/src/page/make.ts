@@ -4,6 +4,7 @@ import { forkText } from '../store/fork.js';
 import { filesOf, htmlOf, talkOf, titleOf, type TalkEnv } from '../model/talk.js';
 import { railsOf, type KeepEnv } from '../keep/keeper.js';
 import { SCRIPT_HOSTS } from '../play/serve.js';
+import { FONTS_NOTE } from '../play/fonts.js';
 import type { Part } from '../safety/outside.js';
 import { noNewSites, plain } from '../safety/outside.js';
 import { spendMake } from '../store/routes.js';
@@ -46,7 +47,7 @@ export const PLAYBOOK = [
   'A tiffin has a brand kit: its colors, its two typefaces and its motif. Make the page to the kit the material gives, so it sits with the tiffin\'s other pages, and do not make again a page it already has.',
   'Where the tiffin is new or its kit is not set, set it, fitted to the subject: put in the head <script type="application/json" id="tiffin-kit">{"palette": ["#RRGGBB", two to six, the main one first], "type": {"display": "a Google Fonts family", "text": "a Google Fonts family"}, "motif": "what recurs in its pictures and motion, in a line"}</script>, and make the page to it.',
   'Answer with one complete HTML document and nothing else: from <!doctype html> to </html>, no fence, no words before or after. It holds a <title> with the page\'s name, at most forty characters, and <meta name="theme-color" content="#RRGGBB"> with its main color.',
-  `It is self-contained: styles and scripts inline. Libraries only from ${SCRIPT_HOSTS.join(', ')}, fonts only from Google Fonts. It plays sandboxed with no network: any fetch fails, and the only pictures it shows are the files it is given. Where it is given none, draw with type, CSS, SVG or canvas.`,
+  `It is self-contained: styles and scripts inline. Libraries only from ${SCRIPT_HOSTS.join(', ')}. Fonts: ${FONTS_NOTE}; any other only from Google Fonts. It plays sandboxed with no network: any fetch fails, and the only pictures it shows are the files it is given. Where it is given none, draw with type, CSS, SVG or canvas.`,
   'It has two faces. <section class="face front"> plays: a motion piece with depth and timing, 12 to 24 seconds long, every value drawn from the time so it can be held and scrubbed; its first three seconds are the moment that makes the person stay. <section class="face back"> stands still: a composition that works like a small app, what to read, watch or open next, each with a link (https) to a page your search found.',
   'It keeps its own time: t in seconds and its length d. Each animation frame moves t on, unless held, and calls window.tiffinTime(t, d) when there is one. It listens for the window events tiffinhold (stop), tiffinresume (go on) and tiffinseek (jump to event.detail.t). When t reaches d the body takes the class turned: the front fades and the back shows.',
   'The back face answers touch. Every page gives the person something to tap, drag, turn or throw that changes what the screen shows, and the answer starts within 100 milliseconds, with no loading screen. Nothing on the back plays by itself: a motion starts from a touch and comes to rest.',

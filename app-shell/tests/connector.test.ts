@@ -135,6 +135,8 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     const named = tools.flatMap((t) => t.inputSchema.properties.subject?.description ?? []);
     expect(named.length).toBe(2);
     for (const d of named) expect(d).toContain('never who made it');
+    // The typefaces the app hosts are named to the agent that publishes, so it never sends a font (src/play/fonts.ts).
+    expect(JSON.stringify(tools)).toContain('Pretendard (Korean and Latin sans), Newsreader (serif) and IBM Plex Mono are already hosted');
     const refused = await said('keep_track', { subject: 'From tiffin' });
     expect(refused.isError).toBe(true);
     expect(refused.content![0]!.text).toContain('never who made it');
