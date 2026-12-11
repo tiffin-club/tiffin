@@ -1,5 +1,5 @@
 import { axisOf } from './swipe.js';
-import { cubeAngle, cubeMs, faceAngle, leanAngle, slotOf, type Slot } from './cube.js';
+import { cubeAngle, cubeMs, cubeTransform, faceTransform, leanAngle, slotOf, type Slot } from './cube.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type JSX } from 'react';
 import { usePosture, useViewportHeal } from './viewport.js';
 import { inTalk, keyDoes, stageOf, writing } from './posture.js';
@@ -131,6 +131,24 @@ export function App(): JSX.Element {
   // A sweep that ends on the other tab turns the cube as far as it has gone: p of the quarter, toward step. `ms` is how long the next settling takes.
   const [lean, setLean] = useState<{ step: 1 | -1; p: number } | null>(null);
   const [cubeTime, setCubeTime] = useState(450);
+  // The tab the cube is turned to, and whether it lies flat at rest or is turning (cube.ts cubeTransform).
+  const [drawn, setDrawn] = useState(tab);
+  const [rest, setRest] = useState(true);
+  const [turning, setTurning] = useState(false);
+  // A new tab: the 3D comes back at the old angle (the same sight), then on the next frame the cube turns.
+  useEffect(() => {
+    if (slotOf(tab) === slotOf(drawn)) { setDrawn(tab); return; }
+    setRest(false);
+    let b = 0;
+    const a = requestAnimationFrame(() => { b = requestAnimationFrame(() => { setTurning(true); setDrawn(tab); }); });
+    return () => { cancelAnimationFrame(a); cancelAnimationFrame(b); };
+  }, [tab]);
+  // Turned and let go: it lies flat again once the turn is done.
+  useEffect(() => {
+    if (!turning || lean) return;
+    const t = setTimeout(() => { setTurning(false); setRest(true); }, cubeTime + 40);
+    return () => clearTimeout(t);
+  }, [turning, lean, drawn, cubeTime]);
   const leanP = useRef(0);
   const live = useRef({ tab, all, at, channel, held, reading }); live.current = { tab, all, at, channel, held, reading };
   const setTab = useCallback((t: Tab, v?: number) => {
@@ -869,7 +887,7 @@ export function App(): JSX.Element {
   const pushed = stage === 'pushed' ? `translateY(calc(${bottom}px - var(--safe-top) * .94 + 8px)) scale(.94)` : curtain === 'peek' && panel === 0 ? `translateY(${PEEK_PUSH}px)` : 'none';
   return <div className="app">
     <div className="scene" data-behind={stage === 'pushed' ? '' : undefined} data-beside={stage === 'beside' ? '' : undefined} inert={stage === 'pushed'} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '600ms' : curtain === 'peek' ? '720ms' : undefined }}>
-      <div className="stage"><div className="cube" style={{ transform: `translateZ(-50cqw) rotateY(${lean ? leanAngle(tab, lean.step, lean.p) : cubeAngle(tab)}deg)`, transition: lean ? 'none' : `transform ${cubeTime}ms var(--ease)`, '--cube-ms': `${cubeTime}ms` } as CSSProperties}>
+      <div className="stage"><div className="cube" style={{ transform: cubeTransform(rest && !lean, lean ? leanAngle(tab, lean.step, lean.p) : cubeAngle(drawn)), transition: lean || !turning ? 'none' : `transform ${cubeTime}ms var(--ease)`, '--cube-ms': `${cubeTime}ms` } as CSSProperties}>
         {(['lounge', 'mine'] as Slot[]).map((sl) => {
           const on = sl === slotOf(tab), v = on ? { all, at, channel, reading } : off;
           const t: Tab = on ? tab : sl, sh = on ? shown : offShown, ps = on ? pages : offPages, pg = ps[v?.at ?? 0];
@@ -878,7 +896,7 @@ export function App(): JSX.Element {
           const gallery = t === 'mine' && hasGallery(ps), rd = gallery ? v?.reading ?? null : null;
           const lane: Lane | undefined = on ? { can: (st) => moveOf(tab, tiffinsOf(all), shown, st) !== null,
             cube: (st) => { const to = moveOf(tab, tiffinsOf(all), shown, st); return to !== null && 'tab' in to; },
-            lean: (st, p) => { if (p === null) setCubeTime(cubeMs(leanP.current, undefined, innerWidth)); leanP.current = p ?? 0; setLean(p === null ? null : { step: st, p }); },
+            lean: (st, p) => { if (p === null) { setCubeTime(cubeMs(leanP.current, undefined, innerWidth)); setTurning(true); } else setRest(false); leanP.current = p ?? 0; setLean(p === null ? null : { step: st, p }); },
             go: (st, vel) => { const to = moveOf(tab, tiffinsOf(all), shown, st); if (!to) return; if ('tiffin' in to) { setChannel(to.tiffin); setAt(0); } else setTab(to.tab, vel); } } : undefined;
           const page = (stow?: Stow): JSX.Element => <>
             <Pages feed={on && !stow ? sweepFeed : undefined} axis={axisOf(t)} pages={ps} at={v!.at} onAt={on ? setAt : () => undefined} covered={!on || stage === 'pushed' || more || said || profile} onFirst={first} flip={flip} autoNext={autoNext} book={t === 'mine'}
@@ -887,7 +905,7 @@ export function App(): JSX.Element {
               said={t === 'lounge' ? { count: counts[pg.id] ?? pg.comments ?? 0, onOpen: () => setSaid(true) } : undefined} onFork={forkable(t, pg.id) ? fork : undefined} />}
             {v && <Info pages={ps} at={v.at} railed={t === 'mine' && v.all.length > 0 && !stow} />}
           </>;
-          return <div key={sl} className="face" data-on={on ? '' : undefined} data-lean={dest ? '' : undefined} inert={!on} style={{ transform: `rotateY(${faceAngle(sl)}deg) translateZ(50cqw)` }}>
+          return <div key={sl} className="face" data-on={on ? '' : undefined} data-lean={dest ? '' : undefined} inert={!on} style={{ transform: faceTransform(rest && !lean, on, sl) }}>
             {gallery ? <>
               <Gallery pages={ps} at={v!.at} rail={lane} feed={on ? sweepFeed : undefined} reading={rd !== null} onShown={first} onOpen={(i, from) => { setAt(i); setReading({ from }); }} />
               {rd && pg && <Opened from={rd.from} pageId={pg.id} leave={leave} onFold={setFolding} onGone={() => { setFolding(false); setReading(null); }}>{page}</Opened>}
