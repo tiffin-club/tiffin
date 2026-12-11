@@ -208,6 +208,10 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 /* Typing, the curtain sits on the keyboard (keyboard.ts): its top follows what iOS shows, its body is set to reach the keys. */
 .curtain[data-state='open'][data-meet] { transform: translateY(var(--meet-top, 0px)); transition-duration: 0s; }
 .curtain[data-meet] .curtain-body { max-height: none; }
+/* The keys up, the canopy lies flat and the body is drawn 48px past the keys' edge, under them: its arc stood short of the keys at the corners
+   and a frame of lag in the follow showed the page between the grip and the keyboard's bar (owner 12-11). */
+.curtain[data-state='open'][data-meet] .canopy { transform: scaleY(0); }
+html[data-posture='compact'] .curtain[data-meet] .curtain-body { box-shadow: 0 48px 0 var(--card); }
 /*
  * Docked (posture.ts): with room beside a phone-wide stage, the talk is a panel in the right column instead of a curtain across
  * the top. It still drops from the top of that column, as the umbrella does, and the stage narrows to what is left and stays
