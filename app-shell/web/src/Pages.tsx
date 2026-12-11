@@ -1,6 +1,6 @@
 import { turnsPage } from './posture.js';
 import { headerBottom } from './stage.js';
-import { keyStep, offsetOf, stepOf, type Axis } from './swipe.js';
+import { edgeOf, keyStep, offsetOf, stepOf, type Axis } from './swipe.js';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { clipOf, foldOf, rampOf, REACH, settleMs } from './fold.js';
@@ -99,6 +99,15 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   const tell = (m: object): void => { win()?.postMessage(m, '*'); };
 
   const go = (i: number): void => { if (book && axis === 'y') { turn(Math.sign(i - at)); return; } setSettle(true); setDrag(0); if (i >= 0 && i < pages.length && i !== at) onAt(i); };
+  /** A key turns the page; at the first or last page it gives the little a finger gets there and comes back: the end is felt, not told. */
+  const key = (s: 1 | -1): void => {
+    const o = edgeOf(at, pages.length, s);
+    if (!o) { go(at + s); return; }
+    if (still.current) return;
+    const p = pages[at];
+    if (book && axis === 'y') { if (s === 1 && p) { setLeaf((l) => ({ ...l, [p.id]: .1 })); window.setTimeout(() => settleLeaf(p.id, 0), 160); } return; }
+    setSettle(true); setDrag(o); window.setTimeout(() => setDrag(0), 160);
+  };
   // Where the person is, for the weather, once they have said so on the weather page: kept on this device, roughly.
   const [here, setHere] = useState<string | null>(() => localStorage.getItem(HERE));
   const locate = (): void => navigator.geolocation?.getCurrentPosition((p) => {
@@ -191,7 +200,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       else if (m.tiffin === 'tap') { paused.current = !paused.current; tell({ tiffin: 'pause', on: paused.current }); }
       else if (m.tiffin === 'drag' || m.tiffin === 'release') gestureRef.current(m);
       // A key the page turn does not take (left and right on the line, Escape) goes on to the app, as if pressed outside the page.
-      else if (m.tiffin === 'key' && typeof m.key === 'string') { if (keyStep(axis, m.key)) go(at + keyStep(axis, m.key)); else dispatchEvent(new KeyboardEvent('keydown', { key: m.key })); }
+      else if (m.tiffin === 'key' && typeof m.key === 'string') { const s = keyStep(axis, m.key); if (s) key(s); else dispatchEvent(new KeyboardEvent('keydown', { key: m.key })); }
     };
     addEventListener('message', on);
     return () => removeEventListener('message', on);
@@ -202,7 +211,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     const on = (e: KeyboardEvent): void => {
       if (covered || !turnsPage(e)) return;
       const s = keyStep(axis, e.key);
-      if (s) go(at + s);
+      if (s) key(s);
     };
     addEventListener('keydown', on);
     return () => removeEventListener('keydown', on);
