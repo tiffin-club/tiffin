@@ -15,7 +15,7 @@ Lineage. Campsite had two ERDs:
 | Store | What |
 |---|---|
 | D1 `DB` (`tiffin`, `tiffin-staging`) | every table below |
-| R2 `R2` (`tiffin`, `tiffin-staging`) | `pages/{id}/index.html`, `pages/{id}/assets/*`, `pages/{id}/data.json`, `pages/{id}/data/{sha256}.json` (each version of a page's data), `photos/*`, `runs/{token}/{n}` (what the person attached for a make run, as base64; let go when the run ends) |
+| R2 `R2` (`tiffin`, `tiffin-staging`) | `pages/{id}/index.html`, `pages/{id}/assets/*`, `pages/{id}/data.json`, `pages/{id}/data/{sha256}.json` (each version of a page's data), `photos/*`, `forks/{id}.json` (a Lounge tiffin made someone's own), `runs/{token}/{n}` (what the person attached for a make run, as base64; let go when the run ends) |
 | Queue `RUNS` (`tiffin-runs`, `tiffin-runs-staging`) | `{ run }`: one run per message; the run's row is the truth |
 | Cron, every 30 minutes | hands each tiffin due for keeping to the queue as a keep run (`src/keep/keeper.ts`) |
 
@@ -45,6 +45,7 @@ erDiagram
   runs |o--o| pages : "made"
   people ||--o{ tiffins : "made from a store"
   tiffins ||--o{ published : "publishes"
+  people ||--o{ forks : "made a Lounge tiffin theirs"
   apps ||--o{ app_tokens : holds
   people ||--o{ app_tokens : allowed
   people ||--o{ app_paused : "switched an app off"
@@ -80,6 +81,7 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `run_cost` | `run_id`, `rail`, `model`, `tokens_in`, `tokens_out`, `searches`, `cost_micros`, `at`, `cache_read`, `cache_write`, `ms`, `first_ms` | what one model call of a run cost tiffin, its input split into fresh, read from the prompt cache and written to it, and how long it took whole and to its first word |
 | `run_acts` | `run_id`, `n`, `what`, `page_id`, `code`, `at` | one change a keeping made while the person was away (patch, add, ask) or the checks refused (refused), in order |
 | `tiffins` | `id`, `origin`, `name`, `made_by`, `verified`, `data`, `made_at` | a store's tiffin |
+| `forks` | `id`, `person_id`, `tiffin_id`, `name`, `data`, `made_at`, `kept_at` | a Lounge store tiffin a person made their own: a 1:1 copy of what was read and the pages it was published with (in R2 at `forks/{id}.json`, or in `data` without R2), kept up from the store a day apart; it outlives the tiffin it came from |
 | `published` | `id`, `tiffin_id`, `person_id`, `pages`, `lead`, `at` | a publish of a store tiffin: the meter brands are billed from |
 | `beats` | `name`, `ok`, `code`, `release`, `at` | the system's last beat: each keeper tick reads the weather through the queue and writes it here; `/api/health` reads it |
 | `apps` | `id`, `name`, `redirects`, `made_at` | an AI app connected over MCP |

@@ -122,6 +122,8 @@ export const api = {
   wipe: () => post<{ ok: boolean }>('/api/delete'),
   marks: async (): Promise<Marks> => (await fetch('/api/marks', { credentials: 'same-origin' })).json() as Promise<Marks>,
   mark: (page: string, kind: keyof Marks, on: boolean) => post<{ ok: boolean }>('/api/mark', { page, kind, on }),
+  /** A Lounge tiffin made the person's own (src/store/fork.ts): the page of theirs that stands where it stood. */
+  fork: (page: string) => post<{ page: string } | { error: string }>('/api/fork', { id: page }).catch(() => ({ error: 'OFFLINE' })),
   comments: async (page: string): Promise<Thread> => { const r = await fetch('/api/comments?page=' + encodeURIComponent(page), { credentials: 'same-origin' }); if (!r.ok) throw new Error('comments ' + r.status); return r.json() as Promise<Thread>; },
   comment: (page: string, text: string, replyTo?: string) => post<Thread>('/api/comment', { page, text, ...(replyTo ? { replyTo } : {}) }),
   heartComment: (id: string, on: boolean) => post<Thread>('/api/comment/heart', { id, on }),

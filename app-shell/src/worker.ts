@@ -16,6 +16,7 @@ import { account, type AccountEnv } from './account/auth.js';
 import { rails, type TalkEnv } from './model/talk.js';
 import { forgetOld } from './model/lines.js';
 import { stores } from './store/routes.js';
+import { keepForks } from './store/fork.js';
 import { connector } from './connector/routes.js';
 import { youtube } from './out/youtube.js';
 import { marks } from './marks/marks.js';
@@ -133,6 +134,8 @@ export default {
     if (env.DB) ctx.waitUntil(env.RUNS ? (env.RUNS as unknown as Queue<BeatMsg>).send({ beat: 'weather' }) : beat(env));
     // The talk is kept 30 days (src/model/lines.ts).
     if (env.DB) ctx.waitUntil(forgetOld(env.DB));
+    // The Lounge tiffins people made theirs are read again from their stores, a day apart (src/store/fork.ts).
+    if (env.DB) ctx.waitUntil(keepForks(env).then((kept) => { if (kept.length) console.log(JSON.stringify({ event: 'forks_kept', kept })); }));
     if (env.RUNS) ctx.waitUntil(queueDue(env).then((sent) => { if (sent.length) console.log(JSON.stringify({ event: 'keep_queued', runs: sent })); }));
     else ctx.waitUntil(keepDue(env).then((kept) => { if (kept.length) console.log(JSON.stringify({ event: 'kept', kept })); }));
   },
