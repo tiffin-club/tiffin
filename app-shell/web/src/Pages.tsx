@@ -1,6 +1,7 @@
 import { turnsPage } from './posture.js';
 import { turnOver as turnFrame } from './turn.js';
 import { headerBottom } from './stage.js';
+import { safeOf, safeQuery } from './safe.js';
 import { edgeOf, keyStep, offsetOf, stepOf, type Axis } from './swipe.js';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
@@ -121,7 +122,13 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   }, () => undefined, { maximumAge: 30 * 60_000, timeout: 15_000 });
   // How far down the header reaches: the page runs to the top edge and starts its content below it (bridge: --tf-top).
   const [top] = useState(headerBottom);
-  const srcOf = (p: PageInfo): string => `/play/${p.id}?tftop=${top}${p.id === 'weather' && here ? `&at=${here}` : ''}`;
+  // The box the page keeps its controls in (safe.ts). The address carries only what the first frame needs: a changed
+  // address loads the page again, so every later change goes by message, to the pages loaded and to each as it loads.
+  const safe = safeOf(top), first = safeQuery(safe);
+  const [told] = useState(first);
+  const srcOf = (p: PageInfo): string => `/play/${p.id}?tfsafe=${told}${p.id === 'weather' && here ? `&at=${here}` : ''}`;
+  const tellSafe = (w: Window | null | undefined): void => w?.postMessage({ tiffin: 'safe', ...safe }, '*');
+  useEffect(() => { for (const f of Object.values(frames.current)) tellSafe(f?.contentWindow); }, [first]);
 
   useEffect(() => { if (flip && !coveredRef.current && timed.current) turnOver(); }, [flip]);
   // Once the person moves on from a page, or leaves the app, what it held is what they saw: the next time, what came in
@@ -243,7 +250,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
         <iframe ref={(el) => { frames.current[p.id] = el; }} src={srcOf(p)} title={p.title}
           sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at && !covered ? 0 : -1} aria-hidden={i !== at || covered}
           // A page that comes in covered is held from its first frame, like a neighbour: the hold told before it loaded was not heard.
-          onLoad={(e) => { if (p.id === current?.id) onFirst(); if (p.id !== current?.id || coveredRef.current) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
+          onLoad={(e) => { tellSafe(e.currentTarget.contentWindow); if (p.id === current?.id) onFirst(); if (p.id !== current?.id || coveredRef.current) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
           style={folds ? { zIndex: z, clipPath: f ? clipOf(f.visible) : undefined, background: p.color || undefined }
             : { transform: `translate${axis.toUpperCase()}(calc(${(i - at) * 100}% + ${drag}px))`, background: p.color || undefined }} />
         {f && lit && <>

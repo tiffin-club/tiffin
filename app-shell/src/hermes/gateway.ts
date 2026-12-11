@@ -5,6 +5,7 @@ import { drop, held, hold, take } from '../account/held.js';
 import { publishPage } from '../page/bundle.js';
 import { faceFaults, motionFaults, stageFaults } from '../track/character.js';
 import { STAGE } from '../make/stage.js';
+import { SAFE } from '../make/safe.js';
 import { capture, openable, type CSideEnv } from '../make/capture.js';
 import { hold as keepPicture, spendLook } from '../make/held.js';
 import { quoted } from '../safety/outside.js';
@@ -135,6 +136,7 @@ export const GUIDE = [
   'A page has two faces, always. <section class="face front"> is the stage that plays (12 to 24 seconds, the first three are the hook). <section class="face back"> stands still: the detail, a comparison or table of the figures, and at least one link (https) to a source or the next thing to open; a back the person can touch (tap a row, switch a tab) is better than text. The page keeps its own time t of d, calls window.tiffinTime(t, d) as it moves, obeys the events tiffinhold, tiffinresume and tiffinseek (detail.t), and adds class "turned" to body when t reaches d. A page with a front only is refused (CHECK_FAILED, ONE_FACED).',
   STAGE,
   'The app lays its header over the top of every page: the Lounge and Mine capsule in the middle, its own marks at the left and right. The CSS variable --tf-top is how far down it reaches (it is 0 until the app sets it, so write max(96px, var(--tf-top, 0px)) and add env(safe-area-inset-top) inside it). No text, mark, badge or control of the page, top left, middle or top right, starts above that line; only backgrounds run to the top edge. The rail covers the right 72 pixels and the bottom 150 are the tiffins: keep text out of them too.',
+  SAFE,
   'A page you send lands in the person\'s Mine at once, in their Hermes tiffin, and the app opens it for them while they wait. You cannot read Mine and need not: a send that raised no error is the confirmation. After it, say in one line what the page is and what to try on it. Never say you cannot tell whether it was made.',
   'When it helps, end an answer with up to three short things the person might say next, each on its own line starting with ">> ".',
 ].join('\n');

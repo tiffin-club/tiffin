@@ -5,7 +5,8 @@ const read = (p: string): string => readFileSync(new URL(p, import.meta.url), 'u
 
 describe('the stage runs to the top edge and content starts below the header', () => {
   it('the shell tells each page how far down the header reaches', () => {
-    expect(read('../web/src/Pages.tsx')).toMatch(/tftop=\$\{top\}/);
+    expect(read('../web/src/Pages.tsx')).toMatch(/tfsafe=\$\{told\}/);
+    expect(read('../web/src/Pages.tsx')).toMatch(/headerBottom/);
     expect(read('../web/src/stage.ts')).toMatch(/safe-top/);
   });
   it('the bridge turns it into --tf-top before the page paints', () => {
