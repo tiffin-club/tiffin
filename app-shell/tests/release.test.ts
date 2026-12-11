@@ -94,6 +94,20 @@ describe('a staging release is looked at on every iPhone class', () => {
     expect(body).toMatch(/if: \$\{\{ !cancelled\(\) \}\}/);
   });
 
+  it('also opens the iPhone Duo, cover and inner, in both engines (owner 12-11: `all` is one phone per class and leaves it out)', () => {
+    const duo = '--device iphone-duo-folded,iphone-duo-unfolded';
+    for (const [name, run, out] of [['Staging on iPhone Duo', 'npm run pwa:check', 'iphone/duo-$mode'], ['Staging on iPhone Duo in WebKit', 'npm run pwa:webkit', 'iphone/duo-webkit-$mode']] as const) {
+      const step = job.indexOf(`- name: ${name}\n`);
+      expect(step, name).toBeGreaterThan(0);
+      const body = job.slice(step, job.indexOf('\n      - ', step + 10));
+      expect(body).toContain(run);
+      expect(body).toContain(duo);
+      expect(body).toContain(out);
+      expect(body).toContain('for mode in light dark');
+      expect(body).toMatch(/if: \$\{\{ !cancelled\(\) \}\}/);
+    }
+  });
+
   it('keeps the screens and the report even when a check fails', () => {
     const upload = job.slice(job.indexOf('actions/upload-artifact'));
     expect(upload).toMatch(/if: always\(\)/);
