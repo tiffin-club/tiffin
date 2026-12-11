@@ -50,6 +50,25 @@ describe('the rail on a wide window', () => {
   });
 });
 
+describe('the rail on the widest window', () => {
+  // QA 2026-12-11 (staging, 1920): all eight disks were 44 by 44, the picked one too, so "지구" and "Cl" were all that told them apart.
+  // Where the window is wide enough to dock a 400 px panel and still leave the stage a phone's width, the bar is wide enough
+  // for the picked disk to open into its name, as it does on a phone.
+  const exp = rule("html[data-posture='expanded'] .tiffins");
+  const px = (re: RegExp, from: string): number => Number(from.match(re)?.[1]);
+  const bar = px(/left: (\d+)px/, rule("html[data-posture='expanded'] .stage"));
+  it('stands centred in a bar wide enough for a name, and the stage still has a phone\'s width at 1024', () => {
+    const left = px(/left: (-?\d+)px/, exp), width = px(/width: (\d+)px/, exp);
+    expect(width).toBeGreaterThanOrEqual(160);
+    expect(left + bar).toBe((bar - width) / 2);
+    expect(1024 - 400 - bar).toBeGreaterThanOrEqual(390);
+  });
+  it('lets the picked disk open to its name, where the medium window keeps it a disk', () => {
+    expect(css).not.toMatch(/data-posture='expanded'\] \.tiffins \.disk\[aria-pressed='true'\]/);
+    expect(css).toMatch(/html\[data-posture='medium'\] \.tiffins \.disk\[aria-pressed='true'\] \{ max-width: 44px; \}/);
+  });
+});
+
 describe('a long name in the picked band', () => {
   // Owner 12-10 (#147 undone): the band keeps the rail's size, and a name longer than it moves inside it; no name is refused.
   it('runs only when it is longer than the band, back and forth at an even pace', async () => {
