@@ -35,15 +35,23 @@ describe('the tiffins rail', () => {
 });
 
 describe('the rail on a wide window', () => {
-  // Owner 12-10 (staging, desktop): the rail floated over the page, inside the stage's edge, while the left bar under the wordmark stood empty.
+  // Owner 12-11 (staging, 1440): the rail's black column cut a seventh from the stage's left. It floats over the page now, a small
+  // dark glass pill under the wordmark. (Owner 12-09's "no blur" was the phone's pill at the foot, which stays as it is.)
   const wide = rule("html[data-posture='medium'] .tiffins, html[data-posture='expanded'] .tiffins");
-  const px = (re: RegExp, from: string): number => Number(from.match(re)?.[1]);
-  const bar = px(/left: (\d+)px/, rule("html[data-posture='medium'] .stage, html[data-posture='expanded'] .stage"));
-  it('stands in the left bar, centred in it, so no page lies under it', () => {
-    const left = px(/left: (-?\d+)px/, wide), width = px(/width: (\d+)px/, wide);
-    expect(bar).toBeGreaterThan(width);
-    // The rail's box is laid from the stage's edge: the bar is what lies to the left of it.
-    expect(left + bar).toBe((bar - width) / 2);
+  it('floats under the wordmark, as wide as what it holds, and takes no column from the stage', () => {
+    expect(wide).toMatch(/left: 12px/);
+    expect(wide).toMatch(/top: calc\(var\(--safe-top\) \+ 64px\)/);
+    expect(wide).toMatch(/width: fit-content/);
+    expect(css).not.toMatch(/html\[data-posture='[a-z]+'\] \.stage/);
+  });
+  it('is dark glass: translucent, blurred, in whatever look', () => {
+    expect(wide).toMatch(/background: rgba\(20, 20, 21, \.\d+\)/);
+    expect(wide).toMatch(/backdrop-filter: blur\(\d+px\)/);
+    expect(wide).toMatch(/-webkit-backdrop-filter: blur/);
+  });
+  it('keeps clear of the page’s foot and scrolls inside itself past what fits', () => {
+    expect(wide).toMatch(/max-height: calc\(100% - var\(--safe-top\) - 200px\)/);
+    expect(wide).toMatch(/overflow-y: auto/);
   });
   it('leaves the page’s foot its own margin, there being no rail on the stage', () => {
     expect(css).not.toMatch(/html\[data-posture='medium'\] \.info, html\[data-posture='expanded'\] \.info \{/);
@@ -52,20 +60,19 @@ describe('the rail on a wide window', () => {
 
 describe('the rail on the widest window', () => {
   // QA 2026-12-11 (staging, 1920): all eight disks were 44 by 44, the picked one too, so "지구" and "Cl" were all that told them apart.
-  // Where the window is wide enough to dock a 400 px panel and still leave the stage a phone's width, the bar is wide enough
-  // for the picked disk to open into its name, as it does on a phone.
-  const exp = rule("html[data-posture='expanded'] .tiffins");
-  const px = (re: RegExp, from: string): number => Number(from.match(re)?.[1]);
-  const bar = px(/left: (\d+)px/, rule("html[data-posture='expanded'] .stage"));
-  it('stands centred in a bar wide enough for a name, and the stage still has a phone\'s width at 1024', () => {
-    const left = px(/left: (-?\d+)px/, exp), width = px(/width: (\d+)px/, exp);
-    expect(width).toBeGreaterThanOrEqual(160);
-    expect(left + bar).toBe((bar - width) / 2);
-    expect(1024 - 400 - bar).toBeGreaterThanOrEqual(390);
+  // Where the window is wide enough to dock a 400 px panel and still leave the stage a phone's width, the picked disk opens into
+  // its name, as it does on a phone: the pill is as wide as that name allows, 180 at most.
+  const wide = rule("html[data-posture='medium'] .tiffins, html[data-posture='expanded'] .tiffins");
+  it('has room for a name, and the stage still has a phone\'s width at 1024', () => {
+    expect(Number(wide.match(/max-width: (\d+)px/)?.[1])).toBeGreaterThanOrEqual(160);
+    expect(1024 - 400).toBeGreaterThanOrEqual(390);
   });
   it('lets the picked disk open to its name, where the medium window keeps it a disk', () => {
-    expect(css).not.toMatch(/data-posture='expanded'\] \.tiffins \.disk\[aria-pressed='true'\]/);
+    expect(css).not.toMatch(/data-posture='expanded'\] \.tiffins \.disk\[aria-pressed='true'\] \{[^}]*(max-width|width: )/);
     expect(css).toMatch(/html\[data-posture='medium'\] \.tiffins \.disk\[aria-pressed='true'\] \{ max-width: 44px; \}/);
+  });
+  it('shows the picked disk white on the dark glass, whatever the look', () => {
+    expect(css).toMatch(/html\[data-posture='expanded'\] \.tiffins \.disk\[aria-pressed='true'\] \{ background: #fff; color: #1c1c1e; \}/);
   });
 });
 
