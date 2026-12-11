@@ -42,7 +42,7 @@ export interface Said { who: 'me' | 'agent'; text: string; att?: number; /** Tap
 /** A photo or document ready to go: its bytes in base64, and an address of its own for the thumbnail. */
 export interface Attachment { name: string; type: string; data: string; url: string }
 export type ToMake = { character: 'tracking' | 'travel'; subject: string };
-export type MakeAsk = { brief: string; into?: string } | { keep: ToMake };
+export type MakeAsk = { brief: string; into?: string; /** A twist: the page of the person's fork it is made on (src/store/fork.ts). */ from?: string } | { keep: ToMake };
 /** What a person has connected, and whether it is switched on (src/connector/connections.ts). */
 export interface Connection { id: string; name: string; on: boolean; fix?: 'connect' | 'reconnect' }
 export interface Meanwhile { id: string; title: string; tiffin: string; color: string }

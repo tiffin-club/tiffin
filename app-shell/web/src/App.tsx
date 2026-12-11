@@ -11,7 +11,7 @@ import { plain } from './markdown.js';
 import { backOf, hermesSilent, joined, noModel, offered, paragraphs, restored, scopeMay, startOver, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
-import { forkable } from './fork.js';
+import { forkAsked, forkable } from './fork.js';
 import { Profile, type Opens } from './Profile.js';
 import { Agree, TOPICS, Topics } from './Join.js';
 import { bornSaid } from './onboard.js';
@@ -572,6 +572,18 @@ export function App(): JSX.Element {
       }
       return;
     }
+    // After a Lounge Fork (spec 12-11): keep only closes the curtain; twist makes the one page, on the original the server reads.
+    if (c.go === 'fork-keep' || c.go === 'fork-twist') {
+      const tw = turns[turns.length - 1]?.twist;
+      setTurns((t) => t.map((x, i) => (i === t.length - 1 ? (({ twist: _, ...rest }) => ({ ...rest, answer: c.label, tapped: true }))(x) : x)));
+      if (c.go === 'fork-keep') { setCurtain('closed'); return; }
+      if (c.go === 'fork-twist' && tw) {
+        const id = Date.now() + Math.random();
+        setTurns((t) => [...t, { step: 'talk', lines: [], making: { id, from: Date.now(), steps: [] } }]);
+        makePage(id, tw, []);
+      }
+      return;
+    }
     if (c.go === 'open-made') { setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, answer: c.label } : x))); setTab(openIn); setFresh((f) => f + 1); setCurtain('closed'); return; }
     if (c.go?.startsWith('pages-')) {
       const m = making;
@@ -833,6 +845,10 @@ export function App(): JSX.Element {
     void api.fork(was.id).then((r) => {
       if ('error' in r) { notify({ title: 'Not made yours', line: was.title, color: was.color }); return; }
       openPage(r.page);
+      // Over a talk at rest it is the talk; over one the person is in, or a page being made, it comes last.
+      const asked: Turn = forkAsked({ id: r.page, title: was.title, tiffin: was.tiffin });
+      setTurns((t) => (scopeMay(t) ? [asked] : [...t, asked]));
+      setCurtain('open');
     });
   };
 

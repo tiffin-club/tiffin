@@ -128,3 +128,23 @@ export async function forks(request: Request, env: ForkEnv): Promise<Response | 
   const it = copy.s.items.find((x) => x.name === copy.pieces[Number(play[2]) - 1]);
   return it ? new Response(withBridge(piecePage(copy.s, it)), { headers }) : new Response('Not found', { status: 404 });
 }
+
+/** How much of a product's own words a twist is made on. */
+const ABOUT = 800;
+/**
+ * A page of the person's own fork, as plain text: what a twist is made on (Lounge Fork step 2). Read here by its id from
+ * their copy, so what the app claims never reaches the model; null for any other id or anyone else's fork.
+ */
+export async function forkText(env: ForkEnv, personId: string, page: unknown): Promise<string | null> {
+  const m = typeof page === 'string' ? /^f-([a-z0-9]{12})(?:\.([1-9]\d?))?$/.exec(page) : null;
+  const row = m && env.DB ? await env.DB.prepare('SELECT id, name, data FROM forks WHERE id = ? AND person_id = ?').bind(m[1]!, personId).first<Row>() : null;
+  const copy = row ? await copyOf(env, row.data).catch(() => null) : null;
+  if (!m || !copy) return null;
+  const { s, pieces } = copy;
+  const price = (it: { price: number | null; currency: string }): string => (it.price === null ? '' : ` ${it.price} ${it.currency}`);
+  const head = [`tiffin: ${s.mark} (${s.host})`, ...(s.kit?.color ? [`brand colour: ${s.kit.color}`] : [])];
+  if (!m[2]) return [...head, 'page: the store\'s cover', `products: ${s.items.filter((it) => pieces.includes(it.name)).map((it) => it.name + price(it)).join('; ')}`].join('\n');
+  const it = s.items.find((x) => x.name === pieces[Number(m[2]) - 1]);
+  if (!it) return null;
+  return [...head, `page: ${it.name}`, `price:${price(it) || ' not listed'}${it.available ? '' : ' (sold out)'}`, `link: ${it.url}`, ...(it.about ? [`about: ${it.about.slice(0, ABOUT)}`] : [])].join('\n');
+}
