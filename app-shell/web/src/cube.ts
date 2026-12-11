@@ -29,3 +29,10 @@ export function cubeMs(dist: number, v: number | undefined, w: number): number {
   if (speed < FLICK) return slow;
   return Math.min(slow, Math.max(160, (dist * w) / speed));
 }
+
+/*
+ * At rest the cube's quarter and its face's quarter cancel, so the cube and the face shown are drawn flat: WebKit paints no
+ * page in a face turned in 3D (release 12-11). The 3D is only for a turn or a lean.
+ */
+export const cubeTransform = (rest: boolean, deg: number): string => (rest ? 'none' : `translateZ(-50cqw) rotateY(${deg}deg)`);
+export const faceTransform = (rest: boolean, on: boolean, slot: Slot): string => (rest && on ? 'none' : `rotateY(${faceAngle(slot)}deg) translateZ(50cqw)`);

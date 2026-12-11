@@ -21,7 +21,7 @@ describe('the tabs are a cube', () => {
     expect(line(/^\.stage \{/)).toMatch(/perspective: 1200px/);
     expect(line(/^\.cube \{/)).toMatch(/transform-style: preserve-3d/);
     expect(line(/^\.cube \{/)).toMatch(/transition: transform 450ms var\(--ease\)/);
-    expect(app).toContain('translateZ(-50cqw) rotateY(');
+    expect(readFileSync(new URL('../web/src/cube.ts', import.meta.url), 'utf8')).toContain('translateZ(-50cqw) rotateY(');
   });
   it('the face turned away takes no touch, hides once turned, and holds its pages', () => {
     expect(line(/^\.face \{/)).toMatch(/pointer-events: none/);
@@ -76,10 +76,10 @@ describe('the cube under a finger', () => {
     expect(cubeMs(.6, -.31, 390)).toBeLessThanOrEqual(cubeMs(.6, 0, 390));
   });
   it('is drawn without a transition while a finger has it, and with its own time after', () => {
-    expect(app).toMatch(/transition: lean \? 'none' : `transform \$\{cubeTime\}ms var\(--ease\)`/);
+    expect(app).toMatch(/transition: lean \|\| !turning \? 'none' : `transform \$\{cubeTime\}ms var\(--ease\)`/);
   });
   it('lets a sweep that falls short settle back over only the way it had gone', () => {
-    expect(app).toMatch(/if \(p === null\) setCubeTime\(cubeMs\(leanP\.current, undefined, innerWidth\)\)/);
+    expect(app).toMatch(/if \(p === null\) \{ setCubeTime\(cubeMs\(leanP\.current, undefined, innerWidth\)\);/);
   });
   it('hands each face\'s Pages one list while its view holds, so a leaf settling is not cut short by a render', () => {
     expect(app).toMatch(/const offPages = useMemo\(/);
