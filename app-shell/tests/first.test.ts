@@ -16,6 +16,10 @@ describe('the first page, asked for in one tap', () => {
     expect(firstDue([{ id: 'pg_abcdefghijkl', tiffin: 'F1 2026' }], true)).toBe(false);
     expect(firstDue([{ id: 't-yarn-a-com', tiffin: 'YARN-A' }, weather], true)).toBe(false);
   });
+  it('is not offered once Mine holds a tiffin they forked from the Lounge (#334)', () => {
+    expect(firstDue([{ id: 'f-abcdefghijkl', tiffin: 'YARN-A' }, weather], true)).toBe(false);
+    expect(firstDue([{ id: 'f-abcdefghijkl.2', tiffin: 'YARN-A' }, weather], true)).toBe(false);
+  });
   it('is not offered before the pages have loaded', () => {
     expect(firstDue([], true)).toBe(false);
   });
