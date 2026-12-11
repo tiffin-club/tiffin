@@ -120,16 +120,19 @@ describe('a run says where its time goes', () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it('keeps the first items of a make while a long write pushes the other steps out', async () => {
+  it('keeps the first items of a make and the stage it is in, however long the write: a write takes the place of the one before it', async () => {
     const w = await world();
     const { row } = await openRun(w.env.DB, { person: 'p1', kind: 'make', lock: 'make:p1', asked: {}, rules: 'r' });
     const t = teller(w.env.DB, row.id);
     t.tell({ step: 'item', title: 'HBM4 orders double', url: 'https://a.example/1' });
-    for (let i = 0; i < 40; i++) t.tell({ step: 'write', chars: i * 2000 });
+    for (let i = 0; i < 20; i++) t.tell({ step: 'read', title: 'r' + i, url: 'https://a.example/' + i });
+    t.tell({ step: 'stage', stage: 'build' });
+    for (let i = 1; i <= 40; i++) t.tell({ step: 'write', chars: i * 2000 });
     await t.flush();
-    const steps = JSON.parse((w.raw.prepare('SELECT steps FROM runs WHERE id = ?').get(row.id) as { steps: string }).steps) as { step: string }[];
+    const steps = JSON.parse((w.raw.prepare('SELECT steps FROM runs WHERE id = ?').get(row.id) as { steps: string }).steps) as { step: string; chars?: number }[];
     expect(steps.filter((x) => x.step === 'item')).toHaveLength(1);
-    expect(steps.filter((x) => x.step === 'write')).toHaveLength(12);
+    expect(steps.slice(-2)).toMatchObject([{ step: 'stage', stage: 'build' }, { step: 'write', chars: 80_000 }]);
+    expect(steps.filter((x) => x.step === 'write')).toHaveLength(1);
   });
 });
 

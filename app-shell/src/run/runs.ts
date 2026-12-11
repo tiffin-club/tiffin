@@ -120,7 +120,9 @@ export function teller(db: D1Database, runId: string): { tell: (s: Step) => void
     tell: (s) => {
       if (s.step === 'tiffin') tiffin = JSON.stringify({ name: s.name, fresh: s.fresh });
       else {
-        const all = [...steps, { ...s, at: Date.now() }];
+        // A write says how much is written so far: it takes the place of the write just before it, so a long build
+        // does not push its stage out (staging 2026-12-11: the card lost "Building" and only counted characters).
+        const all = [...(s.step === 'write' && steps.at(-1)?.step === 'write' ? steps.slice(0, -1) : steps), { ...s, at: Date.now() }];
         // The first items of a make stay while a long write pushes the other steps out.
         steps = [...all.filter((x) => x.step === 'item'), ...all.filter((x) => x.step !== 'item').slice(-STEPS_KEPT)];
       }

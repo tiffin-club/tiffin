@@ -290,7 +290,7 @@ export function MakingCard({ making, onOpen, onStop }: { making: Making; onOpen:
   }
   const items = making.steps.filter((x) => x.step === 'item');
   const seen = items.length ? items : making.steps.filter((x) => x.step === 'search' || x.step === 'read').slice(-3);
-  const doing = doingOf(making.steps);
+  const doing = doingOf(making.steps, now);
   return <>
   <div className="making" role="status" aria-live="polite" data-failed={making.failed ? '' : undefined}>
     <div className="making-top"><b>{making.tiffin ? making.tiffin.name : ' '}</b>{making.tiffin?.fresh && <span className="new">new</span>}<span className="clock tab">{clock(now - making.from)}</span>
