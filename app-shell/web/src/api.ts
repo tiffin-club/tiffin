@@ -81,6 +81,11 @@ export const api = {
     }
   },
   stop: (id: string) => post<RunView>(`/api/runs/${id}/stop`, {}).catch(() => null),
+  /** A run that did not make its page, asked again as it was asked: the new run, or why not. */
+  again: async (id: string): Promise<RunView | { error: string }> => {
+    const r = await fetch(`/api/runs/${id}/again`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body: '{}' }).catch(() => null);
+    return r ? (await r.json().catch(() => ({ error: 'PAGE_FAILED' }))) as RunView | { error: string } : { error: 'OFFLINE' };
+  },
   /** The person's runs of the last hour: what the app picks up again when it opens. */
   runs: async (): Promise<RunView[]> => { const r = await fetch('/api/runs', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { runs: RunView[] }).runs : []; },
   make: async (url: string, seen: (image: string) => void = () => {}): Promise<Made> => {

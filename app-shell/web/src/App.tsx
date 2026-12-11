@@ -91,9 +91,10 @@ const STUMBLE: Record<string, string> = {
   NO_PRODUCTS: 'I couldn’t find products there. Try the store’s front page.',
   MAKE_LIMIT: 'That’s all the tiffins I can make today.',
   NOT_PUBLISHED: 'That one didn’t go out. Pick again?',
-  PAGE_FAILED: 'That page didn’t come together. Ask me again?',
+  PAGE_FAILED: 'That page didn’t come together.',
+  NOT_FAILED: 'That one is already on its way.',
   STOPPED: 'Stopped.',
-  STALE: 'That one stopped partway. Ask me again?',
+  STALE: 'That one stopped partway.',
   MAKING: 'I’m still making the last one.',
   NO_SOURCES: 'I couldn’t find sources I can keep that from. Say it another way?',
   NO_PLACE: 'I couldn’t find that place on the map. Which city is it?',
@@ -731,6 +732,17 @@ export function App(): JSX.Element {
       ended(v, (made) => on((m) => ({ ...m, ...made })));
     });
   };
+  /** A run that did not make its page, asked again as it was asked: its card turns back into a making one, in place. */
+  const again = (m: Making): void => {
+    if (!m.run) return;
+    const on = (f: (m: Making) => Making): void => setTurns((t) => t.map((x) => (x.making?.id === m.id ? { ...x, making: f(x.making) } : x)));
+    on(({ failed: _failed, ...rest }) => ({ ...rest, from: Date.now(), steps: [] }));
+    void api.again(m.run).then(async (r) => {
+      if ('error' in r) { on((x) => ({ ...x, failed: STUMBLE[r.error] ?? STUMBLE.PAGE_FAILED! })); return; }
+      const v = await api.watch(r.id, (w) => on((x) => ({ ...x, run: w.id, from: w.startedAt, steps: w.steps, ...(w.tiffin ? { tiffin: w.tiffin } : {}) })));
+      ended(v, (made) => on((x) => ({ ...x, ...made })));
+    });
+  };
   /** A run that ended: its card becomes the page's link, or says why not; with the curtain folded it also drops in as a notice. */
   const ended = (v: RunView, card?: (m: Partial<Making>) => void): void => {
     if (v.state === 'made' && v.page && v.link) {
@@ -863,7 +875,7 @@ export function App(): JSX.Element {
     </div>
     {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
     <Curtain picked={me?.person && tab === 'mine' ? shown : null} docked={panel > 0} focus={panel > 0 && matchMedia('(hover: hover) and (pointer: fine)').matches} state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom}
-      onApps={() => { if (turns[turns.length - 1]?.step !== 'apps') advance(undefined, 'apps'); }} onOpen={openPage} onStop={(run) => void api.stop(run)}
+      onApps={() => { if (turns[turns.length - 1]?.step !== 'apps') advance(undefined, 'apps'); }} onOpen={openPage} onStop={(run) => void api.stop(run)} onAgain={again}
       onRefuse={(why) => notify(why === 'mic' ? { title: 'The microphone is off for tiffin' } : { title: 'That one can’t go along', line: 'Photos, or PDFs up to 3 MB, three at a time' })} />
     {said && page && <Comments page={page} me={me?.person ? { name: me.person.name, picture: me.person.picture } : null} onClose={() => setSaid(false)} onCount={(n) => setCounts((c) => ({ ...c, [page.id]: n }))} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}
     {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => setMore(false)}

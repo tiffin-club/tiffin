@@ -609,11 +609,44 @@ describe('a page from what the person gives (owner 12-09: an album page made els
     expect(looks[0]!.viewport).toMatchObject({ width: 390, height: 844 });
   });
 
-  it('a page the critic still finds wrong after the last fix is never kept', async () => {
+  it('a run that failed is asked again as it was asked, by its owner only, and a run that made its page is not (the card\'s Try again)', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const off = page('Knitting, this winter').replace('#C8553D', '#123456');
+    net((_n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : off)]));
+    const first = await made(s);
+    expect(first).toMatchObject({ state: 'failed', code: 'PAGE_FAILED' });
+    net((_n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))]));
+    const r = await s.go(`/api/runs/${first.id}/again`, { method: 'POST' });
+    const second = await r.json() as View;
+    expect(r.status).toBe(202);
+    expect(second.id).not.toBe(first.id);
+    await s.drain();
+    expect(await (await s.go('/api/runs/' + second.id)).json()).toMatchObject({ state: 'made', page: { title: 'Knitting, this winter' } });
+    // The ask is the same one, so its brief and tiffin are as they were.
+    expect(JSON.parse((s.raw.prepare('SELECT asked FROM runs WHERE id = ?').get(second.id) as { asked: string }).asked)).toMatchObject({ brief: ASKED.brief, into: ASKED.into });
+    expect((await s.go(`/api/runs/${second.id}/again`, { method: 'POST' })).status).toBe(409);
+    expect((await s.go(`/api/runs/${first.id}/again`)).status).toBe(404);
+    expect((await s.go(`/api/runs/${first.id}/again`, { method: 'POST', header: false })).status).toBe(403);
+    const other = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    expect((await other.go(`/api/runs/${first.id}/again`, { method: 'POST' })).status).toBe(404);
+  });
+
+  it('a page the critic still finds wrong after the last fix is kept, as the person is not left with nothing (staging 2026-12-11)', async () => {
     const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html ? Response.json({ outs: [{ ok: true, outputs: [null, 'S', null, 'S', false, 'S', null, 'S', 2] }] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
     net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([text('none')])
       : String(body.system).startsWith('You are the critic') ? streamed([text('{"major":["the back is blank"],"minor":[]}')])
+      : isPatch(body) ? streamed([text('{"edits":[{"find":"<h1>Knitting, this winter</h1>","replace":"<h1 style=\\"margin-top:96px\\">Knitting, this winter</h1>"}]}')])
+      : streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))])));
+    expect(await made(s)).toMatchObject({ state: 'made', page: { title: 'Knitting, this winter' } });
+  });
+
+  it('a page the machine still finds throwing after the last fix is never kept', async () => {
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html ? Response.json({ outs: [{ ok: true, outputs: [null, 'S', null, 'S', false, 'S', null, 'S', 2], errors: ['x is not defined'] }] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
+    net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([text('none')])
+      : String(body.system).startsWith('You are the critic') ? streamed([text('{"major":[],"minor":[]}')])
+      : isPatch(body) ? streamed([text('{"edits":[{"find":"<h1>Knitting, this winter</h1>","replace":"<h1 style=\\"margin-top:96px\\">Knitting, this winter</h1>"}]}')])
       : streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))])));
     expect(await made(s)).toMatchObject({ state: 'failed', code: 'PAGE_FAILED', page: null });
     expect((s.raw.prepare('SELECT COUNT(*) AS n FROM pages').get() as { n: number }).n).toBe(0);

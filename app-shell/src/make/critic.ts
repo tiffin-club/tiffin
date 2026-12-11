@@ -158,11 +158,17 @@ export function machineFaults(look: Look, frameMs = 11): string[] {
   ];
 }
 
-export type Refined = { html: string; rounds: number; minor: string[]; looked: boolean } | { failed: string[]; rounds: number };
+/** `left`: the major faults a page was kept with, once its fixes were used up. */
+export type Refined = { html: string; rounds: number; minor: string[]; looked: boolean; left?: string[] } | { failed: string[]; rounds: number };
+
+/** What the machine measured that is never kept (owner 12-11): a page that throws, an empty canvas or box, a broken picture. */
+const unkeepable = (look: Look): boolean => look.errors.length > 0 || (look.voids?.length ?? 0) > 0;
 
 /**
  * The loop: look, criticise, fix the major faults, look again, at most `rounds` fixes. The page is kept once only minor
- * faults are left; a page that still has major ones after the last fix is not kept. No eyes (no C-Side, or it did
+ * faults are left. A page that still has major ones after the last fix is kept too, left as it is (staging 2026-12-11: two
+ * pages built to their order were failed whole after 3 to 4 minutes on the critic's eye), unless the machine found it
+ * throwing or holding an empty box, canvas or broken picture: that is never kept. No eyes (no C-Side, or it did
  * not answer, or the critic's answer could not be read: `critique` answers null) keep the page as it is, and so does
  * a loop past `until` (owner 12-10: the person sees the page built to its order, not minutes of waiting or a failure).
  * Each look and fix is given its round, from 1, so the run can tell it.
@@ -177,11 +183,11 @@ export async function refine(first: string, d: { look(html: string, round: numbe
     if (!look || !said) return { html, rounds: i, minor: [], looked: false };
     const major = [...machineFaults(look, d.frameMs), ...said.major];
     if (!major.length) return { html, rounds: i, minor: said.minor, looked: true };
-    if (i === rounds) return { failed: major, rounds: i };
+    if (i === rounds) return unkeepable(look) ? { failed: major, rounds: i } : { html, rounds: i, minor: said.minor, looked: false, left: major };
     if (late()) return { html, rounds: i, minor: [], looked: false };
     const next = await d.build(major, i + 1, html);
-    // A fix that could not be made, once the time is up, keeps the page it had: it met its order (owner 12-10).
-    if (!next) return late() ? { html, rounds: i + 1, minor: [], looked: false } : { failed: major, rounds: i + 1 };
+    // A fix that could not be made keeps the page it had: it met its order (owner 12-10).
+    if (!next) return late() ? { html, rounds: i + 1, minor: [], looked: false } : unkeepable(look) ? { failed: major, rounds: i + 1 } : { html, rounds: i + 1, minor: said.minor, looked: false, left: major };
     html = next;
   }
 }

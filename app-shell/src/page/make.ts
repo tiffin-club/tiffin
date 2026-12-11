@@ -422,7 +422,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
         until: Date.now() + LOOK_BUDGET_MS,
         ...(spec.scene ? { frameMs: spec.scene.budget.frameMs } : {}),
       });
-      console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, minor: seen.minor.length }), rounds: seen.rounds }));
+      console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, minor: seen.minor.length, ...(seen.left ? { kept_with: seen.left.slice(0, 6) } : {}) }), rounds: seen.rounds }));
       if ('failed' in seen) return { code: 'PAGE_FAILED' };
       said = { text: seen.html, rail: w.rail, read: order.read ?? [] };
     } else {
@@ -476,10 +476,22 @@ export async function runMake(env: MakeEnv, run: Row): Promise<void> {
   await end(db, run.id, 'page' in out ? { state: 'made', page: out.page } : { state: out.code === 'STOPPED' ? 'stopped' : 'failed', code: out.code });
 }
 
+/**
+ * A run that did not make its page, asked again as it was asked (the card's Try again): what the person attached went
+ * when the run ended, so the ask is made without it. A run that is still making, or made, is not asked again.
+ */
+async function again(env: MakeEnv, person: string, runId: string, origin: string): Promise<Response> {
+  const r = await runOf(env.DB!, runId);
+  if (!r || r.person_id !== person || r.kind !== 'make') return json({ error: 'NOT_FOUND' }, 404);
+  if (r.state === 'making' || r.state === 'made') return json({ error: 'NOT_FAILED' }, 409);
+  const { files: _gone, ...asked } = JSON.parse(r.asked) as MakeAsk;
+  return begin(env, person, asked, [], origin);
+}
+
 /** Answers asking for a page, reading the person's runs, and stopping one; null for anything else. */
 export async function making(request: Request, env: MakeEnv): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname;
-  const one = path.match(/^\/api\/runs\/(run_[a-z0-9]{12,32})(\/stop)?$/);
+  const one = path.match(/^\/api\/runs\/(run_[a-z0-9]{12,32})(\/stop|\/again)?$/);
   if (path !== '/api/runs' && !one) return null;
   if (!env.DB) return json({ error: 'NOT_HERE' }, 404);
   if (request.method !== 'GET' && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
@@ -488,7 +500,8 @@ export async function making(request: Request, env: MakeEnv): Promise<Response |
   const origin = env.APP_ORIGIN ?? url.origin;
 
   if (one) {
-    if (one[2] && request.method === 'POST') await askStop(env.DB, p.id, one[1]!);
+    if (one[2] === '/again' && request.method === 'POST') return again(env, p.id, one[1]!, origin);
+    if (one[2] === '/stop' && request.method === 'POST') await askStop(env.DB, p.id, one[1]!);
     else if (one[2] || request.method !== 'GET') return json({ error: 'NOT_FOUND' }, 404);
     const r = await runOf(env.DB, one[1]!);
     return r && r.person_id === p.id ? json(await viewOf(env.DB, r, origin)) : json({ error: 'NOT_FOUND' }, 404);
@@ -516,11 +529,17 @@ export async function making(request: Request, env: MakeEnv): Promise<Response |
   const kept = files.length ? await hold(env.R2, files) : [];
   const visual = keep ? undefined : await recentVisual(env.DB, p.id);
   const asked: MakeAsk = { ...(visual ? { visual } : {}), brief, into, talk: talkOf(body, false) ?? '', name: p.name.split(/\s+/)[0] ?? '', likes: p.topics, ...(keep ? { keep } : {}), ...(kept.length ? { files: kept } : {}) };
-  const { row, fresh } = await openRun(env.DB, { person: p.id, kind: 'make', lock: 'make:' + p.id, asked, rules: await rulesOf(keep ? MAKE : PLAYBOOK), release: env.RELEASE ?? null });
+  return begin(env, p.id, asked, kept, origin);
+}
+
+/** Opens the run for an ask and hands it to the queue: the run making it, or why not. */
+async function begin(env: MakeEnv, person: string, asked: MakeAsk, kept: Held[], origin: string): Promise<Response> {
+  const db = env.DB!;
+  const { row, fresh } = await openRun(db, { person, kind: 'make', lock: 'make:' + person, asked, rules: await rulesOf(asked.keep ? MAKE : PLAYBOOK), release: env.RELEASE ?? null });
   // A second tap on the same ask is the run already making it; another ask waits until it ends.
-  if (!fresh) await letGo(env.R2, kept);
-  if (!fresh) return (JSON.parse(row.asked) as MakeAsk).brief === brief ? json(await viewOf(env.DB, row, origin), 202) : json({ error: 'MAKING', run: row.id }, 409);
-  if (!(await spendMake(env.DB, p.id))) { await end(env.DB, row.id, { state: 'failed', code: 'MAKE_LIMIT' }); await letGo(env.R2, kept); return json({ error: 'MAKE_LIMIT' }, 429); }
-  if (!(await send(env, row))) { await letGo(env.R2, kept); return json({ error: 'QUEUE_DOWN' }, 503); }
-  return json(await viewOf(env.DB, row, origin), 202);
+  if (!fresh) await letGo(env.R2!, kept);
+  if (!fresh) return (JSON.parse(row.asked) as MakeAsk).brief === asked.brief ? json(await viewOf(db, row, origin), 202) : json({ error: 'MAKING', run: row.id }, 409);
+  if (!(await spendMake(db, person))) { await end(db, row.id, { state: 'failed', code: 'MAKE_LIMIT' }); await letGo(env.R2!, kept); return json({ error: 'MAKE_LIMIT' }, 429); }
+  if (!(await send(env, row))) { await letGo(env.R2!, kept); return json({ error: 'QUEUE_DOWN' }, 503); }
+  return json(await viewOf(db, row, origin), 202);
 }
