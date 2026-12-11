@@ -4,7 +4,7 @@ import { BACK_USE, CSIDE_MS, MEASURE, PHONE, SPREAD, VIEWPORTS, VOIDS, WIDE, for
 import { GEOMETRY } from '../src/make/geometry.js';
 
 /*
- * Stage 3 (the zero-token floor): a page the finger moves is played on three phone screens, its
+ * Stage 3 (the zero-token floor): a page the finger moves is played on four phone screens, its
  * own layout says what is wrong (src/make/geometry.ts), the faults go back to the builder, and the page is kept once
  * nothing is left. No model reads a picture. These hold the loop and the plumbing with a fake browser: they say nothing
  * of a real page, which tests/geometry.test.ts measures in a real browser.
@@ -21,7 +21,7 @@ const fake = (outs: unknown[], seen?: (b: { loads: { html: string; net: string; 
 
 describe('the screens it plays', () => {
   it('are the iPhone 16 and the iPhone Duo folded and unfolded', () => {
-    expect(VIEWPORTS.map((v) => [v.width, v.height])).toEqual([[390, 844], [466, 678], [626, 890]]);
+    expect(VIEWPORTS.map((v) => [v.width, v.height])).toEqual([[390, 844], [466, 678], [626, 890], [890, 626]]);
   });
   it('the oracle is one script a face, with no model and no picture', () => {
     expect(GEOMETRY('front')).toContain('"front"');
@@ -30,13 +30,13 @@ describe('the screens it plays', () => {
 });
 
 describe('the look', () => {
-  it('plays the page with its own files inline and the meter first, on three phones and a wide screen, at once', async () => {
+  it('plays the page with its own files inline and the meter first, on four phone screens and a wide screen, at once', async () => {
     const sent: { body: { loads: { html: string; net: string; viewport: { width: number; height: number }; steps: Record<string, unknown>[] }[] }; box: string }[] = [];
     const CSIDE = fake([{ ok: true, outputs: phone({ ...same, p1: 'S1', p2: 'S2', frames: 6.24 }), errors: ['boom'] }], (body, box) => sent.push({ body, box }));
     const got = await lookAt({ CSIDE }, 'look-run_1', '<!doctype html><html><head><title>x</title></head><body><img src="assets/web-1.jpg"></body></html>', [{ name: 'web-1.jpg', base64: 'QUJD' }]);
     const loads = sent[0]!.body.loads;
     expect(sent[0]!.box).toBe('look-run_1');
-    expect(loads.map((l) => [l.viewport.width, l.viewport.height])).toEqual([[390, 844], [466, 678], [626, 890], [1440, 900]]);
+    expect(loads.map((l) => [l.viewport.width, l.viewport.height])).toEqual([[390, 844], [466, 678], [626, 890], [890, 626], [1440, 900]]);
     expect(loads[0]!.net).toBe('work');
     expect(loads[0]!.html).toContain('src="data:image/jpeg;base64,QUJD"');
     expect(loads[0]!.html.indexOf('__tiffinFrames')).toBeLessThan(loads[0]!.html.indexOf('<title>'));
@@ -219,11 +219,11 @@ describe('a void on the page is a fault the machine names', () => {
 describe('the front fills a wide screen', () => {
   it('the look also plays the page at 1440 by 900 and measures the front there', async () => {
     const sent: { loads: { viewport: { width: number }; steps: Record<string, unknown>[] }[] }[] = [];
-    const CSIDE = fake([{ ok: true, outputs: phone(same) }, { ok: true, outputs: [] }, { ok: true, outputs: [] }, { ok: true, outputs: [null, { span: 0.31, from: 24, to: 470 }] }], (b) => sent.push(b));
+    const CSIDE = fake([{ ok: true, outputs: phone(same) }, { ok: true, outputs: [] }, { ok: true, outputs: [] }, { ok: true, outputs: [] }, { ok: true, outputs: [null, { span: 0.31, from: 24, to: 470 }] }], (b) => sent.push(b));
     const got = await lookAt({ CSIDE }, 'b', '<html></html>');
     expect(WIDE).toEqual({ width: 1440, height: 900 });
-    expect(sent[0]!.loads[3]!.viewport).toMatchObject(WIDE);
-    expect(sent[0]!.loads[3]!.steps.at(-1)).toEqual({ eval: SPREAD });
+    expect(sent[0]!.loads[4]!.viewport).toMatchObject(WIDE);
+    expect(sent[0]!.loads[4]!.steps.at(-1)).toEqual({ eval: SPREAD });
     expect(got).toMatchObject({ wide: { span: 0.31, from: 24, to: 470 } });
   });
   it('a wide look that did not answer is no fault', async () => {
@@ -247,10 +247,10 @@ describe('the front fills a wide screen', () => {
  * once, with the screens it was found on.
  */
 describe('the iPhone Duo screens', () => {
-  it('each plays the front at 6 s and the back at the end, with the geometry of each, and no pictures', async () => {
+  it('each Duo screen (folded, unfolded, on its side) plays the front at 6 s and the back at the end, with the geometry of each, and no pictures', async () => {
     const sent: { loads: { steps: Record<string, unknown>[] }[] }[] = [];
     await lookAt({ CSIDE: fake([{ ok: true, outputs: phone(same) }], (b) => sent.push(b)) }, 'b', '<html></html>');
-    for (const n of [1, 2]) {
+    for (const n of [1, 2, 3]) {
       const steps = sent[0]!.loads[n]!.steps;
       expect(steps.map((s) => s.eval === GEOMETRY('front') ? 'front' : s.eval === GEOMETRY('back') ? 'back' : s.shot ? 'shot' : 'other')).toEqual(['other', 'front', 'other', 'back']);
     }

@@ -161,7 +161,7 @@ const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', '
 interface Playing { env: MakeEnv; run: Row; rails: Rails; tell: (s: Step) => void }
 
 /**
- * The page is played on three phone screens in C-Side, its layout measures what is wrong with no model, and the
+ * The page is played on four phone screens in C-Side, its layout measures what is wrong with no model, and the
  * builder fixes the faults (src/make/critic.ts): for a page made to a work order, in one call, or for a tiffin.
  * A fix still running when its time is up is stopped and the page it had is kept; the person's own stop is not that
  * signal, and still ends the run.
@@ -532,7 +532,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
         console.error(JSON.stringify({ level: 'warn', event: 'page.off_spec', faults: faults.slice(0, 6) }));
         return { code: 'PAGE_FAILED' };
       }
-      // Stage 3: the page is played on three phone screens in C-Side, its layout says what is wrong with
+      // Stage 3: the page is played on four phone screens in C-Side, its layout says what is wrong with
       // no model, and the builder fixes the faults until none is left (src/make/critic.ts).
       const seen = await refineWith(kept!, (h, f, round, stop) => mend(h, f, `look ${round}`, stop), {
         show: async (h) => {

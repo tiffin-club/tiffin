@@ -4,7 +4,7 @@ import { withKitInline } from '../play/microkit.js';
 
 /*
  * Stage 3 of making a page the finger moves: after it is built, tiffin's browser (C-Side) plays it on
- * three phone screens and measures what a person would see, by layout, with no model (the zero-token
+ * four phone screens and measures what a person would see, by layout, with no model (the zero-token
  * floor: it was a vision critic reading screenshots); the builder fixes what is wrong, and the page is kept once
  * nothing is. Stages 1 and 2 (the scene in numbers, references not adjectives) are in the work order (src/page/make.ts SPEC).
  *
@@ -25,12 +25,13 @@ export const SHOT = { width: 390, height: 844 } as const;
 export const WIDE = { width: 1440, height: 900 } as const;
 /** Under this share of the wide screen's width, the front keeps to one side. */
 export const WIDE_SPAN_MIN = 0.5;
-
+/** The screens the page is played on: iPhone 16, and the iPhone Duo folded, unfolded and turned on its side (90°). */
 /** The screens the page is played on: iPhone 16, and the iPhone Duo folded and unfolded. */
 export const VIEWPORTS = [
   { name: 'iPhone 16', width: 390, height: 844 },
   { name: 'Duo folded', width: 466, height: 678 },
   { name: 'Duo unfolded', width: 626, height: 890 },
+  { name: 'Duo 90°', width: 890, height: 626 },
 ] as const;
 export interface Floor { code: string; at: string }
 /** still: the front was the same at 1.5 s and at 6 s; dead: a drag left the screen as it was; voids: where nothing shows that should (VOIDS); wide: the front's spread on a wide screen (SPREAD), null when not measured; defects: GEOMETRY on every screen; ms: how long the browser took. */
@@ -167,7 +168,7 @@ export const PHONE = (() => {
 const DUO = [{ eval: seek(6) }, { eval: GEOMETRY('front') }, { eval: `(${seek(999)}).then(function(){return new Promise(function(r){setTimeout(r,700)})})` }, { eval: GEOMETRY('back') }];
 
 /**
- * Plays the page in C-Side on three phone screens and measures it, with no model: the first screen gets the whole look
+ * Plays the page in C-Side on four phone screens and measures it, with no model: the first screen gets the whole look
  * (the front early and late, a drag, the back, the void finder, the floor, the back's use, each face's geometry), the two
  * Duo screens the geometry of each face, and a wide screen the spread of the front. The pictures C-Side takes are only
  * compared with each other (the front moving, a drag changing anything); nothing reads them.
