@@ -108,6 +108,17 @@ describe('a staging release is looked at on every iPhone class', () => {
     }
   });
 
+  it('opens the iPhone Duo inner display stood upright too, 669x951 (owner 12-11: many people hold it that way)', () => {
+    const step = job.indexOf('- name: Staging on iPhone Duo, stood upright\n');
+    expect(step).toBeGreaterThan(0);
+    const body = job.slice(step, job.indexOf('\n      - ', step + 10));
+    expect(body).toContain('npm run pwa:check');
+    expect(body).toContain('--device iphone-duo-unfolded --orientation landscape');
+    expect(body).toContain('iphone/duo-upright-$mode');
+    expect(body).toContain('for mode in light dark');
+    expect(body).toMatch(/if: \$\{\{ !cancelled\(\) \}\}/);
+  });
+
   it('keeps the screens and the report even when a check fails', () => {
     const upload = job.slice(job.indexOf('actions/upload-artifact'));
     expect(upload).toMatch(/if: always\(\)/);
