@@ -15,7 +15,7 @@ import { forkable } from './fork.js';
 import { Profile, type Opens } from './Profile.js';
 import { Agree, TOPICS, Topics } from './Join.js';
 import { bornSaid } from './onboard.js';
-import { helloDue, helloMark } from './hello.js';
+import { greetingOf, helloDue, helloMark } from './hello.js';
 import { firstDue } from './first.js';
 import { First } from './First.js';
 import { Wheels } from './Wheels.js';
@@ -632,7 +632,7 @@ export function App(): JSX.Element {
       localStorage.setItem(HELLO, helloMark(who));
       const card = r.card && 'brief' in r.card ? r.card : undefined;
       const choices: Choice[] = card ? [] : offered({ ...r, unsure: undefined }).slice(0, 3);
-      setTurns((x) => (home(x) ? [{ step: 'talk', lines: paragraphs(r.text), ...(r.sources?.length ? { sources: r.sources } : {}), ...(card ? { card } : {}), ...(choices.length ? { choices } : {}) }] : x));
+      setTurns((x) => (home(x) ? [{ step: 'talk', lines: greetingOf(r.text), ...(r.sources?.length ? { sources: r.sources } : {}), ...(card ? { card } : {}), ...(choices.length ? { choices } : {}) }] : x));
     });
   }, []);
   /*
@@ -647,7 +647,7 @@ export function App(): JSX.Element {
     void api.talk([], [], undefined, undefined, 'home').then((r) => {
       setFirsting(false);
       if (r.text === undefined) { setTurns([{ step: 'talk', lines: [STUMBLE[r.error] ?? 'I lost that one. Say it again?'] }]); return; }
-      const lines = paragraphs(r.text), make = r.card && 'brief' in r.card ? r.card : undefined;
+      const lines = greetingOf(r.text), make = r.card && 'brief' in r.card ? r.card : undefined;
       const said: Turn = { step: 'talk', lines, ...(r.sources?.length ? { sources: r.sources } : {}), ...(make ? {} : { choices: offered({ ...r, unsure: undefined }).slice(0, 3) }) };
       if (!make) { setTurns([said]); return; }
       const id = Date.now() + Math.random();
