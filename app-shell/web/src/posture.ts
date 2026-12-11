@@ -35,9 +35,15 @@ export function writing(t: unknown): boolean {
   return Boolean(a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName ?? '')));
 }
 
-/** Whether a key may turn the page on stage: not while writing, not held with a modifier (Alt and the left arrow goes back). */
+/** Whether a key landed in the talk (its panel or curtain): a click there gives it the arrows, and it scrolls; the stage stays. */
+export function inTalk(t: unknown): boolean {
+  const a = t as { closest?: (q: string) => unknown } | null;
+  return Boolean(a?.closest?.('.curtain'));
+}
+
+/** Whether a key may turn the page on stage: not while writing, not in the talk, not held with a modifier (Alt and the left arrow goes back). */
 export function turnsPage(e: { target: unknown; ctrlKey: boolean; metaKey: boolean; altKey: boolean }): boolean {
-  return !writing(e.target) && !(e.ctrlKey || e.metaKey || e.altKey);
+  return !writing(e.target) && !inTalk(e.target) && !(e.ctrlKey || e.metaKey || e.altKey);
 }
 
 /**
@@ -46,10 +52,10 @@ export function turnsPage(e: { target: unknown; ctrlKey: boolean; metaKey: boole
  * open curtain covers the stage. Where the panel docks, with a mouse, a slash opens the talk
  * and typing while it is open goes to its line. A key meant for a field or a shortcut is left alone.
  */
-export function keyDoes(k: { key: string; mod: boolean; editing: boolean; line: boolean }, curtain: 'closed' | 'peek' | 'open', panel: number, fine: boolean): 'fold' | 'open' | 'type' | 'previous' | 'next' | null {
+export function keyDoes(k: { key: string; mod: boolean; editing: boolean; line: boolean; talk?: boolean }, curtain: 'closed' | 'peek' | 'open', panel: number, fine: boolean): 'fold' | 'open' | 'type' | 'previous' | 'next' | null {
   if (k.key === 'Escape') return curtain !== 'closed' ? 'fold' : null;
   if (k.mod || k.editing) return null;
-  const shows = stageOf(curtain, panel) !== 'pushed';
+  const shows = stageOf(curtain, panel) !== 'pushed' && !k.talk;
   if (k.line && shows && k.key === 'ArrowLeft') return 'previous';
   if (k.line && shows && k.key === 'ArrowRight') return 'next';
   if (panel === 0 || !fine) return null;
