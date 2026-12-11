@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { EXPANDED_FROM, PANEL, STAGE, keyDoes, postureOf, stageOf } from '../web/src/posture.js';
+import { EXPANDED_FROM, PANEL, STAGE, keyDoes, postureOf, stageOf, turnsPage } from '../web/src/posture.js';
 
 const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
@@ -129,5 +129,25 @@ describe('beside the stage, the talk is not a button: its folded edge stays hang
   it('the umbrella in the header is for what waits (lit) only; the lip is the way in otherwise', () => {
     expect(header).toContain("data-lit={waiting ? '' : undefined}");
     expect(css).toMatch(/data-posture='medium'\] \.header \[aria-label='Talk to your tiffin agent'\]:not\(\[data-lit\]\)[^{]*\{[^}]*display: none/);
+  });
+});
+
+// A key meant for what is being written, or for the browser, is not the stage's (a text area turned the page under the typing).
+describe('a key turns the page only when nothing else is its', () => {
+  const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
+  const e = (target: unknown, over: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean }> = {}) => ({ target, ctrlKey: false, metaKey: false, altKey: false, ...over });
+  it('not while writing: a field, a text area, a list or an editable block', () => {
+    for (const tagName of ['INPUT', 'TEXTAREA', 'SELECT']) expect(turnsPage(e({ tagName }))).toBe(false);
+    expect(turnsPage(e({ tagName: 'DIV', isContentEditable: true }))).toBe(false);
+  });
+  it('not with a modifier: Alt and the left arrow is the browser going back', () => {
+    for (const m of ['ctrlKey', 'metaKey', 'altKey'] as const) expect(turnsPage(e({ tagName: 'BODY' }, { [m]: true }))).toBe(false);
+  });
+  it('anywhere else on the stage it does', () => {
+    expect(turnsPage(e({ tagName: 'BODY' }))).toBe(true);
+    expect(turnsPage(e(null))).toBe(true);
+  });
+  it('the pages ask it', () => {
+    expect(pages).toContain('turnsPage(e)');
   });
 });
