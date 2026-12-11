@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 /*
- * Staging and Hermes ship together (owner 12-09: "헤르메스는 항상 스테이징하고 연동돼야"). hermes.tiffin.club is the
+ * Staging and Hermes ship together ("헤르메스는 항상 스테이징하고 연동돼야"). hermes.tiffin.club is the
  * owner's space on the staging twin: the same commit, on staging's data. Every way staging goes out takes Hermes with
  * it, and a release that leaves Hermes behind fails.
  */
@@ -94,7 +94,7 @@ describe('a staging release is looked at on every iPhone class', () => {
     expect(body).toMatch(/if: \$\{\{ !cancelled\(\) \}\}/);
   });
 
-  it('also opens the iPhone Duo, cover and inner, in both engines (owner 12-11: `all` is one phone per class and leaves it out)', () => {
+  it('also opens the iPhone Duo, cover and inner, in both engines (`all` is one phone per class and leaves it out)', () => {
     const duo = '--device iphone-duo-folded,iphone-duo-unfolded';
     for (const [name, run, out] of [['Staging on iPhone Duo', 'npm run pwa:check', 'iphone/duo-$mode'], ['Staging on iPhone Duo in WebKit', 'npm run pwa:webkit', 'iphone/duo-webkit-$mode']] as const) {
       const step = job.indexOf(`- name: ${name}\n`);
@@ -131,7 +131,7 @@ describe('a staging release is looked at on every iPhone class', () => {
 });
 
 describe('the house share per person', () => {
-  it('is lifted on staging and Hermes in config, and never on production (owner 12-11)', () => {
+  it('is lifted on staging and Hermes in config, and never on production', () => {
     expect(env('staging')).toMatch(/^vars = \{[^}]*HOUSE_UNLIMITED = "\*"/m);
     expect(env('hermes')).toMatch(/^vars = \{[^}]*HOUSE_UNLIMITED = "\*"/m);
     expect(toml.slice(0, toml.indexOf('[env.staging]'))).not.toContain('HOUSE_UNLIMITED = ');

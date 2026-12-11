@@ -1,4 +1,4 @@
--- What a person keeps coming back to (owner 12-09): tiffin's core. One row per person and subject, however written.
+-- What a person keeps coming back to: tiffin's core. One row per person and subject, however written.
 CREATE TABLE tracks (
   id TEXT PRIMARY KEY,
   person_id TEXT NOT NULL REFERENCES people (id) ON DELETE CASCADE,

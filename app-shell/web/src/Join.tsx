@@ -3,7 +3,7 @@ import { TOPICS, wayOn } from './topics.js';
 import { TopicMark } from './icons.js';
 
 /*
- * The agreement, said in the talk (owner 12-09: the card of rows did not read as talk, and without it tiffin cannot be
+ * The agreement, said in the talk (the card of rows did not read as talk, and without it tiffin cannot be
  * used, so there is one way on: Agree). The papers are links inside the agent's own bubble; the way out is the
  * curtain's Back. Shaping pages from what a person tells is not asked here: telling topics next is the opt-in. The same
  * bubble says first that the curator is an AI: the prior notice of Korea's AI Basic Act art. 31 (tests/ai-notice.test.ts).
@@ -20,7 +20,7 @@ export function Agree({ onAgree }: { onAgree: () => Promise<void> }): JSX.Elemen
 
 export { TOPICS };
 
-/** What a person would like more of: taps, then one way on, whose words follow the taps (owner 12-09: "Rather not say" beside the taps got hit by the thumb and threw them away). */
+/** What a person would like more of: taps, then one way on, whose words follow the taps ("Rather not say" beside the taps got hit by the thumb and threw them away). */
 export function Topics({ start, onDone }: { start: string[]; onDone: (topics: string[]) => Promise<void> }): JSX.Element {
   const [on, setOn] = useState<string[]>(start);
   const [busy, setBusy] = useState(false);

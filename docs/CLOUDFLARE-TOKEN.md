@@ -4,12 +4,12 @@
 
 | Resource | Name | ID |
 |---|---|---|
-| D1 | `tiffin-staging` | `c5b1876d-64ad-4d3a-a615-5308e183a6a4` |
-| D1 | `tiffin` | `5ac0f5d7-b4aa-4dbd-bf36-70eb75eb8e23` |
+| D1 | `tiffin-staging` | `<D1_STAGING_ID>` |
+| D1 | `tiffin` | `<D1_PROD_ID>` |
 | R2 | `tiffin-staging` | name binding |
 | R2 | `tiffin` | name binding |
 | API token name | `tiffin-deploy-r2-final` | (value only in GH secret / local `.secrets/`) |
-| Account ID | | `694f1b84cf94081d209cff8c612d51fc` |
+| Account ID | | `<CF_ACCOUNT_ID>` |
 | Zone | `tiffin.club` only on token zone policy | |
 
 ## Where the token lives

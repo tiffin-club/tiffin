@@ -21,7 +21,7 @@ describe('a talk is Full by its length, not by a button', () => {
   });
 });
 
-describe('a long reply is read from its first line (owner 12-10)', () => {
+describe('a long reply is read from its first line', () => {
   const view = { clientHeight: 600 };
   it('a short reply: the talk goes to its end', () => {
     expect(followTo({ ...view, scrollTop: 0, scrollHeight: 900, replyTop: 820 })).toBe(300);

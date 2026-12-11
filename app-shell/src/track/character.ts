@@ -2,7 +2,7 @@ import type { Source } from './sources.js';
 import { openingFaults } from '../make/opening.js';
 
 /*
- * A tiffin's character (owner 12-09: "tiffin 마다 성격이 다르니까요, 하나의 계약은 최소조건으로"). The upkeep is the minimum
+ * A tiffin's character ("tiffin 마다 성격이 다르니까요, 하나의 계약은 최소조건으로"). The upkeep is the minimum
  * every tiffin keeps (src/track/upkeep.ts); a character is the contract of one sort of tiffin on top of it: the sources
  * it must have, what its pages may ask the app for (capabilities), and what its page data must hold. Campsite's pages
  * were uneven; a character is how a tiffin of one sort is good every time, whichever agent makes or keeps it.
@@ -140,7 +140,7 @@ export function dataFaults(character: Character, data: unknown, sources: readonl
   });
   if (facts < 3) out.push(fault('SHALLOW', 'items', 'a page holds at least three sourced facts: items, or facts under an item'));
   if (character === 'tracking') {
-    // A brief, not a list of headlines (owner 12-09): today's change said first, against the last page, on a map of
+    // A brief, not a list of headlines: today's change said first, against the last page, on a map of
     // the subject's parts, each event placed on one of them, every other outlet that carried it on an agreed source.
     const len = (v: unknown): number => (typeof v === 'string' ? [...v.trim()].length : 0);
     if (len(data.lede) < 8 || len(data.lede) > 140) out.push(fault('SHALLOW', 'lede', 'say today\'s main change in one sentence, as reported'));
@@ -189,7 +189,7 @@ export function shapeFaults(was: unknown, now: unknown, at = 'data'): Fault[] {
 
 /** Taps that would do nothing in a page (DEAD_TAP), and asks of the app its character does not grant (NOT_GRANTED). */
 /**
- * The floor for how a page arrives (owner 12-10: a page must not just appear, like a static document). It looks for the
+ * The floor for how a page arrives (a page must not just appear, like a static document). It looks for the
  * means, not the look: keyframes, an animation, the frame loop, the Web Animations API, a motion library, or a transition
  * a script can start. The ceiling (what moves, how far, in what style) stays the maker's. Motion without a way to calm it
  * is refused too: someone who asks their phone for less motion is shown the final state at once.
@@ -202,7 +202,7 @@ export function motionFaults(html: string): Fault[] {
 }
 
 /**
- * The floor for the front stage's rules (owner 12-11, src/make/stage.ts), read from a page's own code: the linear timing
+ * The floor for the front stage's rules (src/make/stage.ts), read from a page's own code: the linear timing
  * function, an entrance that is a fade and nothing else, and a CSS entrance whose parts all come in together. It looks
  * for the means, as motionFaults does: a page whose entrance a script draws (a canvas, three.js) is judged by its
  * easing only, and by the look on the phone for the rest. linear() as the CSS spring easing, and linear-gradient, pass.
@@ -266,7 +266,7 @@ export function needsMet(character: Character, sources: readonly Source[]): stri
 }
 
 /**
- * The floor for the shape of a page (owner 12-10: a Hermes page came with a front and nothing behind it). A page has two
+ * The floor for the shape of a page (a Hermes page came with a front and nothing behind it). A page has two
  * faces: the front stage that plays, and a back that stands still with the detail, the comparison and a way on (a link
  * to a source). It looks for the faces and the link, not for how they look.
  */

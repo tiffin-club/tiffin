@@ -31,7 +31,7 @@ import { gateway, hermesFiles } from './hermes/gateway.js';
 /*
  * tiffin-app on app.tiffin.club: the app page (built from web/ into dist/, served as static files), the pages it
  * plays, and what the app asks for. Before a person has tiffins of their own, the one page tiffin itself plays is
- * today's weather (src/weather/weather.ts): real, read when it is asked for, never a made-up page (owner 12-09).
+ * today's weather (src/weather/weather.ts): real, read when it is asked for, never a made-up page.
  */
 /** The weather tiffin is named for what it is about, like every tiffin (subjectOf), not for tiffin. */
 const HOUSE = 'Weather';
@@ -42,7 +42,7 @@ const MANIFEST = JSON.stringify({ name: 'tiffin', short_name: 'tiffin', descript
   icons: ['192', '512'].flatMap((n) => ['any', 'maskable'].map((purpose) => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose }))) });
 const MARKS = new Set(['/wordmark.png', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/hermes.png', '/look.js']);
 
-/** The hardening every public tiffin worker carries (docs/SECURITY-HARDENING.md). Pages are framed by the app, so they skip the framing deny. */
+/** The hardening every public tiffin worker carries. Pages are framed by the app, so they skip the framing deny. */
 const HSTS = { 'strict-transport-security': 'max-age=31536000; includeSubDomains; preload' };
 const PUBLIC = { ...HSTS, 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()' };
 

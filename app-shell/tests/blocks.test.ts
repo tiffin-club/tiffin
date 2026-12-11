@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { briefPage } from '../src/make/brief.js';
 import { CONTRACTS, dataFaults, shapeFaults } from '../src/track/character.js';
 
-/* Blocks (owner 12-09): a brief is more than a list. A subject whose sources carry a fixture, a table or numbers gets
+/* Blocks: a brief is more than a list. A subject whose sources carry a fixture, a table or numbers gets
  * the module for it. A block is data the sources gave, never a slot: no data, no block. */
 const SOURCES = [{ kind: 'feed', url: 'https://news.club.example/rss', gives: ['headlines'] }] as never;
 const NOW = Date.parse('2026-12-09T12:00:00Z');

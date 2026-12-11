@@ -4,7 +4,7 @@ import { mcp, type McpEnv } from './mcp.js';
 import { authorize, connected, metadata, register, token } from './oauth.js';
 
 /*
- * The connector's addresses (owner 12-08: the Campsite Studio sheet, the address and the AI apps' dial, belongs in
+ * The connector's addresses (the Campsite Studio sheet, the address and the AI apps' dial, belongs in
  * tiffin too): {origin}/mcp, its OAuth documents and endpoints, and the app's own list of connected apps.
  */
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'authorization, content-type, mcp-protocol-version, mcp-session-id', 'access-control-expose-headers': 'www-authenticate' };

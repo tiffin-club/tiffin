@@ -1,5 +1,5 @@
 /*
- * The motion every page tiffin draws itself gets, without a model call (owner 12-09: a page the model writes had only
+ * The motion every page tiffin draws itself gets, without a model call (a page the model writes had only
  * fake, obvious motion). It is plain code in the page: CSS tokens for what CSS animates, and `window.tiffinMotion`
  * for what the page drives from its own time t (src/play/bridge.ts: tiffinTime). Everything in it is a pure function
  * of t, so a page that holds, resumes or is scrubbed shows the same frame every time.

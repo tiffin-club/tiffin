@@ -2,7 +2,7 @@ import { plain } from '../safety/outside.js';
 import type { Fault } from '../track/character.js';
 
 /*
- * The look of a tracking tiffin's brief (owner 12-09: the brief was one cream page for every subject). The maker of a
+ * The look of a tracking tiffin's brief (the brief was one cream page for every subject). The maker of a
  * tiffin's first page writes its kit once, in the page's data; tiffin checks it, keeps it on the tiffin (tracks.kit,
  * beside the older palette/type/motif a free page may have set), and puts it into the data again every time a page is
  * served. It is never kept in a page's data, so a later update, by whichever agent, cannot repaint the page

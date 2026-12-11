@@ -6,7 +6,7 @@ import { breaks, PLAYBOOK, SPEC, WRITE, type Spec } from '../src/page/make.js';
 import { stageFaults } from '../src/track/character.js';
 
 /*
- * The front stage (owner 12-11): every front face an agent makes is a live broadcast or magazine stage, never a still
+ * The front stage: every front face an agent makes is a live broadcast or magazine stage, never a still
  * poster. Six rules, one text (src/make/stage.ts) carried by every call that makes a page: the in-app maker, the
  * keeper's first page and Hermes's guide. What a machine can read in the page's own code is held as a floor
  * (src/track/character.ts stageFaults), for the in-app maker and for Hermes alike; the rest the look judges.

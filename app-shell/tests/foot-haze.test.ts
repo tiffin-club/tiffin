@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { isLight } from '../web/src/top.js';
 
 /*
- * No haze at the foot (owner 12-09, IMG_2273: "still blur" along the bottom of a light page). A dark gradient over the
+ * No haze at the foot (IMG_2273: "still blur" along the bottom of a light page). A dark gradient over the
  * page's foot read as grey fog (as at the top, Campsite #126). What is written there takes the tone of the page instead:
  * white on a dark page, graphite on a light one, told by the colour the page reports.
  */

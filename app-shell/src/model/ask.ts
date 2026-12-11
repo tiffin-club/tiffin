@@ -57,7 +57,7 @@ export interface Reply {
   readonly searches?: number;
   /** The pages the model's search read: the only addresses its answer may carry. */
   readonly read?: readonly string[];
-  /** How long the model took to give its first word, where the rail can tell (owner 12-10: nothing measured speed). */
+  /** How long the model took to give its first word, where the rail can tell (nothing measured speed). */
   readonly firstMs?: number;
 }
 

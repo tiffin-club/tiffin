@@ -1,4 +1,4 @@
-/** Past this share of the screen, a talk has outgrown the lean-in and is Full (owner 12-10: by its length, not a button). */
+/** Past this share of the screen, a talk has outgrown the lean-in and is Full (by its length, not a button). */
 export const FULL_SHARE = 0.51;
 
 /** About how tall the lines will stand once written, in pixels: wrapped at the screen's width, each in its own bubble. */
@@ -21,7 +21,7 @@ export const shownOf = (names: string[], picked: string | null): string | null =
 /** Where Mine stands: its gallery, or a page full screen (stow.ts). A tiffin with no gallery (the house page) has no floor: its page is all there is. */
 export type Floor = 'gallery' | 'page';
 
-/** Where a sweep along the screen takes the person, along the one line (owner 12-11): Mine's gallery, Mine's page full screen, the Lounge. */
+/** Where a sweep along the screen takes the person, along the one line: Mine's gallery, Mine's page full screen, the Lounge. */
 export type Move = { tab: 'lounge' | 'mine' } | { floor: Floor } | null;
 export function moveOf(tab: string, floor: Floor | null, step: 1 | -1): Move {
   if (tab === 'lounge') return step === -1 ? { tab: 'mine' } : null;
@@ -35,7 +35,7 @@ export function moveOf(tab: string, floor: Floor | null, step: 1 | -1): Move {
 export const READ_GAP = 8;
 
 /**
- * Where the talk scrolls to as it grows (owner 12-10): to its end while the newest reply is short, but never past the
+ * Where the talk scrolls to as it grows: to its end while the newest reply is short, but never past the
  * top of that reply, so a long answer is read from its first line, just under the person's own. It only ever moves
  * down: a person who scrolled on to read is not pulled back.
  */

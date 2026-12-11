@@ -4,7 +4,7 @@ import { Flag, Star } from './icons.js';
 import { ARMED_FOR, reportTap } from './report.js';
 
 /*
- * The page's More (owner 12-09: it did nothing; Campsite's opened Description, Favorite, Report). A sheet from the foot:
+ * The page's More (it did nothing; Campsite's opened Description, Favorite, Report). A sheet from the foot:
  * which page this is and whose, then keep it as a favorite, report it (turning it over is on the rail, owner 12-11). State is shape: a filled star, a
  * report that dims once sent. The page holds while the sheet is up.
  * A report takes two taps (report.ts).

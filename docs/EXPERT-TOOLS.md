@@ -2,7 +2,7 @@
 
 Status: proposal, no code yet. One task, one PR when built.
 
-## The idea (owner 12-10)
+## The idea
 
 The order is identity first, tools second. The curator does not start from "which api exists". For a subject it starts
 from *who it is for this subject*: the expert who would be asked (for books, an accountant; for a league, a

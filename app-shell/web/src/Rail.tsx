@@ -8,7 +8,7 @@ import { runOf } from './run.js';
 import { sweeper } from './swipe.js';
 
 /** Beside the page: like (its count only when there is one), share, the way over to the page's back, and More. Ported from Campsite's FeedRail. */
-export function Rail({ page, liked, onLike, onShare, onTurn, onMore, said, onFork, onFocus, play = false }: { page: PageInfo; liked: boolean; onLike: () => void; onShare: () => void; /** Turns the page over: on the front itself, never only in More (owner 12-11). */ onTurn: () => void; onMore: () => void; /** The Lounge's comments: how many, and the tap that opens them. */ said?: { count: number; onOpen: () => void }; /** A Lounge tiffin made the person's own (spec 12-11, Lounge Fork): fork.ts says where it is offered. */ onFork?: () => void; /** The page takes the whole screen (focus.ts); `play` is set where the page says it is played with the hands, and the button then shows it. */ onFocus: () => void; play?: boolean }): JSX.Element {
+export function Rail({ page, liked, onLike, onShare, onTurn, onMore, said, onFork, onFocus, play = false }: { page: PageInfo; liked: boolean; onLike: () => void; onShare: () => void; /** Turns the page over: on the front itself, never only in More. */ onTurn: () => void; onMore: () => void; /** The Lounge's comments: how many, and the tap that opens them. */ said?: { count: number; onOpen: () => void }; /** A Lounge tiffin made the person's own (spec 12-11, Lounge Fork): fork.ts says where it is offered. */ onFork?: () => void; /** The page takes the whole screen (focus.ts); `play` is set where the page says it is played with the hands, and the button then shows it. */ onFocus: () => void; play?: boolean }): JSX.Element {
   const likes = page.likes + (liked ? 1 : 0);
   return <div className="rail">
     <button className="tap" type="button" aria-label="Like" aria-pressed={liked} onClick={onLike}><Heart on={liked} /></button>
@@ -38,7 +38,7 @@ export function Info({ pages, at, railed = false }: { pages: PageInfo[]; at: num
  * Mine's tiffins, as Campsite's camp rail had its camps: a neutral disk each, the newest first. A tap
  * turns only that tiffin's pages; the same tap again turns all of them. The name is the page's foot (Info), not a label.
  */
-export function Tiffins({ pages, on, onPick, feed }: { pages: PageInfo[]; on: string | null; onPick: (tiffin: string) => void; /** Where a sweep that begins on the rail goes: to the page (Pages `feed`), so the thumb need not start above the rail (owner 12-10). */ feed?: { current: ((m: Said) => void) | null } }): JSX.Element | null {
+export function Tiffins({ pages, on, onPick, feed }: { pages: PageInfo[]; on: string | null; onPick: (tiffin: string) => void; /** Where a sweep that begins on the rail goes: to the page (Pages `feed`), so the thumb need not start above the rail. */ feed?: { current: ((m: Said) => void) | null } }): JSX.Element | null {
   const tiffins = pages.filter((p, i) => pages.findIndex((q) => q.tiffin === p.tiffin) === i);
   // A sweep along the screen moves the pick too: the picked disk comes into view.
   const nav = useRef<HTMLElement>(null);

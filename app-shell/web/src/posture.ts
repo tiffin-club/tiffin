@@ -1,5 +1,5 @@
 /*
- * Where the talk lives follows the window's width, never the device (owner 12-10): an iPad has no name Safari will
+ * Where the talk lives follows the window's width, never the device: an iPad has no name Safari will
  * tell, and a split view, a Stage Manager window or an unfolded phone is just a width. A page is phone-shaped, so a
  * wide window has room beside the stage: where a panel fits there without taking the stage below a phone's width,
  * the talk docks at the side; otherwise it stays the curtain from the top.

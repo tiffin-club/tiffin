@@ -1,4 +1,4 @@
--- What a signed-in person marked on a page: liked it, kept it as a favorite, or reported it (owner 12-09: the More
+-- What a signed-in person marked on a page: liked it, kept it as a favorite, or reported it (the More
 -- button, as Campsite's: Favorite and Report). One mark of a kind per person and page; taking a like or favorite back
 -- deletes its row. A report stays.
 CREATE TABLE marks (

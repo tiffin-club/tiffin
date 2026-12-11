@@ -220,7 +220,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
         if (autoNext && (m.t ?? 0) >= m.d && at < pages.length - 1 && !next.current) next.current = window.setTimeout(() => { next.current = 0; if (!paused.current && !coveredRef.current && !focusRef.current) go(at + 1); }, NEXT_AFTER);
       }
       else if (m.tiffin === 'locate') locate();
-      // A tap on what the page does not use turns it (owner 12-09): front to back, back to the front playing again.
+      // A tap on what the page does not use turns it: front to back, back to the front playing again.
       // A hand held on the page still holds its story (the bridge). A page with no front and back pauses instead.
       else if (m.tiffin === 'tap' && timed.current) { paused.current = false; turnOver(); }
       else if (m.tiffin === 'tap') { paused.current = !paused.current; tell({ tiffin: 'pause', on: paused.current }); }

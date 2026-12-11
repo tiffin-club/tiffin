@@ -69,7 +69,7 @@ describe('the app serves it', () => {
   it('the app asks for its pages, and every page it is given plays', async () => {
     const { pages } = await (await get('/api/feed', 'empty')).json() as { pages: { id: string; title: string; tiffin: string; color: string }[] };
     expect(pages.length).toBeGreaterThan(0);
-    // tiffin's own tiffin follows the same rule as everyone's: it says what it is about (owner 12-09: "from tiffin 아님").
+    // tiffin's own tiffin follows the same rule as everyone's: it says what it is about ("from tiffin 아님").
     for (const p of pages) expect(subjectOf(p.tiffin)).toBe(p.tiffin);
     expect(pages[0]!.tiffin).toBe('Weather');
     for (const p of pages) {
@@ -103,7 +103,7 @@ describe('the app serves it', () => {
       expect(r.headers.get('x-content-type-options')).toBe('nosniff');
     }
     // Speaking to the agent: the app's own page may use the microphone; nothing it frames may. The camera is the app's
-    // own too, to read a Hermes terminal's QR (owner 12-09, Campsite's ScanCurtain); a page it frames never gets it.
+    // own too, to read a Hermes terminal's QR (Campsite's ScanCurtain); a page it frames never gets it.
     expect(app.headers.get('permissions-policy')).toBe('camera=(self), microphone=(self), geolocation=(self), payment=()');
     expect(manifest.headers.get('permissions-policy')).toBe('camera=(), microphone=(), geolocation=(), payment=()');
     expect(app.headers.get('content-security-policy')).toContain("img-src 'self' data: blob: ");

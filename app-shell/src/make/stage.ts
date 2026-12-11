@@ -1,5 +1,5 @@
 /*
- * The front stage (owner 12-11): every front face an agent makes is a live broadcast or magazine stage, never a still
+ * The front stage: every front face an agent makes is a live broadcast or magazine stage, never a still
  * poster or a slide. One text, carried by every call that makes a page (the in-app maker's playbook, the keeper's
  * maker, Hermes's guide), so no call has its own, older idea of motion. What a machine can read in a page's own code
  * is held as a floor (src/track/character.ts stageFaults); the first sentence of each rule is the one the floor

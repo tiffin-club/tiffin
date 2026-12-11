@@ -9,7 +9,7 @@ import { LOOKS_PER_DAY } from '../src/make/held.js';
 import { BANNED, EMOJI } from '../src/model/persona.js';
 
 /*
- * tiffin as a gateway for a Hermes Agent (owner 12-09: "hermes.tiffin.club에서 제 hermes agent의 게이트웨이로",
+ * tiffin as a gateway for a Hermes Agent ("hermes.tiffin.club에서 제 hermes agent의 게이트웨이로",
  * ported from Campsite #306/#309/#336/#339). Hermes runs on the person's own machine and nothing calls it: its tiffin
  * plugin asks for the person's words (a long poll) and posts its answers and pages. It is connected by a QR its
  * terminal shows and the person approves on the phone; nothing is typed or pasted.
@@ -134,7 +134,7 @@ describe('connecting a Hermes by its terminal\'s QR', () => {
     await w.send('/api/channel/updates', { bearer: token });
     expect(await json(w.send('/api/channel/me', { bearer: token }))).toMatchObject({ live: true });
   });
-  it('the plugin Hermes installs has no lunch-box mark or word: tiffin has no connection to one (owner 12-09)', () => {
+  it('the plugin Hermes installs has no lunch-box mark or word: tiffin has no connection to one', () => {
     for (const [name, text] of Object.entries(HERMES_FILES)) expect(text, name).not.toMatch(/🍱|도시락|bento|lunch ?box/i);
   });
   it('the installer waits for that and says which cause it is when the gateway never comes', () => {
@@ -205,7 +205,7 @@ describe('the thread between the person and their Hermes', () => {
     expect(await json(Promise.resolve(over))).toMatchObject({ error: 'TOO_LONG' });
     expect((await json(w.send(`/api/channel/updates?after=${got.cursor}&wait=0`, { bearer: token }))).messages).toEqual([]);
   });
-  it('the person\'s words show in their other windows, each knowing the window it was said in (owner 12-09)', async () => {
+  it('the person\'s words show in their other windows, each knowing the window it was said in', async () => {
     const w = await world();
     await paired(w);
     await w.send('/api/hermes/say', { method: 'POST', body: { text: 'What is on tonight?' }, win: 'w_windowAAAAAAAA' });
@@ -315,7 +315,7 @@ describe('the thread between the person and their Hermes', () => {
     expect(await r.json()).toMatchObject({ error: 'CHECK_FAILED', faults: [{ code: 'STILL' }] });
     const loud = `<!doctype html><html><head><meta name="tiffin" content="F1 2026"><title>Loud</title><style>@keyframes a{from{opacity:0}}h1{animation:a 1s}</style></head><body>${FACES}<h1>Loud</h1></body></html>`;
     expect(await json(w.send('/api/channel', { method: 'POST', bearer: token, html: loud }))).toMatchObject({ error: 'CHECK_FAILED', faults: expect.arrayContaining([expect.objectContaining({ code: 'NO_CALM' })]) });
-    // The front stage (owner 12-11): the linear timing function and an entrance that comes all together are sent back too.
+    // The front stage: the linear timing function and an entrance that comes all together are sent back too.
     const flat = `<!doctype html><html><head><meta name="tiffin" content="F1 2026"><title>Flat</title>${ARRIVES.replace(/cubic-bezier\(\.22,1,\.36,1\)/g, 'linear')}</head><body>${FACES}<h1>Flat</h1></body></html>`;
     expect(await json(w.send('/api/channel', { method: 'POST', bearer: token, html: flat }))).toMatchObject({ error: 'CHECK_FAILED', faults: [{ code: 'LINEAR' }] });
     expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });

@@ -16,7 +16,7 @@ import { KIT_NOTE } from '../play/microkit.js';
 
 /*
  * tiffin's MCP server (Streamable HTTP, answered as plain JSON). An AI app the person connected hands tiffin what the
- * person keeps coming back to, and tiffin keeps it (owner 12-09: that is tiffin's core). Making a tiffin from a store
+ * person keeps coming back to, and tiffin keeps it (that is tiffin's core). Making a tiffin from a store
  * is the add-on. No more than the consent screen promised.
  */
 export interface McpEnv extends StoreEnv, CSideEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string }

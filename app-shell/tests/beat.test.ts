@@ -5,7 +5,7 @@ import { METEO } from './assets.js';
 import { d1 } from './d1.js';
 
 /*
- * The beat (owner 12-09: can the daily weather work be the system's health check?): each keeper tick also reads the
+ * The beat (can the daily weather work be the system's health check?): each keeper tick also reads the
  * weather through the queue and writes what it got; /api/health says whether that has happened lately.
  */
 describe('the beat', () => {

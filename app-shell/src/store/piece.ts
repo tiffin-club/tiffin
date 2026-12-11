@@ -2,7 +2,7 @@ import { esc, money, site } from './pages.js';
 import type { Item, Store } from './read.js';
 
 /*
- * A product page (owner 12-08): one product on one screen, built to be bought from, the way Campsite's shopping pages
+ * A product page: one product on one screen, built to be bought from, the way Campsite's shopping pages
  * work. Its photograph leads, filling a stage. A tap makes it grow to the whole screen, where a sideways
  * drag goes through its photos; a tap brings it back. Choosing an option (a colour, a size, as the store sells it)
  * changes the price, whether it is in stock, and the photograph where the store has one for it. Buy opens the product
@@ -35,7 +35,7 @@ export const pageChoices = (n: number): number[] => [...new Set([1, 3, MAX_PAGES
 
 /**
  * A product page's title at the app's foot: the store's name for it without what the store puts in brackets (product
- * codes, brand tags), which made it run long (owner 12-09). A name that is all brackets stays as it is. The page itself
+ * codes, brand tags), which made it run long. A name that is all brackets stays as it is. The page itself
  * keeps the whole name.
  */
 export function titleOf(name: string): string {

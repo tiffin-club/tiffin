@@ -1,4 +1,4 @@
--- The talk with the tiffin agent, kept (owner 12-09): every window and device a person has open reads the same talk,
+-- The talk with the tiffin agent, kept: every window and device a person has open reads the same talk,
 -- and what was said is on record (src/model/lines.ts).
 CREATE TABLE talk_lines (
   n INTEGER PRIMARY KEY AUTOINCREMENT, -- the cursor a window reads after

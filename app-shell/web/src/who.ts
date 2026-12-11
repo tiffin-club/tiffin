@@ -19,5 +19,5 @@ export const usesNext = (uses: Uses, plan: Plan): 'plan' | 'app' | 'hermes' | 'r
 /** Back from OpenAI: someone the plan step sent goes on at ready, whatever OpenAI said (the notice says how it went). */
 export const backFromPlan = (chatgpt: string | null, fromPlanStep: boolean): 'ready' | null => (chatgpt && fromPlanStep ? 'ready' : null);
 
-/** What the first two steps say: a word each, the wheel and the topics being the question (owner 12-09). */
+/** What the first two steps say: a word each, the wheel and the topics being the question. */
 export const WORDS = { born: 'Date of birth', about: 'Interests' } as const;

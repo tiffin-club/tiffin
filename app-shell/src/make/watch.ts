@@ -1,7 +1,7 @@
 import type { CSideEnv } from './capture.js';
 
 /*
- * Watching a clip (owner 12-09: "유튜브 영상을 본다, 거기서 이미지를 가져온다"): what a YouTube clip says, by time, from its
+ * Watching a clip ("유튜브 영상을 본다, 거기서 이미지를 가져온다"): what a YouTube clip says, by time, from its
  * own captions, and stills of its picture at the seconds asked. Both are C-Side's: the captions through /captions, the
  * stills by playing the clip in its browser, because YouTube refuses the media itself to a cloud box (cside/box/watch).
  * A still is a picture a page may show, like any capture (src/make/capture.ts); no video is made or kept.

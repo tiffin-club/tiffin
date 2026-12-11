@@ -26,7 +26,7 @@ describe('a tiffin’s disk', () => {
     expect(rail).toMatch(/'--tint': p\.color, '--ink-on': inkOn\(p\.color\)/);
     expect(css).toMatch(/\.tiffins \.disk:not\(\[aria-pressed='true'\]\) \{ background: var\(--tint\); color: var\(--ink-on\); box-shadow: inset 0 0 0 1px var\(--line\); \}/);
   });
-  it('cuts no bar from the page for the upright rail: the stage keeps the window’s whole width (owner 12-11)', () => {
+  it('cuts no bar from the page for the upright rail: the stage keeps the window’s whole width', () => {
     expect(css).not.toMatch(/html\[data-posture='[a-z]+'\] \.stage/);
   });
 });

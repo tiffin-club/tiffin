@@ -1,7 +1,7 @@
 import { paragraphs } from './talked.js';
 /*
  * The greeting on opening the app (spec 12-11, baseline 1): the agent speaks first from what it read, the sources that
- * answered named by the server (src/model/talk.ts) and drawn here as marks with a word, never emoji. Asked into a talk with nothing kept (owner 12-11).
+ * answered named by the server (src/model/talk.ts) and drawn here as marks with a word, never emoji. Asked into a talk with nothing kept.
  */
 export const BADGES: Record<string, { label: string; d: string }> = {
   calendar: { label: 'Today', d: 'M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v12a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5zM4 10h16M8 3v4M16 3v4' },

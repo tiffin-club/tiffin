@@ -143,7 +143,7 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
   }
 
   if (path === '/api/join' && request.method === 'POST') {
-    // The birth date is theirs to skip (owner 12-09); one that showed them too young still keeps them out.
+    // The birth date is theirs to skip; one that showed them too young still keeps them out.
     if ((await ageOf(db, device)) === 'no') return json({ error: 'NO_AGE' }, 409);
     const claims = await take<GoogleClaims>(db, 'join:' + device);
     if (!claims) return json({ error: 'NO_JOIN' }, 409);
@@ -160,7 +160,7 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
     if (!person) return json({ error: 'SIGN_IN' }, 401);
     const b = await request.json().catch(() => ({})) as { topics?: unknown };
     const topics = Array.isArray(b.topics) ? [...new Set(b.topics.filter((t): t is string => (TOPICS as readonly string[]).includes(t as string)))] : [];
-    // Telling topics is the opt-in to pages shaped by them (owner 12-09): told, it is on; told nothing, it is off.
+    // Telling topics is the opt-in to pages shaped by them: told, it is on; told nothing, it is off.
     await db.prepare('UPDATE people SET about = ?, personal = ? WHERE id = ?').bind(JSON.stringify({ topics }), topics.length ? 1 : 0, person.id).run();
     return json({ ok: true, topics });
   }

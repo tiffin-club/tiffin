@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 /*
- * The page's back was reached only through More → Turn over (owner 12-11: never hide the flip in More). The front shows
+ * The page's back was reached only through More → Turn over (never hide the flip in More). The front shows
  * the way over on the rail itself, beside share, and More keeps what is about the page (favorite, report).
  */
 // Rail is .tsx, outside the worker's tsconfig: imported at run time, as profile-signedout does.

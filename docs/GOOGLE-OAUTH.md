@@ -2,24 +2,24 @@
 
 ## Goal
 
-Same pattern as Campsite (`tidal-datum-408505` / Campsite Web + optional Agent client), for **Tiffin** public hosts only.
+Same pattern as Campsite (`<CAMPSITE_GCP_PROJECT_ID>` / Campsite Web + optional Agent client), for **Tiffin** public hosts only.
 
 | Campsite | Tiffin |
 |---|---|
-| Project **Campsite** `tidal-datum-408505` | Project **Tiffin** `tiffin-club-58df75` (number `1087748055993`) |
+| Project **Campsite** `<CAMPSITE_GCP_PROJECT_ID>` | Project **Tiffin** `<GCP_PROJECT_ID>` (number `<GCP_PROJECT_NUMBER>`) |
 | `https://campsite.ing` | `https://tiffin.club` |
 | `https://app` N/A (same site) | `https://app.tiffin.club` |
 | `https://staging.campsite.ing` | `https://staging.tiffin.club` |
 | Callback `/auth/google/callback` | same path on app + staging |
 | Branding `/about` `/privacy` `/terms` | live on tiffin.club |
-| Support email support@ / owner | `ckiwon7@gmail.com` (until support@tiffin.club is GCP-ready) |
+| Support email support@ / owner | `owner@example.com` (until support@tiffin.club is GCP-ready) |
 
 **Do not** put Tiffin OAuth clients only on Campsite project long-term — product identity is independent. New project already created.
 
 ## Created (CLI)
 
-- [x] GCP project **Tiffin** id `tiffin-club-58df75`, number `1087748055993`
-- [x] Billing linked (`01C507-4787CE-76FC2D`)
+- [x] GCP project **Tiffin** id `<GCP_PROJECT_ID>`, number `<GCP_PROJECT_NUMBER>`
+- [x] Billing linked (`<BILLING_ACCOUNT_ID>`)
 - [x] APIs enabled: IAM, People, CRM, IAP (IAP OAuth Admin API **cannot** create brands on non-org projects — use Console Auth Platform UI)
 - [x] Public branding URLs live:
   - https://tiffin.club/about
@@ -31,7 +31,7 @@ Same pattern as Campsite (`tidal-datum-408505` / Campsite Web + optional Agent c
 
 ## Owner / agent next (Console — needs interactive GCP login)
 
-Open: https://console.cloud.google.com/auth/overview?project=tiffin-club-58df75
+Open: https://console.cloud.google.com/auth/overview?project=<GCP_PROJECT_ID>
 
 1. **OAuth consent / Branding**
    - App name: `Tiffin`
@@ -40,7 +40,7 @@ Open: https://console.cloud.google.com/auth/overview?project=tiffin-club-58df75
    - Privacy: `https://tiffin.club/privacy`
    - Terms: `https://tiffin.club/terms`
    - Authorized domains: `tiffin.club`
-   - Support email: `ckiwon7@gmail.com` (or `support@tiffin.club` when verified)
+   - Support email: `owner@example.com` (or `support@tiffin.club` when verified)
    - Audience: Testing first, then Production when ready (mirror Campsite gate discipline)
 
 2. **Clients (Web application)** — create two like Campsite:
@@ -65,7 +65,7 @@ Open: https://console.cloud.google.com/auth/overview?project=tiffin-club-58df75
 
 ## Blocked this session
 
-- Interactive Google Cloud Console login (passkey / password challenge for ckiwon7 and support@tiffin.club) — agent could not complete step-up auth.
+- Interactive Google Cloud Console login (passkey / password challenge for the owner account and support@tiffin.club) — agent could not complete step-up auth.
 - OAuth client ID/secret creation therefore pending Console UI after you unlock GCP once.
 
 ## Verify after client exists
@@ -80,7 +80,7 @@ curl -sSI 'https://tiffin.club/privacy' | head
 The Apps sheet's Google row (`app-shell/src/connector/workspace.ts`). It is off until the vault and a Google client are set.
 Google's MCP servers refuse a client that is not marked as an AI agent's, so this needs its own client:
 
-1. **Enable the MCP services** in project `tiffin-club-58df75`: Calendar, Drive and Gmail MCP (APIs & Services → Library; each is "… MCP API").
+1. **Enable the MCP services** in project `<GCP_PROJECT_ID>`: Calendar, Drive and Gmail MCP (APIs & Services → Library; each is "… MCP API").
 2. **Client: Tiffin Agent (Web application)** with "AI agent" on, redirect URIs
    `https://app.tiffin.club/auth/google/workspace/callback` and `https://staging.tiffin.club/auth/google/workspace/callback`.
    Secrets `GOOGLE_AGENT_CLIENT_ID` / `GOOGLE_AGENT_CLIENT_SECRET` beside the sign-in ones. Without it the sign-in client

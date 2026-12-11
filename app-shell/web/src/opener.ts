@@ -1,5 +1,5 @@
 /*
- * The one way out of the app (owner 12-11: a link or a clip in the talk left the app, while the same link in a page
+ * The one way out of the app (a link or a clip in the talk left the app, while the same link in a page
  * played in the player or opened the in-app browser). Whatever asks to open an address, the talk's words or a page's
  * bridge, hands it here; the Player (Player.tsx) decides: a clip plays in its curtain, any other https page opens in
  * the in-app browser.

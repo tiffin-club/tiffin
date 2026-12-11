@@ -1,5 +1,5 @@
 /**
- * The two tabs are two faces of one cube (owner 12-10): Mine on the front, the Lounge on the face to its right (owner 12-11: Mine
+ * The two tabs are two faces of one cube: Mine on the front, the Lounge on the face to its right (Mine
  * left, Lounge right). Switching turns the cube a quarter about its vertical axis. The profile's shelves (liked, favorites) ride Mine's face.
  */
 export type Slot = 'lounge' | 'mine';

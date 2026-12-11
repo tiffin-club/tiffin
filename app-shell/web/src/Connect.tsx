@@ -3,7 +3,7 @@ import { MARKS } from '../../src/connector/marks.js';
 import { arrived } from './arrived.js';
 
 /*
- * Connecting an AI app to tiffin (owner 12-08: Campsite Studio's address and turning dial, "MCP 연결 누르면 나오면 좋겠어"),
+ * Connecting an AI app to tiffin (Campsite Studio's address and turning dial, "MCP 연결 누르면 나오면 좋겠어"),
  * ported from Campsite (web/src/McpPanel.tsx). The address the app connects to, then a dial of the apps that take it.
  * A connected app's mark is lit; tapping it then opens a new chat there instead of adding it a second time.
  */

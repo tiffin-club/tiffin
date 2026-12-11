@@ -3,7 +3,7 @@ import { hold, take } from '../account/held.js';
 import { open, seal, vaultOn, type Sealed, type VaultEnv } from '../model/vault.js';
 
 /*
- * Google Workspace for a person's agent (owner 12-10), ported from Campsite (worker/workspace.ts, workspaceMcp.ts): the person
+ * Google Workspace for a person's agent, ported from Campsite (worker/workspace.ts, workspaceMcp.ts): the person
  * lets tiffin READ their Calendar, Drive and Gmail. One consent screen, offline access, the account that is signed in.
  *   GET /auth/google/workspace/start (signed in) → Google → GET /auth/google/workspace/callback → the app (?google=…)
  * - Google's MCP servers answer "invalid token" to a client not marked as an AI agent's, so where a deployment has that

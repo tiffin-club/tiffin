@@ -2,7 +2,7 @@
 interface Seats { seats: { name: string; live: boolean }[] }
 
 /*
- * Whether a Hermes that was just approved has come (owner 12-09: "헤르메스 연동된거냐 안된듯?"). Approving only lets the
+ * Whether a Hermes that was just approved has come ("헤르메스 연동된거냐 안된듯?"). Approving only lets the
  * machine collect its token; it is there when its gateway asks tiffin for words (the seat is live). A seat that is not
  * live has its token but its gateway has not loaded the plugin yet: it needs a restart. No seat at all: the terminal
  * never collected the approval.
@@ -37,7 +37,7 @@ export const ASKED_FOR_MS = 15 * 60_000;
 export const opensOnArrival = (askedAt: number, now = Date.now()): boolean => askedAt > 0 && now - askedAt <= ASKED_FOR_MS;
 
 /**
- * The umbrella while Hermes works (owner 12-10: it showed none while Hermes answered): once it has spoken and is still
+ * The umbrella while Hermes works (it showed none while Hermes answered): once it has spoken and is still
  * at it, a waiting turn stands under its words; it goes when Hermes is done, and one the person has answered past stops waiting.
  */
 export function holdWorking<T extends { step: string; waiting?: boolean; doing?: string }>(turns: T[], working: boolean, asked: boolean, doing: string | null): (T | { step: string; lines: string[]; waiting: true; doing?: string })[] {

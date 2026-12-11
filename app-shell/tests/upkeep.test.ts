@@ -8,7 +8,7 @@ describe('the upkeep contract: how a tiffin is kept, the same for every agent th
     expect(upkeepOf({ grows: 'one', watch: ['lake thaw', ' trail closures '], note: 'Quiet lakes first.' }))
       .toEqual({ keeper: KEEPER, grows: 'one', watch: ['lake thaw', 'trail closures'], note: 'Quiet lakes first.', sources: [] });
     expect(KEEPER).toBe('tiffin');
-    // An agent cannot hand the keeping to someone else: tiffin keeps every tiffin on its cadence (owner 12-09).
+    // An agent cannot hand the keeping to someone else: tiffin keeps every tiffin on its cadence.
     expect(upkeepOf({ grows: 'catalog', watch: ['new mohair'], note: 'A page per new yarn.', keeper: 'claude' })).toMatchObject({ keeper: 'tiffin' });
   });
 

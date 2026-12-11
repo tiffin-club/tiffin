@@ -96,7 +96,7 @@ try {
   if (!(await inside.evaluate(() => location.pathname)).endsWith('/play/first')) fail('the page frame navigated');
   console.log('popup:', popup.url() || '(opening)');
 
-  // 3b. A tap turns the page (owner 12-09: "터치되어야해"): on the back it comes to the front and plays again; on the
+  // 3b. A tap turns the page ("터치되어야해"): on the back it comes to the front and plays again; on the
   //     front it turns to the back.
   const turned = () => inside.evaluate(() => document.body.classList.contains('turned'));
   await frame.locator('.face.back h2').tap();

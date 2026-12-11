@@ -18,7 +18,7 @@ function world() {
 const open = async (q: string) => (await handle(new Request(ORIGIN + '/' + q), world() as never));
 const meta = (html: string, p: string) => html.match(new RegExp(`<meta property="${p}" content="([^"]*)">`))?.[1];
 
-describe('a shared link names its page to whoever it is sent to (owner 12-11: a link sent to KakaoTalk or iMessage showed nothing)', () => {
+describe('a shared link names its page to whoever it is sent to (a link sent to KakaoTalk or iMessage showed nothing)', () => {
   it('carries the page title, its line, its cover and its own address', async () => {
     const html = await (await open('?p=pg_abcdefghijkl')).text();
     expect(meta(html, 'og:title')).toBe('HBM &quot;supply&quot; &lt;tightens&gt;');

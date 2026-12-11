@@ -2,7 +2,7 @@ import { priceOf } from '../model/family.js';
 import type { Row } from '../run/runs.js';
 
 /*
- * What a page cost to make and how fast (owner 12-11: the in-app agent set against a connected one, page by page).
+ * What a page cost to make and how fast (the in-app agent set against a connected one, page by page).
  * One row of page_meta a page, written when the page is made and read back with its page (GET /api/pages/{id}/meta,
  * `tiffin_pages`), and told to the server log as one `page.meta` line so a run can be read from `wrangler tail`.
  *

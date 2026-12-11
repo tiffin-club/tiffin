@@ -121,7 +121,7 @@ export function lookOf(reply: string): { text: string; look?: Look } {
 
 /**
  * The count of the writer's sentences ("문장 1:", "Sentence 2)") is an instruction to the model, never words to the
- * person (owner 12-10, staging): where one leaks into a reply, only the label goes, at a line's start or after a full stop.
+ * person (staging): where one leaks into a reply, only the label goes, at a line's start or after a full stop.
  */
 const LABEL = /(^|\n|[.!?。] )[ \t]*(?:[-*•]\s*)?(?:문장|sentences?|satz|phrase|frase|oración)\s*\d+\s*(?:[:：)\].-]|–|—)\s*/giu;
 export const unlabeled = (text: string): string => text.replace(LABEL, '$1');

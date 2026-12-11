@@ -50,7 +50,7 @@ cd ../app-shell && wrangler deploy
 cd ../staging-shell && wrangler deploy
 ```
 
-**Staging and Hermes always ship together** (owner 12-09): the same commit, on staging's data. A merge to `main` releases both (`.github/workflows/release.yml`); by hand, `cd app-shell && npm run deploy:staging`. Never `wrangler deploy --env staging` alone. Held by `app-shell/tests/release.test.ts`.
+**Staging and Hermes always ship together**: the same commit, on staging's data. A merge to `main` releases both (`.github/workflows/release.yml`); by hand, `cd app-shell && npm run deploy:staging`. Never `wrangler deploy --env staging` alone. Held by `app-shell/tests/release.test.ts`.
 
 ## Infra / ERD (do not tangle)
 
@@ -59,7 +59,7 @@ Do **not** share until cutover: Campsite prod **D1 / R2 / DO** bindings.
 
 **Canonical ERD: [`docs/ERD.md`](docs/ERD.md)**, held to `app-shell/migrations/` by `app-shell/tests/erd.test.ts`. A PR that adds a table or a column updates it in the same PR.  
 Spine: `people → tracks (a tiffin) → pages`, with `runs → run_cost` for model work made outside the request (queue `RUNS`, one open run per lock, STALE after 20 min, stop, cost per call).  
-The old Campsite Core ERD (`users → workspaces → channels → runs → vistas → revisions → feed_entries`) was retired with `campsite-core` (Campsite #4, #196) and is not canon. Campsite's live ERD is `next/docs/erd-account-do.md`; its lessons are carried over in `docs/campsite-ledger/backend-review.md`.  
+The old Campsite Core ERD (`users → workspaces → channels → runs → vistas → revisions → feed_entries`) was retired with `campsite-core` (Campsite #4, #196) and is not canon. Campsite's live ERD is `next/docs/erd-account-do.md`.  
 For Tiffin UX, keep internal names if needed; expose **Tiffin / Page** in UI/API. New tiffin concepts = **additive** tables, not dual meaning on one row type.
 
 Recommended twin:
@@ -101,7 +101,7 @@ Secrets: Cloudflare + local env files only (mode 0600). Never in git, chat dumps
 ## Commits
 
 - Subject: `type(scope): why`
-- **One task, one PR** (owner 12-09). However many asks come in one message, each gets its own branch, PR and merge; never two tasks in one PR (as #48 bundled the curtain with the status-bar blur).
+- **One task, one PR**. However many asks come in one message, each gets its own branch, PR and merge; never two tasks in one PR (as #48 bundled the curtain with the status-bar blur).
 - The loop, Matt Pocock style, per task: grill the design yourself → PR with the decisions and the failing test first → code until green → check on the real host → squash-merge with `node tools/pr/merge.mjs <n>`, which refuses unless `task` and `app` (the release's check, tests and build) passed on the head. GitHub cannot require checks on this private repo, so never merge around it. Then the next task.
 - CI `pr` labels each PR `type:*` / `area:*` from its title and refuses it unless it is one canonical task with a filled
   `## Grill`, and `feat`/`fix` carry a test — the rule is `tools/pr/rules.mjs`, not these lines
@@ -133,6 +133,6 @@ Do not run Tiffin product work in the **Campsite** cloud environment.
 
 ## Google OAuth / SSO
 
-Parallel to Campsite GCP OAuth. Project **Tiffin** `tiffin-club-58df75`.  
+Parallel to Campsite GCP OAuth. Project **Tiffin** `<GCP_PROJECT_ID>`.  
 Public branding pages on tiffin.club; callbacks on app/staging.  
 Full checklist: `docs/GOOGLE-OAUTH.md`. Do not reuse Campsite client IDs on Tiffin hosts.

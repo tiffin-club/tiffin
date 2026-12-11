@@ -4,7 +4,7 @@ import { LATEST, newest, priceOf } from '../src/model/family.js';
 import { costOf } from '../src/run/runs.js';
 
 /*
- * The model portfolio (owner 12-09): looking things up and browsing runs on the latest Haiku, which is cheap and good
+ * The model portfolio: looking things up and browsing runs on the latest Haiku, which is cheap and good
  * enough at it; making a page runs on the latest Opus. When a family is updated, one line changes here and every call
  * follows. A model id written anywhere else is a call that will not follow.
  */

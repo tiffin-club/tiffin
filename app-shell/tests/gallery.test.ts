@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { gripOf, hasGallery, holdOf, IDENTITY, inPage, keyIn, landOn, lets, poseCss, progressOf } from '../web/src/stow.js';
 
-/* Mine has two floors (owner 12-11, spatial grammar): the gallery of a tiffin's pages is the floor, a page opens over it and
+/* Mine has two floors (spatial grammar): the gallery of a tiffin's pages is the floor, a page opens over it and
    folds back into its card. A sweep along the screen means two different things on the two floors, and on the page it must never
    reach the Lounge. */
 const SIZE = { w: 390, h: 844 };

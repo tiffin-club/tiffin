@@ -71,7 +71,7 @@ const claudeStream = (pieces: string[]) => {
 };
 const linesOfStream = async (r: Response) => (await r.text()).trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
 
-describe('the agent’s emoji (owner 12-09: allowed when quiet and always the same)', () => {
+describe('the agent’s emoji (allowed when quiet and always the same)', () => {
   it('a reply keeps one emoji of the house set and loses the others, in what is said and in what is kept', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     net(() => claude('😂 Good grain 🔥 for the weekend ☕ and 🌿'));
@@ -81,7 +81,7 @@ describe('the agent’s emoji (owner 12-09: allowed when quiet and always the sa
   });
 });
 
-describe('the talk, heard as it is written (owner 12-09: as fast as ChatGPT)', () => {
+describe('the talk, heard as it is written (as fast as ChatGPT)', () => {
   it('shows what is said as it comes, never a line that starts something or offers, and then the answer whole', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     net(() => claudeStream(['You: Broth', ' first.\n\nThen the', ' noodle.\n', '▸ Ramen — broth', ' and noodle near you']));
@@ -150,7 +150,7 @@ describe('the talk, heard as it is written (owner 12-09: as fast as ChatGPT)', (
   });
 });
 
-describe('a visual comes with the reply (owner 12-09)', () => {
+describe('a visual comes with the reply', () => {
   const CAL = '<style>b{color:#e8b16a}</style><b>5</b>';
   it('comes beside the words, and is written by a model with room for it', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
@@ -321,7 +321,7 @@ describe('the talk in the curtain', () => {
     const sent = calls[0]!;
     expect(sent.url).toMatch(/^https:\/\/api\.anthropic\.com\/v1\/messages/);
     expect(sent.headers.get('anthropic-beta')).toContain('server-side-fallback-2026-07-01');
-    // A quick turn of the talk runs on the small family (owner 12-10: too slow beside other agent services); only a page written whole runs on the Opus.
+    // A quick turn of the talk runs on the small family (too slow beside other agent services); only a page written whole runs on the Opus.
     expect(sent.body).toMatchObject({ model: 'claude-haiku-5-5', fallbacks: 'default', output_config: { effort: 'low' } });
     // The instructions are the constant; who the person is and what they said go fenced, as material.
     const body = sent.body as { system: string; messages: { content: string }[] };
@@ -532,8 +532,8 @@ describe('a store link opens its field, in the way the person’s country talks'
 });
 
 /*
- * The talk is kept 30 days, then deleted (owner 12-10): a window reads only the lines said since it opened, so nothing
- * older is needed (PIPA art. 21, GDPR 5(1)(e): delete once the purpose is done; docs/research/talk-retention-law.md).
+ * The talk is kept 30 days, then deleted: a window reads only the lines said since it opened, so nothing
+ * older is needed (PIPA art. 21, GDPR 5(1)(e): delete once the purpose is done).
  */
 describe('the talk is kept 30 days', () => {
   const DAY = 86_400_000;

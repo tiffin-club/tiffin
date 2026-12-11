@@ -39,7 +39,7 @@ describe('the tiffin agent’s character is in every talk', () => {
     expect(talk).toMatch(/not checked yet/i);
     expect(talk).toMatch(/next choice|what can be done next/i);
   });
-  it('opens on what it has prepared, never on how it could help, and never claims an act that waits for their tap (owner 12-11)', () => {
+  it('opens on what it has prepared, never on how it could help, and never claims an act that waits for their tap', () => {
     for (const text of [talk, VOICE.join('\n')]) {
       expect(text).toMatch(/prepare[sd]? .*before you speak of it/i);
       expect(text).toMatch(/never on how you could help|never .*whether to start/i);

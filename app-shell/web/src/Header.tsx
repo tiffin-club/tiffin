@@ -2,7 +2,7 @@ import type { JSX } from 'react';
 import type { Me } from './api.js';
 import { Canopy, Person } from './icons.js';
 
-/** Mine: the person's own tiffin. Lounge: the pages people share. Reading left to right, your own, then the shared room (owner 12-11). */
+/** Mine: the person's own tiffin. Lounge: the pages people share. Reading left to right, your own, then the shared room. */
 export type Tab = 'lounge' | 'mine' | 'like' | 'favorite';
 
 /** The mark, the two tabs truly in the middle, then the agent (a dot while it has something to say) and the person. */

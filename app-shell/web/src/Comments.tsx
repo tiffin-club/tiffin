@@ -6,7 +6,7 @@ import { ReportRow } from './More.js';
 import { ARMED_FOR, reportTap } from './report.js';
 
 /*
- * What people say under a Lounge page (owner 12-11: "댓글창 유튜브 처럼"), as YouTube's comments are: a header with the
+ * What people say under a Lounge page ("댓글창 유튜브 처럼"), as YouTube's comments are: a header with the
  * count and Top / Newest, each comment with its thumbs and Reply, replies folded under "N replies", the field at the foot
  * with your own face. Campsite's grammar, ported. The words are YouTube's own.
  */

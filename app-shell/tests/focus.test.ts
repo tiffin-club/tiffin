@@ -8,7 +8,7 @@ import { PLAYBOOK } from '../src/page/make.js';
 import { safeOf } from '../web/src/safe.js';
 
 /*
- * Focus (owner 12-11): a game or a 3D simulator is steered with the hands, and the rail, the header and the app's own swipes
+ * Focus: a game or a 3D simulator is steered with the hands, and the rail, the header and the app's own swipes
  * took the controls and the drags. A page played so takes the whole screen: header, rail, name and tiffins gone, every drag, key
  * and tap its own, one button back. Held in a real browser by tests/play.e2e.mjs (a drag in focus turns nothing and nothing
  * covers the page; out of it the same drag turns the page).

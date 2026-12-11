@@ -1,5 +1,5 @@
 /*
- * The first page a person sees: today's weather (owner 12-09: the made-up tide page was the worst opening; show the
+ * The first page a person sees: today's weather (the made-up tide page was the worst opening; show the
  * weather of the country's capital first, and once the person shares where they are, the detail there). Read from
  * Open-Meteo (free, no key, open-meteo.com) by the worker; the page itself reaches nothing and draws every picture.
  * What it shows is what Open-Meteo answered, never a stand-in: with no answer the page is not served.
@@ -49,7 +49,7 @@ export function placeOf(country: string, at?: string | null): Place {
 }
 
 /**
- * The name of where the person is (owner 12-09: the city, not "Here"), from OpenStreetMap's reverse geocoder
+ * The name of where the person is (the city, not "Here"), from OpenStreetMap's reverse geocoder
  * (nominatim.openstreetmap.org, no key; its policy asks for light use and caching: Cloudflare keeps each answer a week,
  * and the place is already rounded to about a kilometre). Null for the capital, which has its name, or when it does
  * not answer: the page then says "Here".
@@ -62,7 +62,7 @@ export async function cityOf(p: Place, get: Fetch = fetch): Promise<string | nul
     if (!res.ok) return null;
     const a = ((await res.json()) as { address?: Record<string, string> }).address ?? {};
     const name = a.city ?? a.town ?? a.village ?? a.municipality ?? a.county ?? null;
-    // A Korean city's, county's or district's ending (-si, -gun, -gu) is not part of its name (owner 12-09).
+    // A Korean city's, county's or district's ending (-si, -gun, -gu) is not part of its name.
     return name ? name.replace(/(?<=\p{L})-(?:si|gun|gu)$/u, '').slice(0, 40) : null;
   } catch { return null; }
 }
@@ -102,7 +102,7 @@ const clock = (iso: unknown): string => String(iso ?? '').slice(11, 16);
 /**
  * Today's weather and the next twelve hours at the place; null when Open-Meteo does not answer. An answer is kept ten
  * minutes at Cloudflare's edge, by place (already rounded to a kilometre): the first page of every new person is this one,
- * and the same place is not asked of Open-Meteo for each of them (owner 12-10: speed). `fresh` asks the source itself,
+ * and the same place is not asked of Open-Meteo for each of them (speed). `fresh` asks the source itself,
  * for the system's heartbeat, which must prove the source answers and not that a copy does (src/beat/beat.ts).
  */
 export async function readWeather(p: Place, get: Fetch = fetch, fresh = false): Promise<Weather | null> {
@@ -203,11 +203,11 @@ function weatherLayer(k: Kind, day: boolean): string {
  * app asks the device; the page only asks the app); where they are, feels-like, wind, UV, sunrise and sunset; and a search
  * for any other place (it goes to the app's own route, which finds the place; with none found, `miss`, the page opens on
  * its back with the field shaking, no words). It knows when it was read
- * (readAt): left open past half an hour, it reads the weather again the next time it is seen (owner 12-09: not fixed).
+ * (readAt): left open past half an hour, it reads the weather again the next time it is seen (not fixed).
  */
 export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), miss = false): string {
   // Every look the next hours have (kind and light), drawn once each; the front shows the one of the hour the mark is
-  // on, crossfading as it moves (owner 12-09: "애플 네이티브 앱처럼"). Now is the first hour, as it is.
+  // on, crossfading as it moves ("애플 네이티브 앱처럼"). Now is the first hour, as it is.
   const nowPhase: Phase = w.day ? (w.hours[0] ? phaseOf(w.hours[0].at, w.sunrise, w.sunset) : 'day') : (w.hours[0] && phaseOf(w.hours[0].at, w.sunrise, w.sunset) === 'glow' ? 'glow' : 'night');
   const lookOfHour = w.hours.map((h, i) => (i === 0 ? `${w.kind}-${nowPhase === 'night' ? 'night' : nowPhase}` : `${h.kind}-${phaseOf(h.at, w.sunrise, w.sunset)}`));
   const looks = [...new Set(lookOfHour.length ? lookOfHour : [`${w.kind}-${nowPhase}`])];
@@ -216,7 +216,7 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), m
   const moment = momentOf(w);
   const hours = `<div class="hours">${w.hours.map((h, i) => `<button class="hour${i === 0 ? ' on' : ''}" type="button" data-i="${i}"><span>${esc(h.at.slice(0, 2))}</span>${icon(h.kind)}<b data-t="${h.temp}">${h.temp}°</b><small>${h.rain ? h.rain + '%' : ''}</small></button>`).join('')}</div>`;
   const search = `<form class="search${miss ? ' miss' : ''}" data-search action="#"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="60" aria-label="Search a place" placeholder="City"></form>`;
-  // What an hour tapped on the back shows (owner 12-10: it gave nothing new and sent the person back to the front): the
+  // What an hour tapped on the back shows (it gave nothing new and sent the person back to the front): the
   // facts below turn to that hour's. The first hour is now, from the current reading. Sunrise and sunset belong to the day.
   const first = w.hours[0];
   const fact = (key: string, name: string, v: number | string, unit = '', t = false): string => `<div><dt>${name}</dt><dd data-f="${key}"${t ? ` data-t="${v}"` : ''}>${t ? v + '°' : v + unit}</dd></div>`;
@@ -239,7 +239,7 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), m
   .sky.on { opacity: 1; }
   .back { opacity: 0; visibility: hidden; background: linear-gradient(${top}, ${bottom}); }
   /* The back's column stands between the app's header (--tf-top) and its foot (the page's name and the dock, 150px), centred
-     where it fits and scrolled where it does not, so nothing runs under either (owner 12-11). */
+     where it fits and scrolled where it does not, so nothing runs under either. */
   .leaf { position: absolute; left: 0; right: 0; top: calc(var(--tf-top, 0px) + 2vh); bottom: calc(150px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; justify-content: center; justify-content: safe center; gap: 4vh; padding: 0 calc(72px + 4vw) 0 8vw; box-sizing: border-box; overflow-y: auto; scrollbar-width: none; }
   body.turned .front { opacity: 0; } body.turned .back { opacity: 1; visibility: visible; }
   .place { position: absolute; left: 8vw; top: var(--ty); font-size: 5vmin; font-weight: 600; letter-spacing: -.01em; opacity: var(--k, 0); }
@@ -286,7 +286,7 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), m
   .front { touch-action: pan-y; }
   body.held .face * { animation-play-state: paused; }
   .line b, .back h2 small b { font-weight: inherit; }
-  /* The unit, °C or °F (owner 12-09): a button on both faces; under it a hairline the first sweep runs along once, then a
+  /* The unit, °C or °F: a button on both faces; under it a hairline the first sweep runs along once, then a
      short light under the unit that is on. */
   .units { position: absolute; z-index: 2; top: calc(var(--ty) - 1.6vh); right: calc(72px + 6vw); display: flex; border: 0; background: none; padding: 1.6vh 0; margin: 0; font: 600 3.6vmin/1 inherit; color: #fff; cursor: pointer; }
   .units span { padding: 0 2.6vmin; opacity: .45; transition: opacity .25s; } .units span.on { opacity: 1; }
@@ -316,7 +316,7 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), m
   // The page keeps its own time (tiffinTime). 0-2.5 s: the sky, and the temperature rising to what it is. 3.5-7.5 s:
   // the sky itself goes on to the hour that matters (momentOf), the number and the word following; it stays there,
   // comes back to now by 12 s, and at ${D} s the page turns to stand. A sideways drag holds the hours in the hand: the
-  // sky goes where the finger takes it, and comes back to now when it lets go (owner 12-09).
+  // sky goes where the finger takes it, and comes back to now when it lets go.
   var d = ${D}, t = ${miss ? D : 0}, held = false, last = 0, now = ${w.now}, M = ${moment}, back = document.querySelector('.back'), num = document.getElementById('t');
   var H = ${JSON.stringify([w.now, ...w.hours.slice(1).map((h) => h.temp)])}, W = ${JSON.stringify(w.hours.map((h) => WORD[h.kind]))};
   W[0] = ${JSON.stringify(WORD[w.kind])};

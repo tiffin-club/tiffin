@@ -1,5 +1,5 @@
 /*
- * Mine has two floors (owner 12-11, spatial grammar), and it opens on the page, full screen, playing: that is what tiffin is.
+ * Mine has two floors (spatial grammar), and it opens on the page, full screen, playing: that is what tiffin is.
  * The other floor is the gallery of a tiffin's pages, one card each, to the left of the page; a card opens its page over it,
  * and the page folds back into its card the way a YouTube video minimises: it follows the finger, grows small and round, and
  * lands where the card is. It is one line (reach.ts): the gallery, the page, the Lounge. On the page a finger to the right

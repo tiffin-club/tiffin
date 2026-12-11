@@ -3,7 +3,7 @@ import { readArticles, readWords, DRAWN_JS } from '../src/make/see.js';
 
 /*
  * An article is read plainly first: most sites send their words in the page itself, and a browser is only needed for one
- * that draws them with scripts (owner 12-09). Measured 12-09 on 16 live articles (thelec, semiengineering, tomshardware,
+ * that draws them with scripts. Measured 12-09 on 16 live articles (thelec, semiengineering, tomshardware,
  * eetimes): read plainly in 0.05–1.5 s, the same words C-Side read in 2.3–7 s for the 12 it could open, and eetimes' 4,
  * which C-Side could not open at all.
  */

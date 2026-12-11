@@ -22,7 +22,7 @@ describe('the talk said in another window', () => {
       { step: 'talk', lines: [], waiting: true },
     ]);
   });
-  it('the talk so far stands in place of the home greeting, above a making card that came back first (owner 12-11)', () => {
+  it('the talk so far stands in place of the home greeting, above a making card that came back first', () => {
     const turns: Turn[] = [{ step: 'home' }, { step: 'talk', lines: [], making: { id: 1 } } as Turn];
     expect(restored(turns, [
       { n: 1, win: other, who: 'me', text: 'A 3D page of the planets?' },
@@ -81,7 +81,7 @@ describe('no model answering here', () => {
   });
 });
 
-describe('Google, asked in the agent’s own words (owner 12-10)', () => {
+describe('Google, asked in the agent’s own words', () => {
   it('comes as one tap to connect and one to put it off, the address being the app’s', () => {
     expect(offered({ google: ['Connect Google', 'Not now'] })).toEqual([
       { label: 'Connect Google', kind: 'solid', href: '/auth/google/workspace/start' },

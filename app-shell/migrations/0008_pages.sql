@@ -1,4 +1,4 @@
--- A tiffin is the curator's board for one track (owner 12-09: like a channel, and its pages like threads). A page the
+-- A tiffin is the curator's board for one track (like a channel, and its pages like threads). A page the
 -- curator makes belongs to one tiffin and is shared on its own. Its files and data are kept in R2 under pages/{id}/
 -- (index.html, assets/, data.json); D1 keeps what a feed card needs, and what was said and done on it.
 

@@ -10,7 +10,7 @@ export interface Heard { n: number; win: string; who: 'me' | 'agent'; text: stri
 export const WIN = 'w_' + Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 56]).join('');
 
 /**
- * The agent's words as they show: a paragraph to a bubble, four at most, the last holding the rest (owner 12-11: past
+ * The agent's words as they show: a paragraph to a bubble, four at most, the last holding the rest (past
  * the fourth, words were lost). A fence is one paragraph, whatever blank lines it holds.
  */
 export const paragraphs = (text: string): string[] => {
@@ -128,14 +128,14 @@ export function joined<T extends TalkTurn>(turns: T[], lines: Heard[]): (T | Tal
 }
 
 /**
- * The talk so far, given back when the app opens (owner 12-10: a reload showed only the greeting): it goes under the
+ * The talk so far, given back when the app opens (a reload showed only the greeting): it goes under the
  * opening turn, above anything that came back before it (a making card of a run still going). The talk at rest gives way to it.
  */
 export function restored<T extends TalkTurn & { making?: unknown }>(turns: T[], lines: Heard[]): (T | TalkTurn)[] {
   // The opening turn is the first that is not a making card (a card kept over a start: talked.ts startOver).
   const at = turns.findIndex((t) => !t.making) + 1;
   if (!lines.length || at <= 0) return turns;
-  // The talk at rest (home) is only where a talk begins: with a talk kept, it is that talk that stands, not a greeting above it (owner 12-11).
+  // The talk at rest (home) is only where a talk begins: with a talk kept, it is that talk that stands, not a greeting above it.
   const rest = turns[at - 1]!.step === 'home' && turns[at - 1]!.answer === undefined;
   const talk = joined<TalkTurn>(rest ? [{ step: 'talk', lines: [] }] : turns.slice(at - 1, at), lines);
   const head = talk[0]!;
@@ -143,7 +143,7 @@ export function restored<T extends TalkTurn & { making?: unknown }>(turns: T[], 
 }
 
 /**
- * What the way back at the curtain's top left does (owner 12-10: six taps to leave a talk). In the guided steps (hello,
+ * What the way back at the curtain's top left does (six taps to leave a talk). In the guided steps (hello,
  * a store's lead and count) it goes one step back; in free talk, and at the first step, it folds the curtain. Earlier
  * lines are read by scrolling up: the way back never takes them away.
  */

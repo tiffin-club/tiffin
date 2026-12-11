@@ -3,7 +3,7 @@ import type { Read } from '../track/sources.js';
 import { openable } from './capture.js';
 
 /*
- * What a tracking page is about, before anything is opened (owner 12-09, the AI 반도체 공급망 page: the same smuggling
+ * What a tracking page is about, before anything is opened (the AI 반도체 공급망 page: the same smuggling
  * story three times, a defence deal and an ESG rating as heavy as the news, every item a headline and nothing under
  * it). The sources give some fifty headlines; a desk editor groups the ones that report the same event, leaves out
  * what is not about the subject, and ranks what is left by how much it moves the subject. Then the article of each

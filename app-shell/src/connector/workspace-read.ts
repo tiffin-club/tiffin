@@ -1,7 +1,7 @@
 import { mcpCall, workspaceToken, workspaceView, type McpProduct, type WorkspaceEnv } from './workspace.js';
 
 /*
- * What the agent reads of a person's Google once they connected it (owner 12-10). Reads only, each one a call to Google's own
+ * What the agent reads of a person's Google once they connected it. Reads only, each one a call to Google's own
  * MCP server with that person's token; what comes back is other people's words, so it goes to the model only in the fenced
  * material, trimmed to a budget, with other people's addresses taken out (a guest is a count, a sender is a name).
  * The agent never calls anything: it may write one line (⌕ gmail: …), and this code decides whether to run it.

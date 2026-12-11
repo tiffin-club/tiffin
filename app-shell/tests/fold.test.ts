@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { clipOf, cornerOf, foldOf, rampOf, reflectOf, settleMs, type Pt } from '../web/src/fold.js';
 
-/* Mine turns its page like paper (owner 12-10): the bottom right corner is taken and drawn up and to the left, a fold runs
+/* Mine turns its page like paper: the bottom right corner is taken and drawn up and to the left, a fold runs
    across the page on a slant, what is folded shows the paper's back, and the page beneath comes into view. How far depends on
    the finger and nothing else: slow in, slow over. */
 const W = 390, H = 844;
@@ -94,7 +94,7 @@ describe('what the page is drawn with', () => {
 });
 
 /*
- * The leaf lets go as fast as the hand did (owner 12-10: "넘길때 넘기는 속도 반영해줘"): a slow drag settled in as long as a
+ * The leaf lets go as fast as the hand did ("넘길때 넘기는 속도 반영해줘"): a slow drag settled in as long as a
  * flick, about 730 ms each on a 390 x 844 phone. A leaf with no speed to go by (a key, a tap) keeps the old paper pace.
  */
 describe('how long a leaf takes to settle', () => {

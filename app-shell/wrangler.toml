@@ -85,7 +85,7 @@ max_batch_size = 1
 max_batch_timeout = 0
 max_retries = 0
 
-# hermes.tiffin.club: the owner's own space on the staging twin (owner 12-09), released with staging from the same
+# hermes.tiffin.club: the owner's own space on the staging twin, released with staging from the same
 # commit and on staging's data, where the agent runs on the person's own Hermes (src/model/agent.ts). Its own runs
 # queue makes the runs asked for here; the keeper's tick stays with staging, which keeps the same tiffins. The host is
 # meant to sit behind Cloudflare Access. Secrets as staging's. Deploy: wrangler deploy --env hermes

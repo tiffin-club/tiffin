@@ -3,8 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { marked, modelPage } from '../src/play/serve.js';
 
 /*
- * The AI notice (Korea AI Basic Act art. 31, in force 2026-01-22; EU AI Act art. 50 from 2026-08-02;
- * docs/research/talk-retention-law.md). A person is told before they start that tiffin's curator is an AI, in the one
+ * The AI notice (Korea AI Basic Act art. 31, in force 2026-01-22; EU AI Act art. 50 from 2026-08-02). A person is told before they start that tiffin's curator is an AI, in the one
  * bubble they must read to go on, and every page a model wrote carries a machine-readable mark the model cannot leave off.
  */
 describe('the AI notice', () => {

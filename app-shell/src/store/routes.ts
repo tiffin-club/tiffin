@@ -26,7 +26,7 @@ interface Row { id: string; name: string; data: string; made_by: string | null }
 /** What D1 keeps of a store when R2 keeps the whole of it: enough to list it. */
 type Index = Pick<Store, 'host' | 'mark'> & { at: string; pieces?: string[]; /** The brand's own colour, when the store states one. */ color?: string };
 /**
- * A store tiffin is its cover, then a page per chosen product (owner 12-08: pages people enjoy and buy from, bundled).
+ * A store tiffin is its cover, then a page per chosen product (pages people enjoy and buy from, bundled).
  * Page ids: t-{tiffin} for the cover, t-{tiffin}.{n} for the n-th product page.
  */
 const pagesOf = (r: Row): PageInfo[] => {
@@ -88,7 +88,7 @@ export async function makeTiffin(env: StoreEnv, personId: string, at: URL, get: 
 /**
  * Publishes a tiffin's pages: the product chosen to lead, then the best of the rest, as many as asked (one to six, after
  * the cover). Only the person who holds the tiffin publishes it. A publish is metered by the products it puts out that
- * were not out before, for the person who published (owner 12-08: tiffin earns in proportion to the pages published).
+ * were not out before, for the person who published (tiffin earns in proportion to the pages published).
  */
 export async function publishTiffin(env: StoreEnv, personId: string, id: string, lead: unknown, pages: unknown): Promise<[{ tiffin: { id: string; name: string }; pages: number } | { error: string }, number]> {
   if (!Number.isInteger(pages) || (pages as number) < 1 || (pages as number) > MAX_PAGES) return [{ error: 'BAD_PAGES' }, 400];

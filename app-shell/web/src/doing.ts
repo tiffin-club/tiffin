@@ -9,7 +9,7 @@ const WROTE = { design: 'Designing', build: 'Building', look: 'Checking', fix: '
  * What the making card says the run is doing: the stage it is in, from the last step told (staging 2026-12-10: the card
  * said "Writing · 3.4k" for minutes while the page was designed and built in silence). A stage's round shows as 1/3,
  * what it has written so far as 12.0k, and, given the time now, how long it has been in the stage as 42s, so a stage
- * that thinks before it writes still moves on the card (owner 12-11).
+ * that thinks before it writes still moves on the card.
  */
 export function doingOf(steps: readonly MakingStep[], time?: number): string {
   const at = steps.findLastIndex((x) => x.step === 'stage' || x.step === 'write' || x.step === 'check');
@@ -26,7 +26,7 @@ export function doingOf(steps: readonly MakingStep[], time?: number): string {
 const since = (s: { at?: number }, now?: number): string => (now !== undefined && typeof s.at === 'number' ? ` · ${Math.max(0, Math.floor((now - s.at) / 1000))}s` : '');
 
 /**
- * The page a run shows while it still works on it (owner 12-11: the first keepable page is shown at once, the critic and
+ * The page a run shows while it still works on it (the first keepable page is shown at once, the critic and
  * the fixes go on behind it): the card's link, once, from the run's page; nothing before it has one, or once the card has it.
  */
 export function cardShownOf(v: { page: { id: string; title: string; color: string } | null; link: string | null; startedAt: number }, card: { made?: unknown }, now = Date.now()): { made: { id: string; title: string; color: string; link: string; took: number } } | null {

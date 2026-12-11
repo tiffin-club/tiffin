@@ -7,7 +7,7 @@ import { handle } from '../src/worker.js';
 import { ASSETS } from './assets.js';
 
 /*
- * A visual (owner 12-09): when a thing is clearer seen than said, the agent's reply carries a small working screen
+ * A visual: when a thing is clearer seen than said, the agent's reply carries a small working screen
  * of its own, drawn in the talk: a calendar whose days open, a comparison, a sum worked out. It plays sandboxed like a
  * page: no origin, no network, framed by the app alone, and its links leave through the app.
  */
@@ -40,7 +40,7 @@ describe('a visual in the agent’s reply', () => {
   });
 });
 
-describe('a visual is whole, whatever it shows (owner 12-09: not a calendar alone)', () => {
+describe('a visual is whole, whatever it shows (not a calendar alone)', () => {
   const told = talkFor(mannerOf('KR'));
   it('names what it shows, gives every number its unit and every date its weekday, and works them out in its script', () => {
     expect(told).toMatch(/every number with its unit; every date with its weekday/);
@@ -83,7 +83,7 @@ describe('the visual’s frame', () => {
   });
 });
 
-describe('a visual is drawn as it is written (owner 12-09: fast)', () => {
+describe('a visual is drawn as it is written (fast)', () => {
   it('is nothing before its fence, then what is written of it, never a closing fence half come', () => {
     expect(drawingOf('Your week.')).toBe('');
     expect(drawingOf('Your week.\n```visual\n')).toBe('');

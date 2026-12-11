@@ -1,5 +1,5 @@
 /*
- * A fresh item (owner 12-09, from the research's "the numbers changed and nobody said why"): an item of a page's data
+ * A fresh item (from the research's "the numbers changed and nobody said why"): an item of a page's data
  * that came in since its person last looked. Known by its source, or its title where it has none. The app says what is
  * fresh, person by person, when it serves the page; it is never kept in the data, so an agent that writes it is ignored.
  * A page shows it by place, weight or motion, never with a word like "new".

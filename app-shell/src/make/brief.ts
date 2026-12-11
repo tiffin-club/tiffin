@@ -1,5 +1,5 @@
 /*
- * The page of a tracking tiffin: a brief to read (owner 12-09, on the AI 반도체 공급망 page: "비주얼이 쓰레기다": a
+ * The page of a tracking tiffin: a brief to read (on the AI 반도체 공급망 page: "비주얼이 쓰레기다": a
  * decorative wafer, an empty detail face, headlines one per screen). What a tracking page is for is reading what moved
  * today, so tiffin draws it itself, the same way every time, and the maker writes only what it found (the character's
  * page data, src/track/character.ts). Kept up by the keeper, the page never breaks: it draws only from its data.

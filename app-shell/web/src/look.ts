@@ -1,5 +1,5 @@
 /*
- * Light or dark (owner 12-09). It starts dark, whatever the phone says (owner 12-10); only a person's own choice, kept here, makes it light.
+ * Light or dark. It starts dark, whatever the phone says; only a person's own choice, kept here, makes it light.
  * index.html sets the same attribute before the first paint (read through the same key).
  */
 import { LOOK, lookOf, type Look } from './lookOf.js';

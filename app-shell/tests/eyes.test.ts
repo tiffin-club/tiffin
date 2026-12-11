@@ -4,7 +4,7 @@ import { hold, take, HELD_MS, LOOKS_PER_DAY } from '../src/make/held.js';
 import { d1 } from './d1.js';
 
 /*
- * The eyes tiffin lends a connected agent where C-Side is set up (owner 12-09): look at a page, watch a clip, then
+ * The eyes tiffin lends a connected agent where C-Side is set up: look at a page, watch a clip, then
  * publish with what was captured. The agent is signed in by a token row, as the connect flow leaves one.
  */
 const ORIGIN = 'https://staging.tiffin.club', TOKEN = 'a'.repeat(32), ID = 'dQw4w9WgXcQ';
