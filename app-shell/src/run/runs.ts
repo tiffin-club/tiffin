@@ -124,8 +124,8 @@ export function teller(db: D1Database, runId: string): { tell: (s: Step) => void
         // A write says how much is written so far: it takes the place of the write just before it, so a long build
         // does not push its stage out (staging 2026-12-11: the card lost "Building" and only counted characters).
         const all = [...(s.step === 'write' && steps.at(-1)?.step === 'write' ? steps.slice(0, -1) : steps), { ...s, at: Date.now() }];
-        // The first items of a make stay while a long write pushes the other steps out.
-        steps = [...all.filter((x) => x.step === 'item'), ...all.filter((x) => x.step !== 'item').slice(-STEPS_KEPT)];
+        // The first items of a make, and how many pictures it had, stay while a long write pushes the other steps out.
+        steps = [...all.filter((x) => x.step === 'item' || x.step === 'pictures'), ...all.filter((x) => x.step !== 'item' && x.step !== 'pictures').slice(-STEPS_KEPT)];
       }
       // When each kind of step was first told, in ms from the start: where a run's time goes (kept past STEPS_KEPT).
       first[s.step] ??= Date.now() - began;

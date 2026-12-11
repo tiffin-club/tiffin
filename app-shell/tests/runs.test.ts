@@ -125,12 +125,16 @@ describe('a run says where its time goes', () => {
     const { row } = await openRun(w.env.DB, { person: 'p1', kind: 'make', lock: 'make:p1', asked: {}, rules: 'r' });
     const t = teller(w.env.DB, row.id);
     t.tell({ step: 'item', title: 'HBM4 orders double', url: 'https://a.example/1' });
+    t.tell({ step: 'pictures', n: 0 });
     for (let i = 0; i < 20; i++) t.tell({ step: 'read', title: 'r' + i, url: 'https://a.example/' + i });
     t.tell({ step: 'stage', stage: 'build' });
     for (let i = 1; i <= 40; i++) t.tell({ step: 'write', chars: i * 2000 });
     await t.flush();
     const steps = JSON.parse((w.raw.prepare('SELECT steps FROM runs WHERE id = ?').get(row.id) as { steps: string }).steps) as { step: string; chars?: number }[];
     expect(steps.filter((x) => x.step === 'item')).toHaveLength(1);
+    // Whether the page had pictures to show stays on the run, even none (staging 12-11: it was pushed out, and why a page
+    // had no photograph could not be told).
+    expect(steps.filter((x) => x.step === 'pictures')).toMatchObject([{ n: 0 }]);
     expect(steps.slice(-2)).toMatchObject([{ step: 'stage', stage: 'build' }, { step: 'write', chars: 80_000 }]);
     expect(steps.filter((x) => x.step === 'write')).toHaveLength(1);
   });

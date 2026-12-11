@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { consume, handle } from '../src/worker.js';
 import { briefOf } from '../src/model/craft.js';
-import { breaks, pageFaults, pageIn, PATCH, PATCH_PLAIN, patched, patchOf, PLAYBOOK, SPEC, specOf, WRITE } from '../src/page/make.js';
+import { breaks, withPictures, pageFaults, pageIn, PATCH, PATCH_PLAIN, patched, patchOf, PLAYBOOK, SPEC, specOf, WRITE } from '../src/page/make.js';
 import { REFERENCES } from '../src/make/refs.js';
 import { LENS } from '../src/make/lens.js';
 import { METEO } from './assets.js';
@@ -995,5 +995,19 @@ describe('the page is made against pictures of pages that editors made (owner 12
     const calls = model();
     expect(await made(s)).toMatchObject({ state: 'made' });
     expect(typeof (calls[1]!.body as { messages: { content: unknown }[] }).messages[0]!.content).toBe('string');
+  });
+});
+
+describe('a work order shows a picture tiffin captured for its subject', () => {
+  const spec = (pictures: string[]) => ({ ...specOf(JSON.stringify(ORDER('F1 2026')))!, pictures });
+  it('holds an order that names none of the pictures given to the largest of them, and the page to it', () => {
+    const held = withPictures(spec([]), ['assets/web-1.webp', 'assets/web-2.jpg'])!;
+    expect(held.pictures).toEqual(['assets/web-1.webp']);
+    expect(breaks({ ...held, palette: [], back: [], copy: [] }, '<html><title>' + held.title + '</title></html>')).toContain('the picture assets/web-1.webp is shown');
+  });
+  it('leaves an order that names one, or that was given none, as it is', () => {
+    expect(withPictures(spec(['assets/web-2.jpg']), ['assets/web-1.webp', 'assets/web-2.jpg'])!.pictures).toEqual(['assets/web-2.jpg']);
+    expect(withPictures(spec([]), [])!.pictures).toEqual([]);
+    expect(withPictures(null, ['assets/web-1.webp'])).toBeNull();
   });
 });

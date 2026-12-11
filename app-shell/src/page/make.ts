@@ -15,7 +15,7 @@ import { STAGE } from '../make/stage.js';
 import { PLAY, SAFE } from '../make/safe.js';
 import { MAKE, makeTiffin } from '../make/maker.js';
 import { REFERENCE } from '../make/reference.js';
-import { capture, type CSideEnv, type Picture } from '../make/capture.js';
+import { capture, PAGES_AT_MOST, type CSideEnv, type Picture } from '../make/capture.js';
 import { CRITIC_ROUNDS, LOOK_BUDGET_MS, critique, lookAt, refine } from '../make/critic.js';
 import { lensFor, lensPart } from '../make/lens.js';
 import { references, referencesText } from '../make/refs.js';
@@ -86,8 +86,13 @@ async function picturesFor(env: MakeEnv, run: Row, rails: Rails, tell: (s: Step)
   if (!env.CSIDE) return [];
   try {
     const out = await ask(rails, { tier: 'scout', search: true, system: SCOUT, maxTokens: 600, own: ['brief', 'talk'], user: [{ name: 'brief', text: a.brief }, { name: 'tiffin', text: tiffin }, { name: 'talk', text: a.talk || 'none' }] }, tell);
-    const got = await capture(env, run.id, out.read ?? []);
-    if (got.length) tell({ step: 'pictures', n: got.length });
+    // Four pages at a time, and the next four when those show none (staging 12-11: an F1 make's scout read formula1.com,
+    // whose article gives C-Side no photograph, and the page went out with none while ESPN's and SI's had them).
+    const read = out.read ?? [];
+    let got: Picture[] = [];
+    for (let i = 0; i < 2 * PAGES_AT_MOST && !got.length && i < read.length; i += PAGES_AT_MOST) got = await capture(env, run.id, read.slice(i, i + PAGES_AT_MOST));
+    // Told even when none, so a run says whether its page had pictures to show.
+    tell({ step: 'pictures', n: got.length });
     return got;
   } catch (e) {
     if (e instanceof Stopped) return 'STOPPED';
@@ -347,6 +352,15 @@ function figuresHeld(line: string, page: string): boolean {
   return figures && (line.match(/\p{L}{2,}/gu) ?? []).every((w) => page.includes(w));
 }
 
+/**
+ * A work order that leaves out every picture tiffin captured for its subject is held to show the largest of them
+ * (staging 12-11: pages went out with no photograph while photographs had been given). Which one, and where, stays the
+ * order's call when it names any.
+ */
+export function withPictures(spec: Spec | null, given: readonly string[]): Spec | null {
+  return spec && given.length && !spec.pictures.some((f) => given.includes(f)) ? { ...spec, pictures: [...spec.pictures, given[0]!] } : spec;
+}
+
 /** What the finished page does not keep of its work order: each is something a machine can see. Empty when it holds. */
 export function breaks(spec: Spec, html: string): string[] {
   const lower = html.toLowerCase(), said = text(html), out: string[] = [];
@@ -468,7 +482,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     // The order's thinking counts toward its tokens: at 8,000 three orders on staging came back cut (2026-12-10).
     if (rails.house && !rails.plan) tell({ step: 'stage', stage: 'design' });
     const order = rails.house && !rails.plan ? await ask(rails, { tier: 'top', search: true, system: SPEC, maxTokens: 16_000, effort: 'medium', own: ['name', 'likes', 'talk', 'brief'], ...deciding }, tell) : null;
-    const spec = order ? specOf(order.text) : null;
+    const spec = order ? withPictures(specOf(order.text), shots.map((p) => 'assets/' + p.name)) : null;
     if (order && spec) {
       const parts: Part[] = [...material, { name: 'spec', text: JSON.stringify(spec) }];
       // The order has done the thinking; the builder writes it out. At its default effort it thought 150 s of a 198 s
