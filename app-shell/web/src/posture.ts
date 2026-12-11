@@ -48,7 +48,7 @@ export function turnsPage(e: { target: unknown; ctrlKey: boolean; metaKey: boole
 
 /**
  * What a key does on the stage. Escape folds the talk wherever it is. Left and right step along the line (reach.ts
- * moveOf: Lounge, then the tiffins; up and down are the page's own) at any width, as the finger turns the cube, unless an
+ * moveOf: Mine's gallery, its page, the Lounge; up and down are the page's own) at any width, as the finger turns the cube, unless an
  * open curtain covers the stage. Where the panel docks, with a mouse, a slash opens the talk
  * and typing while it is open goes to its line. A key meant for a field or a shortcut is left alone.
  */

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type JSX, type ReactNode } from 'react';
-import { boxOf } from './Gallery.js';
+import { cardBoxOf } from './Gallery.js';
 import { holdOf, IDENTITY, landOn, lets, poseCss, progressOf, type Hand, type Pose } from './stow.js';
 
 /** How the page flies between its card and the whole stage, in ms: a wide, calm curve like the cube's. */
@@ -10,7 +10,7 @@ const EASE = 'cubic-bezier(.22, 1, .36, 1)';
 export type Stow = { drag: (m: Hand) => void; release: (m: Hand) => void };
 
 /**
- * A page opened over Mine's gallery (stow.ts). It comes out of its card and covers the stage; folded back it follows the
+ * Mine's page over its gallery (stow.ts): it opens first, covering the stage, or comes out of its card; folded back it follows the
  * finger, grows small and round, and lands in the card of the page then on stage (the person may have turned on since,
  * so that card is scrolled into view first). The gallery lies under it all the while and keeps its place. `leave` counts the
  * folds a key asks for. Where motion is reduced it simply is, then isn't.
@@ -41,10 +41,9 @@ export function Opened({ from, pageId, leave, onFold, onGone, children }: { from
     const e = el.current, face = e?.parentElement;
     if (!e || !face || leaving.current) return;
     leaving.current = true; e.style.pointerEvents = 'none'; fold(true);
-    const card = face.querySelector(`.gallery [data-page="${CSS.escape(pageId)}"]`);
-    card?.scrollIntoView({ block: 'nearest' });
+    const card = cardBoxOf(face, pageId);
     if (!card) { onGone(); return; }
-    fly(landOn(boxOf(card, face), size()), FLY, onGone);
+    fly(landOn(card, size()), FLY, onGone);
   };
   useLayoutEffect(() => {
     if (from) { put(landOn(from, size())); fly(IDENTITY, FLY, () => undefined); }

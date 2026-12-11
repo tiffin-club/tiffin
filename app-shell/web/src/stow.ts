@@ -1,9 +1,9 @@
 /*
- * Mine has two floors (owner 12-11, spatial grammar). The floor is the gallery of a tiffin's pages, one card each; a card
- * opens its page over it, and the page folds back into its card the way a YouTube video minimises: it follows the finger,
- * grows small and round, and lands where the card is. Along the screen a sweep means one thing on each floor: on the
- * gallery it steps the line (the next tiffin, the Lounge: reach.ts); on an opened page it only ever folds the page back,
- * so it can never throw the person to the Lounge from a page.
+ * Mine has two floors (owner 12-11, spatial grammar), and it opens on the page, full screen, playing: that is what tiffin is.
+ * The other floor is the gallery of a tiffin's pages, one card each, to the left of the page; a card opens its page over it,
+ * and the page folds back into its card the way a YouTube video minimises: it follows the finger, grows small and round, and
+ * lands where the card is. It is one line (reach.ts): the gallery, the page, the Lounge. On the page a finger to the right
+ * (or down) folds it into the gallery, a finger to the left goes on to the Lounge, and up turns to the next page.
  */
 
 /** A page the person keeps (pg_) or a store tiffin of theirs (t-): its tiffin has a gallery. The house page alone is the floor itself and plays at once. */
@@ -11,21 +11,21 @@ export const hasGallery = (pages: { id: string }[]): boolean => pages.some((p) =
 
 /** A drag as the page's bridge tells it: how far along its axis, and on release how fast (px per ms). */
 export type Hand = { dx?: number; dy?: number; v?: number };
-/** What a finger on an opened page is doing: taking it back to its card, or turning on to the next page. */
-export type Grip = 'stow' | 'turn';
+/** What a finger on an opened page is doing: taking it back to its card, turning on to the next page, or going on across to the Lounge. */
+export type Grip = 'stow' | 'turn' | 'across';
 
-/** A finger's first move decides its grip, and it keeps it to the end: sideways or down folds back, up turns. A still finger is neither yet. */
+/** A finger's first move decides its grip, and it keeps it to the end: right or down folds back, left goes across, up turns. A still finger is none yet. */
 export function gripOf(m: Hand): Grip | null {
-  if (typeof m.dx === 'number') return 'stow';
+  if (typeof m.dx === 'number') return m.dx > 0 ? 'stow' : m.dx < 0 ? 'across' : null;
   if (typeof m.dy === 'number') return m.dy > 0 ? 'stow' : m.dy < 0 ? 'turn' : null;
   return null;
 }
 
-/** What an input does on an opened page. Sideways, down, left, right and Escape fold it back; up turns to the next page (up and down keys turn pages in Pages). */
+/** What an input does on a page. Right, down, the left key and Escape fold it into the gallery; left goes across to the Lounge; up turns to the next page (up and down keys turn pages in Pages). */
 export function inPage(i: { drag: Hand } | { key: string }): Grip | null {
   return 'drag' in i ? gripOf(i.drag) : keyIn(i.key);
 }
-export const keyIn = (key: string): 'stow' | null => (key === 'ArrowLeft' || key === 'ArrowRight' || key === 'Escape' ? 'stow' : null);
+export const keyIn = (key: string): 'stow' | null => (key === 'ArrowLeft' || key === 'Escape' ? 'stow' : null);
 
 /** Where a page stands on the stage: its top left corner, how much of its size, and how round its corners are (drawn before the scale). */
 export type Pose = { x: number; y: number; s: number; r: number };

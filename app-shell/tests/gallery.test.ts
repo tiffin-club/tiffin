@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { moveOf } from '../web/src/reach.js';
 import { gripOf, hasGallery, holdOf, IDENTITY, inPage, keyIn, landOn, lets, poseCss, progressOf } from '../web/src/stow.js';
 
 /* Mine has two floors (owner 12-11, spatial grammar): the gallery of a tiffin's pages is the floor, a page opens over it and
@@ -21,10 +20,14 @@ describe('a tiffin of the person has a gallery under its pages', () => {
   });
 });
 
-describe('on an opened page a sweep only ever folds it back, or turns to the next page', () => {
-  it('any sideways drag, either way, and a drag down fold the page back', () => {
-    for (const dx of [-300, -40, -1, 1, 40, 300]) expect(inPage({ drag: { dx } })).toBe('stow');
+describe('on an opened page a sweep outward folds it back, a sweep the other way is the Lounge', () => {
+  it('a drag to the right (toward the gallery) and a drag down fold the page back', () => {
+    for (const dx of [1, 40, 300]) expect(inPage({ drag: { dx } })).toBe('stow');
     for (const dy of [1, 40, 400]) expect(inPage({ drag: { dy } })).toBe('stow');
+  });
+
+  it('a drag to the left goes along the line, to the Lounge', () => {
+    for (const dx of [-1, -40, -300]) expect(inPage({ drag: { dx } })).toBe('across');
   });
 
   it('a drag up turns to the next page; the finger no longer turns back', () => {
@@ -32,26 +35,21 @@ describe('on an opened page a sweep only ever folds it back, or turns to the nex
     expect(inPage({ drag: { dy: 0 } })).toBeNull();
   });
 
-  it('left, right and Escape fold the page back; they never step the line to the Lounge', () => {
-    for (const key of ['ArrowLeft', 'ArrowRight', 'Escape']) expect(inPage({ key })).toBe('stow');
-    expect(keyIn('ArrowLeft')).toBe('stow');
-    // up and down keep turning pages (swipe.ts keyStep), and any other key is not the page's
+  it('left and Escape fold the page back; right is the line, to the Lounge (reach.ts)', () => {
+    for (const key of ['ArrowLeft', 'Escape']) expect(inPage({ key })).toBe('stow');
+    expect(inPage({ key: 'ArrowRight' })).toBeNull();
     for (const key of ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'a', ' ']) expect(inPage({ key })).toBeNull();
-  });
-
-  it('the line itself is still there from the gallery: right of the Lounge is Mine, left of the first tiffin is the Lounge', () => {
-    expect(moveOf('mine', ['Yarn', 'Boots'], 'Yarn', -1)).toEqual({ tab: 'lounge' });
-    expect(moveOf('lounge', ['Yarn'], null, 1)).toEqual({ tab: 'mine' });
   });
 });
 
 describe('the first move of a finger on the page decides what it is doing, and keeps it', () => {
-  it('sideways or down is folding back, up is turning, and a still finger is neither yet', () => {
+  it('right or down is folding back, left is the line, up is turning, and a still finger is none yet', () => {
     expect(gripOf({ dx: 12 })).toBe('stow');
-    expect(gripOf({ dx: -12 })).toBe('stow');
+    expect(gripOf({ dx: -12 })).toBe('across');
     expect(gripOf({ dy: 12 })).toBe('stow');
     expect(gripOf({ dy: -12 })).toBe('turn');
     expect(gripOf({ dy: 0 })).toBeNull();
+    expect(gripOf({ dx: 0 })).toBeNull();
     expect(gripOf({})).toBeNull();
   });
 });
@@ -73,9 +71,8 @@ describe('the page follows the finger, grows small and round as it goes (YouTube
     expect(holdOf({ dx: 5000 }, SIZE).r).toBe(holdOf({ dx: 600 }, SIZE).r);
   });
 
-  it('sideways it goes with the finger, either way; down it goes with the finger, and never up', () => {
+  it('toward the gallery it goes with the finger; down it goes with the finger, and never up', () => {
     expect(holdOf({ dx: 100 }, SIZE).x).toBeGreaterThan(holdOf({ dx: 0 }, SIZE).x);
-    expect(holdOf({ dx: -100 }, SIZE).x).toBeLessThan(holdOf({ dx: 0 }, SIZE).x);
     expect(holdOf({ dy: 100 }, SIZE).y).toBeGreaterThan(holdOf({ dy: 0 }, SIZE).y);
   });
 
@@ -87,10 +84,8 @@ describe('the page follows the finger, grows small and round as it goes (YouTube
 
   it('a long or a quick drag lets go and folds back; a short slow one falls back', () => {
     expect(lets({ dx: 160 }, SIZE)).toBe('stow');
-    expect(lets({ dx: -160 }, SIZE)).toBe('stow');
     expect(lets({ dy: 200 }, SIZE)).toBe('stow');
     expect(lets({ dx: 30, v: .6 }, SIZE)).toBe('stow');
-    expect(lets({ dx: -30, v: -.6 }, SIZE)).toBe('stow');
     expect(lets({ dy: 30, v: .6 }, SIZE)).toBe('stow');
     expect(lets({ dx: 40, v: .1 }, SIZE)).toBe('stay');
     expect(lets({ dy: 40 }, SIZE)).toBe('stay');
@@ -128,14 +123,26 @@ describe('the floors are wired', () => {
     expect(app).toContain('hasGallery(');
   });
 
-  it('a page opened over the gallery is told its sweeps are folds: its sweep never goes along the line', () => {
+  it('Mine opens on its page full screen, playing at once; the gallery is under it, not the first thing shown', () => {
+    expect(app).toMatch(/useState<Opening \| null>\(\{ from: null \}\)/);
+    // the gallery tells the app it is the first thing shown only where no page covers it
+    expect(web('Gallery.tsx')).toMatch(/if \(!reading\) onShown\(\)/);
+  });
+
+  it('a page opened over the gallery takes its sweeps by their grip: folds back, the line, or a turn', () => {
     expect(pages).toContain('inPage({ drag: hand })');
-    // the rail (cube, tiffins) is not given to a page that has a gallery under it
+    expect(pages).toContain("g === 'across'");
     expect(app).toMatch(/stow=\{/);
   });
 
-  it('left and right do not step the line while a page is opened', () => {
-    expect(app).toMatch(/line: [^,]*&& !onPage/);
+  it('left folds an opened page back, and the line goes on from there by moveOf', () => {
     expect(app).toContain("inPage({ key: e.key })");
+    expect(app).toMatch(/moveOf\(tab, floor/);
+  });
+
+  it('the tabs read Mine, then Lounge', () => {
+    const h = web('Header.tsx');
+    expect(h.indexOf(">Mine</button>")).toBeGreaterThan(-1);
+    expect(h.indexOf(">Mine</button>")).toBeLessThan(h.indexOf(">Lounge</button>"));
   });
 });

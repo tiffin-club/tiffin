@@ -99,7 +99,7 @@ export function Profile(p: ProfileProps): JSX.Element {
         <section className="pf-sec">
           <h2 id="pf-opens">Opens on</h2>
           <div className="pf-seg" role="radiogroup" aria-labelledby="pf-opens">
-            {([['lounge', 'Lounge'], ['mine', 'Mine']] as const).map(([id, label]) =>
+            {([['mine', 'Mine'], ['lounge', 'Lounge']] as const).map(([id, label]) =>
               <button key={id} className="tap" type="button" role="radio" aria-checked={p.opensOn === id} onClick={() => p.onOpensOn(id)}>{label}</button>)}
           </div>
         </section>
