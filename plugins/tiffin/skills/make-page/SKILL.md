@@ -11,8 +11,8 @@ like a small app on the subject. It plays sandboxed, so it is built to stand alo
 1. Read first, draw second. Gather the real material (facts, prices, places, photographs, clips) before writing the
    html. Nothing made up: if something cannot be read now, leave it out.
 2. Write one html document. Lock it to the screen: `height: 100dvh`, safe-area padding, no sideways overflow.
-3. Bring its pictures, clips and fonts as `assets` (an https address tiffin fetches once now, or base64), named like
-   `lake.jpg`, and point at them as `assets/lake.jpg`. The page can show nothing else from the web and can call no
+3. Bring its pictures and clips as `assets` (an https address tiffin fetches once now, or base64), named like
+   `lake.jpg`, and point at them as `assets/lake.jpg`. Fonts are not assets: Pretendard (Korean and Latin sans), Newsreader (serif) and IBM Plex Mono are already hosted, so name them in `font-family` and write no `@font-face` for them. The page can show nothing else from the web and can call no
    server. On staging the server also gives you eyes: `look_at_page {url}` opens a page in a real browser and returns its
    pictures as ids (`cap_...`), and `watch_video {url, at}` returns a YouTube clip's words by time and stills of its
    picture (up to six moments). Pass an id as an asset's `capture` instead of an address; ids last an hour. What they

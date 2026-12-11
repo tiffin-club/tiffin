@@ -3,9 +3,11 @@
  *
  * A page is served with a Content-Security-Policy sandbox and no allow-same-origin, so it runs with no origin of its
  * own: it cannot read the app's cookies or storage, open a window or move the top page. It may load scripts, styles
- * and fonts from a few public libraries and nothing else it can talk to (no http(s) in connect-src). A link it shows
+ * and fonts from a few public libraries, and the typefaces the app hosts (src/play/fonts.ts), and nothing else it can talk to (no http(s) in connect-src). A link it shows
  * leaves only through the app (src/play/bridge.ts), which is where tiffin keeps the one way out to a store.
  */
+
+import { FONT_DIR } from './fonts.js';
 
 /** Where a page may load scripts, styles and fonts from. Agent-made HTML often uses these. */
 export const SCRIPT_HOSTS = ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'unpkg.com', 'cdn.tailwindcss.com', 'esm.sh'] as const;
@@ -69,8 +71,8 @@ export function playHeaders(appOrigin: string, model: boolean | readonly string[
       'sandbox allow-scripts allow-pointer-lock',
       "default-src 'none'",
       `script-src 'unsafe-inline' 'unsafe-eval' blob: ${CDNS}`,
-      `style-src 'unsafe-inline' ${CDNS} https://fonts.googleapis.com`,
-      `font-src data: ${CDNS} https://fonts.gstatic.com${own ? ' ' + own : ''}`,
+      `style-src 'unsafe-inline' ${CDNS} https://fonts.googleapis.com ${appOrigin}${FONT_DIR}`,
+      `font-src data: ${CDNS} https://fonts.gstatic.com ${appOrigin}${FONT_DIR}${own ? ' ' + own : ''}`,
       // A page may unpack its own embedded files and show images or video; it still cannot call any server.
       'connect-src blob: data:',
       own ? `img-src data: blob: ${own}` : model ? 'img-src data: blob: https://i.ytimg.com' + pictures : 'img-src data: blob: https:',
