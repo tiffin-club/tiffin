@@ -192,6 +192,19 @@ describe('the thread between the person and their Hermes', () => {
     expect(Number(got.cursor)).toBeGreaterThan(Number(first.cursor));
     expect((await json(w.send(`/api/channel/updates?after=${got.cursor}&wait=0`, { bearer: token }))).messages).toEqual([]);
   });
+  it('hands Hermes a long message whole, and refuses one past the limit instead of cutting it (12-11 marathon: an 11.5K manual was cut at 2,000)', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    const first = await json(w.send('/api/channel/updates?wait=0', { bearer: token }));
+    const long = 'Section 2.2 '.repeat(960); // 11,520 characters
+    expect((await w.send('/api/hermes/say', { method: 'POST', body: { text: long } })).status).toBe(200);
+    const got = await json(w.send(`/api/channel/updates?after=${first.cursor}&wait=0`, { bearer: token }));
+    expect(got.messages[0].text.length).toBe(long.trim().length);
+    const over = await w.send('/api/hermes/say', { method: 'POST', body: { text: 'x'.repeat(20_001) } });
+    expect(over.status).toBe(413);
+    expect(await json(Promise.resolve(over))).toMatchObject({ error: 'TOO_LONG' });
+    expect((await json(w.send(`/api/channel/updates?after=${got.cursor}&wait=0`, { bearer: token }))).messages).toEqual([]);
+  });
   it('the person\'s words show in their other windows, each knowing the window it was said in (owner 12-09)', async () => {
     const w = await world();
     await paired(w);

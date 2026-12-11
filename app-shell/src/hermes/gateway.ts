@@ -42,7 +42,8 @@ const SEATS_MAX = 4;
 const ANSWERS_PER_DAY = 400;
 const WAIT_MAX_S = 25, STEP_MS = 2000;
 const LIVE_MS = 90_000, TYPING_MS = 90_000;
-const MAX_TEXT = 4000, MAX_SAY = 2000;
+// MAX_SAY was 2000 and cut a longer message without a word (owner 12-11 marathon: an 11.5K manual reached Hermes as 2K); past it now, the person is told.
+const MAX_TEXT = 4000, MAX_SAY = 20_000;
 const TIFFIN = 'Hermes';
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' };
 const NO_EYES = 'tiffin has no browser here, so no pictures of the web: draw the page with type, CSS and SVG.';
@@ -310,8 +311,9 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
     return json({ lines: rows.map((r) => lineOf(r, pages, origin)), working: busy, step: busy ? await held<Step>(db, stepKey(p.id)) : null, cursor: rows.at(-1)?.n ?? after });
   }
   if (path === '/api/hermes/say' && m === 'POST') {
-    const text = String((await body<{ text?: unknown }>()).text ?? '').trim().slice(0, MAX_SAY);
+    const text = String((await body<{ text?: unknown }>()).text ?? '').trim();
     if (!text) return json({ error: 'NOTHING_SAID' }, 400);
+    if (text.length > MAX_SAY) return json({ error: 'TOO_LONG', max: MAX_SAY }, 413);
     const r = await db.prepare("INSERT INTO hermes_lines (person_id, who, win, text, at) VALUES (?, 'me', ?, ?, ?) RETURNING n").bind(p.id, winOf(request), text, now).first<{ n: number }>();
     return json({ n: r?.n ?? 0 });
   }
