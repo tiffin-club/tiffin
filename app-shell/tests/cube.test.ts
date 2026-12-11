@@ -118,3 +118,23 @@ describe('the cube at rest is drawn flat', () => {
     expect(app).toMatch(/transform: faceTransform\(/);
   });
 });
+
+/*
+ * Staging 12-11: Mine → Lounge left the screen blank. A tab that came back to the face drawn before its turn began (two
+ * taps inside a frame, a lean let go) left the cube in 3D with no turn to end it, and WebKit paints no page in a face
+ * turned in 3D. A tab change now always ends flat: it turns, or it lies flat at once, or it waits for the turn underway.
+ */
+describe('a tab change always ends with the cube flat', () => {
+  it('turns to another face, lies flat when it is back on the face drawn, and waits only for a turn or a finger underway', async () => {
+    const { afterTab } = await import('../web/src/cube.js');
+    expect(afterTab({ tab: 'lounge', drawn: 'mine', turning: false, leaning: false })).toBe('turn');
+    expect(afterTab({ tab: 'mine', drawn: 'mine', turning: false, leaning: false })).toBe('flat');
+    expect(afterTab({ tab: 'like', drawn: 'mine', turning: false, leaning: false })).toBe('flat');
+    expect(afterTab({ tab: 'mine', drawn: 'mine', turning: true, leaning: false })).toBe('wait');
+    expect(afterTab({ tab: 'mine', drawn: 'mine', turning: false, leaning: true })).toBe('wait');
+  });
+  it('the app acts on it', () => {
+    expect(app).toMatch(/const next = afterTab\(\{ tab, drawn, turning, leaning: Boolean\(lean\) \}\);/);
+    expect(app).toMatch(/if \(next !== 'turn'\) \{ setDrawn\(tab\); if \(next === 'flat'\) setRest\(true\); return; \}/);
+  });
+});
