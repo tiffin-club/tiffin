@@ -17,7 +17,7 @@ import { unlabeled } from '../model/craft.js';
 import { tasteOf, VOICE, withoutBanned } from '../model/persona.js';
 
 /*
- * tiffin as a gateway for a person's own Hermes Agent (owner 12-09: "hermes.tiffin.club에서 제 hermes agent의
+ * tiffin as a gateway for a person's own Hermes Agent ("hermes.tiffin.club에서 제 hermes agent의
  * 게이트웨이로", ported from Campsite's next/worker/agents/gateway.ts and link.ts, #306/#309/#336/#339). Hermes talks to
  * people through platform adapters (Telegram, Discord …); tiffin is one of them, through the plugin the person's
  * Hermes installs (plugins/hermes, served at /hermes/…). The person talks to it in the curtain; what it makes as a page
@@ -50,7 +50,7 @@ const TIFFIN = 'Hermes';
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' };
 const NO_EYES = 'tiffin has no browser here, so no pictures of the web: draw the page with type, CSS and SVG.';
 /*
- * What Hermes is doing while it works (owner 12-10: a page takes 30 to 110 s and the curtain showed an empty bubble). tiffin
+ * What Hermes is doing while it works (a page takes 30 to 110 s and the curtain showed an empty bubble). tiffin
  * knows it from the tools Hermes calls on it, so nothing more is asked of the model: it read the guide ('guide'), C-Side has
  * a page open ('look'), the pictures are back and it is writing ('write'). A step lasts as long as a silent Hermes is
  * believed to be working, and ends with its answer.
@@ -265,7 +265,7 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
       if (text !== null) {
         // A working screen travels in the answer, fenced as the tiffin agent's is; it is kept apart from the words.
         const drawn = visualOf(text.slice(0, MAX_TEXT + VISUAL_MAX + 200));
-        // tiffin's voice holds whatever Hermes keeps as its own (owner 12-10): no call-centre line, no emoji outside the house set.
+        // tiffin's voice holds whatever Hermes keeps as its own: no call-centre line, no emoji outside the house set.
         const said = nextOf(unlabeled(tasteOf(withoutBanned(drawn.text.slice(0, MAX_TEXT)))));
         if (!said.text.trim() && !drawn.visual) {
           if (!drawn.text.trim()) return json({ error: 'EMPTY' }, 400, CORS);

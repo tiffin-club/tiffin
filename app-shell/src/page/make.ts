@@ -33,11 +33,11 @@ import { recordRun } from './meta.js';
  * whole page, made in the app and fast. The talk names the page (its brief) and the tiffin it goes in
  * (src/model/craft.ts briefOf); the model makes it to that tiffin's brand kit and the playbook, looking the subject up
  * first; the page it wrote is published into the tiffin as a bundle (src/page/bundle.ts). staging.tiffin.club is not
- * a demo (owner 12-09): no part of a page is written here, no template, no stand-in. What the model could not make
+ * a demo: no part of a page is written here, no template, no stand-in. What the model could not make
  * ends the run with a code; nothing is kept.
  *
  * It is a run (src/run/runs.ts): asked for here, made by the queue's consumer, watched by the app from the run's row.
- * The person sees it being made (owner 12-09, as Pickle makes a mini app): the tiffin, each search, each page read,
+ * The person sees it being made (as Pickle makes a mini app): the tiffin, each search, each page read,
  * how much is written, the check, then the page's link, with the time it has taken. Closing the app loses nothing.
  */
 export interface MakeEnv extends TalkEnv, PageEnv, KeepEnv, RunsEnv, CSideEnv {}
@@ -136,7 +136,7 @@ export interface MakeAsk { visual?: string; /** A twist (Lounge Fork step 2): th
 
 /**
  * What the person attached, held in R2 for the run (a row cannot carry it): their own page, photos or documents
- * (owner 12-09: an album page made elsewhere had no way in from the app). Kept as base64 under runs/, gone once the
+ * (an album page made elsewhere had no way in from the app). Kept as base64 under runs/, gone once the
  * run has used them.
  */
 export interface Held { name: string; type: string; key: string }
@@ -224,7 +224,7 @@ async function placeFor(env: MakeEnv, personId: string, subject: string): Promis
 }
 
 /**
- * The work order (owner 12-10: Opus gives the order, Sonnet builds to it; "스펙드리븐"). The largest model decides what
+ * The work order (Opus gives the order, Sonnet builds to it; "스펙드리븐"). The largest model decides what
  * the page is, once and short: the facts it found, its look, its faces, what answers touch, which pictures and links.
  * It writes no HTML. A constant of this repository, as the playbook it carries.
  */
@@ -249,7 +249,7 @@ export const WRITE = [
 ].join('\n');
 
 /**
- * The fixer's instructions (owner 12-11: a fix is not a whole page written again). It sees the page and its faults and
+ * The fixer's instructions (a fix is not a whole page written again). It sees the page and its faults and
  * answers edits, applied by `patched`; an edit that does not fit sends the fix back to a whole build.
  */
 export const PATCH = [
@@ -469,7 +469,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     if (kit) await env.DB!.prepare('UPDATE tracks SET kit = ? WHERE id = ? AND kit IS NULL').bind(JSON.stringify(kit), out.tiffin).run();
     return { page: out.id };
   };
-  // The page shown while the critic and the fixes go on (owner 12-11): once shown, the run ends on it whatever follows.
+  // The page shown while the critic and the fixes go on: once shown, the run ends on it whatever follows.
   let shown: { page: string; html: string } | null = null;
   const lookFiles = [...photos, ...shots.map((p) => ({ name: p.name, base64: p.base64, type: p.type }))];
   const playing: Playing = { env, run, rails, tell };
@@ -527,7 +527,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
         console.error(JSON.stringify({ level: 'warn', event: 'page.off_spec', faults: faults.slice(0, 6) }));
         return { code: 'PAGE_FAILED' };
       }
-      // Stage 3 (owner 12-11): the page is played on a phone's screen in C-Side, a critic that sees only its pictures
+      // Stage 3: the page is played on a phone's screen in C-Side, a critic that sees only its pictures
       // names what is wrong, and the builder fixes the major faults until only minor ones are left (src/make/critic.ts).
       const seen = await refineWith(kept!, (h, f, round, stop) => mend(h, f, `critic ${round}`, stop), {
         show: async (h) => {

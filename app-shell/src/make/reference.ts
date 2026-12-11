@@ -1,5 +1,5 @@
 /*
- * Working code for the pages a model writes, in place of rules about motion (owner 12-09: told in words, the model
+ * Working code for the pages a model writes, in place of rules about motion (told in words, the model
  * wrote only the obvious fake motion). Each one runs as it is: a page that keeps its own time, answers hold, resume
  * and seek, draws every value from t, and tells the app where it is (src/play/bridge.ts). The numbers in them are the
  * ones src/make/motion.ts is built on: elements start 50 ms apart, a hit backs off for .083 s, falls for .2 s speeding

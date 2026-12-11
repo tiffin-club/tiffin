@@ -3,7 +3,7 @@ import { SPEC } from '../src/page/make.js';
 import { BACK_USE, CRITIC, CSIDE_MS, MEASURE, SPREAD, VOIDS, WIDE, critique, critiqueOf, forLook, lookAt, machineFaults, refine, type Look } from '../src/make/critic.js';
 
 /*
- * Stage 3 (owner 12-11): a page the finger moves is played on a phone's screen, a critic that sees only its pictures
+ * Stage 3: a page the finger moves is played on a phone's screen, a critic that sees only its pictures
  * names what is wrong, the major faults go back to the builder, and the page is kept once only minor ones are left.
  * These hold the loop and the plumbing with a fake browser and fake critic: they say nothing of a real critic's eye.
  */
@@ -63,7 +63,7 @@ describe('the look', () => {
   });
 });
 
-describe('the bar is an editorial page in motion, not a widget or a still card (owner 12-10)', () => {
+describe('the bar is an editorial page in motion, not a widget or a still card', () => {
   it('the critic sends back a crowded face, cramped type and a still card as major, in what a picture shows', () => {
     expect(CRITIC).toMatch(/Major:[\s\S]*side margin[\s\S]*24 pixels/);
     expect(CRITIC).toMatch(/more than three blocks of text/);
@@ -123,7 +123,7 @@ describe('the loop: look, criticise, fix, until only minor faults are left', () 
     expect(built).toBe(2);
     expect(r).toEqual({ html: '<p>3</p>', rounds: 2, minor: [], looked: false, left: [expect.stringMatching(/30 ms/), 'the title runs under the header'] });
   });
-  it('hands each page the machine finds keepable to be shown before the critic reads it, and never one that throws (owner 12-11)', async () => {
+  it('hands each page the machine finds keepable to be shown before the critic reads it, and never one that throws', async () => {
     const said: string[] = [];
     const r = await refine('<p>1</p>', {
       look: async (h) => { said.push('look ' + h); return look(h === '<p>1</p>' ? { errors: ['x is not defined'] } : {}); },
@@ -134,7 +134,7 @@ describe('the loop: look, criticise, fix, until only minor faults are left', () 
     expect(said).toEqual(['look <p>1</p>', 'critic', 'look <p>2</p>', 'show <p>2</p>', 'critic', 'look <p>3</p>', 'show <p>3</p>', 'critic']);
     expect(r).toMatchObject({ html: '<p>3</p>', looked: true });
   });
-  it('a page still throwing, or still holding a void, after the last fix is not kept (owner 12-11)', async () => {
+  it('a page still throwing, or still holding a void, after the last fix is not kept', async () => {
     const thrown = await refine('<p>1</p>', { look: async () => look({ errors: ['x is not defined'] }), critique: async () => ({ major: [], minor: [] }), build: async () => '<p>2</p>' }, 2);
     expect(thrown).toMatchObject({ failed: [expect.stringMatching(/x is not defined/)], rounds: 2 });
     const void_ = await refine('<p>1</p>', { look: async () => look({ voids: ['an empty box (div.a, 300×200 at 0,0)'] }), critique: async () => ({ major: [], minor: [] }), build: async () => '<p>2</p>' }, 2);

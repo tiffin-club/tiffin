@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { blocks, plain, type Block, type Inline } from '../web/src/markdown.js';
 
 /*
- * The agent's bubble shows the markdown a model writes (owner 12-10: Hermes's `**12월 11일 금요일**` showed as stars),
+ * The agent's bubble shows the markdown a model writes (Hermes's `**12월 11일 금요일**` showed as stars),
  * on web, iPad and phone alike: they share one Curtain. The tree is shown here as the html Words.tsx makes of it.
  */
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

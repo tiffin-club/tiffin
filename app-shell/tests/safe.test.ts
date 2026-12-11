@@ -9,7 +9,7 @@ import { BRIDGE_CLIENT } from '../src/play/bridge.gen.js';
 import { FOOT, RAIL, safeOf, safeQuery } from '../web/src/safe.js';
 
 /*
- * The safe box (owner 12-11): games and simulators put sliders, HUDs and steering under the rail. The app now tells each page
+ * The safe box: games and simulators put sliders, HUDs and steering under the rail. The app now tells each page
  * how much of every edge it lies over, as --tf-safe-top|right|bottom|left, and every call that makes a page is told to keep
  * its controls inside. Held in a real browser by tests/play.e2e.mjs (the variables arrive, first by address, then by message).
  */

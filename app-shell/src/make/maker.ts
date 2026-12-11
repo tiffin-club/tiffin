@@ -20,7 +20,7 @@ import { linesOf, pickEvents, toOpen, type Event } from './pick.js';
 import { readArticles, sitesToSee } from './see.js';
 
 /*
- * tiffin's own agent making a tiffin in the app (owner 12-09: "인앱 에이전트로도 만들 수 있긴 해야합니다", and the first two
+ * tiffin's own agent making a tiffin in the app ("인앱 에이전트로도 만들 수 있긴 해야합니다", and the first two
  * sorts, tracking and travel, made really well). It is the same work an AI app does over MCP, run by tiffin, in three
  * steps, each held by code:
  *
@@ -58,7 +58,7 @@ export const MAKE = [
 /**
  * How a tracking tiffin's page is written: tiffin draws it (src/make/brief.ts), so the model writes only what it found,
  * as a desk writer would: the change first, what was reported apart from what it may mean, nothing the material does
- * not hold (owner 12-09: a commodity-memory plant was written up as "the memory under AI chips").
+ * not hold (a commodity-memory plant was written up as "the memory under AI chips").
  */
 export const BRIEF = [
   'You are tiffin\'s desk writer. You write today\'s brief of a tiffin someone follows every day. tiffin draws the page; you write its data, in the language of the subject.',
@@ -204,7 +204,7 @@ export async function makeTiffin(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & Mak
   const sites = events ? toOpen(events) : sitesToSee(read).map((s) => ({ ...s, event: '' })), box = `make-${t.id}-${now}`;
   for (const s of sites) tell({ step: 'read', title: s.event || new URL(s.url).hostname.replace(/^www\./, ''), url: s.url });
   // Photographs only where they carry the story: a place's, for travel. A news article's photograph is the outlet's
-  // own (owner 12-09: photographs are not the point), so a tracking page is made from words.
+  // own (photographs are not the point), so a tracking page is made from words.
   const [looked, pictures] = await Promise.all([readArticles(env, box, sites, get), b.character === 'travel' ? capture(env, box, sites.map((s) => s.url)) : Promise.resolve([])]);
   if (pictures.length) tell({ step: 'pictures', n: pictures.length });
   const parts: Part[] = [

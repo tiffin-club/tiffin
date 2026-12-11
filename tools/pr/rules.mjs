@@ -1,4 +1,4 @@
-// What a tiffin PR is (owner 12-09): one task per PR, classified by labels, grilled before it is coded,
+// What a tiffin PR is: one task per PR, classified by labels, grilled before it is coded,
 // and in step with the canon. The title is the task: `type(scope): why`, one type and one scope.
 // The scope is a term CONTEXT.md defines, or one of the code surfaces below; a new domain word enters
 // CONTEXT.md first. CI (`.github/workflows/pr.yml`) runs `check` and labels the PR from `labelsFor`.

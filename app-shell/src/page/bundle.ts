@@ -13,7 +13,7 @@ import { metaOf, recordReported, reportedOf } from './meta.js';
 import { pictureFault } from './supply.js';
 
 /*
- * The page runtime (owner 12-09). A page the curator makes is a bundle: its own index.html, its own files (pictures,
+ * The page runtime. A page the curator makes is a bundle: its own index.html, its own files (pictures,
  * clips, fonts, data) and its data, kept in R2 under pages/{id}/. It is made once and then plays straight from there,
  * the way a static site does: nothing is built, and no server stands between the edge and the page.
  *
@@ -68,7 +68,7 @@ const text = (v: unknown, max: number): string | null => {
 const INLINE_EXT: Readonly<Record<string, string>> = { 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'video/mp4': 'mp4', 'video/webm': 'webm' };
 
 /**
- * Files written into the html as data: addresses, taken out into assets (owner 12-09: an agent sent a 3.4 MB album page
+ * Files written into the html as data: addresses, taken out into assets (an agent sent a 3.4 MB album page
  * with its twelve photos inline and had to split it by hand). Each distinct file becomes inline-N.ext, once.
  */
 export function liftInline(html: string): { html: string; assets: { name: string; base64: string }[] } {
@@ -235,7 +235,7 @@ export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
 
 /**
  * A page's html made better under the same link: the maker's fixed page takes the place of the one it showed first
- * (owner 12-11). Only its maker may; it is held to its tiffin's character as a new page is, and its new pictures go in first.
+ *. Only its maker may; it is held to its tiffin's character as a new page is, and its new pictures go in first.
  */
 export async function replaceHtml(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, html: string, assets: { name: string; base64: string }[] = []): Promise<{ ok: true } | { error: string; faults?: Fault[] }> {
   const row = await rowOf(env.DB, id);

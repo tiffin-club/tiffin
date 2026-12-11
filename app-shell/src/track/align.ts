@@ -3,7 +3,7 @@ import { CADENCES, keyOf, subjectOf, type Cadence } from './track.js';
 import { nextKeep, storedUpkeep, upkeepOf, type Upkeep } from './upkeep.js';
 
 /*
- * A tiffin is the curator's board for one of a person's tracks (owner 12-09: like a channel, its pages like threads).
+ * A tiffin is the curator's board for one of a person's tracks (like a channel, its pages like threads).
  * How it grows is not fixed in code: some tiffins keep one page up to date, some add a page at a time like a catalog,
  * some both. That is judged by the agent, so it is agreed with the person, not assumed: the curator asks, the person
  * answers (in the app, or from inside a page), and the curator writes down how it will keep the tiffin (upkeep).

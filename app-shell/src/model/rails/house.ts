@@ -20,7 +20,7 @@ const count = async (db: D1Database, key: string, d: string): Promise<number> =>
   (await db.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind(key, d).first<{ n: number }>())?.n ?? 0;
 
 /**
- * Whether this person's own share is lifted (owner 12-11): HOUSE_UNLIMITED is `*` (everyone on this deployment: the
+ * Whether this person's own share is lifted: HOUSE_UNLIMITED is `*` (everyone on this deployment: the
  * staging twin and Hermes set it in wrangler.toml) or addresses, comma-separated (the owner on production, set on the
  * Worker by hand and never in git). Only the person's own share is lifted: the whole house's day share still stops a run-away.
  */
@@ -62,7 +62,7 @@ export function houseRail(env: HouseEnv, person: string): Rail | undefined {
         // A turn the search paused is sent back as it came, in the same container, and goes on; three times at most.
         for (let resumed = 0; ; resumed++) {
           const params = {
-            // A quick answer and a lookup run on the small family; only a page written whole runs on the Opus (owner 12-10).
+            // A quick answer and a lookup run on the small family; only a page written whole runs on the Opus.
             model: q.tier === 'top' ? MODEL : q.tier === 'write' ? LATEST.sonnet : LATEST.haiku,
             max_tokens: Math.max(q.maxTokens, 4000),
             output_config: { effort: q.effort ?? (q.tier === 'top' ? 'high' as const : q.tier === 'write' ? 'medium' as const : 'low' as const) },
@@ -71,7 +71,7 @@ export function houseRail(env: HouseEnv, person: string): Rail | undefined {
             ...(q.search ? { tools: [{ type: 'web_search_20260318' as const, name: 'web_search' as const, max_uses: 4 }] } : {}),
             ...(container ? { container } : {}),
             // The search loop reads its whole turn again at each step, and a paused turn is sent again: what was read
-            // already comes from the prompt cache (owner 12-09: one page cost $9.90 without it).
+            // already comes from the prompt cache (one page cost $9.90 without it).
             cache_control: { type: 'ephemeral' as const },
             // A refusal on a safety classifier is re-run on the fallback the API picks for its category.
             betas: ['server-side-fallback-2026-07-01'],

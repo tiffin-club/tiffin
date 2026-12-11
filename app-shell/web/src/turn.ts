@@ -1,5 +1,5 @@
 /*
- * Turning a page over (owner 12-11: one spatial turn in every page, never a cut). The app turns the page's frame a
+ * Turning a page over (one spatial turn in every page, never a cut). The app turns the page's frame a
  * quarter away, the page changes face (bridge 'flip') while it stands edge-on, and the frame comes round the last quarter
  * from the other side. The frame's own transform (its place on the line) is kept under the turn.
  */

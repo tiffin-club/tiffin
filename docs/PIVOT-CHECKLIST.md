@@ -1,7 +1,7 @@
 # campsite.ing → tiffin.club pivot checklist
 
 Date: 2026-12-08 KST  
-Source strategy: ChatGPT https://chatgpt.com/c/6b17f046-b4a4-83e8-a5fc-4f892712142f (TIFFIN: 살아 있는 매거진)
+Source strategy: ChatGPT a ChatGPT conversation (TIFFIN: 살아 있는 매거진)
 
 ## Done today
 
@@ -10,7 +10,7 @@ Source strategy: ChatGPT https://chatgpt.com/c/6b17f046-b4a4-83e8-a5fc-4f8927121
   - Logo avatar = owner monochrome wordmark
   - Repos: `tiffin-club/tiffin` (private), `tiffin-club/.github` (public)
 - [x] Domain **tiffin.club** registered (Cloudflare Registrar)
-  - orderId `9ed6b85a-e8bd-4ba8-bfc9-4928051e3a85`
+  - orderId `<ORDER_ID>`
   - Status Active, expires Dec 8, 2027, auto-renew on
   - $25.20 yr1 / $15.20 renew
 
@@ -21,10 +21,10 @@ Source strategy: ChatGPT https://chatgpt.com/c/6b17f046-b4a4-83e8-a5fc-4f8927121
 | Prod | `campsite.ing` → Worker `campsite-web` |
 | Staging | `staging.campsite.ing` → `campsite-web-staging` |
 | Demo / Ops | `demo.campsite.ing` / `ops.campsite.ing` |
-| CF Account | `694f1b84cf94081d209cff8c612d51fc` |
-| workers.dev | `campsite-r55.workers.dev` |
+| CF Account | `<CF_ACCOUNT_ID>` |
+| workers.dev | `<subdomain>.workers.dev` |
 | Code | `ReliOptic/Campsite` + live duo `ReliOptic/campsite-duo` |
-| OAuth | GCP Campsite `tidal-datum-408505` |
+| OAuth | GCP Campsite `<CAMPSITE_GCP_PROJECT_ID>` |
 | Hermes | `CAMPSITE_*` keys |
 | Claude MCP | `https://campsite.ing/mcp` |
 
@@ -66,8 +66,8 @@ Campsite→Tiffin · Camp→Tiffin · Vista→Page · Camp Agent→Tiffin Agent
 |---|---|---|
 | https://tiffin.club | `tiffin-web` | holding 200 |
 | https://www.tiffin.club | `tiffin-web` | holding 200 |
-| https://tiffin-web.campsite-r55.workers.dev | `tiffin-web` | holding 200 |
-| Version | `d010b6fa-20a2-43cf-9de5-471236b9c1f4` | |
+| https://tiffin-web.<subdomain>.workers.dev | `tiffin-web` | holding 200 |
+| Version | `<VERSION_ID>` | |
 
 Source: `holding/` in this repo. Deploy: `cd holding && wrangler deploy`.
 

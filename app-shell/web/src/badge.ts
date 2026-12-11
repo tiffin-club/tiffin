@@ -1,5 +1,5 @@
 /**
- * What a tiffin's disk shows (owner 12-10: one initial each, C, G, H, could not be told apart as the pages grew): the first
+ * What a tiffin's disk shows (one initial each, C, G, H, could not be told apart as the pages grew): the first
  * two characters of its name, on the colour of its newest page, with the ink that reads on that colour.
  */
 export const badgeOf = (name: string): string => [...name.trim()].slice(0, 2).map((c, i) => (i === 0 ? c.toUpperCase() : c)).join('');

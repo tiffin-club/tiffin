@@ -9,7 +9,7 @@ const line = (re: RegExp): string => css.split('\n').find((l) => re.test(l)) ?? 
 
 // Owner 12-10: Lounge and Mine are two faces of a cube; a tap on the tab turns it a quarter.
 describe('the tabs are a cube', () => {
-  it('Mine is on the front, the Lounge a quarter turn to its right (owner 12-11), and the cube turns the other way to show it', () => {
+  it('Mine is on the front, the Lounge a quarter turn to its right, and the cube turns the other way to show it', () => {
     expect(faceAngle('mine')).toBe(0);
     expect(faceAngle('lounge')).toBe(90);
     expect(cubeAngle('mine')).toBe(0);
@@ -48,7 +48,7 @@ describe('the tabs are a cube', () => {
 });
 
 /*
- * The cube follows the finger and lets go at the hand's speed (owner 12-10: "mine to lounge, vice versa", "넘길때 넘기는 속도
+ * The cube follows the finger and lets go at the hand's speed ("mine to lounge, vice versa", "넘길때 넘기는 속도
  * 반영해줘"). A sweep along the screen that ends on the other tab turns the cube as far as it is dragged; letting go carries it
  * the rest of the way, or back, as fast as the hand let go.
  */

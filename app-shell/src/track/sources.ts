@@ -2,7 +2,7 @@ import { privateHost } from '../play/serve.js';
 import { plain } from '../safety/outside.js';
 
 /*
- * Where a tiffin's facts come from, and the rules for reading them (owner 12-09: "어디서 소스를 받는지 … 규칙과 규율").
+ * Where a tiffin's facts come from, and the rules for reading them ("어디서 소스를 받는지 … 규칙과 규율").
  * The first fetch of a subject is acquisition: an agent browser, the person's AI app or tiffin's own agent finds the
  * sources. Keeping it is maintenance, and it runs on what was agreed here, never on browsing again:
  *

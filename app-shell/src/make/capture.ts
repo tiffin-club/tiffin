@@ -2,7 +2,7 @@ import { privateHost } from '../play/serve.js';
 import { CSIDE_MS } from './critic.js';
 
 /*
- * Capture (owner 12-09): when a page is made, tiffin's browser, C-Side, opens the pages that were found for its subject
+ * Capture: when a page is made, tiffin's browser, C-Side, opens the pages that were found for its subject
  * and keeps the photographs they show, as the browser received them. They become the page's own files (assets/web-N.jpg),
  * brought home when it is made, so a page plays with nothing to reach (src/page/bundle.ts). C-Side is bound only where the
  * owner has set it up (staging); without it a page has no pictures of the web and is made with type, CSS and SVG.

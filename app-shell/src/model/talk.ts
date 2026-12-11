@@ -238,7 +238,7 @@ export async function rails(request: Request, env: TalkEnv, get: Fetch = fetch):
       return r;
     };
     if ((body as { stream?: unknown }).stream !== true) { const r = await run(); return json(r.body, r.status); }
-    // Streamed (owner 12-09: "as fast as ChatGPT"): what may show is sent as it is written, one JSON line at a time, then
+    // Streamed ("as fast as ChatGPT"): what may show is sent as it is written, one JSON line at a time, then
     // the answer whole, read as before. The words shown are only a preview of it.
     const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
     const w = writable.getWriter(), enc = new TextEncoder();
@@ -306,7 +306,7 @@ async function replied(env: TalkEnv & { DB: D1Database }, p: Person, body: unkno
       said0 = lookOf(a.text);
     }
     a = { ...a, text: said0.text };
-    // How long this turn took, to its first word and whole (owner 12-10: "too slow", and nothing measured it).
+    // How long this turn took, to its first word and whole ("too slow", and nothing measured it).
     console.log(JSON.stringify({ event: 'talk.timing', rail: a.rail, model: a.model ?? '', firstMs: a.firstMs ?? null, totalMs: Date.now() - t0, tokensOut: a.tokens?.out ?? 0, prepMs: t0 - t1 }));
     // A reply that starts something carries it on its own line: a tiffin kept from now on (⊕), or a page (▸); no
     // offers beside it. Either is made next, as a run (src/page/make.ts).

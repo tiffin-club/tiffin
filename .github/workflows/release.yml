@@ -1,6 +1,6 @@
 name: tiffin release
 run-name: Release ${{ github.event_name == 'push' && 'staging' || inputs.target }}
-# Campsite's release, for tiffin (owner 12-08): every merge to main goes to staging.tiffin.club; production
+# Campsite's release, for tiffin: every merge to main goes to staging.tiffin.club; production
 # (app.tiffin.club, and tiffin.club) is a promotion of exactly the commit staging runs, started by hand.
 on:
   push:
@@ -121,7 +121,7 @@ jobs:
         run: node scripts/drill.mjs ${{ env.TARGET }}
 
   # After a staging release, PWA Stage (ReliOptic/pwa-stage) installs staging on every iPhone screen class, in light and dark,
-  # and the screens are kept as an artifact (owner 12-10: sessions kept ending with "check it on your phone"). Chromium
+  # and the screens are kept as an artifact (sessions kept ending with "check it on your phone"). Chromium
   # emulating iPhones, not WebKit. A red job means a screen is broken (sideways scroll, a page that does not open or reopen).
   iphone:
     needs: release

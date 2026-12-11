@@ -1,5 +1,5 @@
 /*
- * The safe box (owner 12-11): the app lays its header, rail and foot over a page, and says how much of each edge in four
+ * The safe box: the app lays its header, rail and foot over a page, and says how much of each edge in four
  * CSS variables (web/src/safe.ts, the page's bridge sets them). One text, carried by every call that makes a page (the
  * in-app maker's playbook, the keeper's maker, Hermes's guide), so no call keeps its own, older numbers. The fallbacks
  * are the app's usual room, for a page played outside the app, where nothing sets them. A constant of this repository.

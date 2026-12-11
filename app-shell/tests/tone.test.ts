@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { TONES, TONE_KEY, TONE_NAMES, toneOf } from '../web/src/tone.js';
 
 /*
- * The tone (owner 12-09): "what dark tone would people like?" The four (graphite, espresso, ink navy, aubergine) are all offered, right after the yes
+ * The tone: "what dark tone would people like?" The four (graphite, espresso, ink navy, aubergine) are all offered, right after the yes
  * that starts a person's tiffin, and later in their profile. A tap recolours the app at once, so the choice is seen.
  */
 const read = (f: string): string => readFileSync(new URL(`../web/${f}`, import.meta.url), 'utf8');

@@ -1,4 +1,4 @@
--- What a page cost to make and how fast (owner 12-11, for the comparison of the in-app agent with a connected one): one row
+-- What a page cost to make and how fast (for the comparison of the in-app agent with a connected one): one row
 -- a page, beside it and additive (src/page/meta.ts). Made in the app, tiffin measured it from the run's ledger; made by a
 -- connected app, the numbers are what that app said of its own work (reported = 1), so they are never mixed.
 CREATE TABLE page_meta (

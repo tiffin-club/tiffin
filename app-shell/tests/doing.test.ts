@@ -29,7 +29,7 @@ describe('the making card says the stage it is in', () => {
   });
 });
 
-describe('a page shown while its run still works on it (owner 12-11)', () => {
+describe('a page shown while its run still works on it', () => {
   it('the card becomes its link once, as soon as the run has a page', () => {
     const v = { page: { id: 'pg_1', title: 'Orbits', color: '#0F1A2E' }, link: 'https://app.example/?p=pg_1', startedAt: 1000 };
     expect(cardShownOf(v, {}, 61_000)).toEqual({ made: { id: 'pg_1', title: 'Orbits', color: '#0F1A2E', link: 'https://app.example/?p=pg_1', took: 60_000 } });

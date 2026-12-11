@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { isSolid } from '../web/src/top.js';
 
 /*
- * Under the status bar of the iPhone home-screen app (owner 12-09, IMG_2241/2244: the header blurred). iOS 26 looks for
+ * Under the status bar of the iPhone home-screen app (IMG_2241/2244: the header blurred). iOS 26 looks for
  * a fixed element at the top edge, by hit-testing, to take the bar's colour from; where it finds none it lays a soft
  * blur over the page there, far enough down to take the header with it. The band under the status bar is that
  * element: fixed and solid in the page's colour (it takes no touches, as Campsite's, clean on the same phone).
@@ -23,7 +23,7 @@ describe('the band under the status bar', () => {
 });
 
 /*
- * The fog over the top of a light page (owner 12-09, "still blurred, like fog"). Campsite's final fix, after #126, #135
+ * The fog over the top of a light page ("still blurred, like fog"). Campsite's final fix, after #126, #135
  * and #162: nothing of the app washes the top of the work (its 130 px dark gradient read as a grey haze on a light page),
  * the controls up there carry their own dark disc instead, and the browser's own bar (theme-color) takes the same colour
  * as the band under the status bar (tone.ts there).
@@ -54,7 +54,7 @@ describe('the band under the profile', () => {
 });
 
 /*
- * The blur that stays (owner 12-09, IMG_2258/2260: the "tiffin" mark and the profile's title soft, strongest at the top).
+ * The blur that stays (IMG_2258/2260: the "tiffin" mark and the profile's title soft, strongest at the top).
  * Campsite #124 measured it: iOS 26 blurs under a wide, transparent box at the top as if it were a toolbar. The band's
  * colour cannot help that; the boxes are zero tall and what they hold hangs from them.
  */
@@ -71,7 +71,7 @@ describe('no wide transparent box at the top edge', () => {
 });
 
 /*
- * Full-bleed under the status bar (owner 12-09, IMG_2271: a light band and a blur over the weather page's dark sky). The
+ * Full-bleed under the status bar (IMG_2271: a light band and a blur over the weather page's dark sky). The
  * band is only as good as the colour it is told: it takes the page's own colour the moment the page is on stage, and the
  * bridge refines that from what it sees at the top. The bridge never answers "white" for what it could not find: that
  * painted a pale band over a dark page.
@@ -90,7 +90,7 @@ describe('the band carries the page, edge to edge', () => {
 });
 
 /*
- * The band's colour at a gradient page (owner 12-10, IMG_2289: a lighter haze over the top of a dark radial cover). A
+ * The band's colour at a gradient page (IMG_2289: a lighter haze over the top of a dark radial cover). A
  * gradient's first colour is not its top: a radial's is the centre, a linear pointing up starts at the bottom.
  */
 describe('the top colour of a gradient page', () => {
@@ -112,7 +112,7 @@ describe('the top colour of a gradient page', () => {
 });
 
 /*
- * Bare controls (owner 12-10: the dark look "floats": every control sat on its own disc). What sits over a page has no
+ * Bare controls (the dark look "floats": every control sat on its own disc). What sits over a page has no
  * background of its own; it is white, and dark on a light page (data-light-page, from the page's tone).
  */
 describe('controls over a page carry no disc', () => {
@@ -127,7 +127,7 @@ describe('controls over a page carry no disc', () => {
 });
 
 /*
- * The first seconds (owner 12-10, Hermes on staging, device recording): the phone's home screen showed through behind the status
+ * The first seconds (Hermes on staging, device recording): the phone's home screen showed through behind the status
  * bar. A page's colour that is transparent painted html and body clear; only a solid colour may stand there.
  */
 describe('the colour under the status bar is always solid', () => {
@@ -148,7 +148,7 @@ describe('the band does not take a colour from a layer still fading', () => {
 });
 
 /*
- * A page that paints its top with a picture states no colour in CSS (owner 12-10, a knitted page in the light look: the band
+ * A page that paints its top with a picture states no colour in CSS (a knitted page in the light look: the band
  * stayed the app's light grey over a navy page). The bridge then tells the average of the picture at the top.
  */
 describe('the band takes the average of a picture where the page states no colour', () => {
@@ -185,7 +185,7 @@ describe('no layer behind the header', () => {
 });
 
 /*
- * The top edge, pixel by pixel against Campsite on the same phone (owner 12-10, IMG_2273 and IMG_2284). Measured on the
+ * The top edge, pixel by pixel against Campsite on the same phone (IMG_2273 and IMG_2284). Measured on the
  * two screenshots: Campsite's header controls have 1 px edges and a hard band above them, tiffin's header controls have
  * 4 px edges while the rail's buttons, a few cm lower, keep 1 px: the blur is local to the header. What differs at that
  * edge in code, and is taken to Campsite's own, which is clean on the same phone and OS:
@@ -222,7 +222,7 @@ describe('the top controls hang from the inset itself', () => {
 });
 
 /*
- * The band in the light look (owner 12-10, IMG_2311 and IMG_2312, real iPhone: dark at 4:09, near-white over the same dark page at
+ * The band in the light look (IMG_2311 and IMG_2312, real iPhone: dark at 4:09, near-white over the same dark page at
  * 4:20). index.html's own style for the opening screen painted html and body #f2f2f7 in the light look, with a higher
  * specificity than the app's `html, body { background: var(--tone, var(--deep)) }`, so in the light look the band, html and
  * the status bar's tint were always the light ground and never the page's tone (staging, light look, dark page: tone
@@ -258,7 +258,7 @@ describe('the curtain is the whole chat', () => {
 });
 
 /*
- * The line and the soft header that stayed (owner 12-11, IMG_2346, iOS 27.2, icon added from Chrome). With the page drawn
+ * The line and the soft header that stayed (IMG_2346, iOS 27.2, icon added from Chrome). With the page drawn
  * under the status bar, iOS lays its own layer over the top of it: a blur that grows toward the top, mixed with the colour
  * of html and body, reaching some 40 pt below the bar and so over the header. A page cannot switch it off (WebKit
  * WKWebView.mm, _shouldHideTopScrollPocket), and the flat band only gives it an edge over a page whose top is a picture.

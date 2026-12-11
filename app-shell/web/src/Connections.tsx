@@ -4,7 +4,7 @@ import { api, type Connection } from './api.js';
 import { McpLogo } from './Connect.js';
 
 /*
- * What is connected, one row each with a switch (owner 12-10, as Claude's connectors list). The state is the switch's
+ * What is connected, one row each with a switch (as Claude's connectors list). The state is the switch's
  * shape and place, never a sentence; a tap flips it at once and the server's list settles it.
  */
 const FACES: [RegExp, string][] = [[/claude/i, MARKS.claude], [/chatgpt|openai/i, MARKS.openai], [/gemini/i, MARKS.gemini], [/grok|xai/i, MARKS.grok]];

@@ -5,7 +5,7 @@ import { stepOf } from './swipe.js';
 export type Rail = { can: (step: 1 | -1) => boolean; cube?: (step: 1 | -1) => boolean; lean?: (step: 1 | -1, p: number | null) => void; go: (step: 1 | -1, v?: number) => void };
 
 /**
- * A floor that is swept along the screen to the next tiffin or across to the other tab (owner 12-10): the Lounge's page and
+ * A floor that is swept along the screen to the next tiffin or across to the other tab: the Lounge's page and
  * Mine's gallery. The stage goes with the finger (a little at the end of the line), the cube turns where the sweep leads to the
  * other tab, and on release it goes on at the hand's speed or falls back. `style` is the floor's own transform; a floor given no
  * rail stays put. On Mine's page full screen only the sweep to the left goes on, to the Lounge (stow.ts).

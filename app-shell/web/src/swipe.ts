@@ -1,5 +1,5 @@
 /**
- * How a tab turns its pages (owner 12-09): the Lounge is swiped up and down, one page under the next; Mine too (owner 12-10,
+ * How a tab turns its pages: the Lounge is swiped up and down, one page under the next; Mine too (owner 12-10,
  * the thumb's way), but its page turns over like a leaf of a book, and Mine opens on a page full screen (stow.ts), where a
  * drag down folds the page into the gallery instead of turning it back; every other tab turns sideways, like a magazine. The bridge reports a drag on its own axis only (dy for vertical, dx for sideways).
  */

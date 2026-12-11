@@ -3,7 +3,7 @@ import { randomId } from './google.js';
 import { forgetPages } from '../page/bundle.js';
 
 /*
- * A person's profile (owner 12-09: settings as campsite.ing has them, all but the animals): the name shown, their
+ * A person's profile (settings as campsite.ing has them, all but the animals): the name shown, their
  * photo, the tiffins they made, and deleting what tiffin keeps of them. Every change answers at once; the app moves
  * first and puts the old value back if refused (web/src/Profile.tsx).
  */

@@ -1,7 +1,7 @@
 import { playHeaders } from '../play/serve.js';
 
 /*
- * A visual (owner 12-09): when a thing is clearer seen than said, the agent's reply carries a small working screen of
+ * A visual: when a thing is clearer seen than said, the agent's reply carries a small working screen of
  * its own, drawn in the talk (a calendar whose days open, a comparison, a sum worked out). The model writes it as an
  * html fragment between ```visual and ```; the app draws it in one fixed frame (/play/visual) that plays sandboxed
  * like a page: no origin, no server to call, no picture from the web, framed by the app alone, links out through it.
@@ -12,7 +12,7 @@ export const VISUAL_MAX = 24_000;
 const OPEN = /(^|\n)[ \t]*```visual[^\n]*\n/;
 
 /**
- * What makes a visual whole, whatever it shows (owner 12-09: "a calendar without its weekdays", and "a visual that only
+ * What makes a visual whole, whatever it shows ("a calendar without its weekdays", and "a visual that only
  * does calendars means nothing"). Each kind it may take has what a person looks for in it first; what is counted or
  * dated is worked out by its script, never written by hand.
  */
@@ -42,7 +42,7 @@ export function visualOf(reply: string): { text: string; visual?: string } {
 }
 
 /**
- * What is written of a visual so far, as the reply comes (owner 12-09: fast): nothing before its fence, and never a
+ * What is written of a visual so far, as the reply comes (fast): nothing before its fence, and never a
  * last line that may yet be its closing fence. It is always the start of the visual the whole reply ends with.
  */
 export function drawingOf(partial: string): string {

@@ -89,7 +89,7 @@ describe('a page that still holds the words of a template is sent back (placehol
   });
 });
 
-describe('a tracking page is a brief, not a list of headlines (owner 12-09)', () => {
+describe('a tracking page is a brief, not a list of headlines', () => {
   const srcs = [{ kind: 'feed' as const, url: 'https://fab.example/rss', gives: ['fabs'] }];
   const at = (data: unknown) => dataFaults('tracking', data, srcs).map((f) => `${f.code} ${f.at}`);
   it('says today\'s change, against the last page, on the subject\'s parts, each event placed on one, its other reports on agreed sources', () => {

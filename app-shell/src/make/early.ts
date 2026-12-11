@@ -1,5 +1,5 @@
 /*
- * The first result of a make (owner 12-09: the card must not wait for the whole page). The maker is asked to lead its
+ * The first result of a make (the card must not wait for the whole page). The maker is asked to lead its
  * answer with "data", the facts the page will draw from; the answer streams, and once that object has closed it is
  * held to the character's contract (src/track/character.ts dataFaults) while the page is still being written. An item
  * that passes is on an agreed source and says why it matters: it shows on the card as it is, and nothing that fails or

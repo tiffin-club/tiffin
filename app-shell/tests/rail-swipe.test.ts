@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { moveOf, shownOf, tiffinsOf } from '../web/src/reach.js';
 
-/* A tiffin is its pages in order, and Mine shows one tiffin at a time, picked on the rail at the foot (owner 12-10). */
+/* A tiffin is its pages in order, and Mine shows one tiffin at a time, picked on the rail at the foot. */
 describe('Mine shows one tiffin at a time', () => {
   const names = ['Yarn', 'Boots', 'Tea'];
 
@@ -17,7 +17,7 @@ describe('Mine shows one tiffin at a time', () => {
   });
 });
 
-/* The one line, sideways (owner 12-11): Mine's gallery, then Mine's page full screen, then the Lounge. A sweep from right to
+/* The one line, sideways: Mine's gallery, then Mine's page full screen, then the Lounge. A sweep from right to
    left goes on along it (step 1), from left to right goes back (step -1). */
 describe('the gallery, the page and the Lounge are one line, sideways', () => {
   it('from the page, on is the Lounge and back is the gallery', () => {

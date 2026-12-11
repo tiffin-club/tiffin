@@ -3,7 +3,7 @@ import { sourcesOf, type Source } from './sources.js';
 import type { Cadence } from './track.js';
 
 /*
- * The upkeep contract (owner 12-09): how a tiffin is kept, agreed with its person, in one shape every agent reads and
+ * The upkeep contract: how a tiffin is kept, agreed with its person, in one shape every agent reads and
  * writes the same way: tiffin's own, or the person's Claude, ChatGPT, Gemini… over MCP. Whoever made the tiffin,
  * tiffin's own agent keeps it on its cadence; an outside agent may keep it too, and each keeping is stamped (kept_by,
  * kept_at) so the next one goes on from there instead of doing it again.
@@ -11,7 +11,7 @@ import type { Cadence } from './track.js';
  * How a tiffin grows is the agent's judgement, agreed with the person, never fixed by code: grows only records what
  * was agreed (one page kept up, a page at a time like a catalog, or both).
  *
- * This is the minimum every tiffin keeps (owner 12-09). A tiffin of one sort adds its character (src/track/character.ts):
+ * This is the minimum every tiffin keeps. A tiffin of one sort adds its character (src/track/character.ts):
  * the contract that sort is held to, on top of this one. Its sources follow the rules of src/track/sources.ts.
  */
 export const KEEPER = 'tiffin' as const;

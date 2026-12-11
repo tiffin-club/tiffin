@@ -1,5 +1,5 @@
 /*
- * The model portfolio (owner 12-09): one family per kind of work, each at its latest. Looking things up and browsing
+ * The model portfolio: one family per kind of work, each at its latest. Looking things up and browsing
  * (the scout tier) runs on the latest Haiku: it is cheap, and it is good enough at reading a page and finding the
  * pictures on it. Writing a page runs on the latest Opus. When a family is updated, the line here changes and every
  * call follows; no other file writes a model id (tests/family.test.ts).

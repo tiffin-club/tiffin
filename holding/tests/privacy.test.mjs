@@ -1,5 +1,5 @@
 // The privacy policy at tiffin.club/privacy states what PIPA art. 30 and GDPR art. 13 ask for, so it cannot drift
-// silently from what the app does (docs/research/talk-retention-law.md). Run: node --test holding/tests/
+// silently from what the app does. Run: node --test holding/tests/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/worker.js';

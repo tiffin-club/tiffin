@@ -3,7 +3,7 @@ import type { CSideEnv } from './capture.js';
 import { withKitInline } from '../play/microkit.js';
 
 /*
- * Stage 3 of making a page the finger moves (owner 12-11): after it is built, tiffin's browser (C-Side) plays it on a
+ * Stage 3 of making a page the finger moves: after it is built, tiffin's browser (C-Side) plays it on a
  * phone's screen and takes pictures of what a person would see; a critic that sees only those pictures, never the
  * code, names what is wrong; the builder fixes the major ones, and the page is kept once only minor ones are left.
  * Stages 1 and 2 (the scene in numbers, references not adjectives) are in the work order (src/page/make.ts SPEC).
@@ -14,14 +14,14 @@ import { withKitInline } from '../play/microkit.js';
  * Where C-Side is not bound (anywhere but staging), or it does not answer, the page is kept as the machine check left it.
  */
 export const CRITIC_ROUNDS = 2;
-/** How long the browser and the critic each have for one look (owner 12-10): past it, the page is kept as it is. */
+/** How long the browser and the critic each have for one look: past it, the page is kept as it is. */
 export const CSIDE_MS = 25_000;
 /** How long the whole loop may run once the page is built: past it, the page it has is kept. */
 export const LOOK_BUDGET_MS = 90_000;
 /** What a fix may run past the budget it started inside. */
 export const FIX_GRACE_MS = 15_000;
 export const SHOT = { width: 390, height: 844 } as const;
-/** The wide screen the front is also played on (owner 12-11: a phone column on a desktop left the rest of it dark). */
+/** The wide screen the front is also played on (a phone column on a desktop left the rest of it dark). */
 export const WIDE = { width: 1440, height: 900 } as const;
 /** Under this share of the wide screen's width, the front keeps to one side. */
 export const WIDE_SPAN_MIN = 0.5;
@@ -67,7 +67,7 @@ const DRAG = `(async function(){
   await new Promise(function(r){setTimeout(r,450)});return true;})()`;
 const FRAMES = `(function(){var v=Object.values(window.__tiffinFrames||{}).slice(10).sort(function(a,b){return a-b});return v.length?v[Math.floor(v.length*.95)]:null})()`;
 /*
- * How far across a wide screen the front reaches (owner 12-11). What it shows is its words, by their own extent (a range
+ * How far across a wide screen the front reaches. What it shows is its words, by their own extent (a range
  * over each text node, not the block that holds it, which runs the full width), and its pictures, drawings and media.
  * Decor drawn by pseudo-elements and a face's own background are not content. Only what is in the screen counts.
  */
@@ -78,7 +78,7 @@ export const SPREAD = `(function(){var W=innerWidth,H=innerHeight,lo=W,hi=0;
   document.querySelectorAll('img,svg,canvas,video,picture,iframe').forEach(function(e){if(seen(e))take(e.getBoundingClientRect())});
   return hi>lo?{span:Math.round((hi-lo)/W*100)/100,from:Math.round(lo),to:Math.round(hi)}:null})()`;
 /*
- * Where nothing shows that should (owner 12-11: never an empty canvas, a wireframe box in place of a picture or a widget,
+ * Where nothing shows that should (never an empty canvas, a wireframe box in place of a picture or a widget,
  * a solid square or a broken picture). Both faces are measured by layout (offset sizes), so the face turned away counts:
  * - a picture that did not load (complete, no natural width);
  * - a 2D canvas, 120 by 120 or more, whose pixels are all one colour (never drawn). A WebGL canvas cannot be read back
@@ -267,7 +267,7 @@ export function machineFaults(look: Look, frameMs = 11): string[] {
 /** `left`: the major faults a page was kept with, once its fixes were used up. */
 export type Refined = { html: string; rounds: number; minor: string[]; looked: boolean; left?: string[] } | { failed: string[]; rounds: number };
 
-/** What the machine measured that is never kept (owner 12-11): a page that throws, an empty canvas or box, a broken picture. */
+/** What the machine measured that is never kept: a page that throws, an empty canvas or box, a broken picture. */
 const unkeepable = (look: Look): boolean => look.errors.length > 0 || (look.voids?.length ?? 0) > 0;
 
 const fixTime = (d: { until?: number; grace?: number; now?: () => number }): AbortSignal | undefined => {
@@ -281,7 +281,7 @@ const fixTime = (d: { until?: number; grace?: number; now?: () => number }): Abo
  * pages built to their order were failed whole after 3 to 4 minutes on the critic's eye), unless the machine found it
  * throwing or holding an empty box, canvas or broken picture: that is never kept. No eyes (no C-Side, or it did
  * not answer, or the critic's answer could not be read: `critique` answers null) keep the page as it is, and so does
- * a loop past `until` (owner 12-10: the person sees the page built to its order, not minutes of waiting or a failure).
+ * a loop past `until` (the person sees the page built to its order, not minutes of waiting or a failure).
  * Each look and fix is given its round, from 1, so the run can tell it.
  */
 export async function refine(first: string, d: { look(html: string, round: number): Promise<Look | null>; critique(look: Look): Promise<Critique | null>; build(faults: string[], round: number, html: string, stop?: AbortSignal): Promise<string | null>; show?(html: string): Promise<void>; frameMs?: number; until?: number; grace?: number; now?: () => number }, rounds = CRITIC_ROUNDS): Promise<Refined> {
@@ -290,7 +290,7 @@ export async function refine(first: string, d: { look(html: string, round: numbe
   for (let i = 0; ; i++) {
     if (late()) return { html, rounds: i, minor: [], looked: false };
     const look = await d.look(html, i + 1);
-    // The first page the machine finds keepable is shown at once; the critic and the fixes go on behind it (owner 12-11).
+    // The first page the machine finds keepable is shown at once; the critic and the fixes go on behind it.
     if (look && !unkeepable(look)) await d.show?.(html);
     const said = look ? await d.critique(look) : null;
     if (!look || !said) return { html, rounds: i, minor: [], looked: false };
@@ -301,7 +301,7 @@ export async function refine(first: string, d: { look(html: string, round: numbe
     // A fix in flight is given what is left of the budget and a short grace for a patch that is nearly done, never more:
     // a page rebuilt whole took a minute, and the person waited minutes for a page they already had (QA of the staging make).
     const next = await d.build(major, i + 1, html, fixTime(d));
-    // A fix that could not be made keeps the page it had: it met its order (owner 12-10).
+    // A fix that could not be made keeps the page it had: it met its order.
     if (!next) return late() ? { html, rounds: i + 1, minor: [], looked: false } : unkeepable(look) ? { failed: major, rounds: i + 1 } : { html, rounds: i + 1, minor: said.minor, looked: false, left: major };
     html = next;
   }

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 /*
- * Mine's tiffins at the foot (owner 12-09, IMG_2272: "still blur", and the letters sat inside black discs, which grated).
+ * Mine's tiffins at the foot (IMG_2272: "still blur", and the letters sat inside black discs, which grated).
  * The rail is a pill of the app's own tokens: nothing blurs what is behind it, no black disc round a letter, and
  * the picked one is the inverse (as the Lounge/Mine thumb), so the state is carried by shape and tone, not by a page colour.
  * Owner 12-10: the solid pill was heavy and let nothing through. It is now see-through, still unblurred: the page shows

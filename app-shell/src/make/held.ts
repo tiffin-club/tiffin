@@ -1,5 +1,5 @@
 /*
- * What a connected agent captured and has not yet used (owner 12-09): look_at_page and watch_video hand back ids, and
+ * What a connected agent captured and has not yet used: look_at_page and watch_video hand back ids, and
  * publish_page takes them as assets. The bytes wait in R2 under captures/{person}/ for an hour, for that person only,
  * and are never listed or served. The time is in the id, so nothing else has to be stored.
  */

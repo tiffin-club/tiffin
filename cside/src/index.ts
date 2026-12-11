@@ -1,7 +1,7 @@
 import { Container, getContainer } from '@cloudflare/containers';
 
 /*
- * C-Side, the browser tiffin brought from Campsite (owner 12-09: "C-Side라는 브라우저가 있고 그것을 쓴다. 렌더링 쓰지 않는다";
+ * C-Side, the browser tiffin brought from Campsite ("C-Side라는 브라우저가 있고 그것을 쓴다. 렌더링 쓰지 않는다";
  * Campsite next/worker/csideObject.ts and next/services/cside @ 0cf5056). One Cloudflare Container, standard-1, per make:
  * the app names the box by its make, so every page one make reads goes to the same box, and the box sleeps 45 s after
  * its last load. It is reached only through the app's service binding: no route, no workers.dev address.

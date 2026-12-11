@@ -2,7 +2,7 @@ import { chatgptView, useChatgpt, type PlanEnv } from '../model/chatgpt.js';
 import { useWorkspace, workspaceView, type WorkspaceEnv } from './workspace.js';
 
 /*
- * What tiffin's agent reads or runs on for a person, one row each with a switch (owner 12-10, as Claude's connectors list): the ChatGPT plan it
+ * What tiffin's agent reads or runs on for a person, one row each with a switch (as Claude's connectors list): the ChatGPT plan it
  * can run on and Google Workspace. The AI apps that come to tiffin through its MCP address are the other direction and are not here (they have
  * the dial). Switching off keeps the connection and stops its use: the plan's turn goes back to the house key, Google's reads stop.
  * An id is "plan" or "google"; a person only ever sees and changes their own.

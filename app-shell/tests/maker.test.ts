@@ -13,7 +13,7 @@ import { rulesOf, STALE_MS } from '../src/run/runs.js';
 import { d1 } from './d1.js';
 
 /*
- * A page made from the talk. staging is not a demo (owner 12-09): nothing of a page is written in this repository.
+ * A page made from the talk. staging is not a demo: nothing of a page is written in this repository.
  * The talk names the page (its brief) and the tiffin it goes in; the model makes it from that tiffin's brand kit and
  * the playbook, looking the subject up first. It is a run: asked for in one request, made by the queue's consumer,
  * read from its row, so closing the app loses nothing. The person sees each step and, at the end, the link. The page
@@ -605,7 +605,7 @@ describe('a tiffin kept from the talk, every day, in the app alone', () => {
   });
 });
 
-describe('a page from what the person gives (owner 12-09: an album page made elsewhere had no way in from the app)', () => {
+describe('a page from what the person gives (an album page made elsewhere had no way in from the app)', () => {
   const b64 = (s: string) => Buffer.from(s).toString('base64');
   const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]).toString('base64');
   const ALBUM = `<!doctype html><html><head><title>Day01 · Soft Stone Morning</title><meta name="theme-color" content="#1b1a17"></head><body><img src="data:image/jpeg;base64,${JPEG}"><a href="https://suno.com/playlist/x">Playlist</a><p>secret liner notes</p></body></html>`;
@@ -674,7 +674,7 @@ describe('a page from what the person gives (owner 12-09: an album page made els
     expect(v.steps).toContainEqual({ ...{ step: 'pictures', n: 2 }, at: expect.any(Number) });
   });
 
-  // Stage 3 (owner 12-11). Plumbing only: the critic here is a fake answering what the test wrote.
+  // Stage 3. Plumbing only: the critic here is a fake answering what the test wrote.
   it('on staging the built page is played in C-Side, a critic sees only its pictures, and its major faults go back to the builder before the page is kept', async () => {
     const looks: Record<string, any>[] = [];
     const CSIDE = { fetch: async (_u: string, init: RequestInit) => {
@@ -874,7 +874,7 @@ describe('a page from what the person gives (owner 12-09: an album page made els
   });
 });
 
-describe('a page is touched, not only watched (owner 12-09)', () => {
+describe('a page is touched, not only watched', () => {
   it('the playbook asks for something to touch on every back face, and a real 3D object where the subject is thrown or held', () => {
     expect(PLAYBOOK).toMatch(/The back face answers touch/);
     expect(PLAYBOOK).toMatch(/within 100 milliseconds/);
@@ -891,7 +891,7 @@ describe('a page is touched, not only watched (owner 12-09)', () => {
     expect(csp).toMatch(/worker-src blob:/);
   });
 
-  it('never makes a video file (owner 12-09): the playbook says so, and no code records or encodes one', () => {
+  it('never makes a video file: the playbook says so, and no code records or encodes one', () => {
     expect(PLAYBOOK).toMatch(/never a video file: no mp4, webm or gif is made or shown/);
     const read = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(d + '/' + f).isDirectory() ? read(d + '/' + f) : [d + '/' + f]));
     const here = new URL('..', import.meta.url).pathname;
@@ -928,7 +928,7 @@ describe('a diagram is drawn plainly (diagram-design rules, owner 12-10)', () =>
   });
 });
 
-describe('what the talk drew prepares the page (owner 12-09)', () => {
+describe('what the talk drew prepares the page', () => {
   it('the playbook gives the back face the same forms the talk draws in, from one list', () => {
     for (const way of VISUAL_WAYS.slice(1, -1)) expect(PLAYBOOK).toContain(way);
     expect(PLAYBOOK).toMatch(/When the material has "visual"/);
@@ -957,7 +957,7 @@ describe('what the talk drew prepares the page (owner 12-09)', () => {
   });
 });
 
-describe('the page is made against pictures of pages that editors made (owner 12-10: words about taste did not move the pages, a picture of the finish to reach can)', () => {
+describe('the page is made against pictures of pages that editors made (words about taste did not move the pages, a picture of the finish to reach can)', () => {
   const SHOT = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 7]).toString('base64');
   /** C-Side as the app reaches it: every load answers with one picture, or with nothing where `shot` is null. */
   const cside = (seen: Record<string, any>[], shot: string | null = SHOT) => ({ fetch: async (_u: string, init: RequestInit) => {

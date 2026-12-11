@@ -2,7 +2,7 @@ import type { Fault } from '../track/character.js';
 import { MOTION_JS } from './motion.js';
 
 /*
- * The opening of a brief (owner 12-09: "모션그래픽은 주제와 에디토리얼 톤에 맞는 다양성과 창의성이 생명"). It is not one
+ * The opening of a brief ("모션그래픽은 주제와 에디토리얼 톤에 맞는 다양성과 창의성이 생명"). It is not one
  * preset: the model that writes the brief's data may also write its opening as a choreography, layers of text (split
  * into letters, words or lines, each arriving after the one before), shapes, drawn paths, light sweeps and pictures,
  * each on its own keyframes with any bezier ease. tiffin keeps only the shell's rules (below), and a default made of

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 /*
- * Light mode (owner 12-09). It starts from the phone's own setting and the profile's switch can change it (look.ts). Colours are
+ * Light mode. It starts from the phone's own setting and the profile's switch can change it (look.ts). Colours are
  * tokens; the light set replaces them under html[data-look='light']. What sits over a page or a camera (the header, the
  * notice, the player) is made for dark whatever the phone says, so those keep the dark set.
  */

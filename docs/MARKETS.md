@@ -19,6 +19,6 @@ its key is set.
 npx wrangler secret put YOUTUBE_API_KEY --env staging
 ```
 
-- `YOUTUBE_API_KEY`: YouTube Data API v3 in the GCP project *Tiffin* (`tiffin-club-58df75`), restricted to that API.
+- `YOUTUBE_API_KEY`: YouTube Data API v3 in the GCP project *Tiffin* (`<GCP_PROJECT_ID>`), restricted to that API.
 - `NAVER_CLIENT_ID` (KR): Naver Search API.
 - Shopify Partner app (US) and Cafe24 developer app (KR) come with brand verification.

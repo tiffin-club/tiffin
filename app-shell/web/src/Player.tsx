@@ -7,10 +7,10 @@ import { backCloses, OUT } from './opener.js';
  * Links out of a page (ported from Campsite next/web/src/Outlink.tsx, as its PRs #96–#353 left it). A page runs
  * sandboxed with no popups, so its bridge asks the app: postMessage({tiffin:'open', url}), only for a person's tap.
  *   - A YouTube video, a playlist, Spotify, Apple Music and SoundCloud play in the app's own player curtain. It comes down from the
- *     top and the whole app steps down under it, still in use (owner 12-02). It plays at once: the person tapped to
+ *     top and the whole app steps down under it, still in use. It plays at once: the person tapped to
  *     watch. It keeps playing from page to page. A tap on the app below, or a pull on its grip, lifts it away and the
  *     app comes back up while the episode goes on; the tab left at the top brings it back. A YouTube address's start (&t=) is where it starts. Media streams from its owner; tiffin keeps none.
- *   - Full screen is sideways, as in YouTube's own app (owner 12-03). An iPhone's own full screen stays upright under the
+ *   - Full screen is sideways, as in YouTube's own app. An iPhone's own full screen stays upright under the
  *     rotation lock, so YouTube's button is off (fs=0) and the app's, in the same corner, turns the curtain sideways.
  *   - Every other https link opens at once in the in-app browser (on a home-screen app, window.open is the system's
  *     in-app browser). A browser opens one only on a person's tap; when it holds one back, a sheet names where it goes.
@@ -115,7 +115,7 @@ export function Player(): JSX.Element | null {
     addEventListener('message', heard); addEventListener('message', played); addEventListener(OUT, asked);
     return () => { removeEventListener('message', heard); removeEventListener('message', played); removeEventListener(OUT, asked); };
   }, [media]);
-  // Like the agent curtain, the app steps down under the player by the curtain's height (owner 12-02).
+  // Like the agent curtain, the app steps down under the player by the curtain's height.
   useEffect(() => {
     const root = document.documentElement;
     document.body.toggleAttribute('data-player', Boolean(media));
@@ -149,7 +149,7 @@ export function Player(): JSX.Element | null {
 
   const name = media.kind === 'video' ? NAME.video : NAME[media.from];
   const shown = media.kind === 'audio' || media.embed === true;
-  // The person tapped to watch, so it plays at once (owner 12-02): YouTube by its own autoplay and a playVideo command,
+  // The person tapped to watch, so it plays at once: YouTube by its own autoplay and a playVideo command,
   // then unmuted; Spotify and SoundCloud by their embeds' play commands. Where the phone answers the unmute by pausing, it plays on muted.
   const started = (): void => {
     const w = player.current?.contentWindow; if (!w) return;

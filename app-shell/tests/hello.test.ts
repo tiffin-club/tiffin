@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BADGES, greetingOf } from '../web/src/hello.js';
 
-/* Spec 12-11 (baseline 1): the greeting from what was read is asked into a talk with nothing kept (owner 12-11), and its sources are drawn as marks, not emoji. */
+/* Spec 12-11 (baseline 1): the greeting from what was read is asked into a talk with nothing kept, and its sources are drawn as marks, not emoji. */
 describe('the greeting from what was read', () => {
   it('has a word and a drawn mark for every source the server names, and no emoji', () => {
     expect(Object.keys(BADGES).sort()).toEqual(['calendar', 'drive', 'gmail', 'hermes', 'tiffins']);

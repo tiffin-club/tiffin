@@ -5,7 +5,7 @@ import { quoted } from '../safety/outside.js';
 import type { Fault } from '../track/character.js';
 
 /*
- * Pictures for pages made outside tiffin (owner 12-11): of the pages Hermes and connected apps published on staging,
+ * Pictures for pages made outside tiffin: of the pages Hermes and connected apps published on staging,
  * 1 in 18 showed a photograph, against 4 in 9 of tiffin's own, whose scout brings them. Such an agent may never think of
  * look_at_page, so where C-Side is bound tiffin opens the pages the page itself cites, holds the photographs they show, and
  * sends the page back with their ids. Whether a photograph belongs on it stays the agent's call: it uses them, or

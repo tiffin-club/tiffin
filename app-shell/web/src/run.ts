@@ -1,5 +1,5 @@
 /*
- * A name longer than the picked band moves inside it (owner 12-10): the band keeps the rail's size and no name is cut
+ * A name longer than the picked band moves inside it: the band keeps the rail's size and no name is cut
  * or refused. No page globals here, so the worker's typecheck can read it through its test.
  */
 

@@ -184,7 +184,7 @@ _Avoid_: copy, clone, remix
 **Picker**:
 What lets a person choose one of several and shows which: the Mine/Lounge tabs, and Mine's tiffins at the foot. A picker is
 the only thing laid over a page in a pill; a control that does one thing (the logo, the profile, like, share, turn over)
-is bare, with no disc or pill behind it. The pill is see-through and never blurred (owner 12-10).
+is bare, with no disc or pill behind it. The pill is see-through and never blurred.
 _Avoid_: toolbar, tab bar, dock
 
 **Weather page**:

@@ -1,5 +1,5 @@
 /*
- * The curtain and the keyboard, held together like magnets (owner 12-09): while the person types in the curtain, its
+ * The curtain and the keyboard, held together like magnets: while the person types in the curtain, its
  * edge comes down to sit on the keyboard, so no page shows between the talk and the keys. The visual viewport shrinks
  * and may scroll up (in a home-screen app the window shrinks with it, measured 12-10, so the window's own height now
  * cannot tell a keyboard from none): the curtain follows that viewport's top and ends at its bottom, less the canopy's
@@ -25,7 +25,7 @@ export const SNAP = { duration: 420, easing: 'cubic-bezier(.3, 1.45, .5, 1)' } a
 export const LET_GO = { duration: 320, easing: 'cubic-bezier(.2, .8, .2, 1)' } as const;
 
 /**
- * The comment panel on the keyboard (owner 12-11): its foot rests on the visible viewport's bottom while the person types,
+ * The comment panel on the keyboard: its foot rests on the visible viewport's bottom while the person types,
  * and it is no taller than that viewport. `inner` is the layout window's height; a home-screen app's window shrinks with
  * the keys, so there the bottom is already 0.
  */

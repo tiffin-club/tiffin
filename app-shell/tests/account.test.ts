@@ -55,7 +55,7 @@ describe('the way in: Google, then the birth date, then the agreement', () => {
     // Joining is taken once.
     expect((await b.go('/api/join', { method: 'POST', body: {} })).status).toBe(409);
   });
-  it('the birth date is theirs to skip (owner 12-09): agreeing without it still makes the account', async () => {
+  it('the birth date is theirs to skip: agreeing without it still makes the account', async () => {
     const { db } = d1(), b = browser(staging(db));
     await b.go('/auth/test', { method: 'POST' });
     expect((await b.go('/api/join', { method: 'POST', body: {} })).status).toBe(200);

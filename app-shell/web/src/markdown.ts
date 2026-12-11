@@ -62,7 +62,7 @@ export function inline(s: string): Inline[] {
 
 const UL = /^\s*[-*•]\s+(.*)$/, OL = /^\s*\d{1,3}[.)]\s+(.*)$/, HEAD = /^\s*#{1,6}\s+(.*)$/, QUOTE = /^\s*>\s?(.*)$/, FENCE = /^\s*```/;
 
-/** One bubble's text as blocks. A line break inside a paragraph stays one (owner 12-11: two lines showed as one). */
+/** One bubble's text as blocks. A line break inside a paragraph stays one (two lines showed as one). */
 export function blocks(text: string): Block[] {
   const out: Block[] = [];
   let para: string[] = [], code: string[] | null = null;

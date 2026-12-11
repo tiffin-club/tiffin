@@ -1,5 +1,5 @@
 /**
- * The safe box a page keeps its controls in (owner 12-11): how much of each edge the app's own marks lie over it, in
+ * The safe box a page keeps its controls in: how much of each edge the app's own marks lie over it, in
  * pixels. The page hears it as --tf-safe-top|right|bottom|left (src/play/bridge.client.js): first as ?tfsafe= so
  * its first frame is right, then as {tiffin:'safe'} whenever it changes, since a changed address would load the page again.
  */

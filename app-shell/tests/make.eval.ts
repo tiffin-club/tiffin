@@ -7,7 +7,7 @@ import { withInitialData } from '../src/page/bundle.js';
 import { d1 } from './d1.js';
 
 /*
- * The live eval of the in-app agent (owner 12-09: make tracking and travel really well in the app). The real model and
+ * The live eval of the in-app agent (make tracking and travel really well in the app). The real model and
  * the real web, for people from the 12-09 synthetic consumer research who would use these two first. Each tiffin is
  * graded by what disappoints: the checks every page passes through (a page that fails them is not made at all), how
  * many tries it took, how many sources it is kept from, and whether every tap on it does something in a real browser.

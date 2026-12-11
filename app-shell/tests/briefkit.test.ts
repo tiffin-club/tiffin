@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { briefPage } from '../src/make/brief.js';
 import { briefKitOf, readKit, withKit, withoutKit } from '../src/make/briefkit.js';
 
-/* The kit of a tracking tiffin (owner 12-09): written once by the first page's maker, kept on the tiffin, bound to the
+/* The kit of a tracking tiffin: written once by the first page's maker, kept on the tiffin, bound to the
  * brief page's colors, type and header by tiffin itself on every later serve, so an update never repaints the page. */
 const SEOUL = { ground: '#141416', surface: '#F4EFE6', ink: '#F4EFE6', accent: '#D91E2A', accentSoft: '#3A1A1E', fontDisplay: 'Oswald', badgeLabel: 'FCS', crestUrl: null };
 

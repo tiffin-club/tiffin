@@ -618,7 +618,7 @@
   // pixelTone:start
   // A page that paints its top with a picture (a knitted pattern, a photo, a canvas) states no colour in CSS. What the band
   // under the status bar needs is the colour of what is there: the average of that picture, so the page runs under the band
-  // as one screen instead of ending at a light bar (owner 12-10, a knitted page in the light look).
+  // as one screen instead of ending at a light bar (a knitted page in the light look).
   function average(src) {
     try {
       var d = document.createElement("canvas");

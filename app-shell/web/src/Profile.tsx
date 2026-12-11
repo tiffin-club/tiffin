@@ -7,7 +7,7 @@ import { Tones } from './Tones.js';
 import { GoogleG, Heart, Star } from './icons.js';
 
 /*
- * Settings, as campsite.ing has them (owner 12-09: "동물빼고 다 가지고와", everything but the animals), ported from
+ * Settings, as campsite.ing has them ("동물빼고 다 가지고와", everything but the animals), ported from
  * Campsite's Profile.tsx: who you are here, what you kept, your tiffins, how the app opens, the AI apps and the plan the
  * agent runs on, then the papers and the way out. One page; AI apps and ChatGPT open inside it and Back returns.
  * Signed out, it is the same page with what needs a person left out, and the way in on top: You is a door either way. Every row is real. State is carried by shape (a switch, a filled pill, a dimmed row), not by sentences; every change
@@ -161,7 +161,7 @@ export function Profile(p: ProfileProps): JSX.Element {
 
 /*
  * The person's Hermes Agents (src/hermes/gateway.ts): each machine connected, lit while it is listening, and the way to
- * let one go, and the way to connect one again (the QR step of the talk). No install line here (owner 12-09, IMG_2252: "이거 아니야").
+ * let one go, and the way to connect one again (the QR step of the talk). No install line here (IMG_2252: "이거 아니야").
  */
 function HermesPage({ hermes, onOff, onOn }: { hermes: HermesView; onOff: (name: string) => Promise<void>; onOn: () => void }): JSX.Element {
   return <>

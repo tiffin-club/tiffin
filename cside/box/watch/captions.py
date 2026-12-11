@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""C-Side: what a YouTube clip says, by time, from its own captions (owner 12-07: the watch skill in caption mode).
+"""C-Side: what a YouTube clip says, by time, from its own captions (the watch skill in caption mode).
 
 download.py, transcribe.py and runtime.py are the caption path of the watch skill, unchanged
 (github.com/bradautomates/claude-video at 03ceb42, MIT, LICENSE beside them). Only captions are read: YouTube refuses

@@ -1,5 +1,5 @@
 /*
- * The talk with the tiffin agent, kept (owner 12-09: "B로 해야하는 의무가 있을걸? 그리고 그것이 개선에 도움이 될걸?").
+ * The talk with the tiffin agent, kept ("B로 해야하는 의무가 있을걸? 그리고 그것이 개선에 도움이 될걸?").
  * The server writes each line as it is said, never trusting a window to: the person's words when they reach it, the
  * agent's when they are whole. Every window and device the person has open reads the lines after its cursor, and skips
  * the ones it said itself (`win`).
@@ -8,7 +8,7 @@
 /** A window's own id, made when it opens: lines it said come back to it without showing twice. */
 export const WIN_RE = /^w_[A-Za-z0-9]{8,32}$/;
 const AFTER_MAX = 50, TEXT_MAX = 4000;
-/** How many of the last lines a window gets back when it opens (owner 12-10: a reload kept the talk but showed none of it). */
+/** How many of the last lines a window gets back when it opens (a reload kept the talk but showed none of it). */
 export const RESTORED = 40;
 
 /** What the agent showed with its words. */
@@ -60,8 +60,8 @@ export async function linesAfter(db: D1Database, personId: string, after: number
 }
 
 /**
- * How long the talk is kept (owner 12-10): a window opens on the last RESTORED lines and reads on from there, so lines
- * past this serve no purpose and are deleted (PIPA art. 21, GDPR 5(1)(e); docs/research/talk-retention-law.md).
+ * How long the talk is kept: a window opens on the last RESTORED lines and reads on from there, so lines
+ * past this serve no purpose and are deleted (PIPA art. 21, GDPR 5(1)(e)).
  */
 export const TALK_DAYS = 30;
 

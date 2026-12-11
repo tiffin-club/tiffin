@@ -1,7 +1,7 @@
 import { personOf } from '../account/auth.js';
 
 /*
- * A track: something a person keeps coming back to, through the agents they use (owner 12-09: tiffin is the app that
+ * A track: something a person keeps coming back to, through the agents they use (tiffin is the app that
  * helps when someone tracks a thing again and again; the curator's board keeps them on it, and stores are an add-on).
  * Their AI app sees the repeat and hands it to tiffin (keep_track over MCP), or the app keeps one. Asking again is
  * counted, never a second track.
@@ -23,7 +23,7 @@ const MAKER = /^(?:(?:made\s+)?by\s+|from\s+)?tiffin$/i;
 
 /**
  * A subject as it is kept, or null when it is not one. The subject is the tiffin's name, so the one rule on it is the
- * basic one (owner 12-09): it says what the tiffin is about (Weather, 날씨, Knit happens 🧶), never who made it. Its
+ * basic one: it says what the tiffin is about (Weather, 날씨, Knit happens 🧶), never who made it. Its
  * wording, language and wit stay the maker's.
  */
 export function subjectOf(raw: unknown): string | null {

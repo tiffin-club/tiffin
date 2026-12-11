@@ -1,7 +1,7 @@
 import { KIT_CSS, KIT_JS } from './kit.gen.js';
 
 /*
- * The page kit (owner 12-11): small helpers a page may use and never has to, so an agent does not write the same few
+ * The page kit: small helpers a page may use and never has to, so an agent does not write the same few
  * hundred lines again (a spring, a 3D flip, the page's clock, two layers). Two files of the app, at the paths below,
  * and nothing is added to a page that does not link them: a page's look stays the maker's. Not named tiffinKit in the
  * page: the app reads window.tiffinKit as "this page is 3D" (src/play/bridge.client.js). Where the look plays a page it

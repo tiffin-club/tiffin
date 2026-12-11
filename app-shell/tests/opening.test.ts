@@ -5,7 +5,7 @@ import { MOTION_JS } from '../src/make/motion.js';
 import { OPENING_CODE_MAX, OPENING_JS, OPENING_WORKER_JS, openingFaults } from '../src/make/opening.js';
 import { dataFaults, shapeFaults } from '../src/track/character.js';
 
-/* The opening of a brief (owner 12-09): not one preset for every page. The model writes the choreography as layers
+/* The opening of a brief: not one preset for every page. The model writes the choreography as layers
  * on a timeline (text split into letters, shapes, drawn paths, light sweeps, pictures); tiffin keeps only the shell's
  * rules: 2.5 to 3.5 seconds, a tap skips, reduced motion shows the end. With none written, a default of the same kind. */
 

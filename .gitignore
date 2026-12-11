@@ -10,3 +10,18 @@ app-shell/dist/
 # local simulator / web screenshots
 .shots/
 eval-curtain-open.json
+
+# secrets and local config
+.env
+.env.*
+!.env.example
+.dev.vars
+*.pem
+*.key
+.claude/settings.local.json
+
+# build output and caches
+app-shell/web/dist/
+__pycache__/
+*.pyc
+coverage/

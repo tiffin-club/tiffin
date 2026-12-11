@@ -6,7 +6,7 @@ import type { Fetch, Read } from '../track/sources.js';
  * What the maker sees before it writes a tiffin's page. The sources give headlines and numbers. What they point to (each
  * event's article, the pages agreed as sources) is read for depth, and its words go to the maker: the numbers, names and
  * reasons a headline leaves out. Most sites send their words in the page itself, so each is read plainly first. C-Side
- * (owner 12-09) opens, as a browser draws it, only what a plain read cannot reach (readArticles). Their photographs come
+ * opens, as a browser draws it, only what a plain read cannot reach (readArticles). Their photographs come
  * through capture (src/make/capture.ts). Making only: keeping never browses (src/track/sources.ts).
  */
 export interface Seen { url: string; from: string; title: string; text: string }

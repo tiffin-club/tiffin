@@ -102,7 +102,7 @@ describe('the agent reads the Google the person connected', () => {
   });
 });
 
-describe('the connections route answers (owner 12-10: the sheet showed no list)', () => {
+describe('the connections route answers (the sheet showed no list)', () => {
   it('lists Google through the router, and a switch flips it', async () => {
     const { go } = await signedIn();
     const list = async () => ((await (await go('/api/connections')).json()) as { connections: { id: string; on: boolean }[] }).connections;

@@ -24,7 +24,7 @@ describe('the weather a person sees first', () => {
     expect(seen[0]).toContain('zoom=10');
     expect(await cityOf(placeOf('KR', '37.43,127.13'), osm({ town: 'Seongnam' }))).toBe('Seongnam');
     expect(await cityOf(placeOf('KR', '37.4,128.1'), osm({ county: 'Hongcheon County' }))).toBe('Hongcheon County');
-    // A Korean place's administrative ending is not part of its name (owner 12-09): Seongnam-si is Seongnam.
+    // A Korean place's administrative ending is not part of its name: Seongnam-si is Seongnam.
     expect(await cityOf(placeOf('KR', '37.43,127.13'), osm({ city: 'Seongnam-si' }))).toBe('Seongnam');
     expect(await cityOf(placeOf('KR', '37.4,128.1'), osm({ county: 'Hongcheon-gun' }))).toBe('Hongcheon');
     expect(await cityOf(placeOf('KR', '37.5,127.0'), osm({ city: 'Gangnam-gu' }))).toBe('Gangnam');
@@ -67,7 +67,7 @@ describe('the weather a person sees first', () => {
     expect(capital).toContain('class="locate"');
     expect(here).not.toContain('class="locate"');
     expect((here.match(/class="hour( on)?"/g) ?? []).length).toBe(12);
-    // The capital's back has the hours too (owner 12-09: "시간대 좋다"), above the way to say where they are.
+    // The capital's back has the hours too ("시간대 좋다"), above the way to say where they are.
     expect((capital.match(/class="hour( on)?"/g) ?? []).length).toBe(12);
     expect(capital.indexOf('class="hours"')).toBeLessThan(capital.indexOf('class="locate"'));
     // Nothing on it reaches the web: every picture is drawn.
@@ -130,13 +130,13 @@ describe('the weather a person sees first', () => {
     expect(skies).toEqual(['cloud-day', 'rain-day', 'rain-glow', 'rain-night']);
     expect(html).toMatch(/var L = \[0,0,0,0,0,0,1,1,2,2,3,3\]/);
   });
-  it('draws the number once, as it is: no count-up from nothing and no second value over the first (owner 12-10, recording: 2, 3, 4, 5)', async () => {
+  it('draws the number once, as it is: no count-up from nothing and no second value over the first (recording: 2, 3, 4, 5)', async () => {
     const w = (await readWeather(placeOf('KR', '37.5,127'), meteo)) as Weather;
     const html = weatherPage(placeOf('KR', '37.5,127'), w);
     expect(html).toContain(`<span id="t">${w.now}</span>`);
     expect(html).not.toMatch(/\* rise|var rise/);
   });
-  it('paints the sky of now in the first frame, so it does not fade in under a band already coloured (owner 12-10)', async () => {
+  it('paints the sky of now in the first frame, so it does not fade in under a band already coloured', async () => {
     const w = (await readWeather(placeOf('KR', '37.5,127'), meteo)) as Weather;
     const html = weatherPage(placeOf('KR', '37.5,127'), w);
     expect([...html.matchAll(/<div class="sky( on)?" data-look/g)].map((m) => !!m[1]).filter(Boolean)).toHaveLength(1);

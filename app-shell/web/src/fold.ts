@@ -1,5 +1,5 @@
 /*
- * Mine's page turn (owner 12-10): paper, not a swinging door. The bottom right corner is taken and drawn up and to the left;
+ * Mine's page turn: paper, not a swinging door. The bottom right corner is taken and drawn up and to the left;
  * the page folds along the line half way between where the corner was and where it is, what is folded shows the paper's
  * back, and the page beneath comes into view. How far depends on the finger and nothing else, so a slow hand turns it slowly.
  * The drawing is flat polygons (clip-path), no 3D: see Pages.tsx.

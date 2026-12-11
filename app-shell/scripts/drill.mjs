@@ -3,14 +3,18 @@
 //   node scripts/drill.mjs staging|production
 // 1. D1 Time Travel has a bookmark to restore from.
 // 2. Every page row has its bundle in R2 (index.html, data.json), and every data version it names is there.
-// Needs CLOUDFLARE_API_TOKEN (D1 read, R2 read) and CLOUDFLARE_ACCOUNT_ID, as the release has.
+// Needs CLOUDFLARE_API_TOKEN (D1 read, R2 read) and CLOUDFLARE_ACCOUNT_ID, as the release has. The D1 id is read from wrangler.toml.
+import { readFileSync } from 'node:fs';
+const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
+const dbIn = (header) => new RegExp(`\\[\\[${header}\\]\\][^\\[]*?database_id = "([^"]+)"`).exec(toml)?.[1];
 const TARGETS = {
-  staging: { db: 'c5b1876d-64ad-4d3a-a615-5308e183a6a4', bucket: 'tiffin-staging' },
-  production: { db: '5ac0f5d7-b4aa-4dbd-bf36-70eb75eb8e23', bucket: 'tiffin' },
+  staging: { db: dbIn('env\\.staging\\.d1_databases'), bucket: 'tiffin-staging' },
+  production: { db: dbIn('d1_databases'), bucket: 'tiffin' },
 };
 const t = TARGETS[process.argv[2]];
 if (!t) { console.error('usage: drill.mjs staging|production'); process.exit(2); }
-const account = process.env.CLOUDFLARE_ACCOUNT_ID ?? '694f1b84cf94081d209cff8c612d51fc';
+const account = process.env.CLOUDFLARE_ACCOUNT_ID;
+if (!account || !t.db) { console.error('set CLOUDFLARE_ACCOUNT_ID; the D1 id must be in wrangler.toml'); process.exit(2); }
 const api = async (path, init = {}) => {
   const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/${path}`, { ...init, headers: { authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN ?? ''}`, 'content-type': 'application/json', ...init.headers } });
   const j = await r.json();

@@ -1,12 +1,12 @@
 /*
  * Staging runs open, as production does: a person starts with Google sign-in in the app, never at a phrase door
- * (owner 12-09). Only search engines are kept out of the twin, by a noindex on every answer from an origin that is
+ *. Only search engines are kept out of the twin, by a noindex on every answer from an origin that is
  * not production.
  *
  * STAGING_PASS no longer opens anything; set, it marks a twin where the test sign-in may run. The test sign-in exists
  * only where Google sign-in is not set up (a local run), never on the production origin.
  *
- * TEST_KEY (owner 12-11): a twin with Google set up also opens it, to a request that carries the key in x-test-key, so a
+ * TEST_KEY: a twin with Google set up also opens it, to a request that carries the key in x-test-key, so a
  * session can check signed-in screens on staging and Hermes itself. It is set on the Worker by hand, never in git; each
  * sign-in is a new test person at TEST_DOMAIN, never anyone's account.
  */

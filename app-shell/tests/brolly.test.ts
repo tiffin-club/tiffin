@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { Brolly, RIBS } from '../web/src/Brolly.js';
 
 /*
- * Waiting for the agent's answer (owner 12-09): the umbrella turns, folds and opens again, a 3D illusion. It says the
+ * Waiting for the agent's answer: the umbrella turns, folds and opens again, a 3D illusion. It says the
  * state by its motion alone: no words, no dots. It is real 3D (ribs hinged at the apex under a perspective), so the
  * turn reads as depth rather than a flat spin.
  */

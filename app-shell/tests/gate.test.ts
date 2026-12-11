@@ -6,7 +6,7 @@ import { account } from '../src/account/auth.js';
 import { d1 } from './d1.js';
 
 const ask = (path: string, init: RequestInit = {}) => new Request('https://staging.tiffin.club' + path, init);
-const env = { STAGING_PASS: 'river stone lantern', APP_ORIGIN: 'https://staging.tiffin.club', GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret', ASSETS };
+const env = { STAGING_PASS: 'test-staging-pass', APP_ORIGIN: 'https://staging.tiffin.club', GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret', ASSETS };
 
 describe('staging opens like production, signed in with Google', () => {
   afterEach(() => vi.unstubAllGlobals());

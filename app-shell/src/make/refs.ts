@@ -2,7 +2,7 @@ import type { Attached } from '../model/ask.js';
 import type { CSideEnv } from './capture.js';
 
 /*
- * References (owner 12-10): words about taste did not move the pages the agent made, and the playbook did not either.
+ * References: words about taste did not move the pages the agent made, and the playbook did not either.
  * A model can look at a picture of the finish to reach, so before the work order is written C-Side draws these pages, which
  * editors made, as a phone shows them, and the model that decides the page is shown the pictures.
  *

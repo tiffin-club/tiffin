@@ -137,7 +137,7 @@ export function teller(db: D1Database, runId: string): { tell: (s: Step) => void
   };
 }
 
-/** A page the run shows while it still works on it: the person can open it now, and the run ends on it (owner 12-11). */
+/** A page the run shows while it still works on it: the person can open it now, and the run ends on it. */
 export async function showing(db: D1Database, runId: string, pageId: string): Promise<void> {
   await db.prepare("UPDATE runs SET page_id = ? WHERE id = ? AND state = 'making'").bind(pageId, runId).run();
 }
@@ -172,7 +172,7 @@ export function metered(db: D1Database, runId: string, rails: Rails, stop?: Abor
       if (signal?.aborted) throw new Stopped();
       const t0 = Date.now();
       const r = await rail.chat(q, hear, signal);
-      // How long the call took, and how long to its first word: the speed of every model call is on the ledger (owner 12-10).
+      // How long the call took, and how long to its first word: the speed of every model call is on the ledger.
       await db.prepare('INSERT INTO run_cost (run_id, rail, model, tokens_in, tokens_out, cache_read, cache_write, searches, cost_micros, at, ms, first_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
         .bind(runId, name, r.model ?? '', r.tokens?.in ?? 0, r.tokens?.out ?? 0, r.tokens?.cacheRead ?? 0, r.tokens?.cacheWrite ?? 0, r.searches ?? 0, costOf(name, r), Date.now(), Date.now() - t0, r.firstMs ?? 0).run().catch(() => undefined);
       return r;

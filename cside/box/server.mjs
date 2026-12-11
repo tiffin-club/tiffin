@@ -1,5 +1,5 @@
 /*
- * C-Side (owner 12-04): Campsite's own browser, inside one Cloudflare Container per camp run (worker/cside.ts). It starts
+ * C-Side: Campsite's own browser, inside one Cloudflare Container per camp run (worker/cside.ts). It starts
  * only when a run needs a browser, is started once for that run however many pages it opens, and stops when the run ends.
  * It runs only Campsite's own code (the page-side strings in worker/agents/siteqa.ts, brandSeen.ts, pages.ts): no
  * model-written script runs here (that was check-sandbox, option B).

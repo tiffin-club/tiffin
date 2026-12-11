@@ -132,7 +132,7 @@ describe('a store becomes a tiffin', () => {
     expect(lounge.pages.map((p) => p.id)).toEqual(['t-knit-example', 'first']);
   });
 
-  // The page's colour is the brand's, never a colour of tiffin's own (owner 12-10): the band under the status bar and the
+  // The page's colour is the brand's, never a colour of tiffin's own: the band under the status bar and the
   // page's backdrop start from what the store states, and from nothing where it states none, until the page tells its own.
   it('gives each page the store\u2019s own brand colour, and none where the store states none', async () => {
     const s = await signedIn();

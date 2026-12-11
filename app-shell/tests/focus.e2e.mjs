@@ -1,4 +1,4 @@
-// Focus in a real browser (owner 12-11): build the app, run the worker (wrangler dev), drive it with Playwright and real touch.
+// Focus in a real browser: build the app, run the worker (wrangler dev), drive it with Playwright and real touch.
 //   node tests/focus.e2e.mjs        (SHOTS=<dir> to keep screenshots)
 // A game page steered by a drag across the whole screen: out of focus the app takes the drag to turn pages; in focus nothing of the
 // app covers it or takes its touches; one button leads back, and then the same drag turns the page again.

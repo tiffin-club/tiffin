@@ -13,7 +13,7 @@ import { kept } from '../track/upkeep.js';
 import { end, logActs, metered, openRun, rulesOf, send, stopWatch, type Act, type Row, type RunsEnv } from '../run/runs.js';
 
 /*
- * The keeper (owner 12-09): tiffin's own agent keeps every tiffin on the upkeep agreed with its person, whoever made it
+ * The keeper: tiffin's own agent keeps every tiffin on the upkeep agreed with its person, whoever made it
  * (src/track/upkeep.ts). A scheduled run (worker.ts scheduled) finds the tiffins due and keeps each: it reads the
  * sources the person agreed to and nothing else, reads the tiffin's alignment and its pages as they stand, and the
  * model judges what to do: update a page's data, add a page where the tiffin grows, ask the person, or nothing.

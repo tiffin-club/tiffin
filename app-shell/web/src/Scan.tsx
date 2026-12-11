@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type JSX } from 'react';
 import { linkFromQr } from './scan.js';
 
 /*
- * The camera in the talk, pointed at the QR a Hermes terminal shows (owner 12-09: Campsite's ScanCurtain, the way a
+ * The camera in the talk, pointed at the QR a Hermes terminal shows (Campsite's ScanCurtain, the way a
  * phone links a device to a computer). It runs only while it is shown; a hit closes the corners in green and hands
  * the link on, and a QR that is not this host's own link shakes the view. Camera refused or absent: it shows so, and
  * the four letters still work.

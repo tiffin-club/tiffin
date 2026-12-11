@@ -1,5 +1,5 @@
 /*
- * Capture (owner 12-09: "C-Side가 이미지를 캡처한다"): the pictures a page shows once it is drawn, as the browser
+ * Capture ("C-Side가 이미지를 캡처한다"): the pictures a page shows once it is drawn, as the browser
  * received them, so a page tiffin makes can show what the web shows. Pure where it can be: the page-side string that
  * lists what the page shows, and the choice of which of those to keep. server.mjs wires them to a real page.
  */

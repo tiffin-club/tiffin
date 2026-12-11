@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { tintsTop } from '../web/src/top.js';
 
 /*
- * The first lean-in (owner 12-09): the page's motion froze as the curtain's lip came down. A lip must not repaint what
+ * The first lean-in: the page's motion froze as the curtain's lip came down. A lip must not repaint what
  * is behind the app (the bar's tint, html's colour) nor re-clip the playing page with an animated corner radius.
  */
 const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
@@ -28,7 +28,7 @@ describe('the lean-in is brief', () => {
 });
 
 /*
- * The curtain's first lean-in stays (owner 12-10), but its lip painted the status bar's band dark and the header sat just
+ * The curtain's first lean-in stays, but its lip painted the status bar's band dark and the header sat just
  * under it: the top changed colour with a bar and grip over the header. Leaning in or closed, only the lip's last 52px is
  * drawn, so the band keeps the page's colour and the lip comes down below it; the header stays.
  */
