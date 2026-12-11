@@ -631,6 +631,23 @@ describe('a page from what the person gives (owner 12-09: an album page made els
     expect((await other.go(`/api/runs/${first.id}/again`, { method: 'POST' })).status).toBe(404);
   });
 
+  it('what the browser measured of its layout goes to the builder with the critic\'s words, and the run\'s row keeps what each fix was sent', async () => {
+    let n = 0;
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html
+      ? Response.json({ outs: [{ ok: true, outputs: [null, 'S', null, 'S1', true, 'S2', null, 'S3', 2, [], n++ ? [] : [['no-size', 'canvas#scene, 0×0 at 0,96']], null, []] }] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
+    const calls = net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([text('none')])
+      : String(body.system).startsWith('You are the critic') ? streamed([text('{"major":[],"minor":[]}')])
+      : isPatch(body) ? streamed([text('{"edits":[{"find":"<h1>Knitting, this winter</h1>","replace":"<h1 style=\\"margin-top:96px\\">Knitting, this winter</h1>"}]}')])
+      : streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))])));
+    const v = await made(s);
+    expect(v).toMatchObject({ state: 'made' });
+    const fix = calls.find((c) => isPatch(c.body))!.body as { messages: { content: string }[] };
+    expect(fix.messages[0]!.content).toContain('an element with no size: canvas#scene, 0×0 at 0,96');
+    const steps = JSON.parse((s.raw.prepare('SELECT steps FROM runs WHERE id = ?').get(v.id) as { steps: string }).steps) as { stage?: string; found?: string[] }[];
+    expect(steps.find((x) => x.stage === 'fix')?.found?.[0]).toMatch(/^an element with no size: canvas#scene/);
+  });
+
   it('a page the critic still finds wrong after the last fix is kept, as the person is not left with nothing (staging 2026-12-11)', async () => {
     const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html ? Response.json({ outs: [{ ok: true, outputs: [null, 'S', null, 'S', false, 'S', null, 'S', 2] }] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });

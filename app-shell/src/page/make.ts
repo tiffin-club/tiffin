@@ -385,17 +385,17 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
       const parts: Part[] = [...material, { name: 'spec', text: JSON.stringify(spec) }];
       // The order has done the thinking; the builder writes it out. At its default effort it thought 150 s of a 198 s
       // build in silence (staging 2026-12-11, owner: a first build within 60 s).
-      const build = (faults: string[]) => ask(rails, { tier: 'write', system: WRITE, maxTokens: 32_000, effort: 'low', own: ['name', 'likes', 'talk', 'brief'], user: faults.length ? [...parts, { name: 'faults', text: faults.join('\n') }] : parts }, tell);
+      const build = (faults: string[], stop?: AbortSignal) => ask(rails, { tier: 'write', system: WRITE, maxTokens: 32_000, effort: 'low', own: ['name', 'likes', 'talk', 'brief'], user: faults.length ? [...parts, { name: 'faults', text: faults.join('\n') }] : parts }, tell, stop);
       const faultsOf = (text: string): string[] => { const h = pageIn(text); return h ? breaks(spec, h) : pageFaults(text); };
       // A fix is edits to the page as it is (staging 2026-12-11: a fix written whole took 235 s); where they do not fit,
       // or leave the page off its order, the page is built again whole, told its faults, as before.
-      const mend = async (h: string | null, f: string[]): Promise<string | null> => {
+      const mend = async (h: string | null, f: string[], stop?: AbortSignal): Promise<string | null> => {
         if (h) {
-          const p = await ask(rails, { tier: 'write', system: PATCH, maxTokens: 16_000, effort: 'low', json: true, user: [{ name: 'spec', text: JSON.stringify(spec) }, { name: 'page', text: h }, { name: 'faults', text: f.join('\n') }] }, tell);
+          const p = await ask(rails, { tier: 'write', system: PATCH, maxTokens: 16_000, effort: 'low', json: true, user: [{ name: 'spec', text: JSON.stringify(spec) }, { name: 'page', text: h }, { name: 'faults', text: f.join('\n') }] }, tell, stop);
           const m = patched(h, p.text);
           if (m && !breaks(spec, m).length) return m;
         }
-        const again = await build(f), g = pageIn(again.text);
+        const again = await build(f, stop), g = pageIn(again.text);
         if (!g || breaks(spec, g).length) return null;
         w = again;
         return g;
@@ -418,7 +418,12 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
       const seen = await refine(kept!, {
         look: (h, round) => { if (env.CSIDE) tell({ step: 'stage', stage: 'look', round, of: CRITIC_ROUNDS + 1 }); return lookAt(env, `look-${run.id}`, h, own); },
         critique: (l) => critique(rails, l).catch((e: unknown) => { if (e instanceof Stopped) throw e; return null; }),
-        build: async (f, round, h) => { tell({ step: 'stage', stage: 'fix', round, of: CRITIC_ROUNDS }); return mend(h, f); },
+        // A fix still running when its time is up is stopped, and the page it had is kept (src/make/critic.ts refine);
+        // the person's own stop is not this signal, and still ends the run.
+        build: async (f, round, h, stop) => {
+          tell({ step: 'stage', stage: 'fix', round, of: CRITIC_ROUNDS, found: f.slice(0, 8).map((x) => x.slice(0, 140)) });
+          try { return await mend(h, f, stop); } catch (e) { if (e instanceof Stopped && stop?.aborted) return null; throw e; }
+        },
         until: Date.now() + LOOK_BUDGET_MS,
         ...(spec.scene ? { frameMs: spec.scene.budget.frameMs } : {}),
       });
