@@ -31,8 +31,8 @@ export const CRITIC = [
 ].join('\n');
 
 export interface Shot { at: string; b64: string }
-/** still: the front was the same at 1.5 s and at 6 s; dead: a drag left the screen as it was. */
-export interface Look { shots: Shot[]; frameMs: number | null; errors: string[]; still?: boolean; dead?: boolean }
+/** still: the front was the same at 1.5 s and at 6 s; dead: a drag left the screen as it was; voids: where nothing shows that should (VOIDS). */
+export interface Look { shots: Shot[]; frameMs: number | null; errors: string[]; still?: boolean; dead?: boolean; voids?: string[] }
 export interface Critique { major: string[]; minor: string[] }
 
 /*
@@ -56,6 +56,33 @@ const DRAG = `(async function(){
   p('pointerdown',0,0);for(var i=1;i<=10;i++){await new Promise(function(r){requestAnimationFrame(r)});p('pointermove',i*14,i*4)}p('pointerup',140,40);
   await new Promise(function(r){setTimeout(r,450)});return true;})()`;
 const FRAMES = `(function(){var v=Object.values(window.__tiffinFrames||{}).slice(10).sort(function(a,b){return a-b});return v.length?v[Math.floor(v.length*.95)]:null})()`;
+/*
+ * Where nothing shows that should (owner 12-11: never an empty canvas, a wireframe box in place of a picture or a widget,
+ * a solid square or a broken picture). Both faces are measured by layout (offset sizes), so the face turned away counts:
+ * - a picture that did not load (complete, no natural width);
+ * - a 2D canvas, 120 by 120 or more, whose pixels are all one colour (never drawn). A WebGL canvas cannot be read back
+ *   here, so it is left to its script errors and the critic's eye;
+ * - a box, 120 by 80 or more and under nine tenths of the screen, painted in one flat fill or a border, holding no words,
+ *   no picture, no drawing, and nothing painted inside it (a band drawn of painted parts is a drawing, not a void),
+ *   and not see-through (a translucent slab is a shade laid over something, as a carousel dims its far cards).
+ * Each is named as the builder can find it: tag, id or first class, size and place. At most six.
+ */
+export const VOIDS = `(function(){var out=[],W=innerWidth,H=innerHeight;
+  function name(e){return e.tagName.toLowerCase()+(e.id?'#'+e.id:e.classList[0]?'.'+e.classList[0]:'')}
+  function at(e){var b=e.getBoundingClientRect();return ' ('+name(e)+', '+e.offsetWidth+'\u00d7'+e.offsetHeight+' at '+Math.round(b.left)+','+Math.round(b.top)+')'}
+  document.querySelectorAll('img').forEach(function(e){if(e.offsetWidth&&e.getAttribute('src')&&e.complete&&!e.naturalWidth)out.push('a picture that did not load'+at(e))});
+  document.querySelectorAll('canvas').forEach(function(e){if(e.offsetWidth<120||e.offsetHeight<120||!e.width||!e.height)return;var c;try{c=e.getContext('2d')}catch(x){return}if(!c)return;
+    var d;try{d=c.getImageData(0,0,e.width,e.height).data}catch(x){return}var step=Math.max(4,Math.floor(d.length/4/4096)*4);
+    for(var i=step;i<d.length;i+=step){if(d[i]!==d[0]||d[i+1]!==d[1]||d[i+2]!==d[2]||d[i+3]!==d[3])return}out.push('a canvas that was never drawn'+at(e))});
+  var FULL='img,svg,canvas,video,picture,iframe,object,embed',boxes=[];
+  document.querySelectorAll('body *').forEach(function(e){if(out.length>5||!(e instanceof HTMLElement)||e.matches(FULL+',script,style,html,body'))return;
+    var w=e.offsetWidth,h=e.offsetHeight;if(w<120||h<80||w*h>W*H*.9)return;
+    var s=getComputedStyle(e);if(s.display==='none'||s.visibility==='hidden'||parseFloat(s.opacity)<1)return;
+    function painted(x){var t=getComputedStyle(x);return !/rgba\\(0, 0, 0, 0\\)|transparent/.test(t.backgroundColor)||parseFloat(t.borderTopWidth)>0||parseFloat(t.borderLeftWidth)>0||t.backgroundImage!=='none'}
+    if(!painted(e)||s.backgroundImage!=='none'||(e.textContent||'').trim()||e.querySelector(FULL))return;
+    var inner=e.querySelectorAll('*');for(var i=0;i<inner.length;i++){if(painted(inner[i]))return}
+    if(boxes.some(function(b){return b.contains(e)||e.contains(b)}))return;boxes.push(e);out.push('an empty box'+at(e))});
+  return out.slice(0,6)})()`;
 const SHOOT = { shot: { qualities: [70, 50], maxChars: 500_000 } };
 
 /** The page as the look plays it: its own files inline (it has no address of its own there), and the meter first. */
@@ -72,7 +99,7 @@ export function forLook(html: string, files: readonly { name: string; base64: st
 /** Plays the page in C-Side and takes its pictures: the front early and late, after a drag, and the back. */
 export async function lookAt(env: CSideEnv, box: string, html: string, files: readonly { name: string; base64: string; type?: string }[] = []): Promise<Look | null> {
   if (!env.CSIDE) return null;
-  const steps = [{ eval: seek(1.5) }, SHOOT, { eval: seek(6) }, SHOOT, { eval: DRAG }, SHOOT, { eval: `(${seek(999)}).then(function(){return new Promise(function(r){setTimeout(r,700)})})` }, SHOOT, { eval: FRAMES }];
+  const steps = [{ eval: seek(1.5) }, SHOOT, { eval: seek(6) }, SHOOT, { eval: DRAG }, SHOOT, { eval: `(${seek(999)}).then(function(){return new Promise(function(r){setTimeout(r,700)})})` }, SHOOT, { eval: FRAMES }, { eval: VOIDS }];
   try {
     const r = await env.CSIDE.fetch('https://cside/load', {
       method: 'POST',
@@ -89,7 +116,7 @@ export async function lookAt(env: CSideEnv, box: string, html: string, files: re
     if (!shots.length) return null;
     const ms = out[8];
     const same = (a: unknown, b: unknown): boolean => typeof a === 'string' && a !== '' && a === b;
-    return { shots, frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: (o.errors ?? []).map(String).slice(0, 5), still: same(out[1], out[3]), dead: dragged && same(out[3], out[5]) };
+    return { shots, frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: (o.errors ?? []).map(String).slice(0, 5), still: same(out[1], out[3]), dead: dragged && same(out[3], out[5]), voids: Array.isArray(out[9]) ? out[9].filter((v): v is string => typeof v === 'string').slice(0, 6) : [] };
   } catch { return null; }
 }
 
@@ -126,6 +153,7 @@ export function machineFaults(look: Look, frameMs = 11): string[] {
     ...look.errors.map((e) => `the page throws: ${e}`),
     ...(look.still ? ['the front does not move: its screen at 6 s is the same as at 1.5 s; make it a motion piece where something moves in every second'] : []),
     ...(look.dead ? ['a drag across the largest touchable part changed nothing on the screen: make it follow the finger at once and settle with inertia or a spring'] : []),
+    ...(look.voids ?? []).map((v) => `nothing shows where something should: ${v}; fill it with what it was meant to hold (a photograph from "pictures", a drawn chart or scene, real words) or take the box out`),
     ...(look.frameMs !== null && look.frameMs > frameMs ? [`the page's own work in a frame is ${look.frameMs} ms at the 95th percentile, over the ${frameMs} ms budget: build geometry, materials and gradients once, never inside a frame`] : []),
   ];
 }

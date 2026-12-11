@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SPEC } from '../src/page/make.js';
-import { CRITIC, CSIDE_MS, critique, critiqueOf, forLook, lookAt, machineFaults, refine, type Look } from '../src/make/critic.js';
+import { CRITIC, CSIDE_MS, VOIDS, critique, critiqueOf, forLook, lookAt, machineFaults, refine, type Look } from '../src/make/critic.js';
 
 /*
  * Stage 3 (owner 12-11): a page the finger moves is played on a phone's screen, a critic that sees only its pictures
@@ -39,7 +39,7 @@ describe('the look', () => {
     expect(got).toEqual({ shots: [
       { at: 'the front at 1.5 s', b64: 'S1' }, { at: 'the front at 6 s', b64: 'S2' },
       { at: 'the same screen after a finger dragged across its largest touchable part', b64: 'S3' }, { at: 'the back, once the front has played', b64: 'S4' },
-    ], frameMs: 6.2, errors: ['boom'], still: false, dead: false });
+    ], frameMs: 6.2, errors: ['boom'], still: false, dead: false, voids: [] });
   });
   it('gives the browser 25 seconds, and a look that runs over is no look', async () => {
     expect(CSIDE_MS).toBe(25_000);
@@ -161,5 +161,37 @@ describe('the loop: look, criticise, fix, until only minor faults are left', () 
   it('no eyes keep the page as the machine check left it', async () => {
     expect(await refine('<p>1</p>', { look: async () => null, critique: async () => null, build: async () => null })).toEqual({ html: '<p>1</p>', rounds: 0, minor: [], looked: false });
     expect(await refine('<p>1</p>', { look: async () => look(), critique: async () => null, build: async () => null })).toMatchObject({ html: '<p>1</p>', looked: false });
+  });
+});
+
+/*
+ * Owner 12-11: a page left with an empty canvas, a wireframe box where a picture or a widget should be, or a broken
+ * picture is never kept. The machine finds them in the played page (both faces, by layout), not the critic by eye.
+ */
+describe('a void on the page is a fault the machine names', () => {
+  it('the look runs the void finder last, and reads what it found', async () => {
+    const sent: { steps: Record<string, unknown>[] }[] = [];
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => {
+      sent.push(JSON.parse(String(init.body)).loads[0]);
+      return Response.json({ outs: [{ ok: true, outputs: [null, 'S1', null, 'S2', true, 'S3', null, 'B', 4, ['an empty box (div.globe-slot, 340×220 at 25,610)']] }] });
+    } } as unknown as Fetcher;
+    const got = await lookAt({ CSIDE }, 'b', '<html></html>');
+    expect(sent[0]!.steps.at(-1)).toEqual({ eval: VOIDS });
+    expect(got).toMatchObject({ voids: ['an empty box (div.globe-slot, 340×220 at 25,610)'] });
+  });
+  it('what the finder could not answer is no void', async () => {
+    const got = await lookAt({ CSIDE: { fetch: async () => Response.json({ outs: [{ ok: true, outputs: [null, 'S1', null, 'S2', true, 'S3', null, 'B', 4, 'nope'] }] }) } as unknown as Fetcher }, 'b', '<html></html>');
+    expect(got).toMatchObject({ voids: [] });
+  });
+  it('each void goes back to the builder as a major fault, saying where it is', () => {
+    expect(machineFaults(look({ voids: ['a canvas that was never drawn (canvas#earth, 390×390 at 0,420)'] }))).toEqual([
+      expect.stringMatching(/^nothing shows where something should: a canvas that was never drawn \(canvas#earth, 390×390 at 0,420\); fill it/),
+    ]);
+  });
+  it('the finder looks for empty boxes, undrawn canvases and broken pictures', () => {
+    expect(VOIDS).toMatch(/naturalWidth/);
+    expect(VOIDS).toMatch(/getImageData/);
+    expect(VOIDS).toMatch(/an empty box/);
+    expect(VOIDS).toMatch(/parseFloat\(s\.opacity\)<1/);
   });
 });
