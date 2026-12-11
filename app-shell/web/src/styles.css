@@ -107,7 +107,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .gallery::-webkit-scrollbar { display: none; }
 .card { aspect-ratio: var(--ratio); border-radius: 20px; overflow: hidden; background: var(--tint); color: var(--ink-on); display: flex; align-items: flex-end; padding: 14px; text-align: left; box-shadow: inset 0 0 0 1px var(--line); }
 .card span { font-size: 15px; line-height: 20px; font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
-.opened { position: absolute; inset: 0; z-index: 7; overflow: hidden; transform-origin: 0 0; background: var(--deep); will-change: transform; }
+.opened { position: absolute; inset: 0; z-index: 5; overflow: hidden; transform-origin: 0 0; background: var(--deep); will-change: transform; }
 /* Over the gallery the header sits on the app's own ground, not on a page: dark ink in the light look. */
 :root[data-floor][data-look='light'] .header .round { color: #1c1c1e; }
 :root[data-floor][data-look='light'] .header .mark img { filter: invert(1); }
@@ -135,7 +135,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .tabs button { position: relative; z-index: 1; width: 88px; height: 36px; border-radius: 18px; font-size: 15px; font-weight: 500; color: var(--t2); transition: color 300ms var(--ease); }
 .tabs button[aria-selected='true'] { color: var(--on-t1); }
 .tabs .thumb { position: absolute; left: 4px; top: 4px; width: 88px; height: 36px; border-radius: 18px; background: var(--t1); transition: transform 300ms var(--ease); }
-.tabs[data-tab='mine'] .thumb { transform: translateX(88px); }
+.tabs[data-tab='lounge'] .thumb { transform: translateX(88px); }
 
 /* The rail beside a page, and what the page is, at its foot. */
 .rail { position: absolute; z-index: 5; right: 12px; top: calc(61.8% - 96px); display: flex; flex-direction: column; align-items: center; gap: 0; transition: opacity 200ms var(--ease); }

@@ -32,14 +32,14 @@ import { cardShownOf } from './doing.js';
 import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
 import { Pages, type Said as PageSaid } from './Pages.js';
-import { Gallery } from './Gallery.js';
+import { Gallery, cardBoxOf } from './Gallery.js';
 import { Opened, type Stow } from './Opened.js';
 import { hasGallery, inPage, type Box } from './stow.js';
 import type { Rail as Lane } from './across.js';
 import { Player } from './Player.js';
 import { Comments } from './Comments.js';
 import { Info, Rail, Tiffins } from './Rail.js';
-import { moveOf, shownOf, tiffinsOf } from './reach.js';
+import { moveOf, shownOf, tiffinsOf, type Floor, type Move } from './reach.js';
 
 /** How long after the first page is in that the agent leans in, and how long it waits there before stepping back. */
 const LEAN_IN = 2800, LEAN_OUT = 1500;
@@ -119,11 +119,11 @@ export function App(): JSX.Element {
   const [autoNext, setAutoNext] = useState(() => localStorage.getItem(NEXT) === '1');
   const [tab, setTabNow] = useState<Tab>(opensOn);
   // The cube's other face keeps its own pages, where they stood, while this one is on the front (cube.ts).
-  // Mine's gallery and the page opened over it (stow.ts): `from` is the card it came out of, or none where it was asked for by name.
+  // Mine's page and the gallery to its left (stow.ts): Mine opens on its page full screen. `from` is the card the page came out of, or none where it was just there.
   type Opening = { from: Box | null };
   type View = { all: PageInfo[]; at: number; channel: string | null; reading: Opening | null };
   const [held, setHeld] = useState<Partial<Record<Slot, View>>>({});
-  const [reading, setReading] = useState<Opening | null>(null);
+  const [reading, setReading] = useState<Opening | null>({ from: null });
   /** How many times a key has asked the opened page to fold back into its card. */
   const [leave, setLeave] = useState(0);
   /** Whether the page asked for by name is opened (a shared or a made page) or its tiffin's gallery is shown (a tiffin picked in the profile). */
@@ -158,14 +158,21 @@ export function App(): JSX.Element {
     if (from !== to) {
       const h = was.held[to];
       setHeld((x) => ({ ...x, [from]: { all: was.all, at: was.at, channel: was.channel, reading: was.reading }, [to]: undefined }));
-      setAll(h?.all ?? []); setAt(h?.at ?? 0); setChannel(h?.channel ?? null); stood.current = h?.at ?? null; setReading(h?.reading ? { from: null } : null);
+      setAll(h?.all ?? []); setAt(h?.at ?? 0); setChannel(h?.channel ?? null); stood.current = h?.at ?? null; setReading(h ? (h.reading ? { from: null } : null) : to === 'mine' ? { from: null } : null);
     }
     setTabNow(t);
   }, []);
   const shown = tab === 'mine' ? shownOf(tiffinsOf(all), channel) : null;
   const pages = useMemo(() => (shown ? all.filter((p) => p.tiffin === shown) : all), [all, shown]);
-  /** A page is opened over Mine's gallery (stow.ts): then left, right and Escape fold it back, and the line is not stepped from it. */
-  const onPage = tab === 'mine' && reading !== null && hasGallery(pages);
+  /** Where Mine stands (reach.ts): on its page full screen, or on its gallery; the house page alone has no gallery. Left and Escape fold a page into the gallery. */
+  const floor: Floor | null = tab === 'mine' && hasGallery(pages) ? (reading ? 'page' : 'gallery') : null;
+  const onPage = floor === 'page';
+  /** Along the line (reach.ts): across to the other tab, into the gallery (the page folds into its card), or out to the page (it comes out of its card). */
+  const go = (to: NonNullable<Move>, vel?: number): void => {
+    if ('tab' in to) setTab(to.tab, vel);
+    else if (to.floor === 'gallery') setLeave((n) => n + 1);
+    else { const face = document.querySelector('.face[data-on]'), pg = pages[at]; setReading({ from: face && pg ? cardBoxOf(face, pg.id) : null }); }
+  };
   const [profile, setProfile] = useState(false);
   // A tiffin asked for by name (Profile ▸ Tiffins): its cover is where the feed opens once it has loaded.
   const opening = useRef<string | null>(null);
@@ -239,8 +246,8 @@ export function App(): JSX.Element {
       const on = tab === 'mine' ? shownOf(tiffinsOf(ps), keep) : null;
       const shown = on ? ps.filter((p) => p.tiffin === on) : ps;
       const i = want ? shown.findIndex((p) => p.id === want) : -1;
-      // Asked for by name, a page opens over its tiffin's gallery; a tiffin asked for shows its gallery (stow.ts).
-      if (want && tab === 'mine') setReading(i >= 0 && toPage.current && hasGallery(shown) ? { from: null } : null);
+      // A page asked for by name plays full screen; a tiffin asked for in the profile shows its gallery (stow.ts).
+      if (want && tab === 'mine') setReading(toPage.current || i < 0 || !hasGallery(shown) ? { from: null } : null);
       toPage.current = true;
       opened.current = true; opening.current = null;
       const back = stood.current; stood.current = null;
@@ -251,7 +258,7 @@ export function App(): JSX.Element {
   // The face turned away is loaded too, so the turn shows its pages.
   useEffect(() => {
     const o: Slot = slotOf(live.current.tab) === 'lounge' ? 'mine' : 'lounge';
-    feed(o).then((ps) => { if (slotOf(live.current.tab) !== o) setHeld((h) => ({ ...h, [o]: { all: ps, at: 0, channel: null, reading: null } })); }, () => undefined);
+    feed(o).then((ps) => { if (slotOf(live.current.tab) !== o) setHeld((h) => ({ ...h, [o]: { all: ps, at: 0, channel: null, reading: o === 'mine' ? { from: null } : null } })); }, () => undefined);
   }, [me?.person?.email]);
 
   const notify = useCallback((n: Omit<Note, 'id'>) => setNotes((q) => [...q, { ...n, id: Date.now() + Math.random() }]), []);
@@ -512,18 +519,18 @@ export function App(): JSX.Element {
   useEffect(() => {
     const on = (e: KeyboardEvent): void => {
       if (onPage && curtain === 'closed' && !writing(e.target) && !inTalk(e.target) && !(e.ctrlKey || e.metaKey || e.altKey) && inPage({ key: e.key }) === 'stow') { e.preventDefault(); setLeave((n) => n + 1); return; }
-      const did = keyDoes({ key: e.key, mod: e.ctrlKey || e.metaKey || e.altKey, editing: writing(e.target), talk: inTalk(e.target), line: (tab === 'lounge' || tab === 'mine') && !onPage }, curtain, panel, matchMedia('(hover: hover) and (pointer: fine)').matches);
+      const did = keyDoes({ key: e.key, mod: e.ctrlKey || e.metaKey || e.altKey, editing: writing(e.target), talk: inTalk(e.target), line: tab === 'lounge' || tab === 'mine' }, curtain, panel, matchMedia('(hover: hover) and (pointer: fine)').matches);
       if (did === 'fold') setCurtain('closed');
       else if (did === 'open') { e.preventDefault(); setCurtain('open'); }
       else if (did === 'type') document.querySelector<HTMLInputElement>('.curtain .compose input[type="text"]')?.focus();
       else if (did === 'previous' || did === 'next') {
-        const to = moveOf(tab, tiffinsOf(all), shown, did === 'next' ? 1 : -1);
-        if (to) { e.preventDefault(); if ('tiffin' in to) { setChannel(to.tiffin); setAt(0); } else setTab(to.tab); }
+        const to = moveOf(tab, floor, did === 'next' ? 1 : -1);
+        if (to) { e.preventDefault(); go(to); }
       }
     };
     addEventListener('keydown', on);
     return () => removeEventListener('keydown', on);
-  }, [curtain, panel, tab, all, shown, onPage]);
+  }, [curtain, panel, tab, all, shown, floor, at]);
 
   /*
    * The talk waits, writing, until the approved machine's gateway asks for words (hermes.ts): only then is it here.
@@ -840,13 +847,13 @@ export function App(): JSX.Element {
   // Mine's gallery is the floor, on the app's own ground and not a page's colour: the band and the header follow it (styles.css, data-floor).
   // It is the floor in view whenever no page covers it, and from the moment an opened page begins to shrink back into its card.
   const [folding, setFolding] = useState(false);
-  const floor = tab === 'mine' && hasGallery(pages) && (reading === null || folding);
+  const onGround = floor === 'gallery' || (floor === 'page' && folding);
   useEffect(() => {
     const r = document.documentElement;
-    r.toggleAttribute('data-floor', floor);
-    if (floor) { r.style.removeProperty('--tone'); r.removeAttribute('data-light-page'); }
+    r.toggleAttribute('data-floor', onGround);
+    if (onGround) { r.style.removeProperty('--tone'); r.removeAttribute('data-light-page'); }
     else if (tab === 'mine' && reading !== null && page?.color) tone(page.color);
-  }, [floor]);
+  }, [onGround]);
   const share = async (): Promise<void> => {
     if (!page) return;
     const url = `${location.origin}/?p=${page.id}`;
@@ -891,19 +898,19 @@ export function App(): JSX.Element {
         {(['lounge', 'mine'] as Slot[]).map((sl) => {
           const on = sl === slotOf(tab), v = on ? { all, at, channel, reading } : off;
           const t: Tab = on ? tab : sl, sh = on ? shown : offShown, ps = on ? pages : offPages, pg = ps[v?.at ?? 0];
-          const dest = lean && slotOf(tab) !== sl && moveOf(tab, tiffinsOf(all), shown, lean.step) !== null && 'tab' in (moveOf(tab, tiffinsOf(all), shown, lean.step) ?? {});
+          const dest = lean && slotOf(tab) !== sl && 'tab' in (moveOf(tab, floor, lean.step) ?? {});
           // Mine's floor is the gallery of the tiffin's pages; a page plays over it only once opened (stow.ts). The house page alone has none.
           const gallery = t === 'mine' && hasGallery(ps), rd = gallery ? v?.reading ?? null : null;
-          const lane: Lane | undefined = on ? { can: (st) => moveOf(tab, tiffinsOf(all), shown, st) !== null,
-            cube: (st) => { const to = moveOf(tab, tiffinsOf(all), shown, st); return to !== null && 'tab' in to; },
+          const lane: Lane | undefined = on ? { can: (st) => moveOf(tab, floor, st) !== null,
+            cube: (st) => 'tab' in (moveOf(tab, floor, st) ?? {}),
             lean: (st, p) => { if (p === null) { setCubeTime(cubeMs(leanP.current, undefined, innerWidth)); setTurning(true); } else setRest(false); leanP.current = p ?? 0; setLean(p === null ? null : { step: st, p }); },
-            go: (st, vel) => { const to = moveOf(tab, tiffinsOf(all), shown, st); if (!to) return; if ('tiffin' in to) { setChannel(to.tiffin); setAt(0); } else setTab(to.tab, vel); } } : undefined;
+            go: (st, vel) => { const to = moveOf(tab, floor, st); if (to) go(to, vel); } } : undefined;
           const page = (stow?: Stow): JSX.Element => <>
-            <Pages feed={on && !stow ? sweepFeed : undefined} axis={axisOf(t)} pages={ps} at={v!.at} onAt={on ? setAt : () => undefined} covered={!on || stage === 'pushed' || more || said || profile} onFirst={first} flip={flip} autoNext={autoNext} book={t === 'mine'}
-              rail={stow ? undefined : lane} stow={stow} onTone={on ? tone : undefined} />
+            <Pages feed={on ? sweepFeed : undefined} axis={axisOf(t)} pages={ps} at={v!.at} onAt={on ? setAt : () => undefined} covered={!on || stage === 'pushed' || more || said || profile} onFirst={first} flip={flip} autoNext={autoNext} book={t === 'mine'}
+              rail={lane} stow={stow} onTone={on ? tone : undefined} />
             {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onTurn={() => setFlip((f) => f + 1)} onMore={() => setMore(true)}
               said={t === 'lounge' ? { count: counts[pg.id] ?? pg.comments ?? 0, onOpen: () => setSaid(true) } : undefined} onFork={forkable(t, pg.id) ? fork : undefined} />}
-            {v && <Info pages={ps} at={v.at} railed={t === 'mine' && v.all.length > 0 && !stow} />}
+            {v && <Info pages={ps} at={v.at} railed={t === 'mine' && v.all.length > 0} />}
           </>;
           return <div key={sl} className="face" data-on={on ? '' : undefined} data-lean={dest ? '' : undefined} inert={!on} style={{ transform: faceTransform(rest && !lean, on, sl) }}>
             {gallery ? <>
