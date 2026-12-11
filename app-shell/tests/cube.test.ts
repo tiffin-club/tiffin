@@ -138,3 +138,34 @@ describe('a tab change always ends with the cube flat', () => {
     expect(app).toMatch(/if \(next !== 'turn'\) \{ setDrawn\(tab\); if \(next === 'flat'\) setRest\(true\); return; \}/);
   });
 });
+
+/*
+ * Staging 12-11, again: after a page had sat still for half a minute, WebKit ran no animation frame after the tap. The turn
+ * waited on two frames, so the cube stayed in 3D at the old angle with the Lounge face a quarter away, and the screen was blank.
+ * The turn now starts on two frames or a short timer, whichever comes first, and only once.
+ */
+describe('a turn starts even when the browser runs no animation frame', () => {
+  it('starts on the timer when no frame comes, and once when both come', async () => {
+    const { vi } = await import('vitest');
+    const { startTurn } = await import('../web/src/cube.js');
+    vi.useFakeTimers();
+    const frames: (() => void)[] = [];
+    const browser = { request: (f: () => void) => frames.push(f), cancel: () => undefined };
+    let ran = 0;
+    startTurn(() => { ran++; }, browser);
+    vi.advanceTimersByTime(200);
+    expect(ran).toBe(1);
+    while (frames.length) frames.shift()!();
+    expect(ran).toBe(1);
+    ran = 0;
+    const stop = startTurn(() => { ran++; }, browser);
+    stop();
+    vi.advanceTimersByTime(200);
+    while (frames.length) frames.shift()!();
+    expect(ran).toBe(0);
+    vi.useRealTimers();
+  });
+  it('the app starts its turn with it', () => {
+    expect(app).toMatch(/return startTurn\(\(\) => \{ setTurning\(true\); setDrawn\(tab\); \}, \{ request: \(f\) => requestAnimationFrame\(f\), cancel: \(id\) => cancelAnimationFrame\(id\) \}\);/);
+  });
+});
