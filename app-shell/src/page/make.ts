@@ -1,5 +1,6 @@
 import { personOf } from '../account/auth.js';
 import { ask, RailDown, Stopped, type Attached, type Rails } from '../model/ask.js';
+import { forkText } from '../store/fork.js';
 import { filesOf, htmlOf, talkOf, titleOf, type TalkEnv } from '../model/talk.js';
 import { railsOf, type KeepEnv } from '../keep/keeper.js';
 import { SCRIPT_HOSTS } from '../play/serve.js';
@@ -117,7 +118,7 @@ export function pageFaults(answer: string): string[] {
 }
 
 /** What a make run was asked: kept on its row, so the consumer needs nothing else. */
-export interface MakeAsk { visual?: string; brief: string; into: string; talk: string; name: string; likes: string[]; keep?: { character: Character; subject: string; lang: string }; files?: Held[] }
+export interface MakeAsk { visual?: string; /** A twist (Lounge Fork step 2): the person's fork page it is made on, as the server read it (src/store/fork.ts). */ original?: string; brief: string; into: string; talk: string; name: string; likes: string[]; keep?: { character: Character; subject: string; lang: string }; files?: Held[] }
 
 /**
  * What the person attached, held in R2 for the run (a row cannot carry it): their own page, photos or documents
@@ -363,6 +364,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     { name: 'likes', text: a.likes.join(', ') || 'not told yet' },
     { name: 'talk', text: a.talk || 'none' },
     { name: 'brief', text: a.brief },
+    ...(a.original ? [{ name: 'original', text: a.original }] : []),
     { name: 'tiffin', text: tiffinPart(place) },
     ...(lens ? [lensPart(lens)] : []),
     ...(read ? [read] : []),
@@ -509,7 +511,7 @@ export async function making(request: Request, env: MakeEnv): Promise<Response |
   if (request.method === 'GET') return json({ runs: await Promise.all((await recentRuns(env.DB, p.id)).map((r) => viewOf(env.DB!, r, origin))) });
   if (request.method !== 'POST') return json({ error: 'NOT_FOUND' }, 404);
 
-  const body = await request.json().catch(() => null) as { brief?: unknown; into?: unknown; keep?: { character?: unknown; subject?: unknown } } | null;
+  const body = await request.json().catch(() => null) as { brief?: unknown; into?: unknown; from?: unknown; keep?: { character?: unknown; subject?: unknown } } | null;
   const line = (v: unknown, n: number): string => [...String(v ?? '').replace(/\s+/g, ' ').trim()].slice(0, n).join('');
   // A page into a tiffin ({brief, into}), or a tiffin kept from now on ({keep: {character, subject}}).
   let keep: MakeAsk['keep'];
@@ -521,6 +523,9 @@ export async function making(request: Request, env: MakeEnv): Promise<Response |
   }
   const brief = keep ? keep.subject : line(body?.brief, 300), into = keep ? '' : line(body?.into, 60);
   if (!brief) return json({ error: 'NO_BRIEF' }, 400);
+  // A twist names the page of their fork it is made on; the server reads it, and nothing is made without it.
+  const original = !keep && body?.from !== undefined ? await forkText(env, p.id, body.from) : undefined;
+  if (original === null) return json({ error: 'NOT_FOUND' }, 404);
   if (!env.RUNS || !env.R2) return json({ error: 'NOT_HERE' }, 404);
   const rails = await railsOf(env, p.id);
   if (!rails.plan && !rails.house) return json({ error: 'MODEL_OFF' }, 503);
@@ -528,7 +533,7 @@ export async function making(request: Request, env: MakeEnv): Promise<Response |
   if (!files) return json({ error: 'FILE_REFUSED' }, 400);
   const kept = files.length ? await hold(env.R2, files) : [];
   const visual = keep ? undefined : await recentVisual(env.DB, p.id);
-  const asked: MakeAsk = { ...(visual ? { visual } : {}), brief, into, talk: talkOf(body, false) ?? '', name: p.name.split(/\s+/)[0] ?? '', likes: p.topics, ...(keep ? { keep } : {}), ...(kept.length ? { files: kept } : {}) };
+  const asked: MakeAsk = { ...(visual ? { visual } : {}), ...(original ? { original } : {}), brief, into, talk: talkOf(body, false) ?? '', name: p.name.split(/\s+/)[0] ?? '', likes: p.topics, ...(keep ? { keep } : {}), ...(kept.length ? { files: kept } : {}) };
   return begin(env, p.id, asked, kept, origin);
 }
 
