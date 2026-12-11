@@ -43,9 +43,10 @@ export function judge(c, k) {
   if (short > 1) wrong.push(`while the keys rose, the curtain stood ${short.toFixed(0)}px short of them (page between)`);
   const low = Math.max(0, ...up.filter((f) => f.win).map((f) => f.top));
   if (low > 1) wrong.push(`while the keys rose, the curtain was carried ${low.toFixed(0)}px down by a pan the window had already taken`);
-  // The talk keeps its end in view as it shrinks (its scrollTop moves with it); a smooth scroll runs behind: its end is far off for many frames.
-  const behind = Math.max(0, ...k.rise.map((f) => f.gap - k.rise[0].gap));
-  if (behind > 40) wrong.push(`the talk's end fell ${behind.toFixed(0)}px out of view while the keys rose (scrolled through, not carried)`);
+  // The talk is carried with the curtain's height; a smooth scroll runs on after the height has stopped (it ran the whole history past the eye).
+  const rest = k.rise.findLastIndex((f, i) => i && Math.abs(f.bottom - k.rise[i - 1].bottom) > 0.5) + 1;
+  const after = k.rise.filter((f, i) => i > rest && f.scroll !== k.rise[i - 1].scroll).length;
+  if (after > 2) wrong.push(`the talk went on scrolling for ${after} frames after the curtain had stopped (run through, not carried)`);
   if (k.posture === 'compact' && k.scene !== 'hidden') wrong.push(`the scene is ${k.scene} while the keys are up`);
   if (k.leak.length) wrong.push(`the page shows through at ${k.leak.join(', ')}`);
   if (!k.chips.length) wrong.push('the agent offered taps and none is in the talk');
@@ -122,7 +123,7 @@ export async function run({ base, engine = 'chromium', out }) {
         window.__rec = [];
         window.__watch = (ms) => { const t0 = performance.now(), tick = () => {
           const b = document.querySelector('.curtain-body')?.getBoundingClientRect(), tk = document.querySelector('.talk');
-          if (b) { const win = Math.abs(innerHeight - vv.height) <= 2; window.__rec.push({ bottom: b.bottom, top: b.top, vvH: vv.height, target: win ? vv.height : vv.offsetTop + vv.height, win, gap: Math.round(tk.scrollHeight - tk.clientHeight - tk.scrollTop) }); }
+          if (b) { const win = Math.abs(innerHeight - vv.height) <= 2; window.__rec.push({ bottom: b.bottom, top: b.top, vvH: vv.height, target: win ? vv.height : vv.offsetTop + vv.height, win, scroll: Math.round(tk.scrollTop) }); }
           if (performance.now() - t0 < ms) requestAnimationFrame(tick); }; tick(); };
       });
       // The app starts dark whatever the phone says; only the person's own choice, kept in storage, makes it light (web/src/look.ts).
