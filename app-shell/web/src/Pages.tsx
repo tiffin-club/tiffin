@@ -1,4 +1,5 @@
 import { turnsPage } from './posture.js';
+import { turnOver as turnFrame } from './turn.js';
 import { headerBottom } from './stage.js';
 import { edgeOf, keyStep, offsetOf, stepOf, type Axis } from './swipe.js';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
@@ -97,6 +98,8 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   const current = pages[at];
   const win = (): Window | null => (current ? frames.current[current.id]?.contentWindow ?? null : null);
   const tell = (m: object): void => { win()?.postMessage(m, '*'); };
+  // Front to back and back again, as one turn in depth (turn.ts); a page with no front and back has nothing to turn.
+  const turnOver = (): void => { if (current) turnFrame(frames.current[current.id], () => tell({ tiffin: 'flip' })); };
 
   const go = (i: number): void => { if (book && axis === 'y') { turn(Math.sign(i - at)); return; } setSettle(true); setDrag(0); if (i >= 0 && i < pages.length && i !== at) onAt(i); };
   /** A key turns the page; at the first or last page it gives the little a finger gets there and comes back: the end is felt, not told. */
@@ -118,7 +121,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   const [top] = useState(headerBottom);
   const srcOf = (p: PageInfo): string => `/play/${p.id}?tftop=${top}${p.id === 'weather' && here ? `&at=${here}` : ''}`;
 
-  useEffect(() => { if (flip && !coveredRef.current) tell({ tiffin: 'flip' }); }, [flip]);
+  useEffect(() => { if (flip && !coveredRef.current && timed.current) turnOver(); }, [flip]);
   // Once the person moves on from a page, or leaves the app, what it held is what they saw: the next time, what came in
   // since is marked fresh for them (src/page/fresh.ts). Not when it comes on stage: it is still being served then.
   useEffect(() => {
@@ -196,7 +199,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       else if (m.tiffin === 'locate') locate();
       // A tap on what the page does not use turns it (owner 12-09): front to back, back to the front playing again.
       // A hand held on the page still holds its story (the bridge). A page with no front and back pauses instead.
-      else if (m.tiffin === 'tap' && timed.current) { paused.current = false; tell({ tiffin: 'flip' }); }
+      else if (m.tiffin === 'tap' && timed.current) { paused.current = false; turnOver(); }
       else if (m.tiffin === 'tap') { paused.current = !paused.current; tell({ tiffin: 'pause', on: paused.current }); }
       else if (m.tiffin === 'drag' || m.tiffin === 'release') gestureRef.current(m);
       // A key the page turn does not take (left and right on the line, Escape) goes on to the app, as if pressed outside the page.
