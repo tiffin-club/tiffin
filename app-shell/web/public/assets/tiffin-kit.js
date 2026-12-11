@@ -1,5 +1,8 @@
-/* tiffin-kit.js: helpers a page may use and never has to. window.tk = { spring, flip, scrub }. (Not window.tiffinKit: the
-   app reads that name as "this page is 3D".) */
+/* tiffin-kit.js, v1: helpers a page may use and never has to. Everything is on window.tk (not window.tiffinKit: the app
+   reads that name as "this page is 3D"), and nothing else is made global. They take their numbers as arguments, so one
+   helper serves any subject, and none draws or lays anything out: the page keeps its own SVG, canvas, Three.js and layout.
+   v1 only gains names and never changes what one does; a change that breaks goes to a new file name. A page that wants
+   a later name can ask tk.has("name") first. */
 (function () {
   "use strict";
   var raf = window.requestAnimationFrame.bind(window), now = function () { return performance.now() / 1000; };
@@ -37,9 +40,12 @@
   spring.at = at;
 
   /* A flipping element: <div class="tk-flip"><div class="tk-front">..</div><div class="tk-back">..</div></div>.
-     tk.flip(el) turns it over (or tk.flip(el, true|false)) on a spring; an element with data-tk-flip turns on a tap. */
-  function flip(el, to) {
-    var s = el._tk || (el._tk = { on: false, sp: spring({ k: 120, c: 14 }, function (a) { el.style.setProperty("--tk-a", a + "deg"); el.dataset.tkSide = a > 90 ? "back" : "front"; }) });
+     tk.flip(el, to, {k, c}) turns it over (to: true or false, or leave out to switch) on a spring with that stiffness (120)
+     and damping (14); the axis is --tk-flip-axis in the CSS. An element with data-tk-flip turns on a tap. It returns
+     whether the back faces now. */
+  function flip(el, to, o) {
+    o = o || {};
+    var s = el._tk || (el._tk = { on: false, sp: spring({ k: o.k || 120, c: o.c == null ? 14 : o.c }, function (a) { el.style.setProperty("--tk-a", a + "deg"); el.dataset.tkSide = a > 90 ? "back" : "front"; }) });
     s.on = to == null ? !s.on : !!to;
     s.sp.to(s.on ? 180 : 0);
     return s.on;
@@ -51,7 +57,8 @@
 
   /* The page's clock: tk.scrub(12, function (t) { draw(t) }) draws at t seconds, 0 to dur, and keeps the app's time
      (window.tiffinTime) and its hold, resume and seek events, so the front can be held, scrubbed and turned. At the end
-     the body takes the class "turned". It returns { seek(t), hold(), play(), t }. */
+     the body takes the class "turned". o.rate speeds the clock up or slows it (1), o.paused starts it held. It returns
+     { seek(t), hold(), play(), t }. */
   function scrub(dur, draw, o) {
     o = o || {};
     var t = 0, held = !!o.paused, last = now(), id = 0, api;
@@ -63,7 +70,7 @@
     }
     function frame() {
       id = 0;
-      var n = now(), dt = n - last; last = n;
+      var n = now(), dt = (n - last) * (o.rate || 1); last = n;
       if (!held && t < dur) put(t + dt);
       if (!held && t < dur) id = raf(frame);
     }
@@ -82,5 +89,6 @@
     return api;
   }
 
-  window.tk = { spring: spring, flip: flip, scrub: scrub };
+  var names = { spring: 1, flip: 1, scrub: 1, has: 1, version: 1 };
+  window.tk = { version: 1, has: function (n) { return n in names; }, spring: spring, flip: flip, scrub: scrub };
 })();
