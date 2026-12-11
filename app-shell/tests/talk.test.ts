@@ -649,7 +649,7 @@ describe('the agent speaks first when the person turns to one of their tiffins',
 });
 
 describe('the greeting on opening the app (spec 12-11, baseline 1)', () => {
-  it('names the tiffins it keeps as a source, offers its page as a card, and leaves the talk as it was', async () => {
+  it('names the tiffins it keeps as a source, offers its page as a card, and keeps the greeting as the first line of the talk', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     s.raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES ('tr_f1', ?, 'f1 2026', 'F1 2026', 1, 1)").run(s.person);
     const calls = net(() => claude('F1 2026 has Abu Dhabi on Sunday.\n▸ F1 2026 — the title decider, what each driver needs'));
@@ -657,7 +657,8 @@ describe('the greeting on opening the app (spec 12-11, baseline 1)', () => {
     expect(r).toMatchObject({ sources: ['tiffins'], card: { brief: expect.stringContaining('title decider') } });
     expect(r.make).toBeUndefined();
     expect(JSON.stringify(calls[0]!.body)).toContain('just opened');
-    expect(s.raw.prepare('SELECT COUNT(*) AS n FROM talk_lines').get()).toEqual({ n: 0 });
+    // Owner 12-11: the greeting is the first line of the talk, so a reload gives it back and nothing asks for it again.
+    expect(s.raw.prepare('SELECT who, text FROM talk_lines').all()).toEqual([{ who: 'agent', text: expect.stringContaining('Abu Dhabi on Sunday') }]);
   });
   it('names no source when nothing was read', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
