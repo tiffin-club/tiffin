@@ -377,11 +377,15 @@ html[data-posture='medium'] .curtain:not([data-state='open']) .grip, html[data-p
  * The rail's box is laid from the stage's edge, which is the bar's width in: -76px puts its 60px in the middle of the 92px bar (owner 12-10: it floated over the page).
  */
 html[data-posture='medium'] .tiffins, html[data-posture='expanded'] .tiffins { left: -76px; right: auto; top: 50%; bottom: auto; transform: translateY(-50%); width: 60px; height: auto; max-height: calc(100% - 240px); flex-direction: column; justify-content: safe center; padding: 8px 0; overflow-x: hidden; overflow-y: auto; }
-html[data-posture='medium'] .tiffins .disk[aria-pressed='true'], html[data-posture='expanded'] .tiffins .disk[aria-pressed='true'] { max-width: 44px; }
-html[data-posture='medium'] .tiffins .disk[aria-pressed='true'] b, html[data-posture='expanded'] .tiffins .disk[aria-pressed='true'] b { width: 44px; opacity: 1; }
-html[data-posture='medium'] .tiffins .disk[aria-pressed='true'] span, html[data-posture='expanded'] .tiffins .disk[aria-pressed='true'] span { display: none; }
+/* Where the bar is 92 wide (medium), the picked disk stays a disk: its name has no room. Expanded has the room (below). */
+html[data-posture='medium'] .tiffins .disk[aria-pressed='true'] { max-width: 44px; }
+html[data-posture='medium'] .tiffins .disk[aria-pressed='true'] b { width: 44px; opacity: 1; }
+html[data-posture='medium'] .tiffins .disk[aria-pressed='true'] span { display: none; }
+/* Expanded (1024 and up, a 400 px panel docked and the stage still a phone's width): the bar is 212 wide, the rail 180 in the middle of it, so the picked disk opens into its name as on a phone. */
+html[data-posture='expanded'] .tiffins { left: -196px; width: 180px; padding: 8px; align-items: flex-start; }
 /* The left bar is the rail's own (16 + 60 + 16): the stage, and so a page's text at its left edge, starts to its right. */
 html[data-posture='medium'] .stage, html[data-posture='expanded'] .stage { left: 92px; }
+html[data-posture='expanded'] .stage { left: 212px; }
 html[data-posture='medium'] .info[data-railed], html[data-posture='expanded'] .info[data-railed] { bottom: 32px; }
 @media (min-width: 720px) {
   .rail { right: 24px; }
