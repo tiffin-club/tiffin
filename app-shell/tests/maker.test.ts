@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { consume, handle } from '../src/worker.js';
 import { briefOf } from '../src/model/craft.js';
-import { breaks, pageFaults, pageIn, PATCH, patched, patchOf, PLAYBOOK, SPEC, specOf, WRITE } from '../src/page/make.js';
+import { breaks, pageFaults, pageIn, PATCH, PATCH_PLAIN, patched, patchOf, PLAYBOOK, SPEC, specOf, WRITE } from '../src/page/make.js';
 import { REFERENCES } from '../src/make/refs.js';
 import { LENS } from '../src/make/lens.js';
 import { METEO } from './assets.js';
@@ -379,6 +379,36 @@ describe('making a page is a run', () => {
   });
 
   // The front stage's floor (src/make/stage.ts) holds the one-call page too: told what it broke, it is written again once.
+  it('a page made in one call is played in C-Side too: what the look measured is mended by edits to it, and the page is kept as edited', async () => {
+    let n = 0;
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html
+      ? Response.json({ outs: [{ ok: true, outputs: [null, 'S', null, 'S1', true, 'S2', null, 'S3', 2, [], n++ ? [] : [['no-size', 'canvas#scene, 0×0 at 0,96']], null, []] }] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
+    const calls = net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([text('none')])
+      : String(body.system).startsWith('You are the critic') ? streamed([text('{"major":[],"minor":[]}')])
+      : String(body.system).startsWith(PATCH_PLAIN) ? streamed([text('{"edits":[{"find":"<h1>Knitting, this winter</h1>","replace":"<h1 style=\\"margin-top:96px\\">Knitting, this winter</h1>"}]}')])
+      : streamed([text(isOrder(body) ? 'I could not decide.' : page('Knitting, this winter'))])));
+    const v = await made(s);
+    expect(v).toMatchObject({ state: 'made' });
+    const fix = calls.find((c) => String(c.body.system).startsWith(PATCH_PLAIN))!.body as { messages: { content: string }[] };
+    expect(fix.messages[0]!.content).toContain('an element with no size: canvas#scene, 0×0 at 0,96');
+    expect(fix.messages[0]!.content).not.toContain('"spec"');
+    expect(s.kept.get(`pages/${v.page!.id}/index.html`)).toContain('margin-top:96px');
+    const steps = JSON.parse((s.raw.prepare('SELECT steps FROM runs WHERE id = ?').get(v.id) as { steps: string }).steps) as { stage?: string }[];
+    expect(steps.map((x) => x.stage)).toContain('look');
+  });
+
+  it('a page made in one call that the look finds throwing is not kept', async () => {
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html
+      ? Response.json({ outs: [{ ok: true, errors: ['ReferenceError: THREE is not defined'], outputs: [null, 'S', null, 'S1', true, 'S2', null, 'S3', 2, [], [], null, []] }] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
+    net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([text('none')])
+      : String(body.system).startsWith('You are the critic') ? streamed([text('{"major":[],"minor":[]}')])
+      : String(body.system).startsWith(PATCH_PLAIN) ? streamed([text('{"edits":[]}')])
+      : streamed([text(isOrder(body) ? 'I could not decide.' : page('Knitting, this winter'))])));
+    expect(await made(s)).toMatchObject({ state: 'failed', code: 'PAGE_FAILED' });
+  });
+
   it('a page made in one call that breaks the stage floor is written again once, told what it broke; one that still breaks is not kept', async () => {
     const linear = (title: string) => page(title).replace('</head>', '<style>@keyframes up{from{opacity:0;transform:translateY(8px)}}h1{animation:up 1s linear both .06s}h2{animation-delay:.12s}@media (prefers-reduced-motion:reduce){h1{animation:none}}</style></head>');
     const eased = (title: string) => linear(title).replace('1s linear both', '1s cubic-bezier(.22,1,.36,1) both');
