@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { EXPANDED_FROM, PANEL, STAGE, keyDoes, postureOf, stageOf, turnsPage } from '../web/src/posture.js';
+import { EXPANDED_FROM, PANEL, STAGE, inTalk, keyDoes, postureOf, stageOf, turnsPage } from '../web/src/posture.js';
 
 const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
@@ -157,5 +157,31 @@ describe('a key turns the page only when nothing else is its', () => {
   });
   it('the pages ask it', () => {
     expect(pages).toContain('turnsPage(e)');
+  });
+});
+
+// Owner 12-11: the side clicked last has the arrows. A click in the talk gives it the keys, and it scrolls; the stage stays.
+describe('a click in the talk gives it the arrows', () => {
+  const inside = { tagName: 'DIV', closest: (q: string) => (q === '.curtain' ? {} : null) };
+  const outside = { tagName: 'DIV', closest: () => null };
+  const e = (target: unknown) => ({ target, ctrlKey: false, metaKey: false, altKey: false });
+  const k = (key: string, talk: boolean) => ({ key, mod: false, editing: false, line: true, talk });
+  it('a key in the talk is the talk’s', () => {
+    expect(inTalk(inside)).toBe(true);
+    expect(inTalk(outside)).toBe(false);
+    expect(inTalk(null)).toBe(false);
+  });
+  it('the page does not turn under it, and the line does not step', () => {
+    expect(turnsPage(e(inside))).toBe(false);
+    expect(turnsPage(e(outside))).toBe(true);
+    expect(keyDoes(k('ArrowRight', true), 'open', PANEL.expanded, true)).toBeNull();
+    expect(keyDoes(k('ArrowRight', false), 'open', PANEL.expanded, true)).toBe('next');
+  });
+  it('Escape still folds it from inside', () => {
+    expect(keyDoes(k('Escape', true), 'open', PANEL.expanded, true)).toBe('fold');
+  });
+  it('the talk takes the keys when clicked, and the app asks where the key landed', () => {
+    expect(curtainSrc).toMatch(/className="talk col" ref=\{talk\} tabIndex=\{-1\}/);
+    expect(app).toContain('talk: inTalk(e.target)');
   });
 });
