@@ -190,7 +190,8 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       else if (m.tiffin === 'tap' && timed.current) { paused.current = false; tell({ tiffin: 'flip' }); }
       else if (m.tiffin === 'tap') { paused.current = !paused.current; tell({ tiffin: 'pause', on: paused.current }); }
       else if (m.tiffin === 'drag' || m.tiffin === 'release') gestureRef.current(m);
-      else if (m.tiffin === 'key' && typeof m.key === 'string' && keyStep(axis, m.key)) go(at + keyStep(axis, m.key));
+      // A key the page turn does not take (left and right on the line, Escape) goes on to the app, as if pressed outside the page.
+      else if (m.tiffin === 'key' && typeof m.key === 'string') { if (keyStep(axis, m.key)) go(at + keyStep(axis, m.key)); else dispatchEvent(new KeyboardEvent('keydown', { key: m.key })); }
     };
     addEventListener('message', on);
     return () => removeEventListener('message', on);

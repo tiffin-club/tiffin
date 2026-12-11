@@ -41,16 +41,18 @@ export function turnsPage(e: { target: unknown; ctrlKey: boolean; metaKey: boole
 }
 
 /**
- * What a key does beside the stage. Escape folds the talk wherever it is. Left and right step along the line
- * (reach.ts moveOf: Lounge, then the tiffins; up and down are the page's own), as the rail stands at the stage's edge. With a mouse, a slash opens the talk
+ * What a key does on the stage. Escape folds the talk wherever it is. Left and right step along the line (reach.ts
+ * moveOf: Lounge, then the tiffins; up and down are the page's own) at any width, as the finger turns the cube, unless an
+ * open curtain covers the stage. Where the panel docks, with a mouse, a slash opens the talk
  * and typing while it is open goes to its line. A key meant for a field or a shortcut is left alone.
  */
 export function keyDoes(k: { key: string; mod: boolean; editing: boolean; line: boolean }, curtain: 'closed' | 'peek' | 'open', panel: number, fine: boolean): 'fold' | 'open' | 'type' | 'previous' | 'next' | null {
   if (k.key === 'Escape') return curtain !== 'closed' ? 'fold' : null;
-  if (panel === 0 || k.mod || k.editing) return null;
-  if (k.line && k.key === 'ArrowLeft') return 'previous';
-  if (k.line && k.key === 'ArrowRight') return 'next';
-  if (!fine) return null;
+  if (k.mod || k.editing) return null;
+  const shows = stageOf(curtain, panel) !== 'pushed';
+  if (k.line && shows && k.key === 'ArrowLeft') return 'previous';
+  if (k.line && shows && k.key === 'ArrowRight') return 'next';
+  if (panel === 0 || !fine) return null;
   if (curtain === 'closed' && k.key === '/') return 'open';
   if (curtain === 'open' && k.key.length === 1 && k.key !== ' ') return 'type';
   return null;
