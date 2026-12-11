@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SPEC } from '../src/page/make.js';
-import { CRITIC, CSIDE_MS, MEASURE, VOIDS, critique, critiqueOf, forLook, lookAt, machineFaults, refine, type Look } from '../src/make/critic.js';
+import { CRITIC, CSIDE_MS, MEASURE, SPREAD, VOIDS, WIDE, critique, critiqueOf, forLook, lookAt, machineFaults, refine, type Look } from '../src/make/critic.js';
 
 /*
  * Stage 3 (owner 12-11): a page the finger moves is played on a phone's screen, a critic that sees only its pictures
@@ -39,7 +39,7 @@ describe('the look', () => {
     expect(got).toEqual({ shots: [
       { at: 'the front at 1.5 s', b64: 'S1' }, { at: 'the front at 6 s', b64: 'S2' },
       { at: 'the same screen after a finger dragged across its largest touchable part', b64: 'S3' }, { at: 'the back, once the front has played', b64: 'S4' },
-    ], frameMs: 6.2, errors: ['boom'], still: false, dead: false, voids: [], floor: [] });
+    ], frameMs: 6.2, errors: ['boom'], still: false, dead: false, voids: [], floor: [], wide: null });
   });
   it('gives the browser 25 seconds, and a look that runs over is no look', async () => {
     expect(CSIDE_MS).toBe(25_000);
@@ -213,6 +213,41 @@ describe('a void on the page is a fault the machine names', () => {
     expect(VOIDS).toMatch(/getImageData/);
     expect(VOIDS).toMatch(/an empty box/);
     expect(VOIDS).toMatch(/parseFloat\(s\.opacity\)<1/);
+  });
+});
+
+/*
+ * Owner 12-11, hermes "비 오는 날, 한남의 세 장면" at 1440 wide: the front was a phone column on the left and the right 70%
+ * dark. The look played the page only on a phone, so nothing saw it. It plays the front on a wide screen too, measures
+ * how much of the width what it shows spans (words by their own extent, pictures, drawings), and a front that keeps to
+ * one side is a fault the builder fixes.
+ */
+describe('the front fills a wide screen', () => {
+  it('the look also plays the page at 1440 by 900 and measures the front there', async () => {
+    const sent: { loads: { viewport: { width: number }; steps: Record<string, unknown>[] }[] }[] = [];
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => {
+      sent.push(JSON.parse(String(init.body)));
+      return Response.json({ outs: [{ ok: true, outputs: [null, 'S1', null, 'S2', true, 'S3', null, 'B', 4, []] }, { ok: true, outputs: [null, { span: 0.31, from: 24, to: 470 }] }] });
+    } } as unknown as Fetcher;
+    const got = await lookAt({ CSIDE }, 'b', '<html></html>');
+    expect(WIDE).toEqual({ width: 1440, height: 900 });
+    expect(sent[0]!.loads[1]!.viewport).toMatchObject(WIDE);
+    expect(sent[0]!.loads[1]!.steps.at(-1)).toEqual({ eval: SPREAD });
+    expect(got).toMatchObject({ wide: { span: 0.31, from: 24, to: 470 } });
+  });
+  it('a wide look that did not answer is no fault', async () => {
+    const got = await lookAt({ CSIDE: { fetch: async () => Response.json({ outs: [{ ok: true, outputs: [null, 'S1', null, 'S2', true, 'S3', null, 'B', 4, []] }, { ok: false }] }) } as unknown as Fetcher }, 'b', '<html></html>');
+    expect(got).toMatchObject({ wide: null });
+    expect(machineFaults(look({ wide: null }))).toEqual([]);
+  });
+  it('a front spanning under half the width goes back as a fault, saying where it sits', () => {
+    expect(machineFaults(look({ wide: { span: 0.31, from: 24, to: 470 } }))).toEqual([
+      expect.stringMatching(/^on a wide screen \(1440 by 900\) the front shows something only from x 24 to x 470, 31% of the width/),
+    ]);
+    expect(machineFaults(look({ wide: { span: 0.62, from: 120, to: 1010 } }))).toEqual([]);
+  });
+  it('words are measured by their own extent, not their box', () => {
+    expect(SPREAD).toMatch(/createRange/);
   });
 });
 
