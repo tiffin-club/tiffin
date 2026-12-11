@@ -151,6 +151,40 @@ async function held(r2: R2Bucket, files: Held[] = []): Promise<Attached[]> {
 const letGo = (r2: R2Bucket, files: Held[] = []): Promise<unknown> => (files.length ? r2.delete(files.map((f) => f.key)).catch(() => undefined) : Promise.resolve());
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
 
+/** Where a look and its fixes run from: the run that asks, and the rails and the card it tells. */
+interface Playing { env: MakeEnv; run: Row; rails: Rails; tell: (s: Step) => void }
+
+/**
+ * The page is played on a phone's screen in C-Side, a critic that sees only its pictures names what is wrong, and the
+ * builder fixes the major faults (src/make/critic.ts): for a page made to a work order, in one call, or for a tiffin.
+ * A fix still running when its time is up is stopped and the page it had is kept; the person's own stop is not that
+ * signal, and still ends the run.
+ */
+function playAndMend(c: Playing, files: readonly { name: string; base64: string; type?: string }[], html: string, fix: (h: string, f: string[], round: number, stop?: AbortSignal) => Promise<string | null>, more: Partial<Parameters<typeof refine>[1]> = {}): ReturnType<typeof refine> {
+  const { env, run, rails, tell } = c;
+  return refine(html, {
+    look: (h, round) => { if (env.CSIDE) tell({ step: 'stage', stage: 'look', round, of: CRITIC_ROUNDS + 1 }); return lookAt(env, `look-${run.id}`, h, files); },
+    critique: (l) => critique(rails, l).catch((e: unknown) => { if (e instanceof Stopped) throw e; return null; }),
+    build: async (f, round, h, stop) => {
+      tell({ step: 'stage', stage: 'fix', round, of: CRITIC_ROUNDS, found: f.slice(0, 8).map((x) => x.slice(0, 140)) });
+      try { return await fix(h, f, round, stop); } catch (e) { if (e instanceof Stopped && stop?.aborted) return null; throw e; }
+    },
+    until: Date.now() + LOOK_BUDGET_MS,
+    ...more,
+  });
+}
+
+/** A fix for a page with no work order: edits to the page as it is, refused if they break the stage floor; null leaves the page it had. */
+function plainFix(c: Playing): (h: string, f: string[], round: number, stop?: AbortSignal) => Promise<string | null> {
+  return async (h, f, round, stop) => {
+    const p = await ask(c.rails, { tier: 'write', system: PATCH_PLAIN, maxTokens: 16_000, effort: 'low', json: true, user: [{ name: 'page', text: h }, { name: 'faults', text: f.join('\n') }] }, c.tell, stop);
+    const r = patchOf(h, p.text), off = 'html' in r ? stageFaults(r.html) : [];
+    if ('html' in r && !off.length) return r.html;
+    console.error(JSON.stringify({ level: 'warn', event: 'page.patch', run: c.run.id, at: `look ${round}`, ok: false, why: 'why' in r ? r.why : `the edited page breaks the stage floor: ${off.slice(0, 3).map((x) => x.says).join('; ')}` }));
+    return null;
+  };
+}
+
 /**
  * Makes the tiffin a make run asks to keep (⊕ in the talk): src/make/maker.ts finds and proves its sources, agrees its
  * upkeep and character, and makes its first page; the keeper goes on from there every day. The page's id, or a code.
@@ -158,7 +192,14 @@ const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', '
 async function keepAsked(env: MakeEnv, run: Row, rails: Rails, tell: (s: Step) => void): Promise<{ page: string } | { code: string }> {
   const a = JSON.parse(run.asked) as MakeAsk, k = a.keep!;
   try {
-    const out = await makeTiffin({ ...env, DB: env.DB!, R2: env.R2! }, { id: run.person_id, topics: a.likes }, k, rails, fetch, Date.now(), tell);
+    const c: Playing = { env, run, rails, tell };
+    // A page made in the talk's tiffin is played too (travel: the model writes its html; tracking is drawn by tiffin).
+    const look = async (html: string, files: readonly { name: string; base64: string; type?: string }[]): Promise<{ html: string } | { failed: string[] }> => {
+      const seen = await playAndMend(c, files, html, plainFix(c));
+      console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, path: 'tiffin', ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, minor: seen.minor.length, ...(seen.left ? { kept_with: seen.left.slice(0, 6) } : {}) }), rounds: seen.rounds }));
+      return 'failed' in seen ? { failed: seen.failed } : { html: seen.html };
+    };
+    const out = await makeTiffin({ ...env, DB: env.DB!, R2: env.R2! }, { id: run.person_id, topics: a.likes }, k, rails, fetch, Date.now(), tell, look);
     return 'error' in out ? { code: out.error } : { page: out.page };
   } catch (e) {
     if (e instanceof Stopped) return { code: 'STOPPED' };
@@ -415,21 +456,9 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
   };
   // The page shown while the critic and the fixes go on (owner 12-11): once shown, the run ends on it whatever follows.
   let shown: { page: string; html: string } | null = null;
-  // The page is played on a phone's screen in C-Side, a critic that sees only its pictures names what is wrong, and the
-  // builder fixes the major faults (src/make/critic.ts), for a page made to a work order and for one made in one call.
-  // A fix still running when its time is up is stopped, and the page it had is kept; the person's own stop is not that
-  // signal, and still ends the run.
   const lookFiles = [...photos, ...shots.map((p) => ({ name: p.name, base64: p.base64, type: p.type }))];
-  const refineWith = (html: string, fix: (h: string, f: string[], round: number, stop?: AbortSignal) => Promise<string | null>, more: Partial<Parameters<typeof refine>[1]> = {}) => refine(html, {
-    look: (h, round) => { if (env.CSIDE) tell({ step: 'stage', stage: 'look', round, of: CRITIC_ROUNDS + 1 }); return lookAt(env, `look-${run.id}`, h, lookFiles); },
-    critique: (l) => critique(rails, l).catch((e: unknown) => { if (e instanceof Stopped) throw e; return null; }),
-    build: async (f, round, h, stop) => {
-      tell({ step: 'stage', stage: 'fix', round, of: CRITIC_ROUNDS, found: f.slice(0, 8).map((x) => x.slice(0, 140)) });
-      try { return await fix(h, f, round, stop); } catch (e) { if (e instanceof Stopped && stop?.aborted) return null; throw e; }
-    },
-    until: Date.now() + LOOK_BUDGET_MS,
-    ...more,
-  });
+  const playing: Playing = { env, run, rails, tell };
+  const refineWith = (html: string, fix: (h: string, f: string[], round: number, stop?: AbortSignal) => Promise<string | null>, more: Partial<Parameters<typeof refine>[1]> = {}) => playAndMend(playing, lookFiles, html, fix, more);
   let said: { text: string; read?: readonly string[]; rail: string };
   try {
     // On tiffin's own key the page is made in two: the largest model gives the work order (short, with the research),
@@ -528,13 +557,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
       // no work order to hold it to; a fix that does not fit leaves the page it had, and one that throws is not kept.
       const whole = pageIn(said.text);
       if (whole) {
-        const seen = await refineWith(whole, async (h, f, round, stop) => {
-          const p = await ask(rails, { tier: 'write', system: PATCH_PLAIN, maxTokens: 16_000, effort: 'low', json: true, user: [{ name: 'page', text: h }, { name: 'faults', text: f.join('\n') }] }, tell, stop);
-          const r = patchOf(h, p.text), off = 'html' in r ? stageFaults(r.html) : [];
-          if ('html' in r && !off.length) return r.html;
-          console.error(JSON.stringify({ level: 'warn', event: 'page.patch', run: run.id, at: `look ${round}`, ok: false, why: 'why' in r ? r.why : `the edited page breaks the stage floor: ${off.slice(0, 3).map((x) => x.says).join('; ')}` }));
-          return null;
-        });
+        const seen = await refineWith(whole, plainFix(playing));
         console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, path: 'one-call', ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, minor: seen.minor.length, ...(seen.left ? { kept_with: seen.left.slice(0, 6) } : {}) }), rounds: seen.rounds }));
         if ('failed' in seen) return { code: 'PAGE_FAILED' };
         said = { ...said, text: seen.html };
