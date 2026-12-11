@@ -142,6 +142,24 @@ export const MEASURE = (side: 'front' | 'back'): string => `(async function(side
     try{await document.fonts.ready;document.fonts.forEach(function(x){if(x.status==='error'&&out.length<8)out.push(['font',String(x.family).replace(/["']/g,'')])})}catch(x){}
   }
   return out.slice(0,8)})(${JSON.stringify(side)})`;
+/*
+ * Whether the back can be used (spec 12-11: the back is where a person decides, never a text summary under the same
+ * buttons). With the back showing, each control on it (buttons, tabs, switches, fields, summaries; up to four, links
+ * aside, as they leave the page) is tapped, and the back is read before and after: its words and the state its
+ * elements carry. A tap counts only if the back still shows after it (a replay that turns to the front does not use the
+ * back). None that changes it: back-inert. Three or more controls with the same words: back-same.
+ */
+export const BACK_USE = `(async function(){var b=document.querySelector('.face.back');if(!b)return [];var out=[];
+  function up(){for(var x=b;x&&x.nodeType===1;x=x.parentElement){var c=getComputedStyle(x);if(c.display==='none'||c.visibility==='hidden'||+c.opacity<.5)return false}return true}
+  function state(){var s=b.textContent;b.querySelectorAll('*').forEach(function(e){s+='|'+e.className+(e.getAttribute('aria-pressed')||'')+(e.getAttribute('aria-selected')||'')+(e.getAttribute('aria-expanded')||'')+(e.checked?'c':'')+(e.open?'o':'')+(e.getAttribute('style')||'')});return s}
+  function wait(){return new Promise(function(r){requestAnimationFrame(function(){requestAnimationFrame(function(){setTimeout(r,250)})})})}
+  var cs=Array.prototype.filter.call(b.querySelectorAll('button,[role="button"],[role="tab"],[role="switch"],input,select,summary'),function(e){var r=e.getBoundingClientRect();return r.width>=8&&r.height>=8&&getComputedStyle(e).visibility!=='hidden'});
+  var words={};cs.forEach(function(e){var w=(e.innerText||e.value||e.getAttribute('aria-label')||'').trim().toLowerCase();if(w)words[w]=(words[w]||0)+1});
+  Object.keys(words).forEach(function(w){if(words[w]>=3)out.push(['back-same','"'+w.slice(0,30)+'" \u00d7'+words[w]])});
+  var moved=false;for(var i=0;i<cs.length&&i<4&&!moved;i++){var before=state();try{var e=cs[i];if(e.tagName==='INPUT'&&/^(range|number)$/.test(e.type)){e.value=String(+e.value+1||1);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}else if(e.tagName==='SELECT'&&e.options.length>1){e.selectedIndex=(e.selectedIndex+1)%e.options.length;e.dispatchEvent(new Event('change',{bubbles:true}))}else e.click()}catch(x){}
+    await wait();if(up()&&state()!==before)moved=true}
+  if(!moved)out.push(['back-inert',cs.length?cs.length+' control'+(cs.length>1?'s':'')+', none changes the back':'no control']);
+  return out.slice(0,4)})()`;
 const SHOOT = { shot: { qualities: [70, 50], maxChars: 500_000 } };
 
 /** The page as the look plays it: its own files inline (it has no address of its own there), and the meter first. */
@@ -158,7 +176,7 @@ export function forLook(html: string, files: readonly { name: string; base64: st
 /** Plays the page in C-Side and takes its pictures: the front early and late, after a drag, and the back. */
 export async function lookAt(env: CSideEnv, box: string, html: string, files: readonly { name: string; base64: string; type?: string }[] = []): Promise<Look | null> {
   if (!env.CSIDE) return null;
-  const steps = [{ eval: seek(1.5) }, SHOOT, { eval: seek(6) }, SHOOT, { eval: DRAG }, SHOOT, { eval: `(${seek(999)}).then(function(){return new Promise(function(r){setTimeout(r,700)})})` }, SHOOT, { eval: FRAMES }, { eval: VOIDS }, { eval: MEASURE('back') }, { eval: `(${seek(0)}).then(function(){return new Promise(function(r){setTimeout(r,700)})})` }, { eval: MEASURE('front') }];
+  const steps = [{ eval: seek(1.5) }, SHOOT, { eval: seek(6) }, SHOOT, { eval: DRAG }, SHOOT, { eval: `(${seek(999)}).then(function(){return new Promise(function(r){setTimeout(r,700)})})` }, SHOOT, { eval: FRAMES }, { eval: VOIDS }, { eval: MEASURE('back') }, { eval: `(${seek(0)}).then(function(){return new Promise(function(r){setTimeout(r,700)})})` }, { eval: MEASURE('front') }, { eval: `(${seek(999)}).then(function(){return new Promise(function(r){setTimeout(r,700)})})` }, { eval: BACK_USE }];
   try {
     const r = await env.CSIDE.fetch('https://cside/load', {
       method: 'POST',
@@ -179,7 +197,7 @@ export async function lookAt(env: CSideEnv, box: string, html: string, files: re
     if (!shots.length) return null;
     const ms = out[8];
     const same = (a: unknown, b: unknown): boolean => typeof a === 'string' && a !== '' && a === b;
-    return { shots, frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: (o.errors ?? []).map(String).slice(0, 5), still: same(out[1], out[3]), dead: dragged && same(out[3], out[5]), voids: Array.isArray(out[9]) ? out[9].filter((v): v is string => typeof v === 'string').slice(0, 6) : [], floor: floorOf(out[10], out[12]), wide: spreadOf(wo?.ok ? wo.outputs?.[1] : null) };
+    return { shots, frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: (o.errors ?? []).map(String).slice(0, 5), still: same(out[1], out[3]), dead: dragged && same(out[3], out[5]), voids: Array.isArray(out[9]) ? out[9].filter((v): v is string => typeof v === 'string').slice(0, 6) : [], floor: floorOf(out[10], out[12], out[14]), wide: spreadOf(wo?.ok ? wo.outputs?.[1] : null) };
   } catch { return null; }
 }
 
@@ -228,6 +246,8 @@ const FLOOR_SAYS: Record<string, (at: string) => string> = {
   'back-over-front': () => 'the back still shows after the way back to the start: .face.back is hidden again when the front plays',
   'no-size': (at) => `an element with no size: ${at}; give it the width and height of the space it fills (set in CSS, a canvas takes its container's size) or take it out`,
   cut: (at) => `text cut off by the screen's edge: ${at}; keep every line of text whole inside the screen, with its side margins`,
+  'back-inert': (at) => `the back cannot be used: ${at}; make the back where a person decides: controls that change it in place (sort or filter chips, tabs, a switch, a slider, a checklist), a comparison they work, and the next action`,
+  'back-same': (at) => `the back repeats one button: ${at}; give each row its own action, or one action for the whole back`,
   font: (at) => `a typeface did not load: ${at}; use a Google Fonts family named exactly, or a system font`,
 };
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SPEC } from '../src/page/make.js';
-import { CRITIC, CSIDE_MS, MEASURE, SPREAD, VOIDS, WIDE, critique, critiqueOf, forLook, lookAt, machineFaults, refine, type Look } from '../src/make/critic.js';
+import { BACK_USE, CRITIC, CSIDE_MS, MEASURE, SPREAD, VOIDS, WIDE, critique, critiqueOf, forLook, lookAt, machineFaults, refine, type Look } from '../src/make/critic.js';
 
 /*
  * Stage 3 (owner 12-11): a page the finger moves is played on a phone's screen, a critic that sees only its pictures
@@ -341,5 +341,31 @@ describe.skipIf(!launch)('the measures, in a real browser', { timeout: 30_000 },
   it('text cut by the screen edge is named, and a parked or clipped piece is not', async () => {
     expect(await measured(shell('', '<p>f</p>', '<h1 style="position:absolute;left:200px;top:300px;font:700 60px sans-serif;white-space:nowrap">Espresso extraction</h1>'))).toContain('cut');
     expect(await measured(shell('', '<p>f</p>', '<h1 style="position:absolute;left:500px;top:300px;white-space:nowrap">parked</h1><div style="overflow:hidden;width:390px"><h2 style="white-space:nowrap;margin-left:300px">clipped by design</h2></div>'))).toEqual([]);
+  });
+});
+
+/*
+ * Spec 12-11: the back is where a person decides, not a text summary with the same buttons laid over it. The machine
+ * turns the page to its back and taps its controls (buttons, tabs, switches, fields, up to four): a back none of whose
+ * controls changes it is inert; three or more controls with the same words are one button spread around.
+ */
+describe('the back is a surface to decide on', () => {
+  it('the look turns to the back again and taps it, last', async () => {
+    const sent: { steps: Record<string, unknown>[] }[] = [];
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => {
+      sent.push(JSON.parse(String(init.body)).loads[0]);
+      return Response.json({ outs: [{ ok: true, outputs: [null, 'S1', null, 'S2', true, 'S3', null, 'B', 4, [], [], null, [], null, [['back-inert', '1 control, none changes the back']]] }] });
+    } } as unknown as Fetcher;
+    const got = await lookAt({ CSIDE }, 'b', '<html></html>');
+    expect(sent[0]!.steps.at(-1)).toEqual({ eval: BACK_USE });
+    expect(got).toMatchObject({ floor: [{ code: 'back-inert', at: '1 control, none changes the back' }] });
+  });
+  it('an inert back and a spread button go back to the builder as faults', () => {
+    expect(machineFaults(look({ floor: [{ code: 'back-inert', at: 'no control' }] }))).toEqual([expect.stringMatching(/^the back cannot be used: no control/)]);
+    expect(machineFaults(look({ floor: [{ code: 'back-same', at: '"Book" ×4' }] }))).toEqual([expect.stringMatching(/^the back repeats one button: "Book" ×4/)]);
+  });
+  it('a control counts only if tapping it changes the back', () => {
+    expect(BACK_USE).toMatch(/\.click\(\)/);
+    expect(BACK_USE).toMatch(/role="tab"/);
   });
 });
