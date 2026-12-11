@@ -148,6 +148,38 @@ describe('scripts/iphone-check.sh with the keyboard up', () => {
   });
 });
 
+describe('scripts/iphone-check.sh --smoke', () => {
+  // The one smoke an agent runs for a change it can already reason about: one phone, dark, no keyboard sweep, unless it said otherwise.
+  it('opens one iPhone class in one appearance, and leaves the keyboard check out', () => {
+    const r = run(['https://staging.tiffin.club', '--smoke']);
+    expect(r.status).toBe(0);
+    const calls = readFileSync(argsLog, 'utf8').trim().split('\n');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain('--device iphone-17-pro');
+    expect(calls[0]).toContain('--appearance dark');
+    expect(calls[0]).not.toContain('--smoke');
+    expect(calls[0]).not.toContain('--device all');
+    expect(existsSync(nodeLog) ? readFileSync(nodeLog, 'utf8') : '').not.toContain('keyboard.mjs');
+    expect(r.out.trim().split('\n').pop()).toMatch(/^IPHONE-CHECK: PASS \(1 screens/);
+  });
+
+  it('keeps the device and appearance the caller named, and runs the keyboard check when asked for it (a curtain change)', () => {
+    const r = run(['https://staging.tiffin.club', '--smoke', '--device', 'iphone-se-3', '--appearance', 'light'], { TIFFIN_KEYBOARD_CHECK: '1' });
+    expect(r.status).toBe(0);
+    const calls = readFileSync(argsLog, 'utf8').trim().split('\n');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain('--device iphone-se-3');
+    expect(calls[0]).toContain('--appearance light');
+    expect(readFileSync(nodeLog, 'utf8')).toContain('keyboard.mjs');
+  });
+
+  it('still fails with a FAIL last line', () => {
+    const r = run(['https://staging.tiffin.club', '--smoke'], { STUB_EXIT: '1', STUB_LINE: 'FAIL iPhone 17 Pro · Safari · header cut' });
+    expect(r.status).toBe(1);
+    expect(r.out.trim().split('\n').pop()).toMatch(/^IPHONE-CHECK: FAIL/);
+  });
+});
+
 describe('the cloud session hook', () => {
   it('prints the iPhone check to stdout, which is what reaches the agent', () => {
     const line = hook.split('\n').find((l) => l.startsWith('echo') && l.includes('scripts/iphone-check.sh'));
