@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { account } from '../src/account/auth.js';
-import { filesOf, GLANCES_PER_DAY, rails, talkOf, TALK, talkFor, TIFFIN_WAKES_PER_DAY, WAKES_PER_DAY } from '../src/model/talk.js';
+import { filesOf, GLANCES_PER_DAY, rails, talkOf, TALK, talkFor, HOME_WAKES_PER_DAY, TIFFIN_WAKES_PER_DAY, WAKES_PER_DAY } from '../src/model/talk.js';
 import { shownOf, unlabeled } from '../src/model/craft.js';
 import { mannerOf } from '../src/market/packs.js';
 import { open, seal } from '../src/model/vault.js';
@@ -628,6 +628,32 @@ describe('the agent speaks first when the person turns to one of their tiffins',
     expect(codes.filter((c) => c === 200)).toHaveLength(TIFFIN_WAKES_PER_DAY);
     expect(codes.at(-1)).toBe(429);
     expect((await s.go('/api/talk', { method: 'POST', body: { said: [], wake: 'app' } })).status).toBe(200);
+  });
+});
+
+describe('the greeting on opening the app (spec 12-11, baseline 1)', () => {
+  it('names the tiffins it keeps as a source, offers its page as a card, and leaves the talk as it was', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    s.raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES ('tr_f1', ?, 'f1 2026', 'F1 2026', 1, 1)").run(s.person);
+    const calls = net(() => claude('F1 2026 has Abu Dhabi on Sunday.\n▸ F1 2026 — the title decider, what each driver needs'));
+    const r = await (await s.go('/api/talk', { method: 'POST', body: { said: [], wake: 'home' } })).json() as Record<string, unknown>;
+    expect(r).toMatchObject({ sources: ['tiffins'], card: { brief: expect.stringContaining('title decider') } });
+    expect(r.make).toBeUndefined();
+    expect(JSON.stringify(calls[0]!.body)).toContain('just opened');
+    expect(s.raw.prepare('SELECT COUNT(*) AS n FROM talk_lines').get()).toEqual({ n: 0 });
+  });
+  it('names no source when nothing was read', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => claude('Tell me what you keep checking.'));
+    expect(await (await s.go('/api/talk', { method: 'POST', body: { said: [], wake: 'home' } })).json()).toMatchObject({ sources: [] });
+  });
+  it('is asked only a few times a day', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', HOUSE_PER_PERSON: '999' });
+    net(() => claude('Hello.'));
+    const codes: number[] = [];
+    for (let i = 0; i < HOME_WAKES_PER_DAY + 1; i++) codes.push((await s.go('/api/talk', { method: 'POST', body: { said: [], wake: 'home' } })).status);
+    expect(codes.at(-1)).toBe(429);
+    expect(codes.filter((c) => c === 200)).toHaveLength(HOME_WAKES_PER_DAY);
   });
 });
 
