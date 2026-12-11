@@ -36,3 +36,11 @@ export function cubeMs(dist: number, v: number | undefined, w: number): number {
  */
 export const cubeTransform = (rest: boolean, deg: number): string => (rest ? 'none' : `translateZ(-50cqw) rotateY(${deg}deg)`);
 export const faceTransform = (rest: boolean, on: boolean, slot: Slot): string => (rest && on ? 'none' : `rotateY(${faceAngle(slot)}deg) translateZ(50cqw)`);
+
+/**
+ * What a tab change does to the cube (staging 12-11: a blank Lounge). Another face: it turns. Back on the face drawn
+ * before a turn began (two taps inside a frame): it lies flat at once, since no turn will end to flatten it. A turn or a
+ * finger underway flattens it when it ends.
+ */
+export const afterTab = (s: { tab: string; drawn: string; turning: boolean; leaning: boolean }): 'turn' | 'flat' | 'wait' =>
+  slotOf(s.tab) !== slotOf(s.drawn) ? 'turn' : s.turning || s.leaning ? 'wait' : 'flat';

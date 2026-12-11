@@ -1,5 +1,5 @@
 import { axisOf } from './swipe.js';
-import { cubeAngle, cubeMs, cubeTransform, faceTransform, leanAngle, slotOf, type Slot } from './cube.js';
+import { afterTab, cubeAngle, cubeMs, cubeTransform, faceTransform, leanAngle, slotOf, type Slot } from './cube.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type JSX } from 'react';
 import { usePosture, useViewportHeal } from './viewport.js';
 import { inTalk, keyDoes, stageOf, writing } from './posture.js';
@@ -138,7 +138,8 @@ export function App(): JSX.Element {
   const [turning, setTurning] = useState(false);
   // A new tab: the 3D comes back at the old angle (the same sight), then on the next frame the cube turns.
   useEffect(() => {
-    if (slotOf(tab) === slotOf(drawn)) { setDrawn(tab); return; }
+    const next = afterTab({ tab, drawn, turning, leaning: Boolean(lean) });
+    if (next !== 'turn') { setDrawn(tab); if (next === 'flat') setRest(true); return; }
     setRest(false);
     let b = 0;
     const a = requestAnimationFrame(() => { b = requestAnimationFrame(() => { setTurning(true); setDrawn(tab); }); });
