@@ -276,13 +276,14 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
       const named = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
       const color = html.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{6})["']/i)?.[1] ?? '#121110';
       // A page that just appears, like a static document, is not made (the guide says how it arrives; this holds the floor).
-      const still = [...motionFaults(html), ...faceFaults(html)];
-      if (still.length) return json({ error: 'CHECK_FAILED', faults: still }, 422, CORS);
+      // The page names the tiffin it belongs to (<meta name="tiffin" content="F1 2026">): one a subject, never one basket for all
+      // of Hermes's pages (owner 12-10; spec 12-11 baseline 2). One that names none, or names the basket, is sent back to be named.
+      const meta = subjectOf(html.match(/<meta\s+name=["']tiffin["']\s+content=["']([^"']*)["']/i)?.[1]?.replace(/&amp;/g, '&'));
+      const subject = meta && meta.toLowerCase() !== TIFFIN.toLowerCase() ? meta : null;
+      const still = [...motionFaults(html), ...faceFaults(html), ...(subject ? [] : [{ code: 'NO_TIFFIN' as const, at: 'head', says: 'name the tiffin this page belongs to: <meta name="tiffin" content="F1 2026">, the subject in a few words, the same name for every page on it, never Hermes' }])];
+      if (still.length || !subject) return json({ error: 'CHECK_FAILED', faults: still }, 422, CORS);
       // The pictures the page names (tiffin_look) become its own files; one gone or not this person's refuses the page.
       const assets = [...new Set([...html.matchAll(KEPT)].map((x) => x[0].slice('assets/'.length)))].map((name) => ({ name, capture: name.slice(0, name.indexOf('.')) }));
-      // The page names the tiffin it belongs to (<meta name="tiffin" content="F1 2026">): one a subject, never one basket for all
-      // of Hermes's pages. Without it, or with a name tiffin does not take, it goes in the Hermes tiffin as before.
-      const subject = subjectOf(html.match(/<meta\s+name=["']tiffin["']\s+content=["']([^"']*)["']/i)?.[1]?.replace(/&amp;/g, '&')) ?? TIFFIN;
       const [out, status] = await publishPage({ ...env, DB: db, R2: env.R2 }, person, { subject, title: (title.trim() || named || 'A page from ' + seat.name).slice(0, 80), html, color, assets }, fetch, 'hermes');
       if ('error' in out) return json(out, status, CORS);
       const r = await db.prepare("INSERT INTO hermes_lines (person_id, who, seat, text, page_id, at) VALUES (?, 'hermes', ?, '', ?, ?) RETURNING n").bind(person, seat.name, out.id, Date.now()).first<{ n: number }>();
