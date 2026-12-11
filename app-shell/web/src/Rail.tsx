@@ -3,6 +3,7 @@ import type { PageInfo } from './api.js';
 import { badgeOf, inkOn } from './badge.js';
 import { Bubble, Focus, Fork, Heart, More, Share, Turn } from './icons.js';
 import type { Said } from './Pages.js';
+import { forkLabel } from './fork.js';
 import { runOf } from './run.js';
 import { sweeper } from './swipe.js';
 
@@ -14,7 +15,7 @@ export function Rail({ page, liked, onLike, onShare, onTurn, onMore, said, onFor
     <span>{likes > 0 ? likes.toLocaleString('en-US') : ''}</span>
     {said && <><button className="tap" type="button" aria-label="Comments" onClick={said.onOpen}><Bubble /></button>
       <span>{said.count > 0 ? said.count.toLocaleString('en-US') : ''}</span></>}
-    {onFork && <button className="tap" type="button" data-bare aria-label="Make it mine" title="Make it mine" onClick={onFork}><Fork /></button>}
+    {onFork && <button className="tap" type="button" data-bare aria-label={forkLabel()} title={forkLabel()} onClick={onFork}><Fork /></button>}
     <button className="tap" type="button" data-bare aria-label="Share" onClick={onShare}><Share /></button>
     <button className="tap" type="button" data-bare aria-label="Turn over" onClick={onTurn}><Turn /></button>
     <button className="tap" type="button" data-bare data-play={play ? '' : undefined} aria-label="Focus" onClick={onFocus}><Focus /></button>
