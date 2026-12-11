@@ -156,6 +156,29 @@ describe('a brand kit, as a page carries it', () => {
 });
 
 describe('making a page is a run', () => {
+  // Lounge Fork step 2 (spec 12-11): the twist is a page made into the fork's tiffin on the original as the server
+  // reads it from the person's own copy: what the app claims of it never reaches the model, and another's copy is no one's to twist.
+  it('a twist is made on the original the server reads from the person’s own fork, and on no one else’s', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const store = { origin: 'https://m.knit.example', host: 'm.knit.example', name: 'KNIT-A', mark: 'KNIT-A', kit: { color: '#b5462f' }, videos: [],
+      items: [{ name: 'Silk Mohair 20g', url: 'https://knit.example/p/101', price: 16000, currency: 'KRW', available: true, images: [], scenes: [], colours: [], about: 'Fine, light mohair.' }] };
+    s.raw.prepare('INSERT INTO forks (id, person_id, tiffin_id, name, data, made_at, kept_at) VALUES (?, ?, ?, ?, ?, 0, 0)').run('abcdefghijkl', s.person, 'knit-example', 'KNIT-A', JSON.stringify({ ...store, pieces: ['Silk Mohair 20g'] }));
+    const calls = net((_n, body) => (isOrder(body) ? streamed([text(JSON.stringify(ORDER('Mohair, for you')))]) : streamed([text(page('Mohair, for you'))])));
+    const twist = { brief: 'Silk Mohair 20g, fitted to me', into: 'KNIT-A', from: 'f-abcdefghijkl.1', original: 'made up by the app', said: [] };
+    const [status] = await asked(s, twist);
+    expect(status).toBe(202);
+    const kept = JSON.parse((s.raw.prepare('SELECT asked FROM runs').get() as { asked: string }).asked) as { original: string };
+    expect(kept.original).toContain('Silk Mohair 20g');
+    expect(kept.original).toContain('16000 KRW');
+    expect(kept.original).not.toContain('made up by the app');
+    await s.drain();
+    expect(JSON.stringify(calls.find((c) => isOrder(c.body))!.body)).toContain('Fine, light mohair.');
+    // Not theirs, or no fork at all: nothing is made.
+    const other = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    expect(await asked(other, twist)).toEqual([404, { error: 'NOT_FOUND' }]);
+    expect(await asked(s, { ...twist, from: 't-knit-example' })).toEqual([404, { error: 'NOT_FOUND' }]);
+  });
+
   it('is only for someone signed in, from the app, with a brief, within the day’s makes, with a model to make it', async () => {
     const { db } = d1();
     const anon = await handle(new Request(ORIGIN + '/api/runs', { method: 'POST', headers: { 'x-tiffin': '1' }, body: JSON.stringify(ASKED) }), { DB: db, APP_ORIGIN: ORIGIN } as never);
@@ -653,6 +676,23 @@ describe('a page from what the person gives (owner 12-09: an album page made els
     expect((await s.go(`/api/runs/${first.id}/again`, { method: 'POST', header: false })).status).toBe(403);
     const other = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     expect((await other.go(`/api/runs/${first.id}/again`, { method: 'POST' })).status).toBe(404);
+  });
+
+  it('what the browser measured of its layout goes to the builder with the critic\'s words, and the run\'s row keeps what each fix was sent', async () => {
+    let n = 0;
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html
+      ? Response.json({ outs: [{ ok: true, outputs: [null, 'S', null, 'S1', true, 'S2', null, 'S3', 2, [], n++ ? [] : [['no-size', 'canvas#scene, 0×0 at 0,96']], null, []] }] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
+    const calls = net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([text('none')])
+      : String(body.system).startsWith('You are the critic') ? streamed([text('{"major":[],"minor":[]}')])
+      : isPatch(body) ? streamed([text('{"edits":[{"find":"<h1>Knitting, this winter</h1>","replace":"<h1 style=\\"margin-top:96px\\">Knitting, this winter</h1>"}]}')])
+      : streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))])));
+    const v = await made(s);
+    expect(v).toMatchObject({ state: 'made' });
+    const fix = calls.find((c) => isPatch(c.body))!.body as { messages: { content: string }[] };
+    expect(fix.messages[0]!.content).toContain('an element with no size: canvas#scene, 0×0 at 0,96');
+    const steps = JSON.parse((s.raw.prepare('SELECT steps FROM runs WHERE id = ?').get(v.id) as { steps: string }).steps) as { stage?: string; found?: string[] }[];
+    expect(steps.find((x) => x.stage === 'fix')?.found?.[0]).toMatch(/^an element with no size: canvas#scene/);
   });
 
   it('a page the critic still finds wrong after the last fix is kept, as the person is not left with nothing (staging 2026-12-11)', async () => {

@@ -17,6 +17,8 @@ export const CRITIC_ROUNDS = 2;
 export const CSIDE_MS = 25_000;
 /** How long the whole loop may run once the page is built: past it, the page it has is kept. */
 export const LOOK_BUDGET_MS = 90_000;
+/** What a fix may run past the budget it started inside. */
+export const FIX_GRACE_MS = 15_000;
 export const SHOT = { width: 390, height: 844 } as const;
 /** The wide screen the front is also played on (owner 12-11: a phone column on a desktop left the rest of it dark). */
 export const WIDE = { width: 1440, height: 900 } as const;
@@ -36,7 +38,8 @@ export const CRITIC = [
 
 export interface Shot { at: string; b64: string }
 /** still: the front was the same at 1.5 s and at 6 s; dead: a drag left the screen as it was; voids: where nothing shows that should (VOIDS); wide: the front's spread on a wide screen (SPREAD), null when not measured. */
-export interface Look { shots: Shot[]; frameMs: number | null; errors: string[]; still?: boolean; dead?: boolean; voids?: string[]; wide?: Spread | null }
+export interface Floor { code: string; at: string }
+export interface Look { shots: Shot[]; frameMs: number | null; errors: string[]; still?: boolean; dead?: boolean; voids?: string[]; floor?: Floor[]; wide?: Spread | null }
 /** How much of the wide screen's width what the front shows spans, and from where to where (px). */
 export interface Spread { span: number; from: number; to: number }
 export interface Critique { major: string[]; minor: string[] }
@@ -100,6 +103,44 @@ export const VOIDS = `(function(){var out=[],W=innerWidth,H=innerHeight;
     var inner=e.querySelectorAll('*');for(var i=0;i<inner.length;i++){if(painted(inner[i]))return}
     if(boxes.some(function(b){return b.contains(e)||e.contains(b)}))return;boxes.push(e);out.push('an empty box'+at(e))});
   return out.slice(0,6)})()`;
+/*
+ * The floor of the look (QA of the staging make 2026-12-11): what a page's own layout says when it is played, with no
+ * model. Run once with the page turned (side 'back') and once after it has been turned back to its start (side 'front'),
+ * so both faces and the way between them are measured, by layout. Each answer is [code, where]:
+ * - back-hidden / front-over-back (turned), front-hidden / back-over-front (turned back): the face that should show is
+ *   not shown (display, visibility, opacity under a half, or turned away behind it), or the one that should not is;
+ * - no-size: a canvas, video, iframe, picture or diagram drawn at no width or height (a canvas in a box of no height);
+ * - cut (back only, where nothing plays): a line of text that is part on and part off the screen, and not clipped by a
+ *   box of its own by design (a parked piece wholly off screen, or inside an overflow box, is left alone);
+ * - font (back only): a typeface the page asked for that failed to load.
+ */
+export const MEASURE = (side: 'front' | 'back'): string => `(async function(side){var out=[],W=innerWidth,H=innerHeight;
+  function name(e){return e.tagName.toLowerCase()+(e.id?'#'+e.id:e.classList[0]?'.'+e.classList[0]:'')}
+  function at(e){var b=e.getBoundingClientRect();return name(e)+', '+Math.round(b.width)+'×'+Math.round(b.height)+' at '+Math.round(b.left)+','+Math.round(b.top)}
+  function alpha(e){var a=1;for(;e&&e.nodeType===1;e=e.parentElement)a*=parseFloat(getComputedStyle(e).opacity);return a}
+  function away(e){var m=new DOMMatrix();for(var x=e;x&&x.nodeType===1;x=x.parentElement){var t=getComputedStyle(x).transform;if(t&&t!=='none')m=new DOMMatrix(t).multiply(m)}return getComputedStyle(e).backfaceVisibility==='hidden'&&m.m33<0}
+  function shows(e){if(!e)return false;var s=getComputedStyle(e),r=e.getBoundingClientRect();return s.display!=='none'&&s.visibility!=='hidden'&&alpha(e)>=.5&&e.getClientRects().length>0&&r.width>=8&&r.height>=8&&!away(e)}
+  try{await Promise.race([Promise.all(document.getAnimations().filter(function(a){var t=a.effect&&a.effect.getComputedTiming();return t&&isFinite(t.endTime)&&t.endTime<3000}).map(function(a){return a.finished.catch(function(){})})),new Promise(function(r){setTimeout(r,1500)})])}catch(x){}
+  var f=document.querySelector('.face.front'),b=document.querySelector('.face.back');
+  if(f&&b){
+    if(side==='back'){if(!shows(b))out.push(['back-hidden','.face.back']);if(shows(f))out.push(['front-over-back','.face.front'])}
+    else{if(!shows(f))out.push(['front-hidden','.face.front']);if(shows(b))out.push(['back-over-front','.face.back'])}
+  }
+  document.querySelectorAll('canvas,video,iframe,img[src],svg.diagram').forEach(function(e){
+    if(out.length>7||getComputedStyle(e).display==='none'||!e.getClientRects().length)return;
+    var r=e.getBoundingClientRect();if(r.width<1||r.height<1)out.push(['no-size',at(e)])});
+  if(side==='back'&&b){
+    var seen=0;b.querySelectorAll('*').forEach(function(e){
+      if(seen>2||!Array.prototype.some.call(e.childNodes,function(n){return n.nodeType===3&&n.nodeValue.trim()}))return;
+      var s=getComputedStyle(e);if(s.display==='none'||s.visibility==='hidden'||alpha(e)<.3)return;
+      var r=e.getBoundingClientRect();if(r.width<4||r.height<4)return;
+      var w=Math.max(0,Math.min(r.right,W)-Math.max(r.left,0)),h=Math.max(0,Math.min(r.bottom,H)-Math.max(r.top,0)),shown=w*h/(r.width*r.height);
+      if(shown<=.02||shown>=.9)return;
+      for(var p=e.parentElement;p&&p!==b;p=p.parentElement){var o=getComputedStyle(p);if(o.overflowX!=='visible'||o.overflowY!=='visible')return}
+      seen++;out.push(['cut',name(e)+', '+Math.round(shown*100)+'% shown'])});
+    try{await document.fonts.ready;document.fonts.forEach(function(x){if(x.status==='error'&&out.length<8)out.push(['font',String(x.family).replace(/["']/g,'')])})}catch(x){}
+  }
+  return out.slice(0,8)})(${JSON.stringify(side)})`;
 const SHOOT = { shot: { qualities: [70, 50], maxChars: 500_000 } };
 
 /** The page as the look plays it: its own files inline (it has no address of its own there), and the meter first. */
@@ -116,7 +157,7 @@ export function forLook(html: string, files: readonly { name: string; base64: st
 /** Plays the page in C-Side and takes its pictures: the front early and late, after a drag, and the back. */
 export async function lookAt(env: CSideEnv, box: string, html: string, files: readonly { name: string; base64: string; type?: string }[] = []): Promise<Look | null> {
   if (!env.CSIDE) return null;
-  const steps = [{ eval: seek(1.5) }, SHOOT, { eval: seek(6) }, SHOOT, { eval: DRAG }, SHOOT, { eval: `(${seek(999)}).then(function(){return new Promise(function(r){setTimeout(r,700)})})` }, SHOOT, { eval: FRAMES }, { eval: VOIDS }];
+  const steps = [{ eval: seek(1.5) }, SHOOT, { eval: seek(6) }, SHOOT, { eval: DRAG }, SHOOT, { eval: `(${seek(999)}).then(function(){return new Promise(function(r){setTimeout(r,700)})})` }, SHOOT, { eval: FRAMES }, { eval: VOIDS }, { eval: MEASURE('back') }, { eval: `(${seek(0)}).then(function(){return new Promise(function(r){setTimeout(r,700)})})` }, { eval: MEASURE('front') }];
   try {
     const r = await env.CSIDE.fetch('https://cside/load', {
       method: 'POST',
@@ -137,8 +178,13 @@ export async function lookAt(env: CSideEnv, box: string, html: string, files: re
     if (!shots.length) return null;
     const ms = out[8];
     const same = (a: unknown, b: unknown): boolean => typeof a === 'string' && a !== '' && a === b;
-    return { shots, frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: (o.errors ?? []).map(String).slice(0, 5), still: same(out[1], out[3]), dead: dragged && same(out[3], out[5]), voids: Array.isArray(out[9]) ? out[9].filter((v): v is string => typeof v === 'string').slice(0, 6) : [], wide: spreadOf(wo?.ok ? wo.outputs?.[1] : null) };
+    return { shots, frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: (o.errors ?? []).map(String).slice(0, 5), still: same(out[1], out[3]), dead: dragged && same(out[3], out[5]), voids: Array.isArray(out[9]) ? out[9].filter((v): v is string => typeof v === 'string').slice(0, 6) : [], floor: floorOf(out[10], out[12]), wide: spreadOf(wo?.ok ? wo.outputs?.[1] : null) };
   } catch { return null; }
+}
+
+/** What the two measures of the floor said: pairs of a code and a place; anything else is no fault. */
+export function floorOf(...answers: unknown[]): Floor[] {
+  return answers.flatMap((a) => (Array.isArray(a) ? a : [])).flatMap((p): Floor[] => (Array.isArray(p) && typeof p[0] === 'string' && typeof p[1] === 'string' ? [{ code: p[0], at: p[1].slice(0, 120) }] : [])).slice(0, 8);
 }
 
 /** The wide look's measure, read strictly, or null. */
@@ -174,6 +220,16 @@ export async function critique(rails: Rails, look: Look, ms = CSIDE_MS): Promise
   }
 }
 
+const FLOOR_SAYS: Record<string, (at: string) => string> = {
+  'back-hidden': () => 'the turn does not show the back: once the front has ended (t at d, or tiffinseek past d) .face.back is still hidden ; it shows in full, opacity 1, and the front goes',
+  'front-over-back': () => 'the front still shows after the turn: .face.front fades out (opacity 0, visibility hidden) when the back shows',
+  'front-hidden': () => 'the front does not come back: after tiffinseek to t = 0 .face.front is still hidden; the front shows again from its first frame',
+  'back-over-front': () => 'the back still shows after the way back to the start: .face.back is hidden again when the front plays',
+  'no-size': (at) => `an element with no size: ${at}; give it the width and height of the space it fills (set in CSS, a canvas takes its container's size) or take it out`,
+  cut: (at) => `text cut off by the screen's edge: ${at}; keep every line of text whole inside the screen, with its side margins`,
+  font: (at) => `a typeface did not load: ${at}; use a Google Fonts family named exactly, or a system font`,
+};
+
 /** What a machine saw in the look, as faults the builder can fix. */
 export function machineFaults(look: Look, frameMs = 11): string[] {
   return [
@@ -182,6 +238,7 @@ export function machineFaults(look: Look, frameMs = 11): string[] {
     ...(look.dead ? ['a drag across the largest touchable part changed nothing on the screen: make it follow the finger at once and settle with inertia or a spring'] : []),
     ...(look.voids ?? []).map((v) => `nothing shows where something should: ${v}; fill it with what it was meant to hold (a photograph from "pictures", a drawn chart or scene, real words) or take the box out`),
     ...(look.wide && look.wide.span < WIDE_SPAN_MIN ? [`on a wide screen (${WIDE.width} by ${WIDE.height}) the front shows something only from x ${look.wide.from} to x ${look.wide.to}, ${Math.round(look.wide.span * 100)}% of the width, and leaves the rest as bare background: compose the front for the width too (with a media query), setting its pictures, type and moving parts across the screen, not a phone column on one side`] : []),
+    ...(look.floor ?? []).flatMap((f) => (FLOOR_SAYS[f.code] ? [FLOOR_SAYS[f.code]!(f.at)] : [])),
     ...(look.frameMs !== null && look.frameMs > frameMs ? [`the page's own work in a frame is ${look.frameMs} ms at the 95th percentile, over the ${frameMs} ms budget: build geometry, materials and gradients once, never inside a frame`] : []),
   ];
 }
@@ -192,6 +249,11 @@ export type Refined = { html: string; rounds: number; minor: string[]; looked: b
 /** What the machine measured that is never kept (owner 12-11): a page that throws, an empty canvas or box, a broken picture. */
 const unkeepable = (look: Look): boolean => look.errors.length > 0 || (look.voids?.length ?? 0) > 0;
 
+const fixTime = (d: { until?: number; grace?: number; now?: () => number }): AbortSignal | undefined => {
+  const ms = d.until === undefined ? NaN : Math.max(1000, d.until - (d.now ?? Date.now)() + (d.grace ?? FIX_GRACE_MS));
+  return Number.isFinite(ms) ? AbortSignal.timeout(Math.min(ms, 600_000)) : undefined;
+};
+
 /**
  * The loop: look, criticise, fix the major faults, look again, at most `rounds` fixes. The page is kept once only minor
  * faults are left. A page that still has major ones after the last fix is kept too, left as it is (staging 2026-12-11: two
@@ -201,7 +263,7 @@ const unkeepable = (look: Look): boolean => look.errors.length > 0 || (look.void
  * a loop past `until` (owner 12-10: the person sees the page built to its order, not minutes of waiting or a failure).
  * Each look and fix is given its round, from 1, so the run can tell it.
  */
-export async function refine(first: string, d: { look(html: string, round: number): Promise<Look | null>; critique(look: Look): Promise<Critique | null>; build(faults: string[], round: number, html: string): Promise<string | null>; frameMs?: number; until?: number; now?: () => number }, rounds = CRITIC_ROUNDS): Promise<Refined> {
+export async function refine(first: string, d: { look(html: string, round: number): Promise<Look | null>; critique(look: Look): Promise<Critique | null>; build(faults: string[], round: number, html: string, stop?: AbortSignal): Promise<string | null>; frameMs?: number; until?: number; grace?: number; now?: () => number }, rounds = CRITIC_ROUNDS): Promise<Refined> {
   let html = first;
   const late = (): boolean => d.until !== undefined && (d.now ?? Date.now)() >= d.until;
   for (let i = 0; ; i++) {
@@ -213,7 +275,9 @@ export async function refine(first: string, d: { look(html: string, round: numbe
     if (!major.length) return { html, rounds: i, minor: said.minor, looked: true };
     if (i === rounds) return unkeepable(look) ? { failed: major, rounds: i } : { html, rounds: i, minor: said.minor, looked: false, left: major };
     if (late()) return { html, rounds: i, minor: [], looked: false };
-    const next = await d.build(major, i + 1, html);
+    // A fix in flight is given what is left of the budget and a short grace for a patch that is nearly done, never more:
+    // a page rebuilt whole took a minute, and the person waited minutes for a page they already had (QA of the staging make).
+    const next = await d.build(major, i + 1, html, fixTime(d));
     // A fix that could not be made keeps the page it had: it met its order (owner 12-10).
     if (!next) return late() ? { html, rounds: i + 1, minor: [], looked: false } : unkeepable(look) ? { failed: major, rounds: i + 1 } : { html, rounds: i + 1, minor: said.minor, looked: false, left: major };
     html = next;

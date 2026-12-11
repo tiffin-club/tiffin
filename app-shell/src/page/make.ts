@@ -1,8 +1,10 @@
 import { personOf } from '../account/auth.js';
 import { ask, RailDown, Stopped, type Attached, type Rails } from '../model/ask.js';
+import { forkText } from '../store/fork.js';
 import { filesOf, htmlOf, talkOf, titleOf, type TalkEnv } from '../model/talk.js';
 import { railsOf, type KeepEnv } from '../keep/keeper.js';
 import { SCRIPT_HOSTS } from '../play/serve.js';
+import { FONTS_NOTE } from '../play/fonts.js';
 import type { Part } from '../safety/outside.js';
 import { noNewSites, plain } from '../safety/outside.js';
 import { spendMake } from '../store/routes.js';
@@ -45,7 +47,7 @@ export const PLAYBOOK = [
   'A tiffin has a brand kit: its colors, its two typefaces and its motif. Make the page to the kit the material gives, so it sits with the tiffin\'s other pages, and do not make again a page it already has.',
   'Where the tiffin is new or its kit is not set, set it, fitted to the subject: put in the head <script type="application/json" id="tiffin-kit">{"palette": ["#RRGGBB", two to six, the main one first], "type": {"display": "a Google Fonts family", "text": "a Google Fonts family"}, "motif": "what recurs in its pictures and motion, in a line"}</script>, and make the page to it.',
   'Answer with one complete HTML document and nothing else: from <!doctype html> to </html>, no fence, no words before or after. It holds a <title> with the page\'s name, at most forty characters, and <meta name="theme-color" content="#RRGGBB"> with its main color.',
-  `It is self-contained: styles and scripts inline. Libraries only from ${SCRIPT_HOSTS.join(', ')}, fonts only from Google Fonts. It plays sandboxed with no network: any fetch fails, and the only pictures it shows are the files it is given. Where it is given none, draw with type, CSS, SVG or canvas.`,
+  `It is self-contained: styles and scripts inline. Libraries only from ${SCRIPT_HOSTS.join(', ')}. Fonts: ${FONTS_NOTE}; any other only from Google Fonts. It plays sandboxed with no network: any fetch fails, and the only pictures it shows are the files it is given. Where it is given none, draw with type, CSS, SVG or canvas.`,
   'It has two faces. <section class="face front"> plays: a motion piece with depth and timing, 12 to 24 seconds long, every value drawn from the time so it can be held and scrubbed; its first three seconds are the moment that makes the person stay. <section class="face back"> stands still: a composition that works like a small app, what to read, watch or open next, each with a link (https) to a page your search found.',
   'It keeps its own time: t in seconds and its length d. Each animation frame moves t on, unless held, and calls window.tiffinTime(t, d) when there is one. It listens for the window events tiffinhold (stop), tiffinresume (go on) and tiffinseek (jump to event.detail.t). When t reaches d the body takes the class turned: the front fades and the back shows.',
   'The back face answers touch. Every page gives the person something to tap, drag, turn or throw that changes what the screen shows, and the answer starts within 100 milliseconds, with no loading screen. Nothing on the back plays by itself: a motion starts from a touch and comes to rest.',
@@ -117,7 +119,7 @@ export function pageFaults(answer: string): string[] {
 }
 
 /** What a make run was asked: kept on its row, so the consumer needs nothing else. */
-export interface MakeAsk { visual?: string; brief: string; into: string; talk: string; name: string; likes: string[]; keep?: { character: Character; subject: string; lang: string }; files?: Held[] }
+export interface MakeAsk { visual?: string; /** A twist (Lounge Fork step 2): the person's fork page it is made on, as the server read it (src/store/fork.ts). */ original?: string; brief: string; into: string; talk: string; name: string; likes: string[]; keep?: { character: Character; subject: string; lang: string }; files?: Held[] }
 
 /**
  * What the person attached, held in R2 for the run (a row cannot carry it): their own page, photos or documents
@@ -367,6 +369,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     { name: 'likes', text: a.likes.join(', ') || 'not told yet' },
     { name: 'talk', text: a.talk || 'none' },
     { name: 'brief', text: a.brief },
+    ...(a.original ? [{ name: 'original', text: a.original }] : []),
     { name: 'tiffin', text: tiffinPart(place) },
     ...(lens ? [lensPart(lens)] : []),
     ...(read ? [read] : []),
@@ -389,18 +392,18 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
       const parts: Part[] = [...material, { name: 'spec', text: JSON.stringify(spec) }];
       // The order has done the thinking; the builder writes it out. At its default effort it thought 150 s of a 198 s
       // build in silence (staging 2026-12-11, owner: a first build within 60 s).
-      const build = (faults: string[]) => ask(rails, { tier: 'write', system: WRITE, maxTokens: 32_000, effort: 'low', own: ['name', 'likes', 'talk', 'brief'], user: faults.length ? [...parts, { name: 'faults', text: faults.join('\n') }] : parts }, tell);
+      const build = (faults: string[], stop?: AbortSignal) => ask(rails, { tier: 'write', system: WRITE, maxTokens: 32_000, effort: 'low', own: ['name', 'likes', 'talk', 'brief'], user: faults.length ? [...parts, { name: 'faults', text: faults.join('\n') }] : parts }, tell, stop);
       const faultsOf = (text: string): string[] => { const h = pageIn(text); return h ? breaks(spec, h) : pageFaults(text); };
       // A fix is edits to the page as it is (staging 2026-12-11: a fix written whole took 235 s); where they do not fit,
       // or leave the page off its order, the page is built again whole, told its faults, as before.
       // Each fix is logged as `page.patch`: where it was (the order check or the critic's round), whether the edits held,
       // why not (the edit that did not fit, what the edited page missed, the model's error), and how the build after went.
-      const mend = async (h: string | null, f: string[], at: string): Promise<string | null> => {
+      const mend = async (h: string | null, f: string[], at: string, stop?: AbortSignal): Promise<string | null> => {
         const log: Record<string, unknown> = { level: 'info', event: 'page.patch', run: run.id, at, faults: f.length };
         if (h) {
           const t0 = Date.now();
           try {
-            const p = await ask(rails, { tier: 'write', system: PATCH, maxTokens: 16_000, effort: 'low', json: true, user: [{ name: 'spec', text: JSON.stringify(spec) }, { name: 'page', text: h }, { name: 'faults', text: f.join('\n') }] }, tell);
+            const p = await ask(rails, { tier: 'write', system: PATCH, maxTokens: 16_000, effort: 'low', json: true, user: [{ name: 'spec', text: JSON.stringify(spec) }, { name: 'page', text: h }, { name: 'faults', text: f.join('\n') }] }, tell, stop);
             const r = patchOf(h, p.text), off = 'html' in r ? breaks(spec, r.html) : [];
             Object.assign(log, { model: p.model, ms: Date.now() - t0, chars: p.text.length });
             if ('html' in r && !off.length) { console.log(JSON.stringify({ ...log, ok: true })); return r.html; }
@@ -410,7 +413,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
             Object.assign(log, { ms: Date.now() - t0, why: `the fixer's call failed: ${e instanceof RailDown ? e.code : e instanceof Error ? e.message.slice(0, 200) : 'unknown'}` });
           }
         } else log.why = 'the page was not whole, so there was nothing to edit';
-        const again = await build(f), g = pageIn(again.text), off = g ? breaks(spec, g) : [];
+        const again = await build(f, stop), g = pageIn(again.text), off = g ? breaks(spec, g) : [];
         log.rebuilt = !g ? `not whole: ${pageFaults(again.text).join('; ')}` : off.length ? `off its order: ${off.slice(0, 4).join('; ')}` : 'ok';
         console.error(JSON.stringify({ ...log, level: 'warn', ok: false }));
         if (!g || off.length) return null;
@@ -435,7 +438,12 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
       const seen = await refine(kept!, {
         look: (h, round) => { if (env.CSIDE) tell({ step: 'stage', stage: 'look', round, of: CRITIC_ROUNDS + 1 }); return lookAt(env, `look-${run.id}`, h, own); },
         critique: (l) => critique(rails, l).catch((e: unknown) => { if (e instanceof Stopped) throw e; return null; }),
-        build: async (f, round, h) => { tell({ step: 'stage', stage: 'fix', round, of: CRITIC_ROUNDS }); return mend(h, f, `critic ${round}`); },
+        // A fix still running when its time is up is stopped, and the page it had is kept (src/make/critic.ts refine);
+        // the person's own stop is not this signal, and still ends the run.
+        build: async (f, round, h, stop) => {
+          tell({ step: 'stage', stage: 'fix', round, of: CRITIC_ROUNDS, found: f.slice(0, 8).map((x) => x.slice(0, 140)) });
+          try { return await mend(h, f, `critic ${round}`, stop); } catch (e) { if (e instanceof Stopped && stop?.aborted) return null; throw e; }
+        },
         until: Date.now() + LOOK_BUDGET_MS,
         ...(spec.scene ? { frameMs: spec.scene.budget.frameMs } : {}),
       });
@@ -526,7 +534,7 @@ export async function making(request: Request, env: MakeEnv): Promise<Response |
   if (request.method === 'GET') return json({ runs: await Promise.all((await recentRuns(env.DB, p.id)).map((r) => viewOf(env.DB!, r, origin))) });
   if (request.method !== 'POST') return json({ error: 'NOT_FOUND' }, 404);
 
-  const body = await request.json().catch(() => null) as { brief?: unknown; into?: unknown; keep?: { character?: unknown; subject?: unknown } } | null;
+  const body = await request.json().catch(() => null) as { brief?: unknown; into?: unknown; from?: unknown; keep?: { character?: unknown; subject?: unknown } } | null;
   const line = (v: unknown, n: number): string => [...String(v ?? '').replace(/\s+/g, ' ').trim()].slice(0, n).join('');
   // A page into a tiffin ({brief, into}), or a tiffin kept from now on ({keep: {character, subject}}).
   let keep: MakeAsk['keep'];
@@ -538,6 +546,9 @@ export async function making(request: Request, env: MakeEnv): Promise<Response |
   }
   const brief = keep ? keep.subject : line(body?.brief, 300), into = keep ? '' : line(body?.into, 60);
   if (!brief) return json({ error: 'NO_BRIEF' }, 400);
+  // A twist names the page of their fork it is made on; the server reads it, and nothing is made without it.
+  const original = !keep && body?.from !== undefined ? await forkText(env, p.id, body.from) : undefined;
+  if (original === null) return json({ error: 'NOT_FOUND' }, 404);
   if (!env.RUNS || !env.R2) return json({ error: 'NOT_HERE' }, 404);
   const rails = await railsOf(env, p.id);
   if (!rails.plan && !rails.house) return json({ error: 'MODEL_OFF' }, 503);
@@ -545,7 +556,7 @@ export async function making(request: Request, env: MakeEnv): Promise<Response |
   if (!files) return json({ error: 'FILE_REFUSED' }, 400);
   const kept = files.length ? await hold(env.R2, files) : [];
   const visual = keep ? undefined : await recentVisual(env.DB, p.id);
-  const asked: MakeAsk = { ...(visual ? { visual } : {}), brief, into, talk: talkOf(body, false) ?? '', name: p.name.split(/\s+/)[0] ?? '', likes: p.topics, ...(keep ? { keep } : {}), ...(kept.length ? { files: kept } : {}) };
+  const asked: MakeAsk = { ...(visual ? { visual } : {}), ...(original ? { original } : {}), brief, into, talk: talkOf(body, false) ?? '', name: p.name.split(/\s+/)[0] ?? '', likes: p.topics, ...(keep ? { keep } : {}), ...(kept.length ? { files: kept } : {}) };
   return begin(env, p.id, asked, kept, origin);
 }
 
