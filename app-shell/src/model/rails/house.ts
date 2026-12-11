@@ -1,18 +1,21 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { BetaMessageStream } from '@anthropic-ai/sdk/lib/BetaMessageStream';
-import { RailDown, Stopped, type Attached, type Heard, type Rail, type Reply, type Sent } from '../ask.js';
+import { RailDown, Stopped, type Attached, type Heard, type Rail, type Reply, type Sent, type Tier } from '../ask.js';
 
 /*
  * The house rail: tiffin's own Claude key, for people who have not connected a plan or whose plan cannot answer now.
  * It is counted before each call, per person and for everyone, per UTC day, so it cannot run away (Campsite #421 put a
  * cap on cost only after the fact). A quick call (tier data) thinks little; the making calls (top) think more.
+ * A person's share is two (owner 12-11): chat, the quick answers (`data`), and making, the lookups and the writing of a
+ * page (`scout`, `write`, `top`). One spent leaves the other whole, and each says which it was (HOUSE_LIMIT, HOUSE_MAKE_LIMIT).
  */
-export interface HouseEnv { DB?: D1Database; ANTHROPIC_API_KEY?: string; MODEL_API_BASE?: string; HOUSE_PER_PERSON?: string; HOUSE_PER_DAY?: string; HOUSE_UNLIMITED?: string }
+export interface HouseEnv { DB?: D1Database; ANTHROPIC_API_KEY?: string; MODEL_API_BASE?: string; HOUSE_PER_PERSON?: string; HOUSE_PER_MAKE?: string; HOUSE_PER_DAY?: string; HOUSE_UNLIMITED?: string }
 
 import { LATEST } from '../family.js';
 
 export const MODEL = LATEST.opus;
-const PER_PERSON = 60, PER_DAY = 3000;
+/** A person's calls a day: chat 100; making 20, about three to five pages. And the whole house's. */
+const PER_PERSON = 100, PER_MAKE = 20, PER_DAY = 3000;
 
 export const houseOn = (env: HouseEnv): boolean => Boolean(env.ANTHROPIC_API_KEY && env.DB);
 const day = (now: number): string => new Date(now).toISOString().slice(0, 10);
@@ -33,9 +36,9 @@ async function lifted(env: HouseEnv, person: string): Promise<boolean> {
 }
 
 /** Takes one call from today's shares, or says which share is used up. A refused call still counts: it was asked for. */
-async function spend(env: HouseEnv, person: string, now = Date.now()): Promise<void> {
-  const d = day(now);
-  if (!(await lifted(env, person)) && (await count(env.DB!, 'p:' + person, d)) > Number(env.HOUSE_PER_PERSON ?? PER_PERSON)) throw new RailDown('HOUSE_LIMIT');
+async function spend(env: HouseEnv, person: string, tier: Tier, now = Date.now()): Promise<void> {
+  const d = day(now), making = tier !== 'data';
+  if (!(await lifted(env, person)) && (await count(env.DB!, (making ? 'pm:' : 'p:') + person, d)) > Number(making ? env.HOUSE_PER_MAKE ?? PER_MAKE : env.HOUSE_PER_PERSON ?? PER_PERSON)) throw new RailDown(making ? 'HOUSE_MAKE_LIMIT' : 'HOUSE_LIMIT');
   if ((await count(env.DB!, 'all', d)) > Number(env.HOUSE_PER_DAY ?? PER_DAY)) throw new RailDown('HOUSE_FULL');
 }
 
@@ -50,7 +53,7 @@ export function houseRail(env: HouseEnv, person: string): Rail | undefined {
   return {
     async chat(q: Sent, hear?: (h: Heard) => void, stop?: AbortSignal): Promise<Reply> {
       if (stop?.aborted) throw new Stopped();
-      await spend(env, person);
+      await spend(env, person, q.tier);
       // A making call looks things up and writes a whole page: it is given minutes, not seconds.
       const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY!, maxRetries: 1, timeout: q.tier === 'top' || q.tier === 'write' ? 600_000 : q.tier === 'scout' ? 300_000 : 120_000, ...(env.MODEL_API_BASE ? { baseURL: env.MODEL_API_BASE.replace(/\/$/, '') + '/anthropic' } : {}) });
       const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content: q.files?.length ? [...q.files.map(block), { type: 'text', text: q.user }] : q.user }];
