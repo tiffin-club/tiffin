@@ -25,6 +25,7 @@ import { recentVisual } from '../model/lines.js';
 import { askStop, end, metered, openRun, recentRuns, rulesOf, runOf, send, showing, stopWatch, teller, viewOf, type Row, type RunsEnv, type Step } from '../run/runs.js';
 import { publishPage, pagesIn, replaceHtml, type PageEnv } from './bundle.js';
 import { kitIn, type TiffinKit } from './kit.js';
+import { recordRun } from './meta.js';
 
 /*
  * A page made from the talk (ledger step 5). Campsite never quite got here: a brand kit, then the playbook, then one
@@ -339,7 +340,10 @@ const tiffinPart = (p: Place): string => p.id === null
   : [`"${p.subject}"`, ...(p.stance ? [`Its expert: ${p.stance}`] : []), p.kit ? `Its brand kit: ${JSON.stringify(p.kit)}` : 'Its brand kit is not set yet: set it.', `Its pages so far: ${p.pages.join('; ') || 'none'}`].join('\n');
 
 /** Makes the page a make run asks for, telling each step; the page's id, or the code it ended on. */
-export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: Step) => void): Promise<{ page: string } | { code: string }> {
+/** A page a run made, with when it could first be opened and whether a fixed page took the first one's place (src/page/meta.ts). */
+export type Made = { page: string; firstMs?: number; enriched?: boolean } | { code: string };
+
+export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: Step) => void): Promise<Made> {
   const a = JSON.parse(run.asked) as MakeAsk;
   const place = await placeFor(env, run.person_id, a.into || a.brief.slice(0, 60));
   tell({ step: 'tiffin', name: place.subject, fresh: place.id === null });
@@ -386,12 +390,15 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     const html = noNewSites(h, '', [...read, ...ALSO]);
     return { html, files: [...photos, ...shots.filter((p) => html.includes('assets/' + p.name)).map((p) => ({ name: p.name, base64: p.base64 }))] };
   };
+  // When the first page could be opened, in ms from the run's start.
+  let firstMs: number | undefined;
   const publish = async (h: string, read: readonly string[]): Promise<{ page: string } | { code: string }> => {
     const { html, files: files_ } = outgoing(h, read);
     const title = [...plain(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').replace(/\s+/g, ' ').trim() || a.brief].slice(0, 60).join('');
     const color = html.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{6})["']/i)?.[1] ?? '#121110';
     const [out] = await publishPage({ ...env, DB: env.DB!, R2: env.R2! }, run.person_id, { ...into, title, html, color, ...(files_.length ? { assets: files_, cover: files_[0]!.name } : {}) }, fetch, 'tiffin');
     if ('error' in out) return { code: out.error };
+    firstMs ??= Date.now() - run.started_at;
     // The first kit a page brings becomes its tiffin's.
     const kit = kitIn(html);
     // The first expert a page was made by becomes its tiffin's stance.
@@ -481,11 +488,11 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
       if (shown) {
         // What was shown stays, unless a fixed page met its order since: that takes its place under the same link.
         const was: { page: string; html: string } = shown;
-        if ('failed' in seen || seen.html === was.html) return { page: was.page };
+        if ('failed' in seen || seen.html === was.html) return { page: was.page, firstMs: firstMs!, enriched: false };
         const { html, files: files_ } = outgoing(seen.html, order.read ?? []);
         const r = await replaceHtml({ ...env, DB: env.DB!, R2: env.R2! }, run.person_id, was.page, html, files_);
         console.log(JSON.stringify({ level: 'error' in r ? 'warn' : 'info', event: 'page.replaced', run: run.id, page: was.page, ...('error' in r ? { error: r.error } : {}) }));
-        return { page: was.page };
+        return { page: was.page, firstMs: firstMs!, enriched: !('error' in r) };
       }
       if ('failed' in seen) return { code: 'PAGE_FAILED' };
       said = { text: seen.html, rail: w.rail, read: order.read ?? [] };
@@ -495,7 +502,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     }
   } catch (e) {
     // A page already shown is the run's, whatever stopped the work behind it.
-    if (shown) return { page: (shown as { page: string }).page };
+    if (shown) return { page: (shown as { page: string }).page, firstMs: firstMs!, enriched: false };
     if (e instanceof Stopped) return { code: 'STOPPED' };
     if (e instanceof RailDown) return { code: e.code === 'NO_RAIL' ? 'MODEL_OFF' : e.code };
     console.error(JSON.stringify({ level: 'error', event: 'page.failed', message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' }));
@@ -507,13 +514,14 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     console.error(JSON.stringify({ level: 'warn', event: 'page.unmade', rail: said.rail, chars: said.text.length }));
     return { code: 'PAGE_FAILED' };
   }
-  return publish(found, said.read ?? []);
+  const last = await publish(found, said.read ?? []);
+  return 'page' in last ? { ...last, firstMs: firstMs!, enriched: false } : last;
 }
 
 /** The queue's consumer for a make run: makes it, telling its row, and ends it. */
 export async function runMake(env: MakeEnv, run: Row): Promise<void> {
   const db = env.DB!, t = teller(db, run.id), watch = stopWatch(db, run.id);
-  let out: { page: string } | { code: string };
+  let out: Made;
   try {
     const rails = metered(db, run.id, await railsOf(env, run.person_id), watch.signal);
     out = await ((JSON.parse(run.asked) as MakeAsk).keep ? keepAsked : makePage)(env, run, rails, t.tell);
@@ -526,6 +534,8 @@ export async function runMake(env: MakeEnv, run: Row): Promise<void> {
   await t.flush();
   // Where the time went: when each kind of step was first told, and when the run ended, in ms from its start.
   console.log(JSON.stringify({ level: 'info', event: 'run.timing', run: run.id, kind: run.kind, ok: 'page' in out, code: 'code' in out ? out.code : '', first: t.marks(), total: Date.now() - run.started_at }));
+  // What the page cost and how fast; never a reason for the run to fail.
+  if ('page' in out && out.firstMs !== undefined) await recordRun(db, run, out.page, { firstMs: out.firstMs, enriched: out.enriched ?? false }).catch(() => undefined);
   await end(db, run.id, 'page' in out ? { state: 'made', page: out.page } : { state: out.code === 'STOPPED' ? 'stopped' : 'failed', code: out.code });
 }
 

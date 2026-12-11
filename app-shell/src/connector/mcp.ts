@@ -11,6 +11,7 @@ import { watch } from '../make/watch.js';
 import { hold, spendLook } from '../make/held.js';
 import { VOICE } from '../model/persona.js';
 import { FONTS_NOTE } from '../play/fonts.js';
+import { metaLine, metasOf } from '../page/meta.js';
 import { KIT_NOTE } from '../play/microkit.js';
 
 /*
@@ -70,6 +71,15 @@ const TOOLS = [
       data: { description: 'Its data, any JSON: what the page shows that will change' },
       cover: { type: 'string', description: 'The asset its card shows, by name' },
       color: { type: 'string', description: 'Its ground colour while it loads, as #rrggbb' },
+      meta: { type: 'object', description: 'Optional: what making this page took, as you measured it. It is kept with the page as your own word, beside what tiffin measures for its own agent, so the two can be compared. Leave out what you do not know.', properties: {
+        model: { type: 'string', description: 'The model that wrote it, by the name its provider gives it' },
+        turns: { type: 'integer', description: 'Round trips with the model it took' },
+        tokens_in: { type: 'integer' }, tokens_out: { type: 'integer' }, cache_read: { type: 'integer' }, cache_write: { type: 'integer' },
+        cost_usd: { type: 'number', description: 'What it cost, in US dollars, if you know it' },
+        ms: { type: 'integer', description: 'Milliseconds from the ask to this call' },
+        first_ms: { type: 'integer', description: 'Milliseconds until the first page you could have published' },
+        first_pass: { type: 'boolean', description: 'true when this is the first page you made, false when you improved it after' },
+      }, additionalProperties: false },
     }, required: ['title', 'html'], additionalProperties: false },
     // Not open-world: the page stays in tiffin, in the person's own Mine. Assets are only fetched in, once.
     annotations: { title: 'Publish a page to my Mine', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
@@ -247,7 +257,8 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           if ('error' in t) return ok(m.id, text(SAID.NO_TIFFIN!, true));
           if (name === 'tiffin_pages') {
             const ps = await pagesIn(env.DB!, who.person, t.id, origin);
-            return ok(m.id, text(ps.length ? ps.map((p) => `${p.title} (${p.id}), data ${new Date(p.updatedAt).toISOString().slice(0, 16)}Z: ${p.appUrl}`).join('\n') : `No pages in ${t.subject} yet.`));
+            const metas = await metasOf(env.DB!, who.person, ps.map((p) => p.id));
+            return ok(m.id, text(ps.length ? ps.map((p) => `${p.title} (${p.id}), data ${new Date(p.updatedAt).toISOString().slice(0, 16)}Z: ${p.appUrl}${metas.has(p.id) ? `\n  made: ${metaLine(metas.get(p.id)!)}` : ''}`).join('\n') : `No pages in ${t.subject} yet.`));
           }
           const lines = await alignmentOf(env.DB!, who.person, t.id);
           return ok(m.id, text([`${t.subject} (${t.id}), ${t.cadence}. Kept: ${keptLine(t)}`,
