@@ -13,6 +13,7 @@ import { capture, type CSideEnv } from './capture.js';
 import { REFERENCE } from './reference.js';
 import { STAGE } from './stage.js';
 import { PLAY, SAFE } from './safe.js';
+import { FRAME } from './frame.js';
 import { dataSoFar, itemsOf } from './early.js';
 import { briefPage } from './brief.js';
 import { briefKitOf, readKit } from './briefkit.js';
@@ -46,6 +47,7 @@ export const MAKE = [
   'The app lays its header over the top of the page: the CSS variable --tf-top is how far down it reaches (at least 96 pixels: write max(96px, var(--tf-top, 0px))), its rail over the right 72 and the page\'s name and the tiffins over the bottom 150: no text goes under them, on either face; the background runs to every edge, the top too. Keep side margins; only backgrounds run edge to edge. Nothing scrolls: html and body hide overflow.',
   SAFE,
   PLAY,
+  FRAME,
   STAGE,
   'Everything that will change goes in the data, and the page reads it from window.__INITIAL_DATA__ on its first frame and draws only from it, so tiffin can keep it up without making the page again. Data follows the character\'s shape exactly.',
   'Every fact comes from the sources: name its address in "source". What is not in the sources is not known: leave it out rather than guess. "why" says in one sentence why it matters to this person.',
