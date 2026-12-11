@@ -34,8 +34,8 @@ export const linesOf = (t: Turn, steps: Record<string, Step>): string[] => t.lin
  * is pushed to exactly its edge and moves on as the talk grows. A way back is always at its top left: one step of
  * the talk back, or, at the first step, the curtain folds.
  */
-export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBottom, onApps, onRefuse, onOpen, onStop, focus, docked }: {
-  state: CurtainState; focus?: boolean; /** A panel beside the stage: folded, its lip stays hanging in the column and is the way in. */ docked?: boolean; steps: Record<string, Step>; turns: Turn[];
+export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBottom, onApps, onRefuse, onOpen, onStop, focus, docked, picked }: {
+  state: CurtainState; focus?: boolean; /** The tiffin picked on Mine (spec 12-11): the curtain's top always shows it. */ picked?: string | null; /** A panel beside the stage: folded, its lip stays hanging in the column and is the way in. */ docked?: boolean; steps: Record<string, Step>; turns: Turn[];
   onState: (s: CurtainState) => void; onAnswer: (c: Choice | string, files?: Attachment[]) => void; onBack: () => void; onBottom: (px: number) => void;
   onApps: () => void; onRefuse: (why: 'file' | 'mic') => void; onOpen: (page: string) => void; onStop: (run: string) => void;
 }): JSX.Element {
@@ -159,7 +159,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     <div className="curtain-body" ref={body} role="dialog" aria-label="Your tiffin agent">
       <div className="col curtain-top">
         <button className="round tap" type="button" aria-label={backOf(turns) === 'step' ? 'Back' : 'Fold'} onClick={onBack}><Back /></button>
-        {last?.scope ? <span className="scope" aria-label={last.scope}><b>{badgeOf(last.scope)}</b><span>{last.scope}</span></span> : <img src="/wordmark.png" alt="" width="42" height="18" />}
+        {(picked ?? last?.scope) ? <span className="scope" aria-label={(picked ?? last?.scope)!}><b>{badgeOf((picked ?? last?.scope)!)}</b><span>{picked ?? last?.scope}</span></span> : <img src="/wordmark.png" alt="" width="42" height="18" />}
         <span className="spacer" />
       </div>
       <div className="talk col" ref={talk} tabIndex={-1}><div className="talk-in" ref={inner}>
