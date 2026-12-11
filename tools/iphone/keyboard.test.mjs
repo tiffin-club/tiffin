@@ -12,7 +12,7 @@ const right = {
   talk: { top: 56, bottom: 412, height: 356 }, compose: { top: 412, bottom: 472, height: 60 }, grip: { bottom: 496 },
   chips: [chip(300), chip(352), chip(352)], leak: [], sideways: 0, posture: 'compact', scene: 'hidden',
   // frames of the rise: where the visible area ended, where the curtain's body did, the talk's scroll
-  rise: [{ vvH: 844, target: 844, bottom: 700, top: 0, win: true, scroll: 0 }, { vvH: 500, target: 500, bottom: 500, top: 0, win: true, scroll: 0 }, { vvH: 500, target: 500, bottom: 500, top: 0, win: true, scroll: 0 }],
+  rise: [{ vvH: 844, target: 844, bottom: 700, top: 0, win: true, gap: 0 }, { vvH: 500, target: 500, bottom: 500, top: 0, win: true, gap: 0 }, { vvH: 500, target: 500, bottom: 500, top: 0, win: true, gap: 0 }],
   scrolled: { top: [chip(300), chip(352), chip(352)], end: [chip(300), chip(352), chip(352)] },
   after: { data: false, body: 700, canopy: 10 },
 };
@@ -53,12 +53,12 @@ test('a curtain that keeps holding the keyboard, or does not come back, is wrong
 });
 
 test('a rise that carries the curtain down, stops short of the keys, or runs the talk through its history is wrong (the installed app, 12-12)', () => {
-  const frame = (o) => ({ vvH: 500, target: 500, bottom: 500, top: 0, win: true, scroll: 0, ...o });
+  const frame = (o) => ({ vvH: 500, target: 500, bottom: 500, top: 0, win: true, gap: 0, ...o });
   const rise = (fs) => judge(calm, { ...right, rise: fs });
   assert.deepEqual(rise([frame({}), frame({})]), []);
   assert.ok(rise([frame({ top: 300, bottom: 800 })]).some((w) => /carried 300px down/.test(w)));
   assert.ok(rise([frame({ bottom: 430 })]).some((w) => /70px short of them/.test(w)));
-  assert.ok(rise([0, 40, 90, 150, 220].map((scroll) => frame({ scroll }))).some((w) => /the talk scrolled on 4 frames/.test(w)));
+  assert.ok(rise([0, 40, 90, 150, 220].map((gap) => frame({ gap }))).some((w) => /talk's end fell 220px out of view/.test(w)));
   assert.ok(judge(calm, { ...right, scene: 'visible' }).some((w) => /the scene is visible while the keys are up/.test(w)));
   assert.deepEqual(judge(calm, { ...right, posture: 'roomy', scene: 'visible' }), []);
 });
