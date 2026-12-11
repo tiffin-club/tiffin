@@ -9,11 +9,11 @@ const line = (re: RegExp): string => css.split('\n').find((l) => re.test(l)) ?? 
 
 // Owner 12-10: Lounge and Mine are two faces of a cube; a tap on the tab turns it a quarter.
 describe('the tabs are a cube', () => {
-  it('Lounge is on the front, Mine a quarter turn to its right, and the cube turns the other way to show it', () => {
-    expect(faceAngle('lounge')).toBe(0);
-    expect(faceAngle('mine')).toBe(90);
-    expect(cubeAngle('lounge')).toBe(0);
-    expect(cubeAngle('mine')).toBe(-90);
+  it('Mine is on the front, the Lounge a quarter turn to its right (owner 12-11), and the cube turns the other way to show it', () => {
+    expect(faceAngle('mine')).toBe(0);
+    expect(faceAngle('lounge')).toBe(90);
+    expect(cubeAngle('mine')).toBe(0);
+    expect(cubeAngle('lounge')).toBe(-90);
     expect(slotOf('like')).toBe('mine');
     expect(slotOf('favorite')).toBe('mine');
   });
@@ -54,15 +54,15 @@ describe('the tabs are a cube', () => {
  */
 describe('the cube under a finger', () => {
   it('turns toward the other face as far as the sweep has gone, either way', () => {
-    expect(leanAngle('lounge', 1, 0)).toBe(0);
-    expect(leanAngle('lounge', 1, .5)).toBe(-45);
-    expect(leanAngle('lounge', 1, 1)).toBe(-90);
-    expect(leanAngle('mine', -1, .5)).toBe(-45);
-    expect(leanAngle('mine', -1, 1)).toBe(0);
+    expect(leanAngle('mine', 1, 0)).toBe(0);
+    expect(leanAngle('mine', 1, .5)).toBe(-45);
+    expect(leanAngle('mine', 1, 1)).toBe(-90);
+    expect(leanAngle('lounge', -1, .5)).toBe(-45);
+    expect(leanAngle('lounge', -1, 1)).toBe(0);
   });
   it('never turns past a quarter, or back past where it stood', () => {
-    expect(leanAngle('lounge', 1, 3)).toBe(-90);
-    expect(leanAngle('mine', -1, -2)).toBe(-90);
+    expect(leanAngle('mine', 1, 3)).toBe(-90);
+    expect(leanAngle('lounge', -1, -2)).toBe(-90);
   });
   it('takes its own 450 ms for a tap, and as long as the way left for a slow hand', () => {
     expect(cubeMs(1, undefined, 390)).toBe(450);
@@ -100,10 +100,10 @@ describe('the cube at rest is drawn flat', () => {
   it('has no transform at rest, and turns in 3D otherwise', async () => {
     const { cubeTransform, faceTransform } = await import('../web/src/cube.js');
     expect(cubeTransform(true, -90)).toBe('none');
-    expect(faceTransform(true, true, 'mine')).toBe('none');
+    expect(faceTransform(true, true, 'lounge')).toBe('none');
     expect(cubeTransform(false, -90)).toBe('translateZ(-50cqw) rotateY(-90deg)');
-    expect(faceTransform(false, true, 'mine')).toBe('rotateY(90deg) translateZ(50cqw)');
-    expect(faceTransform(true, false, 'lounge')).toBe('rotateY(0deg) translateZ(50cqw)');
+    expect(faceTransform(false, true, 'lounge')).toBe('rotateY(90deg) translateZ(50cqw)');
+    expect(faceTransform(true, false, 'mine')).toBe('rotateY(0deg) translateZ(50cqw)');
   });
 
   it('cancels out at rest for either tab, so lying flat changes nothing seen', async () => {

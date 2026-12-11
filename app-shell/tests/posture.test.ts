@@ -109,7 +109,7 @@ describe('the arrows go two ways: pages up and down, the line left and right', (
     expect(css).toMatch(/data-posture='medium'\] \.tiffins[^{]*\{[^}]*flex-direction: column[^}]*\}/);
     expect(css).toMatch(/data-posture='medium'\] \.tiffins[^{]*\{[^}]*overflow-y: auto/);
     expect(css).toMatch(/data-posture='medium'\] \.stage[^{]*\{[^}]*left: 92px/);
-    expect(app).toContain('moveOf(tab, tiffinsOf(all), shown,');
+    expect(app).toMatch(/moveOf\(tab, floor/);
   });
 });
 
