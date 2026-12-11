@@ -9,7 +9,7 @@ import { doingOf } from './doing.js';
 import { backOf } from './talked.js';
 import { badgeOf } from './badge.js';
 import { BADGES } from './hello.js';
-import { LET_GO, SETTLE, SNAP, meet } from './keyboard.js';
+import { LET_GO, SETTLE, meet, snapFor } from './keyboard.js';
 import { followTo, outgrown } from './reach.js';
 
 export type CurtainState = 'closed' | 'peek' | 'open';
@@ -78,6 +78,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
    * they go, it lets go to the height of its talk.
    */
   const whole = useRef<HTMLDivElement>(null);
+  const quick = useRef(0);
   useEffect(() => {
     const vv = window.visualViewport, el = whole.current, b = body.current;
     if (state !== 'open' || !vv || !el || !b) return;
@@ -85,26 +86,26 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     let held: number | null = null;
     // The window's height before any keyboard: a home-screen app's window shrinks with the keys, so it is kept from before.
     let calm = Math.max(innerHeight, vv.height);
-    const move = (from: number, to: string, how: typeof SNAP | typeof LET_GO): void => {
+    const move = (from: number, to: string, snap: boolean): void => {
       b.style.height = to;
       const end = b.offsetHeight;
-      if (!still && Math.abs(end - from) > 2) b.animate([{ height: from + 'px' }, { height: end + 'px' }], how);
+      if (!still && Math.abs(end - from) > 2) b.animate([{ height: from + 'px' }, { height: end + 'px' }], snap ? snapFor(from, end) : LET_GO);
     };
     const follow = (): void => {
       const a = document.activeElement;
       const typing = (a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement) && el.contains(a);
       if (!typing) calm = Math.max(innerHeight, vv.height);
-      const m = meet({ calm, vvHeight: vv.height, vvTop: vv.offsetTop, typing });
+      const m = meet({ calm, vvHeight: vv.height, vvTop: vv.offsetTop, inner: innerHeight, typing });
       if (m) {
         el.dataset.meet = '';
         el.style.setProperty('--meet-top', m.top + 'px');
-        if (held !== m.height) { const from = b.offsetHeight; move(from, m.height + 'px', held === null ? SNAP : LET_GO); held = m.height; }
+        if (held !== m.height) { const from = b.offsetHeight; move(from, m.height + 'px', held === null); held = m.height; }
       } else if (held !== null) {
         const from = b.offsetHeight;
         delete el.dataset.meet;
         el.style.removeProperty('--meet-top');
         held = null;
-        move(from, '', LET_GO);
+        move(from, '', false);
       }
     };
     // iOS reports the visible area a beat after the keyboard has moved, and its scroll events trail the pan: while the keys come or go
@@ -114,7 +115,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
       follow();
       if (performance.now() < until) raf = requestAnimationFrame(settle); else raf = 0;
     };
-    const later = (): void => { until = performance.now() + SETTLE; if (!raf) raf = requestAnimationFrame(settle); };
+    const later = (): void => { until = quick.current = performance.now() + SETTLE; if (!raf) raf = requestAnimationFrame(settle); };
     const on = (): void => { follow(); later(); };
     vv.addEventListener('resize', on);
     vv.addEventListener('scroll', on);
@@ -148,7 +149,8 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
       const reply = content.querySelectorAll('.from-agent');
       const top = reply.length ? reply[reply.length - 1]!.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop : null;
       const to = followTo({ scrollTop: el.scrollTop, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight, replyTop: top });
-      if (to !== null) el.scrollTo({ top: to, behavior: 'smooth' });
+      // While the keys move the talk is carried at once: smoothing it ran the whole history past the eye (recorded 12-12).
+      if (to !== null) el.scrollTo({ top: to, behavior: performance.now() < quick.current ? 'auto' : 'smooth' });
     };
     const ro = new ResizeObserver(end);
     ro.observe(content);

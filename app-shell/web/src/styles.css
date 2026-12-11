@@ -212,6 +212,9 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
    and a frame of lag in the follow showed the page between the grip and the keyboard's bar (owner 12-11). */
 .curtain[data-state='open'][data-meet] .canopy { transform: scaleY(0); }
 html[data-posture='compact'] .curtain[data-meet] .curtain-body { box-shadow: 0 48px 0 var(--card); }
+/* The scene is out of sight while the keys are up: the curtain covers it all down to the keys, and a frame in which the curtain is not yet where iOS
+   puts the keys (recorded 12-12, the app on the Home Screen) shows the card's colour, never the page. */
+html[data-posture='compact'] .app:has(.curtain[data-meet]) .scene { visibility: hidden; }
 /* The talk is the only thing that gives way to the keys: the agent's taps stay on the talk's bottom edge above the line, never cut by it or
    rolled under it, and the bubbles scroll behind them. The shadows are the card's colour: the 8px above and the talk's 16px of padding below
    the taps hide what scrolls past them. */

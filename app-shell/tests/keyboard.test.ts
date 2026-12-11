@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { lift, meet } from '../web/src/keyboard.js';
+import { LET_GO, SNAP, lift, meet, snapFor } from '../web/src/keyboard.js';
 
 const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
 
@@ -46,6 +46,25 @@ describe('the taps stay above the line while the keys are up', () => {
   });
   it('only with the keys up: a talk without them keeps its taps under the last bubble', () => {
     expect(css).not.toMatch(/^\.choices \{[^}]*position: sticky/m);
+  });
+});
+
+// Owner 12-12, screen recording of the installed app: for the ~0.4 s the keys take to rise, the curtain flew down by the first pan iOS reports (black
+// above it), shrank past the keys' edge (the page showed between it and the keyboard's bar), and the talk scrolled through its whole history.
+describe('the curtain while the keys come up', () => {
+  it('in a Home Screen app the window itself is the visible area, so a pan iOS reports on the way is not followed', () => {
+    // First report of the rise: the visible area is 500 tall and "scrolled" 300; the window is already 500 tall.
+    expect(meet({ calm: 844, vvHeight: 500, vvTop: 300, inner: 500, typing: true })).toEqual({ top: 0, height: 500 });
+    // A browser tab keeps its 844 window: there the pan is real and followed.
+    expect(meet({ calm: 844, vvHeight: 500, vvTop: 64, inner: 844, typing: true })).toEqual({ top: 64, height: 500 });
+  });
+  it('closes the gap by shrinking without overshoot; only growth snaps, past the keys where they hide it', () => {
+    expect(snapFor(700, 500)).toBe(LET_GO);
+    expect(snapFor(300, 500)).toBe(SNAP);
+    expect(snapFor(500, 500)).toBe(LET_GO);
+  });
+  it('hides the scene while the keys are up, so no frame can show the page next to the curtain', () => {
+    expect(css).toMatch(/html\[data-posture='compact'\] \.app:has\(\.curtain\[data-meet\]\) \.scene \{ visibility: hidden; \}/);
   });
 });
 

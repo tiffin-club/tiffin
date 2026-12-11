@@ -37,6 +37,17 @@ export function judge(c, k) {
   if (k.body.top > k.vv.top + 0.5) wrong.push(`the curtain starts ${(k.body.top - k.vv.top).toFixed(1)}px under the visible top`);
   for (const [x, on] of Object.entries(k.edge)) if (!on) wrong.push(`the pixel row on the keys' edge at x=${x} is not the curtain's body`);
   if (k.canopy > 0.5) wrong.push(`the canopy still hangs ${k.canopy.toFixed(1)}px under the body`);
+  // The rise itself, frame by frame (recorded 12-12 on the installed app: the curtain flew down by the first pan, shrank short of the keys, the talk ran through its history).
+  const up = k.rise.filter((f) => c.vh - f.vvH >= 120);
+  const short = Math.max(0, ...up.map((f) => f.target - f.bottom));
+  if (short > 1) wrong.push(`while the keys rose, the curtain stood ${short.toFixed(0)}px short of them (page between)`);
+  const low = Math.max(0, ...up.filter((f) => f.win).map((f) => f.top));
+  if (low > 1) wrong.push(`while the keys rose, the curtain was carried ${low.toFixed(0)}px down by a pan the window had already taken`);
+  // The talk is carried with the curtain's height; a smooth scroll runs on after the height has stopped (it ran the whole history past the eye).
+  const rest = k.rise.findLastIndex((f, i) => i && Math.abs(f.bottom - k.rise[i - 1].bottom) > 0.5) + 1;
+  const after = k.rise.filter((f, i) => i > rest && f.scroll !== k.rise[i - 1].scroll).length;
+  if (after > 2) wrong.push(`the talk went on scrolling for ${after} frames after the curtain had stopped (run through, not carried)`);
+  if (k.posture === 'compact' && k.scene !== 'hidden') wrong.push(`the scene is ${k.scene} while the keys are up`);
   if (k.leak.length) wrong.push(`the page shows through at ${k.leak.join(', ')}`);
   if (!k.chips.length) wrong.push('the agent offered taps and none is in the talk');
   for (const [i, h] of k.chips.entries()) {
@@ -76,7 +87,7 @@ const read = () => {
     if (!at || !at.closest('.curtain')) leak.push(`${x},${Math.round(y)}`);
   }
   const c = q('.canopy').getBoundingClientRect();
-  return { vv: { top, bottom }, body: box(body), canopy: c.height, talk: box(q('.talk')), compose: box(q('.compose-wrap')), grip: box(q('.grip')), chips, edge, leak: leak.slice(0, 4), sideways: document.documentElement.scrollWidth - innerWidth, data: q('.curtain').hasAttribute('data-meet') };
+  return { vv: { top, bottom }, body: box(body), canopy: c.height, talk: box(q('.talk')), compose: box(q('.compose-wrap')), grip: box(q('.grip')), chips, edge, leak: leak.slice(0, 4), sideways: document.documentElement.scrollWidth - innerWidth, posture: document.documentElement.dataset.posture, scene: getComputedStyle(q('.scene')).visibility, data: q('.curtain').hasAttribute('data-meet') };
 };
 
 function engineOf(name) {
@@ -98,12 +109,22 @@ export async function run({ base, engine = 'chromium', out }) {
     const scenarios = [...CLASSES.flatMap((c) => MODES.map((m) => ({ c, m, look: 'dark' }))), ...CLASSES.map((c) => ({ c, m: MODES[0], look: 'light' }))];
     for (const { c, m, look } of scenarios) {
       const ctx = await browser.newContext({ viewport: { width: c.width, height: c.height }, deviceScaleFactor: 2, hasTouch: true, colorScheme: look, ...(via ? { ignoreHTTPSErrors: true } : {}), ...(engine === 'chromium' ? { isMobile: true } : {}) });
-      if (!m.window) await ctx.addInitScript(() => {
-        // The visible area as a phone reports it: a stand-in `visualViewport` the check moves (the window itself stays as it is).
+      await ctx.addInitScript(() => {
+        // The visible area as a phone reports it: a stand-in `visualViewport` the check moves. In Safari the window stays as it is; as a Home
+        // Screen app (`__sync`) the visible area follows the window, which shrinks to the keys.
         const t = new EventTarget(), vv = { width: innerWidth, height: innerHeight, offsetTop: 0, offsetLeft: 0, pageTop: 0, pageLeft: 0, scale: 1,
           addEventListener: (...a) => t.addEventListener(...a), removeEventListener: (...a) => t.removeEventListener(...a) };
-        window.__keys = (h, top) => { vv.height = h; vv.offsetTop = top; t.dispatchEvent(new Event('resize')); t.dispatchEvent(new Event('scroll')); };
+        const fire = () => { t.dispatchEvent(new Event('resize')); t.dispatchEvent(new Event('scroll')); };
+        window.__keys = (h, top) => { vv.height = h; vv.offsetTop = top; fire(); };
+        window.__sync = false;
+        addEventListener('resize', () => { if (window.__sync) { vv.height = innerHeight; vv.offsetTop = 0; fire(); } });
         Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true });
+        // Every frame: where the curtain's body is, against where the visible area ends.
+        window.__rec = [];
+        window.__watch = (ms) => { const t0 = performance.now(), tick = () => {
+          const b = document.querySelector('.curtain-body')?.getBoundingClientRect(), tk = document.querySelector('.talk');
+          if (b) { const win = Math.abs(innerHeight - vv.height) <= 2; window.__rec.push({ bottom: b.bottom, top: b.top, vvH: vv.height, target: win ? vv.height : vv.offsetTop + vv.height, win, scroll: Math.round(tk.scrollTop) }); }
+          if (performance.now() - t0 < ms) requestAnimationFrame(tick); }; tick(); };
       });
       // The app starts dark whatever the phone says; only the person's own choice, kept in storage, makes it light (web/src/look.ts).
       if (look === 'light') await ctx.addInitScript(() => localStorage.setItem('tiffin.look', 'light'));
@@ -125,11 +146,19 @@ export async function run({ base, engine = 'chromium', out }) {
         await page.waitForTimeout(400);
         const calm = await page.evaluate(read);
         // The keys come up under a finger on the line.
+        await page.evaluate(() => { window.__rec = []; window.__watch(1100); });
         await page.focus('.compose input');
-        if (m.window) await page.setViewportSize({ width: c.width, height: c.keys });
-        else await page.evaluate(([h, top]) => window.__keys(h, top), [c.keys, m.pan]);
-        await page.waitForTimeout(1000);
+        if (m.window) {
+          // iOS reports a pan first (measured on the installed app: ~300 px, gone in 0.3 s) while the window already shrinks to the keys.
+          await page.evaluate(() => { window.__sync = true; });
+          await page.setViewportSize({ width: c.width, height: c.keys });
+          await page.evaluate(() => window.__keys(innerHeight, 300));
+          await page.waitForTimeout(250);
+          await page.evaluate(() => window.__keys(innerHeight, 0));
+        } else await page.evaluate(([h, top]) => window.__keys(h, top), [c.keys, m.pan]);
+        await page.waitForTimeout(1200);
         const keys = await page.evaluate(read);
+        const rise = await page.evaluate(() => window.__rec);
         if (out) {
           // The keyboard drawn where it would be, for whoever opens the screen.
           await page.evaluate((top) => { const d = document.createElement('div'); d.id = 'kb-stand'; d.style.cssText = `position:fixed;left:0;right:0;top:${top}px;bottom:0;background:#4a4a50;z-index:99999`; document.body.appendChild(d); }, Math.ceil(keys.vv.bottom));
@@ -150,7 +179,7 @@ export async function run({ base, engine = 'chromium', out }) {
         else await page.evaluate(([h]) => window.__keys(h, 0), [c.height]);
         await page.waitForTimeout(1200);
         const back = await page.evaluate(read);
-        const wrong = judge(calm, { ...keys, scrolled, after: { data: back.data, body: back.body.height, canopy: back.canopy } });
+        const wrong = judge({ ...calm, vh: c.height }, { ...keys, rise, scrolled, after: { data: back.data, body: back.body.height, canopy: back.canopy } });
         lines.push(`${wrong.length ? 'FAIL' : 'PASS'} ${label}${wrong.length ? '\n' + wrong.map((w) => '  - ' + w).join('\n') : ''}`);
         if (wrong.length) ok = false;
       } catch (e) {
