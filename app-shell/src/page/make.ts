@@ -226,6 +226,23 @@ export function specOf(answer: string): Spec | null {
 
 const text = (html: string, scripts = false): string => (scripts ? html : html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').toLowerCase();
 
+const SUP: Record<string, string> = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9' };
+/** The figures in a text, thousands commas out and superscripts as their own figures (10⁶ holds 10 and 6). */
+const figuresIn = (t: string): string[] => t.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, (d) => ' ' + SUP[d]!).replace(/(\d),(?=\d{3}\b)/g, '$1').match(/\d+(?:\.\d+)?/g) ?? [];
+/**
+ * A line of figures is on the page when each of its figures is, at the line's precision (87.97 drawn by toFixed(1) holds
+ * 88.0), and each of its words of two letters or more: a page that draws its data by script holds the facts, not the
+ * line's spelling (staging 2026-12-11).
+ */
+function figuresHeld(line: string, page: string): boolean {
+  const there = figuresIn(page).map(Number);
+  const figures = figuresIn(line).every((f) => {
+    const d = f.split('.')[1]?.length ?? 0, n = Number(f);
+    return there.some((p) => Math.abs(p - n) <= 0.5 * 10 ** -d + 1e-9);
+  });
+  return figures && (line.match(/\p{L}{2,}/gu) ?? []).every((w) => page.includes(w));
+}
+
 /** What the finished page does not keep of its work order: each is something a machine can see. Empty when it holds. */
 export function breaks(spec: Spec, html: string): string[] {
   const lower = html.toLowerCase(), said = text(html), out: string[] = [];
@@ -240,7 +257,7 @@ export function breaks(spec: Spec, html: string): string[] {
   // A fact line is on the page when it is said whole, or when each of its words is there, as its text splits them across
   // markup or its script draws them (staging 2026-12-10: a 3D page's labels, drawn by script, failed it twice).
   const drawn = text(html, true);
-  const holds = (c: string): boolean => said.includes(c.replace(/\s+/g, ' ').toLowerCase()) || c.toLowerCase().split(/\s+/).filter(Boolean).every((w) => drawn.includes(w));
+  const holds = (c: string): boolean => said.includes(c.replace(/\s+/g, ' ').toLowerCase()) || (/\d/.test(c) ? figuresHeld(c.toLowerCase(), drawn) : c.toLowerCase().split(/\s+/).filter(Boolean).every((w) => drawn.includes(w)));
   for (const c of spec.copy) if (!holds(c)) out.push(`the line "${c.slice(0, 80)}" is on the page word for word`);
   for (const svg of html.match(/<svg\b[^>]*\bclass=["'][^"']*\bdiagram\b[\s\S]*?<\/svg>/gi) ?? []) {
     if ((svg.match(/<g\b[^>]*\bclass=["'][^"']*\bnode\b/gi) ?? []).length > 9) out.push('the diagram has at most 9 nodes');
