@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BANNED, PERSONA } from '../src/model/persona.js';
+import { BANNED, PERSONA, VOICE } from '../src/model/persona.js';
 import { talkFor } from '../src/model/talk.js';
 import { mannerOf } from '../src/market/packs.js';
 
@@ -38,6 +38,18 @@ describe('the tiffin agent’s character is in every talk', () => {
   it('says only what it has checked as fact, and marks the rest; where it cannot, one line why and the next choice', () => {
     expect(talk).toMatch(/not checked yet/i);
     expect(talk).toMatch(/next choice|what can be done next/i);
+  });
+  it('opens on what it has prepared, never on how it could help, and never claims an act that waits for their tap (owner 12-11)', () => {
+    for (const text of [talk, VOICE.join('\n')]) {
+      expect(text).toMatch(/prepare[sd]? .*before you speak of it/i);
+      expect(text).toMatch(/never on how you could help|never .*whether to start/i);
+      expect(text).toMatch(/never say .*(sent|paid|deleted|published).*wait for their tap/i);
+    }
+  });
+  it('gives a choice its grounds and its pick, then the taps; a guest agent has no taps to give', () => {
+    expect(talk).toMatch(/say your pick and the one or two lines it rests on/i);
+    expect(talk).toMatch(/then the taps/i);
+    expect(VOICE.join('\n')).not.toMatch(/the taps/i);
   });
 });
 
