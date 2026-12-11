@@ -1,6 +1,7 @@
 import { freshFor, looked, seenOf, withoutFresh } from './fresh.js';
 import { personOf } from '../account/auth.js';
 import { withBridge } from '../play/bridge.js';
+import { withFonts } from '../play/fonts.js';
 import { playHeaders, privateHost } from '../play/serve.js';
 import type { Fetch } from '../store/read.js';
 import { say, tiffinFor } from '../track/align.js';
@@ -320,7 +321,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const headers = playHeaders(url.origin, { own: `${url.origin}/play/${id}/assets/` });
     headers.set('vary', 'Sec-Fetch-Dest, Cookie');
     headers.set('cache-control', 'no-cache, private');
-    return new Response(withBridge(withInitialData(await html.text(), data, `/play/${id}/`)), { headers });
+    return new Response(withBridge(withFonts(withInitialData(await html.text(), data, `/play/${id}/`), url.origin)), { headers });
   }
 
   const id = api![1], what = api![2];

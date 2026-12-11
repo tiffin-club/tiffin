@@ -7,6 +7,7 @@ import { making, runMake } from './page/make.js';
 import { runOf, type RunMsg, type RunsEnv } from './run/runs.js';
 import { beat, isBeat, beatOf, type BeatMsg } from './beat/beat.js';
 import { withBridge } from './play/bridge.js';
+import { FONT_FILES } from './play/fonts.js';
 import { playHeaders } from './play/serve.js';
 import { visualFrame } from './model/visual.js';
 import { SHELL_CSP, SHELL_PERMISSIONS } from './shell.js';
@@ -101,6 +102,8 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   if (url.pathname.startsWith('/play/')) return new Response('Not found', { status: 404 });
   // The Hermes plugin and its installer (src/hermes/gateway.ts): curl -fsSL <origin>/hermes/install.sh | sh
   if (url.pathname.startsWith('/hermes/')) return hermesFiles(env.APP_ORIGIN ?? url.origin, url.pathname) ?? new Response('Not found', { status: 404 });
+  // The fonts every played page has (src/play/fonts.ts): a page has no origin, so it reads them by CORS.
+  if (url.pathname.startsWith('/fonts/')) return FONT_FILES.some((f) => url.pathname === '/fonts/' + f) ? asset(request, env, url.pathname, { 'content-type': 'font/woff2', 'cache-control': 'public, max-age=31536000, immutable', 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' }) : new Response('Not found', { status: 404 });
   if (url.pathname.startsWith('/assets/') || MARKS.has(url.pathname)) return asset(request, env, url.pathname);
   if (url.pathname !== '/') return Response.redirect(url.origin + '/', 302);
   const shell = await asset(request, env, '/', { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': SHELL_CSP, 'referrer-policy': 'no-referrer', 'permissions-policy': SHELL_PERMISSIONS });

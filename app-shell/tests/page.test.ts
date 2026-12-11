@@ -144,6 +144,9 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect(csp).toContain(`media-src data: blob: ${ORIGIN}/play/${m.id}/assets/`);
     expect(csp).not.toMatch(/img-src[^;]* https:(;|\s|$)/);
     expect(csp).toContain('connect-src blob: data:');
+    expect(html).toContain('<style id="tiffin-fonts">');
+    expect(csp).toContain(`font-src data:`);
+    expect(csp).toContain(`${ORIGIN}/fonts/`);
     // Opened by itself, it is sent to the app.
     expect((await go(`/play/${m.id}`, { dest: 'document' })).status).toBe(302);
     expect((await go('/play/pg_nothinghere00')).status).toBe(404);

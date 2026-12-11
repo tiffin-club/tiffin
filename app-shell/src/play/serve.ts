@@ -70,7 +70,7 @@ export function playHeaders(appOrigin: string, model: boolean | readonly string[
       "default-src 'none'",
       `script-src 'unsafe-inline' 'unsafe-eval' blob: ${CDNS}`,
       `style-src 'unsafe-inline' ${CDNS} https://fonts.googleapis.com`,
-      `font-src data: ${CDNS} https://fonts.gstatic.com${own ? ' ' + own : ''}`,
+      `font-src data: ${CDNS} https://fonts.gstatic.com ${appOrigin}/fonts/${own ? ' ' + own : ''}`,
       // A page may unpack its own embedded files and show images or video; it still cannot call any server.
       'connect-src blob: data:',
       own ? `img-src data: blob: ${own}` : model ? 'img-src data: blob: https://i.ytimg.com' + pictures : 'img-src data: blob: https:',
