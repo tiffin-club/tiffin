@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { forkable } from '../web/src/fork.js';
+import { forkable, forkLabel } from '../web/src/fork.js';
 
 /*
  * The Lounge's own tap (spec 12-11, Lounge Fork): beside like and share, bare like them, never inside More. Only a store
@@ -15,11 +15,18 @@ describe('making a Lounge tiffin yours, from the rail', () => {
 
   it('is a bare tap on the rail, and the page made yours opens in Mine, in its own tiffin', () => {
     const rail = readFileSync(new URL('../web/src/Rail.tsx', import.meta.url), 'utf8');
-    expect(rail).toMatch(/onFork && <button className="tap" type="button" data-bare aria-label="Make it mine"/);
+    expect(rail).toMatch(/onFork && <button className="tap" type="button" data-bare aria-label=\{forkLabel\(\)\} title=\{forkLabel\(\)\}/);
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
     expect(app).toMatch(/onFork=\{forkable\(t, pg\.id\) \? fork : undefined\}/);
     // Signed out, the tap brings the person to where signing in is; made, the page opens where it now is.
     expect(app).toMatch(/const fork = \(\): void => \{[\s\S]*?if \(!me\?\.person\) \{ setMore\(false\); begin\('hello'\); return; \}[\s\S]*?openPage\(r\.page\)/);
-    expect(readFileSync(new URL('../web/src/More.tsx', import.meta.url), 'utf8')).not.toMatch(/Make it mine/);
+    expect(readFileSync(new URL('../web/src/More.tsx', import.meta.url), 'utf8')).not.toMatch(/Make it mine|forkLabel/);
+  });
+
+  // Owner 12-11: "내 판 만들기" read awkwardly; in Korean the tap is "내 티핀에 담기".
+  it('is named in the person’s language: 내 티핀에 담기 on a Korean phone', () => {
+    expect(forkLabel('ko-KR')).toBe('내 티핀에 담기');
+    expect(forkLabel('ko')).toBe('내 티핀에 담기');
+    expect(forkLabel('en-US')).toBe('Make it mine');
   });
 });
