@@ -26,7 +26,7 @@ export function doingOf(steps: readonly MakingStep[], time?: number): string {
 const since = (s: { at?: number }, now?: number): string => (now !== undefined && typeof s.at === 'number' ? ` · ${Math.max(0, Math.floor((now - s.at) / 1000))}s` : '');
 
 /**
- * The page a run shows while it still works on it (the first keepable page is shown at once, the critic and
+ * The page a run shows while it still works on it (the first keepable page is shown at once, the look and
  * the fixes go on behind it): the card's link, once, from the run's page; nothing before it has one, or once the card has it.
  */
 export function cardShownOf(v: { page: { id: string; title: string; color: string } | null; link: string | null; startedAt: number }, card: { made?: unknown }, now = Date.now()): { made: { id: string; title: string; color: string; link: string; took: number } } | null {

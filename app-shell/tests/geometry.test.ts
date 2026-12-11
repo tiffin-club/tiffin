@@ -1,0 +1,129 @@
+import { createRequire } from 'node:module';
+import { describe, expect, it } from 'vitest';
+import { forLook } from '../src/make/critic.js';
+import { GEOMETRY, ZONES, type Defect } from '../src/make/geometry.js';
+
+/*
+ * The zero-token oracle, run for real in Chromium where it is installed: one small page that breaks each
+ * rule, and the page that must pass it. What a page is free to do stays free (the ceiling); a defect is named by kind,
+ * selector, px and the page's own CSS. These pages are written for the test: they say what the oracle measures, not how
+ * good any made page is (tests/fixtures hold none; the corpus of real pages was run by hand and is in the PR).
+ */
+type Page = { setContent(h: string): Promise<void>; evaluate(s: string): Promise<unknown>; waitForTimeout(ms: number): Promise<void>; close(): Promise<void> };
+const chromium = (() => { try { return (createRequire(import.meta.url)('playwright') as { chromium: { launch(o?: unknown): Promise<unknown> } }).chromium; } catch { return null; } })();
+const browser = chromium ? await (chromium.launch({ args: ['--no-sandbox'] }) as Promise<{ newPage(o: unknown): Promise<Page>; close(): Promise<void> }>).catch(() => null) : null;
+
+/** The defects GEOMETRY names for a page on a screen, face 'front' unless told. */
+async function found(html: string, o: { w?: number; h?: number; face?: 'front' | 'back'; wait?: number } = {}): Promise<Defect[]> {
+  const page = await browser!.newPage({ viewport: { width: o.w ?? 390, height: o.h ?? 844 } });
+  try {
+    await page.setContent(forLook(html));
+    await page.waitForTimeout(o.wait ?? 150);
+    return (await page.evaluate(GEOMETRY(o.face ?? 'front'))) as Defect[];
+  } finally { await page.close(); }
+}
+const kinds = (d: Defect[]): string[] => d.map((x) => x.kind);
+
+/** A picture of one dark blue, as the F1 photograph was where red words were set on it (rgb 24, 48, 90). */
+const BLUE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGOQMIjCihiGlgQAwykogTB5F38AAAAASUVORK5CYII=';
+const NAVY = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGPg4tPAihiGlgQAOaIQAfizea0AAAAASUVORK5CYII=';
+/** A test page; unless it is `bare`, a few lines of words low in the safe box keep it from being an empty screen. */
+const FILL = '<div style="position:absolute;left:24px;top:520px;width:250px;font-size:22px;line-height:26px">Filler words keep this page from being empty on any screen.</div>';
+const page = (css: string, body: string, head = '', bare = false): string => `<!doctype html><html><head><meta charset="utf-8">${head}<style>html,body{margin:0;height:100%;overflow:hidden;background:#111;color:#fff;font:16px sans-serif}${css}</style></head><body>${body}${bare ? '' : FILL}</body></html>`;
+/** Words in the safe box, over a picture with a scrim: the page the oracle must leave alone. */
+const CLEAN = page('img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.scrim{position:absolute;inset:0;background:linear-gradient(transparent,rgba(0,0,0,.7))}h1{position:absolute;left:24px;top:140px;right:90px;margin:0;font-size:40px;line-height:1.1}p{position:absolute;left:24px;top:300px;right:90px}',
+  `<img alt="" src="${NAVY}"><div class="scrim"></div><h1>The car got smaller</h1><p>Wheelbase down by two hundred millimetres, width by one hundred.</p>`);
+
+describe.skipIf(!browser)('the zero-token oracle, in a real browser', { timeout: 30_000 }, () => {
+  it('leaves a page alone that keeps to the safe box, with its words over a picture', async () => {
+    expect(await found(CLEAN)).toEqual([]);
+  });
+
+  it('TEXT_OVERLAP: words crossing words are named, with how much; an echo, and a line set tight, are not', async () => {
+    const d = await found(page('div{position:absolute;left:24px;font-size:40px}', '<div style="top:200px">The battery got bigger</div><div id="b" style="top:210px">COMBUSTION ELECTRIC</div>'));
+    expect(d).toEqual([expect.objectContaining({ kind: 'TEXT_OVERLAP', selector: expect.stringContaining('#b'), px: expect.stringMatching(/^\d+×\d+px over "The battery/), css: expect.stringContaining('position:absolute') })]);
+    expect(await found(page('div{position:absolute;left:24px;font-size:40px}', '<div style="top:200px">Echo</div><div style="top:204px;color:#f55">Echo</div>'))).toEqual([]);
+    expect(await found(page('', '<div style="position:absolute;left:24px;top:200px;font-size:40px;line-height:.8"><div>Tight</div><div>leading</div></div>'))).toEqual([]);
+  });
+
+  it('OCCLUDED: words or a control under the app\'s header, rail or foot are named; backgrounds, and the whole screen of a play page, are free', async () => {
+    expect(ZONES).toEqual({ top: 96, right: 72, bottom: 150 });
+    const body = '<div style="position:absolute;left:24px;top:20px">FORMULA 1 · 2026</div><div style="position:absolute;right:10px;top:300px">WHEELBASE</div><button style="position:absolute;left:24px;bottom:40px">Book</button><div style="position:absolute;inset:0;background:#335"></div>';
+    const d = await found(page('', body));
+    expect(d.map((x) => [x.kind, x.px.replace(/^\d+px/, 'Npx')])).toEqual([
+      ['OCCLUDED', "Npx under the app's top (96px)"], ['OCCLUDED', "Npx under the app's right (72px)"], ['OCCLUDED', "Npx under the app's bottom (150px)"],
+    ]);
+    expect(d[2]!.selector).toBe('button "Book"');
+    // A piece the person plays with their hands is given the whole screen.
+    expect(await found(page('', body, '<meta name="tiffin-mode" content="play">'))).toEqual([]);
+    // Backgrounds, canvases and pictures may run to every edge.
+    expect(await found(page('', `<img alt="" src="${NAVY}" style="position:absolute;inset:0;width:100%;height:100%"><p style="position:absolute;left:24px;top:200px">x marks it</p>`))).toEqual([]);
+  });
+
+  it('OFF_SCREEN: a line part on and part off the side is named; a piece parked wholly off, or in a box that scrolls, is not', async () => {
+    const d = await found(page('', '<h1 style="position:absolute;left:200px;top:300px;font-size:60px;white-space:nowrap;margin:0">Espresso extraction</h1>'));
+    expect(kinds(d)).toEqual(['OFF_SCREEN']);
+    expect(d[0]!.px).toMatch(/px past the side$/);
+    expect(await found(page('', '<h1 style="position:absolute;left:500px;top:300px;white-space:nowrap">parked</h1><div style="overflow:auto;width:300px;margin-top:300px"><h2 style="white-space:nowrap;margin-left:200px">scrolls by design</h2></div>'))).toEqual([]);
+  });
+
+  it('TEXT_CLIPPED: a line a box of its own cuts, an ellipsis and a clamped line are named; a ticker in motion is not', async () => {
+    expect(kinds(await found(page('', '<div style="margin-top:300px;margin-left:24px;overflow:hidden;height:14px;font-size:30px;line-height:30px">Cut across the middle</div>')))).toEqual(['TEXT_CLIPPED']);
+    const e = await found(page('', '<div style="margin-top:300px;margin-left:24px;width:120px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">A headline far too long for its box</div>'));
+    expect(e).toEqual([expect.objectContaining({ kind: 'TEXT_CLIPPED', css: expect.stringContaining('text-overflow:ellipsis') })]);
+    expect(kinds(await found(page('', '<p style="margin:300px 24px 0;width:200px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">One line after another line after another line after another line</p>')))).toEqual(['TEXT_CLIPPED']);
+    expect(await found(page('@keyframes m{to{transform:translateX(-300px)}}.t{margin-top:300px;overflow:hidden;width:390px;white-space:nowrap}.t div{display:inline-block;animation:m 8s linear infinite}', '<div class="t"><div>LIVE · FORMULA 1 · LIVE · FORMULA 1 · LIVE · FORMULA 1 · LIVE · FORMULA 1</div></div>'))).toEqual([]);
+  });
+
+  it('H_OVERFLOW: a page that scrolls sideways is named, with the piece that makes it; one that hides it is not', async () => {
+    const body = '<div id="w" style="width:600px;height:40px;margin-top:300px;background:#a33"></div>';
+    const d = await found(page('html,body{overflow:visible}', body));
+    expect(d).toEqual([expect.objectContaining({ kind: 'H_OVERFLOW', selector: 'div#w', px: expect.stringMatching(/^\d+px of sideways scroll$/), css: expect.stringContaining('width:600px') })]);
+    expect(await found(page('', body))).toEqual([]);
+  });
+
+  it('IMG_BROKEN: a picture that did not load is named', async () => {
+    const d = await found(page('', '<img alt="the car" src="data:image/png;base64,AAAA" style="position:absolute;left:24px;top:200px;width:200px;height:120px">'));
+    expect(d).toEqual([expect.objectContaining({ kind: 'IMG_BROKEN', selector: 'img "the car"', px: '200×120px of nothing' })]);
+  });
+
+  it('CANVAS_BLANK: an opaque canvas of one colour, 2D or WebGL, is named; a see-through layer and a drawn canvas are not', async () => {
+    const canvas = (draw: string): string => page('canvas{position:absolute;left:24px;top:200px;width:300px;height:300px}', `<canvas id="c" width="300" height="300"></canvas><script>var c=document.getElementById('c');${draw}</script>`);
+    expect(kinds(await found(canvas("var g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,300,300)")))).toEqual(['CANVAS_BLANK']);
+    expect(await found(canvas("c.getContext('2d')"))).toEqual([]);
+    expect(await found(canvas("var g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,300,300);g.fillStyle='#fa0';g.fillRect(140,140,20,20)"))).toEqual([]);
+    // WebGL has to be read back: the look makes the page keep its buffer. A browser with no WebGL has nothing to say.
+    const probe = await browser!.newPage({ viewport: { width: 10, height: 10 } });
+    const hasGL = await probe.evaluate("!!document.createElement('canvas').getContext('webgl')").finally(() => probe.close());
+    if (hasGL) {
+      expect(kinds(await found(canvas("var x=c.getContext('webgl');x.clearColor(0,0,0,1);x.clear(x.COLOR_BUFFER_BIT)")))).toEqual(['CANVAS_BLANK']);
+      expect(await found(canvas("var x=c.getContext('webgl');x.clearColor(0,0,0,1);x.clear(x.COLOR_BUFFER_BIT);x.enable(x.SCISSOR_TEST);x.scissor(120,120,60,60);x.clearColor(0.9,0.4,0.1,1);x.clear(x.COLOR_BUFFER_BIT)"))).toEqual([]);
+    }
+  });
+
+  it('EMPTY_SCREEN: a face that holds almost nothing is named', async () => {
+    expect(kinds(await found(page('p{position:absolute;left:24px;top:200px;margin:0;font-size:12px}', '<p>Front</p>', '', true)))).toEqual(['EMPTY_SCREEN']);
+  });
+
+  it('LOW_CONTRAST: words over a picture are free, but not unreadable; a scrim, a shadow or a card of their own makes them so', async () => {
+    const over = (extra: string, css = ''): string => page(`img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}h1{position:absolute;left:24px;top:200px;margin:0;font-size:40px;color:#e10600;${css}}${extra}`, `<img alt="" src="${BLUE}"><h1>-30 kg</h1>`);
+    const d = await found(over(''));
+    expect(d).toEqual([expect.objectContaining({ kind: 'LOW_CONTRAST', px: expect.stringMatching(/^[12]\.\d:1 against the picture behind it$/), css: expect.stringContaining('object-fit:cover') })]);
+    expect(await found(over('', 'text-shadow:0 2px 8px #000'))).toEqual([]);
+    expect(await found(over('h1{color:#fff}'))).toEqual([]);
+    expect(await found(page('img{position:absolute;inset:0;width:100%;height:100%}h1{position:absolute;left:24px;top:200px;margin:0;color:#e10600;background:#fff;padding:6px}', `<img alt="" src="${BLUE}"><h1>-30 kg</h1>`))).toEqual([]);
+  });
+
+  it('measures the face it is asked for: a face that does not show is the floor\'s to name, not this\'s', async () => {
+    const faces = (front: string): string => page('.face{position:absolute;inset:0}.back{opacity:0}', `<section class="face front">${front}</section><section class="face back"><p style="margin:200px 24px">back</p></section>`);
+    expect(await found(faces('<p style="margin:200px 24px">front</p>'), { face: 'back' })).toEqual([]);
+    expect(kinds(await found(faces('<p style="margin:10px 24px">top</p>')))).toEqual(['OCCLUDED']);
+  });
+
+  it('names at most a dozen, each once', async () => {
+    const rows = Array.from({ length: 30 }, (_, i) => `<button style="position:absolute;left:${10 + (i % 3) * 5}px;top:${i % 5}px">B${i}</button>`).join('');
+    const d = await found(page('', rows));
+    expect(d.length).toBeLessThanOrEqual(12);
+    expect(new Set(d.map((x) => `${x.kind}|${x.selector}`)).size).toBe(d.length);
+  });
+});

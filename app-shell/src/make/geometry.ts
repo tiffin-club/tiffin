@@ -1,0 +1,128 @@
+/*
+ * The zero-token oracle of the look: what a played page's own layout says is wrong on one phone screen,
+ * with no model and no picture. It replaced a vision critic that read screenshots. Run in C-Side's Chromium by one eval
+ * per face (the front at 6 s, the back at the end), on each screen the look plays (src/make/critic.ts VIEWPORTS).
+ *
+ * The floor is for defects, never for taste. What a page is free to do stays free: a front's words over a picture, type
+ * that bleeds past a box on purpose (a box that scrolls, a ticker), a piece parked wholly off the screen. Each answer
+ * is { kind, selector, px, css }: what, where, by how much, and the page's own CSS that makes it so.
+ *
+ * Blocking:
+ * - TEXT_OVERLAP: two lines of words from different elements cross by 40% of the smaller. Echoes (the same words twice)
+ *   and anything under a third of its opacity are not counted.
+ * - OCCLUDED: words or a control (6 px or more, a fifth of it or more) under the app's header, rail or foot (ZONES).
+ *   A page that says it is played with the hands (tiffin-mode play) is given the whole screen, so it has no zones.
+ * - OFF_SCREEN: words or a control part on and part off the screen's side, not inside a box that clips or scrolls it.
+ * - TEXT_CLIPPED: a line of words a box of its own (overflow hidden) cuts part off, or ends in an ellipsis or a line
+ *   clamp, or a number that was broken over two lines. A piece in motion is left alone.
+ * - H_OVERFLOW: the page scrolls sideways.
+ * - IMG_BROKEN: a picture that did not load (naturalWidth 0).
+ * - CANVAS_BLANK: an opaque canvas, 2D or WebGL, 120 by 120 or more that is one colour (all black, never drawn). A
+ *   see-through one is a layer (grain, dust) and is left alone. A WebGL canvas can be read because the look makes the
+ *   page keep its buffer.
+ * - EMPTY_SCREEN: the words and pictures on the face cover under 3% of the screen.
+ * - LOW_CONTRAST: words over a picture (allowed) with under 3:1 against what the picture is behind them, where no
+ *   layer of its own (a scrim, a card) sits between them and the picture and the words have no shadow or outline.
+ */
+
+/** What the app lays over a page, in pixels (src/make/safe.ts SAFE): its header over the top, its rail over the right, the page's name over the bottom. */
+export const ZONES = { top: 96, right: 72, bottom: 150 } as const;
+
+/** What the geometry found wrong on one screen. */
+export interface Defect { kind: string; selector: string; px: string; css: string; at: string }
+
+/** The script to run in the page for one face: answers an array of { kind, selector, px, css }. */
+export const GEOMETRY = (face: 'front' | 'back'): string => `(async function(face,Z){
+  var W=innerWidth,H=innerHeight,out=[],keys={};
+  if(document.querySelector('meta[name="tiffin-mode"][content="play"]'))Z={top:0,right:0,bottom:0};
+  var fr=document.querySelector('.face.front'),bk=document.querySelector('.face.back'),other=face==='back'?fr:bk,mine=face==='back'?bk:fr;
+  try{await Promise.race([Promise.all(document.getAnimations().filter(function(a){var t=a.effect&&a.effect.getComputedTiming();return t&&isFinite(t.endTime)&&t.endTime<3000}).map(function(a){return a.finished.catch(function(){})})),new Promise(function(r){setTimeout(r,1500)})])}catch(x){}
+  function st(e,ks){var s=getComputedStyle(e);return ks.map(function(k){return k+':'+s.getPropertyValue(k)}).join('; ').slice(0,200)}
+  function name(e,t){return e.tagName.toLowerCase()+(e.id?'#'+e.id:e.classList[0]?'.'+e.classList[0]:'')+(t?' "'+t.slice(0,24)+'"':'')}
+  function add(kind,e,t,px,css){var k=kind+'|'+name(e,t);if(keys[k]||out.length>=12)return;keys[k]=1;out.push({kind:kind,selector:name(e,t),px:px,css:css})}
+  function alpha(e){var a=1;if(/hidden|collapse/.test(getComputedStyle(e).visibility))return 0;for(var x=e;x&&x.nodeType===1;x=x.parentElement){var s=getComputedStyle(x);if(s.display==='none')return 0;a*=parseFloat(s.opacity)}return a}
+  function turned(x){if(getComputedStyle(x).backfaceVisibility!=='hidden')return false;var m=new DOMMatrix();for(var y=x;y&&y.nodeType===1;y=y.parentElement){var t=getComputedStyle(y).transform;if(t&&t!=='none')m=new DOMMatrix(t).multiply(m)}return m.m33<0}
+  function live(e){if(alpha(e)<.35)return false;for(var x=e;x&&x.nodeType===1;x=x.parentElement){if(x.classList&&x.classList.contains('face')&&turned(x))return false}return !(other&&other.contains(e))}
+  function moving(e){for(var x=e;x&&x.nodeType===1;x=x.parentElement){var a=x.getAnimations?x.getAnimations():[];for(var i=0;i<a.length;i++){var t=a[i].effect&&a[i].effect.getComputedTiming();if(a[i].playState==='running'&&t&&(t.iterations===Infinity||t.endTime>3000))return true}}return false}
+  function inter(a,b){var l=Math.max(a.left,b.left),t=Math.max(a.top,b.top),r=Math.min(a.right,b.right),d=Math.min(a.bottom,b.bottom);return r>l&&d>t?{left:l,top:t,right:r,bottom:d,width:r-l,height:d-t}:null}
+  /* a face that does not show (a page that never turns) is the floor's to name (src/make/critic.ts MEASURE), not this */
+  if(mine&&!live(mine))return [];
+  var VIEW={left:0,top:0,right:W,bottom:H,width:W,height:H};
+  function area(r){return r?r.width*r.height:0}
+  /* what of a box is left by the boxes above it that clip: hard = overflow hidden or clip only, else scrollers too */
+  function clipTo(e,b,hard,own){var r={left:b.left,top:b.top,right:b.right,bottom:b.bottom},ok=hard?/^(hidden|clip)$/:/^(hidden|clip|auto|scroll)$/,x=e,first=!!own;
+    while(x&&x!==document.body&&x!==document.documentElement){if(!first){var p=getComputedStyle(x).position;if(p==='fixed')break;x=p==='absolute'?x.offsetParent:x.parentElement;
+      if(!x||x===document.body||x===document.documentElement)break}first=false;var s=getComputedStyle(x),c=x.getBoundingClientRect();
+      if(ok.test(s.overflowX)){r.left=Math.max(r.left,c.left);r.right=Math.min(r.right,c.right)}
+      if(ok.test(s.overflowY)){r.top=Math.max(r.top,c.top);r.bottom=Math.min(r.bottom,c.bottom)}}
+    r.width=r.right-r.left;r.height=r.bottom-r.top;return r.width>0&&r.height>0?r:null}
+  function zone(v){if(!v)return '';var a=area(v),z=[['top',{left:0,top:0,right:W,bottom:Z.top}],['right',{left:W-Z.right,top:0,right:W,bottom:H}],['bottom',{left:0,top:H-Z.bottom,right:W,bottom:H}]];
+    for(var i=0;i<z.length;i++){var o=inter(v,z[i][1]);if(!o)continue;var depth=z[i][0]==='right'?o.width:o.height;if(depth>=6&&area(o)>=.2*a)return Math.round(depth)+'px under the app\\'s '+z[i][0]+' ('+Z[z[i][0]]+'px)'}return ''}
+  var POS=['position','top','right','bottom','left','width','transform'];
+  var texts=[],tw=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),n;
+  while((n=tw.nextNode())&&texts.length<400){var t=n.textContent.replace(/\\s+/g,' ').trim(),el=n.parentElement;
+    if(!t||!el||/^(SCRIPT|STYLE|NOSCRIPT|TITLE)$/.test(el.tagName)||!live(el))continue;
+    var cs=getComputedStyle(el),ca=(cs.color.match(/rgba?\\(([^)]+)\\)/)||[])[1],al=ca&&ca.split(',').length>3?parseFloat(ca.split(',')[3]):1;if(al<.2)continue;
+    var rg=document.createRange();rg.selectNodeContents(n);var rs=rg.getClientRects(),any=false;
+    for(var i=0;i<rs.length;i++){var b=rs[i];if(b.width<2||b.height<2)continue;var seen=inter(clipTo(el,b,false,true)||{left:0,top:0,right:0,bottom:0},VIEW);if(!seen)continue;any=true;texts.push({el:el,t:t,b:b,seen:seen,lines:rs.length,cs:cs})}
+    if(!any)continue;
+    if(/^[0-9][0-9.,:\\/%+\\u2212-]*[0-9%]$/.test(t)&&rs.length>1&&!moving(el))add('TEXT_CLIPPED',el,t,'number broken over '+rs.length+' lines',st(el,['width','white-space']));
+    else if(cs.textOverflow==='ellipsis'&&el.scrollWidth>el.clientWidth+1&&!moving(el))add('TEXT_CLIPPED',el,t,(el.scrollWidth-el.clientWidth)+'px cut at the end',st(el,['overflow','text-overflow','white-space','width']));
+    else if(cs.webkitLineClamp&&cs.webkitLineClamp!=='none'&&el.scrollHeight>el.clientHeight+1&&!moving(el))add('TEXT_CLIPPED',el,t,(el.scrollHeight-el.clientHeight)+'px cut at the end',st(el,['overflow','-webkit-line-clamp','height','max-height']));
+  }
+  /* each line of words against the screen's sides, the boxes that clip it, and the app's zones */
+  texts.forEach(function(x){var b=x.b,el=x.el;
+    var hard=clipTo(el,b,true,true),f=hard?area(hard)/area(b):0;
+    if(f>.02&&f<.9&&!moving(el)){add('TEXT_CLIPPED',el,x.t,Math.round(b.width-hard.width)+'×'+Math.round(b.height-hard.height)+'px hidden',st(el,['overflow','white-space','width','height','line-height']));return}
+    var soft=clipTo(el,b,false,true);
+    if((b.left<-2||b.right>W+2)&&soft&&soft.left<=b.left+2&&soft.right>=b.right-2&&!moving(el)){add('OFF_SCREEN',el,x.t,Math.round(Math.max(-b.left,b.right-W))+'px past the side',st(el,POS.concat(['white-space'])));return}
+    var z=zone(x.seen);if(z)add('OCCLUDED',el,x.t,z,st(el,POS))});
+  /* controls: a button or a field that cannot be reached */
+  document.querySelectorAll('button,a[href],input,select,textarea,summary,[role=button],[role=tab],[role=switch],[onclick]').forEach(function(e){
+    var b=e.getBoundingClientRect();if(b.width<8||b.height<8||area(b)>.35*W*H||!live(e))return;
+    var face=(e.innerText||e.value||'').trim()||e.querySelector('svg,img,canvas')||!/rgba\\(0, 0, 0, 0\\)|transparent/.test(getComputedStyle(e).backgroundColor)||parseFloat(getComputedStyle(e).borderTopWidth)>0;if(!face)return;
+    var soft=clipTo(e,b,false),seen=soft&&inter(soft,VIEW);if(!seen)return;
+    var label=(e.innerText||e.value||e.getAttribute('aria-label')||'').trim();
+    if((b.left<-2||b.right>W+2)&&soft.left<=b.left+2&&soft.right>=b.right-2&&!moving(e)){add('OFF_SCREEN',e,label,Math.round(Math.max(-b.left,b.right-W))+'px past the side',st(e,POS));return}
+    var z=zone(seen);if(z)add('OCCLUDED',e,label,z,st(e,POS))});
+  /* words crossing words */
+  for(var i=0;i<texts.length;i++)for(var j=i+1;j<texts.length;j++){var p=texts[i],q=texts[j];
+    if(p.el===q.el||p.el.contains(q.el)||q.el.contains(p.el)||p.t===q.t)continue;
+    var o=inter(p.seen,q.seen);if(!o||area(o)<.4*Math.min(area(p.seen),area(q.seen)))continue;
+    add('TEXT_OVERLAP',q.el,q.t,Math.round(o.width)+'×'+Math.round(o.height)+'px over "'+p.t.slice(0,20)+'"',st(q.el,POS.concat(['line-height'])))}
+  /* the page scrolls sideways */
+  var de=document.documentElement,hid=function(e){return /^(hidden|clip)$/.test(getComputedStyle(e).overflowX)};
+  if(Math.max(de.scrollWidth,document.body.scrollWidth)>W+1&&!hid(de)&&!hid(document.body)){var wide=null,most=W;
+    document.body.querySelectorAll('*').forEach(function(e){var b=e.getBoundingClientRect();if(b.width<2||b.right<=most+1||!live(e))return;var c=clipTo(e,b,false);if(c&&c.right>=b.right-1){most=b.right;wide=e}});
+    add('H_OVERFLOW',wide||document.body,'',Math.round(Math.max(de.scrollWidth,document.body.scrollWidth)-W)+'px of sideways scroll',wide?st(wide,POS.concat(['margin-left','margin-right'])):st(document.body,['width','overflow-x']))}
+  /* what it shows: pictures that did not load, canvases that never drew, and how much of the screen is anything at all */
+  var media=0;
+  document.body.querySelectorAll('img,video,canvas,svg,picture,iframe').forEach(function(e){if(!live(e))return;var b=e.getBoundingClientRect(),v=inter(clipTo(e,b,false)||{left:0,top:0,right:0,bottom:0},VIEW);if(!v)return;
+    if(e.tagName==='IMG'&&e.getAttribute('src')&&e.complete&&!e.naturalWidth){add('IMG_BROKEN',e,e.alt,Math.round(b.width)+'×'+Math.round(b.height)+'px of nothing',st(e,['width','height','object-fit']));return}
+    if(e.tagName==='CANVAS'&&b.width>=120&&b.height>=120&&e.width&&e.height){var s=document.createElement('canvas');s.width=s.height=48;var c=s.getContext('2d',{willReadFrequently:true}),d,u=true;c.imageSmoothingEnabled=false;
+      try{c.drawImage(e,0,0,48,48);d=c.getImageData(0,0,48,48).data}catch(x){d=null}
+      if(d){for(var k=4;k<d.length;k+=4){if(Math.abs(d[k]-d[0])>3||Math.abs(d[k+1]-d[1])>3||Math.abs(d[k+2]-d[2])>3||Math.abs(d[k+3]-d[3])>3){u=false;break}}
+        if(u&&d[3]>200){add('CANVAS_BLANK',e,'',Math.round(b.width)+'×'+Math.round(b.height)+'px of rgba('+d[0]+','+d[1]+','+d[2]+','+Math.round(d[3]/255*100)/100+')',st(e,['width','height','display']));return}}}
+    media+=area(v)});
+  var words=0;texts.forEach(function(x){words+=area(x.seen)});
+  if((words+media)/(W*H)<.03)add('EMPTY_SCREEN',document.body,'',Math.round((words+media)/(W*H)*1000)/10+'% of the screen holds anything','');
+  /* words over a picture are free; they must still be readable: against the picture behind them, where nothing of their own sits between */
+  function lum(r,g,b){var f=function(v){v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(r)+.7152*f(g)+.0722*f(b)}
+  function offs(v,free){return v==='left'||v==='top'?0:v==='right'||v==='bottom'?free:v==='center'?free/2:v.slice(-1)==='%'?free*parseFloat(v)/100:parseFloat(v)||0}
+  var checked=0;
+  texts.forEach(function(x){if(checked>=30)return;var el=x.el,s=x.cs;if(s.textShadow!=='none'||parseFloat(s.webkitTextStrokeWidth)>0)return;
+    var m=(s.color.match(/rgba?\\(([^)]+)\\)/)||[])[1];if(!m)return;var c=m.split(',').map(parseFloat);if(c.length>3&&c[3]<.6)return;
+    var cx=Math.max(1,Math.min(W-1,(x.seen.left+x.seen.right)/2)),cy=Math.max(1,Math.min(H-1,(x.seen.top+x.seen.bottom)/2)),stack=document.elementsFromPoint(cx,cy),img=null;
+    for(var i=0;i<stack.length;i++){var e=stack[i];if(e.tagName==='IMG'&&!e.contains(el)){img=e;break}
+      var g=getComputedStyle(e);if(!/rgba\\(0, 0, 0, 0\\)|transparent/.test(g.backgroundColor)||g.backgroundImage!=='none'||g.backdropFilter!=='none'&&g.backdropFilter!==undefined&&g.backdropFilter!==''){return}}
+    if(!img||!img.naturalWidth||!live(img))return;var ig=getComputedStyle(img);if(parseFloat(ig.opacity)<1||ig.filter!=='none'||ig.mixBlendMode!=='normal')return;
+    checked++;var ir=img.getBoundingClientRect(),nw=img.naturalWidth,nh=img.naturalHeight,fit=ig.objectFit,pp=ig.objectPosition.split(' '),sx=ir.width/nw,sy=ir.height/nh;
+    if(fit==='cover')sx=sy=Math.max(sx,sy);else if(fit==='contain'||fit==='scale-down')sx=sy=Math.min(sx,sy);else if(fit==='none')sx=sy=1;
+    var ox=offs(pp[0]||'50%',ir.width-nw*sx),oy=offs(pp[1]||'50%',ir.height-nh*sy),
+      src=inter({left:(x.seen.left-ir.left-ox)/sx,top:(x.seen.top-ir.top-oy)/sy,right:(x.seen.right-ir.left-ox)/sx,bottom:(x.seen.bottom-ir.top-oy)/sy},{left:0,top:0,right:nw,bottom:nh});if(!src)return;
+    var sc=document.createElement('canvas');sc.width=12;sc.height=6;var g2=sc.getContext('2d',{willReadFrequently:true}),d;
+    try{g2.drawImage(img,src.left,src.top,src.width,src.height,0,0,12,6);d=g2.getImageData(0,0,12,6).data}catch(e2){return}
+    var L=0;for(var k=0;k<d.length;k+=4)L+=lum(d[k],d[k+1],d[k+2]);L/=d.length/4;
+    var T=lum(c[0],c[1],c[2]),ratio=(Math.max(L,T)+.05)/(Math.min(L,T)+.05);
+    if(ratio<3)add('LOW_CONTRAST',el,x.t,ratio.toFixed(1)+':1 against the picture behind it',st(el,['color','font-size','text-shadow'])+'; img '+st(img,['object-fit','object-position']))});
+  return out})(${JSON.stringify(face)},${JSON.stringify(ZONES)})`;
