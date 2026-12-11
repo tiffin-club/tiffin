@@ -382,20 +382,18 @@ html[data-posture='medium'] .curtain:not([data-state='open']) .grip, html[data-p
 @keyframes notice-out { to { opacity: 0; transform: translate(-50%, -12px) scale(.42, .6); } }
 
 /*
- * Beside the stage (posture.ts), Mine's tiffins stand upright in the left bar, under the wordmark, the way the page turns: up and down are
- * pages, left and right the neighbouring tiffin. The picked disk keeps its letter and turns solid; the name is the disk's title.
- * The rail's box is laid from the stage's edge, which is the bar's width in: -76px puts its 60px in the middle of the 92px bar (owner 12-10: it floated over the page).
+ * Beside the panel (posture.ts) the stage keeps the whole width to its left: no bar is cut from it (owner 12-11, staging 1440: the black
+ * column ate a seventh of the screen). Mine's tiffins float over the page as a small dark glass pill under the wordmark, upright, the way
+ * the page turns: up and down are pages, left and right the neighbouring tiffin. The pill is as wide as what it holds: disks, and the picked one
+ * opened into its name (the disk's title says the rest). Past what fits it scrolls inside itself, and never reaches the page's foot.
  */
-html[data-posture='medium'] .tiffins, html[data-posture='expanded'] .tiffins { left: -76px; right: auto; top: 50%; bottom: auto; transform: translateY(-50%); width: 60px; height: auto; max-height: calc(100% - 240px); flex-direction: column; justify-content: safe center; padding: 8px 0; overflow-x: hidden; overflow-y: auto; }
-/* Where the bar is 92 wide (medium), the picked disk stays a disk: its name has no room. Expanded has the room (below). */
+html[data-posture='medium'] .tiffins, html[data-posture='expanded'] .tiffins { left: 12px; right: auto; top: calc(var(--safe-top) + 64px); bottom: auto; width: fit-content; max-width: 180px; height: auto; max-height: calc(100% - var(--safe-top) - 200px); flex-direction: column; align-items: flex-start; justify-content: safe center; gap: 8px; padding: 8px; overflow-x: hidden; overflow-y: auto; background: rgba(20, 20, 21, .5); -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4); box-shadow: 0 4px 20px rgba(0, 0, 0, .28), inset 0 0 0 1px rgba(255, 255, 255, .1); }
+/* The glass is dark whatever the look, so the picked disk is white on it. */
+html[data-posture='medium'] .tiffins .disk[aria-pressed='true'], html[data-posture='expanded'] .tiffins .disk[aria-pressed='true'] { background: #fff; color: #1c1c1e; }
+/* Where the window is medium, the picked disk stays a disk: the pill is the narrowest it can be. Expanded has room for the name. */
 html[data-posture='medium'] .tiffins .disk[aria-pressed='true'] { max-width: 44px; }
 html[data-posture='medium'] .tiffins .disk[aria-pressed='true'] b { width: 44px; opacity: 1; }
 html[data-posture='medium'] .tiffins .disk[aria-pressed='true'] span { display: none; }
-/* Expanded (1024 and up, a 400 px panel docked and the stage still a phone's width): the bar is 212 wide, the rail 180 in the middle of it, so the picked disk opens into its name as on a phone. */
-html[data-posture='expanded'] .tiffins { left: -196px; width: 180px; padding: 8px; align-items: flex-start; }
-/* The left bar is the rail's own (16 + 60 + 16): the stage, and so a page's text at its left edge, starts to its right. */
-html[data-posture='medium'] .stage, html[data-posture='expanded'] .stage { left: 92px; }
-html[data-posture='expanded'] .stage { left: 212px; }
 html[data-posture='medium'] .info[data-railed], html[data-posture='expanded'] .info[data-railed] { bottom: 32px; }
 @media (min-width: 720px) {
   .rail { right: 24px; }
