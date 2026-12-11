@@ -123,6 +123,17 @@ describe('the loop: look, criticise, fix, until only minor faults are left', () 
     expect(built).toBe(2);
     expect(r).toEqual({ html: '<p>3</p>', rounds: 2, minor: [], looked: false, left: [expect.stringMatching(/30 ms/), 'the title runs under the header'] });
   });
+  it('hands each page the machine finds keepable to be shown before the critic reads it, and never one that throws (owner 12-11)', async () => {
+    const said: string[] = [];
+    const r = await refine('<p>1</p>', {
+      look: async (h) => { said.push('look ' + h); return look(h === '<p>1</p>' ? { errors: ['x is not defined'] } : {}); },
+      critique: async () => { said.push('critic'); return said.filter((x) => x === 'critic').length < 3 ? { major: ['the title runs under the header'], minor: [] } : { major: [], minor: [] }; },
+      build: async (_f, round) => `<p>${round + 1}</p>`,
+      show: async (h) => { said.push('show ' + h); },
+    }, 2);
+    expect(said).toEqual(['look <p>1</p>', 'critic', 'look <p>2</p>', 'show <p>2</p>', 'critic', 'look <p>3</p>', 'show <p>3</p>', 'critic']);
+    expect(r).toMatchObject({ html: '<p>3</p>', looked: true });
+  });
   it('a page still throwing, or still holding a void, after the last fix is not kept (owner 12-11)', async () => {
     const thrown = await refine('<p>1</p>', { look: async () => look({ errors: ['x is not defined'] }), critique: async () => ({ major: [], minor: [] }), build: async () => '<p>2</p>' }, 2);
     expect(thrown).toMatchObject({ failed: [expect.stringMatching(/x is not defined/)], rounds: 2 });

@@ -21,8 +21,8 @@ import { giveStance } from '../track/stance.js';
 import { readings } from '../make/tools.js';
 import { VISUAL_WAYS } from '../model/visual.js';
 import { recentVisual } from '../model/lines.js';
-import { askStop, end, metered, openRun, recentRuns, rulesOf, runOf, send, stopWatch, teller, viewOf, type Row, type RunsEnv, type Step } from '../run/runs.js';
-import { publishPage, pagesIn, type PageEnv } from './bundle.js';
+import { askStop, end, metered, openRun, recentRuns, rulesOf, runOf, send, showing, stopWatch, teller, viewOf, type Row, type RunsEnv, type Step } from '../run/runs.js';
+import { publishPage, pagesIn, replaceHtml, type PageEnv } from './bundle.js';
 import { kitIn, type TiffinKit } from './kit.js';
 
 /*
@@ -379,6 +379,27 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
   ];
   // The model that decides the page is shown the references beside the material; the builder is not.
   const deciding = refs.length ? { user: [...material, { name: 'references', text: referencesText(refs.length) }], files: [...files, ...refs] } : { user: material, ...(files.length ? { files } : {}) };
+  // A page as it goes out: it links only where the model looked, and keeps the pictures it shows (the person's photos,
+  // and the captured ones its html names).
+  const outgoing = (h: string, read: readonly string[]): { html: string; files: { name: string; base64: string }[] } => {
+    const html = noNewSites(h, '', [...read, ...ALSO]);
+    return { html, files: [...photos, ...shots.filter((p) => html.includes('assets/' + p.name)).map((p) => ({ name: p.name, base64: p.base64 }))] };
+  };
+  const publish = async (h: string, read: readonly string[]): Promise<{ page: string } | { code: string }> => {
+    const { html, files: files_ } = outgoing(h, read);
+    const title = [...plain(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').replace(/\s+/g, ' ').trim() || a.brief].slice(0, 60).join('');
+    const color = html.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{6})["']/i)?.[1] ?? '#121110';
+    const [out] = await publishPage({ ...env, DB: env.DB!, R2: env.R2! }, run.person_id, { ...into, title, html, color, ...(files_.length ? { assets: files_, cover: files_[0]!.name } : {}) }, fetch, 'tiffin');
+    if ('error' in out) return { code: out.error };
+    // The first kit a page brings becomes its tiffin's.
+    const kit = kitIn(html);
+    // The first expert a page was made by becomes its tiffin's stance.
+    if (lens) await giveStance(env.DB!, out.tiffin, lens.expert);
+    if (kit) await env.DB!.prepare('UPDATE tracks SET kit = ? WHERE id = ? AND kit IS NULL').bind(JSON.stringify(kit), out.tiffin).run();
+    return { page: out.id };
+  };
+  // The page shown while the critic and the fixes go on (owner 12-11): once shown, the run ends on it whatever follows.
+  let shown: { page: string; html: string } | null = null;
   let said: { text: string; read?: readonly string[]; rail: string };
   try {
     // On tiffin's own key the page is made in two: the largest model gives the work order (short, with the research),
@@ -444,10 +465,27 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
           tell({ step: 'stage', stage: 'fix', round, of: CRITIC_ROUNDS, found: f.slice(0, 8).map((x) => x.slice(0, 140)) });
           try { return await mend(h, f, `critic ${round}`, stop); } catch (e) { if (e instanceof Stopped && stop?.aborted) return null; throw e; }
         },
+        show: async (h) => {
+          if (shown) return;
+          const p = await publish(h, order.read ?? []);
+          if (!('page' in p)) { console.error(JSON.stringify({ level: 'warn', event: 'page.show_failed', run: run.id, code: p.code })); return; }
+          shown = { page: p.page, html: h };
+          await showing(env.DB!, run.id, p.page);
+          console.log(JSON.stringify({ level: 'info', event: 'page.shown', run: run.id, page: p.page }));
+        },
         until: Date.now() + LOOK_BUDGET_MS,
         ...(spec.scene ? { frameMs: spec.scene.budget.frameMs } : {}),
       });
       console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, minor: seen.minor.length, ...(seen.left ? { kept_with: seen.left.slice(0, 6) } : {}) }), rounds: seen.rounds }));
+      if (shown) {
+        // What was shown stays, unless a fixed page met its order since: that takes its place under the same link.
+        const was: { page: string; html: string } = shown;
+        if ('failed' in seen || seen.html === was.html) return { page: was.page };
+        const { html, files: files_ } = outgoing(seen.html, order.read ?? []);
+        const r = await replaceHtml({ ...env, DB: env.DB!, R2: env.R2! }, run.person_id, was.page, html, files_);
+        console.log(JSON.stringify({ level: 'error' in r ? 'warn' : 'info', event: 'page.replaced', run: run.id, page: was.page, ...('error' in r ? { error: r.error } : {}) }));
+        return { page: was.page };
+      }
       if ('failed' in seen) return { code: 'PAGE_FAILED' };
       said = { text: seen.html, rail: w.rail, read: order.read ?? [] };
     } else {
@@ -455,6 +493,8 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
       said = await ask(rails, { tier: 'top', search: true, system: PLAYBOOK, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], ...deciding }, tell);
     }
   } catch (e) {
+    // A page already shown is the run's, whatever stopped the work behind it.
+    if (shown) return { page: (shown as { page: string }).page };
     if (e instanceof Stopped) return { code: 'STOPPED' };
     if (e instanceof RailDown) return { code: e.code === 'NO_RAIL' ? 'MODEL_OFF' : e.code };
     console.error(JSON.stringify({ level: 'error', event: 'page.failed', message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' }));
@@ -466,20 +506,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     console.error(JSON.stringify({ level: 'warn', event: 'page.unmade', rail: said.rail, chars: said.text.length }));
     return { code: 'PAGE_FAILED' };
   }
-  // A page links only where the model looked.
-  const html = noNewSites(found, '', [...(said.read ?? []), ...ALSO]);
-  const title = [...plain(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').replace(/\s+/g, ' ').trim() || a.brief].slice(0, 60).join('');
-  const color = html.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{6})["']/i)?.[1] ?? '#121110';
-  // A page keeps the pictures it shows: the person's photos, and the captured ones its html names.
-  const files_ = [...photos, ...shots.filter((p) => html.includes('assets/' + p.name)).map((p) => ({ name: p.name, base64: p.base64 }))];
-  const [out] = await publishPage({ ...env, DB: env.DB!, R2: env.R2! }, run.person_id, { ...into, title, html, color, ...(files_.length ? { assets: files_, cover: files_[0]!.name } : {}) }, fetch, 'tiffin');
-  if ('error' in out) return { code: out.error };
-  // The first kit a page brings becomes its tiffin's.
-  const kit = kitIn(html);
-  // The first expert a page was made by becomes its tiffin's stance.
-  if (lens) await giveStance(env.DB!, out.tiffin, lens.expert);
-  if (kit) await env.DB!.prepare('UPDATE tracks SET kit = ? WHERE id = ? AND kit IS NULL').bind(JSON.stringify(kit), out.tiffin).run();
-  return { page: out.id };
+  return publish(found, said.read ?? []);
 }
 
 /** The queue's consumer for a make run: makes it, telling its row, and ends it. */

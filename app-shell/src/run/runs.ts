@@ -137,6 +137,11 @@ export function teller(db: D1Database, runId: string): { tell: (s: Step) => void
   };
 }
 
+/** A page the run shows while it still works on it: the person can open it now, and the run ends on it (owner 12-11). */
+export async function showing(db: D1Database, runId: string, pageId: string): Promise<void> {
+  await db.prepare("UPDATE runs SET page_id = ? WHERE id = ? AND state = 'making'").bind(pageId, runId).run();
+}
+
 /** A signal that fires once the person asks the run to stop: it looks at the row every STOP_LOOK_MS. */
 export function stopWatch(db: D1Database, runId: string, every = STOP_LOOK_MS): { signal: AbortSignal; done: () => void } {
   const c = new AbortController();

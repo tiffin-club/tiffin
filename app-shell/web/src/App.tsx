@@ -28,6 +28,7 @@ import { HermesMark } from './HermesMark.js';
 import { lit } from './lit.js';
 import { Scan } from './Scan.js';
 import { Curtain, linesOf, type Choice, type CurtainState, type Making, type Step, type Turn } from './Curtain.js';
+import { cardShownOf } from './doing.js';
 import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
 import { Pages, type Said as PageSaid } from './Pages.js';
@@ -740,8 +741,8 @@ export function App(): JSX.Element {
     void api.page(make, said, files).then(async (r) => {
       if ('error' in r) { on((m) => ({ ...m, failed: STUMBLE[r.error] ?? STUMBLE.PAGE_FAILED! })); return; }
       // The run is made on the server: the card follows it, and a closed app finds it again (runs, below).
-      const v = await api.watch(r.id, (v) => on((m) => ({ ...m, run: v.id, from: v.startedAt, steps: v.steps, ...(v.tiffin ? { tiffin: v.tiffin } : {}) })));
-      ended(v, (made) => on((m) => ({ ...m, ...made })));
+      const v = await api.watch(r.id, (v) => { on((m) => ({ ...m, run: v.id, from: v.startedAt, steps: v.steps, ...(v.tiffin ? { tiffin: v.tiffin } : {}), ...cardShownOf(v, m) })); shownNotice(v); });
+      ended(v, (made) => on((m) => (m.made ? m : { ...m, ...made })));
     });
   };
   /** A run that did not make its page, asked again as it was asked: its card turns back into a making one, in place. */
@@ -755,12 +756,20 @@ export function App(): JSX.Element {
       ended(v, (made) => on((x) => ({ ...x, ...made })));
     });
   };
+  /** Runs whose page was shown while they still worked on it: their notice dropped in then, not again at their end. */
+  const shownRuns = useRef(new Set<string>());
+  const shownNotice = (v: RunView): void => {
+    if (v.state !== 'making' || !v.page || shownRuns.current.has(v.id)) return;
+    shownRuns.current.add(v.id);
+    const p = v.page;
+    if (curtainNow.current !== 'open') notify({ title: p.title, line: p.tiffin, color: p.color, onTap: () => openPage(p.id) });
+  };
   /** A run that ended: its card becomes the page's link, or says why not; with the curtain folded it also drops in as a notice. */
   const ended = (v: RunView, card?: (m: Partial<Making>) => void): void => {
     if (v.state === 'made' && v.page && v.link) {
       card?.({ made: { id: v.page.id, title: v.page.title, color: v.page.color, link: v.link, took: (v.endedAt ?? Date.now()) - v.startedAt } });
       const p = v.page;
-      if (curtainNow.current !== 'open' || !card) notify({ title: p.title, line: p.tiffin, color: p.color, onTap: () => openPage(p.id) });
+      if ((curtainNow.current !== 'open' || !card) && !shownRuns.current.has(v.id)) notify({ title: p.title, line: p.tiffin, color: p.color, onTap: () => openPage(p.id) });
     } else { const why = STUMBLE[v.code] ?? STUMBLE.PAGE_FAILED!; card?.({ failed: why }); if (curtainNow.current !== 'open' || !card) notify({ title: 'Page not made', line: why, onTap: () => setCurtain('open') }); }
   };
   /** A run still making when the app opened again: its card comes back in the talk, ticking, with its stop, to its end. */
@@ -768,7 +777,7 @@ export function App(): JSX.Element {
     const id = Date.now() + Math.random();
     const on = (f: (m: Making) => Making): void => setTurns((t) => t.map((x) => (x.making?.id === id ? { ...x, making: f(x.making) } : x)));
     setTurns((t) => [...t, { step: 'talk', lines: [], making: { id, run: v.id, from: v.startedAt, steps: v.steps, ...(v.tiffin ? { tiffin: v.tiffin } : {}) } }]);
-    void api.watch(v.id, (w) => on((m) => ({ ...m, steps: w.steps, ...(w.tiffin ? { tiffin: w.tiffin } : {}) }))).then((e) => ended(e, (made) => on((m) => ({ ...m, ...made }))));
+    void api.watch(v.id, (w) => { on((m) => ({ ...m, steps: w.steps, ...(w.tiffin ? { tiffin: w.tiffin } : {}), ...cardShownOf(w, m) })); shownNotice(w); }).then((e) => ended(e, (made) => on((m) => (m.made ? m : { ...m, ...made }))));
   };
   // Opened again: runs still making come back as their cards, and a page made while the app was closed drops in once.
   useEffect(() => {

@@ -24,3 +24,11 @@ export function doingOf(steps: readonly MakingStep[], time?: number): string {
 
 /** How long a stage has run, as " · 42s", or nothing where the time is not known. */
 const since = (s: { at?: number }, now?: number): string => (now !== undefined && typeof s.at === 'number' ? ` · ${Math.max(0, Math.floor((now - s.at) / 1000))}s` : '');
+
+/**
+ * The page a run shows while it still works on it (owner 12-11: the first keepable page is shown at once, the critic and
+ * the fixes go on behind it): the card's link, once, from the run's page; nothing before it has one, or once the card has it.
+ */
+export function cardShownOf(v: { page: { id: string; title: string; color: string } | null; link: string | null; startedAt: number }, card: { made?: unknown }, now = Date.now()): { made: { id: string; title: string; color: string; link: string; took: number } } | null {
+  return !card.made && v.page && v.link ? { made: { id: v.page.id, title: v.page.title, color: v.page.color, link: v.link, took: now - v.startedAt } } : null;
+}
