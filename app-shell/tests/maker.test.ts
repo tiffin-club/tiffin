@@ -156,6 +156,29 @@ describe('a brand kit, as a page carries it', () => {
 });
 
 describe('making a page is a run', () => {
+  // Lounge Fork step 2 (spec 12-11): the twist is a page made into the fork's tiffin on the original as the server
+  // reads it from the person's own copy: what the app claims of it never reaches the model, and another's copy is no one's to twist.
+  it('a twist is made on the original the server reads from the person’s own fork, and on no one else’s', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const store = { origin: 'https://m.knit.example', host: 'm.knit.example', name: 'KNIT-A', mark: 'KNIT-A', kit: { color: '#b5462f' }, videos: [],
+      items: [{ name: 'Silk Mohair 20g', url: 'https://knit.example/p/101', price: 16000, currency: 'KRW', available: true, images: [], scenes: [], colours: [], about: 'Fine, light mohair.' }] };
+    s.raw.prepare('INSERT INTO forks (id, person_id, tiffin_id, name, data, made_at, kept_at) VALUES (?, ?, ?, ?, ?, 0, 0)').run('abcdefghijkl', s.person, 'knit-example', 'KNIT-A', JSON.stringify({ ...store, pieces: ['Silk Mohair 20g'] }));
+    const calls = net((_n, body) => (isOrder(body) ? streamed([text(JSON.stringify(ORDER('Mohair, for you')))]) : streamed([text(page('Mohair, for you'))])));
+    const twist = { brief: 'Silk Mohair 20g, fitted to me', into: 'KNIT-A', from: 'f-abcdefghijkl.1', original: 'made up by the app', said: [] };
+    const [status] = await asked(s, twist);
+    expect(status).toBe(202);
+    const kept = JSON.parse((s.raw.prepare('SELECT asked FROM runs').get() as { asked: string }).asked) as { original: string };
+    expect(kept.original).toContain('Silk Mohair 20g');
+    expect(kept.original).toContain('16000 KRW');
+    expect(kept.original).not.toContain('made up by the app');
+    await s.drain();
+    expect(JSON.stringify(calls.find((c) => isOrder(c.body))!.body)).toContain('Fine, light mohair.');
+    // Not theirs, or no fork at all: nothing is made.
+    const other = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    expect(await asked(other, twist)).toEqual([404, { error: 'NOT_FOUND' }]);
+    expect(await asked(s, { ...twist, from: 't-knit-example' })).toEqual([404, { error: 'NOT_FOUND' }]);
+  });
+
   it('is only for someone signed in, from the app, with a brief, within the day’s makes, with a model to make it', async () => {
     const { db } = d1();
     const anon = await handle(new Request(ORIGIN + '/api/runs', { method: 'POST', headers: { 'x-tiffin': '1' }, body: JSON.stringify(ASKED) }), { DB: db, APP_ORIGIN: ORIGIN } as never);
