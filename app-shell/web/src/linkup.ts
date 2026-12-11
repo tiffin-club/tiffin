@@ -6,7 +6,7 @@
 export type Link = { id: string; name: string; state: 'on' | 'off' | 'fix' };
 
 /** Google leads: it is what the agent reads of the person's day (calendar, mail). Then the AI apps that make tiffins. */
-const RANK = ['google', 'plan', 'claude', 'chatgpt', 'gemini', 'grok'];
+const RANK = ['google', 'hermes', 'plan', 'claude', 'chatgpt', 'gemini', 'grok'];
 const rank = (id: string): number => { const i = RANK.indexOf(id); return i < 0 ? RANK.length : i; };
 
 export function linkupOf(links: Link[], want?: string): { on: Link[]; next: Link | null; rest: Link[] } {

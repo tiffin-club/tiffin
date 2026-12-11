@@ -1,6 +1,7 @@
 import { useEffect, useState, type JSX } from 'react';
 import { api, type Connection } from './api.js';
 import { AGENTS, ASK, Connect } from './Connect.js';
+import { HermesMark } from './HermesMark.js';
 import { Connections, face, PLUS } from './Connections.js';
 import { linkupOf, type Link } from './linkup.js';
 
@@ -10,23 +11,27 @@ import { linkupOf, type Link } from './linkup.js';
  * linkup.ts. Connect stays mounted while folded, so an app connected meanwhile still tells the talk (App.tsx).
  */
 const TICK = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
-const markOf = (id: string, name: string): JSX.Element => AGENTS.find((a) => a.id === id)?.face ?? face(name);
+const markOf = (id: string, name: string): JSX.Element => (id === 'hermes' ? <HermesMark size={20} /> : AGENTS.find((a) => a.id === id)?.face ?? face(name));
 
 export function Linkup({ want }: { /** The AI the person said they talk to most, if they said. */ want?: string }): JSX.Element {
   const [apps, setApps] = useState<{ name: string; live: boolean }[]>([]);
   const [rows, setRows] = useState<Connection[]>([]);
   const [all, setAll] = useState(false);
+  // A Hermes with a seat there now is connected too (spec 12-11): a ✓ chip; one that is not is set up in its own step, not here.
+  const [hermes, setHermes] = useState(false);
   useEffect(() => {
     const read = (): void => {
       if (document.visibilityState !== 'visible') return;
       void fetch('/api/connectors', { credentials: 'same-origin' }).then((r) => r.json() as Promise<{ apps: { name: string; live: boolean }[] }>).then((c) => setApps(c.apps), () => undefined);
       void api.connections().then(setRows, () => undefined);
+      void api.hermes().then((h) => setHermes(Boolean(h?.seats.some((x) => x.live))), () => undefined);
     };
     read();
     document.addEventListener('visibilitychange', read);
     return () => document.removeEventListener('visibilitychange', read);
   }, []);
   const links: Link[] = [
+    ...(hermes ? [{ id: 'hermes', name: 'Hermes', state: 'on' } satisfies Link] : []),
     ...rows.map((c): Link => ({ id: c.id, name: c.name, state: c.fix ? (c.fix === 'reconnect' ? 'fix' : 'off') : 'on' })),
     ...AGENTS.map((a): Link => { const mine = apps.filter((x) => a.seen.test(x.name)); return { id: a.id, name: a.name, state: mine.some((x) => x.live) ? 'on' : mine.length ? 'fix' : 'off' }; }),
   ];

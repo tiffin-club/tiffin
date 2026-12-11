@@ -34,4 +34,7 @@ describe('the connections screen', () => {
     expect(r.next?.id).toBe('google');
     expect(r.rest).toHaveLength(4);
   });
+  it('shows a connected Hermes among the ✓ chips, after Google', () => {
+    expect(linkupOf([L('claude', 'on'), L('hermes', 'on'), L('google', 'on')]).on.map((l) => l.id)).toEqual(['google', 'hermes', 'claude']);
+  });
 });
