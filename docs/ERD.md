@@ -34,6 +34,7 @@ erDiagram
   pages ||--o{ page_state : "per person"
   pages ||--o{ page_seen : "per person"
   pages ||--o{ page_revisions : "data versions"
+  pages ||--o| page_meta : "what it cost and how fast"
   people ||--o{ marks : "like / favorite / report"
   people ||--o{ comments : "says under a Lounge page"
   comments ||--o{ comment_votes : "thumb up or down"
@@ -79,6 +80,7 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `comment_votes` | `comment_id`, `person_id`, `vote` | a thumb up or down on a comment, one per person; its likes are the up votes |
 | `runs` | `id`, `person_id`, `kind`, `lock`, `track_id`, `asked`, `state`, `stop`, `steps`, `tiffin`, `page_id`, `code`, `rules`, `release`, `started_at`, `ended_at` | one piece of model work, made outside the request that asked for it |
 | `run_cost` | `run_id`, `rail`, `model`, `tokens_in`, `tokens_out`, `searches`, `cost_micros`, `at`, `cache_read`, `cache_write`, `ms`, `first_ms` | what one model call of a run cost tiffin, its input split into fresh, read from the prompt cache and written to it, and how long it took whole and to its first word |
+| `page_meta` | `page_id`, `source`, `run_id`, `models`, `turns`, `tokens_in`, `tokens_out`, `cache_read`, `cache_write`, `cost_micros`, `list_micros`, `ms`, `first_ms`, `enriched`, `reported`, `at` | what a page cost to make and how fast, one row a page: made in the app, summed from its run's `run_cost` (`cost_micros` is what tiffin paid, 0 on the person's own plan; `list_micros` the same tokens at list price; `first_ms` until the page could first be opened; `enriched` 1 when a fixed page took the first one's place); made by a connected app, what that app reported of its own work (`reported` 1; `source` names the app) |
 | `run_acts` | `run_id`, `n`, `what`, `page_id`, `code`, `at` | one change a keeping made while the person was away (patch, add, ask) or the checks refused (refused), in order |
 | `tiffins` | `id`, `origin`, `name`, `made_by`, `verified`, `data`, `made_at` | a store's tiffin |
 | `forks` | `id`, `person_id`, `tiffin_id`, `name`, `data`, `made_at`, `kept_at` | a Lounge store tiffin a person made their own: a 1:1 copy of what was read and the pages it was published with (in R2 at `forks/{id}.json`, or in `data` without R2), kept up from the store a day apart; it outlives the tiffin it came from |

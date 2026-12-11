@@ -225,6 +225,13 @@ describe('making a page is a run', () => {
       { rail: 'house', model: 'claude-opus-5-5', tokens_in: 10, tokens_out: 5, searches: 0, cost_micros: 10 * 4 + 5 * 20 },
     ]);
 
+    // What the page cost and how fast, summed from that ledger: one row a page, measured by tiffin, read back by its maker alone (src/page/meta.ts).
+    const meta = await (await s.go(`/api/pages/${v.page!.id}/meta`)).json() as { firstMs: number; ms: number; costUsd: number; listUsd: number };
+    expect(meta).toMatchObject({ source: 'app', run: run.id, models: ['claude-opus-5-5'], turns: 3, tokens: { in: 30, out: 15, cacheRead: 0, cacheWrite: 0 }, enriched: false, reported: false });
+    expect(meta.costUsd).toBeCloseTo((3 * (10 * 4 + 5 * 20) + 10_000) / 1e6, 6);
+    expect(meta.listUsd).toBe(meta.costUsd);
+    expect(meta.firstMs).toBeGreaterThanOrEqual(0);
+    expect(meta.ms).toBeGreaterThanOrEqual(meta.firstMs);
     // The model got the playbook as its instructions; the brief, the talk and the tiffin as fenced material.
     const sent = calls[0]!.body as { system: string; stream: boolean; messages: { content: string }[]; tools: { type: string }[]; cache_control: unknown };
     expect(sent.system.startsWith(PLAYBOOK)).toBe(true);

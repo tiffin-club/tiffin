@@ -97,6 +97,14 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     const pg = page.content![0]!.text.match(/id: (pg_[a-z0-9]+)/)![1]!;
     expect(page.content![0]!.text).toContain(`Banff, this week is in their Mine, seen by no one else unless they share the link: ${ORIGIN}/?p=${pg}`);
     expect((await call(rpc('tools/call', { name: 'set_page_data', arguments: { id: pg, data: { n: 2 } } }))).result.content![0]!.text).toContain('up to date');
+    // What making a page took, as the app that made it says (kept apart from what tiffin measures for its own agent): kept with the page, read back by its person, and told to the agent that asks.
+    const metered = (await call(rpc('tools/call', { name: 'publish_page', arguments: { subject: 'Banff trip', title: 'Banff, metered', html: '<html><head></head><body>Banff</body></html>', meta: { model: 'claude-opus-5-5', turns: 4, tokens_in: 12000, tokens_out: 3000, ms: 41000, first_pass: true } } }))).result.content![0]!.text.match(/id: (pg_[a-z0-9]+)/)![1]!;
+    const own = await (await browser(`/api/pages/${metered}/meta`)).json() as { listUsd: number; source: string };
+    expect(own).toMatchObject({ reported: true, models: ['claude-opus-5-5'], turns: 4, tokens: { in: 12000, out: 3000, cacheRead: 0, cacheWrite: 0 }, ms: 41000, enriched: false, costUsd: null });
+    expect(own.listUsd).toBeCloseTo((12000 * 4 + 3000 * 20) / 1e6, 6);
+    // A page whose app said nothing of its work has a row that says so, never numbers made up.
+    expect(await (await browser(`/api/pages/${pg}/meta`)).json()).toMatchObject({ reported: true, models: [], turns: null, tokens: null, listUsd: null });
+    expect((await call(rpc('tools/call', { name: 'tiffin_pages', arguments: { tiffin: 'Banff trip' } }))).result.content![0]!.text).toContain(`\n  made: ${own.source} reported, claude-opus-5-5, 4 turns, 12000+3000 tokens, $0.108 at list price, 41000 ms, first page stayed`.replace('first page stayed', 'first page stayed'));
     expect((await call(rpc('tools/call', { name: 'publish_page', arguments: { subject: 'Banff trip', title: 'x', html: '<p>', assets: [{ name: 'three.js', url: 'https://x.example/three.js' }] } }))).result.isError).toBe(true);
     // The whole loop through the worker, as the person's app does it: the page plays framed with its data set, its
     // own picture is served, what they keep stays theirs, and what they say comes back to the app that made the page.
@@ -114,7 +122,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     const told = (name: string, a: Record<string, unknown>) => call(rpc('tools/call', { name, arguments: a })).then((r) => r.result.content![0]!.text);
     expect(await told('align', { tiffin: 'Banff trip', ask: 'One page that keeps up, or a new page each morning?' })).toContain('asked; they answer in tiffin.');
     const mine = (await (await browser('/api/tiffins')).json()) as { tiffins: { id: string; waiting: string | null; pages: number }[] };
-    expect(mine.tiffins[0]).toMatchObject({ waiting: 'One page that keeps up, or a new page each morning?', pages: 1 });
+    expect(mine.tiffins[0]).toMatchObject({ waiting: 'One page that keeps up, or a new page each morning?', pages: 2 });
     const tr = mine.tiffins[0]!.id;
     expect((await browser(`/api/tiffins/${tr}/align`, { method: 'POST', json: { text: 'One page that keeps up' } })).status).toBe(200);
     expect((await browser(`/api/pages/${pg}/feedback`, { method: 'POST', json: { note: 'More quiet lakes', state: { day: 2 } } })).status).toBe(200);
@@ -124,7 +132,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     expect(thread).toContain('Banff trip (' + tr + '), daily. Kept: grows one; watch quiet lakes; One page, its data kept up daily. (keeper: tiffin; last kept by app:Claude');
     expect(thread).toMatch(/curator: "One page that keeps up, or a new page each morning\?"\n.+person: "One page that keeps up"\n.+person on pg_[a-z0-9]+: "More quiet lakes" where the page stood \{"day":2\}$/);
     expect(await told('tiffin_pages', { tiffin: 'banff trip' })).toContain(`Banff, this week (${pg})`);
-    expect(await told('my_tracks', {})).toContain(`Banff trip (${tr}): daily, asked for 1 time, 1 page, kept: grows one`);
+    expect(await told('my_tracks', {})).toContain(`Banff trip (${tr}): daily, asked for 1 time, 2 pages, kept: grows one`);
     expect((await call(rpc('tools/call', { name: 'alignment', arguments: { tiffin: 'Nowhere' } }))).result.isError).toBe(true);
     const said = async (name: string, args: Record<string, unknown> = {}) => (await call(rpc('tools/call', { name, arguments: args }))).result;
     expect((await said('keep_track', { subject: 'Lotte Giants', field: 'baseball' })).content![0]!.text).toBe('tiffin keeps Lotte Giants for this person, daily.');
