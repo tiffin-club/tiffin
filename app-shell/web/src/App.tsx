@@ -4,11 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { usePosture, useViewportHeal } from './viewport.js';
 import { inTalk, keyDoes, stageOf, writing } from './posture.js';
 import { isLight, isSolid, paintTop, tintsTop } from './top.js';
-import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf, doingOf, holdWorking, opensOnArrival } from './hermes.js';
+import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf, doingOf, hasGoneQuiet, holdWorking, opensOnArrival } from './hermes.js';
 import { backFromPlan, talkFor, usesNext, WORDS, type Uses } from './who.js';
 import { shareLink } from './share.js';
 import { plain } from './markdown.js';
-import { backOf, joined, noModel, offered, paragraphs, restored, startOver, WIN } from './talked.js';
+import { backOf, hermesSilent, joined, noModel, offered, paragraphs, restored, startOver, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
 import { Profile, type Opens } from './Profile.js';
@@ -328,6 +328,7 @@ export function App(): JSX.Element {
       if (!on || !r) return;
       if (heard.current === null) { heard.current = r.cursor; return; }
       heard.current = r.cursor;
+      if (r.working) quietAt.current = Date.now();
       // While it works, the waiting turn says what it is doing (hermes.ts doingOf).
       const doing = r.working ? doingOf(r.step) : null;
       setTurns((t) => { const end = t.at(-1); return end?.waiting && end.doing !== (doing ?? undefined) ? [...t.slice(0, -1), (({ doing: _, ...rest }) => (doing ? { ...rest, doing } : rest))(end)] : t; });
@@ -335,6 +336,7 @@ export function App(): JSX.Element {
       const said = r.lines.filter((x) => x.who === 'me' && x.win !== WIN);
       for (const l of r.lines.filter((x) => x.who === 'hermes' || said.includes(x))) {
         if (l.who === 'me') { setTurns((t) => joined(t, [{ n: l.n, win: l.win, who: 'me', text: l.text }])); continue; }
+        if (l.who === 'hermes') quietAt.current = 0;
         const asked = l.page ? opensOnArrival(askedHermes.current) : false;
         const turn: Turn = l.page
           ? { step: 'talk', lines: [], making: { id: l.n, from: l.at, steps: [], tiffin: { name: l.page.tiffin, fresh: false }, made: { ...l.page, took: 0 } } }
@@ -353,6 +355,11 @@ export function App(): JSX.Element {
       // Hermes still works after it has spoken (owner 12-10: no umbrella while it answered): the umbrella waits under its
       // words until it is done, or until its next words take its place.
       setTurns((t) => holdWorking(t, Boolean(r.working), opensOnArrival(askedHermes.current), doing));
+      // No sign of it for 90 s after the person spoke: the umbrella under no words comes down, with the line to say again.
+      if (hasGoneQuiet(quietAt.current, Boolean(r.working))) {
+        quietAt.current = 0;
+        setTurns((t) => { const end = t.at(-1); return end?.waiting && end.step === 'talk' && !end.lines?.length ? [...t.slice(0, -1), { step: 'talk', ...hermesSilent(saidToHermes.current) }] : t; });
+      }
     };
     void look();
     const t = setInterval(() => void look(), curtain === 'open' ? 2500 : 15000);
@@ -558,7 +565,7 @@ export function App(): JSX.Element {
     if (files.length) gave.current = files;
     // With their own Hermes connected, the person talks to it: its answer comes when it writes it (the listening above).
     // Only a Hermes that is there now takes the talk; a seat that never came, or went, leaves it to the agent.
-    if (hermes?.seats.some((x) => x.live) && text) { askedHermes.current = Date.now(); void api.hermesSay(text).then((ok) => { if (!ok) setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines: ['That did not reach Hermes. Say it again?'] } : x))); }); return; }
+    if (hermes?.seats.some((x) => x.live) && text) { quietAt.current = Date.now(); saidToHermes.current = text; askedHermes.current = Date.now(); void api.hermesSay(text).then((ok) => { if (!ok) setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines: ['That did not reach Hermes. Say it again?'] } : x))); }); return; }
     // The reply shows as it is written, its paragraphs as lines; the whole answer, read, takes their place.
     // A visual is drawn as it is written, beside them.
     const hear = (shown: string, drawn: string): void => {
@@ -610,6 +617,8 @@ export function App(): JSX.Element {
   curtainNow.current = curtain;
   // When the person last spoke to Hermes: a page that comes after is the one they asked for (hermes.ts opensOnArrival).
   const askedHermes = useRef(0);
+  /** When Hermes last showed a sign (the person's line, or it at work) with nothing since; and the line it was asked. */
+  const quietAt = useRef(0), saidToHermes = useRef('');
   const openPage = useCallback((id: string) => { opening.current = id; setTab('mine'); setFresh((f) => f + 1); setCurtain('closed'); }, []);
   const makePage = (id: number, make: MakeAsk, said: Said[]): void => {
     const on = (f: (m: Making) => Making): void => setTurns((t) => t.map((x) => (x.making?.id === id ? { ...x, making: f(x.making) } : x)));

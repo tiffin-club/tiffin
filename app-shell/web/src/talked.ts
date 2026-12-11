@@ -40,6 +40,12 @@ const korean = (said: string, phone: string): boolean => /[가-힣]/.test(said) 
 /** With Hermes silent the first way out is the same line said again; with no model at all, saying it again changes nothing. */
 const again = (hermesAway: boolean, said: string, label: string): Offer[] => (hermesAway && said.trim() ? [{ label, kind: 'quiet', retry: said }] : []);
 
+/** Hermes gave no sign for too long (hermes.ts hasGoneQuiet): said once, with the person's line to say again. */
+export const hermesSilent = (said: string, phone = typeof navigator === 'undefined' ? '' : navigator.language): { lines: string[]; choices: Offer[] } =>
+  korean(said, phone)
+    ? { lines: ['지금 Hermes가 답하지 않습니다.'], choices: again(true, said, '다시 시도') }
+    : { lines: ['Hermes isn’t answering just now.'], choices: again(true, said, 'Try again') };
+
 /** No model here (no ChatGPT of theirs, no house key): what the agent says, in the state the person is in and the language they spoke, and the way out as a tap. */
 export const noModel = (hermesAway: boolean, said = '', phone = typeof navigator === 'undefined' ? '' : navigator.language): { lines: string[]; choices: Offer[] } =>
   korean(said, phone)

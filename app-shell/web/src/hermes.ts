@@ -17,6 +17,14 @@ export function arrivalOf(view: Seats | null, host: string): Arrival {
 /** How long the talk waits for it: a check every two seconds, a restart's worth before it asks for one, then two minutes. */
 export const LOOK_MS = 2000, NUDGE_AFTER = 10, GIVE_UP_AFTER = 60;
 
+/**
+ * How long the umbrella waits for a sign of Hermes (marathon 12-11: it took 91 s to answer 63 characters, and a Hermes that
+ * never answers left it turning for good). The count starts when the person speaks and again at each sign of it at work;
+ * past it, with Hermes not at work, the talk says so. 90 s is how long a silent Hermes is believed to be working (gateway.ts TYPING_MS).
+ */
+export const QUIET_MS = 90_000;
+export const hasGoneQuiet = (since: number, working: boolean, now = Date.now()): boolean => since > 0 && !working && now - since > QUIET_MS;
+
 /** What Hermes is doing, as the curtain says it (src/hermes/gateway.ts Step): a few words beside the umbrella, nothing for a step it does not know. */
 const DOING: Readonly<Record<string, string>> = { guide: 'Planning the page', look: 'Finding pictures', write: 'Building the page' };
 export const doingOf = (step: unknown): string | null => (typeof step === 'string' && Object.hasOwn(DOING, step) ? DOING[step]! : null);
