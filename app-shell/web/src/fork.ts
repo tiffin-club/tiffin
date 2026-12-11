@@ -19,3 +19,6 @@ export function forkAsked(page: { id: string; title: string; tiffin: string }, l
     },
   };
 }
+
+/** The fork tap's name (owner 12-11): 내 티핀에 담기 on a Korean phone, Make it mine otherwise. */
+export const forkLabel = (lang = typeof navigator === 'undefined' ? 'en' : navigator.language): string => (/^ko/i.test(lang) ? '내 티핀에 담기' : 'Make it mine');
