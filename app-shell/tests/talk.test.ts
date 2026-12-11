@@ -265,6 +265,23 @@ describe('the talk is one talk in every window', () => {
     expect(later.lines.map((l) => [l.who, l.text])).toEqual([['me', 'What would you put in a page on ramen?'], ['agent', 'Tonkotsu, then shoyu.']]);
     expect(later.cursor).toBe((s.raw.prepare('SELECT MAX(n) AS n FROM talk_lines').get() as { n: number }).n);
   });
+  it('the talk with the person\'s Hermes comes back too, with the agent\'s, in the order it was said (QA 2026-12-11: a reload kept the older lines and lost the last two turns)', async () => {
+    const s = await signedIn();
+    const id = (s.raw.prepare('SELECT id FROM people').get() as { id: string }).id, t = Date.now();
+    const talk = (text: string, at: number) => s.raw.prepare("INSERT INTO talk_lines (person_id, win, who, text, att, tap, shows, at) VALUES (?, ?, 'agent', ?, 0, 0, NULL, ?)").run(id, A, text, at);
+    const hermes = (who: 'me' | 'hermes', text: string, at: number, next: string | null = null) => s.raw.prepare('INSERT INTO hermes_lines (person_id, who, win, seat, text, next, at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, who, who === 'me' ? A : '', who === 'hermes' ? 'my-mac' : null, text, next, at);
+    talk('Older talk with the agent.', t - 3000);
+    hermes('me', 'first question', t - 2000);
+    hermes('hermes', 'first answer', t - 1500, JSON.stringify(['Go on']));
+    hermes('me', 'second question', t - 1000);
+    hermes('hermes', 'second answer', t - 500);
+    s.raw.prepare("INSERT INTO hermes_lines (person_id, who, seat, text, page_id, at) VALUES (?, 'hermes', 'my-mac', '', 'pg_none', ?)").run(id, t - 400);
+    const back = await (await s.go('/api/talk/lines')).json() as { lines: { who: string; text: string; offers?: string[] }[]; cursor: number };
+    expect(back.lines.map((l) => [l.who, l.text])).toEqual([['agent', 'Older talk with the agent.'], ['me', 'first question'], ['agent', 'first answer'], ['me', 'second question'], ['agent', 'second answer']]);
+    expect(back.lines[2]!.offers).toEqual(['Go on']);
+    // Only the talk's own cursor: Hermes's lines are read on by its own listening, so nothing shows twice.
+    expect(back.cursor).toBe((s.raw.prepare('SELECT MAX(n) AS n FROM talk_lines').get() as { n: number }).n);
+  });
   it('gives back only the last lines of a long talk, oldest first', async () => {
     const s = await signedIn();
     const id = (s.raw.prepare('SELECT id FROM people').get() as { id: string }).id;

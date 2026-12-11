@@ -37,6 +37,13 @@ describe('the talk said in another window', () => {
     const kept = [{ step: 'talk', lines: [], making: { id: 2 } } as Turn, { step: 'home' }];
     expect(restored(kept, [{ n: 3, win: other, who: 'agent', text: 'Back.' }])).toEqual([kept[0], { step: 'home' }, { step: 'talk', lines: ['Back.'] }]);
   });
+  it('a second line from the person before any answer is a turn of its own, the first stays (QA 2026-12-11)', () => {
+    expect(joined([{ step: 'home' }], [
+      { n: 1, win: other, who: 'me', text: 'first' },
+      { n: 2, win: other, who: 'me', text: 'second' },
+      { n: 3, win: other, who: 'agent', text: 'answer' },
+    ])).toEqual([{ step: 'home', answer: 'first' }, { step: 'talk', lines: [], answer: 'second' }, { step: 'talk', lines: ['answer'] }]);
+  });
   it('each window has its own id, in the shape the server keeps', () => {
     expect(WIN).toMatch(/^w_[A-Za-z0-9]{8,32}$/);
   });
