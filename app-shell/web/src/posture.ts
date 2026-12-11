@@ -59,7 +59,7 @@ export function keyDoes(k: { key: string; mod: boolean; editing: boolean; line: 
   if (k.line && shows && k.key === 'ArrowLeft') return 'previous';
   if (k.line && shows && k.key === 'ArrowRight') return 'next';
   if (panel === 0 || !fine) return null;
-  if (curtain === 'closed' && k.key === '/') return 'open';
+  if (curtain !== 'open' && k.key === '/') return 'open';
   if (curtain === 'open' && k.key.length === 1 && k.key !== ' ') return 'type';
   return null;
 }
