@@ -212,6 +212,8 @@ export const PATCH = [
 ].join('\n');
 
 /** The page with a fixer's edits applied, or why they do not fit: an edit not found once, or no whole page after. */
+/** The same fixer for a page made with no work order (one call): it has nothing to hold the page to but itself. */
+export const PATCH_PLAIN = PATCH.replace('The material holds its work order ("spec"), the page whole ("page")', 'The material holds the page whole ("page")');
 export function patchOf(html: string, answer: string): { html: string } | { why: string } {
   let o: { edits?: unknown };
   try { o = JSON.parse(answer.slice(answer.indexOf('{'), answer.lastIndexOf('}') + 1)) as { edits?: unknown }; } catch { return { why: `the answer is not JSON: ${JSON.stringify(answer.slice(0, 120))}` }; }
@@ -413,6 +415,21 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
   };
   // The page shown while the critic and the fixes go on (owner 12-11): once shown, the run ends on it whatever follows.
   let shown: { page: string; html: string } | null = null;
+  // The page is played on a phone's screen in C-Side, a critic that sees only its pictures names what is wrong, and the
+  // builder fixes the major faults (src/make/critic.ts), for a page made to a work order and for one made in one call.
+  // A fix still running when its time is up is stopped, and the page it had is kept; the person's own stop is not that
+  // signal, and still ends the run.
+  const lookFiles = [...photos, ...shots.map((p) => ({ name: p.name, base64: p.base64, type: p.type }))];
+  const refineWith = (html: string, fix: (h: string, f: string[], round: number, stop?: AbortSignal) => Promise<string | null>, more: Partial<Parameters<typeof refine>[1]> = {}) => refine(html, {
+    look: (h, round) => { if (env.CSIDE) tell({ step: 'stage', stage: 'look', round, of: CRITIC_ROUNDS + 1 }); return lookAt(env, `look-${run.id}`, h, lookFiles); },
+    critique: (l) => critique(rails, l).catch((e: unknown) => { if (e instanceof Stopped) throw e; return null; }),
+    build: async (f, round, h, stop) => {
+      tell({ step: 'stage', stage: 'fix', round, of: CRITIC_ROUNDS, found: f.slice(0, 8).map((x) => x.slice(0, 140)) });
+      try { return await fix(h, f, round, stop); } catch (e) { if (e instanceof Stopped && stop?.aborted) return null; throw e; }
+    },
+    until: Date.now() + LOOK_BUDGET_MS,
+    ...more,
+  });
   let said: { text: string; read?: readonly string[]; rail: string };
   try {
     // On tiffin's own key the page is made in two: the largest model gives the work order (short, with the research),
@@ -468,16 +485,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
       }
       // Stage 3 (owner 12-11): the page is played on a phone's screen in C-Side, a critic that sees only its pictures
       // names what is wrong, and the builder fixes the major faults until only minor ones are left (src/make/critic.ts).
-      const own = [...photos, ...shots.map((p) => ({ name: p.name, base64: p.base64, type: p.type }))];
-      const seen = await refine(kept!, {
-        look: (h, round) => { if (env.CSIDE) tell({ step: 'stage', stage: 'look', round, of: CRITIC_ROUNDS + 1 }); return lookAt(env, `look-${run.id}`, h, own); },
-        critique: (l) => critique(rails, l).catch((e: unknown) => { if (e instanceof Stopped) throw e; return null; }),
-        // A fix still running when its time is up is stopped, and the page it had is kept (src/make/critic.ts refine);
-        // the person's own stop is not this signal, and still ends the run.
-        build: async (f, round, h, stop) => {
-          tell({ step: 'stage', stage: 'fix', round, of: CRITIC_ROUNDS, found: f.slice(0, 8).map((x) => x.slice(0, 140)) });
-          try { return await mend(h, f, `critic ${round}`, stop); } catch (e) { if (e instanceof Stopped && stop?.aborted) return null; throw e; }
-        },
+      const seen = await refineWith(kept!, (h, f, round, stop) => mend(h, f, `critic ${round}`, stop), {
         show: async (h) => {
           if (shown) return;
           const p = await publish(h, order.read ?? []);
@@ -486,7 +494,6 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
           await showing(env.DB!, run.id, p.page);
           console.log(JSON.stringify({ level: 'info', event: 'page.shown', run: run.id, page: p.page }));
         },
-        until: Date.now() + LOOK_BUDGET_MS,
         ...(spec.scene ? { frameMs: spec.scene.budget.frameMs } : {}),
       });
       console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, minor: seen.minor.length, ...(seen.left ? { kept_with: seen.left.slice(0, 6) } : {}) }), rounds: seen.rounds }));
@@ -516,6 +523,21 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
           return { code: 'PAGE_FAILED' };
         }
         said = again;
+      }
+      // The look holds this page too (the plan rail makes every page this way): fixed by edits to the page as it is, with
+      // no work order to hold it to; a fix that does not fit leaves the page it had, and one that throws is not kept.
+      const whole = pageIn(said.text);
+      if (whole) {
+        const seen = await refineWith(whole, async (h, f, round, stop) => {
+          const p = await ask(rails, { tier: 'write', system: PATCH_PLAIN, maxTokens: 16_000, effort: 'low', json: true, user: [{ name: 'page', text: h }, { name: 'faults', text: f.join('\n') }] }, tell, stop);
+          const r = patchOf(h, p.text), off = 'html' in r ? stageFaults(r.html) : [];
+          if ('html' in r && !off.length) return r.html;
+          console.error(JSON.stringify({ level: 'warn', event: 'page.patch', run: run.id, at: `look ${round}`, ok: false, why: 'why' in r ? r.why : `the edited page breaks the stage floor: ${off.slice(0, 3).map((x) => x.says).join('; ')}` }));
+          return null;
+        });
+        console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, path: 'one-call', ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, minor: seen.minor.length, ...(seen.left ? { kept_with: seen.left.slice(0, 6) } : {}) }), rounds: seen.rounds }));
+        if ('failed' in seen) return { code: 'PAGE_FAILED' };
+        said = { ...said, text: seen.html };
       }
     }
   } catch (e) {
