@@ -116,11 +116,18 @@ describe('the loop: look, criticise, fix, until only minor faults are left', () 
     expect(looked).toEqual(['<p>1</p>', '<p>2</p>']);
     expect(r).toMatchObject({ html: '<p>2</p>', rounds: 1 });
   });
-  it('a page still wrong after the last fix is not kept', async () => {
+  it('a page still wrong after the last fix is kept where only the critic\'s eye or its frame time faults it', async () => {
+    // Staging 2026-12-11: two runs built a page, were sent back twice by the critic and then failed whole after 3 to 4 minutes.
     let built = 0;
-    const r = await refine('<p>1</p>', { look: async () => look({ frameMs: 30 }), critique: async () => ({ major: [], minor: [] }), build: async () => { built += 1; return `<p>${built + 1}</p>`; } }, 2);
+    const r = await refine('<p>1</p>', { look: async () => look({ frameMs: 30 }), critique: async () => ({ major: ['the title runs under the header'], minor: [] }), build: async () => { built += 1; return `<p>${built + 1}</p>`; } }, 2);
     expect(built).toBe(2);
-    expect(r).toMatchObject({ failed: [expect.stringMatching(/30 ms/)], rounds: 2 });
+    expect(r).toEqual({ html: '<p>3</p>', rounds: 2, minor: [], looked: false, left: [expect.stringMatching(/30 ms/), 'the title runs under the header'] });
+  });
+  it('a page still throwing, or still holding a void, after the last fix is not kept (owner 12-11)', async () => {
+    const thrown = await refine('<p>1</p>', { look: async () => look({ errors: ['x is not defined'] }), critique: async () => ({ major: [], minor: [] }), build: async () => '<p>2</p>' }, 2);
+    expect(thrown).toMatchObject({ failed: [expect.stringMatching(/x is not defined/)], rounds: 2 });
+    const void_ = await refine('<p>1</p>', { look: async () => look({ voids: ['an empty box (div.a, 300×200 at 0,0)'] }), critique: async () => ({ major: [], minor: [] }), build: async () => '<p>2</p>' }, 2);
+    expect(void_).toMatchObject({ failed: [expect.stringMatching(/an empty box/)], rounds: 2 });
   });
   it('past its time the loop keeps the page it has, built to the order, instead of failing it', async () => {
     let clock = 0, built = 0;
@@ -144,9 +151,11 @@ describe('the loop: look, criticise, fix, until only minor faults are left', () 
       until: 90_000, now: () => clock,
     });
     expect(r).toEqual({ html: '<p>1</p>', rounds: 1, minor: [], looked: false });
-    // Within its time, a fix that could not be made still fails the page, as before.
+    // Within its time, a fix that could not be made keeps the page too, unless the machine found it throwing or empty.
     const early = await refine('<p>1</p>', { look: async () => look(), critique: async () => ({ major: ['x'], minor: [] }), build: async () => null, until: Infinity });
-    expect(early).toMatchObject({ failed: ['x'] });
+    expect(early).toEqual({ html: '<p>1</p>', rounds: 1, minor: [], looked: false, left: ['x'] });
+    const empty = await refine('<p>1</p>', { look: async () => look({ voids: ['an empty box (div.a, 300×200 at 0,0)'] }), critique: async () => ({ major: [], minor: [] }), build: async () => null, until: Infinity });
+    expect(empty).toMatchObject({ failed: [expect.stringMatching(/an empty box/)] });
   });
   it('tells each look and each fix as it starts, with its round', async () => {
     const said: [string, number][] = [];
