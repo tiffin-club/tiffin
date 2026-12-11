@@ -378,6 +378,21 @@ describe('making a page is a run', () => {
     expect((calls[1]!.body as { tools?: unknown }).tools).toBeDefined();
   });
 
+  // The front stage's floor (src/make/stage.ts) holds the one-call page too: told what it broke, it is written again once.
+  it('a page made in one call that breaks the stage floor is written again once, told what it broke; one that still breaks is not kept', async () => {
+    const linear = (title: string) => page(title).replace('</head>', '<style>@keyframes up{from{opacity:0;transform:translateY(8px)}}h1{animation:up 1s linear both .06s}h2{animation-delay:.12s}@media (prefers-reduced-motion:reduce){h1{animation:none}}</style></head>');
+    const eased = (title: string) => linear(title).replace('1s linear both', '1s cubic-bezier(.22,1,.36,1) both');
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net((_n, body) => streamed([text(isOrder(body) ? 'I could not decide.' : String((body as { messages: { content: string }[] }).messages[0]!.content).includes('no linear timing') ? eased('Knitting, this winter') : linear('Knitting, this winter'))]));
+    expect(await made(s)).toMatchObject({ state: 'made' });
+    expect(calls).toHaveLength(3);
+    expect(String((calls[2]!.body as { system: string }).system).startsWith(PLAYBOOK)).toBe(true);
+    expect((calls[2]!.body as { tools?: unknown }).tools).toBeUndefined();
+    const still = signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net((_n, body) => streamed([text(isOrder(body) ? 'I could not decide.' : linear('Knitting, this winter'))]));
+    expect(await made(await still)).toMatchObject({ state: 'failed', code: 'PAGE_FAILED' });
+  });
+
   it('a fixer\'s edits are applied in order, each found once in the page as the edits before it leave it, and the page must stay whole', () => {
     // Staging 2026-12-11: a fix written as a whole page again took 235 s of the 540 s; a fix is now edits to the page.
     const h = page('Knitting');

@@ -68,6 +68,9 @@ export const PLAYBOOK = [
   'Set type with care and leave room. One idea at a time. No bullet lists of facts, no emoji, no placeholder text, no words about tiffin or about how the page was made.',
 ].join('\n');
 
+/** Added to the playbook when a page made in one call is written again (the stage's floor, src/make/stage.ts). */
+const REDO = 'When the material has "faults", the page in "page" broke these rules: answer the whole page again with them fixed and nothing else changed. Look nothing up.';
+
 /** What the scout is told: a lookup that reads and never writes the page. A constant of this repository. */
 export const SCOUT = 'You are the scout for one page. The material holds its brief ("brief"), the tiffin it goes in ("tiffin") and the talk so far ("talk"). Search the web for the subject, and find the pages that show real photographs of it: the subject\'s own and official pages, and press or agency galleries. Do not write the page. Answer in one line naming what you found.';
 
@@ -499,6 +502,19 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     } else {
       tell({ step: 'stage', stage: 'build' });
       said = await ask(rails, { tier: 'top', search: true, system: PLAYBOOK, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], ...deciding }, tell);
+      // The front stage's floor (src/make/stage.ts) holds this page too: told what it broke, it is written again once,
+      // and a page that still breaks it is not kept, as in the order's path.
+      const broke = (t: string): string[] => { const h = pageIn(t); return h ? stageFaults(h).map((f) => f.says) : []; };
+      const faults = broke(said.text);
+      if (faults.length) {
+        tell({ step: 'stage', stage: 'fix', round: 1, of: 1 });
+        const again = await ask(rails, { tier: 'top', system: PLAYBOOK + '\n' + REDO, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], ...deciding, user: [...deciding.user, { name: 'page', text: pageIn(said.text)! }, { name: 'faults', text: faults.join('\n') }] }, tell);
+        if (broke(again.text).length || !pageIn(again.text)) {
+          console.error(JSON.stringify({ level: 'warn', event: 'page.off_spec', faults: faults.slice(0, 6) }));
+          return { code: 'PAGE_FAILED' };
+        }
+        said = again;
+      }
     }
   } catch (e) {
     // A page already shown is the run's, whatever stopped the work behind it.
