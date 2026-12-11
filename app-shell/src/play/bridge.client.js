@@ -3,13 +3,27 @@
 // Ported from Campsite's bridge, keeping what playback, the page turn, the one way out (links) and offers need.
 // Left out until a feature here needs them: soundtrack, data and store, touch keys, pointing, blocks.
 (function() {
-  // Where the app's header ends, in pixels (?tftop=, from the app): content starts below it while backgrounds run to the
-  // top edge. A page reads var(--tf-top); with none given it is 0.
+  // Where the app's own marks lie over the page, in pixels (?tfsafe=top,right,bottom,left from the app, and later
+  // {tiffin:'safe', top, right, bottom, left}): the safe box a page keeps its controls in, as var(--tf-safe-top|right|bottom|left).
+  // --tf-top stays, equal to the top: pages made before the box read it. A page reads them with its own fallbacks; with none given, nothing is set.
+  function safe(m) {
+    var k = ["top", "right", "bottom", "left"], r = document.documentElement.style;
+    for (var i = 0; i < 4; i++) {
+      var v = m[k[i]];
+      if (typeof v !== "number" || !isFinite(v) || v < 0 || v > 400) return;
+    }
+    for (i = 0; i < 4; i++) r.setProperty("--tf-safe-" + k[i], Math.round(m[k[i]]) + "px");
+    r.setProperty("--tf-top", Math.round(m.top) + "px");
+  }
   try {
-    var tt = Number(new URLSearchParams(location.search).get("tftop"));
-    if (tt > 0 && tt < 400) document.documentElement.style.setProperty("--tf-top", Math.round(tt) + "px");
+    var q = new URLSearchParams(location.search), ts = (q.get("tfsafe") || "").split(",").map(Number), tt = Number(q.get("tftop"));
+    if (ts.length === 4) safe({ top: ts[0], right: ts[1], bottom: ts[2], left: ts[3] });
+    else if (tt > 0 && tt < 400) document.documentElement.style.setProperty("--tf-top", Math.round(tt) + "px");
   } catch (_) {
   }
+  addEventListener("message", function(e) {
+    if (e.source === parent && e.data && e.data.tiffin === "safe") safe(e.data);
+  });
 
   // Web Storage: the play origin's sandbox gives a work no origin, so touching localStorage throws and a page made
   // elsewhere stops on its first line. It gets a store of the same shape that keeps what it holds for this visit.
