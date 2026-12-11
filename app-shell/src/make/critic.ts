@@ -18,6 +18,10 @@ export const CSIDE_MS = 25_000;
 /** How long the whole loop may run once the page is built: past it, the page it has is kept. */
 export const LOOK_BUDGET_MS = 90_000;
 export const SHOT = { width: 390, height: 844 } as const;
+/** The wide screen the front is also played on (owner 12-11: a phone column on a desktop left the rest of it dark). */
+export const WIDE = { width: 1440, height: 900 } as const;
+/** Under this share of the wide screen's width, the front keeps to one side. */
+export const WIDE_SPAN_MIN = 0.5;
 
 /** What the critic is told: it judges pictures of a phone screen. A constant of this repository. */
 export const CRITIC = [
@@ -31,8 +35,10 @@ export const CRITIC = [
 ].join('\n');
 
 export interface Shot { at: string; b64: string }
-/** still: the front was the same at 1.5 s and at 6 s; dead: a drag left the screen as it was; voids: where nothing shows that should (VOIDS). */
-export interface Look { shots: Shot[]; frameMs: number | null; errors: string[]; still?: boolean; dead?: boolean; voids?: string[] }
+/** still: the front was the same at 1.5 s and at 6 s; dead: a drag left the screen as it was; voids: where nothing shows that should (VOIDS); wide: the front's spread on a wide screen (SPREAD), null when not measured. */
+export interface Look { shots: Shot[]; frameMs: number | null; errors: string[]; still?: boolean; dead?: boolean; voids?: string[]; wide?: Spread | null }
+/** How much of the wide screen's width what the front shows spans, and from where to where (px). */
+export interface Spread { span: number; from: number; to: number }
 export interface Critique { major: string[]; minor: string[] }
 
 /*
@@ -56,6 +62,17 @@ const DRAG = `(async function(){
   p('pointerdown',0,0);for(var i=1;i<=10;i++){await new Promise(function(r){requestAnimationFrame(r)});p('pointermove',i*14,i*4)}p('pointerup',140,40);
   await new Promise(function(r){setTimeout(r,450)});return true;})()`;
 const FRAMES = `(function(){var v=Object.values(window.__tiffinFrames||{}).slice(10).sort(function(a,b){return a-b});return v.length?v[Math.floor(v.length*.95)]:null})()`;
+/*
+ * How far across a wide screen the front reaches (owner 12-11). What it shows is its words, by their own extent (a range
+ * over each text node, not the block that holds it, which runs the full width), and its pictures, drawings and media.
+ * Decor drawn by pseudo-elements and a face's own background are not content. Only what is in the screen counts.
+ */
+export const SPREAD = `(function(){var W=innerWidth,H=innerHeight,lo=W,hi=0;
+  function seen(e){for(var x=e;x&&x!==document.documentElement;x=x.parentElement){var s=getComputedStyle(x);if(s.display==='none'||s.visibility==='hidden'||+s.opacity===0)return false}return true}
+  function take(b){if(b.width<2||b.height<2||b.right<=0||b.left>=W||b.bottom<=0||b.top>=H)return;lo=Math.min(lo,Math.max(0,b.left));hi=Math.max(hi,Math.min(W,b.right))}
+  var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),n;while((n=w.nextNode())){if(!n.textContent.trim()||!n.parentElement||!seen(n.parentElement))continue;var r=document.createRange();r.selectNodeContents(n);take(r.getBoundingClientRect())}
+  document.querySelectorAll('img,svg,canvas,video,picture,iframe').forEach(function(e){if(seen(e))take(e.getBoundingClientRect())});
+  return hi>lo?{span:Math.round((hi-lo)/W*100)/100,from:Math.round(lo),to:Math.round(hi)}:null})()`;
 /*
  * Where nothing shows that should (owner 12-11: never an empty canvas, a wireframe box in place of a picture or a widget,
  * a solid square or a broken picture). Both faces are measured by layout (offset sizes), so the face turned away counts:
@@ -104,11 +121,15 @@ export async function lookAt(env: CSideEnv, box: string, html: string, files: re
     const r = await env.CSIDE.fetch('https://cside/load', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
-      body: JSON.stringify({ loads: [{ html: forLook(html, files), net: 'work', settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps }] }),
+      body: JSON.stringify({ loads: [
+        { html: forLook(html, files), net: 'work', settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps },
+        // The same front on a wide screen, beside the phone's look (C-Side plays the loads at once).
+        { html: forLook(html, files), net: 'work', settleMs: 4000, viewport: { ...WIDE, deviceScaleFactor: 1 }, steps: [{ eval: seek(6) }, { eval: SPREAD }] },
+      ] }),
       signal: AbortSignal.timeout(CSIDE_MS),
     });
     if (!r.ok) return null;
-    const o = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[]; errors?: unknown[] }[] }).outs?.[0];
+    const outs = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[]; errors?: unknown[] }[] }).outs, o = outs?.[0], wo = outs?.[1];
     if (!o?.ok || !Array.isArray(o.outputs)) return null;
     const out = o.outputs, dragged = out[4] === true;
     const at = ['the front at 1.5 s', 'the front at 6 s', dragged ? 'the same screen after a finger dragged across its largest touchable part' : 'the front later (nothing on it takes a drag)', 'the back, once the front has played'];
@@ -116,8 +137,14 @@ export async function lookAt(env: CSideEnv, box: string, html: string, files: re
     if (!shots.length) return null;
     const ms = out[8];
     const same = (a: unknown, b: unknown): boolean => typeof a === 'string' && a !== '' && a === b;
-    return { shots, frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: (o.errors ?? []).map(String).slice(0, 5), still: same(out[1], out[3]), dead: dragged && same(out[3], out[5]), voids: Array.isArray(out[9]) ? out[9].filter((v): v is string => typeof v === 'string').slice(0, 6) : [] };
+    return { shots, frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: (o.errors ?? []).map(String).slice(0, 5), still: same(out[1], out[3]), dead: dragged && same(out[3], out[5]), voids: Array.isArray(out[9]) ? out[9].filter((v): v is string => typeof v === 'string').slice(0, 6) : [], wide: spreadOf(wo?.ok ? wo.outputs?.[1] : null) };
   } catch { return null; }
+}
+
+/** The wide look's measure, read strictly, or null. */
+function spreadOf(v: unknown): Spread | null {
+  const o = v as Partial<Spread> | null;
+  return o && [o.span, o.from, o.to].every((x) => typeof x === 'number' && Number.isFinite(x)) ? { span: o.span!, from: o.from!, to: o.to! } : null;
 }
 
 /** What the critic said, read strictly, or null. */
@@ -154,6 +181,7 @@ export function machineFaults(look: Look, frameMs = 11): string[] {
     ...(look.still ? ['the front does not move: its screen at 6 s is the same as at 1.5 s; make it a motion piece where something moves in every second'] : []),
     ...(look.dead ? ['a drag across the largest touchable part changed nothing on the screen: make it follow the finger at once and settle with inertia or a spring'] : []),
     ...(look.voids ?? []).map((v) => `nothing shows where something should: ${v}; fill it with what it was meant to hold (a photograph from "pictures", a drawn chart or scene, real words) or take the box out`),
+    ...(look.wide && look.wide.span < WIDE_SPAN_MIN ? [`on a wide screen (${WIDE.width} by ${WIDE.height}) the front shows something only from x ${look.wide.from} to x ${look.wide.to}, ${Math.round(look.wide.span * 100)}% of the width, and leaves the rest as bare background: compose the front for the width too (with a media query), setting its pictures, type and moving parts across the screen, not a phone column on one side`] : []),
     ...(look.frameMs !== null && look.frameMs > frameMs ? [`the page's own work in a frame is ${look.frameMs} ms at the 95th percentile, over the ${frameMs} ms budget: build geometry, materials and gradients once, never inside a frame`] : []),
   ];
 }
