@@ -173,6 +173,19 @@ jobs:
             { echo "### iPhone Duo · $mode"; echo '```'; grep -E '^(PASS|FAIL|warn) ' "$GITHUB_WORKSPACE/iphone/duo-$mode.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           done
           exit $rc
+      # The inner display held upright is 669x951, not the wide 951x669 above: the preset turned (--orientation landscape).
+      - name: Staging on iPhone Duo, stood upright
+        if: ${{ !cancelled() }}
+        working-directory: pwa-stage
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/iphone"
+          rc=0
+          for mode in light dark; do
+            npm run pwa:check --silent -- https://staging.tiffin.club --device iphone-duo-unfolded --orientation landscape --appearance "$mode" --out "$GITHUB_WORKSPACE/iphone/duo-upright-$mode" > "$GITHUB_WORKSPACE/iphone/duo-upright-$mode.txt" 2>&1 || rc=1
+            cat "$GITHUB_WORKSPACE/iphone/duo-upright-$mode.txt"
+            { echo "### iPhone Duo upright · $mode"; echo '```'; grep -E '^(PASS|FAIL|warn) ' "$GITHUB_WORKSPACE/iphone/duo-upright-$mode.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done
+          exit $rc
       - name: Fetch WebKit
         if: ${{ !cancelled() }}
         working-directory: pwa-stage
