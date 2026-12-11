@@ -57,8 +57,12 @@ describe('a hardware keyboard talks to the panel without a tap', () => {
     expect(keyDoes(k('Escape'), 'peek', dock, true)).toBe('fold');
     expect(keyDoes(k('Escape'), 'closed', dock, true)).toBeNull();
   });
-  it('a slash opens the docked talk; typing while it is open goes to its line', () => {
+  // Owner 12-11: a first visit keeps the talk leaning in until it is opened once, so a slash that only opened a folded
+  // talk never worked for a newcomer.
+  it('a slash opens the docked talk, folded or leaning in; typing while it is open goes to its line', () => {
     expect(keyDoes(k('/'), 'closed', dock, true)).toBe('open');
+    expect(keyDoes(k('/'), 'peek', dock, true)).toBe('open');
+    expect(keyDoes(k('/'), 'open', dock, true)).toBe('type');
     expect(keyDoes(k('h'), 'open', dock, true)).toBe('type');
   });
   it('never takes a key from a field, a shortcut, a touch screen or the curtain', () => {
