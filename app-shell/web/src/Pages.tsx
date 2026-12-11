@@ -2,6 +2,8 @@ import { turnsPage } from './posture.js';
 import { turnOver as turnFrame } from './turn.js';
 import { headerBottom } from './stage.js';
 import { edgeOf, keyStep, offsetOf, stepOf, type Axis } from './swipe.js';
+import { closes, pullOf, routeOf, type Pull } from './reader.js';
+import type { Slide } from './Gallery.js';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { clipOf, foldOf, rampOf, REACH, settleMs } from './fold.js';
@@ -18,7 +20,7 @@ export type Said = { tiffin: string; c?: string; t?: number; d?: number; dx?: nu
 const ASKS: Readonly<Record<string, 'GET' | 'POST'>> = { load: 'GET', action: 'POST', feedback: 'POST' };
 
 /** Asks tiffin for a page, as the person, and answers the page that asked. Only a bundled page (pg_) has a runtime. */
-async function answer(id: string, m: Said, to: Window): Promise<void> {
+export async function answer(id: string, m: Said, to: Window): Promise<void> {
   const method = ASKS[m.op ?? ''];
   let ok = false, body: unknown = { error: 'NOT_HERE' };
   if (method && id.startsWith('pg_')) {
@@ -35,7 +37,7 @@ async function answer(id: string, m: Said, to: Window): Promise<void> {
  * settles on the nearest page (swipe.ts). The page on stage and its two neighbours are loaded; the others wait. Only the page on stage is heard, and it
  * is held while something covers it.
  */
-export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext, book = false, rail, feed, onTone }: { /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** Turn the pages like a book (Mine, sideways), not slide them (Lounge, one under the next). */ book?: boolean; /** A sweep along the screen of an up-and-down tab goes on (+1) or back (-1) along the line of tiffins and tabs; can says whether there is a place to go. */ rail?: { can: (step: 1 | -1) => boolean; /** Whether the step turns the cube to the other tab, which follows the finger and the speed of the hand (cube.ts). */ cube?: (step: 1 | -1) => boolean; lean?: (step: 1 | -1, p: number | null) => void; go: (step: 1 | -1, v?: number) => void }; /** Where a sweep that begins off the page (the rail) is handed in, told as the bridge tells a drag. */ feed?: { current: ((m: Said) => void) | null }; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void }): JSX.Element {
+export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext, book = false, rail, feed, onTone, reader, onSide }: { /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** Turn the pages like a book (Mine, sideways), not slide them (Lounge, one under the next). */ book?: boolean; /** A sweep along the screen of an up-and-down tab goes on (+1) or back (-1) along the line of tiffins and tabs; can says whether there is a place to go. */ rail?: { can: (step: 1 | -1) => boolean; /** Whether the step turns the cube to the other tab, which follows the finger and the speed of the hand (cube.ts). */ cube?: (step: 1 | -1) => boolean; lean?: (step: 1 | -1, p: number | null) => void; go: (step: 1 | -1, v?: number) => void }; /** Where a sweep that begins off the page (the rail) is handed in, told as the bridge tells a drag. */ feed?: { current: ((m: Said) => void) | null }; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void; /** Mine's pages are a reader over the gallery (reader.ts): open or not, the fold a drag draws (null: let go, it springs back), and the close. A drag then goes where routeOf says. */ reader?: { open: boolean; onPull: (p: Pull | null) => void; onClose: () => void }; /** Where the stage's sweep along the screen is shown when it is not the pages that move (Mine: the gallery does). */ onSide?: (s: Slide) => void }): JSX.Element {
   const frames = useRef<Record<string, HTMLIFrameElement | null>>({});
   const line = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState(0);
@@ -44,6 +46,10 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   const [side, setSide] = useState(0);
   const [enter, setEnter] = useState<{ dir: 1 | -1; n: number } | null>(null);
   const railRef = useRef(rail); railRef.current = rail;
+  useEffect(() => { onSide?.({ side, settle, enter }); }, [side, settle, enter]);
+  /** A fold of the reader has begun and has not been let go. */
+  const pulling = useRef(false);
+  useEffect(() => { pulling.current = false; }, [reader?.open]);
   /** Mine's leaves, each how far over it is (0 flat, 1 turned) while a finger or a settling has hold of it; else it lies by its place (turned if behind the page on stage). */
   const [leaf, setLeaf] = useState<Record<string, number>>({});
   const leafRef = useRef(leaf); leafRef.current = leaf;
@@ -147,6 +153,15 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
 
   /** A drag or a release, from the page's bridge or from the rail (feed): the leaf follows the finger, the stage goes sideways with it, or the page slides. */
   const gesture = (m: Said): void => {
+    if (reader) {
+      const go = routeOf({ reading: reader.open, at, pulling: pulling.current }, m);
+      if (go === 'none') return;
+      if (go === 'pull') {
+        if (m.tiffin === 'drag') { pulling.current = true; reader.onPull(pullOf(m)); }
+        else if (m.tiffin === 'release') { pulling.current = false; if (closes(m, sizeRef.current)) reader.onClose(); else reader.onPull(null); }
+        return;
+      }
+    }
     if (axis === 'y' && m.tiffin === 'drag' && typeof m.dx === 'number') {
       const st = m.dx < 0 ? 1 : -1, none = !railRef.current?.can(st);
       if (railRef.current?.cube?.(st)) { setSide(0); railRef.current.lean?.(st, Math.min(1, Math.abs(m.dx) / innerWidth)); return; }
@@ -223,7 +238,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   const { w, h } = size;
   const folds = book && axis === 'y';
   return <div className="pages" ref={stage} data-settle={settle ? '' : undefined} data-book={book ? '' : undefined}
-    style={axis === 'y' ? ({ translate: `${side}px`, transition: settle ? 'translate 360ms var(--ease)' : 'none', ...(enter ? { '--from': `${enter.dir * 30}%`, animation: `rail-in-${enter.n % 2 ? 'a' : 'b'} 420ms var(--ease)` } : {}) } as CSSProperties) : undefined}>
+    style={axis === 'y' && !onSide ? ({ translate: `${side}px`, transition: settle ? 'translate 360ms var(--ease)' : 'none', ...(enter ? { '--from': `${enter.dir * 30}%`, animation: `rail-in-${enter.n % 2 ? 'a' : 'b'} 420ms var(--ease)` } : {}) } as CSSProperties) : undefined}>
     {pages.map((p, i) => {
       if (Math.abs(i - at) > 1) return null;
       const s = folds ? leaf[p.id] ?? (i < at ? 1 : 0) : 0;

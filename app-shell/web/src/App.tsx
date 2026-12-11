@@ -31,6 +31,9 @@ import { Curtain, linesOf, type Choice, type CurtainState, type Making, type Ste
 import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
 import { Pages, type Said as PageSaid } from './Pages.js';
+import { Gallery, type Slide } from './Gallery.js';
+import { Reader } from './Reader.js';
+import type { Pull, Rect } from './reader.js';
 import { Player } from './Player.js';
 import { Comments } from './Comments.js';
 import { Info, Rail, Tiffins } from './Rail.js';
@@ -120,8 +123,25 @@ export function App(): JSX.Element {
   const [cubeTime, setCubeTime] = useState(450);
   const leanP = useRef(0);
   const live = useRef({ tab, all, at, channel, held }); live.current = { tab, all, at, channel, held };
+  // Mine's two floors (owner 12-11): the gallery, and a page opened from a card as a reader over it. `from` is the card it lies on
+  // when folded, `pull` the fold under a finger, `snap` puts it on a card without the trip, `slide` is the gallery carried by a sweep.
+  const [reading, setReading] = useState(false);
+  const [pull, setPull] = useState<Pull | null>(null);
+  const [from, setFrom] = useState<Rect | null>(null);
+  const [snap, setSnap] = useState(false);
+  const [slide, setSlide] = useState<Slide>({ side: 0, settle: false, enter: null });
+  const cards = useRef<((i: number) => Rect | null) | null>(null);
+  /** The reader folds back into the card of the page it is on: the gallery stands where it stood, the card in view. */
+  const closeReader = useCallback(() => { setFrom(cards.current?.(live.current.at) ?? null); setPull(null); setReading(false); }, []);
+  /** A card is tapped: the reader is laid on it, then opens from it (two frames, so the trip starts from this card and not the last one). */
+  const openAt = useCallback((i: number) => {
+    setSnap(true); setFrom(cards.current?.(i) ?? null); setAt(i);
+    requestAnimationFrame(() => requestAnimationFrame(() => { setSnap(false); setReading(true); }));
+  }, []);
   const setTab = useCallback((t: Tab, v?: number) => {
     const was = live.current, from = slotOf(was.tab), to = slotOf(t);
+    // The tab capsule is Mine's floor and the Lounge's: tapped from a reader it folds it back first.
+    if (was.tab === 'mine') closeReader(); else { setReading(false); setPull(null); }
     setCubeTime(cubeMs(from === to ? 0 : 1 - leanP.current, v, innerWidth));
     leanP.current = 0; setLean(null);
     if (from !== to) {
@@ -130,7 +150,7 @@ export function App(): JSX.Element {
       setAll(h?.all ?? []); setAt(h?.at ?? 0); setChannel(h?.channel ?? null); stood.current = h?.at ?? null;
     }
     setTabNow(t);
-  }, []);
+  }, [closeReader]);
   const shown = tab === 'mine' ? shownOf(tiffinsOf(all), channel) : null;
   const pages = useMemo(() => (shown ? all.filter((p) => p.tiffin === shown) : all), [all, shown]);
   const [profile, setProfile] = useState(false);
@@ -209,6 +229,8 @@ export function App(): JSX.Element {
       opened.current = true; opening.current = null;
       const back = stood.current; stood.current = null;
       setAt(i > 0 ? i : Math.min(back ?? 0, Math.max(0, shown.length - 1)));
+      // A page asked for by its link or its notice opens on Mine as a reader, there, in its tiffin.
+      if (want && i >= 0 && tab === 'mine') { setFrom(null); setReading(true); }
     }, () => notify({ title: 'Pages did not load', line: 'Pull down to try again' }));
   }, [tab, fresh, me?.person?.email]);
 
@@ -475,7 +497,9 @@ export function App(): JSX.Element {
   useEffect(() => { if (open) { setWaiting(false); setUnread(false); localStorage.setItem(TALKED, '1'); } }, [open]);
   useEffect(() => {
     const on = (e: KeyboardEvent): void => {
-      const did = keyDoes({ key: e.key, mod: e.ctrlKey || e.metaKey || e.altKey, editing: writing(e.target), talk: inTalk(e.target), line: tab === 'lounge' || tab === 'mine' }, curtain, panel, matchMedia('(hover: hover) and (pointer: fine)').matches);
+      // A reader folds back on Escape; in it the arrows do not go along the line (that is the gallery's).
+      if (e.key === 'Escape' && tab === 'mine' && reading && curtain === 'closed' && !more && !said && !profile) { closeReader(); return; }
+      const did = keyDoes({ key: e.key, mod: e.ctrlKey || e.metaKey || e.altKey, editing: writing(e.target), talk: inTalk(e.target), line: tab === 'lounge' || (tab === 'mine' && !reading) }, curtain, panel, matchMedia('(hover: hover) and (pointer: fine)').matches);
       if (did === 'fold') setCurtain('closed');
       else if (did === 'open') { e.preventDefault(); setCurtain('open'); }
       else if (did === 'type') document.querySelector<HTMLInputElement>('.curtain .compose input[type="text"]')?.focus();
@@ -486,7 +510,7 @@ export function App(): JSX.Element {
     };
     addEventListener('keydown', on);
     return () => removeEventListener('keydown', on);
-  }, [curtain, panel, tab, all, shown]);
+  }, [curtain, panel, tab, all, shown, reading, more, said, profile]);
 
   /*
    * The talk waits, writing, until the approved machine's gateway asks for words (hermes.ts): only then is it here.
@@ -768,7 +792,11 @@ export function App(): JSX.Element {
 
   const page = pages[at];
   // A face turned to the front gives the band its page's colour (the one turned away does not speak, Pages.tsx).
-  useEffect(() => { if (page?.color) tone(page.color); }, [slotOf(tab)]);
+  // The gallery has the deep ground, not a page's colour: its header is read on that.
+  useEffect(() => {
+    if (tab === 'mine' && !reading) { document.documentElement.style.removeProperty('--tone'); document.documentElement.removeAttribute('data-light-page'); }
+    else if (page?.color) tone(page.color);
+  }, [slotOf(tab), reading]);
   const share = async (): Promise<void> => {
     if (!page) return;
     const url = `${location.origin}/?p=${page.id}`;
@@ -811,16 +839,20 @@ export function App(): JSX.Element {
           const t: Tab = on ? tab : sl, sh = on ? shown : offShown, ps = on ? pages : offPages, pg = ps[v?.at ?? 0];
           const dest = lean && slotOf(tab) !== sl && moveOf(tab, tiffinsOf(all), shown, lean.step) !== null && 'tab' in (moveOf(tab, tiffinsOf(all), shown, lean.step) ?? {});
           return <div key={sl} className="face" data-on={on ? '' : undefined} data-lean={dest ? '' : undefined} inert={!on} style={{ transform: `rotateY(${faceAngle(sl)}deg) translateZ(50cqw)` }}>
-            {ps.length > 0 && <Pages feed={on ? sweepFeed : undefined} axis={axisOf(t)} pages={ps} at={v!.at} onAt={on ? setAt : () => undefined} covered={!on || stage === 'pushed' || more || said || profile} onFirst={first} flip={flip} autoNext={autoNext} book={t === 'mine'}
+            {t === 'mine' && ps.length > 0 && <Gallery pages={ps} tiffin={sh} feed={on ? sweepFeed : undefined} slide={on ? slide : { side: 0, settle: false, enter: null }} rectOf={cards} onOpen={on ? openAt : () => undefined} />}
+            {(() => { const body = <>
+            {ps.length > 0 && <Pages feed={on ? sweepFeed : undefined} axis={axisOf(t)} pages={ps} at={v!.at} onAt={on ? setAt : () => undefined} covered={!on || (t === 'mine' && !reading) || stage === 'pushed' || more || said || profile} onFirst={first} flip={flip} autoNext={autoNext} book={t === 'mine'}
+              reader={t === 'mine' ? { open: on && reading, onPull: setPull, onClose: closeReader } : undefined} onSide={t === 'mine' && on ? setSlide : undefined}
               rail={on ? { can: (st) => moveOf(tab, tiffinsOf(all), shown, st) !== null,
                 cube: (st) => { const to = moveOf(tab, tiffinsOf(all), shown, st); return to !== null && 'tab' in to; },
                 lean: (st, p) => { if (p === null) setCubeTime(cubeMs(leanP.current, undefined, innerWidth)); leanP.current = p ?? 0; setLean(p === null ? null : { step: st, p }); },
                 go: (st, vel) => { const to = moveOf(tab, tiffinsOf(all), shown, st); if (!to) return; if ('tiffin' in to) { setChannel(to.tiffin); setAt(0); } else setTab(to.tab, vel); } } : undefined}
-              onTone={on ? tone : undefined} />}
+              onTone={on && (t !== 'mine' || reading) ? tone : undefined} />}
             {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onTurn={() => setFlip((f) => f + 1)} onMore={() => setMore(true)}
               said={t === 'lounge' ? { count: counts[pg.id] ?? pg.comments ?? 0, onOpen: () => setSaid(true) } : undefined} onFork={forkable(t, pg.id) ? fork : undefined} />}
+            {v && <Info pages={ps} at={v.at} railed={false} />}
+            </>; return t === 'mine' ? <Reader open={on && reading} pull={on ? pull : null} from={from} snap={snap}>{body}</Reader> : <>{body}</>; })()}
             {t === 'mine' && v && (firstDue(v.all, Boolean(me?.person)) ? <First busy={firsting} onGo={makeFirst} /> : <Tiffins feed={on ? sweepFeed : undefined} pages={v.all} on={sh} onPick={(c) => { setChannel(c); setAt(0); }} />)}
-            {v && <Info pages={ps} at={v.at} railed={t === 'mine' && v.all.length > 0} />}
           </div>;
         })}
       </div></div>

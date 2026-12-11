@@ -96,6 +96,24 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
    still flat, the fold's back and the shadow it throws are shapes of their own. */
 .pages[data-book] { overflow: hidden; }
 .cast, .flap { position: absolute; inset: 0; pointer-events: none; }
+/* Mine's floors (owner 12-11). The gallery: a tiffin's pages as cards, each the first frame of its page in the screen's own shape, so a
+   page opened from one grows from it and folds back into it. It is the floor: it scrolls, and a sideways sweep on it goes along the line. */
+.gallery { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; }
+.gallery::-webkit-scrollbar { display: none; }
+.gallery .grid { position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; padding: calc(var(--safe-top) + 60px) 12px calc(var(--safe-bottom) + 84px); }
+.card { position: relative; display: block; width: 100%; aspect-ratio: var(--shape); overflow: hidden; border-radius: 16px; padding: 0; border: 0; }
+.card iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; background: transparent; }
+/* The reader: a page opened from a card, over the gallery. Open it lies flat; under a finger it shrinks and rounds (reader.ts); folded it
+   lies on its card. It hides only once it has folded, and shows at once on opening. `data-snap` puts it on a card without the trip. */
+.reader { position: absolute; inset: 0; z-index: 7; overflow: hidden; transform-origin: 0 0; background: var(--deep); visibility: hidden; opacity: 0;
+  transition: transform 360ms var(--ease), border-radius 360ms var(--ease), opacity 0s 360ms, visibility 0s 360ms; }
+.reader[data-open] { visibility: visible; opacity: 1; transition: transform 360ms var(--ease), border-radius 360ms var(--ease), opacity 0s, visibility 0s; }
+.reader[data-pulling], .reader[data-snap] { transition: none; }
+.reader .rail, .reader .info { transition: opacity 200ms var(--ease); }
+.reader:not([data-open]) .rail, .reader:not([data-open]) .info { opacity: 0; }
+.reader[data-pulling] .rail, .reader[data-pulling] .info { transition: none; opacity: max(0, calc(1 - var(--p, 0) * 3)); }
+@media (prefers-reduced-motion: reduce) { .reader, .reader[data-open] { transition: none; } }
+
 /* A tiffin reached by a sweep along the screen comes in from the side the sweep was heading. */
 @keyframes rail-in-a { from { translate: var(--from) 0; opacity: .3; } }
 @keyframes rail-in-b { from { translate: var(--from) 0; opacity: .3; } }
