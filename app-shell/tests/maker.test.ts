@@ -353,6 +353,21 @@ describe('making a page is a run', () => {
     expect(breaks(spec, shell('<p>수성 47.9 km/s</p><p>지구 29.8 km/s</p>'))).toEqual(['the line "수성 47.4 km/s" is on the page word for word']);
   });
 
+  it('a line of figures is on the page when its figures are, at the line\'s precision, and its words', () => {
+    // Staging 2026-12-11: "수성 47.4 km/s · 88.0일 · 이심률 0.206 · 57.9 (10^6 km)" was drawn by script from its data
+    // (toFixed, 10⁶), and the page was failed for not holding the line word for word.
+    const line = '수성 47.4 km/s · 88.0일 · 이심률 0.206 · 57.9 (10^6 km)';
+    const spec = { ...specOf(JSON.stringify({ ...ORDER('Planets'), copy: [line] }))!, palette: [], back: [], pictures: [] };
+    const shell = (body: string): string => `<!doctype html><html><head><title>Planets</title><meta name="theme-color" content="#2B3A55"></head><body>${body}</body></html>`;
+    const drawn = (v: string, d: string, e: string, a: string): string => shell(`<script>const P=[{n:'수성',v:${v},d:${d},e:${e},a:${a}}];el.textContent=p.n+' '+p.v+' km/s · '+p.d.toFixed(1)+'일 · 이심률 '+p.e+' · '+p.a+' (10⁶ km)';</script>`);
+    expect(breaks(spec, drawn('47.4', '87.97', '0.2056', '57.9'))).toEqual([]);
+    expect(breaks(spec, shell('<p>수성 47.4 km/s · 88.0일 · 이심률 0.206 · 57.9 (10^6 km)</p>'))).toEqual([]);
+    // A figure that is not there, or not at the line's precision, still fails it; so does a word that is not there.
+    expect(breaks(spec, drawn('47.9', '87.97', '0.2056', '57.9'))).toHaveLength(1);
+    expect(breaks(spec, drawn('47.4', '87.97', '0.31', '57.9'))).toHaveLength(1);
+    expect(breaks(spec, drawn('47.4', '87.97', '0.2056', '57.9').replace('이심률', 'ecc'))).toHaveLength(1);
+  });
+
   it('reads a work order only when it is whole, and says what a page keeps of it', () => {
     const o = JSON.stringify(ORDER('Knitting, this winter', ['assets/web-1.jpg']));
     expect(specOf('Here: ' + o)).toMatchObject({ title: 'Knitting, this winter', theme: '#2B3A55', palette: ['#2b3a55', '#f4efe6', '#c8553d'] });
