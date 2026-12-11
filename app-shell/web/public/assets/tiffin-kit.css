@@ -1,16 +1,29 @@
-/* tiffin-kit.css: surfaces and a flipping element a page may use and never has to. */
-:root {
-  --tk-tint: #9c4a36;
-  --tk-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
-  --tk-brick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='32'%3E%3Cpath d='M0 .5H64M0 16.5H64M32 0V16M16 16V32M48 16V32' stroke='%23e8dccb' stroke-opacity='.55' stroke-width='2' fill='none'/%3E%3C/svg%3E");
-  --tk-steel: repeating-linear-gradient(90deg, rgba(255,255,255,.09) 0 1px, rgba(0,0,0,.08) 1px 2px), linear-gradient(115deg, #e3e7eb, #8f98a1 38%, #d3d8dd 55%, #7b848d);
-  --tk-glass: linear-gradient(135deg, rgba(255,255,255,.4), rgba(255,255,255,.08) 55%, rgba(255,255,255,.2));
+/* tiffin-kit.css, v1: opt-in layers for any subject. Nothing here touches a page that does not use a .tk- class.
+   Rules that keep old pages whole: every class starts with .tk-, every variable with --tk-, v1 only gains names and never
+   changes what a name does (a change that breaks goes to a new file name). Every look is set by variables, with the
+   default in the second argument; none sets size, position or layout, so the page keeps those. */
+
+/* .tk-glass: a pane that shows what is behind it, blurred.
+   --tk-glass-tint (color, white)  --tk-glass-alpha (0 to 1, .12: the tint)  --tk-glass-sheen (0 to 1, .3: the highlight)
+   --tk-glass-blur (14px)  --tk-glass-sat (1.5)  --tk-glass-edge (0 to 1, .45: the rim)  --tk-glass-depth (0 to 1, .22: the shadow) */
+.tk-glass {
+  background: linear-gradient(135deg, rgba(255, 255, 255, var(--tk-glass-sheen, .3)), transparent 55%), color-mix(in srgb, var(--tk-glass-tint, #fff) calc(var(--tk-glass-alpha, .12) * 100%), transparent);
+  -webkit-backdrop-filter: blur(var(--tk-glass-blur, 14px)) saturate(var(--tk-glass-sat, 1.5));
+  backdrop-filter: blur(var(--tk-glass-blur, 14px)) saturate(var(--tk-glass-sat, 1.5));
+  border: 1px solid rgba(255, 255, 255, var(--tk-glass-edge, .45));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, calc(var(--tk-glass-edge, .45) + .15)), 0 10px 30px rgba(0, 0, 0, var(--tk-glass-depth, .22));
 }
-/* Brick: --tk-tint is the brick, the mortar is fixed. Steel: brushed. Glass: sits over what is behind it. */
-.tk-brick { background: var(--tk-brick), var(--tk-noise), var(--tk-tint); background-size: 64px 32px, 120px 120px, auto; }
-.tk-steel { background: var(--tk-noise), var(--tk-steel); background-size: 120px 120px, auto, auto; box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 -1px 0 rgba(0,0,0,.25); }
-.tk-glass { background: var(--tk-glass); -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); border: 1px solid rgba(255,255,255,.45); box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 10px 30px rgba(0,0,0,.22); }
-/* A flipping element: tk.flip(el) turns it, its angle is --tk-a. Give it a size. */
-.tk-flip { position: relative; transform-style: preserve-3d; transform: perspective(900px) rotateY(var(--tk-a, 0deg)); }
+
+/* .tk-grain: film grain over an element. The element needs a position (relative, absolute, fixed); it gains no content.
+   --tk-grain (opacity, .18)  --tk-grain-size (tile, 120px)  --tk-grain-blend (overlay, soft-light, multiply, ...) */
+.tk-grain::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  opacity: var(--tk-grain, .18); mix-blend-mode: var(--tk-grain-blend, overlay);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.2 -.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / var(--tk-grain-size, 120px);
+}
+
+/* .tk-flip: an element that turns over, tk.flip(el). Give it a size. Its two faces are .tk-front and .tk-back.
+   --tk-flip-axis (x y z of the turn, "0, 1, 0")  --tk-flip-persp (perspective, 900px)  --tk-a is set by tk.flip. */
+.tk-flip { position: relative; transform-style: preserve-3d; transform: perspective(var(--tk-flip-persp, 900px)) rotate3d(var(--tk-flip-axis, 0, 1, 0), var(--tk-a, 0deg)); }
 .tk-flip > .tk-front, .tk-flip > .tk-back { position: absolute; inset: 0; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
-.tk-flip > .tk-back { transform: rotateY(180deg); }
+.tk-flip > .tk-back { transform: rotate3d(var(--tk-flip-axis, 0, 1, 0), 180deg); }

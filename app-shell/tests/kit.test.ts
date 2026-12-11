@@ -25,10 +25,12 @@ function stage() {
     tiffinTime: (t: number, d: number) => told.push([t, d]),
   };
   win.window = win;
+  const before = new Set(Object.keys(win));
   const ctx = { window: win, performance: { now: () => clock * 1000 }, Math, document: { body: { classList: { toggle: (c: string, on: boolean) => (on ? classes.add(c) : classes.delete(c)) } }, addEventListener: () => {} } };
   runInNewContext(JS, ctx);
   return {
-    tk: win.tk as { spring: { (o: object, on?: (v: number) => void): { to(x: number): unknown; value: number }; at(t: number, o: object): number }; flip(el: unknown, to?: boolean): boolean; scrub(d: number, draw: (t: number) => void, o?: object): { seek(t: number): void; t: number } },
+    win: { added: Object.keys(win).filter((k) => !before.has(k)) },
+    tk: win.tk as { spring: { (o: object, on?: (v: number) => void): { to(x: number): unknown; value: number }; at(t: number, o: object): number }; version: number; has(n: string): boolean; flip(el: unknown, to?: boolean, o?: object): boolean; scrub(d: number, draw: (t: number) => void, o?: object): { seek(t: number): void; t: number } },
     /** Moves time on by `s` seconds in frames of 1/60. */
     run(s: number) { for (let i = 0; i < Math.round(s * 60); i++) { clock += 1 / 60; const f = frames; frames = []; f.forEach((x) => x(clock)); } },
     fire: (n: string, detail?: unknown) => (events.get(n) ?? []).forEach((f) => f({ detail })),
@@ -118,9 +120,43 @@ describe('the page kit: small, opt-in, and the page keeps its own look', () => {
     expect(el.dataset.tkSide).toBe('front');
   });
 
-  it('has the three surfaces and the flip, and tint is a custom property a page can set', () => {
+  it('holds no material of any one subject: layers are set by variables, each with a default, and set no size or place', () => {
     const css = readFileSync(file('tiffin-kit.css'), 'utf8');
-    for (const c of ['.tk-brick', '.tk-steel', '.tk-glass', '.tk-flip', '--tk-tint', 'backface-visibility']) expect(css).toContain(c);
+    expect(`${css}${JS}${KIT_NOTE}`).not.toMatch(/brick|steel|mortar/i);
+    for (const v of ['tint', 'alpha', 'sheen', 'blur', 'sat', 'edge', 'depth']) expect(css).toMatch(new RegExp(`var\\(--tk-glass-${v}, `));
+    for (const v of ['--tk-grain,', '--tk-grain-size,', '--tk-grain-blend,', '--tk-flip-axis,', '--tk-flip-persp,']) expect(css).toContain(`var(${v}`);
+    // The layers never say how big or where the page's own element is.
+    const rules = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1]!.trim(), body: m[2]! }));
+    for (const r of rules.filter((x) => !/\.tk-(flip|grain)/.test(x.sel))) expect(r.body, r.sel).not.toMatch(/(^|;)\s*(width|height|margin|padding|position|display|top|left|inset)\s*:/);
+  });
+
+  it('keeps to its own names, so a page and a later version of the kit never collide', () => {
+    const css = readFileSync(file('tiffin-kit.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const sel of [...css.matchAll(/([^{}]+)\{/g)].map((m) => m[1]!.trim())) expect(sel, sel).toMatch(/^\.tk-[a-z]+/);
+    const props = [...css.matchAll(/(--[a-z-]+)\s*:/g)].map((m) => m[1]!);
+    for (const p of props) expect(p).toMatch(/^--tk-/);
+  });
+
+  it('is a contract: version 1 has these names and classes, and a later version may only add', () => {
+    const { tk, win } = stage();
+    expect(tk.version).toBe(1);
+    for (const n of ['spring', 'flip', 'scrub']) expect(typeof (tk as never)[n]).toBe('function');
+    expect(typeof tk.spring.at).toBe('function');
+    expect(tk.has('scrub') && tk.has('flip') && tk.has('spring') && !tk.has('later-name')).toBe(true);
+    const css = readFileSync(file('tiffin-kit.css'), 'utf8');
+    for (const c of ['.tk-glass', '.tk-grain', '.tk-flip', '.tk-front', '.tk-back']) expect(css).toContain(c);
+    // It makes no global but tk, and sets nothing on the page's own window.
+    expect(win.added).toEqual(['tk']);
+  });
+
+  it('flip takes its spring from the caller, and scrub its rate', () => {
+    const { tk, run } = stage();
+    const loose = (k: number, c: number) => { const set: Record<string, string> = {}, el = { style: { setProperty: (n: string, v: string) => (set[n] = v) }, dataset: {} as Record<string, string> }; tk.flip(el, true, { k, c }); run(0.25); return parseFloat(set['--tk-a']!); };
+    expect(loose(400, 30)).toBeGreaterThan(loose(40, 8));
+    const fast = tk.scrub(10, () => {}, { rate: 4 });
+    run(1);
+    expect(fast.t).toBeGreaterThan(3.8);
+    expect(fast.t).toBeLessThan(4.2);
   });
 
   it('is named so the app does not take a page for a 3D one', () => {
@@ -151,9 +187,10 @@ describe('the page kit: small, opt-in, and the page keeps its own look', () => {
     expect(withKitInline(own)).toBe(own);
   });
 
-  it('is told to every agent that makes a page, in a few lines, as optional', () => {
+  it('is told to every agent that makes a page, in a few lines, as optional, with the variables that set it', () => {
     expect(KIT_NOTE.length).toBeLessThan(1200);
     expect(KIT_NOTE).toContain('never required');
+    for (const n of ['tk-glass', 'tk-grain', '--tk-glass-tint', '-alpha', '--tk-grain', '--tk-flip-axis']) expect(KIT_NOTE).toContain(n);
     for (const t of [PLAYBOOK, readFileSync(new URL('../../plugins/tiffin/skills/make-page/SKILL.md', import.meta.url), 'utf8'), readFileSync(new URL('../src/make/maker.ts', import.meta.url), 'utf8')]) expect(t).toMatch(/tiffin-kit|KIT_NOTE/);
   });
 });
