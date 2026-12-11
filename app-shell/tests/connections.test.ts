@@ -29,6 +29,10 @@ describe('the Apps sheet shows them', () => {
   });
   it('sits below the dial, folded under the connections screen in the Apps step (baseline 3)', () => {
     expect(read('../web/src/App.tsx')).toMatch(/body: <Linkup \/>/);
-    expect(read('../web/src/Linkup.tsx')).toMatch(/<Connect \/><Connections \/>/);
+    expect(read('../web/src/Linkup.tsx')).toMatch(/<Connect \/><Connections skip=\{next\?\.name\} \/>/);
+  });
+  // Staging 12-11: with the fold open, Google stood twice, as the one big + and again as a row under it.
+  it('leaves out of the fold the one already offered big', () => {
+    expect(read('../web/src/Connections.tsx')).toMatch(/list\.filter\(\(c\) => c\.name !== skip\)/);
   });
 });
