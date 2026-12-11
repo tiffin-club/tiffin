@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { consume, handle } from '../src/worker.js';
 import { briefOf } from '../src/model/craft.js';
-import { breaks, pageFaults, pageIn, PATCH, patched, PLAYBOOK, SPEC, specOf, WRITE } from '../src/page/make.js';
+import { breaks, pageFaults, pageIn, PATCH, patched, patchOf, PLAYBOOK, SPEC, specOf, WRITE } from '../src/page/make.js';
 import { REFERENCES } from '../src/make/refs.js';
 import { LENS } from '../src/make/lens.js';
 import { METEO } from './assets.js';
@@ -360,6 +360,30 @@ describe('making a page is a run', () => {
     expect(patched(h, '{"edits":[]}')).toBeNull();
     expect(patched(h, page('Knitting'))).toBeNull();
     expect(PATCH).toMatch(/Change only what the faults name/);
+  });
+
+  it('says why a fixer\'s edits do not fit: the answer, the edit and its find, or what the edited page lacks', () => {
+    // Staging 2026-12-11: a critic's fix was edits that did not fit, and the log said nothing of why.
+    const h = page('Knitting');
+    const edit = (find: string, replace = 'x') => JSON.stringify({ edits: [{ find: '<h1>', replace: '<h1>' }, { find, replace }] });
+    expect(patchOf(h, 'I fixed the title.')).toEqual({ why: 'the answer is not JSON: "I fixed the title."' });
+    expect(patchOf(h, '{"edits":[]}')).toEqual({ why: 'the answer has no edits' });
+    expect(patchOf(h, edit('not on the page'))).toEqual({ why: 'edit 2\'s find is on the page 0 times, not once: "not on the page"' });
+    expect(patchOf(h, edit('section'))).toEqual({ why: 'edit 2\'s find is on the page 4 times, not once: "section"' });
+    expect(patchOf(h, edit('</html>', ''))).toEqual({ why: expect.stringMatching(/^the edited page is not whole: .*<\/html>/) });
+  });
+
+  it('logs each fix: where it was, why the edits did not hold, and how the whole build after went', async () => {
+    const logs: string[] = [];
+    const warn = vi.spyOn(console, 'error').mockImplementation((l: unknown) => { logs.push(String(l)); });
+    try {
+      const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+      const off = page('Knitting, this winter').replace('#C8553D', '#123456');
+      net((_n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : isPatch(body) ? '{"edits":[{"find":"not on the page","replace":"x"}]}' : off)]));
+      await made(s);
+    } finally { warn.mockRestore(); }
+    const patch = logs.map((l) => { try { return JSON.parse(l) as Record<string, unknown>; } catch { return null; } }).find((l) => l?.event === 'page.patch');
+    expect(patch).toMatchObject({ level: 'warn', ok: false, at: 'order', model: expect.any(String), why: 'edit 1\'s find is on the page 0 times, not once: "not on the page"', rebuilt: expect.stringMatching(/^off its order: the palette color #c8553d is used/) });
   });
 
   it('a fact line is on the page when its words are, in its text or drawn by its script', () => {

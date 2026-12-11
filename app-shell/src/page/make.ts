@@ -202,21 +202,25 @@ export const PATCH = [
   'Answer with JSON only: {"edits":[{"find":"...","replace":"..."}]}. Each "find" is copied exactly from the page as the edits before it leave it, and occurs in it exactly once: as short as that allows. "replace" is what goes in its place. Edits apply in order.',
 ].join('\n');
 
-/** The page with a fixer's edits applied, or null where any edit does not fit once or the result is no whole page. */
-export function patched(html: string, answer: string): string | null {
-  try {
-    const o = JSON.parse(answer.slice(answer.indexOf('{'), answer.lastIndexOf('}') + 1)) as { edits?: unknown };
-    if (!Array.isArray(o.edits) || !o.edits.length) return null;
-    let h = html;
-    for (const e of o.edits as { find?: unknown; replace?: unknown }[]) {
-      if (typeof e?.find !== 'string' || !e.find || typeof e.replace !== 'string') return null;
-      const at = h.indexOf(e.find);
-      if (at < 0 || h.indexOf(e.find, at + 1) >= 0) return null;
-      h = h.slice(0, at) + e.replace + h.slice(at + e.find.length);
-    }
-    return pageIn(h);
-  } catch { return null; }
+/** The page with a fixer's edits applied, or why they do not fit: an edit not found once, or no whole page after. */
+export function patchOf(html: string, answer: string): { html: string } | { why: string } {
+  let o: { edits?: unknown };
+  try { o = JSON.parse(answer.slice(answer.indexOf('{'), answer.lastIndexOf('}') + 1)) as { edits?: unknown }; } catch { return { why: `the answer is not JSON: ${JSON.stringify(answer.slice(0, 120))}` }; }
+  if (!Array.isArray(o.edits) || !o.edits.length) return { why: 'the answer has no edits' };
+  let h = html;
+  for (const [n, e] of (o.edits as { find?: unknown; replace?: unknown }[]).entries()) {
+    if (typeof e?.find !== 'string' || !e.find || typeof e.replace !== 'string') return { why: `edit ${n + 1} has no find or no replace` };
+    const times = h.split(e.find).length - 1;
+    if (times !== 1) return { why: `edit ${n + 1}'s find is on the page ${times} times, not once: ${JSON.stringify(e.find.slice(0, 120))}` };
+    const at = h.indexOf(e.find);
+    h = h.slice(0, at) + e.replace + h.slice(at + e.find.length);
+  }
+  const whole = pageIn(h);
+  return whole ? { html: whole } : { why: `the edited page is not whole: ${pageFaults(h).join('; ')}` };
 }
+
+/** The page with a fixer's edits applied, or null where they do not fit (patchOf says why). */
+export const patched = (html: string, answer: string): string | null => { const r = patchOf(html, answer); return 'html' in r ? r.html : null; };
 
 export interface Spec { title: string; theme: string; palette: string[]; kit: unknown; front: string; touch: string; back: { role: string; text: string; link: string | null }[]; pictures: string[]; copy: string[]; scene: Scene | null }
 type V3 = [number, number, number];
@@ -389,14 +393,27 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
       const faultsOf = (text: string): string[] => { const h = pageIn(text); return h ? breaks(spec, h) : pageFaults(text); };
       // A fix is edits to the page as it is (staging 2026-12-11: a fix written whole took 235 s); where they do not fit,
       // or leave the page off its order, the page is built again whole, told its faults, as before.
-      const mend = async (h: string | null, f: string[]): Promise<string | null> => {
+      // Each fix is logged as `page.patch`: where it was (the order check or the critic's round), whether the edits held,
+      // why not (the edit that did not fit, what the edited page missed, the model's error), and how the build after went.
+      const mend = async (h: string | null, f: string[], at: string): Promise<string | null> => {
+        const log: Record<string, unknown> = { level: 'info', event: 'page.patch', run: run.id, at, faults: f.length };
         if (h) {
-          const p = await ask(rails, { tier: 'write', system: PATCH, maxTokens: 16_000, effort: 'low', json: true, user: [{ name: 'spec', text: JSON.stringify(spec) }, { name: 'page', text: h }, { name: 'faults', text: f.join('\n') }] }, tell);
-          const m = patched(h, p.text);
-          if (m && !breaks(spec, m).length) return m;
-        }
-        const again = await build(f), g = pageIn(again.text);
-        if (!g || breaks(spec, g).length) return null;
+          const t0 = Date.now();
+          try {
+            const p = await ask(rails, { tier: 'write', system: PATCH, maxTokens: 16_000, effort: 'low', json: true, user: [{ name: 'spec', text: JSON.stringify(spec) }, { name: 'page', text: h }, { name: 'faults', text: f.join('\n') }] }, tell);
+            const r = patchOf(h, p.text), off = 'html' in r ? breaks(spec, r.html) : [];
+            Object.assign(log, { model: p.model, ms: Date.now() - t0, chars: p.text.length });
+            if ('html' in r && !off.length) { console.log(JSON.stringify({ ...log, ok: true })); return r.html; }
+            log.why = 'why' in r ? r.why : `the edited page is off its order: ${off.slice(0, 4).join('; ')}`;
+          } catch (e) {
+            if (e instanceof Stopped) throw e;
+            Object.assign(log, { ms: Date.now() - t0, why: `the fixer's call failed: ${e instanceof RailDown ? e.code : e instanceof Error ? e.message.slice(0, 200) : 'unknown'}` });
+          }
+        } else log.why = 'the page was not whole, so there was nothing to edit';
+        const again = await build(f), g = pageIn(again.text), off = g ? breaks(spec, g) : [];
+        log.rebuilt = !g ? `not whole: ${pageFaults(again.text).join('; ')}` : off.length ? `off its order: ${off.slice(0, 4).join('; ')}` : 'ok';
+        console.error(JSON.stringify({ ...log, level: 'warn', ok: false }));
+        if (!g || off.length) return null;
         w = again;
         return g;
       };
@@ -405,7 +422,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
       // A page that kept less than its order is fixed once, told what it missed; if it still misses, nothing is kept.
       if (faults.length) {
         tell({ step: 'stage', stage: 'fix', round: 1, of: 1 });
-        const m = await mend(kept, faults);
+        const m = await mend(kept, faults, 'order');
         if (m) { kept = m; faults = []; } else faults = faultsOf(w.text);
       }
       if (faults.length) {
@@ -418,7 +435,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
       const seen = await refine(kept!, {
         look: (h, round) => { if (env.CSIDE) tell({ step: 'stage', stage: 'look', round, of: CRITIC_ROUNDS + 1 }); return lookAt(env, `look-${run.id}`, h, own); },
         critique: (l) => critique(rails, l).catch((e: unknown) => { if (e instanceof Stopped) throw e; return null; }),
-        build: async (f, round, h) => { tell({ step: 'stage', stage: 'fix', round, of: CRITIC_ROUNDS }); return mend(h, f); },
+        build: async (f, round, h) => { tell({ step: 'stage', stage: 'fix', round, of: CRITIC_ROUNDS }); return mend(h, f, `critic ${round}`); },
         until: Date.now() + LOOK_BUDGET_MS,
         ...(spec.scene ? { frameMs: spec.scene.budget.frameMs } : {}),
       });
