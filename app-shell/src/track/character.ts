@@ -45,7 +45,7 @@ export const CONTRACTS: Record<Character, Contract> = {
 /** Told with every character's page data: what the app adds to it, person by person (src/page/fresh.ts). */
 export const FRESH = 'An item new since this person last looked is served with "fresh":true: the app adds it, never write it. Show a fresh item by place, weight or motion (it comes first, it arrives), never with a word like "new" or "updated".';
 
-export type FaultCode = 'STALE' | 'SHALLOW' | 'UNSOURCED' | 'UNMARKED_AD' | 'SHAPE_CHANGED' | 'DEAD_TAP' | 'NOT_GRANTED' | 'PLACEHOLDER' | 'STILL' | 'NO_CALM' | 'ONE_FACED' | 'NO_TIFFIN' | 'LINEAR' | 'FADE_ONLY' | 'NO_STAGGER';
+export type FaultCode = 'STALE' | 'SHALLOW' | 'UNSOURCED' | 'UNMARKED_AD' | 'SHAPE_CHANGED' | 'DEAD_TAP' | 'NOT_GRANTED' | 'PLACEHOLDER' | 'STILL' | 'NO_CALM' | 'ONE_FACED' | 'NO_TIFFIN' | 'LINEAR' | 'FADE_ONLY' | 'NO_STAGGER' | 'NO_PICTURE';
 export interface Fault { code: FaultCode; at: string; says: string }
 
 /**

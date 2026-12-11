@@ -10,6 +10,7 @@ import { kept, storedUpkeep } from '../track/upkeep.js';
 import { take } from '../make/held.js';
 import { briefKitOf, withKit, withoutKit } from '../make/briefkit.js';
 import { metaOf, recordReported, reportedOf } from './meta.js';
+import { pictureFault } from './supply.js';
 
 /*
  * The page runtime (owner 12-09). A page the curator makes is a bundle: its own index.html, its own files (pictures,
@@ -27,7 +28,7 @@ import { metaOf, recordReported, reportedOf } from './meta.js';
  * - Libraries come from the CDNs every page may use (src/play/serve.ts), never as a page's own files: Pickle's maker
  *   spent minutes checking a 590 KB engine uploaded with one page (owner's screenshots, 12-09).
  */
-export interface PageEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string }
+export interface PageEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; CSIDE?: Fetcher }
 
 /** The card a feed shows before the page is opened. */
 export interface Manifest { id: string; tiffin: string; title: string; subtitle: string | null; cover: string | null; appUrl: string; updatedAt: number }
@@ -175,6 +176,9 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const character = tiffin.upkeep?.character ?? null;
   const faults = [...htmlFaults(html, character), ...(character ? dataFaults(character, b.data ?? null, tiffin.upkeep!.sources) : [])];
   if (faults.length) return [{ error: 'CHECK_FAILED', faults }, 422];
+  // A page from Hermes or a connected app that shows no photograph is sent back with those its sources show (src/page/supply.ts).
+  const pictured = await pictureFault(env, personId, by, html, b.data ?? null, names as string[]);
+  if (pictured) return [{ error: 'CHECK_FAILED', faults: [pictured] }, 422];
 
   const got = await Promise.all(list.map((a) => bring(a, get)));
   const bad = got.find((g): g is { error: string } => 'error' in g);
