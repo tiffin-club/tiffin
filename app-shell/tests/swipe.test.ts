@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { axisOf, offsetOf, stepOf, keyStep, sweeper } from '../web/src/swipe.js';
 
 // Owner 12-09: the Lounge is swiped up and down; Mine keeps its sideways turn.
@@ -39,6 +40,15 @@ describe('how a tab turns its pages', () => {
   it('on a sideways tab, down and up turn the pages as well', () => {
     expect(keyStep('x', 'ArrowDown')).toBe(1);
     expect(keyStep('x', 'ArrowUp')).toBe(-1);
+  });
+  // Owner 12-11: Page Down and Page Up turn the page on every tab; the one-letter keys are left to typing.
+  it('Page Down is the next page and Page Up the one before, on every tab', () => {
+    for (const a of ['x', 'y'] as const) { expect(keyStep(a, 'PageDown')).toBe(1); expect(keyStep(a, 'PageUp')).toBe(-1); }
+    expect(keyStep('y', 'j')).toBe(0);
+  });
+  it('a page sends up no one-letter keys', () => {
+    const bridge = readFileSync(new URL('../src/play/bridge.client.js', import.meta.url), 'utf8');
+    expect(bridge).toContain('["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Escape"]');
   });
   it('on the Lounge and Mine, left and right stay the line\'s, not the page\'s', () => {
     expect(keyStep('y', 'ArrowLeft')).toBe(0);
