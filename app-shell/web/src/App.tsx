@@ -459,9 +459,10 @@ export function App(): JSX.Element {
   useEffect(() => {
     if (!started) return;
     const a = setTimeout(() => setCurtain((c) => (c === 'closed' ? 'peek' : c)), LEAN_IN);
-    // Until the person has opened the talk once, the lean-in stays and names itself: a lip that steps back after a second and a
-    // half left nothing to find (owner 12-10: no way to tell there is a chat). After that it leans in and out as before.
-    const b = localStorage.getItem(TALKED) ? setTimeout(() => setCurtain((c) => (c === 'peek' ? 'closed' : c)), LEAN_IN + LEAN_OUT) : undefined;
+    // Docked, until the person has opened the talk once, the lean-in stays and names itself in its pill (owner 12-10: no way to
+    // tell there is a chat). On a phone it steps back: a lip that stayed was a band over the page's picture (owner 12-11), and
+    // the lit umbrella in the header already says the talk waits.
+    const b = localStorage.getItem(TALKED) || panel === 0 ? setTimeout(() => setCurtain((c) => (c === 'peek' ? 'closed' : c)), LEAN_IN + LEAN_OUT) : undefined;
     return () => { clearTimeout(a); clearTimeout(b); };
   }, [started]);
 
