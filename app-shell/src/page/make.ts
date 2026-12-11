@@ -190,6 +190,32 @@ export const WRITE = [
   'When the material has "faults", the page you wrote did not meet the spec in those ways: answer the whole page again with them fixed and nothing else changed.',
 ].join('\n');
 
+/**
+ * The fixer's instructions (owner 12-11: a fix is not a whole page written again). It sees the page and its faults and
+ * answers edits, applied by `patched`; an edit that does not fit sends the fix back to a whole build.
+ */
+export const PATCH = [
+  'You fix a page that is already built. The material holds its work order ("spec"), the page whole ("page") and what is wrong with it ("faults").',
+  'Change only what the faults name, and keep everything else as it is, word for word. Keep the page whole: its doctype, its front and back faces, its call to window.tiffinTime, and no address on the web it did not have.',
+  'Answer with JSON only: {"edits":[{"find":"...","replace":"..."}]}. Each "find" is copied exactly from the page as the edits before it leave it, and occurs in it exactly once: as short as that allows. "replace" is what goes in its place. Edits apply in order.',
+].join('\n');
+
+/** The page with a fixer's edits applied, or null where any edit does not fit once or the result is no whole page. */
+export function patched(html: string, answer: string): string | null {
+  try {
+    const o = JSON.parse(answer.slice(answer.indexOf('{'), answer.lastIndexOf('}') + 1)) as { edits?: unknown };
+    if (!Array.isArray(o.edits) || !o.edits.length) return null;
+    let h = html;
+    for (const e of o.edits as { find?: unknown; replace?: unknown }[]) {
+      if (typeof e?.find !== 'string' || !e.find || typeof e.replace !== 'string') return null;
+      const at = h.indexOf(e.find);
+      if (at < 0 || h.indexOf(e.find, at + 1) >= 0) return null;
+      h = h.slice(0, at) + e.replace + h.slice(at + e.find.length);
+    }
+    return pageIn(h);
+  } catch { return null; }
+}
+
 export interface Spec { title: string; theme: string; palette: string[]; kit: unknown; front: string; touch: string; back: { role: string; text: string; link: string | null }[]; pictures: string[]; copy: string[]; scene: Scene | null }
 type V3 = [number, number, number];
 /** The scene of a page the finger moves, in numbers (stage 1 of the three: numbers, references, a look at the screen). */
@@ -357,10 +383,27 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
       // build in silence (staging 2026-12-11, owner: a first build within 60 s).
       const build = (faults: string[]) => ask(rails, { tier: 'write', system: WRITE, maxTokens: 32_000, effort: 'low', own: ['name', 'likes', 'talk', 'brief'], user: faults.length ? [...parts, { name: 'faults', text: faults.join('\n') }] : parts }, tell);
       const faultsOf = (text: string): string[] => { const h = pageIn(text); return h ? breaks(spec, h) : pageFaults(text); };
+      // A fix is edits to the page as it is (staging 2026-12-11: a fix written whole took 235 s); where they do not fit,
+      // or leave the page off its order, the page is built again whole, told its faults, as before.
+      const mend = async (h: string | null, f: string[]): Promise<string | null> => {
+        if (h) {
+          const p = await ask(rails, { tier: 'write', system: PATCH, maxTokens: 16_000, effort: 'low', json: true, user: [{ name: 'spec', text: JSON.stringify(spec) }, { name: 'page', text: h }, { name: 'faults', text: f.join('\n') }] }, tell);
+          const m = patched(h, p.text);
+          if (m && !breaks(spec, m).length) return m;
+        }
+        const again = await build(f), g = pageIn(again.text);
+        if (!g || breaks(spec, g).length) return null;
+        w = again;
+        return g;
+      };
       tell({ step: 'stage', stage: 'build' });
-      let w = await build([]), faults = faultsOf(w.text);
-      // A page that kept less than its order is built again once, told what it missed; if it still does, nothing is kept.
-      if (faults.length) { tell({ step: 'stage', stage: 'fix', round: 1, of: 1 }); w = await build(faults); faults = faultsOf(w.text); }
+      let w = await build([]), faults = faultsOf(w.text), kept = pageIn(w.text);
+      // A page that kept less than its order is fixed once, told what it missed; if it still misses, nothing is kept.
+      if (faults.length) {
+        tell({ step: 'stage', stage: 'fix', round: 1, of: 1 });
+        const m = await mend(kept, faults);
+        if (m) { kept = m; faults = []; } else faults = faultsOf(w.text);
+      }
       if (faults.length) {
         console.error(JSON.stringify({ level: 'warn', event: 'page.off_spec', faults: faults.slice(0, 6) }));
         return { code: 'PAGE_FAILED' };
@@ -368,10 +411,10 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
       // Stage 3 (owner 12-11): the page is played on a phone's screen in C-Side, a critic that sees only its pictures
       // names what is wrong, and the builder fixes the major faults until only minor ones are left (src/make/critic.ts).
       const own = [...photos, ...shots.map((p) => ({ name: p.name, base64: p.base64, type: p.type }))];
-      const seen = await refine(pageIn(w.text)!, {
+      const seen = await refine(kept!, {
         look: (h, round) => { if (env.CSIDE) tell({ step: 'stage', stage: 'look', round, of: CRITIC_ROUNDS + 1 }); return lookAt(env, `look-${run.id}`, h, own); },
         critique: (l) => critique(rails, l).catch((e: unknown) => { if (e instanceof Stopped) throw e; return null; }),
-        build: async (f, round) => { tell({ step: 'stage', stage: 'fix', round, of: CRITIC_ROUNDS }); const again = await build(f); const h = pageIn(again.text); if (!h || breaks(spec, h).length) return null; w = again; return h; },
+        build: async (f, round, h) => { tell({ step: 'stage', stage: 'fix', round, of: CRITIC_ROUNDS }); return mend(h, f); },
         until: Date.now() + LOOK_BUDGET_MS,
         ...(spec.scene ? { frameMs: spec.scene.budget.frameMs } : {}),
       });
