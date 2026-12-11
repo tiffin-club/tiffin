@@ -14,6 +14,7 @@ import { More } from './More.js';
 import { Profile, type Opens } from './Profile.js';
 import { Agree, TOPICS, Topics } from './Join.js';
 import { bornSaid } from './onboard.js';
+import { helloDue, helloMark } from './hello.js';
 import { Wheels } from './Wheels.js';
 import { Tones } from './Tones.js';
 import { currentLook } from './look.js';
@@ -93,7 +94,7 @@ const STUMBLE: Record<string, string> = {
 /** A few names as a sentence says them: a, b and c. */
 const listOf = (xs: string[]): string => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const firstName = (name: string): string => name.split(/\s+/)[0] || 'there';
-const TALKED = 'tiffin.talked', OPENS = 'tiffin.opens', NEXT = 'tiffin.next', SEEN = 'tiffin.runs.seen';
+const HELLO = 'tiffin.hello', TALKED = 'tiffin.talked', OPENS = 'tiffin.opens', NEXT = 'tiffin.next', SEEN = 'tiffin.runs.seen';
 
 export function App(): JSX.Element {
   // Every page of the tab, and the tiffin picked on Mine's rail. A tiffin is its pages, 1, 2, 3 …: Mine shows one at a time
@@ -439,7 +440,7 @@ export function App(): JSX.Element {
       const woke = Boolean(m.person && (arrival.chatgpt === 'first' || arrival.chatgpt === 'ok'));
       if (resume && woke) wake('plan', true);
       else if (resume) begin(resume);
-      else if (m.person) begin('home', false);
+      else if (m.person) { begin('home', false); if (helloDue(localStorage.getItem(HELLO), m.person.email)) greet(m.person.email); }
       if (woke && !resume) wake('plan');
       if (arrival.ok && m.person) notify({ title: 'Signed in', line: m.person.email });
       if (arrival.chatgpt && m.person) notify(CHATGPT[arrival.chatgpt] ?? { title: 'ChatGPT did not connect' });
@@ -537,6 +538,17 @@ export function App(): JSX.Element {
       return;
     }
     if (c.go === 'unplug') { advance(c.label, 'unplug'); void api.plan({ off: true }).then(() => api.rail()).then(setRail); return; }
+    // The greeting's one page (spec 12-11): Start makes it as any page the talk names is made; Hide takes the card away.
+    if (c.go === 'card-start' || c.go === 'card-hide') {
+      const last = turns[turns.length - 1], make = last?.card;
+      setTurns((t) => t.map((x, i) => (i === t.length - 1 ? (({ card: _, ...rest }) => rest)(x) : x)));
+      if (c.go === 'card-start' && make) {
+        const id = Date.now() + Math.random();
+        setTurns((t) => [...t, { step: 'talk', lines: [], making: { id, from: Date.now(), steps: [] } }]);
+        makePage(id, make, linesOf(last, steps).map((l) => ({ who: 'agent' as const, text: l })));
+      }
+      return;
+    }
     if (c.go === 'open-made') { setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, answer: c.label } : x))); setTab(openIn); setFresh((f) => f + 1); setCurtain('closed'); return; }
     if (c.go?.startsWith('pages-')) {
       const m = making;
@@ -601,6 +613,21 @@ export function App(): JSX.Element {
       const lines = paragraphs(r.text), choices: Choice[] = offered(r);
       setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines, ...(x.streamed ? { streamed: true } : {}), ...(choices.length ? { choices } : {}), ...(r.visual ? { visual: r.visual } : {}) } : x)));
       if (curtainNow.current !== 'open') notify({ title: 'tiffin', line: plain(lines[0] ?? '').slice(0, 80) });
+    });
+  }, []);
+  /*
+   * Opening the app, signed in (spec 12-11, baseline 1): the agent speaks first from what it read, once a day. Its sources
+   * are named by the server and drawn as badges; the page it would make now is a card to start or hide. Nothing comes
+   * back: the greeting stays as it was, nothing stands in.
+   */
+  const greet = useCallback((who: string): void => {
+    const home = (x: Turn[]): boolean => x.length === 1 && x[0]!.step === 'home' && !x[0]!.answer;
+    void api.talk([], [], undefined, undefined, 'home').then((r) => {
+      if (r.text === undefined) return;
+      localStorage.setItem(HELLO, helloMark(who));
+      const card = r.card && 'brief' in r.card ? r.card : undefined;
+      const choices: Choice[] = card ? [] : offered({ ...r, unsure: undefined }).slice(0, 3);
+      setTurns((x) => (home(x) ? [{ step: 'talk', lines: paragraphs(r.text), ...(r.sources?.length ? { sources: r.sources } : {}), ...(card ? { card } : {}), ...(choices.length ? { choices } : {}) }] : x));
     });
   }, []);
   useEffect(() => {
