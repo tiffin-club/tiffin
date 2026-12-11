@@ -46,6 +46,9 @@ export const Close = (): JSX.Element => <I size={14}><path d="M6 6l12 12M18 6L6 
 export const Stop = (): JSX.Element => <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor" /></svg>;
 export const Star = ({ on, size = 20 }: { on?: boolean; size?: number }): JSX.Element =>
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P} fill={on ? 'var(--star)' : 'none'} stroke={on ? 'var(--star)' : 'currentColor'}><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" /></svg>;
+/** Focus: the page takes the whole screen (four corners going out), and its way back (the same corners coming in). The player's full-screen glyph. */
+export const Focus = ({ out = true }: { out?: boolean }): JSX.Element =>
+  <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" {...P}>{out ? <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /> : <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />}</svg>;
 export const Turn = (): JSX.Element => <I><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.7M20 4v4.7h-4.7M20 12a8 8 0 0 1-13.7 5.6L4 15.3M4 20v-4.7h4.7" /></I>;
 export const Flag = (): JSX.Element => <I><path d="M5 21V4m0 0h11l-2 4 2 4H5" /></I>;
 /** A topic's mark: its shapes from marks.ts, in the same set. */

@@ -22,13 +22,16 @@ import { BRIDGE_CLIENT } from './bridge.gen.js';
  *   'time', t, d       where the page is in its own timeline, in seconds: a playing <video>/<audio>, a finite
  *                      animation, or what the page says with window.tiffinTime(t, d).
  *   'hold', on         the person's hand is on a page that keeps time, or has been still for 3.5 s.
+ *   'play'             the page says it is played with the hands (<meta name="tiffin-mode" content="play">): the app shows its
+ *                      Focus button as the way in, and never goes in for the person.
  *   'offers'           the page links to https pages: the app may answer {tiffin:'offersof', out, checkout, carts},
  *                      and the bridge takes rows of stores that will not sell out of the page and points the rest at
  *                      their checkout; the page hears 'tiffinoffers'.
  * The story's life is the same in every page: a touch holds it ('tiffinhold'); 3.5 s after the hand leaves it goes on
  * ('tiffinresume' {t}); a page that does not go on is sent to its end ('tiffinseek' past its duration), so its front
  * turns to its back (.face.back). A page someone has entered (window.tiffinInside) is left alone.
- * The app may send {tiffin:'flip'}, {tiffin:'seek', t} and {tiffin:'pause', on}.
+ * The app may send {tiffin:'flip'}, {tiffin:'seek', t}, {tiffin:'pause', on}, {tiffin:'safe', top, right, bottom, left} (the CSS
+ * variables --tf-safe-*) and {tiffin:'inside', on}: in Focus the page keeps every drag, key, wheel and tap, as one that entered itself.
  */
 const BRIDGE = `<script>${BRIDGE_CLIENT}</script>`;
 
