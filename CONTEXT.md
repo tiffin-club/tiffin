@@ -165,6 +165,12 @@ _Avoid_: Discover, explore
 The tab that holds the tiffins of what a person tracks, and those they made. It opens first.
 _Avoid_: On demand, my feed
 
+**Fork**:
+A Lounge store tiffin a person made their own with one tap on its rail: what the Lounge showed then is kept 1:1 in their
+Mine, front and back, and their agent keeps it up from the store a day apart. The original moving on never changes it
+(`src/store/fork.ts`).
+_Avoid_: copy, clone, remix
+
 **Picker**:
 What lets a person choose one of several and shows which: the Lounge/Mine tabs, and Mine's tiffins at the foot. A picker is
 the only thing laid over a page in a pill; a control that does one thing (the logo, the profile, like, share, turn over)

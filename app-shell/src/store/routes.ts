@@ -3,6 +3,7 @@ import { pagesOf as ownPages } from '../page/bundle.js';
 import { withBridge } from '../play/bridge.js';
 import { playHeaders } from '../play/serve.js';
 import { coverPage, pictureSites } from './pages.js';
+import { forkPagesOf, forks } from './fork.js';
 import { TEST_DOMAIN } from '../gate.js';
 import { chosen, leadsOf, MAX_PAGES, pageChoices, piecePage, titleOf } from './piece.js';
 import { base, readStore, storeUrl, type Fetch, type Seen, type Store } from './read.js';
@@ -131,6 +132,8 @@ export async function openedStore(env: StoreEnv, id: unknown): Promise<string | 
 /** Answers the store routes; null for anything else. `house`: the pages a person sees when there is nothing else. */
 export async function stores(request: Request, env: StoreEnv, house: PageInfo[], get: Fetch = fetch): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname;
+  const forked = await forks(request, env);
+  if (forked) return forked;
 
   if (path === '/api/feed' && request.method === 'GET') {
     if (!env.DB) return json({ pages: house });
@@ -141,8 +144,9 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     const rows = mine
       ? (p ? (await env.DB.prepare('SELECT id, name, data, made_by FROM tiffins WHERE made_by = ? ORDER BY made_at DESC LIMIT 6').bind(p.id).all<Row>()).results : [])
       : (await env.DB.prepare(`SELECT id, name, data, made_by FROM tiffins ORDER BY made_at DESC LIMIT ${marked ? 200 : 12}`).all<Row>()).results;
-    // Mine leads with the pages the curator made for this person, then the stores they made into tiffins.
-    const made = [...(p ? await ownPages(env.DB, p.id) : []), ...rows.flatMap(pagesOf)];
+    // Mine leads with the pages the curator made for this person, then the Lounge tiffins they made theirs, then the stores
+    // they made into tiffins.
+    const made = [...(p ? [...await ownPages(env.DB, p.id), ...await forkPagesOf(env.DB, p.id)] : []), ...rows.flatMap(pagesOf)];
     let pages = mine && made.length ? made : [...made, ...house];
     if (marked) {
       const ids = p ? (await env.DB.prepare('SELECT page_id FROM marks WHERE person_id = ? AND kind = ? ORDER BY at DESC').bind(p.id, marked).all<{ page_id: string }>()).results.map((r) => r.page_id) : [];

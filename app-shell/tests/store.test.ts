@@ -3,6 +3,7 @@ import { account } from '../src/account/auth.js';
 import { itemOf, markOf, readStore, storeUrl } from '../src/store/read.js';
 import { pageChoices, titleOf } from '../src/store/piece.js';
 import { stores } from '../src/store/routes.js';
+import { keepForks } from '../src/store/fork.js';
 import { d1 } from './d1.js';
 
 const ORIGIN = 'https://staging.tiffin.club';
@@ -288,5 +289,94 @@ describe('a product page is called by its name, not by the store\'s codes', () =
     expect(titleOf('튤립 에티모 무라사키 모사용 코바늘[TEM-010e~105e]')).toBe('튤립 에티모 무라사키 모사용 코바늘');
     expect(titleOf('Silk Mohair 20g')).toBe('Silk Mohair 20g');
     expect(titleOf('[SALE]')).toBe('[SALE]');
+  });
+});
+
+/*
+ * A Lounge tiffin made the person's own (spec 12-11, Lounge Fork step 1): what the Lounge showed at the tap is kept 1:1
+ * in their Mine, front and back drawn by the same code from a copy of what was read, and their agent keeps it up from
+ * the store from then on. The original moving on (republished, re-read) never changes their copy's pages.
+ */
+describe('a Lounge tiffin made yours', () => {
+  const play = (s: { go: (p: string) => Promise<Response> }, id: string): Promise<string> => s.go('/play/' + id).then((r) => r.text());
+  const mine = async (s: { go: (p: string) => Promise<Response> }): Promise<{ id: string; title: string; tiffin: string; color: string }[]> =>
+    ((await (await s.go('/api/feed?tab=mine')).json()) as { pages: { id: string; title: string; tiffin: string; color: string }[] }).pages;
+  async function twoPeople(r2?: R2Bucket) {
+    const a = await signedIn(r2);
+    await a.go('/api/make', { method: 'POST', body: { url: 'https://m.knit.example/' } });
+    await a.go('/api/publish', { method: 'POST', body: { id: 'knit-example', lead: 'Hook "4/0" & co', pages: 2 } });
+    a.raw.prepare("UPDATE people SET email = 'brand@knit.example'").run();
+    const b = await signedIn(r2, a.db);
+    return { a, b };
+  }
+
+  it('keeps what the Lounge showed, page for page, in their Mine, and opens on the page they forked', async () => {
+    for (const r2 of [undefined, bucket().r2]) {
+      const { a, b } = await twoPeople(r2);
+      const r = await b.go('/api/fork', { method: 'POST', body: { id: 't-knit-example.1' } });
+      const out = (await r.json()) as { fork: { id: string; name: string }; page: string };
+      expect(r.status).toBe(200);
+      expect(out.fork.name).toBe('KNIT-A');
+      const f = 'f-' + out.fork.id;
+      expect(out.page).toBe(f + '.1');
+      expect((await mine(b)).map((p) => [p.id, p.title, p.tiffin, p.color])).toEqual([
+        [f, 'knit.example', 'KNIT-A', '#b5462f'], [f + '.1', 'Hook "4/0" & co', 'KNIT-A', '#b5462f'], [f + '.2', 'Silk Mohair 20g', 'KNIT-A', '#b5462f'],
+      ]);
+      // Front and back as the Lounge plays them.
+      for (const [t, mineId] of [['t-knit-example', f], ['t-knit-example.1', f + '.1'], ['t-knit-example.2', f + '.2']] as const) expect(await play(b, mineId)).toBe(await play(b, t));
+      // Made again, the same copy: no second one.
+      expect(((await (await b.go('/api/fork', { method: 'POST', body: { id: 't-knit-example' } })).json()) as { fork: { id: string }; page: string })).toEqual({ fork: out.fork, page: f });
+      expect(b.raw.prepare('SELECT COUNT(*) AS n FROM forks').get()).toEqual({ n: 1 });
+      // The original moves on; the copy does not.
+      const before = await play(b, f + '.1');
+      await a.go('/api/publish', { method: 'POST', body: { id: 'knit-example', lead: 'Silk Mohair 20g', pages: 1 } });
+      expect((await play(b, 't-knit-example.1'))).not.toBe(before);
+      expect(await play(b, f + '.1')).toBe(before);
+      expect((await mine(b)).map((p) => p.title)).toEqual(['knit.example', 'Hook "4/0" & co', 'Silk Mohair 20g']);
+    }
+  });
+
+  it('is the forker’s alone, and only a store tiffin of the Lounge can be made yours', async () => {
+    const { a, b } = await twoPeople();
+    const { fork } = (await (await b.go('/api/fork', { method: 'POST', body: { id: 't-knit-example' } })).json()) as { fork: { id: string } };
+    expect((await a.go('/play/f-' + fork.id)).status).toBe(404);
+    for (const id of ['first', 'weather', 'pg_abcdefghijkl', 't-nowhere', 't-knit-example.9', 'f-' + fork.id]) {
+      const r = await b.go('/api/fork', { method: 'POST', body: { id } });
+      expect([id, r.status]).toEqual([id, 404]);
+    }
+    // The person who holds it has it in Mine already: nothing is copied, and the page opens where it is.
+    expect(await (await a.go('/api/fork', { method: 'POST', body: { id: 't-knit-example.1' } })).json()).toEqual({ page: 't-knit-example.1' });
+    expect(a.raw.prepare('SELECT COUNT(*) AS n FROM forks').get()).toEqual({ n: 1 });
+  });
+
+  it('asks for a sign-in, and only from the app', async () => {
+    const shared = d1();
+    const env = { DB: shared.db, APP_ORIGIN: ORIGIN };
+    const r = await stores(new Request(ORIGIN + '/api/fork', { method: 'POST', headers: { 'x-tiffin': '1' }, body: JSON.stringify({ id: 't-knit-example' }) }), env, []);
+    expect(r!.status).toBe(401);
+    const s = await signedIn();
+    const req = new Request(ORIGIN + '/api/fork', { method: 'POST', body: JSON.stringify({ id: 't-knit-example' }) });
+    expect((await stores(req, { DB: s.db.db, APP_ORIGIN: ORIGIN }, []))!.status).toBe(403);
+  });
+
+  it('is kept up from the store by their agent: prices and stock move, the pages they kept stay theirs', async () => {
+    const { r2, kept } = bucket();
+    const { b } = await twoPeople(r2);
+    const { fork } = (await (await b.go('/api/fork', { method: 'POST', body: { id: 't-knit-example' } })).json()) as { fork: { id: string } };
+    const f = 'f-' + fork.id, now = Date.now();
+    // The store raises the hook's price and stops selling the mohair.
+    const moved = { ...SHOP, 'https://m.knit.example/': SHOP['https://m.knit.example/']!.replace(/<a href="\/product\/모헤어[^]*?<\/a><a href="\/product\/모헤어[^]*?<\/a>/, ''),
+      'https://m.knit.example/product/detail.html?product_no=102': SHOP['https://m.knit.example/product/detail.html?product_no=102']!.replace("'7400'", "'8800'").replace('"7400"', '"8800"') };
+    const { get, asked } = net(moved);
+    // Not due yet: a day after it was copied.
+    expect(await keepForks({ DB: b.db.db, R2: r2 }, get, now)).toEqual([]);
+    expect(await keepForks({ DB: b.db.db, R2: r2 }, get, now + 25 * 3600_000)).toEqual([fork.id]);
+    expect(asked[0]).toBe('https://m.knit.example/');
+    const snap = JSON.parse(kept.get(`forks/${fork.id}.json`)!) as { items: { name: string; price: number }[] };
+    expect(snap.items.find((it) => it.name === 'Hook "4/0" & co')!.price).toBe(8800);
+    // The mohair is gone from the store, but the page they kept stays, as it was last read.
+    expect(snap.items.find((it) => it.name === 'Silk Mohair 20g')!.price).toBe(16000);
+    expect((await mine(b)).map((p) => p.id)).toEqual([f, f + '.1', f + '.2']);
+    expect(await keepForks({ DB: b.db.db, R2: r2 }, get, now + 26 * 3600_000)).toEqual([]);
   });
 });

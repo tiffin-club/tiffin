@@ -11,6 +11,7 @@ import { plain } from './markdown.js';
 import { backOf, hermesSilent, joined, noModel, offered, paragraphs, restored, scopeMay, startOver, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
+import { forkable } from './fork.js';
 import { Profile, type Opens } from './Profile.js';
 import { Agree, TOPICS, Topics } from './Join.js';
 import { bornSaid } from './onboard.js';
@@ -784,6 +785,16 @@ export function App(): JSX.Element {
     void api.mark(id, kind, on).then(() => { if (kind === 'report') notify({ title: 'Reported', line: page.title }); }, () => put(!on));
   };
   const has = (kind: keyof Marks): boolean => Boolean(page && marks[kind].includes(page.id));
+  // A Lounge tiffin made the person's own (spec 12-11, Lounge Fork): kept 1:1 in Mine, and that page opens there, in its tiffin.
+  const fork = (): void => {
+    if (!page) return;
+    if (!me?.person) { setMore(false); begin('hello'); return; }
+    const was = page;
+    void api.fork(was.id).then((r) => {
+      if ('error' in r) { notify({ title: 'Not made yours', line: was.title, color: was.color }); return; }
+      openPage(r.page);
+    });
+  };
 
   const stage = stageOf(curtain, panel);
   // The face turned away: its pages are one list for as long as its view holds, so its Pages are not told they changed on every render.
@@ -806,7 +817,7 @@ export function App(): JSX.Element {
                 go: (st, vel) => { const to = moveOf(tab, tiffinsOf(all), shown, st); if (!to) return; if ('tiffin' in to) { setChannel(to.tiffin); setAt(0); } else setTab(to.tab, vel); } } : undefined}
               onTone={on ? tone : undefined} />}
             {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onTurn={() => setFlip((f) => f + 1)} onMore={() => setMore(true)}
-              said={t === 'lounge' ? { count: counts[pg.id] ?? pg.comments ?? 0, onOpen: () => setSaid(true) } : undefined} />}
+              said={t === 'lounge' ? { count: counts[pg.id] ?? pg.comments ?? 0, onOpen: () => setSaid(true) } : undefined} onFork={forkable(t, pg.id) ? fork : undefined} />}
             {t === 'mine' && v && (firstDue(v.all, Boolean(me?.person)) ? <First busy={firsting} onGo={makeFirst} /> : <Tiffins feed={on ? sweepFeed : undefined} pages={v.all} on={sh} onPick={(c) => { setChannel(c); setAt(0); }} />)}
             {v && <Info pages={ps} at={v.at} railed={t === 'mine' && v.all.length > 0} />}
           </div>;

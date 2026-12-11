@@ -15,6 +15,9 @@ export const Trash = (): JSX.Element => <I><path d="M5 7h14M10 4h4M7 7l1 13h8l1-
 export const Send = (): JSX.Element => <I><path d="M12 19V5m0 0-6 6m6-6 6 6" /></I>;
 export const Share = ({ size = 26 }: { size?: number }): JSX.Element =>
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}><path d="M12 15V4m0 0-4 4m4-4 4 4M5 13v6h14v-6" /></svg>;
+/** Make it mine: a page, and a second taken from it with a plus. */
+export const Fork = ({ size = 26 }: { size?: number }): JSX.Element =>
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}><path d="M15 4H7a2 2 0 0 0-2 2v10" /><rect x="9" y="8" width="10" height="12" rx="2" /><path d="M14 11.5v5M11.5 14h5" /></svg>;
 export const More = (): JSX.Element =>
   <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>;
 export const Person = (): JSX.Element =>
