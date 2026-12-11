@@ -57,7 +57,7 @@ account_id = "694f1b84cf94081d209cff8c612d51fc"
 workers_dev = false
 preview_urls = false
 routes = [{ pattern = "staging.tiffin.club", custom_domain = true }]
-vars = { APP_ORIGIN = "https://staging.tiffin.club" }
+vars = { APP_ORIGIN = "https://staging.tiffin.club", HOUSE_UNLIMITED = "*" }
 triggers = { crons = ["*/30 * * * *"] }
 
 [[env.staging.d1_databases]]
@@ -95,7 +95,7 @@ account_id = "694f1b84cf94081d209cff8c612d51fc"
 workers_dev = false
 preview_urls = false
 routes = [{ pattern = "hermes.tiffin.club", custom_domain = true }]
-vars = { APP_ORIGIN = "https://hermes.tiffin.club" }
+vars = { APP_ORIGIN = "https://hermes.tiffin.club", HOUSE_UNLIMITED = "*" }
 
 [[env.hermes.d1_databases]]
 binding = "DB"

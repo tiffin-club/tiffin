@@ -7,7 +7,7 @@ import { RailDown, Stopped, type Attached, type Heard, type Rail, type Reply, ty
  * It is counted before each call, per person and for everyone, per UTC day, so it cannot run away (Campsite #421 put a
  * cap on cost only after the fact). A quick call (tier data) thinks little; the making calls (top) think more.
  */
-export interface HouseEnv { DB?: D1Database; ANTHROPIC_API_KEY?: string; MODEL_API_BASE?: string; HOUSE_PER_PERSON?: string; HOUSE_PER_DAY?: string }
+export interface HouseEnv { DB?: D1Database; ANTHROPIC_API_KEY?: string; MODEL_API_BASE?: string; HOUSE_PER_PERSON?: string; HOUSE_PER_DAY?: string; HOUSE_UNLIMITED?: string }
 
 import { LATEST } from '../family.js';
 
@@ -19,10 +19,23 @@ const day = (now: number): string => new Date(now).toISOString().slice(0, 10);
 const count = async (db: D1Database, key: string, d: string): Promise<number> =>
   (await db.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind(key, d).first<{ n: number }>())?.n ?? 0;
 
+/**
+ * Whether this person's own share is lifted (owner 12-11): HOUSE_UNLIMITED is `*` (everyone on this deployment: the
+ * staging twin and Hermes set it in wrangler.toml) or addresses, comma-separated (the owner on production, set on the
+ * Worker by hand and never in git). Only the person's own share is lifted: the whole house's day share still stops a run-away.
+ */
+async function lifted(env: HouseEnv, person: string): Promise<boolean> {
+  const who = (env.HOUSE_UNLIMITED ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+  if (!who.length) return false;
+  if (who.includes('*')) return true;
+  const row = await env.DB!.prepare('SELECT email FROM people WHERE id = ?').bind(person).first<{ email: string }>();
+  return Boolean(row?.email) && who.includes(row!.email.toLowerCase());
+}
+
 /** Takes one call from today's shares, or says which share is used up. A refused call still counts: it was asked for. */
 async function spend(env: HouseEnv, person: string, now = Date.now()): Promise<void> {
   const d = day(now);
-  if ((await count(env.DB!, 'p:' + person, d)) > Number(env.HOUSE_PER_PERSON ?? PER_PERSON)) throw new RailDown('HOUSE_LIMIT');
+  if (!(await lifted(env, person)) && (await count(env.DB!, 'p:' + person, d)) > Number(env.HOUSE_PER_PERSON ?? PER_PERSON)) throw new RailDown('HOUSE_LIMIT');
   if ((await count(env.DB!, 'all', d)) > Number(env.HOUSE_PER_DAY ?? PER_DAY)) throw new RailDown('HOUSE_FULL');
 }
 

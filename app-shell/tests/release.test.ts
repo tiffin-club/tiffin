@@ -104,3 +104,11 @@ describe('a staging release is looked at on every iPhone class', () => {
     expect(job).not.toMatch(/^\s+- run: npm /m);
   });
 });
+
+describe('the house share per person', () => {
+  it('is lifted on staging and Hermes in config, and never on production (owner 12-11)', () => {
+    expect(env('staging')).toMatch(/^vars = \{[^}]*HOUSE_UNLIMITED = "\*"/m);
+    expect(env('hermes')).toMatch(/^vars = \{[^}]*HOUSE_UNLIMITED = "\*"/m);
+    expect(toml.slice(0, toml.indexOf('[env.staging]'))).not.toContain('HOUSE_UNLIMITED = ');
+  });
+});
