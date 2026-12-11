@@ -741,7 +741,7 @@ export function App(): JSX.Element {
       const here = (x: Turn[]): boolean => x.at(-1)?.scope === shown && Boolean(x.at(-1)?.waiting);
       setTurns((x) => put(x, { step: 'talk', scope: shown, lines: [], waiting: true }));
       void api.talk([], [], undefined, open, 'tiffin').then((r) => {
-        if (r.text === undefined) { setTurns((x) => (here(x) ? (at === 'over' ? [{ step: 'home' }] : before) : x)); return; }
+        if (r.text === undefined) { setTurns((x) => (here(x) ? (at === 'over' ? [{ step: 'home' }] : before.at(-1)?.waiting ? before.slice(0, -1) : before) : x)); return; }
         // Three taps at most (spec 12-11): the agent's three, without the way out a reply in the talk carries.
         const turn: Turn = { step: 'talk', scope: shown, lines: paragraphs(r.text), choices: offered({ ...r, unsure: undefined }).slice(0, 3) };
         scopes.current.set(shown, turn);

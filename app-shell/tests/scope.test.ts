@@ -48,6 +48,11 @@ describe('where a tiffin turned to speaks', () => {
     const { scopeAt } = await import('../web/src/talked.js');
     expect(scopeAt([{ step: 'talk', answer: 'Hi' }, { step: 'talk', scope: 'F1 2026', lines: ['Abu Dhabi is next.'] }], 'Sports technology')).toBe('swap');
   });
+  it('in place of another tiffin’s proposal still on its way, so its late answer lands nowhere', async () => {
+    const { scopeAt } = await import('../web/src/talked.js');
+    expect(scopeAt([{ step: 'talk', answer: 'Hi' }, { step: 'talk', scope: 'Sports technology', lines: [], waiting: true }], 'F1 2026')).toBe('swap');
+    expect(scopeAt([{ step: 'talk', answer: 'Hi' }, { step: 'talk', scope: 'F1 2026', lines: [], waiting: true }], 'F1 2026')).toBeNull();
+  });
   it('never over a talk going on in it', async () => {
     const { scopeAt } = await import('../web/src/talked.js');
     expect(scopeAt([{ step: 'talk', answer: 'Hi' }, { step: 'talk', waiting: true }], 'F1 2026')).toBeNull();
