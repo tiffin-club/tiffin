@@ -1,3 +1,4 @@
+import { paragraphs } from './talked.js';
 /*
  * The greeting on opening the app (spec 12-11, baseline 1): the agent speaks first from what it read, the sources that
  * answered named by the server (src/model/talk.ts) and drawn here as marks with a word, never emoji. Asked once a day.
@@ -16,3 +17,6 @@ const dayOf = (now: Date): string => `${now.getFullYear()}-${String(now.getMonth
 export const helloMark = (who: string, now = new Date()): string => `${who}|${dayOf(now)}`;
 /** Whether today's greeting is still to be asked for this person. */
 export const helloDue = (held: string | null, who: string, now = new Date()): boolean => held !== helloMark(who, now);
+
+/** The greeting as shown: at most two paragraphs, whatever the model wrote (spec 12-11). */
+export const greetingOf = (text: string): string[] => paragraphs(text).slice(0, 2);
