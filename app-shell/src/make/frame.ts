@@ -1,0 +1,7 @@
+/*
+ * How a photograph sits on a screen: whole over its own blur where its shape is far from the screen's, cropped to its
+ * subject where it is close. One text, carried by every call that makes a page (the in-app maker's playbook, the keeper's
+ * maker, Hermes's guide), beside the safe box. The look measures the same floor by layout (IMG_CROPPED in
+ * src/make/geometry.ts: under half of a picture showing under cover). A constant of this repository.
+ */
+export const FRAME = 'A photograph is shown whole or cropped to its subject, never cut blindly by the screen. Compare its width and height (listed with the pictures) with the screen it fills: a phone is 390 to 466 wide and 678 to 890 tall, and the iPhone Duo turned on its side is 890 wide and 626 tall. Where the shapes are far apart (a wide photograph on a tall screen, so that cover would show under half of it), show it whole: object-fit: contain, in front of a blurred, darkened copy of the same picture that fills the screen (object-fit: cover; filter: blur(28px) brightness(.55); transform: scale(1.15)). Where the shapes are close, object-fit: cover is right, with object-position put on the subject by smartcrop.js (https://cdnjs.cloudflare.com/ajax/libs/smartcrop/2.0.5/smartcrop.min.js): once the image has loaded, smartcrop.crop(img, {width: box width, height: box height}) gives topCrop, and the position is x% = topCrop.x / (img.naturalWidth - topCrop.width) and y% = topCrop.y / (img.naturalHeight - topCrop.height), each 50% where the divisor is 0.';

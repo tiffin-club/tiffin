@@ -21,6 +21,8 @@
  *   see-through one is a layer (grain, dust) and is left alone. A WebGL canvas can be read because the look makes the
  *   page keep its buffer.
  * - EMPTY_SCREEN: the words and pictures on the face cover under 3% of the screen.
+ * - IMG_CROPPED: a picture cut by cover so that under half of it shows (a wide photograph on a tall screen), unless the same
+ *   picture is shown whole beside it.
  * - LOW_CONTRAST: words over a picture (allowed) with under 3:1 against what the picture is behind them, where no
  *   layer of its own (a scrim, a card) sits between them and the picture and the words have no shadow or outline.
  */
@@ -95,6 +97,10 @@ export const GEOMETRY = (face: 'front' | 'back'): string => `(async function(fac
   if(Math.max(de.scrollWidth,document.body.scrollWidth)>W+1&&!hid(de)&&!hid(document.body)){var wide=null,most=W;
     document.body.querySelectorAll('*').forEach(function(e){var b=e.getBoundingClientRect();if(b.width<2||b.right<=most+1||!live(e))return;var c=clipTo(e,b,false);if(c&&c.right>=b.right-1){most=b.right;wide=e}});
     add('H_OVERFLOW',wide||document.body,'',Math.round(Math.max(de.scrollWidth,document.body.scrollWidth)-W)+'px of sideways scroll',wide?st(wide,POS.concat(['margin-left','margin-right'])):st(document.body,['width','overflow-x']))}
+  /* a picture cut by cover: how much of it the person sees, unless it is the blurred stage behind the same picture shown whole */
+  function crop(e,nw,nh,b,v,s,src,prop){if(!v||(prop?false:s.objectFit!=='cover')||/blur/.test(s.filter)||area(v)<.25*W*H)return;var k=Math.max(b.width/nw,b.height/nh),seen=area(v)/(k*k*nw*nh);if(seen>=.5)return;
+    var whole=[].some.call(document.images,function(o){return o!==e&&(o.currentSrc||o.src)===src&&/^(contain|scale-down)$/.test(getComputedStyle(o).objectFit)&&live(o)});if(whole)return;
+    add('IMG_CROPPED',e,e.alt,Math.round(seen*100)+'% of the '+nw+'×'+nh+' picture shows on '+W+'×'+H,st(e,prop?['background-size','background-position','width','height']:['object-fit','object-position','width','height']))}
   /* what it shows: pictures that did not load, canvases that never drew, and how much of the screen is anything at all */
   var media=0;
   document.body.querySelectorAll('img,video,canvas,svg,picture,iframe').forEach(function(e){if(!live(e))return;var b=e.getBoundingClientRect(),v=inter(clipTo(e,b,false)||{left:0,top:0,right:0,bottom:0},VIEW);if(!v)return;
@@ -103,7 +109,11 @@ export const GEOMETRY = (face: 'front' | 'back'): string => `(async function(fac
       try{c.drawImage(e,0,0,48,48);d=c.getImageData(0,0,48,48).data}catch(x){d=null}
       if(d){for(var k=4;k<d.length;k+=4){if(Math.abs(d[k]-d[0])>3||Math.abs(d[k+1]-d[1])>3||Math.abs(d[k+2]-d[2])>3||Math.abs(d[k+3]-d[3])>3){u=false;break}}
         if(u&&d[3]>200){add('CANVAS_BLANK',e,'',Math.round(b.width)+'×'+Math.round(b.height)+'px of rgba('+d[0]+','+d[1]+','+d[2]+','+Math.round(d[3]/255*100)/100+')',st(e,['width','height','display']));return}}}
+    if(e.tagName==='IMG'&&e.naturalWidth)crop(e,e.naturalWidth,e.naturalHeight,b,v,getComputedStyle(e),e.currentSrc||e.src);
     media+=area(v)});
+  var shown=[];document.body.querySelectorAll('*').forEach(function(e){var s=getComputedStyle(e),u=(s.backgroundImage.match(/url\\("?([^")]+)"?\\)/)||[])[1];if(u&&s.backgroundSize==='cover'&&shown.length<6&&live(e))shown.push([e,u,s])});
+  for(var i=0;i<shown.length;i++){var im=new Image();im.src=shown[i][1];try{await im.decode()}catch(x){continue}
+    var bb=shown[i][0].getBoundingClientRect();crop(shown[i][0],im.naturalWidth,im.naturalHeight,bb,inter(bb,VIEW),shown[i][2],shown[i][1],'background-size')}
   var words=0;texts.forEach(function(x){words+=area(x.seen)});
   if((words+media)/(W*H)<.03)add('EMPTY_SCREEN',document.body,'',Math.round((words+media)/(W*H)*1000)/10+'% of the screen holds anything','');
   /* words over a picture are free; they must still be readable: against the picture behind them, where nothing of their own sits between */

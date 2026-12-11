@@ -27,12 +27,16 @@ const kinds = (d: Defect[]): string[] => d.map((x) => x.kind);
 /** A picture of one dark blue, as the F1 photograph was where red words were set on it (rgb 24, 48, 90). */
 const BLUE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGOQMIjCihiGlgQAwykogTB5F38AAAAASUVORK5CYII=';
 const NAVY = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGPg4tPAihiGlgQAOaIQAfizea0AAAAASUVORK5CYII=';
+/** The same two colours as pictures the shape of a phone screen (tall) and of a photograph (wide): cover cuts the second, not the first. */
+const NAVY_TALL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABIAAAAnCAIAAACNG48eAAAAIUlEQVR4nGPgkrIhAzGMahvVNqptVNuotlFto9pGteFEAJ93B1DECHmiAAAAAElFTkSuQmCC';
+const BLUE_TALL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABIAAAAnCAIAAACNG48eAAAAIUlEQVR4nGOQMIgiAzGMahvVNqptVNuotlFto9pGteFEANm/vEwSM74EAAAAAElFTkSuQmCC';
+const NAVY_WIDE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAASCAIAAAC1qksFAAAAH0lEQVR4nGPgkrKhKWIYtWDUglELRi0YtWDUAnpYAABZctgBCIrKDwAAAABJRU5ErkJggg==';
 /** A test page; unless it is `bare`, a few lines of words low in the safe box keep it from being an empty screen. */
 const FILL = '<div style="position:absolute;left:24px;top:520px;width:250px;font-size:22px;line-height:26px">Filler words keep this page from being empty on any screen.</div>';
 const page = (css: string, body: string, head = '', bare = false): string => `<!doctype html><html><head><meta charset="utf-8">${head}<style>html,body{margin:0;height:100%;overflow:hidden;background:#111;color:#fff;font:16px sans-serif}${css}</style></head><body>${body}${bare ? '' : FILL}</body></html>`;
 /** Words in the safe box, over a picture with a scrim: the page the oracle must leave alone. */
 const CLEAN = page('img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.scrim{position:absolute;inset:0;background:linear-gradient(transparent,rgba(0,0,0,.7))}h1{position:absolute;left:24px;top:140px;right:90px;margin:0;font-size:40px;line-height:1.1}p{position:absolute;left:24px;top:300px;right:90px}',
-  `<img alt="" src="${NAVY}"><div class="scrim"></div><h1>The car got smaller</h1><p>Wheelbase down by two hundred millimetres, width by one hundred.</p>`);
+  `<img alt="" src="${NAVY_TALL}"><div class="scrim"></div><h1>The car got smaller</h1><p>Wheelbase down by two hundred millimetres, width by one hundred.</p>`);
 
 describe.skipIf(!browser)('the zero-token oracle, in a real browser', { timeout: 30_000 }, () => {
   it('leaves a page alone that keeps to the safe box, with its words over a picture', async () => {
@@ -105,8 +109,23 @@ describe.skipIf(!browser)('the zero-token oracle, in a real browser', { timeout:
     expect(kinds(await found(page('p{position:absolute;left:24px;top:200px;margin:0;font-size:12px}', '<p>Front</p>', '', true)))).toEqual(['EMPTY_SCREEN']);
   });
 
+  it('IMG_CROPPED: a photograph cut by cover to under half is named, in an img or a background; shown whole over its own blur, or close to the screen\'s shape, it is free', async () => {
+    const fill = 'position:absolute;inset:0;width:100%;height:100%';
+    const d = await found(page(`img{${fill};object-fit:cover}`, `<img alt="Shed" src="${NAVY_WIDE}">`));
+    expect(d).toEqual([expect.objectContaining({ kind: 'IMG_CROPPED', selector: 'img "Shed"', px: '26% of the 32×18 picture shows on 390×844', css: expect.stringContaining('object-fit:cover') })]);
+    const b = await found(page(`div{${fill};background:url(${NAVY_WIDE}) center/cover}`, '<div></div>'));
+    expect(b).toEqual([expect.objectContaining({ kind: 'IMG_CROPPED', px: '26% of the 32×18 picture shows on 390×844', css: expect.stringContaining('background-size:cover') })]);
+    // The same picture whole in front of a blurred copy of itself: the copy is the stage, the picture is not cut.
+    expect(await found(page(`img{${fill}}.stage{object-fit:cover;filter:blur(24px)}.whole{object-fit:contain}`, `<img class="stage" alt="" src="${NAVY_WIDE}"><img class="whole" alt="Shed" src="${NAVY_WIDE}">`))).toEqual([]);
+    expect(await found(page(`img{${fill}}.whole{object-fit:contain}.stage{object-fit:cover}`, `<img class="stage" alt="" src="${NAVY_WIDE}"><img class="whole" alt="Shed" src="${NAVY_WIDE}">`))).toEqual([]);
+    // A picture the shape of the screen is cover-fitted with little cut; a small one (a thumbnail) is not judged; a wide screen suits a wide picture.
+    expect(await found(page(`img{${fill};object-fit:cover}`, `<img alt="" src="${NAVY_TALL}">`))).toEqual([]);
+    expect(await found(page('img{position:absolute;left:24px;top:200px;width:120px;height:120px;object-fit:cover}', `<img alt="" src="${NAVY_WIDE}">`))).toEqual([]);
+    expect(await found(page(`img{${fill};object-fit:cover}`, `<img alt="" src="${NAVY_WIDE}">`, '', true), { w: 890, h: 626 })).toEqual([]);
+  });
+
   it('LOW_CONTRAST: words over a picture are free, but not unreadable; a scrim, a shadow or a card of their own makes them so', async () => {
-    const over = (extra: string, css = ''): string => page(`img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}h1{position:absolute;left:24px;top:200px;margin:0;font-size:40px;color:#e10600;${css}}${extra}`, `<img alt="" src="${BLUE}"><h1>-30 kg</h1>`);
+    const over = (extra: string, css = ''): string => page(`img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}h1{position:absolute;left:24px;top:200px;margin:0;font-size:40px;color:#e10600;${css}}${extra}`, `<img alt="" src="${BLUE_TALL}"><h1>-30 kg</h1>`);
     const d = await found(over(''));
     expect(d).toEqual([expect.objectContaining({ kind: 'LOW_CONTRAST', px: expect.stringMatching(/^[12]\.\d:1 against the picture behind it$/), css: expect.stringContaining('object-fit:cover') })]);
     expect(await found(over('', 'text-shadow:0 2px 8px #000'))).toEqual([]);
