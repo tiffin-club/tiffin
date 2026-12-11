@@ -1,5 +1,5 @@
 import { axisOf } from './swipe.js';
-import { afterTab, cubeAngle, cubeMs, cubeTransform, faceTransform, leanAngle, slotOf, type Slot } from './cube.js';
+import { afterTab, cubeAngle, cubeMs, cubeTransform, faceTransform, leanAngle, slotOf, startTurn, type Slot } from './cube.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type JSX } from 'react';
 import { usePosture, useViewportHeal } from './viewport.js';
 import { inTalk, keyDoes, stageOf, writing } from './posture.js';
@@ -141,9 +141,7 @@ export function App(): JSX.Element {
     const next = afterTab({ tab, drawn, turning, leaning: Boolean(lean) });
     if (next !== 'turn') { setDrawn(tab); if (next === 'flat') setRest(true); return; }
     setRest(false);
-    let b = 0;
-    const a = requestAnimationFrame(() => { b = requestAnimationFrame(() => { setTurning(true); setDrawn(tab); }); });
-    return () => { cancelAnimationFrame(a); cancelAnimationFrame(b); };
+    return startTurn(() => { setTurning(true); setDrawn(tab); }, { request: (f) => requestAnimationFrame(f), cancel: (id) => cancelAnimationFrame(id) });
   }, [tab]);
   // Turned and let go: it lies flat again once the turn is done.
   useEffect(() => {

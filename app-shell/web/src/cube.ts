@@ -44,3 +44,16 @@ export const faceTransform = (rest: boolean, on: boolean, slot: Slot): string =>
  */
 export const afterTab = (s: { tab: string; drawn: string; turning: boolean; leaning: boolean }): 'turn' | 'flat' | 'wait' =>
   slotOf(s.tab) !== slotOf(s.drawn) ? 'turn' : s.turning || s.leaning ? 'wait' : 'flat';
+
+/**
+ * Starts a turn once the 3D at the old angle has been drawn: on the second animation frame, or after `ms` if the browser runs
+ * none (WebKit after a page sat still, staging 12-11), whichever comes first, and once. Returns what calls it off.
+ */
+export type Frames = { request: (f: () => void) => number; cancel: (id: number) => void };
+export function startTurn(run: () => void, frames: Frames, ms = 120): () => void {
+  let done = false, b = 0;
+  const go = (): void => { if (done) return; done = true; run(); };
+  const a = frames.request(() => { b = frames.request(go); });
+  const t = setTimeout(go, ms);
+  return () => { done = true; frames.cancel(a); frames.cancel(b); clearTimeout(t); };
+}
