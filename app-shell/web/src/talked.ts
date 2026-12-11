@@ -88,12 +88,17 @@ export function joined<T extends TalkTurn>(turns: T[], lines: Heard[]): (T | Tal
 
 /**
  * The talk so far, given back when the app opens (owner 12-10: a reload showed only the greeting): it goes under the
- * opening turn, above anything that came back before it (a making card of a run still going).
+ * opening turn, above anything that came back before it (a making card of a run still going). The talk at rest gives way to it.
  */
 export function restored<T extends TalkTurn & { making?: unknown }>(turns: T[], lines: Heard[]): (T | TalkTurn)[] {
   // The opening turn is the first that is not a making card (a card kept over a start: talked.ts startOver).
   const at = turns.findIndex((t) => !t.making) + 1;
-  return lines.length && at > 0 ? [...turns.slice(0, at - 1), ...joined(turns.slice(at - 1, at), lines), ...turns.slice(at)] : turns;
+  if (!lines.length || at <= 0) return turns;
+  // The talk at rest (home) is only where a talk begins: with a talk kept, it is that talk that stands, not a greeting above it (owner 12-11).
+  const rest = turns[at - 1]!.step === 'home' && turns[at - 1]!.answer === undefined;
+  const talk = joined<TalkTurn>(rest ? [{ step: 'talk', lines: [] }] : turns.slice(at - 1, at), lines);
+  const head = talk[0]!;
+  return [...turns.slice(0, at - 1), ...(rest && head.answer === undefined && !head.lines?.length ? talk.slice(1) : talk), ...turns.slice(at)];
 }
 
 /**

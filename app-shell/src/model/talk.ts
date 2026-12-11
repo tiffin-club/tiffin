@@ -234,7 +234,7 @@ export async function rails(request: Request, env: TalkEnv, get: Fetch = fetch):
       const r = await replied({ ...env, DB: db }, p, body, talk, files, request, get, hear);
       const b = r.body as { text?: string } & Shows;
       // A proposal for a tiffin turned to is not kept: a swipe along the rail would fill the talk every window shares.
-      if (r.status === 200 && b.text && wake !== 'tiffin' && wake !== 'home') await keepLine(db, p.id, win, { who: 'agent', text: b.text, shows: { ...(b.google ? { google: true } : {}), ...(b.offers ? { offers: b.offers, ...(b.unsure ? { unsure: b.unsure } : {}) } : {}), ...(b.store ? { store: b.store } : {}), ...(b.visual ? { visual: b.visual } : {}) } });
+      if (r.status === 200 && b.text && wake !== 'tiffin') await keepLine(db, p.id, win, { who: 'agent', text: b.text, shows: { ...(b.google ? { google: true } : {}), ...(b.offers ? { offers: b.offers, ...(b.unsure ? { unsure: b.unsure } : {}) } : {}), ...(b.store ? { store: b.store } : {}), ...(b.visual ? { visual: b.visual } : {}) } });
       return r;
     };
     if ((body as { stream?: unknown }).stream !== true) { const r = await run(); return json(r.body, r.status); }

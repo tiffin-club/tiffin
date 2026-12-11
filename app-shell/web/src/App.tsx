@@ -9,13 +9,13 @@ import { backFromPlan, talkFor, usesNext, WORDS, type Uses } from './who.js';
 import { shareLink } from './share.js';
 import { plain } from './markdown.js';
 import { backOf, hermesSilent, joined, noModel, offered, paragraphs, restored, scopeMay, startOver, WIN } from './talked.js';
-import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type Track, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
+import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
 import { forkAsked, forkable } from './fork.js';
 import { Profile, type Opens } from './Profile.js';
 import { Agree, TOPICS, Topics } from './Join.js';
 import { bornSaid } from './onboard.js';
-import { greetingOf, helloDue, helloMark } from './hello.js';
+import { greetingOf } from './hello.js';
 import { firstDue } from './first.js';
 import { First } from './First.js';
 import { Wheels } from './Wheels.js';
@@ -102,9 +102,8 @@ const STUMBLE: Record<string, string> = {
   CHECK_FAILED: 'The first page didn’t hold up, so I kept it back. Ask me again later.',
 };
 /** A few names as a sentence says them: a, b and c. */
-const listOf = (xs: string[]): string => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const firstName = (name: string): string => name.split(/\s+/)[0] || 'there';
-const HELLO = 'tiffin.hello', TALKED = 'tiffin.talked', OPENS = 'tiffin.opens', NEXT = 'tiffin.next', SEEN = 'tiffin.runs.seen';
+const TALKED = 'tiffin.talked', OPENS = 'tiffin.opens', NEXT = 'tiffin.next', SEEN = 'tiffin.runs.seen';
 
 export function App(): JSX.Element {
   // Every page of the tab, and the tiffin picked on Mine's rail. A tiffin is its pages, 1, 2, 3 …: Mine shows one at a time
@@ -212,8 +211,6 @@ export function App(): JSX.Element {
   const [hermes, setHermes] = useState<HermesView | null>(null);
   const [linking, setLinking] = useState<{ link: string; host: string; code: string } | null>(null);
   const heard = useRef<number | null>(null);
-  // What tiffin keeps for the person: the core of the app, named in the agent's first words.
-  const [kept, setKept] = useState<Track[]>([]);
   // The curator's question waiting on one of the person's tiffins (how it is kept, what to watch): it is what the
   // agent leans in with, and what the person answers, into that tiffin's alignment (src/track/align.ts).
   const [asking, setAsking] = useState<TiffinView | null>(null);
@@ -258,7 +255,7 @@ export function App(): JSX.Element {
 
   // Where the talk goes forward: the answer shown (if any), then the next step.
   const advance = (answer: string | undefined, go: string): void => setTurns((t) => [...t.map((x, i) => (i === t.length - 1 ? { ...x, answer } : x)), { step: go }]);
-  const begin = (step: string, open = true): void => { setTurns((t) => startOver(t, { step })); if (open) setCurtain('open'); };
+  const begin = (step: string, open = true): void => { setTurns((t) => startOver(t, { step })); if (step === 'home') resume.current(); if (open) setCurtain('open'); };
   // Signed out (or never in), the talk does not stay on a step for a person: it goes back to the start, where Google is.
   useEffect(() => {
     if (!me) return;
@@ -314,7 +311,7 @@ export function App(): JSX.Element {
       'hermes-lost': { lines: ['It never came. Run this again?'], command: `curl -fsSL ${location.origin}/hermes/install.sh | sh`, choices: [{ label: 'Later', kind: 'quiet', go: 'ready' }], ask: 'Reply...' },
       plan: { lines: [plan?.connected ? 'OpenAI signed me out of your ChatGPT.' : 'Shall I run on your ChatGPT?'], choices: [{ label: plan?.connected ? 'Reconnect ChatGPT' : 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }, { label: 'Not now', kind: 'quiet', go: 'ready' }] },
       ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.'], body: <Mini kind="note" />, foldAfter: 3400 },
-      home: { lines: [`${name}, your tiffin is on.`, kept.length ? `I’m keeping ${listOf(kept.slice(0, 3).map((t) => t.subject))} for you.` : 'Tell me what you keep checking, and I’ll keep it for you.'], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Reply...' },
+      home: { lines: [`${name}, your tiffin is on.`], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Reply...' },
       unplug: { lines: ['ChatGPT is disconnected. I’ll run on tiffin.'], foldAfter: 1800 },
       link: { lines: [`Connect ${linking?.host ?? 'Hermes'}?`, linking?.code ?? ''], choices: [{ label: 'Connect', kind: 'solid', go: 'link-yes' }, { label: 'Not now', kind: 'quiet', go: 'link-no' }] },
       linked: { lines: [`${linking?.host ?? 'Hermes'} is here.`], ask: 'Reply...' },
@@ -342,7 +339,7 @@ export function App(): JSX.Element {
         ask: 'Reply...',
       },
     };
-  }, [me, rail, making, kept, asking, linking, curtain, turns]);
+  }, [me, rail, making, asking, linking, curtain, turns]);
   // What the agent runs on is asked once someone is signed in.
   useEffect(() => { if (me?.person) void api.rail().then(setRail); else setRail(null); }, [me?.person?.email]);
   useEffect(() => { if (me?.person) void api.hermes().then(setHermes); else setHermes(null); }, [me?.person?.email, curtain]);
@@ -420,6 +417,8 @@ export function App(): JSX.Element {
    */
   const talkHeard = useRef<number | null>(null);
   const talkLooking = useRef(false);
+  // Where the talk is brought back to home, the kept talk is read again and stands there, not a greeting (owner 12-11).
+  const resume = useRef<() => void>(() => undefined);
   useEffect(() => {
     if (!me?.person) { talkHeard.current = null; return; }
     let on = true;
@@ -430,17 +429,18 @@ export function App(): JSX.Element {
       const r = await api.talkLines(talkHeard.current).finally(() => { talkLooking.current = false; });
       if (!on || !r) return;
       talkHeard.current = r.cursor;
-      if (opened) { if (r.lines.length) setTurns((t) => restored(t, r.lines)); return; }
+      // A talk kept goes on where it stopped; the agent speaks first only into a talk with nothing in it (owner 12-11).
+      if (opened) { if (r.lines.length) setTurns((t) => restored(t, r.lines)); else greet(); return; }
       const theirs = r.lines.filter((l) => l.win !== WIN);
       if (theirs.length) setTurns((t) => joined(t, theirs));
     };
     void look();
+    resume.current = () => { talkHeard.current = null; void look(); };
     const t = setInterval(() => void look(), curtain === 'open' ? 2500 : 15000);
     const back = (): void => { if (!document.hidden) void look(); };
     document.addEventListener('visibilitychange', back);
     return () => { on = false; clearInterval(t); document.removeEventListener('visibilitychange', back); };
   }, [me?.person?.email, curtain]);
-  useEffect(() => { if (me?.person) void api.tracks().then(setKept); else setKept([]); }, [me?.person?.email, curtain]);
   // A question the curator left waiting comes first when the talk is at rest: the lean-in shows it.
   useEffect(() => {
     if (!me?.person || curtain === 'open') return;
@@ -480,7 +480,7 @@ export function App(): JSX.Element {
       const woke = Boolean(m.person && (arrival.chatgpt === 'first' || arrival.chatgpt === 'ok'));
       if (resume && woke) wake('plan', true);
       else if (resume) begin(resume);
-      else if (m.person) { begin('home', false); if (helloDue(localStorage.getItem(HELLO), m.person.email)) greet(m.person.email); }
+      else if (m.person) begin('home', false);
       if (woke && !resume) wake('plan');
       if (arrival.ok && m.person) notify({ title: 'Signed in', line: m.person.email });
       if (arrival.chatgpt && m.person) notify(CHATGPT[arrival.chatgpt] ?? { title: 'ChatGPT did not connect' });
@@ -670,15 +670,14 @@ export function App(): JSX.Element {
     });
   }, []);
   /*
-   * Opening the app, signed in (spec 12-11, baseline 1): the agent speaks first from what it read, once a day. Its sources
-   * are named by the server and drawn as badges; the page it would make now is a card to start or hide. Nothing comes
-   * back: the greeting stays as it was, nothing stands in.
+   * The first talk, signed in (spec 12-11, baseline 1): into a talk with nothing kept the agent speaks first from what it read. Its sources
+   * are named by the server and drawn as badges; the page it would make now is a card to start or hide. The greeting is kept as the
+   * talk's first line, so it is not asked again. Nothing comes back: the home stays as it was, nothing stands in.
    */
-  const greet = useCallback((who: string): void => {
+  const greet = useCallback((): void => {
     const home = (x: Turn[]): boolean => x.length === 1 && x[0]!.step === 'home' && !x[0]!.answer;
     void api.talk([], [], undefined, undefined, 'home').then((r) => {
       if (r.text === undefined) return;
-      localStorage.setItem(HELLO, helloMark(who));
       const card = r.card && 'brief' in r.card ? r.card : undefined;
       const choices: Choice[] = card ? [] : offered({ ...r, unsure: undefined }).slice(0, 3);
       setTurns((x) => (home(x) ? [{ step: 'talk', lines: greetingOf(r.text), ...(r.sources?.length ? { sources: r.sources } : {}), ...(card ? { card } : {}), ...(choices.length ? { choices } : {}) }] : x));
@@ -730,7 +729,7 @@ export function App(): JSX.Element {
       const here = (x: Turn[]): boolean => x.length === 1 && x[0]!.scope === shown && Boolean(x[0]!.waiting);
       setTurns([{ step: 'talk', scope: shown, lines: [], waiting: true }]);
       void api.talk([], [], undefined, open, 'tiffin').then((r) => {
-        if (r.text === undefined) { setTurns((x) => (here(x) ? [{ step: 'home' }] : x)); return; }
+        if (r.text === undefined) { setTurns((x) => (here(x) ? [{ step: 'home' }] : x)); resume.current(); return; }
         // Three taps at most (spec 12-11): the agent's three, without the way out a reply in the talk carries.
         const turn: Turn = { step: 'talk', scope: shown, lines: paragraphs(r.text), choices: offered({ ...r, unsure: undefined }).slice(0, 3) };
         scopes.current.set(shown, turn);
@@ -831,7 +830,7 @@ export function App(): JSX.Element {
   // Folding after the talk ended starts it over next time it opens.
   useEffect(() => {
     const now = turns[turns.length - 1]?.step ?? '';
-    if (curtain === 'closed' && (steps[now]?.foldAfter || now === 'young')) setTurns((t) => startOver(t, { step: me?.person ? 'home' : 'hello' }));
+    if (curtain === 'closed' && (steps[now]?.foldAfter || now === 'young')) { setTurns((t) => startOver(t, { step: me?.person ? 'home' : 'hello' })); if (me?.person) resume.current(); }
   }, [curtain]);
 
   const page = pages[at];
