@@ -16,13 +16,15 @@ let work = '';
 let stage = '';
 let bin = '';
 let argsLog = '';
+let nodeLog = '';
 
 function run(args: string[], env: Record<string, string> = {}): { out: string; status: number } {
   rmSync(argsLog, { force: true });
+  rmSync(nodeLog, { force: true });
   const r = spawnSync('bash', [script, ...args], {
     encoding: 'utf8',
     cwd: work,
-    env: { PATH: `${bin}:${process.env.PATH}`, HOME: work, TIFFIN_PWA_STAGE_DIR: stage, TIFFIN_SHOTS_DIR: join(work, 'shots'), ARGS_LOG: argsLog, ...env },
+    env: { PATH: `${bin}:${process.env.PATH}`, HOME: work, TIFFIN_PWA_STAGE_DIR: stage, TIFFIN_SHOTS_DIR: join(work, 'shots'), ARGS_LOG: argsLog, NODE_LOG: nodeLog, ...env },
   });
   return { out: (r.stdout ?? '') + (r.stderr ?? ''), status: r.status ?? 1 };
 }
@@ -32,6 +34,7 @@ beforeAll(() => {
   stage = join(work, 'pwa-stage');
   bin = join(work, 'bin');
   argsLog = join(work, 'args.log');
+  nodeLog = join(work, 'node.log');
   mkdirSync(join(stage, 'dist-electron'), { recursive: true });
   mkdirSync(bin);
   writeFileSync(join(stage, 'dist-electron', 'index.js'), '');
@@ -45,6 +48,14 @@ echo "\${STUB_LINE:-PASS iPhone 17 Pro · Safari · /}"
 exit "\${STUB_EXIT:-0}"
 `);
   chmodSync(join(bin, 'npm'), 0o755);
+  // node stub standing in for tools/iphone/keyboard.mjs: records its arguments, prints its verdict, exits KB_EXIT.
+  writeFileSync(join(bin, 'node'), `#!/bin/bash
+echo "$*" >> "$NODE_LOG"
+echo "\${KB_LINE:-PASS iphone-16-pro · safari · 390x844 -> 390x500}"
+echo "KEYBOARD-CHECK: \${KB_VERDICT:-PASS}"
+exit "\${KB_EXIT:-0}"
+`);
+  chmodSync(join(bin, 'node'), 0o755);
 });
 
 afterAll(() => rmSync(work, { recursive: true, force: true }));
@@ -107,6 +118,33 @@ describe('scripts/iphone-check.sh', () => {
     expect(existsSync(join(work, 'shots', 'iphone-check'))).toBe(true);
     const r = run(['https://staging.tiffin.club', '--appearance', 'light']);
     expect(r.out).toMatch(/Screens \(1\)/);
+  });
+});
+
+describe('scripts/iphone-check.sh with the keyboard up', () => {
+  it('runs the keyboard check on the same url after the screen classes, and passes with them', () => {
+    const r = run(['https://staging.tiffin.club']);
+    expect(r.status).toBe(0);
+    const call = readFileSync(nodeLog, 'utf8').trim();
+    expect(call).toMatch(/tools\/iphone\/keyboard\.mjs https:\/\/staging\.tiffin\.club --out .*\/keyboard$/);
+    expect(r.out).toContain('== keyboard ==');
+    expect(r.out).toContain('KEYBOARD-CHECK: PASS');
+    expect(r.out.trim().split('\n').pop()).toMatch(/^IPHONE-CHECK: PASS/);
+  });
+
+  it('is a FAIL, with the lines that say what is wrong, when the curtain misses the keys', () => {
+    const r = run(['https://staging.tiffin.club'], { KB_EXIT: '1', KB_VERDICT: 'FAIL', KB_LINE: 'FAIL iphone-16-pro · safari · 390x844 -> 390x500' });
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('FAIL iphone-16-pro · safari');
+    expect(r.out.trim().split('\n').pop()).toMatch(/^IPHONE-CHECK: FAIL/);
+  });
+
+  it('is not run for the self-test, and can be left out by name', () => {
+    const kept = (): string => (existsSync(nodeLog) ? readFileSync(nodeLog, 'utf8') : '');
+    run(['--selftest']);
+    expect(kept()).not.toContain('keyboard.mjs');
+    run(['https://staging.tiffin.club'], { TIFFIN_KEYBOARD_CHECK: '0' });
+    expect(kept()).not.toContain('keyboard.mjs');
   });
 });
 

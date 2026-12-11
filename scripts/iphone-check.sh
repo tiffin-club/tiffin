@@ -73,6 +73,17 @@ for mode in "${modes[@]}"; do
   [ "$code" -eq 0 ] || { [ "$code" -eq 1 ] && rc=1 || rc=$code; say "pwa:check exited $code ($mode); full log: $log"; }
 done
 
+# The curtain with the keyboard up (owner 12-11): the visible area shrunk the way a phone's keyboard shrinks it, 390x844 to 390x500 and the
+# other classes, in Safari and as a Home Screen app. The page is the real bundle, signed in by a stand-in. TIFFIN_KEYBOARD_CHECK=0 skips it.
+if [ "$1" != "--selftest" ] && [ "${TIFFIN_KEYBOARD_CHECK:-1}" != 0 ]; then
+  say "== keyboard =="
+  mkdir -p "$out"
+  node "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/tools/iphone/keyboard.mjs" "$1" --out "$out/keyboard" > "$out/keyboard.txt" 2>&1
+  kcode=$?
+  grep -E '^(PASS|FAIL|KEYBOARD-CHECK)|^  - ' "$out/keyboard.txt" >&2 || tail -n 15 "$out/keyboard.txt" >&2
+  [ "$kcode" -eq 0 ] || { rc=1; say "keyboard check exited $kcode; full log: $out/keyboard.txt"; }
+fi
+
 pngs="$(find "$out" -name '*.png' 2>/dev/null | sort)"
 count="$(printf '%s' "$pngs" | grep -c . || true)"
 say "Screens ($count), open them before you report:"
