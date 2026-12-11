@@ -340,6 +340,25 @@ describe('the talk in the curtain', () => {
     expect([r.status, await r.json()]).toEqual([429, { error: 'HOUSE_LIMIT' }]);
   });
 
+  it('lifts the per-person house share where the config says so, for everyone (*) or for listed addresses, and keeps the whole-house day share', async () => {
+    const everyone = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', HOUSE_PER_PERSON: '2', HOUSE_UNLIMITED: '*' });
+    net(() => claude('Sure.'));
+    for (let i = 0; i < 5; i++) expect((await everyone.go('/api/talk', { method: 'POST', body: SAID })).status).toBe(200);
+
+    const listed = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', HOUSE_PER_PERSON: '2' });
+    const email = (listed.raw.prepare('SELECT email FROM people').get() as { email: string }).email;
+    listed.env.HOUSE_UNLIMITED = `someone@else.example, ${email.toUpperCase()}`;
+    for (let i = 0; i < 5; i++) expect((await listed.go('/api/talk', { method: 'POST', body: SAID })).status).toBe(200);
+
+    const other = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', HOUSE_PER_PERSON: '2', HOUSE_UNLIMITED: 'someone@else.example' });
+    for (let i = 0; i < 2; i++) expect((await other.go('/api/talk', { method: 'POST', body: SAID })).status).toBe(200);
+    expect(await (await other.go('/api/talk', { method: 'POST', body: SAID })).json()).toEqual({ error: 'HOUSE_LIMIT' });
+
+    const full = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', HOUSE_UNLIMITED: '*', HOUSE_PER_DAY: '2' });
+    for (let i = 0; i < 2; i++) expect((await full.go('/api/talk', { method: 'POST', body: SAID })).status).toBe(200);
+    expect(await (await full.go('/api/talk', { method: 'POST', body: SAID })).json()).toEqual({ error: 'HOUSE_FULL' });
+  });
+
   it('never stands in for a reply: no rail, a busy provider, a refused key or a refusal each come back as a code', async () => {
     const none = await signedIn();
     expect(await (await none.go('/api/talk', { method: 'POST', body: SAID })).json()).toEqual({ error: 'MODEL_OFF' });
