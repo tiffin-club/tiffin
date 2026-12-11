@@ -2,7 +2,7 @@ import { useEffect, useState, type JSX, type ReactNode } from 'react';
 import { chooseLook, currentLook, type Look } from './look.js';
 import { api, type HermesView, type Marks, type Me, type PlanView } from './api.js';
 import { HermesMark } from './HermesMark.js';
-import { Connect } from './Connect.js';
+import { Linkup } from './Linkup.js';
 import { Tones } from './Tones.js';
 import { GoogleG, Heart, Star } from './icons.js';
 
@@ -141,7 +141,7 @@ export function Profile(p: ProfileProps): JSX.Element {
           <Row label="Delete my data" chevron={false} red onClick={() => setConfirm(true)} />
         </div>}
       </>}
-      {page === 'apps' && <Connect />}
+      {page === 'apps' && <Linkup />}
       {page === 'hermes' && p.hermes && <HermesPage hermes={p.hermes} onOff={p.onHermesOff} onOn={p.onHermesOn} />}
       {page === 'plan' && plan && <div className="pf-group">
         <button className="tap pf-row" type="button" role="switch" aria-checked={plan.active !== false} onClick={() => void p.onPlan({ use: plan.active === false })}>

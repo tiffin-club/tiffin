@@ -710,3 +710,22 @@ body[data-player-full] { overflow: hidden; }
 .c-menu .row[data-armed] { color: var(--red); transition: color .2s cubic-bezier(.22,1,.36,1); }
 .c-menu .row[data-armed] .row-mark { color: var(--red); }
 .c-menu .row[data-armed] .row-mark path { fill: currentColor; }
+
+/* The connections screen (Linkup.tsx): connected as ✓ chips, one recommendation large, the rest behind All. */
+.linkup { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: 4px 0 8px; min-width: 0; }
+.linked { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 8px; border: 0; border-radius: 18px; background: var(--raised); color: var(--t1); font: inherit; font-size: 14px; }
+.chip > svg:last-child { color: var(--accent); }
+.chip[data-paused] { opacity: .5; }
+.chip-face { display: grid; place-items: center; width: 22px; height: 22px; color: var(--t2); }
+.chip-face svg { width: 20px; height: 20px; }
+.next-link { display: flex; align-items: center; gap: 14px; width: min(100%, 320px); height: 64px; padding: 0 12px 0 16px; border: 0; border-radius: 20px; background: var(--raised); color: var(--t1); font: inherit; font-size: 17px; text-align: left; }
+.next-link:active { transform: scale(.98); }
+.next-face { display: grid; place-items: center; width: 32px; color: var(--t1); }
+.next-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.next-plus { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 20px; background: var(--t1); color: var(--deep); }
+.next-link[data-fix] .next-plus { background: var(--accent); }
+.all-links { height: 32px; padding: 0 4px; border: 0; background: none; color: var(--t3); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.all-links[aria-expanded='true'] { color: var(--t1); }
+.all-fold { align-self: stretch; }
+@media (prefers-reduced-motion: reduce) { .next-link:active { transform: none; } }
