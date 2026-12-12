@@ -43,6 +43,7 @@ import { backCloses } from './opener.js';
 import { Comments } from './Comments.js';
 import { Info, Rail, Tiffins } from './Rail.js';
 import { moveOf, shownOf, tiffinsOf, type Floor, type Move } from './reach.js';
+import { addressOf, madeCard, staysOn } from './stand.js';
 
 /** How long after the first page is in that the agent leans in, and how long it waits there before stepping back. */
 const LEAN_IN = 2800, LEAN_OUT = 1500;
@@ -130,6 +131,12 @@ export function App(): JSX.Element {
   const [leave, setLeave] = useState(0);
   /** Whether the page asked for by name is opened (a shared or a made page) or its tiffin's gallery is shown (a tiffin picked in the profile). */
   const toPage = useRef(true);
+  /** The other tab was asked for the page a reload names, once. */
+  const other = useRef(false);
+  /** The page on stage, for a list asked for again. */
+  const stageId = useRef<string | undefined>(undefined);
+  /** The page the address names, until it is found. */
+  const sharedLeft = useRef<string | null>(sharedPage);
   // A sweep that ends on the other tab turns the cube as far as it has gone: p of the quarter, toward step. `ms` is how long the next settling takes.
   const [lean, setLean] = useState<{ step: 1 | -1; p: number } | null>(null);
   const [cubeTime, setCubeTime] = useState(450);
@@ -242,16 +249,29 @@ export function App(): JSX.Element {
   useEffect(() => {
     feed(tab).then((ps) => {
       setAll(ps);
-      const want = opening.current ?? (!opened.current ? sharedPage : null);
+      // A page named by the address stays asked for until it is found: the pages are asked for again as soon as who is signed in is known,
+      // and that second answer must not send the person back to the first page (QA 12-12: a reload lost the page on stage).
+      const want = opening.current ?? sharedLeft.current;
       // A page asked for opens in its own tiffin; a tiffin that has no page left lets go of the rail.
       const target = want ? ps.find((p) => p.id === want)?.tiffin : undefined;
       const keep = target ?? (channel && ps.some((p) => p.tiffin === channel) ? channel : null);
       setChannel(keep);
       const on = tab === 'mine' ? shownOf(tiffinsOf(ps), keep) : null;
       const shown = on ? ps.filter((p) => p.tiffin === on) : ps;
-      const i = want ? shown.findIndex((p) => p.id === want) : -1;
+      let i = want ? shown.findIndex((p) => p.id === want) : -1;
+      if (want && i >= 0 && want === sharedLeft.current) sharedLeft.current = null;
+      if (want && i < 0 && want === sharedLeft.current && other.current) sharedLeft.current = null;
+      // Asked again with no page named: the page on stage stays on stage if the new list still has it.
+      const stays = staysOn(shown.map((p) => p.id), want, stageId.current, stood.current);
+      if (stays >= 0) i = stays;
       // A page asked for by name plays full screen; a tiffin asked for in the profile shows its gallery (stow.ts).
       if (want && tab === 'mine') setReading(toPage.current || i < 0 || !hasGallery(shown) ? { from: null } : null);
+      // A page of the other tab (a reload on a page of Mine while the app opens on the Lounge): the tab that holds it is opened.
+      if (want && i < 0 && !other.current) {
+        other.current = true;
+        const o: Tab = tab === 'mine' ? 'lounge' : 'mine';
+        void feed(o).then((os) => { if (os.some((p) => p.id === want)) { opening.current = want; setTab(o); setFresh((f) => f + 1); } }, () => undefined);
+      }
       toPage.current = true;
       opened.current = true; opening.current = null;
       const back = stood.current; stood.current = null;
@@ -819,6 +839,11 @@ export function App(): JSX.Element {
       if ((curtainNow.current !== 'open' || !card) && !shownRuns.current.has(v.id)) notify({ title: p.title, line: p.tiffin, color: p.color, onTap: () => openPage(p.id) });
     } else { const why = failure(v.code); card?.(why); if (curtainNow.current !== 'open' || !card) notify({ title: 'Page not made', line: why.failed, onTap: () => setCurtain('open') }); }
   };
+  /** A run made before the app opened again: its card is back in the talk, as it ended (the link, the page's title, how long it took). */
+  const restore = (v: RunView): void => {
+    const card = madeCard(v, Date.now() + Math.random());
+    if (card) setTurns((t) => (t.some((x) => x.making?.run === v.id) ? t : [...t, { step: 'talk', lines: [], making: card }]));
+  };
   /** A run still making when the app opened again: its card comes back in the talk, ticking, with its stop, to its end. */
   const follow = (v: RunView): void => {
     const id = Date.now() + Math.random();
@@ -832,9 +857,14 @@ export function App(): JSX.Element {
     const since = Number(localStorage.getItem(SEEN) ?? 0);
     localStorage.setItem(SEEN, String(Date.now()));
     void api.runs().then((runs) => {
-      for (const v of runs) {
+      // The server gives the runs of the last hour, newest first; the talk keeps them in the order they were made.
+      for (const v of [...runs].reverse()) {
         if (v.state === 'making') follow(v);
-        else if ((v.endedAt ?? 0) > since) ended(v);
+        else {
+          // A page made before the reload keeps its card (title, tiffin, link, time taken) where the talk was, not only its notice.
+          restore(v);
+          if ((v.endedAt ?? 0) > since) ended(v);
+        }
       }
     });
   }, [me?.person?.email]);
@@ -864,6 +894,13 @@ export function App(): JSX.Element {
   }, [curtain]);
 
   const page = pages[at];
+  stageId.current = page?.id;
+  // The address says which page is on stage (/?p=…), so a reload opens it again. In Mine's gallery, with the page folded back, there is none.
+  useEffect(() => {
+    if (!opened.current) return;
+    const want = addressOf(page?.id, floor);
+    if (location.pathname + location.search !== want) history.replaceState(null, '', want);
+  }, [page?.id, floor, tab]);
   // Another page or tab on stage, or anything laid over it (the talk, a sheet, the profile), ends focus.
   useEffect(() => { setFocus(false); }, [page?.id, tab]);
   useEffect(() => { if (curtain !== 'closed' || more || said || profile) setFocus(false); }, [curtain, more, said, profile]);

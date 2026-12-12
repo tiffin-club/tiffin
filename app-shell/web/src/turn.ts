@@ -14,13 +14,36 @@ export function turnFrames(base: string): [Frames, Frames] {
 
 /** What turnOver needs of the frame (its tests run without a DOM). */
 type Turnable = { style: { transform: string }; animate?: (k: Frames, o: { duration: number; easing: string }) => { finished: Promise<unknown> } };
-/** Turns `el` over, telling the page to change face at the edge-on moment. Without motion (reduced), it only tells. */
-export function turnOver(el: Turnable | null | undefined, change: () => void): void {
-  if (!el?.animate || (globalThis as { matchMedia?: (q: string) => { matches: boolean } }).matchMedia?.('(prefers-reduced-motion: reduce)').matches !== false) { change(); return; }
+/**
+ * Turns `el` over, telling the page to change face at the edge-on moment. Without motion (reduced), it only tells.
+ * The promise ends when the frame has come round, so a caller can hold the next turn until this one is done.
+ */
+export function turnOver(el: Turnable | null | undefined, change: () => void): Promise<void> {
+  if (!el?.animate || (globalThis as { matchMedia?: (q: string) => { matches: boolean } }).matchMedia?.('(prefers-reduced-motion: reduce)').matches !== false) { change(); return Promise.resolve(); }
   const [away, back] = turnFrames(el.style.transform);
   const animate = el.animate.bind(el);
-  animate(away, { duration: TURN_MS, easing: 'cubic-bezier(.55,0,.75,.2)' }).finished.then(() => {
-    change();
-    animate(back, { duration: TURN_MS + 60, easing: 'cubic-bezier(.16,1,.3,1)' });
-  }, change);
+  return new Promise((done) => {
+    animate(away, { duration: TURN_MS, easing: 'cubic-bezier(.55,0,.75,.2)' }).finished.then(() => {
+      change();
+      const round = animate(back, { duration: TURN_MS + 60, easing: 'cubic-bezier(.16,1,.3,1)' });
+      (round?.finished ?? Promise.resolve()).then(() => done(), () => done());
+    }, () => { change(); done(); });
+  });
+}
+
+/**
+ * Turns asked while one is in the air wait for it: each ask is its own turn, so ten taps are ten turns, never two flips that meet
+ * at the edge and cancel (QA 12-12: Turn over did not turn on the second tap). `drop` forgets what waits, as when the page changes.
+ */
+export function inTurn(turn: () => Promise<void>): { ask(): void; drop(): void } {
+  let asked = 0, going = false;
+  return {
+    ask() {
+      asked++;
+      if (going) return;
+      going = true;
+      void (async () => { while (asked > 0) { asked--; await turn().catch(() => undefined); } going = false; })();
+    },
+    drop() { asked = 0; },
+  };
 }
