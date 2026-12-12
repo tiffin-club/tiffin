@@ -135,6 +135,8 @@ export function App(): JSX.Element {
   const other = useRef(false);
   /** The page on stage, for a list asked for again. */
   const stageId = useRef<string | undefined>(undefined);
+  /** The tab the app is hopping to, for the page the address names. */
+  const hop = useRef<Tab | null>(null);
   /** The page the address names, until it is found. */
   const sharedLeft = useRef<string | null>(sharedPage);
   // A sweep that ends on the other tab turns the cube as far as it has gone: p of the quarter, toward step. `ms` is how long the next settling takes.
@@ -248,6 +250,9 @@ export function App(): JSX.Element {
   // A page to land on once the feed has it: one just made, asked for from its notice.
   useEffect(() => {
     feed(tab).then((ps) => {
+      // An answer for the tab the app is leaving for a page of the other one is not for the stage: the tab it hops to asks again.
+      if (hop.current && hop.current !== tab) return;
+      hop.current = null;
       setAll(ps);
       // A page named by the address stays asked for until it is found: the pages are asked for again as soon as who is signed in is known,
       // and that second answer must not send the person back to the first page (QA 12-12: a reload lost the page on stage).
@@ -260,17 +265,20 @@ export function App(): JSX.Element {
       const shown = on ? ps.filter((p) => p.tiffin === on) : ps;
       let i = want ? shown.findIndex((p) => p.id === want) : -1;
       if (want && i >= 0 && want === sharedLeft.current) sharedLeft.current = null;
-      if (want && i < 0 && want === sharedLeft.current && other.current) sharedLeft.current = null;
       // Asked again with no page named: the page on stage stays on stage if the new list still has it.
       const stays = staysOn(shown.map((p) => p.id), want, stageId.current, stood.current);
       if (stays >= 0) i = stays;
       // A page asked for by name plays full screen; a tiffin asked for in the profile shows its gallery (stow.ts).
       if (want && tab === 'mine') setReading(toPage.current || i < 0 || !hasGallery(shown) ? { from: null } : null);
       // A page of the other tab (a reload on a page of Mine while the app opens on the Lounge): the tab that holds it is opened.
-      if (want && i < 0 && !other.current) {
+      // Asked once; what the first answers leave undecided stays wanted (`sharedLeft`) until that answer is in.
+      if (want && i < 0 && want === sharedLeft.current && !other.current) {
         other.current = true;
         const o: Tab = tab === 'mine' ? 'lounge' : 'mine';
-        void feed(o).then((os) => { if (os.some((p) => p.id === want)) { opening.current = want; setTab(o); setFresh((f) => f + 1); } }, () => undefined);
+        void feed(o).then((os) => {
+          if (!os.some((p) => p.id === want)) { sharedLeft.current = null; return; }
+          hop.current = o; opening.current = want; setTab(o); setFresh((f) => f + 1);
+        }, () => { sharedLeft.current = null; });
       }
       toPage.current = true;
       opened.current = true; opening.current = null;

@@ -61,6 +61,9 @@ describe('a reload gives back what was on stage', () => {
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
     expect(app).toMatch(/const want = opening\.current \?\? sharedLeft\.current/);
     expect(app).toMatch(/sharedLeft\.current = null/);
+    // A page of the other tab: that tab is asked once, and the answer for the tab being left does not take the stage meanwhile.
+    expect(app).toMatch(/if \(hop\.current && hop\.current !== tab\) return;/);
+    expect(app).toMatch(/hop\.current = o; opening\.current = want; setTab\(o\)/);
   });
   const run = (o: Record<string, unknown> = {}) => ({ id: 'run_1', kind: 'make', state: 'made', steps: [], tiffin: { name: 'Sea', fresh: false }, startedAt: 1000, endedAt: 61_000 as number | null, page: { id: 'pg_7', title: 'Tide table', color: '#123', tiffin: 'Sea' }, link: 'https://staging.tiffin.club/?p=pg_7' as string | null, ...o });
   it('the card of a page made before the reload keeps its link, title and time', () => {
