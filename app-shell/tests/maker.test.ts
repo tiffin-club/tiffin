@@ -5,7 +5,8 @@ import { briefOf } from '../src/model/craft.js';
 import { breaks, withPictures, pageFaults, pageIn, PATCH, PATCH_PLAIN, patched, patchOf, PLAYBOOK, SPEC, specOf, WRITE } from '../src/page/make.js';
 import { REFERENCES } from '../src/make/refs.js';
 import { PHONE } from '../src/make/critic.js';
-import { LENS } from '../src/make/lens.js';
+import { LENS, STACKS } from '../src/make/lens.js';
+import { STACK_GUIDE } from '../src/make/stacks.js';
 import { METEO } from './assets.js';
 import { VISUAL_WAYS } from '../src/model/visual.js';
 import { playHeaders, SCRIPT_HOSTS } from '../src/play/serve.js';
@@ -820,6 +821,34 @@ describe('a page from what the person gives (an album page made elsewhere had no
     const built = calls[1]!.body as { system: string; messages: { content: string }[] };
     expect(built.messages[0]!.content).toContain('Expert: a knitting-trade analyst');
     expect(built.system).not.toContain('knitting-trade analyst');
+  });
+
+  it('the page is made with the one guide of the stack the lens named, as material, in the order and in the build, and with none where it named none', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => streamed([text(page('Knitting, this winter'))]), () => streamed([text(LENSED.replace(/}$/, ', "stack": "chart", "spec": "A bar per shop: the Lopi bar in the accent."}'))]));
+    expect(await made(s)).toMatchObject({ state: 'made' });
+    expect(calls).toHaveLength(2);
+    for (const c of calls) {
+      const sent = c.body as { system: string; messages: { content: string }[] };
+      const material = sent.messages[0]!.content;
+      expect(material).toContain(STACK_GUIDE.chart);
+      for (const other of STACKS.filter((x) => x !== 'chart')) expect(material).not.toContain(STACK_GUIDE[other]);
+      expect(material).toContain('Spec: A bar per shop: the Lopi bar in the accent.');
+      // A guide is material: it is not in the instructions.
+      expect(sent.system).not.toContain(STACK_GUIDE.chart);
+    }
+    // The instructions are one text whatever the stack (but for the fence's name, which each call draws anew).
+    const t = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const more = net(() => streamed([text(page('Knitting, this winter'))]), () => streamed([text(LENSED.replace(/}$/, ', "stack": "threejs"}'))]));
+    expect(await made(t)).toMatchObject({ state: 'made' });
+    const unnamed = (c: { body: Record<string, unknown> }): string => String(c.body.system).replace(/is [0-9a-f]{24}\./, 'is X.');
+    expect(unnamed(more[0]!)).toBe(unnamed(calls[0]!));
+    expect((more[0]!.body as { messages: { content: string }[] }).messages[0]!.content).toContain(STACK_GUIDE.threejs);
+    // No stack named, or a lens that did not come back: the page is made as it was before.
+    const u = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const none = net(() => streamed([text(page('Knitting, this winter'))]));
+    expect(await made(u)).toMatchObject({ state: 'made' });
+    for (const c of none) for (const g of Object.values(STACK_GUIDE)) expect((c.body as { messages: { content: string }[] }).messages[0]!.content).not.toContain(g);
   });
 
   it('what the lens asks tiffin to read is read by tiffin before the page is written, and goes to the page as readings', async () => {
