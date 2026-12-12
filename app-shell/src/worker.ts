@@ -4,7 +4,7 @@ import { pages } from './page/bundle.js';
 import { tiffins } from './track/align.js';
 import { keepDue, queueDue, runKeep } from './keep/keeper.js';
 import { making, runMake } from './page/make.js';
-import { runOf, type RunMsg, type RunsEnv } from './run/runs.js';
+import { end, runOf, type Kind, type Row, type RunMsg, type RunsEnv } from './run/runs.js';
 import { beat, isBeat, beatOf, type BeatMsg } from './beat/beat.js';
 import { withBridge } from './play/bridge.js';
 import { FONT_DIR } from './play/fonts.js';
@@ -118,12 +118,19 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   return new Response(named, { status: 200, headers: h });
 }
 
+/** What does each kind of run: the one queue's consumer sends a run to its role by the row's kind. */
+export const HANDLERS: Readonly<Record<Kind, (env: Env, run: Row) => Promise<unknown>>> = { make: runMake, keep: runKeep };
+
 /** One run off the queue (src/run/runs.ts): made in this invocation, which has its own fifteen minutes. */
 export async function consume(env: Env, msg: RunMsg): Promise<void> {
   const run = env.DB ? await runOf(env.DB, msg.run) : null;
   if (!run || run.state !== 'making') return;
-  if (run.kind === 'make') await runMake(env, run);
-  else await runKeep(env, run);
+  // The row is the truth; a message that says another kind is logged and the run goes where its row says.
+  if (msg.kind && msg.kind !== run.kind) console.error(JSON.stringify({ level: 'warn', event: 'run.kind_mismatch', run: run.id, message: msg.kind, row: run.kind }));
+  const handle = Object.hasOwn(HANDLERS, run.kind) ? HANDLERS[run.kind] : undefined;
+  // A kind with no role is closed at once, so it holds its lock for no twenty minutes.
+  if (!handle) { await end(env.DB!, run.id, { state: 'failed', code: 'NO_ROLE' }); return; }
+  await handle(env, run);
 }
 
 export default {
