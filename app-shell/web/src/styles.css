@@ -156,7 +156,9 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .info { position: absolute; z-index: 5; left: 16px; right: 88px; bottom: calc(var(--safe-bottom) + 16px); display: flex; flex-direction: column; gap: 8px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); transition: opacity 200ms var(--ease); pointer-events: none; }
 .info .from { font-size: 13px; line-height: 20px; color: rgba(255, 255, 255, .8); }
 .info .title { font-size: 16px; line-height: 22px; font-weight: 500; max-width: 32ch; }
-.info .dots { display: flex; gap: 4px; }
+.info .dots { display: flex; gap: 0; margin-left: -2px; }
+/* Each dot is a button with a hand's reach (the dot itself stays 6 px): the one way to a page from the foot. The rest of .info takes no touch. */
+.info .dots button { pointer-events: auto; display: grid; place-items: center; padding: 12px 2px; margin: -12px 0; cursor: pointer; }
 .info .dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .36); transition: width 300ms var(--ease), background-color 300ms var(--ease); }
 .info .dots i[data-on] { width: 16px; background: #fff; }
 /* On a light page the foot writes in graphite; nothing is laid over the page to make white readable. */
@@ -406,6 +408,12 @@ html[data-posture='medium'] .tiffins .disk[aria-pressed='true'] { max-width: 44p
 html[data-posture='medium'] .tiffins .disk[aria-pressed='true'] b { width: 44px; opacity: 1; }
 html[data-posture='medium'] .tiffins .disk[aria-pressed='true'] span { display: none; }
 html[data-posture='medium'] .info[data-railed], html[data-posture='expanded'] .info[data-railed] { bottom: 32px; }
+/* The rail floats over the page, so the page and the gallery keep to the right of it: no title, card or first word of a page lies under it (QA 12-12: 189 px of a title were cut).
+   It is the rail's own reach: left 12 + the widest it grows (expanded 180, medium one disk 44 + 2 x 8) + 12 of air. The Lounge has no rail and keeps its width. */
+html[data-posture='medium'] .face:has(> .tiffins) { --rail-w: 84px; }
+html[data-posture='expanded'] .face:has(> .tiffins) { --rail-w: 204px; }
+html[data-posture='medium'] .face:has(> .tiffins) .pages, html[data-posture='expanded'] .face:has(> .tiffins) .pages { left: var(--rail-w); }
+html[data-posture='medium'] .face:has(> .tiffins) .gallery, html[data-posture='expanded'] .face:has(> .tiffins) .gallery { padding-left: calc(var(--rail-w) + 4px); }
 @media (min-width: 720px) {
   .rail { right: 24px; }
   .info { left: 32px; bottom: 32px; }

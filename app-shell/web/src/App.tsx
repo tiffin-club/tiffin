@@ -944,7 +944,7 @@ export function App(): JSX.Element {
               rail={lane} stow={stow} onTone={on ? tone : undefined} />
             {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onTurn={() => setFlip((f) => f + 1)} onMore={() => setMore(true)} onFocus={() => setFocus(true)} play={plays.has(pg.id)}
               said={t === 'lounge' ? { count: counts[pg.id] ?? pg.comments ?? 0, onOpen: () => setSaid(true) } : undefined} onFork={forkable(t, pg.id) ? fork : undefined} />}
-            {v && <Info pages={ps} at={v.at} railed={t === 'mine' && v.all.length > 0} />}
+            {v && <Info pages={ps} at={v.at} railed={t === 'mine' && v.all.length > 0} onAt={on ? setAt : undefined} />}
           </>;
           return <div key={sl} className="face" data-on={on ? '' : undefined} data-lean={dest ? '' : undefined} inert={!on} style={{ transform: faceTransform(rest && !lean, on, sl) }}>
             {gallery ? <>
