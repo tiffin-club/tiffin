@@ -209,7 +209,7 @@ describe('making a page is a run', () => {
     expect([status, run.state]).toEqual([202, 'making']);
     expect(run.id).toMatch(/^run_[a-z0-9]{24}$/);
     expect(calls).toHaveLength(0);
-    expect(s.queued).toEqual([{ run: run.id }]);
+    expect(s.queued).toEqual([{ run: run.id, kind: 'make' }]);
 
     await s.drain();
     const v = await (await s.go('/api/runs/' + run.id)).json() as View;
@@ -849,6 +849,22 @@ describe('a page from what the person gives (an album page made elsewhere had no
     const none = net(() => streamed([text(page('Knitting, this winter'))]));
     expect(await made(u)).toMatchObject({ state: 'made' });
     for (const c of none) for (const g of Object.values(STACK_GUIDE)) expect((c.body as { messages: { content: string }[] }).messages[0]!.content).not.toContain(g);
+  });
+
+  it('a page publishing would refuse is not played in C-Side: it goes back to its builder first, and the run ends with no look spent on it', async () => {
+    // What C-Side is asked for a page that is whole (the reference pictures, and each look), and for one that is not.
+    const asks = async (html: string): Promise<{ n: number; calls: { body: Record<string, unknown> }[]; v: View }> => {
+      let n = 0;
+      const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE: { fetch: async () => { n++; return new Response('down', { status: 502 }); } } });
+      const calls = net((_c, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : isPatch(body) ? '{}' : html)]));
+      return { n: await made(s).then(() => n), calls, v: await (await s.go('/api/runs')).json().then((j) => (j as { runs: View[] }).runs[0]!) };
+    };
+    const whole = await asks(page('Knitting, this winter'));
+    const bad = await asks(page('Knitting, this winter').replace('https://www.ravelry.com/patterns/popular', 'javascript:open()'));
+    expect(whole.n).toBeGreaterThan(bad.n);
+    expect(bad.v).toMatchObject({ state: 'failed', code: 'PAGE_FAILED' });
+    // The builder was told what was wrong, in the words a builder can act on.
+    expect(bad.calls.some((c) => JSON.stringify(c.body).includes('a link runs no script'))).toBe(true);
   });
 
   it('what the lens asks tiffin to read is read by tiffin before the page is written, and goes to the page as readings', async () => {

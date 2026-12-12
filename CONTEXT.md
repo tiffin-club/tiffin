@@ -42,6 +42,7 @@ _Avoid_: crawler, researcher, scraper
 
 **Lens**:
 The expert a page is made by, chosen before it is made (src/make/lens.ts). On the scout's cheap family, a call names the expert the subject needs in its own words (never from a list), searches the web for the few facts that expert must check first, and says the one judgement the page serves and what to leave out. The page is made on that judgement, in the form that expert would show it. A fact it did not find is not shown. A lens that does not arrive is a page made without one.
+The same call also names the **stack** the page's heart is built on (one of threejs, chart, canvas, editorial, commerce, or none) and writes a **spec**: two or three sentences that turn what the person asked into what to build. The page's call reads the spec beside the judgement, and the one guide of that stack (src/make/stacks.ts) as its own part of the material; the other guides are never sent.
 _Avoid_: persona, template, category
 
 **Capture**:

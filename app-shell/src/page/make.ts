@@ -20,6 +20,7 @@ import { capture, PAGES_AT_MOST, type CSideEnv, type Picture } from '../make/cap
 import { CRITIC_ROUNDS, LOOK_BUDGET_MS, lookAt, machineFaults, refine } from '../make/critic.js';
 import { lensFor, lensPart } from '../make/lens.js';
 import { stackPart } from '../make/stacks.js';
+import { gateFaults } from '../make/gate.js';
 import { references, referencesText } from '../make/refs.js';
 import { giveStance } from '../track/stance.js';
 import { readings } from '../make/tools.js';
@@ -194,7 +195,7 @@ function playAndMend(c: Playing, files: readonly { name: string; base64: string;
 function plainFix(c: Playing): (h: string, f: string[], round: number, stop?: AbortSignal) => Promise<string | null> {
   return async (h, f, round, stop) => {
     const p = await ask(c.rails, { tier: 'write', system: PATCH_PLAIN, maxTokens: 16_000, effort: 'low', json: true, user: [{ name: 'page', text: h }, { name: 'faults', text: f.join('\n') }] }, c.tell, stop);
-    const r = patchOf(h, p.text), off = 'html' in r ? stageFaults(r.html) : [];
+    const r = patchOf(h, p.text), off = 'html' in r ? [...stageFaults(r.html), ...gateFaults(r.html)] : [];
     if ('html' in r && !off.length) return r.html;
     console.error(JSON.stringify({ level: 'warn', event: 'page.patch', run: c.run.id, at: `look ${round}`, ok: false, why: 'why' in r ? r.why : `the edited page breaks the stage floor: ${off.slice(0, 3).map((x) => x.says).join('; ')}` }));
     return null;
@@ -405,6 +406,8 @@ export function breaks(spec: Spec, html: string): string[] {
   if (motionFaults(html).some((f) => f.code === 'NO_CALM')) out.push('the page moves, so it has a prefers-reduced-motion rule that shows the final state at once');
   // The front stage's floor (src/make/stage.ts): the linear timing function, a fade for an entrance, parts that all come in together.
   for (const f of stageFaults(html)) out.push(f.says);
+  // The gate before the look (src/make/gate.ts): what publishing would refuse, and the safe box.
+  for (const f of gateFaults(html)) out.push(f.says);
   return out.slice(0, 12);
 }
 
@@ -570,7 +573,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
       said = await ask(rails, { tier: 'top', search: true, system: PLAYBOOK, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], ...deciding }, tell);
       // The front stage's floor (src/make/stage.ts) holds this page too: told what it broke, it is written again once,
       // and a page that still breaks it is not kept, as in the order's path.
-      const broke = (t: string): string[] => { const h = pageIn(t); return h ? stageFaults(h).map((f) => f.says) : []; };
+      const broke = (t: string): string[] => { const h = pageIn(t); return h ? [...stageFaults(h), ...gateFaults(h)].map((f) => f.says) : []; };
       const faults = broke(said.text);
       if (faults.length) {
         tell({ step: 'stage', stage: 'fix', round: 1, of: 1 });

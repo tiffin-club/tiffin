@@ -36,7 +36,7 @@ describe('the keeper’s runs', () => {
   it('a tick hands each tiffin due to the queue as a keep run, once, and not one still waiting after a failure', async () => {
     const w = await world();
     const sent = await queueDue(w.env);
-    expect(w.queued).toEqual(sent.map((run) => ({ run })));
+    expect(w.queued).toEqual(sent.map((run) => ({ run, kind: 'keep' })));
     expect(w.raw.prepare('SELECT kind, lock, track_id, state, rules FROM runs').all()).toEqual([{ kind: 'keep', lock: 'keep:' + w.tiffin, track_id: w.tiffin, state: 'making', rules: await rulesOf(KEEP) }]);
     expect(await queueDue(w.env)).toEqual([]);
     const held = await world();
