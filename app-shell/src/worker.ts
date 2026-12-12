@@ -1,4 +1,5 @@
 import type { CSideEnv } from './make/capture.js';
+import type { AudioEnv } from './make/audio.js';
 import { tracks } from './track/track.js';
 import { pages } from './page/bundle.js';
 import { tiffins } from './track/align.js';
@@ -47,7 +48,7 @@ const HSTS = { 'strict-transport-security': 'max-age=31536000; includeSubDomains
 const PUBLIC = { ...HSTS, 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()' };
 
 /** What the worker is given. Production sets none of the staging names. */
-export interface Env extends GateEnv, AccountEnv, TalkEnv, RunsEnv, CSideEnv { APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string }
+export interface Env extends GateEnv, AccountEnv, TalkEnv, RunsEnv, CSideEnv, AudioEnv { APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string }
 
 /** A static file of the app with the public hardening; the hashed build files are kept for a year. */
 async function asset(request: Request, env: Env, path: string, extra: Record<string, string> = {}): Promise<Response> {

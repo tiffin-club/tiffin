@@ -9,6 +9,7 @@ import { quoted } from '../safety/outside.js';
 import { capture, type CSideEnv } from '../make/capture.js';
 import { watch } from '../make/watch.js';
 import { hold, spendLook } from '../make/held.js';
+import { generateSfx, generateSpeech, spendSound, SOUND_NOTE, SPEECH_MODELS, type AudioEnv } from '../make/audio.js';
 import { VOICE } from '../model/persona.js';
 import { FONTS_NOTE } from '../play/fonts.js';
 import { metaLine, metasOf } from '../page/meta.js';
@@ -19,7 +20,7 @@ import { KIT_NOTE } from '../play/microkit.js';
  * person keeps coming back to, and tiffin keeps it (that is tiffin's core). Making a tiffin from a store
  * is the add-on. No more than the consent screen promised.
  */
-export interface McpEnv extends StoreEnv, CSideEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string }
+export interface McpEnv extends StoreEnv, CSideEnv, AudioEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string }
 
 const VERSION = '2025-06-18';
 /** The one rule on a tiffin's name (subjectOf, src/track/track.ts), told to the app before it names one. */
@@ -59,14 +60,14 @@ const TOOLS = [
   },
   {
     name: 'publish_page',
-    description: 'Publish a page you made for this person into one of their tiffins (by tiffin id or subject; a page belongs to one tiffin, like a thread in a channel, and is shared on its own), where it plays full screen on their phone. A page is one screen, no scrolling: a front that plays (motion, the wow) and a back that stays and works like a small app on the subject. Give its whole html; its pictures, clips and fonts as assets (an https address tiffin fetches once, now, or base64), named like lake.jpg, and referenced in the html as assets/lake.jpg. It plays sandboxed: it cannot reach any server or any picture that is not one of its assets; libraries load from cdn.jsdelivr.net, unpkg.com, cdnjs.cloudflare.com or esm.sh, never as assets. Fonts: ' + FONTS_NOTE + '. ' + KIT_NOTE + '. Its data is in window.__INITIAL_DATA__ from the first frame and can change later with set_page_data. In the page, tiffin.load() gives {data, mine}, tiffin.action({key: value}) keeps what the person did, and tiffin.feedback(note, state) adds what they said to the tiffin\'s alignment (read it with alignment). It goes into the person\'s own Mine only: it is listed nowhere else, and nobody else sees it unless the person shares its link. Each call makes a new page; it never replaces or changes one already published (use set_page_data for that). Pictures written into the html as data: addresses are taken out into assets for you. Returns the page\'s card and where to open it. ' + FRESH,
+    description: 'Publish a page you made for this person into one of their tiffins (by tiffin id or subject; a page belongs to one tiffin, like a thread in a channel, and is shared on its own), where it plays full screen on their phone. A page is one screen, no scrolling: a front that plays (motion, the wow) and a back that stays and works like a small app on the subject. Give its whole html; its pictures, clips and fonts as assets (an https address tiffin fetches once, now, or base64), named like lake.jpg, and referenced in the html as assets/lake.jpg. It plays sandboxed: it cannot reach any server or any picture that is not one of its assets; libraries load from cdn.jsdelivr.net, unpkg.com, cdnjs.cloudflare.com or esm.sh, never as assets. Fonts: ' + FONTS_NOTE + '. ' + KIT_NOTE + '. ' + SOUND_NOTE + '. Its data is in window.__INITIAL_DATA__ from the first frame and can change later with set_page_data. In the page, tiffin.load() gives {data, mine}, tiffin.action({key: value}) keeps what the person did, and tiffin.feedback(note, state) adds what they said to the tiffin\'s alignment (read it with alignment). It goes into the person\'s own Mine only: it is listed nowhere else, and nobody else sees it unless the person shares its link. Each call makes a new page; it never replaces or changes one already published (use set_page_data for that). Pictures written into the html as data: addresses are taken out into assets for you. Returns the page\'s card and where to open it. ' + FRESH,
     inputSchema: { type: 'object', properties: {
       tiffin: { type: 'string', description: 'The tiffin it goes into, by id (tr_...); or give subject' },
       subject: { type: 'string', description: 'The tiffin it goes into, by subject (found, or made); such as "Banff trip". ' + NAMED },
       title: { type: 'string', description: 'The page\'s title, at most 80 characters' },
       subtitle: { type: 'string', description: 'One line under it, at most 120 characters' },
       html: { type: 'string', description: 'The whole page, one html document, at most 2 MB once any data: pictures in it are taken out into assets' },
-      assets: { type: 'array', maxItems: 40, items: { type: 'object', properties: { name: { type: 'string' }, url: { type: 'string' }, capture: { type: 'string', description: 'An id (cap_...) from look_at_page or watch_video, held for an hour; instead of url or base64' }, base64: { type: 'string' } }, required: ['name'], additionalProperties: false },
+      assets: { type: 'array', maxItems: 40, items: { type: 'object', properties: { name: { type: 'string' }, url: { type: 'string' }, capture: { type: 'string', description: 'An id from look_at_page or watch_video (cap_...) or from make_audio (aud_...), held for an hour; instead of url or base64' }, base64: { type: 'string' } }, required: ['name'], additionalProperties: false },
         description: 'Its own files (jpg png webp gif avif mp4 webm mp3 m4a ogg woff woff2 json), 8 MB each, 24 MB together' },
       data: { description: 'Its data, any JSON: what the page shows that will change' },
       cover: { type: 'string', description: 'The asset its card shows, by name' },
@@ -153,6 +154,25 @@ const EYES = [
   },
 ] as const;
 
+/**
+ * The voice tiffin lends a connected agent where ElevenLabs is set up (the Worker secret ELEVENLABS_API_KEY): words read
+ * aloud, or a short sound effect, kept as a file the agent hands to publish_page as an asset. Listed only where the key is.
+ */
+const SOUND = [
+  {
+    name: 'make_audio',
+    description: 'Make a sound for a page with ElevenLabs: kind "tts" reads the text aloud in a voice, kind "sfx" makes the sound effect the text describes. The text is sent to ElevenLabs. Returns an id (aud_...) and the length of the file; give it to publish_page as an asset ({name: "voice.mp3" or "sfx.mp3", capture: "aud_..."}) so the page plays it from its own files. Ids are held for an hour. A page needs the rules for sound in publish_page.',
+    inputSchema: { type: 'object', properties: {
+      kind: { type: 'string', enum: ['tts', 'sfx'], description: 'tts: the text read aloud; sfx: a sound effect described by the text' },
+      text: { type: 'string', description: 'tts: what is read, at most 1500 characters, in any language. sfx: the sound described in a few words, in English, at most 300 characters' },
+      voice: { type: 'string', description: 'tts: an ElevenLabs voice id; leave out for tiffin\'s default' },
+      model: { type: 'string', enum: [...SPEECH_MODELS], description: 'tts: eleven_multilingual_v2 (the default, best for many languages) or eleven_flash_v2_5 (quicker)' },
+      duration: { type: 'number', minimum: 0.5, maximum: 30, description: 'sfx: its length in seconds; leave out to let ElevenLabs choose' },
+    }, required: ['kind', 'text'], additionalProperties: false },
+    annotations: { title: 'Make a sound', readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+  },
+] as const;
+
 /** A picture goes back to the agent itself only when it is small enough to read in a tool result. */
 const SMALL = 200_000;
 const clock = (t: number): string => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -187,6 +207,19 @@ const SAID: Record<string, string> = {
   CAPTURE_GONE: 'A capture id is not held any more (they are held for an hour, for the person who captured them). Capture it again.',
   BAD_LOOK: 'Give a public https address of a page, or of a YouTube clip.',
   LOOK_LIMIT: 'Enough pages and clips looked at for today. Try again tomorrow.',
+  NO_AUDIO: 'Sound is not set up here. Make the page without it.',
+  BAD_KIND: 'Kind is tts (the text read aloud) or sfx (a sound effect).',
+  BAD_TEXT_AUDIO: 'Give the text: for tts at most 1500 characters, for sfx a few words of at most 300.',
+  BAD_VOICE: 'The voice is an ElevenLabs voice id (letters and digits only). Leave it out for tiffin\'s default.',
+  BAD_MODEL: 'The model is eleven_multilingual_v2 or eleven_flash_v2_5.',
+  BAD_DURATION: 'The duration is between 0.5 and 30 seconds.',
+  AUDIO_LIMIT: 'Enough sounds made for today. Try again tomorrow.',
+  AUDIO_KEY: 'The sound service refused tiffin\'s key. Make the page without sound and tell the owner.',
+  AUDIO_QUOTA: 'The sound service has no room left on its plan. Make the page without sound.',
+  AUDIO_BUSY: 'The sound service is busy. Try again in a little while.',
+  AUDIO_REFUSED: 'The sound service could not make that. Change the text, the voice or the model.',
+  AUDIO_TOO_BIG: 'That sound is over 8 MB. Make it shorter.',
+  AUDIO_DOWN: 'The sound service did not answer. Try again in a little while.',
 };
 
 /** A tiffin's upkeep contract, who kept it last, when tiffin keeps it next and the sources agreed (a page may link only those), in a line an agent can follow. */
@@ -215,7 +248,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         return ok(m.id, { protocolVersion: m.params?.protocolVersion ?? VERSION, capabilities: { tools: {} }, serverInfo: { name: 'tiffin', version: '1' },
           instructions: 'tiffin keeps what a person tracks again and again, and its curator brings them pages as it moves. When the person comes back to the same thing, hand it to tiffin with keep_track. Each thing they track is a tiffin: make pages into it with publish_page, keep them current with set_page_data, and agree with the person how it is kept (align, alignment): whether one page keeps up or pages are added like a catalog depends on the subject, so ask. A brand\'s own store can also become a tiffin, with make_tiffin.\n' + VOICE.join('\n') });
       case 'ping': return ok(m.id, {});
-      case 'tools/list': return ok(m.id, { tools: env.CSIDE ? [...TOOLS, ...EYES] : TOOLS });
+      case 'tools/list': return ok(m.id, { tools: [...TOOLS, ...(env.CSIDE ? EYES : []), ...(env.ELEVENLABS_API_KEY && env.R2 ? SOUND : [])] });
       case 'tools/call': {
         const name = m.params?.name, args = m.params?.arguments ?? {};
         if (name === 'keep_track') {
@@ -270,6 +303,16 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const [out] = name === 'publish_page' ? await publishPage(at, who.person, args, get, by) : await patchData(at, who.person, String(args.id ?? ''), args.data, by);
           if ('error' in out) return ok(m.id, text([SAID[out.error] ?? out.error, ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`)].join('\n'), true));
           return ok(m.id, text(`${out.title} is ${name === 'publish_page' ? 'in their Mine, seen by no one else unless they share the link' : 'up to date'}: ${out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}${out.cover ? `\ncover: ${out.cover}` : ''}`));
+        }
+        if (name === 'make_audio' && env.ELEVENLABS_API_KEY && env.R2) {
+          if (args.kind !== 'tts' && args.kind !== 'sfx') return ok(m.id, text(SAID.BAD_KIND!, true));
+          const spend = (): Promise<boolean> => spendSound(env.DB!, who.person);
+          const made = args.kind === 'tts'
+            ? await generateSpeech(env, { text: args.text, voiceId: args.voice, modelId: args.model }, { get, spend })
+            : await generateSfx(env, { text: args.text, durationSeconds: args.duration }, { get, spend });
+          if ('error' in made) return ok(m.id, text(SAID[made.error === 'BAD_TEXT' ? 'BAD_TEXT_AUDIO' : made.error] ?? made.error, true));
+          const [id] = await hold(env.R2, who.person, [made], Date.now(), 'aud');
+          return ok(m.id, text(`${args.kind === 'tts' ? 'Voice' : 'Sound effect'} made, ${Math.ceil(made.bytes.length / 1024)} KB: ${id}\nGive it to publish_page as an asset ({name: "${args.kind === 'tts' ? 'voice' : 'sfx'}.mp3", capture: "${id}"}). It is held for an hour.`));
         }
         if ((name === 'look_at_page' || name === 'watch_video') && env.CSIDE && env.R2) {
           if (!(await spendLook(env.DB!, who.person))) return ok(m.id, text(SAID.LOOK_LIMIT!, true));
