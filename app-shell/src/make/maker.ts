@@ -6,7 +6,7 @@ import { KIT_NOTE } from '../play/microkit.js';
 import type { Part } from '../safety/outside.js';
 import type { Step } from '../run/runs.js';
 import { align } from '../track/align.js';
-import { CHARACTERS, CONTRACTS, FRESH, dataFaults, stageFaults, type Character, type Fault } from '../track/character.js';
+import { CHARACTERS, CONTRACTS, FRESH, dataFaults, type Character, type Fault } from '../track/character.js';
 import { readSource, sourcesOf, type Fetch, type Source } from '../track/sources.js';
 import { keepTrack } from '../track/track.js';
 import { capture, type CSideEnv } from './capture.js';
@@ -16,7 +16,7 @@ import { PLAY, SAFE } from './safe.js';
 import { FRAME, SCRIM } from './frame.js';
 import { dataSoFar, itemsOf } from './early.js';
 import { briefPage } from './brief.js';
-import { gateFaults } from './gate.js';
+import { inspect } from './inspect.js';
 import { briefKitOf, readKit } from './briefkit.js';
 import { linesOf, pickEvents, toOpen, type Event } from './pick.js';
 import { readArticles, sitesToSee } from './see.js';
@@ -261,8 +261,8 @@ export async function makeTiffin(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & Mak
     // Photographs were captured for it: a page that shows none of them gives up what was seen.
     const used = pictures.filter((x) => (p.html as string).includes('assets/' + x.name));
     if (pictures.length && !used.length) { faults = [{ code: 'SHALLOW', at: 'pictures', says: 'show the photographs that carry the story, by their names in "pictures"' }]; continue; }
-    // The front stage's floor holds this page as it holds a page made from the talk (src/track/character.ts).
-    const off = [...stageFaults(p.html), ...gateFaults(p.html)];
+    // The one gate holds this page as it holds every page (src/make/inspect.ts).
+    const off = inspect(p.html);
     if (off.length) { faults = off; continue; }
     // Played on a phone's screen and mended by edits; a page that still throws, or holds an empty box, canvas or broken
     // picture, goes back as faults like any other (src/make/critic.ts).

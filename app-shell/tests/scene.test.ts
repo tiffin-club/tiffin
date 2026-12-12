@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { breaks, SPEC, specOf, WRITE } from '../src/page/make.js';
+import { SPEC, WRITE } from '../src/page/make.js';
+import { breaks } from '../src/make/inspect.js';
+import { specOf } from '../src/make/order.js';
 import { REFERENCES } from '../src/make/reference.js';
 
 /*

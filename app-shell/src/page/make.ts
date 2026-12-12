@@ -10,7 +10,7 @@ import type { Part } from '../safety/outside.js';
 import { noNewSites, plain } from '../safety/outside.js';
 import { spendMake } from '../store/routes.js';
 import { keyOf, subjectOf } from '../track/track.js';
-import { CHARACTERS, motionFaults, stageFaults, type Character } from '../track/character.js';
+import { CHARACTERS, type Character } from '../track/character.js';
 import { STAGE } from '../make/stage.js';
 import { PLAY, SAFE } from '../make/safe.js';
 import { FRAME, SCRIM } from '../make/frame.js';
@@ -21,7 +21,10 @@ import { CRITIC_ROUNDS, LOOK_BUDGET_MS, lookAt, machineFaults, refine } from '..
 import { lensFor, lensPart } from '../make/lens.js';
 import { stackPart, stacksFor } from '../make/stacks.js';
 import { soundFor, soundPart, type SoundMaker } from '../make/sound.js';
-import { gateFaults } from '../make/gate.js';
+import { breaks, inspect } from '../make/inspect.js';
+import { specOf, withPictures } from '../make/order.js';
+import { patchOf } from '../make/mend.js';
+import { pageFaults, pageIn } from '../make/whole.js';
 import { references, referencesText } from '../make/refs.js';
 import { giveStance } from '../track/stance.js';
 import { readings } from '../make/tools.js';
@@ -110,34 +113,7 @@ async function picturesFor(env: MakeEnv, run: Row, rails: Rails, tell: (s: Step)
 
 /** Sites any page may name besides those it read: libraries, fonts, and SVG's own namespace. */
 const ALSO = [...SCRIPT_HOSTS, 'fonts.googleapis.com', 'fonts.gstatic.com', 'www.w3.org'].map((h) => 'https://' + h);
-const MAX_PAGE = 600_000;
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
-
-/** The page in a model's answer: the document whole, with two faces and its own time, or null. */
-export function pageIn(answer: string): string | null {
-  return pageFaults(answer).length ? null : wholeIn(answer);
-}
-
-const wholeIn = (answer: string): string | null => {
-  const start = answer.search(/<!doctype html|<html[\s>]/i), end = answer.toLowerCase().lastIndexOf('</html>');
-  return start < 0 || end < start ? null : answer.slice(start, end + 7);
-};
-
-/**
- * What an answer lacks to be a page, each as the builder can fix it (staging 2026-12-11: "not one whole html document"
- * told it nothing, twice). A face's classes are taken in either order: "face front" or "front face".
- */
-export function pageFaults(answer: string): string[] {
-  const html = wholeIn(answer);
-  if (!html) return ['the answer is one whole html document, from <!doctype html> to </html>'];
-  const face = (side: string): boolean => [...html.matchAll(/class=["']([^"']*)["']/gi)].some((m) => { const c = m[1]!.split(/\s+/); return c.includes('face') && c.includes(side); }) || new RegExp(`class=["'][^"']*\\bface\\b[^"']*\\b${side}\\b`, 'i').test(html);
-  return [
-    ...(html.length > MAX_PAGE ? [`the page is under ${MAX_PAGE} characters`] : []),
-    ...(face('front') ? [] : ['the page has <section class="face front">']),
-    ...(face('back') ? [] : ['the page has <section class="face back">']),
-    ...(/tiffinTime/.test(html) ? [] : ['the page calls window.tiffinTime(t, d) every frame']),
-  ];
-}
 
 /** What a make run was asked: kept on its row, so the consumer needs nothing else. */
 export interface MakeAsk { visual?: string; /** A twist (Lounge Fork step 2): the person's fork page it is made on, as the server read it (src/store/fork.ts). */ original?: string; brief: string; into: string; talk: string; name: string; likes: string[]; keep?: { character: Character; subject: string; lang: string }; files?: Held[] }
@@ -197,7 +173,7 @@ function playAndMend(c: Playing, files: readonly { name: string; base64: string;
 function plainFix(c: Playing): (h: string, f: string[], round: number, stop?: AbortSignal) => Promise<string | null> {
   return async (h, f, round, stop) => {
     const p = await ask(c.rails, { tier: 'write', system: PATCH_PLAIN, maxTokens: 16_000, effort: 'low', json: true, user: [{ name: 'page', text: h }, { name: 'faults', text: f.join('\n') }] }, c.tell, stop);
-    const r = patchOf(h, p.text), off = 'html' in r ? [...stageFaults(r.html), ...gateFaults(r.html)] : [];
+    const r = patchOf(h, p.text), off = 'html' in r ? inspect(r.html) : [];
     if ('html' in r && !off.length) return r.html;
     console.error(JSON.stringify({ level: 'warn', event: 'page.patch', run: c.run.id, at: `look ${round}`, ok: false, why: 'why' in r ? r.why : `the edited page breaks the stage floor: ${off.slice(0, 3).map((x) => x.says).join('; ')}` }));
     return null;
@@ -271,156 +247,163 @@ export const PATCH = [
   'Answer with JSON only: {"edits":[{"find":"...","replace":"..."}]}. Each "find" is copied exactly from the page as the edits before it leave it, and occurs in it exactly once: as short as that allows. "replace" is what goes in its place. Edits apply in order.',
 ].join('\n');
 
-/** The page with a fixer's edits applied, or why they do not fit: an edit not found once, or no whole page after. */
 /** The same fixer for a page made with no work order (one call): it has nothing to hold the page to but itself. */
 export const PATCH_PLAIN = PATCH.replace('The material holds its work order ("spec"), the page whole ("page")', 'The material holds the page whole ("page")');
-export function patchOf(html: string, answer: string): { html: string } | { why: string } {
-  let o: { edits?: unknown };
-  try { o = JSON.parse(answer.slice(answer.indexOf('{'), answer.lastIndexOf('}') + 1)) as { edits?: unknown }; } catch { return { why: `the answer is not JSON: ${JSON.stringify(answer.slice(0, 120))}` }; }
-  if (!Array.isArray(o.edits) || !o.edits.length) return { why: 'the answer has no edits' };
-  let h = html;
-  for (const [n, e] of (o.edits as { find?: unknown; replace?: unknown }[]).entries()) {
-    if (typeof e?.find !== 'string' || !e.find || typeof e.replace !== 'string') return { why: `edit ${n + 1} has no find or no replace` };
-    const times = h.split(e.find).length - 1;
-    if (times !== 1) return { why: `edit ${n + 1}'s find is on the page ${times} times, not once: ${JSON.stringify(e.find.slice(0, 120))}` };
-    const at = h.indexOf(e.find);
-    h = h.slice(0, at) + e.replace + h.slice(at + e.find.length);
-  }
-  const whole = pageIn(h);
-  return whole ? { html: whole } : { why: `the edited page is not whole: ${pageFaults(h).join('; ')}` };
-}
-
-/** The page with a fixer's edits applied, or null where they do not fit (patchOf says why). */
-export const patched = (html: string, answer: string): string | null => { const r = patchOf(html, answer); return 'html' in r ? r.html : null; };
-
-export interface Spec { title: string; theme: string; palette: string[]; kit: unknown; front: string; touch: string; back: { role: string; text: string; link: string | null }[]; pictures: string[]; copy: string[]; scene: Scene | null }
-type V3 = [number, number, number];
-/** The scene of a page the finger moves, in numbers (stage 1 of the three: numbers, references, a look at the screen). */
-export interface Scene {
-  kind: 'three' | 'shader' | 'canvas'; region: { w: number; h: number };
-  camera: { fov: number; position: V3; target: V3 } | null;
-  lights: { kind: string; color: string; intensity: number; position: V3 }[];
-  materials: { part: string; color: string; roughness: number; metalness: number; ref: string }[];
-  gestures: { gesture: string; changes: string }[];
-  budget: { frameMs: number; pixelRatio: number };
-}
-const HEX = /^#[0-9a-f]{6}$/i;
-const GESTURES = ['drag', 'pinch', 'slider', 'tap', 'tilt'];
-
-/** A scene whose numbers are whole, or null. A light, a material or a gesture that is only words makes it null. */
-export function sceneOf(v: unknown): Scene | null {
-  if (!v || typeof v !== 'object') return null;
-  const o = v as Record<string, unknown>;
-  const num = (x: unknown, lo: number, hi: number): number | null => (typeof x === 'number' && Number.isFinite(x) && x >= lo && x <= hi ? x : null);
-  const v3 = (x: unknown): V3 | null => (Array.isArray(x) && x.length === 3 && x.every((n) => num(n, -1e4, 1e4) !== null) ? x as V3 : null);
-  const list = (x: unknown): Record<string, unknown>[] => (Array.isArray(x) ? x.filter((i) => i && typeof i === 'object') as Record<string, unknown>[] : []);
-  const kind = o.kind === 'three' || o.kind === 'shader' || o.kind === 'canvas' ? o.kind : null;
-  const r = (o.region ?? {}) as Record<string, unknown>, w = num(r.w, 40, 2000), h = num(r.h, 40, 2000);
-  const c = o.camera as Record<string, unknown> | undefined;
-  const camera = c ? { fov: num(c.fov, 5, 150), position: v3(c.position), target: v3(c.target) } : null;
-  const lights = list(o.lights).map((l) => ({ kind: String(l.kind ?? ''), color: String(l.color ?? '').toLowerCase(), intensity: num(l.intensity, 0, 1000), position: v3(l.position) }));
-  const materials = list(o.materials).map((m) => ({ part: String(m.part ?? '').trim(), color: String(m.color ?? '').toLowerCase(), roughness: num(m.roughness, 0, 1), metalness: num(m.metalness, 0, 1), ref: String(m.ref ?? '').trim() }));
-  const gestures = list(o.gestures).map((g) => ({ gesture: String(g.gesture ?? ''), changes: String(g.changes ?? '').trim() }));
-  const b = (o.budget ?? {}) as Record<string, unknown>;
-  if (!kind || !w || !h || !gestures.length || !gestures.every((g) => GESTURES.includes(g.gesture) && g.changes)) return null;
-  if (camera && (camera.fov === null || !camera.position || !camera.target)) return null;
-  if (!lights.every((l) => l.kind && HEX.test(l.color) && l.intensity !== null && l.position)) return null;
-  if (!materials.every((m) => m.part && HEX.test(m.color) && m.roughness !== null && m.metalness !== null && m.ref)) return null;
-  if (kind === 'three' && (!camera || !lights.length || !materials.length)) return null;
-  return { kind, region: { w, h }, camera: camera as Scene['camera'], lights: lights as Scene['lights'], materials: materials as Scene['materials'], gestures, budget: { frameMs: num(b.frameMs, 4, 33) ?? 11, pixelRatio: Math.min(2, num(b.pixelRatio, 1, 3) ?? 2) } };
-}
-
-/** The work order in a model's answer, whole and well formed, or null. */
-export function specOf(answer: string): Spec | null {
-  let o: Record<string, unknown>;
-  try { o = JSON.parse(answer.slice(answer.indexOf('{'), answer.lastIndexOf('}') + 1)) as Record<string, unknown>; } catch { return null; }
-  const strs = (v: unknown): string[] | null => Array.isArray(v) && v.every((x) => typeof x === 'string') ? v as string[] : null;
-  // A picture is its file, whatever the order wrote beside it (staging 2026-12-11: "assets/web-1.jpg: 앞면 15~18초, …").
-  const pictures = [...new Set((strs(o.pictures) ?? []).flatMap((p) => { const m = p.match(/(?:assets\/)?([\w-]+\.(?:jpe?g|png|webp|gif))/i); return m ? ['assets/' + m[1]] : []; }))];
-  const palette = strs(o.palette), copy = strs(o.copy) ?? [];
-  const back = Array.isArray(o.back) ? (o.back as Record<string, unknown>[]).map((b) => ({ role: String(b?.role ?? ''), text: String(b?.text ?? ''), link: typeof b?.link === 'string' && /^https:\/\//.test(b.link) ? b.link : null })) : null;
-  if (typeof o.title !== 'string' || !o.title.trim() || typeof o.theme !== 'string' || !HEX.test(o.theme) || !palette || palette.length < 2 || !palette.every((c) => HEX.test(c)) || !back?.length) return null;
-  // A scene asked for and not whole is an order not whole: a scene in words is the still card again.
-  const scene = o.scene === undefined || o.scene === null ? null : sceneOf(o.scene);
-  if (o.scene && !scene) return null;
-  return { title: o.title.trim().slice(0, 40), theme: o.theme, palette: palette.map((c) => c.toLowerCase()), kit: o.kit ?? null, front: String(o.front ?? ''), touch: String(o.touch ?? ''), back, pictures, copy: copy.map((c) => c.trim()).filter(Boolean).slice(0, 40), scene };
-}
-
-const text = (html: string, scripts = false): string => (scripts ? html : html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').toLowerCase();
-
-const SUP: Record<string, string> = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9' };
-/** The figures in a text, thousands commas out and superscripts as their own figures (10⁶ holds 10 and 6). */
-const figuresIn = (t: string): string[] => t.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, (d) => ' ' + SUP[d]!).replace(/(\d),(?=\d{3}\b)/g, '$1').match(/\d+(?:\.\d+)?/g) ?? [];
-/**
- * A line of figures is on the page when each of its figures is, at the line's precision (87.97 drawn by toFixed(1) holds
- * 88.0), and each of its words of two letters or more: a page that draws its data by script holds the facts, not the
- * line's spelling (staging 2026-12-11).
- */
-function figuresHeld(line: string, page: string): boolean {
-  const there = figuresIn(page).map(Number);
-  const figures = figuresIn(line).every((f) => {
-    const d = f.split('.')[1]?.length ?? 0, n = Number(f);
-    return there.some((p) => Math.abs(p - n) <= 0.5 * 10 ** -d + 1e-9);
-  });
-  return figures && (line.match(/\p{L}{2,}/gu) ?? []).every((w) => page.includes(w));
-}
-
-/**
- * A work order that leaves out every picture tiffin captured for its subject is held to show the largest of them
- * (staging 12-11: pages went out with no photograph while photographs had been given). Which one, and where, stays the
- * order's call when it names any.
- */
-export function withPictures(spec: Spec | null, given: readonly string[]): Spec | null {
-  return spec && given.length && !spec.pictures.some((f) => given.includes(f)) ? { ...spec, pictures: [...spec.pictures, given[0]!] } : spec;
-}
-
-/** What the finished page does not keep of its work order: each is something a machine can see. Empty when it holds. */
-export function breaks(spec: Spec, html: string): string[] {
-  const lower = html.toLowerCase(), said = text(html), out: string[] = [];
-  const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').replace(/\s+/g, ' ').trim();
-  if (title !== spec.title) out.push(`the <title> is "${spec.title}"`);
-  if ((html.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{6})["']/i)?.[1] ?? '').toLowerCase() !== spec.theme.toLowerCase()) out.push(`theme-color is ${spec.theme}`);
-  // A color is written as CSS writes it or as three.js does (0xRRGGBB).
-  const has = (hex: string): boolean => lower.includes(hex.toLowerCase()) || lower.includes('0x' + hex.slice(1).toLowerCase());
-  for (const c of spec.palette) if (!has(c)) out.push(`the palette color ${c} is used`);
-  for (const f of spec.pictures) if (!html.includes(f)) out.push(`the picture ${f} is shown`);
-  for (const b of spec.back) if (b.link && !html.includes(b.link)) out.push(`the link ${b.link} is on the page`);
-  // A fact line is on the page when it is said whole, or when each of its words is there, as its text splits them across
-  // markup or its script draws them (staging 2026-12-10: a 3D page's labels, drawn by script, failed it twice).
-  const drawn = text(html, true);
-  const holds = (c: string): boolean => said.includes(c.replace(/\s+/g, ' ').toLowerCase()) || (/\d/.test(c) ? figuresHeld(c.toLowerCase(), drawn) : c.toLowerCase().split(/\s+/).filter(Boolean).every((w) => drawn.includes(w)));
-  for (const c of spec.copy) if (!holds(c)) out.push(`the line "${c.slice(0, 80)}" is on the page word for word`);
-  for (const svg of html.match(/<svg\b[^>]*\bclass=["'][^"']*\bdiagram\b[\s\S]*?<\/svg>/gi) ?? []) {
-    if ((svg.match(/<g\b[^>]*\bclass=["'][^"']*\bnode\b/gi) ?? []).length > 9) out.push('the diagram has at most 9 nodes');
-    if ((svg.match(/<path\b[^>]*\bclass=["'][^"']*\bedge\b/gi) ?? []).length > 12) out.push('the diagram has at most 12 edges');
-    if (/<filter\b|drop-shadow|feDropShadow|box-shadow/i.test(svg)) out.push('the diagram casts no shadow');
-  }
-  const sc = spec.scene;
-  if (sc) {
-    if (sc.camera && !new RegExp(`PerspectiveCamera\\(\\s*${sc.camera.fov}\\b|fov\\s*[:=]\\s*${sc.camera.fov}\\b`).test(html)) out.push(`the camera's field of view is ${sc.camera.fov}`);
-    for (const l of sc.lights) if (!has(l.color)) out.push(`the ${l.kind} light is ${l.color}`);
-    for (const m of sc.materials) if (!has(m.color)) out.push(`the ${m.part} is ${m.color}`);
-    if (!/Math\.min\([^()]*devicePixelRatio[^()]*(?:\([^()]*\)[^()]*)?,\s*[12](?:\.\d+)?\s*\)|Math\.min\(\s*[12](?:\.\d+)?\s*,[^()]*devicePixelRatio/.test(html)) out.push(`the canvas runs at a pixel ratio of ${sc.budget.pixelRatio} at most`);
-    if (sc.gestures.some((g) => g.gesture === 'drag' || g.gesture === 'pinch') && !/touch-action\s*:\s*none|touchAction\s*=\s*['"]none/i.test(html)) out.push('the dragged element takes touch-action: none, so a drag moves the scene and not the page');
-    if (!/['"]pointer(?:down|move)['"]|onpointer(?:down|move)|['"]touchstart['"]|type=["']range/i.test(html)) out.push('the page listens for pointer events, so the finger moves the scene');
-  }
-  // The floor of src/track/character.ts motionFaults, kept to its calm half: a page that does not move is the order's to decide.
-  if (motionFaults(html).some((f) => f.code === 'NO_CALM')) out.push('the page moves, so it has a prefers-reduced-motion rule that shows the final state at once');
-  // The front stage's floor (src/make/stage.ts): the linear timing function, a fade for an entrance, parts that all come in together.
-  for (const f of stageFaults(html)) out.push(f.says);
-  // The gate before the look (src/make/gate.ts): what publishing would refuse, and the safe box.
-  for (const f of gateFaults(html)) out.push(f.says);
-  return out.slice(0, 12);
-}
 
 const tiffinPart = (p: Place): string => p.id === null
   ? `"${p.subject}", new: this page is its first and sets its brand kit.`
   : [`"${p.subject}"`, ...(p.stance ? [`Its expert: ${p.stance}`] : []), p.kit ? `Its brand kit: ${JSON.stringify(p.kit)}` : 'Its brand kit is not set yet: set it.', `Its pages so far: ${p.pages.join('; ') || 'none'}`].join('\n');
 
-/** Makes the page a make run asks for, telling each step; the page's id, or the code it ended on. */
-/** A page a run made, with when it could first be opened and whether a fixed page took the first one's place (src/page/meta.ts). */
-export type Made = { page: string; firstMs?: number; enriched?: boolean } | { code: string };
+/**
+ * A page a run made, with when it could first be opened and whether a fixed page took the first one's place (src/page/meta.ts);
+ * or the code it ended on, and the faults it was left with where the gate refused it. This is `make(brief)`: a page, or what
+ * is wrong with it. Whoever writes the page, it is kept only through the one gate (src/make/inspect.ts) and the look.
+ */
+export type Made = { page: string; firstMs?: number; enriched?: boolean } | { code: string; faults?: string[] };
 
+/** What a hand that writes the page gives back to be published: the answer, the pages it read, and the rail that wrote it. */
+interface Said { text: string; read?: readonly string[]; rail: string }
+
+/**
+ * What a make run has in hand once its lookups are in: the one thing every hand that writes a page reads, and what they
+ * share: how a page goes out, how it is played and mended, and the page already shown.
+ */
+interface Making {
+  c: Playing;
+  a: MakeAsk;
+  material: Part[];
+  /** What the model that decides sees: the material, and beside it the person's files and the references. */
+  deciding: { user: Part[]; files?: Attached[] };
+  shots: Picture[];
+  /** The page as it goes out, and the files it carries. */
+  outgoing(h: string, read: readonly string[]): { html: string; files: { name: string; base64: string }[] };
+  publish(h: string, read: readonly string[]): Promise<{ page: string } | { code: string }>;
+  play(html: string, fix: (h: string, f: string[], round: number, stop?: AbortSignal) => Promise<string | null>, more?: Partial<Parameters<typeof refine>[1]>): ReturnType<typeof playAndMend>;
+  /** When the first page could be opened, in ms from the run's start; the page shown while the look and the fixes go on. */
+  st: { firstMs?: number; shown: { page: string; html: string } | null };
+}
+
+/** The page the model made on the house's key: the largest model orders it, the middle one builds to the order, a machine holds it to the order. */
+async function builtToOrder(m: Making): Promise<Made | Said | null> {
+  const { c, material, deciding, shots, st } = m, { env, run, rails, tell } = c;
+  // On tiffin's own key the page is made in two: the largest model gives the work order (short, with the research),
+  // the middle one builds the page to it (the long output), and the page is held to the order by machine. A person
+  // on their own plan, or an order that does not come back whole, is made as one call, as before.
+  // The order's thinking counts toward its tokens: at 8,000 three orders on staging came back cut (2026-12-10).
+  tell({ step: 'stage', stage: 'design' });
+  const order = await ask(rails, { tier: 'top', search: true, system: SPEC, maxTokens: 16_000, effort: 'medium', own: ['name', 'likes', 'talk', 'brief'], ...deciding }, tell);
+  const spec = withPictures(specOf(order.text), shots.map((p) => 'assets/' + p.name));
+  if (!spec) return null;
+  const parts: Part[] = [...material, { name: 'spec', text: JSON.stringify(spec) }];
+  // The order has done the thinking; the builder writes it out. At its default effort it thought 150 s of a 198 s
+  // build in silence (staging 2026-12-11, owner: a first build within 60 s).
+  const build = (faults: string[], stop?: AbortSignal) => ask(rails, { tier: 'write', system: WRITE, maxTokens: 32_000, effort: 'low', own: ['name', 'likes', 'talk', 'brief'], user: faults.length ? [...parts, { name: 'faults', text: faults.join('\n') }] : parts }, tell, stop);
+  const faultsOf = (text: string): string[] => { const h = pageIn(text); return h ? breaks(spec, h) : pageFaults(text); };
+  // A fix is edits to the page as it is (staging 2026-12-11: a fix written whole took 235 s); where they do not fit,
+  // or leave the page off its order, the page is built again whole, told its faults, as before.
+  // Each fix is logged as `page.patch`: where it was (the order check or the look's round), whether the edits held,
+  // why not (the edit that did not fit, what the edited page missed, the model's error), and how the build after went.
+  const mend = async (h: string | null, f: string[], at: string, stop?: AbortSignal): Promise<string | null> => {
+    const log: Record<string, unknown> = { level: 'info', event: 'page.patch', run: run.id, at, faults: f.length };
+    if (h) {
+      const t0 = Date.now();
+      try {
+        const p = await ask(rails, { tier: 'write', system: PATCH, maxTokens: 16_000, effort: 'low', json: true, user: [{ name: 'spec', text: JSON.stringify(spec) }, { name: 'page', text: h }, { name: 'faults', text: f.join('\n') }] }, tell, stop);
+        const r = patchOf(h, p.text), off = 'html' in r ? breaks(spec, r.html) : [];
+        Object.assign(log, { model: p.model, ms: Date.now() - t0, chars: p.text.length });
+        if ('html' in r && !off.length) { console.log(JSON.stringify({ ...log, ok: true })); return r.html; }
+        log.why = 'why' in r ? r.why : `the edited page is off its order: ${off.slice(0, 4).join('; ')}`;
+      } catch (e) {
+        if (e instanceof Stopped) throw e;
+        Object.assign(log, { ms: Date.now() - t0, why: `the fixer's call failed: ${e instanceof RailDown ? e.code : e instanceof Error ? e.message.slice(0, 200) : 'unknown'}` });
+      }
+    } else log.why = 'the page was not whole, so there was nothing to edit';
+    const again = await build(f, stop), g = pageIn(again.text), off = g ? breaks(spec, g) : [];
+    log.rebuilt = !g ? `not whole: ${pageFaults(again.text).join('; ')}` : off.length ? `off its order: ${off.slice(0, 4).join('; ')}` : 'ok';
+    console.error(JSON.stringify({ ...log, level: 'warn', ok: false }));
+    if (!g || off.length) return null;
+    w = again;
+    return g;
+  };
+  tell({ step: 'stage', stage: 'build' });
+  let w = await build([]), faults = faultsOf(w.text), kept = pageIn(w.text);
+  // A page that kept less than its order is fixed once, told what it missed; if it still misses, nothing is kept.
+  if (faults.length) {
+    tell({ step: 'stage', stage: 'fix', round: 1, of: 1 });
+    const fixed = await mend(kept, faults, 'order');
+    if (fixed) { kept = fixed; faults = []; } else faults = faultsOf(w.text);
+  }
+  if (faults.length) {
+    console.error(JSON.stringify({ level: 'warn', event: 'page.off_spec', faults: faults.slice(0, 6) }));
+    return { code: 'PAGE_FAILED', faults: faults.slice(0, 6) };
+  }
+  // Stage 3: the page is played on four phone screens in C-Side, its layout says what is wrong with
+  // no model, and the builder fixes the faults until none is left (src/make/critic.ts).
+  const seen = await m.play(kept!, (h, f, round, stop) => mend(h, f, `look ${round}`, stop), {
+    show: async (h) => {
+      if (st.shown) return;
+      const p = await m.publish(h, order.read ?? []);
+      if (!('page' in p)) { console.error(JSON.stringify({ level: 'warn', event: 'page.show_failed', run: run.id, code: p.code })); return; }
+      st.shown = { page: p.page, html: h };
+      await showing(env.DB!, run.id, p.page);
+      console.log(JSON.stringify({ level: 'info', event: 'page.shown', run: run.id, page: p.page }));
+    },
+    ...(spec.scene ? { frameMs: spec.scene.budget.frameMs } : {}),
+  });
+  console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, ...(seen.left ? { kept_with: seen.left.slice(0, 6) } : {}) }), rounds: seen.rounds }));
+  if (st.shown) {
+    // What was shown stays, unless a fixed page met its order since: that takes its place under the same link.
+    const was: { page: string; html: string } = st.shown;
+    if ('failed' in seen || seen.html === was.html) return { page: was.page, firstMs: st.firstMs!, enriched: false };
+    const { html, files } = m.outgoing(seen.html, order.read ?? []);
+    const r = await replaceHtml({ ...env, DB: env.DB!, R2: env.R2! }, run.person_id, was.page, html, files);
+    console.log(JSON.stringify({ level: 'error' in r ? 'warn' : 'info', event: 'page.replaced', run: run.id, page: was.page, ...('error' in r ? { error: r.error } : {}) }));
+    return { page: was.page, firstMs: st.firstMs!, enriched: !('error' in r) };
+  }
+  if ('failed' in seen) return { code: 'PAGE_FAILED', faults: seen.failed.slice(0, 6) };
+  return { text: seen.html, rail: w.rail, read: order.read ?? [] };
+}
+
+/** The page the model made in one call: on a person's own plan, or where the order did not come back whole. */
+async function builtWhole(m: Making): Promise<Made | Said> {
+  const { c, deciding } = m, { run, rails, tell } = c;
+  tell({ step: 'stage', stage: 'build' });
+  let said: Said = await ask(rails, { tier: 'top', search: true, system: PLAYBOOK, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], ...deciding }, tell);
+  // The one gate (src/make/inspect.ts) holds this page as it holds every page: told what it broke, it is written again
+  // once, and a page that still breaks it is not kept, as in the order's path.
+  const broke = (t: string): string[] => { const h = pageIn(t); return h ? inspect(h).map((f) => f.says) : []; };
+  const faults = broke(said.text);
+  if (faults.length) {
+    tell({ step: 'stage', stage: 'fix', round: 1, of: 1 });
+    const again = await ask(rails, { tier: 'top', system: PLAYBOOK + '\n' + REDO, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], ...deciding, user: [...deciding.user, { name: 'page', text: pageIn(said.text)! }, { name: 'faults', text: faults.join('\n') }] }, tell);
+    if (broke(again.text).length || !pageIn(again.text)) {
+      console.error(JSON.stringify({ level: 'warn', event: 'page.off_spec', faults: faults.slice(0, 6) }));
+      return { code: 'PAGE_FAILED', faults: faults.slice(0, 6) };
+    }
+    said = again;
+  }
+  // The look holds this page too (the plan rail makes every page this way): fixed by edits to the page as it is, with
+  // no work order to hold it to; a fix that does not fit leaves the page it had, and one that throws is not kept.
+  const whole = pageIn(said.text);
+  if (whole) {
+    const seen = await m.play(whole, plainFix(c));
+    console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, path: 'one-call', ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, ...(seen.left ? { kept_with: seen.left.slice(0, 6) } : {}) }), rounds: seen.rounds }));
+    if ('failed' in seen) return { code: 'PAGE_FAILED', faults: seen.failed.slice(0, 6) };
+    said = { ...said, text: seen.html };
+  }
+  return said;
+}
+
+/** Their own page goes in as it is: no model reads it, its inline pictures become its files, and it passes the checks. */
+async function takenAsIs(env: MakeEnv, run: Row, a: MakeAsk, own: Attached, into: { tiffin?: string; subject?: string }): Promise<Made> {
+  const html = htmlOf(own.data);
+  const title = titleOf(html) || own.name?.replace(/\.html?$/i, '').slice(0, 60) || a.brief.slice(0, 60);
+  const color = html.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{6})["']/i)?.[1] ?? '#121110';
+  const [out] = await publishPage({ ...env, DB: env.DB!, R2: env.R2! }, run.person_id, { ...into, title, html, color }, fetch, 'person');
+  return 'error' in out ? { code: out.error } : { page: out.id };
+}
+
+/** Makes the page a make run asks for, telling each step: `make(brief)`, a page or what is wrong with it. */
 export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: Step) => void): Promise<Made> {
   const a = JSON.parse(run.asked) as MakeAsk;
   const place = await placeFor(env, run.person_id, a.into || a.brief.slice(0, 60));
@@ -428,16 +411,8 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
   const files = await held(env.R2!, a.files);
   const into = place.id ? { tiffin: place.id } : { subject: place.subject };
 
-  // Their own page goes in as it is: no model reads it, its inline pictures become its files, and it passes the checks.
   const own = files.find((f) => f.type === 'text/html');
-  if (own) {
-    tell({ step: 'check' });
-    const html = htmlOf(own.data);
-    const title = titleOf(html) || own.name?.replace(/\.html?$/i, '').slice(0, 60) || a.brief.slice(0, 60);
-    const color = html.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{6})["']/i)?.[1] ?? '#121110';
-    const [out] = await publishPage({ ...env, DB: env.DB!, R2: env.R2! }, run.person_id, { ...into, title, html, color }, fetch, 'person');
-    return 'error' in out ? { code: out.error } : { page: out.id };
-  }
+  if (own) { tell({ step: 'check' }); return takenAsIs(env, run, a, own, into); }
 
   // Their photos are the page's own files; the model sees them, and their documents, beside the material.
   const photos = files.filter((f) => EXT[f.type]).map((f, i) => ({ name: `photo-${i + 1}.${EXT[f.type]}`, base64: f.data }));
@@ -474,15 +449,14 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     const html = noNewSites(h, '', [...read, ...ALSO]);
     return { html, files: [...photos, ...shots.filter((p) => html.includes('assets/' + p.name)).map((p) => ({ name: p.name, base64: p.base64 })), ...(sound && html.includes('assets/' + sound.name) ? [{ name: sound.name, base64: sound.base64 }] : [])] };
   };
-  // When the first page could be opened, in ms from the run's start.
-  let firstMs: number | undefined;
+  const st: Making['st'] = { shown: null };
   const publish = async (h: string, read: readonly string[]): Promise<{ page: string } | { code: string }> => {
     const { html, files: files_ } = outgoing(h, read);
     const title = [...plain(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').replace(/\s+/g, ' ').trim() || a.brief].slice(0, 60).join('');
     const color = html.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{6})["']/i)?.[1] ?? '#121110';
     const [out] = await publishPage({ ...env, DB: env.DB!, R2: env.R2! }, run.person_id, { ...into, title, html, color, ...(files_.length ? { assets: files_, cover: files_[0]!.name } : {}) }, fetch, 'tiffin');
     if ('error' in out) return { code: out.error };
-    firstMs ??= Date.now() - run.started_at;
+    st.firstMs ??= Date.now() - run.started_at;
     // The first kit a page brings becomes its tiffin's.
     const kit = kitIn(html);
     // The first expert a page was made by becomes its tiffin's stance.
@@ -490,123 +464,24 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     if (kit) await env.DB!.prepare('UPDATE tracks SET kit = ? WHERE id = ? AND kit IS NULL').bind(JSON.stringify(kit), out.tiffin).run();
     return { page: out.id };
   };
-  // The page shown while the look and the fixes go on: once shown, the run ends on it whatever follows.
-  let shown: { page: string; html: string } | null = null;
   const lookFiles = [...photos, ...shots.map((p) => ({ name: p.name, base64: p.base64, type: p.type })), ...(sound ? [{ name: sound.name, base64: sound.base64, type: sound.type }] : [])];
   const playing: Playing = { env, run, rails, tell };
-  const refineWith = (html: string, fix: (h: string, f: string[], round: number, stop?: AbortSignal) => Promise<string | null>, more: Partial<Parameters<typeof refine>[1]> = {}) => playAndMend(playing, lookFiles, html, fix, more);
-  let said: { text: string; read?: readonly string[]; rail: string };
+  const m: Making = { c: playing, a, material, deciding, shots, outgoing, publish, play: (html, fix, more) => playAndMend(playing, lookFiles, html, fix, more), st };
+
+  let said: Made | Said;
   try {
-    // On tiffin's own key the page is made in two: the largest model gives the work order (short, with the research),
-    // the middle one builds the page to it (the long output), and the page is held to the order by machine. A person
-    // on their own plan, or an order that does not come back whole, is made as one call, as before.
-    // The order's thinking counts toward its tokens: at 8,000 three orders on staging came back cut (2026-12-10).
-    if (rails.house && !rails.plan) tell({ step: 'stage', stage: 'design' });
-    const order = rails.house && !rails.plan ? await ask(rails, { tier: 'top', search: true, system: SPEC, maxTokens: 16_000, effort: 'medium', own: ['name', 'likes', 'talk', 'brief'], ...deciding }, tell) : null;
-    const spec = order ? withPictures(specOf(order.text), shots.map((p) => 'assets/' + p.name)) : null;
-    if (order && spec) {
-      const parts: Part[] = [...material, { name: 'spec', text: JSON.stringify(spec) }];
-      // The order has done the thinking; the builder writes it out. At its default effort it thought 150 s of a 198 s
-      // build in silence (staging 2026-12-11, owner: a first build within 60 s).
-      const build = (faults: string[], stop?: AbortSignal) => ask(rails, { tier: 'write', system: WRITE, maxTokens: 32_000, effort: 'low', own: ['name', 'likes', 'talk', 'brief'], user: faults.length ? [...parts, { name: 'faults', text: faults.join('\n') }] : parts }, tell, stop);
-      const faultsOf = (text: string): string[] => { const h = pageIn(text); return h ? breaks(spec, h) : pageFaults(text); };
-      // A fix is edits to the page as it is (staging 2026-12-11: a fix written whole took 235 s); where they do not fit,
-      // or leave the page off its order, the page is built again whole, told its faults, as before.
-      // Each fix is logged as `page.patch`: where it was (the order check or the look's round), whether the edits held,
-      // why not (the edit that did not fit, what the edited page missed, the model's error), and how the build after went.
-      const mend = async (h: string | null, f: string[], at: string, stop?: AbortSignal): Promise<string | null> => {
-        const log: Record<string, unknown> = { level: 'info', event: 'page.patch', run: run.id, at, faults: f.length };
-        if (h) {
-          const t0 = Date.now();
-          try {
-            const p = await ask(rails, { tier: 'write', system: PATCH, maxTokens: 16_000, effort: 'low', json: true, user: [{ name: 'spec', text: JSON.stringify(spec) }, { name: 'page', text: h }, { name: 'faults', text: f.join('\n') }] }, tell, stop);
-            const r = patchOf(h, p.text), off = 'html' in r ? breaks(spec, r.html) : [];
-            Object.assign(log, { model: p.model, ms: Date.now() - t0, chars: p.text.length });
-            if ('html' in r && !off.length) { console.log(JSON.stringify({ ...log, ok: true })); return r.html; }
-            log.why = 'why' in r ? r.why : `the edited page is off its order: ${off.slice(0, 4).join('; ')}`;
-          } catch (e) {
-            if (e instanceof Stopped) throw e;
-            Object.assign(log, { ms: Date.now() - t0, why: `the fixer's call failed: ${e instanceof RailDown ? e.code : e instanceof Error ? e.message.slice(0, 200) : 'unknown'}` });
-          }
-        } else log.why = 'the page was not whole, so there was nothing to edit';
-        const again = await build(f, stop), g = pageIn(again.text), off = g ? breaks(spec, g) : [];
-        log.rebuilt = !g ? `not whole: ${pageFaults(again.text).join('; ')}` : off.length ? `off its order: ${off.slice(0, 4).join('; ')}` : 'ok';
-        console.error(JSON.stringify({ ...log, level: 'warn', ok: false }));
-        if (!g || off.length) return null;
-        w = again;
-        return g;
-      };
-      tell({ step: 'stage', stage: 'build' });
-      let w = await build([]), faults = faultsOf(w.text), kept = pageIn(w.text);
-      // A page that kept less than its order is fixed once, told what it missed; if it still misses, nothing is kept.
-      if (faults.length) {
-        tell({ step: 'stage', stage: 'fix', round: 1, of: 1 });
-        const m = await mend(kept, faults, 'order');
-        if (m) { kept = m; faults = []; } else faults = faultsOf(w.text);
-      }
-      if (faults.length) {
-        console.error(JSON.stringify({ level: 'warn', event: 'page.off_spec', faults: faults.slice(0, 6) }));
-        return { code: 'PAGE_FAILED' };
-      }
-      // Stage 3: the page is played on four phone screens in C-Side, its layout says what is wrong with
-      // no model, and the builder fixes the faults until none is left (src/make/critic.ts).
-      const seen = await refineWith(kept!, (h, f, round, stop) => mend(h, f, `look ${round}`, stop), {
-        show: async (h) => {
-          if (shown) return;
-          const p = await publish(h, order.read ?? []);
-          if (!('page' in p)) { console.error(JSON.stringify({ level: 'warn', event: 'page.show_failed', run: run.id, code: p.code })); return; }
-          shown = { page: p.page, html: h };
-          await showing(env.DB!, run.id, p.page);
-          console.log(JSON.stringify({ level: 'info', event: 'page.shown', run: run.id, page: p.page }));
-        },
-        ...(spec.scene ? { frameMs: spec.scene.budget.frameMs } : {}),
-      });
-      console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, ...(seen.left ? { kept_with: seen.left.slice(0, 6) } : {}) }), rounds: seen.rounds }));
-      if (shown) {
-        // What was shown stays, unless a fixed page met its order since: that takes its place under the same link.
-        const was: { page: string; html: string } = shown;
-        if ('failed' in seen || seen.html === was.html) return { page: was.page, firstMs: firstMs!, enriched: false };
-        const { html, files: files_ } = outgoing(seen.html, order.read ?? []);
-        const r = await replaceHtml({ ...env, DB: env.DB!, R2: env.R2! }, run.person_id, was.page, html, files_);
-        console.log(JSON.stringify({ level: 'error' in r ? 'warn' : 'info', event: 'page.replaced', run: run.id, page: was.page, ...('error' in r ? { error: r.error } : {}) }));
-        return { page: was.page, firstMs: firstMs!, enriched: !('error' in r) };
-      }
-      if ('failed' in seen) return { code: 'PAGE_FAILED' };
-      said = { text: seen.html, rail: w.rail, read: order.read ?? [] };
-    } else {
-      tell({ step: 'stage', stage: 'build' });
-      said = await ask(rails, { tier: 'top', search: true, system: PLAYBOOK, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], ...deciding }, tell);
-      // The front stage's floor (src/make/stage.ts) holds this page too: told what it broke, it is written again once,
-      // and a page that still breaks it is not kept, as in the order's path.
-      const broke = (t: string): string[] => { const h = pageIn(t); return h ? [...stageFaults(h), ...gateFaults(h)].map((f) => f.says) : []; };
-      const faults = broke(said.text);
-      if (faults.length) {
-        tell({ step: 'stage', stage: 'fix', round: 1, of: 1 });
-        const again = await ask(rails, { tier: 'top', system: PLAYBOOK + '\n' + REDO, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], ...deciding, user: [...deciding.user, { name: 'page', text: pageIn(said.text)! }, { name: 'faults', text: faults.join('\n') }] }, tell);
-        if (broke(again.text).length || !pageIn(again.text)) {
-          console.error(JSON.stringify({ level: 'warn', event: 'page.off_spec', faults: faults.slice(0, 6) }));
-          return { code: 'PAGE_FAILED' };
-        }
-        said = again;
-      }
-      // The look holds this page too (the plan rail makes every page this way): fixed by edits to the page as it is, with
-      // no work order to hold it to; a fix that does not fit leaves the page it had, and one that throws is not kept.
-      const whole = pageIn(said.text);
-      if (whole) {
-        const seen = await refineWith(whole, plainFix(playing));
-        console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, path: 'one-call', ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, ...(seen.left ? { kept_with: seen.left.slice(0, 6) } : {}) }), rounds: seen.rounds }));
-        if ('failed' in seen) return { code: 'PAGE_FAILED' };
-        said = { ...said, text: seen.html };
-      }
-    }
+    // Two hands write a page and one gate holds it: the order and its builder (the house's key), or one call (a person's
+    // plan, or an order that did not come back whole).
+    said = (rails.house && !rails.plan ? await builtToOrder(m) : null) ?? await builtWhole(m);
   } catch (e) {
     // A page already shown is the run's, whatever stopped the work behind it.
-    if (shown) return { page: (shown as { page: string }).page, firstMs: firstMs!, enriched: false };
+    if (st.shown) return { page: st.shown.page, firstMs: st.firstMs!, enriched: false };
     if (e instanceof Stopped) return { code: 'STOPPED' };
     if (e instanceof RailDown) return { code: e.code === 'NO_RAIL' ? 'MODEL_OFF' : e.code };
     console.error(JSON.stringify({ level: 'error', event: 'page.failed', message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' }));
     return { code: 'MODEL_FAILED' };
   }
+  if (!('text' in said)) return said;
   tell({ step: 'check' });
   const found = pageIn(said.text);
   if (!found) {
@@ -614,7 +489,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     return { code: 'PAGE_FAILED' };
   }
   const last = await publish(found, said.read ?? []);
-  return 'page' in last ? { ...last, firstMs: firstMs!, enriched: false } : last;
+  return 'page' in last ? { ...last, firstMs: st.firstMs!, enriched: false } : last;
 }
 
 /** The queue's consumer for a make run: makes it, telling its row, and ends it. */

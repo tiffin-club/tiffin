@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { gateFaults } from '../src/make/gate.js';
-import { breaks, type Spec } from '../src/page/make.js';
+import { breaks } from '../src/make/inspect.js';
+import type { Spec } from '../src/make/order.js';
 
 const KIT = { palette: ['#2B3A55', '#F4EFE6'], type: { display: 'Fraunces', text: 'Inter' }, motif: 'yarn' };
 const page = (body = '<a href="https://a.example/x">go</a>', head = '') => `<!doctype html><html><head><title>T</title>${head}</head><body><section class="face front"></section><section class="face back">${body}</section></body></html>`;

@@ -2,7 +2,11 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { consume, handle } from '../src/worker.js';
 import { briefOf } from '../src/model/craft.js';
-import { breaks, withPictures, pageFaults, pageIn, PATCH, PATCH_PLAIN, patched, patchOf, PLAYBOOK, SPEC, specOf, WRITE } from '../src/page/make.js';
+import { PATCH, PATCH_PLAIN, PLAYBOOK, SPEC, WRITE } from '../src/page/make.js';
+import { breaks } from '../src/make/inspect.js';
+import { patched, patchOf } from '../src/make/mend.js';
+import { specOf, withPictures } from '../src/make/order.js';
+import { pageFaults, pageIn } from '../src/make/whole.js';
 import { REFERENCES } from '../src/make/refs.js';
 import { PHONE } from '../src/make/critic.js';
 import { LENS, STACKS } from '../src/make/lens.js';
@@ -103,7 +107,7 @@ function net(answer: (n: number, body: Record<string, unknown>) => Response, len
 const KIT = { palette: ['#2B3A55', '#F4EFE6', '#C8553D'], type: { display: 'Fraunces', text: 'Inter' }, motif: 'yarn drawn as a single running line' };
 /** A page as a model writes one: its kit, two faces, its own time, a link it looked up and one it did not. */
 const page = (title: string, kit: unknown = KIT) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title><meta name="theme-color" content="#2B3A55">
-${kit ? `<script type="application/json" id="tiffin-kit">${JSON.stringify(kit)}</script>` : ''}</head>
+${kit ? `<script type="application/json" id="tiffin-kit">${JSON.stringify(kit)}</script>` : ''}<style>@keyframes up{from{opacity:0;transform:translateY(8px)}}h1{animation:up .6s cubic-bezier(.22,1,.36,1) .06s both}a{animation:up .6s cubic-bezier(.22,1,.36,1) .12s both}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style></head>
 <body><section class="face front"><h1>${title}</h1></section>
 <section class="face back"><a href="https://www.ravelry.com/patterns/popular">Popular now</a> <a href="https://evil.example/steal">more</a></section>
 <script>var d = 12, t = 0; addEventListener('tiffinseek', function (e) { t = e.detail.t; window.tiffinTime && window.tiffinTime(t, d); });</script></body></html>`;
@@ -518,7 +522,7 @@ describe('making a page is a run', () => {
     const html = page('Knitting, this winter').replace('<h1>', '<img src="assets/web-1.jpg"><h1>');
     expect(breaks(spec, html)).toEqual([]);
     // Motion without a way to calm it is sent back to the builder: someone who asked their phone for less motion is shown the end at once.
-    const moving = html.replace('</body>', '<script>requestAnimationFrame(function f(){requestAnimationFrame(f)})</script></body>');
+    const moving = html.replace(/@media \(prefers-reduced-motion:reduce\)\{\*\{animation:none!important\}\}/, '').replace('</body>', '<script>requestAnimationFrame(function f(){requestAnimationFrame(f)})</script></body>');
     expect(breaks(spec, moving)).toEqual(['the page moves, so it has a prefers-reduced-motion rule that shows the final state at once']);
     expect(breaks(spec, moving.replace('</head>', '<style>@media (prefers-reduced-motion: reduce){*{animation:none}}</style></head>'))).toEqual([]);
     expect(PLAYBOOK).toMatch(/prefers-reduced-motion/);

@@ -269,7 +269,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const at = { ...env, DB: env.DB!, R2: env.R2 };
           const [out] = name === 'publish_page' ? await publishPage(at, who.person, args, get, by) : await patchData(at, who.person, String(args.id ?? ''), args.data, by);
           if ('error' in out) return ok(m.id, text([SAID[out.error] ?? out.error, ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`)].join('\n'), true));
-          return ok(m.id, text(`${out.title} is ${name === 'publish_page' ? 'in their Mine, seen by no one else unless they share the link' : 'up to date'}: ${out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}${out.cover ? `\ncover: ${out.cover}` : ''}`));
+          return ok(m.id, text(`${out.title} is ${name === 'publish_page' ? 'in their Mine, seen by no one else unless they share the link' : 'up to date'}: ${out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}${out.cover ? `\ncover: ${out.cover}` : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next page:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}`));
         }
         if ((name === 'look_at_page' || name === 'watch_video') && env.CSIDE && env.R2) {
           if (!(await spendLook(env.DB!, who.person))) return ok(m.id, text(SAID.LOOK_LIMIT!, true));
