@@ -6,6 +6,7 @@ import { playHeaders, privateHost } from '../play/serve.js';
 import type { Fetch } from '../store/read.js';
 import { say, tiffinFor } from '../track/align.js';
 import { dataFaults, htmlFaults, shapeFaults, type Fault } from '../track/character.js';
+import { held as outside, inspect, played } from '../make/inspect.js';
 import { kept, storedUpkeep } from '../track/upkeep.js';
 import { take } from '../make/held.js';
 import { briefKitOf, withKit, withoutKit } from '../make/briefkit.js';
@@ -174,7 +175,9 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (data.length > MAX_HTML) return [{ error: 'BAD_DATA' }, 400];
   // Held to its tiffin's character, whichever agent made it (src/track/character.ts): what fails goes back to fix.
   const character = tiffin.upkeep?.character ?? null;
-  const faults = [...htmlFaults(html, character), ...(character ? dataFaults(character, b.data ?? null, tiffin.upkeep!.sources) : [])];
+  // A page an outside agent wrote is held to the one gate too (src/make/inspect.ts), and sent back to be fixed with its faults.
+  const faults = [...htmlFaults(html, character), ...(character ? dataFaults(character, b.data ?? null, tiffin.upkeep!.sources) : []), ...(outside(by) ? inspect(html) : [])]
+    .filter((f, i, all) => all.findIndex((g) => g.code === f.code && g.at === f.at && g.says === f.says) === i);
   if (faults.length) return [{ error: 'CHECK_FAILED', faults }, 422];
   // A page from Hermes or a connected app that shows no photograph is sent back with those its sources show (src/page/supply.ts).
   const pictured = await pictureFault(env, personId, by, html, b.data ?? null, names as string[]);
@@ -185,6 +188,12 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (bad) return [bad, 400];
   const assets = got as Asset[];
   if (assets.reduce((n, a) => n + a.bytes.length, 0) > MAX_ALL) return [{ error: 'ASSET_TOO_BIG' }, 400];
+  // Played on the phone screens as the house's own pages are, with the files it names; what is never kept is sent back.
+  if (outside(by)) {
+    const files = assets.map((a) => ({ name: a.name, type: a.type, base64: btoa(Array.from(a.bytes, (c) => String.fromCharCode(c)).join('')) }));
+    const seen = await played(env, personId, html, files);
+    if (seen.length) return [{ error: 'CHECK_FAILED', faults: seen }, 422];
+  }
   if (!(await spendPage(env.DB, personId))) return [{ error: 'PAGE_LIMIT' }, 429];
 
   const id = newId(), now = Date.now();

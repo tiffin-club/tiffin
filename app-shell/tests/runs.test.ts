@@ -5,6 +5,7 @@ import { align, tiffinFor } from '../src/track/align.js';
 import { KEEP, dueTiffins, queueDue, runKeep } from '../src/keep/keeper.js';
 import { actsOf, costOf, logActs, metered, openRun, rulesOf, runOf, teller, type Row } from '../src/run/runs.js';
 import { d1 } from './d1.js';
+import { floorPage } from './floor.js';
 
 /*
  * Runs for the keeper and what a run keeps (src/run/runs.ts). With the runs queue, a tick hands each tiffin due to it
@@ -26,7 +27,7 @@ async function world() {
   shared.raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p1', 'a@x', 'A', '', 0)").run();
   const env = { DB: shared.db, R2: r2, APP_ORIGIN: 'https://staging.tiffin.club', RUNS: { send: async (m: { run: string }) => { queued.push(m); } } as unknown as Queue<{ run: string }> };
   const t = (await tiffinFor(shared.db, 'p1', { subject: 'FC Seoul' })) as { id: string };
-  const [page] = await publishPage(env, 'p1', { tiffin: t.id, title: 'Match hub', html: '<html><head></head><body>hub</body></html>', data: { last: 'Seoul 1–0 Jeonbuk' } }, async () => new Response('no', { status: 404 }), 'app:Claude');
+  const [page] = await publishPage(env, 'p1', { tiffin: t.id, title: 'Match hub', html: floorPage('hub'), data: { last: 'Seoul 1–0 Jeonbuk' } }, async () => new Response('no', { status: 404 }), 'app:Claude');
   await align(shared.db, 'p1', { tiffin: t.id, upkeep: { grows: 'one', watch: ['results'], note: 'Keep the hub.', sources: ['https://club.example/fixtures'] } });
   shared.raw.prepare('UPDATE tracks SET kept_at = ? WHERE id = ?').run(Date.now() - 25 * H, t.id);
   return { env, raw: shared.raw, kept, queued, tiffin: t.id, page: (page as { id: string }).id };
