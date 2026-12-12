@@ -402,9 +402,9 @@ export async function builtWhole(m: Making): Promise<Made | Said> {
   // no work order to hold it to; a fix that does not fit leaves the page it had, and one that throws is not kept.
   const whole = pageIn(said.text);
   if (whole) {
-    const seen = await m.play(whole, plainFix(c), { show: m.show([]) });
+    const seen = await m.play(whole, plainFix(c), { show: m.show(said.read ?? []) });
     console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, path: 'one-call', ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, ...(seen.left ? { kept_with: seen.left.slice(0, 6) } : {}) }), rounds: seen.rounds }));
-    const shown = await keepShown(m, seen, []);
+    const shown = await keepShown(m, seen, said.read ?? []);
     if (shown) return shown;
     if ('failed' in seen) return { code: 'PAGE_FAILED', faults: seen.failed.slice(0, 6) };
     said = { ...said, text: seen.html };
