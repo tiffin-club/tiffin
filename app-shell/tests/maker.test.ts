@@ -851,6 +851,50 @@ describe('a page from what the person gives (an album page made elsewhere had no
     for (const c of none) for (const g of Object.values(STACK_GUIDE)) expect((c.body as { messages: { content: string }[] }).messages[0]!.content).not.toContain(g);
   });
 
+  it('the lens\'s scenario assembles the guides: the front\'s own and the one the back needs, two at most, in one part of the material, and the instructions stay one text', async () => {
+    const lensed = LENSED.replace(/}$/, ', "strategy": "Open on the Lopi sell-out.", "scenario": {"frontMotion": "threejs", "audio": {"use": false}, "backApp": "A shop table; a tap on a shop shows its stock."}, "stack": ["chart", "commerce"]}');
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => streamed([text(page('Knitting, this winter'))]), () => streamed([text(lensed)]));
+    expect(await made(s)).toMatchObject({ state: 'made' });
+    expect(calls).toHaveLength(2);
+    for (const c of calls) {
+      const sent = c.body as { system: string; messages: { content: string }[] };
+      const material = sent.messages[0]!.content;
+      expect(material).toContain(`${STACK_GUIDE.threejs}\n\n${STACK_GUIDE.chart}`);
+      for (const other of ['canvas', 'editorial', 'commerce'] as const) expect(material).not.toContain(STACK_GUIDE[other]);
+      expect(material).toContain('Strategy: Open on the Lopi sell-out.');
+      expect(material).toContain('Front: threejs');
+      expect(material).toContain('Back app: A shop table; a tap on a shop shows its stock.');
+      expect(material).not.toContain('assets/sound-1.mp3');
+      expect(sent.system).not.toContain('Lopi sell-out');
+    }
+  });
+
+  it('a scenario that asks for a sound with no maker bound makes the page without it; with a maker bound, the file goes to the page and is published with it', async () => {
+    const lensed = LENSED.replace(/}$/, ', "scenario": {"frontMotion": "editorial", "audio": {"use": true, "kind": "sfx", "script": "a soft click"}, "backApp": "A shop table."}}');
+    const html = page('Knitting, this winter').replace('<h1>Knitting, this winter</h1>', '<h1>Knitting, this winter</h1><audio src="assets/sound-1.mp3"></audio>');
+    // No maker: the page is made, nothing mentions a sound.
+    const a = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const silent = net(() => streamed([text(page('Knitting, this winter'))]), () => streamed([text(lensed)]));
+    expect(await made(a)).toMatchObject({ state: 'made' });
+    for (const c of silent) expect((c.body as { messages: { content: string }[] }).messages[0]!.content).not.toContain('sound-1');
+    // A maker that fails: the same.
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const b = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', sound: async () => { throw new Error('no key'); } });
+    net(() => streamed([text(page('Knitting, this winter'))]), () => streamed([text(lensed)]));
+    expect(await made(b)).toMatchObject({ state: 'made' });
+    quiet.mockRestore();
+    // A maker: the page is told the file, and the file is kept with the page it appears in.
+    const asked: unknown[] = [];
+    const c = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', sound: async (w: unknown) => { asked.push(w); return { base64: 'AAAA' }; } });
+    const loud = net(() => streamed([text(html)]), () => streamed([text(lensed)]));
+    const v = await made(c);
+    expect(v).toMatchObject({ state: 'made' });
+    expect(asked).toEqual([{ kind: 'sfx', script: 'a soft click' }]);
+    expect((loud[0]!.body as { messages: { content: string }[] }).messages[0]!.content).toContain('assets/sound-1.mp3: a short sound, "a soft click".');
+    expect([...c.kept.keys()].some((k) => k === `pages/${v.page!.id}/assets/sound-1.mp3`)).toBe(true);
+  });
+
   it('a page publishing would refuse is not played in C-Side: it goes back to its builder first, and the run ends with no look spent on it', async () => {
     // What C-Side is asked for a page that is whole (the reference pictures, and each look), and for one that is not.
     const asks = async (html: string): Promise<{ n: number; calls: { body: Record<string, unknown> }[]; v: View }> => {

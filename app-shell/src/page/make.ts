@@ -19,7 +19,8 @@ import { REFERENCE } from '../make/reference.js';
 import { capture, PAGES_AT_MOST, type CSideEnv, type Picture } from '../make/capture.js';
 import { CRITIC_ROUNDS, LOOK_BUDGET_MS, lookAt, machineFaults, refine } from '../make/critic.js';
 import { lensFor, lensPart } from '../make/lens.js';
-import { stackPart } from '../make/stacks.js';
+import { stackPart, stacksFor } from '../make/stacks.js';
+import { soundFor, soundPart, type SoundMaker } from '../make/sound.js';
 import { gateFaults } from '../make/gate.js';
 import { references, referencesText } from '../make/refs.js';
 import { giveStance } from '../track/stance.js';
@@ -43,7 +44,8 @@ import { recordRun } from './meta.js';
  * The person sees it being made (as Pickle makes a mini app): the tiffin, each search, each page read,
  * how much is written, the check, then the page's link, with the time it has taken. Closing the app loses nothing.
  */
-export interface MakeEnv extends TalkEnv, PageEnv, KeepEnv, RunsEnv, CSideEnv {}
+/** `sound`: the maker of a page's sound, where the environment binds one (src/make/sound.ts); none is bound today. */
+export interface MakeEnv extends TalkEnv, PageEnv, KeepEnv, RunsEnv, CSideEnv { sound?: SoundMaker }
 
 /** How every page is made: a constant of this repository, the same for every person, tiffin and market. */
 export const PLAYBOOK = [
@@ -69,8 +71,8 @@ export const PLAYBOOK = [
   SCRIM,
   'When the material has "pictures" (photographs captured from the pages your subject was found on: each file, what it shows, and where it came from) or "photos" (the person\'s own), they are this page\'s own files. Show them by those names (such as assets/web-1.jpg), large, as the page\'s main material, where they serve it and say what the picture shows. They are the only pictures a page may show: never link, draw or invent a photograph you were not given. Their documents, also sent, are material like the rest.',
   `The back face takes the form the subject asks for, the same forms the talk draws its working screens in. ${VISUAL_WAYS.slice(1, -1).join(' ')}`,
-  'When the material has "lens", you are the expert it names. The brief says what the page holds; the lens says what that expert judges first and leaves out. Build the page on that one judgement and drop what the lens leaves out. Show a checked fact only where it was found; where it was not found, say nothing of it. Choose the form that expert would show it in (a map, a chart, a timeline, a poster), not a template. Where the lens has a "Spec", it says in build terms what to make: build to it.',
-  'When the material has "stack", it is the tested way to build this page\'s heart: its libraries, the kit\'s calls and what to check before it is done. Build with it; the stage, the safe box and the rules above still hold.',
+  'When the material has "lens", you are the expert it names. The brief says what the page holds; the lens says what that expert judges first and leaves out. Build the page on that one judgement and drop what the lens leaves out. Show a checked fact only where it was found; where it was not found, say nothing of it. Choose the form that expert would show it in (a map, a chart, a timeline, a poster), not a template. Where the lens has a "Spec", it says in build terms what to make: build to it. Where it has a "Strategy", the page opens on that hook; where it has "Front" and "Back app", the front is built as that and the back works as that small app.',
+  'When the material has "stack" (one guide, or two: the front\'s first), it is the tested way to build this page\'s heart: its libraries, the kit\'s calls and what to check before it is done. Build with it; the stage, the safe box and the rules above still hold.',
   'When the material has "readings", tiffin read them just now, exactly: they are facts and their numbers are right. Build the page on them and show them as read; never add a number of the same kind that they do not give.',
   'When the material has "visual", it is a working screen the curator drew in the talk. Build the page on it: keep what it works out and how it answers touch, and give it this page\'s brand kit, pictures and depth.',
   REFERENCE,
@@ -445,8 +447,10 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
   if (shots === 'STOPPED' || lens === 'STOPPED') return { code: 'STOPPED' };
   // What the expert asked tiffin to read, read by tiffin's own code now, so the page is written after the facts and not before.
   const read = lens?.tools.length ? await readings(lens.tools) : null;
-  // The one guide of the stack the lens named, and no other: what differs per page is this part of the material, never the instructions.
-  const stack = stackPart(lens?.stack);
+  // The guides of the stacks the scenario needs, two at most, and no other: what differs per page is this part of the material, never the instructions.
+  const stack = stackPart(stacksFor(lens));
+  // A sound only where the scenario asks for one and a maker is bound; otherwise the page is made without, and the run goes on.
+  const sound = await soundFor(env.sound, lens?.scenario?.audio);
   const material: Part[] = [
     { name: 'name', text: a.name || 'there' },
     { name: 'likes', text: a.likes.join(', ') || 'not told yet' },
@@ -456,6 +460,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
     { name: 'tiffin', text: tiffinPart(place) },
     ...(lens ? [lensPart(lens)] : []),
     ...(stack ? [stack] : []),
+    ...(sound ? [soundPart(sound)] : []),
     ...(read ? [read] : []),
     ...(photos.length ? [{ name: 'photos', text: photos.map((p) => 'assets/' + p.name).join(', ') }] : []),
     ...(a.visual ? [{ name: 'visual', text: a.visual }] : []),
@@ -467,7 +472,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
   // and the captured ones its html names).
   const outgoing = (h: string, read: readonly string[]): { html: string; files: { name: string; base64: string }[] } => {
     const html = noNewSites(h, '', [...read, ...ALSO]);
-    return { html, files: [...photos, ...shots.filter((p) => html.includes('assets/' + p.name)).map((p) => ({ name: p.name, base64: p.base64 }))] };
+    return { html, files: [...photos, ...shots.filter((p) => html.includes('assets/' + p.name)).map((p) => ({ name: p.name, base64: p.base64 })), ...(sound && html.includes('assets/' + sound.name) ? [{ name: sound.name, base64: sound.base64 }] : [])] };
   };
   // When the first page could be opened, in ms from the run's start.
   let firstMs: number | undefined;
@@ -487,7 +492,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
   };
   // The page shown while the look and the fixes go on: once shown, the run ends on it whatever follows.
   let shown: { page: string; html: string } | null = null;
-  const lookFiles = [...photos, ...shots.map((p) => ({ name: p.name, base64: p.base64, type: p.type }))];
+  const lookFiles = [...photos, ...shots.map((p) => ({ name: p.name, base64: p.base64, type: p.type })), ...(sound ? [{ name: sound.name, base64: sound.base64, type: sound.type }] : [])];
   const playing: Playing = { env, run, rails, tell };
   const refineWith = (html: string, fix: (h: string, f: string[], round: number, stop?: AbortSignal) => Promise<string | null>, more: Partial<Parameters<typeof refine>[1]> = {}) => playAndMend(playing, lookFiles, html, fix, more);
   let said: { text: string; read?: readonly string[]; rail: string };
