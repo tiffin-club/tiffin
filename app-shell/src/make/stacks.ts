@@ -1,9 +1,9 @@
 import type { Part } from '../safety/outside.js';
-import type { Stack } from './lens.js';
+import { STACKS_AT_MOST, type FrontMotion, type Lens, type Stack } from './lens.js';
 
 /*
- * What a page's heart is built with. The lens names one stack (src/make/lens.ts STACKS); the page's call reads that
- * stack's guide as one named part of its material, and no other. The playbook, the work order's and the builder's
+ * What a page's heart is built with. The lens names the page's scenario and up to two stacks (src/make/lens.ts STACKS);
+ * the page's call reads the guides they make (stacksFor, at most two) as one named part of its material, and no other. The playbook, the work order's and the builder's
  * instructions stay constants, the same for every page, so they are not changed by which stack a page takes; what
  * differs from page to page is only this part, in the material. The guides hold what a page of that kind breaks on
  * (a canvas with no height, a chart of fetched numbers, a scene lit by nothing), not its look: the look stays the
@@ -61,8 +61,20 @@ export const STACK_GUIDE: Readonly<Record<Stack, string>> = {
   ].join('\n'),
 };
 
-/** The guide of the stack a lens named, as one part of a page's material; null where the lens named none. */
-export function stackPart(stack: Stack | undefined): Part | null {
-  return stack && Object.hasOwn(STACK_GUIDE, stack) ? { name: 'stack', text: STACK_GUIDE[stack] } : null;
+/** The guide each front motion is built with. */
+const OF_FRONT: Readonly<Record<FrontMotion, Stack>> = { threejs: 'threejs', canvas2d: 'canvas', editorial: 'editorial' };
+
+/**
+ * The stacks a page is built with, assembled from its scenario: the front's own first, then what the lens named for the
+ * scenario, none twice, at most STACKS_AT_MOST. A lens with no scenario gives the stacks it named; with neither, none.
+ */
+export function stacksFor(lens: Pick<Lens, 'stack' | 'scenario'> | null | undefined): Stack[] {
+  const all = [...(lens?.scenario ? [OF_FRONT[lens.scenario.frontMotion]] : []), ...(lens?.stack ?? [])];
+  return [...new Set(all)].filter((x) => Object.hasOwn(STACK_GUIDE, x)).slice(0, STACKS_AT_MOST);
 }
 
+/** The guides of those stacks, as one part of a page's material, the front's first; null where there are none. */
+export function stackPart(stacks: readonly Stack[]): Part | null {
+  const guides = stacks.filter((x, i) => Object.hasOwn(STACK_GUIDE, x) && stacks.indexOf(x) === i).slice(0, STACKS_AT_MOST).map((x) => STACK_GUIDE[x]);
+  return guides.length ? { name: 'stack', text: guides.join('\n\n') } : null;
+}
