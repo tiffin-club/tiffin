@@ -142,7 +142,7 @@ const letGo = (r2: R2Bucket, files: Held[] = []): Promise<unknown> => (files.len
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
 
 /** Where a look and its fixes run from: the run that asks, and the rails and the card it tells. */
-interface Playing { env: MakeEnv; run: Row; rails: Rails; tell: (s: Step) => void }
+export interface Playing { env: MakeEnv; run: Row; rails: Rails; tell: (s: Step) => void }
 
 /**
  * The page is played on four phone screens in C-Side, its layout measures what is wrong with no model, and the
@@ -268,7 +268,7 @@ interface Said { text: string; read?: readonly string[]; rail: string }
  * What a make run has in hand once its lookups are in: the one thing every hand that writes a page reads, and what they
  * share: how a page goes out, how it is played and mended, and the page already shown.
  */
-interface Making {
+export interface Making {
   c: Playing;
   a: MakeAsk;
   material: Part[];
@@ -279,8 +279,38 @@ interface Making {
   outgoing(h: string, read: readonly string[]): { html: string; files: { name: string; base64: string }[] };
   publish(h: string, read: readonly string[]): Promise<{ page: string } | { code: string }>;
   play(html: string, fix: (h: string, f: string[], round: number, stop?: AbortSignal) => Promise<string | null>, more?: Partial<Parameters<typeof refine>[1]>): ReturnType<typeof playAndMend>;
+  /** The look's callback that shows the first page that holds, once, whichever hand wrote it: `page.shown`, and the run's page. */
+  show(read: readonly string[]): (html: string) => Promise<void>;
   /** When the first page could be opened, in ms from the run's start; the page shown while the look and the fixes go on. */
   st: { firstMs?: number; shown: { page: string; html: string } | null };
+}
+
+/**
+ * A page shown while the look went on stays the run's, whichever hand wrote it: it is the page, unless a fixed page met
+ * its order since, which takes its place under the same link. Null when nothing was shown.
+ */
+async function keepShown(m: Making, seen: { html: string } | { failed: string[] }, read: readonly string[]): Promise<Made | null> {
+  const { c, st } = m, { env, run } = c;
+  if (!st.shown) return null;
+  const was: { page: string; html: string } = st.shown;
+  if ('failed' in seen || seen.html === was.html) return { page: was.page, firstMs: st.firstMs!, enriched: false };
+  const { html, files } = m.outgoing(seen.html, read);
+  const r = await replaceHtml({ ...env, DB: env.DB!, R2: env.R2! }, run.person_id, was.page, html, files);
+  console.log(JSON.stringify({ level: 'error' in r ? 'warn' : 'info', event: 'page.replaced', run: run.id, page: was.page, ...('error' in r ? { error: r.error } : {}) }));
+  return { page: was.page, firstMs: st.firstMs!, enriched: !('error' in r) };
+}
+
+/** The look's callback that opens the first page that holds: published at once, told on the run, and logged as `page.shown`. */
+export function shower(m: Making, read: readonly string[]): (html: string) => Promise<void> {
+  const { c, st } = m, { env, run } = c;
+  return async (h) => {
+    if (st.shown) return;
+    const p = await m.publish(h, read);
+    if (!('page' in p)) { console.error(JSON.stringify({ level: 'warn', event: 'page.show_failed', run: run.id, code: p.code })); return; }
+    st.shown = { page: p.page, html: h };
+    await showing(env.DB!, run.id, p.page);
+    console.log(JSON.stringify({ level: 'info', event: 'page.shown', run: run.id, page: p.page }));
+  };
 }
 
 /** The page the model made on the house's key: the largest model orders it, the middle one builds to the order, a machine holds it to the order. */
@@ -340,32 +370,18 @@ async function builtToOrder(m: Making): Promise<Made | Said | null> {
   // Stage 3: the page is played on four phone screens in C-Side, its layout says what is wrong with
   // no model, and the builder fixes the faults until none is left (src/make/critic.ts).
   const seen = await m.play(kept!, (h, f, round, stop) => mend(h, f, `look ${round}`, stop), {
-    show: async (h) => {
-      if (st.shown) return;
-      const p = await m.publish(h, order.read ?? []);
-      if (!('page' in p)) { console.error(JSON.stringify({ level: 'warn', event: 'page.show_failed', run: run.id, code: p.code })); return; }
-      st.shown = { page: p.page, html: h };
-      await showing(env.DB!, run.id, p.page);
-      console.log(JSON.stringify({ level: 'info', event: 'page.shown', run: run.id, page: p.page }));
-    },
+    show: m.show(order.read ?? []),
     ...(spec.scene ? { frameMs: spec.scene.budget.frameMs } : {}),
   });
   console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, ...(seen.left ? { kept_with: seen.left.slice(0, 6) } : {}) }), rounds: seen.rounds }));
-  if (st.shown) {
-    // What was shown stays, unless a fixed page met its order since: that takes its place under the same link.
-    const was: { page: string; html: string } = st.shown;
-    if ('failed' in seen || seen.html === was.html) return { page: was.page, firstMs: st.firstMs!, enriched: false };
-    const { html, files } = m.outgoing(seen.html, order.read ?? []);
-    const r = await replaceHtml({ ...env, DB: env.DB!, R2: env.R2! }, run.person_id, was.page, html, files);
-    console.log(JSON.stringify({ level: 'error' in r ? 'warn' : 'info', event: 'page.replaced', run: run.id, page: was.page, ...('error' in r ? { error: r.error } : {}) }));
-    return { page: was.page, firstMs: st.firstMs!, enriched: !('error' in r) };
-  }
+  const kept_ = await keepShown(m, seen, order.read ?? []);
+  if (kept_) return kept_;
   if ('failed' in seen) return { code: 'PAGE_FAILED', faults: seen.failed.slice(0, 6) };
   return { text: seen.html, rail: w.rail, read: order.read ?? [] };
 }
 
 /** The page the model made in one call: on a person's own plan, or where the order did not come back whole. */
-async function builtWhole(m: Making): Promise<Made | Said> {
+export async function builtWhole(m: Making): Promise<Made | Said> {
   const { c, deciding } = m, { run, rails, tell } = c;
   tell({ step: 'stage', stage: 'build' });
   let said: Said = await ask(rails, { tier: 'top', search: true, system: PLAYBOOK, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], ...deciding }, tell);
@@ -386,8 +402,10 @@ async function builtWhole(m: Making): Promise<Made | Said> {
   // no work order to hold it to; a fix that does not fit leaves the page it had, and one that throws is not kept.
   const whole = pageIn(said.text);
   if (whole) {
-    const seen = await m.play(whole, plainFix(c));
+    const seen = await m.play(whole, plainFix(c), { show: m.show([]) });
     console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, path: 'one-call', ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, ...(seen.left ? { kept_with: seen.left.slice(0, 6) } : {}) }), rounds: seen.rounds }));
+    const shown = await keepShown(m, seen, []);
+    if (shown) return shown;
     if ('failed' in seen) return { code: 'PAGE_FAILED', faults: seen.failed.slice(0, 6) };
     said = { ...said, text: seen.html };
   }
@@ -466,7 +484,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
   };
   const lookFiles = [...photos, ...shots.map((p) => ({ name: p.name, base64: p.base64, type: p.type })), ...(sound ? [{ name: sound.name, base64: sound.base64, type: sound.type }] : [])];
   const playing: Playing = { env, run, rails, tell };
-  const m: Making = { c: playing, a, material, deciding, shots, outgoing, publish, play: (html, fix, more) => playAndMend(playing, lookFiles, html, fix, more), st };
+  const m: Making = { c: playing, a, material, deciding, shots, outgoing, publish, play: (html, fix, more) => playAndMend(playing, lookFiles, html, fix, more), show: (read) => shower(m, read), st };
 
   let said: Made | Said;
   try {
