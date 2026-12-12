@@ -15,7 +15,12 @@ import { priceOf } from '../model/family.js';
  * - what each model call cost is written with the run (#315), and the instructions it ran under are named (#316).
  */
 export interface RunsEnv { DB?: D1Database; RUNS?: Queue<RunMsg>; RELEASE?: string }
-export interface RunMsg { readonly run: string }
+/**
+ * What the queue carries: a run's id, and its kind. One queue serves every role (the maker, the keeper), and the consumer
+ * routes by kind (src/worker.ts). The row is the truth of what a run is; `kind` here says it without a read, for the
+ * queue's logs and for the consumer to check against, and a message queued before it was carried has none.
+ */
+export interface RunMsg { readonly run: string; readonly kind?: Kind }
 
 export type Kind = 'make' | 'keep';
 export type State = 'making' | 'made' | 'failed' | 'stopped';
@@ -66,7 +71,7 @@ export async function openRun(db: D1Database, o: Opening, now = Date.now()): Pro
 /** Hands a run to the queue; a run the queue would not take fails at once, so nothing waits on it. */
 export async function send(env: RunsEnv, row: Row): Promise<boolean> {
   try {
-    await env.RUNS!.send({ run: row.id });
+    await env.RUNS!.send({ run: row.id, kind: row.kind });
     return true;
   } catch {
     await end(env.DB!, row.id, { state: 'failed', code: 'QUEUE_DOWN' });
