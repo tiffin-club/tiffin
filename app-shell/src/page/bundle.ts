@@ -6,7 +6,7 @@ import { playHeaders, privateHost } from '../play/serve.js';
 import type { Fetch } from '../store/read.js';
 import { say, tiffinFor } from '../track/align.js';
 import { dataFaults, htmlFaults, shapeFaults, type Fault } from '../track/character.js';
-import { held as outside, inspect, played } from '../make/inspect.js';
+import { heldBy, inspect, played } from '../make/inspect.js';
 import { kept, storedUpkeep } from '../track/upkeep.js';
 import { take } from '../make/held.js';
 import { briefKitOf, withKit, withoutKit } from '../make/briefkit.js';
@@ -32,7 +32,8 @@ import { pictureFault } from './supply.js';
 export interface PageEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; CSIDE?: Fetcher }
 
 /** The card a feed shows before the page is opened. */
-export interface Manifest { id: string; tiffin: string; title: string; subtitle: string | null; cover: string | null; appUrl: string; updatedAt: number }
+/** `advice`: what the gate found in a page it kept all the same (a connected app's), for its agent to fix on the next page. */
+export interface Manifest { id: string; tiffin: string; title: string; subtitle: string | null; cover: string | null; appUrl: string; updatedAt: number; advice?: string[] }
 
 const MAX_HTML = 2 * 1024 * 1024;
 const MAX_ASSET = 8 * 1024 * 1024;
@@ -175,8 +176,9 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (data.length > MAX_HTML) return [{ error: 'BAD_DATA' }, 400];
   // Held to its tiffin's character, whichever agent made it (src/track/character.ts): what fails goes back to fix.
   const character = tiffin.upkeep?.character ?? null;
-  // A page an outside agent wrote is held to the one gate too (src/make/inspect.ts), and sent back to be fixed with its faults.
-  const faults = [...htmlFaults(html, character), ...(character ? dataFaults(character, b.data ?? null, tiffin.upkeep!.sources) : []), ...(outside(by) ? inspect(html) : [])]
+  // A page an outside agent wrote is held to the one gate too (src/make/inspect.ts): sent back to be fixed with its faults, or kept and told them.
+  const hold = heldBy(by), gate = hold ? inspect(html) : [];
+  const faults = [...htmlFaults(html, character), ...(character ? dataFaults(character, b.data ?? null, tiffin.upkeep!.sources) : []), ...(hold === 'block' ? gate : [])]
     .filter((f, i, all) => all.findIndex((g) => g.code === f.code && g.at === f.at && g.says === f.says) === i);
   if (faults.length) return [{ error: 'CHECK_FAILED', faults }, 422];
   // A page from Hermes or a connected app that shows no photograph is sent back with those its sources show (src/page/supply.ts).
@@ -189,10 +191,12 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const assets = got as Asset[];
   if (assets.reduce((n, a) => n + a.bytes.length, 0) > MAX_ALL) return [{ error: 'ASSET_TOO_BIG' }, 400];
   // Played on the phone screens as the house's own pages are, with the files it names; what is never kept is sent back.
-  if (outside(by)) {
+  let advice = hold === 'advise' ? gate.map((f) => f.says) : [];
+  if (hold) {
     const files = assets.map((a) => ({ name: a.name, type: a.type, base64: btoa(Array.from(a.bytes, (c) => String.fromCharCode(c)).join('')) }));
     const seen = await played(env, personId, html, files);
-    if (seen.length) return [{ error: 'CHECK_FAILED', faults: seen }, 422];
+    if (seen.length && hold === 'block') return [{ error: 'CHECK_FAILED', faults: seen }, 422];
+    advice = [...advice, ...seen.map((f) => f.says)];
   }
   if (!(await spendPage(env.DB, personId))) return [{ error: 'PAGE_LIMIT' }, 429];
 
@@ -209,7 +213,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   await kept(env.DB, tiffin.id, by, now);
   // A connected app's word on its own work is kept with the page; the app's own agent is measured from its run (src/page/meta.ts).
   if (by !== 'tiffin') await recordReported(env.DB, id, by, reportedOf(b.meta), now).catch(() => undefined);
-  return [manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover, color, updated_at: now }, env.APP_ORIGIN ?? ''), 200];
+  return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover, color, updated_at: now }, env.APP_ORIGIN ?? ''), ...(advice.length ? { advice: advice.slice(0, 12) } : {}) }, 200];
 }
 
 /**

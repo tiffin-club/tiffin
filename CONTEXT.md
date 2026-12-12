@@ -134,7 +134,8 @@ The one check every page passes before it is kept, whoever wrote it: the house's
 connected app (src/make/inspect.ts). It reads a page with no model: its two faces, its arrival and its calm, the stage's floor
 and the taps that do nothing; a page made to a work order is held to the order for what the order decides. The house fixes
 what it finds itself (the look and its edits, src/make/critic.ts). A page an outside agent wrote is held where it is
-published, played on the phone screens in C-Side where that is bound, and sent back with its faults to be fixed and sent again.
+published and played on the phone screens in C-Side where that is bound: Hermes's is sent back with its faults to be fixed
+and sent again; a connected app's is kept and told them, until its guide states the floor (src/make/inspect.ts `heldBy`).
 _Avoid_: lint, validator, review
 
 **Keeper**:

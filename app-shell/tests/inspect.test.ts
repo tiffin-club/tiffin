@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { inspect, held } from '../src/make/inspect.js';
+import { inspect, heldBy } from '../src/make/inspect.js';
 import { publishPage } from '../src/page/bundle.js';
 import { PHONE } from '../src/make/critic.js';
 import { d1 } from './d1.js';
@@ -38,12 +38,12 @@ describe('the one gate', () => {
   });
 });
 
-describe('who is held to it where a page is published', () => {
-  it('holds a page of Hermes or a connected app, and not the house or the person\'s own upload', () => {
-    expect(held('hermes')).toBe(true);
-    expect(held('app:Claude')).toBe(true);
-    expect(held('tiffin')).toBe(false);
-    expect(held('person')).toBe(false);
+describe('how an outside agent is held to it where its page is published', () => {
+  it('Hermes is sent back; a connected app is kept and told; the house and the person\'s own page are not held here', () => {
+    expect(heldBy('hermes')).toBe('block');
+    expect(heldBy('app:Claude')).toBe('advise');
+    expect(heldBy('tiffin')).toBeNull();
+    expect(heldBy('person')).toBeNull();
   });
 
   async function world() {
@@ -54,20 +54,28 @@ describe('who is held to it where a page is published', () => {
     return { env: { DB: db, R2 }, kept };
   }
   const page = (html: string) => ({ subject: 'Banff', title: 'Banff', html });
+  const FLAT = '<html><body><p>still</p></body></html>';
 
-  it('a connected app\'s page that breaks the floor is sent back with its faults, and a page that holds is kept', async () => {
+  it('Hermes\'s page that breaks the floor is sent back with its faults, and one that holds is kept', async () => {
     const { env } = await world();
-    const [bad, status] = await publishPage(env, 'g_1', page('<html><body><p>still</p></body></html>'), fetch, 'app:Claude');
+    const [bad, status] = await publishPage(env, 'g_1', page(FLAT), fetch, 'hermes');
     expect(status).toBe(422);
     expect(bad).toMatchObject({ error: 'CHECK_FAILED', faults: expect.arrayContaining([expect.objectContaining({ code: 'STILL' }), expect.objectContaining({ code: 'ONE_FACED' })]) });
-    expect((await publishPage(env, 'g_1', page(GOOD), fetch, 'app:Claude'))[1]).toBe(200);
+    expect((await publishPage(env, 'g_1', page(GOOD), fetch, 'hermes'))[1]).toBe(200);
   });
 
-  it('Hermes is held to the same floor as a connected app, and the house\'s own pages were held before', async () => {
+  it('a connected app\'s page is kept whatever the floor finds, and its faults are told back as advice', async () => {
     const { env } = await world();
-    const flat = '<html><body><p>still</p></body></html>';
-    expect((await publishPage(env, 'g_1', page(flat), fetch, 'hermes'))[1]).toBe(422);
-    expect((await publishPage(env, 'g_1', page(flat), fetch, 'tiffin'))[1]).toBe(200);
+    const [out, status] = await publishPage(env, 'g_1', page(FLAT), fetch, 'app:Claude');
+    expect(status).toBe(200);
+    expect(out).toMatchObject({ advice: expect.arrayContaining([expect.stringContaining('arrives'), expect.stringContaining('front stage')]) });
+    // A page that holds carries no advice.
+    expect(await publishPage(env, 'g_1', page(GOOD), fetch, 'app:Claude')).toEqual([expect.not.objectContaining({ advice: expect.anything() }), 200]);
+  });
+
+  it('the house\'s own page is held before it is kept, so publishing does not hold it again', async () => {
+    const { env } = await world();
+    expect((await publishPage(env, 'g_1', page(FLAT), fetch, 'tiffin'))[1]).toBe(200);
   });
 
   /** C-Side as `lookAt` reads it: the first load answers with these outputs and errors. */
@@ -80,14 +88,17 @@ describe('who is held to it where a page is published', () => {
   };
   const SAME = { p1: 'A', p2: 'B', p3: 'C', p4: 'D', frames: 5 };
 
-  it('a connected app\'s page is played in C-Side too: one that throws is sent back, and a clean one is kept', async () => {
+  it('the page is played in C-Side too: Hermes\'s that throws is sent back, a connected app\'s is kept and told, a clean one passes', async () => {
     const { env } = await world();
     const broken = eyes(SAME, ['ReferenceError: three is not defined']);
-    const [bad, status] = await publishPage({ ...env, CSIDE: broken.CSIDE }, 'g_1', page(GOOD), fetch, 'app:Claude');
+    const [bad, status] = await publishPage({ ...env, CSIDE: broken.CSIDE }, 'g_1', page(GOOD), fetch, 'hermes');
     expect(status).toBe(422);
     expect(bad).toMatchObject({ error: 'CHECK_FAILED', faults: [expect.objectContaining({ says: expect.stringContaining('three is not defined') })] });
+    const [told, ok] = await publishPage({ ...env, CSIDE: broken.CSIDE }, 'g_1', page(GOOD), fetch, 'app:Claude');
+    expect(ok).toBe(200);
+    expect(told).toMatchObject({ advice: [expect.stringContaining('three is not defined')] });
     const clean = eyes(SAME);
-    expect((await publishPage({ ...env, CSIDE: clean.CSIDE }, 'g_1', page(GOOD), fetch, 'app:Claude'))[1]).toBe(200);
+    expect((await publishPage({ ...env, CSIDE: clean.CSIDE }, 'g_1', page(GOOD), fetch, 'hermes'))[1]).toBe(200);
     expect(clean.asked).toBe(1);
   });
 
@@ -96,7 +107,7 @@ describe('who is held to it where a page is published', () => {
     const e = eyes(SAME, ['boom']);
     expect((await publishPage({ ...env, CSIDE: e.CSIDE }, 'g_1', page(GOOD), fetch, 'tiffin'))[1]).toBe(200);
     expect(e.asked).toBe(0);
-    expect((await publishPage(env, 'g_1', page(GOOD), fetch, 'app:Claude'))[1]).toBe(200);
+    expect((await publishPage(env, 'g_1', page(GOOD), fetch, 'hermes'))[1]).toBe(200);
   });
 });
 

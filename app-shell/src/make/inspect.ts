@@ -31,10 +31,15 @@ export function inspect(html: string, order: Spec | null = null): Fault[] {
 export const breaks = (spec: Spec, html: string): string[] => inspect(html, spec).map((f) => f.says).slice(0, 12);
 
 /**
- * Whose page is held to the gate where it is published: a page an outside agent wrote (Hermes, a connected app). The
- * house's own pages are held before they are kept (src/page/make.ts), and a person's own page is theirs as it is.
+ * How a page is held to the gate where it is published. The house's own pages are held before they are kept
+ * (src/page/make.ts) and a person's own page is theirs as it is: no hold. Hermes's page is sent back with its faults
+ * ('block'). A connected app's page is kept and told its faults ('advise'): on 2026-12-12 all four of its pages on
+ * staging broke this floor (no `face front` class, no calm rule, a linear timing), though the connector's guide never
+ * told it the floor, so blocking them would turn away the best pages it makes. It moves to 'block' once the guide says
+ * the floor and a week of pages has been measured against it.
  */
-export const held = (by: string): boolean => by === 'hermes' || by.startsWith('app:');
+export type Hold = 'block' | 'advise';
+export const heldBy = (by: string): Hold | null => (by === 'hermes' ? 'block' : by.startsWith('app:') ? 'advise' : null);
 
 /**
  * The page played on four phone screens in C-Side, as the house's own are (no model is asked): what a machine finds that a
