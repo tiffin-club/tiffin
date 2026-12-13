@@ -11,6 +11,7 @@ import { badgeOf, inkOn } from './badge.js';
 import { BADGES } from './hello.js';
 import { LET_GO, SETTLE, meet, snapFor } from './keyboard.js';
 import { followTo, outgrown } from './reach.js';
+import { heldOf, restOf } from './grip.js';
 
 export type CurtainState = 'closed' | 'peek' | 'open';
 
@@ -143,6 +144,10 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
   // Opened, the talk takes at most 70% of the screen; drawn down by its grip, all of it. Folded, it opens at 70% again.
   const [full, setFull] = useState(false);
   const drag = useRef<number | null>(null);
+  /** The finger on the grip: where it was last, when, how fast, and the sheet's height when it came down. */
+  const hand = useRef<{ y: number; t: number; v: number; h: number } | null>(null);
+  const [held, setHeld] = useState<number | null>(null);
+  const pull = held === null ? null : heldOf(held);
   const across = useRef<[number, number] | null>(null);
   useEffect(() => { if (state !== 'open') setFull(false); }, [state]);
   const inner = useRef<HTMLDivElement>(null);
@@ -172,7 +177,8 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     return () => clearTimeout(t);
   }, [state, last?.step, now?.foldAfter]);
 
-  return <div className="curtain" ref={whole} data-state={state} data-full={full ? '' : undefined} aria-hidden={state === 'closed' && !docked}>
+  return <div className="curtain" ref={whole} data-state={state} data-full={full ? '' : undefined} data-held={pull ? '' : undefined} aria-hidden={state === 'closed' && !docked}
+    style={pull ? { '--lift': `${pull.lift}px`, '--grow': `${pull.grow}px` } as CSSProperties : undefined}>
     <div className="curtain-body" ref={body} role="dialog" aria-label="Your tiffin agent" data-tint={tint ? '' : undefined} style={tint ? { '--sheet': tint, '--ink-on': inkOn(tint) } as CSSProperties : undefined}
       onPointerDown={(e) => { across.current = (e.target as Element).closest('.visual, .leads, input, textarea, .grip, .choices') ? null : [e.clientX, e.clientY]; }}
       onPointerUp={(e) => {
@@ -205,10 +211,18 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
       </div></div>
       {state === 'open' && now?.ask && <Composer focus={focus} placeholder={now.ask} busy={Boolean(last?.waiting)} onSend={(text, files) => onAnswer(text, files)} onApps={onApps} onRefuse={onRefuse} />}
       <button className="grip" type="button" aria-label="Fold" tabIndex={state === 'open' ? 0 : -1} aria-hidden={state !== 'open'}
-        onPointerDown={(e) => { drag.current = e.clientY; e.currentTarget.setPointerCapture?.(e.pointerId); }}
-        onPointerUp={(e) => { const from = drag.current; drag.current = null; if (from === null) return; const dy = e.clientY - from;
-          // Drawn down it takes the whole screen (and back to its first height); a tap or a push up folds it.
-          if (dy > 40) setFull((f) => !f); else onState('closed'); }}
+        onPointerDown={(e) => { drag.current = e.clientY; hand.current = { y: e.clientY, t: e.timeStamp, v: 0, h: body.current?.offsetHeight ?? innerHeight }; e.currentTarget.setPointerCapture?.(e.pointerId); }}
+        onPointerMove={(e) => { const from = drag.current, k = hand.current; if (from === null || !k) return;
+          // The sheet goes with the finger (grip.ts heldOf); the speed is read over the last move.
+          const dt = e.timeStamp - k.t; if (dt > 0) k.v = (e.clientY - k.y) / dt; k.y = e.clientY; k.t = e.timeStamp;
+          setHeld(e.clientY - from);
+          // Pushed up, the page under it comes up with it, so no gap opens between them.
+          onBottom(Math.max(0, k.h + Math.min(0, e.clientY - from))); }}
+        onPointerUp={(e) => { const from = drag.current, k = hand.current; drag.current = null; hand.current = null; setHeld(null); if (from === null) return; const dy = e.clientY - from;
+          // Let go, it settles on the nearest rest, carried on by a flick (grip.ts restOf); a tap folds it.
+          const rest = restOf(dy, e.timeStamp - (k?.t ?? 0) > 100 ? 0 : k?.v ?? 0, k?.h ?? innerHeight, full);
+          if (rest === 'closed') onState('closed'); else { setFull(rest === 'full'); onBottom(body.current?.offsetHeight ?? 0); } }}
+        onPointerCancel={() => { drag.current = null; hand.current = null; setHeld(null); onBottom(body.current?.offsetHeight ?? 0); }}
         onClick={(e) => { if (e.detail === 0) onState('closed'); }}><i /><span className="hint"><Canopy size={16} />{docked ? 'Ask me' : 'Tell me what to keep'}</span></button>
     </div>
     <svg className="canopy" viewBox="0 0 390 28" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H390V4C390 18 300 28 195 28C90 28 0 18 0 4Z" /></svg>

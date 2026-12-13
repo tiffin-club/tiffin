@@ -209,6 +209,13 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .curtain[data-state='open'] { transform: none; transition-duration: 280ms; }
 /* Opened on a phone it stops at 70% of the screen (its canopy under it), so the page under it is seen playing; the grip draws it to the whole. */
 html[data-posture='compact'] .curtain[data-state='open']:not([data-full]):not([data-meet]) .curtain-body { max-height: calc(70dvh - 12px); }
+/* Held by its grip (grip.ts), the sheet goes with the finger at once: pushed up it rides up, drawn down it grows; let go, it settles on its rest on the app's one easing. */
+html[data-posture='compact'] .curtain[data-state='open'][data-held] { transform: translateY(var(--lift)); transition: none; }
+html[data-posture='compact'] .curtain[data-state='open'][data-held]:not([data-full]):not([data-meet]) .curtain-body { max-height: min(100dvh, calc(70dvh - 12px + var(--grow))); }
+html[data-posture='compact'] .curtain-body { transition: background-color 320ms var(--ease), max-height 280ms var(--ease); }
+html[data-posture='compact'] .curtain[data-held] .curtain-body { transition: background-color 320ms var(--ease); }
+html[data-posture='compact']:has(.curtain[data-held]) .scene { transition: none; }
+@media (prefers-reduced-motion: reduce) { html[data-posture='compact'] .curtain-body { transition: none; } }
 /* Typing, the curtain sits on the keyboard (keyboard.ts): its top follows what iOS shows, its body is set to reach the keys. */
 .curtain[data-state='open'][data-meet] { transform: translateY(var(--meet-top, 0px)); transition-duration: 0s; }
 .curtain[data-meet] .curtain-body { max-height: none; }
@@ -368,7 +375,7 @@ html[data-posture='medium'] .header [aria-label='Talk to your tiffin agent']:not
 .adds button svg { color: var(--t2); }
 @media (hover: hover) { .adds button:hover { background: var(--hover); } }
 @keyframes pop { from { opacity: 0; transform: translateY(4px) scale(.96); } }
-.grip { flex: none; align-self: center; width: 96px; height: 24px; display: grid; place-items: center; }
+.grip { flex: none; align-self: center; width: 96px; height: 24px; display: grid; place-items: center; touch-action: none; }
 .grip i { width: 36px; height: 4px; border-radius: 2px; background: var(--t3); transition: transform 300ms var(--ease), background-color 300ms var(--ease); }
 .grip:hover i { background: var(--t2); }
 .curtain[data-state='peek'] .grip { pointer-events: none; }
