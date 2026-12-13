@@ -26,7 +26,8 @@ describe('the stage runs to the top edge and content starts below the header', (
       expect(text, f).not.toMatch(/max\(96px/);
       expect(text, f).not.toMatch(/lays its header over/);
     }
-    expect(SAFE).toMatch(/draws every page in the room its header, rail and foot leave/);
+    expect(SAFE).toMatch(/draws every page in the room its header and foot leave/);
+    expect(SAFE).toMatch(/On a phone its rail of buttons floats over the page\'s right edge/);
     expect(SAFE).toContain('var(--tf-safe-top, 0px)');
   });
 });
