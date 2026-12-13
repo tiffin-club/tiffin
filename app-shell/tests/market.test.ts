@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mannerOf, marketOf, rules } from '../src/market/packs.js';
+import { languageOf, mannerOf, mannerFor, marketOf, rules } from '../src/market/packs.js';
 
 const shopify = { host: 'shop.example.com', currency: 'USD' };
 const cafe24 = { host: 'm.yarn-a.com', currency: 'KRW' };
@@ -44,7 +44,7 @@ describe('the agent talks the way the person’s market talks', () => {
     expect(m.lang).toBe('ko');
     expect(m.ways.join(' ')).toMatch(/해요체.*반말/);
     expect(m.ways.join(' ')).toMatch(/눈치/);
-    expect(m.unsure).toBe('잘 몰라요, 골라 주세요');
+    expect(m.unsure).toBe('잘 모르겠어요, 골라 주세요');
   });
 
   it('opens in direct US English in the US, and plainly anywhere it does not know', () => {
@@ -52,5 +52,23 @@ describe('the agent talks the way the person’s market talks', () => {
     expect(mannerOf('US').ways.join(' ')).toMatch(/low-context/);
     expect(mannerOf('JP').ways.join(' ')).toMatch(/Assume no culture/);
     expect(mannerOf('')).toBe(mannerOf('JP'));
+  });
+});
+
+describe('the reply speaks the language of the last line', () => {
+  it('reads the language from the words, and none from a bare link', () => {
+    expect(languageOf('안녕')).toBe('ko');
+    expect(languageOf('What should I read')).toBe('en');
+    expect(languageOf('https://m.yarn-a.com/shop')).toBeNull();
+    expect(languageOf('m.yarn-a.com')).toBeNull();
+    expect(languageOf('이거 https://x.com 봐줘')).toBe('ko');
+    expect(languageOf('')).toBeNull();
+  });
+  it('follows the words over the country, and the country only for a bare link', () => {
+    expect(mannerFor('US', '오늘 뭐 읽을까요')).toBe(mannerOf('KR'));
+    expect(mannerFor('US', '오늘 뭐 읽을까요').unsure).toBe('잘 모르겠어요, 골라 주세요');
+    expect(mannerFor('KR', 'What should I read today')).toBe(mannerOf('JP'));
+    expect(mannerFor('US', 'What should I read today')).toBe(mannerOf('US'));
+    expect(mannerFor('KR', 'm.yarn-a.com')).toBe(mannerOf('KR'));
   });
 });
