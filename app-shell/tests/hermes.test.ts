@@ -535,6 +535,8 @@ describe('Hermes in the person\'s tiffins', () => {
     expect(w.raw.prepare("SELECT text, track_id FROM hermes_lines WHERE who = 'hermes' ORDER BY n").all()).toEqual([
       { text: 'Low tide at six.', track_id: 'tr_seaaaaaaaaaa' }, { text: 'Somewhere else.', track_id: null }, { text: 'At home.', track_id: null },
     ]);
+    // The app reads which tiffin each line belongs to, by name, and shows it in that tiffin's talk.
+    expect((await json(w.send('/api/hermes/lines'))).lines.map((l: { text: string; room: string | null }) => [l.text, l.room])).toEqual([['Low tide at six.', 'Sea tides'], ['Somewhere else.', null], ['At home.', null]]);
   });
   it('a page sent for a tiffin goes in it, even naming none, and stands in that tiffin\'s talk', async () => {
     const w = await world();
@@ -713,7 +715,7 @@ print(json.dumps([adapter.is_notice(x) for x in ["hermes config set model x", "R
     writeFileSync(page, '<!doctype html><html><head><title>Tides</title></head><body>x</body></html>');
     const script = CORE_HEAD + String.raw`
 import asyncio
-mod('gateway.platforms._shared', extra_or_secret=lambda *a, **k: '', get_scoped_secret=lambda *a, **k: '', seed_extra_from_env=lambda *a, **k: {}, send_error=lambda m, **k: {'error': m})
+mod('gateway.platforms._shared', extra_or_secret=lambda extra, key, *a: extra.get(key, ''), get_scoped_secret=lambda *a, **k: '', seed_extra_from_env=lambda *a, **k: {}, send_error=lambda m, **k: {'error': m})
 calls = []
 class Resp:
     status_code = 201

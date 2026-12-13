@@ -434,6 +434,11 @@ export function App(): JSX.Element {
       // What the person said to Hermes in another window shows here too, as their answer.
       const said = r.lines.filter((x) => x.who === 'me' && x.win !== WIN);
       for (const l of r.lines.filter((x) => x.who === 'hermes' || said.includes(x))) {
+        // A line said in another tiffin stays in that tiffin's talk; it comes as a notice, and a tap goes there.
+        if ((l.room ?? '') !== roomNow.current) {
+          if (l.who === 'hermes') notify(l.page ? { title: l.page.title, line: l.room ?? 'Hermes', color: l.page.color, onTap: () => openPage(l.page!.id) } : { title: l.room ?? 'Home', line: l.text.slice(0, 80) });
+          continue;
+        }
         if (l.who === 'me') { setTurns((t) => joined(t, [{ n: l.n, win: l.win, who: 'me', text: l.text }])); continue; }
         if (l.who === 'hermes') quietAt.current = 0;
         const asked = l.page ? opensOnArrival(askedHermes.current) : false;
@@ -477,9 +482,11 @@ export function App(): JSX.Element {
    * It listens closely while the talk is open, now and then while it is folded, and at once when the window is back.
    */
   const talkHeard = useRef<number | null>(null);
+  const roomNow = useRef('');
   const talkLooking = useRef(false);
   // Each tiffin keeps its own talk (src/model/lines.ts): the talk stands in the tiffin on screen in Mine, else at Home.
   const room = tab === 'mine' && shown ? shown : '';
+  roomNow.current = room;
   const roomPage = useRef<string | undefined>(undefined); roomPage.current = room ? pages[at]?.id : undefined;
   const roomWas = useRef<string | null>(null);
   // Where the talk is brought back to home, the kept talk is read again and stands there, not a greeting.

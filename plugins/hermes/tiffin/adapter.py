@@ -52,6 +52,7 @@ RECONNECT_BACKOFF = [2, 5, 10, 30, 60]
 _HTML_DOC = re.compile(r"^\s*(<!doctype html|<html[\s>])", re.IGNORECASE)
 _HTML_FENCE = re.compile(r"^\s*```html\s*\n(.*?)\n```\s*$", re.IGNORECASE | re.DOTALL)
 _TOKEN = re.compile(r"^tf_[A-Za-z0-9_-]{20,64}$")
+_ROOM = re.compile(r"^(?:home|tr_[A-Za-z0-9_-]{4,64})$")
 
 
 
@@ -102,6 +103,25 @@ def page_of(content: str) -> Optional[str]:
     if fenced:
         text = fenced.group(1)
     return text if _HTML_DOC.match(text) and "</html>" in text.lower() else None
+
+
+def chat_of(message: dict) -> tuple[str, str]:
+    """The tiffin a message was said in, as a chat: ``tiffin:<id>`` (``tiffin:home`` where none) and its subject."""
+    t = message.get("tiffin") if isinstance(message.get("tiffin"), dict) else {}
+    tid = str(t.get("id") or "home")
+    return f"tiffin:{tid if _ROOM.match(tid) else 'home'}", (str(t.get("subject") or "") or "Home")[:80]
+
+
+def room_of(chat_id: Any) -> Optional[str]:
+    """The tiffin a chat answers in (X-Tiffin), or None for a chat that names none."""
+    ref = str(chat_id or "")
+    tid = ref[len("tiffin:"):] if ref.startswith("tiffin:") else ""
+    return tid if _ROOM.match(tid) else None
+
+
+def _room(chat_id: Any) -> dict[str, str]:
+    tid = room_of(chat_id)
+    return {"X-Tiffin": tid} if tid else {}
 
 
 def text_of(message: dict) -> str:
@@ -254,7 +274,9 @@ class TiffinAdapter(BasePlatformAdapter):
         if not text:
             return
         sender = "owner"
-        source = self.build_source(chat_id="tiffin", chat_name=self._tiffin, chat_type="dm",
+        # Each tiffin is its own chat, so Hermes answers in the tiffin it was asked in.
+        chat_id, chat_name = chat_of(message)
+        source = self.build_source(chat_id=chat_id, chat_name=chat_name, chat_type="dm",
                                    user_id=sender, user_name=sender, message_id=msg_id)
         try:
             at = datetime.fromisoformat(str(message.get("at")).replace("Z", "+00:00"))
@@ -286,8 +308,8 @@ class TiffinAdapter(BasePlatformAdapter):
         try:
             page = page_of(content)
             if page is not None:
-                return self._result(await self._post(content=page.encode("utf-8"), headers={"Content-Type": "text/html; charset=utf-8"}))
-            return self._result(await self._post(json={"text": content[:MAX_MESSAGE_LENGTH]}))
+                return self._result(await self._post(content=page.encode("utf-8"), headers={"Content-Type": "text/html; charset=utf-8", **_room(chat_id)}))
+            return self._result(await self._post(json={"text": content[:MAX_MESSAGE_LENGTH]}, headers=_room(chat_id)))
         except Exception as e:
             return SendResult(success=False, error=str(e), retryable=True)
 
@@ -305,7 +327,7 @@ class TiffinAdapter(BasePlatformAdapter):
             with open(path, "rb") as f:
                 body = f.read()
             title = (caption or "").strip().splitlines()[0][:80] if caption else ""
-            headers = {"Content-Type": "text/html; charset=utf-8", **({"X-Title": title.encode("ascii", "ignore").decode()} if title else {})}
+            headers = {"Content-Type": "text/html; charset=utf-8", **_room(chat_id), **({"X-Title": title.encode("ascii", "ignore").decode()} if title else {})}
             return self._result(await self._post(content=body, headers=headers))
         except Exception as e:
             return SendResult(success=False, error=str(e), retryable=True)
@@ -313,7 +335,7 @@ class TiffinAdapter(BasePlatformAdapter):
     async def send_typing(self, chat_id: str, metadata=None) -> None:
         try:
             if self._http:
-                await self._http.post(f"{self._base}/api/channel/typing", headers=_headers(self._token), json={"on": True})
+                await self._http.post(f"{self._base}/api/channel/typing", headers={**_headers(self._token), **_room(chat_id)}, json={"on": True})
         except Exception:
             pass
 
@@ -325,7 +347,7 @@ class TiffinAdapter(BasePlatformAdapter):
             pass
 
     async def get_chat_info(self, chat_id: str) -> dict[str, Any]:
-        return {"name": self._tiffin, "type": "dm"}
+        return {"name": "Home" if room_of(chat_id) in (None, "home") else self._tiffin, "type": "dm"}
 
 
 # -- Registration ---------------------------------------------------------------
@@ -343,7 +365,8 @@ def _env_enablement() -> dict | None:
 
 async def _standalone_send(pconfig, chat_id: str, message: str, *, thread_id: Optional[str] = None,
                            media_files: Optional[list[str]] = None, force_document: bool = False) -> dict[str, Any]:
-    """Cron delivery when the gateway is not running in this process: one POST to the talk."""
+    """Cron delivery when the gateway is not running in this process: each .html file is a page in the tiffin the
+    chat names, then the message as its one line in that tiffin's talk."""
     if not HTTPX_AVAILABLE:
         return send_error("tiffin standalone send: httpx not installed", nothing_sent=True)
     extra = getattr(pconfig, "extra", {}) or {}
@@ -353,17 +376,34 @@ async def _standalone_send(pconfig, chat_id: str, message: str, *, thread_id: Op
     base = _url(extra)
     if not is_safe_origin(base):
         return send_error("tiffin standalone send: TIFFIN_URL must be https:// (plain http only to localhost)", nothing_sent=True)
-    page = page_of(message)
+    page = page_of(message or "")
+    files = [f for f in (media_files or []) if str(f).lower().endswith((".html", ".htm"))]
+    room = _room(chat_id)
     try:
+        data: dict = {}
         async with httpx.AsyncClient(timeout=30.0) as client:
+            for f in files:
+                if os.path.getsize(f) > MAX_PAGE_BYTES:
+                    return send_error("tiffin standalone send: the page is over 16 MB")
+                with open(f, "rb") as fh:
+                    r = await client.post(f"{base}/api/channel", content=fh.read(),
+                                          headers={**_headers(token), "Content-Type": "text/html; charset=utf-8", **room})
+                if r.status_code >= 300:
+                    return send_error(f"tiffin HTTP {r.status_code}: {r.text[:200]}")
+                data = r.json()
             if page is not None:
                 r = await client.post(f"{base}/api/channel", content=page.encode("utf-8"),
-                                      headers={**_headers(token), "Content-Type": "text/html; charset=utf-8"})
+                                      headers={**_headers(token), "Content-Type": "text/html; charset=utf-8", **room})
+            elif (message or "").strip():
+                r = await client.post(f"{base}/api/channel", json={"text": message[:MAX_MESSAGE_LENGTH]}, headers={**_headers(token), **room})
+            elif not files:
+                return send_error("tiffin standalone send: nothing to send", nothing_sent=True)
             else:
-                r = await client.post(f"{base}/api/channel", json={"text": message[:MAX_MESSAGE_LENGTH]}, headers=_headers(token))
-        if r.status_code >= 300:
-            return send_error(f"tiffin HTTP {r.status_code}: {r.text[:200]}")
-        data = r.json()
+                r = None
+            if r is not None:
+                if r.status_code >= 300:
+                    return send_error(f"tiffin HTTP {r.status_code}: {r.text[:200]}")
+                data = r.json()
         return {"success": True, "platform": "tiffin", "chat_id": chat_id, "message_id": str(data.get("id") or data.get("page") or "")}
     except Exception as e:
         return send_error(f"tiffin standalone send failed: {e}", nothing_sent=True)
@@ -374,7 +414,10 @@ HINT = (
     "what they follow. Answer in plain short text. When something is better seen than read (a board, a timeline, a "
     "chart, a guide to a place, a game), make one complete self-contained HTML page (inline CSS and JS, phone portrait "
     "first) and send it with MEDIA:/path/to/page.html, or answer with the whole page alone. It goes in their Hermes "
-    "tiffin, opens for them in Mine and shows in the talk as a link: a send with no error is the confirmation, so never say you cannot tell whether it was made. Before each page, and before answering a comparison, figures or a trend with a working screen, call the tiffin_guide tool and follow it; for a page about "
+    "tiffin, opens for them in Mine and shows in the talk as a link: a send with no error is the confirmation, so never say you cannot tell whether it was made. "
+    "Each tiffin is its own chat: answer in the chat you were asked in. Words stay under 800 characters with no "
+    "markdown list or table; anything longer is refused (PAGE_REQUIRED) and is to be a page. A scheduled (cron) report "
+    "is always one playable HTML page, delivered as a file to the tiffin it is for, plus one line saying what is new. Before each page, and before answering a comparison, figures or a trend with a working screen, call the tiffin_guide tool and follow it; for a page about "
     "a real person, team, store, product or place, call tiffin_look on pages that show it first. Never put a "
     "key or a secret in a page. When it helps, end an answer with up to three short things the person might say next, "
     "each on its own line starting with \">> \" (they show as taps). "
