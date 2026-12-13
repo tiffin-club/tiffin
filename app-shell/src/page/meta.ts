@@ -114,7 +114,8 @@ export function metaLine(m: PageMeta): string {
   const n = (v: number | null, unit: string): string | null => (v === null ? null : `${v}${unit}`);
   return [
     m.reported ? `${m.source} reported` : 'measured',
-    m.models.length ? m.models.join('+') : null,
+    // A model is named only as a connected app reported its own; tiffin's own agent's is named to nobody.
+    m.reported && m.models.length ? m.models.join('+') : null,
     m.turns === null ? null : `${m.turns} turn${m.turns === 1 ? '' : 's'}`,
     m.tokens ? `${m.tokens.in}+${m.tokens.out} tokens` : null,
     m.listUsd === null ? null : `$${m.listUsd.toFixed(3)} at list price`,
