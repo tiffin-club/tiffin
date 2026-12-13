@@ -1,5 +1,5 @@
 import { axisOf } from './swipe.js';
-import { afterTab, cubeAngle, cubeMs, cubeTransform, faceTransform, leanAngle, slotOf, startTurn, type Slot } from './cube.js';
+import { afterTab, cubeAngle, cubeMs, cubeTransform, faceTransform, framesOn, leanAngle, slotOf, startTurn, type Slot } from './cube.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type JSX } from 'react';
 import { usePosture, useViewportHeal } from './viewport.js';
 import { inTalk, keyDoes, stageOf, writing } from './posture.js';
@@ -1048,8 +1048,8 @@ export function App(): JSX.Element {
           return <div key={sl} className="face" data-on={on ? '' : undefined} data-lean={dest ? '' : undefined} inert={!on} style={{ transform: faceTransform(rest && !lean, on, sl) }}>
             {gallery ? <>
               <Gallery pages={ps} at={v!.at} rail={lane} feed={on ? sweepFeed : undefined} reading={rd !== null} onShown={first} onOpen={(i, from) => { setAt(i); setReading({ from }); }} />
-              {rd && pg && <Opened from={rd.from} pageId={pg.id} leave={leave} onFold={setFolding} onGone={() => { setFolding(false); setReading(null); }}>{page}</Opened>}
-            </> : <>{ps.length > 0 && page()}</>}
+              {rd && pg && framesOn(on, rest) && <Opened from={rd.from} pageId={pg.id} leave={leave} onFold={setFolding} onGone={() => { setFolding(false); setReading(null); }}>{page}</Opened>}
+            </> : <>{ps.length > 0 && framesOn(on, rest) && page()}</>}
             {t === 'mine' && v && (firstDue(v.all, Boolean(me?.person)) ? <First busy={firsting} onGo={makeFirst} /> : <Tiffins feed={on ? sweepFeed : undefined} pages={v.all} on={sh} onPick={(c) => { setChannel(c); setAt(0); }} />)}
           </div>;
         })}
