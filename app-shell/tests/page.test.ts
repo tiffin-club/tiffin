@@ -355,6 +355,37 @@ describe('every tiffin on the rail, and a deep link to any page', () => {
  * taken back; deleting (after the app's ten seconds to undo) takes it whole, its files with it. Nobody else may do either,
  * nor read how it was made. A model the app's own agent used is never named to anyone.
  */
+/*
+ * Owner 12-13: the rail's tray sends the person's own page from Mine to the Lounge, where what people publish gathers;
+ * sharing a link out of the app moved to More. Only the owner sends or takes it back; a hidden page is not in the Lounge.
+ */
+describe('the owner sends a page from Mine to the Lounge', () => {
+  const feedOf = async (go: (p: string) => Promise<Response>, tab: string) => ((await (await go(`/api/feed?tab=${tab}`)).json()) as { pages: { id: string; lounge?: true }[] }).pages;
+  it('it shows in everyone\'s Lounge, first; nobody else may send it; taken back, it leaves', async () => {
+    const w = await world(), go = await w.someone(), other = await w.someone();
+    const m = await published(w, go);
+    expect((await feedOf(other, 'lounge')).map((p) => p.id)).not.toContain(m.id);
+    expect((await other(`/api/pages/${m.id}/lounge`, { method: 'POST', body: { on: true } })).status).toBe(403);
+    expect(await (await go(`/api/pages/${m.id}/lounge`, { method: 'POST', body: { on: true } })).json()).toEqual({ ok: true, lounge: true });
+    expect((await feedOf(other, 'lounge'))[0]!.id).toBe(m.id);
+    expect((await feedOf(go, 'mine')).find((p) => p.id === m.id)?.lounge).toBe(true);
+    await go(`/api/pages/${m.id}/hide`, { method: 'POST', body: {} });
+    expect((await feedOf(other, 'lounge')).map((p) => p.id)).not.toContain(m.id);
+    await go(`/api/pages/${m.id}/hide`, { method: 'POST', body: { hidden: false } });
+    expect((await go(`/api/pages/${m.id}/lounge`, { method: 'POST', body: { on: false } })).status).toBe(200);
+    expect((await feedOf(other, 'lounge')).map((p) => p.id)).not.toContain(m.id);
+    expect((await feedOf(go, 'mine')).find((p) => p.id === m.id)?.lounge).toBeUndefined();
+  });
+  it('the rail sends Mine\'s own pages; Share is in More, with its own mark', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = (f: string) => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
+    expect(src('App.tsx')).toMatch(/publish=\{t === 'mine' && on && pg\.id\.startsWith\('pg_'\) \?/);
+    expect(src('Rail.tsx')).not.toMatch(/aria-label="Share"/);
+    expect(src('Rail.tsx')).toMatch(/aria-label=\{publish\.on \? 'In the Lounge' : 'Send to the Lounge'\} aria-pressed=\{publish\.on\}/);
+    expect(src('More.tsx')).toMatch(/onClick=\{onShare\}><span className="row-mark"><Share \/><\/span>Share<\/button>/);
+  });
+});
+
 describe('the owner hides or deletes a page, and sees how it was made', () => {
   const mine = async (go: (p: string) => Promise<Response>) => ((await (await go('/api/feed?tab=mine')).json()) as { pages: { id: string }[] }).pages.map((p) => p.id);
   it('hides a page from Mine, and shows it again; nobody else may', async () => {
