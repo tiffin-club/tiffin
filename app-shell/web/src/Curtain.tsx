@@ -8,7 +8,7 @@ import { Markdown } from './Words.js';
 import { doingOf } from './doing.js';
 import { backOf } from './talked.js';
 import { badgeOf, inkOn } from './badge.js';
-import { BADGES } from './hello.js';
+import { BADGES, badgeLabel } from './hello.js';
 import { LET_GO, SETTLE, meet, snapFor } from './keyboard.js';
 import { followTo, outgrown } from './reach.js';
 
@@ -195,7 +195,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
           : turns.map((t, i) => {
             const end = i === turns.length - 1;
             // A turn being made keeps its place when it is done, so its photos stay laid.
-            return <Fragment key={i + (t.pics ? 'pics' : t.step)}>{t.sources?.length ? <Badges of={t.sources} /> : null}<Said command={steps[t.step]?.command ? <Command text={steps[t.step]!.command!} onCopy={() => onAnswer({ label: 'Copy', kind: 'quiet', copy: steps[t.step]!.command! })} /> : undefined} lines={end && !t.streamed ? said.slice(0, told) : linesOf(t, steps)} answer={t.answer} shown={t.shown} pics={t.pics} writing={end && ((Boolean(t.waiting) && !(t.streamed && t.lines?.length)) || telling)} doing={end && t.waiting ? t.doing : undefined}
+            return <Fragment key={i + (t.pics ? 'pics' : t.step)}>{t.sources?.length ? <Badges of={t.sources} ko={/[가-힣]/.test(linesOf(t, steps).join(' '))} /> : null}<Said command={steps[t.step]?.command ? <Command text={steps[t.step]!.command!} onCopy={() => onAnswer({ label: 'Copy', kind: 'quiet', copy: steps[t.step]!.command! })} /> : undefined} lines={end && !t.streamed ? said.slice(0, told) : linesOf(t, steps)} answer={t.answer} shown={t.shown} pics={t.pics} writing={end && ((Boolean(t.waiting) && !(t.streamed && t.lines?.length)) || telling)} doing={end && t.waiting ? t.doing : undefined}
               card={t.making && !(end && telling) ? <MakingCard making={t.making} onOpen={onOpen} onStop={onStop} onAgain={onAgain} /> : t.card && end && !telling ? <StartCard brief={t.card.brief} into={t.card.into} onAnswer={onAnswer} /> : t.visual && !(end && telling) ? <Visual html={t.visual} done={!t.waiting} /> : undefined} /></Fragment>;
           })}
         {state !== 'peek' && !telling && now?.choices && !last?.answer && !last?.waiting && <div className="choices" data-scope={last?.scope ? '' : undefined}>
@@ -339,8 +339,8 @@ export function MakingCard({ making, onOpen, onStop, onAgain }: { making: Making
 const SearchMark = (): JSX.Element => <svg className="mark-s" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" /></svg>;
 
 /** Where the greeting was read from (spec 12-11): a mark and a word each, as the server named them. */
-function Badges({ of }: { of: string[] }): JSX.Element {
-  return <div className="badges">{of.filter((k) => BADGES[k]).map((k) => <span key={k} className="badge"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={BADGES[k]!.d} /></svg>{BADGES[k]!.label}</span>)}</div>;
+function Badges({ of, ko }: { of: string[]; ko: boolean }): JSX.Element {
+  return <div className="badges">{of.filter((k) => BADGES[k]).map((k) => <span key={k} className="badge"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={BADGES[k]!.d} /></svg>{badgeLabel(k, ko)}</span>)}</div>;
 }
 
 /** The one page the agent would make now (spec 12-11): what it holds, and two taps, Hide and Start. */
