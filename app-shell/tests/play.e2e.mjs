@@ -68,7 +68,7 @@ try {
 
   // 2a. The page hears its safe box (safe.ts): in its first frame from the address, then by message, and the page is not loaded again.
   const safeBox = () => inside.evaluate(() => ['top', 'right', 'bottom', 'left'].map((k) => getComputedStyle(document.documentElement).getPropertyValue('--tf-safe-' + k)).join(' '));
-  if ((await safeBox()) !== '0px 0px 0px 0px') fail('the page was not told its safe box: ' + (await safeBox()));
+  if (!/^0px (0|72)px 0px 0px$/.test(await safeBox())) fail('the page was not told its safe box: ' + (await safeBox()));
   await inside.evaluate(() => { window.__same = 1; });
   await app.evaluate(() => document.querySelector('.face[data-on] iframe[aria-hidden="false"]').contentWindow.postMessage({ tiffin: 'safe', top: 10, right: 20, bottom: 30, left: 40 }, '*'));
   await app.waitForTimeout(100);

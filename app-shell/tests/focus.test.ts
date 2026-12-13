@@ -22,7 +22,7 @@ describe('what a page in focus is told', () => {
   });
   it('is told by message, the address never changing', () => {
     const pages = read('../web/src/Pages.tsx');
-    expect(pages).toMatch(/safeOf\(top, focus \? insets : null\)/);
+    expect(pages).toMatch(/safeOf\(top, focus \? insets : null, innerWidth < WIDE_FROM\)/);
     expect(pages).toMatch(/tell\(\{ tiffin: 'inside', on: focus \}\)/);
   });
 });
