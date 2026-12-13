@@ -243,13 +243,22 @@ describe('the air', () => {
     expect(sources(w).at(-1)!.buffer).toEqual({ decoded: expect.anything() });
   });
 
-  it('is the page\'s where it asked, none where it asked for none, and else the tone\'s (the dark look only)', () => {
-    expect(airOf(null, 'espresso', 'dark')).toBe('wind');
-    expect(airOf(null, 'navy', 'dark')).toBe('water');
-    expect(airOf(null, undefined, 'dark')).toBe('city');
-    expect(airOf(null, 'navy', 'light')).toBeNull();
-    expect(airOf('night', 'navy', 'dark')).toBe('night');
-    expect(airOf('night', 'navy', 'light')).toBe('night');
-    expect(airOf('off', 'navy', 'dark')).toBeNull();
+  it('is the page\'s where it asked, none where it asked for none, and else the tone\'s only when that air has a file (the dark look only)', () => {
+    const all = () => true;
+    expect(airOf(null, 'espresso', 'dark', all)).toBe('wind');
+    expect(airOf(null, 'navy', 'dark', all)).toBe('water');
+    expect(airOf(null, undefined, 'dark', all)).toBe('city');
+    expect(airOf(null, 'navy', 'light', all)).toBeNull();
+    expect(airOf('night', 'navy', 'dark', all)).toBe('night');
+    expect(airOf('night', 'navy', 'light', all)).toBe('night');
+    expect(airOf('off', 'navy', 'dark', all)).toBeNull();
+    // the synth's noise is a stand-in: with no file for an air, the tone keeps none, and a page's own request still sounds
+    expect(airOf(null, 'navy', 'dark', () => false)).toBeNull();
+    expect(airOf('wind', 'navy', 'dark', () => false)).toBe('wind');
+  });
+
+  it('keeps no air by default while no air has a file, so a person who asked for nothing hears none', () => {
+    expect(airOf(null, 'graphite', 'dark')).toBeNull();
+    expect(airOf(null, 'aubergine', 'dark')).toBeNull();
   });
 });

@@ -11,14 +11,18 @@ export function forkAsked(page: { id: string; title: string; tiffin: string }, l
   const ko = /^ko/i.test(lang);
   return {
     step: 'talk',
-    lines: [ko ? '원본 그대로 유지할까요, 아니면 내 맥락(관심사·위치·일정·수준)에 맞게 변주해 드릴까요?' : 'Shall I keep it as it is, or vary it to your own context (what you like, where you are, your plans, your level)?'],
-    choices: [{ label: ko ? '그대로 유지' : 'Keep as it is', kind: 'quiet', go: 'fork-keep' }, { label: ko ? '내 맥락으로 트위스트' : 'Twist it to me', kind: 'solid', go: 'fork-twist' }],
+    // Owner spec 12-13: where the copy went first, then the two ways on from it.
+    lines: [ko ? '내 Mine에 담겼어요. 이제 내 데이터와 취향으로 바꿀 수 있어요.' : 'In your Mine. Now you can change it with your own data and taste.'],
+    choices: [{ label: ko ? '그대로 보기' : 'See it as it is', kind: 'quiet', go: 'fork-keep' }, { label: ko ? '내 버전으로 변형' : 'Make my version', kind: 'solid', go: 'fork-twist' }],
     twist: {
       brief: ko ? `${page.title}: ${page.tiffin}의 브랜드와 오퍼를 그대로 살려 내 관심사와 맥락에 맞춘 판` : `${page.title}: keep ${page.tiffin}'s brand and offer as they are, fitted to my interests and context`,
       into: page.tiffin, from: page.id,
     },
   };
 }
+
+/** Whether the question waiting on a fork is put now: once Mine shows the fork's own tiffin, not the one it happened to show. */
+export const forkAskNow = (waiting: { tiffin: string } | null, tab: string, shown: string | null | undefined): boolean => Boolean(waiting) && tab === 'mine' && shown === waiting!.tiffin;
 
 /** The fork tap's name: 내 티핀에 담기 on a Korean phone, Make it mine otherwise. */
 export const forkLabel = (lang = typeof navigator === 'undefined' ? 'en' : navigator.language): string => (/^ko/i.test(lang) ? '내 티핀에 담기' : 'Make it mine');
