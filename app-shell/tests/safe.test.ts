@@ -29,6 +29,10 @@ describe('the box the app tells a page', () => {
     expect(css).toContain(".app:not([data-focus]) .face:has(> .tiffins) .pages { left: var(--rail-w); }");
     expect(css).not.toMatch(/\] \.face:has\(> \.tiffins\) \.pages/);
   });
+  // Staging 30 (local 12-13): a page's name on two lines lifted the caption 16 px over the box's foot. One line keeps it inside FOOT.
+  it('keeps the caption under the page to one line, so it stays inside the foot', () => {
+    expect(read('../web/src/styles.css')).toContain('.info .title { font-size: 16px; line-height: 22px; font-weight: 500; max-width: 32ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }');
+  });
   it('shows the page\'s own colour round the box, not black', () => {
     expect(read('../web/src/styles.css')).toMatch(/\.opened \{[^}]*background: var\(--tone, var\(--deep\)\)/);
     // The tab's own stage too (the weather on Mine's front): the room round its box was black (local 12-13).
