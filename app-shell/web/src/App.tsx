@@ -12,7 +12,7 @@ import { plain } from './markdown.js';
 import { backOf, hermesSilent, joined, limited, noModel, offered, paragraphs, restored, scopeAt, scopeMay, startOver, talksKorean, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
-import { forkAsked, forkable } from './fork.js';
+import { forkAskNow, forkAsked, forkable } from './fork.js';
 import { Profile, type Opens } from './Profile.js';
 import { Agree, TOPICS, Topics } from './Join.js';
 import { bornSaid } from './onboard.js';
@@ -508,6 +508,7 @@ export function App(): JSX.Element {
    *, under the greeting.
    * It listens closely while the talk is open, now and then while it is folded, and at once when the window is back.
    */
+  const [forked, setForked] = useState<{ tiffin: string; turn: Turn } | null>(null);
   const talkHeard = useRef<number | null>(null);
   const roomNow = useRef('');
   const talkLooking = useRef(false);
@@ -547,6 +548,15 @@ export function App(): JSX.Element {
     document.addEventListener('visibilitychange', back);
     return () => { on = false; clearInterval(t); document.removeEventListener('visibilitychange', back); };
   }, [me?.person?.email, curtain, room]);
+  // A fork's question (fork.ts), put after the effect above so a talk started over for the tiffin moved into keeps it.
+  useEffect(() => {
+    if (!forked || !forkAskNow(forked, tab, shown)) return;
+    const asked = forked.turn;
+    setForked(null);
+    // Over a talk at rest it is the talk; over one the person is in, or a page being made, it comes last.
+    setTurns((t) => (scopeMay(t) ? [asked] : [...t, asked]));
+    setCurtain('open');
+  }, [forked, tab, shown]);
   // A question the curator left waiting comes first when the talk is at rest: the lean-in shows it.
   useEffect(() => {
     if (!me?.person || curtain === 'open') return;
@@ -1015,10 +1025,8 @@ export function App(): JSX.Element {
     void api.fork(was.id).then((r) => {
       if ('error' in r) { notify({ title: 'Not made yours', line: was.title, color: was.color }); return; }
       openPage(r.page);
-      // Over a talk at rest it is the talk; over one the person is in, or a page being made, it comes last.
-      const asked: Turn = forkAsked({ id: r.page, title: was.title, tiffin: was.tiffin });
-      setTurns((t) => (scopeMay(t) ? [asked] : [...t, asked]));
-      setCurtain('open');
+      // Asked once its tiffin is on screen (forkAskNow, below), not over whichever tiffin Mine opens on first.
+      setForked({ tiffin: was.tiffin, turn: forkAsked({ id: r.page, title: was.title, tiffin: was.tiffin }) });
     });
   };
 
