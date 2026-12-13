@@ -9,7 +9,7 @@ import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf, doingOf, hasGoneQuiet, 
 import { backFromPlan, talkFor, usesNext, WORDS, type Uses } from './who.js';
 import { shareLink } from './share.js';
 import { plain } from './markdown.js';
-import { backOf, hermesSilent, joined, limited, noModel, offered, paragraphs, restored, scopeAt, scopeMay, startOver, talksKorean, WIN } from './talked.js';
+import { backOf, hermesSilent, joined, limited, lineThread, threadOf, noModel, offered, paragraphs, restored, scopeAt, scopeMay, startOver, talksKorean, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
 import { forkAskNow, forkAsked, forkable } from './fork.js';
@@ -462,7 +462,7 @@ export function App(): JSX.Element {
       const said = r.lines.filter((x) => x.who === 'me' && x.win !== WIN);
       for (const l of r.lines.filter((x) => x.who === 'hermes' || said.includes(x))) {
         // A line said in another tiffin stays in that tiffin's talk; it comes as a notice, and a tap goes there.
-        if ((l.room ?? '') !== roomNow.current) {
+        if (lineThread(l) !== roomNow.current) {
           if (l.who === 'hermes') notify(l.page ? { title: l.page.title, line: l.room ?? 'Hermes', color: l.page.color, onTap: () => openPage(l.page!.id) } : { title: l.room ?? 'Home', line: l.text.slice(0, 80) });
           continue;
         }
@@ -512,8 +512,8 @@ export function App(): JSX.Element {
   const talkHeard = useRef<number | null>(null);
   const roomNow = useRef('');
   const talkLooking = useRef(false);
-  // Each tiffin keeps its own talk (src/model/lines.ts): the talk stands in the tiffin on screen in Mine, else at Home.
-  const room = tab === 'mine' && shown ? shown : '';
+  // Each page is a thread of its tiffin (src/model/lines.ts, owner spec 2026-12-13): the talk stands in the page on screen in Mine, else at Home.
+  const room = threadOf(tab, shown, pages[at]?.id);
   roomNow.current = room;
   const roomPage = useRef<string | undefined>(undefined); roomPage.current = room ? pages[at]?.id : undefined;
   const roomWas = useRef<string | null>(null);
@@ -522,10 +522,10 @@ export function App(): JSX.Element {
   useEffect(() => {
     if (!me?.person) { talkHeard.current = null; roomWas.current = null; return; }
     let on = true;
-    // Into another tiffin: its own talk comes back in place of the one left (a page being made keeps its card). Out of
-    // Home (the app opening before its pages are in, or the Lounge), Home's talk stays until the tiffin has talk of its own.
-    const moved = roomWas.current !== null && roomWas.current !== room, fromHome = roomWas.current === '';
-    if (moved) { talkHeard.current = null; if (!fromHome) setTurns((t) => startOver(t, { step: 'home' })); }
+    // Into another thread: its own talk comes back in place of the one left, a clean curtain where it has none (a page
+    // being made keeps its card). Nothing is carried in, from Home or another page.
+    const moved = roomWas.current !== null && roomWas.current !== room;
+    if (moved) { talkHeard.current = null; setTurns((t) => startOver(t, { step: 'home' })); }
     roomWas.current = room;
     let quiet = moved;
     const look = async (): Promise<void> => {

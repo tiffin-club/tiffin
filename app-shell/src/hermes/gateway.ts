@@ -68,7 +68,7 @@ const LINK_RE = /^lk_[A-Za-z0-9_-]{16,40}$/, DEVICE_RE = /^dv_[A-Za-z0-9_-]{24,6
 
 interface LinkRecord { dev: string; code: string; host: string; status: 'pending' | 'approved' | 'declined'; pair?: string }
 interface Seat { hash: string; person_id: string; name: string; seen_at: number; typing_at: number }
-interface LineRow { n: number; who: 'me' | 'hermes'; win: string; seat: string | null; text: string; page_id: string | null; next: string | null; visual: string | null; at: number; track_id?: string | null; subject?: string | null }
+interface LineRow { n: number; who: 'me' | 'hermes'; win: string; seat: string | null; text: string; page_id: string | null; next: string | null; visual: string | null; at: number; track_id?: string | null; thread_page?: string | null; subject?: string | null }
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, x-title, x-tiffin', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store', ...headers } });
@@ -166,7 +166,7 @@ async function seatOf(request: Request, db: D1Database): Promise<Seat | null> {
 
 const lineOf = (r: LineRow, pages: Map<string, { title: string; color: string; tiffin: string }>, origin: string) => {
   const p = r.page_id ? pages.get(r.page_id) : undefined;
-  return { n: r.n, who: r.who, win: r.win ?? '', seat: r.seat, text: r.text, at: r.at, room: r.subject ?? null, ...(r.next ? { next: JSON.parse(r.next) as string[] } : {}), ...(r.visual ? { visual: r.visual } : {}), ...(p && r.page_id ? { page: { id: r.page_id, ...p, link: `${origin}/?p=${r.page_id}` } } : {}) };
+  return { n: r.n, who: r.who, win: r.win ?? '', seat: r.seat, text: r.text, at: r.at, room: r.subject ?? null, thread: r.thread_page ?? null, ...(r.next ? { next: JSON.parse(r.next) as string[] } : {}), ...(r.visual ? { visual: r.visual } : {}), ...(p && r.page_id ? { page: { id: r.page_id, ...p, link: `${origin}/?p=${r.page_id}` } } : {}) };
 };
 
 /** Answers the gateway (Hermes) and the app's Hermes routes; null for anything else. */
@@ -286,6 +286,8 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
         // One whose X-Tiffin is there but empty names none either.
         const saidIn = asked ? room?.id ?? null
           : (await db.prepare("SELECT track_id FROM hermes_lines WHERE person_id = ? AND who = 'me' ORDER BY n DESC LIMIT 1").bind(person).first<{ track_id: string | null }>())?.track_id ?? null;
+        // The thread in it: the page the person last spoke to Hermes over in that tiffin (each page is a thread, owner spec 2026-12-13).
+        const thread = saidIn ? (await db.prepare("SELECT thread_page FROM hermes_lines WHERE person_id = ? AND who = 'me' AND track_id = ? ORDER BY n DESC LIMIT 1").bind(person, saidIn).first<{ thread_page: string | null }>())?.thread_page ?? null : null;
         // A working screen travels in the answer, fenced as the tiffin agent's is; it is kept apart from the words.
         const drawn = visualOf(text.slice(0, MAX_TEXT + VISUAL_MAX + 200));
         // tiffin's voice holds whatever Hermes keeps as its own: no call-centre line, no emoji outside the house set.
@@ -297,7 +299,7 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
           await done.run(); // it was a call-centre line and nothing else: taken, not refused, so Hermes is not told it failed
           return json({ ok: true, id: '' }, 201, CORS);
         }
-        const r = await db.prepare("INSERT INTO hermes_lines (person_id, who, seat, text, next, visual, at, track_id) VALUES (?, 'hermes', ?, ?, ?, ?, ?, ?) RETURNING n").bind(person, seat.name, said.text.trim() ? said.text : '', said.next.length ? JSON.stringify(said.next) : null, drawn.visual ?? null, Date.now(), saidIn).first<{ n: number }>();
+        const r = await db.prepare("INSERT INTO hermes_lines (person_id, who, seat, text, next, visual, at, track_id, thread_page) VALUES (?, 'hermes', ?, ?, ?, ?, ?, ?, ?) RETURNING n").bind(person, seat.name, said.text.trim() ? said.text : '', said.next.length ? JSON.stringify(said.next) : null, drawn.visual ?? null, Date.now(), saidIn, thread).first<{ n: number }>();
         await done.run();
         return json({ ok: true, id: String(r?.n ?? '') }, 201, CORS);
       }
@@ -348,9 +350,9 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
     const text = String(said.text ?? '').trim();
     if (!text) return json({ error: 'NOTHING_SAID' }, 400);
     if (text.length > MAX_SAY) return json({ error: 'TOO_LONG', max: MAX_SAY }, 413);
-    // Said in the tiffin open under the curtain (src/model/lines.ts roomOf), else at Home.
+    // Said over the page open under the curtain, a thread of its tiffin (src/model/lines.ts roomOf), else at Home.
     const room = await roomOf(db, p.id, said.open);
-    const r = await db.prepare("INSERT INTO hermes_lines (person_id, who, win, text, at, track_id) VALUES (?, 'me', ?, ?, ?, ?) RETURNING n").bind(p.id, winOf(request), text, now, room).first<{ n: number }>();
+    const r = await db.prepare("INSERT INTO hermes_lines (person_id, who, win, text, at, track_id, thread_page) VALUES (?, 'me', ?, ?, ?, ?, ?) RETURNING n").bind(p.id, winOf(request), text, now, room.track, room.page).first<{ n: number }>();
     return json({ n: r?.n ?? 0 });
   }
   if (path === '/api/hermes/off' && m === 'POST') {

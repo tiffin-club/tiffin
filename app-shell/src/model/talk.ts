@@ -17,7 +17,7 @@ import { openedPage, unseenOf, type Unseen } from '../page/bundle.js';
 import { connected } from '../connector/oauth.js';
 import { openedStore } from '../store/routes.js';
 import { floorOf, PERSONA } from './persona.js';
-import { keepLine, linesAfter, otherRooms, roomOf, winOf, type Shows } from './lines.js';
+import { keepLine, linesAfter, roomOf, winOf, type Shows } from './lines.js';
 
 
 /*
@@ -237,7 +237,7 @@ export async function rails(request: Request, env: TalkEnv, get: Fetch = fetch):
     const room = await roomOf(db, p.id, (body as { open?: unknown }).open);
     if (!wake) await keepLine(db, p.id, win, { who: 'me', ...said }, Date.now(), room);
     const run = async (hear?: (h: Heard) => void): Promise<{ status: number; body: Record<string, unknown> }> => {
-      const r = await replied({ ...env, DB: db }, p, body, talk, files, request, get, hear, room);
+      const r = await replied({ ...env, DB: db }, p, body, talk, files, request, get, hear);
       const b = r.body as { text?: string } & Shows;
       // A proposal for a tiffin turned to is not kept: a swipe along the rail would fill the talk every window shares.
       if (r.status === 200 && b.text && wake !== 'tiffin') await keepLine(db, p.id, win, { who: 'agent', text: b.text, shows: { ...(b.google ? { google: true } : {}), ...(b.offers ? { offers: b.offers, ...(b.unsure ? { unsure: b.unsure } : {}) } : {}), ...(b.store ? { store: b.store } : {}), ...(b.visual ? { visual: b.visual } : {}) } }, Date.now(), room);
@@ -271,7 +271,7 @@ const briefNamed = (asked: string): string => {
 };
 
 /** One turn of the talk: the agent's reply, what it offers and what it starts, or why it could not answer. */
-async function replied(env: TalkEnv & { DB: D1Database }, p: Person, body: unknown, talk: string, files: Attached[], request: Request, get: Fetch, hear?: (h: Heard) => void, room: string | null = null): Promise<{ status: number; body: Record<string, unknown> }> {
+async function replied(env: TalkEnv & { DB: D1Database }, p: Person, body: unknown, talk: string, files: Attached[], request: Request, get: Fetch, hear?: (h: Heard) => void): Promise<{ status: number; body: Record<string, unknown> }> {
   const t1 = Date.now();
   const plan = await planRailOf(env, p.id), house = houseRail(env, p.id);
   // A store's link opens its field, so the agent looks at what the store says it is first (one call, no product
@@ -311,10 +311,8 @@ async function replied(env: TalkEnv & { DB: D1Database }, p: Person, body: unkno
     // A page still being made (one open run a person, src/run/runs.ts): the agent is told, and no second one is started.
     const busy = await env.DB.prepare("SELECT asked FROM runs WHERE lock = ? AND state = 'making' AND started_at > ?").bind('make:' + p.id, Date.now() - STALE_MS).first<{ asked: string }>().catch(() => null);
     const makingNow: Part[] = busy ? [{ name: 'making now', text: briefNamed(busy.asked) }] : [];
-    // The other tiffins' talk, one line each: the talk itself is this tiffin's alone.
-    const others = await otherRooms(env.DB, p.id, room);
-    const elsewhere: Part[] = others ? [{ name: 'other tiffins lately', text: others }] : [];
-    const call = (more: Part[], stream?: typeof hear) => ask({ plan, house }, { tier: 'data', system: talkFor(manner), user: [...material(p, talk, pulse(linesOf(body)), store, tiffins, pages, opened, woke, unseen), ...makingNow, ...elsewhere, ...stances, ...google, ...(sent ? [{ name: 'hermes lately', text: sent }] : []), ...more], own: ['name', 'likes', 'talk'], maxTokens: 8000, ...(seen.length ? { files: seen } : {}), ...(stream ? { stream: true } : {}) }, stream);
+    // No other tiffin's or page's talk goes in (owner spec 2026-12-13): the talk is this page's thread alone.
+    const call = (more: Part[], stream?: typeof hear) => ask({ plan, house }, { tier: 'data', system: talkFor(manner), user: [...material(p, talk, pulse(linesOf(body)), store, tiffins, pages, opened, woke, unseen), ...makingNow, ...stances, ...google, ...(sent ? [{ name: 'hermes lately', text: sent }] : []), ...more], own: ['name', 'likes', 'talk'], maxTokens: 8000, ...(seen.length ? { files: seen } : {}), ...(stream ? { stream: true } : {}) }, stream);
     let a = await call([], hear);
     let said0 = lookOf(a.text);
     if (said0.look && may.includes('gmail')) {
