@@ -4,7 +4,7 @@ import { api, type HermesView, type Marks, type Me, type PlanView } from './api.
 import { HermesMark } from './HermesMark.js';
 import { Linkup } from './Linkup.js';
 import { Tones } from './Tones.js';
-import { Turnings, turnWord } from './Turnings.js';
+import { TurnPicker, turnName, turnWord } from './Turnings.js';
 import type { Turning } from './turning.js';
 import { GoogleG, Heart, Star } from './icons.js';
 import { useMuted } from './sound/chrome.js';
@@ -17,8 +17,8 @@ import { sound } from './sound/engine.js';
  * Signed out, it is the same page with what needs a person left out, and the way in on top: You is a door either way. Every row is real. State is carried by shape (a switch, a filled pill, a dimmed row), not by sentences; every change
  * is saved as it is made, the screen first.
  */
-type Page = 'main' | 'apps' | 'plan' | 'hermes' | 'appearance' | 'tiffins';
-const TITLE: Record<Page, string> = { main: 'Profile', apps: 'AI apps', plan: 'ChatGPT', hermes: 'Hermes', appearance: 'Look & Tone', tiffins: 'Mine' };
+type Page = 'main' | 'apps' | 'plan' | 'hermes' | 'appearance' | 'tiffins' | 'turn';
+const TITLE: Record<Page, string> = { main: 'Profile', apps: 'AI apps', plan: 'ChatGPT', hermes: 'Hermes', appearance: 'Look & Tone', tiffins: 'Mine', turn: 'Page turn' };
 export type Opens = 'lounge' | 'mine';
 export type Shelf = 'like' | 'favorite' | 'mine';
 
@@ -78,10 +78,11 @@ export function Profile(p: ProfileProps): JSX.Element {
     <span className="pf-disc">{t.name.slice(0, 1)}</span><span className="pf-label">{t.name}</span><span className="pf-val">{t.pages}</span>{CHEVRON}</button>;
   const newTiffin = <button className="tap pf-row" type="button" onClick={p.onNewTiffin}><span className="pf-disc pf-plus">{PLUS}</span><span className="pf-label">New tiffin</span></button>;
 
-  return <div className="pf" role="dialog" aria-label={TITLE[page]}>
+  const title = page === 'turn' ? turnWord(p.ko) : TITLE[page];
+  return <div className="pf" role="dialog" aria-label={title}>
     <div className="pf-head">
       <button className="tap" type="button" aria-label="Back" onClick={back}><svg {...I} width={18} height={18}><path d="M15 5l-7 7 7 7" /></svg></button>
-      <h1>{TITLE[page]}</h1>
+      <h1>{title}</h1>
     </div>
     <div className="pf-body" key={page}>
       {page === 'main' && <>
@@ -117,9 +118,8 @@ export function Profile(p: ProfileProps): JSX.Element {
               </div></div>
             <button className="tap pf-row" type="button" role="switch" aria-checked={p.autoNext} onClick={() => p.onAutoNext(!p.autoNext)}>
               <span className="pf-label">Play the next one</span><span className="pf-switch" aria-hidden="true"><i /></span></button>
-            {/* The six turns, each a tile playing itself: the turn is seen and taken at once, no line says what it does. */}
-            <div className="pf-row pf-turn"><span className="pf-label" aria-hidden="true">{turnWord(p.ko)}</span>
-              <Turnings on={p.turning} ko={p.ko} onPick={p.onTurning} /></div>
+            {/* The turn has its own page, as Look & Tone does: its name here, the four to try there. */}
+            <Row label={turnWord(p.ko)} value={turnName(p.turning, p.ko)} onClick={() => setPage('turn')} />
             {/* The switch that wakes the sound is a gesture, so it can answer with the sound it turns on. */}
             <button className="tap pf-row" type="button" role="switch" aria-label="Sound" aria-checked={!muted} data-sound="none"
               onClick={() => { sound.setMuted(!muted); if (muted) void sound.unlock().then(() => sound.play('pick')); }}>
@@ -160,6 +160,9 @@ export function Profile(p: ProfileProps): JSX.Element {
           <Tones />
         </section>}
       </>}
+      {page === 'turn' && <section className="pf-sec settings-turn" aria-label={turnWord(p.ko)}>
+        <TurnPicker on={p.turning} ko={p.ko} onPick={p.onTurning} />
+      </section>}
       {page === 'tiffins' && <>
         {Boolean(mine?.length) && <div className="pf-group"><Row icon={MINE} label="All pages" onClick={() => p.onOpen('mine')} /></div>}
         <div className="pf-group" aria-busy={mine === null} aria-label="Tiffins">

@@ -5,13 +5,13 @@ import { describe, expect, it } from 'vitest';
 import { account } from '../src/account/auth.js';
 import { profile } from '../src/account/profile.js';
 import { TURNS, keptTurning } from '../web/src/turning.js';
-import { Turnings, turnWord } from '../web/src/Turnings.js';
+import { TurnPicker, turnName, turnWord } from '../web/src/Turnings.js';
 import { d1 } from './d1.js';
 
 /*
- * Owner 12-13: the person picks how pages turn, in one row of the settings; each choice is a small tile playing its own
- * turn, with no words; a tap takes it at once; it is kept on the account (signed out: on the device); the row's word
- * follows the talk's language.
+ * Owner 12-13: the person picks how pages turn: one row of the settings opens its page, where the four are named and two
+ * sample cards turn under the finger with the one picked; a tap takes it at once; it is kept on the account (signed out:
+ * on the device); the words follow the talk's language.
  */
 const ORIGIN = 'https://staging.tiffin.club';
 async function person() {
@@ -51,23 +51,28 @@ describe('the turn, kept on the account', () => {
   });
 });
 
-describe('the row', () => {
-  it('four tiles that play their turn, named only to a screen reader, the chosen one checked', () => {
-    const html = renderToStaticMarkup(createElement(Turnings, { on: 'cube', ko: true, onPick: () => undefined }));
-    expect(html.match(/role="radio"/g)).toHaveLength(4);
-    expect(html).toContain('aria-checked="true" aria-label="큐브" data-turn="cube"');
-    // No visible words: each tile is two pages and nothing else.
-    expect(html.replace(/<[^>]+>/g, '')).toBe('');
-    for (const t of TURNS) expect(html).toContain(`data-turn="${t}"><i></i><i></i></button>`);
+describe('the row and its page', () => {
+  const profile = readFileSync(new URL('../web/src/Profile.tsx', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
+  // Owner 12-13: the tiles moving in the middle of the profile were too much; the turn has its own page, as Look & Tone.
+  it('is one row in the settings that opens the turn\'s page, with no tiles in it', () => {
+    expect(profile).toMatch(/<Row label=\{turnWord\(p\.ko\)\} value=\{turnName\(p\.turning, p\.ko\)\} onClick=\{\(\) => setPage\('turn'\)\} \/>/);
+    expect(profile).not.toMatch(/<Turnings /);
+    expect(css).not.toMatch(/\.turnings/);
+    expect(css).not.toMatch(/animation-iteration-count: infinite;[^}]*\}\s*\.turnings/);
   });
-  it('its word follows the talk', () => {
+  it('the page shows the four by name, the chosen one checked, and no sentence about them', () => {
+    const html = renderToStaticMarkup(createElement(TurnPicker, { on: 'cube', ko: true, onPick: () => undefined }));
+    expect(html.match(/role="radio"/g)).toHaveLength(4);
+    expect(html).toMatch(/aria-checked="true" data-turn="cube">큐브</);
+    expect(html.replace(/<[^>]+>/g, '')).toBe('밀기종이큐브페이드');
+    expect(html).toContain('class="turn-sample"');
+    expect(html.match(/class="turn-card"/g)).toHaveLength(2);
+  });
+  it('its word and names follow the talk', () => {
     expect(turnWord(true)).toBe('넘김');
     expect(turnWord(false)).toBe('Page turn');
-  });
-  it('every tile has its own turn, and holds still half way for less motion', () => {
-    const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
-    for (const t of TURNS) expect(css).toMatch(new RegExp(`\\[data-turn='${t}'\\] i:nth-child`));
-    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{ \.turnings i \{ animation-play-state: paused/);
+    expect(TURNS.map((t) => turnName(t, false))).toEqual(['Push', 'Paper', 'Cube', 'Fade']);
   });
   it('a pick plays at once, is kept on this device and, signed in, on the account', () => {
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
