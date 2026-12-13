@@ -390,8 +390,8 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
         'content-security-policy': "sandbox; default-src 'none'", 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin',
       } });
     }
-    // A page plays inside the app only: opened by itself, it is sent to the app.
-    if (request.headers.get('sec-fetch-dest') === 'document') return new Response(null, { status: 302, headers: { location: url.origin + '/', vary: 'Sec-Fetch-Dest' } });
+    // A page plays inside the app only: opened by itself, it is sent to the app, which opens this page (?p=).
+    if (request.headers.get('sec-fetch-dest') === 'document') return new Response(null, { status: 302, headers: { location: `${url.origin}/?p=${id}`, vary: 'Sec-Fetch-Dest' } });
     const [html, kept, viewer] = await Promise.all([env.R2.get(key(id, 'index.html')), dataOf(env.R2, id), personOf(request, env.DB)]);
     if (!html) return new Response('Not found', { status: 404 });
     // Served to someone who looked before, what came in since is marked fresh for them (src/page/fresh.ts).

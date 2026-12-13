@@ -40,7 +40,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
   /** The talk is Korean: the curtain's own words are too. */ ko?: boolean;
   state: CurtainState; focus?: boolean; /** The colour of the tiffin the talk stands in (none: Home, neutral). */ tint?: string | null; /** A swipe across the open sheet: to the tiffin beside (1: next, -1: before). */ onSwipe?: (step: 1 | -1) => void; /** The tiffin picked on Mine (spec 12-11): the curtain's top always shows it. */ picked?: string | null; /** A panel beside the stage: folded, its lip stays hanging in the column and is the way in. */ docked?: boolean; steps: Record<string, Step>; turns: Turn[];
   onState: (s: CurtainState) => void; onAnswer: (c: Choice | string, files?: Attachment[]) => void; onBack: () => void; onBottom: (px: number) => void;
-  onApps: () => void; onRefuse: (why: 'file' | 'mic') => void; onOpen: (page: string) => void; onStop: (run: string) => void; onAgain: (making: Making) => void;
+  onApps: () => void; onRefuse: (why: 'file') => void; onOpen: (page: string) => void; onStop: (run: string) => void; onAgain: (making: Making) => void;
 }): JSX.Element {
   const body = useRef<HTMLDivElement>(null);
   const talk = useRef<HTMLDivElement>(null);
@@ -205,7 +205,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
         </div>}
         {state !== 'peek' && !telling && !last?.answer && now?.body}
       </div></div>
-      {state === 'open' && now?.ask && <Composer focus={focus} placeholder={now.ask === 'Reply...' ? chromeWords(ko).reply : now.ask} busy={Boolean(last?.waiting)} onSend={(text, files) => onAnswer(text, files)} onApps={onApps} onRefuse={onRefuse} />}
+      {state === 'open' && now?.ask && <Composer focus={focus} placeholder={now.ask === 'Reply...' ? chromeWords(ko).reply : now.ask} busy={Boolean(last?.waiting)} onSend={(text, files) => onAnswer(text, files)} onApps={onApps} onRefuse={onRefuse} hint={said.join(' ')} />}
       <button className="grip" type="button" data-sound="none" aria-label="Fold" tabIndex={state === 'open' ? 0 : -1} aria-hidden={state !== 'open'}
         onPointerDown={(e) => { drag.current = e.clientY; e.currentTarget.setPointerCapture?.(e.pointerId); }}
         onPointerUp={(e) => { const from = drag.current; drag.current = null; if (from === null) return; const dy = e.clientY - from;

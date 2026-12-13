@@ -14,7 +14,7 @@ export async function feed(tab: 'lounge' | 'mine' | 'like' | 'favorite' = 'loung
 }
 
 export interface Me {
-  person: { name: string; googleName: string; email: string; picture: string; topics: string[] } | null;
+  person: { name: string; googleName: string; email: string; picture: string; topics: string[]; /** How their pages turn (turning.ts); null: never chosen on the account. */ turn?: string | null } | null;
   joining: { name: string; email: string } | null;
   age: 'ok' | 'no' | null;
   google: boolean;
@@ -44,7 +44,7 @@ export interface Said { who: 'me' | 'agent'; text: string; att?: number; /** Tap
 /** A photo or document ready to go: its bytes in base64, and an address of its own for the thumbnail. */
 export interface Attachment { name: string; type: string; data: string; url: string }
 export type ToMake = { character: 'tracking' | 'travel'; subject: string };
-export type MakeAsk = { brief: string; into?: string; /** A twist: the page of the person's fork it is made on (src/store/fork.ts). */ from?: string; /** The page the talk stands over: its tiffin's talk is the one the page is made on. */ open?: string } | { keep: ToMake };
+export type MakeAsk = { brief: string; into?: string; /** A twist: the page of the person's fork it is made on (src/store/fork.ts). */ from?: string; /** The page the talk stands over: its tiffin's talk is the one the page is made on. */ open?: string; /** That page made again, changed as the person said (↻): the new one takes its place. */ redo?: true } | { keep: ToMake };
 /** What a person has connected, and whether it is switched on (src/connector/connections.ts). */
 export interface Connection { id: string; name: string; on: boolean; fix?: 'connect' | 'reconnect' }
 export interface Meanwhile { id: string; title: string; tiffin: string; color: string }
@@ -141,6 +141,7 @@ export const api = {
   name: (name: string) => post<{ ok: boolean; name: string }>('/api/name', { name }),
   photo: async (jpeg: Blob): Promise<void> => { const r = await fetch('/api/photo', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'image/jpeg', 'x-tiffin': '1' }, body: jpeg }); if (!r.ok) throw new Error('PHOTO_REFUSED'); },
   removePhoto: () => post<{ ok: boolean }>('/api/photo/remove'),
+  turn: (turn: string) => post<{ ok: boolean; turn: string }>('/api/turn', { turn }),
   wipe: () => post<{ ok: boolean }>('/api/delete'),
   marks: async (): Promise<Marks> => (await fetch('/api/marks', { credentials: 'same-origin' })).json() as Promise<Marks>,
   mark: (page: string, kind: keyof Marks, on: boolean) => post<{ ok: boolean }>('/api/mark', { page, kind, on }),
