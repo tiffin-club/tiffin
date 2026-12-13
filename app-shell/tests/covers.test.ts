@@ -26,7 +26,7 @@ function eyes(fails: string[] = []): { CSIDE: Fetcher; asked: { box: string; htm
     CSIDE: { fetch: async (_u: string, init: { headers: Record<string, string>; body: string }) => {
       const box = init.headers['x-box']!, html = (JSON.parse(init.body) as { loads: { html: string }[] }).loads[0]!.html;
       asked.push({ box, html });
-      return Response.json({ outs: [fails.some((f) => box.endsWith(f)) ? { ok: false } : { ok: true, outputs: [null, JPEG] }] });
+      return Response.json({ outs: [fails.some((f) => html.includes(`>${f}<`)) ? { ok: false } : { ok: true, outputs: [null, JPEG] }] });
     } } as unknown as Fetcher,
   };
 }
@@ -56,6 +56,8 @@ describe('a kept page with no picture is shot as the look shoots its front', () 
     expect(w.cover('pg_hidden')).toBeNull();
     // Played with its own files inline, as the look plays it.
     expect(e.asked[0]!.html).toContain('data:image/png;base64,');
+    // One box for them all: a box's name picks its container.
+    expect(e.asked[0]!.box).toBe('covers');
     expect(await coverMissing(env, 12, T)).toEqual({ shot: [], failed: [], left: 0 });
     expect(e.asked).toHaveLength(1);
   });

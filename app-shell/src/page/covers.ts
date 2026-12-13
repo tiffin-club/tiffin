@@ -12,7 +12,7 @@ import type { CSideEnv } from '../make/capture.js';
 export interface CoversEnv extends CSideEnv { DB?: D1Database; R2?: R2Bucket }
 export interface Covered { shot: string[]; failed: string[]; left: number }
 
-/** Pages shot in one tick: each is one load in C-Side, a few seconds. */
+/** Pages shot in one tick, one after another in one box (the box's name picks its container): each one load, a few seconds. */
 export const COVERS_PER_TICK = 12;
 /** A page is shot once it has stood this long: a make still running gives it its own look's front first. */
 export const SETTLED_MS = 5 * 60_000;
@@ -51,7 +51,7 @@ export async function coverMissing(env: CoversEnv, n = COVERS_PER_TICK, now = Da
     if (await held(db, 'cover:' + id, now)) continue;
     if (done.shot.length + done.failed.length >= n) { done.left++; continue; }
     const html = await (await r2.get(`pages/${id}/index.html`))?.text();
-    const front = html ? await frontOf(env, 'cover-' + id, html, await filesOf(r2, id)) : null;
+    const front = html ? await frontOf(env, 'covers', html, await filesOf(r2, id)) : null;
     if (!front) { done.failed.push(id); await hold(db, 'cover:' + id, 1, FAILED_S, now); continue; }
     await r2.put(`pages/${id}/assets/${COVER_NAME}`, Uint8Array.from(atob(front), (c) => c.charCodeAt(0)), { httpMetadata: { contentType: 'image/jpeg' } });
     await db.prepare('UPDATE pages SET cover = ? WHERE id = ? AND cover IS NULL').bind(COVER_NAME, id).run();
