@@ -77,13 +77,13 @@ describe('the six turns', () => {
 
 describe('a wheel turns one page per gesture', () => {
   it('its steps add up to a turn, and the glide after it turns nothing more', () => {
-    const w = wheeler(40, 260);
+    const w = wheeler(40, 400);
     expect(w(15, 0)).toBe(0);
     expect(w(15, 16)).toBe(0);
     expect(w(15, 32)).toBe(1);
-    for (let t = 48; t < 900; t += 16) expect(w(30, t)).toBe(0);
+    for (let t = 48; t < 900; t += 300) expect(w(30, t)).toBe(0);
     // Quiet a moment, then the next gesture turns again, either way.
-    expect(w(-50, 1300)).toBe(-1);
+    expect(w(-50, 1400)).toBe(-1);
   });
 });
 

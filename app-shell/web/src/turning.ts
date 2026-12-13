@@ -60,7 +60,7 @@ export const layerOf = (k: number): number => 5 + k;
  * A wheel, or a trackpad and its glide, turns one page per gesture: its steps add up until they reach `reach` px, that
  * turns once, and nothing more turns until the wheel has been quiet for `quiet` ms (the glide after a flick keeps coming).
  */
-export function wheeler(reach = 40, quiet = 260): (dy: number, t: number) => 1 | -1 | 0 {
+export function wheeler(reach = 40, quiet = 400): (dy: number, t: number) => 1 | -1 | 0 {
   let sum = 0, last = -Infinity, spent = false;
   return (dy, t) => {
     if (t - last > quiet) { sum = 0; spent = false; }
