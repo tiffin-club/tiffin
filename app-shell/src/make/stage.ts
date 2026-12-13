@@ -11,6 +11,6 @@ export const STAGE = [
   '2. An entrance moves two or three properties at once: opacity with translateY or scale and clip-path or blur. A fade alone is not an entrance (a diagram stays flat, as above).',
   '3. Headline, badges, cards and figures come in one after another, 50 to 80 ms apart (animation-delay, transition-delay or a delay worked out in script), never together.',
   '4. Something moves within the first 0.5 s. The front has five depths, back to front: a background mesh or gradient, the real photograph slowly zooming (Ken Burns), the motion graphics and type, a colour grade, grain and vignette. Never one flat colour.',
-  '5. At rest it still breathes: badges, lights and 3D objects move slightly, without end, and every key figure counts up to its value.',
+  '5. At rest it still breathes: badges, lights and 3D objects move slightly, without end, and every key figure counts up to its value from a start already near it, so it is never 0 on the first paint; a figure with no value is left out, never shown as 0.',
   '6. It renders whole: no empty canvas, wireframe placeholder or broken picture is left on either face.',
 ].join('\n');

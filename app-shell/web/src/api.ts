@@ -2,7 +2,7 @@ import { ownerView, type MadeBy } from './madeby.js';
 import { linkedOf } from './reach.js';
 /** What the app asks the worker for. */
 import { WIN, type Heard } from './talked.js';
-export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; comments?: number }
+export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; comments?: number; /** Its picture, where it has one (its card shows it). */ cover?: string }
 /** One comment under a Lounge page, with the replies folded under it. */
 export interface Remark { id: string; name: string; picture: string; text: string; at: number; mine: boolean; likes: number; liked: boolean; disliked: boolean; maker: boolean; hearted: boolean; reported: boolean }
 export interface Thread { count: number; /** Whether the asker made this page's tiffin: they heart and remove. */ owner: boolean; items: (Remark & { replies: Remark[] })[] }
@@ -54,7 +54,7 @@ export type MakingStep = { step: 'tiffin'; name: string; fresh: boolean } | { st
 /** A page being made, as its run stands (src/run/runs.ts RunView): it is made on the server, the app only watches. */
 export interface RunView {
   id: string; kind: 'make' | 'keep'; state: 'making' | 'made' | 'failed' | 'stopped'; steps: MakingStep[]; tiffin: { name: string; fresh: boolean } | null; code: string;
-  startedAt: number; endedAt: number | null; page: { id: string; title: string; color: string; tiffin: string } | null; link: string | null;
+  startedAt: number; endedAt: number | null; page: { id: string; title: string; color: string; tiffin: string; cover?: string | null } | null; link: string | null;
 }
 const WATCH_MS = 1000;
 

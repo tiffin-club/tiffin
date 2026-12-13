@@ -896,7 +896,7 @@ export function App(): JSX.Element {
   /** A run that ended: its card becomes the page's link, or says why not; with the curtain folded it also drops in as a notice. */
   const ended = (v: RunView, card?: (m: Partial<Making>) => void): void => {
     if (v.state === 'made' && v.page && v.link) {
-      card?.({ made: { id: v.page.id, title: v.page.title, color: v.page.color, link: v.link, took: (v.endedAt ?? Date.now()) - v.startedAt } });
+      card?.({ made: { id: v.page.id, title: v.page.title, color: v.page.color, link: v.link, took: (v.endedAt ?? Date.now()) - v.startedAt, cover: v.page.cover ?? null } });
       const p = v.page;
       if ((curtainNow.current !== 'open' || !card) && !shownRuns.current.has(v.id)) notify({ title: p.title, line: p.tiffin, color: p.color, onTap: () => openPage(p.id) });
     } else { const why = failure(v.code); card?.(why); if (curtainNow.current !== 'open' || !card) notify({ title: 'Page not made', line: why.failed, onTap: () => setCurtain('open') }); }

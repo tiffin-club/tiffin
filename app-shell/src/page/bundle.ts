@@ -304,15 +304,16 @@ const PAGES_SHOWN = 120, TIFFINS_SHOWN = 60;
  * tiffin's name. Each tiffin's newest page is taken before any tiffin's second, so the rail (built from these) has a disk
  * for every tiffin, even one whose pages are older than another's latest dozen.
  */
-export async function pagesOf(db: D1Database, personId: string): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number }[]> {
-  const rows = (await db.prepare(`SELECT id, title, subject, color, made_at, r FROM (
-      SELECT p.id, p.title, t.subject, p.color, p.made_at, p.rowid AS r,
+export async function pagesOf(db: D1Database, personId: string): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number; cover?: string }[]> {
+  const rows = (await db.prepare(`SELECT id, title, subject, color, cover, made_at, r FROM (
+      SELECT p.id, p.title, t.subject, p.color, p.cover, p.made_at, p.rowid AS r,
         ROW_NUMBER() OVER (PARTITION BY p.track_id ORDER BY p.made_at DESC, p.rowid DESC) AS k,
         DENSE_RANK() OVER (ORDER BY t.last DESC, t.id) AS n
       FROM pages p JOIN (SELECT t.id, t.subject, MAX(q.made_at) AS last FROM tracks t JOIN pages q ON q.track_id = t.id WHERE t.person_id = ? AND q.made_by = ? AND q.hidden_at IS NULL GROUP BY t.id) t ON t.id = p.track_id
       WHERE p.made_by = ? AND p.hidden_at IS NULL)
-    WHERE k <= ? AND n <= ? ORDER BY k, made_at DESC LIMIT ?`).bind(personId, personId, personId, PAGES_A_TIFFIN, TIFFINS_SHOWN, PAGES_SHOWN).all<{ id: string; title: string; subject: string; color: string; made_at: number; r: number }>()).results;
-  return rows.sort((a, b) => b.made_at - a.made_at || b.r - a.r).map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0 }));
+    WHERE k <= ? AND n <= ? ORDER BY k, made_at DESC LIMIT ?`).bind(personId, personId, personId, PAGES_A_TIFFIN, TIFFINS_SHOWN, PAGES_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null; made_at: number; r: number }>()).results;
+  // Its picture, where it has one, so its card in Mine shows the page (iPhone, 12-13).
+  return rows.sort((a, b) => b.made_at - a.made_at || b.r - a.r).map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}) }));
 }
 
 /** A page of the person's own that they have not opened yet, as the agent is offered it to look at while another is made. */

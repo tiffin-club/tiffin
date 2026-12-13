@@ -2,7 +2,7 @@ import { turnsPage } from './posture.js';
 import { BACK, keptBack, turnBack } from './face.js';
 import { inTurn, turnOver as turnFrame } from './turn.js';
 import { deviceInsets, headerBottom } from './stage.js';
-import { safeOf, safeQuery } from './safe.js';
+import { WIDE_FROM, safeOf, safeQuery } from './safe.js';
 import { edgeOf, keyStep, offsetOf, stepOf, type Axis } from './swipe.js';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
@@ -147,8 +147,8 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   // The box the page keeps its controls in (safe.ts). The address carries only what the first frame needs: a changed
   // address loads the page again, so every later change goes by message, to the pages loaded and to each as it loads.
   const [insets] = useState(deviceInsets);
-  const safe = safeOf(top, focus ? insets : null), now = safeQuery(safe);
-  const [told] = useState(() => safeQuery(safeOf(top)));
+  const safe = safeOf(top, focus ? insets : null, innerWidth < WIDE_FROM), now = safeQuery(safe);
+  const [told] = useState(() => safeQuery(safeOf(top, null, innerWidth < WIDE_FROM)));
   const focusRef = useRef(focus); focusRef.current = focus;
   const srcOf = (p: PageInfo): string => `/play/${p.id}?tfsafe=${told}${p.id === 'weather' && here ? `&at=${here}` : ''}`;
   const tellSafe = (w: Window | null | undefined): void => w?.postMessage({ tiffin: 'safe', ...safe }, '*');

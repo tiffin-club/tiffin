@@ -144,6 +144,18 @@ async function held(r2: R2Bucket, files: Held[] = []): Promise<Attached[]> {
 const letGo = (r2: R2Bucket, files: Held[] = []): Promise<unknown> => (files.length ? r2.delete(files.map((f) => f.key)).catch(() => undefined) : Promise.resolve());
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
 
+/** The last front each run's look shot, until the run ends (the made card's picture). */
+const fronts = new WeakMap<Row, string>();
+
+/** The front the look saw becomes the page's picture where it has none of its own: the made card and a shared link show it. */
+async function coverFromLook(env: MakeEnv, run: Row, page: string): Promise<void> {
+  const b64 = fronts.get(run);
+  if (!b64) return;
+  const name = `look-${run.id}.jpg`;
+  await env.R2!.put(`pages/${page}/assets/${name}`, Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), { httpMetadata: { contentType: 'image/jpeg' } });
+  await env.DB!.prepare('UPDATE pages SET cover = ? WHERE id = ? AND cover IS NULL').bind(name, page).run();
+}
+
 /** Where a look and its fixes run from: the run that asks, and the rails and the card it tells. */
 export interface Playing { env: MakeEnv; run: Row; rails: Rails; tell: (s: Step) => void }
 
@@ -159,6 +171,7 @@ function playAndMend(c: Playing, files: readonly { name: string; base64: string;
     look: async (h, round) => {
       if (env.CSIDE) tell({ step: 'stage', stage: 'look', round, of: CRITIC_ROUNDS + 1 });
       const l = await lookAt(env, `look-${run.id}`, h, files);
+      if (l?.front) fronts.set(run, l.front);
       // What a look cost and found, for the run's log: no model is asked, so there is no token to count.
       if (env.CSIDE) console.log(JSON.stringify({ level: 'info', event: 'page.look', run: run.id, round, ms: l?.ms ?? null, answered: !!l, faults: l ? machineFaults(l).length : null, defects: l?.defects?.map((d) => d.kind) ?? [] }));
       return l;
@@ -537,6 +550,7 @@ export async function runMake(env: MakeEnv, run: Row): Promise<void> {
   // Where the time went: when each kind of step was first told, and when the run ended, in ms from its start.
   console.log(JSON.stringify({ level: 'info', event: 'run.timing', run: run.id, kind: run.kind, ok: 'page' in out, code: 'code' in out ? out.code : '', first: t.marks(), total: Date.now() - run.started_at }));
   // What the page cost and how fast; never a reason for the run to fail.
+  if ('page' in out) await coverFromLook(env, run, out.page).catch(() => undefined);
   if ('page' in out && out.firstMs !== undefined) await recordRun(db, run, out.page, { firstMs: out.firstMs, enriched: out.enriched ?? false }).catch(() => undefined);
   // A page made again takes the old one's place: the old steps aside (hidden, as its owner can hide it), only once the new is in.
   const redo = (JSON.parse(run.asked) as MakeAsk).redo;
