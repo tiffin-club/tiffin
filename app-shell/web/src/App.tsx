@@ -40,7 +40,6 @@ import type { Rail as Lane } from './across.js';
 import { Player } from './Player.js';
 import { useChromeSound } from './sound/chrome.js';
 import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js';
-import { talksKorean } from './talked.js';
 import { Focus } from './icons.js';
 import { backCloses } from './opener.js';
 import { Comments } from './Comments.js';
