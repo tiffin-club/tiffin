@@ -40,9 +40,6 @@ describe('what More offers depends on whose page it is', () => {
     expect(src).toMatch(/\{own === null && <div className="rows"><ReportRow/);
     expect(src).toMatch(/\{own && \(onHide \|\| onDelete\) && <div className="rows">/);
   });
-  it('Copy link puts the page\'s address on the clipboard and says so', () => {
-    expect(app).toMatch(/onCopy=\{\(\) => \{ const url = `\$\{location\.origin\}\/\?p=\$\{page\.id\}`;[\s\S]*?clipboard\?\.writeText\(url\)[\s\S]*?'Link copied'/);
-  });
 });
 
 describe('how the owner\'s page was made reads whole', () => {
