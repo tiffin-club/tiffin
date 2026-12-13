@@ -231,7 +231,7 @@ async function revise(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, id: string, dat
 }
 
 /** Markup in a data string: the page draws text, so a tag, a handler or a script link in its data is never kept. */
-const MARKUP = /<\/?(?:script|iframe|img|svg|object|embed|style|link|a|div|span|p|b|i)\b[^>]*>|\bjavascript:/i;
+const MARKUP = /<(?:script|iframe|img|svg|object|embed|style|link)\b|<\/[a-z][a-z0-9]*\s*>|<[a-z][a-z0-9]*\s[^>]*=[^>]*>|\bjavascript:/i;
 const stringsOf = (v: unknown): string[] => typeof v === 'string' ? [v] : Array.isArray(v) ? v.flatMap(stringsOf) : plainObject(v) ? Object.values(v).flatMap(stringsOf) : [];
 /**
  * New data from Hermes or a connected app, inspected as the page will play it: the one gate on the page with the data in
