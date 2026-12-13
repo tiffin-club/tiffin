@@ -120,8 +120,8 @@ def room_of(chat_id: Any) -> Optional[str]:
 
 
 def _room(chat_id: Any) -> dict[str, str]:
-    tid = room_of(chat_id)
-    return {"X-Tiffin": tid} if tid else {}
+    # Always named, Home too: tiffin files an answer that names no tiffin where the person last asked (an older adapter's).
+    return {"X-Tiffin": room_of(chat_id) or "home"}
 
 
 def text_of(message: dict) -> str:
