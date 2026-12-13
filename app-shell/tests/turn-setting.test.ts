@@ -29,15 +29,17 @@ async function person() {
 }
 
 describe('the turn, kept on the account', () => {
-  it('starts unchosen, keeps one of the six, and refuses anything else', async () => {
+  it('starts unchosen, keeps one of the four, and refuses anything else, a cover or a cut too', async () => {
     const { go, turn } = await person();
     expect(await turn()).toBeNull();
     expect((await go('/api/turn', { turn: 'cube' })).status).toBe(200);
     expect(await turn()).toBe('cube');
     expect((await go('/api/turn', { turn: 'spin' })).status).toBe(400);
+    expect((await go('/api/turn', { turn: 'cover' })).status).toBe(400);
+    expect((await go('/api/turn', { turn: 'cut' })).status).toBe(400);
     expect(await turn()).toBe('cube');
   });
-  it('the server knows the same six as the app', () => {
+  it('the server knows the same four as the app', () => {
     const src = readFileSync(new URL('../src/account/profile.ts', import.meta.url), 'utf8');
     expect(src).toContain(`const TURNS = [${TURNS.map((t) => `'${t}'`).join(', ')}];`);
   });
@@ -45,14 +47,15 @@ describe('the turn, kept on the account', () => {
     expect(keptTurning('cube', 'fade')).toBe('cube');
     expect(keptTurning(null, 'fade')).toBe('fade');
     expect(keptTurning(undefined, null)).toBe('push');
+    expect(keptTurning('cut', 'cover')).toBe('push');
   });
 });
 
 describe('the row', () => {
-  it('six tiles that play their turn, named only to a screen reader, the chosen one checked', () => {
-    const html = renderToStaticMarkup(createElement(Turnings, { on: 'cover', ko: true, onPick: () => undefined }));
-    expect(html.match(/role="radio"/g)).toHaveLength(6);
-    expect(html).toContain('aria-checked="true" aria-label="덮기" data-turn="cover"');
+  it('four tiles that play their turn, named only to a screen reader, the chosen one checked', () => {
+    const html = renderToStaticMarkup(createElement(Turnings, { on: 'cube', ko: true, onPick: () => undefined }));
+    expect(html.match(/role="radio"/g)).toHaveLength(4);
+    expect(html).toContain('aria-checked="true" aria-label="큐브" data-turn="cube"');
     // No visible words: each tile is two pages and nothing else.
     expect(html.replace(/<[^>]+>/g, '')).toBe('');
     for (const t of TURNS) expect(html).toContain(`data-turn="${t}"><i></i><i></i></button>`);

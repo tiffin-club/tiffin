@@ -5,15 +5,17 @@ import { turnFrames } from '../web/src/turn.js';
 
 /*
  * Owner 12-13: a tiffin is one book, its pages turn up and down, and the person picks how they turn (push by default,
- * cover, cube, paper, fade, cut). A finger, a key and a wheel play the same turn; less motion asked plays the fade.
+ * paper, cube, fade; cover and cut went the same day, a kept one reads as the push). A finger, a key and a wheel play the same turn; less motion asked plays the fade.
  */
 const H = 800;
 const ty = (t: string): number => Number(/translate3d\(0, (-?[\d.]+)px/.exec(t)?.[1] ?? NaN);
 const rx = (t: string): number => Number(/rotateX\((-?[\d.]+)deg\)/.exec(t)?.[1] ?? NaN);
 
-describe('the six turns', () => {
-  it('are six, and anything else kept names the push', () => {
-    expect([...TURNS]).toEqual(['push', 'cover', 'cube', 'paper', 'fade', 'cut']);
+describe('the four turns', () => {
+  it('are four, and anything else kept names the push: a cover or a cut kept before too', () => {
+    expect([...TURNS]).toEqual(['push', 'paper', 'cube', 'fade']);
+    expect(turningOf('cover')).toBe('push');
+    expect(turningOf('cut')).toBe('push');
     expect(turningOf('cube')).toBe('cube');
     expect(turningOf(null)).toBe('push');
     expect(turningOf('spin')).toBe('push');
@@ -32,14 +34,7 @@ describe('the six turns', () => {
     expect(ty(next.transform) - ty(now.transform)).toBe(H);
   });
 
-  it('cover: the next comes up over a page that stays, drawn back into the dark; on the way back the page lifts off', () => {
-    const under = poseOf('cover', -.5, H), over = poseOf('cover', .5, H);
-    expect(ty(under.transform)).toBe(0);
-    expect(under.transform).toContain('scale(0.97)');
-    expect(under.dim).toBeGreaterThan(0);
-    expect(ty(over.transform)).toBe(400);
-    expect(over.dim).toBe(0);
-    // The next lies over the page on stage, and the page on stage over the one turned away.
+  it('the next lies over the page on stage, and the page on stage over the one turned away', () => {
     expect(layerOf(1)).toBeGreaterThan(layerOf(0));
     expect(layerOf(0)).toBeGreaterThan(layerOf(-1));
   });
@@ -58,12 +53,6 @@ describe('the six turns', () => {
     expect(poseOf('fade', -.25, H).opacity).toBe(1);
     expect(poseOf('fade', 1, H).opacity).toBe(0);
     expect(poseOf('fade', -1, H).opacity).toBe(0);
-  });
-
-  it('cut: only the page on stage shows, nothing in between', () => {
-    expect(poseOf('cut', .2, H).opacity).toBe(1);
-    expect(poseOf('cut', .8, H).opacity).toBe(0);
-    expect(poseOf('cut', -.2, H).transform).toBe('none');
   });
 
   it('at rest every turn shows only the page on stage', () => {

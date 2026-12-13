@@ -99,7 +99,6 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .pages iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--deep); }
 .pages[data-settle] iframe, .pages[data-settle] .dim { transition: transform 360ms var(--ease), opacity 360ms var(--ease), visibility 360ms; }
 /* Up and down, the turn the person chose (turning.ts): each page is posed at its place; a cut has no motion to ease. */
-.pages[data-turn='cut'] iframe { transition: none; }
 .pages[data-turn]:not([data-turn='push']) { overflow: hidden; }
 .pages .dim { position: absolute; inset: 0; background: #000; pointer-events: none; }
 /* Paper: the page is turned from its bottom right corner (src/fold.ts): the page is clipped to what is
@@ -937,7 +936,7 @@ body[data-player-full] { overflow: hidden; }
 /* A row's name is never cut: what it holds (an address, a list of apps) gives way first. */
 :is(.settings-agent, .settings-account) .pf-label { flex: 1 0 auto; }
 .settings-agent .pf-row { gap: 10px; }
-/* The six turns as tiles (Turnings.tsx): two pages in each, the one on stage and the next, turning over and over. The one
+/* The four turns as tiles (Turnings.tsx): two pages in each, the one on stage and the next, turning over and over. The one
    chosen stands up and is ringed, as a tone chip is. Less motion asked: each tile holds still half way through its turn. */
 .pf-turn { flex-wrap: wrap; row-gap: 10px; }
 .turnings { display: flex; gap: 7px; margin-left: auto; }
@@ -950,9 +949,6 @@ body[data-player-full] { overflow: hidden; }
 [data-turn='push'] i:nth-child(2) { animation-name: tp-push-b; }
 @keyframes tp-push-a { 0%, 22% { transform: translateY(0); } 78%, 100% { transform: translateY(-100%); } }
 @keyframes tp-push-b { 0%, 22% { transform: translateY(100%); } 78%, 100% { transform: translateY(0); } }
-[data-turn='cover'] i:nth-child(1) { animation-name: tp-cover-a; }
-[data-turn='cover'] i:nth-child(2) { animation-name: tp-push-b; }
-@keyframes tp-cover-a { 0%, 22% { transform: scale(1); filter: brightness(1); } 78%, 100% { transform: scale(.9); filter: brightness(.45); } }
 [data-turn='cube'] i:nth-child(1) { animation-name: tp-cube-a; }
 [data-turn='cube'] i:nth-child(2) { animation-name: tp-cube-b; }
 @keyframes tp-cube-a { 0%, 22% { transform: translateZ(-21px) rotateX(0deg) translateZ(21px); } 78%, 100% { transform: translateZ(-21px) rotateX(90deg) translateZ(21px); } }
@@ -961,6 +957,4 @@ body[data-player-full] { overflow: hidden; }
 @keyframes tp-paper { 0%, 22% { clip-path: polygon(0 0, 100% 0, 100% 100%, 100% 100%, 0 100%); } 50% { clip-path: polygon(0 0, 100% 0, 100% 35%, 45% 100%, 0 100%); } 78%, 100% { clip-path: polygon(0 0, 0 0, 0 0, 0 0, 0 0); } }
 [data-turn='fade'] i:nth-child(2) { animation-name: tp-fade; }
 @keyframes tp-fade { 0%, 22% { opacity: 0; } 78%, 100% { opacity: 1; } }
-[data-turn='cut'] i:nth-child(2) { animation-name: tp-cut; animation-timing-function: steps(1, end); }
-@keyframes tp-cut { 0%, 49% { opacity: 0; } 50%, 100% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .turnings i { animation-play-state: paused; animation-delay: -1s; } }
