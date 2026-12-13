@@ -31,6 +31,8 @@ describe('the box the app tells a page', () => {
   });
   it('shows the page\'s own colour round the box, not black', () => {
     expect(read('../web/src/styles.css')).toMatch(/\.opened \{[^}]*background: var\(--tone, var\(--deep\)\)/);
+    // The tab's own stage too (the weather on Mine's front): the room round its box was black (local 12-13).
+    expect(read('../web/src/styles.css')).toContain('.face[data-on] { background: var(--tone, var(--deep)); }');
   });
   it('goes into the address as top,right,bottom,left', () => {
     expect(safeQuery({ top: 64, right: 72, bottom: 150, left: 0 })).toBe('64,72,150,0');
