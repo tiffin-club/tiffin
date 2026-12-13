@@ -10,7 +10,7 @@ import { LAPS, START_YEAR, detent, lapRow, recentre, startRow, ticks, valueOf, y
  * sent: the server then reads the year alone, the safe way. Owner 12-09 ("대칭감 없고"): the card fills the column, edge
  * to edge with the talk, and the month and day wheels go round, so every column shows rows above and below its window.
  */
-const ROW = 44;
+const WHEEL_ROW = 44;
 type Part = 'year' | 'month' | 'day';
 const ORDER: Part[] = (() => {
   const o = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'short', day: 'numeric' }).formatToParts(new Date(2000, 0, 2))
@@ -40,8 +40,11 @@ const click = (): void => {
   sound.play('tick', { volume: .6 });
 };
 
-/** One rolling column. A pick is the row it comes to rest on; `hand` says whether the person rolled it there. */
-function Wheel({ name, items, start, round = false, onPick }: { name: string; items: string[]; start: number; round?: boolean; onPick: (i: number, hand: boolean) => void }): JSX.Element {
+/**
+ * One rolling column. A pick is the row it comes to rest on; `hand` says whether the person rolled it there. The
+ * island at the curtain's top (Island.tsx) rolls on it too, with its own row height and a tap on a row.
+ */
+export function Wheel({ name, items, start, round = false, onPick, row: ROW = WHEEL_ROW, className = 'wheel', onTap }: { name: string; items: string[]; start: number; round?: boolean; onPick: (i: number, hand: boolean) => void; row?: number; className?: string; onTap?: (i: number) => void }): JSX.Element {
   const n = items.length;
   const rows = round ? Array.from({ length: n * LAPS }, (_, i) => items[i % n]!) : items;
   const value = (row: number): number => (round ? valueOf(row, n) : row);
@@ -97,9 +100,9 @@ function Wheel({ name, items, start, round = false, onPick }: { name: string; it
     goal.current = Math.max(0, Math.min(rows.length - 1, (goal.current ?? Math.round(el.scrollTop / ROW)) + by));
     el.scrollTo({ top: goal.current * ROW, behavior: 'smooth' });
   };
-  return <div ref={ref} className="wheel" tabIndex={0} role="spinbutton" aria-label={name} aria-valuetext={items[at]}
+  return <div ref={ref} className={className} tabIndex={0} role="spinbutton" aria-label={name} aria-valuetext={items[at]}
     onKeyDown={(e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); step(e.key === 'ArrowDown' ? 1 : -1); } }}>
-    {rows.map((t, i) => <div key={i} className="wheel-item" aria-hidden="true">{t}</div>)}
+    {rows.map((t, i) => <div key={i} className="wheel-item" aria-hidden="true" onClick={onTap ? () => onTap(value(i)) : undefined}>{t}</div>)}
   </div>;
 }
 
