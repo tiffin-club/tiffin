@@ -302,12 +302,36 @@ describe('every tiffin on the rail, and a deep link to any page', () => {
     expect(got).toHaveLength(20);
     expect(got[0]!.tiffin).toBe('Tiffin 13');
   });
-  it('a tiffin of many pages brings its newest few, so one tiffin does not crowd out the rest', async () => {
+  it('a tiffin of many pages brings its newest dozen, so one tiffin does not crowd out the rest', async () => {
     const { w, go, person } = await thirteen();
-    for (let k = 2; k < 12; k++) w.raw.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, color, made_at, updated_at) VALUES (?, ?, ?, ?, NULL, ?, ?, ?)').run(`pg_t0k${k}bbbbbbbbbb`, 'tr_0', person, `More ${k}`, '#223344', 100 + k, 100 + k);
+    for (let k = 2; k < 30; k++) w.raw.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, color, made_at, updated_at) VALUES (?, ?, ?, ?, NULL, ?, ?, ?)').run(`pg_t0k${k}bbbbbbbbbb`, 'tr_0', person, `More ${k}`, '#223344', 100 + k, 100 + k);
     const { pages: got } = (await (await go('/api/feed?tab=mine')).json()) as { pages: { id: string; tiffin: string }[] };
     expect(got.filter((p) => p.tiffin === 'Tiffin 1')).toHaveLength(PAGES_A_TIFFIN);
     expect(new Set(got.map((p) => p.tiffin)).size).toBe(13);
+  });
+  it('more pages than D1 binds to one query still load, every query asking for 100 values or fewer', async () => {
+    const { w, go, person } = await thirteen();
+    for (let t = 13; t < 40; t++) {
+      w.raw.prepare('INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES (?, ?, ?, ?, 1, 1)').run(`tr_${t}`, person, `k${t}`, `Tiffin ${t + 1}`);
+      for (let k = 0; k < 5; k++) w.raw.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, color, made_at, updated_at) VALUES (?, ?, ?, ?, NULL, ?, ?, ?)').run(`pg_t${t}k${k}cccccccccc`, `tr_${t}`, person, `P ${k}`, '#223344', 200 + t * 5 + k, 1);
+    }
+    const prepare = w.env.DB.prepare.bind(w.env.DB);
+    let most = 0;
+    (w.env.DB as { prepare: unknown }).prepare = (q: string) => { const st = prepare(q); const bind = st.bind.bind(st); return Object.assign(st, { bind: (...v: unknown[]) => { most = Math.max(most, v.length); return bind(...v); } }); };
+    const r = await go('/api/feed?tab=mine');
+    expect(r.status).toBe(200);
+    const { pages: got } = (await r.json()) as { pages: { tiffin: string }[] };
+    expect(got.length).toBeGreaterThan(100);
+    expect(new Set(got.map((p) => p.tiffin)).size).toBe(40);
+    expect(most).toBeLessThanOrEqual(100);
+  });
+  it('one tiffin alone brings as many pages as Mine did before', async () => {
+    const w = await world(), go = await w.someone();
+    const person = (w.raw.prepare('SELECT id FROM people').get() as { id: string }).id;
+    w.raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES ('tr_one', ?, 'one', 'One', 1, 1)").run(person);
+    for (let k = 0; k < 15; k++) w.raw.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, color, made_at, updated_at) VALUES (?, ?, ?, ?, NULL, ?, ?, ?)').run(`pg_one${k}dddddddddd`, 'tr_one', person, `P ${k}`, '#223344', k + 1, 1);
+    const { pages: got } = (await (await go('/api/feed?tab=mine')).json()) as { pages: unknown[] };
+    expect(got).toHaveLength(12);
   });
   it('a page asked for by its id tells its maker which tiffin it is in, and no one else', async () => {
     const { w, go } = await thirteen();

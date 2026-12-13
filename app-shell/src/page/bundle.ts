@@ -273,24 +273,25 @@ async function dataOf(r2: R2Bucket, id: string): Promise<unknown> {
 }
 const plainObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
-/** How many of one tiffin's newest pages Mine brings, so every tiffin has its disk on the rail and none crowds out the rest. */
-export const PAGES_A_TIFFIN = 6;
-/** How many tiffins Mine brings at most. */
-const TIFFINS_SHOWN = 60;
+/** How many of one tiffin's newest pages Mine brings: a tiffin alone brings as many as Mine did before; many share the room. */
+export const PAGES_A_TIFFIN = 12;
+/** How many pages Mine brings at most, and how many tiffins: every tiffin's newest page comes before any tiffin's second. */
+const PAGES_SHOWN = 120, TIFFINS_SHOWN = 60;
 
 /**
- * A person's own pages, as the Mine feed lists them: every tiffin that has a page (its newest few), newest first, each under
- * its tiffin's name. The rail is built from these, so a tiffin whose pages are older than another's latest dozen still has its disk.
+ * A person's own pages, as the Mine feed lists them: every tiffin that has a page, newest page first, each under its
+ * tiffin's name. Each tiffin's newest page is taken before any tiffin's second, so the rail (built from these) has a disk
+ * for every tiffin, even one whose pages are older than another's latest dozen.
  */
 export async function pagesOf(db: D1Database, personId: string): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number }[]> {
-  const rows = (await db.prepare(`SELECT id, title, subject, color FROM (
+  const rows = (await db.prepare(`SELECT id, title, subject, color, made_at, r FROM (
       SELECT p.id, p.title, t.subject, p.color, p.made_at, p.rowid AS r,
         ROW_NUMBER() OVER (PARTITION BY p.track_id ORDER BY p.made_at DESC, p.rowid DESC) AS k,
         DENSE_RANK() OVER (ORDER BY t.last DESC, t.id) AS n
       FROM pages p JOIN (SELECT t.id, t.subject, MAX(q.made_at) AS last FROM tracks t JOIN pages q ON q.track_id = t.id WHERE t.person_id = ? AND q.made_by = ? GROUP BY t.id) t ON t.id = p.track_id
       WHERE p.made_by = ?)
-    WHERE k <= ? AND n <= ? ORDER BY made_at DESC, r DESC`).bind(personId, personId, personId, PAGES_A_TIFFIN, TIFFINS_SHOWN).all<{ id: string; title: string; subject: string; color: string }>()).results;
-  return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0 }));
+    WHERE k <= ? AND n <= ? ORDER BY k, made_at DESC LIMIT ?`).bind(personId, personId, personId, PAGES_A_TIFFIN, TIFFINS_SHOWN, PAGES_SHOWN).all<{ id: string; title: string; subject: string; color: string; made_at: number; r: number }>()).results;
+  return rows.sort((a, b) => b.made_at - a.made_at || b.r - a.r).map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0 }));
 }
 
 /** A page of the person's own that they have not opened yet, as the agent is offered it to look at while another is made. */
