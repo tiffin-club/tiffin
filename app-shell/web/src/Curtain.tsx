@@ -140,6 +140,10 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     return () => ro.disconnect();
   }, []);
   // Whenever the talk grows it follows: to its end, or for a long reply to the reply's first line.
+  // Opened, the talk takes at most 70% of the screen; drawn down by its grip, all of it. Folded, it opens at 70% again.
+  const [full, setFull] = useState(false);
+  const drag = useRef<number | null>(null);
+  useEffect(() => { if (state !== 'open') setFull(false); }, [state]);
   const inner = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = talk.current, content = inner.current;
@@ -167,10 +171,11 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     return () => clearTimeout(t);
   }, [state, last?.step, now?.foldAfter]);
 
-  return <div className="curtain" ref={whole} data-state={state} aria-hidden={state === 'closed' && !docked}>
+  return <div className="curtain" ref={whole} data-state={state} data-full={full ? '' : undefined} aria-hidden={state === 'closed' && !docked}>
     <div className="curtain-body" ref={body} role="dialog" aria-label="Your tiffin agent">
       <div className="col curtain-top">
-        <button className="round tap" type="button" aria-label={backOf(turns) === 'step' ? 'Back' : 'Fold'} onClick={onBack}><Back /></button>
+        {/* One way to close (owner spec 12-13): the grip. The top keeps only the way back a step. */}
+        {backOf(turns) === 'step' ? <button className="round tap" type="button" aria-label="Back" onClick={onBack}><Back /></button> : <span className="spacer" />}
         {(picked ?? last?.scope) ? <span className="scope" aria-label={(picked ?? last?.scope)!}><b>{badgeOf((picked ?? last?.scope)!)}</b><span>{picked ?? last?.scope}</span></span> : <img src="/wordmark.png" alt="" width="42" height="18" />}
         <span className="spacer" />
       </div>
@@ -190,7 +195,12 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
         {state !== 'peek' && !telling && !last?.answer && now?.body}
       </div></div>
       {state === 'open' && now?.ask && <Composer focus={focus} placeholder={now.ask} busy={Boolean(last?.waiting)} onSend={(text, files) => onAnswer(text, files)} onApps={onApps} onRefuse={onRefuse} />}
-      <button className="grip" type="button" aria-label="Fold" tabIndex={state === 'open' ? 0 : -1} aria-hidden={state !== 'open'} onClick={() => onState('closed')}><i /><span className="hint"><Canopy size={16} />{docked ? 'Ask me' : 'Tell me what to keep'}</span></button>
+      <button className="grip" type="button" aria-label="Fold" tabIndex={state === 'open' ? 0 : -1} aria-hidden={state !== 'open'}
+        onPointerDown={(e) => { drag.current = e.clientY; e.currentTarget.setPointerCapture?.(e.pointerId); }}
+        onPointerUp={(e) => { const from = drag.current; drag.current = null; if (from === null) return; const dy = e.clientY - from;
+          // Drawn down it takes the whole screen (and back to its first height); a tap or a push up folds it.
+          if (dy > 40) setFull((f) => !f); else onState('closed'); }}
+        onClick={(e) => { if (e.detail === 0) onState('closed'); }}><i /><span className="hint"><Canopy size={16} />{docked ? 'Ask me' : 'Tell me what to keep'}</span></button>
     </div>
     <svg className="canopy" viewBox="0 0 390 28" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H390V4C390 18 300 28 195 28C90 28 0 18 0 4Z" /></svg>
     {(state === 'peek' || (docked && state === 'closed')) && <button className="peek-hit" type="button" aria-label="Open" onClick={() => onState('open')} />}
