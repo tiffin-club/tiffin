@@ -38,7 +38,7 @@ async function world() {
   const jar = new Map<string, string>();
   const send = async (path: string, init: { method?: string; body?: unknown; bearer?: string; app?: boolean; html?: string; title?: string; win?: string; tiffin?: string } = {}): Promise<Response> => {
     const headers = new Headers();
-    if (init.tiffin) headers.set('x-tiffin', init.tiffin);
+    if (init.tiffin !== undefined) headers.set('x-tiffin', init.tiffin);
     if (init.win) headers.set('x-tiffin-window', init.win);
     if (init.app !== false && !init.bearer) headers.set('cookie', [...jar].map(([k, v]) => `${k}=${v}`).join('; '));
     if (init.method === 'POST' && init.app !== false && !init.bearer) headers.set('x-tiffin', '1');
@@ -550,6 +550,31 @@ describe('Hermes in the person\'s tiffins', () => {
     expect(w.raw.prepare("SELECT text, track_id FROM hermes_lines WHERE who = 'hermes' ORDER BY n").all()).toEqual([
       { text: 'Old as the tides.', track_id: 'tr_seaaaaaaaaaa' }, { text: 'At home.', track_id: null },
     ]);
+  });
+  // QA 9 (12-13): asked in a tiffin, answered at Home. An X-Tiffin that is there but empty names no tiffin either.
+  it('an answer whose X-Tiffin is empty goes where the person last asked, as one with no header', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    sea(w);
+    await w.send('/api/hermes/say', { method: 'POST', body: { text: 'How old is the moon?', open: 'pg_seaaaaaaaaaa' } });
+    expect((await w.send('/api/channel', { method: 'POST', bearer: token, tiffin: '', body: { text: 'Old as the tides.' } })).status).toBe(201);
+    expect((await w.send('/api/channel', { method: 'POST', bearer: token, tiffin: '  ', body: { text: 'Older still.' } })).status).toBe(201);
+    expect(w.raw.prepare("SELECT text, track_id FROM hermes_lines WHERE who = 'hermes' ORDER BY n").all()).toEqual([
+      { text: 'Old as the tides.', track_id: 'tr_seaaaaaaaaaa' }, { text: 'Older still.', track_id: 'tr_seaaaaaaaaaa' },
+    ]);
+  });
+  // QA 7-8 (12-12): Hermes's own notice (its model, its context limit, a config command) stood in the talk as two bubbles.
+  it('Hermes\'s own workings never reach the talk: a notice alone is taken and kept nowhere, one beside an answer is cut away', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    const post = (text: string) => w.send('/api/channel', { method: 'POST', bearer: token, body: { text } });
+    const notice = 'Codex gpt-6.2-astra caps context at 272K, so auto-compaction was raised to 85% (from 50%). Opt back out: hermes config set compression.codex_gpt55_autoraise false';
+    expect((await post(notice)).status).toBe(201);
+    expect((await post(`Low tide is at six.\n\n${notice}`)).status).toBe(201);
+    expect((await post('Run `hermes config set model x` to switch.')).status).toBe(201);
+    // The notice as gpt-6.3 sent it: its first line names no command, the line under it does; the paragraph goes whole.
+    expect((await post('Tides turn twice a day.\n\ngpt-6.3-astra caps context at 272K, so auto-compaction was raised to 85%.\nOpt back out: hermes config set compression.codex_gpt55_autoraise false')).status).toBe(201);
+    expect(w.raw.prepare("SELECT text FROM hermes_lines WHERE who = 'hermes' ORDER BY n").all()).toEqual([{ text: 'Low tide is at six.' }, { text: 'Tides turn twice a day.' }]);
   });
   it('a page sent for a tiffin goes in it, even naming none, and stands in that tiffin\'s talk', async () => {
     const w = await world();
