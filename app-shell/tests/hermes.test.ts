@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { account } from '../src/account/auth.js';
 import { profile } from '../src/account/profile.js';
-import { gateway, hermesFiles, nextOf, qrRows } from '../src/hermes/gateway.js';
+import { gateway, GUIDE, hermesFiles, nextOf, qrRows } from '../src/hermes/gateway.js';
 import { HERMES_FILES } from '../src/hermes/files.js';
 import { d1 } from './d1.js';
 import { LOOKS_PER_DAY } from '../src/make/held.js';
@@ -36,8 +36,9 @@ async function world() {
   const CSIDE = { fetch: async (_u: string, init: { body: string }) => { const loads = (JSON.parse(init.body) as { loads: { url: string; steps: unknown[] }[] }).loads; eyes.steps.push(...loads.map((l) => l.steps)); eyes.opened.push(...loads.map((l) => l.url)); return Response.json({ outs: loads.map((l) => ({ ok: true, url: l.url, outputs: [eyes.pictures] })) }); } };
   const env = { DB: db, R2, CSIDE, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' };
   const jar = new Map<string, string>();
-  const send = async (path: string, init: { method?: string; body?: unknown; bearer?: string; app?: boolean; html?: string; title?: string; win?: string } = {}): Promise<Response> => {
+  const send = async (path: string, init: { method?: string; body?: unknown; bearer?: string; app?: boolean; html?: string; title?: string; win?: string; tiffin?: string } = {}): Promise<Response> => {
     const headers = new Headers();
+    if (init.tiffin) headers.set('x-tiffin', init.tiffin);
     if (init.win) headers.set('x-tiffin-window', init.win);
     if (init.app !== false && !init.bearer) headers.set('cookie', [...jar].map(([k, v]) => `${k}=${v}`).join('; '));
     if (init.method === 'POST' && init.app !== false && !init.bearer) headers.set('x-tiffin', '1');
@@ -502,6 +503,67 @@ describe('Hermes speaks in the curator’s voice', () => {
   });
 });
 
+/**
+ * Hermes answers in the tiffin it was asked in, and a cron job's page lands in the tiffin it is for: each message it
+ * reads names its tiffin, and what it sends back names it again (X-Tiffin). A report is a page, never a wall of text.
+ */
+describe('Hermes in the person\'s tiffins', () => {
+  const sea = (w: Awaited<ReturnType<typeof world>>) => {
+    w.raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES ('tr_seaaaaaaaaaa', ?, 'sea tides', 'Sea tides', 1, 1)").run(w.person);
+    w.raw.prepare("INSERT INTO pages (id, track_id, made_by, title, made_at, updated_at) VALUES ('pg_seaaaaaaaaaa', 'tr_seaaaaaaaaaa', ?, 'Tides', 1, 1)").run(w.person);
+  };
+  it('each message Hermes reads names the tiffin it was said in, Home where none', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    sea(w);
+    const first = await json(w.send('/api/channel/updates?wait=0', { bearer: token }));
+    await w.send('/api/hermes/say', { method: 'POST', body: { text: 'When is low tide?', open: 'pg_seaaaaaaaaaa' } });
+    await w.send('/api/hermes/say', { method: 'POST', body: { text: 'Anything new?' } });
+    const got = await json(w.send(`/api/channel/updates?after=${first.cursor}&wait=0`, { bearer: token }));
+    expect(got.messages).toMatchObject([
+      { text: 'When is low tide?', tiffin: { id: 'tr_seaaaaaaaaaa', subject: 'Sea tides' } },
+      { text: 'Anything new?', tiffin: { id: 'home', subject: 'Home' } },
+    ]);
+  });
+  it('an answer is kept in the tiffin it names, and one naming a tiffin not the person\'s own at Home', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    sea(w);
+    expect((await w.send('/api/channel', { method: 'POST', bearer: token, tiffin: 'tr_seaaaaaaaaaa', body: { text: 'Low tide at six.' } })).status).toBe(201);
+    expect((await w.send('/api/channel', { method: 'POST', bearer: token, tiffin: 'tr_notmineaaaaa', body: { text: 'Somewhere else.' } })).status).toBe(201);
+    expect((await w.send('/api/channel', { method: 'POST', bearer: token, tiffin: 'home', body: { text: 'At home.' } })).status).toBe(201);
+    expect(w.raw.prepare("SELECT text, track_id FROM hermes_lines WHERE who = 'hermes' ORDER BY n").all()).toEqual([
+      { text: 'Low tide at six.', track_id: 'tr_seaaaaaaaaaa' }, { text: 'Somewhere else.', track_id: null }, { text: 'At home.', track_id: null },
+    ]);
+  });
+  it('a page sent for a tiffin goes in it, even naming none, and stands in that tiffin\'s talk', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    sea(w);
+    const html = `<!doctype html><html><head><title>Spring tides</title>${ARRIVES}</head><body>${FACES}Tides</body></html>`;
+    const r = await w.send('/api/channel', { method: 'POST', bearer: token, tiffin: 'tr_seaaaaaaaaaa', html });
+    expect(r.status).toBe(201);
+    const out = await json(Promise.resolve(r));
+    expect(out.tiffin).toBe('Sea tides');
+    expect(w.raw.prepare('SELECT track_id FROM pages WHERE id = ?').get(out.page)).toEqual({ track_id: 'tr_seaaaaaaaaaa' });
+    expect(w.raw.prepare("SELECT track_id FROM hermes_lines WHERE page_id = ?").get(out.page)).toEqual({ track_id: 'tr_seaaaaaaaaaa' });
+  });
+  it('a report sent as a wall of text or a markdown list is refused: it is to be a page', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    const post = (text: string) => w.send('/api/channel', { method: 'POST', bearer: token, body: { text } });
+    const long = await post('The tide report. '.repeat(60));
+    expect(long.status).toBe(422);
+    expect(await json(Promise.resolve(long))).toMatchObject({ error: 'PAGE_REQUIRED' });
+    expect((await post('Today:\n- Low tide 06:10\n- High tide 12:30\n- Low tide 18:40')).status).toBe(422);
+    expect((await post('| time | tide |\n|---|---|\n| 06:10 | low |')).status).toBe(422);
+    // A short answer, and two points in one, still go in the talk.
+    expect((await post('Low tide at six, high at half past twelve.')).status).toBe(201);
+    expect((await post('Two things:\n- bring boots\n- go early')).status).toBe(201);
+    expect(GUIDE).toMatch(/scheduled|cron/i);
+  });
+});
+
 describe('what Hermes reads and installs', () => {
   it('ends an answer\'s last ">>" lines as taps, never an address', () => {
     expect(nextOf('Sure.\n>> More like this\n>> See barbican.org.uk')).toEqual({ text: 'Sure.', next: ['More like this'] });
@@ -640,6 +702,52 @@ print(json.dumps([adapter.is_notice(x) for x in ["hermes config set model x", "R
     const r = spawnSync('python3', ['-I', '-B', '-c', script, dir], { encoding: 'utf8' });
     expect(r.stderr).not.toMatch(/Traceback/);
     expect(JSON.parse(r.stdout.trim().split('\n').pop()!)).toEqual([true, true, true, false]);
+  });
+  it('names each chat by its tiffin, sends back to it, and a cron job\'s page file goes to its tiffin', async () => {
+    const { spawnSync } = await import('node:child_process');
+    const { fileURLToPath } = await import('node:url');
+    const { mkdtempSync, writeFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const dir = fileURLToPath(new URL('../../plugins/hermes/', import.meta.url));
+    const page = mkdtempSync(tmpdir() + '/tf-') + '/report.html';
+    writeFileSync(page, '<!doctype html><html><head><title>Tides</title></head><body>x</body></html>');
+    const script = CORE_HEAD + String.raw`
+import asyncio
+mod('gateway.platforms._shared', extra_or_secret=lambda *a, **k: '', get_scoped_secret=lambda *a, **k: '', seed_extra_from_env=lambda *a, **k: {}, send_error=lambda m, **k: {'error': m})
+calls = []
+class Resp:
+    status_code = 201
+    def json(self): return {'id': '1', 'page': 'pg_x'}
+class AsyncClient:
+    def __init__(self, **k): pass
+    async def __aenter__(self): return self
+    async def __aexit__(self, *a): return False
+    async def post(self, url, headers=None, json=None, content=None):
+        calls.append({'url': url, 'tiffin': (headers or {}).get('X-Tiffin'), 'json': json, 'html': content is not None})
+        return Resp()
+mod('httpx', Client=object, AsyncClient=AsyncClient, Timeout=lambda **k: None)
+sys.path.insert(0, sys.argv[1])
+from tiffin import adapter
+class P: extra = {'token': 'tf_' + 'a' * 24, 'url': 'https://hermes.tiffin.club'}
+out = asyncio.run(adapter._standalone_send(P(), 'tiffin:tr_seaaaaaaaaaa', 'Spring tides are in: the page has the times.', media_files=[sys.argv[2]]))
+print(json.dumps({
+  'chats': [adapter.chat_of({'tiffin': {'id': 'tr_seaaaaaaaaaa', 'subject': 'Sea tides'}}), adapter.chat_of({}), adapter.chat_of({'tiffin': {'id': '../x', 'subject': 'x'}})],
+  'rooms': [adapter.room_of('tiffin:tr_seaaaaaaaaaa'), adapter.room_of('tiffin:home'), adapter.room_of('tiffin'), adapter.room_of('tiffin:../x')],
+  'calls': calls, 'ok': out.get('success'),
+}))
+`;
+    const r = spawnSync('python3', ['-I', '-B', '-c', script, dir, page], { encoding: 'utf8' });
+    expect(r.stderr).not.toMatch(/Traceback/);
+    const out = JSON.parse(r.stdout.trim().split('\n').pop()!);
+    expect(out.chats).toEqual([['tiffin:tr_seaaaaaaaaaa', 'Sea tides'], ['tiffin:home', 'Home'], ['tiffin:home', 'x']]);
+    expect(out.rooms).toEqual(['tr_seaaaaaaaaaa', 'home', null, null]);
+    expect(out.ok).toBe(true);
+    expect(out.calls).toEqual([
+      { url: 'https://hermes.tiffin.club/api/channel', tiffin: 'tr_seaaaaaaaaaa', json: null, html: true },
+      { url: 'https://hermes.tiffin.club/api/channel', tiffin: 'tr_seaaaaaaaaaa', json: { text: 'Spring tides are in: the page has the times.' }, html: false },
+    ]);
+    const adapterText = (await import('node:fs')).readFileSync(new URL('../../plugins/hermes/tiffin/adapter.py', import.meta.url), 'utf8');
+    expect(adapterText).toMatch(/HINT = \([\s\S]*(scheduled|cron)[\s\S]*\)\n/);
   });
   it('the look asks tiffin to open the page and gives the model what came back, never more than text', async () => {
     const { spawnSync } = await import('node:child_process');
