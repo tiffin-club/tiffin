@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { badgesOf, inkOn } from './badge.js';
-import { Bubble, Focus, Fork, Heart, More, Share, Turn } from './icons.js';
+import { Bubble, Focus, Fork, Heart, More, Plus, Share, Turn } from './icons.js';
 import { forkLabel } from './fork.js';
 import { runOf } from './run.js';
 
@@ -36,7 +36,7 @@ export function Info({ pages, at, railed = false, onAt }: { pages: PageInfo[]; a
  * Mine's tiffins, as Campsite's camp rail had its camps: a neutral disk each, the newest first. A tap
  * turns only that tiffin's pages; the same tap again turns all of them. The name is the page's foot (Info), not a label.
  */
-export function Tiffins({ pages, on, onPick }: { pages: PageInfo[]; on: string | null; onPick: (tiffin: string) => void }): JSX.Element | null {
+export function Tiffins({ pages, on, onPick, onNew }: { pages: PageInfo[]; on: string | null; onPick: (tiffin: string) => void; /** The + at the rail's end: the talk opens on a new tiffin. */ onNew?: () => void }): JSX.Element | null {
   const tiffins = pages.filter((p, i) => pages.findIndex((q) => q.tiffin === p.tiffin) === i);
   const badges = badgesOf(tiffins.map((p) => p.tiffin));
   // A sweep along the screen moves the pick too: the picked disk comes into view.
@@ -51,13 +51,14 @@ export function Tiffins({ pages, on, onPick }: { pages: PageInfo[]; on: string |
   const stop = (e: { stopPropagation: () => void }): void => e.stopPropagation();
   return <nav className="tiffins" aria-label="Your tiffins" ref={nav}
     onTouchStart={stop} onTouchMove={stop} onTouchEnd={stop} onTouchCancel={stop} onPointerDown={stop} onPointerMove={stop} onPointerUp={stop}>
-    {tiffins.map((p, i) => {
+    <div className="disks">{tiffins.map((p, i) => {
       const picked = on === p.tiffin, runs = picked && run;
       return <button key={p.tiffin} className="tap disk" type="button" aria-label={p.tiffin} title={p.tiffin} aria-pressed={picked} data-runs={runs ? '' : undefined}
         style={{ '--tint': p.color, '--ink-on': inkOn(p.color), ...(runs ? { '--by': `${run.by}px`, '--ms': `${run.ms}ms` } : {}) } as CSSProperties}
         onClick={(e) => { onPick(p.tiffin); e.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }}>
         <b>{badges[i]}</b><span aria-hidden><i ref={picked ? name : undefined}>{p.tiffin}</i></span>
       </button>;
-    })}
+    })}</div>
+    {onNew && <button className="tap new" type="button" aria-label="New tiffin" title="New tiffin" onClick={onNew}><Plus /></button>}
   </nav>;
 }

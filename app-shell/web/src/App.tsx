@@ -180,6 +180,9 @@ export function App(): JSX.Element {
     setTabNow(t);
   }, []);
   const shown = tab === 'mine' ? shownOf(tiffinsOf(all), channel) : null;
+  /** The talk was opened on a new tiffin (newTiffin): no tiffin is picked over it until another is picked, or the tab turns. */
+  const [blank, setBlank] = useState(false);
+  useEffect(() => setBlank(false), [shown, tab]);
   const pages = useMemo(() => (shown ? all.filter((p) => p.tiffin === shown) : all), [all, shown]);
   /** Where Mine stands (reach.ts): on its page full screen, or on its gallery; the house page alone has no gallery. Left and Escape fold a page into the gallery. */
   const floor: Floor | null = tab === 'mine' && hasGallery(pages) ? (reading ? 'page' : 'gallery') : null;
@@ -327,6 +330,9 @@ export function App(): JSX.Element {
   // Where the talk goes forward: the answer shown (if any), then the next step.
   const advance = (answer: string | undefined, go: string): void => setTurns((t) => [...t.map((x, i) => (i === t.length - 1 ? { ...x, answer } : x)), { step: go }]);
   const begin = (step: string, open = true): void => { setTurns((t) => startOver(t, { step })); if (step === 'home') resume.current(); if (open) setCurtain('open'); };
+  /** A new tiffin (the rail's +, the island's last row): the talk opens on Home with no tiffin over it, until the curtain closes. */
+  const newTiffin = (): void => { setBlank(true); begin('home'); };
+  useEffect(() => { if (curtain === 'closed') setBlank(false); }, [curtain]);
   // Signed out (or never in), the talk does not stay on a step for a person: it goes back to the start, where Google is.
   useEffect(() => {
     if (!me) return;
@@ -1049,7 +1055,7 @@ export function App(): JSX.Element {
               <Gallery pages={ps} at={v!.at} rail={lane} reading={rd !== null} onShown={first} onOpen={(i, from) => { setAt(i); setReading({ from }); }} />
               {rd && pg && framesOn(on, rest) && <Opened from={rd.from} pageId={pg.id} leave={leave} onFold={setFolding} onGone={() => { setFolding(false); setReading(null); }}>{page}</Opened>}
             </> : <>{ps.length > 0 && framesOn(on, rest) && page()}</>}
-            {t === 'mine' && v && (firstDue(v.all, Boolean(me?.person)) ? <First busy={firsting} onGo={makeFirst} ko={ko} /> : <Tiffins pages={v.all} on={sh} onPick={(c) => { setChannel(c); setAt(0); }} />)}
+            {t === 'mine' && v && (firstDue(v.all, Boolean(me?.person)) ? <First busy={firsting} onGo={makeFirst} ko={ko} /> : <Tiffins pages={v.all} on={sh} onPick={(c) => { setChannel(c); setAt(0); }} onNew={newTiffin} />)}
           </div>;
         })}
       </div></div>
@@ -1057,8 +1063,8 @@ export function App(): JSX.Element {
       <button className="focus-exit tap" type="button" aria-label="Exit focus" data-on={focus ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={() => setFocus(false)}><i><Focus out={false} /></i></button>
     </div>
     {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" data-sound="none" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
-    <Curtain ko={ko} picked={me?.person && tab === 'mine' ? shown : null} tint={room ? (pages[at] ?? pages[0])?.color ?? null : null}
-      onSwipe={(step) => { const next = tiffinBeside(tiffinsOf(all), shown, step); if (next) { setChannel(next); setAt(0); } }} tiffins={tiffinsOf(all)} onPick={(c) => { setChannel(c); setAt(0); }} onFresh={() => begin('home')} docked={panel > 0} focus={panel > 0 && matchMedia('(hover: hover) and (pointer: fine)').matches} state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom}
+    <Curtain ko={ko} picked={me?.person && tab === 'mine' && !blank ? shown : null} tint={room ? (pages[at] ?? pages[0])?.color ?? null : null}
+      onSwipe={(step) => { const next = tiffinBeside(tiffinsOf(all), shown, step); if (next) { setChannel(next); setAt(0); } }} tiffins={tiffinsOf(all)} onPick={(c) => { setChannel(c); setAt(0); }} onFresh={newTiffin} docked={panel > 0} focus={panel > 0 && matchMedia('(hover: hover) and (pointer: fine)').matches} state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom}
       onApps={() => { if (turns[turns.length - 1]?.step !== 'apps') advance(undefined, 'apps'); }} onOpen={openPage} onStop={(run) => void api.stop(run)} onAgain={again}
       onRefuse={() => notify({ title: 'That one can’t go along', line: 'Photos, or PDFs up to 3 MB, three at a time' })} />
     {said && page && <Comments page={page} me={me?.person ? { name: me.person.name, picture: me.person.picture } : null} onClose={() => setSaid(false)} onCount={(n) => setCounts((c) => ({ ...c, [page.id]: n }))} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}

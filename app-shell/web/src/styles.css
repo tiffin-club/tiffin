@@ -190,13 +190,18 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .info[data-railed] { bottom: calc(var(--safe-bottom) + 76px); }
 /* Mine's tiffins (Rail.tsx Tiffins): a see-through pill of disks at the foot (the solid one was heavy). The page shows behind it crisp, never blurred (12-09); the disks are a tint of the ink, only the picked one is solid. */
 .tiffins { position: absolute; z-index: 6; left: 12px; right: 12px; bottom: var(--safe-bottom); height: 60px; border-radius: 30px; background: color-mix(in srgb, var(--card) 76%, transparent); box-shadow: 0 1px 8px rgba(0, 0, 0, .1), inset 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: safe center; gap: 8px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain; transition: opacity 200ms var(--ease); }
-.tiffins::-webkit-scrollbar { display: none; }
+.tiffins::-webkit-scrollbar, .tiffins .disks::-webkit-scrollbar { display: none; }
+/* The disks scroll in their own band, so the + after them stays at the rail's right end, never over a disk. */
+.tiffins .disks { flex: 1 1 auto; min-width: 0; align-self: stretch; display: flex; align-items: center; justify-content: safe center; gap: 8px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain; }
 .tiffins .disk { flex: none; height: 44px; max-width: 44px; border-radius: 22px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; background: rgb(var(--ink) / .12); color: var(--t1); font-size: 15px; font-weight: 600; transition: max-width 420ms var(--ease), background-color 200ms var(--ease), color 200ms var(--ease), transform 200ms var(--ease); }
 .tiffins .disk:not([aria-pressed='true']) { background: var(--tint); color: var(--ink-on); box-shadow: inset 0 0 0 1px var(--line); }
 .tiffins .disk b { flex: none; width: 44px; text-align: center; font-weight: 600; transition: width 420ms var(--ease), opacity 200ms var(--ease); }
 .tiffins .disk span { padding-right: 16px; font-weight: 500; opacity: 0; transition: opacity 240ms var(--ease); }
 /* The one picked opens from a disk into a band that holds its name. */
 .tiffins .disk[aria-pressed='true'] { max-width: min(220px, 100%); background: var(--t1); color: var(--on-t1); }
+/* The rail's last stop (owner 12-13): a new tiffin. Held at the right end while the disks scroll under it, so it is opaque. */
+.tiffins .new { flex: none; width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; background: rgb(var(--ink) / .12); color: var(--t1); box-shadow: inset 0 0 0 1px var(--line); transition: transform 200ms var(--ease); }
+.tiffins .new:active { transform: scale(.94); }
 .tiffins .disk[aria-pressed='true'] b { width: 18px; opacity: 0; }
 .tiffins .disk[aria-pressed='true'] span { min-width: 0; padding-right: 18px; overflow: hidden; text-overflow: ellipsis; opacity: 1; transition-delay: 140ms; }
 .tiffins .disk span i { display: inline-block; font-style: normal; }
@@ -436,6 +441,9 @@ html[data-posture='medium'] .curtain:not([data-state='open']) .grip, html[data-p
 html[data-posture='medium'] .tiffins, html[data-posture='expanded'] .tiffins { left: 12px; right: auto; top: calc(var(--safe-top) + 64px); bottom: auto; width: fit-content; max-width: 44px; height: auto; max-height: calc(100% - var(--safe-top) - 200px); flex-direction: column; align-items: flex-start; justify-content: safe center; gap: 8px; padding: 0; overflow-x: hidden; overflow-y: auto; touch-action: pan-y; background: none; box-shadow: none; }
 /* Owner 12-13 ("왼쪽 레일이 너무 두껍지 않냐?"): no pill, only the disks, each lifted off the page by its own shadow. */
 html[data-posture='medium'] .tiffins .disk, html[data-posture='expanded'] .tiffins .disk { box-shadow: 0 2px 10px rgba(0, 0, 0, .4); }
+/* Upright on a wide window the disks and the + are one column that scrolls; the + is held at its foot. */
+html[data-posture='medium'] .tiffins .disks, html[data-posture='expanded'] .tiffins .disks { display: contents; }
+html[data-posture='medium'] .tiffins .new, html[data-posture='expanded'] .tiffins .new { position: sticky; bottom: 0; background: var(--card); box-shadow: 0 2px 10px rgba(0, 0, 0, .4); }
 /* The glass is dark whatever the look, so the picked disk is white on it. */
 html[data-posture='medium'] .tiffins .disk[aria-pressed='true'], html[data-posture='expanded'] .tiffins .disk[aria-pressed='true'] { background: #fff; color: #1c1c1e; }
 /* On every wide window the picked disk stays a disk (owner 12-13: the rail was too thick); badgesOf keeps each badge its own, the name is the disk's title. */
