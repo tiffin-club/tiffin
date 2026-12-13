@@ -98,6 +98,8 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   const paused = useRef(false);
   /** The page playing has a front and a back a tap can turn between (it said 'face'). */
   const timed = useRef(false);
+  /** The pages that said they have a back (the bridge's 'face', said once, as a neighbour or on stage). */
+  const backs = useRef(new Set<string>());
   const next = useRef(0);
   const coveredRef = useRef(covered); coveredRef.current = covered;
   const current = pages[at];
@@ -156,7 +158,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   // A page comes on stage from its start; the neighbours waiting beside it hold.
   useEffect(() => {
     paused.current = false;
-    timed.current = false;
+    timed.current = current ? backs.current.has(current.id) : false;
     if (line.current) line.current.style.transform = 'scaleX(0)';
     for (const p of pages) if (p.id !== current?.id) frames.current[p.id]?.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*');
     tell({ tiffin: 'seek', t: 0 });
@@ -220,7 +222,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       // Only a page that turns says its face; that one, on stage, turns on a tap (an animation that only plays has no back).
       if (m.tiffin === 'face') {
         const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source);
-        if (id) onFace?.(id, m.back === true);
+        if (id) { backs.current.add(id); onFace?.(id, m.back === true); }
         if (e.source !== win() || !id) return;
         // The face is kept for this tab (face.ts): a page that comes back on its front, left on its back, is turned once.
         const kept = sessionStorage.getItem(BACK), first = !timed.current;
