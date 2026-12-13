@@ -4,6 +4,8 @@ import { api, type HermesView, type Marks, type Me, type PlanView } from './api.
 import { HermesMark } from './HermesMark.js';
 import { Linkup } from './Linkup.js';
 import { Tones } from './Tones.js';
+import { Turnings, turnWord } from './Turnings.js';
+import type { Turning } from './turning.js';
 import { GoogleG, Heart, Star } from './icons.js';
 import { useMuted } from './sound/chrome.js';
 import { sound } from './sound/engine.js';
@@ -45,6 +47,8 @@ export interface ProfileProps {
   me: Me; marks: Marks; plan: PlanView | null; hermes: HermesView | null; onHermesOff: (name: string) => Promise<void>; onHermesOn: () => void;
   opensOn: Opens; onOpensOn: (t: Opens) => void;
   autoNext: boolean; onAutoNext: (on: boolean) => void;
+  /** How the pages turn up and down (turning.ts), and the talk's language for the row's one word. */
+  turning: Turning; onTurning: (t: Turning) => void; ko: boolean;
   onBack: () => void; onAbout: () => void; onOpen: (s: Shelf) => void; onTiffin: (id: string) => void; onNewTiffin: () => void;
   onChanged: () => Promise<void>; onPlan: (b: { use?: boolean; off?: boolean }) => Promise<void>;
   onLogout: () => void; onDelete: () => void; onSay: (title: string) => void;
@@ -113,6 +117,9 @@ export function Profile(p: ProfileProps): JSX.Element {
               </div></div>
             <button className="tap pf-row" type="button" role="switch" aria-checked={p.autoNext} onClick={() => p.onAutoNext(!p.autoNext)}>
               <span className="pf-label">Play the next one</span><span className="pf-switch" aria-hidden="true"><i /></span></button>
+            {/* The six turns, each a tile playing itself: the turn is seen and taken at once, no line says what it does. */}
+            <div className="pf-row pf-turn"><span className="pf-label" aria-hidden="true">{turnWord(p.ko)}</span>
+              <Turnings on={p.turning} ko={p.ko} onPick={p.onTurning} /></div>
             {/* The switch that wakes the sound is a gesture, so it can answer with the sound it turns on. */}
             <button className="tap pf-row" type="button" role="switch" aria-label="Sound" aria-checked={!muted} data-sound="none"
               onClick={() => { sound.setMuted(!muted); if (muted) void sound.unlock().then(() => sound.play('pick')); }}>

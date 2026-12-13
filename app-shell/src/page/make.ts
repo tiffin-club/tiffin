@@ -2,6 +2,7 @@ import { personOf } from '../account/auth.js';
 import { ask, RailDown, Stopped, type Attached, type Rails } from '../model/ask.js';
 import { forkText } from '../store/fork.js';
 import { filesOf, htmlOf, talkOf, titleOf, type TalkEnv } from '../model/talk.js';
+import { say } from '../track/align.js';
 import { railsOf, type KeepEnv } from '../keep/keeper.js';
 import { SCRIPT_HOSTS } from '../play/serve.js';
 import { FONTS_NOTE } from '../play/fonts.js';
@@ -28,6 +29,7 @@ import { patchOf } from '../make/mend.js';
 import { pageFaults, pageIn } from '../make/whole.js';
 import { references, referencesText } from '../make/refs.js';
 import { giveStance } from '../track/stance.js';
+import { languageOf } from '../market/packs.js';
 import { readings } from '../make/tools.js';
 import { VISUAL_WAYS } from '../model/visual.js';
 import { recentVisual, roomOf } from '../model/lines.js';
@@ -68,7 +70,7 @@ export const PLAYBOOK = [
   STAGE,
   'Under prefers-reduced-motion: reduce the page starts with its motion finished (t at d) and nothing moves by itself, and touch still answers.',
   'A page is HTML in motion and never a video file: no mp4, webm or gif is made or shown, and nothing is recorded; every movement is drawn by the page itself.',
-  'The app lays its header over the top of the page, with the Lounge and Mine capsule in the middle and its own marks on either side: the CSS variable --tf-top is how far down it reaches (at least 96 pixels: write max(96px, var(--tf-top, 0px))). Its rail covers the right 72 and the page\'s name and the tiffins the bottom 150. No text, mark or control goes under them, on either face, left, middle or right; only backgrounds run edge to edge. Keep side margins. Nothing scrolls: html and body hide overflow.',
+  'Keep side margins; only backgrounds run edge to edge. Nothing scrolls: html and body hide overflow.',
   SAFE,
   PLAY,
   FRAME,
@@ -117,7 +119,7 @@ const ALSO = [...SCRIPT_HOSTS, 'fonts.googleapis.com', 'fonts.gstatic.com', 'www
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
 /** What a make run was asked: kept on its row, so the consumer needs nothing else. */
-export interface MakeAsk { visual?: string; /** A twist (Lounge Fork step 2): the person's fork page it is made on, as the server read it (src/store/fork.ts). */ original?: string; brief: string; into: string; talk: string; name: string; likes: string[]; keep?: { character: Character; subject: string; lang: string }; files?: Held[] }
+export interface MakeAsk { /** The person's page this one is made again from (↻): once made, the new page takes its place. */ redo?: string; visual?: string; /** A twist (Lounge Fork step 2): the person's fork page it is made on, as the server read it (src/store/fork.ts). */ original?: string; brief: string; into: string; talk: string; name: string; likes: string[]; keep?: { character: Character; subject: string; lang: string }; files?: Held[] }
 
 /**
  * What the person attached, held in R2 for the run (a row cannot carry it): their own page, photos or documents
@@ -142,6 +144,18 @@ async function held(r2: R2Bucket, files: Held[] = []): Promise<Attached[]> {
 const letGo = (r2: R2Bucket, files: Held[] = []): Promise<unknown> => (files.length ? r2.delete(files.map((f) => f.key)).catch(() => undefined) : Promise.resolve());
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
 
+/** The last front each run's look shot, until the run ends (the made card's picture). */
+const fronts = new WeakMap<Row, string>();
+
+/** The front the look saw becomes the page's picture where it has none of its own: the made card and a shared link show it. */
+async function coverFromLook(env: MakeEnv, run: Row, page: string): Promise<void> {
+  const b64 = fronts.get(run);
+  if (!b64) return;
+  const name = `look-${run.id}.jpg`;
+  await env.R2!.put(`pages/${page}/assets/${name}`, Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), { httpMetadata: { contentType: 'image/jpeg' } });
+  await env.DB!.prepare('UPDATE pages SET cover = ? WHERE id = ? AND cover IS NULL').bind(name, page).run();
+}
+
 /** Where a look and its fixes run from: the run that asks, and the rails and the card it tells. */
 export interface Playing { env: MakeEnv; run: Row; rails: Rails; tell: (s: Step) => void }
 
@@ -157,6 +171,7 @@ function playAndMend(c: Playing, files: readonly { name: string; base64: string;
     look: async (h, round) => {
       if (env.CSIDE) tell({ step: 'stage', stage: 'look', round, of: CRITIC_ROUNDS + 1 });
       const l = await lookAt(env, `look-${run.id}`, h, files);
+      if (l?.front) fronts.set(run, l.front);
       // What a look cost and found, for the run's log: no model is asked, so there is no token to count.
       if (env.CSIDE) console.log(JSON.stringify({ level: 'info', event: 'page.look', run: run.id, round, ms: l?.ms ?? null, answered: !!l, faults: l ? machineFaults(l).length : null, defects: l?.defects?.map((d) => d.kind) ?? [] }));
       return l;
@@ -422,6 +437,13 @@ async function takenAsIs(env: MakeEnv, run: Row, a: MakeAsk, own: Attached, into
   return 'error' in out ? { code: out.error } : { page: out.id };
 }
 
+/** The language of the talk a keep comes from: the person's last line, as the talk answers in (owner spec 12-13); none when it says none. */
+function talkLang(body: unknown): 'ko' | 'en' | null {
+  const said = (body as { said?: unknown } | null)?.said;
+  const mine = Array.isArray(said) ? said.filter((s) => (s as { who?: unknown })?.who === 'me') : [];
+  return languageOf(String((mine.at(-1) as { text?: unknown } | undefined)?.text ?? ''));
+}
+
 /** Makes the page a make run asks for, telling each step: `make(brief)`, a page or what is wrong with it. */
 export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: Step) => void): Promise<Made> {
   const a = JSON.parse(run.asked) as MakeAsk;
@@ -528,9 +550,30 @@ export async function runMake(env: MakeEnv, run: Row): Promise<void> {
   // Where the time went: when each kind of step was first told, and when the run ended, in ms from its start.
   console.log(JSON.stringify({ level: 'info', event: 'run.timing', run: run.id, kind: run.kind, ok: 'page' in out, code: 'code' in out ? out.code : '', first: t.marks(), total: Date.now() - run.started_at }));
   // What the page cost and how fast; never a reason for the run to fail.
+  if ('page' in out) await coverFromLook(env, run, out.page).catch(() => undefined);
   if ('page' in out && out.firstMs !== undefined) await recordRun(db, run, out.page, { firstMs: out.firstMs, enriched: out.enriched ?? false }).catch(() => undefined);
+  // A page made again takes the old one's place: the old steps aside (hidden, as its owner can hide it), only once the new is in.
+  const redo = (JSON.parse(run.asked) as MakeAsk).redo;
+  if ('page' in out && redo) await db.prepare('UPDATE pages SET hidden_at = ? WHERE id = ? AND made_by = ? AND hidden_at IS NULL').bind(Date.now(), redo, run.person_id).run();
   await end(db, run.id, 'page' in out ? { state: 'made', page: out.page } : { state: out.code === 'STOPPED' ? 'stopped' : 'failed', code: out.code });
 }
+
+/** The longest a page made again is handed to the model as its original. */
+const REDO_HTML = 60_000;
+/** The person's own page, to be made again: its tiffin and its html; null for any other. */
+async function redoOf(env: MakeEnv, person: string, id: unknown): Promise<{ id: string; track: string; subject: string; html: string } | null> {
+  if (typeof id !== 'string' || !/^pg_[a-z0-9]{12,32}$/.test(id) || !env.DB || !env.R2) return null;
+  const r = await env.DB.prepare('SELECT p.track_id, t.subject FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ? AND p.made_by = ? AND p.hidden_at IS NULL').bind(id, person).first<{ track_id: string; subject: string }>();
+  const html = r ? await (await env.R2.get(`pages/${id}/index.html`))?.text() : null;
+  return r && html ? { id, track: r.track_id, subject: r.subject, html: html.slice(0, REDO_HTML) } : null;
+}
+
+/** The person's last line in the talk sent with an ask. */
+const lastSaid = (body: unknown): string => {
+  const said = (body as { said?: unknown } | null)?.said;
+  const last = Array.isArray(said) ? [...said].reverse().find((s) => (s as { who?: unknown }).who === 'me') as { text?: unknown } | undefined : undefined;
+  return String(last?.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 1000);
+};
 
 /**
  * A run that did not make its page, asked again as it was asked (the card's Try again): what the person attached went
@@ -565,7 +608,7 @@ export async function making(request: Request, env: MakeEnv): Promise<Response |
   if (request.method === 'GET') return json({ runs: await Promise.all((await recentRuns(env.DB, p.id)).map((r) => viewOf(env.DB!, r, origin))) });
   if (request.method !== 'POST') return json({ error: 'NOT_FOUND' }, 404);
 
-  const body = await request.json().catch(() => null) as { brief?: unknown; into?: unknown; from?: unknown; open?: unknown; keep?: { character?: unknown; subject?: unknown } } | null;
+  const body = await request.json().catch(() => null) as { brief?: unknown; into?: unknown; from?: unknown; open?: unknown; redo?: unknown; keep?: { character?: unknown; subject?: unknown } } | null;
   const line = (v: unknown, n: number): string => [...String(v ?? '').replace(/\s+/g, ' ').trim()].slice(0, n).join('');
   // A page into a tiffin ({brief, into}), or a tiffin kept from now on ({keep: {character, subject}}).
   let keep: MakeAsk['keep'];
@@ -573,12 +616,14 @@ export async function making(request: Request, env: MakeEnv): Promise<Response |
     const subject = subjectOf(body.keep?.subject);
     if (!subject) return json({ error: 'BAD_SUBJECT' }, 400);
     if (!CHARACTERS.includes(body.keep?.character as Character)) return json({ error: 'BAD_CHARACTER' }, 400);
-    keep = { character: body.keep!.character as Character, subject, lang: (request.headers.get('accept-language') ?? 'en').split(',')[0]!.trim().slice(0, 12) || 'en' };
+    keep = { character: body.keep!.character as Character, subject, lang: talkLang(body) ?? ((request.headers.get('accept-language') ?? 'en').split(',')[0]!.trim().slice(0, 12) || 'en') };
   }
-  const brief = keep ? keep.subject : line(body?.brief, 300), into = keep ? '' : line(body?.into, 60);
+  // The page open under the talk made again (↻), when it is the person's own: into its tiffin, made on its html.
+  const redo = !keep && body?.redo === true ? await redoOf(env, p.id, body.open) : null;
+  const brief = keep ? keep.subject : line(body?.brief, 300), into = keep ? '' : redo ? redo.subject : line(body?.into, 60);
   if (!brief) return json({ error: 'NO_BRIEF' }, 400);
   // A twist names the page of their fork it is made on; the server reads it, and nothing is made without it.
-  const original = !keep && body?.from !== undefined ? await forkText(env, p.id, body.from) : undefined;
+  const original = redo ? redo.html : !keep && body?.from !== undefined ? await forkText(env, p.id, body.from) : undefined;
   if (original === null) return json({ error: 'NOT_FOUND' }, 404);
   if (!env.RUNS || !env.R2) return json({ error: 'NOT_HERE' }, 404);
   const rails = await railsOf(env, p.id);
@@ -587,7 +632,10 @@ export async function making(request: Request, env: MakeEnv): Promise<Response |
   if (!files) return json({ error: 'FILE_REFUSED' }, 400);
   const kept = files.length ? await hold(env.R2, files) : [];
   const visual = keep ? undefined : await recentVisual(env.DB, p.id, 6, await roomOf(env.DB, p.id, body?.open));
-  const asked: MakeAsk = { ...(visual ? { visual } : {}), ...(original ? { original } : {}), brief, into, talk: talkOf(body, false) ?? '', name: p.name.split(/\s+/)[0] ?? '', likes: p.topics, ...(keep ? { keep } : {}), ...(kept.length ? { files: kept } : {}) };
+  // What they said of it is the tiffin's alignment, on that page: the keep reads it when it next keeps the tiffin (src/keep/keeper.ts).
+  const words = redo ? lastSaid(body) : '';
+  if (redo && words) await say(env.DB, redo.track, 'person', words, redo.id);
+  const asked: MakeAsk = { ...(redo ? { redo: redo.id } : {}), ...(visual ? { visual } : {}), ...(original ? { original } : {}), brief, into, talk: talkOf(body, false) ?? '', name: p.name.split(/\s+/)[0] ?? '', likes: p.topics, ...(keep ? { keep } : {}), ...(kept.length ? { files: kept } : {}) };
   return begin(env, p.id, asked, kept, origin);
 }
 

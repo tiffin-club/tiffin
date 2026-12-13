@@ -11,7 +11,7 @@ like a small app on the subject. It plays sandboxed, so it is built to stand alo
 1. Read first, draw second. Gather the real material (facts, prices, places, photographs, clips) before writing the
    html. Nothing made up: if something cannot be read now, leave it out.
 2. Write one html document. Lock it to the screen: `height: 100dvh`, safe-area padding, no sideways overflow.
-   Keep every control (buttons, sliders, steering, a HUD) inside the app's safe box: `var(--tf-safe-top, 96px)`, `var(--tf-safe-right, 72px)`, `var(--tf-safe-bottom, 150px)`, `var(--tf-safe-left, 0px)` as its padding. Only backgrounds and canvases run to the edges.
+   The app draws the page in the room its own header, rail and foot leave. Keep every control (buttons, sliders, steering, a HUD) inside the safe box: `var(--tf-safe-top, 0px)`, `var(--tf-safe-right, 0px)`, `var(--tf-safe-bottom, 0px)`, `var(--tf-safe-left, 0px)` as its padding (more than 0 only when the page has the whole screen). Only backgrounds and canvases run to the edges.
    Show a photograph whole, `object-fit: contain`, in front of a blurred, darkened copy of itself when its shape is far from the screen's (a wide photograph on a tall screen); when it is close, `object-fit: cover` with `object-position` put on the subject.
    Put words and figures that sit on a photograph on a dark scrim (a `linear-gradient` from `rgba(0,0,0,.7)` to transparent, or a translucent backdrop) so they keep 4.5:1 against it.
    A page the person plays or steers with their hands (a game, a simulator, a 3D scene) puts `<meta name="tiffin-mode" content="play">` in its head, so the app can offer it the whole screen.

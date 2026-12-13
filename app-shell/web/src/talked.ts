@@ -85,6 +85,7 @@ export function limited(share: 'talk' | 'make', way: 'connect' | 'reconnect' | '
 }
 
 /** Hangul in the last words, or no letters at all and a Korean phone: the talk is Korean. */
+export const talksKorean = (said: string, phone: string): boolean => korean(said, phone);
 const korean = (said: string, phone: string): boolean => /[가-힣]/.test(said) || (!/\p{L}/u.test(said) && /^ko/i.test(phone));
 
 /** With Hermes silent the first way out is the same line said again; with no model at all, saying it again changes nothing. */

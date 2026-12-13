@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
-import { badgeOf, inkOn } from './badge.js';
+import { badgesOf, inkOn } from './badge.js';
 import { Bubble, Focus, Fork, Heart, More, Share, Turn } from './icons.js';
 import type { Said } from './Pages.js';
 import { forkLabel } from './fork.js';
@@ -40,6 +40,7 @@ export function Info({ pages, at, railed = false, onAt }: { pages: PageInfo[]; a
  */
 export function Tiffins({ pages, on, onPick, feed }: { pages: PageInfo[]; on: string | null; onPick: (tiffin: string) => void; /** Where a sweep that begins on the rail goes: to the page (Pages `feed`), so the thumb need not start above the rail. */ feed?: { current: ((m: Said) => void) | null } }): JSX.Element | null {
   const tiffins = pages.filter((p, i) => pages.findIndex((q) => q.tiffin === p.tiffin) === i);
+  const badges = badgesOf(tiffins.map((p) => p.tiffin));
   // A sweep along the screen moves the pick too: the picked disk comes into view.
   const nav = useRef<HTMLElement>(null);
   const sweep = useRef(sweeper());
@@ -54,12 +55,12 @@ export function Tiffins({ pages, on, onPick, feed }: { pages: PageInfo[]; on: st
     onTouchMove={(e) => { const t = e.touches[0], d = t && sweep.current.move(t.clientX, t.clientY, e.timeStamp); if (d) feed?.current?.({ tiffin: 'drag', ...d }); }}
     onTouchEnd={(e) => { const d = sweep.current.end(e.timeStamp); if (d) feed?.current?.({ tiffin: 'release', ...d }); }}
     onTouchCancel={() => { const d = sweep.current.cancel(); if (d) feed?.current?.({ tiffin: 'release', ...d }); }}>
-    {tiffins.map((p) => {
+    {tiffins.map((p, i) => {
       const picked = on === p.tiffin, runs = picked && run;
       return <button key={p.tiffin} className="tap disk" type="button" aria-label={p.tiffin} title={p.tiffin} aria-pressed={picked} data-runs={runs ? '' : undefined}
         style={{ '--tint': p.color, '--ink-on': inkOn(p.color), ...(runs ? { '--by': `${run.by}px`, '--ms': `${run.ms}ms` } : {}) } as CSSProperties}
         onClick={(e) => { onPick(p.tiffin); e.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }}>
-        <b>{badgeOf(p.tiffin)}</b><span aria-hidden><i ref={picked ? name : undefined}>{p.tiffin}</i></span>
+        <b>{badges[i]}</b><span aria-hidden><i ref={picked ? name : undefined}>{p.tiffin}</i></span>
       </button>;
     })}
   </nav>;

@@ -238,16 +238,16 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), m
   .sky { position: absolute; inset: 0; opacity: 0; transition: opacity .9s ease; overflow: hidden; }
   .sky.on { opacity: 1; }
   .back { opacity: 0; visibility: hidden; background: linear-gradient(${top}, ${bottom}); }
-  /* The back's column stands between the app's header (--tf-top) and its foot (the page's name and the dock, 150px), centred
+  /* The back's column stands between the app's header (--tf-top) and its foot (drawn outside the page by the app since 12-13; --tf-safe-bottom in focus), centred
      where it fits and scrolled where it does not, so nothing runs under either. */
-  .leaf { position: absolute; left: 0; right: 0; top: calc(var(--tf-top, 0px) + 2vh); bottom: calc(150px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; justify-content: center; justify-content: safe center; gap: 4vh; padding: 0 calc(72px + 4vw) 0 8vw; box-sizing: border-box; overflow-y: auto; scrollbar-width: none; }
+  .leaf { position: absolute; left: 0; right: 0; top: calc(var(--tf-top, 0px) + 2vh); bottom: calc(var(--tf-safe-bottom, 0px) + 2vh); display: flex; flex-direction: column; justify-content: center; justify-content: safe center; gap: 4vh; padding: 0 calc(var(--tf-safe-right, 0px) + 4vw) 0 8vw; box-sizing: border-box; overflow-y: auto; scrollbar-width: none; }
   body.turned .front { opacity: 0; } body.turned .back { opacity: 1; visibility: visible; }
   .place { position: absolute; left: 8vw; top: var(--ty); font-size: 5vmin; font-weight: 600; letter-spacing: -.01em; opacity: var(--k, 0); }
   .temp { position: absolute; left: 7vw; top: calc(var(--ty) + 5vh); font-size: 30vmin; font-weight: 200; letter-spacing: -.05em; line-height: 1; font-variant-numeric: tabular-nums; }
   .temp sup { font-size: .32em; font-weight: 300; vertical-align: .9em; }
   .line { position: absolute; left: 8vw; top: calc(var(--ty) + 5vh + 32vmin); font-size: 4.4vmin; opacity: var(--k, 0); }
-  .sun { position: absolute; right: calc(72px + 12vw); top: 2vh; width: 24vmin; height: 24vmin; border-radius: 50%; background: radial-gradient(circle at 40% 38%, #FFE7A0, #F5B33A); box-shadow: 0 0 14vmin 2vmin #F5B33A77; animation: glow 6s ease-in-out infinite alternate; }
-  .moon { position: absolute; right: calc(72px + 14vw); top: 3vh; width: 18vmin; height: 18vmin; border-radius: 50%; box-shadow: -4vmin 3vmin 0 0 #E9E4D4; transform: rotate(-20deg); }
+  .sun { position: absolute; right: calc(var(--tf-safe-right, 0px) + 12vw); top: 2vh; width: 24vmin; height: 24vmin; border-radius: 50%; background: radial-gradient(circle at 40% 38%, #FFE7A0, #F5B33A); box-shadow: 0 0 14vmin 2vmin #F5B33A77; animation: glow 6s ease-in-out infinite alternate; }
+  .moon { position: absolute; right: calc(var(--tf-safe-right, 0px) + 14vw); top: 3vh; width: 18vmin; height: 18vmin; border-radius: 50%; box-shadow: -4vmin 3vmin 0 0 #E9E4D4; transform: rotate(-20deg); }
   @keyframes glow { to { transform: scale(1.05); box-shadow: 0 0 22vmin 4vmin #F5B33A99; } }
   .clouds i { position: absolute; left: -60vw; border-radius: 50%; background: radial-gradient(closest-side, #ffffffa0, #ffffff00); animation: drift linear infinite; }
   .clouds .z0 { width: 40vmin; height: 12vmin; opacity: .35; filter: blur(2.4vmin); animation-duration: 70s; }
@@ -280,7 +280,7 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), m
   .search.miss { animation: shake .45s ease .3s 1 both; }
   @keyframes shake { 20% { transform: translateX(-1.6vmin); } 40% { transform: translateX(1.4vmin); } 60% { transform: translateX(-1vmin); } 80% { transform: translateX(.6vmin); } to { transform: none; } }
   /* The hours ahead, held in the hand: a hairline, and where on it the sky now is. */
-  .when { position: absolute; left: 8vw; right: calc(72px + 6vw); bottom: calc(150px + 5vh); height: 1px; background: #ffffff2e; }
+  .when { position: absolute; left: 8vw; right: calc(var(--tf-safe-right, 0px) + 6vw); bottom: calc(var(--tf-safe-bottom, 0px) + 5vh); height: 1px; background: #ffffff2e; }
   .when i { position: absolute; top: -1px; left: 0; width: 7vmin; height: 3px; margin-left: -3.5vmin; border-radius: 2px; background: #fff; opacity: 0; transition: opacity .3s; }
   .when b { position: absolute; left: 50%; bottom: 2.2vh; transform: translateX(-50%); font-size: 3.2vmin; font-weight: 600; font-variant-numeric: tabular-nums; }
   .front { touch-action: pan-y; }
@@ -288,7 +288,7 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), m
   .line b, .back h2 small b { font-weight: inherit; }
   /* The unit, °C or °F: a button on both faces; under it a hairline the first sweep runs along once, then a
      short light under the unit that is on. */
-  .units { position: absolute; z-index: 2; top: calc(var(--ty) - 1.6vh); right: calc(72px + 6vw); display: flex; border: 0; background: none; padding: 1.6vh 0; margin: 0; font: 600 3.6vmin/1 inherit; color: #fff; cursor: pointer; }
+  .units { position: absolute; z-index: 2; top: calc(var(--ty) - 1.6vh); right: calc(var(--tf-safe-right, 0px) + 6vw); display: flex; border: 0; background: none; padding: 1.6vh 0; margin: 0; font: 600 3.6vmin/1 inherit; color: #fff; cursor: pointer; }
   .units span { padding: 0 2.6vmin; opacity: .45; transition: opacity .25s; } .units span.on { opacity: 1; }
   .units i { position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: #ffffff26; overflow: hidden; }
   .units i::before { content: ''; position: absolute; top: 0; bottom: 0; width: 45%; left: -45%; background: linear-gradient(90deg, transparent, #fff, transparent); animation: laser 3s ease-in-out .5s 1 both; }

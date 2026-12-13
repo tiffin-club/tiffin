@@ -44,10 +44,12 @@ describe('the rail on a wide window', () => {
     expect(wide).toMatch(/width: fit-content/);
     expect(css).not.toMatch(/html\[data-posture='[a-z]+'\] \.stage/);
   });
-  it('is dark glass: translucent, blurred, in whatever look', () => {
-    expect(wide).toMatch(/background: rgba\(20, 20, 21, \.\d+\)/);
-    expect(wide).toMatch(/backdrop-filter: blur\(\d+px\)/);
-    expect(wide).toMatch(/-webkit-backdrop-filter: blur/);
+  // Owner 12-13: the pill read as a thick column. Only the disks float, each with its own shadow.
+  it('is no pill: no glass, no shadow of its own, only the disks, each lifted off the page', () => {
+    expect(wide).toMatch(/background: none/);
+    expect(wide).not.toMatch(/backdrop-filter/);
+    expect(wide).toMatch(/box-shadow: none/);
+    expect(css).toContain("html[data-posture='medium'] .tiffins .disk, html[data-posture='expanded'] .tiffins .disk { box-shadow: 0 2px 10px rgba(0, 0, 0, .4); }");
   });
   it('keeps clear of the page’s foot and scrolls inside itself past what fits', () => {
     expect(wide).toMatch(/max-height: calc\(100% - var\(--safe-top\) - 200px\)/);
@@ -59,20 +61,16 @@ describe('the rail on a wide window', () => {
 });
 
 describe('the rail on the widest window', () => {
-  // QA 2026-12-11 (staging, 1920): all eight disks were 44 by 44, the picked one too, so "지구" and "Cl" were all that told them apart.
-  // Where the window is wide enough to dock a 400 px panel and still leave the stage a phone's width, the picked disk opens into
-  // its name, as it does on a phone: the pill is as wide as that name allows, 180 at most.
-  const wide = rule("html[data-posture='medium'] .tiffins, html[data-posture='expanded'] .tiffins");
-  it('has room for a name, and the stage still has a phone\'s width at 1024', () => {
-    expect(Number(wide.match(/max-width: (\d+)px/)?.[1])).toBeGreaterThanOrEqual(160);
-    expect(1024 - 400).toBeGreaterThanOrEqual(390);
-  });
-  it('lets the picked disk open to its name, where the medium window keeps it a disk', () => {
-    expect(css).not.toMatch(/data-posture='expanded'\] \.tiffins \.disk\[aria-pressed='true'\] \{[^}]*(max-width|width: )/);
-    expect(css).toMatch(/html\[data-posture='medium'\] \.tiffins \.disk\[aria-pressed='true'\] \{ max-width: 44px; \}/);
-  });
-  it('shows the picked disk white on the dark glass, whatever the look', () => {
+  // QA 12-11 opened the picked disk into its name at 1920; owner 12-13 found the rail too thick. The disks stay disks on
+  // every wide window, told apart by badges no two of which are the same (badge.ts badgesOf); the name is the disk's title.
+  it('keeps the picked disk a disk on every wide window, white on the page whatever the look', () => {
+    expect(css).toContain("html[data-posture='medium'] .tiffins .disk[aria-pressed='true'], html[data-posture='expanded'] .tiffins .disk[aria-pressed='true'] { max-width: 44px; }");
     expect(css).toMatch(/html\[data-posture='expanded'\] \.tiffins \.disk\[aria-pressed='true'\] \{ background: #fff; color: #1c1c1e; \}/);
+    expect(Number(rule("html[data-posture='medium'] .tiffins, html[data-posture='expanded'] .tiffins").match(/max-width: (\d+)px/)?.[1])).toBe(44);
+  });
+  // Owner 12-13: the caption under the rail (the tiffin's and the page's names) goes on a wide window; the dots that lead to a page stay.
+  it('leaves out the caption under the rail on a wide window, keeping the dots', () => {
+    expect(css).toContain("html[data-posture='medium'] .info :is(.from, .title), html[data-posture='expanded'] .info :is(.from, .title) { display: none; }");
   });
 });
 

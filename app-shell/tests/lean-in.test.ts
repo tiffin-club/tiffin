@@ -60,7 +60,7 @@ describe('the question\u2019s lean-in always closes', () => {
 const curtainSrc = readFileSync(new URL('../web/src/Curtain.tsx', import.meta.url), 'utf8');
 describe('the lip says there is a chat', () => {
   it('carries the agent\u2019s mark and what to tell it, shown leaning in and in the docked pill only', () => {
-    expect(curtainSrc).toMatch(/<span className="hint"><Canopy size=\{16\} \/>\{docked \? 'Ask me' : 'Tell me what to keep'\}<\/span>/);
+    expect(curtainSrc).toMatch(/<span className="hint"><Canopy size=\{16\} \/>\{docked \? chromeWords\(ko\)\.ask : chromeWords\(ko\)\.hint\}<\/span>/);
     expect(css).toMatch(/^\.grip \.hint \{ display: none;/m);
     expect(css).toMatch(/\.curtain\[data-state='peek'\] \.grip \.hint, [^{]*\.curtain\[data-state='closed'\] \.grip \.hint \{ display: flex; \}/);
   });
