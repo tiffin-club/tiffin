@@ -35,7 +35,7 @@ export const VIEWPORTS = [
 ] as const;
 export interface Floor { code: string; at: string }
 /** still: the front was the same at 1.5 s and at 6 s; dead: a drag left the screen as it was; voids: where nothing shows that should (VOIDS); wide: the front's spread on a wide screen (SPREAD), null when not measured; defects: GEOMETRY on every screen; ms: how long the browser took. */
-export interface Look { frameMs: number | null; errors: string[]; still?: boolean; dead?: boolean; voids?: string[]; floor?: Floor[]; wide?: Spread | null; defects?: Defect[]; ms?: number }
+export interface Look { /** The front at 6 s as the phone shot it (JPEG, base64): the page's picture where it has none. */ front?: string; frameMs: number | null; errors: string[]; still?: boolean; dead?: boolean; voids?: string[]; floor?: Floor[]; wide?: Spread | null; defects?: Defect[]; ms?: number }
 /** How much of the wide screen's width what the front shows spans, and from where to where (px). */
 export interface Spread { span: number; from: number; to: number }
 
@@ -213,7 +213,8 @@ export async function lookAt(env: CSideEnv, box: string, html: string, files: re
     read(`${VIEWPORTS[0].name} front`, out('front')); read(`${VIEWPORTS[0].name} back`, out('geoback'));
     VIEWPORTS.slice(1).forEach((v, i) => { const d = outs?.[i + 1]; if (d?.ok && Array.isArray(d.outputs)) { read(`${v.name} front`, d.outputs[1]); read(`${v.name} back`, d.outputs[3]); } });
     const wo = outs?.[VIEWPORTS.length];
-    return { frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: (o.errors ?? []).map(String).slice(0, 5), still: same(out('p1'), out('p2')), dead: out('drag') === true && same(out('p2'), out('p3')), voids: Array.isArray(out('voids')) ? (out('voids') as unknown[]).filter((v): v is string => typeof v === 'string').slice(0, 6) : [], floor: floorOf(out('mback'), out('mfront'), out('use')), wide: spreadOf(wo?.ok ? wo.outputs?.[1] : null), defects: [...seen.values()].slice(0, 12), ms: Date.now() - t0 };
+    const front = typeof out('p2') === 'string' && (out('p2') as string).startsWith('/9j/') ? out('p2') as string : undefined;
+    return { ...(front ? { front } : {}), frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: (o.errors ?? []).map(String).slice(0, 5), still: same(out('p1'), out('p2')), dead: out('drag') === true && same(out('p2'), out('p3')), voids: Array.isArray(out('voids')) ? (out('voids') as unknown[]).filter((v): v is string => typeof v === 'string').slice(0, 6) : [], floor: floorOf(out('mback'), out('mfront'), out('use')), wide: spreadOf(wo?.ok ? wo.outputs?.[1] : null), defects: [...seen.values()].slice(0, 12), ms: Date.now() - t0 };
   } catch { return null; }
 }
 

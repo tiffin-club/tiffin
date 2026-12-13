@@ -54,7 +54,7 @@ export type MakingStep = { step: 'tiffin'; name: string; fresh: boolean } | { st
 /** A page being made, as its run stands (src/run/runs.ts RunView): it is made on the server, the app only watches. */
 export interface RunView {
   id: string; kind: 'make' | 'keep'; state: 'making' | 'made' | 'failed' | 'stopped'; steps: MakingStep[]; tiffin: { name: string; fresh: boolean } | null; code: string;
-  startedAt: number; endedAt: number | null; page: { id: string; title: string; color: string; tiffin: string } | null; link: string | null;
+  startedAt: number; endedAt: number | null; page: { id: string; title: string; color: string; tiffin: string; cover?: string | null } | null; link: string | null;
 }
 const WATCH_MS = 1000;
 
