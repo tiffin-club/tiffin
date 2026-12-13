@@ -16,11 +16,13 @@ const json = (body: unknown, status = 200, cookies: string[] = []): Response => 
 /** A photo as the app sends it: a square JPEG it made small (256 px), well under this. */
 const PHOTO_MAX = 400_000;
 const photoKey = (k: string): string => 'photos/' + k;
+/** The six turns a person may keep (web/src/turning.ts TURNS). */
+const TURNS = ['push', 'cover', 'cube', 'paper', 'fade', 'cut'];
 
 export async function profile(request: Request, env: ProfileEnv): Promise<Response | null> {
   const path = new URL(request.url).pathname;
   const shown = path.match(/^\/photo\/([A-Za-z0-9_-]{16,64})$/);
-  if (!shown && !/^\/api\/(name|photo|photo\/remove|delete|mine)$/.test(path)) return null;
+  if (!shown && !/^\/api\/(name|photo|photo\/remove|delete|mine|turn)$/.test(path)) return null;
   const db = env.DB;
   if (!db) return json({ error: 'NOT_HERE' }, 404);
 
@@ -45,6 +47,13 @@ export async function profile(request: Request, env: ProfileEnv): Promise<Respon
     if (name.length > 40) return json({ error: 'TOO_LONG' }, 400);
     await db.prepare('UPDATE people SET shown_name = ? WHERE id = ?').bind(name || null, p.id).run();
     return json({ ok: true, name: name || p.googleName });
+  }
+  // How their pages turn up and down (web/src/turning.ts), kept for every device they sign in on.
+  if (path === '/api/turn' && request.method === 'POST') {
+    const turn = String(((await request.json().catch(() => ({}))) as { turn?: unknown }).turn ?? '');
+    if (!TURNS.includes(turn)) return json({ error: 'NO_SUCH_TURN' }, 400);
+    await db.prepare('UPDATE people SET turn = ? WHERE id = ?').bind(turn, p.id).run();
+    return json({ ok: true, turn });
   }
   if (path === '/api/photo' && request.method === 'POST') {
     if (!env.R2) return json({ error: 'NOT_HERE' }, 404);

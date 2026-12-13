@@ -39,7 +39,8 @@ import { hasGallery, inPage, type Box } from './stow.js';
 import type { Rail as Lane } from './across.js';
 import { Player } from './Player.js';
 import { useChromeSound } from './sound/chrome.js';
-import { TURNING_KEY, turningOf, type Turning } from './turning.js';
+import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js';
+import { talksKorean } from './talked.js';
 import { Focus } from './icons.js';
 import { backCloses } from './opener.js';
 import { Comments } from './Comments.js';
@@ -124,7 +125,7 @@ export function App(): JSX.Element {
   const [opensOn, setOpensOn] = useState<Opens>(() => (localStorage.getItem(OPENS) === 'lounge' ? 'lounge' : 'mine'));
   const [autoNext, setAutoNext] = useState(() => localStorage.getItem(NEXT) === '1');
   // How a tiffin's pages turn up and down (turning.ts): what this device kept, the push by default.
-  const [pageTurn] = useState<Turning>(() => turningOf(localStorage.getItem(TURNING_KEY)));
+  const [pageTurn, setPageTurn] = useState<Turning>(() => turningOf(localStorage.getItem(TURNING_KEY)));
   const [tab, setTabNow] = useState<Tab>(opensOn);
   // The cube's other face keeps its own pages, where they stood, while this one is on the front (cube.ts).
   // Mine's page and the gallery to its left (stow.ts): Mine opens on its page full screen. `from` is the card the page came out of, or none where it was just there.
@@ -221,6 +222,16 @@ export function App(): JSX.Element {
   const [bottom, setBottom] = useState(0);
   const [turns, setTurns] = useState<Turn[]>([{ step: 'hello' }]);
   const [me, setMe] = useState<Me | null>(null);
+  // Signed in, the turn kept on the account is the one shown, on this device too (turning.ts keptTurning).
+  useEffect(() => {
+    const t = keptTurning(me?.person?.turn, localStorage.getItem(TURNING_KEY));
+    localStorage.setItem(TURNING_KEY, t); setPageTurn(t);
+  }, [me?.person?.turn]);
+  /** A turn picked in the settings: it plays at once, kept on this device, and on the account when signed in. */
+  const pickTurn = (t: Turning): void => {
+    localStorage.setItem(TURNING_KEY, t); setPageTurn(t);
+    if (me?.person) void api.turn(t).then(() => setMe((m) => (m?.person ? { ...m, person: { ...m.person, turn: t } } : m)), () => undefined);
+  };
   const [waiting, setWaiting] = useState(true);
   // What Hermes wrote while the talk was closed: the umbrella stays lit until the talk is opened on it.
   const [unread, setUnread] = useState(false);
@@ -1067,6 +1078,7 @@ export function App(): JSX.Element {
     {profile && me && <Profile me={me} marks={marks} plan={rail?.chatgpt ?? null} hermes={hermes} onHermesOff={async (name) => { await api.hermesOff(name); setHermes(await api.hermes()); }} onHermesOn={() => { setProfile(false); begin('hermes'); }}
       opensOn={opensOn} onOpensOn={(t) => { localStorage.setItem(OPENS, t); setOpensOn(t); }}
       autoNext={autoNext} onAutoNext={(on) => { localStorage.setItem(NEXT, on ? '1' : '0'); setAutoNext(on); }}
+      turning={pageTurn} onTurning={pickTurn} ko={talksKorean(turns.findLast((x) => x.answer)?.answer ?? '', navigator.language)}
       onBack={() => setProfile(false)} onOpen={(t) => { setProfile(false); setTab(t); setFresh((f) => f + 1); }}
       onTiffin={(id) => { opening.current = `t-${id}`; toPage.current = false; setProfile(false); setTab('mine'); setFresh((f) => f + 1); }}
       onNewTiffin={() => { setProfile(false); begin('home'); }} onAbout={() => { setProfile(false); begin('about'); }}

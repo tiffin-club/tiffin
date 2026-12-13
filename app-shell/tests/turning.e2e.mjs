@@ -112,6 +112,34 @@ try {
     console.log(`${tag}: ${start} → ${second}; held shows ${held.shown.length}, mid ${mid.shown.length}, rest ${rest.shown.length}`);
     await ctx.close();
   }
+  // 5. The setting: the row of six tiles; a tap plays at once, and the account keeps it for a device that never chose.
+  for (const [w, h] of SIZES) {
+    const tag = `${w}x${h}-setting`;
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: true, storageState: state, colorScheme: 'dark' });
+    const app = await ctx.newPage();
+    await app.goto(BASE + '/'); await app.waitForTimeout(2500);
+    await app.locator('button[aria-label="You"]').click(); await app.waitForTimeout(900);
+    const tiles = app.locator('.turnings [role="radio"]');
+    if ((await tiles.count()) !== 6) fail(`${tag}: ${await tiles.count()} tiles`);
+    const row = await app.locator('.pf-turn').boundingBox();
+    if (!row || row.x < 0 || row.x + row.width > w + 1) fail(`${tag}: the row runs off the screen ${JSON.stringify(row)}`);
+    if (SHOTS) await app.locator('.pf-turn').screenshot({ path: `${SHOTS}/${tag}-row.png` });
+    if (SHOTS) await app.screenshot({ path: `${SHOTS}/${tag}-0-profile.png` });
+    const pick = SIZES.length > 1 && w > 400 ? 'cover' : 'cube';
+    await app.locator(`.turnings [data-turn="${pick}"]`).click(); await app.waitForTimeout(400);
+    if ((await app.locator(`.turnings [data-turn="${pick}"]`).getAttribute('aria-checked')) !== 'true') fail(`${tag}: the tile tapped is not checked`);
+    if (SHOTS) await app.locator('.pf-turn').screenshot({ path: `${SHOTS}/${tag}-row-picked.png` });
+    await app.locator('.pf-head button[aria-label="Back"]').click(); await app.waitForTimeout(800);
+    const now = await app.evaluate(() => document.querySelector('.face[data-on] .pages')?.dataset.turn);
+    if (now !== pick) fail(`${tag}: after the tap the pages turn by ${now}`);
+    await ctx.close();
+    const other = await browser.newContext({ viewport: { width: w, height: h }, storageState: { cookies: state.cookies, origins: [] } });
+    const op = await other.newPage(); await op.goto(BASE + '/'); await op.waitForTimeout(3000);
+    const there = await op.evaluate(() => [localStorage.getItem('tiffin.turn'), document.querySelector('.face[data-on] .pages')?.dataset.turn]);
+    if (there[0] !== pick || there[1] !== pick) fail(`${tag}: another device signed in shows ${there}`);
+    await other.close();
+    console.log(`${tag}: picked ${pick}, another device shows ${there}`);
+  }
 } finally {
   await browser.close();
   try { process.kill(-dev.pid); } catch { /* gone */ }
