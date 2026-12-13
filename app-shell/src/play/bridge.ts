@@ -11,25 +11,26 @@ import { BRIDGE_CLIENT } from './bridge.gen.js';
  *                      redirect, which keeps the purchase fee's attribution).
  *   'drag', dx | dy / 'release', dx | dy, v
  *                      a clearly sideways (dx: the page turn) or vertical (dy: the next tiffin) drag that scrolled
- *                      nothing, on an element the page does not claim (preventDefault, touch-action none / pan-x),
- *                      and its end (v in px/ms). A brush stroke or a dial is never a page turn.
+ *                      nothing, on an element the page does not claim (preventDefault, touch-action none / pan-x, a
+ *                      listener for the moving finger on it, a canvas or svg it listens to), and its end (v in px/ms).
+ *                      A brush stroke, a chart or a dial is never a page turn, Focus or not.
  *   'touch'            the person touched the page; 'mouse' a mouse moved over it (at most twice a second).
  *   'tap'              a tap on a part of the page that does nothing with it (no link, button, field, media, tap
- *                      listener or pointer cursor there): the app's to use.
+ *                      listener or pointer cursor there). The app does nothing with it: a tap on a page is the page's.
  *   'knock'            a still tap on a 3D page (window.tiffinKit) not yet entered.
  *   'key', key / 'wheel', dy / 'escape'
  *                      keys, wheel and Esc the page did not use.
  *   'time', t, d       where the page is in its own timeline, in seconds: a playing <video>/<audio>, a finite
  *                      animation, or what the page says with window.tiffinTime(t, d).
- *   'hold', on         the person's hand is on a page that keeps time, or has been still for 3.5 s.
+ *   'hold', on         a page that keeps time is held by the app's pause, or goes on.
  *   'play'             the page says it is played with the hands (<meta name="tiffin-mode" content="play">): the app shows its
  *                      Focus button as the way in, and never goes in for the person.
  *   'offers'           the page links to https pages: the app may answer {tiffin:'offersof', out, checkout, carts},
  *                      and the bridge takes rows of stores that will not sell out of the page and points the rest at
  *                      their checkout; the page hears 'tiffinoffers'.
- * The story's life is the same in every page: a touch holds it ('tiffinhold'); 3.5 s after the hand leaves it goes on
- * ('tiffinresume' {t}); a page that does not go on is sent to its end ('tiffinseek' past its duration), so its front
- * turns to its back (.face.back). A page someone has entered (window.tiffinInside) is left alone.
+ * The story's life is the same in every page: a touch never stops it (owner 12-13); the app's pause holds it ('tiffinhold'),
+ * and let go it goes on ('tiffinresume' {t}); a page that does not go on is sent to its end ('tiffinseek' past its
+ * duration), so its front turns to its back (.face.back). A page someone has entered (window.tiffinInside) is left alone.
  * The app may send {tiffin:'flip'}, {tiffin:'seek', t}, {tiffin:'pause', on}, {tiffin:'safe', top, right, bottom, left} (the CSS
  * variables --tf-safe-*) and {tiffin:'inside', on}: in Focus the page keeps every drag, key, wheel and tap, as one that entered itself.
  */
