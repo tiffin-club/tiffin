@@ -28,6 +28,7 @@ import { patchOf } from '../make/mend.js';
 import { pageFaults, pageIn } from '../make/whole.js';
 import { references, referencesText } from '../make/refs.js';
 import { giveStance } from '../track/stance.js';
+import { languageOf } from '../market/packs.js';
 import { readings } from '../make/tools.js';
 import { VISUAL_WAYS } from '../model/visual.js';
 import { recentVisual, roomOf } from '../model/lines.js';
@@ -422,6 +423,13 @@ async function takenAsIs(env: MakeEnv, run: Row, a: MakeAsk, own: Attached, into
   return 'error' in out ? { code: out.error } : { page: out.id };
 }
 
+/** The language of the talk a keep comes from: the person's last line, as the talk answers in (owner spec 12-13); none when it says none. */
+function talkLang(body: unknown): 'ko' | 'en' | null {
+  const said = (body as { said?: unknown } | null)?.said;
+  const mine = Array.isArray(said) ? said.filter((s) => (s as { who?: unknown })?.who === 'me') : [];
+  return languageOf(String((mine.at(-1) as { text?: unknown } | undefined)?.text ?? ''));
+}
+
 /** Makes the page a make run asks for, telling each step: `make(brief)`, a page or what is wrong with it. */
 export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: Step) => void): Promise<Made> {
   const a = JSON.parse(run.asked) as MakeAsk;
@@ -573,7 +581,7 @@ export async function making(request: Request, env: MakeEnv): Promise<Response |
     const subject = subjectOf(body.keep?.subject);
     if (!subject) return json({ error: 'BAD_SUBJECT' }, 400);
     if (!CHARACTERS.includes(body.keep?.character as Character)) return json({ error: 'BAD_CHARACTER' }, 400);
-    keep = { character: body.keep!.character as Character, subject, lang: (request.headers.get('accept-language') ?? 'en').split(',')[0]!.trim().slice(0, 12) || 'en' };
+    keep = { character: body.keep!.character as Character, subject, lang: talkLang(body) ?? ((request.headers.get('accept-language') ?? 'en').split(',')[0]!.trim().slice(0, 12) || 'en') };
   }
   const brief = keep ? keep.subject : line(body?.brief, 300), into = keep ? '' : line(body?.into, 60);
   if (!brief) return json({ error: 'NO_BRIEF' }, 400);
