@@ -11,5 +11,9 @@ export const BADGES: Record<string, { label: string; d: string }> = {
   tiffins: { label: 'Your tiffins', d: 'M5 5h14v4H5zM5 11h14v4H5zM5 17h14v2H5z' },
 };
 
+/** A source mark's word in the greeting's language: Hermes is a name and stays one. */
+const KO: Record<string, string> = { calendar: '오늘', drive: '드라이브', gmail: '메일', hermes: 'Hermes', tiffins: '내 티핀' };
+export const badgeLabel = (key: string, ko: boolean): string => (ko ? KO[key] : undefined) ?? BADGES[key]?.label ?? key;
+
 /** The greeting as shown: at most two paragraphs, whatever the model wrote (spec 12-11). */
 export const greetingOf = (text: string): string[] => paragraphs(text).slice(0, 2);
