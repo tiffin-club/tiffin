@@ -31,7 +31,8 @@ describe('the app lets go of the page in focus', () => {
   const pages = read('../web/src/Pages.tsx');
   it('turns nothing on a drag, a release or a tap, and no page on a key, and plays no next one', () => {
     expect(pages).toMatch(/const gesture = \(said: Said\): void => \{\n    if \(focusRef\.current\) return;/);
-    expect(pages).toMatch(/focusRef\.current && \(m\.tiffin === 'tap' \|\| m\.tiffin === 'drag' \|\| m\.tiffin === 'release'\)/);
+    // A tap is the page's in and out of focus (owner 12-13): the app does nothing with it at all.
+    expect(pages).toMatch(/focusRef\.current && \(m\.tiffin === 'drag' \|\| m\.tiffin === 'release'\)/);
     expect(pages).toMatch(/const s = focusRef\.current \? 0 : keyStep/);
     expect(pages).toMatch(/covered \|\| focusRef\.current \|\| !turnsPage\(e\)/);
     expect(pages).toMatch(/!coveredRef\.current && !focusRef\.current\) go\(at \+ 1\)/);

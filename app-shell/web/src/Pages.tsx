@@ -106,7 +106,6 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     else { if (stage) settleLeaf(stage.id, 0, v); if (back) settleLeaf(back.id, 1, v); }
     if (ok) onAt(at + st);
   };
-  const paused = useRef(false);
   /** The page playing has a front and a back a tap can turn between (it said 'face'). */
   const timed = useRef(false);
   /** The pages that said they have a back (the bridge's 'face', said once, as a neighbour or on stage). */
@@ -168,15 +167,14 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   }, [current?.id]);
   // A page comes on stage from its start; the neighbours waiting beside it hold.
   useEffect(() => {
-    paused.current = false;
     timed.current = current ? backs.current.has(current.id) : false;
     if (line.current) line.current.style.transform = 'scaleX(0)';
     for (const p of pages) if (p.id !== current?.id) frames.current[p.id]?.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*');
     tell({ tiffin: 'seek', t: 0 });
   }, [at]);
-  // Covered by the curtain or a sheet: the page holds; uncovered, it goes on unless the person paused it. (After the
+  // Covered by the curtain or a sheet: the page holds; uncovered, it goes on. (After the
   // seek above: a page let go on before it is back at its start would be judged stuck and sent to its end.)
-  useEffect(() => { tell({ tiffin: 'pause', on: covered || paused.current }); }, [covered, at]);
+  useEffect(() => { tell({ tiffin: 'pause', on: covered }); }, [covered, at]);
   // The band under the status bar starts from the page's own colour, so it reads as the page running to the top; the bridge's tone refines it.
   useEffect(() => { if (current?.color) onTone?.(current.color); }, [current?.id]);
 
@@ -245,19 +243,16 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       if (e.source !== win()) return;
       if (m.tiffin === 'sound' || m.tiffin === 'ambience') { heardFromPage(m); return; }
       const w = innerWidth;
-      if (focusRef.current && (m.tiffin === 'tap' || m.tiffin === 'drag' || m.tiffin === 'release')) return;
+      if (focusRef.current && (m.tiffin === 'drag' || m.tiffin === 'release')) return;
       if (m.tiffin === 'ask' && current && typeof m.n === 'number') { void answer(current.id, m, e.source as Window); return; }
       if (m.tiffin === 'tone' && typeof m.c === 'string' && /^rgba?\([\d.,\s]+\)$/.test(m.c)) { onTone?.(m.c); return; }
       if (m.tiffin === 'time' && m.d && m.d > 0 && line.current) {
         line.current.style.transform = `scaleX(${Math.min(1, (m.t ?? 0) / m.d)})`;
         // Play the next one (Profile): a page that played to its end stands a moment, then the next comes on.
-        if (autoNext && (m.t ?? 0) >= m.d && at < pages.length - 1 && !next.current) next.current = window.setTimeout(() => { next.current = 0; if (!paused.current && !coveredRef.current && !focusRef.current) go(at + 1); }, NEXT_AFTER);
+        if (autoNext && (m.t ?? 0) >= m.d && at < pages.length - 1 && !next.current) next.current = window.setTimeout(() => { next.current = 0; if (!coveredRef.current && !focusRef.current) go(at + 1); }, NEXT_AFTER);
       }
       else if (m.tiffin === 'locate') locate();
-      // A tap on what the page does not use turns it: front to back, back to the front playing again.
-      // A hand held on the page still holds its story (the bridge). A page with no front and back pauses instead.
-      else if (m.tiffin === 'tap' && timed.current) { paused.current = false; turnOver(); }
-      else if (m.tiffin === 'tap') { paused.current = !paused.current; tell({ tiffin: 'pause', on: paused.current }); }
+      // A tap on the page is the page's (owner 12-13): it turns over only by Turn over, and nothing pauses it but a sheet over it.
       else if (m.tiffin === 'drag' || m.tiffin === 'release') gestureRef.current(m);
       // A wheel the page did not use turns the page once per gesture, as a key does (turning.ts wheeler).
       else if (m.tiffin === 'wheel' && typeof m.dy === 'number' && axis === 'y') { const s = wheel.current(m.dy, performance.now()); if (s) key(s); }
