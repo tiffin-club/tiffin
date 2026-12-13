@@ -49,9 +49,13 @@ export const whole = (w: Words): string => [w.said, w.soon].filter(Boolean).join
 /** Why a hold heard nothing: the microphone was refused, the day's seconds are spent, or Scribe could not be reached. */
 export type Miss = 'refused' | 'spent' | 'down';
 
-/** Whether hearing is here at all (a key and a day set on the server); asked once. */
-let here: Promise<boolean> | null = null;
-export const hearingHere = (): Promise<boolean> => (here ??= fetch('/api/hear', { credentials: 'same-origin' }).then((r) => r.ok, () => false));
+/**
+ * Whether hearing is here at all (a key and a day set on the server); asked once. 'off' is a server that has none (it
+ * answers 404, HEAR_NOT_HERE); 'unknown' is a question that did not get through, about which nothing is drawn.
+ */
+let here: Promise<'ready' | 'off' | 'unknown'> | null = null;
+export const hearingHere = (): Promise<'ready' | 'off' | 'unknown'> => (here ??= fetch('/api/hear', { credentials: 'same-origin' })
+  .then((r) => (r.ok ? 'ready' : r.status === 404 ? 'off' : 'unknown'), () => 'unknown'));
 
 export interface Hold {
   /** The finger lifted: the last words, settled. */

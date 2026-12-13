@@ -81,6 +81,8 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
    */
   const whole = useRef<HTMLDivElement>(null);
   const quick = useRef(0);
+  /** Whether the keys are up: then the talk is carried to its newest line, never back to the top of a long reply. */
+  const meeted = useRef(false);
   useEffect(() => {
     const vv = window.visualViewport, el = whole.current, b = body.current;
     if (state !== 'open' || !vv || !el || !b) return;
@@ -100,11 +102,13 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
       const m = meet({ calm, vvHeight: vv.height, vvTop: vv.offsetTop, inner: innerHeight, typing });
       if (m) {
         el.dataset.meet = '';
+        meeted.current = true;
         el.style.setProperty('--meet-top', m.top + 'px');
         if (held !== m.height) { const from = b.offsetHeight; move(from, m.height + 'px', held === null); held = m.height; }
       } else if (held !== null) {
         const from = b.offsetHeight;
         delete el.dataset.meet;
+        meeted.current = false;
         el.style.removeProperty('--meet-top');
         held = null;
         move(from, '', false);
@@ -160,14 +164,22 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     const end = (): void => {
       const reply = content.querySelectorAll('.from-agent');
       const top = reply.length ? reply[reply.length - 1]!.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop : null;
-      const to = followTo({ scrollTop: el.scrollTop, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight, replyTop: top });
+      // With the keys up the talk gives most of its height away: it is carried to its newest line, so the reply being
+      // answered is in sight and not scrolled up over the person's own (owner 12-14, the talk was left at its top).
+      const to = meeted.current
+        ? Math.max(0, el.scrollHeight - el.clientHeight)
+        : followTo({ scrollTop: el.scrollTop, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight, replyTop: top });
       // While the keys move the talk is carried at once: smoothing it ran the whole history past the eye (recorded 12-12).
       if (to !== null) el.scrollTo({ top: to, behavior: performance.now() < quick.current ? 'instant' : 'smooth' });
     };
     const ro = new ResizeObserver(end);
     ro.observe(content);
     ro.observe(el);
-    return () => ro.disconnect();
+    // Rolled past its top edge, a bubble is cut: a short fade says it is a scroll and not a line broken under the capsule.
+    const rolled = (): void => { el.toggleAttribute('data-rolled', el.scrollTop > 2); };
+    el.addEventListener('scroll', rolled, { passive: true });
+    rolled();
+    return () => { ro.disconnect(); el.removeEventListener('scroll', rolled); };
   }, []);
   // Leaning in, a short talk stays at the top; one that would fill more than half the screen goes on to Full by itself.
   useEffect(() => {
@@ -207,7 +219,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
               card={t.making && !(end && telling) ? <MakingCard making={t.making} onOpen={onOpen} onStop={onStop} onAgain={onAgain} /> : t.card && end && !telling ? <>{t.visual && <Visual html={t.visual} done={!t.waiting} />}<StartCard brief={'brief' in t.card ? t.card.brief : t.card.keep.subject} into={'brief' in t.card ? t.card.into : undefined} onAnswer={onAnswer} /></> : t.visual && !(end && telling) ? <Visual html={t.visual} done={!t.waiting} /> : undefined} /></Fragment>;
           })}
         {state !== 'peek' && !telling && now?.choices && !last?.answer && !last?.waiting && <div className="choices" data-scope={last?.scope ? '' : undefined}>
-          {now.choices.map((c) => <button key={c.label} className={'btn tap ' + c.kind} type="button" onClick={() => onAnswer(c)}>{c.icon === 'google' && <GoogleG />}{c.label}</button>)}
+          {now.choices.map((c) => <button key={c.label} className={'btn tap ' + c.kind} type="button" onClick={() => onAnswer(c)}>{c.icon === 'google' && <GoogleG />}<span>{c.label}</span></button>)}
         </div>}
         {state !== 'peek' && !telling && !last?.answer && now?.body}
       </div></div>

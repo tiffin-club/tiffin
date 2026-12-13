@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type JSX, type PointerEve
 import type { Attachment } from './api.js';
 import { pasted } from './pasted.js';
 import { Camera, Clip, Close, Mic, Photo, Plug, Plus, Up } from './icons.js';
-import { hearingHere, listen, type Hold, type Miss, type Words } from './listen.js';
+import { hearingHere, listen, SLIP_MS, type Hold, type Miss, type Words } from './listen.js';
 
 /** How many go with one line, the longest edge a photo is shrunk to (what a model reads), and the largest a file may be. */
 const MAX = 3, EDGE = 1568, RAW = 3_600_000, RAW_HTML = 9_000_000;
@@ -41,10 +41,11 @@ export async function prepare(f: File): Promise<Attachment | null> {
 
 /**
  * Where the person talks back: + for a photo, the camera, a file or an app; the words; then the microphone, which
- * becomes the send button once there is something to send. The microphone is held, not tapped (owner 12-13): while the
- * finger is on it the words fill the line as they are heard, the ones still forming faint, and the line's edge and the
- * button move with the voice; when it lifts the words stay in the line, and sending is the person's own tap. Nothing is
- * said in words about it: a microphone refused or a day spent shows on the button itself.
+ * becomes the send button once there is something to send. The microphone both holds and taps (owner 12-14, after
+ * Pickle's recording bar): held, it hears while the finger is down and the words stay when it lifts; tapped once, it
+ * goes on hearing by itself, with a bar of the voice beside the line and the button marked to stop, and a second tap
+ * ends it, the words in the line. Either way a tap is not a send: sending is the person's own. Nothing is said in
+ * words about it: a microphone refused, spent for the day, or not set up on this server shows on the button itself.
  */
 export function Composer({ placeholder, busy, onSend, onApps, onRefuse, focus, hint = '' }: {
   placeholder: string; busy: boolean; /** The cursor is in the line as it comes (a panel beside the stage, with a mouse). */ focus?: boolean;
@@ -56,8 +57,17 @@ export function Composer({ placeholder, busy, onSend, onApps, onRefuse, focus, h
   const [menu, setMenu] = useState(false);
   const [hearing, setHearing] = useState(false);
   const [heard, setHeard] = useState<Words>({ said: '', soon: '' });
-  /** What the microphone can do: nothing here (no hearing on this server), ready, refused by the phone, or spent for the day. */
-  const [mic, setMic] = useState<'none' | 'ready' | Miss>('none');
+  /**
+   * What the microphone can do: ready, off (this server has no hearing), refused by the phone, spent for the day, or
+   * none (the question could not be asked at all, so nothing is drawn about it).
+   */
+  const [mic, setMic] = useState<'none' | 'ready' | 'off' | Miss>('none');
+  /** The bar of the voice, and whether a tap (not a hold) is what has the microphone. */
+  const [tapped, setTapped] = useState(false);
+  const tappedNow = useRef(false);
+  const bars = useRef<HTMLDivElement>(null);
+  const voice = useRef<number[]>(Array(16).fill(0));
+  const pressedAt = useRef(0);
   const [shake, setShake] = useState(0);
   const form = useRef<HTMLFormElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -68,7 +78,8 @@ export function Composer({ placeholder, busy, onSend, onApps, onRefuse, focus, h
   const words = useRef<Words>({ said: '', soon: '' });
   /** When the finger last lifted off the microphone: the send button takes its place, and the lift's own click must not send. */
   const lifted = useRef(0);
-  useEffect(() => { let on = true; void hearingHere().then((ok) => { if (on && ok) setMic((m) => m === 'none' ? 'ready' : m); }); return () => { on = false; }; }, []);
+  // Asked once: where the server has no hearing at all, the button says so (off) instead of quietly not being there.
+  useEffect(() => { let on = true; void hearingHere().then((here) => { if (!on) return; setMic((m) => (m !== 'none' ? m : here === 'unknown' ? 'none' : here)); }); return () => { on = false; }; }, []);
 
   // The menu folds at a tap anywhere else, or Escape.
   useEffect(() => {
@@ -92,14 +103,26 @@ export function Composer({ placeholder, busy, onSend, onApps, onRefuse, focus, h
   };
   const open = (which: keyof typeof pick): void => { setMenu(false); pick[which].current?.click(); };
 
-  /** How loud, straight onto the line's edge and the button, not through React. */
-  const level = (v: number): void => { box.current?.style.setProperty('--lvl', v.toFixed(3)); };
+  /**
+   * How loud, straight onto the line's edge, the button and the bar of the voice, not through React: the bar keeps the
+   * last sixteen moments, newest on the right, so it reads as a voice rather than a light that pulses.
+   */
+  const level = (v: number): void => {
+    box.current?.style.setProperty('--lvl', v.toFixed(3));
+    const h = voice.current; h.push(v); h.shift();
+    const el = bars.current;
+    if (!el) return;
+    for (let i = 0; i < el.children.length && i < h.length; i++) (el.children[i] as HTMLElement).style.transform = `scaleY(${(0.14 + h[i]! * 0.86).toFixed(3)})`;
+  };
   const join = (base: string, words: string): string => [base, words].filter(Boolean).join(' ');
   const heardNow = (): string => [words.current.said, words.current.soon].filter(Boolean).join(' ');
   const press = (e: Press<HTMLButtonElement>): void => {
-    if (e.button !== 0 || h.current) return;
+    if (e.button !== 0) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture?.(e.pointerId);
+    // A tap while it is hearing on its own is the second tap: it ends, and the words are the line's.
+    if (h.current) { if (tappedNow.current) stop(); return; }
+    pressedAt.current = performance.now();
     begin();
   };
   const begin = (): void => {
@@ -109,20 +132,37 @@ export function Composer({ placeholder, busy, onSend, onApps, onRefuse, focus, h
     setHeard(words.current); setHearing(true); level(0);
     const hold = listen({
       hint, onLevel: level, onWords: (w) => { words.current = w; setHeard(w); },
-      onMiss: (why) => { if (h.current?.hold !== hold) return; h.current = null; setHearing(false); setMic(why === 'down' ? 'ready' : why); setShake((n) => n + 1); },
+      onMiss: (why) => { if (h.current?.hold !== hold) return; h.current = null; tappedNow.current = false; setTapped(false); setHearing(false); setMic(why === 'down' ? 'ready' : why); setShake((n) => n + 1); },
       // Its minute ran out under the finger: what was heard stays, as if it had lifted.
-      onEnd: () => { if (h.current?.hold !== hold) return; h.current = null; setHearing(false); level(0); setDraft(join(base, heardNow())); },
+      onEnd: () => { if (h.current?.hold !== hold) return; h.current = null; tappedNow.current = false; setTapped(false); setHearing(false); level(0); setDraft(join(base, heardNow())); },
     });
     h.current = { base, hold };
   };
+  /**
+   * The finger came off. Off at once it was a tap, and the microphone stays: the bar goes on, and the next tap ends it.
+   * Held past a slip, it is the hold it always was, and the words settle as it lifts.
+   */
   const lift = (): void => {
+    const now = h.current;
+    if (!now || tappedNow.current) return;
+    if (performance.now() - pressedAt.current < SLIP_MS) {
+      tappedNow.current = true;
+      setTapped(true);
+      return;
+    }
+    stop();
+  };
+  const stop = (): void => {
     const now = h.current;
     if (!now) return;
     h.current = null;
+    tappedNow.current = false;
+    setTapped(false);
     lifted.current = performance.now();
     // The words go into the line the moment the finger lifts; the settled ones replace them when they come.
     setDraft(join(now.base, heardNow()));
     setHearing(false); level(0);
+    voice.current = Array(16).fill(0);
     setMic((m) => m === 'refused' || m === 'spent' ? 'ready' : m);
     void now.hold.stop().then((text) => { if (text) setDraft(join(now.base, text)); });
   };
@@ -156,12 +196,15 @@ export function Composer({ placeholder, busy, onSend, onApps, onRefuse, focus, h
             onPaste={(e) => { const p = pasted(e.clipboardData); if (!p.files.length) return; if (!p.keepText) e.preventDefault(); void add(p.files); }} />
           {hearing && <span className="said" ref={line} aria-live="polite"><span>{join(draft.trim(), heard.said)}</span>{heard.soon && <span className="soon">{(heard.said || draft.trim() ? ' ' : '') + heard.soon}</span>}</span>}
         </span>
+        {hearing && <div className="hear-bars" ref={bars} aria-hidden="true">{Array.from({ length: 16 }, (_, i) => <i key={i} />)}</div>}
         {hearing || (!ready && mic !== 'none')
-          ? <button key={shake} className="icon tap hear" type="button" data-sound="none" aria-label={mic === 'refused' ? 'Microphone off' : mic === 'spent' ? 'Speaking used up for today' : 'Hold to speak'}
-            data-on={hearing ? '' : undefined} data-miss={!hearing && mic !== 'ready' ? mic : undefined} data-shake={shake ? '' : undefined}
+          ? <button key={shake} className="icon tap hear" type="button" data-sound="none"
+            aria-label={hearing ? (tapped ? 'Stop listening' : 'Let go to keep the words') : mic === 'off' ? 'No microphone on this server' : mic === 'refused' ? 'Microphone off' : mic === 'spent' ? 'Speaking used up for today' : 'Tap or hold to speak'}
+            aria-pressed={hearing ? tapped : undefined} disabled={!hearing && mic === 'off'}
+            data-on={hearing ? '' : undefined} data-tap={tapped ? '' : undefined} data-miss={!hearing && mic !== 'ready' ? mic : undefined} data-shake={shake ? '' : undefined}
             onPointerDown={press} onPointerUp={lift} onPointerCancel={lift} onLostPointerCapture={lift} onContextMenu={(e) => e.preventDefault()}
-            onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat && !h.current) { e.preventDefault(); begin(); } }}
-            onKeyUp={(e) => { if (e.key === ' ' || e.key === 'Enter') lift(); }}><Mic /></button>
+            onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); if (h.current && tappedNow.current) stop(); else if (!h.current) { pressedAt.current = performance.now(); begin(); } } }}
+            onKeyUp={(e) => { if (e.key === ' ' || e.key === 'Enter') lift(); }}>{tapped ? <i className="stop-mark" /> : <Mic />}</button>
           : <button className="icon tap go" type="submit" aria-label="Send" disabled={!ready || busy}><Up /></button>}
       </div>
     </div>

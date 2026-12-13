@@ -41,8 +41,9 @@ describe('the curtain leaves no gap above the keys', () => {
 // Owner 12-11: with the keys up, the ↳ taps were cut by the talk's edge and rolled under the line (measured 390x844 -> 390x500: the talk
 // ended at 402, the taps stood at 380..424 and 432..476). The talk alone gives way; the taps stay above the line.
 describe('the taps stay above the line while the keys are up', () => {
-  it('pins them to the talk\'s bottom edge, in the card\'s colour, over what scrolls behind', () => {
-    expect(css).toMatch(/\.curtain\[data-meet\] \.choices \{ position: sticky; bottom: 0; z-index: 1; background: var\(--card\); box-shadow: 0 -8px 0 var\(--card\), 0 16px 0 var\(--card\); \}/);
+  it('pins them to the talk\'s bottom edge, in the sheet\'s own colour, over what scrolls behind', () => {
+    // The sheet's colour, tinted or not (--sheet-bg): the card's own colour left a dark band under a tinted tiffin's talk (12-14).
+    expect(css).toMatch(/\.curtain\[data-meet\] \.choices \{ position: sticky; bottom: 0; z-index: 1; background: var\(--sheet-bg\); box-shadow: 0 -8px 0 var\(--sheet-bg\), 0 16px 0 var\(--sheet-bg\); \}/);
   });
   it('only with the keys up: a talk without them keeps its taps under the last bubble', () => {
     expect(css).not.toMatch(/^\.choices \{[^}]*position: sticky/m);

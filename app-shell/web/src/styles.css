@@ -242,10 +242,15 @@ html[data-posture='compact'] .curtain[data-meet] .curtain-body { box-shadow: 0 4
 /* The scene is out of sight while the keys are up: the curtain covers it all down to the keys, and a frame in which the curtain is not yet where iOS
    puts the keys (recorded 12-12, the app on the Home Screen) shows the card's colour, never the page. */
 html[data-posture='compact'] .app:has(.curtain[data-meet]) .scene { visibility: hidden; }
+/* With the keys up the talk gives most of its room away (owner 12-14): the taps fold into one row of three, each clipped
+   to two lines, so every one of them stays whole and reachable above the line instead of three rows down the talk. */
+.curtain[data-meet] .choices { flex-wrap: wrap; overflow: visible; }
+.curtain[data-meet] .choices .btn { flex: 1 1 30%; min-width: 0; max-width: none; padding: 0 12px; font-size: 13px; line-height: 16px; }
+.curtain[data-meet] .choices .btn > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; }
 /* The talk is the only thing that gives way to the keys: the agent's taps stay on the talk's bottom edge above the line, never cut by it or
    rolled under it, and the bubbles scroll behind them. The shadows are the card's colour: the 8px above and the talk's 16px of padding below
    the taps hide what scrolls past them. */
-.curtain[data-meet] .choices { position: sticky; bottom: 0; z-index: 1; background: var(--card); box-shadow: 0 -8px 0 var(--card), 0 16px 0 var(--card); }
+.curtain[data-meet] .choices { position: sticky; bottom: 0; z-index: 1; background: var(--sheet-bg); box-shadow: 0 -8px 0 var(--sheet-bg), 0 16px 0 var(--sheet-bg); }
 /*
  * Docked (posture.ts): with room beside a phone-wide stage, the talk is a panel in the right column instead of a curtain across
  * the top. It still drops from the top of that column, as the umbrella does, and the stage narrows to what is left and stays
@@ -273,10 +278,12 @@ html[data-posture='medium'] .header [aria-label='Talk to your tiffin agent']:not
 .canopy path { fill: var(--card); }
 /* Leaning in, its edge is as flat as open: the full arc reached over the header (it must not cover the rest). */
 .curtain[data-state='open'] .canopy, .curtain[data-state='peek'] .canopy { transform: scaleY(.36); }
-.curtain-body { transition: background-color 320ms var(--ease); background: var(--card); padding: calc(var(--safe-top) + 4px) 0 4px; max-height: 100vh; max-height: 100dvh; display: flex; flex-direction: column; }
+.curtain-body { transition: background-color 320ms var(--ease); --sheet-bg: var(--card); background: var(--sheet-bg); padding: calc(var(--safe-top) + 4px) 0 4px; max-height: 100vh; max-height: 100dvh; display: flex; flex-direction: column; }
 .col { width: 100%; max-width: calc(var(--col) + var(--gutter) * 2); margin: 0 auto; padding: 0 var(--gutter); }
 .curtain-top { flex: none; height: 0; margin-bottom: 44px; display: flex; align-items: flex-start; justify-content: space-between; margin-left: -12px; }
 .curtain-top > * { height: 44px; }
+/* A bubble that has rolled past the talk's top edge goes under a short fade, so what is cut reads as a scroll, not as a line broken under the capsule. */
+.talk[data-rolled] { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18px); mask-image: linear-gradient(to bottom, transparent, #000 18px); }
 .curtain-top img { height: 18px; width: auto; opacity: .9; margin-top: 13px; }
 .curtain-top .spacer { width: 44px; }
 .talk { flex: 1 1 auto; min-height: 0; overflow-y: auto; touch-action: pan-y; scrollbar-width: none; padding-top: 16px; padding-bottom: 16px; }
@@ -347,7 +354,11 @@ html[data-posture='medium'] .header [aria-label='Talk to your tiffin agent']:not
 .shown img { width: 96px; height: 96px; border-radius: 16px; object-fit: cover; display: block; background: var(--raised); }
 .doc { display: flex; flex-direction: column; justify-content: space-between; width: 96px; height: 96px; padding: 12px; border-radius: 16px; background: var(--raised); color: var(--t2); }
 .doc span { font-size: 12px; line-height: 16px; color: var(--t1); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
-.choices { display: flex; flex-wrap: wrap; gap: 8px; animation: rise 320ms var(--ease) both; }
+.choices { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; animation: rise 320ms var(--ease) both; }
+/* One row, scrolled sideways (owner 12-14): as three full-width rows the taps took half the talk, and with the keys up they left two lines of it. */
+.choices::-webkit-scrollbar { display: none; }
+.choices .btn { flex: 0 0 auto; max-width: 78vw; }
+.choices .btn > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Taps offered with the last bubble sit 8px under it (the talk's 12px gap less 4), as part of it. */
 .from-agent + .choices { margin-top: -4px; }
 .btn { height: 44px; padding: 0 20px; border-radius: 22px; display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 500; }
@@ -391,6 +402,15 @@ html[data-posture='medium'] .header [aria-label='Talk to your tiffin agent']:not
 .compose .hear[data-miss] { color: var(--t3); }
 .compose .hear[data-miss='refused']::before { content: ''; position: absolute; left: 50%; top: 50%; width: 22px; height: 2px; border-radius: 1px; background: currentColor; box-shadow: 0 0 0 1.5px var(--raised); transform: translate(-50%, -50%) rotate(-45deg); }
 .compose .hear[data-miss='spent'] { opacity: .36; }
+/* A server with no hearing at all: the same slash, dimmed, and the button says so to a reader. */
+.compose .hear[data-miss='off'] { color: var(--t3); opacity: .55; }
+.compose .hear[data-miss='off']::before { content: ''; position: absolute; left: 50%; top: 50%; width: 22px; height: 2px; border-radius: 1px; background: currentColor; box-shadow: 0 0 0 1.5px var(--raised); transform: translate(-50%, -50%) rotate(-45deg); }
+/* Tapped, it hears on its own: the mark is a stop, and the ring stills so the bar of the voice is the only thing moving. */
+.compose .hear[data-tap]::after { animation: none; opacity: .28; }
+.compose .stop-mark { display: block; width: 12px; height: 12px; border-radius: 3px; background: currentColor; }
+/* The bar of the voice (Composer.tsx): sixteen moments of it, newest at the right, each a scaleY of itself. */
+.hear-bars { flex: none; width: 52px; height: 20px; display: flex; align-items: center; justify-content: flex-end; gap: 2px; pointer-events: none; }
+.hear-bars i { flex: none; width: 2px; height: 20px; border-radius: 1px; background: var(--t2); transform: scaleY(.14); transition: transform 90ms linear; transform-origin: 50% 50%; }
 .compose .hear[data-shake] { animation: sc-miss 280ms var(--ease) 1; }
 .attached { display: flex; gap: 8px; padding: 8px 8px 0; }
 .att { position: relative; width: 64px; height: 64px; border-radius: 16px; overflow: hidden; background: var(--card); animation: rise 240ms var(--ease) both; }
@@ -831,18 +851,18 @@ body[data-player-full] { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .next-link:active { transform: none; } }
 
 /* The tiffin the talk is turned to (spec 12-11): its capsule at the curtain's top, and the agent's taps for it as ↳ chips. */
-.scope { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 60vw; height: 32px; padding: 0 12px 0 4px; border-radius: 16px; background: var(--raised); color: var(--t1); font-size: 14px; }
-.scope b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 12px; background: var(--line); font-size: 11px; font-weight: 600; }
+.scope { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 60vw; height: 32px; padding: 0 12px 0 4px; border-radius: 16px; background: var(--raised); color: var(--t1); font-size: 14px; white-space: nowrap; }
+.scope b { display: grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 12px; background: var(--line); font-size: 11px; font-weight: 600; line-height: 24px; white-space: nowrap; overflow: hidden; }
 .scope span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The sheet over a tiffin takes its colour (owner spec 12-13), its chip as the rail's disk; at Home it stays the card. */
-.curtain-body[data-tint] { background: color-mix(in srgb, var(--sheet) 24%, var(--card)); }
+.curtain-body[data-tint] { --sheet-bg: color-mix(in srgb, var(--sheet) 24%, var(--card)); background: color-mix(in srgb, var(--sheet) 24%, var(--card)); }
 .curtain-body[data-tint] .scope b { background: var(--sheet); color: var(--ink-on); box-shadow: inset 0 0 0 1px var(--line); }
 /*
  * Spec 12-13: on Mine that capsule is the Dynamic Island's own (Island.tsx): its width (island.ts ISLAND), black, centred
  * on the sheet. A tap swells it down, the same width, to three rows of a reel; it shrinks back the way it came.
  */
 .curtain-body { position: relative; }
-.island { position: absolute; z-index: 3; left: 50%; top: calc(var(--safe-top) + 8px); height: 36px; transform: translateX(-50%); }
+.island { position: absolute; z-index: 3; left: 50%; top: calc(var(--safe-top) + 2px); height: 36px; transform: translateX(-50%); transition: width 280ms var(--ease); }
 .island .scope { width: 100%; max-width: none; height: 36px; padding: 0 12px 0 6px; border: 0; border-radius: 999px; background: #000; color: #fff; font: inherit; font-size: 14px; }
 .island .scope b { background: rgba(255, 255, 255, .16); }
 .island-reel { position: absolute; left: 0; top: 0; width: 100%; border-radius: 22px; background: #000; color: #fff; overflow: hidden; perspective: 400px; box-shadow: 0 10px 28px rgba(0, 0, 0, .28); animation: island-swell 280ms cubic-bezier(.2, .9, .25, 1.12) both; }
