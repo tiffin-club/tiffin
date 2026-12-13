@@ -282,6 +282,9 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
       const asked = request.headers.get('x-tiffin') ?? '';
       const room = asked && asked !== 'home' ? await db.prepare('SELECT id, subject FROM tracks WHERE id = ? AND person_id = ?').bind(asked, person).first<{ id: string; subject: string }>() : null;
       if (text !== null) {
+        // An adapter installed before X-Tiffin names no tiffin: its answer goes where the person last asked, not to Home.
+        const saidIn = request.headers.has('x-tiffin') ? room?.id ?? null
+          : (await db.prepare("SELECT track_id FROM hermes_lines WHERE person_id = ? AND who = 'me' ORDER BY n DESC LIMIT 1").bind(person).first<{ track_id: string | null }>())?.track_id ?? null;
         // A working screen travels in the answer, fenced as the tiffin agent's is; it is kept apart from the words.
         const drawn = visualOf(text.slice(0, MAX_TEXT + VISUAL_MAX + 200));
         // tiffin's voice holds whatever Hermes keeps as its own: no call-centre line, no emoji outside the house set.
@@ -293,7 +296,7 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
           await done.run(); // it was a call-centre line and nothing else: taken, not refused, so Hermes is not told it failed
           return json({ ok: true, id: '' }, 201, CORS);
         }
-        const r = await db.prepare("INSERT INTO hermes_lines (person_id, who, seat, text, next, visual, at, track_id) VALUES (?, 'hermes', ?, ?, ?, ?, ?, ?) RETURNING n").bind(person, seat.name, said.text.trim() ? said.text : '', said.next.length ? JSON.stringify(said.next) : null, drawn.visual ?? null, Date.now(), room?.id ?? null).first<{ n: number }>();
+        const r = await db.prepare("INSERT INTO hermes_lines (person_id, who, seat, text, next, visual, at, track_id) VALUES (?, 'hermes', ?, ?, ?, ?, ?, ?) RETURNING n").bind(person, seat.name, said.text.trim() ? said.text : '', said.next.length ? JSON.stringify(said.next) : null, drawn.visual ?? null, Date.now(), saidIn).first<{ n: number }>();
         await done.run();
         return json({ ok: true, id: String(r?.n ?? '') }, 201, CORS);
       }
