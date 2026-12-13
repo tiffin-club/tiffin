@@ -42,7 +42,7 @@
 }
 :root[data-look='light'] .curtain-top img { filter: invert(1); }
 :root[data-look='light'] .switch::after, :root[data-look='light'] .pf-switch i { box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
-:root[data-look='light'] .sheet, :root[data-look='light'] .pf-sheet, :root[data-look='light'] .out-link { box-shadow: 0 8px 32px rgba(0, 0, 0, .16); }
+:root[data-look='light'] .more-menu, :root[data-look='light'] .pf-sheet, :root[data-look='light'] .out-link { box-shadow: 0 8px 32px rgba(0, 0, 0, .16); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body, #root { margin: 0; height: 100%; background: var(--deep); color: var(--t1); font: 15px/22px var(--font); overscroll-behavior: none; }
 button, input { font: inherit; color: inherit; }
@@ -59,7 +59,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 html, body { position: fixed; inset: 0; overflow: hidden; width: 100%; }
 :root[data-shell='screen'], :root[data-shell='screen'] body, :root[data-shell='screen'] #root { position: relative; inset: auto; height: var(--screen-h); overflow: hidden; }
 :root[data-shell='screen'] .app, :root[data-shell='screen'] .out, :root[data-shell='screen'] .pf, :root[data-shell='screen'] .veil, :root[data-shell='screen'] .pf-veil { position: absolute; top: 0; left: 0; right: 0; bottom: auto; height: var(--screen-h); }
-:root[data-shell='screen'] .sheet, :root[data-shell='screen'] .pf-sheet { position: absolute; }
+:root[data-shell='screen'] .more-menu, :root[data-shell='screen'] .pf-sheet { position: absolute; }
 
 /* Under the status bar. A phone that draws the page there (safe top 62) gets iOS 26's own layer over it, above every
    web layer: it blurs what is there and mixes it about half and half with the page's background colour. A flat band in
@@ -457,7 +457,6 @@ html[data-posture='medium'] .face:has(> .tiffins) .gallery, html[data-posture='e
 .row + .row { box-shadow: inset 0 1px 0 var(--line); }
 .row span { color: var(--t3); }
 .row[data-danger] { color: var(--danger, #e5484d); }
-.sheet-head .made-by { color: var(--t3); font-size: 12px; }
 .switch { flex: none; position: relative; width: 44px; height: 28px; border-radius: 14px; background: var(--track); transition: background-color 200ms var(--ease); }
 .switch::after { content: ''; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 10px; background: var(--knob); transition: transform 200ms var(--ease); }
 .row[aria-checked='true'] .switch { background: var(--accent); }
@@ -609,20 +608,25 @@ body[data-player-full] { overflow: hidden; }
 .making.meanwhile .swatch { width: 32px; height: 42px; border-radius: 8px; }
 /* A sheet from the foot (the page's More): a column with room on both sides, rows sized to it. */
 .veil { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .4); animation: fade 240ms var(--ease); }
-.sheet { position: fixed; z-index: 41; left: 50%; bottom: calc(var(--safe-bottom) + 8px); width: min(var(--col), calc(100% - 2 * 12px)); transform: translateX(-50%); display: flex; flex-direction: column; gap: 12px; padding: 8px 12px 12px; border-radius: 28px; background: var(--card); animation: sheet-up 360ms var(--ease) both; }
+.more-veil { background: transparent; animation: none; }
+/* More: a menu grown out of the ⋯, the rail's last button (48px, 16px under it, the rail 12px in and 76px up), as iOS opens a
+   button's menu (owner 12-13): it stands just over the ⋯, at the rail's own edge, and grows up out of it. Groups of rows, apart. */
+.more-menu { position: fixed; z-index: 41; right: 12px; bottom: calc(var(--safe-bottom) + 76px + 16px + 48px + 4px); width: 248px; max-width: calc(100% - 24px); display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; background: var(--raised); box-shadow: 0 8px 32px rgba(0, 0, 0, .32); transform-origin: calc(100% - 24px) 100%; animation: menu-in 260ms var(--ease) both; }
+.more-menu .rows { max-width: none; border-radius: 0; }
+.more-menu .rows + .rows { border-top: 8px solid var(--deep); }
+@keyframes menu-in { from { transform: scale(.4); opacity: 0; } }
 @keyframes sheet-up { from { transform: translate(-50%, 24px); opacity: 0; } }
 .sheet-grip { align-self: center; width: 36px; height: 4px; border-radius: 2px; background: var(--track); }
-.sheet-head { display: flex; flex-direction: column; padding: 4px 8px 0; }
-.sheet-head small { color: var(--t3); font-size: 13px; }
-.sheet-head b { font-size: 17px; font-weight: 600; }
-.sheet .rows { max-width: none; }
+.more-menu .made-by { padding: 10px 16px; color: var(--t3); font-size: 12px; box-shadow: inset 0 -1px 0 var(--line); }
+.more-menu .made-by span { white-space: nowrap; }
+.more-menu .row[data-danger] .row-mark { color: inherit; }
 .row-mark { display: grid; place-items: center; width: 24px; margin-right: 4px; color: var(--t2); }
-.sheet .row { justify-content: flex-start; width: 100%; }
+.more-menu .row { justify-content: flex-start; width: 100%; min-height: 44px; }
 .row[data-done] { opacity: .42; }
-.sheet .row[data-armed] { color: var(--red); transition: color .2s cubic-bezier(.22,1,.36,1); }
-.sheet .row[data-armed] .row-mark { color: var(--red); }
-.sheet .row[data-armed] .row-mark path { fill: currentColor; }
-@media (prefers-reduced-motion: reduce) { .sheet, .veil { animation: none; } }
+.more-menu .row[data-armed] { color: var(--red); transition: color .2s cubic-bezier(.22,1,.36,1); }
+.more-menu .row[data-armed] .row-mark { color: var(--red); }
+.more-menu .row[data-armed] .row-mark path { fill: currentColor; }
+@media (prefers-reduced-motion: reduce) { .more-menu, .veil { animation: none; } }
 /* The Lounge's comments, as YouTube's panel: from the foot, its own head, the field with your face at the bottom. */
 .comments { position: fixed; z-index: 41; left: 50%; bottom: 0; width: min(var(--col), 100%); height: min(72dvh, 640px); transform: translateX(-50%); display: flex; flex-direction: column; border-radius: 24px 24px 0 0; background: var(--card); color: var(--t1); animation: sheet-up 360ms var(--ease) both; }
 :root[data-shell='screen'] .comments { position: absolute; }

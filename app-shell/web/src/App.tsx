@@ -1043,6 +1043,8 @@ export function App(): JSX.Element {
     {said && page && <Comments page={page} me={me?.person ? { name: me.person.name, picture: me.person.picture } : null} onClose={() => setSaid(false)} onCount={(n) => setCounts((c) => ({ ...c, [page.id]: n }))} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}
     {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => setMore(false)}
       onFavorite={() => mark('favorite', !has('favorite'))} onReport={() => mark('report', true)}
+      onCopy={() => { const url = `${location.origin}/?p=${page.id}`; setMore(false);
+        void navigator.clipboard?.writeText(url).then(() => notify({ title: 'Link copied', line: page.title, color: page.color }), () => notify({ title: 'Link not copied', line: url, color: page.color })); }}
       onHide={() => { const id = page.id; setMore(false); setAll((a) => a.filter((x) => x.id !== id)); void api.hidePage(id, true);
         notify({ title: 'Hidden from Mine', line: 'Tap to undo', ms: 10_000, onTap: () => void api.hidePage(id, false).then(() => setFresh((f) => f + 1)) }); }}
       onDelete={() => {
