@@ -876,6 +876,9 @@ describe('a page is not started while one is being made', () => {
     expect(r.make).toEqual({ into: 'Ramen', brief: 'broth' });
     expect(r.busy).toBeUndefined();
   });
+  it('the agent points to More for how a page was made, and names no model', () => {
+    expect(TALK).toMatch(/More on that page shows its maker how it was made[^']*never name a model/);
+  });
   it('the agent is told a complaint or thanks is not a page to make', () => {
     expect(TALK).toMatch(/complaint or thanks is not a page/i);
   });

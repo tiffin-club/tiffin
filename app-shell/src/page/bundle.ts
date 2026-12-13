@@ -309,8 +309,8 @@ export async function pagesOf(db: D1Database, personId: string): Promise<{ id: s
       SELECT p.id, p.title, t.subject, p.color, p.made_at, p.rowid AS r,
         ROW_NUMBER() OVER (PARTITION BY p.track_id ORDER BY p.made_at DESC, p.rowid DESC) AS k,
         DENSE_RANK() OVER (ORDER BY t.last DESC, t.id) AS n
-      FROM pages p JOIN (SELECT t.id, t.subject, MAX(q.made_at) AS last FROM tracks t JOIN pages q ON q.track_id = t.id WHERE t.person_id = ? AND q.made_by = ? GROUP BY t.id) t ON t.id = p.track_id
-      WHERE p.made_by = ?)
+      FROM pages p JOIN (SELECT t.id, t.subject, MAX(q.made_at) AS last FROM tracks t JOIN pages q ON q.track_id = t.id WHERE t.person_id = ? AND q.made_by = ? AND q.hidden_at IS NULL GROUP BY t.id) t ON t.id = p.track_id
+      WHERE p.made_by = ? AND p.hidden_at IS NULL)
     WHERE k <= ? AND n <= ? ORDER BY k, made_at DESC LIMIT ?`).bind(personId, personId, personId, PAGES_A_TIFFIN, TIFFINS_SHOWN, PAGES_SHOWN).all<{ id: string; title: string; subject: string; color: string; made_at: number; r: number }>()).results;
   return rows.sort((a, b) => b.made_at - a.made_at || b.r - a.r).map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0 }));
 }
@@ -322,7 +322,7 @@ export interface Unseen { id: string; title: string; subtitle: string | null; ti
  * the ones they reported. Only their own: another person's page never reaches the model or the card.
  */
 export async function unseenOf(db: D1Database, personId: string): Promise<Unseen[]> {
-  const rows = (await db.prepare("SELECT p.id, p.title, p.subtitle, t.subject, p.color FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.made_by = ? AND p.id NOT IN (SELECT page_id FROM page_seen WHERE person_id = ?) AND p.id NOT IN (SELECT page_id FROM marks WHERE person_id = ? AND kind = 'report') ORDER BY p.made_at DESC, p.rowid DESC LIMIT 8").bind(personId, personId, personId).all<{ id: string; title: string; subtitle: string | null; subject: string; color: string }>()).results;
+  const rows = (await db.prepare("SELECT p.id, p.title, p.subtitle, t.subject, p.color FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.made_by = ? AND p.hidden_at IS NULL AND p.id NOT IN (SELECT page_id FROM page_seen WHERE person_id = ?) AND p.id NOT IN (SELECT page_id FROM marks WHERE person_id = ? AND kind = 'report') ORDER BY p.made_at DESC, p.rowid DESC LIMIT 8").bind(personId, personId, personId).all<{ id: string; title: string; subtitle: string | null; subject: string; color: string }>()).results;
   return rows.map((r) => ({ id: r.id, title: r.title, subtitle: r.subtitle, tiffin: r.subject, color: r.color }));
 }
 
@@ -351,15 +351,18 @@ export async function pagesIn(db: D1Database, personId: string, trackId: string,
  * Forgets the bundles of every page a person made, before their rows go (deleting the person deletes the rows, their
  * state and their alignment in D1; R2 keeps files until they are removed here).
  */
+/** Every file of one page in R2, its versions of data with them. */
+async function forgetFiles(r2: R2Bucket, id: string): Promise<void> {
+  for (let cursor: string | undefined, more = true; more;) {
+    const l = await r2.list({ prefix: `pages/${id}/`, ...(cursor ? { cursor } : {}) });
+    if (l.objects.length) await r2.delete(l.objects.map((o) => o.key));
+    more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
+  }
+}
+
 export async function forgetPages(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, personId: string): Promise<number> {
   const ids = (await env.DB.prepare('SELECT id FROM pages WHERE made_by = ?').bind(personId).all<{ id: string }>()).results.map((r) => r.id);
-  for (const id of ids) {
-    for (let cursor: string | undefined, more = true; more;) {
-      const l = await env.R2.list({ prefix: `pages/${id}/`, ...(cursor ? { cursor } : {}) });
-      if (l.objects.length) await env.R2.delete(l.objects.map((o) => o.key));
-      more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
-    }
-  }
+  for (const id of ids) await forgetFiles(env.R2, id);
   await env.DB.prepare('DELETE FROM pages WHERE made_by = ?').bind(personId).run();
   return ids.length;
 }
@@ -370,7 +373,7 @@ const json = (body: unknown, status = 200): Response => Response.json(body, { st
 export async function pages(request: Request, env: PageEnv, get: Fetch = fetch): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname, method = request.method;
   const play = path.match(new RegExp(`^/play/(${ID})(?:/assets/([^/]+))?$`));
-  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta))?)?$`));
+  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide))?)?$`));
   if (!play && !api) return null;
   if (!env.DB || !env.R2) return play ? new Response('Not found', { status: 404 }) : json({ error: 'NOT_HERE' }, 404);
   const store = { ...env, DB: env.DB, R2: env.R2 };
@@ -430,7 +433,31 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     return json({ data: freshFor(await dataOf(env.R2, id), await seenOf(env.DB, id, p.id)), mine: s ? JSON.parse(s.state) : {} });
   }
   // The app says the page came on stage: what it holds now is what this person has seen.
-  if (what === 'meta' && method === 'GET') { const m = await metaOf(env.DB, p.id, id); return m ? json(m) : json({ error: 'NOT_FOUND' }, 404); }
+  if (what === 'meta' && method === 'GET') {
+    if (row.made_by !== p.id) return json({ error: 'NOT_YOURS' }, 403);
+    const m = await metaOf(env.DB, p.id, id);
+    // How it was made is shown to its owner; a model tiffin's own agent used is named to nobody (only a connected app's own report names one).
+    return m ? json({ ...m, models: m.reported ? m.models : [] }) : json({ error: 'NOT_FOUND' }, 404);
+  }
+  // The owner hides a page out of Mine, or shows it again; nobody else may.
+  if (what === 'hide' && method === 'POST') {
+    if (row.made_by !== p.id) return json({ error: 'NOT_YOURS' }, 403);
+    const hidden = !(plainObject(body) && body.hidden === false);
+    await env.DB.prepare('UPDATE pages SET hidden_at = ? WHERE id = ?').bind(hidden ? Date.now() : null, id).run();
+    return json({ ok: true, hidden });
+  }
+  // The owner deletes a page whole (the app has already given ten seconds to undo): its files, its marks and comments, its row.
+  if (!what && method === 'DELETE') {
+    if (row.made_by !== p.id) return json({ error: 'NOT_YOURS' }, 403);
+    await forgetFiles(env.R2, id);
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM marks WHERE page_id = ?').bind(id),
+      env.DB.prepare('DELETE FROM comments WHERE page_id = ?').bind(id),
+      env.DB.prepare("DELETE FROM hermes_lines WHERE page_id = ? AND text = ''").bind(id),
+      env.DB.prepare('DELETE FROM pages WHERE id = ?').bind(id),
+    ]);
+    return json({ ok: true });
+  }
   if (what === 'seen' && method === 'POST') { await looked(env.DB, id, p.id, await dataOf(env.R2, id)); return json({ ok: true }); }
   if (what === 'action' && method === 'POST') {
     const set = plainObject(body) ? body.set : undefined;

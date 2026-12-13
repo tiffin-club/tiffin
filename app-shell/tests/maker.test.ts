@@ -238,7 +238,7 @@ describe('making a page is a run', () => {
 
     // What the page cost and how fast, summed from that ledger: one row a page, measured by tiffin, read back by its maker alone (src/page/meta.ts).
     const meta = await (await s.go(`/api/pages/${v.page!.id}/meta`)).json() as { firstMs: number; ms: number; costUsd: number; listUsd: number };
-    expect(meta).toMatchObject({ source: 'app', run: run.id, models: ['claude-opus-5-5'], turns: 3, tokens: { in: 30, out: 15, cacheRead: 0, cacheWrite: 0 }, enriched: false, reported: false });
+    expect(meta).toMatchObject({ source: 'app', run: run.id, models: [], turns: 3, tokens: { in: 30, out: 15, cacheRead: 0, cacheWrite: 0 }, enriched: false, reported: false });
     expect(meta.costUsd).toBeCloseTo((3 * (10 * 4 + 5 * 20) + 10_000) / 1e6, 6);
     expect(meta.listUsd).toBe(meta.costUsd);
     expect(meta.firstMs).toBeGreaterThanOrEqual(0);

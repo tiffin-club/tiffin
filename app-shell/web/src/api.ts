@@ -1,3 +1,4 @@
+import type { MadeBy } from './madeby.js';
 /** What the app asks the worker for. */
 import { WIN, type Heard } from './talked.js';
 export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; comments?: number }
@@ -65,6 +66,13 @@ export type Published = { tiffin: { id: string; name: string }; pages: number; e
 
 export const api = {
   /** A page of the person's own that no feed brought (an address naming an older one): where it belongs, or null. */
+  /** Whether the person made this page, and how it was made: the server answers its owner alone (403 to anyone else). */
+  ownPage: async (id: string): Promise<{ made: MadeBy | null } | null> => {
+    const r = await fetch(`/api/pages/${id}/meta`, { credentials: 'same-origin' }).catch(() => null);
+    return r && (r.ok || r.status === 404) ? { made: r.ok ? await r.json() as MadeBy : null } : null;
+  },
+  hidePage: (id: string, hidden: boolean): Promise<boolean> => post<{ ok?: boolean }>(`/api/pages/${id}/hide`, { hidden }).then((r) => Boolean(r.ok), () => false),
+  deletePage: async (id: string): Promise<boolean> => (await fetch(`/api/pages/${id}`, { method: 'DELETE', credentials: 'same-origin', headers: { 'x-tiffin': '1' } }).catch(() => null))?.ok ?? false,
   lone: async (id: string): Promise<PageInfo | null> => {
     const r = await fetch('/api/pages/' + encodeURIComponent(id), { credentials: 'same-origin' }).catch(() => null);
     const own = r?.ok ? ((await r.json()) as { own?: { tiffin: string; color: string; title: string } }).own : undefined;
