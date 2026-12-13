@@ -5,9 +5,9 @@ import { madeByLine, type MadeBy } from './madeby.js';
 import { ARMED_FOR, reportTap } from './report.js';
 
 /*
- * The page's More (it did nothing; Campsite's opened Description, Favorite, Report). A sheet from the foot:
- * which page this is and whose, then keep it as a favorite, report it (turning it over is on the rail, owner 12-11). State is shape: a filled star, a
- * report that dims once sent. The page holds while the sheet is up.
+ * The page's More (it did nothing; Campsite's opened Description, Favorite, Report). A small menu grown out of the ⋯, as iOS
+ * opens a button's menu (owner 12-13: a sheet over the whole foot, naming the page again, was too much): keep it as a favorite,
+ * report it (turning it over is on the rail, owner 12-11). State is shape: a filled star, a report that dims once sent. The page holds while it is up.
  * A report takes two taps (report.ts).
  */
 
@@ -33,16 +33,13 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
     return () => removeEventListener('keydown', key, true);
   }, [onClose]);
   return <>
-    <button className="veil tap" type="button" aria-label="Close" onClick={onClose} />
-    <div className="sheet" role="dialog" aria-label={page.title}>
-      <i className="sheet-grip" aria-hidden="true" />
-      <div className="sheet-head"><small>{page.tiffin}</small><b>{page.title}</b>{own?.made && <small className="made-by">{madeByLine(own.made)}</small>}</div>
-      <div className="rows">
-        <button className="row tap" type="button" aria-pressed={favorite} onClick={onFavorite}><span className="row-mark"><Star on={favorite} /></span>Favorite</button>
-        <ReportRow armed={armed} reported={reported} onTap={report} />
-        {own && onHide && <button className="row tap" type="button" onClick={onHide}><span className="row-mark"><Hide /></span>Hide from Mine</button>}
-        {own && onDelete && <button className="row tap" type="button" data-danger="" onClick={onDelete}><span className="row-mark"><Trash /></span>Delete</button>}
-      </div>
+    <button className="veil more-veil tap" type="button" aria-label="Close" onClick={onClose} />
+    <div className="more-menu rows" role="dialog" aria-label={page.title}>
+      {own?.made && <small className="made-by">{madeByLine(own.made)}</small>}
+      <button className="row tap" type="button" aria-pressed={favorite} onClick={onFavorite}><span className="row-mark"><Star on={favorite} /></span>Favorite</button>
+      <ReportRow armed={armed} reported={reported} onTap={report} />
+      {own && onHide && <button className="row tap" type="button" onClick={onHide}><span className="row-mark"><Hide /></span>Hide from Mine</button>}
+      {own && onDelete && <button className="row tap" type="button" data-danger="" onClick={onDelete}><span className="row-mark"><Trash /></span>Delete</button>}
     </div>
   </>;
 }
