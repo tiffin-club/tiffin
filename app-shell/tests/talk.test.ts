@@ -212,7 +212,7 @@ describe('the page open under the curtain', () => {
   });
   it('is told to the agent as a page to answer from, not an occasion for a new one', () => {
     expect(TALK).toMatch(/"open"/);
-    expect(TALK).toMatch(/"open"[\s\S]*answered from it first/);
+    expect(TALK).toMatch(/"open"[\s\S]*Answer from it first only when they ask about it/);
   });
 });
 
@@ -817,6 +817,26 @@ describe('pages to look at while one is made', () => {
     expect(shownOf('On it.\n▹ pg_unseenaaaaaaa')).toBe('On it.');
     expect(TALK).toContain('▹');
     expect(TALK).not.toMatch(/look around/);
+  });
+});
+
+describe('the in-app reply keeps the same floor as Hermes', () => {
+  const ASK = { said: [{ who: 'agent', text: 'Hi.' }, { who: 'me', text: 'What is tiffin?' }] };
+  it('takes out call-centre lines and the food box emoji', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => claude('무엇을 도와드릴까요? 오늘 조수는 7시예요 🍱'));
+    const r = (await (await s.go('/api/talk', { method: 'POST', body: ASK })).json()) as { text: string };
+    expect(r.text).toBe('오늘 조수는 7시예요');
+  });
+  it('drops a sentence that calls tiffin a lunch box, and keeps the rest', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => claude('tiffin is like a bento of pages. It keeps what you follow and brings it as it moves.'));
+    const r = (await (await s.go('/api/talk', { method: 'POST', body: ASK })).json()) as { text: string };
+    expect(r.text).toBe('It keeps what you follow and brings it as it moves.');
+  });
+  it('the agent answers about the open page only when asked, and never gives the same summary twice', () => {
+    expect(String(TALK)).toMatch(/only when they ask about it/);
+    expect(String(TALK)).toMatch(/never give the same summary twice/i);
   });
 });
 
