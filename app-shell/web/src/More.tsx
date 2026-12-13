@@ -1,3 +1,4 @@
+import { useSheetSound } from './sound/chrome.js';
 import { useEffect, useState, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { Flag, Star } from './icons.js';
@@ -18,6 +19,7 @@ export function ReportRow({ armed, reported, onTap }: { armed: boolean; reported
 export function More({ page, favorite, reported, onFavorite, onReport, onClose }: {
   page: PageInfo; favorite: boolean; reported: boolean; onFavorite: () => void; onReport: () => void; onClose: () => void;
 }): JSX.Element {
+  useSheetSound();
   const [armed, setArmed] = useState(false);
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), ARMED_FOR); return () => clearTimeout(t); }, [armed]);
   const report = (): void => { if (reportTap(armed) === 'arm') setArmed(true); else { setArmed(false); onReport(); } };

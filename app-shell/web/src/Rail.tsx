@@ -17,7 +17,7 @@ export function Rail({ page, liked, onLike, onShare, onTurn, onMore, said, onFor
       <span>{said.count > 0 ? said.count.toLocaleString('en-US') : ''}</span></>}
     {onFork && <button className="tap" type="button" data-bare aria-label={forkLabel()} title={forkLabel()} onClick={onFork}><Fork /></button>}
     <button className="tap" type="button" data-bare aria-label="Share" onClick={onShare}><Share /></button>
-    <button className="tap" type="button" data-bare aria-label="Turn over" onClick={onTurn}><Turn /></button>
+    <button className="tap" type="button" data-bare data-sound="flip" aria-label="Turn over" onClick={onTurn}><Turn /></button>
     <button className="tap" type="button" data-bare data-play={play ? '' : undefined} aria-label="Focus" onClick={onFocus}><Focus /></button>
     <button className="tap" type="button" data-bare aria-label="More" onClick={onMore}><More /></button>
   </div>;

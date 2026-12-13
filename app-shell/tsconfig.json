@@ -5,5 +5,5 @@
     "types": ["@cloudflare/workers-types", "node"], "noEmit": true
   },
   "include": ["src/**/*.ts", "tests/**/*.ts"],
-  "exclude": ["tests/meanwhile.test.ts"]
+  "exclude": ["tests/meanwhile.test.ts", "tests/sound-engine.test.ts"]
 }
