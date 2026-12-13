@@ -408,6 +408,12 @@ html[data-posture='medium'] .tiffins .disk[aria-pressed='true'] { max-width: 44p
 html[data-posture='medium'] .tiffins .disk[aria-pressed='true'] b { width: 44px; opacity: 1; }
 html[data-posture='medium'] .tiffins .disk[aria-pressed='true'] span { display: none; }
 html[data-posture='medium'] .info[data-railed], html[data-posture='expanded'] .info[data-railed] { bottom: 32px; }
+/* The rail floats over the page, so the page and the gallery keep to the right of it: no title, card or first word of a page lies under it (QA 12-12: 189 px of a title were cut).
+   It is the rail's own reach: left 12 + the widest it grows (expanded 180, medium one disk 44 + 2 x 8) + 12 of air. The Lounge has no rail and keeps its width. */
+html[data-posture='medium'] .face:has(> .tiffins) { --rail-w: 84px; }
+html[data-posture='expanded'] .face:has(> .tiffins) { --rail-w: 204px; }
+html[data-posture='medium'] .face:has(> .tiffins) .pages, html[data-posture='expanded'] .face:has(> .tiffins) .pages { left: var(--rail-w); }
+html[data-posture='medium'] .face:has(> .tiffins) .gallery, html[data-posture='expanded'] .face:has(> .tiffins) .gallery { padding-left: calc(var(--rail-w) + 4px); }
 @media (min-width: 720px) {
   .rail { right: 24px; }
   .info { left: 32px; bottom: 32px; }
