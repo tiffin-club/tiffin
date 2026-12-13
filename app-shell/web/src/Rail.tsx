@@ -8,7 +8,7 @@ import { runOf } from './run.js';
 import { sweeper } from './swipe.js';
 
 /** Beside the page: like (its count only when there is one), share, the way over to the page's back, and More. Ported from Campsite's FeedRail. */
-export function Rail({ page, liked, onLike, onShare, onTurn, onMore, said, onFork, onFocus, play = false }: { page: PageInfo; liked: boolean; onLike: () => void; onShare: () => void; /** Turns the page over: on the front itself, never only in More. */ onTurn: () => void; onMore: () => void; /** The Lounge's comments: how many, and the tap that opens them. */ said?: { count: number; onOpen: () => void }; /** A Lounge tiffin made the person's own (spec 12-11, Lounge Fork): fork.ts says where it is offered. */ onFork?: () => void; /** The page takes the whole screen (focus.ts); `play` is set where the page says it is played with the hands, and the button then shows it. */ onFocus: () => void; play?: boolean }): JSX.Element {
+export function Rail({ page, liked, onLike, onShare, onTurn, turned = false, onMore, said, onFork, onFocus, play = false }: { page: PageInfo; liked: boolean; onLike: () => void; onShare: () => void; /** Turns the page over: on the front itself, never only in More. Left out for a page with no back (the bridge's 'face'). */ onTurn?: () => void; /** The page shows its back. */ turned?: boolean; onMore: () => void; /** The Lounge's comments: how many, and the tap that opens them. */ said?: { count: number; onOpen: () => void }; /** A Lounge tiffin made the person's own (spec 12-11, Lounge Fork): fork.ts says where it is offered. */ onFork?: () => void; /** The page takes the whole screen (focus.ts); `play` is set where the page says it is played with the hands, and the button then shows it. */ onFocus: () => void; play?: boolean }): JSX.Element {
   const likes = page.likes + (liked ? 1 : 0);
   return <div className="rail">
     <button className="tap" type="button" aria-label="Like" aria-pressed={liked} onClick={onLike}><Heart on={liked} /></button>
@@ -17,7 +17,7 @@ export function Rail({ page, liked, onLike, onShare, onTurn, onMore, said, onFor
       <span>{said.count > 0 ? said.count.toLocaleString('en-US') : ''}</span></>}
     {onFork && <button className="tap" type="button" data-bare aria-label={forkLabel()} title={forkLabel()} onClick={onFork}><Fork /></button>}
     <button className="tap" type="button" data-bare aria-label="Share" onClick={onShare}><Share /></button>
-    <button className="tap" type="button" data-bare data-sound="flip" aria-label="Turn over" onClick={onTurn}><Turn /></button>
+    {onTurn && <button className="tap" type="button" data-bare data-sound="flip" aria-label="Turn over" aria-pressed={turned} onClick={onTurn}><Turn /></button>}
     <button className="tap" type="button" data-bare data-play={play ? '' : undefined} aria-label="Focus" onClick={onFocus}><Focus /></button>
     <button className="tap" type="button" data-bare aria-label="More" onClick={onMore}><More /></button>
   </div>;

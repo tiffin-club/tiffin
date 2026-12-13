@@ -1,5 +1,5 @@
 import type { CSideEnv } from './capture.js';
-import { GEOMETRY, type Defect } from './geometry.js';
+import { GEOMETRY, ZONES, type Defect } from './geometry.js';
 import { withKitInline } from '../play/microkit.js';
 
 /*
@@ -150,7 +150,9 @@ export function forLook(html: string, files: readonly { name: string; base64: st
     h = h.split('assets/' + f.name).join(`data:${type};base64,${f.base64}`);
   }
   const head = h.match(/<head[^>]*>/i);
-  return head?.index !== undefined ? h.slice(0, head.index + head[0].length) + METER + h.slice(head.index + head[0].length) : METER + h;
+  // The page hears the safe box as the app's bridge tells it (web/src/safe.ts), on the phone where the app lays the most.
+  const box = `<script>(function(s){s.setProperty('--tf-safe-top','${ZONES.top}px');s.setProperty('--tf-safe-right','${ZONES.right}px');s.setProperty('--tf-safe-bottom','${ZONES.bottom}px');s.setProperty('--tf-safe-left','0px');s.setProperty('--tf-top','${ZONES.top}px')})(document.documentElement.style)</script>`;
+  return head?.index !== undefined ? h.slice(0, head.index + head[0].length) + METER + box + h.slice(head.index + head[0].length) : METER + box + h;
 }
 
 /** The first screen's whole look, in order, each step by its name (so an answer is found by name, not by place). */

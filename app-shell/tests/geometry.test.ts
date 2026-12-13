@@ -51,11 +51,12 @@ describe.skipIf(!browser)('the zero-token oracle, in a real browser', { timeout:
   });
 
   it('OCCLUDED: words or a control under the app\'s header, rail or foot are named; backgrounds, and the whole screen of a play page, are free', async () => {
-    expect(ZONES).toEqual({ top: 96, right: 72, bottom: 150 });
+    // The header reaches the device's own top edge plus 56 (web/src/stage.ts headerBottom): 62 + 56 on the tallest island.
+    expect(ZONES).toEqual({ top: 118, right: 72, bottom: 150 });
     const body = '<div style="position:absolute;left:24px;top:20px">FORMULA 1 · 2026</div><div style="position:absolute;right:10px;top:300px">WHEELBASE</div><button style="position:absolute;left:24px;bottom:40px">Book</button><div style="position:absolute;inset:0;background:#335"></div>';
     const d = await found(page('', body));
     expect(d.map((x) => [x.kind, x.px.replace(/^\d+px/, 'Npx')])).toEqual([
-      ['OCCLUDED', "Npx under the app's top (96px)"], ['OCCLUDED', "Npx under the app's right (72px)"], ['OCCLUDED', "Npx under the app's bottom (150px)"],
+      ['OCCLUDED', "Npx under the app's top (118px)"], ['OCCLUDED', "Npx under the app's right (72px)"], ['OCCLUDED', "Npx under the app's bottom (150px)"],
     ]);
     expect(d[2]!.selector).toBe('button "Book"');
     // A piece the person plays with their hands is given the whole screen.
@@ -80,10 +81,27 @@ describe.skipIf(!browser)('the zero-token oracle, in a real browser', { timeout:
   });
 
   it('H_OVERFLOW: a page that scrolls sideways is named, with the piece that makes it; one that hides it is not', async () => {
-    const body = '<div id="w" style="width:600px;height:40px;margin-top:300px;background:#a33"></div>';
+    const body = '<div id="w" style="position:absolute;top:300px;width:600px;height:40px;background:#a33"></div>';
     const d = await found(page('html,body{overflow:visible}', body));
     expect(d).toEqual([expect.objectContaining({ kind: 'H_OVERFLOW', selector: 'div#w', px: expect.stringMatching(/^\d+px of sideways scroll$/), css: expect.stringContaining('width:600px') })]);
     expect(await found(page('', body))).toEqual([]);
+  });
+
+  it('V_OVERFLOW: a page that scrolls down is named, with the piece that makes it; one that hides it, or scrolls a box of its own, is not', async () => {
+    const tall = '<div id="t" style="height:1400px;margin:300px 24px 0;width:200px;background:#335"></div>';
+    for (const [w, h] of [[390, 844], [375, 667]] as const) {
+      const d = await found(page('html,body{height:auto;overflow:visible}', tall), { w, h });
+      expect(d.filter((x) => x.kind === 'V_OVERFLOW')).toEqual([expect.objectContaining({ kind: 'V_OVERFLOW', selector: 'div#t', px: expect.stringMatching(/^\d+px of scroll down$/), css: expect.stringContaining('height:1400px') })]);
+    }
+    // One screen, nothing past it: free. A piece parked wholly below a page that hides overflow: free. A column that scrolls itself: free.
+    expect(await found(page('', '<div style="position:absolute;left:24px;top:1200px">parked</div>'))).toEqual([]);
+    expect(await found(page('', `<div style="position:absolute;top:140px;bottom:160px;left:24px;right:90px;overflow-y:auto">${tall}</div>`))).toEqual([]);
+  });
+
+  it('tells the page the safe box of the tallest phone: words kept to --tf-safe-top are free, words set at a fixed 96 px are under the header', async () => {
+    expect(await found(page('h1{position:absolute;left:24px;right:90px;margin:0;font-size:28px;top:var(--tf-safe-top, 96px)}', '<h1>Kept to the box</h1>'))).toEqual([]);
+    const d = await found(page('h1{position:absolute;left:24px;right:90px;margin:0;font-size:28px;top:96px}', '<h1>Set at 96</h1>'));
+    expect(d.map((x) => [x.kind, x.px])).toEqual([['OCCLUDED', "22px under the app's top (118px)"]]);
   });
 
   it('IMG_BROKEN: a picture that did not load is named', async () => {
