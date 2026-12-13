@@ -37,3 +37,31 @@ describe('the talk leans in by itself at most once a session', () => {
     for (const m of app.matchAll(/setCurtain\('peek'\)/g)) expect(app.slice(Math.max(0, m.index! - 160), m.index)).toMatch(/autoOnce\(\)/);
   });
 });
+
+/*
+ * Owner spec 12-13: the sheet takes its tiffin's colour and moves with the page. Over a tiffin it is tinted with that
+ * tiffin's colour, as the rail's disk is, and its chip mirrors the disk; at Home it stays neutral. A swipe across it
+ * moves to the tiffin beside, page and talk together.
+ */
+describe('the sheet belongs to its tiffin', () => {
+  it('a swipe across moves to the tiffin beside, and stops at either end', async () => {
+    const { tiffinBeside } = await import('../web/src/reach.js');
+    const names = ['Sea', 'Ramen', 'F1'];
+    expect(tiffinBeside(names, 'Ramen', 1)).toBe('F1');
+    expect(tiffinBeside(names, 'Ramen', -1)).toBe('Sea');
+    expect(tiffinBeside(names, 'F1', 1)).toBeNull();
+    expect(tiffinBeside(names, 'Sea', -1)).toBeNull();
+    expect(tiffinBeside(names, null, 1)).toBeNull();
+  });
+  it('is tinted with the tiffin\'s colour, its chip as the rail\'s disk, and neutral at Home', () => {
+    expect(curtain).toMatch(/data-tint=\{tint \? '' : undefined\}/);
+    expect(css).toMatch(/\.curtain-body\[data-tint\] \{[^}]*color-mix\(in srgb, var\(--sheet\)/);
+    expect(css).toMatch(/\.curtain-body\[data-tint\] \.scope b \{[^}]*background: var\(--sheet\); color: var\(--ink-on\)/);
+    // The colour is the page's under it, only over a tiffin in Mine.
+    expect(app).toMatch(/tint=\{room \? /);
+  });
+  it('the app moves page and talk together on a swipe across the sheet', () => {
+    expect(curtain).toMatch(/onSwipe\?\.\(/);
+    expect(app).toMatch(/onSwipe=\{\(step\) => \{ const next = tiffinBeside\(tiffinsOf\(all\), shown, step\); if \(next\) \{ setChannel\(next\); setAt\(0\); \} \}\}/);
+  });
+});
