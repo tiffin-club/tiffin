@@ -24,7 +24,10 @@ describe('the box the app tells a page', () => {
   it('is the box the stylesheet draws the stage in, out of focus, and the whole screen in focus', () => {
     const css = read('../web/src/styles.css');
     expect(css).toContain(`.app:not([data-focus]) .pages { top: calc(var(--safe-top) + ${HEAD}px); right: ${RAIL}px; bottom: calc(var(--safe-bottom) + ${FOOT}px); }`);
-    expect(read('../web/src/stage.ts')).toContain(`safe + ${HEAD}`);
+    expect(read('../web/src/stage.ts')).toContain('safe + HEAD');
+    // Beside the panel the left rail's room is kept out of focus only: in focus the page has the whole width too.
+    expect(css).toContain(".app:not([data-focus]) .face:has(> .tiffins) .pages { left: var(--rail-w); }");
+    expect(css).not.toMatch(/\] \.face:has\(> \.tiffins\) \.pages/);
   });
   it('shows the page\'s own colour round the box, not black', () => {
     expect(read('../web/src/styles.css')).toMatch(/\.opened \{[^}]*background: var\(--tone, var\(--deep\)\)/);

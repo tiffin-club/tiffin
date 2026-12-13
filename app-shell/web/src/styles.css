@@ -90,6 +90,8 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .face[data-on], .face[data-lean] { visibility: visible; transition-delay: 0s; }
 .face[data-on] { pointer-events: auto; }
 .pages { position: absolute; inset: 0; }
+/* Out of focus the stage is drawn in the box the header, the rail and the foot leave (safe.ts HEAD, RAIL, FOOT): none of them lies over a page. In focus it has the whole screen. */
+.app:not([data-focus]) .pages { top: calc(var(--safe-top) + 56px); right: 72px; bottom: calc(var(--safe-bottom) + 150px); }
 .pages iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--deep); }
 .pages[data-settle] iframe { transition: transform 360ms var(--ease); }
 /* Mine: the pages are a stack, and a page is turned as paper, from its bottom right corner (src/fold.ts): the page is clipped to what is
@@ -107,7 +109,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .gallery::-webkit-scrollbar { display: none; }
 .card { aspect-ratio: var(--ratio); border-radius: 20px; overflow: hidden; background: var(--tint); color: var(--ink-on); display: flex; align-items: flex-end; padding: 14px; text-align: left; box-shadow: inset 0 0 0 1px var(--line); }
 .card span { font-size: 15px; line-height: 20px; font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
-.opened { position: absolute; inset: 0; z-index: 5; overflow: hidden; transform-origin: 0 0; background: var(--deep); will-change: transform; }
+.opened { position: absolute; inset: 0; z-index: 5; overflow: hidden; transform-origin: 0 0; background: var(--tone, var(--deep)); will-change: transform; }
 /* Over the gallery the header sits on the app's own ground, not on a page: dark ink in the light look. */
 :root[data-floor][data-look='light'] .header .round { color: #1c1c1e; }
 :root[data-floor][data-look='light'] .header .mark img { filter: invert(1); }
@@ -423,7 +425,7 @@ html[data-posture='medium'] .info[data-railed], html[data-posture='expanded'] .i
    It is the rail's own reach: left 12 + the widest it grows (expanded 180, medium one disk 44 + 2 x 8) + 12 of air. The Lounge has no rail and keeps its width. */
 html[data-posture='medium'] .face:has(> .tiffins) { --rail-w: 84px; }
 html[data-posture='expanded'] .face:has(> .tiffins) { --rail-w: 204px; }
-html[data-posture='medium'] .face:has(> .tiffins) .pages, html[data-posture='expanded'] .face:has(> .tiffins) .pages { left: var(--rail-w); }
+html[data-posture='medium'] .app:not([data-focus]) .face:has(> .tiffins) .pages, html[data-posture='expanded'] .app:not([data-focus]) .face:has(> .tiffins) .pages { left: var(--rail-w); }
 html[data-posture='medium'] .face:has(> .tiffins) .gallery, html[data-posture='expanded'] .face:has(> .tiffins) .gallery { padding-left: calc(var(--rail-w) + 4px); }
 @media (min-width: 720px) {
   .rail { right: 24px; }
