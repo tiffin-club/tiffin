@@ -970,3 +970,38 @@ describe('each tiffin keeps its own talk', () => {
     expect(sent).not.toContain('Sea tides: Low tide');
   });
 });
+
+/**
+ * A rough ask is talked over first (owner spec 2026-12-13: "새로운 거 참신한 거" went straight to a two-minute make). The
+ * agent sketches the page as a visual and asks; a reply that still asks them whether to go is never started on its own:
+ * its page comes as a card to start or hide (staging 12-13: "이 분야로 티핀을 하나 만들어 볼까요?" carried a ⊕ and began).
+ */
+describe('a make is started only once they said yes', () => {
+  it('a reply that asks whether to go offers its tiffin as a card, and starts nothing', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => claude('디자인과 라이프스타일 흐름이 좋겠어요. 이 분야로 티핀을 하나 만들어 볼까요?\n⊕ tracking: 디자인과 라이프스타일 트렌드'));
+    const body = await (await s.go('/api/talk', { method: 'POST', body: SAID })).json() as { make?: unknown; card?: unknown };
+    expect(body.make).toBeUndefined();
+    expect(body.card).toEqual({ keep: { character: 'tracking', subject: '디자인과 라이프스타일 트렌드' } });
+    expect(s.raw.prepare('SELECT COUNT(*) AS n FROM runs').get()).toEqual({ n: 0 });
+  });
+  it('a page brief under a question is a card too', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => claude('이런 구성으로 갈까요?\n▸ 새로운 것 — 이번 주 처음 나온 물건 다섯'));
+    const body = await (await s.go('/api/talk', { method: 'POST', body: SAID })).json() as { make?: unknown; card?: unknown };
+    expect(body.make).toBeUndefined();
+    expect(body.card).toMatchObject({ brief: '이번 주 처음 나온 물건 다섯' });
+  });
+  it('a reply that says what it puts in, after their yes, starts it', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => claude('Ramen it is.\n▸ Ramen — broth'));
+    const body = await (await s.go('/api/talk', { method: 'POST', body: SAID })).json() as { make?: unknown; card?: unknown };
+    expect(body.make).toMatchObject({ brief: 'broth' });
+    expect(body.card).toBeUndefined();
+  });
+  it('the agent is told to talk a rough ask over with a sketch before it briefs anything', () => {
+    expect(TALK).toMatch(/rough/i);
+    expect(TALK).toMatch(/sketch/i);
+    expect(TALK).toMatch(/only (once|after) they (have )?said yes/i);
+  });
+});

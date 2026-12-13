@@ -715,7 +715,8 @@ export function App(): JSX.Element {
       const choices: Choice[] = off ? off.choices : held ? held.choices : offered(r);
       // The talk named a page: it is made now, from the talk as it stands, and its card joins the agent's reply.
       const making: Making | undefined = r.make ? { id: Date.now() + Math.random(), from: Date.now(), steps: [], ...(r.meanwhile ? { meanwhile: r.meanwhile } : {}) } : undefined;
-      setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines, ...(x.streamed ? { streamed: true } : {}), ...(choices.length ? { choices } : {}), ...(making ? { making } : {}), ...(r.visual ? { visual: r.visual } : {}) } : x)));
+      // A reply that asks whether to go holds its page as a card: theirs to start (talk.ts asksBack).
+      setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines, ...(x.streamed ? { streamed: true } : {}), ...(choices.length && !r.card ? { choices } : {}), ...(making ? { making } : {}), ...(r.card ? { card: r.card } : {}), ...(r.visual ? { visual: r.visual } : {}) } : x)));
       if (r.error === 'HOUSE_LIMIT' || r.error === 'MODEL_OFF') void api.rail().then(setRail);
       if (r.make && making) makePage(making.id, r.make, [...said, ...lines.map((l) => ({ who: 'agent' as const, text: l }))]);
     });
