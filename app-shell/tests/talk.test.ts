@@ -834,6 +834,9 @@ describe('the reply speaks the language of the last line, wherever the request c
     const r = (await (await s.go('/api/talk', { method: 'POST', country: 'KR', body: { said: [{ who: 'agent', text: 'Hi' }, { who: 'me', text: 'Anything good to read lately?' }] } })).json()) as { unsure?: string };
     expect(r.unsure).toBe('Not sure, you pick');
     expect((calls[0]!.body as { system: string }).system).not.toContain('해요체');
+  });
+});
+
 describe('a page is not started while one is being made', () => {
   const ASKED = { said: [{ who: 'agent', text: 'Hi.' }, { who: 'me', text: 'Make me a ramen page' }] };
   it('answers with no make and says why, and tells the agent a page is being made', async () => {
