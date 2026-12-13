@@ -272,6 +272,13 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect((await mine(other)).some((p) => p.id === m.id)).toBe(false);
   });
 
+  it('carries its picture to Mine, so its card shows the page and not a blank tint (iPhone, 12-13)', async () => {
+    const w = await world(), go = await w.someone();
+    const m = await published(w, go);
+    const got = ((await (await go('/api/feed?tab=mine')).json()) as { pages: { id: string; cover?: string }[] }).pages.find((p) => p.id === m.id);
+    expect(got?.cover).toBe(`/play/${m.id}/assets/lake.jpg`);
+  });
+
   it('asks a person to sign in before it keeps anything of theirs', async () => {
     const w = await world(), go = await w.someone();
     const m = await published(w, go);
