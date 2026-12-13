@@ -91,7 +91,9 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .face[data-on] { pointer-events: auto; }
 .pages { position: absolute; inset: 0; }
 /* Out of focus the stage is drawn in the box the header, the rail and the foot leave (safe.ts HEAD, RAIL, FOOT): none of them lies over a page. In focus it has the whole screen. */
-.app:not([data-focus]) .pages { top: calc(var(--safe-top) + 56px); right: 72px; bottom: calc(var(--safe-bottom) + 150px); }
+/* On a phone the stage keeps the whole width and only the rail floats over its right edge (owner 12-13: the page grew too narrow). */
+.app:not([data-focus]) .pages { top: calc(var(--safe-top) + 56px); bottom: calc(var(--safe-bottom) + 150px); }
+@media (min-width: 720px) { .app:not([data-focus]) .pages { right: 72px; } }
 .face[data-on] { background: var(--tone, var(--deep)); }
 .pages iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--deep); }
 .pages[data-settle] iframe { transition: transform 360ms var(--ease); }

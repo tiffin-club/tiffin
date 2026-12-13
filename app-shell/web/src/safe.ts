@@ -12,13 +12,16 @@ export type Safe = { top: number; right: number; bottom: number; left: number };
  */
 export const HEAD = 56, RAIL = 72, FOOT = 150;
 
+/** From this width the rail keeps its own column; under it (a phone) the page keeps the whole width and the rail floats over its right edge (owner 12-13). */
+export const WIDE_FROM = 720;
+
 /**
- * What the app lays over a page: nothing, out of focus, since the stage is drawn in the box they leave. In focus (focus.ts: the
+ * What the app lays over a page: out of focus, nothing but, on a narrow screen, the rail over its right edge, since the stage is drawn in the box they leave. In focus (focus.ts: the
  * page has the whole screen, the header, rail and foot gone) only the device's own edges (`focus`: stage.ts deviceInsets) and, at the
  * top, the one button that leads back, which sits where the header's buttons do.
  */
-export function safeOf(top: number, focus: Safe | null = null): Safe {
-  return focus ? { top, right: focus.right, bottom: focus.bottom, left: focus.left } : { top: 0, right: 0, bottom: 0, left: 0 };
+export function safeOf(top: number, focus: Safe | null = null, narrow = false): Safe {
+  return focus ? { top, right: focus.right, bottom: focus.bottom, left: focus.left } : { top: 0, right: narrow ? RAIL : 0, bottom: 0, left: 0 };
 }
 
 /** The address's form of the box, and the page's own (bridge) reading of it. */
