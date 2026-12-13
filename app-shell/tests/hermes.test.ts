@@ -211,6 +211,15 @@ describe('the thread between the person and their Hermes', () => {
     await w.send('/api/hermes/say', { method: 'POST', body: { text: 'What is on tonight?' }, win: 'w_windowAAAAAAAA' });
     expect((await json(w.send('/api/hermes/lines'))).lines).toMatchObject([{ who: 'me', win: 'w_windowAAAAAAAA', text: 'What is on tonight?' }]);
   });
+  it('keeps the person\'s words in the tiffin of the page open under the curtain, else at Home (each tiffin keeps its own talk)', async () => {
+    const w = await world();
+    await paired(w);
+    w.raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES ('tr_seaaaaaaaaaa', ?, 'sea', 'Sea', 1, 1)").run(w.person);
+    w.raw.prepare("INSERT INTO pages (id, track_id, made_by, title, made_at, updated_at) VALUES ('pg_seaaaaaaaaaa', 'tr_seaaaaaaaaaa', ?, 'Tides', 1, 1)").run(w.person);
+    await w.send('/api/hermes/say', { method: 'POST', body: { text: 'When is low tide?', open: 'pg_seaaaaaaaaaa' } });
+    await w.send('/api/hermes/say', { method: 'POST', body: { text: 'Anything new?' } });
+    expect(w.raw.prepare("SELECT text, track_id FROM hermes_lines WHERE who = 'me' ORDER BY n").all()).toEqual([{ text: 'When is low tide?', track_id: 'tr_seaaaaaaaaaa' }, { text: 'Anything new?', track_id: null }]);
+  });
   it('shows Hermes\'s answer in the thread, with what the person might say next as taps', async () => {
     const w = await world();
     const { token } = await paired(w);
