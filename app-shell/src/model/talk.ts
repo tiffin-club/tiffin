@@ -9,7 +9,7 @@ import { chatgptCallback, chatgptDisconnect, chatgptLogout, chatgptOn, chatgptSt
 import { houseOn, houseRail, type HouseEnv } from './rails/house.js';
 import { briefOf, CRAFT, googleOf, lookOf, makeOf, meanwhileOf, offersOf, pulse, shownOf, unlabeled, type Offered } from './craft.js';
 import { countryOf } from '../account/age.js';
-import { mannerOf, type Manner } from '../market/packs.js';
+import { mannerFor, type Manner } from '../market/packs.js';
 import { glance, storeUrl, type Fetch, type Glance } from '../store/read.js';
 import { drawingOf, VISUAL_WAYS, visualOf } from './visual.js';
 import { openedPage, unseenOf, type Unseen } from '../page/bundle.js';
@@ -267,7 +267,7 @@ async function replied(env: TalkEnv & { DB: D1Database }, p: Person, body: unkno
   // pages), when some rail can answer and the person's reads for the day are not spent.
   const at = linkedStore(body);
   const store = at && (plan || house) && (await spendGlance(env.DB, p.id)) ? await glance(at, get) : null;
-  const manner = mannerOf(countryOf(request));
+  const manner = mannerFor(countryOf(request), saidOf(body).text);
   // A page they made elsewhere is never read by the model: it is named, with its title, and goes into tiffin as it is.
   const pages = files.filter((f) => f.type === 'text/html').map((f) => `${f.name ?? 'page.html'}: ${titleOf(htmlOf(f.data)) || 'no title'}`);
   const seen = files.filter((f) => f.type !== 'text/html');
