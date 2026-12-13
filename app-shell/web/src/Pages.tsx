@@ -43,7 +43,7 @@ async function answer(id: string, m: Said, to: Window): Promise<void> {
  * settles on the nearest page (swipe.ts). The page on stage and its two neighbours are loaded; the others wait. Only the page on stage is heard, and it
  * is held while something covers it.
  */
-export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext, turning = 'push', rail, stow, feed, onTone, focus = false, onPlay, onFace }: { /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** How the pages turn up and down, as the person chose (turning.ts); sideways tabs slide. */ turning?: Turning; /** A sweep along the screen of an up-and-down tab goes on (+1) or back (-1) along the line of tiffins and tabs; can says whether there is a place to go. */ rail?: Rail; /** Mine's page over its gallery (stow.ts): a sweep to the right folds it into its card, a sweep to the left goes along the rail; up turns to the next page. */ stow?: { drag: (m: Hand) => void; release: (m: Hand) => void }; /** Where a sweep that begins off the page (the rail) is handed in, told as the bridge tells a drag. */ feed?: { current: ((m: Said) => void) | null }; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void; /** Focus (focus.ts): the page has the whole screen and every drag, key and tap on it is its own, none the app's. */ focus?: boolean; /** A page says it is played with the hands (the bridge's 'play'): its id. */ onPlay?: (id: string) => void; /** A page with a front and a back says which it shows (the bridge's 'face'). */ onFace?: (id: string, back: boolean) => void }): JSX.Element {
+export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext, turning = 'push', rail, stow, onTone, focus = false, onPlay, onFace }: { /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** How the pages turn up and down, as the person chose (turning.ts); sideways tabs slide. */ turning?: Turning; /** A sweep along the screen of an up-and-down tab goes on (+1) or back (-1) along the line of tiffins and tabs; can says whether there is a place to go. */ rail?: Rail; /** Mine's page over its gallery (stow.ts): a sweep to the right folds it into its card, a sweep to the left goes along the rail; up turns to the next page. */ stow?: { drag: (m: Hand) => void; release: (m: Hand) => void }; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void; /** Focus (focus.ts): the page has the whole screen and every drag, key and tap on it is its own, none the app's. */ focus?: boolean; /** A page says it is played with the hands (the bridge's 'play'): its id. */ onPlay?: (id: string) => void; /** A page with a front and a back says which it shows (the bridge's 'face'). */ onFace?: (id: string, back: boolean) => void }): JSX.Element {
   const frames = useRef<Record<string, HTMLIFrameElement | null>>({});
   const line = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState(0);
@@ -180,7 +180,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   // The band under the status bar starts from the page's own colour, so it reads as the page running to the top; the bridge's tone refines it.
   useEffect(() => { if (current?.color) onTone?.(current.color); }, [current?.id]);
 
-  /** A drag or a release, from the page's bridge or from the rail (feed): the leaf follows the finger, the stage goes sideways with it, or the page slides. */
+  /** A drag or a release, from the page's bridge: the leaf follows the finger, the stage goes sideways with it, or the page slides. */
   const gesture = (said: Said): void => {
     if (focusRef.current) return;
     let m = said;
@@ -218,7 +218,6 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     }
   };
   const gestureRef = useRef(gesture); gestureRef.current = gesture;
-  useEffect(() => { if (feed) feed.current = (m) => gestureRef.current(m); return () => { if (feed) feed.current = null; }; }, [feed]);
   /** Where each page last said it was: one that holds and says the same time again is not told twice. */
   const said = useRef(new WeakMap<MessageEventSource, number | undefined>());
   const moved = (who: MessageEventSource, t?: number): boolean => { const was = said.current.get(who), first = !said.current.has(who); said.current.set(who, t); return first || was !== t; };
