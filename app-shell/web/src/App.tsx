@@ -1040,7 +1040,15 @@ export function App(): JSX.Element {
       onRefuse={(why) => notify(why === 'mic' ? { title: 'The microphone is off for tiffin' } : { title: 'That one can’t go along', line: 'Photos, or PDFs up to 3 MB, three at a time' })} />
     {said && page && <Comments page={page} me={me?.person ? { name: me.person.name, picture: me.person.picture } : null} onClose={() => setSaid(false)} onCount={(n) => setCounts((c) => ({ ...c, [page.id]: n }))} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}
     {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => setMore(false)}
-      onFavorite={() => mark('favorite', !has('favorite'))} onReport={() => mark('report', true)} />}
+      onFavorite={() => mark('favorite', !has('favorite'))} onReport={() => mark('report', true)}
+      onHide={() => { const id = page.id; setMore(false); setAll((a) => a.filter((x) => x.id !== id)); void api.hidePage(id, true);
+        notify({ title: 'Hidden from Mine', line: 'Tap to undo', ms: 10_000, onTap: () => void api.hidePage(id, false).then(() => setFresh((f) => f + 1)) }); }}
+      onDelete={() => {
+        // Gone from Mine at once; deleted for good only after the ten seconds to undo.
+        const id = page.id; setMore(false); setAll((a) => a.filter((x) => x.id !== id));
+        const t = window.setTimeout(() => void api.deletePage(id), 10_000);
+        notify({ title: 'Deleted', line: 'Tap to undo', ms: 10_000, onTap: () => { clearTimeout(t); setFresh((f) => f + 1); } });
+      }} />}
     {profile && me && <Profile me={me} marks={marks} plan={rail?.chatgpt ?? null} hermes={hermes} onHermesOff={async (name) => { await api.hermesOff(name); setHermes(await api.hermes()); }} onHermesOn={() => { setProfile(false); begin('hermes'); }}
       opensOn={opensOn} onOpensOn={(t) => { localStorage.setItem(OPENS, t); setOpensOn(t); }}
       autoNext={autoNext} onAutoNext={(on) => { localStorage.setItem(NEXT, on ? '1' : '0'); setAutoNext(on); }}
