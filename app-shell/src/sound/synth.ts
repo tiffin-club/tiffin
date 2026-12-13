@@ -1,4 +1,4 @@
-import type { Sfx } from './catalog.js';
+import type { Ambience, Sfx } from './catalog.js';
 
 /*
  * The synth fallback, as data. Each take of each sound is a few layers: a burst of filtered noise (the paper, the
@@ -49,3 +49,20 @@ export const RECIPES: Readonly<Record<Sfx, readonly (readonly Layer[])[]>> = {
 
 /** When the last layer of a take has died away, in seconds. */
 export const lengthOf = (layers: readonly Layer[]): number => Math.max(...layers.map((l) => l.at + (l.kind === 'noise' ? l.dur : l.decay)));
+
+/**
+ * The air, as data: beds of filtered noise that breathe, never a tone. Each bed has the noise's own colour (a filter),
+ * a level, and a swell: how deep (share of its level) and how slowly (Hz) it rises and falls, always under 2 Hz,
+ * so it reads as weather or room and not as a rhythm. Played looped, at the engine's air level, under everything.
+ */
+export interface Bed { filter: 'lowpass' | 'highpass' | 'bandpass'; from: number; q: number; gain: number; swell: { rate: number; depth: number } }
+export const AIRS: Readonly<Record<Ambience, readonly Bed[]>> = {
+  // Wind at a window: a low breath that comes and goes, and a thinner one over it.
+  wind: [{ filter: 'bandpass', from: 500, q: .6, gain: .5, swell: { rate: .11, depth: .6 } }, { filter: 'bandpass', from: 1400, q: .8, gain: .18, swell: { rate: .07, depth: .7 } }],
+  // Water: a soft run, with a faster, brighter trickle on top.
+  water: [{ filter: 'lowpass', from: 900, q: .5, gain: .35, swell: { rate: .9, depth: .25 } }, { filter: 'bandpass', from: 2400, q: 1.2, gain: .12, swell: { rate: 1.7, depth: .5 } }],
+  // The city at a distance: a low hum that hardly moves, and a little of the street in it.
+  city: [{ filter: 'lowpass', from: 220, q: .5, gain: .5, swell: { rate: .05, depth: .15 } }, { filter: 'bandpass', from: 900, q: .5, gain: .1, swell: { rate: .13, depth: .3 } }],
+  // Night: a dark room's hush, and the faintest hiss of the air in it.
+  night: [{ filter: 'lowpass', from: 400, q: .5, gain: .22, swell: { rate: .04, depth: .3 } }, { filter: 'highpass', from: 5000, q: .5, gain: .03, swell: { rate: .2, depth: .5 } }],
+};

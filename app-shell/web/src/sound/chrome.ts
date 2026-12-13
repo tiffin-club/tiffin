@@ -1,5 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { isSfx, type Sfx } from '../../../src/sound/catalog.js';
+import { useAir } from './air.js';
 import { sound } from './engine.js';
 
 /*
@@ -33,7 +34,7 @@ export function armChrome(win: Window): () => void {
   return () => { off(); win.removeEventListener('click', tap); };
 }
 
-/** The curtain's sounds, and a knock when something arrives while the curtain is closed. */
+/** The curtain's sounds, a knock when something arrives while it is closed, and the air under the app. */
 export function useChromeSound(curtain: string, unread: boolean): void {
   const was = useRef(curtain), had = useRef(unread);
   useEffect(() => {
@@ -46,6 +47,7 @@ export function useChromeSound(curtain: string, unread: boolean): void {
     had.current = unread;
   }, [unread]);
   useEffect(() => armChrome(window), []);
+  useAir();
 }
 
 /** A sheet's sounds: a slide as it opens and a sweep as it goes. */

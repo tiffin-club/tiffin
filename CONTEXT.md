@@ -41,7 +41,7 @@ turned, a wooden lid closed, a cup set down, two knuckles on a door) and four ai
 by each tone. One engine plays them (web/src/sound/engine.ts), quietly, on by default, woken by the person's first touch
 on the app's own chrome (a phone refuses sound that starts by itself) and silenced by one switch in Profile. A slot with
 no file is drawn by a synth, so the app is never silent for want of one. A page inside its frame has none of its own:
-it asks the app for a sound of the catalog by name. It is not what a page says aloud (src/make/sound.ts, a provider's
+it asks the app, through the bridge, for a sound of the catalog by name, or for one of the airs (or none) while it is on stage; the app decides, and a page that asks too often is not heard. It is not what a page says aloud (src/make/sound.ts, a provider's
 work), which is that page's own file.
 _Avoid_: effect, beep, notification sound, jingle
 

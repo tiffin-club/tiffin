@@ -1,5 +1,5 @@
-import { PRESENT, SLOTS, VARIANTS, fileOf, isSfx, slotName, type Sfx } from '../../../src/sound/catalog.js';
-import { RECIPES, type Layer } from '../../../src/sound/synth.js';
+import { AMBIENCE, PRESENT, SLOTS, VARIANTS, fileOf, isAmbience, isSfx, slotName, type Ambience, type Sfx } from '../../../src/sound/catalog.js';
+import { AIRS, RECIPES, type Layer } from '../../../src/sound/synth.js';
 
 /*
  * The sound engine (CONTEXT.md, Sound): one AudioContext for the whole app, made on the person's first touch (a phone
@@ -13,6 +13,8 @@ export const MUTED_KEY = 'tiffin.muted';
 export const LEVEL = 0.3;
 /** What a gesture may wait for the context to wake before its sound is let go (ms), and how soon the same sound may sound again. */
 const WAIT_MS = 250, SAME_MS = 40;
+/** The air sounds under everything at this share of the master level, and one air gives way to the next over this long (seconds). */
+export const AIR_LEVEL = 0.2, AIR_FADE = 0.3;
 /** The gestures a browser counts as the person's own, one of which wakes the context (a touch's end, for iOS). */
 const GESTURES = ['pointerdown', 'touchend', 'click', 'keydown'] as const;
 
@@ -40,6 +42,10 @@ export interface Sound {
   /** Plays a sound of the catalog; true when it began now. Never throws, and never wakes the context by itself. */
   play(name: Sfx, o?: { volume?: number }): boolean;
   air(): Air;
+  /** The air to keep (null for none): it sounds once the context runs and the sound is not muted, and crossfades from the last. */
+  ambience(name: Ambience | null): void;
+  /** The air that is sounding now (null for none). */
+  breathing(): Ambience | null;
   /** The context and the master gain, for what plays long (the air of a tone); null before the first gesture. */
   rig(): { ctx: AudioContext; out: AudioNode } | null;
 }
@@ -47,6 +53,7 @@ export interface Sound {
 export function createSound(deps: Deps): Sound {
   let ctx: AudioContext | null = null, master: GainNode | null = null, noise: AudioBuffer | null = null, primed = false;
   const buffers = new Map<string, AudioBuffer>();
+  let wanted: Ambience | null = null, air: { name: Ambience; file: boolean; gain: GainNode; stop(at: number): void } | null = null, loop: AudioBuffer | null = null;
   const last = new Map<Sfx, { at: number; take: number }>();
   const told = new Set<() => void>();
   const read = (): string | null => { try { return deps.store.getItem(MUTED_KEY); } catch { return null; } };
@@ -88,6 +95,52 @@ export function createSound(deps: Deps): Sound {
     }
   };
 
+  /** Four seconds of noise to loop: a bed is heard for minutes, so a one-second loop would be heard as a loop. */
+  const loopOf = (c: AudioContext): AudioBuffer => {
+    if (loop) return loop;
+    loop = c.createBuffer(1, c.sampleRate * 4, c.sampleRate);
+    const d = loop.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = deps.rand() * 2 - 1;
+    return loop;
+  };
+
+  /** One air, silent until its gain is raised: its file looped where there is one, else its beds of noise that swell and ebb. */
+  const bed = (c: AudioContext, out: AudioNode, name: Ambience): NonNullable<typeof air> => {
+    const gain = c.createGain(), nodes: AudioScheduledSourceNode[] = [], file = buffers.get(name);
+    gain.gain.value = 0; gain.connect(out);
+    if (file) {
+      const s = c.createBufferSource(); s.buffer = file; s.loop = true; s.connect(gain); s.start(0); nodes.push(s);
+    } else {
+      for (const b of AIRS[name]) {
+        const s = c.createBufferSource(), f = c.createBiquadFilter(), a = c.createGain(), lfo = c.createOscillator(), depth = c.createGain();
+        s.buffer = loopOf(c); s.loop = true;
+        f.type = b.filter; f.frequency.value = b.from; f.Q.value = b.q;
+        a.gain.value = b.gain * (1 - b.swell.depth / 2);
+        lfo.type = 'sine'; lfo.frequency.value = b.swell.rate; depth.gain.value = b.gain * b.swell.depth / 2;
+        lfo.connect(depth); depth.connect(a.gain);
+        s.connect(f); f.connect(a); a.connect(gain);
+        s.start(0, deps.rand() * 3); lfo.start(0); nodes.push(s, lfo);
+      }
+    }
+    return { name, file: Boolean(file), gain, stop: (at) => nodes.forEach((n) => { try { n.stop(at); } catch { /* already stopped */ } }) };
+  };
+
+  /** Brings the air that sounds to the air that is wanted: nothing while muted or asleep; a crossfade between two. */
+  const settle = (): void => {
+    if (!ctx || !master) return;
+    const c = ctx, want = muted || c.state !== 'running' ? null : wanted;
+    if (air?.name === want && (air === null || air.file === buffers.has(air.name))) return;
+    const t = c.currentTime;
+    if (air) {
+      const was = air; air = null;
+      was.gain.gain.cancelScheduledValues(t); was.gain.gain.setValueAtTime(was.gain.gain.value, t);
+      was.gain.gain.linearRampToValueAtTime(0, t + AIR_FADE); was.stop(t + AIR_FADE + 0.05);
+    }
+    if (!want) return;
+    air = bed(c, master, want);
+    air.gain.gain.setValueAtTime(0, t); air.gain.gain.linearRampToValueAtTime(AIR_LEVEL, t + AIR_FADE);
+  };
+
   const render = (name: Sfx, volume: number): void => {
     if (!ctx || !master) return;
     const c = ctx, takes = VARIANTS[name], prev = last.get(name);
@@ -112,12 +165,13 @@ export function createSound(deps: Deps): Sound {
     s.buffer = c.createBuffer(1, 1, 22050); s.connect(c.destination); s.start(0);
   };
   const preload = async (c: AudioContext): Promise<void> => {
-    await Promise.all(SLOTS.filter((s) => s in (deps.present ?? PRESENT)).map(async (slot) => {
+    await Promise.all([...SLOTS, ...AMBIENCE].filter((s) => s in (deps.present ?? PRESENT)).map(async (slot) => {
       try {
         const bytes = await deps.get(fileOf(slot));
         if (bytes) buffers.set(slot, await c.decodeAudioData(bytes));
       } catch { /* a file that does not decode is a slot the synth keeps */ }
     }));
+    settle();
   };
 
   const unlock = async (): Promise<boolean> => {
@@ -130,6 +184,7 @@ export function createSound(deps: Deps): Sound {
       if (ctx.state !== 'running') await ctx.resume();
       if (ctx.state !== 'running') return false;
       if (!primed) { primed = true; prime(ctx); void preload(ctx); }
+      settle();
       return true;
     } catch { return false; }
   };
@@ -140,6 +195,7 @@ export function createSound(deps: Deps): Sound {
       if (m === muted) return;
       muted = m;
       try { deps.store.setItem(MUTED_KEY, m ? '1' : '0'); } catch { /* kept for this visit only */ }
+      settle();
       told.forEach((f) => f());
     },
     subscribe(fn) { told.add(fn); return () => { told.delete(fn); }; },
@@ -162,6 +218,12 @@ export function createSound(deps: Deps): Sound {
       void c.resume().then(() => { if (c.state === 'running' && deps.now() - at < WAIT_MS) render(name, volume); }, () => undefined);
       return false;
     },
+    ambience(name) {
+      const next = isAmbience(name) ? name : null;
+      if (next === wanted) return;
+      wanted = next; settle();
+    },
+    breathing: () => air?.name ?? null,
     air: () => (ctx ? (ctx.state === 'running' ? 'running' : 'suspended') : 'none'),
     rig: () => (ctx && master ? { ctx, out: master } : null),
   };

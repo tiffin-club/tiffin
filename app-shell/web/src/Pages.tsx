@@ -8,6 +8,7 @@ import type { PageInfo } from './api.js';
 import { clipOf, foldOf, rampOf, REACH, settleMs } from './fold.js';
 import { useAcross, type Rail } from './across.js';
 import { gripOf, inPage, type Grip, type Hand } from './stow.js';
+import { heardFromPage, setMood } from './sound/air.js';
 
 /** The device's own place, rounded to about a kilometre, once the person has asked for the weather where they are. */
 const HERE = 'tiffin.here';
@@ -99,6 +100,8 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   const next = useRef(0);
   const coveredRef = useRef(covered); coveredRef.current = covered;
   const current = pages[at];
+  // The air a page asked for lasts while it is on stage; the next page starts from the tone's own.
+  useEffect(() => () => setMood(null), [current?.id]);
   const win = (): Window | null => (current ? frames.current[current.id]?.contentWindow ?? null : null);
   const tell = (m: object): void => { win()?.postMessage(m, '*'); };
   // Front to back and back again, as one turn in depth (turn.ts); a page with no front and back has nothing to turn.
@@ -214,6 +217,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       if (m.tiffin === 'time' && (e.source !== win() || coveredRef.current) && moved(e.source, m.t)) (e.source as Window).postMessage({ tiffin: 'pause', on: true }, '*');
       if (m.tiffin === 'play') { const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source); if (id) onPlay?.(id); return; }
       if (e.source !== win()) return;
+      if (m.tiffin === 'sound' || m.tiffin === 'ambience') { heardFromPage(m); return; }
       const w = innerWidth;
       if (focusRef.current && (m.tiffin === 'tap' || m.tiffin === 'drag' || m.tiffin === 'release')) return;
       if (m.tiffin === 'ask' && current && typeof m.n === 'number') { void answer(current.id, m, e.source as Window); return; }

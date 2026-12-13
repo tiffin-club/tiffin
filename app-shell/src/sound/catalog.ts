@@ -29,6 +29,9 @@ export const fileOf = (slot: string): string => (isAmbience(slot) ? AMBIENCE_DIR
 export const isSfx = (v: unknown): v is Sfx => typeof v === 'string' && (SFX as readonly string[]).includes(v);
 export const isAmbience = (v: unknown): v is Ambience => typeof v === 'string' && (AMBIENCE as readonly string[]).includes(v);
 
+/** What a page maker is told of the sound it may ask for (the app plays it: quiet, and never when muted). Carried with the kit's note. */
+export const SOUND_NOTE = `Optional sound, never required: window.tiffin.sound(name, volume from 0 to 1) plays one short quiet foley sound of the app's own (${SFX.join(', ')}); window.tiffin.ambience(mood) keeps a quiet air (${AMBIENCE.join(', ')}, or 'off') while the page is on stage. They are heard only once the person has touched the app and never when it is muted, so the page works without them. Use them for a tap or a turn, never for music or a loop.`;
+
 /** Loudness the ingest tool brings each kind of file to (LUFS), before the engine's own quiet level is applied. */
 export const LUFS = { sfx: -16, ambience: -24 } as const;
 
