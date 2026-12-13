@@ -43,6 +43,7 @@ import { backCloses } from './opener.js';
 import { Comments } from './Comments.js';
 import { Info, Rail, Tiffins } from './Rail.js';
 import { moveOf, shownOf, tiffinsOf, type Floor, type Move } from './reach.js';
+import { madeCard } from './stand.js';
 
 /** How long after the first page is in that the agent leans in, and how long it waits there before stepping back. */
 const LEAN_IN = 2800, LEAN_OUT = 1500;
@@ -819,6 +820,11 @@ export function App(): JSX.Element {
       if ((curtainNow.current !== 'open' || !card) && !shownRuns.current.has(v.id)) notify({ title: p.title, line: p.tiffin, color: p.color, onTap: () => openPage(p.id) });
     } else { const why = failure(v.code); card?.(why); if (curtainNow.current !== 'open' || !card) notify({ title: 'Page not made', line: why.failed, onTap: () => setCurtain('open') }); }
   };
+  /** A run made before the app opened again: its card is back in the talk, as it ended (the link, the page's title, how long it took). */
+  const restore = (v: RunView): void => {
+    const card = madeCard(v, Date.now() + Math.random());
+    if (card) setTurns((t) => (t.some((x) => x.making?.run === v.id) ? t : [...t, { step: 'talk', lines: [], making: card }]));
+  };
   /** A run still making when the app opened again: its card comes back in the talk, ticking, with its stop, to its end. */
   const follow = (v: RunView): void => {
     const id = Date.now() + Math.random();
@@ -832,9 +838,14 @@ export function App(): JSX.Element {
     const since = Number(localStorage.getItem(SEEN) ?? 0);
     localStorage.setItem(SEEN, String(Date.now()));
     void api.runs().then((runs) => {
-      for (const v of runs) {
+      // The server gives the runs of the last hour, newest first; the talk keeps them in the order they were made.
+      for (const v of [...runs].reverse()) {
         if (v.state === 'making') follow(v);
-        else if ((v.endedAt ?? 0) > since) ended(v);
+        else {
+          // A page made before the reload keeps its card (title, tiffin, link, time taken) where the talk was, not only its notice.
+          restore(v);
+          if ((v.endedAt ?? 0) > since) ended(v);
+        }
       }
     });
   }, [me?.person?.email]);
