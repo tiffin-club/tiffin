@@ -761,6 +761,20 @@ describe('a page from what the person gives (an album page made elsewhere had no
     expect(steps.find((x) => x.stage === 'fix')?.found?.[0]).toMatch(/^an element with no size: canvas#scene/);
   });
 
+  it('the front the look saw becomes the page\'s picture, and the made card shows it (integrated prompt 12-13, axis 6)', async () => {
+    const FRONT = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1, 0xff, 0xd9]).toString('base64');
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html ? Response.json({ outs: [looked({ p2: FRONT })] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
+    net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([text('none')]) : streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))])));
+    const v = await made(s) as View & { page: { id: string; cover?: string | null } };
+    expect(v.page.cover).toBe(`${ORIGIN}/play/${v.page.id}/assets/look-${v.id}.jpg`);
+    expect(s.kept.has(`pages/${v.page.id}/assets/look-${v.id}.jpg`)).toBe(true);
+    // A page with a picture of its own keeps it; a look with no front leaves the page without one.
+    const t = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE: { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html ? Response.json({ outs: [looked()] }) : Response.json({ outs: [] })) } as unknown as Fetcher });
+    net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([text('none')]) : streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))])));
+    expect(((await made(t)) as View & { page: { cover?: string | null } }).page.cover).toBeNull();
+  });
+
   it('a page the look still finds wrong after the last fix is kept, as the person is not left with nothing (staging 2026-12-11)', async () => {
     const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html ? Response.json({ outs: [looked({ front: [{ kind: 'TEXT_OVERLAP', selector: 'span "COMBUSTION"', px: '94×14px over "battery"', css: '' }] })] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
