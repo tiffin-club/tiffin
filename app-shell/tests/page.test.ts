@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { account } from '../src/account/auth.js';
-import { forgetPages, pages, withInitialData } from '../src/page/bundle.js';
+import { forgetPages, pages, PAGES_A_TIFFIN, withInitialData } from '../src/page/bundle.js';
 import { stores } from '../src/store/routes.js';
 import { d1 } from './d1.js';
 
@@ -280,5 +280,39 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
       expect(r?.status).toBe(401);
     }
     expect((await pages(new Request(ORIGIN + `/api/pages/${m.id}/load`), w.env, w.net.get))?.status).toBe(401);
+  });
+});
+
+describe('every tiffin on the rail, and a deep link to any page', () => {
+  /** 13 tiffins and 20 pages of one person: the first 7 hold two pages each, the rest one; the newest are the last. */
+  async function thirteen() {
+    const w = await world(), go = await w.someone();
+    const person = (w.raw.prepare('SELECT id FROM people').get() as { id: string }).id;
+    let at = 1;
+    for (let t = 0; t < 13; t++) {
+      w.raw.prepare('INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES (?, ?, ?, ?, 1, 1)').run(`tr_${t}`, person, `k${t}`, `Tiffin ${t + 1}`);
+      for (let k = 0; k < (t < 7 ? 2 : 1); k++) w.raw.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, color, made_at, updated_at) VALUES (?, ?, ?, ?, NULL, ?, ?, ?)').run(`pg_t${t}k${k}aaaaaaaaaa`, `tr_${t}`, person, `Page ${k + 1} of ${t + 1}`, '#223344', at, at++);
+    }
+    return { w, go, person };
+  }
+  it('Mine carries a page of each of 13 tiffins, not only the newest twelve pages', async () => {
+    const { go } = await thirteen();
+    const { pages: got } = (await (await go('/api/feed?tab=mine')).json()) as { pages: { id: string; tiffin: string }[] };
+    expect(new Set(got.map((p) => p.tiffin)).size).toBe(13);
+    expect(got).toHaveLength(20);
+    expect(got[0]!.tiffin).toBe('Tiffin 13');
+  });
+  it('a tiffin of many pages brings its newest few, so one tiffin does not crowd out the rest', async () => {
+    const { w, go, person } = await thirteen();
+    for (let k = 2; k < 12; k++) w.raw.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, color, made_at, updated_at) VALUES (?, ?, ?, ?, NULL, ?, ?, ?)').run(`pg_t0k${k}bbbbbbbbbb`, 'tr_0', person, `More ${k}`, '#223344', 100 + k, 100 + k);
+    const { pages: got } = (await (await go('/api/feed?tab=mine')).json()) as { pages: { id: string; tiffin: string }[] };
+    expect(got.filter((p) => p.tiffin === 'Tiffin 1')).toHaveLength(PAGES_A_TIFFIN);
+    expect(new Set(got.map((p) => p.tiffin)).size).toBe(13);
+  });
+  it('a page asked for by its id tells its maker which tiffin it is in, and no one else', async () => {
+    const { w, go } = await thirteen();
+    expect(await (await go('/api/pages/pg_t12k0aaaaaaaaaa')).json()).toMatchObject({ id: 'pg_t12k0aaaaaaaaaa', own: { tiffin: 'Tiffin 13', color: '#223344', title: 'Page 1 of 13' } });
+    const other = await w.someone();
+    expect((await (await other('/api/pages/pg_t12k0aaaaaaaaaa')).json()).own).toBeUndefined();
   });
 });
