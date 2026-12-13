@@ -39,6 +39,7 @@ import { hasGallery, inPage, type Box } from './stow.js';
 import type { Rail as Lane } from './across.js';
 import { Player } from './Player.js';
 import { useChromeSound } from './sound/chrome.js';
+import { TURNING_KEY, turningOf, type Turning } from './turning.js';
 import { Focus } from './icons.js';
 import { backCloses } from './opener.js';
 import { Comments } from './Comments.js';
@@ -122,6 +123,8 @@ export function App(): JSX.Element {
   // Settings kept on this device (Profile.tsx): where the app opens, and whether a page that ended goes on to the next.
   const [opensOn, setOpensOn] = useState<Opens>(() => (localStorage.getItem(OPENS) === 'lounge' ? 'lounge' : 'mine'));
   const [autoNext, setAutoNext] = useState(() => localStorage.getItem(NEXT) === '1');
+  // How a tiffin's pages turn up and down (turning.ts): what this device kept, the push by default.
+  const [pageTurn] = useState<Turning>(() => turningOf(localStorage.getItem(TURNING_KEY)));
   const [tab, setTabNow] = useState<Tab>(opensOn);
   // The cube's other face keeps its own pages, where they stood, while this one is on the front (cube.ts).
   // Mine's page and the gallery to its left (stow.ts): Mine opens on its page full screen. `from` is the card the page came out of, or none where it was just there.
@@ -1023,7 +1026,7 @@ export function App(): JSX.Element {
             lean: (st, p) => { if (p === null) { setCubeTime(cubeMs(leanP.current, undefined, innerWidth)); setTurning(true); } else setRest(false); leanP.current = p ?? 0; setLean(p === null ? null : { step: st, p }); },
             go: (st, vel) => { const to = moveOf(tab, floor, st); if (to) go(to, vel); } } : undefined;
           const page = (stow?: Stow): JSX.Element => <>
-            <Pages feed={on ? sweepFeed : undefined} axis={axisOf(t)} pages={ps} at={v!.at} onAt={on ? setAt : () => undefined} covered={!on || stage === 'pushed' || more || said || profile} onFirst={first} flip={flip} autoNext={autoNext} book={t === 'mine'} focus={on && focus}
+            <Pages feed={on ? sweepFeed : undefined} axis={axisOf(t)} pages={ps} at={v!.at} onAt={on ? setAt : () => undefined} covered={!on || stage === 'pushed' || more || said || profile} onFirst={first} flip={flip} autoNext={autoNext} turning={pageTurn} focus={on && focus}
               onPlay={on ? (id) => setPlays((s) => (s.has(id) ? s : new Set(s).add(id))) : undefined}
               onFace={(id, back) => setFaces((f) => (f.get(id) === back ? f : new Map(f).set(id, back)))}
               rail={lane} stow={stow} onTone={on ? tone : undefined} />

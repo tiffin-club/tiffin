@@ -8,7 +8,9 @@ const PERSPECTIVE = 'perspective(1400px)';
 
 type Frames = { transform: string }[];
 export function turnFrames(base: string): [Frames, Frames] {
-  const at = (deg: number): { transform: string } => ({ transform: `${base} ${PERSPECTIVE} rotateY(${deg}deg)`.trim() });
+  // A page lying flat has no transform of its own ('none', turning.ts), and none is no part of a list of transforms.
+  const own = base === 'none' ? '' : base;
+  const at = (deg: number): { transform: string } => ({ transform: `${own} ${PERSPECTIVE} rotateY(${deg}deg)`.trim() });
   return [[at(0), at(90)], [at(-90), at(0)]];
 }
 
