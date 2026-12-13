@@ -429,22 +429,24 @@ html[data-posture='medium'] .curtain:not([data-state='open']) .grip, html[data-p
 
 /*
  * Beside the panel (posture.ts) the stage keeps the whole width to its left: no bar is cut from it (staging 1440: the black
- * column ate a seventh of the screen). Mine's tiffins float over the page as a small dark glass pill under the wordmark, upright, the way
- * the page turns: up and down are pages, left and right the neighbouring tiffin. The pill is as wide as what it holds: disks, and the picked one
- * opened into its name (the disk's title says the rest). Past what fits it scrolls inside itself, and never reaches the page's foot.
+ * column ate a seventh of the screen). Mine's tiffins float as a column of disks under the wordmark, upright, the way
+ * the page turns: up and down are pages, left and right the neighbouring tiffin. Past what fits it scrolls inside itself, and never reaches the page's foot.
  */
-html[data-posture='medium'] .tiffins, html[data-posture='expanded'] .tiffins { left: 12px; right: auto; top: calc(var(--safe-top) + 64px); bottom: auto; width: fit-content; max-width: 180px; height: auto; max-height: calc(100% - var(--safe-top) - 200px); flex-direction: column; align-items: flex-start; justify-content: safe center; gap: 8px; padding: 8px; overflow-x: hidden; overflow-y: auto; background: rgba(20, 20, 21, .5); -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4); box-shadow: 0 4px 20px rgba(0, 0, 0, .28), inset 0 0 0 1px rgba(255, 255, 255, .1); }
+html[data-posture='medium'] .tiffins, html[data-posture='expanded'] .tiffins { left: 12px; right: auto; top: calc(var(--safe-top) + 64px); bottom: auto; width: fit-content; max-width: 44px; height: auto; max-height: calc(100% - var(--safe-top) - 200px); flex-direction: column; align-items: flex-start; justify-content: safe center; gap: 8px; padding: 0; overflow-x: hidden; overflow-y: auto; background: none; box-shadow: none; }
+/* Owner 12-13 ("왼쪽 레일이 너무 두껍지 않냐?"): no pill, only the disks, each lifted off the page by its own shadow. */
+html[data-posture='medium'] .tiffins .disk, html[data-posture='expanded'] .tiffins .disk { box-shadow: 0 2px 10px rgba(0, 0, 0, .4); }
 /* The glass is dark whatever the look, so the picked disk is white on it. */
 html[data-posture='medium'] .tiffins .disk[aria-pressed='true'], html[data-posture='expanded'] .tiffins .disk[aria-pressed='true'] { background: #fff; color: #1c1c1e; }
-/* Where the window is medium, the picked disk stays a disk: the pill is the narrowest it can be. Expanded has room for the name. */
-html[data-posture='medium'] .tiffins .disk[aria-pressed='true'] { max-width: 44px; }
-html[data-posture='medium'] .tiffins .disk[aria-pressed='true'] b { width: 44px; opacity: 1; }
-html[data-posture='medium'] .tiffins .disk[aria-pressed='true'] span { display: none; }
+/* On every wide window the picked disk stays a disk (owner 12-13: the rail was too thick); badgesOf keeps each badge its own, the name is the disk's title. */
+html[data-posture='medium'] .tiffins .disk[aria-pressed='true'], html[data-posture='expanded'] .tiffins .disk[aria-pressed='true'] { max-width: 44px; }
+html[data-posture='medium'] .tiffins .disk[aria-pressed='true'] b, html[data-posture='expanded'] .tiffins .disk[aria-pressed='true'] b { width: 44px; opacity: 1; }
+html[data-posture='medium'] .tiffins .disk[aria-pressed='true'] span, html[data-posture='expanded'] .tiffins .disk[aria-pressed='true'] span { display: none; }
+/* Nor is there a caption under the rail (owner 12-13): the page says its own name; the dots that lead to a page stay. */
+html[data-posture='medium'] .info :is(.from, .title), html[data-posture='expanded'] .info :is(.from, .title) { display: none; }
 html[data-posture='medium'] .info[data-railed], html[data-posture='expanded'] .info[data-railed] { bottom: 32px; }
 /* The rail floats over the page, so the page and the gallery keep to the right of it: no title, card or first word of a page lies under it (QA 12-12: 189 px of a title were cut).
-   It is the rail's own reach: left 12 + the widest it grows (expanded 180, medium one disk 44 + 2 x 8) + 12 of air. The Lounge has no rail and keeps its width. */
-html[data-posture='medium'] .face:has(> .tiffins) { --rail-w: 84px; }
-html[data-posture='expanded'] .face:has(> .tiffins) { --rail-w: 204px; }
+   It is the rail's own reach: left 12 + one disk 44 + 12 of air. The Lounge has no rail and keeps its width. */
+html[data-posture='medium'] .face:has(> .tiffins), html[data-posture='expanded'] .face:has(> .tiffins) { --rail-w: 68px; }
 html[data-posture='medium'] .app:not([data-focus]) .face:has(> .tiffins) .pages, html[data-posture='expanded'] .app:not([data-focus]) .face:has(> .tiffins) .pages { left: var(--rail-w); }
 html[data-posture='medium'] .face:has(> .tiffins) .gallery, html[data-posture='expanded'] .face:has(> .tiffins) .gallery { padding-left: calc(var(--rail-w) + 4px); }
 @media (min-width: 720px) {
