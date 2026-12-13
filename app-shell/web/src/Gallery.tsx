@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
-import { inkOn } from './badge.js';
+import { cardLook } from './badge.js';
 import { useAcross, type Rail } from './across.js';
 import { headerBottom } from './stage.js';
 import { sweeper } from './swipe.js';
@@ -72,7 +72,7 @@ export function Gallery({ pages, at, rail, feed, onOpen, onShown, reading }: {
     onTouchEnd={(e) => { const d = sweep.current.end(e.timeStamp); if (d && typeof d.dx === 'number') across.release({ dx: d.dx, v: d.v }); }}
     onTouchCancel={() => { const d = sweep.current.cancel(); if (d && typeof d.dx === 'number') across.release({ dx: d.dx, v: d.v }); }}>
     {pages.map((p, i) => <button key={p.id} className="card tap" type="button" data-page={p.id}
-      style={{ '--tint': p.color, '--ink-on': inkOn(p.color) } as CSSProperties}
+      style={cardLook(p)}
       onClick={(e) => { const stage = root.current?.parentElement; if (stage) onOpen(i, boxOf(e.currentTarget, stage)); }}>
       <span>{p.title}</span>
     </button>)}
