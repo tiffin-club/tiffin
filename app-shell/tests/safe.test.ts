@@ -76,17 +76,15 @@ describe('the bridge sets it', () => {
 });
 
 describe('every call that makes a page is told to keep its controls in the box', () => {
-  it('says the four variables with the app\'s usual room as their fallbacks', () => {
-    for (const v of ['--tf-safe-top', '--tf-safe-right', '--tf-safe-bottom', '--tf-safe-left']) expect(SAFE).toContain(v);
-    expect(SAFE).toContain('var(--tf-safe-right, 72px)');
-    expect(SAFE).toContain('var(--tf-safe-bottom, 150px)');
-    expect(SAFE).toContain('max(96px, var(--tf-top, 0px))');
+  it('says the four variables, each falling back to 0: in the app nothing lies over the page but in focus', () => {
+    for (const v of ['--tf-safe-top', '--tf-safe-right', '--tf-safe-bottom', '--tf-safe-left']) expect(SAFE).toContain(`var(${v}, 0px)`);
+    expect(SAFE).not.toMatch(/72px|150px|96px/);
     expect(SAFE).toMatch(/Every control the person touches/);
   });
   it('is in the in-app playbook, the keeper\'s maker and Hermes\'s guide, once each', () => {
     for (const text of [PLAYBOOK, MAKE, GUIDE]) expect(text.split(SAFE).length - 1).toBe(1);
   });
   it('is in the connector\'s make-page skill too', () => {
-    expect(read('../../plugins/tiffin/skills/make-page/SKILL.md')).toMatch(/var\(--tf-safe-right, 72px\)[\s\S]*var\(--tf-safe-bottom, 150px\)/);
+    expect(read('../../plugins/tiffin/skills/make-page/SKILL.md')).toMatch(/var\(--tf-safe-top, 0px\)[\s\S]*var\(--tf-safe-bottom, 0px\)/);
   });
 });

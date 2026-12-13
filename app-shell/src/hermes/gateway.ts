@@ -148,7 +148,7 @@ export const GUIDE = [
   'A page is a broadcast or magazine stage, never a stack of plain cards: one full-bleed scene in which the subject itself (its real photograph from tiffin_look, its own colours as a gradient, its official mark where tiffin_look gave one) and a bold type hierarchy (one large headline, a clear second and third level) share the screen. Rows of single-colour boxes, and plain text on a flat ground, are below the floor. How far above it goes is yours.',
   'A page has two faces, always. <section class="face front"> is the stage that plays (12 to 24 seconds, the first three are the hook). <section class="face back"> stands still: the detail, a comparison or table of the figures, and at least one link (https) to a source or the next thing to open; a back the person can touch (tap a row, switch a tab) is better than text. The page keeps its own time t of d, calls window.tiffinTime(t, d) as it moves, obeys the events tiffinhold, tiffinresume and tiffinseek (detail.t), and adds class "turned" to body when t reaches d. A page with a front only is refused (CHECK_FAILED, ONE_FACED).',
   STAGE,
-  'The app lays its header over the top of every page: the Lounge and Mine capsule in the middle, its own marks at the left and right. The CSS variable --tf-top is how far down it reaches (it is 0 until the app sets it, so write max(96px, var(--tf-top, 0px)) and add env(safe-area-inset-top) inside it). No text, mark, badge or control of the page, top left, middle or top right, starts above that line; only backgrounds run to the top edge. The rail covers the right 72 pixels and the bottom 150 are the tiffins: keep text out of them too.',
+  'Keep side margins; only backgrounds run edge to edge.',
   SAFE,
   PLAY,
   FRAME,
