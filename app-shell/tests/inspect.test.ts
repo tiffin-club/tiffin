@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { inspect, heldBy } from '../src/make/inspect.js';
-import { publishPage } from '../src/page/bundle.js';
+import { patchData, publishPage } from '../src/page/bundle.js';
 import { PHONE } from '../src/make/critic.js';
 import { d1 } from './d1.js';
 
@@ -39,9 +39,9 @@ describe('the one gate', () => {
 });
 
 describe('how an outside agent is held to it where its page is published', () => {
-  it('Hermes is sent back; a connected app is kept and told; the house and the person\'s own page are not held here', () => {
+  it('Hermes and a connected app are sent back; the house and the person\'s own page are not held here', () => {
     expect(heldBy('hermes')).toBe('block');
-    expect(heldBy('app:Claude')).toBe('advise');
+    expect(heldBy('app:Claude')).toBe('block');
     expect(heldBy('tiffin')).toBeNull();
     expect(heldBy('person')).toBeNull();
   });
@@ -64,12 +64,11 @@ describe('how an outside agent is held to it where its page is published', () =>
     expect((await publishPage(env, 'g_1', page(GOOD), fetch, 'hermes'))[1]).toBe(200);
   });
 
-  it('a connected app\'s page is kept whatever the floor finds, and its faults are told back as advice', async () => {
+  it('a connected app\'s text-only page is sent back with its faults, each with how to fix it, and one that holds is kept', async () => {
     const { env } = await world();
     const [out, status] = await publishPage(env, 'g_1', page(FLAT), fetch, 'app:Claude');
-    expect(status).toBe(200);
-    expect(out).toMatchObject({ advice: expect.arrayContaining([expect.stringContaining('arrives'), expect.stringContaining('front stage')]) });
-    // A page that holds carries no advice.
+    expect(status).toBe(422);
+    expect(out).toMatchObject({ error: 'CHECK_FAILED', faults: expect.arrayContaining([expect.objectContaining({ code: 'STILL', says: expect.any(String) })]) });
     expect(await publishPage(env, 'g_1', page(GOOD), fetch, 'app:Claude')).toEqual([expect.not.objectContaining({ advice: expect.anything() }), 200]);
   });
 
@@ -88,15 +87,15 @@ describe('how an outside agent is held to it where its page is published', () =>
   };
   const SAME = { p1: 'A', p2: 'B', p3: 'C', p4: 'D', frames: 5 };
 
-  it('the page is played in C-Side too: Hermes\'s that throws is sent back, a connected app\'s is kept and told, a clean one passes', async () => {
+  it('the page is played in C-Side too: Hermes\'s or a connected app\'s that throws is sent back, a clean one passes', async () => {
     const { env } = await world();
     const broken = eyes(SAME, ['ReferenceError: three is not defined']);
     const [bad, status] = await publishPage({ ...env, CSIDE: broken.CSIDE }, 'g_1', page(GOOD), fetch, 'hermes');
     expect(status).toBe(422);
     expect(bad).toMatchObject({ error: 'CHECK_FAILED', faults: [expect.objectContaining({ says: expect.stringContaining('three is not defined') })] });
-    const [told, ok] = await publishPage({ ...env, CSIDE: broken.CSIDE }, 'g_1', page(GOOD), fetch, 'app:Claude');
-    expect(ok).toBe(200);
-    expect(told).toMatchObject({ advice: [expect.stringContaining('three is not defined')] });
+    const [told, no] = await publishPage({ ...env, CSIDE: broken.CSIDE }, 'g_1', page(GOOD), fetch, 'app:Claude');
+    expect(no).toBe(422);
+    expect(told).toMatchObject({ error: 'CHECK_FAILED', faults: [expect.objectContaining({ says: expect.stringContaining('three is not defined') })] });
     const clean = eyes(SAME);
     expect((await publishPage({ ...env, CSIDE: clean.CSIDE }, 'g_1', page(GOOD), fetch, 'hermes'))[1]).toBe(200);
     expect(clean.asked).toBe(1);
@@ -108,6 +107,34 @@ describe('how an outside agent is held to it where its page is published', () =>
     expect((await publishPage({ ...env, CSIDE: e.CSIDE }, 'g_1', page(GOOD), fetch, 'tiffin'))[1]).toBe(200);
     expect(e.asked).toBe(0);
     expect((await publishPage(env, 'g_1', page(GOOD), fetch, 'hermes'))[1]).toBe(200);
+  });
+});
+
+describe('a held page that could not be played is marked unchecked, never passed as checked', () => {
+  async function world() {
+    const { db, raw } = d1();
+    raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('g_1', 'a@x.example', 'A', '', 1)").run();
+    const kept = new Map<string, string>();
+    const R2 = { put: async (k: string, v: unknown) => { kept.set(k, typeof v === 'string' ? v : ''); return {}; }, get: async (k: string) => (kept.has(k) ? { text: async () => kept.get(k)! } : null), delete: async () => undefined, list: async () => ({ objects: [] }) } as unknown as R2Bucket;
+    return { env: { DB: db, R2 }, raw };
+  }
+  it('with no eyes the static gate alone lets it in, and its meta says unchecked', async () => {
+    const { env, raw } = await world();
+    const [m, status] = await publishPage(env, 'g_1', { subject: 'Banff', title: 'Banff', html: GOOD }, fetch, 'app:Claude');
+    expect(status).toBe(200);
+    expect(raw.prepare('SELECT unchecked FROM page_meta WHERE page_id = ?').get((m as { id: string }).id)).toEqual({ unchecked: 1 });
+  });
+  it('new data is inspected as the page will play it: data that carries markup is sent back, plain data is kept', async () => {
+    const { env } = await world();
+    const [m] = await publishPage(env, 'g_1', { subject: 'Banff', title: 'Banff', html: GOOD, data: { lake: 'Moraine' } }, fetch, 'app:Claude');
+    const id = (m as { id: string }).id;
+    const [bad, status] = await patchData(env, 'g_1', id, { lake: '<img src=x onerror=alert(1)>' }, 'app:Claude');
+    expect(status).toBe(422);
+    expect(bad).toMatchObject({ error: 'CHECK_FAILED', faults: [expect.objectContaining({ at: 'data' })] });
+    expect((await patchData(env, 'g_1', id, { lake: 'Louise' }, 'app:Claude'))[1]).toBe(200);
+    // Words that only look like markup pass, and the house's keeper is not held here.
+    expect((await patchData(env, 'g_1', id, { lake: 'a<b and c>d, onshore = 12' }, 'app:Claude'))[1]).toBe(200);
+    expect((await patchData(env, 'g_1', id, { lake: '<b>Moraine</b>' }, 'tiffin'))[1]).toBe(200);
   });
 });
 

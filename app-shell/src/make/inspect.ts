@@ -32,22 +32,22 @@ export const breaks = (spec: Spec, html: string): string[] => inspect(html, spec
 
 /**
  * How a page is held to the gate where it is published. The house's own pages are held before they are kept
- * (src/page/make.ts) and a person's own page is theirs as it is: no hold. Hermes's page is sent back with its faults
- * ('block'). A connected app's page is kept and told its faults ('advise'): on 2026-12-12 all four of its pages on
- * staging broke this floor (no `face front` class, no calm rule, a linear timing), though the connector's guide never
- * told it the floor, so blocking them would turn away the best pages it makes. It moves to 'block' once the guide says
- * the floor and a week of pages has been measured against it.
+ * (src/page/make.ts) and a person's own page is theirs as it is: no hold. A page from Hermes or a connected app is sent
+ * back with its faults ('block'), each in the words the builder fixes it by (owner spec 12-13: a text-only or frozen
+ * page from an app was being kept with advice nobody read). 'advise' stays for a hold that keeps and tells.
  */
 export type Hold = 'block' | 'advise';
-export const heldBy = (by: string): Hold | null => (by === 'hermes' ? 'block' : by.startsWith('app:') ? 'advise' : null);
+export const heldBy = (by: string): Hold | null => (by === 'hermes' || by.startsWith('app:') ? 'block' : null);
 
 /**
  * The page played on four phone screens in C-Side, as the house's own are (no model is asked): what a machine finds that a
  * page is never kept with (it throws, an empty box or canvas, a broken picture), told with everything else it found so the
- * agent fixes it in one round. No eyes bound, none that answers, or the day's looks spent, and the page is let through.
+ * agent fixes it in one round. `looked` is false when no eyes are bound, none answered, or the day's looks are spent: the
+ * page is then let through on the static gate alone, and its maker marks it unchecked rather than passed.
  */
-export async function played(env: CSideEnv & { DB?: D1Database }, person: string, html: string, files: readonly { name: string; base64: string; type?: string }[]): Promise<Fault[]> {
-  if (!env.CSIDE || (env.DB && !(await spendLook(env.DB, person)))) return [];
+export async function played(env: CSideEnv & { DB?: D1Database }, person: string, html: string, files: readonly { name: string; base64: string; type?: string }[]): Promise<{ faults: Fault[]; looked: boolean }> {
+  if (!env.CSIDE || (env.DB && !(await spendLook(env.DB, person)))) return { faults: [], looked: false };
   const look: Look | null = await lookAt(env, 'publish-' + person, html, files);
-  return look && unkeepable(look) ? machineFaults(look).map((says): Fault => ({ code: 'LOOK', at: 'phone', says })) : [];
+  if (!look) return { faults: [], looked: false };
+  return { faults: unkeepable(look) ? machineFaults(look).map((says): Fault => ({ code: 'LOOK', at: 'phone', says })) : [], looked: true };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BANNED, PERSONA, VOICE } from '../src/model/persona.js';
+import { BANNED, PERSONA, VOICE, withoutBanned } from '../src/model/persona.js';
 import { talkFor } from '../src/model/talk.js';
 import { mannerOf } from '../src/market/packs.js';
 
@@ -53,3 +53,10 @@ describe('the tiffin agent’s character is in every talk', () => {
   });
 });
 
+
+describe('no command or model to switch to reaches the person', () => {
+  it('a line that tells a CLI command or a model change goes whole; the rest stays', () => {
+    expect(withoutBanned('Tide tables are in.\nRun hermes config set model x to switch.')).toBe('Tide tables are in.');
+    expect(withoutBanned('Codex is on it.\nThe low is at 7.')).toBe('The low is at 7.');
+  });
+});
