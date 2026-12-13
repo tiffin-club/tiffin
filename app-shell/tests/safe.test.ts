@@ -29,7 +29,7 @@ describe('the box the app tells a page', () => {
   });
   it('is the box the stylesheet draws the stage in, out of focus, and the whole screen in focus', () => {
     const css = read('../web/src/styles.css');
-    expect(css).toContain(`.app:not([data-focus]) .pages { top: calc(var(--safe-top) + ${HEAD}px); bottom: calc(var(--safe-bottom) + ${FOOT}px); }`);
+    expect(css).toContain(`.app:not([data-focus]) .pages { top: calc(var(--safe-top) + ${HEAD}px); bottom: calc(var(--safe-bottom) + ${FOOT}px); overflow: hidden; }`);
     expect(css).toContain(`@media (min-width: ${WIDE_FROM}px) { .app:not([data-focus]) .pages { right: ${RAIL}px; } }`);
     expect(read('../web/src/Pages.tsx')).toMatch(/safeOf\(top, focus \? insets : null, innerWidth < WIDE_FROM\)/);
     expect(read('../web/src/stage.ts')).toContain('safe + HEAD');
