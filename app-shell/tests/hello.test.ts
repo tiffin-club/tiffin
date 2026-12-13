@@ -22,7 +22,8 @@ describe('the greeting from what was read', () => {
 describe('the app and the talk kept', () => {
   const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
   it('greets only where nothing is kept, and the home reads the kept talk again', () => {
-    expect(app).toMatch(/if \(r\.lines\.length\) setTurns\(\(t\) => restored\(t, r\.lines\)\); else greet\(\)/);
+    // Moved into a tiffin with no talk of its own, the app does not greet: that tiffin's proposal opens it.
+    expect(app).toMatch(/if \(r\.lines\.length\) setTurns\(\(t\) => restored\(quiet \? startOver\(t, \{ step: 'home' \}\) : t, r\.lines\)\); else if \(!quiet\) greet\(\)/);
     expect(app).not.toMatch(/helloDue|helloMark/);
     expect(app).toMatch(/if \(step === 'home'\) resume\.current\(\)/);
     expect(app).not.toMatch(/I’m keeping/);

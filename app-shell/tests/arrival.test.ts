@@ -70,7 +70,7 @@ describe('Hermes at work', () => {
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
     expect(app).toContain('opensOnArrival(askedHermes.current)');
     expect(app).toContain('if (l.page && asked) { askedHermes.current = 0; openPage(l.page.id); continue; }');
-    expect(app).toContain('askedHermes.current = Date.now(); void api.hermesSay(text)');
+    expect(app).toContain('askedHermes.current = Date.now(); void api.hermesSay(text, pages[at]?.id)');
   });
 });
 

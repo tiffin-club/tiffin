@@ -478,20 +478,31 @@ export function App(): JSX.Element {
    */
   const talkHeard = useRef<number | null>(null);
   const talkLooking = useRef(false);
+  // Each tiffin keeps its own talk (src/model/lines.ts): the talk stands in the tiffin on screen in Mine, else at Home.
+  const room = tab === 'mine' && shown ? shown : '';
+  const roomPage = useRef<string | undefined>(undefined); roomPage.current = room ? pages[at]?.id : undefined;
+  const roomWas = useRef<string | null>(null);
   // Where the talk is brought back to home, the kept talk is read again and stands there, not a greeting.
   const resume = useRef<() => void>(() => undefined);
   useEffect(() => {
-    if (!me?.person) { talkHeard.current = null; return; }
+    if (!me?.person) { talkHeard.current = null; roomWas.current = null; return; }
     let on = true;
+    // Into another tiffin: its own talk comes back in place of the one left (a page being made keeps its card). Out of
+    // Home (the app opening before its pages are in, or the Lounge), Home's talk stays until the tiffin has talk of its own.
+    const moved = roomWas.current !== null && roomWas.current !== room, fromHome = roomWas.current === '';
+    if (moved) { talkHeard.current = null; if (!fromHome) setTurns((t) => startOver(t, { step: 'home' })); }
+    roomWas.current = room;
+    let quiet = moved;
     const look = async (): Promise<void> => {
       if (document.hidden || talkLooking.current) return;
       talkLooking.current = true;
       const opened = talkHeard.current === null;
-      const r = await api.talkLines(talkHeard.current).finally(() => { talkLooking.current = false; });
+      const r = await api.talkLines(talkHeard.current, roomPage.current).finally(() => { talkLooking.current = false; });
       if (!on || !r) return;
       talkHeard.current = r.cursor;
-      // A talk kept goes on where it stopped; the agent speaks first only into a talk with nothing in it.
-      if (opened) { if (r.lines.length) setTurns((t) => restored(t, r.lines)); else greet(); return; }
+      // A talk kept goes on where it stopped; the agent speaks first only into a talk with nothing in it, when the app
+      // opens (a tiffin moved into with no talk of its own is the tiffin's to open: its proposal, below).
+      if (opened) { if (r.lines.length) setTurns((t) => restored(quiet ? startOver(t, { step: 'home' }) : t, r.lines)); else if (!quiet) greet(); quiet = false; return; }
       const theirs = r.lines.filter((l) => l.win !== WIN);
       if (theirs.length) setTurns((t) => joined(t, theirs));
     };
@@ -501,7 +512,7 @@ export function App(): JSX.Element {
     const back = (): void => { if (!document.hidden) void look(); };
     document.addEventListener('visibilitychange', back);
     return () => { on = false; clearInterval(t); document.removeEventListener('visibilitychange', back); };
-  }, [me?.person?.email, curtain]);
+  }, [me?.person?.email, curtain, room]);
   // A question the curator left waiting comes first when the talk is at rest: the lean-in shows it.
   useEffect(() => {
     if (!me?.person || curtain === 'open') return;
@@ -692,7 +703,7 @@ export function App(): JSX.Element {
     if (files.length) gave.current = files;
     // With their own Hermes connected, the person talks to it: its answer comes when it writes it (the listening above).
     // Only a Hermes that is there now takes the talk; a seat that never came, or went, leaves it to the agent.
-    if (hermes?.seats.some((x) => x.live) && text) { quietAt.current = Date.now(); saidToHermes.current = text; askedHermes.current = Date.now(); void api.hermesSay(text).then((ok) => { if (!ok) setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines: ['That did not reach Hermes. Say it again?'] } : x))); }); return; }
+    if (hermes?.seats.some((x) => x.live) && text) { quietAt.current = Date.now(); saidToHermes.current = text; askedHermes.current = Date.now(); void api.hermesSay(text, pages[at]?.id).then((ok) => { if (!ok) setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines: ['That did not reach Hermes. Say it again?'] } : x))); }); return; }
     // The reply shows as it is written, its paragraphs as lines; the whole answer, read, takes their place.
     // A visual is drawn as it is written, beside them.
     const hear = (shown: string, drawn: string): void => {

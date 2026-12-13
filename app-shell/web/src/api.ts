@@ -147,7 +147,7 @@ export const api = {
   plan: (b: { use?: boolean; off?: boolean }) => post<{ chatgpt: PlanView | null }>('/api/plan', b),
   hermes: async (): Promise<HermesView | null> => { const r = await fetch('/api/hermes', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<HermesView> : null; },
   hermesLines: async (after: number): Promise<{ lines: HermesLine[]; working: boolean; step: string | null; cursor: number }> => (await fetch(`/api/hermes/lines?after=${after}`, { credentials: 'same-origin' })).json() as Promise<{ lines: HermesLine[]; working: boolean; step: string | null; cursor: number }>,
-  hermesSay: (text: string): Promise<boolean> => post<{ n?: number }>('/api/hermes/say', { text }).then((r) => Boolean(r.n), () => false),
+  hermesSay: (text: string, open?: string): Promise<boolean> => post<{ n?: number }>('/api/hermes/say', { text, ...(open ? { open } : {}) }).then((r) => Boolean(r.n), () => false),
   hermesOff: (name: string) => post<{ ok: boolean }>('/api/hermes/off', { name }),
   /** A Hermes's QR: the machine and the four letters its terminal shows, or null once it is gone. */
   hermesLink: async (link: string): Promise<{ host: string; code: string } | null> => { const r = await fetch(`/api/hermes/link/${link}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<{ host: string; code: string }> : null; },
@@ -155,7 +155,8 @@ export const api = {
   hermesCode: (code: string): Promise<{ ok?: boolean; name?: string; error?: string }> => post<{ ok?: boolean; name?: string; error?: string }>('/api/hermes/code', { code }).catch(() => ({ error: 'OFFLINE' })),
   hermesAnswer: (link: string, approve: boolean): Promise<boolean> => post<{ ok?: boolean }>(`/api/hermes/link/${link}`, { approve }).then((r) => Boolean(r.ok), () => false),
   /** The kept talk after a cursor; with none, the last lines of the talk so far and their cursor (src/model/lines.ts). */
-  talkLines: async (after: number | null): Promise<{ lines: Heard[]; cursor: number } | null> => { const r = await fetch(after === null ? '/api/talk/lines' : `/api/talk/lines?after=${after}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<{ lines: Heard[]; cursor: number }> : null; },
+  /** The talk of the tiffin the page `open` stands in (none: Home), after a cursor or, with none, the last of it. */
+  talkLines: async (after: number | null, open?: string): Promise<{ lines: Heard[]; cursor: number } | null> => { const q = new URLSearchParams(); if (after !== null) q.set('after', String(after)); if (open) q.set('open', open); const r = await fetch(`/api/talk/lines${q.size ? `?${q}` : ''}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<{ lines: Heard[]; cursor: number }> : null; },
   /** One turn of the talk; with `hear`, the reply is heard as it is written (what may show so far), then comes whole. */
   talk: async (said: Said[], files: Attachment[] = [], hear?: (shown: string, drawn: string) => void, open?: string, wake?: 'plan' | 'app' | 'tiffin' | 'home'): Promise<Talked> => {
     const body = JSON.stringify({ said, ...(wake ? { wake } : {}), ...(open ? { open } : {}), ...(files.length ? { files: files.map(({ name, type, data }) => ({ name, type, data })) } : {}), ...(hear ? { stream: true } : {}) });
