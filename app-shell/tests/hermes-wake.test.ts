@@ -1,21 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-const step = (k: string): string => app.match(new RegExp(`'?${k}'?: \\{ [^\\n]*`))?.[0] ?? '';
+// Connecting a Hermes is Profile → Hermes's (HermesConnect.tsx, owner spec 2026-12-13), no longer steps of the talk.
+const sheet = readFileSync(new URL('../web/src/HermesConnect.tsx', import.meta.url), 'utf8');
 
-describe('the talk while a Hermes is being connected', () => {
+describe('Profile → Hermes while a Hermes is being connected', () => {
   it('shows the line it asks to be copied, so “Copy” has something it copies', () => {
-    expect(step('hermes')).toContain('command: `curl -fsSL');
-    expect(step('hermes-wake')).toContain("command: 'hermes gateway restart'");
-    expect(step('hermes-lost')).toContain('command: `curl -fsSL');
-    // The copy is a tap on the card, not a button of its own beside Later.
-    for (const k of ['hermes', 'hermes-wake', 'hermes-lost']) { expect(step(k)).not.toContain("label: 'Copy'"); expect(step(k)).not.toContain('Copy the line'); }
+    expect(sheet).toContain('const install = `curl -fsSL');
+    expect(sheet).toContain('<Command text="hermes gateway restart" />');
+    expect(sheet).toMatch(/phase\.at === 'lost' && [^\n]*<Command text=\{install\} \/>/);
+    // The copy is a tap on the card itself.
+    expect(sheet).toMatch(/className="cmd-copy tap"[^\n]*navigator\.clipboard\?\.writeText\(text\)/);
   });
-  it('keeps the message field while it waits for the gateway', () => {
-    expect(step('hermes-wake')).toContain("ask: 'Reply...'");
-  });
-  it('keeps it when the gateway never came, so the person can still ask something while the line is shown', () => {
-    expect(step('hermes-lost')).toContain("ask: 'Reply...'");
+  it('keeps the camera and the four letters side by side, either one connects', () => {
+    expect(sheet).toMatch(/<Scan onFound=\{scanned\} \/>/);
+    expect(sheet).toMatch(/aria-label="Four letters"/);
   });
 });

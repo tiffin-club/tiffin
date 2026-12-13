@@ -2,6 +2,7 @@ import { useEffect, useState, type JSX, type ReactNode } from 'react';
 import { chooseLook, currentLook, type Look } from './look.js';
 import { api, type HermesView, type Marks, type Me, type PlanView } from './api.js';
 import { HermesMark } from './HermesMark.js';
+import { HermesConnect } from './HermesConnect.js';
 import { Linkup } from './Linkup.js';
 import { Tones } from './Tones.js';
 import { Turnings, turnWord } from './Turnings.js';
@@ -44,7 +45,9 @@ async function squarePhoto(file: File): Promise<Blob> {
 }
 
 export interface ProfileProps {
-  me: Me; marks: Marks; plan: PlanView | null; hermes: HermesView | null; onHermesOff: (name: string) => Promise<void>; onHermesOn: () => void;
+  me: Me; marks: Marks; plan: PlanView | null; hermes: HermesView | null; onHermesOff: (name: string) => Promise<void>;
+  /** Opened on Profile → Hermes (a QR the phone's camera opened, or "Hermes" answered in the first talk), with that QR's link. */
+  start?: 'hermes'; link?: { link: string; host: string; code: string } | null; onSeated: () => void;
   opensOn: Opens; onOpensOn: (t: Opens) => void;
   autoNext: boolean; onAutoNext: (on: boolean) => void;
   /** How the pages turn up and down (turning.ts), and the talk's language for the row's one word. */
@@ -58,7 +61,7 @@ export interface ProfileProps {
 
 export function Profile(p: ProfileProps): JSX.Element {
   const person = p.me.person;
-  const [page, setPage] = useState<Page>('main');
+  const [page, setPage] = useState<Page>(p.start ?? 'main');
   const [confirm, setConfirm] = useState(false);
   const [look, setLook] = useState<Look>(currentLook);
   const muted = useMuted();
@@ -94,7 +97,7 @@ export function Profile(p: ProfileProps): JSX.Element {
         {person && <section className="pf-sec settings-agent">
           <h2>Agent &amp; Gateway</h2>
           <div className="pf-group">
-            {p.hermes && <Row icon={<HermesMark size={22} />} label="Hermes" value={p.hermes.seats.map((s) => s.name).join(' · ')} onClick={() => setPage('hermes')} />}
+            <Row icon={<HermesMark size={22} />} label="Hermes" value={p.hermes?.seats.map((s) => s.name).join(' · ') ?? ''} onClick={() => setPage('hermes')} />
             {plan && <Row label="ChatGPT" value={plan.connected ? (plan.status === 'reconnect' ? 'Reconnect' : plan.email ?? '') : ''} onClick={() => (plan.connected ? setPage('plan') : location.assign('/auth/chatgpt/start'))} />}
             <Row label="AI apps" value={apps?.join(' · ') ?? ''} onClick={() => setPage('apps')} />
           </div>
@@ -169,7 +172,7 @@ export function Profile(p: ProfileProps): JSX.Element {
         </div>
       </>}
       {page === 'apps' && <Linkup />}
-      {page === 'hermes' && p.hermes && <HermesPage hermes={p.hermes} onOff={p.onHermesOff} onOn={p.onHermesOn} />}
+      {page === 'hermes' && <HermesPage hermes={p.hermes} onOff={p.onHermesOff} link={p.link} onSeated={p.onSeated} />}
       {page === 'plan' && plan && <div className="pf-group">
         <button className="tap pf-row" type="button" role="switch" aria-checked={plan.active !== false} onClick={() => void p.onPlan({ use: plan.active === false })}>
           <span className="pf-label">Run my agent on ChatGPT<small>{plan.email}</small></span><span className="pf-switch" aria-hidden="true"><i /></span></button>
@@ -188,15 +191,15 @@ export function Profile(p: ProfileProps): JSX.Element {
 
 /*
  * The person's Hermes Agents (src/hermes/gateway.ts): each machine connected, lit while it is listening, and the way to
- * let one go, and the way to connect one again (the QR step of the talk). No install line here (IMG_2252: "이거 아니야").
+ * let one go, and the way to connect one: here alone, never in a tiffin's talk (owner spec 2026-12-13, HermesConnect.tsx).
  */
-function HermesPage({ hermes, onOff, onOn }: { hermes: HermesView; onOff: (name: string) => Promise<void>; onOn: () => void }): JSX.Element {
+function HermesPage({ hermes, onOff, link, onSeated }: { hermes: HermesView | null; onOff: (name: string) => Promise<void>; link?: ProfileProps['link']; onSeated: () => void }): JSX.Element {
   return <>
-    {hermes.seats.length > 0 && <div className="pf-group">
-      {hermes.seats.map((s) => <div key={s.name} className="pf-row"><span className="hm-av"><HermesMark size={36} /><i data-on={s.live || undefined} aria-label={s.live ? 'listening' : 'away'} /></span><span className="pf-label">{s.name}</span>
+    {Boolean(hermes?.seats.length) && <div className="pf-group">
+      {hermes!.seats.map((s) => <div key={s.name} className="pf-row"><span className="hm-av"><HermesMark size={36} /><i data-on={s.live || undefined} aria-label={s.live ? 'listening' : 'away'} /></span><span className="pf-label">{s.name}</span>
         <button className="tap pf-off" type="button" onClick={() => void onOff(s.name)}>Disconnect</button></div>)}
     </div>}
-    <div className="pf-group"><Row label="Connect" onClick={onOn} /></div>
+    <HermesConnect link={link} onSeated={onSeated} />
   </>;
 }
 
