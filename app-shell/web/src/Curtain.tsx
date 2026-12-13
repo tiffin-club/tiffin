@@ -149,6 +149,11 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
   const across = useRef<[number, number] | null>(null);
   useEffect(() => { if (state !== 'open') setFull(false); }, [state]);
   const inner = useRef<HTMLDivElement>(null);
+  // Opening, the talk lands on its place at once (owner spec 12-13): a smooth follow ran the whole kept talk past the eye.
+  useLayoutEffect(() => {
+    if (state !== 'open') return;
+    quick.current = Math.max(quick.current, performance.now() + SETTLE);
+  }, [state]);
   useLayoutEffect(() => {
     const el = talk.current, content = inner.current;
     if (!el || !content) return;
@@ -158,7 +163,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
       const top = reply.length ? reply[reply.length - 1]!.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop : null;
       const to = followTo({ scrollTop: el.scrollTop, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight, replyTop: top });
       // While the keys move the talk is carried at once: smoothing it ran the whole history past the eye (recorded 12-12).
-      if (to !== null) el.scrollTo({ top: to, behavior: performance.now() < quick.current ? 'auto' : 'smooth' });
+      if (to !== null) el.scrollTo({ top: to, behavior: performance.now() < quick.current ? 'instant' : 'smooth' });
     };
     const ro = new ResizeObserver(end);
     ro.observe(content);
