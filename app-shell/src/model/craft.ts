@@ -63,7 +63,9 @@ export function offersOf(reply: string): Offered {
 /** The sign the talk puts before a brief: a line by itself, as ▸ tiffin — what the page holds. */
 export const BRIEF = '▸';
 /** A reply as the app takes it when it names a page to make: what is said, the page's brief, and the tiffin it goes in. */
-export interface Briefed { text: string; brief?: string; into?: string }
+export interface Briefed { text: string; brief?: string; into?: string; /** The page open under the talk is made again (↻), not a page added. */ redo?: true }
+/** The sign that opens a brief that makes the open page again, changed as the person said (owner 12-13). */
+export const REDO = '↻';
 
 const cut = (s: string, n: number): string => [...s.replace(/\s+/g, ' ').trim()].slice(0, n).join('');
 
@@ -79,8 +81,9 @@ export function briefOf(reply: string): Briefed {
   const tail = lines[at0]!.trim();
   const text = lines.filter((l, i) => !l.trim().startsWith(BRIEF) && !(i > at0 && l.trim().startsWith('»'))).join('\n').trim();
   const line = tail.slice(BRIEF.length), at = line.search(/\s[—|]\s/);
-  const into = at > 0 ? cut(line.slice(0, at), 60) : '', brief = cut(at > 0 ? line.slice(at + 2) : line, 300);
-  return brief ? { text, ...(into ? { into } : {}), brief } : { text };
+  const into = at > 0 ? cut(line.slice(0, at), 60) : '', said = cut(at > 0 ? line.slice(at + 2) : line, 301);
+  const redo = said.startsWith(REDO), brief = cut(redo ? said.slice(REDO.length) : said, 300);
+  return brief ? { text, ...(into ? { into } : {}), brief, ...(redo ? { redo: true as const } : {}) } : { text };
 }
 
 /**

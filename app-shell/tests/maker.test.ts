@@ -309,6 +309,34 @@ describe('making a page is a run', () => {
     expect(JSON.parse((s.raw.prepare('SELECT kit FROM tracks').get() as { kit: string }).kit)).toEqual(KIT);
   });
 
+  // Owner 12-13: feedback on a page changes that page and stays for the next day's keep; it is not a bubble in the talk.
+  it('a page asked again (↻) over a page of theirs is made on it, keeps their words in the tiffin\'s alignment, and takes its place', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => streamed([text(page('Knitting, this winter'))]));
+    const first = await made(s);
+    const calls = net(() => streamed([text(page('Knitting, one moving scene'))]));
+    const said = [...SAID, { who: 'me', text: '한 화면에 움직이는 장면으로 바꿔줘' }];
+    const again = await made(s, { brief: 'one screen, the yarn moving as a scene', into: 'somewhere else', redo: true, open: first.page!.id, said });
+    expect(again.state).toBe('made');
+    // Into the tiffin of the page it changes, whatever the brief named.
+    expect(again.page!.tiffin).toBe('Knitting abroad');
+    // Made on the page it changes: its html is the original.
+    const material = (calls.find((c) => !isOrder(c.body))!.body as { messages: { content: string }[] }).messages[0]!.content;
+    expect(material).toContain('<title>Knitting, this winter</title>');
+    // Their words are the tiffin's alignment, on that page, for the keep to read tomorrow.
+    expect(s.raw.prepare("SELECT who, text, page_id FROM alignment").all()).toEqual([{ who: 'person', text: '한 화면에 움직이는 장면으로 바꿔줘', page_id: first.page!.id }]);
+    // The old page steps aside once the new one is in; the new one stays.
+    expect(s.raw.prepare('SELECT id, hidden_at IS NOT NULL AS hidden FROM pages ORDER BY made_at').all()).toEqual([{ id: first.page!.id, hidden: 1 }, { id: again.page!.id, hidden: 0 }]);
+  });
+  it('a page asked again over a page not theirs, or with nothing open, is an ordinary new page', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => streamed([text(page('Knitting, this winter'))]));
+    const v = await made(s, { ...ASKED, redo: true, open: 'pg_notmineaaaaaaaaaa' });
+    expect(v.state).toBe('made');
+    expect(s.raw.prepare('SELECT COUNT(*) AS n FROM alignment').get()).toEqual({ n: 0 });
+    expect(s.raw.prepare('SELECT COUNT(*) AS n FROM pages WHERE hidden_at IS NOT NULL').get()).toEqual({ n: 0 });
+  });
+
   it('plays the page as written, with links only where its search looked', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     net(() => streamed([found('https://www.ravelry.com/patterns/popular'), text('Here it is:\n```html\n' + page('Knitting, this winter') + '\n```')]));
@@ -606,6 +634,17 @@ describe('a tiffin kept from the talk, every day, in the app alone', () => {
     expect(heard.slice(0, 1)).toEqual(['talk']);
     expect(heard).toContain('make');
     expect(heard.at(-1)).toBe('keep');
+  });
+
+  it('a tiffin kept from a Korean talk has its page in Korean, whatever language the browser asks for', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    world();
+    const said = [{ who: 'me', text: '매일 에이전트 쇼핑 프로토콜 소식을 가져다줘' }];
+    const [status, run] = await asked(s, { keep: { character: 'tracking', subject: 'agent shopping protocols' }, said });
+    expect(status).toBe(202);
+    await s.drain();
+    const v = await (await s.go('/api/runs/' + run.id)).json() as View;
+    expect(s.kept.get(`pages/${v.page!.id}/index.html`)).toContain('<html lang="ko">');
   });
 
   it('asks only for the two sorts it can keep, about something', async () => {

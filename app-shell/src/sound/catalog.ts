@@ -48,5 +48,8 @@ export const AIR_OF_TONE: Readonly<Record<'graphite' | 'espresso' | 'navy' | 'au
  * A slot not listed is played by the synth.
  */
 // @sound-present:start
-export const PRESENT: Readonly<Record<string, number>> = {};
+export const PRESENT: Readonly<Record<string, number>> = {
+  flip: 575, paper1: 340, paper2: 392, pick1: 209, pick2: 209, rise: 549,
+  settle: 313, slide: 549, sweep: 601, thud: 496, tick1: 157, tick2: 183,
+};
 // @sound-present:end
