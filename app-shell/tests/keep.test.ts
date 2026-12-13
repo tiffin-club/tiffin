@@ -6,6 +6,7 @@ import { align, alignmentOf, tiffinFor } from '../src/track/align.js';
 import { dueTiffins, keepDue, KEEP, readSources } from '../src/keep/keeper.js';
 import { d1 } from './d1.js';
 import worker from '../src/worker.js';
+import { floorPage } from './floor.js';
 
 const ORIGIN = 'https://staging.tiffin.club';
 const H = 3600_000;
@@ -40,7 +41,7 @@ async function world(agreed = true) {
   shared.raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p1', 'a@x', 'A', '', 0)").run();
   const env = { DB: shared.db, R2: r2, APP_ORIGIN: ORIGIN };
   const t = (await tiffinFor(shared.db, 'p1', { subject: 'FC Seoul' })) as { id: string };
-  const [page] = await publishPage(env, 'p1', { tiffin: t.id, title: 'Match hub', html: '<html><head></head><body>hub</body></html>', data: { last: 'Seoul 1–0 Jeonbuk' } }, web.get, 'app:Claude');
+  const [page] = await publishPage(env, 'p1', { tiffin: t.id, title: 'Match hub', html: floorPage('hub'), data: { last: 'Seoul 1–0 Jeonbuk' } }, web.get, 'app:Claude');
   if (agreed) await align(shared.db, 'p1', { tiffin: t.id, upkeep: { grows: 'both', watch: ['results'], note: 'Keep the hub; a page per derby.', sources: ['https://club.example/fixtures'] } });
   // Kept a day and an hour ago: due.
   shared.raw.prepare('UPDATE tracks SET kept_at = ? WHERE id = ?').run(Date.now() - 25 * H, t.id);

@@ -6,6 +6,7 @@ import { align, alignmentOf, say, tiffinFor } from '../src/track/align.js';
 import { DISAPPOINTMENTS, dataFaults, htmlFaults, faceFaults, motionFaults } from '../src/track/character.js';
 import { briefPage } from '../src/make/brief.js';
 import { d1 } from './d1.js';
+import { floorPage } from './floor.js';
 
 /*
  * The disappointments people are expected to have with a living page (12-09 synthetic consumer research, section 6),
@@ -38,7 +39,7 @@ function model(answer: (q: Sent, n: number) => unknown) {
 const TODAYS = { lede: 'Arizona fab 2 starts volume production', context: 'TSMC says the second Arizona fab is shipping N3 wafers.', since: 'first', parts: ['design', 'foundry', 'packaging', 'equipment'] };
 const item = (o: Record<string, unknown> = {}) => ({ title: 'Arizona fab 2 starts volume', why: 'Your US customers get N3 parts without the Taiwan lead time.', source: 'https://fab.example/a', at: TODAY, area: 'foundry', ...o });
 const good = { ...TODAYS, asOf: TODAY, items: [item(), item({ title: 'Taylor slips to 2027' }), item({ title: 'ASML ships High-NA #5' })] };
-const PAGE = '<!doctype html><html><head></head><body><button onclick="flip()">Turn</button><script>function flip(){}</script></body></html>';
+const PAGE = floorPage('<button onclick="flip()">Turn</button><script>function flip(){}</script>');
 
 async function world(character: 'tracking' | 'travel' = 'tracking') {
   const shared = d1(), { r2, kept } = bucket();
@@ -183,7 +184,7 @@ describe('the disappointments of the research, held off in code', () => {
     expect(htmlFaults('<button onclick="buy()">Buy</button>', null)).toMatchObject([{ code: 'DEAD_TAP', says: 'buy is not defined in the page' }]);
     expect(htmlFaults('<button onclick="go()">Go</button><script>const go = () => {}</script>', null)).toEqual([]);
     expect(htmlFaults('<form action="https://x.example/"></form>', null).map((f) => f.code)).toEqual(['DEAD_TAP']);
-    const locate = '<button onclick="here()">Here</button><script>function here(){ parent.postMessage({ tiffin: \'locate\' }, \'*\'); }</script>';
+    const locate = floorPage('<button onclick="here()">Here</button><script>function here(){ parent.postMessage({ tiffin: \'locate\' }, \'*\'); }</script>');
     const w = await world();
     expect(codes(await w.publish({ html: locate, data: good }))).toEqual(['NOT_GRANTED']);
     const travel = await world('travel');

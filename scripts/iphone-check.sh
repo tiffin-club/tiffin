@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The one command for "check it on the simulated iPhones" (pwa-stage, ReliOptic/pwa-stage).
 #   scripts/iphone-check.sh <url> [pwa:check options]   every iPhone screen class, light and dark
+#   scripts/iphone-check.sh <url> --smoke               one phone, dark, no keyboard sweep: the check for a change that needs one look
 #   scripts/iphone-check.sh --selftest                  prove this machine can do it, against a local page
 # Last line: IPHONE-CHECK: PASS|FAIL. Exit: 0 pass, 1 a page check failed, 2 usage, 3 pwa-stage not usable here.
 # Open the PNGs it lists before reporting. It is Chromium emulating iPhones, not WebKit: say "simulated iPhone classes".
@@ -44,6 +45,19 @@ JS
   args=("http://127.0.0.1:$(cat "$page/port")/" --device iphone-17-pro --browser safari --appearance light)
 fi
 
+# --smoke: the one look for a change the agent can already reason about: one phone, dark, and no keyboard sweep unless TIFFIN_KEYBOARD_CHECK=1
+# (a curtain change). What the caller names stays; the full sweep is for a change that moves layout across screens.
+smoke=0
+rest=()
+for a in "${args[@]}"; do if [ "$a" = "--smoke" ]; then smoke=1; else rest+=("$a"); fi; done
+args=("${rest[@]}")
+if [ "$smoke" = 1 ]; then
+  has_dev=0; has_app=0
+  for a in "${args[@]}"; do case "$a" in --device|--device=*) has_dev=1;; --appearance|--appearance=*) has_app=1;; esac; done
+  [ "$has_dev" = 1 ] || args+=(--device iphone-17-pro)
+  [ "$has_app" = 1 ] || args+=(--appearance dark)
+fi
+
 # No --appearance given: both looks, as every owner-facing change is checked in light and dark.
 modes=(light dark)
 for ((i = 0; i < ${#args[@]}; i++)); do
@@ -75,7 +89,7 @@ done
 
 # The curtain with the keyboard up (owner 12-11): the visible area shrunk the way a phone's keyboard shrinks it, 390x844 to 390x500 and the
 # other classes, in Safari and as a Home Screen app. The page is the real bundle, signed in by a stand-in. TIFFIN_KEYBOARD_CHECK=0 skips it.
-if [ "$1" != "--selftest" ] && [ "${TIFFIN_KEYBOARD_CHECK:-1}" != 0 ]; then
+if [ "$1" != "--selftest" ] && [ "${TIFFIN_KEYBOARD_CHECK:-$((1 - smoke))}" != 0 ]; then
   say "== keyboard =="
   mkdir -p "$out"
   node "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/tools/iphone/keyboard.mjs" "$1" --out "$out/keyboard" > "$out/keyboard.txt" 2>&1

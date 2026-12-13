@@ -15,6 +15,13 @@ export function outgrown(lines: readonly string[], width: number, height: number
 /** The tiffins of the rail, one disk each, in the order the pages bring them. */
 export const tiffinsOf = (pages: { tiffin: string }[]): string[] => pages.map((p) => p.tiffin).filter((t, i, all) => all.indexOf(t) === i);
 
+/** A page no feed brought (an address naming an older one) joins the list at the end of its own tiffin's pages; once is enough. */
+export function withPage<P extends { id: string; tiffin: string }>(pages: P[], page: P): P[] {
+  if (pages.some((p) => p.id === page.id)) return pages;
+  const last = pages.map((p) => p.tiffin).lastIndexOf(page.tiffin);
+  return last < 0 ? [...pages, page] : [...pages.slice(0, last + 1), page, ...pages.slice(last + 1)];
+}
+
 /** Which tiffin Mine shows: the one picked, else the first on the rail. A tiffin is its pages, 1, 2, 3 …, never mixed with another's. */
 export const shownOf = (names: string[], picked: string | null): string | null => (picked && names.includes(picked) ? picked : names[0] ?? null);
 

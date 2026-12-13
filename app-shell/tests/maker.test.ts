@@ -2,10 +2,15 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { consume, handle } from '../src/worker.js';
 import { briefOf } from '../src/model/craft.js';
-import { breaks, withPictures, pageFaults, pageIn, PATCH, PATCH_PLAIN, patched, patchOf, PLAYBOOK, SPEC, specOf, WRITE } from '../src/page/make.js';
+import { PATCH, PATCH_PLAIN, PLAYBOOK, SPEC, WRITE } from '../src/page/make.js';
+import { breaks } from '../src/make/inspect.js';
+import { patched, patchOf } from '../src/make/mend.js';
+import { specOf, withPictures } from '../src/make/order.js';
+import { pageFaults, pageIn } from '../src/make/whole.js';
 import { REFERENCES } from '../src/make/refs.js';
 import { PHONE } from '../src/make/critic.js';
-import { LENS } from '../src/make/lens.js';
+import { LENS, STACKS } from '../src/make/lens.js';
+import { STACK_GUIDE } from '../src/make/stacks.js';
 import { METEO } from './assets.js';
 import { VISUAL_WAYS } from '../src/model/visual.js';
 import { playHeaders, SCRIPT_HOSTS } from '../src/play/serve.js';
@@ -102,7 +107,7 @@ function net(answer: (n: number, body: Record<string, unknown>) => Response, len
 const KIT = { palette: ['#2B3A55', '#F4EFE6', '#C8553D'], type: { display: 'Fraunces', text: 'Inter' }, motif: 'yarn drawn as a single running line' };
 /** A page as a model writes one: its kit, two faces, its own time, a link it looked up and one it did not. */
 const page = (title: string, kit: unknown = KIT) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title><meta name="theme-color" content="#2B3A55">
-${kit ? `<script type="application/json" id="tiffin-kit">${JSON.stringify(kit)}</script>` : ''}</head>
+${kit ? `<script type="application/json" id="tiffin-kit">${JSON.stringify(kit)}</script>` : ''}<style>@keyframes up{from{opacity:0;transform:translateY(8px)}}h1{animation:up .6s cubic-bezier(.22,1,.36,1) .06s both}a{animation:up .6s cubic-bezier(.22,1,.36,1) .12s both}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style></head>
 <body><section class="face front"><h1>${title}</h1></section>
 <section class="face back"><a href="https://www.ravelry.com/patterns/popular">Popular now</a> <a href="https://evil.example/steal">more</a></section>
 <script>var d = 12, t = 0; addEventListener('tiffinseek', function (e) { t = e.detail.t; window.tiffinTime && window.tiffinTime(t, d); });</script></body></html>`;
@@ -208,7 +213,7 @@ describe('making a page is a run', () => {
     expect([status, run.state]).toEqual([202, 'making']);
     expect(run.id).toMatch(/^run_[a-z0-9]{24}$/);
     expect(calls).toHaveLength(0);
-    expect(s.queued).toEqual([{ run: run.id }]);
+    expect(s.queued).toEqual([{ run: run.id, kind: 'make' }]);
 
     await s.drain();
     const v = await (await s.go('/api/runs/' + run.id)).json() as View;
@@ -517,7 +522,7 @@ describe('making a page is a run', () => {
     const html = page('Knitting, this winter').replace('<h1>', '<img src="assets/web-1.jpg"><h1>');
     expect(breaks(spec, html)).toEqual([]);
     // Motion without a way to calm it is sent back to the builder: someone who asked their phone for less motion is shown the end at once.
-    const moving = html.replace('</body>', '<script>requestAnimationFrame(function f(){requestAnimationFrame(f)})</script></body>');
+    const moving = html.replace(/@media \(prefers-reduced-motion:reduce\)\{\*\{animation:none!important\}\}/, '').replace('</body>', '<script>requestAnimationFrame(function f(){requestAnimationFrame(f)})</script></body>');
     expect(breaks(spec, moving)).toEqual(['the page moves, so it has a prefers-reduced-motion rule that shows the final state at once']);
     expect(breaks(spec, moving.replace('</head>', '<style>@media (prefers-reduced-motion: reduce){*{animation:none}}</style></head>'))).toEqual([]);
     expect(PLAYBOOK).toMatch(/prefers-reduced-motion/);
@@ -820,6 +825,94 @@ describe('a page from what the person gives (an album page made elsewhere had no
     const built = calls[1]!.body as { system: string; messages: { content: string }[] };
     expect(built.messages[0]!.content).toContain('Expert: a knitting-trade analyst');
     expect(built.system).not.toContain('knitting-trade analyst');
+  });
+
+  it('the page is made with the one guide of the stack the lens named, as material, in the order and in the build, and with none where it named none', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => streamed([text(page('Knitting, this winter'))]), () => streamed([text(LENSED.replace(/}$/, ', "stack": "chart", "spec": "A bar per shop: the Lopi bar in the accent."}'))]));
+    expect(await made(s)).toMatchObject({ state: 'made' });
+    expect(calls).toHaveLength(2);
+    for (const c of calls) {
+      const sent = c.body as { system: string; messages: { content: string }[] };
+      const material = sent.messages[0]!.content;
+      expect(material).toContain(STACK_GUIDE.chart);
+      for (const other of STACKS.filter((x) => x !== 'chart')) expect(material).not.toContain(STACK_GUIDE[other]);
+      expect(material).toContain('Spec: A bar per shop: the Lopi bar in the accent.');
+      // A guide is material: it is not in the instructions.
+      expect(sent.system).not.toContain(STACK_GUIDE.chart);
+    }
+    // The instructions are one text whatever the stack (but for the fence's name, which each call draws anew).
+    const t = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const more = net(() => streamed([text(page('Knitting, this winter'))]), () => streamed([text(LENSED.replace(/}$/, ', "stack": "threejs"}'))]));
+    expect(await made(t)).toMatchObject({ state: 'made' });
+    const unnamed = (c: { body: Record<string, unknown> }): string => String(c.body.system).replace(/is [0-9a-f]{24}\./, 'is X.');
+    expect(unnamed(more[0]!)).toBe(unnamed(calls[0]!));
+    expect((more[0]!.body as { messages: { content: string }[] }).messages[0]!.content).toContain(STACK_GUIDE.threejs);
+    // No stack named, or a lens that did not come back: the page is made as it was before.
+    const u = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const none = net(() => streamed([text(page('Knitting, this winter'))]));
+    expect(await made(u)).toMatchObject({ state: 'made' });
+    for (const c of none) for (const g of Object.values(STACK_GUIDE)) expect((c.body as { messages: { content: string }[] }).messages[0]!.content).not.toContain(g);
+  });
+
+  it('the lens\'s scenario assembles the guides: the front\'s own and the one the back needs, two at most, in one part of the material, and the instructions stay one text', async () => {
+    const lensed = LENSED.replace(/}$/, ', "strategy": "Open on the Lopi sell-out.", "scenario": {"frontMotion": "threejs", "audio": {"use": false}, "backApp": "A shop table; a tap on a shop shows its stock."}, "stack": ["chart", "commerce"]}');
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => streamed([text(page('Knitting, this winter'))]), () => streamed([text(lensed)]));
+    expect(await made(s)).toMatchObject({ state: 'made' });
+    expect(calls).toHaveLength(2);
+    for (const c of calls) {
+      const sent = c.body as { system: string; messages: { content: string }[] };
+      const material = sent.messages[0]!.content;
+      expect(material).toContain(`${STACK_GUIDE.threejs}\n\n${STACK_GUIDE.chart}`);
+      for (const other of ['canvas', 'editorial', 'commerce'] as const) expect(material).not.toContain(STACK_GUIDE[other]);
+      expect(material).toContain('Strategy: Open on the Lopi sell-out.');
+      expect(material).toContain('Front: threejs');
+      expect(material).toContain('Back app: A shop table; a tap on a shop shows its stock.');
+      expect(material).not.toContain('assets/sound-1.mp3');
+      expect(sent.system).not.toContain('Lopi sell-out');
+    }
+  });
+
+  it('a scenario that asks for a sound with no maker bound makes the page without it; with a maker bound, the file goes to the page and is published with it', async () => {
+    const lensed = LENSED.replace(/}$/, ', "scenario": {"frontMotion": "editorial", "audio": {"use": true, "kind": "sfx", "script": "a soft click"}, "backApp": "A shop table."}}');
+    const html = page('Knitting, this winter').replace('<h1>Knitting, this winter</h1>', '<h1>Knitting, this winter</h1><audio src="assets/sound-1.mp3"></audio>');
+    // No maker: the page is made, nothing mentions a sound.
+    const a = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const silent = net(() => streamed([text(page('Knitting, this winter'))]), () => streamed([text(lensed)]));
+    expect(await made(a)).toMatchObject({ state: 'made' });
+    for (const c of silent) expect((c.body as { messages: { content: string }[] }).messages[0]!.content).not.toContain('sound-1');
+    // A maker that fails: the same.
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const b = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', sound: async () => { throw new Error('no key'); } });
+    net(() => streamed([text(page('Knitting, this winter'))]), () => streamed([text(lensed)]));
+    expect(await made(b)).toMatchObject({ state: 'made' });
+    quiet.mockRestore();
+    // A maker: the page is told the file, and the file is kept with the page it appears in.
+    const asked: unknown[] = [];
+    const c = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', sound: async (w: unknown) => { asked.push(w); return { base64: 'AAAA' }; } });
+    const loud = net(() => streamed([text(html)]), () => streamed([text(lensed)]));
+    const v = await made(c);
+    expect(v).toMatchObject({ state: 'made' });
+    expect(asked).toEqual([{ kind: 'sfx', script: 'a soft click' }]);
+    expect((loud[0]!.body as { messages: { content: string }[] }).messages[0]!.content).toContain('assets/sound-1.mp3: a short sound, "a soft click".');
+    expect([...c.kept.keys()].some((k) => k === `pages/${v.page!.id}/assets/sound-1.mp3`)).toBe(true);
+  });
+
+  it('a page publishing would refuse is not played in C-Side: it goes back to its builder first, and the run ends with no look spent on it', async () => {
+    // What C-Side is asked for a page that is whole (the reference pictures, and each look), and for one that is not.
+    const asks = async (html: string): Promise<{ n: number; calls: { body: Record<string, unknown> }[]; v: View }> => {
+      let n = 0;
+      const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE: { fetch: async () => { n++; return new Response('down', { status: 502 }); } } });
+      const calls = net((_c, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : isPatch(body) ? '{}' : html)]));
+      return { n: await made(s).then(() => n), calls, v: await (await s.go('/api/runs')).json().then((j) => (j as { runs: View[] }).runs[0]!) };
+    };
+    const whole = await asks(page('Knitting, this winter'));
+    const bad = await asks(page('Knitting, this winter').replace('https://www.ravelry.com/patterns/popular', 'javascript:open()'));
+    expect(whole.n).toBeGreaterThan(bad.n);
+    expect(bad.v).toMatchObject({ state: 'failed', code: 'PAGE_FAILED' });
+    // The builder was told what was wrong, in the words a builder can act on.
+    expect(bad.calls.some((c) => JSON.stringify(c.body).includes('a link runs no script'))).toBe(true);
   });
 
   it('what the lens asks tiffin to read is read by tiffin before the page is written, and goes to the page as readings', async () => {

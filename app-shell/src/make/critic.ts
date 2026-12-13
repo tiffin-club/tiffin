@@ -256,7 +256,7 @@ export type Refined = { html: string; rounds: number; looked: boolean; left?: st
 
 /** What the machine measured that is never kept: a page that throws, an empty canvas or box, a broken picture. */
 const NEVER_KEPT = ['IMG_BROKEN', 'CANVAS_BLANK'];
-const unkeepable = (look: Look): boolean => look.errors.length > 0 || (look.voids?.length ?? 0) > 0 || (look.defects ?? []).some((d) => NEVER_KEPT.includes(d.kind));
+export const unkeepable = (look: Look): boolean => look.errors.length > 0 || (look.voids?.length ?? 0) > 0 || (look.defects ?? []).some((d) => NEVER_KEPT.includes(d.kind));
 
 const fixTime = (d: { until?: number; grace?: number; now?: () => number }): AbortSignal | undefined => {
   const ms = d.until === undefined ? NaN : Math.max(1000, d.until - (d.now ?? Date.now)() + (d.grace ?? FIX_GRACE_MS));

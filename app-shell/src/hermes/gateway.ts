@@ -3,7 +3,7 @@ import { personOf } from '../account/auth.js';
 import { randomId } from '../account/google.js';
 import { drop, held, hold, take } from '../account/held.js';
 import { publishPage } from '../page/bundle.js';
-import { faceFaults, motionFaults, stageFaults } from '../track/character.js';
+import { inspect } from '../make/inspect.js';
 import { STAGE } from '../make/stage.js';
 import { PLAY, SAFE } from '../make/safe.js';
 import { FRAME, SCRIM } from '../make/frame.js';
@@ -15,7 +15,7 @@ import { winOf } from '../model/lines.js';
 import { subjectOf } from '../track/track.js';
 import { VISUAL_MAX, VISUAL_WAYS, visualOf } from '../model/visual.js';
 import { unlabeled } from '../model/craft.js';
-import { tasteOf, VOICE, withoutBanned } from '../model/persona.js';
+import { floorOf, VOICE } from '../model/persona.js';
 
 /*
  * tiffin as a gateway for a person's own Hermes Agent ("hermes.tiffin.club에서 제 hermes agent의
@@ -269,7 +269,7 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
         // A working screen travels in the answer, fenced as the tiffin agent's is; it is kept apart from the words.
         const drawn = visualOf(text.slice(0, MAX_TEXT + VISUAL_MAX + 200));
         // tiffin's voice holds whatever Hermes keeps as its own: no call-centre line, no emoji outside the house set.
-        const said = nextOf(unlabeled(tasteOf(withoutBanned(drawn.text.slice(0, MAX_TEXT)))));
+        const said = nextOf(unlabeled(floorOf(drawn.text.slice(0, MAX_TEXT))));
         if (!said.text.trim() && !drawn.visual) {
           if (!drawn.text.trim()) return json({ error: 'EMPTY' }, 400, CORS);
           await done.run(); // it was a call-centre line and nothing else: taken, not refused, so Hermes is not told it failed
@@ -287,8 +287,8 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
       // of Hermes's pages (owner 12-10; spec 12-11 baseline 2). One that names none, or names the basket, is sent back to be named.
       const meta = subjectOf(html.match(/<meta\s+name=["']tiffin["']\s+content=["']([^"']*)["']/i)?.[1]?.replace(/&amp;/g, '&'));
       const subject = meta && meta.toLowerCase() !== TIFFIN.toLowerCase() ? meta : null;
-      const still = [...motionFaults(html), ...stageFaults(html), ...faceFaults(html), ...(subject ? [] : [{ code: 'NO_TIFFIN' as const, at: 'head', says: 'name the tiffin this page belongs to: <meta name="tiffin" content="F1 2026">, the subject in a few words, the same name for every page on it, never Hermes' }])];
-      if (still.length || !subject) return json({ error: 'CHECK_FAILED', faults: still }, 422, CORS);
+      // Naming the tiffin is Hermes's own door; the floor itself is the one gate, where the page is published (src/page/bundle.ts).
+      if (!subject) return json({ error: 'CHECK_FAILED', faults: [{ code: 'NO_TIFFIN', at: 'head', says: 'name the tiffin this page belongs to: <meta name="tiffin" content="F1 2026">, the subject in a few words, the same name for every page on it, never Hermes' }, ...inspect(html)] }, 422, CORS);
       // The pictures the page names (tiffin_look) become its own files; one gone or not this person's refuses the page.
       const assets = [...new Set([...html.matchAll(KEPT)].map((x) => x[0].slice('assets/'.length)))].map((name) => ({ name, capture: name.slice(0, name.indexOf('.')) }));
       const [out, status] = await publishPage({ ...env, DB: db, R2: env.R2 }, person, { subject, title: (title.trim() || named || 'A page from ' + seat.name).slice(0, 80), html, color, assets }, fetch, 'hermes');

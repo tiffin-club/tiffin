@@ -42,6 +42,7 @@ _Avoid_: crawler, researcher, scraper
 
 **Lens**:
 The expert a page is made by, chosen before it is made (src/make/lens.ts). On the scout's cheap family, a call names the expert the subject needs in its own words (never from a list), searches the web for the few facts that expert must check first, and says the one judgement the page serves and what to leave out. The page is made on that judgement, in the form that expert would show it. A fact it did not find is not shown. A lens that does not arrive is a page made without one.
+The same call also plans the page as a marketer who builds: a **strategy** (the hook and concept, one or two sentences), a **scenario** (the front as threejs, canvas2d or editorial; whether the page has a sound, a spoken line or a short sound with its script; and what the back works like as a small app), up to two **stacks** the scenario needs built (one of threejs, chart, canvas, editorial, commerce), and a **spec**: two or three sentences that turn what the person asked into what to build. The page's call reads the strategy, spec, front and back app beside the judgement, and the guides the scenario makes (src/make/stacks.ts: the front's own first, then the named stacks, two at most) as one part of the material; no other guide is sent. A sound is made only where the scenario asks for one and a maker is bound (src/make/sound.ts); none is bound today, and the page is then made without it.
 _Avoid_: persona, template, category
 
 **Capture**:
@@ -127,6 +128,15 @@ What a page sent by any agent breaks of its tiffin's upkeep or character, sent b
 of the disappointments people are expected to have with a living page: old, shallow, unsourced, a broken design, a
 dead tap, an ad that looks like a recommendation.
 _Avoid_: lint error, warning, validation
+
+**Gate**:
+The one check every page passes before it is kept, whoever wrote it: the house's maker, a person's ChatGPT plan, Hermes or a
+connected app (src/make/inspect.ts). It reads a page with no model: its two faces, its arrival and its calm, the stage's floor
+and the taps that do nothing; a page made to a work order is held to the order for what the order decides. The house fixes
+what it finds itself (the look and its edits, src/make/critic.ts). A page an outside agent wrote is held where it is
+published and played on the phone screens in C-Side where that is bound: Hermes's is sent back with its faults to be fixed
+and sent again; a connected app's is kept and told them, until its guide states the floor (src/make/inspect.ts `heldBy`).
+_Avoid_: lint, validator, review
 
 **Keeper**:
 tiffin's own agent keeping a tiffin on its upkeep while the person is away: it reads only the sources they agreed to,

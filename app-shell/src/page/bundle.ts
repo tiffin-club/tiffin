@@ -6,6 +6,7 @@ import { playHeaders, privateHost } from '../play/serve.js';
 import type { Fetch } from '../store/read.js';
 import { say, tiffinFor } from '../track/align.js';
 import { dataFaults, htmlFaults, shapeFaults, type Fault } from '../track/character.js';
+import { heldBy, inspect, played } from '../make/inspect.js';
 import { kept, storedUpkeep } from '../track/upkeep.js';
 import { take } from '../make/held.js';
 import { briefKitOf, withKit, withoutKit } from '../make/briefkit.js';
@@ -31,7 +32,8 @@ import { pictureFault } from './supply.js';
 export interface PageEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; CSIDE?: Fetcher }
 
 /** The card a feed shows before the page is opened. */
-export interface Manifest { id: string; tiffin: string; title: string; subtitle: string | null; cover: string | null; appUrl: string; updatedAt: number }
+/** `advice`: what the gate found in a page it kept all the same (a connected app's), for its agent to fix on the next page. */
+export interface Manifest { id: string; tiffin: string; title: string; subtitle: string | null; cover: string | null; appUrl: string; updatedAt: number; advice?: string[] }
 
 const MAX_HTML = 2 * 1024 * 1024;
 const MAX_ASSET = 8 * 1024 * 1024;
@@ -174,7 +176,10 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (data.length > MAX_HTML) return [{ error: 'BAD_DATA' }, 400];
   // Held to its tiffin's character, whichever agent made it (src/track/character.ts): what fails goes back to fix.
   const character = tiffin.upkeep?.character ?? null;
-  const faults = [...htmlFaults(html, character), ...(character ? dataFaults(character, b.data ?? null, tiffin.upkeep!.sources) : [])];
+  // A page an outside agent wrote is held to the one gate too (src/make/inspect.ts): sent back to be fixed with its faults, or kept and told them.
+  const hold = heldBy(by), gate = hold ? inspect(html) : [];
+  const faults = [...htmlFaults(html, character), ...(character ? dataFaults(character, b.data ?? null, tiffin.upkeep!.sources) : []), ...(hold === 'block' ? gate : [])]
+    .filter((f, i, all) => all.findIndex((g) => g.code === f.code && g.at === f.at && g.says === f.says) === i);
   if (faults.length) return [{ error: 'CHECK_FAILED', faults }, 422];
   // A page from Hermes or a connected app that shows no photograph is sent back with those its sources show (src/page/supply.ts).
   const pictured = await pictureFault(env, personId, by, html, b.data ?? null, names as string[]);
@@ -185,6 +190,16 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (bad) return [bad, 400];
   const assets = got as Asset[];
   if (assets.reduce((n, a) => n + a.bytes.length, 0) > MAX_ALL) return [{ error: 'ASSET_TOO_BIG' }, 400];
+  // Played on the phone screens as the house's own pages are, with the files it names; what is never kept is sent back.
+  let advice = hold === 'advise' ? gate.map((f) => f.says) : [];
+  let unchecked = false;
+  if (hold) {
+    const files = assets.map((a) => ({ name: a.name, type: a.type, base64: btoa(Array.from(a.bytes, (c) => String.fromCharCode(c)).join('')) }));
+    const { faults: seen, looked } = await played(env, personId, html, files);
+    if (seen.length && hold === 'block') return [{ error: 'CHECK_FAILED', faults: seen }, 422];
+    advice = [...advice, ...seen.map((f) => f.says)];
+    unchecked = !looked;
+  }
   if (!(await spendPage(env.DB, personId))) return [{ error: 'PAGE_LIMIT' }, 429];
 
   const id = newId(), now = Date.now();
@@ -200,7 +215,9 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   await kept(env.DB, tiffin.id, by, now);
   // A connected app's word on its own work is kept with the page; the app's own agent is measured from its run (src/page/meta.ts).
   if (by !== 'tiffin') await recordReported(env.DB, id, by, reportedOf(b.meta), now).catch(() => undefined);
-  return [manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover, color, updated_at: now }, env.APP_ORIGIN ?? ''), 200];
+  // Kept on the static gate alone (no eyes, or the day's looks spent): said so on its meta, never passed as played.
+  if (unchecked) await env.DB.prepare('UPDATE page_meta SET unchecked = 1 WHERE page_id = ?').bind(id).run().catch(() => undefined);
+  return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover, color, updated_at: now }, env.APP_ORIGIN ?? ''), ...(advice.length ? { advice: advice.slice(0, 12) } : {}) }, 200];
 }
 
 /**
@@ -213,6 +230,22 @@ async function revise(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, id: string, dat
   await env.DB.prepare('INSERT INTO page_revisions (page_id, sha, by, at) VALUES (?, ?, ?, ?)').bind(id, sha, by, now).run();
 }
 
+/** Markup in a data string: the page draws text, so a tag, a handler or a script link in its data is never kept. */
+const MARKUP = /<(?:script|iframe|img|svg|object|embed|style|link)\b|<\/[a-z][a-z0-9]*\s*>|<[a-z][a-z0-9]*\s[^>]*=[^>]*>|\bjavascript:/i;
+const stringsOf = (v: unknown): string[] => typeof v === 'string' ? [v] : Array.isArray(v) ? v.flatMap(stringsOf) : plainObject(v) ? Object.values(v).flatMap(stringsOf) : [];
+/**
+ * New data from Hermes or a connected app, inspected as the page will play it: the one gate on the page with the data in
+ * it, and no markup in the data. The house's keeper and the person's own data are not held here.
+ * Only what the new data brings is held against it, so a page kept before the gate stood is not frozen by it.
+ */
+async function renderFaults(r2: R2Bucket, id: string, was: unknown, data: unknown): Promise<Fault[]> {
+  const out: Fault[] = stringsOf(data).some((t) => MARKUP.test(t)) ? [{ code: 'SHALLOW', at: 'data', says: 'page data is text and numbers: no tags, handlers or script links in its strings; the page draws them' }] : [];
+  const html = await (await r2.get(key(id, 'index.html')))?.text();
+  if (html === undefined) return out;
+  const before = new Set(inspect(withInitialData(html, was)).map((f) => `${f.code}|${f.at}|${f.says}`));
+  return [...out, ...inspect(withInitialData(html, data)).filter((f) => !before.has(`${f.code}|${f.at}|${f.says}`))];
+}
+
 /** Gives a page new data without making it again. Only its maker may. */
 export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, data: unknown, by = 'person'): Promise<[Manifest | { error: string; faults?: Fault[] }, number]> {
   const row = await rowOf(env.DB, id);
@@ -223,7 +256,8 @@ export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
   if (json.length > MAX_HTML) return [{ error: 'BAD_DATA' }, 400];
   // New data keeps the shape the page was made for, and its tiffin's character (src/track/character.ts).
   const upkeep = storedUpkeep((await env.DB.prepare('SELECT upkeep FROM tracks WHERE id = ?').bind(row.track_id).first<{ upkeep: string | null }>())?.upkeep ?? null);
-  const faults = [...shapeFaults(await dataOf(env.R2, id), data ?? null), ...(upkeep?.character ? dataFaults(upkeep.character, data ?? null, upkeep.sources) : [])];
+  const was = await dataOf(env.R2, id);
+  const faults = [...shapeFaults(was, data ?? null), ...(upkeep?.character ? dataFaults(upkeep.character, data ?? null, upkeep.sources) : []), ...(heldBy(by) ? await renderFaults(env.R2, id, was, data) : [])];
   if (faults.length) return [{ error: 'CHECK_FAILED', faults }, 422];
   await env.R2.put(key(id, 'data.json'), json, { httpMetadata: { contentType: 'application/json' } });
   const now = Math.max(Date.now(), row.updated_at);
@@ -260,10 +294,25 @@ async function dataOf(r2: R2Bucket, id: string): Promise<unknown> {
 }
 const plainObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
-/** A person's own pages, newest first, as the Mine feed lists them: each under its tiffin's name. */
+/** How many of one tiffin's newest pages Mine brings: a tiffin alone brings as many as Mine did before; many share the room. */
+export const PAGES_A_TIFFIN = 12;
+/** How many pages Mine brings at most, and how many tiffins: every tiffin's newest page comes before any tiffin's second. */
+const PAGES_SHOWN = 120, TIFFINS_SHOWN = 60;
+
+/**
+ * A person's own pages, as the Mine feed lists them: every tiffin that has a page, newest page first, each under its
+ * tiffin's name. Each tiffin's newest page is taken before any tiffin's second, so the rail (built from these) has a disk
+ * for every tiffin, even one whose pages are older than another's latest dozen.
+ */
 export async function pagesOf(db: D1Database, personId: string): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number }[]> {
-  const rows = (await db.prepare('SELECT p.id, p.title, t.subject, p.color FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.made_by = ? ORDER BY p.made_at DESC, p.rowid DESC LIMIT 12').bind(personId).all<{ id: string; title: string; subject: string; color: string }>()).results;
-  return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0 }));
+  const rows = (await db.prepare(`SELECT id, title, subject, color, made_at, r FROM (
+      SELECT p.id, p.title, t.subject, p.color, p.made_at, p.rowid AS r,
+        ROW_NUMBER() OVER (PARTITION BY p.track_id ORDER BY p.made_at DESC, p.rowid DESC) AS k,
+        DENSE_RANK() OVER (ORDER BY t.last DESC, t.id) AS n
+      FROM pages p JOIN (SELECT t.id, t.subject, MAX(q.made_at) AS last FROM tracks t JOIN pages q ON q.track_id = t.id WHERE t.person_id = ? AND q.made_by = ? GROUP BY t.id) t ON t.id = p.track_id
+      WHERE p.made_by = ?)
+    WHERE k <= ? AND n <= ? ORDER BY k, made_at DESC LIMIT ?`).bind(personId, personId, personId, PAGES_A_TIFFIN, TIFFINS_SHOWN, PAGES_SHOWN).all<{ id: string; title: string; subject: string; color: string; made_at: number; r: number }>()).results;
+  return rows.sort((a, b) => b.made_at - a.made_at || b.r - a.r).map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0 }));
 }
 
 /** A page of the person's own that they have not opened yet, as the agent is offered it to look at while another is made. */
@@ -355,7 +404,11 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   const id = api![1], what = api![2];
   if (id && !what && method === 'GET') {
     const row = await rowOf(env.DB, id);
-    return row ? json(manifestOf(row, env.APP_ORIGIN ?? url.origin)) : json({ error: 'NOT_FOUND' }, 404);
+    if (!row) return json({ error: 'NOT_FOUND' }, 404);
+    // Its maker, opening it by its address, is told which tiffin holds it, so the app opens it there (a page older than Mine brings).
+    const viewer = await personOf(request, env.DB);
+    const own = viewer?.id === row.made_by ? await env.DB.prepare('SELECT subject FROM tracks WHERE id = ?').bind(row.track_id).first<{ subject: string }>() : null;
+    return json({ ...manifestOf(row, env.APP_ORIGIN ?? url.origin), ...(own ? { own: { tiffin: own.subject, color: row.color, title: row.title } } : {}) });
   }
   const writes = method !== 'GET';
   if (writes && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);

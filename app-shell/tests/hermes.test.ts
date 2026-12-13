@@ -620,6 +620,18 @@ ${tool}
     const adapter = (await import('node:fs')).readFileSync(new URL('../../plugins/hermes/tiffin/adapter.py', import.meta.url), 'utf8');
     expect(adapter).toContain('"name": "tiffin_look"');
   });
+  it('a line that tells a command or a model to switch to is a notice, never shown in the talk', async () => {
+    const { spawnSync } = await import('node:child_process');
+    const { fileURLToPath } = await import('node:url');
+    const dir = fileURLToPath(new URL('../../plugins/hermes/', import.meta.url));
+    const script = CORE_HEAD + "mod('httpx', Client=object, AsyncClient=object, Timeout=lambda **k: None)\n" + PLAIN_ENTRY + CORE_TAIL.split('import tiffin')[0] + String.raw`
+from tiffin import adapter
+print(json.dumps([adapter.is_notice(x) for x in ["hermes config set model x", "Run: hermes config set model claude", "Codex is thinking about it", "Tide tables are in."]]))
+`;
+    const r = spawnSync('python3', ['-I', '-B', '-c', script, dir], { encoding: 'utf8' });
+    expect(r.stderr).not.toMatch(/Traceback/);
+    expect(JSON.parse(r.stdout.trim().split('\n').pop()!)).toEqual([true, true, true, false]);
+  });
   it('the look asks tiffin to open the page and gives the model what came back, never more than text', async () => {
     const { spawnSync } = await import('node:child_process');
     const { fileURLToPath } = await import('node:url');

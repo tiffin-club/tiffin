@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { GUIDE } from '../src/hermes/gateway.js';
 import { MAKE } from '../src/make/maker.js';
 import { STAGE } from '../src/make/stage.js';
-import { breaks, PLAYBOOK, SPEC, WRITE, type Spec } from '../src/page/make.js';
+import { PLAYBOOK, SPEC, WRITE } from '../src/page/make.js';
+import { breaks } from '../src/make/inspect.js';
+import type { Spec } from '../src/make/order.js';
 import { stageFaults } from '../src/track/character.js';
 
 /*

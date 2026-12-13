@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { hold, take, HELD_MS, LOOKS_PER_DAY } from '../src/make/held.js';
 import { d1 } from './d1.js';
+import { floorPage } from './floor.js';
 
 /*
  * The eyes tiffin lends a connected agent where C-Side is set up: look at a page, watch a clip, then
@@ -79,7 +80,7 @@ describe('the eyes tiffin lends a connected agent', () => {
   it('a captured id is an asset: publish_page takes it in, for the person who captured it and within the hour', async () => {
     const w = await world({ CSIDE: cside() });
     const id = (await w.tool('look_at_page', { url: 'https://f1.example/' })).result.content![1]!.text!.slice(0, 25);
-    const html = '<html><head></head><body><img src="assets/lake.jpg"></body></html>';
+    const html = floorPage('<img src="assets/lake.jpg">');
     const out = (await w.tool('publish_page', { subject: 'F1', title: 'Miami', html, assets: [{ name: 'lake.jpg', capture: id }], cover: 'lake.jpg' })).result;
     expect(out.isError).toBeUndefined();
     const page = out.content![0]!.text!.match(/id: (pg_[a-z0-9]+)/)![1]!;

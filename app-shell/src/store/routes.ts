@@ -154,10 +154,12 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     }
     // Each page's likes from everyone but the asker, whose own like the app adds (src/marks/marks.ts).
     const asker = p ?? await personOf(request, env.DB);
-    const counts = pages.length ? (await env.DB.prepare(`SELECT page_id, COUNT(*) AS n FROM marks WHERE kind = 'like' AND person_id != ? AND page_id IN (${pages.map(() => '?').join(',')}) GROUP BY page_id`)
-      .bind(asker?.id ?? '', ...pages.map((x) => x.id)).all<{ page_id: string; n: number }>()).results : [];
-    const said = pages.length ? (await env.DB.prepare(`SELECT page_id, COUNT(*) AS n FROM comments WHERE page_id IN (${pages.map(() => '?').join(',')}) GROUP BY page_id`)
-      .bind(...pages.map((x) => x.id)).all<{ page_id: string; n: number }>()).results : [];
+    // Asked in pieces: D1 binds at most 100 values to one query, and Mine can bring more pages than that.
+    const ids = pages.map((x) => x.id), pieces = Array.from({ length: Math.ceil(ids.length / 90) }, (_, i) => ids.slice(i * 90, i * 90 + 90));
+    const counts = (await Promise.all(pieces.map(async (part) => (await env.DB!.prepare(`SELECT page_id, COUNT(*) AS n FROM marks WHERE kind = 'like' AND person_id != ? AND page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
+      .bind(asker?.id ?? '', ...part).all<{ page_id: string; n: number }>()).results))).flat();
+    const said = (await Promise.all(pieces.map(async (part) => (await env.DB!.prepare(`SELECT page_id, COUNT(*) AS n FROM comments WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
+      .bind(...part).all<{ page_id: string; n: number }>()).results))).flat();
     return json({ pages: pages.map((x) => ({ ...x, likes: counts.find((c) => c.page_id === x.id)?.n ?? 0, comments: said.find((c) => c.page_id === x.id)?.n ?? 0 })) });
   }
 
