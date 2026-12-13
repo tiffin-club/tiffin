@@ -90,8 +90,9 @@ export async function forgetOld(db: D1Database, now = Date.now()): Promise<void>
  * The working screen the agent drew in the last few lines of a person's talk, if it drew one: a page made now builds
  * on it (src/page/make.ts), so what was worked out in the talk is not drawn again from nothing.
  */
-export async function recentVisual(db: D1Database, personId: string, within = 6): Promise<string | undefined> {
-  const rows = (await db.prepare('SELECT who, shows FROM talk_lines WHERE person_id = ? ORDER BY n DESC LIMIT ?').bind(personId, within).all<{ who: string; shows: string | null }>()).results;
+export async function recentVisual(db: D1Database, personId: string, within = 6, room: string | null = null): Promise<string | undefined> {
+  // In the talk of the tiffin the page is asked in (Home where none): a screen drawn in another tiffin is that tiffin's.
+  const rows = (await db.prepare('SELECT who, shows FROM talk_lines WHERE person_id = ? AND track_id IS ? ORDER BY n DESC LIMIT ?').bind(personId, room, within).all<{ who: string; shows: string | null }>()).results;
   for (const r of rows) {
     if (r.who !== 'agent' || !r.shows) continue;
     const v = (JSON.parse(r.shows) as Shows).visual;

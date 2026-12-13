@@ -841,7 +841,9 @@ export function App(): JSX.Element {
     const on = (f: (m: Making) => Making): void => setTurns((t) => t.map((x) => (x.making?.id === id ? { ...x, making: f(x.making) } : x)));
     const files = gave.current;
     gave.current = [];
-    void api.page(make, said, files).then(async (r) => {
+    // Asked over a page of a tiffin, it is made on that tiffin's talk (its working screen), not another's.
+    const over = roomPage.current;
+    void api.page('brief' in make && over ? { ...make, open: over } : make, said, files).then(async (r) => {
       // Another page is still being made: this card folds at once, rather than standing at 0:00.
       if ('error' in r && r.error === 'MAKING') { setTurns((t) => t.map((x) => (x.making?.id === id ? (({ making: _m, ...rest }) => rest)(x) : x))); return; }
       if ('error' in r) { on((m) => ({ ...m, ...failure(r.error) })); return; }
