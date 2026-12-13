@@ -43,7 +43,7 @@ async function answer(id: string, m: Said, to: Window): Promise<void> {
  * settles on the nearest page (swipe.ts). The page on stage and its two neighbours are loaded; the others wait. Only the page on stage is heard, and it
  * is held while something covers it.
  */
-export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext, turning = 'push', rail, stow, feed, onTone, focus = false, onPlay, onFace }: { /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** How the pages turn up and down, as the person chose (turning.ts); sideways tabs slide. */ turning?: Turning; /** A sweep along the screen of an up-and-down tab goes on (+1) or back (-1) along the line of tiffins and tabs; can says whether there is a place to go. */ rail?: Rail; /** Mine's page over its gallery (stow.ts): a sweep to the right folds it into its card, a sweep to the left goes along the rail; up turns to the next page. */ stow?: { drag: (m: Hand) => void; release: (m: Hand) => void }; /** Where a sweep that begins off the page (the rail) is handed in, told as the bridge tells a drag. */ feed?: { current: ((m: Said) => void) | null }; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void; /** Focus (focus.ts): the page has the whole screen and every drag, key and tap on it is its own, none the app's. */ focus?: boolean; /** A page says it is played with the hands (the bridge's 'play'): its id. */ onPlay?: (id: string) => void; /** A page with a front and a back says which it shows (the bridge's 'face'). */ onFace?: (id: string, back: boolean) => void }): JSX.Element {
+export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext, turning = 'push', rail, stow, feed, onTone, focus = false, onPlay, onFace, onBeyond }: { /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** How the pages turn up and down, as the person chose (turning.ts); sideways tabs slide. */ turning?: Turning; /** A sweep along the screen of an up-and-down tab goes on (+1) or back (-1) along the line of tiffins and tabs; can says whether there is a place to go. */ rail?: Rail; /** Mine's page over its gallery (stow.ts): a sweep to the right folds it into its card, a sweep to the left goes along the rail; up turns to the next page. */ stow?: { drag: (m: Hand) => void; release: (m: Hand) => void }; /** Where a sweep that begins off the page (the rail) is handed in, told as the bridge tells a drag. */ feed?: { current: ((m: Said) => void) | null }; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void; /** Focus (focus.ts): the page has the whole screen and every drag, key and tap on it is its own, none the app's. */ focus?: boolean; /** A page says it is played with the hands (the bridge's 'play'): its id. */ onPlay?: (id: string) => void; /** A page with a front and a back says which it shows (the bridge's 'face'). */ onFace?: (id: string, back: boolean) => void; /** A turn past the first or last page (Mine, reach.ts crossTo): true where it went on to the tiffin beside; false gives a little and comes back. */ onBeyond?: (step: 1 | -1) => boolean }): JSX.Element {
   const frames = useRef<Record<string, HTMLIFrameElement | null>>({});
   const line = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState(0);
@@ -101,6 +101,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   const turn = (st: number, v?: number): void => {
     const stage = pages[at], back = pages[at - 1];
     const ok = (st === 1 && at < pages.length - 1) || (st === -1 && at > 0);
+    if (!ok && st && onBeyond?.(st as 1 | -1)) return;
     if (ok && st === 1) settleLeaf(stage!.id, 1, v);
     else if (ok) settleLeaf(back!.id, 0, v);
     else { if (stage) settleLeaf(stage.id, 0, v); if (back) settleLeaf(back.id, 1, v); }
@@ -109,6 +110,8 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   const paused = useRef(false);
   /** The page playing has a front and a back a tap can turn between (it said 'face'). */
   const timed = useRef(false);
+  /** The page on stage shows its back (it said 'face'): up and down turn it to its front first, and turn no page. */
+  const backNow = useRef(false);
   /** The pages that said they have a back (the bridge's 'face', said once, as a neighbour or on stage). */
   const backs = useRef(new Set<string>());
   const next = useRef(0);
@@ -126,11 +129,16 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   const turnOver = (): void => queue.current.ask();
   useEffect(() => { queue.current.drop(); }, [current?.id]);
 
-  const go = (i: number): void => { if (paper) { turn(Math.sign(i - at)); return; } stir(SETTLE_MS + 60); setSettle(true); setDrag(0); if (i >= 0 && i < pages.length && i !== at) onAt(i); };
+  const go = (i: number): void => {
+    if (paper) { turn(Math.sign(i - at)); return; }
+    if ((i < 0 || i >= pages.length) && onBeyond?.(i < 0 ? -1 : 1)) { setDrag(0); return; }
+    stir(SETTLE_MS + 60); setSettle(true); setDrag(0); if (i >= 0 && i < pages.length && i !== at) onAt(i);
+  };
   /** A key turns the page; at the first or last page it gives the little a finger gets there and comes back: the end is felt, not told. */
   const key = (s: 1 | -1): void => {
+    if (backNow.current) { turnOver(); return; }
     const o = edgeOf(at, pages.length, s);
-    if (!o) { go(at + s); return; }
+    if (!o || onBeyond?.(s)) { if (!o) go(at + s); return; }
     if (still.current) return;
     const p = pages[at];
     if (paper) { if (s === 1 && p) { setLeaf((l) => ({ ...l, [p.id]: .1 })); window.setTimeout(() => settleLeaf(p.id, 0), 160); } return; }
@@ -169,6 +177,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   // A page comes on stage from its start; the neighbours waiting beside it hold.
   useEffect(() => {
     paused.current = false;
+    backNow.current = false;
     timed.current = current ? backs.current.has(current.id) : false;
     if (line.current) line.current.style.transform = 'scaleX(0)';
     for (const p of pages) if (p.id !== current?.id) frames.current[p.id]?.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*');
@@ -184,7 +193,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   const gesture = (said: Said): void => {
     if (focusRef.current) return;
     let m = said;
-    // Mine's page full screen (stow.ts): right or down folds it into the gallery, left goes across to the Lounge, up turns it on.
+    // Mine's page full screen (stow.ts): right folds it into the gallery, left goes across to the Lounge, up and down turn.
     if (stowRef.current && (m.tiffin === 'drag' || m.tiffin === 'release') && (typeof m.dx === 'number' || typeof m.dy === 'number')) {
       const hand: Hand = { dx: m.dx, dy: m.dy, v: m.v };
       if (m.tiffin === 'drag') grip.current ??= inPage({ drag: hand });
@@ -194,8 +203,11 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       // Going on to the Lounge: only leftward, as the rail has it (Mine's floor of pages is a face of the cube).
       if (g === 'across') { if (typeof m.dx === 'number') { if (m.tiffin === 'drag') across.drag(Math.min(-1, m.dx)); else across.release({ dx: Math.min(-1, m.dx), v: Math.min(0, m.v ?? 0) }); } return; }
       if (g !== 'turn') return;
-      // Turning on: the finger only goes up. Coming back down never brings the page behind back: that is the gallery's.
-      m = { ...m, dx: undefined, dy: Math.min(0, m.dy ?? 0) };
+      m = { ...m, dx: undefined };
+    }
+    // Its back showing, up and down bring the front back first; the page does not move under the finger.
+    if (axis === 'y' && typeof m.dy === 'number' && (m.tiffin === 'drag' || m.tiffin === 'release')) {
+      if (backNow.current) { if (m.tiffin === 'release' && stepOf(axis, m, innerHeight)) turnOver(); return; }
     }
     if (axis === 'y' && m.tiffin === 'drag' && typeof m.dx === 'number') {
       across.drag(m.dx);
@@ -235,6 +247,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
         const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source);
         if (id) { backs.current.add(id); onFace?.(id, m.back === true); }
         if (e.source !== win() || !id) return;
+        backNow.current = m.back === true;
         // The face is kept for this tab (face.ts): a page that comes back on its front, left on its back, is turned once.
         const kept = sessionStorage.getItem(BACK), first = !timed.current;
         timed.current = true;

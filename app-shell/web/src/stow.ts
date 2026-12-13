@@ -3,7 +3,8 @@
  * The other floor is the gallery of a tiffin's pages, one card each, to the left of the page; a card opens its page over it,
  * and the page folds back into its card the way a YouTube video minimises: it follows the finger, grows small and round, and
  * lands where the card is. It is one line (reach.ts): the gallery, the page, the Lounge. On the page a finger to the right
- * (or down) folds it into the gallery, a finger to the left goes on to the Lounge, and up turns to the next page.
+ * folds it into the gallery, a finger to the left goes on to the Lounge, up turns to the next page and down to the one
+ * before, across the ends of tiffins (owner 12-13, reach.ts crossTo).
  */
 
 /** A page the person keeps (pg_) or a store tiffin of theirs (t-): its tiffin has a gallery. The house page alone is the floor itself and plays at once. */
@@ -14,14 +15,14 @@ export type Hand = { dx?: number; dy?: number; v?: number };
 /** What a finger on an opened page is doing: taking it back to its card, turning on to the next page, or going on across to the Lounge. */
 export type Grip = 'stow' | 'turn' | 'across';
 
-/** A finger's first move decides its grip, and it keeps it to the end: right or down folds back, left goes across, up turns. A still finger is none yet. */
+/** A finger's first move decides its grip, and it keeps it to the end: right folds back, left goes across, up and down turn. A still finger is none yet. */
 export function gripOf(m: Hand): Grip | null {
   if (typeof m.dx === 'number') return m.dx > 0 ? 'stow' : m.dx < 0 ? 'across' : null;
-  if (typeof m.dy === 'number') return m.dy > 0 ? 'stow' : m.dy < 0 ? 'turn' : null;
+  if (typeof m.dy === 'number') return m.dy !== 0 ? 'turn' : null;
   return null;
 }
 
-/** What an input does on a page. Right, down, the left key and Escape fold it into the gallery; left goes across to the Lounge; up turns to the next page (up and down keys turn pages in Pages). */
+/** What an input does on a page. Right, the left key and Escape fold it into the gallery; left goes across to the Lounge; up and down turn the pages (and their keys, in Pages). */
 export function inPage(i: { drag: Hand } | { key: string }): Grip | null {
   return 'drag' in i ? gripOf(i.drag) : keyIn(i.key);
 }
