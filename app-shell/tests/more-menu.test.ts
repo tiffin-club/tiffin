@@ -2,29 +2,52 @@ import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { More } from '../web/src/More.js';
 
+const { More } = (await import(/* @vite-ignore */ new URL('../web/src/More.tsx', import.meta.url).href)) as { More: (p: Record<string, unknown>) => null };
+const src = readFileSync(new URL('../web/src/More.tsx', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
-const page = { id: 'weather', title: 'Low tide, first light', tiffin: 'Coast' } as never;
+const page = { id: 'weather', title: 'Low tide, first light', tiffin: 'Coast' };
 const noop = (): void => undefined;
 
 /*
- * Owner 12-13 (screenshot of More over a page): a sheet across the whole foot, with the page's name again, is too much.
- * More opens a small menu where the ⋯ is, as iOS opens a button's menu: only its rows, grown out of the button.
+ * Owner 12-13 (screenshots of More over a page): a sheet across the whole foot, naming the page again, is too much; then the
+ * menu left a wide gap at the right. More opens a small menu at the ⋯, as iOS opens a button's menu, in groups of rows.
  */
 describe('More is a menu at its button, not a sheet over the foot', () => {
-  const html = renderToStaticMarkup(createElement(More, { page, favorite: false, reported: false, onFavorite: noop, onReport: noop, onClose: noop }));
+  const html = renderToStaticMarkup(createElement(More, { page, favorite: false, reported: false, onFavorite: noop, onCopy: noop, onReport: noop, onClose: noop, onHide: noop, onDelete: noop }));
   it('carries only its rows: no grip, no second title', () => {
-    expect(html).toMatch(/class="more-menu rows"/);
+    expect(html).toMatch(/class="more-menu"/);
     expect(html).not.toMatch(/sheet-grip|sheet-head|Low tide, first light<\/b>/);
     expect(html).toMatch(/Favorite/);
-    expect(html).toMatch(/Report/);
+    expect(html).toMatch(/Copy link/);
   });
-  it('stands beside the ⋯ (the rail\'s last button) and grows out of it', () => {
+  it('stands over the ⋯ at the rail\'s own edge, and grows out of it', () => {
     const rule = css.match(/\.more-menu \{[^}]*\}/)?.[0] ?? '';
-    expect(rule).toMatch(/right: calc\(12px \+ 48px/);
-    expect(rule).toMatch(/bottom: calc\(var\(--safe-bottom\) \+ 76px \+ 16px\)/);
-    expect(rule).toMatch(/transform-origin: (100% 100%|bottom right|right bottom)/);
-    expect(css).not.toMatch(/\.more-veil \{[^}]*background: rgba\(0, 0, 0, \.4\)/);
+    expect(rule).toMatch(/right: 12px;/);
+    expect(rule).toMatch(/bottom: calc\(var\(--safe-bottom\) \+ 76px \+ 16px \+ 48px/);
+    expect(rule).toMatch(/transform-origin: calc\(100% - 24px\) 100%/);
+    expect(css).not.toMatch(/\.more-veil \{[^}]*background: rgba/);
+  });
+});
+
+describe('what More offers depends on whose page it is', () => {
+  it('while the server is asked, neither the owner\'s rows nor a report show (nothing shows and then goes)', () => {
+    const html = renderToStaticMarkup(createElement(More, { page, favorite: false, reported: false, onFavorite: noop, onCopy: noop, onReport: noop, onClose: noop, onHide: noop, onDelete: noop }));
+    expect(html).not.toMatch(/Report|Hide from Mine|Delete/);
+  });
+  it('a report is for someone else\'s page; hide and delete for one\'s own only, never both', () => {
+    expect(src).toMatch(/\{own === null && <div className="rows"><ReportRow/);
+    expect(src).toMatch(/\{own && \(onHide \|\| onDelete\) && <div className="rows">/);
+  });
+  it('Copy link puts the page\'s address on the clipboard and says so', () => {
+    expect(app).toMatch(/onCopy=\{\(\) => \{ const url = `\$\{location\.origin\}\/\?p=\$\{page\.id\}`;[\s\S]*?clipboard\?\.writeText\(url\)[\s\S]*?'Link copied'/);
+  });
+});
+
+describe('how the owner\'s page was made reads whole', () => {
+  it('each part of the line keeps together, so "48 s" never breaks in two', () => {
+    expect(src).toMatch(/madeByLine\(own\.made\)\.split\(' · '\)\.map/);
+    expect(css).toMatch(/\.more-menu \.made-by span \{ white-space: nowrap; \}/);
   });
 });
