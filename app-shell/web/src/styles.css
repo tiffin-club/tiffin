@@ -387,6 +387,11 @@ html[data-posture='medium'] .header [aria-label='Talk to your tiffin agent']:not
 .compose .hear[data-miss='refused']::before { content: ''; position: absolute; left: 50%; top: 50%; width: 22px; height: 2px; border-radius: 1px; background: currentColor; box-shadow: 0 0 0 1.5px var(--raised); transform: translate(-50%, -50%) rotate(-45deg); }
 .compose .hear[data-miss='spent'] { opacity: .36; }
 .compose .hear[data-shake] { animation: sc-miss 280ms var(--ease) 1; }
+/* Hearing (mic.ts): ✕, the voice's wave beside the words, ■ and ↑. The wave's bars are moved by the level, not by React. */
+.compose .wave { flex: none; display: flex; align-items: center; gap: 2px; height: 24px; padding-left: 4px; }
+.compose .wave i { width: 2px; height: 100%; border-radius: 1px; background: var(--t2); transform: scaleY(.14); transition: transform 90ms linear; }
+.compose .halt { color: var(--t1); }
+.compose .drop, .compose .halt, .compose[data-hearing] .go { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .attached { display: flex; gap: 8px; padding: 8px 8px 0; }
 .att { position: relative; width: 64px; height: 64px; border-radius: 16px; overflow: hidden; background: var(--card); animation: rise 240ms var(--ease) both; }
 .att img { width: 100%; height: 100%; object-fit: cover; display: block; }

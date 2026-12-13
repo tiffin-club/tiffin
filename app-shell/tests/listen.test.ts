@@ -37,21 +37,10 @@ describe('hearing in the app', () => {
     expect(SHELL_CSP).toContain("connect-src 'self' wss://api.elevenlabs.io;");
   });
 
-  it('the microphone is held: pressed to hear, lifted to keep the words; refusal shows on the button, not in a sentence', () => {
+  it('a refusal shows on the button, not in a sentence', () => {
     const c = readFileSync(new URL('../web/src/Composer.tsx', import.meta.url), 'utf8');
-    expect(c).toMatch(/onPointerDown=\{press\}/);
-    expect(c).toMatch(/onPointerUp=\{lift\}/);
-    expect(c).toMatch(/onPointerCancel=\{lift\}/);
     expect(c).toMatch(/data-miss=/);
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
     expect(app).not.toMatch(/microphone is off/i);
-  });
-});
-
-describe('letting go of the microphone', () => {
-  it('never sends: the click of the lift lands on the send button that takes its place, and is not a send', () => {
-    const c = readFileSync(new URL('../web/src/Composer.tsx', import.meta.url), 'utf8');
-    expect(c).toMatch(/lifted\.current = performance\.now\(\)/);
-    expect(c).toMatch(/performance\.now\(\) - lifted\.current < LIFT_MS\) return;/);
   });
 });

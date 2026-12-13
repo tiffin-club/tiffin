@@ -1,13 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, type JSX, type PointerEvent as Press } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
 import type { Attachment } from './api.js';
 import { pasted } from './pasted.js';
-import { Camera, Clip, Close, Mic, Photo, Plug, Plus, Up } from './icons.js';
+import { Camera, Clip, Close, Mic, Photo, Plug, Plus, Stop, Up } from './icons.js';
 import { hearingHere, listen, type Hold, type Miss, type Words } from './listen.js';
+import { HEAR_MAX_MS, START_MS, WAVE, barOf, ended, type MicEnd } from './mic.js';
 
 /** How many go with one line, the longest edge a photo is shrunk to (what a model reads), and the largest a file may be. */
 const MAX = 3, EDGE = 1568, RAW = 3_600_000, RAW_HTML = 9_000_000;
-/** A click this soon after the microphone was let go is the lift itself, landing on the send button now in its place. */
-const LIFT_MS = 600;
 
 const b64 = (b: Blob): Promise<string> => new Promise((ok, no) => {
   const r = new FileReader();
@@ -41,10 +40,9 @@ export async function prepare(f: File): Promise<Attachment | null> {
 
 /**
  * Where the person talks back: + for a photo, the camera, a file or an app; the words; then the microphone, which
- * becomes the send button once there is something to send. The microphone is held, not tapped (owner 12-13): while the
- * finger is on it the words fill the line as they are heard, the ones still forming faint, and the line's edge and the
- * button move with the voice; when it lifts the words stay in the line, and sending is the person's own tap. Nothing is
- * said in words about it: a microphone refused or a day spent shows on the button itself.
+ * becomes the send button once there is something to send. The microphone is tapped (owner 12-13, mic.ts): while it
+ * hears, the row is ✕, the voice's wave with the words as they are heard (the ones still forming faint), ■ and ↑.
+ * Nothing is said in words about it: a microphone refused or a day spent shows on the button itself.
  */
 export function Composer({ placeholder, busy, onSend, onApps, onRefuse, focus, hint = '' }: {
   placeholder: string; busy: boolean; /** The cursor is in the line as it comes (a panel beside the stage, with a mouse). */ focus?: boolean;
@@ -63,11 +61,11 @@ export function Composer({ placeholder, busy, onSend, onApps, onRefuse, focus, h
   const box = useRef<HTMLDivElement>(null);
   const line = useRef<HTMLSpanElement>(null);
   const pick = { photos: useRef<HTMLInputElement>(null), camera: useRef<HTMLInputElement>(null), file: useRef<HTMLInputElement>(null) };
-  // One hold: what was in the line when it began, and the hearing itself.
-  const h = useRef<{ base: string; hold: Hold } | null>(null);
+  // One hearing: what was in the line when it began, the hearing itself, when it began, and its minute.
+  const h = useRef<{ base: string; hold: Hold; at: number; cap: number } | null>(null);
   const words = useRef<Words>({ said: '', soon: '' });
-  /** When the finger last lifted off the microphone: the send button takes its place, and the lift's own click must not send. */
-  const lifted = useRef(0);
+  const wave = useRef<HTMLSpanElement>(null);
+  const levels = useRef<number[]>([]);
   useEffect(() => { let on = true; void hearingHere().then((ok) => { if (on && ok) setMic((m) => m === 'none' ? 'ready' : m); }); return () => { on = false; }; }, []);
 
   // The menu folds at a tap anywhere else, or Escape.
@@ -79,7 +77,7 @@ export function Composer({ placeholder, busy, onSend, onApps, onRefuse, focus, h
     document.addEventListener('keydown', key, true);
     return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', key, true); };
   }, [menu]);
-  useEffect(() => () => h.current?.hold.cancel(), []);
+  useEffect(() => () => { clearTimeout(h.current?.cap); h.current?.hold.cancel(); }, []);
   // The newest words are the ones in sight: the line keeps to its end as it grows.
   useLayoutEffect(() => { const l = line.current; if (l) l.scrollLeft = l.scrollWidth; }, [heard]);
 
@@ -92,44 +90,51 @@ export function Composer({ placeholder, busy, onSend, onApps, onRefuse, focus, h
   };
   const open = (which: keyof typeof pick): void => { setMenu(false); pick[which].current?.click(); };
 
-  /** How loud, straight onto the line's edge and the button, not through React. */
-  const level = (v: number): void => { box.current?.style.setProperty('--lvl', v.toFixed(3)); };
+  /** How loud, straight onto the line's edge and the wave's bars, not through React. */
+  const level = (v: number): void => {
+    box.current?.style.setProperty('--lvl', v.toFixed(3));
+    const l = levels.current; l.push(v); if (l.length > WAVE) l.shift();
+    const bars = wave.current?.children;
+    if (bars) for (let i = 0; i < bars.length; i++) (bars[i] as HTMLElement).style.transform = `scaleY(${barOf(l[i - (bars.length - l.length)] ?? 0)})`;
+  };
   const join = (base: string, words: string): string => [base, words].filter(Boolean).join(' ');
   const heardNow = (): string => [words.current.said, words.current.soon].filter(Boolean).join(' ');
-  const press = (e: Press<HTMLButtonElement>): void => {
-    if (e.button !== 0 || h.current) return;
-    e.preventDefault();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    begin();
-  };
   const begin = (): void => {
+    if (h.current) return;
     setMenu(false);
     const base = draft.trim();
-    words.current = { said: '', soon: '' };
+    words.current = { said: '', soon: '' }; levels.current = [];
     setHeard(words.current); setHearing(true); level(0);
     const hold = listen({
       hint, onLevel: level, onWords: (w) => { words.current = w; setHeard(w); },
-      onMiss: (why) => { if (h.current?.hold !== hold) return; h.current = null; setHearing(false); setMic(why === 'down' ? 'ready' : why); setShake((n) => n + 1); },
-      // Its minute ran out under the finger: what was heard stays, as if it had lifted.
-      onEnd: () => { if (h.current?.hold !== hold) return; h.current = null; setHearing(false); level(0); setDraft(join(base, heardNow())); },
+      onMiss: (why) => { if (h.current?.hold !== hold) return; clearTimeout(h.current.cap); h.current = null; setHearing(false); setMic(why === 'down' ? 'ready' : why); setShake((n) => n + 1); },
+      // Scribe closed it at its minute: what was heard stays, as ■ keeps it.
+      onEnd: () => { if (h.current?.hold === hold) end('keep'); },
     });
-    h.current = { base, hold };
+    h.current = { base, hold, at: performance.now(), cap: window.setTimeout(() => end('keep'), HEAR_MAX_MS) };
   };
-  const lift = (): void => {
+  /** ✕ drops what was heard, ■ keeps it in the line, ↑ sends the line with it (mic.ts ended). */
+  const end = (how: MicEnd): void => {
     const now = h.current;
     if (!now) return;
-    h.current = null;
-    lifted.current = performance.now();
-    // The words go into the line the moment the finger lifts; the settled ones replace them when they come.
-    setDraft(join(now.base, heardNow()));
+    // ↑ where the microphone was, tapped twice: the second tap is the first's, not a send.
+    if (how === 'send' && (performance.now() - now.at < START_MS || busy)) return;
+    h.current = null; clearTimeout(now.cap);
     setHearing(false); level(0);
     setMic((m) => m === 'refused' || m === 'spent' ? 'ready' : m);
-    void now.hold.stop().then((text) => { if (text) setDraft(join(now.base, text)); });
+    if (how === 'cancel') { now.hold.cancel(); setDraft(now.base); return; }
+    // The words go into the line at once; the settled ones replace them when they come, and ↑ waits for them.
+    setDraft(ended('keep', now.base, heardNow()).draft);
+    void now.hold.stop().then((text) => {
+      const out = ended(how, now.base, text || heardNow());
+      if (out.send !== null) { if (out.send || files.length) onSend(out.send, files); setDraft(''); setFiles([]); }
+      else if (text) setDraft(out.draft);
+    });
   };
 
   const ready = Boolean(draft.trim() || files.length);
   const send = (): void => {
-    if (hearing || !ready || busy || performance.now() - lifted.current < LIFT_MS) return;
+    if (hearing || !ready || busy) return;
     onSend(draft.trim(), files);
     setDraft(''); setFiles([]);
   };
@@ -150,18 +155,21 @@ export function Composer({ placeholder, busy, onSend, onApps, onRefuse, focus, h
         </span>)}
       </div>}
       <div className="compose-row">
-        <button className="icon tap plus" type="button" aria-label="Add" aria-haspopup="menu" aria-expanded={menu} disabled={files.length >= MAX || hearing} onClick={() => setMenu((m) => !m)}><Plus /></button>
+        {hearing
+          ? <button className="icon tap drop" type="button" data-sound="none" aria-label="Cancel" onClick={() => end('cancel')}><Close /></button>
+          : <button className="icon tap plus" type="button" aria-label="Add" aria-haspopup="menu" aria-expanded={menu} disabled={files.length >= MAX} onClick={() => setMenu((m) => !m)}><Plus /></button>}
+        {hearing && <span className="wave" ref={wave} aria-hidden="true">{Array.from({ length: WAVE }, (_, i) => <i key={i} />)}</span>}
         <span className="typed">
           <input type="text" autoFocus={focus} enterKeyHint="send" aria-label={placeholder} placeholder={hearing ? '' : placeholder} value={draft} readOnly={hearing} onChange={(e) => setDraft(e.target.value)}
             onPaste={(e) => { const p = pasted(e.clipboardData); if (!p.files.length) return; if (!p.keepText) e.preventDefault(); void add(p.files); }} />
           {hearing && <span className="said" ref={line} aria-live="polite"><span>{join(draft.trim(), heard.said)}</span>{heard.soon && <span className="soon">{(heard.said || draft.trim() ? ' ' : '') + heard.soon}</span>}</span>}
         </span>
-        {hearing || (!ready && mic !== 'none')
-          ? <button key={shake} className="icon tap hear" type="button" data-sound="none" aria-label={mic === 'refused' ? 'Microphone off' : mic === 'spent' ? 'Speaking used up for today' : 'Hold to speak'}
-            data-on={hearing ? '' : undefined} data-miss={!hearing && mic !== 'ready' ? mic : undefined} data-shake={shake ? '' : undefined}
-            onPointerDown={press} onPointerUp={lift} onPointerCancel={lift} onLostPointerCapture={lift} onContextMenu={(e) => e.preventDefault()}
-            onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat && !h.current) { e.preventDefault(); begin(); } }}
-            onKeyUp={(e) => { if (e.key === ' ' || e.key === 'Enter') lift(); }}><Mic /></button>
+        {hearing ? <>
+          <button className="icon tap halt" type="button" data-sound="none" aria-label="Stop" onClick={() => end('keep')}><Stop /></button>
+          <button className="icon tap go" type="button" aria-label="Send now" disabled={busy} onClick={() => end('send')}><Up /></button>
+        </> : !ready && mic !== 'none'
+          ? <button key={shake} className="icon tap hear" type="button" data-sound="none" aria-label={mic === 'refused' ? 'Microphone off' : mic === 'spent' ? 'Speaking used up for today' : 'Speak'}
+            data-miss={mic !== 'ready' ? mic : undefined} data-shake={shake ? '' : undefined} onContextMenu={(e) => e.preventDefault()} onClick={begin}><Mic /></button>
           : <button className="icon tap go" type="submit" aria-label="Send" disabled={!ready || busy}><Up /></button>}
       </div>
     </div>
