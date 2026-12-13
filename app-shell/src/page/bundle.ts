@@ -192,11 +192,13 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (assets.reduce((n, a) => n + a.bytes.length, 0) > MAX_ALL) return [{ error: 'ASSET_TOO_BIG' }, 400];
   // Played on the phone screens as the house's own pages are, with the files it names; what is never kept is sent back.
   let advice = hold === 'advise' ? gate.map((f) => f.says) : [];
+  let unchecked = false;
   if (hold) {
     const files = assets.map((a) => ({ name: a.name, type: a.type, base64: btoa(Array.from(a.bytes, (c) => String.fromCharCode(c)).join('')) }));
-    const seen = await played(env, personId, html, files);
+    const { faults: seen, looked } = await played(env, personId, html, files);
     if (seen.length && hold === 'block') return [{ error: 'CHECK_FAILED', faults: seen }, 422];
     advice = [...advice, ...seen.map((f) => f.says)];
+    unchecked = !looked;
   }
   if (!(await spendPage(env.DB, personId))) return [{ error: 'PAGE_LIMIT' }, 429];
 
@@ -213,6 +215,8 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   await kept(env.DB, tiffin.id, by, now);
   // A connected app's word on its own work is kept with the page; the app's own agent is measured from its run (src/page/meta.ts).
   if (by !== 'tiffin') await recordReported(env.DB, id, by, reportedOf(b.meta), now).catch(() => undefined);
+  // Kept on the static gate alone (no eyes, or the day's looks spent): said so on its meta, never passed as played.
+  if (unchecked) await env.DB.prepare('UPDATE page_meta SET unchecked = 1 WHERE page_id = ?').bind(id).run().catch(() => undefined);
   return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover, color, updated_at: now }, env.APP_ORIGIN ?? ''), ...(advice.length ? { advice: advice.slice(0, 12) } : {}) }, 200];
 }
 
@@ -226,6 +230,21 @@ async function revise(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, id: string, dat
   await env.DB.prepare('INSERT INTO page_revisions (page_id, sha, by, at) VALUES (?, ?, ?, ?)').bind(id, sha, by, now).run();
 }
 
+/** Markup in a data string: the page draws text, so a tag, a handler or a script link in its data is never kept. */
+const MARKUP = /<\/?[a-z][^>]*>|\bjavascript:|\bon[a-z]+\s*=/i;
+const stringsOf = (v: unknown): string[] => typeof v === 'string' ? [v] : Array.isArray(v) ? v.flatMap(stringsOf) : plainObject(v) ? Object.values(v).flatMap(stringsOf) : [];
+/**
+ * New data, inspected as the page will play it: the one gate on the page with the data in it, and no markup in the data.
+ * Only what the new data brings is held against it, so a page kept before the gate stood is not frozen by it.
+ */
+async function renderFaults(r2: R2Bucket, id: string, was: unknown, data: unknown): Promise<Fault[]> {
+  const out: Fault[] = stringsOf(data).some((t) => MARKUP.test(t)) ? [{ code: 'SHALLOW', at: 'data', says: 'page data is text and numbers: no tags, handlers or script links in its strings; the page draws them' }] : [];
+  const html = await (await r2.get(key(id, 'index.html')))?.text();
+  if (html === undefined) return out;
+  const before = new Set(inspect(withInitialData(html, was)).map((f) => `${f.code}|${f.at}|${f.says}`));
+  return [...out, ...inspect(withInitialData(html, data)).filter((f) => !before.has(`${f.code}|${f.at}|${f.says}`))];
+}
+
 /** Gives a page new data without making it again. Only its maker may. */
 export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, data: unknown, by = 'person'): Promise<[Manifest | { error: string; faults?: Fault[] }, number]> {
   const row = await rowOf(env.DB, id);
@@ -236,7 +255,8 @@ export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
   if (json.length > MAX_HTML) return [{ error: 'BAD_DATA' }, 400];
   // New data keeps the shape the page was made for, and its tiffin's character (src/track/character.ts).
   const upkeep = storedUpkeep((await env.DB.prepare('SELECT upkeep FROM tracks WHERE id = ?').bind(row.track_id).first<{ upkeep: string | null }>())?.upkeep ?? null);
-  const faults = [...shapeFaults(await dataOf(env.R2, id), data ?? null), ...(upkeep?.character ? dataFaults(upkeep.character, data ?? null, upkeep.sources) : [])];
+  const was = await dataOf(env.R2, id);
+  const faults = [...shapeFaults(was, data ?? null), ...(upkeep?.character ? dataFaults(upkeep.character, data ?? null, upkeep.sources) : []), ...await renderFaults(env.R2, id, was, data)];
   if (faults.length) return [{ error: 'CHECK_FAILED', faults }, 422];
   await env.R2.put(key(id, 'data.json'), json, { httpMetadata: { contentType: 'application/json' } });
   const now = Math.max(Date.now(), row.updated_at);
