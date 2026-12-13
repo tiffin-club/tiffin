@@ -6,10 +6,10 @@ import { Canopy, Person } from './icons.js';
 export type Tab = 'lounge' | 'mine' | 'like' | 'favorite';
 
 /** The mark, the two tabs truly in the middle, then the agent (a dot while it has something to say) and the person. */
-export function Header({ tab, onTab, onAgent, onPerson, waiting, me }: { tab: Tab; onTab: (t: Tab) => void; onAgent: () => void; onPerson: () => void; waiting: boolean; me: Me | null }): JSX.Element {
+export function Header({ tab, onTab, onMark, onAgent, onPerson, waiting, me }: { tab: Tab; onTab: (t: Tab) => void; /** The mark: what is new, else home, else the Lounge (logo.ts). */ onMark: () => void; onAgent: () => void; onPerson: () => void; waiting: boolean; me: Me | null }): JSX.Element {
   const p = me?.person;
   return <header className="header">
-    <button className="mark tap" type="button" aria-label="tiffin" onClick={() => onTab('mine')}><img src="/wordmark.png" alt="" width="46" height="20" /></button>
+    <button className="mark tap" type="button" aria-label="tiffin" onClick={onMark}><img src="/wordmark.png" alt="" width="46" height="20" /></button>
     <div className="tabs" role="tablist" aria-label="Pages" data-tab={tab}>
       <i className="thumb" aria-hidden="true" />
       <button className="tap" type="button" role="tab" aria-selected={tab === 'mine'} onClick={() => onTab('mine')}>Mine</button>
