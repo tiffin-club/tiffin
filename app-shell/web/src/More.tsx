@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState, type JSX } from 'react';
 import { api, type PageInfo } from './api.js';
-import { Copy, Flag, Hide, Star, Trash } from './icons.js';
+import { Check, Copy, Flag, Hide, Star, Trash } from './icons.js';
 import { madeByLine, type MadeBy } from './madeby.js';
 import { ARMED_FOR, reportTap } from './report.js';
 
@@ -11,16 +11,22 @@ import { ARMED_FOR, reportTap } from './report.js';
  * A report takes two taps (report.ts).
  */
 
+/** How long the check stays before the menu goes. */
+const COPIED_FOR = 700;
+
 export function ReportRow({ armed, reported, onTap }: { armed: boolean; reported: boolean; onTap: () => void }): JSX.Element {
   return <button className="row tap" type="button" disabled={reported} data-done={reported || undefined} data-armed={armed && !reported ? '' : undefined}
     aria-label={armed && !reported ? 'Send report' : undefined} onClick={onTap}><span className="row-mark"><Flag /></span>{reported ? 'Reported' : 'Report'}</button>;
 }
 
 export function More({ page, favorite, reported, onFavorite, onCopy, onReport, onClose, onHide, onDelete }: {
-  page: PageInfo; favorite: boolean; reported: boolean; onFavorite: () => void; /** The page's address, to the clipboard. */ onCopy: () => void; onReport: () => void; onClose: () => void;
+  page: PageInfo; favorite: boolean; reported: boolean; onFavorite: () => void; /** The page's address, to the clipboard: whether it went. */ onCopy: () => Promise<boolean>; onReport: () => void; onClose: () => void;
   /** Its owner's alone: hide it out of Mine, or delete it (both with ten seconds to undo). */ onHide?: () => void; onDelete?: () => void;
 }): JSX.Element {
   const [armed, setArmed] = useState(false);
+  // Copy link answers in its own row, by shape: a check, then the menu goes (owner 12-13: no banner across the top).
+  const [copied, setCopied] = useState(false);
+  const copy = async (): Promise<void> => { if (copied) return; if (await onCopy()) { setCopied(true); setTimeout(onClose, COPIED_FOR); } };
   // Whose it is, as the server answers (its owner alone gets `made`; undefined while it is asked). The owner's rows, and the
   // report for anyone else's, wait for that answer, so neither shows and then goes. The server refuses hide and delete to anyone else.
   const [own, setOwn] = useState<{ made: MadeBy | null } | null | undefined>(undefined);
@@ -39,7 +45,7 @@ export function More({ page, favorite, reported, onFavorite, onCopy, onReport, o
       {own?.made && <small className="made-by">{madeByLine(own.made).split(' · ').map((w, i) => <Fragment key={i}>{i ? ' · ' : ''}<span>{w}</span></Fragment>)}</small>}
       <div className="rows">
         <button className="row tap" type="button" aria-pressed={favorite} onClick={onFavorite}><span className="row-mark"><Star on={favorite} /></span>{favorite ? 'Favorited' : 'Favorite'}</button>
-        <button className="row tap" type="button" onClick={onCopy}><span className="row-mark"><Copy /></span>Copy link</button>
+        <button className="row tap" type="button" data-copied={copied || undefined} onClick={() => void copy()}><span className="row-mark">{copied ? <Check /> : <Copy />}</span>{copied ? 'Copied' : 'Copy link'}</button>
       </div>
       {own === null && <div className="rows"><ReportRow armed={armed} reported={reported} onTap={report} /></div>}
       {own && (onHide || onDelete) && <div className="rows">
