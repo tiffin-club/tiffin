@@ -60,19 +60,24 @@ export function offersOf(reply: string): Offered {
   return fits ? { text, offers: offers as [string, string, string] } : { text };
 }
 
-/** The sign the talk puts before a brief: the reply's last line, by itself, as ▸ tiffin — what the page holds. */
+/** The sign the talk puts before a brief: a line by itself, as ▸ tiffin — what the page holds. */
 export const BRIEF = '▸';
 /** A reply as the app takes it when it names a page to make: what is said, the page's brief, and the tiffin it goes in. */
 export interface Briefed { text: string; brief?: string; into?: string }
 
 const cut = (s: string, n: number): string => [...s.replace(/\s+/g, ' ').trim()].slice(0, n).join('');
 
-/** Takes the brief off the end of a reply: the tiffin's name (when named) and one line of what the page will hold. */
+/**
+ * Takes the brief off a reply wherever its ▸ line stands (a model often puts its » offers after it): the tiffin's name
+ * (when named) and one line of what the page will hold. The last ▸ line is the brief; every ▸ line, and the offers after
+ * it, leave what is said.
+ */
 export function briefOf(reply: string): Briefed {
   const lines = reply.trim().split('\n');
-  const tail = lines[lines.length - 1]?.trim() ?? '';
-  if (!tail.startsWith(BRIEF)) return { text: reply.trim() };
-  const text = lines.slice(0, -1).join('\n').trim();
+  const at0 = lines.map((l) => l.trim().startsWith(BRIEF)).lastIndexOf(true);
+  if (at0 < 0) return { text: reply.trim() };
+  const tail = lines[at0]!.trim();
+  const text = lines.filter((l, i) => !l.trim().startsWith(BRIEF) && !(i > at0 && l.trim().startsWith('»'))).join('\n').trim();
   const line = tail.slice(BRIEF.length), at = line.search(/\s[—|]\s/);
   const into = at > 0 ? cut(line.slice(0, at), 60) : '', brief = cut(at > 0 ? line.slice(at + 2) : line, 300);
   return brief ? { text, ...(into ? { into } : {}), brief } : { text };
