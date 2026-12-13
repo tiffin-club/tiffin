@@ -1,4 +1,5 @@
 import { turnsPage } from './posture.js';
+import { BACK, keptBack, turnBack } from './face.js';
 import { inTurn, turnOver as turnFrame } from './turn.js';
 import { deviceInsets, headerBottom } from './stage.js';
 import { safeOf, safeQuery } from './safe.js';
@@ -217,7 +218,18 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       if (m.tiffin === 'time' && (e.source !== win() || coveredRef.current) && moved(e.source, m.t)) (e.source as Window).postMessage({ tiffin: 'pause', on: true }, '*');
       if (m.tiffin === 'play') { const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source); if (id) onPlay?.(id); return; }
       // Only a page that turns says its face; that one, on stage, turns on a tap (an animation that only plays has no back).
-      if (m.tiffin === 'face') { const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source); if (id) onFace?.(id, m.back === true); if (e.source === win()) timed.current = true; return; }
+      if (m.tiffin === 'face') {
+        const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source);
+        if (id) onFace?.(id, m.back === true);
+        if (e.source !== win() || !id) return;
+        // The face is kept for this tab (face.ts): a page that comes back on its front, left on its back, is turned once.
+        const kept = sessionStorage.getItem(BACK), first = !timed.current;
+        timed.current = true;
+        if (turnBack(kept, id, m.back === true, first)) { turnOver(); return; }
+        const now = keptBack(kept, id, m.back === true);
+        if (now !== kept) { if (now) sessionStorage.setItem(BACK, now); else sessionStorage.removeItem(BACK); }
+        return;
+      }
       if (e.source !== win()) return;
       if (m.tiffin === 'sound' || m.tiffin === 'ambience') { heardFromPage(m); return; }
       const w = innerWidth;
