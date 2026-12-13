@@ -814,6 +814,8 @@ export function App(): JSX.Element {
     const files = gave.current;
     gave.current = [];
     void api.page(make, said, files).then(async (r) => {
+      // Another page is still being made: this card folds at once, rather than standing at 0:00.
+      if ('error' in r && r.error === 'MAKING') { setTurns((t) => t.map((x) => (x.making?.id === id ? (({ making: _m, ...rest }) => rest)(x) : x))); return; }
       if ('error' in r) { on((m) => ({ ...m, ...failure(r.error) })); return; }
       // The run is made on the server: the card follows it, and a closed app finds it again (runs, below).
       const v = await api.watch(r.id, (v) => { on((m) => ({ ...m, run: v.id, from: v.startedAt, steps: v.steps, ...(v.tiffin ? { tiffin: v.tiffin } : {}), ...cardShownOf(v, m) })); shownNotice(v); });
