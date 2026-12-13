@@ -2,8 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSPropert
 import type { Attachment, MakingStep, Meanwhile } from './api.js';
 import { Brolly } from './Brolly.js';
 import { Composer } from './Composer.js';
-import { Back, Canopy, Check, Clip, Copy, GoogleG } from './icons.js';
-import { HermesMark } from './HermesMark.js';
+import { Back, Canopy, Clip, GoogleG } from './icons.js';
 import { Island } from './Island.js';
 import { Markdown } from './Words.js';
 import { doingOf } from './doing.js';
@@ -19,7 +18,7 @@ export type CurtainState = 'closed' | 'peek' | 'open';
 /** A choice the agent offers: a step to go to, an address to open, or folding the curtain. */
 export interface Choice { label: string; kind: 'solid' | 'quiet'; icon?: 'google'; go?: string; href?: string; fold?: boolean; /** Said back to the agent as the person's line. */ say?: boolean; /** A store's address to make its tiffin from. */ make?: string; /** A line said again as the person's own. */ retry?: string; /** Text put on the clipboard; the talk stays. */ copy?: string }
 /** One step of the talk: what the agent says on reaching it, and what can be answered. */
-export interface Step { lines: string[]; choices?: Choice[]; body?: JSX.Element; /** A line to run elsewhere, as a card: Hermes's picture, the line, a tap to copy it. */ command?: string; ask?: string; foldAfter?: number }
+export interface Step { lines: string[]; choices?: Choice[]; body?: JSX.Element; ask?: string; foldAfter?: number }
 /** The talk so far: each step reached, with the answer given to it. A step of free talk carries its own lines. */
 export interface Turn { step: string; answer?: string; shown?: Shown[]; lines?: string[]; waiting?: boolean; pics?: string[]; /** The answer was tapped from an offer. */ tapped?: boolean; /** What the agent offered with its own lines. */ choices?: Choice[]; /** A page this turn set making. */ making?: Making; /** Its lines came as they were written. */ streamed?: boolean; /** What Hermes is doing while the turn waits (hermes.ts doingOf). */ doing?: string; /** A small working screen the agent drew with its lines. */ visual?: string; /** The tiffin the talk is turned to (spec 12-11): its capsule takes the curtain's top. */ scope?: string; /** On opening: the sources the greeting was read from (hello.ts). */ sources?: string[]; /** On opening: the one page the agent would make now, to start or hide. */ card?: { brief: string; into?: string }; /** After a Lounge Fork (spec 12-11): the page a twist makes. */ twist?: { brief: string; into: string; from: string } }
 /**
@@ -204,7 +203,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
           : turns.map((t, i) => {
             const end = i === turns.length - 1;
             // A turn being made keeps its place when it is done, so its photos stay laid.
-            return <Fragment key={i + (t.pics ? 'pics' : t.step)}>{t.sources?.length ? <Badges of={t.sources} ko={/[가-힣]/.test(linesOf(t, steps).join(' '))} /> : null}<Said command={steps[t.step]?.command ? <Command text={steps[t.step]!.command!} onCopy={() => onAnswer({ label: 'Copy', kind: 'quiet', copy: steps[t.step]!.command! })} /> : undefined} lines={end && !t.streamed ? said.slice(0, told) : linesOf(t, steps)} answer={t.answer} shown={t.shown} pics={t.pics} writing={end && ((Boolean(t.waiting) && !(t.streamed && t.lines?.length)) || telling)} doing={end && t.waiting ? t.doing : undefined}
+            return <Fragment key={i + (t.pics ? 'pics' : t.step)}>{t.sources?.length ? <Badges of={t.sources} ko={/[가-힣]/.test(linesOf(t, steps).join(' '))} /> : null}<Said lines={end && !t.streamed ? said.slice(0, told) : linesOf(t, steps)} answer={t.answer} shown={t.shown} pics={t.pics} writing={end && ((Boolean(t.waiting) && !(t.streamed && t.lines?.length)) || telling)} doing={end && t.waiting ? t.doing : undefined}
               card={t.making && !(end && telling) ? <MakingCard making={t.making} onOpen={onOpen} onStop={onStop} onAgain={onAgain} /> : t.card && end && !telling ? <StartCard brief={t.card.brief} into={t.card.into} onAnswer={onAnswer} /> : t.visual && !(end && telling) ? <Visual html={t.visual} done={!t.waiting} /> : undefined} /></Fragment>;
           })}
         {state !== 'peek' && !telling && now?.choices && !last?.answer && !last?.waiting && <div className="choices" data-scope={last?.scope ? '' : undefined}>
@@ -239,28 +238,16 @@ function Loom({ pics }: { pics: string[] }): JSX.Element {
   })}</div>;
 }
 
-/** A line to run on another machine: Hermes's picture, the line, and one tap that copies it and says so by turning into a check. */
-function Command({ text, onCopy }: { text: string; onCopy: () => void }): JSX.Element {
-  const [done, setDone] = useState(false);
-  useEffect(() => { if (!done) return; const t = setTimeout(() => setDone(false), 1600); return () => clearTimeout(t); }, [done]);
-  return <div className="cmd">
-    <HermesMark size={32} />
-    <code>{text}</code>
-    <button className="cmd-copy tap" type="button" aria-label="Copy" data-done={done || undefined} onClick={() => { onCopy(); setDone(true); }}>{done ? <Check /> : <Copy />}</button>
-  </div>;
-}
-
 /** A moment of writing before the first line, and between one line and the next. */
 const FIRST = 520, BETWEEN = 640;
 
 /** One turn: the agent's lines as a group of bubbles on the left, then what the person sent, on the right. */
-function Said({ command, lines, answer, shown, pics, writing, doing, card }: { command?: JSX.Element; lines: string[]; answer?: string; shown?: Shown[]; pics?: string[]; writing?: boolean; doing?: string; card?: JSX.Element }): JSX.Element {
+function Said({ lines, answer, shown, pics, writing, doing, card }: { lines: string[]; answer?: string; shown?: Shown[]; pics?: string[]; writing?: boolean; doing?: string; card?: JSX.Element }): JSX.Element {
   return <>
-    {(lines.length > 0 || writing || pics?.length || card || command) && <div className="from-agent">
+    {(lines.length > 0 || writing || pics?.length || card) && <div className="from-agent">
       {pics?.length ? <Loom pics={pics} /> : null}
       {lines.map((l, i) => <div key={i} className="say"><Markdown text={l} /></div>)}
       {writing && <p className="say typing" aria-label="Writing"><Brolly />{doing && <span className="doing" key={doing}>{doing}</span>}</p>}
-      {command}
       {card}
     </div>}
     {(answer || shown?.length) && <div className="from-me">

@@ -988,3 +988,10 @@ body[data-player-full] { overflow: hidden; }
 [data-turn='cut'] i:nth-child(2) { animation-name: tp-cut; animation-timing-function: steps(1, end); }
 @keyframes tp-cut { 0%, 49% { opacity: 0; } 50%, 100% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .turnings i { animation-play-state: paused; animation-delay: -1s; } }
+/* Profile → Hermes: connecting one (HermesConnect.tsx), the line, the camera and the four letters in one column. */
+.hc { display: flex; flex-direction: column; gap: 16px; }
+.hc .cmd { max-width: none; }
+.hc-say { margin: 0; color: var(--t1); font-size: 16px; }
+.hc-letters { display: block; margin-top: 6px; font: 600 28px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .18em; }
+.hc-code input { border: 0; background: transparent; outline: none; font: inherit; letter-spacing: .12em; text-transform: uppercase; }
+.hc-wait { display: flex; align-items: center; gap: 12px; }
