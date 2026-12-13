@@ -498,7 +498,7 @@ export function App(): JSX.Element {
    * It listens closely while the talk is open, now and then while it is folded, and at once when the window is back.
    */
   const [forked, setForked] = useState<{ tiffin: string; turn: Turn } | null>(null);
-  // The room whose kept talk was last read back whole (the effect below): a fork's question waits for its tiffin's.
+  // The thread whose kept talk was last read back whole (the effect below): a fork's question waits for its tiffin's.
   const [heardIn, setHeardIn] = useState<string | null>(null);
   const talkHeard = useRef<number | null>(null);
   const roomNow = useRef('');
@@ -541,13 +541,13 @@ export function App(): JSX.Element {
   }, [me?.person?.email, curtain, room]);
   // A fork's question (fork.ts), put after the effect above so a talk started over for the tiffin moved into keeps it.
   useEffect(() => {
-    if (!forked || !forkAskNow(forked, tab, shown, heardIn)) return;
+    if (!forked || !forkAskNow(forked, tab, shown, heardIn === room)) return;
     const asked = forked.turn;
     setForked(null);
     // Over a talk at rest it is the talk; over one the person is in, or a page being made, it comes last.
     setTurns((t) => (scopeMay(t) ? [asked] : [...t, asked]));
     setCurtain('open');
-  }, [forked, tab, shown, heardIn]);
+  }, [forked, tab, shown, heardIn, room]);
   // A question the curator left waiting comes first when the talk is at rest: the lean-in shows it.
   useEffect(() => {
     if (!me?.person || curtain === 'open') return;
