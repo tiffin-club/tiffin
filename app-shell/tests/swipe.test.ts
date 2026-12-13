@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { axisOf, edgeOf, offsetOf, stepOf, keyStep, sweeper } from '../web/src/swipe.js';
+import { axisOf, edgeOf, offsetOf, peekOf, PEEK, stepOf, keyStep, sweeper } from '../web/src/swipe.js';
 
 // Owner 12-09: the Lounge is swiped up and down; Mine keeps its sideways turn.
 describe('how a tab turns its pages', () => {
@@ -109,5 +109,29 @@ describe('a key at the end of the pages gives a little', () => {
   });
   it('the pages ask it before they turn on a key', () => {
     expect(readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8')).toMatch(/edgeOf\(at, pages\.length, s\)/);
+  });
+});
+
+describe('a page held under the finger shows the next one at its edge', () => {
+  it('lies flat at rest: edge to edge, no scale', () => {
+    expect(peekOf('y', 1, 0, false, false)).toBe('translateY(calc(100% + 0px))');
+    expect(peekOf('x', -1, 0, false, false)).toBe('translateX(calc(-100% + 0px))');
+  });
+  it('held, draws in to a card with a gap, so the next page stands inside the screen by the gap and the drawn-in margin', () => {
+    expect(peekOf('y', 1, -40, true, false)).toBe(`translateY(calc(1 * (${PEEK.scale * 100}% + ${PEEK.gap}px) + -40px)) scale(${PEEK.scale})`);
+    expect(peekOf('x', 0, 30, true, false)).toContain('scale(0.88)');
+    // The next card's near edge, as a share of the screen: (k·(s + gap) − (1 − s)/2) with no drag is inside 1.
+    const near = 1 * (PEEK.scale + 10 / 844) - (1 - PEEK.scale) / 2;
+    expect(near).toBeLessThan(1);
+  });
+  it('for a person who asked for less motion, follows the finger flat, with no drawing in', () => {
+    expect(peekOf('y', 1, -40, true, true)).toBe('translateY(calc(100% + -40px))');
+  });
+  it('the pages hold it while a finger is on them, never Mine\'s leaves, and round as they draw in', () => {
+    const src = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
+    expect(src).toMatch(/const held = !book && !settle && drag !== 0;/);
+    expect(src).toContain('peekOf(axis, i - at, drag, held, still.current)');
+    const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
+    expect(css).toContain('.pages[data-peek] iframe { border-radius: 24px; }');
   });
 });

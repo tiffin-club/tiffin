@@ -91,7 +91,9 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .face[data-on] { pointer-events: auto; }
 .pages { position: absolute; inset: 0; }
 .pages iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--deep); }
-.pages[data-settle] iframe { transition: transform 360ms var(--ease); }
+.pages[data-settle] iframe { transition: transform 360ms var(--ease), border-radius 360ms var(--ease); }
+/* A page held under the finger becomes a card among cards (swipe.ts peekOf): it draws in, rounds, and the next one shows at the edge it will come from. */
+.pages[data-peek] iframe { border-radius: 24px; }
 /* Mine: the pages are a stack, and a page is turned as paper, from its bottom right corner (src/fold.ts): the page is clipped to what is
    still flat, the fold's back and the shadow it throws are shapes of their own. */
 .pages[data-book] { overflow: hidden; }

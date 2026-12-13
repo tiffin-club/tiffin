@@ -32,6 +32,20 @@ export function stepOf(axis: Axis, m: Drag, size: number): 1 | -1 | 0 | null {
   return d < -size * .2 || v < -.45 ? 1 : d > size * .2 || v > .45 ? -1 : 0;
 }
 
+/** How far a page held under the finger draws in (peekOf), and the gap between it and the next. */
+export const PEEK = { scale: .88, gap: 10 } as const;
+
+/**
+ * Where a page stands while the pages turn (k: its place from the page on stage, -1, 0 or 1; drag: px along the axis). At rest,
+ * or for a person who asked for less motion, the pages lie flat edge to edge. Held by a finger, they draw in to cards with a gap,
+ * so the next one already shows at the edge it will come from: told by shape, not by words.
+ */
+export function peekOf(axis: Axis, k: number, drag: number, held: boolean, still: boolean): string {
+  const t = axis === 'y' ? 'translateY' : 'translateX';
+  if (!held || still) return `${t}(calc(${k * 100}% + ${drag}px))`;
+  return `${t}(calc(${k} * (${PEEK.scale * 100}% + ${PEEK.gap}px) + ${drag}px)) scale(${PEEK.scale})`;
+}
+
 /** What a key does to the pages: down, up, Page Down and Page Up turn them on every tab; left and right on a sideways tab only (on the Lounge and Mine they step the line). */
 export const keyStep = (axis: Axis, key: string): 1 | -1 | 0 =>
   key === 'ArrowDown' || key === 'PageDown' || (axis === 'x' && key === 'ArrowRight') ? 1 : key === 'ArrowUp' || key === 'PageUp' || (axis === 'x' && key === 'ArrowLeft') ? -1 : 0;
