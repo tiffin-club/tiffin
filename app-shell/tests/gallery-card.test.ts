@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardLook } from '../web/src/Gallery.js';
+import { cardLook } from '../web/src/badge.js';
 
 /* A Mine card shows its page's picture where the page has one (iPhone, 12-13: two cards were a blank tint with a title). */
 describe('a Mine card', () => {
