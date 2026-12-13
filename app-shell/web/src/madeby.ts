@@ -17,3 +17,12 @@ export function madeByLine(m: MadeBy): string {
     usd === null ? null : `$${usd < 0.1 ? usd.toFixed(3) : usd.toFixed(2)} ${m.reported ? `as ${who} reported` : 'measured'}`,
   ].filter(Boolean).join(' · ');
 }
+
+/**
+ * Whether More shows its owner's rows, and how the page was made: only when the page itself says it is the person's
+ * (`own`, told to its maker alone), never because the meta was not found (review 12-13).
+ */
+export function ownerView(page: { ok: boolean; own?: unknown }, meta: { ok: boolean; status: number; body?: MadeBy } | null): { made: MadeBy | null } | null {
+  if (!page.ok || !page.own) return null;
+  return { made: meta?.ok && meta.body ? meta.body : null };
+}

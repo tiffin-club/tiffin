@@ -388,7 +388,7 @@ describe('the owner hides or deletes a page, and sees how it was made', () => {
 
 /*
  * Review 12-13: More showed Hide and Delete over a page that was not the person's (a house page, someone else's), because
- * the app took the meta's 404 for its own. Ownership is what the page itself says to its maker alone (\`own\`).
+ * the app took the meta's 404 for its own. Ownership is what the page itself says to its maker alone (`own`).
  */
 describe('the owner\'s rows show on the owner\'s page alone', () => {
   it('a page that is not the person\'s, or that is not there, has no owner rows', async () => {
