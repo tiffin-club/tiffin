@@ -16,7 +16,7 @@ const HERE = 'tiffin.here';
 const NEXT_AFTER = 4000;
 
 /** What a played page's bridge says (src/play/bridge.ts), and 'locate' from the weather page (src/weather/weather.ts). */
-export type Said = { tiffin: string; c?: string; t?: number; d?: number; dx?: number; dy?: number; v?: number; url?: string; key?: string; n?: number; op?: string; body?: unknown };
+export type Said = { tiffin: string; c?: string; t?: number; d?: number; dx?: number; dy?: number; v?: number; url?: string; key?: string; n?: number; op?: string; body?: unknown; /** The face a page that turns shows (the bridge's 'face'). */ back?: boolean };
 
 /** What a page may ask the app for (the bridge's tiffin.load / action / feedback), and how the app asks tiffin. */
 const ASKS: Readonly<Record<string, 'GET' | 'POST'>> = { load: 'GET', action: 'POST', feedback: 'POST' };
@@ -39,7 +39,7 @@ async function answer(id: string, m: Said, to: Window): Promise<void> {
  * settles on the nearest page (swipe.ts). The page on stage and its two neighbours are loaded; the others wait. Only the page on stage is heard, and it
  * is held while something covers it.
  */
-export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext, book = false, rail, stow, feed, onTone, focus = false, onPlay }: { /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** Turn the pages like a book (Mine, sideways), not slide them (Lounge, one under the next). */ book?: boolean; /** A sweep along the screen of an up-and-down tab goes on (+1) or back (-1) along the line of tiffins and tabs; can says whether there is a place to go. */ rail?: Rail; /** Mine's page over its gallery (stow.ts): a sweep to the right folds it into its card, a sweep to the left goes along the rail; up turns to the next page. */ stow?: { drag: (m: Hand) => void; release: (m: Hand) => void }; /** Where a sweep that begins off the page (the rail) is handed in, told as the bridge tells a drag. */ feed?: { current: ((m: Said) => void) | null }; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void; /** Focus (focus.ts): the page has the whole screen and every drag, key and tap on it is its own, none the app's. */ focus?: boolean; /** A page says it is played with the hands (the bridge's 'play'): its id. */ onPlay?: (id: string) => void }): JSX.Element {
+export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext, book = false, rail, stow, feed, onTone, focus = false, onPlay, onFace }: { /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** Turn the pages like a book (Mine, sideways), not slide them (Lounge, one under the next). */ book?: boolean; /** A sweep along the screen of an up-and-down tab goes on (+1) or back (-1) along the line of tiffins and tabs; can says whether there is a place to go. */ rail?: Rail; /** Mine's page over its gallery (stow.ts): a sweep to the right folds it into its card, a sweep to the left goes along the rail; up turns to the next page. */ stow?: { drag: (m: Hand) => void; release: (m: Hand) => void }; /** Where a sweep that begins off the page (the rail) is handed in, told as the bridge tells a drag. */ feed?: { current: ((m: Said) => void) | null }; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void; /** Focus (focus.ts): the page has the whole screen and every drag, key and tap on it is its own, none the app's. */ focus?: boolean; /** A page says it is played with the hands (the bridge's 'play'): its id. */ onPlay?: (id: string) => void; /** A page with a front and a back says which it shows (the bridge's 'face'). */ onFace?: (id: string, back: boolean) => void }): JSX.Element {
   const frames = useRef<Record<string, HTMLIFrameElement | null>>({});
   const line = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState(0);
@@ -95,7 +95,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     if (ok) onAt(at + st);
   };
   const paused = useRef(false);
-  /** The page playing keeps its own time (it said 'time'), so it has a front and a back a tap can turn between. */
+  /** The page playing has a front and a back a tap can turn between (it said 'face'). */
   const timed = useRef(false);
   const next = useRef(0);
   const coveredRef = useRef(covered); coveredRef.current = covered;
@@ -216,13 +216,14 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       // heard the hold: it was told before the page was there, or at `load`, which waits for its pictures while it plays.
       if (m.tiffin === 'time' && (e.source !== win() || coveredRef.current) && moved(e.source, m.t)) (e.source as Window).postMessage({ tiffin: 'pause', on: true }, '*');
       if (m.tiffin === 'play') { const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source); if (id) onPlay?.(id); return; }
+      // Only a page that turns says its face; that one, on stage, turns on a tap (an animation that only plays has no back).
+      if (m.tiffin === 'face') { const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source); if (id) onFace?.(id, m.back === true); if (e.source === win()) timed.current = true; return; }
       if (e.source !== win()) return;
       if (m.tiffin === 'sound' || m.tiffin === 'ambience') { heardFromPage(m); return; }
       const w = innerWidth;
       if (focusRef.current && (m.tiffin === 'tap' || m.tiffin === 'drag' || m.tiffin === 'release')) return;
       if (m.tiffin === 'ask' && current && typeof m.n === 'number') { void answer(current.id, m, e.source as Window); return; }
       if (m.tiffin === 'tone' && typeof m.c === 'string' && /^rgba?\([\d.,\s]+\)$/.test(m.c)) { onTone?.(m.c); return; }
-      if (m.tiffin === 'time' && m.d && m.d > 0) timed.current = true;
       if (m.tiffin === 'time' && m.d && m.d > 0 && line.current) {
         line.current.style.transform = `scaleX(${Math.min(1, (m.t ?? 0) / m.d)})`;
         // Play the next one (Profile): a page that played to its end stands a moment, then the next comes on.
