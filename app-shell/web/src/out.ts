@@ -91,3 +91,28 @@ export function playtimeOf(origin: string, data: unknown): { t: number; playing:
 
 /** The hosts whose players the app frames (the shell's frame-src lists exactly these). */
 export const PLAYER_HOSTS = ['https://www.youtube-nocookie.com', 'https://open.spotify.com', 'https://embed.music.apple.com', 'https://w.soundcloud.com'] as const;
+
+/** How long the episode is, in seconds, from a player's own message: YouTube's info delivery tells it once, Spotify with every update. */
+export function lengthOf(origin: string, data: unknown): number | null {
+  if (origin === 'https://www.youtube-nocookie.com' && typeof data === 'string') {
+    try {
+      const d = (JSON.parse(data) as { event?: string; info?: { duration?: number } }).info?.duration;
+      return typeof d === 'number' && d > 0 ? d : null;
+    } catch { return null; }
+  }
+  const m = data as { type?: string; payload?: { duration?: number } } | null;
+  if (origin === 'https://open.spotify.com' && m?.type === 'playback_update' && typeof m.payload?.duration === 'number' && m.payload.duration > 0) return m.payload.duration / 1000;
+  return null;
+}
+
+/** A time as a player's clock shows it: 0:07, 4:05, 1:02:09. */
+export function clockOf(s: number): string {
+  const t = Math.max(0, Math.floor(Number.isFinite(s) ? s : 0)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), ss = String(t % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
+/** Where on the episode a point on the scrubber falls: x across a track from `left`, `width` wide, of an episode `d` seconds long. */
+export function seekOf(x: number, left: number, width: number, d: number): number {
+  if (!(width > 0) || !(d > 0)) return 0;
+  return Math.min(d, Math.max(0, ((x - left) / width) * d));
+}

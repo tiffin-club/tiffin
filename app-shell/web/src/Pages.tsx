@@ -2,7 +2,7 @@ import { turnsPage } from './posture.js';
 import { inTurn, turnOver as turnFrame } from './turn.js';
 import { deviceInsets, headerBottom } from './stage.js';
 import { safeOf, safeQuery } from './safe.js';
-import { edgeOf, keyStep, offsetOf, stepOf, type Axis } from './swipe.js';
+import { edgeOf, keyStep, offsetOf, peekOf, stepOf, type Axis } from './swipe.js';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { clipOf, foldOf, rampOf, REACH, settleMs } from './fold.js';
@@ -250,7 +250,9 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
 
   const { w, h } = size;
   const folds = book && axis === 'y';
-  return <div className="pages" ref={stage} data-settle={settle ? '' : undefined} data-book={book ? '' : undefined}
+  // A sideways page under the finger is a card among cards (swipe.ts peekOf).
+  const held = axis === 'x' && !settle && drag !== 0;
+  return <div className="pages" ref={stage} data-settle={settle ? '' : undefined} data-book={book ? '' : undefined} data-peek={held && !still.current ? '' : undefined}
     style={axis === 'y' ? across.style : undefined}>
     {pages.map((p, i) => {
       if (Math.abs(i - at) > 1) return null;
@@ -264,7 +266,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
           // A page that comes in covered is held from its first frame, like a neighbour: the hold told before it loaded was not heard.
           onLoad={(e) => { tellSafe(e.currentTarget.contentWindow); if (focusRef.current && p.id === current?.id) e.currentTarget.contentWindow?.postMessage({ tiffin: 'inside', on: true }, '*'); if (p.id === current?.id) onFirst(); if (p.id !== current?.id || coveredRef.current) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
           style={folds ? { zIndex: z, clipPath: f ? clipOf(f.visible) : undefined, background: p.color || undefined }
-            : { transform: `translate${axis.toUpperCase()}(calc(${(i - at) * 100}% + ${drag}px))`, background: p.color || undefined }} />
+            : { transform: axis === 'x' ? peekOf(i - at, drag, held, still.current) : `translateY(calc(${(i - at) * 100}% + ${drag}px))`, background: p.color || undefined }} />
         {f && lit && <>
           <div className="cast" aria-hidden="true" style={{ zIndex: z - 1, clipPath: clipOf(f.revealed), opacity: Math.sin(Math.PI * s) ** .6, background: `linear-gradient(${lit.cast.deg}deg, rgba(0,0,0,.45) ${lit.cast.from}px, rgba(0,0,0,0) ${lit.cast.from + 130}px)` }} />
           <div className="flap" aria-hidden="true" style={{ zIndex: z + 1, clipPath: clipOf(f.flap), background: `linear-gradient(${lit.flap.deg}deg, rgba(0,0,0,.34) ${lit.flap.from}px, rgba(0,0,0,0) ${lit.flap.from + 90}px), var(--leaf)` }} />
