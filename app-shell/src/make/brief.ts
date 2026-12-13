@@ -4,11 +4,12 @@
  * today, so tiffin draws it itself, the same way every time, and the maker writes only what it found (the character's
  * page data, src/track/character.ts). Kept up by the keeper, the page never breaks: it draws only from its data.
  *
- * The front is the cover: the subject and the day, today's main change in large type, its context, and the events in
- * order of weight. It sets in once, in under two seconds, and holds; nothing on it is ornament. The back is the reader:
- * every event with what was reported, the numbers, what it may mean (marked where it is tiffin's reading and not the
- * outlet's), and the articles, one tap away. It scrolls inside its own column, clear of the app's header, rail and
- * name. State is said by place, weight and type, never by a sentence about it.
+ * The front is the cover: the subject and the day, and today's one main change in large type with its context. It sets
+ * in once, after the opening, and holds; nothing on it is ornament. The back is the reader, one screen and never a
+ * column to scroll (owner 12-13): today in brief first, then every event on a screen of its own, turned sideways, with
+ * what was reported, the numbers, what it may mean (marked where it is tiffin's reading and not the outlet's), and its
+ * own source one tap away. It keeps clear of the app's header, rail and name. State is said by place, weight and type,
+ * never by a sentence about it.
  */
 import { MOTION_CSS, MOTION_JS } from './motion.js';
 import { OPENING_JS, OPENING_WORKER_JS } from './opening.js';
@@ -94,41 +95,42 @@ export function briefPage(subject: string, lang = 'en'): string {
   .has-deck .toc li:nth-child(n+4) { display: none; }
   @media (min-width: 880px) { .story .deck { grid-column: 1; } .has-deck .toc li:nth-child(n+4) { display: grid; } }
   @media (max-height: 790px) and (max-width: 879px) { .has-deck .toc { display: none; } }
-  body.turned .read article:nth-of-type(-n+8) { animation: rise var(--t-slow) var(--ease-out) both; animation-delay: calc(var(--i, 0) * var(--stagger)); }
+  body.turned .read .card:first-child > * { animation: rise var(--t-slow) var(--ease-out) both; }
 
-  /* The reader */
-  .read { position: absolute; top: var(--top); bottom: var(--bottom); left: 0; right: var(--right); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
-    padding: 6px var(--side) 40px; box-sizing: border-box; scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(transparent, #000 14px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(transparent, #000 14px, #000 calc(100% - 28px), transparent); }
+  /* The reader: one screen, its cards turned sideways (scroll-snap), each card its own screen. */
+  .read { position: absolute; top: var(--top); bottom: var(--bottom); left: 0; right: var(--right); display: flex; overflow-x: auto; overflow-y: hidden;
+    scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
   .read::-webkit-scrollbar { display: none; }
-  .wrap { display: grid; grid-template-columns: minmax(0, 660px); column-gap: 64px; }
-  .side { display: none; }
-  .read header { padding: 10px 0 22px; border-bottom: 1px solid var(--ink); }
+  .card { flex: 0 0 100%; box-sizing: border-box; padding: 6px var(--side) 0; scroll-snap-align: start; scroll-snap-stop: always; overflow: hidden; display: flex; flex-direction: column; }
+  .card > .pos { margin-top: auto; padding: 10px 0 2px; display: flex; gap: 5px; }
+  .card > .pos i { width: 6px; height: 6px; border-radius: 50%; background: var(--rule); }
+  .card > .pos i.on { width: 18px; border-radius: 3px; background: var(--ink); }
+  .read header { padding: 10px 0 0; }
   .read header h1 { margin: 14px 0 0; font-family: var(--display, var(--sans)); font-size: clamp(22px, 5.6vw, 34px); line-height: 1.3; letter-spacing: -.02em; font-weight: 700; text-wrap: balance; }
   .read header p { margin: 12px 0 0; font-size: 15px; line-height: 1.65; color: var(--soft); }
   .since { margin-top: 16px !important; padding-top: 12px; border-top: 1px solid var(--rule); font-size: 13.5px !important; color: var(--mute) !important; }
   .since b { color: var(--ink); font-weight: 600; margin-right: .5em; }
-  article { display: grid; grid-template-columns: 2.1em 1fr; column-gap: 4px; padding: 22px 0 24px; border-bottom: 1px solid var(--rule); }
-  article > .num { font-size: 24px; line-height: 1.1; color: var(--mute); }
-  @media (max-width: 879px) { article { display: block; } article > .num { display: block; font-size: 22px; margin-bottom: 6px; } }
+  article { padding: 10px 0 0; min-height: 0; }
+  article > .num { display: block; font-size: 22px; line-height: 1.1; color: var(--mute); margin-bottom: 6px; }
   article.w3 > .num { color: var(--mark); }
   .meta { font-size: 12.5px; color: var(--mute); letter-spacing: .02em; display: flex; flex-wrap: wrap; gap: 0 .8em; }
   .meta .area { color: var(--ink); font-weight: 600; }
   .fresh .meta::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--mark); align-self: center; margin-right: -.3em; }
-  article h2 { margin: 6px 0 0; font-size: 18.5px; line-height: 1.4; letter-spacing: -.012em; font-weight: 680; }
-  article.w1 h2 { font-size: 16.5px; font-weight: 640; }
-  article .ctx { margin: 9px 0 0; font-size: 15px; line-height: 1.66; color: var(--soft); }
+  article h2 { margin: 6px 0 0; font-size: 19px; line-height: 1.38; letter-spacing: -.012em; font-weight: 680; text-wrap: balance; }
+  article .ctx { margin: 9px 0 0; font-size: 15px; line-height: 1.6; color: var(--soft); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
   article ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 5px; }
-  article li { position: relative; padding-left: 1em; font-size: 14px; line-height: 1.55; color: var(--soft); font-variant-numeric: tabular-nums; }
+  article li { position: relative; padding-left: 1em; font-size: 14px; line-height: 1.5; color: var(--soft); font-variant-numeric: tabular-nums; }
   article li::before { content: "–"; position: absolute; left: 0; color: var(--mute); }
-  .mean { margin: 14px 0 0; font-size: 15px; line-height: 1.62; }
+  .mean { margin: 14px 0 0; font-size: 15px; line-height: 1.55; }
   .mean b { display: block; font-size: 12px; letter-spacing: .06em; font-weight: 650; margin-bottom: 3px; }
   .mean.unsure { color: var(--soft); font-style: italic; }
   .mean.unsure b { font-style: normal; color: var(--mark); }
   .links { margin-top: 13px; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13.5px; }
-  .links a { display: inline-block; text-decoration: none; border-bottom: 1px solid var(--rule); padding: 3px 0; font-weight: 600; }
+  .links a { display: inline-flex; align-items: center; min-height: 40px; text-decoration: none; border-bottom: 1px solid var(--rule); font-weight: 600; }
   .links a.also { font-weight: 450; color: var(--mute); }
-  .foot { padding: 22px 0 0; font-size: 12.5px; line-height: 1.7; color: var(--mute); }
+  .foot { padding: 16px 0 0; font-size: 12.5px; line-height: 1.7; color: var(--mute); }
+  /* A short screen keeps a card to its headline, its source and what it means. */
+  @media (max-height: 640px) { article .ctx { -webkit-line-clamp: 2; } article ul { display: none; } .read header p:not(.since) { display: none; } }
 
   @media (min-width: 880px) {
     :root { --side: max(48px, 8vw); }
@@ -146,24 +148,13 @@ export function briefPage(subject: string, lang = 'en'): string {
     .story { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(260px, .65fr); column-gap: 6vw; row-gap: 20px; align-items: end; }
     .story .lede { grid-column: 1; }
     .story .context { grid-column: 1; }
-    .story .toc { grid-column: 2; grid-row: 1 / span 2; align-self: end; margin: 0; }
+    .card > * { max-width: 660px; }
+    article h2 { font-size: 24px; }
     .toc li { font-size: 16px; }
-    .read { padding-left: var(--side); }
-    .wrap { grid-template-columns: minmax(0, 660px) minmax(200px, 280px); }
-    .side { display: block; position: sticky; top: 16px; align-self: start; padding-top: 12px; border-top: 2px solid var(--ink); margin-top: 10px; }
-    .side .chain { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; font-size: 13.5px; }
-    .side .chain li { padding: 7px 0; border-bottom: 1px solid var(--rule); display: flex; justify-content: space-between; }
-    .side .chain li::after { content: none !important; }
-    .side h3 { margin: 0 0 6px; font-size: 11.5px; letter-spacing: .08em; color: var(--mute); font-weight: 600; }
-    .side .chain sup { font-size: 12px; }
-    article { grid-template-columns: 3em 1fr; }
-    article > .num { font-size: 30px; }
-    article h2 { font-size: 21px; }
-    article.w1 h2 { font-size: 18px; }
   }
   @media (max-height: 760px) and (max-width: 879px) { .toc li:nth-child(n+4) { display: none; } }
   @media (max-height: 640px) and (max-width: 879px) { .toc { display: none; } }
-  @media (prefers-reduced-motion: reduce) { body.turned .read article { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { body.turned .read .card > * { animation: none; } }
 </style></head>
 <body>
   <section class="face front" aria-label="${esc(subject)}"><canvas class="open" data-open aria-hidden="true"></canvas><canvas class="open code" data-open-code aria-hidden="true" hidden></canvas><div class="cover">
@@ -172,10 +163,9 @@ export function briefPage(subject: string, lang = 'en'): string {
       <h1 class="lede set" data-lede></h1>
       <p class="context set" data-context></p>
       <div class="deck set" data-deck></div>
-      <ol class="toc" data-toc></ol>
     </div>
   </div></section>
-  <section class="face back" aria-hidden="true"><div class="read"><div class="wrap"><div class="col" data-read></div><aside class="side" data-side></aside></div></div></section>
+  <section class="face back" aria-hidden="true"><div class="read" data-read></div></section>
 <script>${MOTION_JS}</script>
 <script>${OPENING_JS}</script>
 <script>
@@ -250,39 +240,41 @@ export function briefPage(subject: string, lang = 'en'): string {
   document.querySelector('[data-status]').textContent = first ? L.first.split(' · ')[0] : L.since;
   document.querySelector('[data-lede]').textContent = data.lede || (items[0] && items[0].title) || SUBJECT;
   document.querySelector('[data-context]').textContent = data.context || '';
-  var toc = document.querySelector('[data-toc]');
-  items.slice(0, 5).forEach(function (it, i) { var li = el('li', 'w' + weight(it)), t = el('span'); li.appendChild(el('span', 'num', i + 1)); if (it.area) t.appendChild(el('small', '', it.area)); t.appendChild(document.createTextNode(it.title)); li.appendChild(t); toc.appendChild(li); });
 
-  // The reader.
-  var col = document.querySelector('[data-read]'), head = el('header');
+  // The reader: today in brief on the first screen, then one screen for each event, turned sideways.
+  var read = document.querySelector('[data-read]'), total = items.length + 1;
+  function card(i) { var c = el('div', 'card'); c.setAttribute('aria-label', (i + 1) + ' / ' + total); return c; }
+  function pos(c, i) { var p = el('div', 'pos'); p.setAttribute('aria-hidden', 'true'); for (var j = 0; j < total; j++) p.appendChild(el('i', j === i ? 'on' : '')); c.appendChild(p); }
+  var hosts = []; items.forEach(function (it) { [it.source].concat(Array.isArray(it.also) ? it.also : []).forEach(function (u) { var h = host(u); if (h && hosts.indexOf(h) < 0) hosts.push(h); }); });
+  var c0 = card(0), head = el('header');
   var k = el('div', 'kicker'); k.appendChild(el('b', '', SUBJECT)); k.appendChild(el('span', '', day(data.asOf, true) + ' ' + L.asOf)); k.appendChild(el('span', '', items.length + (L.events === 'events' ? ' ' : '') + L.events)); head.appendChild(k);
   head.appendChild(el('h1', '', data.lede || SUBJECT));
   if (data.context) head.appendChild(el('p', '', data.context));
   var s = el('p', 'since');
   if (first) s.textContent = L.first; else { s.appendChild(el('b', '', L.since)); s.appendChild(document.createTextNode(String(data.since))); }
-  head.appendChild(s); col.appendChild(head);
-  if (blocks.length) { var deck = el('div', 'deck'); deck.style.marginTop = '18px'; blocks.forEach(function (b) { deck.appendChild(block(b)); }); col.appendChild(deck); }
+  head.appendChild(s); c0.appendChild(head);
+  if (blocks.length) { var deck = el('div', 'deck'); deck.style.marginTop = '18px'; deck.appendChild(block(blocks[0])); c0.appendChild(deck); }
+  c0.appendChild(el('p', 'foot', L.sources + ' · ' + hosts.join(' · ')));
+  pos(c0, 0); read.appendChild(c0);
   items.forEach(function (it, i) {
-    var a = el('article', 'w' + weight(it) + (it.fresh ? ' fresh' : '')), body = el('div'); a.id = 'e' + (i + 1);
+    var c = card(i + 1), a = el('article', 'w' + weight(it) + (it.fresh ? ' fresh' : '')); a.id = 'e' + (i + 1);
     a.appendChild(el('span', 'num', i + 1));
-    var m = el('div', 'meta'); if (it.area) m.appendChild(el('span', 'area', it.area)); if (it.at) m.appendChild(el('span', '', day(it.at))); if (it.source) m.appendChild(el('span', '', host(it.source))); body.appendChild(m);
-    body.appendChild(el('h2', '', it.title));
-    if (it.context) body.appendChild(el('p', 'ctx', it.context));
-    var facts = (Array.isArray(it.facts) ? it.facts : []).filter(function (f) { return typeof f === 'string' && f.trim(); });
-    if (facts.length) { var ul = el('ul'); facts.forEach(function (f) { ul.appendChild(el('li', '', f)); }); body.appendChild(ul); }
-    if (it.why) { var sure = it.sure === true, p = el('p', 'mean' + (sure ? '' : ' unsure')); p.appendChild(el('b', '', sure ? L.meaning : L.reading + ' · ' + L.unsure)); p.appendChild(document.createTextNode(it.why)); body.appendChild(p); }
+    var m = el('div', 'meta'); if (it.area) m.appendChild(el('span', 'area', it.area)); if (it.at) m.appendChild(el('span', '', day(it.at))); if (it.source) m.appendChild(el('span', '', host(it.source))); a.appendChild(m);
+    a.appendChild(el('h2', '', it.title));
+    if (it.context) a.appendChild(el('p', 'ctx', it.context));
+    var facts = (Array.isArray(it.facts) ? it.facts : []).filter(function (f) { return typeof f === 'string' && f.trim(); }).slice(0, 3);
+    if (facts.length) { var ul = el('ul'); facts.forEach(function (f) { ul.appendChild(el('li', '', f)); }); a.appendChild(ul); }
+    if (it.why) { var sure = it.sure === true, p = el('p', 'mean' + (sure ? '' : ' unsure')); p.appendChild(el('b', '', sure ? L.meaning : L.reading + ' · ' + L.unsure)); p.appendChild(document.createTextNode(it.why)); a.appendChild(p); }
+    // Its own source first, then where else it was reported.
     var links = el('div', 'links');
     if (https(it.source)) { var o = el('a', '', host(it.source) + ' ↗'); o.href = it.source; links.appendChild(o); }
-    (Array.isArray(it.also) ? it.also : []).filter(https).slice(0, 4).forEach(function (u) { var x = el('a', 'also', host(u) + ' ↗'); x.href = u; links.appendChild(x); });
-    if (links.childNodes.length) body.appendChild(links);
-    a.appendChild(body); a.style.setProperty('--i', Math.min(i, 7)); col.appendChild(a);
+    (Array.isArray(it.also) ? it.also : []).filter(https).slice(0, 2).forEach(function (u) { var x = el('a', 'also', host(u) + ' ↗'); x.href = u; links.appendChild(x); });
+    if (links.childNodes.length) a.appendChild(links);
+    c.appendChild(a); pos(c, i + 1); read.appendChild(c);
   });
-  var hosts = []; items.forEach(function (it) { [it.source].concat(Array.isArray(it.also) ? it.also : []).forEach(function (u) { var h = host(u); if (h && hosts.indexOf(h) < 0) hosts.push(h); }); });
-  Array.prototype.forEach.call(col.querySelectorAll('.links a'), window.tiffinMotion.press);
-  col.appendChild(el('p', 'foot', L.sources + ' · ' + hosts.join(' · ')));
-  // Wide screens: the chain stays beside the reading, and a part tapped goes to its first event.
-  if (parts.length) { var side = document.querySelector('[data-side]'), sc = el('ol', 'chain'); side.appendChild(el('h3', '', L.parts)); chain(sc); side.appendChild(sc);
-    Array.prototype.forEach.call(sc.children, function (li, j) { var at = -1; items.forEach(function (it, i) { if (at < 0 && it.area === parts[j]) at = i + 1; }); if (at > 0) { li.style.cursor = 'pointer'; li.addEventListener('click', function () { document.getElementById('e' + at).scrollIntoView({ behavior: 'smooth', block: 'start' }); }); } }); }
+  Array.prototype.forEach.call(read.querySelectorAll('.links a'), window.tiffinMotion.press);
+  // A part tapped on the cover's chain goes to its first event's screen, once the reader is up.
+  Array.prototype.forEach.call(document.querySelectorAll('.cover [data-chain] li'), function (li, j) { var at = -1; items.forEach(function (it, i) { if (at < 0 && it.area === parts[j]) at = i + 1; }); if (at > 0) li.addEventListener('click', function () { if (document.body.classList.contains('turned')) read.scrollTo({ left: at * read.clientWidth, behavior: 'smooth' }); }); });
 
   // Time: the cover sets in, holds, and at D seconds the page turns to the reader. Held, it waits; sought, it goes there.
   // The opening plays first: the page's own choreography if it wrote one, else the default of the same layers; 2.5 to 3.5 s,
@@ -317,7 +309,6 @@ export function briefPage(subject: string, lang = 'en'): string {
     M.reveal([document.querySelector('.lede')], u, { start: .12 });
     M.reveal([document.querySelector('.context')], u, { start: .3 });
     M.reveal(document.querySelectorAll('.cover .deck'), u, { start: .38 });
-    M.reveal(document.querySelectorAll('.toc li'), u, { start: .5, step: .05, dur: .5, rise: 8 });
     var turned = t >= D; document.body.classList.toggle('turned', turned); back.setAttribute('aria-hidden', turned ? 'false' : 'true');
     if (window.tiffinTime) window.tiffinTime(t, D);
   }
