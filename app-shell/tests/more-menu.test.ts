@@ -40,14 +40,18 @@ describe('what More offers depends on whose page it is', () => {
     expect(src).toMatch(/\{own === null && <div className="rows"><ReportRow/);
     expect(src).toMatch(/\{own && \(onHide \|\| onDelete\) && <div className="rows">/);
   });
-  it('Copy link puts the page\'s address on the clipboard and says so', () => {
-    expect(app).toMatch(/onCopy=\{\(\) => \{ const url = `\$\{location\.origin\}\/\?p=\$\{page\.id\}`;[\s\S]*?clipboard\?\.writeText\(url\)[\s\S]*?'Link copied'/);
-  });
 });
 
 describe('how the owner\'s page was made reads whole', () => {
   it('each part of the line keeps together, so "48 s" never breaks in two', () => {
     expect(src).toMatch(/madeByLine\(own\.made\)\.split\(' · '\)\.map/);
     expect(css).toMatch(/\.more-menu \.made-by span \{ white-space: nowrap; \}/);
+  });
+});
+
+describe('the groups meet on the same hairline as the rows (owner 12-13: no black band under Copy link)', () => {
+  it('a group after a group is parted by one line, not a band', () => {
+    expect(css).toMatch(/\.more-menu \.rows \+ \.rows \{ box-shadow: inset 0 1px 0 var\(--line\); \}/);
+    expect(css).not.toMatch(/\.more-menu \.rows \+ \.rows \{[^}]*border-top: 8px/);
   });
 });

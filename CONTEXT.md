@@ -35,6 +35,16 @@ page, with no network and no picture from the web. It is not a page and is not k
 page's back face takes the same forms (src/page/make.ts).
 _Avoid_: widget, artifact, chart (it is any of these)
 
+**Sound**:
+The app's own small set of sounds (src/sound/catalog.ts): twelve short, dry, tactile ones, never a game's beep (a page
+turned, a wooden lid closed, a cup set down, two knuckles on a door) and four airs (wind, water, city, night), one kept
+by each tone. One engine plays them (web/src/sound/engine.ts), quietly, on by default, woken by the person's first touch
+on the app's own chrome (a phone refuses sound that starts by itself) and silenced by one switch in Profile. A slot with
+no file is drawn by a synth, so the app is never silent for want of one. A page inside its frame has none of its own:
+it asks the app for a sound of the catalog by name. It is not what a page says aloud (src/make/sound.ts, a provider's
+work), which is that page's own file.
+_Avoid_: effect, beep, notification sound, jingle
+
 **Scout**:
 The curator's lookup before a page is made: on the cheapest current model family (the latest Haiku, src/model/family.ts),
 it searches the web for the page's subject and finds the pages that show it. It never writes the page.

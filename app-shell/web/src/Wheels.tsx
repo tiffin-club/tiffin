@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
+import { sound } from './sound/engine.js';
 import { LAPS, START_YEAR, detent, lapRow, recentre, startRow, ticks, valueOf, yearsBack } from './wheel.js';
 
 /*
@@ -19,13 +20,11 @@ const ORDER: Part[] = (() => {
 const MONTHS = Array.from({ length: 12 }, (_, i) => new Intl.DateTimeFormat('en-US', { month: 'short' }).format(new Date(2000, i, 1)));
 
 /**
- * The ratchet's click: a few milliseconds of a high, quickly dying tone, and a short buzz where the phone can: the
- * vibration API, or on iOS (Safari 18+, which has none) the tick a switch gives when its label is pressed.
+ * The ratchet's click: the app's own tick (src/sound/catalog.ts, played by the one engine, so the wheels have no
+ * context of their own and the mute switch silences them too), and a short buzz where the phone can: the vibration
+ * API, or on iOS (Safari 18+, which has none) the tick a switch gives when its label is pressed.
  */
-let audio: AudioContext | null = null;
-const wake = (): void => {
-  try { audio ??= new AudioContext(); if (audio.state === 'suspended') void audio.resume(); } catch { audio = null; }
-};
+const wake = (): void => { void sound.unlock(); };
 let tap: HTMLLabelElement | null = null;
 const buzz = (): void => {
   if (navigator.vibrate) { navigator.vibrate(4); return; }
@@ -38,11 +37,7 @@ const buzz = (): void => {
 };
 const click = (): void => {
   buzz();
-  if (!audio || audio.state !== 'running') return;
-  const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
-  o.type = 'triangle'; o.frequency.setValueAtTime(2400, t); o.frequency.exponentialRampToValueAtTime(900, t + .012);
-  g.gain.setValueAtTime(.06, t); g.gain.exponentialRampToValueAtTime(.0001, t + .018);
-  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .02);
+  sound.play('tick', { volume: .6 });
 };
 
 /** One rolling column. A pick is the row it comes to rest on; `hand` says whether the person rolled it there. */

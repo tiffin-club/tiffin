@@ -406,3 +406,22 @@ describe('the owner\'s rows show on the owner\'s page alone', () => {
     expect(await (await other(`/api/pages/${m.id}`)).json()).not.toHaveProperty('own');
   });
 });
+
+/*
+ * Owner 12-13: a copied link must show its page. /?p=<pg_…> opened by anyone but the maker landed on another page, because
+ * the app could not learn which tiffin the page sits in or its colour: only its maker was told (`own`). The page is read by
+ * anyone with its link (its html plays for them), so what it looks like on the stage is told to anyone; whose it is, to its maker alone.
+ */
+describe('a page asked for by its link is shown to whoever holds the link', () => {
+  it('a stranger, and someone not signed in, are told its tiffin and colour, and not that it is theirs', async () => {
+    const w = await world(), go = await w.someone(), other = await w.someone();
+    const m = await published(w, go);
+    const look = { tiffin: 'Banff trip', title: 'Banff, this week' };
+    expect(await (await other(`/api/pages/${m.id}`)).json()).toMatchObject({ id: m.id, look });
+    const anon = await pages(new Request(`${ORIGIN}/api/pages/${m.id}`), w.env, w.net.get);
+    const body = await anon!.json() as { look?: { color?: string }; own?: unknown };
+    expect(body).toMatchObject({ look });
+    expect(body.look?.color).toMatch(/^#/);
+    expect(body).not.toHaveProperty('own');
+  });
+});

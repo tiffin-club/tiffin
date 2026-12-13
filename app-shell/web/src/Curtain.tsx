@@ -210,7 +210,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
         {state !== 'peek' && !telling && !last?.answer && now?.body}
       </div></div>
       {state === 'open' && now?.ask && <Composer focus={focus} placeholder={now.ask} busy={Boolean(last?.waiting)} onSend={(text, files) => onAnswer(text, files)} onApps={onApps} onRefuse={onRefuse} />}
-      <button className="grip" type="button" aria-label="Fold" tabIndex={state === 'open' ? 0 : -1} aria-hidden={state !== 'open'}
+      <button className="grip" type="button" data-sound="none" aria-label="Fold" tabIndex={state === 'open' ? 0 : -1} aria-hidden={state !== 'open'}
         onPointerDown={(e) => { drag.current = e.clientY; hand.current = { y: e.clientY, t: e.timeStamp, v: 0, h: body.current?.offsetHeight ?? innerHeight }; e.currentTarget.setPointerCapture?.(e.pointerId); }}
         onPointerMove={(e) => { const from = drag.current, k = hand.current; if (from === null || !k) return;
           // The sheet goes with the finger (grip.ts heldOf); the speed is read over the last move.
@@ -226,7 +226,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
         onClick={(e) => { if (e.detail === 0) onState('closed'); }}><i /><span className="hint"><Canopy size={16} />{docked ? 'Ask me' : 'Tell me what to keep'}</span></button>
     </div>
     <svg className="canopy" viewBox="0 0 390 28" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H390V4C390 18 300 28 195 28C90 28 0 18 0 4Z" /></svg>
-    {(state === 'peek' || (docked && state === 'closed')) && <button className="peek-hit" type="button" aria-label="Open" onClick={() => onState('open')} />}
+    {(state === 'peek' || (docked && state === 'closed')) && <button className="peek-hit" type="button" data-sound="none" aria-label="Open" onClick={() => onState('open')} />}
   </div>;
 }
 

@@ -409,9 +409,11 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const row = await rowOf(env.DB, id);
     if (!row) return json({ error: 'NOT_FOUND' }, 404);
     // Its maker, opening it by its address, is told which tiffin holds it, so the app opens it there (a page older than Mine brings).
-    const viewer = await personOf(request, env.DB);
-    const own = viewer?.id === row.made_by ? await env.DB.prepare('SELECT subject FROM tracks WHERE id = ?').bind(row.track_id).first<{ subject: string }>() : null;
-    return json({ ...manifestOf(row, env.APP_ORIGIN ?? url.origin), ...(own ? { own: { tiffin: own.subject, color: row.color, title: row.title } } : {}) });
+    // Anyone holding its link sees it (its html plays for them), so anyone is told how it stands on the stage (`look`, owner 12-13:
+    // a copied link opened by someone else landed on another page). Whose it is, `own`, is told its maker alone.
+    const [viewer, track] = await Promise.all([personOf(request, env.DB), env.DB.prepare('SELECT subject FROM tracks WHERE id = ?').bind(row.track_id).first<{ subject: string }>()]);
+    const look = { tiffin: track?.subject ?? row.title, color: row.color, title: row.title };
+    return json({ ...manifestOf(row, env.APP_ORIGIN ?? url.origin), look, ...(viewer?.id === row.made_by ? { own: look } : {}) });
   }
   const writes = method !== 'GET';
   if (writes && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);

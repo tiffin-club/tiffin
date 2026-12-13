@@ -38,6 +38,7 @@ import { Opened, type Stow } from './Opened.js';
 import { hasGallery, inPage, type Box } from './stow.js';
 import type { Rail as Lane } from './across.js';
 import { Player } from './Player.js';
+import { useChromeSound } from './sound/chrome.js';
 import { Focus } from './icons.js';
 import { backCloses } from './opener.js';
 import { Comments } from './Comments.js';
@@ -136,6 +137,8 @@ export function App(): JSX.Element {
   const other = useRef(false);
   /** A page of theirs the address named that no feed brought: it joins Mine in its own tiffin (api.lone). */
   const lone = useRef<PageInfo | null>(null);
+  /** Someone else's page the address named (a link they were sent): it is seen in the Lounge, never put in the opener's Mine. */
+  const guest = useRef<PageInfo | null>(null);
   /** The page on stage, for a list asked for again. */
   const stageId = useRef<string | undefined>(undefined);
   /** The tab the app is hopping to, for the page the address names. */
@@ -218,6 +221,7 @@ export function App(): JSX.Element {
   const [waiting, setWaiting] = useState(true);
   // What Hermes wrote while the talk was closed: the umbrella stays lit until the talk is opened on it.
   const [unread, setUnread] = useState(false);
+  useChromeSound(curtain, unread);
   // What the person marked, kept on the server (src/marks/marks.ts); the screen moves first, a refusal puts it back.
   const [marks, setMarks] = useState<Marks>({ like: [], favorite: [], report: [] });
   const [more, setMore] = useState(false);
@@ -253,7 +257,7 @@ export function App(): JSX.Element {
   // A page to land on once the feed has it: one just made, asked for from its notice.
   useEffect(() => {
     feed(tab).then((got) => {
-      const ps = tab === 'mine' && lone.current ? withPage(got, lone.current) : got;
+      const ps = tab === 'mine' && lone.current ? withPage(got, lone.current) : tab === 'lounge' && guest.current ? withPage(got, guest.current) : got;
       // An answer for the tab the app is leaving for a page of the other one is not for the stage: the tab it hops to asks again.
       if (hop.current && hop.current !== tab) return;
       hop.current = null;
@@ -281,11 +285,12 @@ export function App(): JSX.Element {
         const o: Tab = tab === 'mine' ? 'lounge' : 'mine';
         void feed(o).then(async (os) => {
           if (os.some((p) => p.id === want)) { hop.current = o; opening.current = want; setTab(o); setFresh((f) => f + 1); return; }
-          // In neither feed: a page of theirs older than Mine brings is asked for once, and opened in its own tiffin.
+          // In neither feed: a page of theirs older than Mine brings opens in its own tiffin; someone else's, shared by its link, in the Lounge.
           const found = await api.lone(want);
-          if (!found) { sharedLeft.current = null; return; }
-          lone.current = found; opening.current = want;
-          if (tab !== 'mine') { hop.current = 'mine'; setTab('mine'); }
+          if (!found) { sharedLeft.current = null; notify({ title: 'That page is gone' }); return; }
+          opening.current = want;
+          if (found.own) { lone.current = found.page; if (tab !== 'mine') { hop.current = 'mine'; setTab('mine'); } }
+          else { guest.current = found.page; if (tab !== 'lounge') { hop.current = 'lounge'; setTab('lounge'); } }
           setFresh((f) => f + 1);
         }, () => { sharedLeft.current = null; });
       }
@@ -1020,7 +1025,7 @@ export function App(): JSX.Element {
               onPlay={on ? (id) => setPlays((s) => (s.has(id) ? s : new Set(s).add(id))) : undefined}
               rail={lane} stow={stow} onTone={on ? tone : undefined} />
             {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onTurn={() => setFlip((f) => f + 1)} onMore={() => setMore(true)} onFocus={() => setFocus(true)} play={plays.has(pg.id)}
-              said={t === 'lounge' ? { count: counts[pg.id] ?? pg.comments ?? 0, onOpen: () => setSaid(true) } : undefined} onFork={forkable(t, pg.id) ? fork : undefined} />}
+              said={t === 'lounge' && !pg.id.startsWith('pg_') ? { count: counts[pg.id] ?? pg.comments ?? 0, onOpen: () => setSaid(true) } : undefined} onFork={forkable(t, pg.id) ? fork : undefined} />}
             {v && <Info pages={ps} at={v.at} railed={t === 'mine' && v.all.length > 0} onAt={on ? setAt : undefined} />}
           </>;
           return <div key={sl} className="face" data-on={on ? '' : undefined} data-lean={dest ? '' : undefined} inert={!on} style={{ transform: faceTransform(rest && !lean, on, sl) }}>
@@ -1035,7 +1040,7 @@ export function App(): JSX.Element {
       <Header tab={tab} onTab={setTab} waiting={lit({ signedIn: Boolean(me?.person), opened: !waiting, asking: asking !== null, unread }) && curtain === 'closed'} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
       <button className="focus-exit tap" type="button" aria-label="Exit focus" data-on={focus ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={() => setFocus(false)}><i><Focus out={false} /></i></button>
     </div>
-    {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
+    {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" data-sound="none" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
     <Curtain picked={me?.person && tab === 'mine' ? shown : null} tint={room ? (pages[at] ?? pages[0])?.color ?? null : null}
       onSwipe={(step) => { const next = tiffinBeside(tiffinsOf(all), shown, step); if (next) { setChannel(next); setAt(0); } }} docked={panel > 0} focus={panel > 0 && matchMedia('(hover: hover) and (pointer: fine)').matches} state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom}
       onApps={() => { if (turns[turns.length - 1]?.step !== 'apps') advance(undefined, 'apps'); }} onOpen={openPage} onStop={(run) => void api.stop(run)} onAgain={again}
@@ -1043,8 +1048,8 @@ export function App(): JSX.Element {
     {said && page && <Comments page={page} me={me?.person ? { name: me.person.name, picture: me.person.picture } : null} onClose={() => setSaid(false)} onCount={(n) => setCounts((c) => ({ ...c, [page.id]: n }))} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}
     {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => setMore(false)}
       onFavorite={() => mark('favorite', !has('favorite'))} onReport={() => mark('report', true)}
-      onCopy={() => { const url = `${location.origin}/?p=${page.id}`; setMore(false);
-        void navigator.clipboard?.writeText(url).then(() => notify({ title: 'Link copied', line: page.title, color: page.color }), () => notify({ title: 'Link not copied', line: url, color: page.color })); }}
+      onCopy={() => { const url = `${location.origin}/?p=${page.id}`;
+        return (navigator.clipboard?.writeText(url) ?? Promise.reject()).then(() => true, () => false).then((ok) => { if (!ok) { setMore(false); notify({ title: 'Link not copied', line: url, color: page.color }); } return ok; }); }}
       onHide={() => { const id = page.id; setMore(false); setAll((a) => a.filter((x) => x.id !== id)); void api.hidePage(id, true);
         notify({ title: 'Hidden from Mine', line: 'Tap to undo', ms: 10_000, onTap: () => void api.hidePage(id, false).then(() => setFresh((f) => f + 1)) }); }}
       onDelete={() => {

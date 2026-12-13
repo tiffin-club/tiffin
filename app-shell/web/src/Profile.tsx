@@ -5,6 +5,8 @@ import { HermesMark } from './HermesMark.js';
 import { Linkup } from './Linkup.js';
 import { Tones } from './Tones.js';
 import { GoogleG, Heart, Star } from './icons.js';
+import { useMuted } from './sound/chrome.js';
+import { sound } from './sound/engine.js';
 
 /*
  * Settings, as campsite.ing has them ("동물빼고 다 가지고와", everything but the animals), ported from
@@ -13,8 +15,8 @@ import { GoogleG, Heart, Star } from './icons.js';
  * Signed out, it is the same page with what needs a person left out, and the way in on top: You is a door either way. Every row is real. State is carried by shape (a switch, a filled pill, a dimmed row), not by sentences; every change
  * is saved as it is made, the screen first.
  */
-type Page = 'main' | 'apps' | 'plan' | 'hermes';
-const TITLE: Record<Page, string> = { main: 'Profile', apps: 'AI apps', plan: 'ChatGPT', hermes: 'Hermes' };
+type Page = 'main' | 'apps' | 'plan' | 'hermes' | 'appearance' | 'tiffins';
+const TITLE: Record<Page, string> = { main: 'Profile', apps: 'AI apps', plan: 'ChatGPT', hermes: 'Hermes', appearance: 'Look & Tone', tiffins: 'Mine' };
 export type Opens = 'lounge' | 'mine';
 export type Shelf = 'like' | 'favorite' | 'mine';
 
@@ -25,6 +27,9 @@ const PENCIL = <svg {...I} width={14} height={14} className="pf-chev"><path d="M
 const CHECK = <svg {...I} width={18} height={18} strokeWidth={2}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
 const PLUS = <svg {...I} width={14} height={14} strokeWidth={2}><path d="M12 5v14M5 12h14" /></svg>;
 const COPY = <svg {...I} width={16} height={16}><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></svg>;
+/** The sound, drawn in the state it is in: a speaker with its waves, or with a slash across it. No word says which. */
+const SPEAKER = (muted: boolean): JSX.Element => <svg {...I} width={20} height={20} className="pf-sound-ico">
+  <path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z" />{muted ? <path d="M16 9.5l5 5M21 9.5l-5 5" /> : <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />}</svg>;
 const MINE = <svg {...I} width={20} height={20}><rect x="5" y="3.5" width="14" height="17" rx="2.5" /><path d="M9 9h6M9 13h6" /></svg>;
 
 /** A square photo, small: what the server keeps (src/account/profile.ts). */
@@ -52,6 +57,7 @@ export function Profile(p: ProfileProps): JSX.Element {
   const [page, setPage] = useState<Page>('main');
   const [confirm, setConfirm] = useState(false);
   const [look, setLook] = useState<Look>(currentLook);
+  const muted = useMuted();
   const [mine, setMine] = useState<{ id: string; name: string; pages: number }[] | null>(null);
   const [apps, setApps] = useState<string[] | null>(null);
   useEffect(() => {
@@ -64,6 +70,9 @@ export function Profile(p: ProfileProps): JSX.Element {
   }, [page, person?.email]);
   const back = (): void => (page === 'main' ? p.onBack() : setPage('main'));
   const plan = p.plan;
+  const tiffinRow = (t: { id: string; name: string; pages: number }): JSX.Element => <button key={t.id} className="tap pf-row" type="button" onClick={() => p.onTiffin(t.id)}>
+    <span className="pf-disc">{t.name.slice(0, 1)}</span><span className="pf-label">{t.name}</span><span className="pf-val">{t.pages}</span>{CHEVRON}</button>;
+  const newTiffin = <button className="tap pf-row" type="button" onClick={p.onNewTiffin}><span className="pf-disc pf-plus">{PLUS}</span><span className="pf-label">New tiffin</span></button>;
 
   return <div className="pf" role="dialog" aria-label={TITLE[page]}>
     <div className="pf-head">
@@ -78,68 +87,79 @@ export function Profile(p: ProfileProps): JSX.Element {
             {p.me.test && <Row label="Continue as a test person" chevron={false} onClick={p.onTest} />}
           </div>}
 
-        {person && <>
-        <div className="pf-group">
-          <Row icon={<Star size={20} />} label="Favorites" value={p.marks.favorite.length} empty={!p.marks.favorite.length} onClick={() => { if (p.marks.favorite.length) p.onOpen('favorite'); }} />
-          <Row icon={<Heart size={20} />} label="Liked" value={p.marks.like.length} empty={!p.marks.like.length} onClick={() => { if (p.marks.like.length) p.onOpen('like'); }} />
-          <Row icon={MINE} label="Mine" value={mine?.length ?? ''} empty={!mine?.length} onClick={() => { if (mine?.length) p.onOpen('mine'); }} />
-        </div>
-
-        <section className="pf-sec">
-          <h2>Tiffins</h2>
-          <div className="pf-group" aria-busy={mine === null}>
-            {(mine ?? []).map((t) => <button key={t.id} className="tap pf-row" type="button" onClick={() => p.onTiffin(t.id)}>
-              <span className="pf-disc">{t.name.slice(0, 1)}</span><span className="pf-label">{t.name}</span><span className="pf-val">{t.pages}</span>{CHEVRON}</button>)}
-            {mine === null && <div className="pf-row" aria-hidden="true"><span className="pf-disc ghost" /><span className="pf-line ghost" /></div>}
-            <button className="tap pf-row" type="button" onClick={p.onNewTiffin}><span className="pf-disc pf-plus">{PLUS}</span><span className="pf-label">New tiffin</span></button>
+        {person && <section className="pf-sec settings-agent">
+          <h2>Agent &amp; Gateway</h2>
+          <div className="pf-group">
+            {p.hermes && <Row icon={<HermesMark size={22} />} label="Hermes" value={p.hermes.seats.map((s) => s.name).join(' · ')} onClick={() => setPage('hermes')} />}
+            {plan && <Row label="ChatGPT" value={plan.connected ? (plan.status === 'reconnect' ? 'Reconnect' : plan.email ?? '') : ''} onClick={() => (plan.connected ? setPage('plan') : location.assign('/auth/chatgpt/start'))} />}
+            <Row label="AI apps" value={apps?.join(' · ') ?? ''} onClick={() => setPage('apps')} />
           </div>
-        </section>
-        </>}
-
-        <section className="pf-sec">
-          <h2 id="pf-opens">Opens on</h2>
-          <div className="pf-seg" role="radiogroup" aria-labelledby="pf-opens">
-            {([['mine', 'Mine'], ['lounge', 'Lounge']] as const).map(([id, label]) =>
-              <button key={id} className="tap" type="button" role="radio" aria-checked={p.opensOn === id} onClick={() => p.onOpensOn(id)}>{label}</button>)}
-          </div>
-        </section>
-
-        {look === 'dark' && <section className="pf-sec">
-          <h2 id="pf-tone">Tone</h2>
-          <Tones />
         </section>}
 
-        <section className="pf-sec">
-          <h2 id="pf-look">Look</h2>
-          <div className="pf-seg" role="radiogroup" aria-labelledby="pf-look">
-            {([['light', 'Light'], ['dark', 'Dark']] as const).map(([id, label]) =>
-              <button key={id} className="tap" type="button" role="radio" aria-checked={look === id} onClick={() => { chooseLook(id); setLook(id); }}>{label}</button>)}
+        <section className="pf-sec settings-tiffins">
+          <h2>My Tiffins</h2>
+          {person && <>
+          <div className="pf-group">
+            <Row icon={MINE} label="Mine" value={mine?.length ?? ''} onClick={() => setPage('tiffins')} />
+            <Row icon={<Star size={20} />} label="Favorites" value={p.marks.favorite.length} empty={!p.marks.favorite.length} onClick={() => { if (p.marks.favorite.length) p.onOpen('favorite'); }} />
+            <Row icon={<Heart size={20} />} label="Liked" value={p.marks.like.length} empty={!p.marks.like.length} onClick={() => { if (p.marks.like.length) p.onOpen('like'); }} />
+          </div>
+          </>}
+          <div className="pf-group">
+            <div className="pf-row settings-opens"><span className="pf-label" id="pf-opens">Opens on</span>
+              <div className="pf-seg" role="radiogroup" aria-labelledby="pf-opens">
+                {([['mine', 'Mine'], ['lounge', 'Lounge']] as const).map(([id, label]) =>
+                  <button key={id} className="tap" type="button" role="radio" aria-checked={p.opensOn === id} onClick={() => p.onOpensOn(id)}>{label}</button>)}
+              </div></div>
+            <button className="tap pf-row" type="button" role="switch" aria-checked={p.autoNext} onClick={() => p.onAutoNext(!p.autoNext)}>
+              <span className="pf-label">Play the next one</span><span className="pf-switch" aria-hidden="true"><i /></span></button>
+            {/* The switch that wakes the sound is a gesture, so it can answer with the sound it turns on. */}
+            <button className="tap pf-row" type="button" role="switch" aria-label="Sound" aria-checked={!muted} data-sound="none"
+              onClick={() => { sound.setMuted(!muted); if (muted) void sound.unlock().then(() => sound.play('pick')); }}>
+              {SPEAKER(muted)}<span className="pf-label" aria-hidden="true" /><span className="pf-switch" aria-hidden="true"><i /></span></button>
           </div>
         </section>
 
-        <div className="pf-group">
-          <button className="tap pf-row" type="button" role="switch" aria-checked={p.autoNext} onClick={() => p.onAutoNext(!p.autoNext)}>
-            <span className="pf-label">Play the next one</span><span className="pf-switch" aria-hidden="true"><i /></span></button>
+        <section className="pf-sec settings-appearance">
+          <h2>Appearance</h2>
+          <div className="pf-group">
+            <Row icon={<span className="settings-swatch" aria-hidden="true" />} label="Look & Tone" onClick={() => setPage('appearance')} />
+          </div>
+        </section>
+
+        <section className="pf-sec settings-account">
+          <h2>Account &amp; Legal</h2>
+          {person && <div className="pf-group">
+            <Row label="About you" onClick={p.onAbout} />
+            {person.topics.length > 0 && <Row label="Forget what I told" red chevron={false} onClick={() => void api.about([]).then(p.onChanged, () => p.onSay('That did not go through'))} />}
+          </div>}
+          <div className="pf-group">
+            <Row label="Privacy" href="https://tiffin.club/privacy" />
+            <Row label="Terms" href="https://tiffin.club/terms" />
+          </div>
+          {person && <div className="pf-group">
+            {person.picture && <Row label="Remove photo" chevron={false} onClick={() => void api.removePhoto().then(p.onChanged, () => p.onSay('That did not go through'))} />}
+            <Row label="Log out" chevron={false} onClick={p.onLogout} />
+            <Row label="Delete my data" chevron={false} red onClick={() => setConfirm(true)} />
+          </div>}
+        </section>
+      </>}
+      {page === 'appearance' && <>
+        <div className="pf-seg" role="radiogroup" aria-label="Look">
+          {([['light', 'Light'], ['dark', 'Dark']] as const).map(([id, label]) =>
+            <button key={id} className="tap" type="button" role="radio" aria-checked={look === id} onClick={() => { chooseLook(id); setLook(id); }}>{label}</button>)}
         </div>
-
-        {person && <div className="pf-group">
-          <Row label="AI apps" value={apps?.join(' · ') ?? ''} onClick={() => setPage('apps')} />
-          {p.hermes && <Row icon={<HermesMark size={22} />} label="Hermes" value={p.hermes.seats.map((s) => s.name).join(' · ')} onClick={() => setPage('hermes')} />}
-          {plan && <Row label="ChatGPT" value={plan.connected ? (plan.status === 'reconnect' ? 'Reconnect' : plan.email ?? '') : ''} onClick={() => (plan.connected ? setPage('plan') : location.assign('/auth/chatgpt/start'))} />}
-          <Row label="About you" onClick={p.onAbout} />
-          {person.topics.length > 0 && <Row label="Forget what I told" red chevron={false} onClick={() => void api.about([]).then(p.onChanged, () => p.onSay('That did not go through'))} />}
-        </div>}
-
-        <div className="pf-group">
-          <Row label="Privacy" href="https://tiffin.club/privacy" />
-          <Row label="Terms" href="https://tiffin.club/terms" />
+        {look === 'dark' && <section className="pf-sec settings-tone" aria-label="Tone">
+          <Tones />
+        </section>}
+      </>}
+      {page === 'tiffins' && <>
+        {Boolean(mine?.length) && <div className="pf-group"><Row icon={MINE} label="All pages" onClick={() => p.onOpen('mine')} /></div>}
+        <div className="pf-group" aria-busy={mine === null} aria-label="Tiffins">
+          {(mine ?? []).map(tiffinRow)}
+          {mine === null && <div className="pf-row" aria-hidden="true"><span className="pf-disc ghost" /><span className="pf-line ghost" /></div>}
+          {newTiffin}
         </div>
-
-        {person && <div className="pf-group">
-          {person.picture && <Row label="Remove photo" chevron={false} onClick={() => void api.removePhoto().then(p.onChanged, () => p.onSay('That did not go through'))} />}
-          <Row label="Log out" chevron={false} onClick={p.onLogout} />
-          <Row label="Delete my data" chevron={false} red onClick={() => setConfirm(true)} />
-        </div>}
       </>}
       {page === 'apps' && <Linkup />}
       {page === 'hermes' && p.hermes && <HermesPage hermes={p.hermes} onOff={p.onHermesOff} onOn={p.onHermesOn} />}

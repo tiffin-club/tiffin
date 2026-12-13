@@ -538,6 +538,19 @@ describe('Hermes in the person\'s tiffins', () => {
     // The app reads which tiffin each line belongs to, by name, and shows it in that tiffin's talk.
     expect((await json(w.send('/api/hermes/lines'))).lines.map((l: { text: string; room: string | null }) => [l.text, l.room])).toEqual([['Low tide at six.', 'Sea tides'], ['Somewhere else.', null], ['At home.', null]]);
   });
+  it('an answer from an adapter that names no tiffin goes where the person last asked', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    sea(w);
+    await w.send('/api/hermes/say', { method: 'POST', body: { text: 'How old is the moon?', open: 'pg_seaaaaaaaaaa' } });
+    // An adapter installed before X-Tiffin sends no header: the answer still lands in the tiffin the question was asked in.
+    expect((await w.send('/api/channel', { method: 'POST', bearer: token, body: { text: 'Old as the tides.' } })).status).toBe(201);
+    // One that names Home is kept at Home.
+    expect((await w.send('/api/channel', { method: 'POST', bearer: token, tiffin: 'home', body: { text: 'At home.' } })).status).toBe(201);
+    expect(w.raw.prepare("SELECT text, track_id FROM hermes_lines WHERE who = 'hermes' ORDER BY n").all()).toEqual([
+      { text: 'Old as the tides.', track_id: 'tr_seaaaaaaaaaa' }, { text: 'At home.', track_id: null },
+    ]);
+  });
   it('a page sent for a tiffin goes in it, even naming none, and stands in that tiffin\'s talk', async () => {
     const w = await world();
     const { token } = await paired(w);

@@ -1,4 +1,5 @@
 import { ownerView, type MadeBy } from './madeby.js';
+import { linkedOf } from './reach.js';
 /** What the app asks the worker for. */
 import { WIN, type Heard } from './talked.js';
 export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; comments?: number }
@@ -76,10 +77,9 @@ export const api = {
   },
   hidePage: (id: string, hidden: boolean): Promise<boolean> => post<{ ok?: boolean }>(`/api/pages/${id}/hide`, { hidden }).then((r) => Boolean(r.ok), () => false),
   deletePage: async (id: string): Promise<boolean> => (await fetch(`/api/pages/${id}`, { method: 'DELETE', credentials: 'same-origin', headers: { 'x-tiffin': '1' } }).catch(() => null))?.ok ?? false,
-  lone: async (id: string): Promise<PageInfo | null> => {
+  lone: async (id: string): Promise<{ page: PageInfo; own: boolean } | null> => {
     const r = await fetch('/api/pages/' + encodeURIComponent(id), { credentials: 'same-origin' }).catch(() => null);
-    const own = r?.ok ? ((await r.json()) as { own?: { tiffin: string; color: string; title: string } }).own : undefined;
-    return own ? { id, title: own.title, tiffin: own.tiffin, color: own.color, likes: 0 } : null;
+    return linkedOf(id, r?.ok ? await r.json().catch(() => null) : null);
   },
   /** Asks for the page a brief names, into a tiffin: the run that makes it, or why not (with the run already making one). */
   page: async (make: MakeAsk, said: Said[], files: Attachment[] = []): Promise<RunView | { error: string; run?: string }> => {

@@ -1,0 +1,49 @@
+/*
+ * The sound catalog (CONTEXT.md, Sound): the app's own small set of sounds, shared by the app chrome and, through the
+ * bridge, by pages. Pure data, held by tests, so the engine (web/src/sound/engine.ts), the synth fallback
+ * (src/sound/synth.ts) and the ingest tool (tools/sound/ingest-suno.mjs) agree on the same names.
+ *
+ * The register is tactile foley: a paper page turned, a wooden lid closed, a ceramic cup set down. Short, dry, quiet.
+ * Never a game's beep. A slot with no file yet is played by the synth, so the app is never silent for want of a file.
+ */
+export const SFX = ['drop', 'thud', 'knock', 'paper', 'slide', 'sweep', 'tick', 'rise', 'pick', 'out', 'flip', 'settle'] as const;
+export type Sfx = (typeof SFX)[number];
+
+export const AMBIENCE = ['wind', 'water', 'city', 'night'] as const;
+export type Ambience = (typeof AMBIENCE)[number];
+
+/** How many takes each sound has: a sound heard often has two, so it never repeats itself exactly. 16 slots in all. */
+export const VARIANTS: Readonly<Record<Sfx, 1 | 2>> = {
+  drop: 1, thud: 1, knock: 2, paper: 2, slide: 1, sweep: 1, tick: 2, rise: 1, pick: 2, out: 1, flip: 1, settle: 1,
+};
+
+/** The file a slot is kept in: `flip.mp3` for one take, `paper1.mp3` and `paper2.mp3` for two. Named as the ingest tool names them. */
+export const slotName = (name: Sfx, take: number): string => (VARIANTS[name] === 1 ? name : `${name}${take + 1}`);
+export const slotsOf = (name: Sfx): string[] => Array.from({ length: VARIANTS[name] }, (_, i) => slotName(name, i));
+export const SLOTS: readonly string[] = SFX.flatMap(slotsOf);
+
+export const SFX_DIR = '/sounds/sfx/';
+export const AMBIENCE_DIR = '/sounds/ambience/';
+export const EXT = 'mp3';
+export const fileOf = (slot: string): string => (isAmbience(slot) ? AMBIENCE_DIR : SFX_DIR) + slot + '.' + EXT;
+export const isSfx = (v: unknown): v is Sfx => typeof v === 'string' && (SFX as readonly string[]).includes(v);
+export const isAmbience = (v: unknown): v is Ambience => typeof v === 'string' && (AMBIENCE as readonly string[]).includes(v);
+
+/** Loudness the ingest tool brings each kind of file to (LUFS), before the engine's own quiet level is applied. */
+export const LUFS = { sfx: -16, ambience: -24 } as const;
+
+/**
+ * The four tones, and the air each keeps (the pairing is a first choice, to be adjusted by ear): graphite, the neutral
+ * dark, the city's hush; espresso, the warm one, wind at a window; ink navy, water; aubergine, night.
+ */
+export const AIR_OF_TONE: Readonly<Record<'graphite' | 'espresso' | 'navy' | 'aubergine', Ambience>> = {
+  graphite: 'city', espresso: 'wind', navy: 'water', aubergine: 'night',
+};
+
+/*
+ * Which slots have a file, with its length in milliseconds: written by tools/sound/ingest-suno.mjs, never by hand.
+ * A slot not listed is played by the synth.
+ */
+// @sound-present:start
+export const PRESENT: Readonly<Record<string, number>> = {};
+// @sound-present:end
