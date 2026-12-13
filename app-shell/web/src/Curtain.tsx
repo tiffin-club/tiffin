@@ -4,6 +4,7 @@ import { Brolly } from './Brolly.js';
 import { Composer } from './Composer.js';
 import { Back, Canopy, Check, Clip, Copy, GoogleG } from './icons.js';
 import { HermesMark } from './HermesMark.js';
+import { Island } from './Island.js';
 import { Markdown } from './Words.js';
 import { doingOf } from './doing.js';
 import { backOf } from './talked.js';
@@ -36,9 +37,9 @@ export const linesOf = (t: Turn, steps: Record<string, Step>): string[] => t.lin
  * is pushed to exactly its edge and moves on as the talk grows. A way back is always at its top left: one step of
  * the talk back, or, at the first step, the curtain folds.
  */
-export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBottom, onApps, onRefuse, onOpen, onStop, onAgain, focus, docked, picked, tint, onSwipe, ko = false }: {
+export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBottom, onApps, onRefuse, onOpen, onStop, onAgain, focus, docked, picked, tint, onSwipe, tiffins, onPick, onFresh, ko = false }: {
   /** The talk is Korean: the curtain's own words are too. */ ko?: boolean;
-  state: CurtainState; focus?: boolean; /** The colour of the tiffin the talk stands in (none: Home, neutral). */ tint?: string | null; /** A swipe across the open sheet: to the tiffin beside (1: next, -1: before). */ onSwipe?: (step: 1 | -1) => void; /** The tiffin picked on Mine (spec 12-11): the curtain's top always shows it. */ picked?: string | null; /** A panel beside the stage: folded, its lip stays hanging in the column and is the way in. */ docked?: boolean; steps: Record<string, Step>; turns: Turn[];
+  state: CurtainState; focus?: boolean; /** The colour of the tiffin the talk stands in (none: Home, neutral). */ tint?: string | null; /** A swipe across the open sheet: to the tiffin beside (1: next, -1: before). */ onSwipe?: (step: 1 | -1) => void; /** The tiffin picked on Mine (spec 12-11): the curtain's top always shows it. */ picked?: string | null; /** Mine's tiffins, for the island's reel (spec 12-13): a pick turns Mine, a new one starts the talk for it. */ tiffins?: string[]; onPick?: (tiffin: string) => void; onFresh?: () => void; /** A panel beside the stage: folded, its lip stays hanging in the column and is the way in. */ docked?: boolean; steps: Record<string, Step>; turns: Turn[];
   onState: (s: CurtainState) => void; onAnswer: (c: Choice | string, files?: Attachment[]) => void; onBack: () => void; onBottom: (px: number) => void;
   onApps: () => void; onRefuse: (why: 'file') => void; onOpen: (page: string) => void; onStop: (run: string) => void; onAgain: (making: Making) => void;
 }): JSX.Element {
@@ -148,6 +149,11 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
   const across = useRef<[number, number] | null>(null);
   useEffect(() => { if (state !== 'open') setFull(false); }, [state]);
   const inner = useRef<HTMLDivElement>(null);
+  // Opening, the talk lands on its place at once (owner spec 12-13): a smooth follow ran the whole kept talk past the eye.
+  useLayoutEffect(() => {
+    if (state !== 'open') return;
+    quick.current = Math.max(quick.current, performance.now() + SETTLE);
+  }, [state]);
   useLayoutEffect(() => {
     const el = talk.current, content = inner.current;
     if (!el || !content) return;
@@ -157,7 +163,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
       const top = reply.length ? reply[reply.length - 1]!.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop : null;
       const to = followTo({ scrollTop: el.scrollTop, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight, replyTop: top });
       // While the keys move the talk is carried at once: smoothing it ran the whole history past the eye (recorded 12-12).
-      if (to !== null) el.scrollTo({ top: to, behavior: performance.now() < quick.current ? 'auto' : 'smooth' });
+      if (to !== null) el.scrollTo({ top: to, behavior: performance.now() < quick.current ? 'instant' : 'smooth' });
     };
     const ro = new ResizeObserver(end);
     ro.observe(content);
@@ -176,7 +182,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
 
   return <div className="curtain" ref={whole} data-state={state} data-full={full ? '' : undefined} aria-hidden={state === 'closed' && !docked}>
     <div className="curtain-body" ref={body} role="dialog" aria-label="Your tiffin agent" data-tint={tint ? '' : undefined} style={tint ? { '--sheet': tint, '--ink-on': inkOn(tint) } as CSSProperties : undefined}
-      onPointerDown={(e) => { across.current = (e.target as Element).closest('.visual, .leads, input, textarea, .grip, .choices') ? null : [e.clientX, e.clientY]; }}
+      onPointerDown={(e) => { across.current = (e.target as Element).closest('.visual, .leads, input, textarea, .grip, .choices, .island') ? null : [e.clientX, e.clientY]; }}
       onPointerUp={(e) => {
         // Across, not down: a clear sideways swipe on the open sheet moves to the tiffin beside, page and talk together.
         const from = across.current; across.current = null;
@@ -187,7 +193,8 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
       <div className="col curtain-top">
         {/* One way to close (owner spec 12-13): the grip. The top keeps only the way back a step. */}
         {backOf(turns) === 'step' ? <button className="round tap" type="button" aria-label="Back" onClick={onBack}><Back /></button> : <span className="spacer" />}
-        {(picked ?? last?.scope) ? <span className="scope" aria-label={(picked ?? last?.scope)!}><b>{badgeOf((picked ?? last?.scope)!)}</b><span>{picked ?? last?.scope}</span></span> : <img src="/wordmark.png" alt="" width="42" height="18" />}
+        {picked && tiffins && onPick && onFresh ? <Island shown={picked} names={tiffins} ko={ko} onPick={onPick} onFresh={onFresh} />
+          : (picked ?? last?.scope) ? <span className="scope" aria-label={(picked ?? last?.scope)!}><b>{badgeOf((picked ?? last?.scope)!)}</b><span>{picked ?? last?.scope}</span></span> : <img src="/wordmark.png" alt="" width="42" height="18" />}
         <span className="spacer" />
       </div>
       <div className="talk col" ref={talk} tabIndex={-1}><div className="talk-in" ref={inner}>

@@ -1,21 +1,23 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { AIR_OF_TONE, type Ambience } from '../../../src/sound/catalog.js';
+import { AIR_OF_TONE, PRESENT, type Ambience } from '../../../src/sound/catalog.js';
 import { fromPage, limiter } from '../../../src/sound/bridge.js';
 import { toneOf } from '../tone.js';
 import { sound } from './engine.js';
 
 /*
- * The air (CONTEXT.md, Sound): each tone keeps one, quietly, under the app (src/sound/catalog.ts, AIR_OF_TONE); the light
- * look has none. The page on stage may ask for another, or for none, for as long as it is on stage. The engine
- * crossfades between them, and keeps none while muted.
+ * The air (CONTEXT.md, Sound): each tone keeps one, quietly, under the app (src/sound/catalog.ts, AIR_OF_TONE), but only
+ * where that air has a recorded file: the synth's noise is a stand-in, and a stand-in that sounds all the time is a hiss
+ * (owner 12-13). The light look has none. The page on stage may ask for one, or for none, for as long as it is on stage.
+ * The engine crossfades between them, and keeps none while muted.
  */
 export type Mood = Ambience | 'off' | null;
 
-/** The air to keep: the page's own where it asked, else the tone's (the dark look only; a tone is a dark choice). */
-export function airOf(mood: Mood, tone: string | undefined, look: string | undefined): Ambience | null {
+/** The air to keep: the page's own where it asked, else the tone's if it has a file (the dark look only; a tone is a dark choice). */
+export function airOf(mood: Mood, tone: string | undefined, look: string | undefined, has: (a: Ambience) => boolean = (a) => a in PRESENT): Ambience | null {
   if (mood === 'off') return null;
   if (mood) return mood;
-  return look === 'light' ? null : AIR_OF_TONE[toneOf(tone)];
+  const own = AIR_OF_TONE[toneOf(tone)];
+  return look === 'light' || !has(own) ? null : own;
 }
 
 let mood: Mood = null;
