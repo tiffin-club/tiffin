@@ -665,7 +665,21 @@
   ADD.call(window, "message", function(e) {
     if (e.source === parent && e.data && e.data.tiffin === "seek") setTimeout(function() { sayTone(true); }, 50);
   });
+  // Sound (src/sound/bridge.ts): a page asks and the app decides. The mood is kept and said again when the app sets the page on stage,
+  // since a neighbour's words are not heard until it is the one playing.
+  var mood = null;
+  ADD.call(window, "message", function(e) {
+    if (e.source === parent && e.data && e.data.tiffin === "pause" && mood) say({ tiffin: "ambience", mood: mood });
+  });
   window.tiffin = {
+    sound: function(kind, volume) {
+      if (typeof kind === "string") say({ tiffin: "sound", kind: kind.slice(0, 16), volume: typeof volume === "number" ? volume : 1 });
+    },
+    ambience: function(m) {
+      if (typeof m !== "string") return;
+      mood = m.slice(0, 16);
+      say({ tiffin: "ambience", mood: mood });
+    },
     load: function() { return ask("load"); },
     action: function(set) { return ask("action", { set: set }); },
     feedback: function(note, state) { return ask("feedback", { note: note, state: state }); }

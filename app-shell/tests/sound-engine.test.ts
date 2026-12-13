@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { armChrome, curtainSound, tapSound } from '../web/src/sound/chrome.js';
-import { LEVEL, MUTED_KEY, createSound, type Deps } from '../web/src/sound/engine.js';
+import { AIR_FADE, AIR_LEVEL, LEVEL, MUTED_KEY, createSound, type Deps } from '../web/src/sound/engine.js';
+import { airOf } from '../web/src/sound/air.js';
+import { AIRS } from '../src/sound/synth.js';
 
 /*
  * The sound engine and the app chrome (web/src/sound), on a stand-in for the browser's AudioContext. Browser code, so
@@ -8,19 +10,19 @@ import { LEVEL, MUTED_KEY, createSound, type Deps } from '../web/src/sound/engin
  */
 /** A Web Audio context as far as the engine touches it: it keeps what was drawn, and wakes only as a test lets it. */
 function world(over: { resumeTo?: 'running' | 'suspended'; store?: Record<string, string>; present?: Record<string, number>; rand?: () => number } = {}) {
-  const drawn = { osc: [] as { frequency: { first: number } }[], src: [] as { buffer: unknown }[], filters: 0 };
+  const drawn = { osc: [] as { frequency: { first: number } }[], src: [] as { buffer: unknown; loop?: boolean; stop: ReturnType<typeof vi.fn> }[], filters: 0, gains: [] as { gain: { ramps: [number, number][] } }[] };
   const param = () => {
-    const p = { value: 0, first: 0, setValueAtTime: (v: number) => { if (!p.first) p.first = v; }, linearRampToValueAtTime: () => undefined, exponentialRampToValueAtTime: () => undefined };
+    const p = { value: 0, first: 0, ramps: [] as [number, number][], setValueAtTime: (v: number) => { if (!p.first) p.first = v; }, cancelScheduledValues: () => undefined, linearRampToValueAtTime: (v: number, t: number) => { p.ramps.push([v, t]); }, exponentialRampToValueAtTime: () => undefined };
     return p;
   };
   const node = (): Record<string, unknown> => ({ connect: (n: unknown) => n, start: vi.fn(), stop: vi.fn() });
   let wake = over.resumeTo ?? 'running';
   const ctx = {
     state: 'suspended', currentTime: 0, sampleRate: 8000, destination: { dest: true },
-    createGain: () => ({ ...node(), gain: param() }),
+    createGain: () => { const g = { ...node(), gain: param() }; drawn.gains.push(g as never); return g; },
     createOscillator: () => { const o = { ...node(), type: '', frequency: param() }; drawn.osc.push(o as never); return o; },
     createBiquadFilter: () => { drawn.filters++; return { ...node(), type: '', Q: { value: 0 }, frequency: param() }; },
-    createBufferSource: () => { const s = { ...node(), buffer: null as unknown }; drawn.src.push(s); return s; },
+    createBufferSource: () => { const s = { ...node(), buffer: null as unknown, loop: false }; drawn.src.push(s as never); return s; },
     createBuffer: (_c: number, n: number) => ({ length: n, getChannelData: () => new Float32Array(n) }),
     decodeAudioData: vi.fn(async (b: unknown) => ({ decoded: b })),
     resume: vi.fn(async () => { ctx.state = wake; }),
@@ -164,5 +166,90 @@ describe('the app chrome', () => {
     expect(adds).toEqual(expect.arrayContaining(['pointerdown', 'touchend', 'keydown', 'click']));
     off();
     expect(removes).toEqual(expect.arrayContaining(['pointerdown', 'touchend', 'keydown', 'click']));
+  });
+});
+
+describe('the air', () => {
+  const sources = (w: ReturnType<typeof world>) => w.drawn.src.filter((x) => x.loop);
+
+  it('is quiet: well under the sounds it sits beneath, and its swell slower than a pulse', () => {
+    expect(AIR_LEVEL * LEVEL).toBeLessThanOrEqual(0.08);
+    for (const beds of Object.values(AIRS)) {
+      expect(beds.reduce((n, b) => n + b.gain, 0)).toBeLessThanOrEqual(0.8);
+      for (const b of beds) { expect(b.swell.rate).toBeLessThan(2); expect(b.swell.depth).toBeLessThanOrEqual(1); }
+    }
+  });
+
+  it('keeps nothing before a gesture, and begins what was wanted as soon as one wakes the sound', async () => {
+    const w = world();
+    w.sound.ambience('night');
+    expect(w.make).not.toHaveBeenCalled();
+    expect(w.sound.breathing()).toBeNull();
+    await w.sound.unlock();
+    expect(w.sound.breathing()).toBe('night');
+    // one looped bed of noise and one slow swell for each of its beds
+    expect(sources(w)).toHaveLength(AIRS.night.length);
+    expect(w.drawn.osc).toHaveLength(AIRS.night.length);
+  });
+
+  it('crossfades from one air to the next in 300 ms: the old one down and stopped, the new one up', async () => {
+    const w = world();
+    await w.sound.unlock();
+    // the first gain an air makes is its own, the one its crossfade rides on
+    let from = w.drawn.gains.length;
+    w.sound.ambience('wind');
+    const wind = w.drawn.gains[from]!, windSrc = sources(w);
+    expect(wind.gain.ramps.at(-1)).toEqual([AIR_LEVEL, AIR_FADE]);
+    from = w.drawn.gains.length;
+    w.sound.ambience('water');
+    expect(AIR_FADE).toBeCloseTo(0.3);
+    expect(wind.gain.ramps.at(-1)![0]).toBe(0);
+    expect(wind.gain.ramps.at(-1)![1]).toBeCloseTo(AIR_FADE);
+    for (const s of windSrc) expect(s.stop).toHaveBeenCalledWith(expect.closeTo(AIR_FADE + 0.05, 5));
+    expect(w.drawn.gains[from]!.gain.ramps.at(-1)).toEqual([AIR_LEVEL, AIR_FADE]);
+    expect(w.sound.breathing()).toBe('water');
+  });
+
+  it('is not begun again for the air it already keeps', async () => {
+    const w = world();
+    await w.sound.unlock();
+    w.sound.ambience('city');
+    const n = w.drawn.src.length;
+    w.sound.ambience('city');
+    expect(w.drawn.src).toHaveLength(n);
+  });
+
+  it('goes quiet while muted and comes back when unmuted', async () => {
+    const w = world();
+    await w.sound.unlock();
+    w.sound.ambience('wind');
+    w.sound.setMuted(true);
+    expect(w.sound.breathing()).toBeNull();
+    w.sound.ambience('water');
+    expect(w.sound.breathing()).toBeNull();
+    w.sound.setMuted(false);
+    expect(w.sound.breathing()).toBe('water');
+    w.sound.ambience(null);
+    expect(w.sound.breathing()).toBeNull();
+  });
+
+  it('plays a file for an air when there is one, looped, with no synth swell', async () => {
+    const w = world({ present: { wind: 60000 } });
+    await w.sound.unlock();
+    await vi.waitFor(() => expect(w.ctx.decodeAudioData).toHaveBeenCalled());
+    w.drawn.osc.length = 0;
+    w.sound.ambience('wind');
+    expect(w.drawn.osc).toHaveLength(0);
+    expect(sources(w).at(-1)!.buffer).toEqual({ decoded: expect.anything() });
+  });
+
+  it('is the page\'s where it asked, none where it asked for none, and else the tone\'s (the dark look only)', () => {
+    expect(airOf(null, 'espresso', 'dark')).toBe('wind');
+    expect(airOf(null, 'navy', 'dark')).toBe('water');
+    expect(airOf(null, undefined, 'dark')).toBe('city');
+    expect(airOf(null, 'navy', 'light')).toBeNull();
+    expect(airOf('night', 'navy', 'dark')).toBe('night');
+    expect(airOf('night', 'navy', 'light')).toBe('night');
+    expect(airOf('off', 'navy', 'dark')).toBeNull();
   });
 });
