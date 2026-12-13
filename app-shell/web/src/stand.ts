@@ -1,6 +1,16 @@
 /*
- * What a reload gives back (QA 12-12): the card of a page made before it. No import of the app: a plain rule, held by tests/made-card.test.ts.
+ * What a reload gives back (QA 12-12): the page on stage, named by the address, and the card of a page made before it.
+ * No import of the app: these are plain rules, held by tests/reload-stage.test.ts.
  */
+
+/** The address that names the page on stage, so a reload opens it again; Mine's gallery, or nothing on stage, is the bare address. */
+export const addressOf = (page: string | undefined, floor: 'page' | 'gallery' | null): string => (page && floor !== 'gallery' ? `/?p=${page}` : '/');
+
+/**
+ * Where a list asked for again keeps the stage: on the page that was there, unless a page is named (that one opens) or the
+ * face a turn brought back has its own place (`stood`). -1 where the list no longer holds it.
+ */
+export const staysOn = (ids: readonly string[], want: string | null, was: string | undefined, stood: number | null): number => (want || stood !== null || !was ? -1 : ids.indexOf(was));
 
 /** What a run says of itself (RunView in api.ts), as far as a made page's card needs. */
 export interface MadeRun<S> { id: string; state: string; steps: S[]; tiffin: { name: string; fresh: boolean } | null; startedAt: number; endedAt: number | null; page: { id: string; title: string; color: string } | null; link: string | null }
