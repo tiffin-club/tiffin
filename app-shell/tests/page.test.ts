@@ -248,7 +248,7 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     const m = (await r.json()) as Manifest;
     // A model name the provider gave, as it gave it, with no price of tiffin's guessed for it; the app's own price is the one it said.
     expect(await (await go(`/api/pages/${m.id}/meta`)).json()).toMatchObject({ source: 'person', reported: true, models: ['gpt-5'], turns: 6, tokens: { in: 90000, out: 12000 }, listUsd: 0.42, costUsd: null, ms: 63000, firstMs: 21000, enriched: true });
-    expect((await other(`/api/pages/${m.id}/meta`)).status).toBe(404);
+    expect((await other(`/api/pages/${m.id}/meta`)).status).toBe(403);
     // What is not a number or a name is left out, never kept.
     const odd = (await (await go('/api/pages', { method: 'POST', body: { ...BANFF, meta: { model: '<script>', turns: -3, tokens_in: 'many', ms: 1e12 } } })).json()) as Manifest;
     expect(await (await go(`/api/pages/${odd.id}/meta`)).json()).toMatchObject({ models: [], turns: null, tokens: null, ms: null });
@@ -338,5 +338,71 @@ describe('every tiffin on the rail, and a deep link to any page', () => {
     expect(await (await go('/api/pages/pg_t12k0aaaaaaaaaa')).json()).toMatchObject({ id: 'pg_t12k0aaaaaaaaaa', own: { tiffin: 'Tiffin 13', color: '#223344', title: 'Page 1 of 13' } });
     const other = await w.someone();
     expect(((await (await other('/api/pages/pg_t12k0aaaaaaaaaa')).json()) as { own?: unknown }).own).toBeUndefined();
+  });
+});
+
+/*
+ * Owner spec 12-13: the owner hides or deletes a page, and sees how it was made. Hiding takes it out of Mine and can be
+ * taken back; deleting (after the app's ten seconds to undo) takes it whole, its files with it. Nobody else may do either,
+ * nor read how it was made. A model the app's own agent used is never named to anyone.
+ */
+describe('the owner hides or deletes a page, and sees how it was made', () => {
+  const mine = async (go: (p: string) => Promise<Response>) => ((await (await go('/api/feed?tab=mine')).json()) as { pages: { id: string }[] }).pages.map((p) => p.id);
+  it('hides a page from Mine, and shows it again; nobody else may', async () => {
+    const w = await world(), go = await w.someone(), other = await w.someone();
+    const m = await published(w, go);
+    expect((await other(`/api/pages/${m.id}/hide`, { method: 'POST', body: {} })).status).toBe(403);
+    expect((await go(`/api/pages/${m.id}/hide`, { method: 'POST', body: {} })).status).toBe(200);
+    expect(await mine(go)).not.toContain(m.id);
+    expect((await go(`/api/pages/${m.id}/hide`, { method: 'POST', body: { hidden: false } })).status).toBe(200);
+    expect(await mine(go)).toContain(m.id);
+  });
+  it('deletes a page whole, its files with it; nobody else may', async () => {
+    const w = await world(), go = await w.someone(), other = await w.someone();
+    const m = await published(w, go);
+    const keep = await published(w, go);
+    expect((await other(`/api/pages/${m.id}`, { method: 'DELETE' })).status).toBe(403);
+    expect([...w.kept.keys()].some((k) => k.startsWith(`pages/${m.id}/`))).toBe(true);
+    expect((await go(`/api/pages/${m.id}`, { method: 'DELETE' })).status).toBe(200);
+    expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages WHERE id = ?').get(m.id)).toEqual({ n: 0 });
+    expect([...w.kept.keys()].filter((k) => k.startsWith(`pages/${m.id}/`))).toEqual([]);
+    expect((await go(`/api/pages/${m.id}`)).status).toBe(404);
+    // The other page, and its files, stay.
+    expect([...w.kept.keys()].some((k) => k.startsWith(`pages/${keep.id}/`))).toBe(true);
+    expect(await mine(go)).toContain(keep.id);
+  });
+  it('how a page was made is its owner\'s alone: anyone else is refused', async () => {
+    const w = await world(), go = await w.someone(), other = await w.someone();
+    const m = await published(w, go);
+    expect((await other(`/api/pages/${m.id}/meta`)).status).toBe(403);
+  });
+  it('a page the app\'s own agent made is said to be measured, and names no model', async () => {
+    const { madeByLine } = await import('../web/src/madeby.js');
+    const at = Date.UTC(2026, 11, 13, 9, 5);
+    expect(madeByLine({ source: 'app', models: ['claude-opus-5-5'], costUsd: 0.0123, listUsd: 0.0123, ms: 42000, reported: false, at })).not.toMatch(/claude|opus|gpt|gemini/i);
+    expect(madeByLine({ source: 'app', models: [], costUsd: 0.0123, listUsd: 0.0123, ms: 42000, reported: false, at })).toMatch(/^Made by tiffin · .* · 42 s · \$0\.012 measured$/);
+    expect(madeByLine({ source: 'chatgpt', models: ['gpt-5'], costUsd: null, listUsd: 0.42, ms: 63000, reported: true, at })).toMatch(/^Made by ChatGPT · gpt-5 · .* · 63 s · \$0\.42 as ChatGPT reported$/);
+    expect(madeByLine({ source: 'hermes', models: [], costUsd: null, listUsd: null, ms: null, reported: true, at })).toMatch(/^Made by Hermes · [^·]+$/);
+  });
+});
+
+/*
+ * Review 12-13: More showed Hide and Delete over a page that was not the person's (a house page, someone else's), because
+ * the app took the meta's 404 for its own. Ownership is what the page itself says to its maker alone (`own`).
+ */
+describe('the owner\'s rows show on the owner\'s page alone', () => {
+  it('a page that is not the person\'s, or that is not there, has no owner rows', async () => {
+    const { ownerView } = await import('../web/src/madeby.js');
+    const made = { source: 'app', models: [], costUsd: 0.01, listUsd: 0.01, ms: 1000, reported: false, at: 1 };
+    expect(ownerView({ ok: false }, { ok: false, status: 404 })).toBeNull();
+    expect(ownerView({ ok: true }, { ok: false, status: 403 })).toBeNull();
+    expect(ownerView({ ok: true, own: { tiffin: 'Sea' } }, { ok: false, status: 404 })).toEqual({ made: null });
+    expect(ownerView({ ok: true, own: { tiffin: 'Sea' } }, { ok: true, status: 200, body: made })).toEqual({ made });
+  });
+  it('a stranger reading a page is not told it is theirs', async () => {
+    const w = await world(), go = await w.someone(), other = await w.someone();
+    const m = await published(w, go);
+    expect(await (await go(`/api/pages/${m.id}`)).json()).toHaveProperty('own');
+    expect(await (await other(`/api/pages/${m.id}`)).json()).not.toHaveProperty('own');
   });
 });

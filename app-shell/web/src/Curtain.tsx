@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { Attachment, MakingStep, Meanwhile } from './api.js';
 import { Brolly } from './Brolly.js';
 import { Composer } from './Composer.js';
@@ -7,7 +7,7 @@ import { HermesMark } from './HermesMark.js';
 import { Markdown } from './Words.js';
 import { doingOf } from './doing.js';
 import { backOf } from './talked.js';
-import { badgeOf } from './badge.js';
+import { badgeOf, inkOn } from './badge.js';
 import { BADGES } from './hello.js';
 import { LET_GO, SETTLE, meet, snapFor } from './keyboard.js';
 import { followTo, outgrown } from './reach.js';
@@ -35,8 +35,8 @@ export const linesOf = (t: Turn, steps: Record<string, Step>): string[] => t.lin
  * is pushed to exactly its edge and moves on as the talk grows. A way back is always at its top left: one step of
  * the talk back, or, at the first step, the curtain folds.
  */
-export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBottom, onApps, onRefuse, onOpen, onStop, onAgain, focus, docked, picked }: {
-  state: CurtainState; focus?: boolean; /** The tiffin picked on Mine (spec 12-11): the curtain's top always shows it. */ picked?: string | null; /** A panel beside the stage: folded, its lip stays hanging in the column and is the way in. */ docked?: boolean; steps: Record<string, Step>; turns: Turn[];
+export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBottom, onApps, onRefuse, onOpen, onStop, onAgain, focus, docked, picked, tint, onSwipe }: {
+  state: CurtainState; focus?: boolean; /** The colour of the tiffin the talk stands in (none: Home, neutral). */ tint?: string | null; /** A swipe across the open sheet: to the tiffin beside (1: next, -1: before). */ onSwipe?: (step: 1 | -1) => void; /** The tiffin picked on Mine (spec 12-11): the curtain's top always shows it. */ picked?: string | null; /** A panel beside the stage: folded, its lip stays hanging in the column and is the way in. */ docked?: boolean; steps: Record<string, Step>; turns: Turn[];
   onState: (s: CurtainState) => void; onAnswer: (c: Choice | string, files?: Attachment[]) => void; onBack: () => void; onBottom: (px: number) => void;
   onApps: () => void; onRefuse: (why: 'file' | 'mic') => void; onOpen: (page: string) => void; onStop: (run: string) => void; onAgain: (making: Making) => void;
 }): JSX.Element {
@@ -140,6 +140,11 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     return () => ro.disconnect();
   }, []);
   // Whenever the talk grows it follows: to its end, or for a long reply to the reply's first line.
+  // Opened, the talk takes at most 70% of the screen; drawn down by its grip, all of it. Folded, it opens at 70% again.
+  const [full, setFull] = useState(false);
+  const drag = useRef<number | null>(null);
+  const across = useRef<[number, number] | null>(null);
+  useEffect(() => { if (state !== 'open') setFull(false); }, [state]);
   const inner = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = talk.current, content = inner.current;
@@ -167,10 +172,19 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     return () => clearTimeout(t);
   }, [state, last?.step, now?.foldAfter]);
 
-  return <div className="curtain" ref={whole} data-state={state} aria-hidden={state === 'closed' && !docked}>
-    <div className="curtain-body" ref={body} role="dialog" aria-label="Your tiffin agent">
+  return <div className="curtain" ref={whole} data-state={state} data-full={full ? '' : undefined} aria-hidden={state === 'closed' && !docked}>
+    <div className="curtain-body" ref={body} role="dialog" aria-label="Your tiffin agent" data-tint={tint ? '' : undefined} style={tint ? { '--sheet': tint, '--ink-on': inkOn(tint) } as CSSProperties : undefined}
+      onPointerDown={(e) => { across.current = (e.target as Element).closest('.visual, .leads, input, textarea, .grip, .choices') ? null : [e.clientX, e.clientY]; }}
+      onPointerUp={(e) => {
+        // Across, not down: a clear sideways swipe on the open sheet moves to the tiffin beside, page and talk together.
+        const from = across.current; across.current = null;
+        if (!from || state !== 'open') return;
+        const dx = e.clientX - from[0], dy = e.clientY - from[1];
+        if (Math.abs(dx) > 56 && Math.abs(dx) > 2 * Math.abs(dy)) onSwipe?.(dx < 0 ? 1 : -1);
+      }}>
       <div className="col curtain-top">
-        <button className="round tap" type="button" aria-label={backOf(turns) === 'step' ? 'Back' : 'Fold'} onClick={onBack}><Back /></button>
+        {/* One way to close (owner spec 12-13): the grip. The top keeps only the way back a step. */}
+        {backOf(turns) === 'step' ? <button className="round tap" type="button" aria-label="Back" onClick={onBack}><Back /></button> : <span className="spacer" />}
         {(picked ?? last?.scope) ? <span className="scope" aria-label={(picked ?? last?.scope)!}><b>{badgeOf((picked ?? last?.scope)!)}</b><span>{picked ?? last?.scope}</span></span> : <img src="/wordmark.png" alt="" width="42" height="18" />}
         <span className="spacer" />
       </div>
@@ -190,7 +204,12 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
         {state !== 'peek' && !telling && !last?.answer && now?.body}
       </div></div>
       {state === 'open' && now?.ask && <Composer focus={focus} placeholder={now.ask} busy={Boolean(last?.waiting)} onSend={(text, files) => onAnswer(text, files)} onApps={onApps} onRefuse={onRefuse} />}
-      <button className="grip" type="button" data-sound="none" aria-label="Fold" tabIndex={state === 'open' ? 0 : -1} aria-hidden={state !== 'open'} onClick={() => onState('closed')}><i /><span className="hint"><Canopy size={16} />{docked ? 'Ask me' : 'Tell me what to keep'}</span></button>
+      <button className="grip" type="button" data-sound="none" aria-label="Fold" tabIndex={state === 'open' ? 0 : -1} aria-hidden={state !== 'open'}
+        onPointerDown={(e) => { drag.current = e.clientY; e.currentTarget.setPointerCapture?.(e.pointerId); }}
+        onPointerUp={(e) => { const from = drag.current; drag.current = null; if (from === null) return; const dy = e.clientY - from;
+          // Drawn down it takes the whole screen (and back to its first height); a tap or a push up folds it.
+          if (dy > 40) setFull((f) => !f); else onState('closed'); }}
+        onClick={(e) => { if (e.detail === 0) onState('closed'); }}><i /><span className="hint"><Canopy size={16} />{docked ? 'Ask me' : 'Tell me what to keep'}</span></button>
     </div>
     <svg className="canopy" viewBox="0 0 390 28" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H390V4C390 18 300 28 195 28C90 28 0 18 0 4Z" /></svg>
     {(state === 'peek' || (docked && state === 'closed')) && <button className="peek-hit" type="button" data-sound="none" aria-label="Open" onClick={() => onState('open')} />}

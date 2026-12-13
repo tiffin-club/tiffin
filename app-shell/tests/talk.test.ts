@@ -876,7 +876,79 @@ describe('a page is not started while one is being made', () => {
     expect(r.make).toEqual({ into: 'Ramen', brief: 'broth' });
     expect(r.busy).toBeUndefined();
   });
+  it('the agent points to More for how a page was made, and names no model', () => {
+    expect(TALK).toMatch(/More on that page shows its maker how it was made[^']*never name a model/);
+  });
   it('the agent is told a complaint or thanks is not a page to make', () => {
     expect(TALK).toMatch(/complaint or thanks is not a page/i);
+  });
+});
+
+/**
+ * Each tiffin keeps its own talk: a line said over one of the person's pages is kept in that page's tiffin, a window
+ * reads back only the talk of the tiffin it stands in (none: Home), and the agent gets that talk with one line for each
+ * other tiffin's, never their whole talk.
+ */
+describe('each tiffin keeps its own talk', () => {
+  const A = 'w_windowAAAAAAAA';
+  const rooms = (s: Awaited<ReturnType<typeof signedIn>>) => {
+    for (const [t, subject] of [['tr_seaaaaaaaaaa', 'Sea tides'], ['tr_ramenaaaaaaa', 'Ramen nights']] as const) {
+      s.raw.prepare('INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES (?, ?, ?, ?, 1, 1)').run(t, s.person, subject.toLowerCase(), subject);
+    }
+    s.raw.prepare("INSERT INTO pages (id, track_id, made_by, title, made_at, updated_at) VALUES ('pg_seaaaaaaaaaa', 'tr_seaaaaaaaaaa', ?, 'Tides', 1, 1)").run(s.person);
+    s.raw.prepare("INSERT INTO pages (id, track_id, made_by, title, made_at, updated_at) VALUES ('pg_ramenaaaaaaa', 'tr_ramenaaaaaaa', ?, 'Broth', 1, 1)").run(s.person);
+  };
+  it('keeps a line said over a page in that page\'s tiffin, and one said elsewhere at Home', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    rooms(s);
+    net(() => claude('Low tide at six.'));
+    await s.go('/api/talk', { method: 'POST', body: { ...SAID, open: 'pg_seaaaaaaaaaa' }, win: A });
+    await s.go('/api/talk', { method: 'POST', body: SAID, win: A });
+    expect(s.raw.prepare('SELECT who, track_id FROM talk_lines ORDER BY n').all()).toEqual([
+      { who: 'me', track_id: 'tr_seaaaaaaaaaa' }, { who: 'agent', track_id: 'tr_seaaaaaaaaaa' },
+      { who: 'me', track_id: null }, { who: 'agent', track_id: null },
+    ]);
+  });
+  it('a page that is not the person\'s own keeps the line at Home', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    rooms(s);
+    s.raw.exec('PRAGMA foreign_keys = OFF');
+    s.raw.prepare("UPDATE pages SET made_by = 'someone-else' WHERE id = 'pg_seaaaaaaaaaa'").run();
+    net(() => claude('Low tide at six.'));
+    await s.go('/api/talk', { method: 'POST', body: { ...SAID, open: 'pg_seaaaaaaaaaa' }, win: A });
+    expect(s.raw.prepare('SELECT DISTINCT track_id FROM talk_lines').all()).toEqual([{ track_id: null }]);
+  });
+  it('a window reads back only the talk of the tiffin it stands in, Hermes\'s with it', async () => {
+    const s = await signedIn();
+    rooms(s);
+    const t = Date.now();
+    const talk = (text: string, track: string | null, at: number) => s.raw.prepare("INSERT INTO talk_lines (person_id, win, who, text, att, tap, shows, at, track_id) VALUES (?, ?, 'agent', ?, 0, 0, NULL, ?, ?)").run(s.person, A, text, at, track);
+    talk('home line', null, t - 4000);
+    talk('sea line', 'tr_seaaaaaaaaaa', t - 3000);
+    talk('ramen line', 'tr_ramenaaaaaaa', t - 2000);
+    s.raw.prepare("INSERT INTO hermes_lines (person_id, who, win, seat, text, at, track_id) VALUES (?, 'hermes', '', 'my-mac', 'hermes on sea', ?, 'tr_seaaaaaaaaaa')").run(s.person, t - 1000);
+    const read = async (q: string) => ((await (await s.go('/api/talk/lines' + q)).json()) as { lines: { text: string }[] }).lines.map((l) => l.text);
+    expect(await read('?open=pg_seaaaaaaaaaa')).toEqual(['sea line', 'hermes on sea']);
+    expect(await read('?open=pg_ramenaaaaaaa')).toEqual(['ramen line']);
+    expect(await read('')).toEqual(['home line']);
+    // Read on after a cursor, too: only that tiffin's new lines.
+    const cur = (s.raw.prepare('SELECT MIN(n) AS n FROM talk_lines').get() as { n: number }).n;
+    expect(await read(`?open=pg_ramenaaaaaaa&after=${cur}`)).toEqual(['ramen line']);
+  });
+  it('the agent gets one line for each other tiffin\'s talk, never its whole talk', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    rooms(s);
+    const t = Date.now();
+    const talk = (text: string, track: string, at: number) => s.raw.prepare("INSERT INTO talk_lines (person_id, win, who, text, att, tap, shows, at, track_id) VALUES (?, ?, 'agent', ?, 0, 0, NULL, ?, ?)").run(s.person, A, text, at, track);
+    talk('An older ramen thought that must not travel.', 'tr_ramenaaaaaaa', t - 3000);
+    talk('Shoyu broth is the one to try first.\nSecond line that stays behind.', 'tr_ramenaaaaaaa', t - 2000);
+    talk('Low tide at six.', 'tr_seaaaaaaaaaa', t - 1000);
+    const calls = net(() => claude('Spring tides next week.'));
+    await s.go('/api/talk', { method: 'POST', body: { ...SAID, open: 'pg_seaaaaaaaaaa' }, win: A });
+    const sent = JSON.stringify(calls[0]!.body);
+    expect(sent).toContain('Ramen nights: Shoyu broth is the one to try first.');
+    expect(sent).not.toContain('Second line that stays behind');
+    expect(sent).not.toContain('An older ramen thought');
+    expect(sent).not.toContain('Sea tides: Low tide');
   });
 });

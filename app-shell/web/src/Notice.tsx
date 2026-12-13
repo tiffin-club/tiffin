@@ -1,7 +1,7 @@
 import { useEffect, useState, type JSX } from 'react';
 import { sound } from './sound/engine.js';
 
-export interface Note { id: number; title: string; line?: string; color?: string; onTap?: () => void }
+export interface Note { id: number; title: string; line?: string; color?: string; onTap?: () => void; /** How long it stays, in ms (an undo stays ten seconds). */ ms?: number }
 
 /**
  * A notice drops from the top as the small dark pill opening into a card (Campsite's island), stays long enough to
@@ -14,7 +14,7 @@ export function Notice({ note, onDone }: { note: Note | null; onDone: () => void
     setLeaving(false);
     // A page that arrives (it comes with its colour) is set down like a cup on a saucer; a plain notice is silent.
     if (note.color) sound.play('drop');
-    const a = setTimeout(() => setLeaving(true), 3200), b = setTimeout(onDone, 3560);
+    const stay = note.ms ?? 3200, a = setTimeout(() => setLeaving(true), stay), b = setTimeout(onDone, stay + 360);
     return () => { clearTimeout(a); clearTimeout(b); };
   }, [note?.id]);
   if (!note) return null;

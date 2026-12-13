@@ -1,3 +1,4 @@
+import { ownerView, type MadeBy } from './madeby.js';
 /** What the app asks the worker for. */
 import { WIN, type Heard } from './talked.js';
 export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; comments?: number }
@@ -36,13 +37,13 @@ export interface Rail { chatgpt: PlanView | null; house: boolean }
 /** The person's own Hermes Agents (src/hermes/gateway.ts): each machine connected by QR, and how to install one. */
 export interface HermesView { seats: { name: string; live: boolean; working: boolean }[] }
 /** One line of the talk with Hermes; a page it sent comes as its card. */
-export interface HermesLine { n: number; who: 'me' | 'hermes'; /** The window it was said in (talked.ts WIN). */ win: string; seat: string | null; text: string; at: number; next?: string[]; visual?: string; page?: { id: string; title: string; color: string; tiffin: string; link: string } }
+export interface HermesLine { n: number; who: 'me' | 'hermes'; /** The window it was said in (talked.ts WIN). */ win: string; seat: string | null; text: string; at: number; /** The tiffin it was said in, by name; null: Home. */ room?: string | null; next?: string[]; visual?: string; page?: { id: string; title: string; color: string; tiffin: string; link: string } }
 /** One line of the talk; `att` counts what the person attached to it. */
 export interface Said { who: 'me' | 'agent'; text: string; att?: number; /** Tapped from an offer, not typed. */ tap?: boolean }
 /** A photo or document ready to go: its bytes in base64, and an address of its own for the thumbnail. */
 export interface Attachment { name: string; type: string; data: string; url: string }
 export type ToMake = { character: 'tracking' | 'travel'; subject: string };
-export type MakeAsk = { brief: string; into?: string; /** A twist: the page of the person's fork it is made on (src/store/fork.ts). */ from?: string } | { keep: ToMake };
+export type MakeAsk = { brief: string; into?: string; /** A twist: the page of the person's fork it is made on (src/store/fork.ts). */ from?: string; /** The page the talk stands over: its tiffin's talk is the one the page is made on. */ open?: string } | { keep: ToMake };
 /** What a person has connected, and whether it is switched on (src/connector/connections.ts). */
 export interface Connection { id: string; name: string; on: boolean; fix?: 'connect' | 'reconnect' }
 export interface Meanwhile { id: string; title: string; tiffin: string; color: string }
@@ -65,6 +66,16 @@ export type Published = { tiffin: { id: string; name: string }; pages: number; e
 
 export const api = {
   /** A page of the person's own that no feed brought (an address naming an older one): where it belongs, or null. */
+  /** Whether the person made this page, and how it was made: the server answers its owner alone (403 to anyone else). */
+  ownPage: async (id: string): Promise<{ made: MadeBy | null } | null> => {
+    const r = await fetch(`/api/pages/${id}`, { credentials: 'same-origin' }).catch(() => null);
+    const page = { ok: Boolean(r?.ok), own: r?.ok ? ((await r.json().catch(() => ({}))) as { own?: unknown }).own : undefined };
+    if (!page.own) return null;
+    const m = await fetch(`/api/pages/${id}/meta`, { credentials: 'same-origin' }).catch(() => null);
+    return ownerView(page, m ? { ok: m.ok, status: m.status, body: m.ok ? await m.json() as MadeBy : undefined } : null);
+  },
+  hidePage: (id: string, hidden: boolean): Promise<boolean> => post<{ ok?: boolean }>(`/api/pages/${id}/hide`, { hidden }).then((r) => Boolean(r.ok), () => false),
+  deletePage: async (id: string): Promise<boolean> => (await fetch(`/api/pages/${id}`, { method: 'DELETE', credentials: 'same-origin', headers: { 'x-tiffin': '1' } }).catch(() => null))?.ok ?? false,
   lone: async (id: string): Promise<PageInfo | null> => {
     const r = await fetch('/api/pages/' + encodeURIComponent(id), { credentials: 'same-origin' }).catch(() => null);
     const own = r?.ok ? ((await r.json()) as { own?: { tiffin: string; color: string; title: string } }).own : undefined;
@@ -147,7 +158,7 @@ export const api = {
   plan: (b: { use?: boolean; off?: boolean }) => post<{ chatgpt: PlanView | null }>('/api/plan', b),
   hermes: async (): Promise<HermesView | null> => { const r = await fetch('/api/hermes', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<HermesView> : null; },
   hermesLines: async (after: number): Promise<{ lines: HermesLine[]; working: boolean; step: string | null; cursor: number }> => (await fetch(`/api/hermes/lines?after=${after}`, { credentials: 'same-origin' })).json() as Promise<{ lines: HermesLine[]; working: boolean; step: string | null; cursor: number }>,
-  hermesSay: (text: string): Promise<boolean> => post<{ n?: number }>('/api/hermes/say', { text }).then((r) => Boolean(r.n), () => false),
+  hermesSay: (text: string, open?: string): Promise<boolean> => post<{ n?: number }>('/api/hermes/say', { text, ...(open ? { open } : {}) }).then((r) => Boolean(r.n), () => false),
   hermesOff: (name: string) => post<{ ok: boolean }>('/api/hermes/off', { name }),
   /** A Hermes's QR: the machine and the four letters its terminal shows, or null once it is gone. */
   hermesLink: async (link: string): Promise<{ host: string; code: string } | null> => { const r = await fetch(`/api/hermes/link/${link}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<{ host: string; code: string }> : null; },
@@ -155,7 +166,8 @@ export const api = {
   hermesCode: (code: string): Promise<{ ok?: boolean; name?: string; error?: string }> => post<{ ok?: boolean; name?: string; error?: string }>('/api/hermes/code', { code }).catch(() => ({ error: 'OFFLINE' })),
   hermesAnswer: (link: string, approve: boolean): Promise<boolean> => post<{ ok?: boolean }>(`/api/hermes/link/${link}`, { approve }).then((r) => Boolean(r.ok), () => false),
   /** The kept talk after a cursor; with none, the last lines of the talk so far and their cursor (src/model/lines.ts). */
-  talkLines: async (after: number | null): Promise<{ lines: Heard[]; cursor: number } | null> => { const r = await fetch(after === null ? '/api/talk/lines' : `/api/talk/lines?after=${after}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<{ lines: Heard[]; cursor: number }> : null; },
+  /** The talk of the tiffin the page `open` stands in (none: Home), after a cursor or, with none, the last of it. */
+  talkLines: async (after: number | null, open?: string): Promise<{ lines: Heard[]; cursor: number } | null> => { const q = new URLSearchParams(); if (after !== null) q.set('after', String(after)); if (open) q.set('open', open); const r = await fetch(`/api/talk/lines${q.size ? `?${q}` : ''}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<{ lines: Heard[]; cursor: number }> : null; },
   /** One turn of the talk; with `hear`, the reply is heard as it is written (what may show so far), then comes whole. */
   talk: async (said: Said[], files: Attachment[] = [], hear?: (shown: string, drawn: string) => void, open?: string, wake?: 'plan' | 'app' | 'tiffin' | 'home'): Promise<Talked> => {
     const body = JSON.stringify({ said, ...(wake ? { wake } : {}), ...(open ? { open } : {}), ...(files.length ? { files: files.map(({ name, type, data }) => ({ name, type, data })) } : {}), ...(hear ? { stream: true } : {}) });

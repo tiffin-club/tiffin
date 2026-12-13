@@ -42,7 +42,7 @@
 }
 :root[data-look='light'] .curtain-top img { filter: invert(1); }
 :root[data-look='light'] .switch::after, :root[data-look='light'] .pf-switch i { box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
-:root[data-look='light'] .sheet, :root[data-look='light'] .pf-sheet, :root[data-look='light'] .out-link { box-shadow: 0 8px 32px rgba(0, 0, 0, .16); }
+:root[data-look='light'] .more-menu, :root[data-look='light'] .pf-sheet, :root[data-look='light'] .out-link { box-shadow: 0 8px 32px rgba(0, 0, 0, .16); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body, #root { margin: 0; height: 100%; background: var(--deep); color: var(--t1); font: 15px/22px var(--font); overscroll-behavior: none; }
 button, input { font: inherit; color: inherit; }
@@ -59,7 +59,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 html, body { position: fixed; inset: 0; overflow: hidden; width: 100%; }
 :root[data-shell='screen'], :root[data-shell='screen'] body, :root[data-shell='screen'] #root { position: relative; inset: auto; height: var(--screen-h); overflow: hidden; }
 :root[data-shell='screen'] .app, :root[data-shell='screen'] .out, :root[data-shell='screen'] .pf, :root[data-shell='screen'] .veil, :root[data-shell='screen'] .pf-veil { position: absolute; top: 0; left: 0; right: 0; bottom: auto; height: var(--screen-h); }
-:root[data-shell='screen'] .sheet, :root[data-shell='screen'] .pf-sheet { position: absolute; }
+:root[data-shell='screen'] .more-menu, :root[data-shell='screen'] .pf-sheet { position: absolute; }
 
 /* Under the status bar. A phone that draws the page there (safe top 62) gets iOS 26's own layer over it, above every
    web layer: it blurs what is there and mixes it about half and half with the page's background colour. A flat band in
@@ -198,7 +198,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
    there keeps the page's own colour and the lip comes down below it (the top over the header changed colour). */
 .curtain:not([data-state='open']) { clip-path: inset(calc(100% - 52px) -50px -50px -50px); }
 .curtain > * { pointer-events: auto; }
-.curtain[data-state='closed'] { transform: translateY(calc(-100% - 8px)) scaleX(.88); transition-duration: 600ms; }
+.curtain[data-state='closed'] { transform: translateY(calc(-100% - 8px)) scaleX(.88); transition-duration: 220ms; }
 .curtain[data-state='closed'] > * { pointer-events: none; }
 /* Leaning in (gentler): only its lip shows, with the grip breathing in the accent; no words, a small push.
    Full width: a narrower lip let the page show through at both sides. */
@@ -206,7 +206,9 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .curtain[data-state='peek'] .talk { visibility: hidden; }
 .curtain[data-state='peek'] .grip i { animation: breathe 2.4s ease-in-out infinite; }
 @keyframes breathe { 0%, 100% { transform: scaleX(1); opacity: .7; } 50% { transform: scaleX(1.5); opacity: 1; } }
-.curtain[data-state='open'] { transform: none; }
+.curtain[data-state='open'] { transform: none; transition-duration: 280ms; }
+/* Opened on a phone it stops at 70% of the screen (its canopy under it), so the page under it is seen playing; the grip draws it to the whole. */
+html[data-posture='compact'] .curtain[data-state='open']:not([data-full]):not([data-meet]) .curtain-body { max-height: calc(70dvh - 12px); }
 /* Typing, the curtain sits on the keyboard (keyboard.ts): its top follows what iOS shows, its body is set to reach the keys. */
 .curtain[data-state='open'][data-meet] { transform: translateY(var(--meet-top, 0px)); transition-duration: 0s; }
 .curtain[data-meet] .curtain-body { max-height: none; }
@@ -254,7 +256,7 @@ html[data-posture='medium'] .header [aria-label='Talk to your tiffin agent']:not
 .curtain-top > * { height: 44px; }
 .curtain-top img { height: 18px; width: auto; opacity: .9; margin-top: 13px; }
 .curtain-top .spacer { width: 44px; }
-.talk { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; padding-top: 16px; padding-bottom: 16px; }
+.talk { flex: 1 1 auto; min-height: 0; overflow-y: auto; touch-action: pan-y; scrollbar-width: none; padding-top: 16px; padding-bottom: 16px; }
 .talk::-webkit-scrollbar { display: none; }
 /* A click gives the talk the arrows (tabIndex -1); it is not a field, so it shows no focus ring. */
 .talk:focus { outline: none; }
@@ -428,7 +430,7 @@ html[data-posture='medium'] .face:has(> .tiffins) .gallery, html[data-posture='e
   .tiffins .disk span i { animation: none; display: inline; }
   .tiffins .disk[data-runs] span { text-overflow: ellipsis; }
   .curtain[data-state='peek'] .grip i, .grip .hint svg { animation: none; }
-  .app, .scene, .curtain-body, .pf-group, .cube, .face { transition: none; }
+  .curtain, .app, .scene, .curtain-body, .pf-group, .cube, .face { transition: none; }
   .brolly .turn, .brolly i { animation: none; }
   .rail button[data-play] { animation: none; }
   .focus-exit { transition: none; }
@@ -454,6 +456,7 @@ html[data-posture='medium'] .face:has(> .tiffins) .gallery, html[data-posture='e
 .row:hover { background: var(--hover); }
 .row + .row { box-shadow: inset 0 1px 0 var(--line); }
 .row span { color: var(--t3); }
+.row[data-danger] { color: var(--danger, #e5484d); }
 .switch { flex: none; position: relative; width: 44px; height: 28px; border-radius: 14px; background: var(--track); transition: background-color 200ms var(--ease); }
 .switch::after { content: ''; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 10px; background: var(--knob); transition: transform 200ms var(--ease); }
 .row[aria-checked='true'] .switch { background: var(--accent); }
@@ -605,20 +608,27 @@ body[data-player-full] { overflow: hidden; }
 .making.meanwhile .swatch { width: 32px; height: 42px; border-radius: 8px; }
 /* A sheet from the foot (the page's More): a column with room on both sides, rows sized to it. */
 .veil { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .4); animation: fade 240ms var(--ease); }
-.sheet { position: fixed; z-index: 41; left: 50%; bottom: calc(var(--safe-bottom) + 8px); width: min(var(--col), calc(100% - 2 * 12px)); transform: translateX(-50%); display: flex; flex-direction: column; gap: 12px; padding: 8px 12px 12px; border-radius: 28px; background: var(--card); animation: sheet-up 360ms var(--ease) both; }
+.more-veil { background: transparent; animation: none; }
+/* More: a menu grown out of the ⋯, the rail's last button (48px, 16px under it, the rail 12px in and 76px up), as iOS opens a
+   button's menu (owner 12-13): it stands just over the ⋯, at the rail's own edge, and grows up out of it. Groups of rows, apart. */
+.more-menu { position: fixed; z-index: 41; right: 12px; bottom: calc(var(--safe-bottom) + 76px + 16px + 48px + 4px); width: 248px; max-width: calc(100% - 24px); display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; background: var(--raised); box-shadow: 0 8px 32px rgba(0, 0, 0, .32); transform-origin: calc(100% - 24px) 100%; animation: menu-in 260ms var(--ease) both; }
+.more-menu .rows { max-width: none; border-radius: 0; }
+.more-menu .rows + .rows { box-shadow: inset 0 1px 0 var(--line); }
+@keyframes menu-in { from { transform: scale(.4); opacity: 0; } }
 @keyframes sheet-up { from { transform: translate(-50%, 24px); opacity: 0; } }
 .sheet-grip { align-self: center; width: 36px; height: 4px; border-radius: 2px; background: var(--track); }
-.sheet-head { display: flex; flex-direction: column; padding: 4px 8px 0; }
-.sheet-head small { color: var(--t3); font-size: 13px; }
-.sheet-head b { font-size: 17px; font-weight: 600; }
-.sheet .rows { max-width: none; }
+.more-menu .made-by { padding: 10px 16px; color: var(--t3); font-size: 12px; box-shadow: inset 0 -1px 0 var(--line); }
+.more-menu .made-by span { white-space: nowrap; }
+.more-menu .row[data-danger] .row-mark { color: inherit; }
+.more-menu .row[data-copied] .row-mark { color: var(--ok); animation: copied 320ms var(--ease) both; }
+@keyframes copied { 0% { scale: .4; opacity: 0; } 60% { scale: 1.15; opacity: 1; } 100% { scale: 1; } }
 .row-mark { display: grid; place-items: center; width: 24px; margin-right: 4px; color: var(--t2); }
-.sheet .row { justify-content: flex-start; width: 100%; }
+.more-menu .row { justify-content: flex-start; width: 100%; min-height: 44px; }
 .row[data-done] { opacity: .42; }
-.sheet .row[data-armed] { color: var(--red); transition: color .2s cubic-bezier(.22,1,.36,1); }
-.sheet .row[data-armed] .row-mark { color: var(--red); }
-.sheet .row[data-armed] .row-mark path { fill: currentColor; }
-@media (prefers-reduced-motion: reduce) { .sheet, .veil { animation: none; } }
+.more-menu .row[data-armed] { color: var(--red); transition: color .2s cubic-bezier(.22,1,.36,1); }
+.more-menu .row[data-armed] .row-mark { color: var(--red); }
+.more-menu .row[data-armed] .row-mark path { fill: currentColor; }
+@media (prefers-reduced-motion: reduce) { .more-menu, .more-menu .row-mark, .veil { animation: none; } }
 /* The Lounge's comments, as YouTube's panel: from the foot, its own head, the field with your face at the bottom. */
 .comments { position: fixed; z-index: 41; left: 50%; bottom: 0; width: min(var(--col), 100%); height: min(72dvh, 640px); transform: translateX(-50%); display: flex; flex-direction: column; border-radius: 24px 24px 0 0; background: var(--card); color: var(--t1); animation: sheet-up 360ms var(--ease) both; }
 :root[data-shell='screen'] .comments { position: absolute; }
@@ -782,6 +792,9 @@ body[data-player-full] { overflow: hidden; }
 .scope { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 60vw; height: 32px; padding: 0 12px 0 4px; border-radius: 16px; background: var(--raised); color: var(--t1); font-size: 14px; }
 .scope b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 12px; background: var(--line); font-size: 11px; font-weight: 600; }
 .scope span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The sheet over a tiffin takes its colour (owner spec 12-13), its chip as the rail's disk; at Home it stays the card. */
+.curtain-body[data-tint] { background: color-mix(in srgb, var(--sheet) 24%, var(--card)); }
+.curtain-body[data-tint] .scope b { background: var(--sheet); color: var(--ink-on); box-shadow: inset 0 0 0 1px var(--line); }
 .choices[data-scope] .btn.quiet::before { content: '↳'; margin-right: 6px; opacity: .55; }
 
 /* The greeting on opening (spec 12-11): where it was read from, as marks with a word, and the one page to start or hide. */

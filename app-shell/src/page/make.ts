@@ -29,7 +29,7 @@ import { references, referencesText } from '../make/refs.js';
 import { giveStance } from '../track/stance.js';
 import { readings } from '../make/tools.js';
 import { VISUAL_WAYS } from '../model/visual.js';
-import { recentVisual } from '../model/lines.js';
+import { recentVisual, roomOf } from '../model/lines.js';
 import { askStop, end, metered, openRun, recentRuns, rulesOf, runOf, send, showing, stopWatch, teller, viewOf, type Row, type RunsEnv, type Step } from '../run/runs.js';
 import { publishPage, pagesIn, replaceHtml, type PageEnv } from './bundle.js';
 import { kitIn, type TiffinKit } from './kit.js';
@@ -564,7 +564,7 @@ export async function making(request: Request, env: MakeEnv): Promise<Response |
   if (request.method === 'GET') return json({ runs: await Promise.all((await recentRuns(env.DB, p.id)).map((r) => viewOf(env.DB!, r, origin))) });
   if (request.method !== 'POST') return json({ error: 'NOT_FOUND' }, 404);
 
-  const body = await request.json().catch(() => null) as { brief?: unknown; into?: unknown; from?: unknown; keep?: { character?: unknown; subject?: unknown } } | null;
+  const body = await request.json().catch(() => null) as { brief?: unknown; into?: unknown; from?: unknown; open?: unknown; keep?: { character?: unknown; subject?: unknown } } | null;
   const line = (v: unknown, n: number): string => [...String(v ?? '').replace(/\s+/g, ' ').trim()].slice(0, n).join('');
   // A page into a tiffin ({brief, into}), or a tiffin kept from now on ({keep: {character, subject}}).
   let keep: MakeAsk['keep'];
@@ -585,7 +585,7 @@ export async function making(request: Request, env: MakeEnv): Promise<Response |
   const files = keep ? [] : filesOf(body);
   if (!files) return json({ error: 'FILE_REFUSED' }, 400);
   const kept = files.length ? await hold(env.R2, files) : [];
-  const visual = keep ? undefined : await recentVisual(env.DB, p.id);
+  const visual = keep ? undefined : await recentVisual(env.DB, p.id, 6, await roomOf(env.DB, p.id, body?.open));
   const asked: MakeAsk = { ...(visual ? { visual } : {}), ...(original ? { original } : {}), brief, into, talk: talkOf(body, false) ?? '', name: p.name.split(/\s+/)[0] ?? '', likes: p.topics, ...(keep ? { keep } : {}), ...(kept.length ? { files: kept } : {}) };
   return begin(env, p.id, asked, kept, origin);
 }
