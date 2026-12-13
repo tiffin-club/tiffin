@@ -745,6 +745,7 @@ sys.path.insert(0, sys.argv[1])
 from tiffin import adapter
 class P: extra = {'token': 'tf_' + 'a' * 24, 'url': 'https://hermes.tiffin.club'}
 out = asyncio.run(adapter._standalone_send(P(), 'tiffin:tr_seaaaaaaaaaa', 'Spring tides are in: the page has the times.', media_files=[sys.argv[2]]))
+asyncio.run(adapter._standalone_send(P(), 'tiffin', 'Good morning.'))
 print(json.dumps({
   'chats': [adapter.chat_of({'tiffin': {'id': 'tr_seaaaaaaaaaa', 'subject': 'Sea tides'}}), adapter.chat_of({}), adapter.chat_of({'tiffin': {'id': '../x', 'subject': 'x'}})],
   'rooms': [adapter.room_of('tiffin:tr_seaaaaaaaaaa'), adapter.room_of('tiffin:home'), adapter.room_of('tiffin'), adapter.room_of('tiffin:../x')],
@@ -760,6 +761,8 @@ print(json.dumps({
     expect(out.calls).toEqual([
       { url: 'https://hermes.tiffin.club/api/channel', tiffin: 'tr_seaaaaaaaaaa', json: null, html: true },
       { url: 'https://hermes.tiffin.club/api/channel', tiffin: 'tr_seaaaaaaaaaa', json: { text: 'Spring tides are in: the page has the times.' }, html: false },
+      // The home channel is named Home: an answer naming nothing is filed where the person last asked.
+      { url: 'https://hermes.tiffin.club/api/channel', tiffin: 'home', json: { text: 'Good morning.' }, html: false },
     ]);
     const adapterText = (await import('node:fs')).readFileSync(new URL('../../plugins/hermes/tiffin/adapter.py', import.meta.url), 'utf8');
     expect(adapterText).toMatch(/HINT = \([\s\S]*(scheduled|cron)[\s\S]*\)\n/);
