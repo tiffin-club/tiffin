@@ -132,6 +132,9 @@ describe('a held page that could not be played is marked unchecked, never passed
     expect(status).toBe(422);
     expect(bad).toMatchObject({ error: 'CHECK_FAILED', faults: [expect.objectContaining({ at: 'data' })] });
     expect((await patchData(env, 'g_1', id, { lake: 'Louise' }, 'app:Claude'))[1]).toBe(200);
+    // Words that only look like markup pass, and the house's keeper is not held here.
+    expect((await patchData(env, 'g_1', id, { lake: 'a<b and c>d, onshore = 12' }, 'app:Claude'))[1]).toBe(200);
+    expect((await patchData(env, 'g_1', id, { lake: '<b>Moraine</b>' }, 'tiffin'))[1]).toBe(200);
   });
 });
 

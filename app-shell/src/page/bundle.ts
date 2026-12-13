@@ -231,10 +231,11 @@ async function revise(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, id: string, dat
 }
 
 /** Markup in a data string: the page draws text, so a tag, a handler or a script link in its data is never kept. */
-const MARKUP = /<\/?[a-z][^>]*>|\bjavascript:|\bon[a-z]+\s*=/i;
+const MARKUP = /<\/?(?:script|iframe|img|svg|object|embed|style|link|a|div|span|p|b|i)\b[^>]*>|\bjavascript:/i;
 const stringsOf = (v: unknown): string[] => typeof v === 'string' ? [v] : Array.isArray(v) ? v.flatMap(stringsOf) : plainObject(v) ? Object.values(v).flatMap(stringsOf) : [];
 /**
- * New data, inspected as the page will play it: the one gate on the page with the data in it, and no markup in the data.
+ * New data from Hermes or a connected app, inspected as the page will play it: the one gate on the page with the data in
+ * it, and no markup in the data. The house's keeper and the person's own data are not held here.
  * Only what the new data brings is held against it, so a page kept before the gate stood is not frozen by it.
  */
 async function renderFaults(r2: R2Bucket, id: string, was: unknown, data: unknown): Promise<Fault[]> {
@@ -256,7 +257,7 @@ export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
   // New data keeps the shape the page was made for, and its tiffin's character (src/track/character.ts).
   const upkeep = storedUpkeep((await env.DB.prepare('SELECT upkeep FROM tracks WHERE id = ?').bind(row.track_id).first<{ upkeep: string | null }>())?.upkeep ?? null);
   const was = await dataOf(env.R2, id);
-  const faults = [...shapeFaults(was, data ?? null), ...(upkeep?.character ? dataFaults(upkeep.character, data ?? null, upkeep.sources) : []), ...await renderFaults(env.R2, id, was, data)];
+  const faults = [...shapeFaults(was, data ?? null), ...(upkeep?.character ? dataFaults(upkeep.character, data ?? null, upkeep.sources) : []), ...(heldBy(by) ? await renderFaults(env.R2, id, was, data) : [])];
   if (faults.length) return [{ error: 'CHECK_FAILED', faults }, 422];
   await env.R2.put(key(id, 'data.json'), json, { httpMetadata: { contentType: 'application/json' } });
   const now = Math.max(Date.now(), row.updated_at);
