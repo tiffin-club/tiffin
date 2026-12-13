@@ -36,6 +36,8 @@ export function cubeMs(dist: number, v: number | undefined, w: number): number {
  */
 export const cubeTransform = (rest: boolean, deg: number): string => (rest ? 'none' : `translateZ(-50cqw) rotateY(${deg}deg)`);
 export const faceTransform = (rest: boolean, on: boolean, slot: Slot): string => (rest && on ? 'none' : `rotateY(${faceAngle(slot)}deg) translateZ(50cqw)`);
+/** A face loads its pages when it is on, or while the cube turns; at rest, the face turned away holds no page off screen. */
+export const framesOn = (on: boolean, rest: boolean): boolean => on || !rest;
 
 /**
  * What a tab change does to the cube (staging 12-11: a blank Lounge). Another face: it turns. Back on the face drawn

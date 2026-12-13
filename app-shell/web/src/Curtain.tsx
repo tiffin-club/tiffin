@@ -24,7 +24,7 @@ export interface Turn { step: string; answer?: string; shown?: Shown[]; lines?: 
  * A page being made from the talk, as its card shows it: when it began, the tiffin it goes in, each step so far; then
  * the page and its link, and how long it took, or why it did not come.
  */
-export interface Making { id: number; from: number; /** The run making it, once the server took the ask. */ run?: string; tiffin?: { name: string; fresh: boolean }; steps: MakingStep[]; made?: { id: string; title: string; color: string; link: string; took: number }; failed?: string; /** Where a failure has a way on: the tap that goes to it (the house's share reached, a ChatGPT to connect). */ help?: { label: string; href: string }; /** Pages of theirs, unopened, to look at until it is made. */ meanwhile?: Meanwhile[] }
+export interface Making { id: number; from: number; /** The run making it, once the server took the ask. */ run?: string; tiffin?: { name: string; fresh: boolean }; steps: MakingStep[]; made?: { id: string; title: string; color: string; link: string; took: number; /** The page's picture: the front the look saw. */ cover?: string | null }; failed?: string; /** Where a failure has a way on: the tap that goes to it (the house's share reached, a ChatGPT to connect). */ help?: { label: string; href: string }; /** Pages of theirs, unopened, to look at until it is made. */ meanwhile?: Meanwhile[] }
 /** What the person sent along with an answer, as it shows in the talk. */
 export interface Shown { url: string; type: string; name: string }
 export const linesOf = (t: Turn, steps: Record<string, Step>): string[] => t.lines ?? steps[t.step]?.lines ?? [];
@@ -38,7 +38,7 @@ export const linesOf = (t: Turn, steps: Record<string, Step>): string[] => t.lin
 export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBottom, onApps, onRefuse, onOpen, onStop, onAgain, focus, docked, picked, tint, onSwipe }: {
   state: CurtainState; focus?: boolean; /** The colour of the tiffin the talk stands in (none: Home, neutral). */ tint?: string | null; /** A swipe across the open sheet: to the tiffin beside (1: next, -1: before). */ onSwipe?: (step: 1 | -1) => void; /** The tiffin picked on Mine (spec 12-11): the curtain's top always shows it. */ picked?: string | null; /** A panel beside the stage: folded, its lip stays hanging in the column and is the way in. */ docked?: boolean; steps: Record<string, Step>; turns: Turn[];
   onState: (s: CurtainState) => void; onAnswer: (c: Choice | string, files?: Attachment[]) => void; onBack: () => void; onBottom: (px: number) => void;
-  onApps: () => void; onRefuse: (why: 'file' | 'mic') => void; onOpen: (page: string) => void; onStop: (run: string) => void; onAgain: (making: Making) => void;
+  onApps: () => void; onRefuse: (why: 'file') => void; onOpen: (page: string) => void; onStop: (run: string) => void; onAgain: (making: Making) => void;
 }): JSX.Element {
   const body = useRef<HTMLDivElement>(null);
   const talk = useRef<HTMLDivElement>(null);
@@ -203,7 +203,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
         </div>}
         {state !== 'peek' && !telling && !last?.answer && now?.body}
       </div></div>
-      {state === 'open' && now?.ask && <Composer focus={focus} placeholder={now.ask} busy={Boolean(last?.waiting)} onSend={(text, files) => onAnswer(text, files)} onApps={onApps} onRefuse={onRefuse} />}
+      {state === 'open' && now?.ask && <Composer focus={focus} placeholder={now.ask} busy={Boolean(last?.waiting)} onSend={(text, files) => onAnswer(text, files)} onApps={onApps} onRefuse={onRefuse} hint={said.join(' ')} />}
       <button className="grip" type="button" data-sound="none" aria-label="Fold" tabIndex={state === 'open' ? 0 : -1} aria-hidden={state !== 'open'}
         onPointerDown={(e) => { drag.current = e.clientY; e.currentTarget.setPointerCapture?.(e.pointerId); }}
         onPointerUp={(e) => { const from = drag.current; drag.current = null; if (from === null) return; const dy = e.clientY - from;
@@ -313,7 +313,7 @@ export function MakingCard({ making, onOpen, onStop, onAgain }: { making: Making
   const m = making.made;
   if (m) {
     return <a className="making made tap" href={m.link} onClick={(e) => { e.preventDefault(); onOpen(m.id); }}>
-      <i className="swatch" style={{ background: m.color }} aria-hidden="true" />
+      {m.cover ? <img className="swatch" src={m.cover} alt="" /> : <i className="swatch" style={{ background: m.color }} aria-hidden="true" />}
       <span className="made-text"><b>{m.title}</b><span>{making.tiffin?.name}</span><span className="url">{m.link.replace(/^https?:\/\//, '')}</span></span>
       {m.took > 0 && <span className="clock tab">{clock(m.took)}</span>}
     </a>;

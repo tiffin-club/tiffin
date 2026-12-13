@@ -279,11 +279,12 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
       const done = db.prepare('UPDATE hermes_seats SET typing_at = 0 WHERE hash = ?').bind(seat.hash);
       await stepIs(db, person, null);
       // The tiffin it answers in (X-Tiffin, as each message named it): one of the person's own, else Home.
-      const asked = request.headers.get('x-tiffin') ?? '';
+      const asked = (request.headers.get('x-tiffin') ?? '').trim();
       const room = asked && asked !== 'home' ? await db.prepare('SELECT id, subject FROM tracks WHERE id = ? AND person_id = ?').bind(asked, person).first<{ id: string; subject: string }>() : null;
       if (text !== null) {
         // An adapter installed before X-Tiffin names no tiffin: its answer goes where the person last asked, not to Home.
-        const saidIn = request.headers.has('x-tiffin') ? room?.id ?? null
+        // One whose X-Tiffin is there but empty names none either.
+        const saidIn = asked ? room?.id ?? null
           : (await db.prepare("SELECT track_id FROM hermes_lines WHERE person_id = ? AND who = 'me' ORDER BY n DESC LIMIT 1").bind(person).first<{ track_id: string | null }>())?.track_id ?? null;
         // A working screen travels in the answer, fenced as the tiffin agent's is; it is kept apart from the words.
         const drawn = visualOf(text.slice(0, MAX_TEXT + VISUAL_MAX + 200));
