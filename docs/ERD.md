@@ -62,7 +62,7 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 
 | Table | Columns | What a row is |
 |---|---|---|
-| `people` | `id`, `email`, `name`, `picture`, `created_at`, `agreed_at`, `personal`, `about`, `shown_name`, `photo` | a person who joined |
+| `people` | `id`, `email`, `name`, `picture`, `created_at`, `agreed_at`, `personal`, `about`, `shown_name`, `photo`, `turn` | a person who joined; `turn`: how their pages turn up and down (NULL: the device's own) |
 | `sessions` | `token_hash`, `person_id`, `expires_at` | a sign-in |
 | `held` | `key`, `value`, `expires_at` | a short-lived answer: sign-in state, OAuth codes, the keeper's wait after a failure |
 | `plans` | `person_id`, `sub`, `email`, `sid`, `access_enc`, `refresh_enc`, `expires_at`, `models`, `status`, `use`, `connected_at` | a person's ChatGPT plan, sealed |
