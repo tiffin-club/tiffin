@@ -221,3 +221,14 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     expect((await app('/oauth/token', { form: { grant_type: 'authorization_code', code: 'nope', client_id: reg.client_id, redirect_uri: BACK, code_verifier: VERIFIER } })).status).toBe(400);
   });
 });
+
+/* A model tiffin's own agent used is named to nobody: a connected app reading how a page was made sees "measured", never the model (owner spec 12-13). */
+describe('how a page was made, as a connected app reads it', () => {
+  it('names a model only as a connected app reported its own', async () => {
+    const { metaLine } = await import('../src/page/meta.js');
+    const base = { page: 'pg_x', run: null, turns: 3, tokens: null, costUsd: 0.01, listUsd: 0.01, ms: 4000, firstMs: null, enriched: null, at: 1 };
+    expect(metaLine({ ...base, source: 'app', models: ['claude-opus-5-5'], reported: false })).not.toMatch(/claude|opus/i);
+    expect(metaLine({ ...base, source: 'app', models: ['claude-opus-5-5'], reported: false })).toMatch(/^measured, 3 turns/);
+    expect(metaLine({ ...base, source: 'chatgpt', models: ['gpt-5'], reported: true })).toMatch(/^chatgpt reported, gpt-5, 3 turns/);
+  });
+});
