@@ -144,8 +144,10 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect(csp).toContain(`media-src data: blob: ${ORIGIN}/play/${m.id}/assets/`);
     expect(csp).not.toMatch(/img-src[^;]* https:(;|\s|$)/);
     expect(csp).toContain('connect-src blob: data:');
-    // Opened by itself, it is sent to the app.
-    expect((await go(`/play/${m.id}`, { dest: 'document' })).status).toBe(302);
+    // Opened by itself, it is sent to the app, which opens this page, not the first screen.
+    const opened = await go(`/play/${m.id}`, { dest: 'document' });
+    expect(opened.status).toBe(302);
+    expect(opened.headers.get('location')).toBe(`${ORIGIN}/?p=${m.id}`);
     expect((await go('/play/pg_nothinghere00')).status).toBe(404);
   });
 
