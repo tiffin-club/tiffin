@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type JSX, type PointerEvent as RPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { clockOf, lengthOf, outOf, playerSrc, playtimeOf, seekOf, type Media } from './out.js';
+import { outOf, playerSrc, playtimeOf, type Media } from './out.js';
 import { backCloses, OUT } from './opener.js';
 
 /*
@@ -25,8 +25,8 @@ const ISLAND = typeof navigator !== 'undefined' && /iPhone/.test(navigator.userA
 type Lockable = ScreenOrientation & { lock?: (o: string) => Promise<void>; unlock?: () => void };
 
 /** A command to a YouTube player through its iframe API. */
-function yt(w: Window, func: string, args: unknown[] = []): void {
-  const m = func === 'listening' ? { event: 'listening', id: 1, channel: 'widget' } : { event: 'command', func, args };
+function yt(w: Window, func: string): void {
+  const m = func === 'listening' ? { event: 'listening', id: 1, channel: 'widget' } : { event: 'command', func, args: [] };
   w.postMessage(JSON.stringify(m), 'https://www.youtube-nocookie.com');
 }
 
@@ -45,10 +45,6 @@ export function Player(): JSX.Element | null {
   const asker = useRef<Window | null>(null), player = useRef<HTMLIFrameElement | null>(null), pull = useRef<number | null>(null);
   const curtain = useRef<HTMLDivElement | null>(null), cornerT = useRef<number | undefined>(undefined);
   const unmuted = useRef(0), rescued = useRef(false);
-  /** Where the episode is and how long it is (its player tells both), what YouTube calls it, and a scrub under the finger. */
-  const [time, setTime] = useState(0), [length, setLength] = useState(0), [about, setAbout] = useState<{ title?: string; author?: string }>({});
-  const [scrub, setScrub] = useState<number | null>(null);
-  const track = useRef<HTMLDivElement | null>(null);
 
   const flash = (): void => { setCorner(true); clearTimeout(cornerT.current); cornerT.current = window.setTimeout(() => setCorner(false), CORNER_MS); };
   const goFull = (): void => {
@@ -79,8 +75,6 @@ export function Player(): JSX.Element | null {
     addEventListener('blur', touched); return () => removeEventListener('blur', touched);
   }, [media]);
   useEffect(() => { if (!media) { setFull(false); setPaused(false); } rescued.current = false; unmuted.current = 0; }, [media]);
-  const playing = media?.kind === 'video' ? media.id : media?.src;
-  useEffect(() => { setTime(0); setLength(0); setScrub(null); setAbout({}); }, [playing]);
   useEffect(() => { document.body.toggleAttribute('data-player-full', full); }, [full]);
   useEffect(() => {
     // Where an address goes, whoever asked: a page's frame (which then hears the player's time) or the app (src/opener.ts).
@@ -96,8 +90,8 @@ export function Player(): JSX.Element | null {
       // Whether its owner lets it play elsewhere: until the answer comes the frame waits, then plays or hands over.
       setMedia({ ...o, embed: undefined });
       const mine = (cur: Media | null): boolean => cur?.kind === 'video' && cur.id === o.id;
-      void fetch(`/api/youtube/${o.id}`).then((r) => r.json() as Promise<{ embeddable?: boolean; title?: string; author?: string }>)
-        .then((j) => { setMedia((cur) => (mine(cur) ? { ...o, embed: j.embeddable === true } : cur)); setAbout({ title: j.title, author: j.author }); })
+      void fetch(`/api/youtube/${o.id}`).then((r) => r.json() as Promise<{ embeddable?: boolean }>)
+        .then((j) => setMedia((cur) => (mine(cur) ? { ...o, embed: j.embeddable === true } : cur)))
         .catch(() => setMedia((cur) => (mine(cur) ? { ...o, embed: false } : cur)));
     };
     const heard = (e: MessageEvent): void => {
@@ -110,9 +104,8 @@ export function Player(): JSX.Element | null {
     // The player's time goes to the page that asked for it, and only to that one.
     const played = (e: MessageEvent): void => {
       if (!player.current || e.source !== player.current.contentWindow) return;
-      const at = playtimeOf(e.origin, e.data), d = lengthOf(e.origin, e.data);
-      if (d) setLength(d);
-      if (at) { setPaused(!at.playing); setTime(at.t); }
+      const at = playtimeOf(e.origin, e.data);
+      if (at) setPaused(!at.playing);
       // the phone paused it for being unmuted without a tap: on it goes, muted, once
       if (at && !at.playing && !rescued.current && Date.now() - unmuted.current < 1500 && player.current.contentWindow) {
         rescued.current = true; yt(player.current.contentWindow, 'mute'); yt(player.current.contentWindow, 'playVideo');
@@ -175,31 +168,6 @@ export function Player(): JSX.Element | null {
   const down = (e: RPointerEvent): void => { pull.current = e.clientY; (e.currentTarget as Element).setPointerCapture?.(e.pointerId); };
   const move = (e: RPointerEvent): void => { if (pull.current !== null) setDrag(Math.max(-160, Math.min(0, e.clientY - pull.current))); };
   const up = (): void => { if (pull.current === null) return; pull.current = null; if (drag < -36 || Math.abs(drag) < 6) setTucked(true); setDrag(0); };
-  // The scrubber: a press or a drag along it shows where the finger is; letting go seeks the player there (YouTube's seekTo).
-  const seekable = media.kind === 'video' && media.embed === true && length > 0;
-  const seek = (t: number): void => { const w = player.current?.contentWindow; if (!w) return; yt(w, 'seekTo', [t, true]); setTime(t); };
-  const scrubAt = (x: number): number => { const b = track.current?.getBoundingClientRect(); return b ? seekOf(x, b.left, b.width, length) : 0; };
-  const shownT = scrub ?? time, frac = length > 0 ? Math.min(1, shownT / length) : 0;
-  const toggle = (): void => { const w = player.current?.contentWindow; if (!w) return; yt(w, paused ? 'playVideo' : 'pauseVideo'); setPaused(!paused); };
-  const card = media.kind === 'video' && media.embed === true && <div className="pc-card">
-    <div className="pc-about"><b>{about.title ?? name}</b>{about.title && <span>{about.author ?? name}</span>}</div>
-    <div className="pc-scrub" ref={track} role="slider" tabIndex={seekable ? 0 : -1} aria-label="Seek" aria-valuemin={0} aria-valuemax={Math.round(length)} aria-valuenow={Math.round(shownT)} aria-valuetext={clockOf(shownT)} aria-disabled={!seekable}
-      data-held={scrub !== null ? '' : undefined}
-      onPointerDown={(e) => { if (!seekable) return; e.currentTarget.setPointerCapture?.(e.pointerId); setScrub(scrubAt(e.clientX)); }}
-      onPointerMove={(e) => { if (scrub !== null) setScrub(scrubAt(e.clientX)); }}
-      onPointerUp={() => { if (scrub !== null) { seek(scrub); setScrub(null); } }} onPointerCancel={() => setScrub(null)}
-      onKeyDown={(e) => { if (!seekable) return; const k = e.key === 'ArrowRight' ? 5 : e.key === 'ArrowLeft' ? -5 : 0; if (k) { e.preventDefault(); seek(Math.min(length, Math.max(0, time + k))); } }}>
-      <i className="pc-track"><i className="pc-fill" style={{ transform: `scaleX(${frac})` }} /></i><i className="pc-knob" style={{ left: `${frac * 100}%` }} />
-    </div>
-    <div className="pc-times"><span className="pc-time">{clockOf(shownT)}</span><span className="pc-time">{length > 0 ? clockOf(length) : '–:––'}</span></div>
-    <div className="pc-bar" role="group" aria-label="Playback">
-      <button type="button" aria-label="Back 10 seconds" disabled={!seekable} onClick={() => seek(Math.max(0, time - 10))}><Skip back /></button>
-      <button type="button" aria-label={paused ? 'Play' : 'Pause'} onClick={toggle}>{paused
-        ? <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" /></svg>
-        : <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 5.5h3v13h-3zM13.5 5.5h3v13h-3z" fill="currentColor" /></svg>}</button>
-      <button type="button" aria-label="Forward 10 seconds" disabled={!seekable} onClick={() => seek(Math.min(length, time + 10))}><Skip /></button>
-    </div>
-  </div>;
   return <>{sheet}{createPortal(<>
     {!tucked && !full && <button className="pc-catch" type="button" aria-label="Back to the app" onClick={() => setTucked(true)} />}
     <div className="pcurtain" role="region" aria-label={`${name} player`} data-kind={media.kind === 'video' ? 'video' : media.from} data-away={tucked} data-full={full} ref={curtain}
@@ -213,24 +181,13 @@ export function Player(): JSX.Element | null {
             aria-label={full ? 'Back to the player' : 'Full screen'} onClick={full ? leaveFull : goFull}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               {full ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}</svg></button>}</div>}
-        {card}
         {media.kind === 'video' && media.embed === false && <a className="pc-out" href={media.url} target="_blank" rel="noopener noreferrer" onClick={() => setMedia(null)}>Watch on YouTube</a>}
       </div>
-      <div className="pc-grip" data-held={drag ? '' : undefined} role="button" tabIndex={0} aria-label="Lift the player away" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+      <div className="pc-grip" role="button" tabIndex={0} aria-label="Lift the player away" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setTucked(true); }}><i /></div>
     </div>
     {tucked && (ISLAND
       ? <button className="pc-isle" type="button" aria-label={`Show the ${name} player`} onClick={() => setTucked(false)} />
-      : <button className="pc-tab" type="button" aria-label={`Show the ${name} player`} data-paused={paused ? '' : undefined} onClick={() => setTucked(false)}><span className="pc-eq" aria-hidden="true"><i /><i /><i /></span>
-        {length > 0 && <i className="pc-tab-line" aria-hidden="true" style={{ transform: `scaleX(${frac})` }} />}</button>)}
+      : <button className="pc-tab" type="button" aria-label={`Show the ${name} player`} onClick={() => setTucked(false)}><span className="pc-eq" aria-hidden="true"><i /><i /><i /></span></button>)}
   </>, document.body)}</>;
-}
-
-/** Ten seconds back, or on: a turning arrow round the number. */
-function Skip({ back = false }: { back?: boolean }): JSX.Element {
-  return <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
-    style={back ? undefined : { transform: 'scaleX(-1)' }}>
-    <path d="M5 12a7 7 0 1 0 2.05-4.95" /><path d="M5 4.5v3.2h3.2" />
-    <text x="12" y="15.2" textAnchor="middle" fontSize="7.5" fontWeight="600" fill="currentColor" stroke="none" style={back ? undefined : { transform: 'scaleX(-1)', transformOrigin: '12px 12px' }}>10</text>
-  </svg>;
 }

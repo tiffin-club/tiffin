@@ -43,7 +43,6 @@ import { backCloses } from './opener.js';
 import { Comments } from './Comments.js';
 import { Info, Rail, Tiffins } from './Rail.js';
 import { autoOnce } from './once.js';
-import { ambientOf } from './ambient.js';
 import { moveOf, shownOf, tiffinBeside, tiffinsOf, withPage, type Floor, type Move } from './reach.js';
 import { addressOf, madeCard, staysOn } from './stand.js';
 
@@ -1004,7 +1003,7 @@ export function App(): JSX.Element {
   const offPages = useMemo(() => (off ? (offShown ? off.all.filter((p) => p.tiffin === offShown) : off.all) : []), [off, offShown]);
   const pushed = stage === 'pushed' ? `translateY(calc(${bottom}px - var(--safe-top) + 8px))` : curtain === 'peek' && panel === 0 ? peekPush(innerHeight) : 'none';
   return <div className="app" data-focus={focus ? '' : undefined}>
-    <div className="scene" data-behind={stage === 'pushed' ? '' : undefined} data-beside={stage === 'beside' ? '' : undefined} inert={stage === 'pushed'} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '220ms' : curtain === 'peek' ? '720ms' : '280ms', '--stage-ambient': ambientOf((pages[at] ?? pages[0])?.color) ?? undefined } as CSSProperties}>
+    <div className="scene" data-behind={stage === 'pushed' ? '' : undefined} data-beside={stage === 'beside' ? '' : undefined} inert={stage === 'pushed'} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '220ms' : curtain === 'peek' ? '720ms' : '280ms' }}>
       <div className="stage"><div className="cube" style={{ transform: cubeTransform(rest && !lean, lean ? leanAngle(tab, lean.step, lean.p) : cubeAngle(drawn)), transition: lean || !turning ? 'none' : `transform ${cubeTime}ms var(--ease)`, '--cube-ms': `${cubeTime}ms` } as CSSProperties}>
         {(['lounge', 'mine'] as Slot[]).map((sl) => {
           const on = sl === slotOf(tab), v = on ? { all, at, channel, reading } : off;
@@ -1044,6 +1043,8 @@ export function App(): JSX.Element {
     {said && page && <Comments page={page} me={me?.person ? { name: me.person.name, picture: me.person.picture } : null} onClose={() => setSaid(false)} onCount={(n) => setCounts((c) => ({ ...c, [page.id]: n }))} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}
     {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => setMore(false)}
       onFavorite={() => mark('favorite', !has('favorite'))} onReport={() => mark('report', true)}
+      onCopy={() => { const url = `${location.origin}/?p=${page.id}`; setMore(false);
+        void navigator.clipboard?.writeText(url).then(() => notify({ title: 'Link copied', line: page.title, color: page.color }), () => notify({ title: 'Link not copied', line: url, color: page.color })); }}
       onHide={() => { const id = page.id; setMore(false); setAll((a) => a.filter((x) => x.id !== id)); void api.hidePage(id, true);
         notify({ title: 'Hidden from Mine', line: 'Tap to undo', ms: 10_000, onTap: () => void api.hidePage(id, false).then(() => setFresh((f) => f + 1)) }); }}
       onDelete={() => {

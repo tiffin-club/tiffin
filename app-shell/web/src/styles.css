@@ -14,7 +14,7 @@
 }
 /* Colour, as tokens. Light or dark is set on html (look.ts): the phone's own setting, or the person's switch in the profile. What sits
    over a page, a clip or a camera is made for dark whatever the phone says, so it keeps the dark set. */
-:root, .header, .notice, .pcurtain, .pc-tab, .visual, .line, .att .x, .tiffins {
+:root, .header, .notice, .pcurtain, .visual, .line, .att .x, .tiffins {
   --deep: #0f0f10; --page: #141415; --card: #19191b; --raised: #232325;
   --t1: #ededed; --t2: #a1a1a6; --t3: #85858b; --ink: 237 237 237; --line: rgb(var(--ink) / .08);
   --on-t1: #141414; --on-accent: #141414; --knob: #ededed; --well: #0f0f10;
@@ -44,18 +44,18 @@
 }
 :root[data-look='light'] .curtain-top img { filter: invert(1); }
 :root[data-look='light'] .switch::after, :root[data-look='light'] .pf-switch i { box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
-:root[data-look='light'] .sheet, :root[data-look='light'] .pf-sheet, :root[data-look='light'] .out-link { box-shadow: 0 8px 32px rgba(0, 0, 0, .16); }
+:root[data-look='light'] .more-menu, :root[data-look='light'] .pf-sheet, :root[data-look='light'] .out-link { box-shadow: 0 8px 32px rgba(0, 0, 0, .16); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body, #root { margin: 0; height: 100%; background: var(--deep); color: var(--t1); font: 15px/22px var(--font); overscroll-behavior: none; }
 /* Every number the app shows keeps one width per digit: a count or a clock that changes does not move what stands beside it. */
-html { font-variant-numeric: tabular-nums; }
+html, body, #root { font-variant-numeric: tabular-nums; }
 button, input { font: inherit; color: inherit; }
 button { border: 0; background: none; padding: 0; cursor: pointer; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* A press shows under the finger at once: what is pressed gives a little (.97) on the app's one easing. Every button that is a surface (.btn, a sheet's row, a tile) does it, not only those marked .tap; press.ts marks it on the touch itself. */
-:is(.tap, .btn, .row, .tile, .out-link a, .pc-bar button) { transition: transform 140ms var(--ease), opacity 140ms var(--ease), background-color 140ms var(--ease); }
-:is(.tap, .btn, .row, .tile, .out-link a, .pc-bar button):is(:active, [data-press]):not(:disabled) { transform: scale(.97); opacity: .86; }
-@media (prefers-reduced-motion: reduce) { :is(.tap, .btn, .row, .tile, .out-link a, .pc-bar button):is(:active, [data-press]):not(:disabled) { transform: none; } }
+:is(.tap, .btn, .row, .tile, .out-link a) { transition: transform 140ms var(--ease), opacity 140ms var(--ease), background-color 140ms var(--ease); }
+:is(.tap, .btn, .row, .tile, .out-link a):is(:active, [data-press]):not(:disabled) { transform: scale(.97); opacity: .86; }
+@media (prefers-reduced-motion: reduce) { :is(.tap, .btn, .row, .tile, .out-link a):is(:active, [data-press]):not(:disabled) { transform: none; } }
 
 .app { position: fixed; inset: 0; overflow: clip; }
 
@@ -65,7 +65,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 html, body { position: fixed; inset: 0; overflow: hidden; width: 100%; }
 :root[data-shell='screen'], :root[data-shell='screen'] body, :root[data-shell='screen'] #root { position: relative; inset: auto; height: var(--screen-h); overflow: hidden; }
 :root[data-shell='screen'] .app, :root[data-shell='screen'] .out, :root[data-shell='screen'] .pf, :root[data-shell='screen'] .veil, :root[data-shell='screen'] .pf-veil { position: absolute; top: 0; left: 0; right: 0; bottom: auto; height: var(--screen-h); }
-:root[data-shell='screen'] .sheet, :root[data-shell='screen'] .pf-sheet { position: absolute; }
+:root[data-shell='screen'] .more-menu, :root[data-shell='screen'] .pf-sheet { position: absolute; }
 
 /* Under the status bar. A phone that draws the page there (safe top 62) gets iOS 26's own layer over it, above every
    web layer: it blurs what is there and mixes it about half and half with the page's background colour. A flat band in
@@ -91,18 +91,13 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 /* Pages, side by side: a page turns sideways. */
 /* The cube (cube.ts): Lounge and Mine are two faces; the header sits outside it. The cube is pushed back half its width, so the face on the front lies flat at full size. */
 .stage { position: absolute; inset: 0; perspective: 1200px; container-type: inline-size; }
-/* Behind the pages, two soft lights in the colours of the page on stage (ambient.ts, set on the scene); the theme's own until a page gives one.
-   It shows wherever no page covers the face: Mine's gallery, the gap while a page is dragged sideways, the face the cube turns to. */
-:root { --stage-ambient: radial-gradient(120% 70% at 15% 0%, rgb(var(--ink) / .07), transparent 62%), radial-gradient(110% 60% at 90% 100%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 64%); }
 .cube { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform 450ms var(--ease); }
-.face { position: absolute; inset: 0; backface-visibility: hidden; background: var(--stage-ambient), var(--deep); pointer-events: none; visibility: hidden; transition: visibility 0s var(--cube-ms, 450ms); }
+.face { position: absolute; inset: 0; backface-visibility: hidden; background: var(--deep); pointer-events: none; visibility: hidden; transition: visibility 0s var(--cube-ms, 450ms); }
 .face[data-on], .face[data-lean] { visibility: visible; transition-delay: 0s; }
 .face[data-on] { pointer-events: auto; }
 .pages { position: absolute; inset: 0; }
 .pages iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--deep); }
-.pages[data-settle] iframe { transition: transform 360ms var(--ease), border-radius 360ms var(--ease); }
-/* A page dragged sideways becomes a card among cards (swipe.ts peekOf): it draws in, rounds, and the next one shows at the edge it will come from. */
-.pages[data-peek] iframe { border-radius: 24px; box-shadow: inset 0 0 0 1px var(--hair); }
+.pages[data-settle] iframe { transition: transform 360ms var(--ease); }
 /* Mine: the pages are a stack, and a page is turned as paper, from its bottom right corner (src/fold.ts): the page is clipped to what is
    still flat, the fold's back and the shadow it throws are shapes of their own. */
 .pages[data-book] { overflow: hidden; }
@@ -468,7 +463,6 @@ html[data-posture='medium'] .face:has(> .tiffins) .gallery, html[data-posture='e
 .row + .row { box-shadow: inset 0 1px 0 var(--line); }
 .row span { color: var(--t3); }
 .row[data-danger] { color: var(--danger, #e5484d); }
-.sheet-head .made-by { color: var(--t3); font-size: 12px; }
 .switch { flex: none; position: relative; width: 44px; height: 28px; border-radius: 14px; background: var(--track); transition: background-color 200ms var(--ease); }
 .switch::after { content: ''; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 10px; background: var(--knob); transition: transform 200ms var(--ease); }
 .row[aria-checked='true'] .switch { background: var(--accent); }
@@ -538,43 +532,19 @@ a.fix[data-fix='reconnect'] { background: var(--t1); color: var(--deep); }
 .out-link { position: relative; display: flex; align-items: center; gap: 16px; padding: 12px 12px 12px 20px; border-radius: 16px; background: var(--card); color: var(--t1); font-size: 14px; max-width: 100%; box-shadow: inset 0 0 0 1px var(--hair); }
 .out-link span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t2); }
 .out-link a { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 20px; background: var(--t1); color: var(--deep); text-decoration: none; font-weight: 500; }
-.pcurtain { position: fixed; z-index: 70; left: 0; right: 0; top: 0; padding: calc(var(--safe-top) + 8px) 12px 0; background: #0b0b0c; border-radius: 0 0 28px 28px; box-shadow: 0 8px 24px rgba(0, 0, 0, .4), inset 0 -1px 0 var(--hair); transform-origin: 50% 0;
+.pcurtain { position: fixed; z-index: 70; left: 0; right: 0; top: 0; padding: calc(var(--safe-top) + 8px) 12px 0; background: #0b0b0c; border-radius: 0 0 28px 28px; box-shadow: 0 8px 24px rgba(0, 0, 0, .4); transform-origin: 50% 0;
   transition: translate 420ms var(--ease), scale 420ms var(--ease), opacity 300ms var(--ease) 120ms, border-radius 420ms var(--ease); animation: pc-drop 440ms var(--ease) backwards; }
 .pc-stage { position: relative; max-width: 560px; margin: 0 auto; }
 .pc-frame { position: relative; border-radius: 16px; overflow: hidden; background: #000; aspect-ratio: 16 / 9; isolation: isolate; }
 .pcurtain[data-kind='spotify'] .pc-frame, .pcurtain[data-kind='apple'] .pc-frame, .pcurtain[data-kind='soundcloud'] .pc-frame { aspect-ratio: auto; height: 152px; background: transparent; border-radius: 12px; }
 .pc-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: inherit; }
 .pc-out { display: grid; place-items: center; height: 72px; border-radius: 16px; background: var(--raised); color: var(--t1); font-weight: 500; text-decoration: none; }
-.pc-grip { display: grid; place-items: center; height: 32px; margin: 0 auto; width: 160px; touch-action: none; cursor: grab; }
-.pc-grip i { width: 36px; height: 5px; border-radius: 3px; background: rgb(var(--ink) / .36); transition: width 220ms var(--ease), background-color 220ms var(--ease); }
-.pc-grip[data-held] i { width: 52px; background: rgb(var(--ink) / .64); }
-/* The card under the video (Player.tsx): what plays and whose it is, a scrubber with its clock on both ends, and the controls as one pill. */
-.pc-card { margin: 10px 0 0; padding: 14px 16px 12px; border-radius: 20px; background: rgb(255 255 255 / .06); -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4); box-shadow: inset 0 0 0 1px var(--hair); color: var(--t1); }
-.pc-about { display: flex; flex-direction: column; min-width: 0; }
-.pc-about b { font-size: 15px; line-height: 20px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pc-about span { font-size: 13px; line-height: 18px; color: var(--t2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pc-scrub { position: relative; height: 28px; margin: 6px 0 0; touch-action: none; cursor: pointer; display: flex; align-items: center; }
-.pc-scrub[aria-disabled='true'] { cursor: default; }
-.pc-track { position: relative; display: block; width: 100%; height: 4px; border-radius: 2px; background: rgb(var(--ink) / .18); overflow: hidden; transition: height 200ms var(--ease); }
-.pc-fill { position: absolute; inset: 0; display: block; background: var(--t1); transform-origin: 0 50%; }
-.pc-knob { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 6px; background: var(--t1); box-shadow: 0 1px 4px rgba(0, 0, 0, .4); transition: scale 200ms var(--ease); }
-.pc-scrub[data-held] .pc-track { height: 6px; border-radius: 3px; }
-.pc-scrub[data-held] .pc-knob { scale: 1.4; }
-.pc-times { display: flex; justify-content: space-between; margin-top: -2px; font-size: 12px; line-height: 16px; color: var(--t2); font-variant-numeric: tabular-nums; }
-.pc-bar { display: flex; align-items: center; justify-content: center; width: max-content; margin: 8px auto 0; padding: 2px; border-radius: 26px; background: rgb(255 255 255 / .08); box-shadow: inset 0 0 0 1px var(--hair); }
-.pc-bar button { display: grid; place-items: center; width: 56px; height: 44px; border-radius: 22px; color: var(--t1); }
-.pc-bar button + button { box-shadow: -1px 0 0 rgb(255 255 255 / .08); border-radius: 0; }
-.pc-bar button:first-child { border-radius: 22px 0 0 22px; }
-.pc-bar button:last-child { border-radius: 0 22px 22px 0; }
-.pc-bar button:disabled { opacity: .36; cursor: default; }
+.pc-grip { display: grid; place-items: center; height: 28px; margin: 0 auto; width: 140px; touch-action: none; cursor: grab; }
+.pc-grip i { width: 40px; height: 4px; border-radius: 2px; background: rgb(var(--ink) / .32); }
 .pcurtain[data-away='true'] { translate: 0 -60%; scale: .22 .3; opacity: 0; border-radius: 0 0 60px 60px; box-shadow: none; pointer-events: none; }
 .pcurtain[data-away='false'] { opacity: 1; }
 .pc-catch { position: fixed; z-index: 69; left: 0; right: 0; bottom: 0; top: var(--player-h, 0px); background: transparent; }
-/* Tucked, the player is a small bar that sits just under the top's safe line (the notch, the status bar), never under it: it plays (its bars) and how far. */
-.pc-tab { position: fixed; z-index: 71; top: var(--safe-top); left: calc(50% - 36px); width: 72px; height: 24px; padding-bottom: 3px; border-radius: 12px; background: rgb(18 18 20 / .82); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: inset 0 0 0 1px var(--hair), 0 2px 10px rgba(0, 0, 0, .3); display: grid; place-items: center; overflow: hidden; animation: pc-tab 300ms var(--ease) 300ms backwards; }
-.pc-tab::before { content: ''; position: absolute; left: 14px; right: 14px; bottom: 3px; height: 2px; border-radius: 1px; background: rgb(255 255 255 / .16); }
-.pc-tab-line { position: absolute; left: 14px; right: 14px; bottom: 3px; height: 2px; border-radius: 1px; background: var(--t1); transform-origin: 0 50%; }
-.pc-tab[data-paused] .pc-eq i { animation-play-state: paused; }
+.pc-tab { position: fixed; z-index: 71; top: 0; left: calc(50% - 28px); width: 56px; height: 24px; border-radius: 0 0 12px 12px; background: #000; display: grid; place-items: center; animation: pc-tab 300ms var(--ease) 300ms backwards; }
 .pc-tab::after { content: ''; position: absolute; inset: -8px -12px -12px; }
 .pc-isle { position: fixed; z-index: 71; top: 0; left: 50%; width: 200px; margin-left: -100px; height: 12px; background: transparent; }
 .pc-eq { display: flex; align-items: flex-end; gap: 4px; height: 12px; }
@@ -587,7 +557,7 @@ body[data-player] .scene { translate: 0 var(--player-h, 0px); transition: transf
 .pcurtain[data-full='true'] { z-index: 90; inset: 0; transform-origin: 50% 50%; padding: 0; border-radius: 0; background: #000; box-shadow: none; translate: none; scale: none; opacity: 1; animation: pc-turn 380ms var(--ease); }
 .pcurtain[data-full='true'] .pc-stage { max-width: none; height: 100%; }
 .pcurtain[data-full='true'] .pc-frame { aspect-ratio: auto; height: 100%; border-radius: 0; }
-.pcurtain[data-full='true'] :is(.pc-grip, .pc-card) { display: none; }
+.pcurtain[data-full='true'] .pc-grip { display: none; }
 .pcurtain[data-full='true'] .pc-full { right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); }
 @media (orientation: portrait) {
   .pcurtain[data-full='true'] { inset: auto; left: 50%; top: 50%; width: 100dvh; height: 100dvw; translate: -50% -50%; rotate: 90deg; animation-name: pc-turn-side; }
@@ -601,7 +571,7 @@ body[data-player-full] { overflow: hidden; }
 @keyframes pc-turn { from { scale: .6; opacity: 0; } }
 @keyframes pc-turn-side { from { rotate: 0deg; scale: .5; } }
 @media (orientation: landscape) and (max-height: 520px) { .pc-stage { max-width: 46vh; } }
-@media (prefers-reduced-motion: reduce) { .pcurtain { animation: none; } .pcurtain[data-away='true'] { scale: 1; translate: 0 calc(-100% - 20px); } .pc-eq i { animation: none; } .pc-tab { animation: none; } .pc-grip i, .pc-track, .pc-knob { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .pcurtain { animation: none; } .pcurtain[data-away='true'] { scale: 1; translate: 0 calc(-100% - 20px); } .pc-eq i { animation: none; } }
 
 /* The products that could lead a tiffin: photos in a row the thumb can run along. */
 .leads { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 4px 20px 8px; touch-action: pan-x; animation: rise 320ms var(--ease) both; }
@@ -644,20 +614,25 @@ body[data-player-full] { overflow: hidden; }
 .making.meanwhile .swatch { width: 32px; height: 42px; border-radius: 8px; }
 /* A sheet from the foot (the page's More): a column with room on both sides, rows sized to it. */
 .veil { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .4); animation: fade 240ms var(--ease); }
-.sheet { position: fixed; z-index: 41; left: 50%; bottom: calc(var(--safe-bottom) + 8px); width: min(var(--col), calc(100% - 2 * 12px)); transform: translateX(-50%); display: flex; flex-direction: column; gap: 12px; padding: 8px 12px 12px; border-radius: 28px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hair); animation: sheet-up 360ms var(--ease) both; }
+.more-veil { background: transparent; animation: none; }
+/* More: a menu grown out of the ⋯, the rail's last button (48px, 16px under it, the rail 12px in and 76px up), as iOS opens a
+   button's menu (owner 12-13): it stands just over the ⋯, at the rail's own edge, and grows up out of it. Groups of rows, apart. */
+.more-menu { position: fixed; z-index: 41; right: 12px; bottom: calc(var(--safe-bottom) + 76px + 16px + 48px + 4px); width: 248px; max-width: calc(100% - 24px); display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; background: var(--raised); box-shadow: 0 8px 32px rgba(0, 0, 0, .32), inset 0 0 0 1px var(--hair); transform-origin: calc(100% - 24px) 100%; animation: menu-in 260ms var(--ease) both; }
+.more-menu .rows { max-width: none; border-radius: 0; }
+.more-menu .rows + .rows { border-top: 8px solid var(--deep); }
+@keyframes menu-in { from { transform: scale(.4); opacity: 0; } }
 @keyframes sheet-up { from { transform: translate(-50%, 24px); opacity: 0; } }
 .sheet-grip { align-self: center; width: 36px; height: 4px; border-radius: 2px; background: var(--track); }
-.sheet-head { display: flex; flex-direction: column; padding: 4px 8px 0; }
-.sheet-head small { color: var(--t3); font-size: 13px; }
-.sheet-head b { font-size: 17px; font-weight: 600; }
-.sheet .rows { max-width: none; }
+.more-menu .made-by { padding: 10px 16px; color: var(--t3); font-size: 12px; box-shadow: inset 0 -1px 0 var(--line); }
+.more-menu .made-by span { white-space: nowrap; }
+.more-menu .row[data-danger] .row-mark { color: inherit; }
 .row-mark { display: grid; place-items: center; width: 24px; margin-right: 4px; color: var(--t2); }
-.sheet .row { justify-content: flex-start; width: 100%; }
+.more-menu .row { justify-content: flex-start; width: 100%; min-height: 44px; }
 .row[data-done] { opacity: .42; }
-.sheet .row[data-armed] { color: var(--red); transition: color .2s cubic-bezier(.22,1,.36,1); }
-.sheet .row[data-armed] .row-mark { color: var(--red); }
-.sheet .row[data-armed] .row-mark path { fill: currentColor; }
-@media (prefers-reduced-motion: reduce) { .sheet, .veil { animation: none; } }
+.more-menu .row[data-armed] { color: var(--red); transition: color .2s cubic-bezier(.22,1,.36,1); }
+.more-menu .row[data-armed] .row-mark { color: var(--red); }
+.more-menu .row[data-armed] .row-mark path { fill: currentColor; }
+@media (prefers-reduced-motion: reduce) { .more-menu, .veil { animation: none; } }
 /* The Lounge's comments, as YouTube's panel: from the foot, its own head, the field with your face at the bottom. */
 .comments { position: fixed; z-index: 41; left: 50%; bottom: 0; width: min(var(--col), 100%); height: min(72dvh, 640px); transform: translateX(-50%); display: flex; flex-direction: column; border-radius: 24px 24px 0 0; background: var(--card); color: var(--t1); box-shadow: inset 0 0 0 1px var(--hair); animation: sheet-up 360ms var(--ease) both; }
 :root[data-shell='screen'] .comments { position: absolute; }

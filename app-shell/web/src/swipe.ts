@@ -74,16 +74,3 @@ export function sweeper() {
     },
   };
 }
-
-/** How far a page dragged sideways draws in (peekOf), and the gap between it and the next. */
-export const PEEK = { scale: .88, gap: 10 } as const;
-
-/**
- * Where a page stands while the pages turn sideways (k: its place from the page on stage, -1, 0 or 1; drag: px). At rest, or for a
- * person who asked for less motion, the pages lie flat side by side. Held by a finger, they draw in to cards with a gap, so the
- * next one already shows at the edge it will come from (owner 12-13: told by shape, not by words).
- */
-export function peekOf(k: number, drag: number, held: boolean, still: boolean): string {
-  if (!held || still) return `translateX(calc(${k * 100}% + ${drag}px))`;
-  return `translateX(calc(${k} * (${PEEK.scale * 100}% + ${PEEK.gap}px) + ${drag}px)) scale(${PEEK.scale})`;
-}

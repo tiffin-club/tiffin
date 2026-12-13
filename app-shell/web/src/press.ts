@@ -3,7 +3,7 @@
  * phone: Safari sets it only where the page listens for touches, and a browser may hold it back while it waits to see whether the touch
  * is a scroll. So the pressed thing is marked itself, on pointerdown, and unmarked when the finger lifts, leaves, or turns into a scroll.
  */
-export const PRESSABLE = '.tap, .btn, .row, .tile, .out-link a, .pc-bar button';
+export const PRESSABLE = '.tap, .btn, .row, .tile, .out-link a';
 
 /** The pressable thing a pointer went down on, if any (one that is disabled is not pressed). */
 export function pressedBy(target: EventTarget | null): Element | null {
