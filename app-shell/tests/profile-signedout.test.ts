@@ -43,7 +43,7 @@ describe('You, signed out', () => {
   });
   it('signed in, the page is the whole profile with no way in', () => {
     const out = html({ person: { name: 'Mina', googleName: 'Mina', email: 'm@x.co', picture: '', topics: [] } });
-    for (const own of ['Favorites', 'New tiffin', 'AI apps', 'Log out']) expect(out).toContain(own);
+    for (const own of ['Favorites', 'Mine', 'AI apps', 'Log out']) expect(out).toContain(own);
     expect(out).not.toContain('Continue with Google');
   });
 });
