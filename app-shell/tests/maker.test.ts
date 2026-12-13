@@ -608,6 +608,17 @@ describe('a tiffin kept from the talk, every day, in the app alone', () => {
     expect(heard.at(-1)).toBe('keep');
   });
 
+  it('a tiffin kept from a Korean talk has its page in Korean, whatever language the browser asks for', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    world();
+    const said = [{ who: 'me', text: '매일 에이전트 쇼핑 프로토콜 소식을 가져다줘' }];
+    const [status, run] = await asked(s, { keep: { character: 'tracking', subject: 'agent shopping protocols' }, said });
+    expect(status).toBe(202);
+    await s.drain();
+    const v = await (await s.go('/api/runs/' + run.id)).json() as View;
+    expect(s.kept.get(`pages/${v.page!.id}/index.html`)).toContain('<html lang="ko">');
+  });
+
   it('asks only for the two sorts it can keep, about something', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     expect((await asked(s, { keep: { character: 'shopping', subject: 'shoes' } }))[0]).toBe(400);
