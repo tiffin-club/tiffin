@@ -1,5 +1,5 @@
 import { turnsPage } from './posture.js';
-import { turnOver as turnFrame } from './turn.js';
+import { inTurn, turnOver as turnFrame } from './turn.js';
 import { deviceInsets, headerBottom } from './stage.js';
 import { safeOf, safeQuery } from './safe.js';
 import { edgeOf, keyStep, offsetOf, stepOf, type Axis } from './swipe.js';
@@ -102,7 +102,12 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   const win = (): Window | null => (current ? frames.current[current.id]?.contentWindow ?? null : null);
   const tell = (m: object): void => { win()?.postMessage(m, '*'); };
   // Front to back and back again, as one turn in depth (turn.ts); a page with no front and back has nothing to turn.
-  const turnOver = (): void => { if (current) turnFrame(frames.current[current.id], () => tell({ tiffin: 'flip' })); };
+  // Every ask for a turn goes through the one queue (turn.ts `inTurn`); a page change drops what waits.
+  const turnNow = useRef<() => Promise<void>>(async () => undefined);
+  turnNow.current = () => (current ? turnFrame(frames.current[current.id], () => tell({ tiffin: 'flip' })) : Promise.resolve());
+  const queue = useRef(inTurn(() => turnNow.current()));
+  const turnOver = (): void => queue.current.ask();
+  useEffect(() => { queue.current.drop(); }, [current?.id]);
 
   const go = (i: number): void => { if (book && axis === 'y') { turn(Math.sign(i - at)); return; } setSettle(true); setDrag(0); if (i >= 0 && i < pages.length && i !== at) onAt(i); };
   /** A key turns the page; at the first or last page it gives the little a finger gets there and comes back: the end is felt, not told. */
