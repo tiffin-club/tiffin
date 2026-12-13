@@ -819,3 +819,27 @@ describe('pages to look at while one is made', () => {
     expect(TALK).not.toMatch(/look around/);
   });
 });
+
+describe('a page is not started while one is being made', () => {
+  const ASKED = { said: [{ who: 'agent', text: 'Hi.' }, { who: 'me', text: 'Make me a ramen page' }] };
+  it('answers with no make and says why, and tells the agent a page is being made', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    s.raw.prepare("INSERT INTO runs (id, person_id, kind, lock, asked, rules, state, started_at) VALUES ('run_open', ?, 'make', ?, ?, 'x', 'making', ?)").run(s.person, 'make:' + s.person, JSON.stringify({ brief: 'Tide tables', into: 'Sea' }), Date.now());
+    const calls = net(() => claude('Ramen it is.\n▸ Ramen — broth'));
+    const r = (await (await s.go('/api/talk', { method: 'POST', body: ASKED })).json()) as { text: string; make?: unknown; busy?: string };
+    expect(r.make).toBeUndefined();
+    expect(r.busy).toBe('MAKING');
+    expect(r.text).toBe('Ramen it is.');
+    expect(JSON.stringify(calls[0]!.body)).toContain('Tide tables');
+  });
+  it('starts it when nothing is being made', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => claude('Ramen it is.\n▸ Ramen — broth'));
+    const r = (await (await s.go('/api/talk', { method: 'POST', body: ASKED })).json()) as { make?: unknown; busy?: string };
+    expect(r.make).toEqual({ into: 'Ramen', brief: 'broth' });
+    expect(r.busy).toBeUndefined();
+  });
+  it('the agent is told a complaint or thanks is not a page to make', () => {
+    expect(TALK).toMatch(/complaint or thanks is not a page/i);
+  });
+});
