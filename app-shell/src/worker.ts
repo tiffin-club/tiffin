@@ -56,6 +56,8 @@ async function asset(request: Request, env: Env, path: string, extra: Record<str
   for (const [k, v] of Object.entries({ ...PUBLIC, ...extra })) h.set(k, v);
   // The page kit is not hashed: an hour, so a change to it reaches pages soon.
   if (path.startsWith('/assets/') && r.ok) h.set('cache-control', path === KIT_JS_PATH || path === KIT_CSS_PATH ? 'public, max-age=3600' : 'public, max-age=31536000, immutable');
+  // The app's own sounds (tools/sound/ingest-suno.mjs) are not hashed either: an hour, so a new take reaches the app soon.
+  if (path.startsWith('/sounds/') && r.ok) h.set('cache-control', 'public, max-age=3600');
   // A page plays with no origin, so it reads the typefaces it is given (src/play/fonts.ts) across origins.
   if (path.startsWith(FONT_DIR) && r.ok) { h.set('access-control-allow-origin', '*'); h.set('cross-origin-resource-policy', 'cross-origin'); }
   return new Response(r.body, { status: r.status, headers: h });
@@ -106,7 +108,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   if (url.pathname.startsWith('/play/')) return new Response('Not found', { status: 404 });
   // The Hermes plugin and its installer (src/hermes/gateway.ts): curl -fsSL <origin>/hermes/install.sh | sh
   if (url.pathname.startsWith('/hermes/')) return hermesFiles(env.APP_ORIGIN ?? url.origin, url.pathname) ?? new Response('Not found', { status: 404 });
-  if (url.pathname.startsWith('/assets/') || MARKS.has(url.pathname)) return asset(request, env, url.pathname);
+  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/sounds/') || MARKS.has(url.pathname)) return asset(request, env, url.pathname);
   if (url.pathname !== '/') return Response.redirect(url.origin + '/', 302);
   const shell = await asset(request, env, '/', { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': SHELL_CSP, 'referrer-policy': 'no-referrer', 'permissions-policy': SHELL_PERMISSIONS });
   // A link to one page names that page where it is sent (src/page/share.ts); its body is no longer the file's, nor its tag.

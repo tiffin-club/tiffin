@@ -7,6 +7,7 @@ export const ASSETS = {
     if (['/wordmark.png', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'].includes(path)) return new Response('png', { headers: { 'content-type': 'image/png' } });
     if (path.startsWith('/assets/fonts/')) return new Response(path.endsWith('.css') ? '/* font */' : 'woff2', { headers: { 'content-type': path.endsWith('.css') ? 'text/css' : 'font/woff2' } });
     if (path === '/assets/tiffin-kit.js' || path === '/assets/tiffin-kit.css') return new Response('/* kit */', { headers: { 'content-type': path.endsWith('.css') ? 'text/css' : 'text/javascript' } });
+    if (path === '/sounds/sfx/tick1.mp3' || path === '/sounds/ambience/wind.mp3') return new Response('mp3', { headers: { 'content-type': 'audio/mpeg' } });
     if (path === '/look.js') return new Response('/* look */', { headers: { 'content-type': 'text/javascript' } });
     return new Response('Not found', { status: 404 });
   },
