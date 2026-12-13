@@ -42,6 +42,7 @@ import { Focus } from './icons.js';
 import { backCloses } from './opener.js';
 import { Comments } from './Comments.js';
 import { Info, Rail, Tiffins } from './Rail.js';
+import { autoOnce } from './once.js';
 import { moveOf, shownOf, tiffinsOf, withPage, type Floor, type Move } from './reach.js';
 import { addressOf, madeCard, staysOn } from './stand.js';
 
@@ -521,6 +522,7 @@ export function App(): JSX.Element {
   useEffect(() => {
     if (!started || !askKey || leaned.current === askKey || curtain !== 'closed' || focusNow.current) return;
     leaned.current = askKey;
+    if (!autoOnce()) return;
     setCurtain('peek');
     const t = setTimeout(() => setCurtain((c) => (c === 'peek' ? 'closed' : c)), LEAN_OUT);
     return () => clearTimeout(t);
@@ -800,7 +802,7 @@ export function App(): JSX.Element {
         const turn: Turn = { step: 'talk', scope: shown, lines: paragraphs(r.text), choices: offered({ ...r, unsure: undefined }).slice(0, 3) };
         scopes.current.set(shown, turn);
         setTurns((x) => (here(x) ? [...x.slice(0, -1), turn] : x));
-        if (curtainNow.current === 'closed' && !focusNow.current) { setCurtain('peek'); window.setTimeout(() => setCurtain((c) => (c === 'peek' ? 'closed' : c)), LEAN_IN); }
+        if (curtainNow.current === 'closed' && !focusNow.current && autoOnce()) { setCurtain('peek'); window.setTimeout(() => setCurtain((c) => (c === 'peek' ? 'closed' : c)), LEAN_IN); }
       });
     }, 1200);
     return () => clearTimeout(t);
@@ -979,9 +981,9 @@ export function App(): JSX.Element {
   const offSlot: Slot = slotOf(tab) === 'lounge' ? 'mine' : 'lounge', off = held[offSlot];
   const offShown = useMemo(() => (offSlot === 'mine' && off ? shownOf(tiffinsOf(off.all), off.channel) : null), [off, offSlot]);
   const offPages = useMemo(() => (off ? (offShown ? off.all.filter((p) => p.tiffin === offShown) : off.all) : []), [off, offShown]);
-  const pushed = stage === 'pushed' ? `translateY(calc(${bottom}px - var(--safe-top) * .94 + 8px)) scale(.94)` : curtain === 'peek' && panel === 0 ? peekPush(innerHeight) : 'none';
+  const pushed = stage === 'pushed' ? `translateY(calc(${bottom}px - var(--safe-top) + 8px))` : curtain === 'peek' && panel === 0 ? peekPush(innerHeight) : 'none';
   return <div className="app" data-focus={focus ? '' : undefined}>
-    <div className="scene" data-behind={stage === 'pushed' ? '' : undefined} data-beside={stage === 'beside' ? '' : undefined} inert={stage === 'pushed'} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '600ms' : curtain === 'peek' ? '720ms' : undefined }}>
+    <div className="scene" data-behind={stage === 'pushed' ? '' : undefined} data-beside={stage === 'beside' ? '' : undefined} inert={stage === 'pushed'} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '220ms' : curtain === 'peek' ? '720ms' : '280ms' }}>
       <div className="stage"><div className="cube" style={{ transform: cubeTransform(rest && !lean, lean ? leanAngle(tab, lean.step, lean.p) : cubeAngle(drawn)), transition: lean || !turning ? 'none' : `transform ${cubeTime}ms var(--ease)`, '--cube-ms': `${cubeTime}ms` } as CSSProperties}>
         {(['lounge', 'mine'] as Slot[]).map((sl) => {
           const on = sl === slotOf(tab), v = on ? { all, at, channel, reading } : off;

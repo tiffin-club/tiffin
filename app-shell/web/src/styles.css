@@ -198,7 +198,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
    there keeps the page's own colour and the lip comes down below it (the top over the header changed colour). */
 .curtain:not([data-state='open']) { clip-path: inset(calc(100% - 52px) -50px -50px -50px); }
 .curtain > * { pointer-events: auto; }
-.curtain[data-state='closed'] { transform: translateY(calc(-100% - 8px)) scaleX(.88); transition-duration: 600ms; }
+.curtain[data-state='closed'] { transform: translateY(calc(-100% - 8px)) scaleX(.88); transition-duration: 220ms; }
 .curtain[data-state='closed'] > * { pointer-events: none; }
 /* Leaning in (gentler): only its lip shows, with the grip breathing in the accent; no words, a small push.
    Full width: a narrower lip let the page show through at both sides. */
@@ -206,7 +206,9 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .curtain[data-state='peek'] .talk { visibility: hidden; }
 .curtain[data-state='peek'] .grip i { animation: breathe 2.4s ease-in-out infinite; }
 @keyframes breathe { 0%, 100% { transform: scaleX(1); opacity: .7; } 50% { transform: scaleX(1.5); opacity: 1; } }
-.curtain[data-state='open'] { transform: none; }
+.curtain[data-state='open'] { transform: none; transition-duration: 280ms; }
+/* Opened on a phone it stops at 70% of the screen (its canopy under it), so the page under it is seen playing; the grip draws it to the whole. */
+html[data-posture='compact'] .curtain[data-state='open']:not([data-full]):not([data-meet]) .curtain-body { max-height: calc(70dvh - 12px); }
 /* Typing, the curtain sits on the keyboard (keyboard.ts): its top follows what iOS shows, its body is set to reach the keys. */
 .curtain[data-state='open'][data-meet] { transform: translateY(var(--meet-top, 0px)); transition-duration: 0s; }
 .curtain[data-meet] .curtain-body { max-height: none; }
@@ -428,7 +430,7 @@ html[data-posture='medium'] .face:has(> .tiffins) .gallery, html[data-posture='e
   .tiffins .disk span i { animation: none; display: inline; }
   .tiffins .disk[data-runs] span { text-overflow: ellipsis; }
   .curtain[data-state='peek'] .grip i, .grip .hint svg { animation: none; }
-  .app, .scene, .curtain-body, .pf-group, .cube, .face { transition: none; }
+  .curtain, .app, .scene, .curtain-body, .pf-group, .cube, .face { transition: none; }
   .brolly .turn, .brolly i { animation: none; }
   .rail button[data-play] { animation: none; }
   .focus-exit { transition: none; }
