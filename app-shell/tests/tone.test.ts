@@ -72,8 +72,8 @@ describe('where a person chooses', () => {
     expect(app).toMatch(/advance\('Agreed', currentLook\(\) === 'dark' \? 'tone' : 'about'\)/);
     expect(app).toMatch(/tone: \{[^\n]*body: <Tones \/>[^\n]*go: 'about'/);
   });
-  it('and again in their profile, while the look is dark (the light look has none to choose)', () => {
-    expect(profile).toMatch(/\{look === 'dark' && <section[^\n]*\n[^\n]*\n\s*<Tones \/>/);
+  it('and again in their profile, behind Look & Tone, while the look is dark (the light look has none to choose)', () => {
+    expect(profile).toMatch(/\{page === 'appearance' && <>[\s\S]*?\{look === 'dark' && <section[^\n]*\n\s*<Tones \/>/);
   });
   it('as paint chips of four steps of colour, lifted and ringed in white when chosen (the accent would cover the colour), with no words on them', () => {
     expect(css).toMatch(/^\.tones button\[aria-checked='true'\] \{[^}]*outline-color: var\(--t1\)/m);

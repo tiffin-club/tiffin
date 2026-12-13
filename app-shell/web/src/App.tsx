@@ -137,6 +137,8 @@ export function App(): JSX.Element {
   const other = useRef(false);
   /** A page of theirs the address named that no feed brought: it joins Mine in its own tiffin (api.lone). */
   const lone = useRef<PageInfo | null>(null);
+  /** Someone else's page the address named (a link they were sent): it is seen in the Lounge, never put in the opener's Mine. */
+  const guest = useRef<PageInfo | null>(null);
   /** The page on stage, for a list asked for again. */
   const stageId = useRef<string | undefined>(undefined);
   /** The tab the app is hopping to, for the page the address names. */
@@ -255,7 +257,7 @@ export function App(): JSX.Element {
   // A page to land on once the feed has it: one just made, asked for from its notice.
   useEffect(() => {
     feed(tab).then((got) => {
-      const ps = tab === 'mine' && lone.current ? withPage(got, lone.current) : got;
+      const ps = tab === 'mine' && lone.current ? withPage(got, lone.current) : tab === 'lounge' && guest.current ? withPage(got, guest.current) : got;
       // An answer for the tab the app is leaving for a page of the other one is not for the stage: the tab it hops to asks again.
       if (hop.current && hop.current !== tab) return;
       hop.current = null;
@@ -283,11 +285,12 @@ export function App(): JSX.Element {
         const o: Tab = tab === 'mine' ? 'lounge' : 'mine';
         void feed(o).then(async (os) => {
           if (os.some((p) => p.id === want)) { hop.current = o; opening.current = want; setTab(o); setFresh((f) => f + 1); return; }
-          // In neither feed: a page of theirs older than Mine brings is asked for once, and opened in its own tiffin.
+          // In neither feed: a page of theirs older than Mine brings opens in its own tiffin; someone else's, shared by its link, in the Lounge.
           const found = await api.lone(want);
-          if (!found) { sharedLeft.current = null; return; }
-          lone.current = found; opening.current = want;
-          if (tab !== 'mine') { hop.current = 'mine'; setTab('mine'); }
+          if (!found) { sharedLeft.current = null; notify({ title: 'That page is gone' }); return; }
+          opening.current = want;
+          if (found.own) { lone.current = found.page; if (tab !== 'mine') { hop.current = 'mine'; setTab('mine'); } }
+          else { guest.current = found.page; if (tab !== 'lounge') { hop.current = 'lounge'; setTab('lounge'); } }
           setFresh((f) => f + 1);
         }, () => { sharedLeft.current = null; });
       }
@@ -1022,7 +1025,7 @@ export function App(): JSX.Element {
               onPlay={on ? (id) => setPlays((s) => (s.has(id) ? s : new Set(s).add(id))) : undefined}
               rail={lane} stow={stow} onTone={on ? tone : undefined} />
             {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onTurn={() => setFlip((f) => f + 1)} onMore={() => setMore(true)} onFocus={() => setFocus(true)} play={plays.has(pg.id)}
-              said={t === 'lounge' ? { count: counts[pg.id] ?? pg.comments ?? 0, onOpen: () => setSaid(true) } : undefined} onFork={forkable(t, pg.id) ? fork : undefined} />}
+              said={t === 'lounge' && !pg.id.startsWith('pg_') ? { count: counts[pg.id] ?? pg.comments ?? 0, onOpen: () => setSaid(true) } : undefined} onFork={forkable(t, pg.id) ? fork : undefined} />}
             {v && <Info pages={ps} at={v.at} railed={t === 'mine' && v.all.length > 0} onAt={on ? setAt : undefined} />}
           </>;
           return <div key={sl} className="face" data-on={on ? '' : undefined} data-lean={dest ? '' : undefined} inert={!on} style={{ transform: faceTransform(rest && !lean, on, sl) }}>
