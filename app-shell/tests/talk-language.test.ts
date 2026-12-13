@@ -27,3 +27,13 @@ describe('the app speaks the talk\'s language', () => {
     expect(badgeLabel('calendar', false)).toBe('Today');
   });
 });
+
+describe('the curtain speaks the talk\'s language too (iPhone, 12-13: "Tell me what to keep" over a Korean talk)', () => {
+  it('names its hint, its docked call and its reply box in Korean while the talk is Korean', async () => {
+    const { chromeWords } = await import('../web/src/first.js');
+    for (const w of Object.values(chromeWords(true))) expect(w).not.toMatch(/[a-z]{2,}/i);
+    expect(chromeWords(false)).toEqual({ hint: 'Tell me what to keep', ask: 'Ask me', reply: 'Reply...' });
+    const curtain = (await import('node:fs')).readFileSync(new URL('../web/src/Curtain.tsx', import.meta.url), 'utf8');
+    expect(curtain).not.toMatch(/'Tell me what to keep'|'Ask me'/);
+  });
+});
