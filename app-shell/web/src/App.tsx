@@ -42,7 +42,7 @@ import { Focus } from './icons.js';
 import { backCloses } from './opener.js';
 import { Comments } from './Comments.js';
 import { Info, Rail, Tiffins } from './Rail.js';
-import { moveOf, shownOf, tiffinsOf, type Floor, type Move } from './reach.js';
+import { moveOf, shownOf, tiffinsOf, withPage, type Floor, type Move } from './reach.js';
 import { addressOf, madeCard, staysOn } from './stand.js';
 
 /** How long after the first page is in that the agent leans in, and how long it waits there before stepping back. */
@@ -133,6 +133,8 @@ export function App(): JSX.Element {
   const toPage = useRef(true);
   /** The other tab was asked for the page a reload names, once. */
   const other = useRef(false);
+  /** A page of theirs the address named that no feed brought: it joins Mine in its own tiffin (api.lone). */
+  const lone = useRef<PageInfo | null>(null);
   /** The page on stage, for a list asked for again. */
   const stageId = useRef<string | undefined>(undefined);
   /** The tab the app is hopping to, for the page the address names. */
@@ -249,7 +251,8 @@ export function App(): JSX.Element {
   const stood = useRef<number | null>(null);
   // A page to land on once the feed has it: one just made, asked for from its notice.
   useEffect(() => {
-    feed(tab).then((ps) => {
+    feed(tab).then((got) => {
+      const ps = tab === 'mine' && lone.current ? withPage(got, lone.current) : got;
       // An answer for the tab the app is leaving for a page of the other one is not for the stage: the tab it hops to asks again.
       if (hop.current && hop.current !== tab) return;
       hop.current = null;
@@ -275,9 +278,14 @@ export function App(): JSX.Element {
       if (want && i < 0 && want === sharedLeft.current && !other.current) {
         other.current = true;
         const o: Tab = tab === 'mine' ? 'lounge' : 'mine';
-        void feed(o).then((os) => {
-          if (!os.some((p) => p.id === want)) { sharedLeft.current = null; return; }
-          hop.current = o; opening.current = want; setTab(o); setFresh((f) => f + 1);
+        void feed(o).then(async (os) => {
+          if (os.some((p) => p.id === want)) { hop.current = o; opening.current = want; setTab(o); setFresh((f) => f + 1); return; }
+          // In neither feed: a page of theirs older than Mine brings is asked for once, and opened in its own tiffin.
+          const found = await api.lone(want);
+          if (!found) { sharedLeft.current = null; return; }
+          lone.current = found; opening.current = want;
+          if (tab !== 'mine') { hop.current = 'mine'; setTab('mine'); }
+          setFresh((f) => f + 1);
         }, () => { sharedLeft.current = null; });
       }
       toPage.current = true;

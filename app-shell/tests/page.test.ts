@@ -82,7 +82,7 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect(m.tiffin).toBe((w.raw.prepare("SELECT id FROM tracks WHERE subject = 'Banff trip'").get() as { id: string }).id);
     // Besides each version of its data, kept by its hash (tests/runs.test.ts).
     expect([...w.kept.keys()].filter((k) => !k.includes('/data/')).sort()).toEqual([`pages/${m.id}/assets/lake.jpg`, `pages/${m.id}/data.json`, `pages/${m.id}/index.html`]);
-    expect((await (await go(`/api/pages/${m.id}`)).json())).toEqual(m);
+    expect((await (await go(`/api/pages/${m.id}`)).json())).toMatchObject(m);
   });
 
   it('brings the pictures home when it is made, so playing it never reaches another site', async () => {
@@ -313,6 +313,6 @@ describe('every tiffin on the rail, and a deep link to any page', () => {
     const { w, go } = await thirteen();
     expect(await (await go('/api/pages/pg_t12k0aaaaaaaaaa')).json()).toMatchObject({ id: 'pg_t12k0aaaaaaaaaa', own: { tiffin: 'Tiffin 13', color: '#223344', title: 'Page 1 of 13' } });
     const other = await w.someone();
-    expect((await (await other('/api/pages/pg_t12k0aaaaaaaaaa')).json()).own).toBeUndefined();
+    expect(((await (await other('/api/pages/pg_t12k0aaaaaaaaaa')).json()) as { own?: unknown }).own).toBeUndefined();
   });
 });

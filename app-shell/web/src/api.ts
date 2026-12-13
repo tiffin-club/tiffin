@@ -64,6 +64,12 @@ export type Made = { tiffin: { id: string; name: string }; leads: Lead[]; pages:
 export type Published = { tiffin: { id: string; name: string }; pages: number; error?: undefined } | { error: string; tiffin?: undefined };
 
 export const api = {
+  /** A page of the person's own that no feed brought (an address naming an older one): where it belongs, or null. */
+  lone: async (id: string): Promise<PageInfo | null> => {
+    const r = await fetch('/api/pages/' + encodeURIComponent(id), { credentials: 'same-origin' }).catch(() => null);
+    const own = r?.ok ? ((await r.json()) as { own?: { tiffin: string; color: string; title: string } }).own : undefined;
+    return own ? { id, title: own.title, tiffin: own.tiffin, color: own.color, likes: 0 } : null;
+  },
   /** Asks for the page a brief names, into a tiffin: the run that makes it, or why not (with the run already making one). */
   page: async (make: MakeAsk, said: Said[], files: Attachment[] = []): Promise<RunView | { error: string; run?: string }> => {
     // A page goes with what the person attached for it: their own page, photos or documents.
