@@ -51,3 +51,10 @@ describe('how the owner\'s page was made reads whole', () => {
     expect(css).toMatch(/\.more-menu \.made-by span \{ white-space: nowrap; \}/);
   });
 });
+
+describe('the groups meet on the same hairline as the rows (owner 12-13: no black band under Copy link)', () => {
+  it('a group after a group is parted by one line, not a band', () => {
+    expect(css).toMatch(/\.more-menu \.rows \+ \.rows \{ box-shadow: inset 0 1px 0 var\(--line\); \}/);
+    expect(css).not.toMatch(/\.more-menu \.rows \+ \.rows \{[^}]*border-top: 8px/);
+  });
+});
