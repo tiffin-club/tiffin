@@ -67,7 +67,8 @@ export const VOICE = [
 
 const BANNED_AT = new RegExp(`[ \\t]*(?:${BANNED.map((b) => b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})[ \\t]*`, 'gi');
 /** A line that tells the person a command to run or a model to switch to: the agent's workings, never said in tiffin. */
-const LEAK = /\bhermes\s+config\s+set\b|^\s*codex\b/i;
+// The notice wraps: its model and context limit on one line (QA 12-12, gpt-6.3), the command on the next; both go.
+const LEAK = /\bhermes\s+config\s+set\b|^\s*codex\b|\bcaps context at\b|\bauto-?compaction\b/i;
 /** A reply without the lines no concierge says: each one goes, the rest closes over it; a line of workings goes whole. */
 export const withoutBanned = (text: string): string =>
   text.split('\n').filter((l) => !LEAK.test(l)).join('\n').replace(BANNED_AT, ' ').replace(/^[ \t]+|[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();

@@ -30,6 +30,9 @@ describe('the stage rules are one text, carried by every call that makes a page'
     expect(STAGE).toMatch(/grain and vignette/);
     expect(STAGE).toMatch(/breathes/);
     expect(STAGE).toMatch(/counts up/);
+    // The first paint never shows a figure as 0 (QA 12-12/13: "초속 약 0 km", "서울 지금 0°C", "이유 0가지").
+    expect(STAGE).toMatch(/is never 0 on the first paint/);
+    expect(STAGE).toMatch(/a figure with no value is left out/);
     expect(STAGE).toMatch(/no empty canvas, wireframe placeholder or broken picture/);
   });
 

@@ -78,14 +78,11 @@ try {
   await app.waitForTimeout(100);
   if ((await safeBox()) !== '10px 20px 30px 40px') fail('a bad safe box was taken: ' + (await safeBox()));
 
-  // 2b. The face turned away holds its pages (cube.ts), here the same page as the front's: it is loaded, so the turn shows
-  //     it, but it does not play behind the cube, and it is not the page told as shown. Nor does a neighbour play. None of
-  //     them has loaded yet (the picture): a page is held when it begins, not when its pictures are in.
-  const away = await app.locator(OFF + 'iframe[title="Low tide, first light"]').evaluate((f) => ({ hidden: f.getAttribute('aria-hidden'), tab: f.tabIndex, line: f.closest('.face').querySelector('.line').style.transform }));
-  // It may run a frame or two before it hears the hold; the front's is past 0.8 s by now.
+  // 2b. The face turned away loads no page while the cube rests (cube.ts framesOn): nothing plays or waits off screen.
+  //     Its pages come in when a turn begins (4b checks they then play). Nor does a neighbour on stage play.
+  if (await app.locator(OFF + 'iframe').count()) fail('the face turned away holds a page while the cube rests');
   const behind = Math.max(0, ...seen.filter((m) => m.away && m.tiffin === 'time').map((m) => m.t));
-  if (behind > .2 || !(Number(/scaleX\(([\d.e-]+)\)/.exec(away.line)?.[1]) < .05)) fail(`a page that is not on stage plays (${behind.toFixed(2)} s of it, line ${away.line})`);
-  if (away.hidden !== 'true' || away.tab !== -1) fail('the page on the face turned away is told as shown: ' + JSON.stringify(away));
+  if (behind > .2) fail(`a page that is not on stage plays (${behind.toFixed(2)} s of it)`);
 
   // 3. It turns to its back at the end, and its link leaves only through the app.
   await frame.locator('.face.back a').waitFor({ state: 'visible', timeout: 12000 });

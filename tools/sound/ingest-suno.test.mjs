@@ -69,7 +69,7 @@ test('reads its names from the catalog the app uses', async () => {
 });
 
 test('ingests a sheet of sounds into one mp3 a slot, at 44.1 kHz and 128 kbps, loudness and peak held, ends faded', { skip: !have }, async () => {
-  const cat = await catalogOf(), dir = mkdtempSync(join(tmpdir(), 'sheet-')), r = root();
+  const cat = await catalogOf(), dir = mkdtempSync(join(tmpdir(), 'sheet-')), r = root(), real = readFileSync(join(REPO, 'app-shell/src/sound/catalog.ts'), 'utf8');
   // sixteen sounds of different lengths and levels; slots 7 and 8 (tick1, tick2) are the long ones that have a loudness of their own
   const bursts = cat.SLOTS.map((slot, i) => (slot.startsWith('tick') ? [1.2, i === 6 ? 0.04 : 0.5] : [0.12 + (i % 4) * 0.08, 0.1 + (i % 5) * 0.12]));
   const input = sheet(dir, bursts);
@@ -95,7 +95,7 @@ test('ingests a sheet of sounds into one mp3 a slot, at 44.1 kHz and 128 kbps, l
   const written = readFileSync(join(r, 'app-shell/src/sound/catalog.ts'), 'utf8');
   for (const m of made) assert.match(written, new RegExp(`\\b${m.slot}: ${m.ms}\\b`));
   assert.ok(existsSync(join(REPO, 'app-shell/src/sound/catalog.ts')));
-  assert.match(readFileSync(join(REPO, 'app-shell/src/sound/catalog.ts'), 'utf8'), /PRESENT: Readonly<Record<string, number>> = \{\};/, 'the real catalog is not touched by a test');
+  assert.equal(readFileSync(join(REPO, 'app-shell/src/sound/catalog.ts'), 'utf8'), real, 'the real catalog is not touched by a test');
 });
 
 test('an ambience is brought to -24 LUFS', { skip: !have }, async () => {
@@ -117,6 +117,6 @@ test('writes nothing for a sheet with the wrong count, nor for a dry run', { ski
   const made = await ingest({ input: three, kind: 'sfx', only: ['flip', 'out', 'drop'], dry: true, root: r });
   assert.deepEqual(made.map((m) => m.slot), ['flip', 'out', 'drop']);
   assert.ok(!existsSync(join(r, 'app-shell/web/public/sounds/sfx')));
-  assert.match(readFileSync(join(r, 'app-shell/src/sound/catalog.ts'), 'utf8'), /PRESENT: Readonly<Record<string, number>> = \{\};/);
+  assert.equal(readFileSync(join(r, 'app-shell/src/sound/catalog.ts'), 'utf8'), readFileSync(join(REPO, 'app-shell/src/sound/catalog.ts'), 'utf8'));
   await assert.rejects(ingest({ input: three, kind: 'sfx', only: ['beep'], root: r }), /not a sfx slot/);
 });

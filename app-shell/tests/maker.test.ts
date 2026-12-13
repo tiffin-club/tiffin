@@ -309,6 +309,34 @@ describe('making a page is a run', () => {
     expect(JSON.parse((s.raw.prepare('SELECT kit FROM tracks').get() as { kit: string }).kit)).toEqual(KIT);
   });
 
+  // Owner 12-13: feedback on a page changes that page and stays for the next day's keep; it is not a bubble in the talk.
+  it('a page asked again (↻) over a page of theirs is made on it, keeps their words in the tiffin\'s alignment, and takes its place', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => streamed([text(page('Knitting, this winter'))]));
+    const first = await made(s);
+    const calls = net(() => streamed([text(page('Knitting, one moving scene'))]));
+    const said = [...SAID, { who: 'me', text: '한 화면에 움직이는 장면으로 바꿔줘' }];
+    const again = await made(s, { brief: 'one screen, the yarn moving as a scene', into: 'somewhere else', redo: true, open: first.page!.id, said });
+    expect(again.state).toBe('made');
+    // Into the tiffin of the page it changes, whatever the brief named.
+    expect(again.page!.tiffin).toBe('Knitting abroad');
+    // Made on the page it changes: its html is the original.
+    const material = (calls.find((c) => !isOrder(c.body))!.body as { messages: { content: string }[] }).messages[0]!.content;
+    expect(material).toContain('<title>Knitting, this winter</title>');
+    // Their words are the tiffin's alignment, on that page, for the keep to read tomorrow.
+    expect(s.raw.prepare("SELECT who, text, page_id FROM alignment").all()).toEqual([{ who: 'person', text: '한 화면에 움직이는 장면으로 바꿔줘', page_id: first.page!.id }]);
+    // The old page steps aside once the new one is in; the new one stays.
+    expect(s.raw.prepare('SELECT id, hidden_at IS NOT NULL AS hidden FROM pages ORDER BY made_at').all()).toEqual([{ id: first.page!.id, hidden: 1 }, { id: again.page!.id, hidden: 0 }]);
+  });
+  it('a page asked again over a page not theirs, or with nothing open, is an ordinary new page', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => streamed([text(page('Knitting, this winter'))]));
+    const v = await made(s, { ...ASKED, redo: true, open: 'pg_notmineaaaaaaaaaa' });
+    expect(v.state).toBe('made');
+    expect(s.raw.prepare('SELECT COUNT(*) AS n FROM alignment').get()).toEqual({ n: 0 });
+    expect(s.raw.prepare('SELECT COUNT(*) AS n FROM pages WHERE hidden_at IS NOT NULL').get()).toEqual({ n: 0 });
+  });
+
   it('plays the page as written, with links only where its search looked', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     net(() => streamed([found('https://www.ravelry.com/patterns/popular'), text('Here it is:\n```html\n' + page('Knitting, this winter') + '\n```')]));
@@ -608,6 +636,17 @@ describe('a tiffin kept from the talk, every day, in the app alone', () => {
     expect(heard.at(-1)).toBe('keep');
   });
 
+  it('a tiffin kept from a Korean talk has its page in Korean, whatever language the browser asks for', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    world();
+    const said = [{ who: 'me', text: '매일 에이전트 쇼핑 프로토콜 소식을 가져다줘' }];
+    const [status, run] = await asked(s, { keep: { character: 'tracking', subject: 'agent shopping protocols' }, said });
+    expect(status).toBe(202);
+    await s.drain();
+    const v = await (await s.go('/api/runs/' + run.id)).json() as View;
+    expect(s.kept.get(`pages/${v.page!.id}/index.html`)).toContain('<html lang="ko">');
+  });
+
   it('asks only for the two sorts it can keep, about something', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     expect((await asked(s, { keep: { character: 'shopping', subject: 'shoes' } }))[0]).toBe(400);
@@ -759,6 +798,20 @@ describe('a page from what the person gives (an album page made elsewhere had no
     expect(fix.messages[0]!.content).toContain('an element with no size: canvas#scene, 0×0 at 0,96');
     const steps = JSON.parse((s.raw.prepare('SELECT steps FROM runs WHERE id = ?').get(v.id) as { steps: string }).steps) as { stage?: string; found?: string[] }[];
     expect(steps.find((x) => x.stage === 'fix')?.found?.[0]).toMatch(/^an element with no size: canvas#scene/);
+  });
+
+  it('the front the look saw becomes the page\'s picture, and the made card shows it (integrated prompt 12-13, axis 6)', async () => {
+    const FRONT = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1, 0xff, 0xd9]).toString('base64');
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html ? Response.json({ outs: [looked({ p2: FRONT })] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
+    net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([text('none')]) : streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))])));
+    const v = await made(s) as View & { page: { id: string; cover?: string | null } };
+    expect(v.page.cover).toBe(`${ORIGIN}/play/${v.page.id}/assets/look-${v.id}.jpg`);
+    expect(s.kept.has(`pages/${v.page.id}/assets/look-${v.id}.jpg`)).toBe(true);
+    // A page with a picture of its own keeps it; a look with no front leaves the page without one.
+    const t = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE: { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html ? Response.json({ outs: [looked()] }) : Response.json({ outs: [] })) } as unknown as Fetcher });
+    net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([text('none')]) : streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))])));
+    expect(((await made(t)) as View & { page: { cover?: string | null } }).page.cover).toBeNull();
   });
 
   it('a page the look still finds wrong after the last fix is kept, as the person is not left with nothing (staging 2026-12-11)', async () => {

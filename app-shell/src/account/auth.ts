@@ -91,7 +91,9 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
     const person = await personOf(request, db);
     const joining = person ? null : await held<GoogleClaims>(db, 'join:' + device);
     return json({
-      person: person && { name: person.name, googleName: person.googleName, email: person.email, picture: person.picture, topics: person.topics },
+      person: person && { name: person.name, googleName: person.googleName, email: person.email, picture: person.picture, topics: person.topics,
+        // How their pages turn (profile.ts /api/turn); null: never chosen on the account.
+        turn: (await db.prepare('SELECT turn FROM people WHERE id = ?').bind(person.id).first<{ turn: string | null }>())?.turn ?? null },
       joining: joining && { name: joining.name, email: joining.email },
       age: await ageOf(db, device), google: googleOn(env), test: testLoginOn(env),
     }, 200, minted);

@@ -57,6 +57,11 @@ describe('a page brief is read wherever the ▸ line stands', () => {
     expect(r).toEqual({ text: 'Here.\nOne more thing.', into: 'Ramen nights', brief: 'The broth' });
     expect(briefOf('Here.\n▸ Ramen — broth\nSee you soon.').text).toBe('Here.\nSee you soon.');
   });
+  // Owner 12-13: feedback on the open page makes that page again; the agent marks such a brief with ↻.
+  it('reads a brief that makes the open page again (↻) apart from one that adds a page', () => {
+    expect(briefOf('바꿀게요.\n▸ 뜨개질 — ↻ 한 화면, 실이 움직이는 장면')).toEqual({ text: '바꿀게요.', into: '뜨개질', brief: '한 화면, 실이 움직이는 장면', redo: true });
+    expect(briefOf('Here.\n▸ Ramen — broth').redo).toBeUndefined();
+  });
   it('leaves a reply with no ▸ line as it is', () => {
     expect(briefOf('Just talk.\n» a | b | c')).toEqual({ text: 'Just talk.\n» a | b | c' });
   });
