@@ -1,35 +1,38 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { PEEK_PUSH, peekPush } from '../web/src/peek.js';
+import { leanIn } from '../web/src/peek.js';
 
 /*
- * The lean-in pushes the app down for a moment (owner 12-09: the curtain pushes the app, nothing overlaps). Pushed by
- * a bare translateY the scene's last 40px left the screen, so a bottom bar or a page's foot was cut for 1.5 s on every
- * screen (seen on the iPhone Duo upright, 12-11). The push is now a move and a shrink that end on the screen's edge.
+ * Owner 12-13: the lean-in pressed the whole app 40px down and back up on the first visit, on a question and on a
+ * reply, and on a phone that read as a bug. Nothing pushes the app any more: on a phone what waits is told by the
+ * umbrella's dot alone, and docked beside the stage the curtain's pill still leans in, as it did.
  */
 const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
 
-const parse = (t: string) => {
-  const m = /^translateY\((\d+(?:\.\d+)?)px\) scale\((\d+(?:\.\d+)?)\)$/.exec(t);
-  if (!m) throw new Error(`not a push: ${t}`);
-  return { dy: Number(m[1]), s: Number(m[2]) };
-};
-
-describe('the lean-in push keeps the whole app on the screen', () => {
-  // iPhone SE to the largest iPad, the Duo inner display upright (951) and its cover (678).
-  it.each([568, 667, 678, 740, 852, 951, 1024, 1366])('on a screen %ipx tall the app\'s top moves down by the push and its bottom stays on the edge', (h) => {
-    const { dy, s } = parse(peekPush(h));
-    expect(dy).toBe(PEEK_PUSH);
-    expect(dy + h * s).toBeLessThanOrEqual(h + 0.01);
-    expect(dy + h * s).toBeGreaterThan(h - 1);
+describe('a lean-in never moves the app', () => {
+  it('lights the umbrella\'s dot on a phone', () => {
+    expect(leanIn(0)).toBe('dot');
   });
 
-  it('is only a push, without shrinking, when the screen is too short to measure', () => {
-    expect(parse(peekPush(0)).s).toBe(1);
+  it('leans the pill in beside the stage, as before', () => {
+    expect(leanIn(1)).toBe('peek');
+    expect(leanIn(2)).toBe('peek');
   });
 
-  it('is what the scene wears while the curtain peeks, and nothing else pushes it', () => {
-    expect(app).toMatch(/curtain === 'peek' && panel === 0 \? peekPush\(innerHeight\)/);
-    expect(app).not.toMatch(/translateY\(\$\{PEEK_PUSH\}px\)/);
+  it('the scene is pushed only by the open curtain, never by a peek', () => {
+    expect(app).not.toMatch(/peekPush/);
+    expect(app).toMatch(/const pushed = stage === 'pushed' \? `translateY\(calc\(\$\{bottom\}px - var\(--safe-top\) \+ 8px\)\)` : 'none';/);
+  });
+
+  it('every lean-in goes through the one choice, so no peek is set on a phone', () => {
+    expect(app).not.toMatch(/setCurtain\('peek'\)/);
+    expect(app.match(/\? 'peek' : c\)/g)).toHaveLength(1);
+    expect(app).toMatch(/const leanNow = [^\n]*\n    if \(leanIn\(panel\) === 'dot'\)/);
+  });
+
+  it('the first visit\'s hint is read inside the open curtain, by its grip', () => {
+    expect(app).toMatch(/first=\{firstVisit\}/);
+    expect(css).toMatch(/\.curtain\[data-state='open'\]\[data-first\] \.grip \.hint \{ display: flex; \}/);
   });
 });

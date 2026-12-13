@@ -36,8 +36,9 @@ export const linesOf = (t: Turn, steps: Record<string, Step>): string[] => t.lin
  * is pushed to exactly its edge and moves on as the talk grows. A way back is always at its top left: one step of
  * the talk back, or, at the first step, the curtain folds.
  */
-export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBottom, onApps, onRefuse, onOpen, onStop, onAgain, focus, docked, picked, tint, onSwipe, ko = false }: {
+export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBottom, onApps, onRefuse, onOpen, onStop, onAgain, focus, docked, picked, tint, onSwipe, ko = false, first = false }: {
   /** The talk is Korean: the curtain's own words are too. */ ko?: boolean;
+  /** The first visit on this device: open, its grip says what to tell it (no lean-in shows it on a phone: peek.ts). */ first?: boolean;
   state: CurtainState; focus?: boolean; /** The colour of the tiffin the talk stands in (none: Home, neutral). */ tint?: string | null; /** A swipe across the open sheet: to the tiffin beside (1: next, -1: before). */ onSwipe?: (step: 1 | -1) => void; /** The tiffin picked on Mine (spec 12-11): the curtain's top always shows it. */ picked?: string | null; /** A panel beside the stage: folded, its lip stays hanging in the column and is the way in. */ docked?: boolean; steps: Record<string, Step>; turns: Turn[];
   onState: (s: CurtainState) => void; onAnswer: (c: Choice | string, files?: Attachment[]) => void; onBack: () => void; onBottom: (px: number) => void;
   onApps: () => void; onRefuse: (why: 'file') => void; onOpen: (page: string) => void; onStop: (run: string) => void; onAgain: (making: Making) => void;
@@ -174,7 +175,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     return () => clearTimeout(t);
   }, [state, last?.step, now?.foldAfter]);
 
-  return <div className="curtain" ref={whole} data-state={state} data-full={full ? '' : undefined} aria-hidden={state === 'closed' && !docked}>
+  return <div className="curtain" ref={whole} data-state={state} data-full={full ? '' : undefined} data-first={first ? '' : undefined} aria-hidden={state === 'closed' && !docked}>
     <div className="curtain-body" ref={body} role="dialog" aria-label="Your tiffin agent" data-tint={tint ? '' : undefined} style={tint ? { '--sheet': tint, '--ink-on': inkOn(tint) } as CSSProperties : undefined}
       onPointerDown={(e) => { across.current = (e.target as Element).closest('.visual, .leads, input, textarea, .grip, .choices') ? null : [e.clientX, e.clientY]; }}
       onPointerUp={(e) => {

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { usePosture, useViewportHeal } from './viewport.js';
 import { inTalk, keyDoes, stageOf, writing } from './posture.js';
 import { isLight, isSolid, paintTop, tintsTop } from './top.js';
-import { peekPush } from './peek.js';
+import { leanIn } from './peek.js';
 import { GIVE_UP_AFTER, LOOK_MS, NUDGE_AFTER, arrivalOf, doingOf, hasGoneQuiet, holdWorking, opensOnArrival } from './hermes.js';
 import { backFromPlan, talkFor, usesNext, WORDS, type Uses } from './who.js';
 import { shareLink } from './share.js';
@@ -236,6 +236,10 @@ export function App(): JSX.Element {
   const [waiting, setWaiting] = useState(true);
   // What Hermes wrote while the talk was closed: the umbrella stays lit until the talk is opened on it.
   const [unread, setUnread] = useState(false);
+  /** A lean-in on a phone (peek.ts): nothing moves, the umbrella's dot lights, silently, until the talk is opened. */
+  const [nudged, setNudged] = useState(false);
+  /** Never talked on this device before this visit: the open curtain shows its hint by its grip (first.ts chromeWords). */
+  const [firstVisit] = useState(() => !localStorage.getItem(TALKED));
   useChromeSound(curtain, unread);
   // What the person marked, kept on the server (src/marks/marks.ts); the screen moves first, a refusal puts it back.
   const [marks, setMarks] = useState<Marks>({ like: [], favorite: [], report: [] });
@@ -563,9 +567,7 @@ export function App(): JSX.Element {
     if (!started || !askKey || leaned.current === askKey || curtain !== 'closed' || focusNow.current) return;
     leaned.current = askKey;
     if (!autoOnce()) return;
-    setCurtain('peek');
-    const t = setTimeout(() => setCurtain((c) => (c === 'peek' ? 'closed' : c)), LEAN_OUT);
-    return () => clearTimeout(t);
+    return leanNow(LEAN_OUT);
     // By the question's key, not the object: the list is read again whenever the curtain moves, and a new object for
     // the same question cleared this timer, leaving the lip down.
   }, [askKey, started]);
@@ -602,16 +604,26 @@ export function App(): JSX.Element {
   }, [started]);
   useEffect(() => {
     if (!started) return;
-    const a = setTimeout(() => setCurtain((c) => (c === 'closed' && !focusNow.current ? 'peek' : c)), LEAN_IN);
     // Docked, until the person has opened the talk once, the lean-in stays and names itself in its pill (no way to
-    // tell there is a chat). On a phone it steps back: a lip that stayed was a band over the page's picture, and
-    // the lit umbrella in the header already says the talk waits.
-    const b = localStorage.getItem(TALKED) || panel === 0 ? setTimeout(() => setCurtain((c) => (c === 'peek' ? 'closed' : c)), LEAN_IN + LEAN_OUT) : undefined;
-    return () => { clearTimeout(a); clearTimeout(b); };
+    // tell there is a chat); after that it steps back. On a phone nothing moves: the umbrella's dot lights (peek.ts).
+    let back: (() => void) | undefined;
+    const a = setTimeout(() => { back = leanNow(localStorage.getItem(TALKED) ? LEAN_OUT : undefined); }, LEAN_IN);
+    return () => { clearTimeout(a); back?.(); };
   }, [started]);
 
+  /**
+   * The talk leans in by itself (peek.ts leanIn): docked, the pill comes down, and goes back after `ms` (none: it stays);
+   * on a phone the app never moves and the umbrella's dot lights instead. Gives back what undoes a pending step back.
+   */
+  const leanNow = (ms?: number): (() => void) | undefined => {
+    if (leanIn(panel) === 'dot') { setNudged(true); return undefined; }
+    setCurtain((c) => (c === 'closed' && !focusNow.current ? 'peek' : c));
+    if (!ms) return undefined;
+    const t = window.setTimeout(() => setCurtain((c) => (c === 'peek' ? 'closed' : c)), ms);
+    return () => clearTimeout(t);
+  };
   const open = curtain === 'open';
-  useEffect(() => { if (open) { setWaiting(false); setUnread(false); localStorage.setItem(TALKED, '1'); } }, [open]);
+  useEffect(() => { if (open) { setWaiting(false); setUnread(false); setNudged(false); localStorage.setItem(TALKED, '1'); } }, [open]);
   useEffect(() => {
     const on = (e: KeyboardEvent): void => {
       if (onPage && curtain === 'closed' && !writing(e.target) && !inTalk(e.target) && !(e.ctrlKey || e.metaKey || e.altKey) && inPage({ key: e.key }) === 'stow') { e.preventDefault(); setLeave((n) => n + 1); return; }
@@ -842,7 +854,7 @@ export function App(): JSX.Element {
         const turn: Turn = { step: 'talk', scope: shown, lines: paragraphs(r.text), choices: offered({ ...r, unsure: undefined }).slice(0, 3) };
         scopes.current.set(shown, turn);
         setTurns((x) => (here(x) ? [...x.slice(0, -1), turn] : x));
-        if (curtainNow.current === 'closed' && !focusNow.current && autoOnce()) { setCurtain('peek'); window.setTimeout(() => setCurtain((c) => (c === 'peek' ? 'closed' : c)), LEAN_IN); }
+        if (curtainNow.current === 'closed' && !focusNow.current && autoOnce()) leanNow(LEAN_IN);
       });
     }, 1200);
     return () => clearTimeout(t);
@@ -1023,7 +1035,7 @@ export function App(): JSX.Element {
   const offSlot: Slot = slotOf(tab) === 'lounge' ? 'mine' : 'lounge', off = held[offSlot];
   const offShown = useMemo(() => (offSlot === 'mine' && off ? shownOf(tiffinsOf(off.all), off.channel) : null), [off, offSlot]);
   const offPages = useMemo(() => (off ? (offShown ? off.all.filter((p) => p.tiffin === offShown) : off.all) : []), [off, offShown]);
-  const pushed = stage === 'pushed' ? `translateY(calc(${bottom}px - var(--safe-top) + 8px))` : curtain === 'peek' && panel === 0 ? peekPush(innerHeight) : 'none';
+  const pushed = stage === 'pushed' ? `translateY(calc(${bottom}px - var(--safe-top) + 8px))` : 'none';
   return <div className="app" data-focus={focus ? '' : undefined}>
     <div className="scene" data-behind={stage === 'pushed' ? '' : undefined} data-beside={stage === 'beside' ? '' : undefined} inert={stage === 'pushed'} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '220ms' : curtain === 'peek' ? '720ms' : '280ms' }}>
       <div className="stage"><div className="cube" style={{ transform: cubeTransform(rest && !lean, lean ? leanAngle(tab, lean.step, lean.p) : cubeAngle(drawn)), transition: lean || !turning ? 'none' : `transform ${cubeTime}ms var(--ease)`, '--cube-ms': `${cubeTime}ms` } as CSSProperties}>
@@ -1055,11 +1067,11 @@ export function App(): JSX.Element {
           </div>;
         })}
       </div></div>
-      <Header tab={tab} onTab={setTab} waiting={lit({ signedIn: Boolean(me?.person), opened: !waiting, asking: asking !== null, unread }) && curtain === 'closed'} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
+      <Header tab={tab} onTab={setTab} waiting={lit({ signedIn: Boolean(me?.person), opened: !waiting, asking: asking !== null, unread: unread || nudged }) && curtain === 'closed'} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
       <button className="focus-exit tap" type="button" aria-label="Exit focus" data-on={focus ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={() => setFocus(false)}><i><Focus out={false} /></i></button>
     </div>
     {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" data-sound="none" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
-    <Curtain ko={ko} picked={me?.person && tab === 'mine' ? shown : null} tint={room ? (pages[at] ?? pages[0])?.color ?? null : null}
+    <Curtain ko={ko} first={firstVisit} picked={me?.person && tab === 'mine' ? shown : null} tint={room ? (pages[at] ?? pages[0])?.color ?? null : null}
       onSwipe={(step) => { const next = tiffinBeside(tiffinsOf(all), shown, step); if (next) { setChannel(next); setAt(0); } }} docked={panel > 0} focus={panel > 0 && matchMedia('(hover: hover) and (pointer: fine)').matches} state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom}
       onApps={() => { if (turns[turns.length - 1]?.step !== 'apps') advance(undefined, 'apps'); }} onOpen={openPage} onStop={(run) => void api.stop(run)} onAgain={again}
       onRefuse={() => notify({ title: 'That one can’t go along', line: 'Photos, or PDFs up to 3 MB, three at a time' })} />

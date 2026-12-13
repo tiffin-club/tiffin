@@ -25,7 +25,7 @@ describe('the curtain’s top', () => {
   it('always shows the tiffin picked on Mine, talk or no talk (the proposal alone waits for a talk at rest)', async () => {
     const { readFileSync } = await import('node:fs');
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-    expect(app).toMatch(/<Curtain ko=\{ko\} picked=\{me\?\.person && tab === 'mine' \? shown : null\}/);
+    expect(app).toMatch(/<Curtain ko=\{ko\} first=\{firstVisit\} picked=\{me\?\.person && tab === 'mine' \? shown : null\}/);
     expect(readFileSync(new URL('../web/src/Curtain.tsx', import.meta.url), 'utf8')).toMatch(/\(picked \?\? last\?\.scope\) \? <span className="scope"/);
   });
 });
