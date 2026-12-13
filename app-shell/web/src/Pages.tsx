@@ -43,7 +43,7 @@ async function answer(id: string, m: Said, to: Window): Promise<void> {
  * settles on the nearest page (swipe.ts). The page on stage and its two neighbours are loaded; the others wait. Only the page on stage is heard, and it
  * is held while something covers it.
  */
-export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext, turning = 'push', rail, stow, feed, onTone, focus = false, onPlay, onFace, onBeyond }: { /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** How the pages turn up and down, as the person chose (turning.ts); sideways tabs slide. */ turning?: Turning; /** A sweep along the screen of an up-and-down tab goes on (+1) or back (-1) along the line of tiffins and tabs; can says whether there is a place to go. */ rail?: Rail; /** Mine's page over its gallery (stow.ts): a sweep to the right folds it into its card, a sweep to the left goes along the rail; up turns to the next page. */ stow?: { drag: (m: Hand) => void; release: (m: Hand) => void }; /** Where a sweep that begins off the page (the rail) is handed in, told as the bridge tells a drag. */ feed?: { current: ((m: Said) => void) | null }; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void; /** Focus (focus.ts): the page has the whole screen and every drag, key and tap on it is its own, none the app's. */ focus?: boolean; /** A page says it is played with the hands (the bridge's 'play'): its id. */ onPlay?: (id: string) => void; /** A page with a front and a back says which it shows (the bridge's 'face'). */ onFace?: (id: string, back: boolean) => void; /** A turn past the first or last page (Mine, reach.ts crossTo): true where it went on to the tiffin beside; false gives a little and comes back. */ onBeyond?: (step: 1 | -1) => boolean }): JSX.Element {
+export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext, turning = 'push', rail, stow, onTone, focus = false, onPlay, onFace, onBeyond }: { /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** How the pages turn up and down, as the person chose (turning.ts); sideways tabs slide. */ turning?: Turning; /** A sweep along the screen of an up-and-down tab goes on (+1) or back (-1) along the line of tiffins and tabs; can says whether there is a place to go. */ rail?: Rail; /** Mine's page over its gallery (stow.ts): a sweep to the right folds it into its card, a sweep to the left goes along the rail; up turns to the next page. */ stow?: { drag: (m: Hand) => void; release: (m: Hand) => void }; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void; /** Focus (focus.ts): the page has the whole screen and every drag, key and tap on it is its own, none the app's. */ focus?: boolean; /** A page says it is played with the hands (the bridge's 'play'): its id. */ onPlay?: (id: string) => void; /** A page with a front and a back says which it shows (the bridge's 'face'). */ onFace?: (id: string, back: boolean) => void; /** A turn past the first or last page (Mine, reach.ts crossTo): true where it went on to the tiffin beside; false gives a little and comes back. */ onBeyond?: (step: 1 | -1) => boolean }): JSX.Element {
   const frames = useRef<Record<string, HTMLIFrameElement | null>>({});
   const line = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState(0);
@@ -107,7 +107,6 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     else { if (stage) settleLeaf(stage.id, 0, v); if (back) settleLeaf(back.id, 1, v); }
     if (ok) onAt(at + st);
   };
-  const paused = useRef(false);
   /** The page playing has a front and a back a tap can turn between (it said 'face'). */
   const timed = useRef(false);
   /** The page on stage shows its back (it said 'face'): up and down turn it to its front first, and turn no page. */
@@ -176,20 +175,19 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   }, [current?.id]);
   // A page comes on stage from its start; the neighbours waiting beside it hold.
   useEffect(() => {
-    paused.current = false;
     backNow.current = false;
     timed.current = current ? backs.current.has(current.id) : false;
     if (line.current) line.current.style.transform = 'scaleX(0)';
     for (const p of pages) if (p.id !== current?.id) frames.current[p.id]?.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*');
     tell({ tiffin: 'seek', t: 0 });
   }, [at]);
-  // Covered by the curtain or a sheet: the page holds; uncovered, it goes on unless the person paused it. (After the
+  // Covered by the curtain or a sheet: the page holds; uncovered, it goes on. (After the
   // seek above: a page let go on before it is back at its start would be judged stuck and sent to its end.)
-  useEffect(() => { tell({ tiffin: 'pause', on: covered || paused.current }); }, [covered, at]);
+  useEffect(() => { tell({ tiffin: 'pause', on: covered }); }, [covered, at]);
   // The band under the status bar starts from the page's own colour, so it reads as the page running to the top; the bridge's tone refines it.
   useEffect(() => { if (current?.color) onTone?.(current.color); }, [current?.id]);
 
-  /** A drag or a release, from the page's bridge or from the rail (feed): the leaf follows the finger, the stage goes sideways with it, or the page slides. */
+  /** A drag or a release, from the page's bridge: the leaf follows the finger, the stage goes sideways with it, or the page slides. */
   const gesture = (said: Said): void => {
     if (focusRef.current) return;
     let m = said;
@@ -230,7 +228,6 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     }
   };
   const gestureRef = useRef(gesture); gestureRef.current = gesture;
-  useEffect(() => { if (feed) feed.current = (m) => gestureRef.current(m); return () => { if (feed) feed.current = null; }; }, [feed]);
   /** Where each page last said it was: one that holds and says the same time again is not told twice. */
   const said = useRef(new WeakMap<MessageEventSource, number | undefined>());
   const moved = (who: MessageEventSource, t?: number): boolean => { const was = said.current.get(who), first = !said.current.has(who); said.current.set(who, t); return first || was !== t; };
@@ -259,19 +256,16 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       if (e.source !== win()) return;
       if (m.tiffin === 'sound' || m.tiffin === 'ambience') { heardFromPage(m); return; }
       const w = innerWidth;
-      if (focusRef.current && (m.tiffin === 'tap' || m.tiffin === 'drag' || m.tiffin === 'release')) return;
+      if (focusRef.current && (m.tiffin === 'drag' || m.tiffin === 'release')) return;
       if (m.tiffin === 'ask' && current && typeof m.n === 'number') { void answer(current.id, m, e.source as Window); return; }
       if (m.tiffin === 'tone' && typeof m.c === 'string' && /^rgba?\([\d.,\s]+\)$/.test(m.c)) { onTone?.(m.c); return; }
       if (m.tiffin === 'time' && m.d && m.d > 0 && line.current) {
         line.current.style.transform = `scaleX(${Math.min(1, (m.t ?? 0) / m.d)})`;
         // Play the next one (Profile): a page that played to its end stands a moment, then the next comes on.
-        if (autoNext && (m.t ?? 0) >= m.d && at < pages.length - 1 && !next.current) next.current = window.setTimeout(() => { next.current = 0; if (!paused.current && !coveredRef.current && !focusRef.current) go(at + 1); }, NEXT_AFTER);
+        if (autoNext && (m.t ?? 0) >= m.d && at < pages.length - 1 && !next.current) next.current = window.setTimeout(() => { next.current = 0; if (!coveredRef.current && !focusRef.current) go(at + 1); }, NEXT_AFTER);
       }
       else if (m.tiffin === 'locate') locate();
-      // A tap on what the page does not use turns it: front to back, back to the front playing again.
-      // A hand held on the page still holds its story (the bridge). A page with no front and back pauses instead.
-      else if (m.tiffin === 'tap' && timed.current) { paused.current = false; turnOver(); }
-      else if (m.tiffin === 'tap') { paused.current = !paused.current; tell({ tiffin: 'pause', on: paused.current }); }
+      // A tap on the page is the page's (owner 12-13): it turns over only by Turn over, and nothing pauses it but a sheet over it.
       else if (m.tiffin === 'drag' || m.tiffin === 'release') gestureRef.current(m);
       // A wheel the page did not use turns the page once per gesture, as a key does (turning.ts wheeler).
       else if (m.tiffin === 'wheel' && typeof m.dy === 'number' && axis === 'y') { const s = wheel.current(m.dy, performance.now()); if (s) key(s); }

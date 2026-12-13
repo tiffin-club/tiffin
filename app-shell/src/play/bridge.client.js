@@ -75,6 +75,11 @@
     for (var e = t; e && e.nodeType === 1; e = e.parentElement) {
       var a = getComputedStyle(e).touchAction;
       if (a === "none" || a.indexOf("pan-x") === 0 || a === "pinch-zoom") return true;
+      // What the page moves with the finger (a chart, a map, a sketch, a dial) listens for the moving finger on itself, or is a
+      // canvas or svg it listens to: the drag is the page's, without Focus. A listener on the window, document, html or body
+      // claims nothing, or the person could never sweep on to the next page.
+      if (e === document.documentElement || e === document.body) continue;
+      if (moving.has(e) || e.onpointermove || e.ontouchmove || e.onmousemove || (heard.has(e) && /^(CANVAS|svg)$/.test(e.tagName))) return true;
     }
     return false;
   }
@@ -153,8 +158,15 @@
     lx = ddx;
     ly = ddy;
     if (axis == null && (Math.abs(ddx) > 10 || Math.abs(ddy) > 10)) {
-      axis = claimed || settling ? "no" : Math.abs(ddy) > 1.5 * Math.abs(ddx) ? (canScroll(e.target, -ddy) ? "no" : "y") : Math.abs(ddx) > 1.5 * Math.abs(ddy) ? (canScrollX(e.target, -ddx) ? "no" : "x") : "no";
+      // A drag on what the page claims, where nothing in the page would scroll, is kept on the page ("keep"): no pan of the
+      // app around it takes the finger away (a pan would cancel the page's own pointer events mid-stroke).
+      var vert = Math.abs(ddy) >= Math.abs(ddx), scrolls = vert ? canScroll(e.target, -ddy) : canScrollX(e.target, -ddx);
+      axis = claimed ? (scrolls ? "no" : "keep") : settling ? "no" : Math.abs(ddy) > 1.5 * Math.abs(ddx) ? (canScroll(e.target, -ddy) ? "no" : "y") : Math.abs(ddx) > 1.5 * Math.abs(ddy) ? (canScrollX(e.target, -ddx) ? "no" : "x") : "no";
       if (axis === "x") pts = [[e.timeStamp, sx]];
+    }
+    if (axis === "keep") {
+      if (e.cancelable) e.preventDefault();
+      return;
     }
     if ((axis === "y" || axis === "x") && (claimed || moved())) {
       say(axis === "y" ? { tiffin: "release", dy: 0, v: 0 } : { tiffin: "release", dx: 0, v: 0 });
@@ -258,7 +270,8 @@
     say({ tiffin: "wheel", dy: e.deltaY * (e.deltaMode === 1 ? 16 : 1) });
   }, { passive: true });
 
-  // The work's timeline. A touch holds the story; 3.5 s after the hand leaves it goes on, or is sent to its end.
+  // The work's timeline. Only the app holds the story (its pause: covered by a sheet, or a page waiting off stage); a touch never
+  // does, the page is the finger's (owner 12-13). Let go on, it goes on, or is sent to its end.
   var T = { api: false, t: 0, d: 0, back: void 0 };
   window.tiffinTime = function(t, d) {
     if (typeof t !== "number" || typeof d !== "number" || !(d > 0) || !isFinite(d)) return;
@@ -277,7 +290,7 @@
     T.back = b;
     say({ tiffin: "face", back: b });
   }
-  var L = { held: false, k: 0 };
+  var L = { held: false };
   function front() {
     var b = document.querySelector(".face.back");
     if (!b) return T.t < T.d - 0.05;
@@ -290,7 +303,6 @@
   }
   function hold() {
     if (!T.api || !(T.d > 0) || inside() || !front()) return;
-    clearTimeout(L.k);
     if (L.held) return;
     L.held = true;
     dispatchEvent(new CustomEvent("tiffinhold", { detail: { t: T.t } }));
@@ -310,18 +322,12 @@
       if (!L.held && front() && T.t <= t0 + 0.05) seekEnd();
     }, 800);
   }
-  function letgo() {
-    if (!L.held || L.paused) return;
-    clearTimeout(L.k);
-    L.k = setTimeout(goOn, 3500);
-  }
   // The app's pause ({tiffin:'pause', on}, a tap on the work): the story holds until the app says go on.
   addEventListener("message", function(e) {
     if (e.source !== parent || !e.data || e.data.tiffin !== "pause") return;
     var was = L.paused;
     L.paused = e.data.on === true;
     if (!L.paused && !was) return;
-    clearTimeout(L.k);
     if (T.api) {
       if (L.paused) hold();
       else if (L.held) goOn();
@@ -340,7 +346,6 @@
   });
   addEventListener("message", function(e) {
     if (e.source !== parent || !e.data || e.data.tiffin !== "flip" || !T.api || !(T.d > 0)) return;
-    clearTimeout(L.k);
     L.held = false;
     if (front()) {
       L.f = T.t;
@@ -352,9 +357,6 @@
       if (!L.paused) dispatchEvent(new CustomEvent("tiffinresume", { detail: { t: f } }));
     }
   });
-  addEventListener("pointerdown", hold, true);
-  addEventListener("pointerup", letgo, true);
-  addEventListener("pointercancel", letgo, true);
 
   // Without tiffinTime, a playing <video>/<audio> or a finite animation tells where the work is.
   function media() {
@@ -512,10 +514,16 @@
   // Taps on what does nothing in the work: the bridge notes every tap listener the work adds, so it knows.
   var keyed = [], faking = false;
   var TAPS = { click: 1, pointerdown: 1, pointerup: 1, mousedown: 1, mouseup: 1, touchstart: 1, touchend: 1 }, heard = /* @__PURE__ */ new WeakSet(), wide = false, ADD = EventTarget.prototype.addEventListener;
+  // And every element that listens for a moving finger: a drag on it is the page's (owns).
+  var MOVES = { pointermove: 1, touchmove: 1, mousemove: 1 }, moving = /* @__PURE__ */ new WeakSet();
   (function() {
     var add = ADD;
     EventTarget.prototype.addEventListener = function(t, f, o) {
       if (t === "keydown" || t === "keyup") keyed.push(this);
+      if (MOVES[t] && this !== window && this !== document) try {
+        moving.add(this);
+      } catch (_) {
+      }
       if (TAPS[t]) {
         if (this === window || this === document || this === document.documentElement || this === document.body) wide = true;
         else try {
