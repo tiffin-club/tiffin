@@ -15,7 +15,7 @@ import { winOf } from '../model/lines.js';
 import { subjectOf } from '../track/track.js';
 import { VISUAL_MAX, VISUAL_WAYS, visualOf } from '../model/visual.js';
 import { unlabeled } from '../model/craft.js';
-import { tasteOf, VOICE, withoutBanned } from '../model/persona.js';
+import { floorOf, VOICE } from '../model/persona.js';
 
 /*
  * tiffin as a gateway for a person's own Hermes Agent ("hermes.tiffin.club에서 제 hermes agent의
@@ -269,7 +269,7 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
         // A working screen travels in the answer, fenced as the tiffin agent's is; it is kept apart from the words.
         const drawn = visualOf(text.slice(0, MAX_TEXT + VISUAL_MAX + 200));
         // tiffin's voice holds whatever Hermes keeps as its own: no call-centre line, no emoji outside the house set.
-        const said = nextOf(unlabeled(tasteOf(withoutBanned(drawn.text.slice(0, MAX_TEXT)))));
+        const said = nextOf(unlabeled(floorOf(drawn.text.slice(0, MAX_TEXT))));
         if (!said.text.trim() && !drawn.visual) {
           if (!drawn.text.trim()) return json({ error: 'EMPTY' }, 400, CORS);
           await done.run(); // it was a call-centre line and nothing else: taken, not refused, so Hermes is not told it failed

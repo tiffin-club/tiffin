@@ -71,3 +71,11 @@ const LEAK = /\bhermes\s+config\s+set\b|^\s*codex\b/i;
 /** A reply without the lines no concierge says: each one goes, the rest closes over it; a line of workings goes whole. */
 export const withoutBanned = (text: string): string =>
   text.split('\n').filter((l) => !LEAK.test(l)).join('\n').replace(BANNED_AT, ' ').replace(/^[ \t]+|[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+
+const NEVER_AT = new RegExp(NEVER_SAID.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'i');
+/** A reply without a sentence that names what tiffin is never called: the sentence goes whole, so nothing reads half-cut. */
+export const withoutNeverSaid = (text: string): string =>
+  text.split('\n').map((l) => (NEVER_AT.test(l) ? (l.match(/[^.!?。？！]+[.!?。？！]*\s*/g) ?? [l]).filter((x) => !NEVER_AT.test(x)).join('').trim() : l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+
+/** The floor every reply in tiffin passes, the agent's in the app and a guest's alike: no call-centre line, no word for a food box, the house emoji only. */
+export const floorOf = (text: string): string => tasteOf(withoutBanned(withoutNeverSaid(text)));
