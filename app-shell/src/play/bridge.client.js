@@ -259,14 +259,24 @@
   }, { passive: true });
 
   // The work's timeline. A touch holds the story; 3.5 s after the hand leaves it goes on, or is sent to its end.
-  var T = { api: false, t: 0, d: 0 };
+  var T = { api: false, t: 0, d: 0, back: void 0 };
   window.tiffinTime = function(t, d) {
     if (typeof t !== "number" || typeof d !== "number" || !(d > 0) || !isFinite(d)) return;
     T.api = true;
     T.t = Math.max(0, Math.min(t, d));
     T.d = d;
     say({ tiffin: "time", t: T.t, d });
+    if (T.back === void 0) setTimeout(sayFace, 0);
   };
+  // A page that keeps its own time has a front and a back (the 'flip' below turns it): it says which it shows, and again
+  // whenever that changes, so the app offers Turn over only where there is a back. A page that only animates says none.
+  function sayFace() {
+    if (!T.api || !(T.d > 0)) return;
+    var b = !front();
+    if (b === T.back) return;
+    T.back = b;
+    say({ tiffin: "face", back: b });
+  }
   var L = { held: false, k: 0 };
   function front() {
     var b = document.querySelector(".face.back");
@@ -369,6 +379,7 @@
     return f.length ? { a: f, end: end2 } : null;
   }
   setInterval(function() {
+    sayFace();
     if (T.api || document.hidden) return;
     var m = media();
     if (m) {
