@@ -385,3 +385,24 @@ describe('the owner hides or deletes a page, and sees how it was made', () => {
     expect(madeByLine({ source: 'hermes', models: [], costUsd: null, listUsd: null, ms: null, reported: true, at })).toMatch(/^Made by Hermes · [^·]+$/);
   });
 });
+
+/*
+ * Review 12-13: More showed Hide and Delete over a page that was not the person's (a house page, someone else's), because
+ * the app took the meta's 404 for its own. Ownership is what the page itself says to its maker alone (\`own\`).
+ */
+describe('the owner\'s rows show on the owner\'s page alone', () => {
+  it('a page that is not the person\'s, or that is not there, has no owner rows', async () => {
+    const { ownerView } = await import('../web/src/madeby.js');
+    const made = { source: 'app', models: [], costUsd: 0.01, listUsd: 0.01, ms: 1000, reported: false, at: 1 };
+    expect(ownerView({ ok: false }, { ok: false, status: 404 })).toBeNull();
+    expect(ownerView({ ok: true }, { ok: false, status: 403 })).toBeNull();
+    expect(ownerView({ ok: true, own: { tiffin: 'Sea' } }, { ok: false, status: 404 })).toEqual({ made: null });
+    expect(ownerView({ ok: true, own: { tiffin: 'Sea' } }, { ok: true, status: 200, body: made })).toEqual({ made });
+  });
+  it('a stranger reading a page is not told it is theirs', async () => {
+    const w = await world(), go = await w.someone(), other = await w.someone();
+    const m = await published(w, go);
+    expect(await (await go(`/api/pages/${m.id}`)).json()).toHaveProperty('own');
+    expect(await (await other(`/api/pages/${m.id}`)).json()).not.toHaveProperty('own');
+  });
+});
