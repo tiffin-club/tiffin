@@ -14,9 +14,7 @@ import { GoogleG, Heart, Star } from './icons.js';
  * is saved as it is made, the screen first.
  */
 type Page = 'main' | 'apps' | 'plan' | 'hermes' | 'appearance' | 'tiffins';
-const TITLE: Record<Page, string> = { main: 'Profile', apps: 'AI apps', plan: 'ChatGPT', hermes: 'Hermes', appearance: 'Look & Tone', tiffins: 'Tiffins' };
-/** The main page shows this many tiffins; the rest are one row away. */
-const SHOWN = 3;
+const TITLE: Record<Page, string> = { main: 'Profile', apps: 'AI apps', plan: 'ChatGPT', hermes: 'Hermes', appearance: 'Look & Tone', tiffins: 'Mine' };
 export type Opens = 'lounge' | 'mine';
 export type Shelf = 'like' | 'favorite' | 'mine';
 
@@ -96,15 +94,9 @@ export function Profile(p: ProfileProps): JSX.Element {
           <h2>My Tiffins</h2>
           {person && <>
           <div className="pf-group">
-            <Row icon={MINE} label="Mine" value={mine?.length ?? ''} empty={!mine?.length} onClick={() => { if (mine?.length) p.onOpen('mine'); }} />
+            <Row icon={MINE} label="Mine" value={mine?.length ?? ''} onClick={() => setPage('tiffins')} />
             <Row icon={<Star size={20} />} label="Favorites" value={p.marks.favorite.length} empty={!p.marks.favorite.length} onClick={() => { if (p.marks.favorite.length) p.onOpen('favorite'); }} />
             <Row icon={<Heart size={20} />} label="Liked" value={p.marks.like.length} empty={!p.marks.like.length} onClick={() => { if (p.marks.like.length) p.onOpen('like'); }} />
-          </div>
-          <div className="pf-group" aria-busy={mine === null} aria-label="Tiffins">
-            {(mine ?? []).slice(0, SHOWN).map(tiffinRow)}
-            {mine === null && <div className="pf-row" aria-hidden="true"><span className="pf-disc ghost" /><span className="pf-line ghost" /></div>}
-            {(mine?.length ?? 0) > SHOWN && <Row label="All tiffins" value={mine!.length} onClick={() => setPage('tiffins')} />}
-            {newTiffin}
           </div>
           </>}
           <div className="pf-group">
@@ -151,7 +143,14 @@ export function Profile(p: ProfileProps): JSX.Element {
           <Tones />
         </section>}
       </>}
-      {page === 'tiffins' && <div className="pf-group">{(mine ?? []).map(tiffinRow)}{newTiffin}</div>}
+      {page === 'tiffins' && <>
+        {Boolean(mine?.length) && <div className="pf-group"><Row icon={MINE} label="All pages" onClick={() => p.onOpen('mine')} /></div>}
+        <div className="pf-group" aria-busy={mine === null} aria-label="Tiffins">
+          {(mine ?? []).map(tiffinRow)}
+          {mine === null && <div className="pf-row" aria-hidden="true"><span className="pf-disc ghost" /><span className="pf-line ghost" /></div>}
+          {newTiffin}
+        </div>
+      </>}
       {page === 'apps' && <Linkup />}
       {page === 'hermes' && p.hermes && <HermesPage hermes={p.hermes} onOff={p.onHermesOff} onOn={p.onHermesOn} />}
       {page === 'plan' && plan && <div className="pf-group">
