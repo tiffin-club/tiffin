@@ -212,7 +212,7 @@ describe('the page open under the curtain', () => {
   });
   it('is told to the agent as a page to answer from, not an occasion for a new one', () => {
     expect(TALK).toMatch(/"open"/);
-    expect(TALK).toMatch(/"open"[\s\S]*answered from it first/);
+    expect(TALK).toMatch(/"open"[\s\S]*Answer from it first only when they ask about it/);
   });
 });
 
