@@ -103,7 +103,8 @@ export function Profile(p: ProfileProps): JSX.Element {
           <div className="pf-group" aria-busy={mine === null} aria-label="Tiffins">
             {(mine ?? []).slice(0, SHOWN).map(tiffinRow)}
             {mine === null && <div className="pf-row" aria-hidden="true"><span className="pf-disc ghost" /><span className="pf-line ghost" /></div>}
-            {(mine?.length ?? 0) > SHOWN ? <Row label="All tiffins" value={mine!.length} onClick={() => setPage('tiffins')} /> : newTiffin}
+            {(mine?.length ?? 0) > SHOWN && <Row label="All tiffins" value={mine!.length} onClick={() => setPage('tiffins')} />}
+            {newTiffin}
           </div>
           </>}
           <div className="pf-group">

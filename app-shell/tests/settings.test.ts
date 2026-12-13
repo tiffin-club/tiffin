@@ -33,7 +33,7 @@ describe('settings, in four groups', () => {
     const bounds = ['Agent &amp; Gateway', 'My Tiffins', 'Appearance', 'Account &amp; Legal'].map((g) => at(out, `<h2>${g}</h2>`)).concat(out.length);
     const rows: [number, string[]][] = [
       [0, ['Hermes', 'ChatGPT', 'AI apps']],
-      [1, ['Mine', 'Favorites', 'Liked', 'Opens on', 'Play the next one']],
+      [1, ['Mine', 'Favorites', 'Liked', 'New tiffin', 'Opens on', 'Play the next one']],
       [2, ['Look &amp; Tone']],
       [3, ['About you', 'Forget what I told', 'Privacy', 'Terms', 'Remove photo', 'Log out', 'Delete my data']],
     ];
@@ -51,7 +51,7 @@ describe('settings, in four groups', () => {
   it('shows three tiffins at most, and the rest behind All tiffins', () => {
     expect(source).toMatch(/const SHOWN = 3;/);
     expect(source).toMatch(/\(mine \?\? \[\]\)\.slice\(0, SHOWN\)/);
-    expect(source).toMatch(/> SHOWN \? <Row label="All tiffins"[^\n]*setPage\('tiffins'\)/);
+    expect(source).toMatch(/> SHOWN && <Row label="All tiffins"[^\n]*setPage\('tiffins'\)/);
     expect(source).toMatch(/\{page === 'tiffins' && <div className="pf-group">\{\(mine \?\? \[\]\)\.map\(tiffinRow\)\}\{newTiffin\}/);
   });
   it('signed out, keeps what needs no one in its group, and nothing of a person', () => {
