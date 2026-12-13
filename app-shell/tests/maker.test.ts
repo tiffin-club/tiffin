@@ -1037,6 +1037,20 @@ describe('what the talk drew prepares the page', () => {
     expect(sent).toContain('Budget: 1,200 EUR');
   });
 
+  it('a page asked for in one tiffin is made on that tiffin\'s screen, never one drawn in another (each tiffin keeps its own talk)', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    for (const [t, subject] of [['tr_seaaaaaaaaaa', 'Sea'], ['tr_ramenaaaaaaa', 'Ramen']] as const) s.raw.prepare('INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES (?, ?, ?, ?, 1, 1)').run(t, s.person, subject.toLowerCase(), subject);
+    s.raw.prepare("INSERT INTO pages (id, track_id, made_by, title, made_at, updated_at) VALUES ('pg_seaaaaaaaaaa', 'tr_seaaaaaaaaaa', ?, 'Tides', 1, 1)").run(s.person);
+    s.raw.prepare("INSERT INTO pages (id, track_id, made_by, title, made_at, updated_at) VALUES ('pg_ramenaaaaaaa', 'tr_ramenaaaaaaa', ?, 'Broth', 1, 1)").run(s.person);
+    s.raw.prepare("INSERT INTO talk_lines (person_id, win, who, text, att, tap, shows, at, track_id) VALUES (?, '', 'agent', 'Ramen spots.', 0, 0, ?, 1, 'tr_ramenaaaaaaa')").run(s.person, JSON.stringify({ visual: '<b>RAMEN SCREEN</b>' }));
+    const sea = net(() => streamed([text(page('Tides two'))]));
+    await made(s, { ...ASKED, open: 'pg_seaaaaaaaaaa' });
+    expect((sea[0]!.body as { messages: { content: string }[] }).messages[0]!.content).not.toContain('RAMEN SCREEN');
+    const ramen = net(() => streamed([text(page('Ramen two'))]));
+    await made(s, { ...ASKED, brief: 'Ramen spots near me', open: 'pg_ramenaaaaaaa' });
+    expect((ramen[0]!.body as { messages: { content: string }[] }).messages[0]!.content).toContain('RAMEN SCREEN');
+  });
+
   it('a screen from long ago in the talk is not carried into a new page', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     s.raw.prepare("INSERT INTO talk_lines (person_id, win, who, text, att, tap, shows, at) VALUES (?, '', 'agent', 'old', 0, 0, ?, 1)").run(s.person, JSON.stringify({ visual: '<b>OLD SCREEN</b>' }));
