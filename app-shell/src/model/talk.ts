@@ -17,7 +17,7 @@ import { openedPage, unseenOf, type Unseen } from '../page/bundle.js';
 import { connected } from '../connector/oauth.js';
 import { openedStore } from '../store/routes.js';
 import { floorOf, PERSONA } from './persona.js';
-import { keepLine, linesAfter, winOf, type Shows } from './lines.js';
+import { keepLine, linesAfter, otherRooms, roomOf, winOf, type Shows } from './lines.js';
 
 
 /*
@@ -218,7 +218,7 @@ export async function rails(request: Request, env: TalkEnv, get: Fetch = fetch):
     await setConnection(env, p.id, b.id, b.on);
     return json({ connections: await listConnections(env, p.id) });
   }
-  if (path === '/api/talk/lines' && request.method === 'GET') { const a = url.searchParams.get('after'); return json(await linesAfter(env.DB, p.id, a === null ? null : Math.max(0, Number(a) || 0))); }
+  if (path === '/api/talk/lines' && request.method === 'GET') { const a = url.searchParams.get('after'); return json(await linesAfter(env.DB, p.id, a === null ? null : Math.max(0, Number(a) || 0), await roomOf(env.DB, p.id, url.searchParams.get('open')))); }
   if (path === '/api/talk' && request.method === 'POST') {
     const body = await request.json().catch(() => null);
     const wake = wakeKind(body);
@@ -231,12 +231,14 @@ export async function rails(request: Request, env: TalkEnv, get: Fetch = fetch):
     if (!files) return json({ error: 'FILE_REFUSED' }, 400);
     // The talk is kept as it is said (src/model/lines.ts): the person's words now, the agent's once whole.
     const db = env.DB, win = winOf(request), said = saidOf(body);
-    if (!wake) await keepLine(db, p.id, win, { who: 'me', ...said });
+    // Each tiffin keeps its own talk: the one of the page open under the curtain, else Home.
+    const room = await roomOf(db, p.id, (body as { open?: unknown }).open);
+    if (!wake) await keepLine(db, p.id, win, { who: 'me', ...said }, Date.now(), room);
     const run = async (hear?: (h: Heard) => void): Promise<{ status: number; body: Record<string, unknown> }> => {
-      const r = await replied({ ...env, DB: db }, p, body, talk, files, request, get, hear);
+      const r = await replied({ ...env, DB: db }, p, body, talk, files, request, get, hear, room);
       const b = r.body as { text?: string } & Shows;
       // A proposal for a tiffin turned to is not kept: a swipe along the rail would fill the talk every window shares.
-      if (r.status === 200 && b.text && wake !== 'tiffin') await keepLine(db, p.id, win, { who: 'agent', text: b.text, shows: { ...(b.google ? { google: true } : {}), ...(b.offers ? { offers: b.offers, ...(b.unsure ? { unsure: b.unsure } : {}) } : {}), ...(b.store ? { store: b.store } : {}), ...(b.visual ? { visual: b.visual } : {}) } });
+      if (r.status === 200 && b.text && wake !== 'tiffin') await keepLine(db, p.id, win, { who: 'agent', text: b.text, shows: { ...(b.google ? { google: true } : {}), ...(b.offers ? { offers: b.offers, ...(b.unsure ? { unsure: b.unsure } : {}) } : {}), ...(b.store ? { store: b.store } : {}), ...(b.visual ? { visual: b.visual } : {}) } }, Date.now(), room);
       return r;
     };
     if ((body as { stream?: unknown }).stream !== true) { const r = await run(); return json(r.body, r.status); }
@@ -267,7 +269,7 @@ const briefNamed = (asked: string): string => {
 };
 
 /** One turn of the talk: the agent's reply, what it offers and what it starts, or why it could not answer. */
-async function replied(env: TalkEnv & { DB: D1Database }, p: Person, body: unknown, talk: string, files: Attached[], request: Request, get: Fetch, hear?: (h: Heard) => void): Promise<{ status: number; body: Record<string, unknown> }> {
+async function replied(env: TalkEnv & { DB: D1Database }, p: Person, body: unknown, talk: string, files: Attached[], request: Request, get: Fetch, hear?: (h: Heard) => void, room: string | null = null): Promise<{ status: number; body: Record<string, unknown> }> {
   const t1 = Date.now();
   const plan = await planRailOf(env, p.id), house = houseRail(env, p.id);
   // A store's link opens its field, so the agent looks at what the store says it is first (one call, no product
@@ -307,7 +309,10 @@ async function replied(env: TalkEnv & { DB: D1Database }, p: Person, body: unkno
     // A page still being made (one open run a person, src/run/runs.ts): the agent is told, and no second one is started.
     const busy = await env.DB.prepare("SELECT asked FROM runs WHERE lock = ? AND state = 'making' AND started_at > ?").bind('make:' + p.id, Date.now() - STALE_MS).first<{ asked: string }>().catch(() => null);
     const makingNow: Part[] = busy ? [{ name: 'making now', text: briefNamed(busy.asked) }] : [];
-    const call = (more: Part[], stream?: typeof hear) => ask({ plan, house }, { tier: 'data', system: talkFor(manner), user: [...material(p, talk, pulse(linesOf(body)), store, tiffins, pages, opened, woke, unseen), ...makingNow, ...stances, ...google, ...(sent ? [{ name: 'hermes lately', text: sent }] : []), ...more], own: ['name', 'likes', 'talk'], maxTokens: 8000, ...(seen.length ? { files: seen } : {}), ...(stream ? { stream: true } : {}) }, stream);
+    // The other tiffins' talk, one line each: the talk itself is this tiffin's alone.
+    const others = await otherRooms(env.DB, p.id, room);
+    const elsewhere: Part[] = others ? [{ name: 'other tiffins lately', text: others }] : [];
+    const call = (more: Part[], stream?: typeof hear) => ask({ plan, house }, { tier: 'data', system: talkFor(manner), user: [...material(p, talk, pulse(linesOf(body)), store, tiffins, pages, opened, woke, unseen), ...makingNow, ...elsewhere, ...stances, ...google, ...(sent ? [{ name: 'hermes lately', text: sent }] : []), ...more], own: ['name', 'likes', 'talk'], maxTokens: 8000, ...(seen.length ? { files: seen } : {}), ...(stream ? { stream: true } : {}) }, stream);
     let a = await call([], hear);
     let said0 = lookOf(a.text);
     if (said0.look && may.includes('gmail')) {

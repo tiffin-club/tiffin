@@ -11,7 +11,7 @@ import { capture, openable, type CSideEnv } from '../make/capture.js';
 import { hold as keepPicture, spendLook } from '../make/held.js';
 import { quoted } from '../safety/outside.js';
 import { HERMES_FILES } from './files.js';
-import { winOf } from '../model/lines.js';
+import { roomOf, winOf } from '../model/lines.js';
 import { subjectOf } from '../track/track.js';
 import { VISUAL_MAX, VISUAL_WAYS, visualOf } from '../model/visual.js';
 import { unlabeled } from '../model/craft.js';
@@ -319,10 +319,13 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
     return json({ lines: rows.map((r) => lineOf(r, pages, origin)), working: busy, step: busy ? await held<Step>(db, stepKey(p.id)) : null, cursor: rows.at(-1)?.n ?? after });
   }
   if (path === '/api/hermes/say' && m === 'POST') {
-    const text = String((await body<{ text?: unknown }>()).text ?? '').trim();
+    const said = await body<{ text?: unknown; open?: unknown }>();
+    const text = String(said.text ?? '').trim();
     if (!text) return json({ error: 'NOTHING_SAID' }, 400);
     if (text.length > MAX_SAY) return json({ error: 'TOO_LONG', max: MAX_SAY }, 413);
-    const r = await db.prepare("INSERT INTO hermes_lines (person_id, who, win, text, at) VALUES (?, 'me', ?, ?, ?) RETURNING n").bind(p.id, winOf(request), text, now).first<{ n: number }>();
+    // Said in the tiffin open under the curtain (src/model/lines.ts roomOf), else at Home.
+    const room = await roomOf(db, p.id, said.open);
+    const r = await db.prepare("INSERT INTO hermes_lines (person_id, who, win, text, at, track_id) VALUES (?, 'me', ?, ?, ?, ?) RETURNING n").bind(p.id, winOf(request), text, now, room).first<{ n: number }>();
     return json({ n: r?.n ?? 0 });
   }
   if (path === '/api/hermes/off' && m === 'POST') {
