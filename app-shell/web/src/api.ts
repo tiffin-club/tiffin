@@ -44,7 +44,7 @@ export interface Said { who: 'me' | 'agent'; text: string; att?: number; /** Tap
 /** A photo or document ready to go: its bytes in base64, and an address of its own for the thumbnail. */
 export interface Attachment { name: string; type: string; data: string; url: string }
 export type ToMake = { character: 'tracking' | 'travel'; subject: string };
-export type MakeAsk = { brief: string; into?: string; /** A twist: the page of the person's fork it is made on (src/store/fork.ts). */ from?: string; /** The page the talk stands over: its tiffin's talk is the one the page is made on. */ open?: string } | { keep: ToMake };
+export type MakeAsk = { brief: string; into?: string; /** A twist: the page of the person's fork it is made on (src/store/fork.ts). */ from?: string; /** The page the talk stands over: its tiffin's talk is the one the page is made on. */ open?: string; /** That page made again, changed as the person said (↻): the new one takes its place. */ redo?: true } | { keep: ToMake };
 /** What a person has connected, and whether it is switched on (src/connector/connections.ts). */
 export interface Connection { id: string; name: string; on: boolean; fix?: 'connect' | 'reconnect' }
 export interface Meanwhile { id: string; title: string; tiffin: string; color: string }
