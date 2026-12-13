@@ -494,7 +494,7 @@ describe('a store link opens its field, in the way the person’s country talks'
     expect(await r.json()).toEqual({
       text: '뜨개질에 관심이 많으시군요. 어떤 쪽부터 담아 볼까요?',
       offers: ['요즘 뜨개 트렌드', '뜨개 유튜버', '해외 니터들'],
-      unsure: '잘 몰라요, 골라 주세요',
+      unsure: '잘 모르겠어요, 골라 주세요',
       store: { url: 'https://m.yarn-a.com/', name: '얀에이(YARN-A)' },
       rail: 'house',
     });
@@ -817,6 +817,23 @@ describe('pages to look at while one is made', () => {
     expect(shownOf('On it.\n▹ pg_unseenaaaaaaa')).toBe('On it.');
     expect(TALK).toContain('▹');
     expect(TALK).not.toMatch(/look around/);
+  });
+});
+
+describe('the reply speaks the language of the last line, wherever the request comes from', () => {
+  it('a Korean line from the US is answered in the Korean manner, with the way out in Korean', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => claude('좋아요.\n» 하나 | 둘 | 셋'));
+    const r = (await (await s.go('/api/talk', { method: 'POST', country: 'US', body: { said: [{ who: 'agent', text: 'Hi' }, { who: 'me', text: '요즘 읽을 만한 거 있어요?' }] } })).json()) as { unsure?: string };
+    expect(r.unsure).toBe('잘 모르겠어요, 골라 주세요');
+    expect((calls[0]!.body as { system: string }).system.startsWith(talkFor(mannerOf('KR')))).toBe(true);
+  });
+  it('an English line from Korea is answered in English, with no Korean in the way out', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => claude('Sure.\n» One | Two | Three'));
+    const r = (await (await s.go('/api/talk', { method: 'POST', country: 'KR', body: { said: [{ who: 'agent', text: 'Hi' }, { who: 'me', text: 'Anything good to read lately?' }] } })).json()) as { unsure?: string };
+    expect(r.unsure).toBe('Not sure, you pick');
+    expect((calls[0]!.body as { system: string }).system).not.toContain('해요체');
   });
 });
 
