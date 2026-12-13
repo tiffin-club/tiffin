@@ -16,6 +16,8 @@
  * - TEXT_CLIPPED: a line of words a box of its own (overflow hidden) cuts part off, or ends in an ellipsis or a line
  *   clamp, or a number that was broken over two lines. A piece in motion is left alone.
  * - H_OVERFLOW: the page scrolls sideways.
+ * - V_OVERFLOW: the page scrolls down: a page is one screen (src/make/maker.ts), and what is past it slides under the
+ *   app's header, rail and foot. A box that scrolls its own column is free.
  * - IMG_BROKEN: a picture that did not load (naturalWidth 0).
  * - CANVAS_BLANK: an opaque canvas, 2D or WebGL, 120 by 120 or more that is one colour (all black, never drawn). A
  *   see-through one is a layer (grain, dust) and is left alone. A WebGL canvas can be read because the look makes the
@@ -27,8 +29,12 @@
  *   layer of its own (a scrim, a card) sits between them and the picture and the words have no shadow or outline.
  */
 
-/** What the app lays over a page, in pixels (src/make/safe.ts SAFE): its header over the top, its rail over the right, the page's name over the bottom. */
-export const ZONES = { top: 96, right: 72, bottom: 150 } as const;
+/**
+ * What the app lays over a page, in pixels, on the phone where it lays the most: its header down to the device's own top
+ * edge plus 56 (web/src/stage.ts headerBottom; 62 on the tallest island), its rail over the right, the page's name over
+ * the bottom (web/src/safe.ts RAIL, FOOT). The look tells the page the same box (critic.ts forLook), as the app does.
+ */
+export const ZONES = { top: 62 + 56, right: 72, bottom: 150 } as const;
 
 /** What the geometry found wrong on one screen. */
 export interface Defect { kind: string; selector: string; px: string; css: string; at: string }
@@ -97,6 +103,11 @@ export const GEOMETRY = (face: 'front' | 'back'): string => `(async function(fac
   if(Math.max(de.scrollWidth,document.body.scrollWidth)>W+1&&!hid(de)&&!hid(document.body)){var wide=null,most=W;
     document.body.querySelectorAll('*').forEach(function(e){var b=e.getBoundingClientRect();if(b.width<2||b.right<=most+1||!live(e))return;var c=clipTo(e,b,false);if(c&&c.right>=b.right-1){most=b.right;wide=e}});
     add('H_OVERFLOW',wide||document.body,'',Math.round(Math.max(de.scrollWidth,document.body.scrollWidth)-W)+'px of sideways scroll',wide?st(wide,POS.concat(['margin-left','margin-right'])):st(document.body,['width','overflow-x']))}
+  /* the page scrolls down */
+  var hidY=function(e){return /^(hidden|clip)$/.test(getComputedStyle(e).overflowY)};
+  if(Math.max(de.scrollHeight,document.body.scrollHeight)>H+1&&!hidY(de)&&!hidY(document.body)){var tall=null,low=H;
+    document.body.querySelectorAll('*').forEach(function(e){var b=e.getBoundingClientRect();if(b.height<2||b.bottom<=low+1||!live(e))return;var c=clipTo(e,b,false);if(c&&c.bottom>=b.bottom-1){low=b.bottom;tall=e}});
+    add('V_OVERFLOW',tall||document.body,'',Math.round(Math.max(de.scrollHeight,document.body.scrollHeight)-H)+'px of scroll down',tall?st(tall,POS.concat(['height','margin-top','margin-bottom'])):st(document.body,['height','overflow-y']))}
   /* a picture cut by cover: how much of it the person sees, unless it is the blurred stage behind the same picture shown whole */
   function crop(e,nw,nh,b,v,s,src,prop){if(!v||(prop?false:s.objectFit!=='cover')||/blur/.test(s.filter)||area(v)<.25*W*H)return;var k=Math.max(b.width/nw,b.height/nh),seen=area(v)/(k*k*nw*nh);if(seen>=.5)return;
     var whole=[].some.call(document.images,function(o){return o!==e&&(o.currentSrc||o.src)===src&&/^(contain|scale-down)$/.test(getComputedStyle(o).objectFit)&&live(o)});if(whole)return;
