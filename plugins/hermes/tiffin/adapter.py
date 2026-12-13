@@ -66,6 +66,9 @@ _NOTICES = (
     re.compile(r"^\s*(?:✅|❌)\s+Hermes update\s+", re.IGNORECASE),
     re.compile(r"^\s*♻️?\s+Gateway\s+(?:restarted|online)", re.IGNORECASE),
     re.compile(r"^\s*⚠️?\s+Hermes is (?:shutting down|restarting)", re.IGNORECASE),
+    # A command or a model to switch to is the agent's own workings, never said to the person in tiffin.
+    re.compile(r".*\bhermes\s+config\s+set\b", re.IGNORECASE),
+    re.compile(r"^\s*Codex\b", re.IGNORECASE),
 )
 
 

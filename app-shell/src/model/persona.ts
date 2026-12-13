@@ -66,9 +66,11 @@ export const VOICE = [
 ] as const;
 
 const BANNED_AT = new RegExp(`[ \\t]*(?:${BANNED.map((b) => b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})[ \\t]*`, 'gi');
-/** A reply without the lines no concierge says: each one goes, the rest closes over it. */
+/** A line that tells the person a command to run or a model to switch to: the agent's workings, never said in tiffin. */
+const LEAK = /\bhermes\s+config\s+set\b|^\s*codex\b/i;
+/** A reply without the lines no concierge says: each one goes, the rest closes over it; a line of workings goes whole. */
 export const withoutBanned = (text: string): string =>
-  text.replace(BANNED_AT, ' ').replace(/^[ \t]+|[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+  text.split('\n').filter((l) => !LEAK.test(l)).join('\n').replace(BANNED_AT, ' ').replace(/^[ \t]+|[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
 
 const NEVER_AT = new RegExp(NEVER_SAID.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'i');
 /** A reply without a sentence that names what tiffin is never called: the sentence goes whole, so nothing reads half-cut. */
