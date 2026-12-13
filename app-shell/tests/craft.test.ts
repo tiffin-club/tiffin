@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { offersOf, pulse } from '../src/model/craft.js';
+import { briefOf, offersOf, pulse } from '../src/model/craft.js';
 
 const me = (...lines: string[]) => lines.flatMap((text) => [{ who: 'agent', text: '...' }, { who: 'me', text }]);
 
@@ -45,5 +45,19 @@ describe('offers come off the end of a reply, three or none', () => {
     expect(offersOf('Hi.\n» a | A | b')).toEqual({ text: 'Hi.' });
     expect(offersOf(`Hi.\n» a | b | ${'x'.repeat(41)}`)).toEqual({ text: 'Hi.' });
     expect(offersOf('Just a reply.')).toEqual({ text: 'Just a reply.' });
+  });
+});
+
+describe('a page brief is read wherever the ▸ line stands', () => {
+  it('takes the brief before an offer line, and drops the offers, so neither shows in the reply', () => {
+    expect(briefOf('Ramen it is.\n▸ Ramen nights — The broth shops open late\n» Tonkotsu | Shoyu | Miso')).toEqual({ text: 'Ramen it is.', into: 'Ramen nights', brief: 'The broth shops open late' });
+  });
+  it('takes the last ▸ line when there are two, and keeps words said after it', () => {
+    const r = briefOf('Here.\n▸ Old — first\nOne more thing.\n▸ Ramen nights — The broth');
+    expect(r).toEqual({ text: 'Here.\nOne more thing.', into: 'Ramen nights', brief: 'The broth' });
+    expect(briefOf('Here.\n▸ Ramen — broth\nSee you soon.').text).toBe('Here.\nSee you soon.');
+  });
+  it('leaves a reply with no ▸ line as it is', () => {
+    expect(briefOf('Just talk.\n» a | b | c')).toEqual({ text: 'Just talk.\n» a | b | c' });
   });
 });

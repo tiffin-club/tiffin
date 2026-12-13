@@ -494,7 +494,7 @@ describe('a store link opens its field, in the way the person’s country talks'
     expect(await r.json()).toEqual({
       text: '뜨개질에 관심이 많으시군요. 어떤 쪽부터 담아 볼까요?',
       offers: ['요즘 뜨개 트렌드', '뜨개 유튜버', '해외 니터들'],
-      unsure: '잘 몰라요, 골라 주세요',
+      unsure: '잘 모르겠어요, 골라 주세요',
       store: { url: 'https://m.yarn-a.com/', name: '얀에이(YARN-A)' },
       rail: 'house',
     });
@@ -837,5 +837,46 @@ describe('the in-app reply keeps the same floor as Hermes', () => {
   it('the agent answers about the open page only when asked, and never gives the same summary twice', () => {
     expect(String(TALK)).toMatch(/only when they ask about it/);
     expect(String(TALK)).toMatch(/never give the same summary twice/i);
+  });
+});
+
+describe('the reply speaks the language of the last line, wherever the request comes from', () => {
+  it('a Korean line from the US is answered in the Korean manner, with the way out in Korean', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => claude('좋아요.\n» 하나 | 둘 | 셋'));
+    const r = (await (await s.go('/api/talk', { method: 'POST', country: 'US', body: { said: [{ who: 'agent', text: 'Hi' }, { who: 'me', text: '요즘 읽을 만한 거 있어요?' }] } })).json()) as { unsure?: string };
+    expect(r.unsure).toBe('잘 모르겠어요, 골라 주세요');
+    expect((calls[0]!.body as { system: string }).system.startsWith(talkFor(mannerOf('KR')))).toBe(true);
+  });
+  it('an English line from Korea is answered in English, with no Korean in the way out', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const calls = net(() => claude('Sure.\n» One | Two | Three'));
+    const r = (await (await s.go('/api/talk', { method: 'POST', country: 'KR', body: { said: [{ who: 'agent', text: 'Hi' }, { who: 'me', text: 'Anything good to read lately?' }] } })).json()) as { unsure?: string };
+    expect(r.unsure).toBe('Not sure, you pick');
+    expect((calls[0]!.body as { system: string }).system).not.toContain('해요체');
+  });
+});
+
+describe('a page is not started while one is being made', () => {
+  const ASKED = { said: [{ who: 'agent', text: 'Hi.' }, { who: 'me', text: 'Make me a ramen page' }] };
+  it('answers with no make and says why, and tells the agent a page is being made', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    s.raw.prepare("INSERT INTO runs (id, person_id, kind, lock, asked, rules, state, started_at) VALUES ('run_open', ?, 'make', ?, ?, 'x', 'making', ?)").run(s.person, 'make:' + s.person, JSON.stringify({ brief: 'Tide tables', into: 'Sea' }), Date.now());
+    const calls = net(() => claude('Ramen it is.\n▸ Ramen — broth'));
+    const r = (await (await s.go('/api/talk', { method: 'POST', body: ASKED })).json()) as { text: string; make?: unknown; busy?: string };
+    expect(r.make).toBeUndefined();
+    expect(r.busy).toBe('MAKING');
+    expect(r.text).toBe('Ramen it is.');
+    expect(JSON.stringify(calls[0]!.body)).toContain('Tide tables');
+  });
+  it('starts it when nothing is being made', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => claude('Ramen it is.\n▸ Ramen — broth'));
+    const r = (await (await s.go('/api/talk', { method: 'POST', body: ASKED })).json()) as { make?: unknown; busy?: string };
+    expect(r.make).toEqual({ into: 'Ramen', brief: 'broth' });
+    expect(r.busy).toBeUndefined();
+  });
+  it('the agent is told a complaint or thanks is not a page to make', () => {
+    expect(TALK).toMatch(/complaint or thanks is not a page/i);
   });
 });

@@ -37,7 +37,7 @@ interface Pack {
 
 const KO: Manner = {
   lang: 'ko',
-  unsure: '잘 몰라요, 골라 주세요',
+  unsure: '잘 모르겠어요, 골라 주세요',
   ways: [
     'This person is in Korea. Open in Korean, always in polite 해요체 (존댓말), never 반말, and stay in it however casual they get.',
     'Korea talks high-context: much is meant without being said (눈치). A short or slow answer is not a "no"; it asks you to make it easier, so offer something concrete instead of asking again.',
@@ -77,6 +77,28 @@ const marketIn = (viewer: string): Market | null => (viewer.toUpperCase() in PAC
 export function mannerOf(viewer: string): Manner {
   const m = marketIn(viewer);
   return m ? PACKS[m].manner : CORE.manner;
+}
+
+/**
+ * The language a line is written in, from its letters: Hangul is Korean, Latin letters English; a line that is only a link
+ * (or has no letters) says none. A link inside words is not read.
+ */
+export function languageOf(line: string): 'ko' | 'en' | null {
+  const words = line.replace(/https?:\/\/\S+/g, ' ').replace(/\S+\.[a-z]{2,}(\/\S*)?/gi, ' ');
+  if (/[\uac00-\ud7a3\u3131-\u318e]/.test(words)) return 'ko';
+  if (/[a-z]{2,}/i.test(words)) return 'en';
+  return null;
+}
+
+/**
+ * How the agent talks in this turn: in the language of the person's last line, whatever country the request comes from
+ * (owner spec 12-13); the country decides the manner only when that line is a bare link. English outside the US gets the
+ * plain manner, which assumes no culture.
+ */
+export function mannerFor(viewer: string, lastLine: string): Manner {
+  const lang = languageOf(lastLine), m = mannerOf(viewer);
+  if (!lang || lang === m.lang) return m;
+  return lang === 'ko' ? KO : PLAIN;
 }
 
 const CURRENCY: Record<string, Market> = { USD: 'US', KRW: 'KR' };
