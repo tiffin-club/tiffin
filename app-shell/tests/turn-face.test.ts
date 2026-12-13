@@ -57,3 +57,14 @@ describe('the rail offers the turn only where there is a back', () => {
     expect(app).toMatch(/onTurn=\{faces\.has\(pg\.id\) \?/);
   });
 });
+
+describe('a page that said its face before it came on stage still turns', () => {
+  // Staging 12-13, after #437: the bridge says a face once, so a neighbour that said it before coming on stage was offered
+  // Turn over and did not turn (the second page of a tiffin). What has a back is kept by page, and the page on stage reads it.
+  it('the page on stage turns by what any page said, not only by what it said on stage', async () => {
+    const { readFileSync } = await import('node:fs');
+    const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
+    expect(pages).toMatch(/backs\.current\.add\(id\)/);
+    expect(pages).toMatch(/timed\.current = (current \? )?backs\.current\.has\(current(\?)?\.id/);
+  });
+});
