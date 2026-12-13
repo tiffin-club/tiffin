@@ -125,6 +125,8 @@ describe('the talk, heard as it is written (as fast as ChatGPT)', () => {
   });
   it('tells the agent not to number or label its sentences', () => {
     expect(TALK).toContain('Never number or label a sentence.');
+    // Feedback on the open page is that page made again, never a visual: ▸ into its tiffin, the brief opening with ↻.
+    expect(TALK).toMatch(/change the page they have open[\s\S]*never a visual[\s\S]*↻/);
   });
   it('does what the person asks of the form of a reply (length, bold, bullets, a link), and does not refuse it', () => {
     // 2026-12-10 staging: "5문단, 굵은 글씨, 글머리 기호" was refused because the default said no markdown, one to three sentences.

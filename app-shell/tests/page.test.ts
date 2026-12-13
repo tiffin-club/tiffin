@@ -144,8 +144,10 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect(csp).toContain(`media-src data: blob: ${ORIGIN}/play/${m.id}/assets/`);
     expect(csp).not.toMatch(/img-src[^;]* https:(;|\s|$)/);
     expect(csp).toContain('connect-src blob: data:');
-    // Opened by itself, it is sent to the app.
-    expect((await go(`/play/${m.id}`, { dest: 'document' })).status).toBe(302);
+    // Opened by itself, it is sent to the app, which opens this page, not the first screen.
+    const opened = await go(`/play/${m.id}`, { dest: 'document' });
+    expect(opened.status).toBe(302);
+    expect(opened.headers.get('location')).toBe(`${ORIGIN}/?p=${m.id}`);
     expect((await go('/play/pg_nothinghere00')).status).toBe(404);
   });
 
@@ -270,6 +272,13 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     const mine = async (g: typeof go) => ((await (await g('/api/feed?tab=mine')).json()) as { pages: { id: string; title: string }[] }).pages;
     expect((await mine(go))[0]).toMatchObject({ id: m.id, title: 'Banff, this week', tiffin: 'Banff trip' });
     expect((await mine(other)).some((p) => p.id === m.id)).toBe(false);
+  });
+
+  it('carries its picture to Mine, so its card shows the page and not a blank tint (iPhone, 12-13)', async () => {
+    const w = await world(), go = await w.someone();
+    const m = await published(w, go);
+    const got = ((await (await go('/api/feed?tab=mine')).json()) as { pages: { id: string; cover?: string }[] }).pages.find((p) => p.id === m.id);
+    expect(got?.cover).toBe(`/play/${m.id}/assets/lake.jpg`);
   });
 
   it('asks a person to sign in before it keeps anything of theirs', async () => {

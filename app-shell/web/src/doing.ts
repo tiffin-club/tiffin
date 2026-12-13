@@ -29,6 +29,6 @@ const since = (s: { at?: number }, now?: number): string => (now !== undefined &
  * The page a run shows while it still works on it (the first keepable page is shown at once, the look and
  * the fixes go on behind it): the card's link, once, from the run's page; nothing before it has one, or once the card has it.
  */
-export function cardShownOf(v: { page: { id: string; title: string; color: string } | null; link: string | null; startedAt: number }, card: { made?: unknown }, now = Date.now()): { made: { id: string; title: string; color: string; link: string; took: number } } | null {
-  return !card.made && v.page && v.link ? { made: { id: v.page.id, title: v.page.title, color: v.page.color, link: v.link, took: now - v.startedAt } } : null;
+export function cardShownOf(v: { page: { id: string; title: string; color: string; cover?: string | null } | null; link: string | null; startedAt: number }, card: { made?: unknown }, now = Date.now()): { made: { id: string; title: string; color: string; link: string; took: number; cover?: string | null } } | null {
+  return !card.made && v.page && v.link ? { made: { id: v.page.id, title: v.page.title, color: v.page.color, link: v.link, took: now - v.startedAt, ...(v.page.cover ? { cover: v.page.cover } : {}) } } : null;
 }

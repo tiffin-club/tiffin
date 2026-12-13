@@ -62,14 +62,14 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 
 | Table | Columns | What a row is |
 |---|---|---|
-| `people` | `id`, `email`, `name`, `picture`, `created_at`, `agreed_at`, `personal`, `about`, `shown_name`, `photo` | a person who joined |
+| `people` | `id`, `email`, `name`, `picture`, `created_at`, `agreed_at`, `personal`, `about`, `shown_name`, `photo`, `turn` | a person who joined; `turn`: how their pages turn up and down (NULL: the device's own) |
 | `sessions` | `token_hash`, `person_id`, `expires_at` | a sign-in |
 | `held` | `key`, `value`, `expires_at` | a short-lived answer: sign-in state, OAuth codes, the keeper's wait after a failure |
 | `plans` | `person_id`, `sub`, `email`, `sid`, `access_enc`, `refresh_enc`, `expires_at`, `models`, `status`, `use`, `connected_at` | a person's ChatGPT plan, sealed |
 | `hermes_seats` | `hash`, `person_id`, `name`, `seen_at`, `typing_at`, `made_at` | a Hermes Agent connected by QR: its token's hash, the machine's name |
 | `hermes_lines` | `n`, `person_id`, `who`, `seat`, `text`, `page_id`, `next`, `at`, `win`, `visual`, `track_id` | the talk between a person and their Hermes; `n` is the cursor Hermes reads after, `win` the app window it was said in, `visual` a working screen in its answer, `track_id` the tiffin it was said in (NULL: Home) |
 | `talk_lines` | `n`, `person_id`, `win`, `who`, `text`, `att`, `tap`, `shows`, `at`, `track_id` | the talk between a person and the tiffin agent, kept 30 days (`TALK_DAYS`, deleted on the keeper's tick): every window reads it after its cursor and skips its own (`win`); each tiffin keeps its own talk (`track_id`, NULL: Home) |
-| `spend` | `key`, `day`, `n` | a counter per day: house-rail calls (chat `p:`, making `pm:`), makes, pages |
+| `spend` | `key`, `day`, `n` | a counter per day: house-rail calls (chat `p:`, making `pm:`), makes, pages; `hear:` a person's seconds of speech heard (src/hear/hear.ts) |
 | `tracks` | `id`, `person_id`, `key`, `subject`, `field`, `cadence`, `asked`, `made_at`, `asked_at`, `upkeep`, `kept_by`, `kept_at`, `kit`, `seen`, `stance` | a tiffin: one subject a person keeps coming back to, the expert it is kept as (stance, one line), how it is kept (upkeep: character and sources), what the keeper last saw of each source, and its brand kit |
 | `pages` | `id`, `track_id`, `made_by`, `title`, `subtitle`, `cover`, `color`, `made_at`, `updated_at`, `hidden_at` | a page, a bundle in R2; `hidden_at`: its owner hid it out of Mine (deleting it removes the row and its files) |
 | `page_state` | `page_id`, `person_id`, `state`, `updated_at` | what one person did on one page |

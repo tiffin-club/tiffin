@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { cubeAngle, cubeMs, faceAngle, leanAngle, slotOf } from '../web/src/cube.js';
+import { cubeAngle, cubeMs, faceAngle, framesOn, leanAngle, slotOf } from '../web/src/cube.js';
 
 const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
@@ -167,5 +167,18 @@ describe('a turn starts even when the browser runs no animation frame', () => {
   });
   it('the app starts its turn with it', () => {
     expect(app).toMatch(/return startTurn\(\(\) => \{ setTurning\(true\); setDrawn\(tab\); \}, \{ request: \(f\) => requestAnimationFrame\(f\), cancel: \(id\) => cancelAnimationFrame\(id\) \}\);/);
+  });
+});
+
+// QA 12-13: at rest, the face turned away kept two full pages loaded off screen (1350x2250 and 1350x3094 at 1440x900).
+describe('the face turned away loads no page while the cube rests', () => {
+  it('a face plays its pages when it is on, or while the cube turns; not at rest behind it', () => {
+    expect(framesOn(true, true)).toBe(true);
+    expect(framesOn(false, false)).toBe(true);
+    expect(framesOn(false, true)).toBe(false);
+  });
+  it('the app mounts a face\'s pages only then', () => {
+    expect(app).toMatch(/ps\.length > 0 && framesOn\(on, rest\) && page\(\)/);
+    expect(app).toMatch(/rd && pg && framesOn\(on, rest\) &&/);
   });
 });
