@@ -158,3 +158,11 @@ export const backOf = (turns: readonly { step: string }[]): 'step' | 'fold' => (
 export function startOver<T extends { making?: { made?: unknown; failed?: unknown } }>(turns: T[], next: T): T[] {
   return [...turns.filter((t) => t.making && !t.making.made && !t.making.failed), next];
 }
+
+/**
+ * The thread the curtain's talk stands in (owner spec 2026-12-13: a tiffin is a channel, each of its pages a thread): on
+ * Mine, the page on screen in its tiffin; anywhere else, Home (''). Moving to another page is moving to another talk, and
+ * a line heard is shown only in the thread it was said in (`lineThread`, the server's room and thread_page).
+ */
+export const threadOf = (tab: string, tiffin: string | null | undefined, page: string | undefined): string => (tab === 'mine' && tiffin ? `${tiffin}/${page ?? ''}` : '');
+export const lineThread = (l: { room?: string | null; thread?: string | null }): string => (l.room ? `${l.room}/${l.thread ?? ''}` : '');
