@@ -115,3 +115,19 @@ describe('a picker is the only pill', () => {
     expect(css).toMatch(/^:root, \.header, [^{]*\.tiffins[^{]*\{/m);
   });
 });
+
+describe('a sweep along the tiffins rail', () => {
+  // Owner 12-13 (#11): sweeping Mine's rail to see more tiffins went across to the Lounge instead. The rail took every touch
+  // (touch-action none) and handed its sweeps to the page's across. On the rail only the rail scrolls now.
+  const tiffins = rail.slice(rail.indexOf('export function Tiffins'));
+  it('scrolls the rail natively, along its own line only', () => {
+    expect(rule('.tiffins')).toMatch(/touch-action: pan-x/);
+    expect(rule("html[data-posture='medium'] .tiffins, html[data-posture='expanded'] .tiffins")).toMatch(/touch-action: pan-y/);
+  });
+  it('hands no sweep to the page, and keeps its touches to itself', () => {
+    expect(tiffins).not.toMatch(/feed/);
+    expect(tiffins).not.toMatch(/sweeper/);
+    expect(tiffins).toMatch(/onTouchStart=\{stop\}/);
+    expect(tiffins).toMatch(/onPointerDown=\{stop\}/);
+  });
+});
