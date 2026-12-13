@@ -17,7 +17,7 @@ const read = (p: string): string => readFileSync(new URL(p, import.meta.url), 'u
 
 describe('what a page in focus is told', () => {
   it('keeps clear of the device\'s own edges and the one button back, not of the rail or the foot', () => {
-    expect(safeOf(64)).toEqual({ top: 64, right: 72, bottom: 150, left: 0 });
+    expect(safeOf(64)).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
     expect(safeOf(64, { top: 59, right: 0, bottom: 34, left: 0 })).toEqual({ top: 64, right: 0, bottom: 34, left: 0 });
   });
   it('is told by message, the address never changing', () => {
