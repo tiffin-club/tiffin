@@ -219,7 +219,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
               card={t.making && !(end && telling) ? <MakingCard making={t.making} onOpen={onOpen} onStop={onStop} onAgain={onAgain} /> : t.card && end && !telling ? <>{t.visual && <Visual html={t.visual} done={!t.waiting} />}<StartCard brief={'brief' in t.card ? t.card.brief : t.card.keep.subject} into={'brief' in t.card ? t.card.into : undefined} onAnswer={onAnswer} /></> : t.visual && !(end && telling) ? <Visual html={t.visual} done={!t.waiting} /> : undefined} /></Fragment>;
           })}
         {state !== 'peek' && !telling && now?.choices && !last?.answer && !last?.waiting && <div className="choices" data-scope={last?.scope ? '' : undefined}>
-          {now.choices.map((c) => <button key={c.label} className={'btn tap ' + c.kind} type="button" onClick={() => onAnswer(c)}>{c.icon === 'google' && <GoogleG />}<span>{c.label}</span></button>)}
+          {now.choices.slice(0, 3).map((c) => <button key={c.label} className={'btn tap ' + c.kind} type="button" onClick={() => onAnswer(c)}>{c.icon === 'google' && <GoogleG />}<span>{c.label}</span></button>)}
         </div>}
         {state !== 'peek' && !telling && !last?.answer && now?.body}
       </div></div>

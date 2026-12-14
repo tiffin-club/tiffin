@@ -146,7 +146,7 @@ export function momentOf(w: Weather): number {
 }
 
 const esc = (s: string): string => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
-/** How long the front plays, in seconds: a tiffin page's front runs 12 to 24 (src/page/make.ts). */
+/** How long the front plays, in seconds. Drawn by code with its own beats, so not the maker's length (src/page/make.ts: about eight). */
 const D = 14;
 const WORD: Record<Kind, string> = { clear: 'Clear', cloud: 'Cloudy', fog: 'Fog', rain: 'Rain', snow: 'Snow', storm: 'Thunder' };
 /** The sky behind the numbers, by kind and by day or night. */

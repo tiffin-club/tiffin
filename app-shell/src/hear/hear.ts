@@ -33,7 +33,7 @@ interface Held { person: string; day: string; seconds: number }
 
 export async function hear(request: Request, env: HearEnv, fetcher: typeof fetch = fetch): Promise<Response | null> {
   const path = new URL(request.url).pathname;
-  if (path !== '/api/hear' && path !== '/api/hear/done') return null;
+  if (path !== '/api/hear' && path !== '/api/hear/done' && path !== '/api/hear/log') return null;
   const perDay = seconds(env.HEAR_DAY_SECONDS), most = seconds(env.HEAR_HOLD_SECONDS) || 60;
   const db = env.DB;
   if (!db || !env.ELEVENLABS_API_KEY || !perDay) return json({ error: 'NOT_HERE' }, 404);
@@ -42,6 +42,14 @@ export async function hear(request: Request, env: HearEnv, fetcher: typeof fetch
   if (request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
   const p = await personOf(request, db);
   if (!p) return json({ error: 'SIGN_IN' }, 401);
+
+  // Where a hold failed in the browser (microphone, token, socket, Scribe's own error), so a phone that hears nothing leaves a trace.
+  if (path === '/api/hear/log') {
+    const b = (await request.json().catch(() => ({}))) as { stage?: unknown; detail?: unknown };
+    const clip = (v: unknown): string => String(v ?? '').slice(0, 120);
+    console.error(JSON.stringify({ level: 'warn', event: 'hear.client_failed', stage: clip(b.stage), detail: clip(b.detail), ua: (request.headers.get('user-agent') ?? '').slice(0, 120) }));
+    return json({ ok: true });
+  }
 
   if (path === '/api/hear/done') {
     const b = (await request.json().catch(() => ({}))) as { id?: unknown; seconds?: unknown };
@@ -60,12 +68,16 @@ export async function hear(request: Request, env: HearEnv, fetcher: typeof fetch
   if (grant <= 0) { await add(db, p.id, d, -most); return json({ error: 'HEAR_LIMIT' }, 429); }
   if (over) await add(db, p.id, d, -over);
 
-  const r = await fetcher(`${API}/v1/single-use-token/realtime_scribe?max_session_duration_seconds=${grant}`, { method: 'POST', headers: { 'xi-api-key': env.ELEVENLABS_API_KEY } }).catch(() => null);
+  // A key pasted with a space or a line break at its end makes the request throw before it leaves: the key is used trimmed.
+  let thrown = '';
+  const r = await fetcher(`${API}/v1/single-use-token/realtime_scribe?max_session_duration_seconds=${grant}`, { method: 'POST', headers: { 'xi-api-key': env.ELEVENLABS_API_KEY.trim() } }).catch((e: unknown) => { thrown = e instanceof Error ? e.message.slice(0, 120) : 'threw'; return null; });
   const token = r?.ok ? ((await r.json().catch(() => ({}))) as { token?: unknown }).token : null;
   if (typeof token !== 'string' || !token) {
     await add(db, p.id, d, -grant);
-    console.error(JSON.stringify({ level: 'warn', event: 'hear.token_failed', status: r?.status ?? 0 }));
-    return json({ error: 'HEAR_DOWN' }, 502);
+    // What ElevenLabs said (its status and the reason it gives, never the key) goes to the log and back to the app.
+    const why = r ? ((await r.text().catch(() => '')).slice(0, 200)) : `no answer: ${thrown}`;
+    console.error(JSON.stringify({ level: 'warn', event: 'hear.token_failed', status: r?.status ?? 0, why }));
+    return json({ error: 'HEAR_DOWN', upstream: r?.status ?? 0, why }, 502);
   }
   const id = randomId(12);
   await hold(db, 'hear:' + id, { person: p.id, day: d, seconds: grant } satisfies Held, SETTLE_S);

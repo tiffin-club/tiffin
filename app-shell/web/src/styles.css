@@ -361,6 +361,10 @@ html[data-posture='medium'] .header [aria-label='Talk to your tiffin agent']:not
 .choices .btn > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Taps offered with the last bubble sit 8px under it (the talk's 12px gap less 4), as part of it. */
 .from-agent + .choices { margin-top: -4px; }
+/* Answer chips stay small and on one line, quieter than the reply line they sit above (owner 12-14): three at most. */
+.choices { flex-wrap: nowrap; overflow: hidden; gap: 6px; }
+.choices .btn { flex: 0 1 auto; min-width: 0; height: 30px; padding: 0 12px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-block; line-height: 30px; }
+.choices .btn.solid { background: rgb(var(--ink) / .1); color: var(--t1); }
 .btn { height: 44px; padding: 0 20px; border-radius: 22px; display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 500; }
 .btn.solid { background: var(--t1); color: var(--on-t1); }
 .btn.solid:hover { background: var(--peak); }
@@ -411,6 +415,7 @@ html[data-posture='medium'] .header [aria-label='Talk to your tiffin agent']:not
 /* The bar of the voice (Composer.tsx): sixteen moments of it, newest at the right, each a scaleY of itself. */
 .hear-bars { flex: none; width: 52px; height: 20px; display: flex; align-items: center; justify-content: flex-end; gap: 2px; pointer-events: none; }
 .hear-bars i { flex: none; width: 2px; height: 20px; border-radius: 1px; background: var(--t2); transform: scaleY(.14); transition: transform 90ms linear; transform-origin: 50% 50%; }
+.compose .hear[data-miss='down'] { opacity: .5; }
 .compose .hear[data-shake] { animation: sc-miss 280ms var(--ease) 1; }
 .attached { display: flex; gap: 8px; padding: 8px 8px 0; }
 .att { position: relative; width: 64px; height: 64px; border-radius: 16px; overflow: hidden; background: var(--card); animation: rise 240ms var(--ease) both; }

@@ -14,11 +14,12 @@ const WROTE = { design: 'Designing', build: 'Building', look: 'Checking', fix: '
 export function doingOf(steps: readonly MakingStep[], time?: number): string {
   const at = steps.findLastIndex((x) => x.step === 'stage' || x.step === 'write' || x.step === 'check');
   const now = steps[at];
-  if (!now) return steps.some((x) => x.step === 'pictures') ? 'Capturing pictures' : steps.some((x) => x.step === 'search' || x.step === 'read' || x.step === 'item') ? 'Reading' : 'Starting';
+  // Before the run has told anything, the card says nothing: its ticking clock and breathing dot show it has begun (no waiting line).
+  if (!now) return steps.some((x) => x.step === 'pictures') ? 'Capturing pictures' : steps.some((x) => x.step === 'search' || x.step === 'read' || x.step === 'item') ? 'Reading' : '';
   if (now.step === 'check') return 'Checking the page';
   const stage = steps.slice(0, at).findLast((x) => x.step === 'stage');
   if (now.step === 'write') return stage?.step === 'stage' ? `${WROTE[stage.stage]} · ${k(now.chars)}${since(stage, time)}` : `Writing · ${k(now.chars)}`;
-  if (now.step !== 'stage') return 'Starting';
+  if (now.step !== 'stage') return '';
   return STAGE[now.stage] + (now.round && now.of ? ` · ${now.round}/${now.of}` : '') + since(now, time);
 }
 

@@ -127,12 +127,13 @@ export function Composer({ placeholder, busy, onSend, onApps, onRefuse, focus, h
   };
   const begin = (): void => {
     setMenu(false);
+    setMic((m) => m === 'down' ? 'ready' : m);
     const base = draft.trim();
     words.current = { said: '', soon: '' };
     setHeard(words.current); setHearing(true); level(0);
     const hold = listen({
       hint, onLevel: level, onWords: (w) => { words.current = w; setHeard(w); },
-      onMiss: (why) => { if (h.current?.hold !== hold) return; h.current = null; tappedNow.current = false; setTapped(false); setHearing(false); setMic(why === 'down' ? 'ready' : why); setShake((n) => n + 1); },
+      onMiss: (why) => { if (h.current?.hold !== hold) return; h.current = null; tappedNow.current = false; setTapped(false); setHearing(false); setMic(why); setShake((n) => n + 1); },
       // Its minute ran out under the finger: what was heard stays, as if it had lifted.
       onEnd: () => { if (h.current?.hold !== hold) return; h.current = null; tappedNow.current = false; setTapped(false); setHearing(false); level(0); setDraft(join(base, heardNow())); },
     });
@@ -199,7 +200,7 @@ export function Composer({ placeholder, busy, onSend, onApps, onRefuse, focus, h
         {hearing && <div className="hear-bars" ref={bars} aria-hidden="true">{Array.from({ length: 16 }, (_, i) => <i key={i} />)}</div>}
         {hearing || (!ready && mic !== 'none')
           ? <button key={shake} className="icon tap hear" type="button" data-sound="none"
-            aria-label={hearing ? (tapped ? 'Stop listening' : 'Let go to keep the words') : mic === 'off' ? 'No microphone on this server' : mic === 'refused' ? 'Microphone off' : mic === 'spent' ? 'Speaking used up for today' : 'Tap or hold to speak'}
+            aria-label={hearing ? (tapped ? 'Stop listening' : 'Let go to keep the words') : mic === 'off' ? 'No microphone on this server' : mic === 'refused' ? 'Microphone off' : mic === 'spent' ? 'Speaking used up for today' : mic === 'down' ? 'Hearing is down, hold to try again' : 'Tap or hold to speak'}
             aria-pressed={hearing ? tapped : undefined} disabled={!hearing && mic === 'off'}
             data-on={hearing ? '' : undefined} data-tap={tapped ? '' : undefined} data-miss={!hearing && mic !== 'ready' ? mic : undefined} data-shake={shake ? '' : undefined}
             onPointerDown={press} onPointerUp={lift} onPointerCancel={lift} onLostPointerCapture={lift} onContextMenu={(e) => e.preventDefault()}
