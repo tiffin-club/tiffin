@@ -19,6 +19,7 @@ export function Agree({ onAgree }: { onAgree: () => Promise<void> }): JSX.Elemen
 }
 
 export { TOPICS };
+const KO_TOPIC: Record<string, string> = { sports: '스포츠', music: '음악', film: '영화·드라마', games: '게임', tech: '기술', science: '과학', food: '음식', travel: '여행', style: '스타일', art: '미술', money: '돈', news: '뉴스' };
 
 /** What a person would like more of: taps, then one way on, whose words follow the taps ("Rather not say" beside the taps got hit by the thumb and threw them away). */
 export function Topics({ start, onDone }: { start: string[]; onDone: (topics: string[]) => Promise<void> }): JSX.Element {
@@ -28,7 +29,7 @@ export function Topics({ start, onDone }: { start: string[]; onDone: (topics: st
   const done = (t: string[]): void => { if (busy) return; setBusy(true); void onDone(t).catch(() => setBusy(false)); };
   return <div className="form">
     <div className="tiles">
-      {TOPICS.map(([k, l]) => <button key={k} className="tile tap" type="button" aria-pressed={on.includes(k)} disabled={busy} onClick={() => setOn((o: string[]) => (o.includes(k) ? o.filter((x) => x !== k) : [...o, k]))}><TopicMark topic={k} />{l}</button>)}
+      {TOPICS.map(([k, en]) => { const l = typeof navigator !== 'undefined' && /^ko/i.test(navigator.language) ? KO_TOPIC[k] : en; return <button key={k} className="tile tap" type="button" aria-pressed={on.includes(k)} disabled={busy} onClick={() => setOn((o: string[]) => (o.includes(k) ? o.filter((x) => x !== k) : [...o, k]))}><TopicMark topic={k} />{l}</button>; })}
     </div>
     <button className={`btn ${on.length ? 'solid' : 'quiet'} tap`} type="button" disabled={busy} onClick={() => done(way.topics)}>{way.label}</button>
   </div>;

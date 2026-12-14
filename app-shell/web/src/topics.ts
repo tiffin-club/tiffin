@@ -1,6 +1,6 @@
 /** The one way on from the topics: nothing tapped tells nothing; taps go on as they are. One button, so a choice is never thrown away. */
 export function wayOn(on: string[]): { label: string; topics: string[] } {
-  return on.length ? { label: 'Continue', topics: on } : { label: 'Rather not say', topics: [] };
+  return on.length ? { label: typeof navigator !== 'undefined' && /^ko/i.test(navigator.language) ? '계속' : 'Continue', topics: on } : { label: typeof navigator !== 'undefined' && /^ko/i.test(navigator.language) ? '말하지 않을래요' : 'Rather not say', topics: [] };
 }
 
 /** What a person may like more of, in the order the tiles stand: three across, four down. */
