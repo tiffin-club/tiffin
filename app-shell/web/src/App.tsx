@@ -30,6 +30,7 @@ import { lit } from './lit.js';
 import { Curtain, linesOf, type Choice, type CurtainState, type Making, type Step, type Turn } from './Curtain.js';
 import { cardShownOf } from './doing.js';
 import { Header, type Tab } from './Header.js';
+import { atHome, logoGoes } from './logo.js';
 import { Notice, type Note } from './Notice.js';
 import { Pages } from './Pages.js';
 import { Gallery, cardBoxOf } from './Gallery.js';
@@ -241,6 +242,8 @@ export function App(): JSX.Element {
   const [waiting, setWaiting] = useState(true);
   // What Hermes wrote while the talk was closed: the umbrella stays lit until the talk is opened on it.
   const [unread, setUnread] = useState(false);
+  /** The newest page made for the person that has not been on stage yet: the mark opens it (logo.ts). */
+  const [unseen, setUnseen] = useState<string | null>(null);
   useChromeSound(curtain, unread);
   // What the person marked, kept on the server (src/marks/marks.ts); the screen moves first, a refusal puts it back.
   const [marks, setMarks] = useState<Marks>({ like: [], favorite: [], report: [] });
@@ -868,6 +871,7 @@ export function App(): JSX.Element {
     if (v.state !== 'making' || !v.page || shownRuns.current.has(v.id)) return;
     shownRuns.current.add(v.id);
     const p = v.page;
+    setUnseen(p.id);
     if (curtainNow.current !== 'open') notify({ title: p.title, line: p.tiffin, color: p.color, onTap: () => openPage(p.id) });
   };
   /** A run that ended: its card becomes the page's link, or says why not; with the curtain folded it also drops in as a notice. */
@@ -875,6 +879,7 @@ export function App(): JSX.Element {
     if (v.state === 'made' && v.page && v.link) {
       card?.({ made: { id: v.page.id, title: v.page.title, color: v.page.color, link: v.link, took: (v.endedAt ?? Date.now()) - v.startedAt, cover: v.page.cover ?? null } });
       const p = v.page;
+      if (!shownRuns.current.has(v.id)) setUnseen(p.id);
       if ((curtainNow.current !== 'open' || !card) && !shownRuns.current.has(v.id)) notify({ title: p.title, line: p.tiffin, color: p.color, onTap: () => openPage(p.id) });
     } else { const why = failure(v.code); card?.(why); if (curtainNow.current !== 'open' || !card) notify({ title: 'Page not made', line: why.failed, onTap: () => setCurtain('open') }); }
   };
@@ -994,6 +999,17 @@ export function App(): JSX.Element {
   };
 
   const stage = stageOf(curtain, panel);
+  useEffect(() => { if (pages[at]?.id === unseen) setUnseen(null); }, [pages, at, unseen]);
+  /** The umbrella is lit: something waits in the talk (lit.ts). */
+  const umbrellaLit = lit({ signedIn: Boolean(me?.person), opened: !waiting, asking: asking !== null, unread }) && curtain === 'closed';
+  /** The mark (logo.ts): the page not seen yet, else the talk that waits, else home, else from home the Lounge. */
+  const onMark = (): void => {
+    const to = logoGoes({ unseen, waiting: umbrellaLit, home: atHome({ tab, shown, first: tiffinsOf(all)[0] ?? null, at, gallery: floor === 'gallery' }) });
+    if (typeof to === 'object') openPage(to.open);
+    else if (to === 'talk') setCurtain('open');
+    else if (to === 'lounge') setTab('lounge');
+    else { if (tab !== 'mine') setTab('mine'); stood.current = 0; setChannel(null); setAt(0); setReading({ from: null }); }
+  };
   // The face turned away: its pages are one list for as long as its view holds, so its Pages are not told they changed on every render.
   const offSlot: Slot = slotOf(tab) === 'lounge' ? 'mine' : 'lounge', off = held[offSlot];
   const offShown = useMemo(() => (offSlot === 'mine' && off ? shownOf(tiffinsOf(off.all), off.channel) : null), [off, offSlot]);
@@ -1030,7 +1046,7 @@ export function App(): JSX.Element {
           </div>;
         })}
       </div></div>
-      <Header tab={tab} onTab={setTab} waiting={lit({ signedIn: Boolean(me?.person), opened: !waiting, asking: asking !== null, unread }) && curtain === 'closed'} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
+      <Header tab={tab} onTab={setTab} onMark={onMark} waiting={umbrellaLit} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
       <button className="focus-exit tap" type="button" aria-label="Exit focus" data-on={focus ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={() => setFocus(false)}><i><Focus out={false} /></i></button>
     </div>
     {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" data-sound="none" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
