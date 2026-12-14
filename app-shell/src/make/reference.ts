@@ -103,10 +103,31 @@ els.forEach(function (el, i) {
 function draw(t) { anims.forEach(function (a) { a.currentTime = t * 1000; }); }
 ${CLOCK}`,
   },
+  {
+    name: 'anime-timeline',
+    code: `// Loaded by a script tag with src https://cdn.jsdelivr.net/npm/animejs@5.0.1/dist/bundles/anime.umd.min.js
+// One paused timeline, moved to t by the clock: a hold, a resume and a seek all show the same frame. [data-in] rise in turn, [data-pop] spring in after.
+var A = window.anime, tl = A.createTimeline({ autoplay: false })
+  .add('[data-in]', { opacity: [0, 1], translateY: [24, 0], duration: 700, ease: 'outExpo' }, A.stagger(60))
+  .add('[data-pop]', { opacity: [0, 1], scale: [.6, 1], duration: 600, ease: 'outBack' }, 900);
+function draw(t) { tl.seek(t * 1000); }
+${CLOCK}`,
+  },
+  {
+    name: 'back-spring',
+    code: `// The back face, in a module script: a tap gives under the finger and springs back past rest. It has no clock; a touch starts it and it comes to rest.
+import { animate } from 'https://esm.sh/motion@15.0.2';
+document.querySelectorAll('[data-card]').forEach(function (card) {
+  var on = false, rest = { type: 'spring', stiffness: 260, damping: 18 };
+  card.addEventListener('pointerdown', function () { animate(card, { scale: .96 }, { type: 'spring', stiffness: 700, damping: 40 }); });
+  card.addEventListener('pointerup', function () { on = !on; animate(card, { scale: on ? 1.04 : 1, y: on ? -8 : 0 }, rest); card.setAttribute('aria-pressed', String(on)); });
+  card.addEventListener('pointercancel', function () { animate(card, { scale: 1 }, rest); });
+});`,
+  },
 ];
 
 /** The block both ways a model writes a page carry (src/make/maker.ts MAKE, src/page/make.ts PLAYBOOK). */
 export const REFERENCE = [
-  'Working reference code for the front face follows. Each one runs as it is. Copy the nearest to the subject and change the subject, the shapes and the numbers; keep its clock.',
+  'Working reference code follows: the front faces, then the back face. Each one runs as it is. Copy the nearest to the subject and change the subject, the shapes and the numbers; a front keeps its clock. Move a front\'s motion only from t (a paused timeline moved by seek, never a library\'s own clock); the touch of the back face may use a spring.',
   ...REFERENCES.map((r, i) => `Reference ${i + 1}, ${r.name}:\n${r.code}`),
 ].join('\n\n');

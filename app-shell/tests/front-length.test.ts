@@ -14,7 +14,7 @@ describe('a front plays about eight seconds, whichever way the page is made', ()
     expect(text).toMatch(/about eight seconds/);
     expect(text).not.toMatch(/12 to 24/);
   });
-  it('the reference code keeps a clock of eight seconds', () => {
-    for (const r of REFERENCES) expect(r.code, r.name).toMatch(/var D = 8,/);
+  it('every front reference keeps a clock of eight seconds', () => {
+    for (const r of REFERENCES.filter((x) => !x.name.startsWith('back-'))) expect(r.code, r.name).toMatch(/var D = 8,/);
   });
 });
