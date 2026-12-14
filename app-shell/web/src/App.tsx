@@ -791,31 +791,37 @@ export function App(): JSX.Element {
   const turnsNow = useRef(turns); turnsNow.current = turns;
   const scopes = useRef(new Map<string, Turn>());
   const scopedOn = useRef<string | null | undefined>(undefined);
+  /**
+   * The talk turned to a tiffin: over a talk at rest the agent speaks first about it, from the page open on it. A pick in
+   * the capsule's reel calls this at once (owner 12-14: the agent went on about the tiffin before); a swipe along the rail
+   * waits, since every disk it passes is not a call.
+   */
+  const scopeTo = (name: string): void => {
+    const at = scopeAt(turnsNow.current, name);
+    if (!at) return;
+    // Over an empty talk it takes the whole talk; after a finished one it comes under it; another tiffin's proposal it replaces.
+    const put = (x: Turn[], turn: Turn): Turn[] => (at === 'over' ? [turn] : at === 'swap' ? [...x.slice(0, -1), turn] : [...x, turn]);
+    const kept = scopes.current.get(name);
+    if (kept) { setTurns((x) => put(x, kept)); return; }
+    const inIt = live.current.all.filter((p) => p.tiffin === name), open = (inIt[live.current.at] ?? inIt[0])?.id;
+    if (!open) return;
+    const before = turnsNow.current;
+    const here = (x: Turn[]): boolean => x.at(-1)?.scope === name && Boolean(x.at(-1)?.waiting);
+    setTurns((x) => put(x, { step: 'talk', scope: name, lines: [], waiting: true }));
+    void api.talk([], [], undefined, open, 'tiffin').then((r) => {
+      if (r.text === undefined) { setTurns((x) => (here(x) ? (at === 'over' ? [{ step: 'home' }] : before.at(-1)?.waiting ? before.slice(0, -1) : before) : x)); if (at === 'over') resume.current(); return; }
+      // Three taps at most (spec 12-11): the agent's three, without the way out a reply in the talk carries.
+      const turn: Turn = { step: 'talk', scope: name, lines: paragraphs(r.text), choices: offered({ ...r, unsure: undefined }).slice(0, 3) };
+      scopes.current.set(name, turn);
+      setTurns((x) => (here(x) ? [...x.slice(0, -1), turn] : x));
+      if (curtainNow.current === 'closed' && !focusNow.current && autoOnce()) { setCurtain('peek'); window.setTimeout(() => setCurtain((c) => (c === 'peek' ? 'closed' : c)), LEAN_IN); }
+    });
+  };
   useEffect(() => {
     if (!me?.person || tab !== 'mine' || !shown) return;
     const was = scopedOn.current; scopedOn.current = shown;
     if (was === undefined || was === shown) return;
-    const t = setTimeout(() => {
-      const at = scopeAt(turnsNow.current, shown);
-      if (!at) return;
-      // Over an empty talk it takes the whole talk; after a finished one it comes under it; another tiffin's proposal it replaces.
-      const put = (x: Turn[], turn: Turn): Turn[] => (at === 'over' ? [turn] : at === 'swap' ? [...x.slice(0, -1), turn] : [...x, turn]);
-      const kept = scopes.current.get(shown);
-      if (kept) { setTurns((x) => put(x, kept)); return; }
-      const inIt = live.current.all.filter((p) => p.tiffin === shown), open = (inIt[live.current.at] ?? inIt[0])?.id;
-      if (!open) return;
-      const before = turnsNow.current;
-      const here = (x: Turn[]): boolean => x.at(-1)?.scope === shown && Boolean(x.at(-1)?.waiting);
-      setTurns((x) => put(x, { step: 'talk', scope: shown, lines: [], waiting: true }));
-      void api.talk([], [], undefined, open, 'tiffin').then((r) => {
-        if (r.text === undefined) { setTurns((x) => (here(x) ? (at === 'over' ? [{ step: 'home' }] : before.at(-1)?.waiting ? before.slice(0, -1) : before) : x)); if (at === 'over') resume.current(); return; }
-        // Three taps at most (spec 12-11): the agent's three, without the way out a reply in the talk carries.
-        const turn: Turn = { step: 'talk', scope: shown, lines: paragraphs(r.text), choices: offered({ ...r, unsure: undefined }).slice(0, 3) };
-        scopes.current.set(shown, turn);
-        setTurns((x) => (here(x) ? [...x.slice(0, -1), turn] : x));
-        if (curtainNow.current === 'closed' && !focusNow.current && autoOnce()) { setCurtain('peek'); window.setTimeout(() => setCurtain((c) => (c === 'peek' ? 'closed' : c)), LEAN_IN); }
-      });
-    }, 1200);
+    const t = setTimeout(() => scopeTo(shown), 1200);
     return () => clearTimeout(t);
   }, [shown, tab, me?.person?.email]);
   /*
@@ -1029,7 +1035,7 @@ export function App(): JSX.Element {
     </div>
     {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" data-sound="none" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
     <Curtain ko={ko} picked={me?.person && tab === 'mine' && !blank ? shown : null} tint={room ? (pages[at] ?? pages[0])?.color ?? null : null}
-      onSwipe={(step) => { const next = tiffinBeside(tiffinsOf(all), shown, step); if (next) { setChannel(next); setAt(0); } }} tiffins={tiffinsOf(all)} onPick={(c) => { setChannel(c); setAt(0); }} onFresh={newTiffin} docked={panel > 0} focus={panel > 0 && matchMedia('(hover: hover) and (pointer: fine)').matches} state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom}
+      onSwipe={(step) => { const next = tiffinBeside(tiffinsOf(all), shown, step); if (next) { setChannel(next); setAt(0); } }} tiffins={tiffinsOf(all)} onPick={(c) => { setChannel(c); setAt(0); scopedOn.current = c; scopeTo(c); }} onFresh={newTiffin} docked={panel > 0} focus={panel > 0 && matchMedia('(hover: hover) and (pointer: fine)').matches} state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom}
       onApps={() => { if (turns[turns.length - 1]?.step !== 'apps') advance(undefined, 'apps'); }} onOpen={openPage} onStop={(run) => void api.stop(run)} onAgain={again}
       onRefuse={() => notify({ title: 'That one can’t go along', line: 'Photos, or PDFs up to 3 MB, three at a time' })} />
     {said && page && <Comments page={page} me={me?.person ? { name: me.person.name, picture: me.person.picture } : null} onClose={() => setSaid(false)} onCount={(n) => setCounts((c) => ({ ...c, [page.id]: n }))} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}

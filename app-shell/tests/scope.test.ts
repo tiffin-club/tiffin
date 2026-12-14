@@ -63,6 +63,7 @@ describe('where a tiffin turned to speaks', () => {
     expect(scopeAt([{ step: 'home', answer: 'x' }, { step: 'born' }], 'F1 2026')).toBeNull();
   });
   it('is what the app asks', () => {
-    expect(readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8')).toMatch(/const at = scopeAt\(turnsNow\.current, shown\)/);
+    // A tiffin turned to is asked about by name: the rail's swipe (after its wait) and the island's pick (at once, owner 12-14).
+    expect(readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8')).toMatch(/const at = scopeAt\(turnsNow\.current, name\)/);
   });
 });

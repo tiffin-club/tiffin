@@ -6,6 +6,12 @@
 /** The Dynamic Island's width on the iPhones that have one, in CSS pixels: the pill and its capsule are this wide. */
 export const ISLAND = 126;
 
+/**
+ * How wide the capsule swells when it opens (owner 12-14): the reel is wider than the pill on both sides, as the island
+ * itself swells, while the phone's own pill stays where it is — a narrower box under it read as a separate black card.
+ */
+export const REEL = 208;
+
 /** The reel: the tiffins in the rail's order, then a new one; it starts on the tiffin shown. */
 export function reelOf(names: readonly string[], shown: string | null, ko: boolean): { items: string[]; start: number } {
   return { items: [...names, ko ? '+ 새 티핀' : '+ New tiffin'], start: Math.max(0, shown === null ? 0 : names.indexOf(shown)) };
