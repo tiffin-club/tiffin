@@ -350,6 +350,10 @@ html[data-posture='medium'] .header [aria-label='Talk to your tiffin agent']:not
 .choices { display: flex; flex-wrap: wrap; gap: 8px; animation: rise 320ms var(--ease) both; }
 /* Taps offered with the last bubble sit 8px under it (the talk's 12px gap less 4), as part of it. */
 .from-agent + .choices { margin-top: -4px; }
+/* Answer chips stay small and on one line, quieter than the reply line they sit above (owner 12-14): three at most. */
+.choices { flex-wrap: nowrap; overflow: hidden; gap: 6px; }
+.choices .btn { flex: 0 1 auto; min-width: 0; height: 30px; padding: 0 12px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-block; line-height: 30px; }
+.choices .btn.solid { background: rgb(var(--ink) / .1); color: var(--t1); }
 .btn { height: 44px; padding: 0 20px; border-radius: 22px; display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 500; }
 .btn.solid { background: var(--t1); color: var(--on-t1); }
 .btn.solid:hover { background: var(--peak); }
@@ -391,6 +395,7 @@ html[data-posture='medium'] .header [aria-label='Talk to your tiffin agent']:not
 .compose .hear[data-miss] { color: var(--t3); }
 .compose .hear[data-miss='refused']::before { content: ''; position: absolute; left: 50%; top: 50%; width: 22px; height: 2px; border-radius: 1px; background: currentColor; box-shadow: 0 0 0 1.5px var(--raised); transform: translate(-50%, -50%) rotate(-45deg); }
 .compose .hear[data-miss='spent'] { opacity: .36; }
+.compose .hear[data-miss='down'] { opacity: .5; }
 .compose .hear[data-shake] { animation: sc-miss 280ms var(--ease) 1; }
 .attached { display: flex; gap: 8px; padding: 8px 8px 0; }
 .att { position: relative; width: 64px; height: 64px; border-radius: 16px; overflow: hidden; background: var(--card); animation: rise 240ms var(--ease) both; }
@@ -991,3 +996,10 @@ body[data-player-full] { overflow: hidden; }
 [data-turn='cut'] i:nth-child(2) { animation-name: tp-cut; animation-timing-function: steps(1, end); }
 @keyframes tp-cut { 0%, 49% { opacity: 0; } 50%, 100% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .turnings i { animation-play-state: paused; animation-delay: -1s; } }
+/* Profile → Hermes: connecting one (HermesConnect.tsx), the line, the camera and the four letters in one column. */
+.hc { display: flex; flex-direction: column; gap: 16px; }
+.hc .cmd { max-width: none; }
+.hc-say { margin: 0; color: var(--t1); font-size: 16px; }
+.hc-letters { display: block; margin-top: 6px; font: 600 28px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .18em; }
+.hc-code input { border: 0; background: transparent; outline: none; font: inherit; letter-spacing: .12em; text-transform: uppercase; }
+.hc-wait { display: flex; align-items: center; gap: 12px; }

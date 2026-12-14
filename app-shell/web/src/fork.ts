@@ -21,8 +21,12 @@ export function forkAsked(page: { id: string; title: string; tiffin: string }, l
   };
 }
 
-/** Whether the question waiting on a fork is put now: once Mine shows the fork's own tiffin, not the one it happened to show. */
-export const forkAskNow = (waiting: { tiffin: string } | null, tab: string, shown: string | null | undefined): boolean => Boolean(waiting) && tab === 'mine' && shown === waiting!.tiffin;
+/**
+ * Whether the question waiting on a fork is put now: once Mine shows the fork's own tiffin, not the one it happened to
+ * show, and the thread on screen has had its kept talk read back (`heard`), so the talk put back does not take its place.
+ */
+export const forkAskNow = (waiting: { tiffin: string } | null, tab: string, shown: string | null | undefined, heard: boolean): boolean =>
+  Boolean(waiting) && tab === 'mine' && shown === waiting!.tiffin && heard;
 
 /** The fork tap's name: 내 티핀에 담기 on a Korean phone, Make it mine otherwise. */
 export const forkLabel = (lang = typeof navigator === 'undefined' ? 'en' : navigator.language): string => (/^ko/i.test(lang) ? '내 티핀에 담기' : 'Make it mine');
