@@ -68,12 +68,14 @@ export async function hear(request: Request, env: HearEnv, fetcher: typeof fetch
   if (grant <= 0) { await add(db, p.id, d, -most); return json({ error: 'HEAR_LIMIT' }, 429); }
   if (over) await add(db, p.id, d, -over);
 
-  const r = await fetcher(`${API}/v1/single-use-token/realtime_scribe?max_session_duration_seconds=${grant}`, { method: 'POST', headers: { 'xi-api-key': env.ELEVENLABS_API_KEY } }).catch(() => null);
+  // A key pasted with a space or a line break at its end makes the request throw before it leaves: the key is used trimmed.
+  let thrown = '';
+  const r = await fetcher(`${API}/v1/single-use-token/realtime_scribe?max_session_duration_seconds=${grant}`, { method: 'POST', headers: { 'xi-api-key': env.ELEVENLABS_API_KEY.trim() } }).catch((e: unknown) => { thrown = e instanceof Error ? e.message.slice(0, 120) : 'threw'; return null; });
   const token = r?.ok ? ((await r.json().catch(() => ({}))) as { token?: unknown }).token : null;
   if (typeof token !== 'string' || !token) {
     await add(db, p.id, d, -grant);
     // What ElevenLabs said (its status and the reason it gives, never the key) goes to the log and back to the app.
-    const why = r ? ((await r.text().catch(() => '')).slice(0, 200)) : 'no answer';
+    const why = r ? ((await r.text().catch(() => '')).slice(0, 200)) : `no answer: ${thrown}`;
     console.error(JSON.stringify({ level: 'warn', event: 'hear.token_failed', status: r?.status ?? 0, why }));
     return json({ error: 'HEAR_DOWN', upstream: r?.status ?? 0, why }, 502);
   }
