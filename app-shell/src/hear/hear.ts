@@ -33,7 +33,7 @@ interface Held { person: string; day: string; seconds: number }
 
 export async function hear(request: Request, env: HearEnv, fetcher: typeof fetch = fetch): Promise<Response | null> {
   const path = new URL(request.url).pathname;
-  if (path !== '/api/hear' && path !== '/api/hear/done') return null;
+  if (path !== '/api/hear' && path !== '/api/hear/done' && path !== '/api/hear/log') return null;
   const perDay = seconds(env.HEAR_DAY_SECONDS), most = seconds(env.HEAR_HOLD_SECONDS) || 60;
   const db = env.DB;
   if (!db || !env.ELEVENLABS_API_KEY || !perDay) return json({ error: 'NOT_HERE' }, 404);
@@ -42,6 +42,14 @@ export async function hear(request: Request, env: HearEnv, fetcher: typeof fetch
   if (request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
   const p = await personOf(request, db);
   if (!p) return json({ error: 'SIGN_IN' }, 401);
+
+  // Where a hold failed in the browser (microphone, token, socket, Scribe's own error), so a phone that hears nothing leaves a trace.
+  if (path === '/api/hear/log') {
+    const b = (await request.json().catch(() => ({}))) as { stage?: unknown; detail?: unknown };
+    const clip = (v: unknown): string => String(v ?? '').slice(0, 120);
+    console.error(JSON.stringify({ level: 'warn', event: 'hear.client_failed', stage: clip(b.stage), detail: clip(b.detail), ua: (request.headers.get('user-agent') ?? '').slice(0, 120) }));
+    return json({ ok: true });
+  }
 
   if (path === '/api/hear/done') {
     const b = (await request.json().catch(() => ({}))) as { id?: unknown; seconds?: unknown };
