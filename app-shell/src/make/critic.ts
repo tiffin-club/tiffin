@@ -218,6 +218,25 @@ export async function lookAt(env: CSideEnv, box: string, html: string, files: re
   } catch { return null; }
 }
 
+/**
+ * The page's front as the look shoots it (the first screen at 6 s, p2), alone: one load, no measure. A page kept
+ * before its look's front became its picture is given one this way (src/page/covers.ts). Base64 JPEG, or null.
+ */
+export async function frontOf(env: CSideEnv, box: string, html: string, files: readonly { name: string; base64: string; type?: string }[] = []): Promise<string | null> {
+  if (!env.CSIDE) return null;
+  try {
+    const r = await env.CSIDE.fetch('https://cside/load', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
+      body: JSON.stringify({ loads: [{ html: forLook(html, files), net: 'work', settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: [{ eval: seek(6) }, SHOOT] }] }),
+      signal: AbortSignal.timeout(CSIDE_MS),
+    });
+    if (!r.ok) return null;
+    const o = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[] }[] }).outs?.[0], shot = o?.ok ? o.outputs?.[1] : null;
+    return typeof shot === 'string' && shot.startsWith('/9j/') ? shot : null;
+  } catch { return null; }
+}
+
 /** What the two measures of the floor said: pairs of a code and a place; anything else is no fault. */
 export function floorOf(...answers: unknown[]): Floor[] {
   return answers.flatMap((a) => (Array.isArray(a) ? a : [])).flatMap((p): Floor[] => (Array.isArray(p) && typeof p[0] === 'string' && typeof p[1] === 'string' ? [{ code: p[0], at: p[1].slice(0, 120) }] : [])).slice(0, 8);
