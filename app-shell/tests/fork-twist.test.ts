@@ -25,20 +25,25 @@ describe('after making it yours, one question', () => {
    */
   it('is asked only once the fork’s own tiffin is the one on screen in Mine', () => {
     const waiting = { tiffin: 'KNIT-A' };
-    expect(forkAskNow(waiting, 'mine', 'KNIT-A')).toBe(true);
-    expect(forkAskNow(waiting, 'mine', 'Weather')).toBe(false);
-    expect(forkAskNow(waiting, 'mine', null)).toBe(false);
-    expect(forkAskNow(waiting, 'lounge', 'KNIT-A')).toBe(false);
-    expect(forkAskNow(null, 'mine', 'KNIT-A')).toBe(false);
+    expect(forkAskNow(waiting, 'mine', 'KNIT-A', true)).toBe(true);
+    expect(forkAskNow(waiting, 'mine', 'Weather', true)).toBe(false);
+    expect(forkAskNow(waiting, 'mine', null, true)).toBe(false);
+    expect(forkAskNow(waiting, 'lounge', 'KNIT-A', true)).toBe(false);
+    expect(forkAskNow(null, 'mine', 'KNIT-A', true)).toBe(false);
+    // Staging 12-13 (#473): put before the thread's kept talk came back, the talk restored over it and the question was lost.
+    expect(forkAskNow(waiting, 'mine', 'KNIT-A', false)).toBe(false);
   });
 
   it('opens the curtain on it there; keep only closes, twist makes the one page', () => {
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
     expect(app).toMatch(/openPage\(r\.page\);[\s\S]{0,200}setForked\(\{ tiffin: was\.tiffin, turn: forkAsked\(/);
     // Put after the talk's own effects for the tiffin moved into, so their start-over runs first and the question stays.
-    const put = app.match(/if \(!forked \|\| !forkAskNow\(forked, tab, shown\)\) return;[\s\S]{0,200}setTurns\(\(t\) => \(scopeMay\(t\) \? \[asked\] : \[\.\.\.t, asked\]\)\);\s*setCurtain\('open'\);/);
+    const put = app.match(/if \(!forked \|\| !forkAskNow\(forked, tab, shown, heardIn === room\)\) return;[\s\S]{0,200}setTurns\(\(t\) => \(scopeMay\(t\) \? \[asked\] : \[\.\.\.t, asked\]\)\);\s*setCurtain\('open'\);/);
     expect(put).not.toBeNull();
     expect(app.indexOf(put![0])).toBeGreaterThan(app.indexOf('roomWas.current = room;'));
+    // The thread's first read of its kept talk says so, after it has put that talk back. A thread is a page of the tiffin
+    // (threadOf, #480), so it is the thread on screen that must have been heard, never the tiffin's name (staging 12-13, #479).
+    expect(app).toMatch(/if \(opened\) \{ if \(r\.lines\.length\) setTurns\(\(t\) => restored\([^\n]*setHeardIn\(room\); return; \}/);
     expect(app).toMatch(/if \(c\.go === 'fork-keep'\) \{[^}]*setCurtain\('closed'\); return; \}/);
     expect(app).toMatch(/c\.go === 'fork-twist' && tw\)[\s\S]{0,300}makePage\(id, tw, \[\]\)/);
   });

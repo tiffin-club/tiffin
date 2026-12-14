@@ -23,11 +23,18 @@ export const winOf = (request: Request): string => {
   return WIN_RE.test(w) ? w : '';
 };
 
+/**
+ * Where a line is said: a tiffin is a channel and each of its pages a thread (owner spec 2026-12-13), so a line belongs to
+ * the page open under the curtain and is read back over that page alone. Home is the room with neither.
+ */
+export interface Room { track: string | null; page: string | null }
+export const HOME: Room = { track: null, page: null };
+
 /** Keeps one line; its cursor. */
-export async function keepLine(db: D1Database, personId: string, win: string, line: { who: 'me' | 'agent'; text: string; att?: number; tap?: boolean; shows?: Shows }, at = Date.now(), room: string | null = null): Promise<number> {
+export async function keepLine(db: D1Database, personId: string, win: string, line: { who: 'me' | 'agent'; text: string; att?: number; tap?: boolean; shows?: Shows }, at = Date.now(), room: Room = HOME): Promise<number> {
   const shows = line.shows && Object.keys(line.shows).length ? JSON.stringify(line.shows) : null;
-  const r = await db.prepare('INSERT INTO talk_lines (person_id, win, who, text, att, tap, shows, at, track_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING n')
-    .bind(personId, win, line.who, line.text.slice(0, TEXT_MAX), Math.min(Math.max(line.att ?? 0, 0), 9), line.tap ? 1 : 0, shows, at, room).first<{ n: number }>();
+  const r = await db.prepare('INSERT INTO talk_lines (person_id, win, who, text, att, tap, shows, at, track_id, thread_page) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING n')
+    .bind(personId, win, line.who, line.text.slice(0, TEXT_MAX), Math.min(Math.max(line.att ?? 0, 0), 9), line.tap ? 1 : 0, shows, at, room.track, room.page).first<{ n: number }>();
   return r?.n ?? 0;
 }
 
@@ -48,31 +55,25 @@ const hermesLine = (r: HermesRow): TalkLine => ({
  * of the cursor (QA 2026-12-11: a reload kept the older lines and lost the last turns said to Hermes). A page Hermes
  * sent has no words and is already in Mine.
  */
-export async function linesAfter(db: D1Database, personId: string, after: number | null, room: string | null = null): Promise<{ lines: TalkLine[]; cursor: number }> {
+export async function linesAfter(db: D1Database, personId: string, after: number | null, room: Room = HOME): Promise<{ lines: TalkLine[]; cursor: number }> {
   if (after === null) {
-    const rows = (await db.prepare('SELECT * FROM talk_lines WHERE person_id = ? AND track_id IS ? ORDER BY n DESC LIMIT ?').bind(personId, room, RESTORED).all<Row>()).results.reverse();
-    const hermes = (await db.prepare("SELECT n, win, who, text, next, visual, at FROM hermes_lines WHERE person_id = ? AND track_id IS ? AND text != '' ORDER BY n DESC LIMIT ?").bind(personId, room, RESTORED).all<HermesRow>().catch(() => ({ results: [] as HermesRow[] }))).results.reverse();
+    const rows = (await db.prepare('SELECT * FROM talk_lines WHERE person_id = ? AND track_id IS ? AND thread_page IS ? ORDER BY n DESC LIMIT ?').bind(personId, room.track, room.page, RESTORED).all<Row>()).results.reverse();
+    const hermes = (await db.prepare("SELECT n, win, who, text, next, visual, at FROM hermes_lines WHERE person_id = ? AND track_id IS ? AND thread_page IS ? AND text != '' ORDER BY n DESC LIMIT ?").bind(personId, room.track, room.page, RESTORED).all<HermesRow>().catch(() => ({ results: [] as HermesRow[] }))).results.reverse();
     const lines = [...rows.map((r) => ({ at: r.at, line: lineOf(r) })), ...hermes.map((r) => ({ at: r.at, line: hermesLine(r) }))].sort((a, b) => a.at - b.at).slice(-RESTORED).map((x) => x.line);
     return { lines, cursor: rows.at(-1)?.n ?? 0 };
   }
-  const rows = (await db.prepare('SELECT * FROM talk_lines WHERE person_id = ? AND track_id IS ? AND n > ? ORDER BY n LIMIT ?').bind(personId, room, after, AFTER_MAX).all<Row>()).results;
+  const rows = (await db.prepare('SELECT * FROM talk_lines WHERE person_id = ? AND track_id IS ? AND thread_page IS ? AND n > ? ORDER BY n LIMIT ?').bind(personId, room.track, room.page, after, AFTER_MAX).all<Row>()).results;
   return { lines: rows.map(lineOf), cursor: rows.at(-1)?.n ?? after };
 }
 
 /**
- * The tiffin a talk stands in: the tiffin of the page open under the curtain, read by the page's id and only if the
- * person made it; anything else is Home (null). Nothing the app says names a tiffin.
+ * The room a talk stands in: the page open under the curtain, as a thread of its tiffin, read by the page's id and only
+ * if the person made it; anything else is Home. Nothing the app says names a tiffin.
  */
-export async function roomOf(db: D1Database, personId: string, open: unknown): Promise<string | null> {
-  if (typeof open !== 'string' || !/^pg_[a-z0-9]{12,32}$/.test(open)) return null;
-  return (await db.prepare('SELECT track_id FROM pages WHERE id = ? AND made_by = ?').bind(open, personId).first<{ track_id: string }>().catch(() => null))?.track_id ?? null;
-}
-
-/** One line for each other tiffin's talk, its last line's first line, newest first: what the agent knows of the rooms it is not in. */
-export async function otherRooms(db: D1Database, personId: string, room: string | null, most = 8): Promise<string> {
-  const rows = (await db.prepare('SELECT t.subject, l.text FROM talk_lines l JOIN tracks t ON t.id = l.track_id WHERE l.n IN (SELECT MAX(n) FROM talk_lines WHERE person_id = ? AND track_id IS NOT NULL AND track_id IS NOT ? GROUP BY track_id) ORDER BY l.n DESC LIMIT ?')
-    .bind(personId, room, most).all<{ subject: string; text: string }>().catch(() => ({ results: [] as { subject: string; text: string }[] }))).results;
-  return rows.map((r) => `${r.subject}: ${(r.text.split('\n').find((x) => x.trim()) ?? '').trim().slice(0, 140)}`).join('\n');
+export async function roomOf(db: D1Database, personId: string, open: unknown): Promise<Room> {
+  if (typeof open !== 'string' || !/^pg_[a-z0-9]{12,32}$/.test(open)) return HOME;
+  const track = (await db.prepare('SELECT track_id FROM pages WHERE id = ? AND made_by = ?').bind(open, personId).first<{ track_id: string }>().catch(() => null))?.track_id ?? null;
+  return track ? { track, page: open } : HOME;
 }
 
 /**
@@ -90,9 +91,9 @@ export async function forgetOld(db: D1Database, now = Date.now()): Promise<void>
  * The working screen the agent drew in the last few lines of a person's talk, if it drew one: a page made now builds
  * on it (src/page/make.ts), so what was worked out in the talk is not drawn again from nothing.
  */
-export async function recentVisual(db: D1Database, personId: string, within = 6, room: string | null = null): Promise<string | undefined> {
-  // In the talk of the tiffin the page is asked in (Home where none): a screen drawn in another tiffin is that tiffin's.
-  const rows = (await db.prepare('SELECT who, shows FROM talk_lines WHERE person_id = ? AND track_id IS ? ORDER BY n DESC LIMIT ?').bind(personId, room, within).all<{ who: string; shows: string | null }>()).results;
+export async function recentVisual(db: D1Database, personId: string, within = 6, room: Room = HOME): Promise<string | undefined> {
+  // In the thread the page is asked in (Home where none): a screen drawn over another page is that page's.
+  const rows = (await db.prepare('SELECT who, shows FROM talk_lines WHERE person_id = ? AND track_id IS ? AND thread_page IS ? ORDER BY n DESC LIMIT ?').bind(personId, room.track, room.page, within).all<{ who: string; shows: string | null }>()).results;
   for (const r of rows) {
     if (r.who !== 'agent' || !r.shows) continue;
     const v = (JSON.parse(r.shows) as Shows).visual;
