@@ -6,7 +6,7 @@
  * up, holds .05 s on impact and then overshoots and dies out. The model copies the nearest one and changes the subject.
  * They carry no word about where they came from: they travel in every make call.
  */
-const CLOCK = `var D = 9, t = 0, held = false, last = 0;
+const CLOCK = `var D = 8, t = 0, held = false, last = 0;
 function render(t) { draw(t); if (window.tiffinTime) window.tiffinTime(t, D); document.body.classList.toggle('turned', t >= D); }
 function frame(ms) { if (last && !held && t < D) { t = Math.min(D, t + Math.min(.1, (ms - last) / 1000)); render(t); } last = ms; requestAnimationFrame(frame); }
 addEventListener('tiffinhold', function () { held = true; });
