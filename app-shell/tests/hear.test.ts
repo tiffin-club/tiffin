@@ -107,4 +107,10 @@ describe('hearing: a single-use token for ElevenLabs Scribe, within the day', ()
     expect(r.status).toBe(502);
     expect(t.used()).toBe(0);
   });
+
+  it('says what ElevenLabs answered, so a key that cannot make tokens is seen at once', async () => {
+    const t = await setup({}, false);
+    const r = await t.call('POST', '/api/hear', {});
+    expect(r.body).toMatchObject({ error: 'HEAR_DOWN', upstream: 401 });
+  });
 });

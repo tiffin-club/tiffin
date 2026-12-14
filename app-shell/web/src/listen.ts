@@ -122,7 +122,7 @@ export function listen({ hint, onWords, onLevel, onMiss, onEnd }: {
   }, (e: unknown) => miss(e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'refused' : 'down', 'microphone', e instanceof Error ? e.name + ' ' + e.message : ''));
 
   fetch('/api/hear', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body: '{}' }).then(async (r) => {
-    if (!r.ok) { miss(r.status === 429 ? 'spent' : 'down', 'token', String(r.status)); return; }
+    if (!r.ok) { const b = (await r.json().catch(() => ({}))) as { upstream?: number; why?: string }; miss(r.status === 429 ? 'spent' : 'down', 'token', `${r.status} upstream ${b.upstream ?? ''} ${b.why ?? ''}`); return; }
     const t = (await r.json()) as { id: string; url: string; seconds: number };
     id = t.id;
     if (over && !settled) { settle(); return; }
