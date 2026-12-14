@@ -72,8 +72,10 @@ export async function hear(request: Request, env: HearEnv, fetcher: typeof fetch
   const token = r?.ok ? ((await r.json().catch(() => ({}))) as { token?: unknown }).token : null;
   if (typeof token !== 'string' || !token) {
     await add(db, p.id, d, -grant);
-    console.error(JSON.stringify({ level: 'warn', event: 'hear.token_failed', status: r?.status ?? 0 }));
-    return json({ error: 'HEAR_DOWN' }, 502);
+    // What ElevenLabs said (its status and the reason it gives, never the key) goes to the log and back to the app.
+    const why = r ? ((await r.text().catch(() => '')).slice(0, 200)) : 'no answer';
+    console.error(JSON.stringify({ level: 'warn', event: 'hear.token_failed', status: r?.status ?? 0, why }));
+    return json({ error: 'HEAR_DOWN', upstream: r?.status ?? 0, why }, 502);
   }
   const id = randomId(12);
   await hold(db, 'hear:' + id, { person: p.id, day: d, seconds: grant } satisfies Held, SETTLE_S);

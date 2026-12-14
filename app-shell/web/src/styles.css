@@ -395,6 +395,7 @@ html[data-posture='medium'] .header [aria-label='Talk to your tiffin agent']:not
 .compose .hear[data-miss] { color: var(--t3); }
 .compose .hear[data-miss='refused']::before { content: ''; position: absolute; left: 50%; top: 50%; width: 22px; height: 2px; border-radius: 1px; background: currentColor; box-shadow: 0 0 0 1.5px var(--raised); transform: translate(-50%, -50%) rotate(-45deg); }
 .compose .hear[data-miss='spent'] { opacity: .36; }
+.compose .hear[data-miss='down'] { opacity: .5; }
 .compose .hear[data-shake] { animation: sc-miss 280ms var(--ease) 1; }
 .attached { display: flex; gap: 8px; padding: 8px 8px 0; }
 .att { position: relative; width: 64px; height: 64px; border-radius: 16px; overflow: hidden; background: var(--card); animation: rise 240ms var(--ease) both; }
