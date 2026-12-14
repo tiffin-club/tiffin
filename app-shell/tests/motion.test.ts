@@ -97,13 +97,13 @@ function page(code: string, extra: Record<string, unknown> = {}) {
 describe('reference code for the pages a model writes', () => {
   const by = Object.fromEntries(REFERENCES.map((r) => [r.name, r.code]));
 
-  it('there are three, and each is valid script', () => {
-    expect(REFERENCES.map((r) => r.name)).toEqual(['canvas-pulse', 'three-touch', 'css-timeline']);
+  it('there are five, and each is valid script', () => {
+    expect(REFERENCES.map((r) => r.name)).toEqual(['canvas-pulse', 'three-touch', 'css-timeline', 'anime-timeline', 'back-spring']);
     for (const r of REFERENCES) expect(() => transformSync(r.code, { loader: 'js', format: 'esm' }), r.name).not.toThrow();
   });
 
-  it('each keeps the page\'s clock: tells tiffinTime, and answers hold, resume and seek', () => {
-    for (const r of REFERENCES) {
+  it('each front keeps the page\'s clock: tells tiffinTime, and answers hold, resume and seek', () => {
+    for (const r of REFERENCES.filter((x) => !x.name.startsWith('back-'))) {
       expect(r.code, r.name).toMatch(/tiffinTime\(/);
       for (const e of ['tiffinhold', 'tiffinresume', 'tiffinseek']) expect(r.code, r.name).toContain(e);
     }
@@ -126,6 +126,35 @@ describe('reference code for the pages a model writes', () => {
     expect(made.map((a) => a.delay)).toEqual([0, 50, 900]);
     handlers.tiffinseek!({ detail: { t: 1.5 } });
     expect(made.map((a) => a.currentTime)).toEqual([1500, 1500, 1500]);
+  });
+
+  // Owner 12-15: the motion libraries the pages may use, pinned, and used the one way a page can hold: moved by t on the front,
+  // moved by the finger on the back. (Pinned: a page that loads "latest" changes under a person who did not ask.)
+  it('the anime.js front moves one paused timeline by t, so a hold, a resume and a seek show the same frame', () => {
+    const seeks: number[] = [], handlers: Record<string, Handler> = {};
+    const tl = { add: () => tl, seek: (ms: number) => { seeks.push(ms); } };
+    const anime = { createTimeline: (o: { autoplay: boolean }) => (o.autoplay === false ? tl : null), stagger: (n: number) => n };
+    const win = { anime, tiffinTime() {}, addEventListener: (n: string, h: Handler) => { handlers[n] = h; } };
+    new Function('window', 'document', 'requestAnimationFrame', 'addEventListener', 'performance', by['anime-timeline']!)(win, { body: { classList: { toggle() {} } } }, () => 0, win.addEventListener, { now: () => 0 });
+    expect(seeks.at(-1)).toBe(0);
+    handlers.tiffinseek!({ detail: { t: 1.5 } });
+    expect(seeks.at(-1)).toBe(1500);
+    handlers.tiffinseek!({ detail: { t: 0.3 } });
+    expect(seeks.at(-1)).toBe(300);
+  });
+
+  it('the spring back face answers a touch with a spring from Motion, and belongs to no clock', () => {
+    const code = by['back-spring']!;
+    expect(code).toMatch(/import \{ animate \} from 'https:\/\/esm\.sh\/motion@15\.0\.2'/);
+    expect(code).toMatch(/type: 'spring'/);
+    expect(code).toMatch(/pointerdown/);
+    expect(code).not.toMatch(/tiffinTime|tiffinseek/);
+  });
+
+  it('a library is loaded at one pinned version, never "latest"', () => {
+    const versions = REFERENCES.flatMap((r) => [...r.code.matchAll(/https:\/\/[^\s'"]*?(?:three|animejs|motion)@([^\s/'"]+)/g)].map((m) => m[1]!));
+    expect(versions.length).toBeGreaterThanOrEqual(3);
+    for (const v of versions) expect(v).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
   it('they load only from the hosts a page may load from', () => {

@@ -47,3 +47,15 @@ export function holdWorking<T extends { step: string; waiting?: boolean; doing?:
   if (!working && end?.step === 'working') return t.slice(0, -1);
   return t;
 }
+
+/**
+ * Where the wait for a Hermes just approved stands after `i` looks (Profile → Hermes, HermesConnect.tsx): here once its seat
+ * is live; asked for a restart once, a restart's worth in, if it has its token but is not listening; given up after
+ * GIVE_UP_AFTER looks; else still waiting.
+ */
+export type Wait = 'here' | 'wake' | 'wait' | 'lost';
+export function waitOf(i: number, at: Arrival): Wait {
+  if (at === 'live') return 'here';
+  if (i >= GIVE_UP_AFTER) return 'lost';
+  return i >= NUDGE_AFTER && at === 'asleep' ? 'wake' : 'wait';
+}

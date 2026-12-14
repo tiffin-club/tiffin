@@ -100,7 +100,11 @@ export function listen({ hint, onWords, onLevel, onMiss, onEnd }: {
     if (ws && ws.readyState <= WebSocket.OPEN) ws.close();
     settle();
   };
-  const miss = (why: Miss): void => { if (over) return; over = true; quiet(); finish(); onMiss(why); };
+  /** Where it failed goes to the server's log: the microphone, the token, the socket, or Scribe's own error. */
+  const trace = (stage: string, detail = ''): void => {
+    void fetch('/api/hear/log', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body: JSON.stringify({ stage, detail }) }).catch(() => {});
+  };
+  const miss = (why: Miss, stage: string = why, detail = ''): void => { if (over) return; over = true; trace(stage, detail); quiet(); finish(); onMiss(why); };
 
   navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }).then((s) => {
     if (over) { s.getTracks().forEach((t) => t.stop()); return; }
@@ -115,10 +119,10 @@ export function listen({ hint, onWords, onLevel, onMiss, onEnd }: {
       send(pcm16(input, ac.sampleRate));
     };
     src.connect(node); node.connect(ac.destination);
-  }, (e: unknown) => miss(e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'refused' : 'down'));
+  }, (e: unknown) => miss(e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'refused' : 'down', 'microphone', e instanceof Error ? e.name + ' ' + e.message : ''));
 
   fetch('/api/hear', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body: '{}' }).then(async (r) => {
-    if (!r.ok) { miss(r.status === 429 ? 'spent' : 'down'); return; }
+    if (!r.ok) { const b = (await r.json().catch(() => ({}))) as { upstream?: number; why?: string }; miss(r.status === 429 ? 'spent' : 'down', 'token', `${r.status} upstream ${b.upstream ?? ''} ${b.why ?? ''}`); return; }
     const t = (await r.json()) as { id: string; url: string; seconds: number };
     id = t.id;
     if (over && !settled) { settle(); return; }
@@ -135,11 +139,12 @@ export function listen({ hint, onWords, onLevel, onMiss, onEnd }: {
       w = words(w, m);
       onWords(w);
       if (m.message_type === 'committed_transcript' && settled) finish();
-      if (m.error && m.message_type === 'quota_exceeded') miss('spent');
+      if (m.error && m.message_type === 'quota_exceeded') miss('spent', 'scribe', m.message_type);
+      else if (m.error || /error|exceeded|limit/.test(m.message_type ?? '')) miss('down', 'scribe', `${m.message_type ?? ''} ${m.error ?? ''}`);
     };
     ws.onclose = () => { if (!over) { over = true; quiet(); settle(); onEnd(); } else finish(); };
-    ws.onerror = () => { if (!opened) miss('down'); };
-  }, () => miss('down'));
+    ws.onerror = () => { if (!opened) miss('down', 'socket', 'never opened'); };
+  }, (e: unknown) => miss('down', 'token', e instanceof Error ? e.message : 'network'));
 
   return {
     stop: () => new Promise<string>((ok) => {

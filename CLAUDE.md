@@ -7,6 +7,8 @@ This repository is the Tiffin brand + edge surface + future app monorepo seed un
 
 ## Product goal
 
+- **Audience and language:** Tiffin is for users in the United States. The default language is English, in the UI, the agent's greeting and its replies. The agent follows the user's language: when they write or speak another one it answers in that one, and never announces the switch. UI wording stays English.
+
 - **User-facing noun:** Tiffin (the curator's board for one track: pages that keep coming, shared one page at a time). Terms: `CONTEXT.md`.
 - **Page:** what Vista was (one consumable unit inside a Tiffin).
 - **Tagline:** The concierge curator. Curated for you. Published continuously. Made to be shared.
