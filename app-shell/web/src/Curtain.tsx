@@ -321,7 +321,7 @@ export function MakingCard({ making, onOpen, onStop, onAgain }: { making: Making
   <div className="making" role="status" aria-live="polite" data-failed={making.failed ? '' : undefined}>
     <div className="making-top"><b>{making.tiffin ? making.tiffin.name : ' '}</b>{making.tiffin?.fresh && <span className="new">new</span>}<span className="clock tab">{clock(now - making.from)}</span>
       {going && making.run && <button className="stop tap" type="button" aria-label="Stop making this page" onClick={() => onStop(making.run!)}><i aria-hidden="true" /></button>}</div>
-    {making.failed ? <><p className="making-row">{making.failed}</p>{making.help && <a className="again tap" href={making.help.href}>{making.help.label}</a>}{making.run && <button className="again tap" type="button" onClick={() => onAgain(making)}>Try again</button>}</> : <>
+    {making.failed ? <><p className="making-row">{making.failed}</p>{making.help && <a className="again tap" href={making.help.href}>{making.help.label}</a>}{making.run && <button className="again tap" type="button" onClick={() => onAgain(making)}>{typeof navigator !== 'undefined' && /^ko/i.test(navigator.language) ? '다시 시도' : 'Try again'}</button>}</> : <>
       {seen.map((x, i) => <p key={i} className="making-row">{x.step === 'search' ? <><SearchMark />{x.query}</> : x.step === 'read' || x.step === 'item' ? <><span className="site">{host(x.url)}</span>{x.title}</> : null}</p>)}
       <p className="making-row now"><i aria-hidden="true" />{doing}</p>
     </>}
