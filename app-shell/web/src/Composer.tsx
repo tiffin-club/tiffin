@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type JSX, type PointerEve
 import type { Attachment } from './api.js';
 import { pasted } from './pasted.js';
 import { Camera, Clip, Close, Mic, Photo, Plug, Plus, Up } from './icons.js';
+import { HEAR_MAX_MS, START_MS, ended } from './mic.js';
 import { hearingHere, listen, SLIP_MS, type Hold, type Miss, type Words } from './listen.js';
 
 /** How many go with one line, the longest edge a photo is shrunk to (what a model reads), and the largest a file may be. */
@@ -68,6 +69,8 @@ export function Composer({ placeholder, busy, onSend, onApps, onRefuse, focus, h
   const bars = useRef<HTMLDivElement>(null);
   const voice = useRef<number[]>(Array(16).fill(0));
   const pressedAt = useRef(0);
+  /** A hearing stops by itself at its minute, keeping its words (mic.ts). */
+  const cap = useRef(0);
   const [shake, setShake] = useState(0);
   const form = useRef<HTMLFormElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -138,6 +141,7 @@ export function Composer({ placeholder, busy, onSend, onApps, onRefuse, focus, h
       onEnd: () => { if (h.current?.hold !== hold) return; h.current = null; tappedNow.current = false; setTapped(false); setHearing(false); level(0); setDraft(join(base, heardNow())); },
     });
     h.current = { base, hold };
+    clearTimeout(cap.current); cap.current = window.setTimeout(() => { if (h.current) stop(); }, HEAR_MAX_MS);
   };
   /**
    * The finger came off. Off at once it was a tap, and the microphone stays: the bar goes on, and the next tap ends it.
@@ -153,9 +157,32 @@ export function Composer({ placeholder, busy, onSend, onApps, onRefuse, focus, h
     }
     stop();
   };
+  /** ✕: what was heard is dropped, and the line is back as it was before the tap (mic.ts ended). */
+  const cancel = (): void => {
+    const now = h.current;
+    if (!now) return;
+    clearTimeout(cap.current);
+    h.current = null; tappedNow.current = false; setTapped(false); setHearing(false); level(0);
+    voice.current = Array(16).fill(0);
+    now.hold.cancel(); setDraft(ended('cancel', now.base, '').draft);
+  };
+  /** ↑ while it hears: stops, waits for the settled words, and sends the line with them. A double tap's second tap is not a send. */
+  const sendNow = (): void => {
+    const now = h.current;
+    if (!now || busy || performance.now() - pressedAt.current < START_MS) return;
+    clearTimeout(cap.current);
+    h.current = null; tappedNow.current = false; setTapped(false); setHearing(false); level(0);
+    voice.current = Array(16).fill(0);
+    setDraft(join(now.base, heardNow()));
+    void now.hold.stop().then((text) => {
+      const out = ended('send', now.base, text || heardNow());
+      if (out.send) { onSend(out.send, files); setDraft(''); setFiles([]); } else setDraft(out.draft);
+    });
+  };
   const stop = (): void => {
     const now = h.current;
     if (!now) return;
+    clearTimeout(cap.current);
     h.current = null;
     tappedNow.current = false;
     setTapped(false);
@@ -191,7 +218,9 @@ export function Composer({ placeholder, busy, onSend, onApps, onRefuse, focus, h
         </span>)}
       </div>}
       <div className="compose-row">
-        <button className="icon tap plus" type="button" aria-label="Add" aria-haspopup="menu" aria-expanded={menu} disabled={files.length >= MAX || hearing} onClick={() => setMenu((m) => !m)}><Plus /></button>
+        {hearing && tapped
+          ? <button className="icon tap drop" type="button" data-sound="none" aria-label="Cancel" onClick={cancel}><Close /></button>
+          : <button className="icon tap plus" type="button" aria-label="Add" aria-haspopup="menu" aria-expanded={menu} disabled={files.length >= MAX || hearing} onClick={() => setMenu((m) => !m)}><Plus /></button>}
         <span className="typed">
           <input type="text" autoFocus={focus} enterKeyHint="send" aria-label={placeholder} placeholder={hearing ? '' : placeholder} value={draft} readOnly={hearing} onChange={(e) => setDraft(e.target.value)}
             onPaste={(e) => { const p = pasted(e.clipboardData); if (!p.files.length) return; if (!p.keepText) e.preventDefault(); void add(p.files); }} />
@@ -199,13 +228,13 @@ export function Composer({ placeholder, busy, onSend, onApps, onRefuse, focus, h
         </span>
         {hearing && <div className="hear-bars" ref={bars} aria-hidden="true">{Array.from({ length: 16 }, (_, i) => <i key={i} />)}</div>}
         {hearing || (!ready && mic !== 'none')
-          ? <button key={shake} className="icon tap hear" type="button" data-sound="none"
+          ? <>{tapped && <button className="icon tap go" type="button" aria-label="Send now" disabled={busy} onClick={sendNow}><Up /></button>}<button key={shake} className="icon tap hear" type="button" data-sound="none"
             aria-label={hearing ? (tapped ? 'Stop listening' : 'Let go to keep the words') : mic === 'off' ? 'No microphone on this server' : mic === 'refused' ? 'Microphone off' : mic === 'spent' ? 'Speaking used up for today' : mic === 'down' ? 'Hearing is down, hold to try again' : 'Tap or hold to speak'}
             aria-pressed={hearing ? tapped : undefined} disabled={!hearing && mic === 'off'}
             data-on={hearing ? '' : undefined} data-tap={tapped ? '' : undefined} data-miss={!hearing && mic !== 'ready' ? mic : undefined} data-shake={shake ? '' : undefined}
             onPointerDown={press} onPointerUp={lift} onPointerCancel={lift} onLostPointerCapture={lift} onContextMenu={(e) => e.preventDefault()}
             onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); if (h.current && tappedNow.current) stop(); else if (!h.current) { pressedAt.current = performance.now(); begin(); } } }}
-            onKeyUp={(e) => { if (e.key === ' ' || e.key === 'Enter') lift(); }}>{tapped ? <i className="stop-mark" /> : <Mic />}</button>
+            onKeyUp={(e) => { if (e.key === ' ' || e.key === 'Enter') lift(); }}>{tapped ? <i className="stop-mark" /> : <Mic />}</button></>
           : <button className="icon tap go" type="submit" aria-label="Send" disabled={!ready || busy}><Up /></button>}
       </div>
     </div>
