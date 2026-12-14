@@ -242,3 +242,14 @@ export async function glance(at: URL, get: Fetch = fetch): Promise<Glance | null
   const about = [meta(home, 'og:description'), meta(home, 'description'), meta(home, 'keywords'), title].map((v) => text(v, 200)).filter(Boolean);
   return { host: at.hostname, name, about: [...new Set(about)].join(' / ').slice(0, 400) };
 }
+
+/** A picture a card may show as it is: the store's own https address, nothing that could end the CSS around it. */
+const cardPicture = (u: string | undefined): string | undefined => (u && /^https:\/\/[^\s"'()\\]+$/.test(u) ? u : undefined);
+/**
+ * The pictures of a store tiffin's cards, in its pages' order: the cover's (its first banner, or its first product's
+ * photo), then each chosen product's own photo. The store's own photos are what those pages play.
+ */
+export const cardPictures = (s: Store, pieces: readonly string[]): (string | undefined)[] => [
+  cardPicture(s.kit?.banners?.[0] ?? s.items[0]?.images[0]),
+  ...pieces.map((name) => cardPicture(s.items.find((it) => it.name === name)?.images[0])),
+];

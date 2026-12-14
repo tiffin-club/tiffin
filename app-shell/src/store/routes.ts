@@ -6,7 +6,7 @@ import { coverPage, pictureSites } from './pages.js';
 import { forkPagesOf, forks } from './fork.js';
 import { TEST_DOMAIN } from '../gate.js';
 import { chosen, leadsOf, MAX_PAGES, pageChoices, piecePage, titleOf } from './piece.js';
-import { base, readStore, storeUrl, type Fetch, type Seen, type Store } from './read.js';
+import { base, cardPictures, readStore, storeUrl, type Fetch, type Seen, type Store } from './read.js';
 
 /*
  * Tiffins made from stores (owner 2026-12-08: a brand's own mall becomes a tiffin). Anyone signed in can make one by
@@ -15,7 +15,7 @@ import { base, readStore, storeUrl, type Fetch, type Seen, type Store } from './
  * read each time they are asked for, so a better page design reaches every tiffin at once.
  */
 export interface StoreEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string }
-export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; /** What the feed adds: how many comments the page holds (src/marks/comments.ts). */ comments?: number }
+export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; /** What the feed adds: how many comments the page holds (src/marks/comments.ts). */ comments?: number; /** The card's picture. */ cover?: string }
 
 const MAKES_PER_DAY = 12;
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
@@ -29,13 +29,16 @@ type Index = Pick<Store, 'host' | 'mark'> & { at: string; pieces?: string[]; /**
  * A store tiffin is its cover, then a page per chosen product (pages people enjoy and buy from, bundled).
  * Page ids: t-{tiffin} for the cover, t-{tiffin}.{n} for the n-th product page.
  */
-const pagesOf = (r: Row): PageInfo[] => {
+const pagesOf = (r: Row, store?: Store | null): PageInfo[] => {
   const s = JSON.parse(r.data) as Index & { kit?: { color?: string } };
   const pieces = s.pieces ?? [];
   // The brand's colour, or none: tiffin has no colour of its own to put on a store's page (the page tells its own).
   const color = s.color ?? s.kit?.color ?? '';
-  return [{ id: `t-${r.id}`, title: base(s.host), tiffin: s.mark, color, likes: 0 },
-    ...pieces.map((name, i) => ({ id: `t-${r.id}.${i + 1}`, title: titleOf(name), tiffin: s.mark, color, likes: 0 }))];
+  // Mine's cards show the store's own photos (its gallery); the Lounge reads no store for its list.
+  const pics = store ? cardPictures(store, pieces) : [];
+  const cover = (i: number): { cover?: string } => (pics[i] ? { cover: pics[i] } : {});
+  return [{ id: `t-${r.id}`, title: base(s.host), tiffin: s.mark, color, likes: 0, ...cover(0) },
+    ...pieces.map((name, i) => ({ id: `t-${r.id}.${i + 1}`, title: titleOf(name), tiffin: s.mark, color, likes: 0, ...cover(i + 1) }))];
 };
 /*
  * What was read, whole. With R2 it is kept there, so its size (a brand's logo carried inline, every product and every
@@ -146,7 +149,8 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
       : (await env.DB.prepare(`SELECT id, name, data, made_by FROM tiffins ORDER BY made_at DESC LIMIT ${marked ? 200 : 12}`).all<Row>()).results;
     // Mine leads with the pages the curator made for this person, then the Lounge tiffins they made theirs, then the stores
     // they made into tiffins.
-    const made = [...(p ? [...await ownPages(env.DB, p.id), ...await forkPagesOf(env.DB, p.id)] : []), ...rows.flatMap(pagesOf)];
+    const stores = mine ? await Promise.all(rows.map((r) => storeOf(env, r).catch(() => null))) : [];
+    const made = [...(p ? [...await ownPages(env.DB, p.id), ...await forkPagesOf(env, p.id)] : []), ...rows.flatMap((r, i) => pagesOf(r, stores[i]))];
     // The Lounge leads with what people sent to it from Mine, newest first, then the stores, then the house's.
     const sent = mine ? [] : await loungePages(env.DB);
     let pages = mine && made.length ? made : [...sent, ...made, ...house];

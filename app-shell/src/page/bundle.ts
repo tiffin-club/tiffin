@@ -335,17 +335,33 @@ export async function unseenOf(db: D1Database, personId: string): Promise<Unseen
 
 /** How much of a page's data the curtain agent is handed: enough to answer from, not the whole of it. */
 const OPEN_DATA = 2500;
+/** How many characters of what the page itself says the agent is handed (its own title, its parts, its labels). */
+const OPEN_WORDS = 500;
 /**
- * The page the person has open under the curtain, as plain text for the agent: its title, its tiffin and what its data
- * says. Only the person's own page, read here by its id; null for any other id, so what the app claims never reaches the
- * model (the page's data is outside material and is sent as such).
+ * What a page says in its own words: its text with scripts, styles and tags gone, whitespace closed, cut short. An agent
+ * that could not read the page mistook the humidity animation in it for an animation the person had watched (12-14).
+ */
+export function wordsOf(html: string): string {
+  return html
+    .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
+    .replace(/\s+/g, ' ').trim().slice(0, OPEN_WORDS);
+}
+/**
+ * The page the person has open under the curtain, as plain text for the agent: its title, its tiffin, its own words and
+ * what its data says. Only the person's own page, read here by its id; null for any other id, so what the app claims never
+ * reaches the model (the page's data is outside material and is sent as such).
  */
 export async function openedPage(env: PageEnv, personId: string, id: unknown): Promise<string | null> {
   if (!env.DB || typeof id !== 'string' || !new RegExp(`^${ID}$`).test(id)) return null;
   const r = await env.DB.prepare('SELECT p.title, p.subtitle, t.subject FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ? AND p.made_by = ?').bind(id, personId).first<{ title: string; subtitle: string | null; subject: string }>();
   if (!r) return null;
   const data = env.R2 ? await dataOf(env.R2, id).catch(() => null) : null;
-  return [`tiffin: ${r.subject}`, `page: ${r.title}${r.subtitle ? ` (${r.subtitle})` : ''}`, ...(data === null ? [] : [`data: ${JSON.stringify(data).slice(0, OPEN_DATA)}`])].join('\n');
+  // Its own words, read from the page as it plays: best effort, and never a reason for the turn to fail.
+  const html = env.R2 && typeof env.R2.get === 'function' ? await env.R2.get(key(id, 'index.html')).then((o) => (o ? o.text() : '')).catch(() => '') : '';
+  const words = html ? wordsOf(html) : '';
+  return [`tiffin: ${r.subject}`, `page: ${r.title}${r.subtitle ? ` (${r.subtitle})` : ''}`, ...(words ? [`on it: ${words}`] : []), ...(data === null ? [] : [`data: ${JSON.stringify(data).slice(0, OPEN_DATA)}`])].join('\n');
 }
 
 /** The pages of one of the person's tiffins, newest first: what the agent looks at before adding one or updating one. */

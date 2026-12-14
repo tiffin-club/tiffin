@@ -7,8 +7,7 @@ const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf
 describe('answer chips', () => {
   it('are three at most, on one line, lower than the reply line', () => {
     expect(curtain).toContain('now.choices.slice(0, 3)');
-    const rule = css.match(/\.choices \.btn \{[^}]*\}/)?.[0] ?? '';
-    expect(rule).toMatch(/height: 30px/);
+    expect(css).toMatch(/\.choices \.btn \{[^}]*height: 30px/);
     expect(css).toMatch(/\.choices \{ flex-wrap: nowrap;/);
   });
 });
