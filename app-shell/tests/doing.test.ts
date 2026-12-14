@@ -7,7 +7,8 @@ import { doingOf, cardShownOf } from '../web/src/doing.js';
  */
 describe('the making card says the stage it is in', () => {
   it('names each stage, its round, and how much the stage has written', () => {
-    expect(doingOf([])).toBe('Starting');
+    // Nothing told yet: no waiting line, only the card's clock and dot move.
+    expect(doingOf([])).toBe('');
     expect(doingOf([{ step: 'read', title: 'a', url: 'https://a.example' }])).toBe('Reading');
     expect(doingOf([{ step: 'read', title: 'a', url: 'https://a.example' }, { step: 'stage', stage: 'design' }])).toBe('Designing the page');
     expect(doingOf([{ step: 'write', chars: 3400 }, { step: 'stage', stage: 'build' }])).toBe('Building the page');

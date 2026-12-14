@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BANNED, PERSONA, VOICE, withoutBanned } from '../src/model/persona.js';
+import { BANNED, PERSONA, VOICE, floorOf, withoutBanned } from '../src/model/persona.js';
 import { talkFor } from '../src/model/talk.js';
 import { mannerOf } from '../src/market/packs.js';
 
@@ -58,5 +58,56 @@ describe('no command or model to switch to reaches the person', () => {
   it('a line that tells a CLI command or a model change goes whole; the rest stays', () => {
     expect(withoutBanned('Tide tables are in.\nRun hermes config set model x to switch.')).toBe('Tide tables are in.');
     expect(withoutBanned('Codex is on it.\nThe low is at 7.')).toBe('The low is at 7.');
+  });
+});
+
+/*
+ * Owner 12-15: the talk is written in the skeleton of ASD-STE100 at about 80% (active voice, one fact to a sentence, one
+ * word to a thing, numbers and doubt kept, no opener about itself), and the tone of a gentleman concierge sits on it.
+ */
+describe('the talk is in plain short sentences, in the concierge\'s tone', () => {
+  it('speaks in the active voice: who does what', () => {
+    for (const text of [talk, VOICE.join('\n')]) expect(text).toMatch(/active voice: say who does what/i);
+  });
+  it('holds one fact to a sentence: at most 25 words to explain and 20 to instruct', () => {
+    for (const text of [talk, VOICE.join('\n')]) {
+      expect(text).toMatch(/one fact to a sentence/i);
+      expect(text).toMatch(/at most 25 words to explain/i);
+      expect(text).toMatch(/at most 20 to instruct/i);
+    }
+  });
+  it('keeps one word for one thing, and keeps their numbers and conditions as they are', () => {
+    for (const text of [talk, VOICE.join('\n')]) {
+      expect(text).toMatch(/one word for one thing/i);
+      expect(text).toMatch(/never swap in a synonym/i);
+      expect(text).toMatch(/keep every number and every condition/i);
+    }
+  });
+  it('opens on the answer, with no line about the question, the language or its own workings', () => {
+    for (const text of [talk, VOICE.join('\n')]) expect(text).toMatch(/no opener about the question, the language you chose or your own workings/i);
+  });
+  it('sets the gentleman concierge on top: courteous and restrained, in the app and for a guest alike', () => {
+    for (const text of [talk, VOICE.join('\n')]) expect(text).toMatch(/on those short sentences, speak as a gentleman concierge/i);
+  });
+  it('reads the page they have open before every reply, so a short line is answered about that page', () => {
+    expect(talk).toMatch(/read "open" before every reply/i);
+    expect(talk).toMatch(/a short line .* is about that page/i);
+  });
+});
+
+describe('an opener about the question or the language never reaches the person', () => {
+  it.each([
+    ['Good question! The tide turns at 7.', 'The tide turns at 7.'],
+    ['That is a great question. The tide turns at 7.', 'The tide turns at 7.'],
+    ["I'll answer in Korean. 조수는 7시에 바뀝니다.", '조수는 7시에 바뀝니다.'],
+    ['I will reply in English.\nThe tide turns at 7.', 'The tide turns at 7.'],
+    ['한국어로 답하겠습니다. 조수는 7시에 바뀝니다.', '조수는 7시에 바뀝니다.'],
+    ['좋은 질문입니다. 조수는 7시에 바뀝니다.', '조수는 7시에 바뀝니다.'],
+  ])('%j opens on the answer', (said, heard) => expect(floorOf(said)).toBe(heard));
+  it('keeps a sentence of the answer that only mentions a question or a language', () => {
+    for (const s of ['A good question to ask the harbour office is when the tide turns.', 'The guide is in Korean and English.', '이 질문은 어제 다룬 조수와 같습니다.']) expect(floorOf(s)).toBe(s);
+  });
+  it('takes only the opener: a reply that is nothing but one is left as it was, never emptied', () => {
+    expect(floorOf('Good question!')).toBe('Good question!');
   });
 });

@@ -111,7 +111,11 @@ const STUMBLE: Record<string, string> = {
 const firstName = (name: string): string => name.split(/\s+/)[0] || 'there';
 const TALKED = 'tiffin.talked', OPENS = 'tiffin.opens', NEXT = 'tiffin.next', SEEN = 'tiffin.runs.seen';
 
+/** The opening line varies, so it is never the same sentence every time (English by default; the person's own language follows once they speak). */
+const OPENINGS = ['What should I keep first?', 'What are you keeping an eye on?', 'Where should I start?', 'What do you keep coming back to?'];
+
 export function App(): JSX.Element {
+  const [GREETING] = useState(() => OPENINGS[Math.floor(Math.random() * OPENINGS.length)]!);
   // Every page of the tab, and the tiffin picked on Mine's rail. A tiffin is its pages, 1, 2, 3 …: Mine shows one at a time
   // (the first until another is picked), and only its pages turn (12-10).
   const [all, setAll] = useState<PageInfo[]>([]);
@@ -380,7 +384,7 @@ export function App(): JSX.Element {
 
       plan: { lines: [plan?.connected ? 'OpenAI signed me out of your ChatGPT.' : 'Shall I run on your ChatGPT?'], choices: [{ label: plan?.connected ? 'Reconnect ChatGPT' : 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }, { label: 'Not now', kind: 'quiet', go: 'ready' }] },
       ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.'], body: <Mini kind="fork" />, foldAfter: 3400 },
-      home: { lines: [`${name}, your tiffin is on.`], choices: [{ label: 'What I like', kind: 'quiet', go: 'about' }, ...planChoice], ask: 'Reply...' },
+      home: { lines: [GREETING], choices: [...planChoice], ask: 'Reply...' },
       unplug: { lines: ['ChatGPT is disconnected. I’ll run on tiffin.'], foldAfter: 1800 },
       unlinked: { lines: ['Not connected.'], foldAfter: 1600 },
       talk: { lines: [], ask: 'Reply...' },
