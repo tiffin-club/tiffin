@@ -107,22 +107,15 @@ const STUMBLE: Record<string, string> = {
   NO_PLACE: 'I couldn’t find that place on the map. Which city is it?',
   CHECK_FAILED: 'The first page didn’t hold up, so I kept it back. Ask me again later.',
 };
-// On a Korean phone the agent's stumbles are Korean too (owner 12-14): never English left in a Korean talk.
-if (typeof navigator !== 'undefined' && /^ko/i.test(navigator.language)) Object.assign(STUMBLE, {
-  HOUSE_LIMIT: '오늘의 무료 대화를 다 썼어요.', HOUSE_MAKE_LIMIT: '오늘의 무료 페이지 만들기를 다 썼어요.', HOUSE_FULL: '지금은 말이 막혔어요. 잠시 뒤에 다시 불러 주세요.',
-  MODEL_BUSY: '목소리가 한꺼번에 몰렸어요. 잠시 뒤에 다시 말해 주세요.', MODEL_OFF: '아직 대신 말할 모델이 없어요.', MODEL_REFUSED: '그건 맡지 않을게요.',
-  SIGN_IN: '로그인하면 이야기할 수 있어요.', OFFLINE: '오프라인인 것 같아요. 연결되면 다시 말해 주세요.', FILE_REFUSED: '사진, PDF, html 페이지를 한 번에 세 개까지 받을 수 있어요.',
-  BAD_URL: '스토어 주소로 보이지 않아요.', STORE_UNREACHABLE: '스토어가 답하지 않았어요. 주소가 맞나요?', NO_PRODUCTS: '상품을 찾지 못했어요. 스토어 첫 화면 주소를 주세요.',
-  MAKE_LIMIT: '오늘 만들 수 있는 티핀은 여기까지예요.', NOT_PUBLISHED: '내보내지지 않았어요. 다시 골라 주실래요?', PAGE_FAILED: '그 페이지가 완성되지 않았어요.',
-  NOT_FAILED: '그건 이미 만들어지는 중이에요.', STOPPED: '멈췄어요.', STALE: '그건 중간에 멈췄어요.', MAKING: '지난 것을 아직 만들고 있어요.',
-  NO_SOURCES: '근거로 삼을 출처를 찾지 못했어요. 다르게 말해 주실래요?', NO_PLACE: '지도에서 그 장소를 찾지 못했어요. 어느 도시인가요?',
-  CHECK_FAILED: '첫 페이지가 기준을 못 넘어 내보내지 않았어요. 잠시 뒤에 다시 요청해 주세요.',
-});
 /** A few names as a sentence says them: a, b and c. */
 const firstName = (name: string): string => name.split(/\s+/)[0] || 'there';
 const TALKED = 'tiffin.talked', OPENS = 'tiffin.opens', NEXT = 'tiffin.next', SEEN = 'tiffin.runs.seen';
 
+/** The opening line varies, so it is never the same sentence every time (English by default; the person's own language follows once they speak). */
+const OPENINGS = ['What should I keep first?', 'What are you keeping an eye on?', 'Where should I start?', 'What do you keep coming back to?'];
+
 export function App(): JSX.Element {
+  const [GREETING] = useState(() => OPENINGS[Math.floor(Math.random() * OPENINGS.length)]!);
   // Every page of the tab, and the tiffin picked on Mine's rail. A tiffin is its pages, 1, 2, 3 …: Mine shows one at a time
   // (the first until another is picked), and only its pages turn (12-10).
   const [all, setAll] = useState<PageInfo[]>([]);
@@ -369,7 +362,7 @@ export function App(): JSX.Element {
       watch: { lines: ['Enjoy the pages. Pull me down whenever you want a tiffin of your own.'], foldAfter: 1600 },
       test: { lines: ['One moment.'] },
       born: {
-        lines: [ko ? '생년월일' : WORDS.born],
+        lines: [WORDS.born],
         body: <Wheels onDone={async (b) => { const r = await api.age(b); setMe(await api.me()); advance(bornSaid(b), r.ok ? 'agree' : 'young'); }} onSkip={() => advance('Skip', 'agree')} />,
       },
       young: { lines: ['Accounts open at a later age where you are.', 'The pages are still yours to watch.'], choices: [{ label: 'Keep watching', kind: 'quiet', fold: true }] },
@@ -380,7 +373,7 @@ export function App(): JSX.Element {
       // Its tone, chosen right after the yes: the curtain the person stands in changes as they tap. The light look has none to choose.
       tone: { lines: ['Which tone for your tiffin?'], body: <Tones />, choices: [{ label: 'Keep this', kind: 'solid', go: 'about' }] },
       about: {
-        lines: [ko ? '관심사' : WORDS.about],
+        lines: [WORDS.about],
         body: <Topics start={me?.person?.topics ?? []} onDone={async (t) => { await api.about(t); setMe(await api.me()); advance(t.length ? TOPICS.filter(([k]) => t.includes(k)).map(([, l]) => l).join(', ') : 'Rather not say', 'model'); }} />,
       },
       // The interview that connects the AI they use: asked, then each answer leads to its own connection.
@@ -391,7 +384,7 @@ export function App(): JSX.Element {
 
       plan: { lines: [plan?.connected ? 'OpenAI signed me out of your ChatGPT.' : 'Shall I run on your ChatGPT?'], choices: [{ label: plan?.connected ? 'Reconnect ChatGPT' : 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }, { label: 'Not now', kind: 'quiet', go: 'ready' }] },
       ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.'], body: <Mini kind="fork" />, foldAfter: 3400 },
-      home: { lines: [ko ? '무엇부터 챙길까요?' : 'What should I keep first?'], choices: [...planChoice], ask: 'Reply...' },
+      home: { lines: [GREETING], choices: [...planChoice], ask: 'Reply...' },
       unplug: { lines: ['ChatGPT is disconnected. I’ll run on tiffin.'], foldAfter: 1800 },
       unlinked: { lines: ['Not connected.'], foldAfter: 1600 },
       talk: { lines: [], ask: 'Reply...' },
