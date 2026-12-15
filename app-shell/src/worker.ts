@@ -1,4 +1,4 @@
-import type { CSideEnv } from './make/capture.js';
+import { metered, type MeterEnv } from './make/meter.js';
 import { tracks } from './track/track.js';
 import { pages } from './page/bundle.js';
 import { tiffins } from './track/align.js';
@@ -49,7 +49,7 @@ const HSTS = { 'strict-transport-security': 'max-age=31536000; includeSubDomains
 const PUBLIC = { ...HSTS, 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()' };
 
 /** What the worker is given. Production sets none of the staging names. */
-export interface Env extends GateEnv, AccountEnv, TalkEnv, RunsEnv, CSideEnv, HearEnv { APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string }
+export interface Env extends GateEnv, AccountEnv, TalkEnv, RunsEnv, MeterEnv, HearEnv { APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string }
 
 /** A static file of the app with the public hardening; the hashed build files are kept for a year. */
 async function asset(request: Request, env: Env, path: string, extra: Record<string, string> = {}): Promise<Response> {
@@ -139,6 +139,7 @@ export async function consume(env: Env, msg: RunMsg): Promise<void> {
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
+    env = metered(env);
     return twin(await handle(request, env), env);
   },
   /**
@@ -146,6 +147,7 @@ export default {
    * the runs queue each keeping is handed on as a run; without it, the tick keeps them itself.
    */
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    env = metered(env);
     // The beat (src/beat/beat.ts): one beat a tick, through the queue when there is one, so the queue is checked too.
     if (env.DB) ctx.waitUntil(env.RUNS ? (env.RUNS as unknown as Queue<BeatMsg>).send({ beat: 'weather' }) : beat(env));
     // The talk is kept 30 days (src/model/lines.ts).
@@ -159,6 +161,7 @@ export default {
   },
   /** The runs queue's consumer: one run a message, never retried (a run that failed says so on its row). */
   async queue(batch: MessageBatch<RunMsg | BeatMsg>, env: Env): Promise<void> {
+    env = metered(env);
     for (const m of batch.messages) {
       if (isBeat(m.body)) { try { await beat(env); } catch (e) { console.error(JSON.stringify({ level: 'error', event: 'beat_failed', message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' })); } m.ack(); continue; }
       try { await consume(env, m.body); } catch (e) { console.error(JSON.stringify({ level: 'error', event: 'run_failed', run: m.body.run, message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' })); }
