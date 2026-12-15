@@ -137,3 +137,22 @@ describe('the house share per person', () => {
     expect(toml.slice(0, toml.indexOf('[env.staging]'))).not.toContain('HOUSE_UNLIMITED = ');
   });
 });
+
+/*
+ * The play end to end (tests/play.e2e.mjs) was in no CI job: it failed for days on stale gestures and nobody saw it
+ * (2026-12-15). It is now a gate of every release: a page that does not play, hold, turn or answer the talk in a real
+ * browser does not ship, and Hermes goes with staging only after it.
+ */
+describe('a page plays in a real browser before a release ships', () => {
+  const step = release.indexOf('- name: A page plays end to end');
+  const body = release.slice(step, release.indexOf('- name:', step + 1));
+  it('runs the play end to end after the build and before anything is migrated or deployed', () => {
+    expect(step).toBeGreaterThan(release.indexOf('- run: npm run build'));
+    expect(step).toBeLessThan(release.indexOf('- name: Migrate the target\'s database'));
+    expect(step).toBeLessThan(release.indexOf('- name: Deploy'));
+    expect(body).toContain('node tests/play.e2e.mjs');
+  });
+  it('is a gate: never allowed to fail', () => {
+    expect(body).not.toMatch(/continue-on-error|\|\| true/);
+  });
+});
