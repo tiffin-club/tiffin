@@ -5,6 +5,8 @@
 //   #526  Turn over from its back stands on a front that can be read, not on the faded last frame of its story (a black stage).
 //   #499  that front is still the face shown after a reload, past the end of the story.
 //   #633  an address naming a page of the tiffin not shown first opens that tiffin, even when the first feed answers late.
+//   one   a page of one face (owner 12-15) plays, answers a tap on the same screen, and is offered no Turn over, before or
+//         after its opening ends.
 import { execSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -13,7 +15,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const PORT = 8798, BASE = `http://localhost:${PORT}`, CWD = new URL('..', import.meta.url).pathname;
 const SHOTS = process.env.SHOTS;
 /** Which checks run (CASES=526,499,633): by default the ones whose fix has landed. */
-const CASES = (process.env.CASES ?? '526,499,633').split(',');
+const CASES = (process.env.CASES ?? '526,499,633,one').split(',');
 execSync('npx wrangler d1 migrations apply DB --local', { cwd: CWD, stdio: 'ignore' });
 const dev = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'STAGING_PASS:e2e', '--var', `APP_ORIGIN:${BASE}`], { cwd: CWD, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
 const up = async () => { for (let i = 0; i < 120; i++) { try { if ((await fetch(BASE + '/manifest.webmanifest')).ok) return; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); } throw new Error('wrangler dev did not start'); };
@@ -36,7 +38,7 @@ try {
     const out = [];
     for (const [title, html, subject] of pages) out.push(await j('/api/pages', 'POST', { title, html, subject }));
     return out;
-  }, [['Line 2, where to change', fixture('fade'), 'Trains'], ['Low tide, first light', fixture('first'), 'Tides'], ['The pour', fixture('pour'), 'Tides']]);
+  }, [['Line 2, where to change', fixture('fade'), 'Trains'], ['Low tide, first light', fixture('first'), 'Tides'], ['The pour', fixture('pour'), 'Tides'], ['One scene', fixture('scene'), 'Scenes']]);
   if (!made.every((m) => m?.id)) throw new Error('publish: ' + JSON.stringify(made));
   const state = await seed.storageState();
   await seed.close();
@@ -115,6 +117,34 @@ try {
     await shot(app, `633-late${late}`);
     if (got !== want || url !== target.id) fail(`#633 (feed held ${JSON.stringify(late)}) opened "${got}" (?p=${url}), not "${want}" (?p=${target.id}) from "${firstOn}"`);
     else ok(`#633 (feed held ${JSON.stringify(late)}) "${want}" opens in its own tiffin from "${firstOn}"`);
+    await ctx.close();
+  }
+  // one: a page of one face is a whole page in the app. It plays, a tap on it is its own, and nothing offers to turn it.
+  if (CASES.includes('one')) {
+    const { ctx, app } = await open();
+    const scene = made[3].id, began = Date.now();
+    await app.goto(`${BASE}/?p=${scene}`);
+    const frame = async () => { for (let i = 0; i < 100; i++) { const f = app.frames().find((x) => x.url().includes(`/play/${scene}`)); if (f) return f; await app.waitForTimeout(50); } return null; };
+    const f = await frame();
+    if (!f) fail('one: the page of one face did not open');
+    else {
+      await f.waitForFunction(() => +document.getElementById('head').style.opacity > .99, null, { timeout: 10_000 }).catch(() => undefined);
+      const lit = Date.now() - began;
+      await shot(app, 'one-0-open');
+      const turns = () => app.locator(ON + '.rail [aria-label="Turn over"]').count();
+      if (await turns()) fail('one: Turn over is offered on a page of one face'); else ok(`one: plays (headline whole ${lit} ms after the address, wrangler dev), no Turn over`);
+      await f.locator('#dial').click();
+      await f.locator('#dial').click();
+      const said = await f.locator('#dial').textContent();
+      if (said !== '2') fail(`one: two taps on the scene read "${said}", not 2`); else ok('one: two taps on the scene are the scene\'s own (dial at 2)');
+      await app.waitForTimeout(8000);
+      await shot(app, 'one-1-after');
+      const still = await f.evaluate(() => ({ head: +document.getElementById('head').style.opacity, turned: document.body.classList.contains('turned') })).catch(() => null);
+      const url = new URL(app.url()).searchParams.get('p');
+      if (await turns()) fail('one: Turn over came after the opening ended');
+      else if (!still || still.head < .99 || still.turned || url !== scene) fail(`one: after its opening the scene is not on stage (${JSON.stringify(still)}, ?p=${url})`);
+      else ok('one: 8 s past its opening the scene stays on stage, whole, with no Turn over');
+    }
     await ctx.close();
   }
 } finally {

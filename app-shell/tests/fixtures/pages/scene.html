@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>One scene</title>
+<meta name="theme-color" content="#1d2b3a">
+<style>
+  html, body { margin: 0; height: 100dvh; background: #1d2b3a; color: #f2efe8; font: 16px/1.4 system-ui, sans-serif; overflow: hidden; }
+  main { position: absolute; inset: 0; display: grid; place-items: center; padding: max(24px, var(--tf-safe-top, 0px)) 24px max(24px, var(--tf-safe-bottom, 0px)); }
+  h1 { margin: 0; font-size: 44px; opacity: 0; transform: translateY(12px); }
+  #dial { width: 160px; height: 160px; border-radius: 50%; border: 2px solid #f2efe8; background: none; color: inherit; font-size: 40px; }
+  details { position: absolute; left: 24px; right: 24px; bottom: max(24px, var(--tf-safe-bottom, 0px)); }
+  a { color: #9cc7ff; }
+  @media (prefers-reduced-motion: reduce) { h1 { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<main class="scene">
+  <h1 id="head">One scene</h1>
+  <button id="dial" type="button" aria-label="Turn the dial">0</button>
+  <details><summary>Sources</summary><a href="https://example.com/source">Where this came from</a></details>
+</main>
+<script>
+  var d = 4, t = 0, held = false, last = performance.now(), n = 0, head = document.getElementById('head'), dial = document.getElementById('dial');
+  dial.addEventListener('click', function () { n++; dial.textContent = String(n); });
+  function draw() { var k = Math.min(1, t / 0.8), e = 1 - Math.pow(1 - k, 3); head.style.opacity = e; head.style.transform = 'translateY(' + (12 * (1 - e)) + 'px)'; }
+  function frame(now) { if (!held && t < d) t = Math.min(d, t + (now - last) / 1000); last = now; draw(); if (window.tiffinTime) window.tiffinTime(t, d); requestAnimationFrame(frame); }
+  addEventListener('tiffinhold', function () { held = true; });
+  addEventListener('tiffinresume', function (e) { held = false; if (e.detail && typeof e.detail.t === 'number') t = e.detail.t; });
+  addEventListener('tiffinseek', function (e) { t = Math.max(0, Math.min(d, e.detail.t)); draw(); });
+  requestAnimationFrame(frame);
+</script>
+</body>
+</html>
