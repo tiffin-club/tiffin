@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 import { BRIDGE_CLIENT } from '../src/play/bridge.gen.js';
 import { readFileSync } from 'node:fs';
-import { NUDGE_MS, WAIT_MAX_MS, drawn, waitStyle } from '../web/src/ready.js';
+import { NUDGE_MS, drawn, waitStyle } from '../web/src/ready.js';
 
 /*
  * #513 (QA #7): a page just made, opened from its card, stood as an empty black stage for about 48 s until it was
@@ -54,11 +54,10 @@ describe('what stands on the stage until the page has drawn', () => {
   it('nudges a frame that has not drawn well within a second', () => {
     expect(NUDGE_MS).toBeLessThan(1000);
   });
-  it('never hides a page on stage behind its colour for more than a moment, said or not (WebKit, 12-15)', () => {
-    expect(WAIT_MAX_MS).toBeGreaterThan(NUDGE_MS);
-    expect(WAIT_MAX_MS).toBeLessThanOrEqual(1200);
+  it('keeps the colour until the page itself is there: no clock lifts it before the frame has its document (12-15)', () => {
     const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
-    expect(pages).toMatch(/setTimeout\(\(\) => drewIn\(id, frames\.current\[id\]\), WAIT_MAX_MS\)/);
+    expect(pages).not.toMatch(/WAIT_MAX_MS/);
+    expect(pages).toMatch(/const el = e\.currentTarget; window\.setTimeout\(\(\) => drewIn\(p\.id, el\), 1500\)/);
   });
   it('knows a drawn page by its frame element, never by the frame\'s window, which WebKit hands out anew (12-15)', () => {
     const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
