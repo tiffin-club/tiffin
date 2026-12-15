@@ -21,16 +21,17 @@ describe('a tiffin of the person has a gallery under its pages', () => {
 });
 
 describe('on an opened page a sweep outward folds it back, a sweep the other way is the Lounge', () => {
-  it('a drag to the right (toward the gallery) and a drag down fold the page back', () => {
+  // Owner 12-13, one map of gestures: up the next page, down the one before, right folds back, left the Lounge.
+  it('a drag to the right (toward the gallery) folds the page back; down no longer does', () => {
     for (const dx of [1, 40, 300]) expect(inPage({ drag: { dx } })).toBe('stow');
-    for (const dy of [1, 40, 400]) expect(inPage({ drag: { dy } })).toBe('stow');
+    for (const dy of [1, 40, 400]) expect(inPage({ drag: { dy } })).toBe('turn');
   });
 
   it('a drag to the left goes along the line, to the Lounge', () => {
     for (const dx of [-1, -40, -300]) expect(inPage({ drag: { dx } })).toBe('across');
   });
 
-  it('a drag up turns to the next page; the finger no longer turns back', () => {
+  it('a drag up turns to the next page, and down to the one before', () => {
     for (const dy of [-1, -40, -400]) expect(inPage({ drag: { dy } })).toBe('turn');
     expect(inPage({ drag: { dy: 0 } })).toBeNull();
   });
@@ -43,10 +44,10 @@ describe('on an opened page a sweep outward folds it back, a sweep the other way
 });
 
 describe('the first move of a finger on the page decides what it is doing, and keeps it', () => {
-  it('right or down is folding back, left is the line, up is turning, and a still finger is none yet', () => {
+  it('right is folding back, left is the line, up and down are turning, and a still finger is none yet', () => {
     expect(gripOf({ dx: 12 })).toBe('stow');
     expect(gripOf({ dx: -12 })).toBe('across');
-    expect(gripOf({ dy: 12 })).toBe('stow');
+    expect(gripOf({ dy: 12 })).toBe('turn');
     expect(gripOf({ dy: -12 })).toBe('turn');
     expect(gripOf({ dy: 0 })).toBeNull();
     expect(gripOf({ dx: 0 })).toBeNull();

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
 import { badgeOf } from './badge.js';
-import { ISLAND, landed, reelOf, tapped } from './island.js';
+import { ISLAND, REEL, landed, reelOf, tapped } from './island.js';
 import { Wheel } from './Wheels.js';
 
 /** A row of the reel; the capsule shows three. */
@@ -29,7 +29,7 @@ export function Island({ shown, names, ko, onPick, onFresh }: { shown: string; n
     return () => { document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', esc); };
   }, [open]);
   const reel = reelOf(names, shown, ko);
-  return <span className="island" style={{ width: ISLAND }}>
+  return <span className="island" data-open={open ? '' : undefined} style={{ width: open ? REEL : ISLAND }}>
     <button className="scope tap" type="button" aria-label={shown} aria-expanded={open} onClick={() => { setGoing(false); setOpen(true); }}>
       <b>{badgeOf(shown)}</b><span>{shown}</span>
     </button>

@@ -12,6 +12,7 @@ import { BADGES, badgeLabel } from './hello.js';
 import { chromeWords } from './first.js';
 import { LET_GO, SETTLE, meet, snapFor } from './keyboard.js';
 import { followTo, outgrown } from './reach.js';
+import { heldOf, restOf } from './grip.js';
 
 export type CurtainState = 'closed' | 'peek' | 'open';
 
@@ -82,6 +83,8 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
    */
   const whole = useRef<HTMLDivElement>(null);
   const quick = useRef(0);
+  /** Whether the keys are up: then the talk is carried to its newest line, never back to the top of a long reply. */
+  const meeted = useRef(false);
   useEffect(() => {
     const vv = window.visualViewport, el = whole.current, b = body.current;
     if (state !== 'open' || !vv || !el || !b) return;
@@ -101,11 +104,13 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
       const m = meet({ calm, vvHeight: vv.height, vvTop: vv.offsetTop, inner: innerHeight, typing });
       if (m) {
         el.dataset.meet = '';
+        meeted.current = true;
         el.style.setProperty('--meet-top', m.top + 'px');
         if (held !== m.height) { const from = b.offsetHeight; move(from, m.height + 'px', held === null); held = m.height; }
       } else if (held !== null) {
         const from = b.offsetHeight;
         delete el.dataset.meet;
+        meeted.current = false;
         el.style.removeProperty('--meet-top');
         held = null;
         move(from, '', false);
@@ -146,6 +151,10 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
   // Opened, the talk takes at most 70% of the screen; drawn down by its grip, all of it. Folded, it opens at 70% again.
   const [full, setFull] = useState(false);
   const drag = useRef<number | null>(null);
+  /** The finger on the grip: where it was last, when, how fast, and the sheet's height when it came down. */
+  const hand = useRef<{ y: number; t: number; v: number; h: number } | null>(null);
+  const [held, setHeld] = useState<number | null>(null);
+  const pull = held === null ? null : heldOf(held);
   const across = useRef<[number, number] | null>(null);
   useEffect(() => { if (state !== 'open') setFull(false); }, [state]);
   const inner = useRef<HTMLDivElement>(null);
@@ -161,14 +170,22 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     const end = (): void => {
       const reply = content.querySelectorAll('.from-agent');
       const top = reply.length ? reply[reply.length - 1]!.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop : null;
-      const to = followTo({ scrollTop: el.scrollTop, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight, replyTop: top });
+      // With the keys up the talk gives most of its height away: it is carried to its newest line, so the reply being
+      // answered is in sight and not scrolled up over the person's own (owner 12-14, the talk was left at its top).
+      const to = meeted.current
+        ? Math.max(0, el.scrollHeight - el.clientHeight)
+        : followTo({ scrollTop: el.scrollTop, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight, replyTop: top });
       // While the keys move the talk is carried at once: smoothing it ran the whole history past the eye (recorded 12-12).
       if (to !== null) el.scrollTo({ top: to, behavior: performance.now() < quick.current ? 'instant' : 'smooth' });
     };
     const ro = new ResizeObserver(end);
     ro.observe(content);
     ro.observe(el);
-    return () => ro.disconnect();
+    // Rolled past its top edge, a bubble is cut: a short fade says it is a scroll and not a line broken under the capsule.
+    const rolled = (): void => { el.toggleAttribute('data-rolled', el.scrollTop > 2); };
+    el.addEventListener('scroll', rolled, { passive: true });
+    rolled();
+    return () => { ro.disconnect(); el.removeEventListener('scroll', rolled); };
   }, []);
   // Leaning in, a short talk stays at the top; one that would fill more than half the screen goes on to Full by itself.
   useEffect(() => {
@@ -180,7 +197,8 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     return () => clearTimeout(t);
   }, [state, last?.step, now?.foldAfter]);
 
-  return <div className="curtain" ref={whole} data-state={state} data-full={full ? '' : undefined} data-first={first ? '' : undefined} aria-hidden={state === 'closed' && !docked}>
+  return <div className="curtain" ref={whole} data-state={state} data-full={full ? '' : undefined} data-first={first ? '' : undefined} data-held={pull ? '' : undefined} aria-hidden={state === 'closed' && !docked}
+    style={pull ? { '--lift': `${pull.lift}px`, '--grow': `${pull.grow}px` } as CSSProperties : undefined}>
     <div className="curtain-body" ref={body} role="dialog" aria-label="Your tiffin agent" data-tint={tint ? '' : undefined} style={tint ? { '--sheet': tint, '--ink-on': inkOn(tint) } as CSSProperties : undefined}
       onPointerDown={(e) => { across.current = (e.target as Element).closest('.visual, .leads, input, textarea, .grip, .choices, .island') ? null : [e.clientX, e.clientY]; }}
       onPointerUp={(e) => {
@@ -208,16 +226,24 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
               card={t.making && !(end && telling) ? <MakingCard making={t.making} onOpen={onOpen} onStop={onStop} onAgain={onAgain} /> : t.card && end && !telling ? <>{t.visual && <Visual html={t.visual} done={!t.waiting} />}<StartCard brief={'brief' in t.card ? t.card.brief : t.card.keep.subject} into={'brief' in t.card ? t.card.into : undefined} onAnswer={onAnswer} /></> : t.visual && !(end && telling) ? <Visual html={t.visual} done={!t.waiting} /> : undefined} /></Fragment>;
           })}
         {state !== 'peek' && !telling && now?.choices && !last?.answer && !last?.waiting && <div className="choices" data-scope={last?.scope ? '' : undefined}>
-          {now.choices.slice(0, 3).map((c) => <button key={c.label} className={'btn tap ' + c.kind} type="button" onClick={() => onAnswer(c)}>{c.icon === 'google' && <GoogleG />}{c.label}</button>)}
+          {now.choices.slice(0, 3).map((c) => <button key={c.label} className={'btn tap ' + c.kind} type="button" onClick={() => onAnswer(c)}>{c.icon === 'google' && <GoogleG />}<span>{c.label}</span></button>)}
         </div>}
         {state !== 'peek' && !telling && !last?.answer && now?.body}
       </div></div>
       {state === 'open' && now?.ask && <Composer focus={focus} placeholder={now.ask === 'Reply...' ? chromeWords(ko).reply : now.ask} busy={Boolean(last?.waiting)} onSend={(text, files) => onAnswer(text, files)} onApps={onApps} onRefuse={onRefuse} hint={said.join(' ')} />}
       <button className="grip" type="button" data-sound="none" aria-label="Fold" tabIndex={state === 'open' ? 0 : -1} aria-hidden={state !== 'open'}
-        onPointerDown={(e) => { drag.current = e.clientY; e.currentTarget.setPointerCapture?.(e.pointerId); }}
-        onPointerUp={(e) => { const from = drag.current; drag.current = null; if (from === null) return; const dy = e.clientY - from;
-          // Drawn down it takes the whole screen (and back to its first height); a tap or a push up folds it.
-          if (dy > 40) setFull((f) => !f); else onState('closed'); }}
+        onPointerDown={(e) => { drag.current = e.clientY; hand.current = { y: e.clientY, t: e.timeStamp, v: 0, h: body.current?.offsetHeight ?? innerHeight }; e.currentTarget.setPointerCapture?.(e.pointerId); }}
+        onPointerMove={(e) => { const from = drag.current, k = hand.current; if (from === null || !k) return;
+          // The sheet goes with the finger (grip.ts heldOf); the speed is read over the last move.
+          const dt = e.timeStamp - k.t; if (dt > 0) k.v = (e.clientY - k.y) / dt; k.y = e.clientY; k.t = e.timeStamp;
+          setHeld(e.clientY - from);
+          // Pushed up, the page under it comes up with it, so no gap opens between them.
+          onBottom(Math.max(0, k.h + Math.min(0, e.clientY - from))); }}
+        onPointerUp={(e) => { const from = drag.current, k = hand.current; drag.current = null; hand.current = null; setHeld(null); if (from === null) return; const dy = e.clientY - from;
+          // Let go, it settles on the nearest rest, carried on by a flick (grip.ts restOf); a tap folds it.
+          const rest = restOf(dy, e.timeStamp - (k?.t ?? 0) > 100 ? 0 : k?.v ?? 0, k?.h ?? innerHeight, full);
+          if (rest === 'closed') onState('closed'); else { setFull(rest === 'full'); onBottom(body.current?.offsetHeight ?? 0); } }}
+        onPointerCancel={() => { drag.current = null; hand.current = null; setHeld(null); onBottom(body.current?.offsetHeight ?? 0); }}
         onClick={(e) => { if (e.detail === 0) onState('closed'); }}><i /><span className="hint"><Canopy size={16} />{docked ? chromeWords(ko).ask : chromeWords(ko).hint}</span></button>
     </div>
     <svg className="canopy" viewBox="0 0 390 28" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H390V4C390 18 300 28 195 28C90 28 0 18 0 4Z" /></svg>
