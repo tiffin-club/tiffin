@@ -11,7 +11,7 @@ import { useAcross, type Rail } from './across.js';
 import { gripOf, inPage, type Grip, type Hand } from './stow.js';
 import { heardFromPage, setMood } from './sound/air.js';
 import { layerOf, playedTurning, poseOf, wheeler, type Turning } from './turning.js';
-import { NUDGE_MS, drawn, waitStyle } from './ready.js';
+import { NUDGE_MS, WAIT_MAX_MS, drawn, waitStyle } from './ready.js';
 
 /** The device's own place, rounded to about a kilometre, once the person has asked for the weather where they are. */
 const HERE = 'tiffin.here';
@@ -203,7 +203,8 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       el.style.translate = '0 .5px';
       f = requestAnimationFrame(() => { f = requestAnimationFrame(() => { el.style.translate = ''; el.contentWindow?.postMessage({ tiffin: 'shown' }, '*'); }); });
     }, NUDGE_MS);
-    return () => { clearTimeout(t); cancelAnimationFrame(f); };
+    const most = window.setTimeout(() => { const w = frames.current[id]?.contentWindow; if (w) drewIn(id, w); }, WAIT_MAX_MS);
+    return () => { clearTimeout(t); clearTimeout(most); cancelAnimationFrame(f); };
   }, [current?.id]);
   // Covered by the curtain or a sheet: the page holds; uncovered, it goes on. (After the
   // seek above: a page let go on before it is back at its start would be judged stuck and sent to its end.)
