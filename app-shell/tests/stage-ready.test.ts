@@ -1,0 +1,48 @@
+import { createRequire } from 'node:module';
+import { describe, expect, it } from 'vitest';
+import { BRIDGE_CLIENT } from '../src/play/bridge.gen.js';
+import { NUDGE_MS, drawn, waitStyle } from '../web/src/ready.js';
+
+/*
+ * #513 (QA #7): a page just made, opened from its card, stood as an empty black stage for about 48 s until it was
+ * tapped; its words were already in the page. The stage now keeps the page's own colour and picture until the page says
+ * it has drawn its first frame ('ready', after two animation frames), asks again when the page comes on stage ('shown'),
+ * and nudges a frame that has not drawn by NUDGE_MS so it paints with no tap.
+ */
+type Page = { setContent(h: string): Promise<void>; evaluate(s: string): Promise<unknown>; waitForTimeout(ms: number): Promise<void>; close(): Promise<void> };
+const chromium = (() => { try { return (createRequire(import.meta.url)('playwright') as { chromium: { launch(o?: unknown): Promise<unknown> } }).chromium; } catch { return null; } })();
+const browser = chromium ? await (chromium.launch({ args: ['--no-sandbox'] }) as Promise<{ newPage(o: unknown): Promise<Page>; close(): Promise<void> }>).catch(() => null) : null;
+
+describe.skipIf(!browser)('the bridge says when a page has drawn', { timeout: 30_000 }, () => {
+  it('says ready once its first frame is drawn, and again when the app says it is shown', async () => {
+    const page = await browser!.newPage({ viewport: { width: 390, height: 844 } });
+    try {
+      await page.setContent(`<!doctype html><html><head><script>window.__said=[];addEventListener('message',function(e){if(e.data&&e.data.tiffin)window.__said.push(e.data.tiffin)});</script><script>${BRIDGE_CLIENT}</script></head><body><h1>Onsen</h1></body></html>`);
+      await page.waitForTimeout(300);
+      const first = (await page.evaluate('window.__said')) as string[];
+      expect(first.filter((t) => t === 'ready')).toHaveLength(1);
+      await page.evaluate(`postMessage({tiffin:'shown'}, '*')`);
+      await page.waitForTimeout(300);
+      expect(((await page.evaluate('window.__said')) as string[]).filter((t) => t === 'ready')).toHaveLength(2);
+    } finally { await page.close(); }
+  });
+});
+
+describe('what stands on the stage until the page has drawn', () => {
+  const w1 = {}, w2 = {};
+  it('a page is drawn only in the frame that said so: the same page loaded again has not drawn yet', () => {
+    const said = new Map<string, unknown>([['pg_a', w1]]);
+    expect(drawn(said, 'pg_a', w1)).toBe(true);
+    expect(drawn(said, 'pg_a', w2)).toBe(false);
+    expect(drawn(said, 'pg_b', w1)).toBe(false);
+    expect(drawn(said, 'pg_a', null)).toBe(false);
+  });
+  it('is the page\'s own colour and its picture, never a black box or words', () => {
+    expect(waitStyle({ color: '#24343A', cover: 'https://staging.tiffin.club/play/pg_a/assets/web-1.jpg' })).toEqual({ backgroundColor: '#24343A', backgroundImage: 'url("https://staging.tiffin.club/play/pg_a/assets/web-1.jpg")' });
+    expect(waitStyle({ color: '#24343A' })).toEqual({ backgroundColor: '#24343A' });
+    expect(waitStyle({ color: '' })).toEqual({});
+  });
+  it('nudges a frame that has not drawn well within a second', () => {
+    expect(NUDGE_MS).toBeLessThan(1000);
+  });
+});

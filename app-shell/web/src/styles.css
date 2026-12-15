@@ -1011,3 +1011,6 @@ body[data-player-full] { overflow: hidden; }
 .hc-letters { display: block; margin-top: 6px; font: 600 28px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .18em; }
 .hc-code input { border: 0; background: transparent; outline: none; font: inherit; letter-spacing: .12em; text-transform: uppercase; }
 .hc-wait { display: flex; align-items: center; gap: 12px; }
+/* Until the page on stage has drawn its first frame, its own colour and picture stand there (ready.ts, #513); then they fade off. */
+.pages .wait { position: absolute; inset: 0; z-index: 30; pointer-events: none; background-size: cover; background-position: center; }
+.pages .wait[data-gone] { opacity: 0; visibility: hidden; transition: opacity .25s var(--ease), visibility 0s .25s; }

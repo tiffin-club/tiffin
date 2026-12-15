@@ -11,6 +11,7 @@ import { useAcross, type Rail } from './across.js';
 import { gripOf, inPage, type Grip, type Hand } from './stow.js';
 import { heardFromPage, setMood } from './sound/air.js';
 import { layerOf, playedTurning, poseOf, wheeler, type Turning } from './turning.js';
+import { NUDGE_MS, drawn, waitStyle } from './ready.js';
 
 /** The device's own place, rounded to about a kilometre, once the person has asked for the weather where they are. */
 const HERE = 'tiffin.here';
@@ -116,6 +117,10 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   const next = useRef(0);
   const coveredRef = useRef(covered); coveredRef.current = covered;
   const current = pages[at];
+  /** The frame each page said it drew its first frame in (the bridge's 'ready'): until then the stage keeps its colour (ready.ts). */
+  const [drew, setDrew] = useState<ReadonlyMap<string, Window>>(() => new Map());
+  const drewRef = useRef(drew); drewRef.current = drew;
+  const drewIn = (id: string, w: Window): void => setDrew((d) => (d.get(id) === w ? d : new Map(d).set(id, w)));
   // The air a page asked for lasts while it is on stage; the next page starts from the tone's own.
   useEffect(() => () => setMood(null), [current?.id]);
   const win = (): Window | null => (current ? frames.current[current.id]?.contentWindow ?? null : null);
@@ -181,6 +186,21 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     for (const p of pages) if (p.id !== current?.id) frames.current[p.id]?.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*');
     tell({ tiffin: 'seek', t: 0 });
   }, [at]);
+  // On stage, the page is asked to say it drew; a frame that has not drawn by NUDGE_MS is moved half a pixel and back, so
+  // the browser paints it with no tap (#513), and asked once more.
+  useEffect(() => {
+    const id = current?.id;
+    if (!id) return;
+    tell({ tiffin: 'shown' });
+    let f = 0;
+    const t = window.setTimeout(() => {
+      const el = frames.current[id];
+      if (!el || drawn(drewRef.current, id, el.contentWindow)) return;
+      el.style.translate = '0 .5px';
+      f = requestAnimationFrame(() => { f = requestAnimationFrame(() => { el.style.translate = ''; el.contentWindow?.postMessage({ tiffin: 'shown' }, '*'); }); });
+    }, NUDGE_MS);
+    return () => { clearTimeout(t); cancelAnimationFrame(f); };
+  }, [current?.id]);
   // Covered by the curtain or a sheet: the page holds; uncovered, it goes on. (After the
   // seek above: a page let go on before it is back at its start would be judged stuck and sent to its end.)
   useEffect(() => { tell({ tiffin: 'pause', on: covered }); }, [covered, at]);
@@ -238,6 +258,11 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       // A page of these that tells its time while it should hold (a neighbour, or the page on stage while covered) has not
       // heard the hold: it was told before the page was there, or at `load`, which waits for its pictures while it plays.
       if (m.tiffin === 'time' && (e.source !== win() || coveredRef.current) && moved(e.source, m.t)) (e.source as Window).postMessage({ tiffin: 'pause', on: true }, '*');
+      if (m.tiffin === 'ready') {
+        const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source);
+        if (id) { drewIn(id, e.source as Window); if (e.source === win()) onFirst(); }
+        return;
+      }
       if (m.tiffin === 'play') { const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source); if (id) onPlay?.(id); return; }
       // Only a page that turns says its face; that one, on stage, turns on a tap (an animation that only plays has no back).
       if (m.tiffin === 'face') {
@@ -303,7 +328,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
         <iframe ref={(el) => { frames.current[p.id] = el; }} src={srcOf(p)} title={p.title}
           sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at && !covered ? 0 : -1} aria-hidden={i !== at || covered}
           // A page that comes in covered is held from its first frame, like a neighbour: the hold told before it loaded was not heard.
-          onLoad={(e) => { tellSafe(e.currentTarget.contentWindow); if (focusRef.current && p.id === current?.id) e.currentTarget.contentWindow?.postMessage({ tiffin: 'inside', on: true }, '*'); if (p.id === current?.id) onFirst(); if (p.id !== current?.id || coveredRef.current) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
+          onLoad={(e) => { tellSafe(e.currentTarget.contentWindow); if (focusRef.current && p.id === current?.id) e.currentTarget.contentWindow?.postMessage({ tiffin: 'inside', on: true }, '*'); if (p.id === current?.id) onFirst(); const w = e.currentTarget.contentWindow; if (w) window.setTimeout(() => drewIn(p.id, w), 1500); if (p.id !== current?.id || coveredRef.current) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
           style={folds ? { zIndex: z, clipPath: f ? clipOf(f.visible) : undefined, background: p.color || undefined }
             : pose ? { transform: pose.transform, opacity: pose.opacity, visibility: pose.opacity ? undefined : 'hidden', zIndex: layerOf(i - at), pointerEvents: i === at ? undefined : 'none', background: p.color || undefined }
             : { transform: `translate${axis.toUpperCase()}(calc(${(i - at) * 100}% + ${drag}px))`, background: p.color || undefined }} />
@@ -314,6 +339,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
         </>}
       </Fragment>;
     })}
+    {current && <div className="wait" aria-hidden="true" data-gone={drawn(drew, current.id, frames.current[current.id]?.contentWindow) ? '' : undefined} style={waitStyle(current)} />}
     <div className="line" ref={line} />
   </div>;
 }

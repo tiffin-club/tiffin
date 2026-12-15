@@ -1,0 +1,17 @@
+/*
+ * What stands on the stage until a page has drawn (#513: a page just made stood as a black stage for about 48 s until a
+ * tap). The bridge says 'ready' once the page has drawn its first frame, and again when the app says it is 'shown'.
+ */
+
+/** How long the page on stage has to say it drew before the app nudges its frame to paint. */
+export const NUDGE_MS = 700;
+
+/** Whether a page has drawn in the frame now holding it: the same page loaded again (a new window) has not. */
+export function drawn(said: ReadonlyMap<string, unknown>, id: string, win: unknown): boolean {
+  return win != null && said.get(id) === win;
+}
+
+/** The page's own colour and its picture, where it has one: no black box and no words. */
+export function waitStyle(p: { color?: string; cover?: string }): { backgroundColor?: string; backgroundImage?: string } {
+  return { ...(p.color ? { backgroundColor: p.color } : {}), ...(p.cover ? { backgroundImage: `url(${JSON.stringify(p.cover)})` } : {}) };
+}
