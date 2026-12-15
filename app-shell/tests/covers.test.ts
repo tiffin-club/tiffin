@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { d1 } from './d1.js';
-import { COVER_MS, COVER_NAME, coverMissing, SETTLED_MS } from '../src/page/covers.js';
+import { COVER_MS, COVER_NAME, coverMissing, GIVE_UP_AFTER, SETTLED_MS } from '../src/page/covers.js';
 import { cardPictures, type Store } from '../src/store/read.js';
 
 const JPEG = '/9j/4AAQSkZJRgABAQAAAQABAAD';
@@ -96,6 +96,31 @@ describe('a kept page with no picture is shot as the look shoots its front', () 
     expect(await coverMissing(env, 12, T + 1_800_000)).toEqual({ shot: ['pg_next'], failed: [], left: 0 });
     expect(w.cover('pg_slow')).toBeNull();
     expect((await coverMissing(env, 12, T + 86_400_000 + 1)).failed).toEqual(['pg_slow']);
+  });
+
+  it('a page whose shot failed twice is never tried by the clock again, until its held rows are dropped (issue #546)', async () => {
+    expect(GIVE_UP_AFTER).toBe(2);
+    const w = world();
+    w.page('pg_heavy', null);
+    let asked = 0;
+    const box = { fetch: async () => { asked++; throw new DOMException('The operation was aborted due to timeout', 'TimeoutError'); } } as unknown as Fetcher;
+    const env = { DB: w.db, R2: w.r2, CSIDE: box };
+    expect((await coverMissing(env, 12, T)).failed).toEqual(['pg_heavy']);
+    expect((await coverMissing(env, 12, T + 86_400_000 + 1)).failed).toEqual(['pg_heavy']);
+    expect(asked).toBe(2);
+    for (const later of [2, 8, 30, 400]) expect(await coverMissing(env, 12, T + later * 86_400_000)).toEqual({ shot: [], failed: [], left: 0 });
+    expect(asked).toBe(2);
+    // By hand: drop its held rows, and the next tick shoots it.
+    w.raw.prepare("DELETE FROM held WHERE key IN ('cover:pg_heavy', 'cover-fails:pg_heavy')").run();
+    await coverMissing({ ...env, CSIDE: eyes().CSIDE }, 12, T + 401 * 86_400_000).then((c) => expect(c.shot).toEqual(['pg_heavy']));
+  });
+
+  it('a box that is down counts against no page: two cold ticks give up on nothing', async () => {
+    const w = world(), e = eyes();
+    w.page('pg_fine', null);
+    const down = { fetch: async () => new Response('starting', { status: 503 }) } as unknown as Fetcher;
+    for (const t of [T, T + 60_000, T + 120_000]) expect((await coverMissing({ DB: w.db, R2: w.r2, CSIDE: down }, 12, t)).left).toBe(1);
+    expect((await coverMissing({ DB: w.db, R2: w.r2, CSIDE: e.CSIDE }, 12, T + 180_000)).shot).toEqual(['pg_fine']);
   });
 
   it("a page's files go as base64 and still fit the box's 6 MB body", async () => {
