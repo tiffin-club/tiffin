@@ -292,6 +292,11 @@
     T.api = true;
     T.t = Math.max(0, Math.min(t, d));
     T.d = d;
+    // A front the person turned to stands on its last front frame, before the page's own end would turn it over (#469).
+    if (L.stay && !L.held && T.t >= T.d - STAY) {
+      L.held = true;
+      dispatchEvent(new CustomEvent("tiffinhold", { detail: { t: T.t } }));
+    }
     say({ tiffin: "time", t: T.t, d });
     if (T.back === void 0) setTimeout(sayFace, 0);
   };
@@ -304,7 +309,9 @@
     T.back = b;
     say({ tiffin: "face", back: b });
   }
-  var L = { held: false };
+  // `stay`: the person turned the page to its front (a 'flip'); it is not turned to its back again until they ask, or the page comes on stage anew.
+  var L = { held: false, stay: false };
+  var STAY = 0.3;
   function front() {
     var b = document.querySelector(".face.back");
     if (!b) return T.t < T.d - 0.05;
@@ -327,13 +334,17 @@
     say({ tiffin: "hold", on: false });
     if (inside() || !front()) return;
     var t0 = T.t;
+    if (L.stay && t0 >= T.d - STAY) {
+      L.held = true;
+      return;
+    }
     if (t0 >= T.d - 0.05) {
       seekEnd();
       return;
     }
     dispatchEvent(new CustomEvent("tiffinresume", { detail: { t: t0 } }));
     setTimeout(function() {
-      if (!L.held && front() && T.t <= t0 + 0.05) seekEnd();
+      if (!L.held && !L.stay && front() && T.t <= t0 + 0.05) seekEnd();
     }, 800);
   }
   // The app's pause ({tiffin:'pause', on}, a tap on the work): the story holds until the app says go on.
@@ -363,8 +374,10 @@
     L.held = false;
     if (front()) {
       L.f = T.t;
+      L.stay = false;
       seekEnd();
     } else {
+      L.stay = true;
       // Back to the front: it plays again from where it was turned, unless the app holds it (covered by a sheet).
       var f = typeof L.f === "number" && L.f < T.d - 0.5 ? L.f : 0;
       dispatchEvent(new CustomEvent("tiffinseek", { detail: { t: f } }));
@@ -411,8 +424,13 @@
   addEventListener("message", function(e) {
     if (e.source !== parent || !e.data || e.data.tiffin !== "seek" || typeof e.data.t !== "number") return;
     var t = e.data.t;
+    // The app seeks a page that comes on stage anew: it plays as any page does again, let go of the stand a chosen front kept.
+    var stood = L.stay && L.held && !L.paused;
+    L.stay = false;
+    if (stood) L.held = false;
     if (T.api) {
       dispatchEvent(new CustomEvent("tiffinseek", { detail: { t } }));
+      if (stood) dispatchEvent(new CustomEvent("tiffinresume", { detail: { t } }));
       return;
     }
     var m = media();
