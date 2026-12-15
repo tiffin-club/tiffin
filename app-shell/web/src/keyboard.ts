@@ -25,12 +25,14 @@ export function meet(s: Seen): { top: number; height: number } | null {
 /** How long, in ms, the curtain is read every frame after the keys come or go (iOS animates them for about 300 ms and reports late). */
 export const SETTLE = 700;
 
-/** The snap: past the keyboard's edge a little and back, as a magnet takes hold; a release falls back without it. */
-export const SNAP = { duration: 420, easing: 'cubic-bezier(.3, 1.45, .5, 1)' } as const;
+/** A release falls back to the talk's height on the app's easing. */
 export const LET_GO = { duration: 320, easing: 'cubic-bezier(.2, .8, .2, 1)' } as const;
 
-/** Growing, the curtain's edge goes past the keys, where they hide it; shrinking, past would be short of them, and the page would show. */
-export const snapFor = (from: number, end: number): typeof SNAP | typeof LET_GO => (end > from ? SNAP : LET_GO);
+/**
+ * Shrinking to the keys, the curtain eases down from past them, where they hide it. Growing to them, it is there at once (null):
+ * an edge that travels down to the keys shows the page between them for every frame of the way (a short talk on a tall phone, 12-15).
+ */
+export const snapFor = (from: number, end: number): typeof LET_GO | null => (end > from ? null : LET_GO);
 
 /**
  * The comment panel on the keyboard: its foot rests on the visible viewport's bottom while the person types,

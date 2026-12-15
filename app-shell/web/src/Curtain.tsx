@@ -96,7 +96,8 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     const move = (from: number, to: string, snap: boolean): void => {
       b.style.height = to;
       const end = b.offsetHeight;
-      if (!still && Math.abs(end - from) > 2) b.animate([{ height: from + 'px' }, { height: end + 'px' }], snap ? snapFor(from, end) : LET_GO);
+      const how = snap ? snapFor(from, end) : LET_GO;
+      if (how && !still && Math.abs(end - from) > 2) b.animate([{ height: from + 'px' }, { height: end + 'px' }], how);
     };
     const follow = (): void => {
       const a = document.activeElement;
