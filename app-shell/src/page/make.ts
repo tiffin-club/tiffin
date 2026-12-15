@@ -1,4 +1,4 @@
-import { FILL, filledSpec, uncheckedIn, uncheckedLines } from '../make/unchecked.js';
+import { FILL, filledSpec, overMarked, uncheckedIn, uncheckedLines } from '../make/unchecked.js';
 import { personOf } from '../account/auth.js';
 import { ask, RailDown, Stopped, type Attached, type Rails } from '../model/ask.js';
 import { forkText } from '../store/fork.js';
@@ -344,18 +344,25 @@ async function builtToOrder(m: Making): Promise<Made | Said | null> {
   let spec = ordered, read = order.read ?? [];
   // Figures the order left unchecked are looked up once more, each kept only with the page it was read on (#512).
   const left = uncheckedLines(spec);
+  let filled = 0;
   if (left.length) {
     const t0 = Date.now();
-    const f = await ask(rails, { tier: 'scout', search: true, system: FILL, maxTokens: 3_000, own: ['brief'], user: [{ name: 'brief', text: m.a.brief }, { name: 'open', text: left.join('\n') }] }, tell)
+    const fill = () => ask(rails, { tier: 'scout', search: true, system: FILL, maxTokens: 3_000, own: ['brief'], user: [{ name: 'brief', text: m.a.brief }, { name: 'open', text: left.join('\n') }] }, tell)
       .catch((e: unknown) => { if (e instanceof Stopped) throw e; return null; });
+    // A fill that searched nothing can keep nothing (a figure is kept only with a page it read): it is asked once more
+    // (QA 12-15: the fill ran 0 searches and all five rows stayed "확인 전").
+    let f = await fill(), tries = 1;
+    if (f && !f.searches && !f.read?.length) { f = await fill() ?? f; tries = 2; }
     if (f) { spec = filledSpec(spec, f.text, f.read ?? []); read = [...read, ...(f.read ?? [])]; }
-    console.log(JSON.stringify({ level: 'info', event: 'page.fill', run: run.id, open: left.length, filled: left.length - uncheckedLines(spec).length, ms: Date.now() - t0, ...(f ? {} : { why: 'the search failed' }) }));
+    filled = left.length - uncheckedLines(spec).length;
+    console.log(JSON.stringify({ level: 'info', event: 'page.fill', run: run.id, open: left.length, filled, searches: f?.searches ?? 0, tries, ms: Date.now() - t0, ...(f ? {} : { why: 'the search failed' }) }));
   }
   const parts: Part[] = [...material, { name: 'spec', text: JSON.stringify(spec) }];
   // The order has done the thinking; the builder writes it out. At its default effort it thought 150 s of a 198 s
   // build in silence (staging 2026-12-11, owner: a first build within 60 s).
   const build = (faults: string[], stop?: AbortSignal) => ask(rails, { tier: 'write', system: WRITE, maxTokens: 32_000, effort: 'low', own: ['name', 'likes', 'talk', 'brief'], user: faults.length ? [...parts, { name: 'faults', text: faults.join('\n') }] : parts }, tell, stop);
-  const faultsOf = (text: string): string[] => { const h = pageIn(text); return h ? breaks(spec, h) : pageFaults(text); };
+  const open = uncheckedLines(spec).length;
+  const faultsOf = (text: string): string[] => { const h = pageIn(text); return h ? [...breaks(spec, h), ...overMarked(h, open, filled)] : pageFaults(text); };
   // A fix is edits to the page as it is (staging 2026-12-11: a fix written whole took 235 s); where they do not fit,
   // or leave the page off its order, the page is built again whole, told its faults, as before.
   // Each fix is logged as `page.patch`: where it was (the order check or the look's round), whether the edits held,

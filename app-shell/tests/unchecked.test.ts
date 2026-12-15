@@ -58,3 +58,32 @@ describe('the done card says what is left unchecked', async () => {
     expect(uncheckedOf([{ step: 'check' }], true)).toBeNull();
   });
 });
+
+/*
+ * QA 12-15, after #512: a page of five subway stations showed the right figures and all five rows "확인 전". Its run's fill
+ * made no search (run_cost: 0 searches), so nothing could be kept. A fill that searched nothing is asked once more, and once
+ * the fill has checked every open line, a page that still marks figures unchecked is a fault sent back to the builder.
+ */
+describe('figures the fill checked are not shown unchecked', async () => {
+  const { overMarked } = await import('../src/make/unchecked.js');
+  const page = '<script type="application/json" id="tiffin-kit">{"motif":"확인 전인 값마다 점선"}</script><td>시청</td><td>1</td><td class="st">확인 전</td><td>잠실</td><td>1</td><td class="st">확인 전</td>';
+  it('every open line filled: a page still marking cells unchecked is told to show them checked', () => {
+    expect(overMarked(page, 0, 5)).toHaveLength(1);
+    expect(overMarked(page, 0, 5)[0]).toMatch(/marks 2 as unchecked/);
+  });
+  it('the kit\'s own words are not cells', () => {
+    expect(overMarked('<script type="application/json" id="tiffin-kit">{"motif":"확인 전"}</script><td>1</td>', 0, 5)).toEqual([]);
+  });
+  it('nothing filled, or lines still open: an unchecked mark stays, as it is true', () => {
+    expect(overMarked(page, 0, 0)).toEqual([]);
+    expect(overMarked(page, 2, 3)).toEqual([]);
+  });
+});
+
+describe('the make asks the fill once more when it searched nothing', () => {
+  it('src/page/make.ts asks again on a fill with no search and no page read, and logs its searches', async () => {
+    const src = (await import('node:fs')).readFileSync(new URL('../src/page/make.ts', import.meta.url), 'utf8');
+    expect(src).toMatch(/if \(f && !f\.searches && !f\.read\?\.length\) \{ f = await fill\(\) \?\? f;/);
+    expect(src).toMatch(/\.\.\.overMarked\(h, open, filled\)/);
+  });
+});
