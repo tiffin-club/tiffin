@@ -27,7 +27,8 @@ like a small app on the subject; its detail and sources open in a sheet only whe
 5. In the page, `tiffin.action({key: value})` keeps what the person did (saved, chosen, done) and `tiffin.load()`
    gives it back as `{data, mine}` on the next visit. A place for them to tell you what they want next calls
    `tiffin.feedback(note, state)`; it joins the tiffin's alignment.
-6. Call `publish_page` with the tiffin (`subject`, or its `tiffin` id from `my_tracks`), `title`, `subtitle`, `html`,
+6. Call `publish_page` with the tiffin: a subject they already keep goes by its `tiffin` id (from `my_tiffins` or
+   `my_tracks`); `subject` only for a new one. Give `title`, `subtitle`, `html`,
    `assets`, `data` and the `cover` asset. A page belongs to one tiffin, like a thread in a channel, and is shared on
    its own. Give them the link it returns, in one line.
 

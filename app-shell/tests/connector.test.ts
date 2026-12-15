@@ -86,6 +86,12 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     const call = async (body: unknown) => (await app('/mcp', { json: body, token: t.access_token })).json() as Promise<{ result: { tools?: { name: string }[]; content?: { text: string }[]; isError?: boolean } }>;
     // What a person tracks comes first; a store's tiffin is an add-on.
     expect((await call(rpc('tools/list'))).result.tools!.map((x) => x.name)).toEqual(['keep_track', 'my_tracks', 'make_tiffin', 'my_tiffins', 'publish_page', 'set_page_data', 'tiffin_pages', 'alignment', 'align']);
+    // Owner 12-15: a subject they already keep grows in its own tiffin, and a page that keeps up is updated, not made again.
+    const listed = (await call(rpc('tools/list'))).result.tools as unknown as { name: string; description: string; inputSchema: { properties: Record<string, { description: string }> } }[];
+    const pub = listed.find((x) => x.name === 'publish_page')!;
+    expect(pub.description).toMatch(/already keep.*my_tiffins.*its id.*new tiffin only for a new subject/s);
+    expect(pub.description).toMatch(/one page keeps up.*set_page_data.*not publish another/s);
+    expect(pub.inputSchema.properties.subject!.description).toMatch(/only for a subject they do not keep yet/);
     // Owner 12-10: a connected app (ChatGPT, Claude) speaks in tiffin's voice too. Its instructions carry the voice, the
     // one place tiffin can say it to an app (plumbing check: the app's own manner is judged on its real answers).
     const hello = (await call(rpc('initialize', { protocolVersion: '2025-06-18' }))).result as unknown as { instructions: string };
