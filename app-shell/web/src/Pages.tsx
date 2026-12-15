@@ -1,5 +1,5 @@
 import { turnsPage } from './posture.js';
-import { BACK, keptBack, turnBack } from './face.js';
+import { BACK, FRONT, keptBack, keptFront, standFront, turnBack } from './face.js';
 import { inTurn, turnOver as turnFrame } from './turn.js';
 import { deviceInsets, headerBottom } from './stage.js';
 import { WIDE_FROM, safeOf, safeQuery } from './safe.js';
@@ -114,6 +114,8 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   const backNow = useRef(false);
   /** The pages that said they have a back (the bridge's 'face', said once, as a neighbour or on stage). */
   const backs = useRef(new Set<string>());
+  /** A turn was asked: the face the page says next is the one the person chose. */
+  const chose = useRef(false);
   const next = useRef(0);
   const coveredRef = useRef(covered); coveredRef.current = covered;
   const current = pages[at];
@@ -132,6 +134,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   const turnNow = useRef<() => Promise<void>>(async () => undefined);
   turnNow.current = () => {
     if (!current) return Promise.resolve();
+    chose.current = true;
     onSpin?.(true);
     return turnFrame(frames.current[current.id], () => tell({ tiffin: 'flip' })).finally(() => onSpin?.(false));
   };
@@ -282,6 +285,13 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
         if (turnBack(kept, id, m.back === true, first)) { turnOver(); return; }
         const now = keptBack(kept, id, m.back === true);
         if (now !== kept) { if (now) sessionStorage.setItem(BACK, now); else sessionStorage.removeItem(BACK); }
+        // The front the person chose stays chosen across a reload (#499): told to stay, or turned to once.
+        const front = sessionStorage.getItem(FRONT), stand = standFront(front, id, m.back === true, first);
+        if (stand === 'turn') { turnOver(); return; }
+        if (stand === 'stay') { tell({ tiffin: 'stay' }); return; }
+        const was = chose.current; chose.current = false;
+        const kf = keptFront(front, id, m.back === true, was);
+        if (kf !== front) { if (kf) sessionStorage.setItem(FRONT, kf); else sessionStorage.removeItem(FRONT); }
         return;
       }
       if (e.source !== win()) return;

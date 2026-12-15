@@ -31,7 +31,7 @@ import { BRIDGE_CLIENT } from './bridge.gen.js';
  * The story's life is the same in every page: a touch never stops it (owner 12-13); the app's pause holds it ('tiffinhold'),
  * and let go it goes on ('tiffinresume' {t}); a page that does not go on is sent to its end ('tiffinseek' past its
  * duration), so its front turns to its back (.face.back). A page someone has entered (window.tiffinInside) is left alone.
- * The app may send {tiffin:'flip'}, {tiffin:'seek', t}, {tiffin:'pause', on}, {tiffin:'safe', top, right, bottom, left} (the CSS
+ * The app may send {tiffin:'flip'}, {tiffin:'stay'}, {tiffin:'seek', t}, {tiffin:'pause', on}, {tiffin:'safe', top, right, bottom, left} (the CSS
  * variables --tf-safe-*) and {tiffin:'inside', on}: in Focus the page keeps every drag, key, wheel and tap, as one that entered itself.
  */
 const BRIDGE = `<script>${BRIDGE_CLIENT}</script>`;

@@ -388,6 +388,12 @@
     if (a) for (var i = 0; i < a.a.length; i++) if (L.paused) a.a[i].pause();
       else if (a.a[i].playState === "paused") a.a[i].play();
   });
+  // The app says the front on show is the one the person chose before a reload ({tiffin:'stay'}, #499): it stands as after a flip.
+  addEventListener("message", function(e) {
+    if (e.source !== parent || !e.data || e.data.tiffin !== "stay" || !front()) return;
+    L.stay = true;
+    L.lit = void 0;
+  });
   addEventListener("message", function(e) {
     if (e.source !== parent || !e.data || e.data.tiffin !== "flip" || !T.api || !(T.d > 0)) return;
     L.held = false;
