@@ -77,6 +77,11 @@ describe('the release workflow', () => {
     expect(release).toContain('node scripts/gradual.mjs --env hermes --worker tiffin-hermes --host https://hermes.tiffin.club');
     expect(release).not.toMatch(/^\s+(run: )?npx wrangler deploy (\$\{\{|--env hermes)/m);
   });
+  it('writes secrets as a new version, which works after a rollback left the latest version off the traffic', () => {
+    // 12-15: after the canary drill, `wrangler secret bulk` refused ("the latest version of your Worker isn't currently deployed").
+    expect(release).not.toMatch(/npx wrangler secret bulk/);
+    expect(release.match(/npx wrangler versions secret bulk/g)?.length).toBe(2);
+  });
   it('notes a D1 bookmark before it migrates, so a migration can be undone', () => {
     const bookmark = release.indexOf('d1 time-travel info DB'), migrate = release.indexOf('d1 migrations apply DB');
     expect(bookmark).toBeGreaterThan(0);
