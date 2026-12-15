@@ -22,13 +22,13 @@ const pick = (s: string, re: RegExp): string | undefined => s.match(re)?.[1];
 
 describe('staging and Hermes ship together', () => {
   it('the release deploys Hermes on every staging release, after staging, from the same commit', () => {
-    const staging = release.indexOf("npx wrangler deploy ${{ env.TARGET == 'staging' && '--env staging'");
+    const staging = release.indexOf("node scripts/gradual.mjs ${{ env.TARGET == 'staging' && '--env staging --worker tiffin-staging'");
     const step = release.indexOf('- name: hermes.tiffin.club with staging');
     expect(staging).toBeGreaterThan(0);
     expect(step).toBeGreaterThan(staging);
     const body = release.slice(step, release.indexOf('- name:', step + 1));
     expect(body).toMatch(/if: env\.TARGET == 'staging'/);
-    expect(body).toContain('npx wrangler deploy --env hermes --var RELEASE:$(git rev-parse HEAD)');
+    expect(body).toContain('node scripts/gradual.mjs --env hermes --worker tiffin-hermes --host https://hermes.tiffin.club --sha $(git rev-parse HEAD)');
   });
 
   it('a release whose Hermes does not answer with the commit fails, as staging does', () => {
