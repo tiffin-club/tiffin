@@ -47,17 +47,27 @@ export function turnsPage(e: { target: unknown; ctrlKey: boolean; metaKey: boole
 }
 
 /**
- * What a key does on the stage. Escape folds the talk wherever it is. Left and right step along the line (reach.ts
- * moveOf: Mine's gallery, its page, the Lounge; up and down are the page's own) at any width, as the finger turns the cube, unless an
- * open curtain covers the stage. Where the panel docks, with a mouse, a slash opens the talk
- * and typing while it is open goes to its line. A key meant for a field or a shortcut is left alone.
+ * Whether a key is held with the one modifier that steps the line on a computer (owner 12-15): Ctrl, or Cmd on a Mac,
+ * where Ctrl and an arrow belongs to the system's spaces. Alt with an arrow is the browser's back and forward, and stays its own.
  */
-export function keyDoes(k: { key: string; mod: boolean; editing: boolean; line: boolean; talk?: boolean }, curtain: 'closed' | 'peek' | 'open', panel: number, fine: boolean): 'fold' | 'open' | 'type' | 'previous' | 'next' | null {
+export const across = (e: { ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey?: boolean }): boolean =>
+  (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey;
+
+/**
+ * What a key does on the stage. Escape folds the talk wherever it is. Plain left and right stay inside the tiffin
+ * (owner 12-15): on a page they turn its pages (swipe.ts keyStep, and on past its last page to the tiffin beside), so they
+ * are not this one's; on Mine's gallery, where no page is open, right opens the page. Ctrl (Cmd on a Mac) with left and right
+ * steps the line (reach.ts moveOf: Mine's gallery, its page, the Lounge) at any width, as the finger turns the cube, unless
+ * an open curtain covers the stage. Where the panel docks, with a mouse, a slash opens the talk and typing while it is open
+ * goes to its line. A key meant for a field or another shortcut is left alone.
+ */
+export function keyDoes(k: { key: string; mod: boolean; editing: boolean; line: boolean; talk?: boolean; across?: boolean; ground?: boolean }, curtain: 'closed' | 'peek' | 'open', panel: number, fine: boolean): 'fold' | 'open' | 'type' | 'previous' | 'next' | null {
   if (k.key === 'Escape') return curtain !== 'closed' ? 'fold' : null;
-  if (k.mod || k.editing) return null;
+  if (k.editing) return null;
   const shows = stageOf(curtain, panel) !== 'pushed' && !k.talk;
-  if (k.line && shows && k.key === 'ArrowLeft') return 'previous';
-  if (k.line && shows && k.key === 'ArrowRight') return 'next';
+  const step = k.key === 'ArrowLeft' ? 'previous' : k.key === 'ArrowRight' ? 'next' : null;
+  if (step && k.line && shows && (k.across || (!k.mod && k.ground && step === 'next'))) return step;
+  if (k.mod) return null;
   if (panel === 0 || !fine) return null;
   if (curtain !== 'open' && k.key === '/') return 'open';
   if (curtain === 'open' && k.key.length === 1 && k.key !== ' ') return 'type';

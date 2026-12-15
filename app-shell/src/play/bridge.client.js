@@ -269,9 +269,12 @@
   // Keys and wheel the work did not use.
   addEventListener("keydown", function(e) {
     var k = e.key, t = e.target;
-    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || faking) return;
+    if (e.defaultPrevented || faking) return;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     if (inside() && k !== "Escape") return;
+    // Ctrl (Cmd on a Mac) with left or right steps between Mine and the Lounge (owner 12-15): the app's, whatever the page scrolls.
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (k === "ArrowLeft" || k === "ArrowRight")) { say({ tiffin: "key", key: k, across: true }); return; }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     // A page that can still scroll keeps the key, as it keeps the finger: only at its end, once its scroll has stood a
     // moment, does the key go to the page turn (a held arrow that runs the page to its end does not turn it on the same breath).
     var dy = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1 }[k], dx = { ArrowRight: 1, ArrowLeft: -1 }[k];

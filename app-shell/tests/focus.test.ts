@@ -33,12 +33,12 @@ describe('the app lets go of the page in focus', () => {
     expect(pages).toMatch(/const gesture = \(said: Said\): void => \{\n    if \(focusRef\.current\) return;/);
     // A tap is the page's in and out of focus (owner 12-13): the app does nothing with it at all.
     expect(pages).toMatch(/focusRef\.current && \(m\.tiffin === 'drag' \|\| m\.tiffin === 'release'\)/);
-    expect(pages).toMatch(/const s = focusRef\.current \? 0 : keyStep/);
+    expect(pages).toMatch(/const s = focusRef\.current \|\| m\.across \? 0 : keyStep/);
     expect(pages).toMatch(/covered \|\| focusRef\.current \|\| !turnsPage\(e\)/);
     expect(pages).toMatch(/!coveredRef\.current && !focusRef\.current\) go\(at \+ 1\)/);
   });
   it('still hands up the page\'s Escape, which leads out', () => {
-    expect(pages).toMatch(/else dispatchEvent\(new KeyboardEvent\('keydown', \{ key: m\.key \}\)\)/);
+    expect(pages).toMatch(/else dispatchEvent\(new KeyboardEvent\('keydown', \{ key: m\.key, ctrlKey: m\.across === true \}\)\)/);
   });
 });
 
