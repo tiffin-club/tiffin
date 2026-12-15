@@ -307,7 +307,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
           style={folds ? { zIndex: z, clipPath: f ? clipOf(f.visible) : undefined, background: p.color || undefined }
             : pose ? { transform: pose.transform, opacity: pose.opacity, visibility: pose.opacity ? undefined : 'hidden', zIndex: layerOf(i - at), pointerEvents: i === at ? undefined : 'none', background: p.color || undefined }
             : { transform: `translate${axis.toUpperCase()}(calc(${(i - at) * 100}% + ${drag}px))`, background: p.color || undefined }} />
-        {pose && (played === 'cover' || played === 'cube') && <div className="dim" aria-hidden="true" style={{ transform: pose.transform, opacity: pose.dim, zIndex: layerOf(i - at) }} />}
+        {pose && played === 'cube' && <div className="dim" aria-hidden="true" style={{ transform: pose.transform, opacity: pose.dim, zIndex: layerOf(i - at) }} />}
         {f && lit && <>
           <div className="cast" aria-hidden="true" style={{ zIndex: z - 1, clipPath: clipOf(f.revealed), opacity: Math.sin(Math.PI * s) ** .6, background: `linear-gradient(${lit.cast.deg}deg, rgba(0,0,0,.45) ${lit.cast.from}px, rgba(0,0,0,0) ${lit.cast.from + 130}px)` }} />
           <div className="flap" aria-hidden="true" style={{ zIndex: z + 1, clipPath: clipOf(f.flap), background: `linear-gradient(${lit.flap.deg}deg, rgba(0,0,0,.34) ${lit.flap.from}px, rgba(0,0,0,0) ${lit.flap.from + 90}px), var(--leaf)` }} />

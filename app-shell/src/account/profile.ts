@@ -16,8 +16,8 @@ const json = (body: unknown, status = 200, cookies: string[] = []): Response => 
 /** A photo as the app sends it: a square JPEG it made small (256 px), well under this. */
 const PHOTO_MAX = 400_000;
 const photoKey = (k: string): string => 'photos/' + k;
-/** The six turns a person may keep (web/src/turning.ts TURNS). */
-const TURNS = ['push', 'cover', 'cube', 'paper', 'fade', 'cut'];
+/** The four turns a person may keep (web/src/turning.ts TURNS). A cover or a cut kept before reads as the push. */
+const TURNS = ['push', 'paper', 'cube', 'fade'];
 
 export async function profile(request: Request, env: ProfileEnv): Promise<Response | null> {
   const path = new URL(request.url).pathname;
