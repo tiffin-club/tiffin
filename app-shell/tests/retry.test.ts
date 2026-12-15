@@ -69,6 +69,8 @@ describe('a run whose work throws', () => {
     const release = readFileSync(new URL('../../.github/workflows/release.yml', import.meta.url), 'utf8');
     expect(release).toContain('for q in "$Q" "$Q-dlq"');
     expect(release).toContain('for q in tiffin-runs-hermes tiffin-runs-hermes-dlq');
+    // After each release, the queues are read back from Cloudflare (scripts/queues.mjs).
+    expect(release).toContain("node scripts/queues.mjs ${{ env.TARGET == 'staging' && 'tiffin-runs-staging tiffin-runs-hermes' || 'tiffin-runs' }}");
   });
 });
 
