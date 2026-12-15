@@ -64,10 +64,11 @@ describe('the lip says there is a chat', () => {
     expect(css).toMatch(/^\.grip \.hint \{ display: none;/m);
     expect(css).toMatch(/\.curtain\[data-state='peek'\] \.grip \.hint, [^{]*\.curtain\[data-state='closed'\] \.grip \.hint \{ display: flex; \}/);
   });
-  // Owner 12-11: on a phone the lip that stayed was a band under the status bar over the page's picture. The lit umbrella in the
-  // header already says the talk waits (lit.ts), so on a phone the lip leans in and steps back; docked, the pill stays.
-  it('stays down until the talk has been opened once, docked only; on a phone it leans in and out', () => {
-    expect(app).toMatch(/localStorage\.getItem\(TALKED\) \|\| panel === 0 \? setTimeout\(\(\) => setCurtain\(\(c\) => \(c === 'peek' \? 'closed' : c\)\), LEAN_IN \+ LEAN_OUT\) : undefined/);
+  // Owner 12-11: on a phone the lip that stayed was a band under the status bar over the page's picture. Owner 12-13: on a
+  // phone nothing leans in at all, the umbrella's dot says the talk waits (peek.ts); docked, the pill stays until talked once.
+  it('stays down until the talk has been opened once, docked only', () => {
+    expect(app).toMatch(/back = leanNow\(localStorage\.getItem\(TALKED\) \? LEAN_OUT : undefined\)/);
+    expect(app).toMatch(/if \(leanIn\(panel\) === 'dot'\) \{ setNudged\(true\); return undefined; \}/);
     expect(app).toMatch(/if \(open\) \{[^}]*localStorage\.setItem\(TALKED, '1'\);/);
   });
 });

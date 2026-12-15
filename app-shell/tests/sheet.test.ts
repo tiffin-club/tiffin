@@ -34,7 +34,9 @@ describe('the talk leans in by itself at most once a session', () => {
     expect(autoOnce(store)).toBe(false);
   });
   it('every lean-in the app starts by itself asks it first', () => {
-    for (const m of app.matchAll(/setCurtain\('peek'\)/g)) expect(app.slice(Math.max(0, m.index! - 160), m.index)).toMatch(/autoOnce\(\)/);
+    const calls = [...app.matchAll(/leanNow\(LEAN_/g)];
+    expect(calls.length).toBe(2);
+    for (const m of calls) expect(app.slice(Math.max(0, m.index! - 160), m.index)).toMatch(/autoOnce\(\)/);
   });
 });
 

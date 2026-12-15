@@ -26,7 +26,7 @@ describe('the curtain’s top', () => {
     const { readFileSync } = await import('node:fs');
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
     // Save over a talk opened on a new tiffin (the rail's +, the island's last row, owner 12-13): that talk has no tiffin yet.
-    expect(app).toMatch(/<Curtain ko=\{ko\} picked=\{me\?\.person && tab === 'mine' && !blank \? shown : null\}/);
+    expect(app).toMatch(/<Curtain ko=\{ko\} first=\{firstVisit\} picked=\{me\?\.person && tab === 'mine' && !blank \? shown : null\}/);
     expect(readFileSync(new URL('../web/src/Curtain.tsx', import.meta.url), 'utf8')).toMatch(/\(picked \?\? last\?\.scope\) \? <span className="scope"/);
   });
 });

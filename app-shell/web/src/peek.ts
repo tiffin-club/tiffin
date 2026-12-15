@@ -1,9 +1,6 @@
-// How far the lean-in presses the app down, and how: the scene moves down by the push and shrinks by as much, so its
-// bottom stays on the screen's edge. A bare move cut the last PEEK_PUSH px (a bottom bar, a page's foot) for the lean-in.
-export const PEEK_PUSH = 40;
-
-export function peekPush(height: number): string {
-  // Rounded down, so that the bottom can only fall short of the edge, never pass it.
-  const s = height > PEEK_PUSH ? Math.floor((1 - PEEK_PUSH / height) * 1e4) / 1e4 : 1;
-  return `translateY(${PEEK_PUSH}px) scale(${s})`;
-}
+/*
+ * The talk leaning in by itself: on the first visit, with the curator's question, with a reply that came while it was
+ * closed. Owner 12-13: pressing the whole app down 40px and back read as a bug on a phone, so nothing moves the app any
+ * more. On a phone what waits is the umbrella's dot alone; docked beside the stage the curtain's pill leans in, as before.
+ */
+export const leanIn = (panel: number): 'peek' | 'dot' => (panel > 0 ? 'peek' : 'dot');

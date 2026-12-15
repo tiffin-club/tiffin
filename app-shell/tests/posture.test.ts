@@ -117,7 +117,7 @@ describe('beside the stage, the talk is not a button: its folded edge stays hang
   const docked = "html\\[data-posture='medium'\\] \\.curtain\\[data-state='closed'\\]";
   it('closed, the panel leaves its lip in the header’s row, and the stage is not pushed for a lean-in', () => {
     expect(css).toMatch(new RegExp(docked + "[^{]*\\{[^}]*translateY\\(calc\\(-100% \\+ var\\(--safe-top\\) \\+ \\d+px\\)\\)"));
-    expect(app).toMatch(/curtain === 'peek' && panel === 0/);
+    expect(app).not.toMatch(/curtain === 'peek' && panel === 0/);
   });
   // Owner 12-10: the lip sat in the middle of the column, off the header's row and off its edge; it goes beside the profile, on the row of the tabs and the avatar.
   it('the lip sits beside the profile: on the header’s row (4px + 44px under the safe top), 4px short of the avatar that is 12px + 44px from the edge', () => {

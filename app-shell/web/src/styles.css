@@ -450,6 +450,9 @@ html[data-posture='medium'] .header [aria-label='Talk to your tiffin agent']:not
 html[data-posture='medium'] .curtain:not([data-state='open']) .grip, html[data-posture='expanded'] .curtain:not([data-state='open']) .grip { align-self: flex-end; width: 120px; margin: 0 60px 6px 0; }
 .curtain[data-state='peek'] .grip i, html[data-posture='medium'] .curtain[data-state='closed'] .grip i, html[data-posture='expanded'] .curtain[data-state='closed'] .grip i { display: none; }
 .curtain[data-state='peek'] .grip .hint, html[data-posture='medium'] .curtain[data-state='closed'] .grip .hint, html[data-posture='expanded'] .curtain[data-state='closed'] .grip .hint { display: flex; }
+.curtain[data-state='open'][data-first] .grip { width: auto; }
+.curtain[data-state='open'][data-first] .grip i { display: none; }
+.curtain[data-state='open'][data-first] .grip .hint { display: flex; }
 .curtain[data-state='peek'] .grip i { background: var(--accent); }
 .curtain[data-state='peek'] .compose-wrap, .curtain[data-state='peek'] .choices, .curtain[data-state='peek'] .curtain-top { visibility: hidden; }
 .peek-hit { position: absolute; left: 0; right: 0; bottom: 0; height: 104px; z-index: 2; }
