@@ -1,3 +1,4 @@
+import type { Part } from '../safety/outside.js';
 import type { Spec } from './order.js';
 
 /*
@@ -23,19 +24,29 @@ export function uncheckedLines(spec: Spec): string[] {
 
 /** The one search that fills the lines left open. A constant: the lines and the subject go in the material. */
 export const FILL = [
-  'You check the figures a page left open. The material holds what the page is about ("brief") and its lines left unchecked ("open"), one a line.',
-  'Search the web for each. Fill a line only with a figure that a page you opened states, as it states it: its unit, and its date or season where it gives one.',
+  'You check the figures a page left open. The material holds what the page is about ("brief"), the page\'s lines in order ("page") and its lines left unchecked ("open"), one a line.',
+  'A line in "open" can be a bare cell: the lines next to it in "page" say what place or thing it belongs to.',
+  'Search once for each place or thing, not once for each line, in the language the place\'s own pages are written in, with its name as those pages write it.',
+  'Fill a line only with a figure that a page you opened states, as it states it: its unit, and its date or season where it gives one. The page must be about that very place or thing: its own site, its operator, or a listing that names it.',
+  'A distance or a travel time counts only from a page that gives it between the same two points.',
   'Answer with JSON only: {"filled":[{"line":"the open line, exactly","with":"the same line with the figure in place of the unchecked words","source":"https://the page that states it"}]}. Leave out every line you did not find: it stays unchecked.',
 ].join('\n');
 
+/** What the search is given: the brief, the order's lines in order (so a bare cell has its place beside it) and the open lines. */
+export function fillMaterial(brief: string, spec: Spec): Part[] {
+  return [{ name: 'brief', text: brief }, { name: 'page', text: [...spec.copy, ...spec.back.map((b) => b.text)].join('\n') }, { name: 'open', text: [...new Set(uncheckedLines(spec))].join('\n') }];
+}
+
 /**
  * The order with the lines the search filled: kept only for a line that was open, a filled line with a figure in it and
- * no unchecked word left, and a source among the pages the search read. Anything else leaves the order as it was.
+ * no unchecked word left, and a source among the pages the search read. A line the order holds twice is never filled: one
+ * figure would go into cells about different things. Anything else leaves the order as it was.
  */
 export function filledSpec(spec: Spec, answer: string, read: readonly string[]): Spec {
   let got: unknown;
   try { got = JSON.parse(answer.slice(answer.indexOf('{'), answer.lastIndexOf('}') + 1)); } catch { return spec; }
-  const lines = new Set(uncheckedLines(spec)), known = new Set(read);
+  const all = uncheckedLines(spec), known = new Set(read);
+  const lines = new Set(all.filter((l) => all.indexOf(l) === all.lastIndexOf(l)));
   const swap = new Map<string, string>();
   for (const f of ((got as { filled?: unknown } | null)?.filled ?? []) as { line?: unknown; with?: unknown; source?: unknown }[]) {
     if (!f || typeof f.line !== 'string' || typeof f.with !== 'string' || typeof f.source !== 'string') continue;
