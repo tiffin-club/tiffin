@@ -202,5 +202,6 @@ const server = http.createServer(async (req, res) => {
   } catch (e) { send(500, { error: String(e?.message ?? e).slice(0, 300) }); }
 });
 server.listen(PORT, () => console.log('cside listening on ' + PORT));
-const stop = () => { browser?.close().catch(() => undefined).finally(() => process.exit(0)); };
+// Exits whether or not a browser ever started, and within 3 s even when Chromium does not close (issue #546).
+const stop = () => { setTimeout(() => process.exit(0), 3000).unref(); Promise.resolve(browser?.close()).catch(() => undefined).finally(() => process.exit(0)); };
 process.on('SIGTERM', stop); process.on('SIGINT', stop);

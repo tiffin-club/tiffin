@@ -10,7 +10,7 @@ preview_urls = false
 class_name = "CSide"
 image = "./box/Dockerfile"
 instance_type = "standard-1"
-max_instances = 10
+max_instances = 3
 
 [[durable_objects.bindings]]
 name = "CSIDE"

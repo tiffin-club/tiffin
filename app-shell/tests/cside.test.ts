@@ -66,3 +66,53 @@ describe('C-Side, the box that reads a site as it is drawn', () => {
   });
 });
 
+
+describe('C-Side boxes cannot run away (issue #546: 82 requests kept the boxes up for 200 hours on 12-14)', () => {
+  it('lands every box name on one of three boxes, the same one for the same name', async () => {
+    const { poolOf, POOL } = await import('../../cside/src/pool.js');
+    expect(POOL).toBe(3);
+    const names = Array.from({ length: 200 }, (_, i) => `run_${i}`).concat(['covers', 'pub-g_1', 'hermes-g_1', 'look-run_9']);
+    const boxes = new Set(names.map((n) => poolOf(n)));
+    expect([...boxes].sort()).toEqual(['cside-0', 'cside-1', 'cside-2']);
+    expect(poolOf('look-run_9')).toBe(poolOf('look-run_9'));
+    expect(at('src/index.ts')).toMatch(/getContainer\(env\.CSIDE, poolOf\(name\)\)/);
+    expect(at('wrangler.toml')).toMatch(/^max_instances = 3$/m);
+  });
+
+  it('kills a box whose load times out, is given up, or throws, unless another load is still on it', async () => {
+    const { Guard } = await import('../../cside/src/pool.js');
+    let killed = 0;
+    const g = new Guard(async () => { killed++; }, 30);
+    const never = () => new Promise<Response>(() => undefined);
+    await expect(g.run(never)).rejects.toThrow(/timeout/);
+    expect(killed).toBe(1);
+    const gone = new AbortController();
+    const p = g.run(never, gone.signal); gone.abort();
+    await expect(p).rejects.toThrow(/timeout/);
+    expect(killed).toBe(2);
+    await expect(g.run(async () => { throw new Error('port not ready'); })).rejects.toThrow('port not ready');
+    expect(killed).toBe(3);
+    await expect(g.run(async () => new Response('ok'))).resolves.toBeInstanceOf(Response);
+    expect(killed).toBe(3);
+    // Two loads on one box: the one that fails leaves the box to the other, and its sleep.
+    let finish!: () => void;
+    const other = g.run(() => new Promise<string>((ok) => { finish = () => ok('done'); }));
+    await expect(g.run(async () => { throw new Error('bad page'); })).rejects.toThrow();
+    expect(killed).toBe(3);
+    finish(); await expect(other).resolves.toBe('done');
+    expect(g.busy).toBe(0);
+  });
+
+  it('sleeps 20 s after its last load, and an idle or failed box is killed, not asked to stop', () => {
+    const src = at('src/index.ts');
+    expect(src).toContain("override sleepAfter = '20s';");
+    expect(src).toMatch(/new Guard\(\(\) => this\.destroy\(\)\)/);
+    expect(src).toMatch(/override async onActivityExpired\(\)[^}]*this\.destroy\(\)/);
+  });
+
+  it('a box told to stop exits, whether or not its browser ever started', () => {
+    const stop = /const stop = \(\) => \{([^\n]*)\};/.exec(at('box/server.mjs'))?.[1] ?? '';
+    expect(stop).toMatch(/setTimeout\(\(\) => process\.exit\(0\), \d+\)/);
+    expect(stop).not.toMatch(/browser\?\.close\(\)\.catch/);
+  });
+});
