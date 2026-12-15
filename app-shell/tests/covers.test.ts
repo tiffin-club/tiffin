@@ -98,6 +98,17 @@ describe('a kept page with no picture is shot as the look shoots its front', () 
     expect((await coverMissing(env, 12, T + 86_400_000 + 1)).failed).toEqual(['pg_slow']);
   });
 
+  it("a page's files go as base64 and still fit the box's 6 MB body", async () => {
+    const w = world();
+    w.page('pg_big', null);
+    await w.r2.put('pages/pg_big/index.html', `<html><head></head><body>${[0, 1, 2, 3, 4, 5].map((i) => `<img src="assets/sheet-${i}.jpg">`).join('')}</body></html>`);
+    for (let i = 0; i < 6; i++) await w.r2.put(`pages/pg_big/assets/sheet-${i}.jpg`, new Uint8Array(800_000));
+    let size = 0;
+    const box = { fetch: async (_u: string, init: { body: string }) => { size = init.body.length; return size > 6_000_000 ? Response.json({ error: 'body too large' }, { status: 413 }) : Response.json({ outs: [{ ok: true, outputs: [null, JPEG] }] }); } } as unknown as Fetcher;
+    expect(await coverMissing({ DB: w.db, R2: w.r2, CSIDE: box }, 12, T)).toEqual({ shot: ['pg_big'], failed: [], left: 0 });
+    expect(size).toBeLessThanOrEqual(6_000_000);
+  });
+
   it('a box is given the time a cold start takes', () => {
     expect(COVER_MS).toBeGreaterThanOrEqual(90_000);
     expect(readFileSync(new URL('../src/page/covers.ts', import.meta.url), 'utf8')).toMatch(/frontOf\(env, 'covers', html, await filesOf\(r2, id\), COVER_MS\)/);
