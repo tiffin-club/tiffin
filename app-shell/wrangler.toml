@@ -40,7 +40,8 @@ binding = "R2"
 bucket_name = "tiffin"
 
 # Runs (src/run/runs.ts): a request writes the run and hands it here; this worker makes it, one run a message, with
-# its own fifteen minutes. Never retried: a run that failed says so on its row. The release makes the queue if missing.
+# its own fifteen minutes. A run whose work throws is tried again up to max_retries times, later each time (src/run/retry.ts);
+# then its row is closed as failed and the message is kept in the dead-letter queue. The release makes both queues if missing.
 [[queues.producers]]
 binding = "RUNS"
 queue = "tiffin-runs"
@@ -49,7 +50,8 @@ queue = "tiffin-runs"
 queue = "tiffin-runs"
 max_batch_size = 1
 max_batch_timeout = 0
-max_retries = 0
+max_retries = 3
+dead_letter_queue = "tiffin-runs-dlq"
 
 # staging.tiffin.club runs this same app as the staging twin, on its own data. Secrets set by the owner: STAGING_PASS
 # (marks a twin; opens nothing, src/gate.ts), ANTHROPIC_API_KEY (the house rail, src/model/rails/house.ts), GOOGLE_CLIENT_ID and
@@ -87,7 +89,8 @@ queue = "tiffin-runs-staging"
 queue = "tiffin-runs-staging"
 max_batch_size = 1
 max_batch_timeout = 0
-max_retries = 0
+max_retries = 3
+dead_letter_queue = "tiffin-runs-staging-dlq"
 
 # hermes.tiffin.club: the owner's own space on the staging twin, released with staging from the same
 # commit and on staging's data, where the agent runs on the person's own Hermes (src/model/agent.ts). Its own runs
@@ -126,4 +129,5 @@ queue = "tiffin-runs-hermes"
 queue = "tiffin-runs-hermes"
 max_batch_size = 1
 max_batch_timeout = 0
-max_retries = 0
+max_retries = 3
+dead_letter_queue = "tiffin-runs-hermes-dlq"
