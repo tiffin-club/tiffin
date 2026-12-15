@@ -34,6 +34,12 @@ export function turnOver(el: Turnable | null | undefined, change: () => void): P
 }
 
 /**
+ * What Turn over's aria-pressed says (#469): the face the page last said, held at what it was while a turn is in the air,
+ * so it changes once the page has come round and said its new face, never at the tap.
+ */
+export const pressedOf = (face: boolean | undefined, held: boolean | null): boolean => held ?? face === true;
+
+/**
  * Turns asked while one is in the air wait for it: each ask is its own turn, so ten taps are ten turns, never two flips that meet
  * at the edge and cancel (QA 12-12: Turn over did not turn on the second tap). `drop` forgets what waits, as when the page changes.
  */

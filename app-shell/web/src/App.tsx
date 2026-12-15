@@ -10,6 +10,7 @@ import { backFromPlan, talkFor, usesNext, WORDS, type Uses } from './who.js';
 import { shareLink } from './share.js';
 import { plain } from './markdown.js';
 import { splash } from './splash.js';
+import { pressedOf } from './turn.js';
 import { backOf, hermesSilent, joined, limited, lineThread, threadOf, noModel, offered, paragraphs, restored, scopeAt, scopeMay, startOver, talksKorean, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
@@ -264,6 +265,8 @@ export function App(): JSX.Element {
   const [plays, setPlays] = useState<ReadonlySet<string>>(() => new Set());
   // The pages that have a back, and whether each shows it (the bridge's 'face'): only they are offered Turn over.
   const [faces, setFaces] = useState<ReadonlyMap<string, boolean>>(() => new Map());
+  // Turn over's pressed state, held while a turn is in the air (turn.ts pressedOf, #469).
+  const [spun, setSpun] = useState<boolean | null>(null);
   const focusNow = useRef(false); focusNow.current = focus;
   const [started, setStarted] = useState(false);
   const [rail, setRail] = useState<Rails | null>(null);
@@ -1063,8 +1066,9 @@ export function App(): JSX.Element {
             <Pages axis={axisOf(t)} pages={ps} at={v!.at} onAt={on ? setAt : () => undefined} covered={!on || stage === 'pushed' || more || said || Boolean(profile)} onFirst={first} flip={flip} autoNext={autoNext} turning={pageTurn} focus={on && focus}
               onPlay={on ? (id) => setPlays((s) => (s.has(id) ? s : new Set(s).add(id))) : undefined}
               onFace={(id, back) => setFaces((f) => (f.get(id) === back ? f : new Map(f).set(id, back)))}
+              onSpin={on ? (going) => setSpun(going ? faces.get(ps[v!.at]?.id ?? '') === true : null) : undefined}
               rail={lane} stow={stow} onTone={on ? tone : undefined} onBeyond={on && t === 'mine' ? beyond : undefined} />
-            {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} publish={t === 'mine' && on && pg.id.startsWith('pg_') ? { on: sent[pg.id] ?? pg.lounge === true, onTap: () => send(pg) } : undefined} onTurn={faces.has(pg.id) ? () => setFlip((f) => f + 1) : undefined} turned={faces.get(pg.id) === true} onMore={() => setMore(true)} onFocus={() => setFocus(true)} play={plays.has(pg.id)}
+            {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} publish={t === 'mine' && on && pg.id.startsWith('pg_') ? { on: sent[pg.id] ?? pg.lounge === true, onTap: () => send(pg) } : undefined} onTurn={faces.has(pg.id) ? () => setFlip((f) => f + 1) : undefined} turned={pressedOf(faces.get(pg.id), spun)} onMore={() => setMore(true)} onFocus={() => setFocus(true)} play={plays.has(pg.id)}
               said={t === 'lounge' && !pg.id.startsWith('pg_') ? { count: counts[pg.id] ?? pg.comments ?? 0, onOpen: () => setSaid(true) } : undefined} onFork={forkable(t, pg.id) ? fork : undefined} />}
             {v && <Info pages={ps} at={v.at} railed={t === 'mine' && v.all.length > 0} onAt={on ? setAt : undefined} />}
           </>;
