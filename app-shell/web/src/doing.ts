@@ -1,5 +1,5 @@
 /** The steps a making card reads, as the run tells them (api.ts MakingStep); kept here so tests read it without the app's fetch. */
-type MakingStep = ({ step: 'tiffin' | 'search' | 'read' | 'pictures' | 'check' | 'item' } & Record<string, unknown>) | { step: 'write'; chars: number; at?: number } | { step: 'stage'; stage: 'design' | 'build' | 'look' | 'fix'; round?: number; of?: number; at?: number };
+type MakingStep = ({ step: 'tiffin' | 'search' | 'read' | 'pictures' | 'check' | 'item' | 'unchecked' } & Record<string, unknown>) | { step: 'write'; chars: number; at?: number } | { step: 'stage'; stage: 'design' | 'build' | 'look' | 'fix'; round?: number; of?: number; at?: number };
 
 const k = (chars: number): string => `${(chars / 1000).toFixed(1)}k`;
 const STAGE = { design: 'Designing the page', build: 'Building the page', look: 'Checking the screen', fix: 'Refining the details' } as const;
@@ -21,6 +21,12 @@ export function doingOf(steps: readonly MakingStep[], time?: number): string {
   if (now.step === 'write') return stage?.step === 'stage' ? `${WROTE[stage.stage]} · ${k(now.chars)}${since(stage, time)}` : `Writing · ${k(now.chars)}`;
   if (now.step !== 'stage') return '';
   return STAGE[now.stage] + (now.round && now.of ? ` · ${now.round}/${now.of}` : '') + since(now, time);
+}
+
+/** The cells the page left unchecked, as its card says them (#512): in the talk's language; nothing when every one was found. */
+export function uncheckedOf(steps: readonly { step: string; n?: unknown }[], ko: boolean): string | null {
+  const n = steps.findLast((x) => x.step === 'unchecked')?.n;
+  return typeof n === 'number' && n > 0 ? (ko ? `확인 못 한 항목 ${n}개` : `${n} not checked`) : null;
 }
 
 /** How long a stage has run, as " · 42s", or nothing where the time is not known. */

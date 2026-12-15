@@ -5,7 +5,7 @@ import { Composer } from './Composer.js';
 import { Back, Canopy, Clip, GoogleG } from './icons.js';
 import { Island } from './Island.js';
 import { Markdown } from './Words.js';
-import { doingOf } from './doing.js';
+import { doingOf, uncheckedOf } from './doing.js';
 import { backOf } from './talked.js';
 import { badgeOf, inkOn } from './badge.js';
 import { BADGES, badgeLabel } from './hello.js';
@@ -223,7 +223,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
             const end = i === turns.length - 1;
             // A turn being made keeps its place when it is done, so its photos stay laid.
             return <Fragment key={i + (t.pics ? 'pics' : t.step)}>{t.sources?.length ? <Badges of={t.sources} ko={/[가-힣]/.test(linesOf(t, steps).join(' '))} /> : null}<Said lines={end && !t.streamed ? said.slice(0, told) : linesOf(t, steps)} answer={t.answer} shown={t.shown} pics={t.pics} writing={end && ((Boolean(t.waiting) && !(t.streamed && t.lines?.length)) || telling)} doing={end && t.waiting ? t.doing : undefined}
-              card={t.making && !(end && telling) ? <MakingCard making={t.making} onOpen={onOpen} onStop={onStop} onAgain={onAgain} /> : t.card && end && !telling ? <>{t.visual && <Visual html={t.visual} done={!t.waiting} />}<StartCard brief={'brief' in t.card ? t.card.brief : t.card.keep.subject} into={'brief' in t.card ? t.card.into : undefined} onAnswer={onAnswer} /></> : t.visual && !(end && telling) ? <Visual html={t.visual} done={!t.waiting} /> : undefined} /></Fragment>;
+              card={t.making && !(end && telling) ? <MakingCard making={t.making} onOpen={onOpen} onStop={onStop} onAgain={onAgain} ko={ko} /> : t.card && end && !telling ? <>{t.visual && <Visual html={t.visual} done={!t.waiting} />}<StartCard brief={'brief' in t.card ? t.card.brief : t.card.keep.subject} into={'brief' in t.card ? t.card.into : undefined} onAnswer={onAnswer} /></> : t.visual && !(end && telling) ? <Visual html={t.visual} done={!t.waiting} /> : undefined} /></Fragment>;
           })}
         {state !== 'peek' && !telling && now?.choices && !last?.answer && !last?.waiting && <div className="choices" data-scope={last?.scope ? '' : undefined}>
           {now.choices.slice(0, 3).map((c) => <button key={c.label} className={'btn tap ' + c.kind} type="button" onClick={() => onAnswer(c)}>{c.icon === 'google' && <GoogleG />}<span>{c.label}</span></button>)}
@@ -325,7 +325,7 @@ const host = (url: string): string => { try { return new URL(url).hostname.repla
  * The making, as one card: the tiffin it goes in and the time it has taken, ticking; under them the last few things
  * the model did (a search, a page read) and what it is doing now. When the page is in, the card is its link.
  */
-export function MakingCard({ making, onOpen, onStop, onAgain }: { making: Making; onOpen: (page: string) => void; onStop: (run: string) => void; onAgain: (making: Making) => void }): JSX.Element {
+export function MakingCard({ making, onOpen, onStop, onAgain, ko = false }: { making: Making; onOpen: (page: string) => void; onStop: (run: string) => void; onAgain: (making: Making) => void; /** The talk is Korean: the card's words are too. */ ko?: boolean }): JSX.Element {
   const [now, setNow] = useState(Date.now());
   const going = !making.made && !making.failed;
   useEffect(() => {
@@ -335,9 +335,10 @@ export function MakingCard({ making, onOpen, onStop, onAgain }: { making: Making
   }, [going]);
   const m = making.made;
   if (m) {
+    const left = uncheckedOf(making.steps, ko);
     return <a className="making made tap" href={m.link} onClick={(e) => { e.preventDefault(); onOpen(m.id); }}>
       {m.cover ? <img className="swatch" src={m.cover} alt="" /> : <i className="swatch" style={{ background: m.color }} aria-hidden="true" />}
-      <span className="made-text"><b>{m.title}</b><span>{making.tiffin?.name}</span><span className="url">{m.link.replace(/^https?:\/\//, '')}</span></span>
+      <span className="made-text"><b>{m.title}</b><span>{making.tiffin?.name}</span><span className="url">{m.link.replace(/^https?:\/\//, '')}</span>{left && <span className="left">{left}</span>}</span>
       {m.took > 0 && <span className="clock tab">{clock(m.took)}</span>}
     </a>;
   }

@@ -678,6 +678,7 @@ body[data-player-full] { overflow: hidden; }
 .made-text b { font-weight: 500; font-size: 15px; line-height: 20px; }
 .made-text span { font-size: 13px; line-height: 18px; color: var(--t2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .made-text .url { color: var(--t3); }
+.made-text .left { color: var(--accent, #d9714e); }
 .making.made .clock { align-self: flex-start; }
 /* A page to look at while another is made: the made card's shape, one step quieter, so the one being made stays the first thing seen. */
 .making.meanwhile { background: none; padding: 8px 16px 8px 8px; }

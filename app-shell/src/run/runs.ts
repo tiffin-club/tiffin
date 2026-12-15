@@ -25,7 +25,7 @@ export interface RunMsg { readonly run: string; readonly kind?: Kind }
 export type Kind = 'make' | 'keep';
 export type State = 'making' | 'made' | 'failed' | 'stopped';
 /** A step a run told: what the model did (Heard), the tiffin it makes into, or the check after the model. */
-export type Step = (Heard | { step: 'tiffin'; name: string; fresh: boolean } | { step: 'pictures'; n: number } | { step: 'check' } | { step: 'item'; title: string; url: string } | Stage) & { at?: number };
+export type Step = (Heard | { step: 'tiffin'; name: string; fresh: boolean } | { step: 'pictures'; n: number } | { step: 'check' } | { step: 'unchecked'; n: number } | { step: 'item'; title: string; url: string } | Stage) & { at?: number };
 /** The stage a make is in, so the card names it while the model thinks in silence: designing, building, a look at the screen, a fix. */
 /** `found`: on a fix, the faults it was sent to mend (a look's words, kept on the run's row so what the look saw can be read later). */
 export type Stage = { step: 'stage'; stage: 'design' | 'build' | 'look' | 'fix'; round?: number; of?: number; found?: string[] };
