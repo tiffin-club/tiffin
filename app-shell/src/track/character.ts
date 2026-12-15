@@ -61,7 +61,7 @@ export const DISAPPOINTMENTS = [
   { felt: '광고와 추천이 구분되지 않음 (ads look like recommendations)', faults: ['UNMARKED_AD'] },
   { felt: '채워지지 않은 자리표시 문구가 그대로 보임 (a template\'s words left on the page)', faults: ['PLACEHOLDER'] },
   { felt: '정적인 문서처럼 한 번에 툭 뜨는 화면 (a page that just appears and never moves)', faults: ['STILL', 'NO_CALM'] },
-  { felt: '앞면만 있고 뒷면(상세·비교·링크)이 없는 페이지 (a page with a front and no back)', faults: ['ONE_FACED'] },
+  { felt: '앞면만 있고 뒷면(상세·비교·링크)이 없는 페이지 (a page with a front and no back)', faults: ['ONE_FACED', 'UNSOURCED'] },
 ] as const;
 
 const fault = (code: FaultCode, at: string, says: string): Fault => ({ code, at, says });
@@ -266,14 +266,16 @@ export function needsMet(character: Character, sources: readonly Source[]): stri
 }
 
 /**
- * The floor for the shape of a page (a Hermes page came with a front and nothing behind it). A page has two
- * faces: the front stage that plays, and a back that stands still with the detail, the comparison and a way on (a link
- * to a source). It looks for the faces and the link, not for how they look.
+ * The floor for the shape of a page (a Hermes page came with a front and nothing behind it). Owner 12-15: one living scene
+ * is the standard: it plays, answers the hand on the same screen, and opens its detail and its source (a link, https) in a
+ * sheet, drawer or popover only when asked. A page of two faces (front and back) is still taken as it was: its back holds
+ * the link. It looks for the faces and the link, not for how they look.
  */
+const LINK = /<a\b[^>]*\bhref=["']https:\/\//i;
 export function faceFaults(html: string): Fault[] {
   const face = (side: string) => new RegExp(`class=["'][^"']*\\bface\\b[^"']*\\b${side}\\b`, 'i').exec(html);
   const front = face('front'), back = face('back');
-  if (!front) return [fault('ONE_FACED', 'page', 'no <section class="face front">: the page needs a front stage that plays')];
-  if (!back) return [fault('ONE_FACED', 'page', 'no <section class="face back">: add the back with the detail, the comparison and a link (https) to a source')];
-  return /<a\b[^>]*\bhref=["']https:\/\//i.test(html.slice(back.index)) ? [] : [fault('ONE_FACED', 'back', 'the back has no link (https) to a source: add one the person can open')];
+  if (!back) return LINK.test(html) ? [] : [fault('UNSOURCED', 'page', 'the page has no link (https) to a source: put one in a sheet, drawer or popover the person opens on the same screen')];
+  if (!front) return [fault('ONE_FACED', 'page', 'a page with <section class="face back"> also has <section class="face front">, or is one scene with neither')];
+  return LINK.test(html.slice(back.index)) ? [] : [fault('ONE_FACED', 'back', 'the back has no link (https) to a source: add one the person can open')];
 }

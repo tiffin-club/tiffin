@@ -23,7 +23,7 @@ describe('the one gate', () => {
   });
 
   it('holds a page with no order to the whole floor: motion, faces, stage, dead taps', () => {
-    expect(codes('<html><body><p>still</p></body></html>')).toEqual(expect.arrayContaining(['STILL', 'ONE_FACED']));
+    expect(codes('<html><body><p>still</p></body></html>')).toEqual(expect.arrayContaining(['STILL', 'UNSOURCED']));
     expect(codes(GOOD.replace('@media (prefers-reduced-motion:reduce){*{animation:none!important}}', ''))).toEqual(['NO_CALM']);
     expect(codes(GOOD.replace('cubic-bezier(.22,1,.36,1) .06s', 'linear .06s'))).toContain('LINEAR');
     expect(codes(GOOD.replace('Source</a>', 'Source</a><a href="javascript:void(0)">x</a>'))).toContain('DEAD_TAP');
@@ -60,7 +60,7 @@ describe('how an outside agent is held to it where its page is published', () =>
     const { env } = await world();
     const [bad, status] = await publishPage(env, 'g_1', page(FLAT), fetch, 'hermes');
     expect(status).toBe(422);
-    expect(bad).toMatchObject({ error: 'CHECK_FAILED', faults: expect.arrayContaining([expect.objectContaining({ code: 'STILL' }), expect.objectContaining({ code: 'ONE_FACED' })]) });
+    expect(bad).toMatchObject({ error: 'CHECK_FAILED', faults: expect.arrayContaining([expect.objectContaining({ code: 'STILL' }), expect.objectContaining({ code: 'UNSOURCED' })]) });
     expect((await publishPage(env, 'g_1', page(GOOD), fetch, 'hermes'))[1]).toBe(200);
   });
 

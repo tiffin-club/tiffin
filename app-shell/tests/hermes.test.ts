@@ -335,15 +335,18 @@ describe('the thread between the person and their Hermes', () => {
     expect(tell.text).toMatch(/five depths/);
     expect(tell.text).toMatch(/full-bleed/);
   });
-  // Owner 12-10 (real phone): "F1 2026 Top 4 Drivers" came with a front and no back. A page has two faces, and the back has a way on.
-  it('refuses a page with a front and no back, or a back with no link, and the guide says both faces', async () => {
+  // Owner 12-10 (real phone): "F1 2026 Top 4 Drivers" came with a front and nothing to open. Owner 12-15: one living scene is
+  // the standard, with its source in a sheet it opens; two faces are still taken, and their back holds the link.
+  it('keeps a page of one face with its source, refuses one with no way to a source or a back with no link, and the guide says one face', async () => {
     const w = await world();
     const { token } = await paired(w);
     const send = (body: string) => json(w.send('/api/channel', { method: 'POST', bearer: token, html: `<!doctype html><html><head><meta name="tiffin" content="F1 2026"><title>One</title>${ARRIVES}</head><body>${body}</body></html>` }));
-    expect(await send('<section class="face front">x</section>')).toMatchObject({ error: 'CHECK_FAILED', faults: [{ code: 'ONE_FACED' }] });
+    expect(await send('<main class="scene">x</main>')).toMatchObject({ error: 'CHECK_FAILED', faults: [{ code: 'UNSOURCED', at: 'page' }] });
     expect(await send('<section class="face front">x</section><section class="face back">detail</section>')).toMatchObject({ error: 'CHECK_FAILED', faults: [{ code: 'ONE_FACED', at: 'back' }] });
     expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
-    expect((await json(w.send('/api/channel/guide', { bearer: token, app: false }))).text).toMatch(/two faces.*tiffinTime.*ONE_FACED/s);
+    expect(await send('<main class="scene">x<details><summary>Sources</summary><a href="https://a.co/x">s</a></details></main>')).toMatchObject({ ok: true });
+    expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 1 });
+    expect((await json(w.send('/api/channel/guide', { bearer: token, app: false }))).text).toMatch(/one face.*sheet.*Two faces.*still taken/s);
   });
   it('lets a page move by a script that drives a transition, and by the frame loop', async () => {
     const w = await world();

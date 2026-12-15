@@ -87,8 +87,9 @@ tiffin is, which is answered with what it does (src/model/persona.ts).
 _Avoid_: magazine, camp, feed, mini app, lunch box, bento, 도시락
 
 **Page**:
-One playable unit, enjoyed on one screen without scrolling. Some have two faces: a front that plays and a back that
-stays. It is never a slide in a sequence that someone flips through to read. The curator makes it as a bundle: its
+One playable unit, enjoyed on one screen without scrolling. Its standard is one face, a living scene: it opens in
+motion and answers the hand on the same screen, and opens its detail and its source (a link, https) in a sheet, drawer
+or popover only when asked. Some have two faces: a front that plays and a back that stays; those still pass the gate. It is never a slide in a sequence that someone flips through to read. The curator makes it as a bundle: its
 own html, its own files brought home when it is made, and its data, kept apart so it can change.
 _Avoid_: vista, post, slide, card, mini app
 
@@ -141,7 +142,7 @@ _Avoid_: lint error, warning, validation
 
 **Gate**:
 The one check every page passes before it is kept, whoever wrote it: the house's maker, a person's ChatGPT plan, Hermes or a
-connected app (src/make/inspect.ts). It reads a page with no model: its two faces, its arrival and its calm, the stage's floor
+connected app (src/make/inspect.ts). It reads a page with no model: its link to a source (on the back, where a page has two faces), its arrival and its calm, the stage's floor
 and the taps that do nothing; a page made to a work order is held to the order for what the order decides. The house fixes
 what it finds itself (the look and its edits, src/make/critic.ts). A page an outside agent wrote is held where it is
 published and played on the phone screens in C-Side where that is bound: Hermes's is sent back with its faults to be fixed

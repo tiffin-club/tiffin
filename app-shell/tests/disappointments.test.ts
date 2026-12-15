@@ -76,10 +76,14 @@ describe('a page that still holds the words of a template is sent back (placehol
     expect(motionFaults('<style>a{transition:color .2s}</style><a>x</a>').map((f) => f.code)).toEqual(['STILL']);
     tested.add('STILL').add('NO_CALM');
   });
-  it('a page with a front and no back is a disappointment held off: it needs both faces and a link on the back', () => {
+  // Owner 12-15: one living scene is the standard; a page with two faces is still read as before.
+  it('a page of one face passes with a way to its source; two faces still need the back to hold that link', () => {
     const front = '<section class="face front">x</section>', back = (a: string) => `<section class="face back">${a}</section>`;
+    const sheet = '<main class="scene"><canvas></canvas><details><summary>Sources</summary><a href="https://a.co/x">s</a></details></main>';
+    expect(faceFaults(sheet)).toEqual([]);
+    expect(faceFaults(front + '<aside class="sheet"><a href="https://a.co/x">s</a></aside>')).toEqual([]);
+    expect(faceFaults('<main class="scene"><canvas></canvas></main>').map((f) => `${f.code} ${f.at}`)).toEqual(['UNSOURCED page']);
     expect(faceFaults(back('<a href="https://a.co/x">s</a>')).map((f) => f.code)).toEqual(['ONE_FACED']);
-    expect(faceFaults(front).map((f) => f.code)).toEqual(['ONE_FACED']);
     expect(faceFaults(front + back('<p>detail</p>')).map((f) => f.at)).toEqual(['back']);
     expect(faceFaults(front + back('<a href="https://a.co/x">source</a>'))).toEqual([]);
     tested.add('ONE_FACED');
