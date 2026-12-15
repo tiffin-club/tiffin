@@ -27,6 +27,14 @@ describe.skipIf(!browser)('the bridge says when a page has drawn', { timeout: 30
       expect(((await page.evaluate('window.__said')) as string[]).filter((t) => t === 'ready')).toHaveLength(2);
     } finally { await page.close(); }
   });
+  it('says ready with no animation frame, as in a WebKit frame from another origin that holds them back', async () => {
+    const page = await browser!.newPage({ viewport: { width: 390, height: 844 } });
+    try {
+      await page.setContent(`<!doctype html><html><head><script>requestAnimationFrame=function(){return 0};window.__said=[];addEventListener('message',function(e){if(e.data&&e.data.tiffin)window.__said.push(e.data.tiffin)});</script><script>${BRIDGE_CLIENT}</script></head><body><h1>Onsen</h1></body></html>`);
+      await page.waitForTimeout(400);
+      expect(((await page.evaluate('window.__said')) as string[]).filter((t) => t === 'ready')).toHaveLength(1);
+    } finally { await page.close(); }
+  });
 });
 
 describe('what stands on the stage until the page has drawn', () => {
@@ -50,6 +58,12 @@ describe('what stands on the stage until the page has drawn', () => {
     expect(WAIT_MAX_MS).toBeGreaterThan(NUDGE_MS);
     expect(WAIT_MAX_MS).toBeLessThanOrEqual(1200);
     const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
-    expect(pages).toMatch(/setTimeout\(\(\) => \{ const w = frames\.current\[id\]\?\.contentWindow; if \(w\) drewIn\(id, w\); \}, WAIT_MAX_MS\)/);
+    expect(pages).toMatch(/setTimeout\(\(\) => drewIn\(id, frames\.current\[id\]\), WAIT_MAX_MS\)/);
+  });
+  it('knows a drawn page by its frame element, never by the frame\'s window, which WebKit hands out anew (12-15)', () => {
+    const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
+    expect(pages).toMatch(/useState<ReadonlyMap<string, HTMLIFrameElement>>/);
+    expect(pages).not.toMatch(/drawn\([^)]*contentWindow/);
+    expect(pages).not.toMatch(/drewIn\([^)]*(contentWindow|e\.source)/);
   });
 });
