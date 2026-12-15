@@ -3,7 +3,8 @@
  * (src/page/make.ts coverFromLook); a page kept another way (a briefing, the keeper's next page, a connected app, a page
  * kept before that) has none. Each tick of the clock shoots a few of those the same way (src/make/critic.ts frontOf) and
  * keeps the front as their cover. Only where a cover is still missing, so it can run any number of times; a page its shot
- * fails is left for a week, not tried every tick.
+ * fails is left for a week, not tried every tick, and a page whose shot failed twice is not tried by the clock again
+ * (issue #546: retries kept the box up). Dropping its held rows (`cover:` and `cover-fails:` + its id) tries it again.
  */
 import { held, hold } from '../account/held.js';
 import { frontOf } from '../make/critic.js';
@@ -22,6 +23,9 @@ const FAILED_S = 7 * 24 * 3600;
 const SLOW_S = 24 * 3600;
 /** The most of a page's own files sent with it, as base64, so the request stays under the box's 6 MB body (cside/box/server.mjs MAX_BODY) with room for the page. */
 const FILES_BYTES = 5_000_000;
+/** A page whose shot failed this many times, a day or a week apart, is not tried again by the clock. */
+export const GIVE_UP_AFTER = 2;
+const FOREVER_S = 100 * 365 * 24 * 3600;
 export const COVER_NAME = 'look-front.jpg';
 /** A box asleep wakes in up to a minute (cside/src/index.ts), then plays the page for about fifteen seconds. */
 export const COVER_MS = 90_000;
@@ -45,6 +49,13 @@ async function filesOf(r2: R2Bucket, id: string): Promise<{ name: string; base64
   return out;
 }
 
+/** Counts a failed shot against the page and holds it `wait` seconds, or for good once it has failed GIVE_UP_AFTER times. */
+async function failed(db: D1Database, id: string, wait: number, now: number): Promise<void> {
+  const n = ((await held<number>(db, 'cover-fails:' + id, now)) ?? 0) + 1;
+  await hold(db, 'cover-fails:' + id, n, FOREVER_S, now);
+  await hold(db, 'cover:' + id, n, n >= GIVE_UP_AFTER ? FOREVER_S : wait, now);
+}
+
 /** Shoots up to `n` kept pages that have no cover and keeps each front as its cover. */
 export async function coverMissing(env: CoversEnv, n = COVERS_PER_TICK, now = Date.now()): Promise<Covered> {
   const done: Covered = { shot: [], failed: [], left: 0 };
@@ -60,12 +71,12 @@ export async function coverMissing(env: CoversEnv, n = COVERS_PER_TICK, now = Da
     // A box that did not answer (asleep, starting, busy) is no fault of the page: nothing is held, the tick stops and says why.
     try { front = html ? await frontOf(env, 'covers', html, await filesOf(r2, id), COVER_MS) : null; } catch (e) {
       done.down = (e as Error).message; stop = true;
-      if (/timeout/i.test(done.down)) { done.failed.push(id); await hold(db, 'cover:' + id, 1, SLOW_S, now); } else done.left++;
+      if (/timeout/i.test(done.down)) { done.failed.push(id); await failed(db, id, SLOW_S, now); } else done.left++;
       continue;
     }
     if (!front) {
       // The box goes on with a load it was not answered for, so the next page would only wait behind it: the rest wait a tick.
-      done.failed.push(id); await hold(db, 'cover:' + id, 1, FAILED_S, now);
+      done.failed.push(id); await failed(db, id, FAILED_S, now);
       stop = true; continue;
     }
     await r2.put(`pages/${id}/assets/${COVER_NAME}`, Uint8Array.from(atob(front), (c) => c.charCodeAt(0)), { httpMetadata: { contentType: 'image/jpeg' } });
