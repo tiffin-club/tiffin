@@ -10,6 +10,7 @@ import { backFromPlan, talkFor, usesNext, WORDS, type Uses } from './who.js';
 import { shareLink } from './share.js';
 import { plain } from './markdown.js';
 import { splash } from './splash.js';
+import { failedOf } from './makeWords.js';
 import { pressedOf } from './turn.js';
 import { backOf, hermesSilent, joined, limited, lineThread, threadOf, noModel, offered, paragraphs, restored, scopeAt, scopeMay, startOver, talksKorean, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
@@ -430,7 +431,7 @@ export function App(): JSX.Element {
   };
   /** Why a page was not made, for its card: the share reached carries its tap along. */
   const failure = (code: string): Pick<Making, 'failed' | 'help'> => {
-    if (code !== 'HOUSE_LIMIT' && code !== 'HOUSE_MAKE_LIMIT') return { failed: STUMBLE[code] ?? STUMBLE.PAGE_FAILED! };
+    if (code !== 'HOUSE_LIMIT' && code !== 'HOUSE_MAKE_LIMIT') return { failed: failedOf(code, ko) };
     const h = limit(code === 'HOUSE_MAKE_LIMIT' ? 'make' : 'talk'), tap = h.choices[0];
     return { failed: h.lines[0]!, ...(tap?.href ? { help: { label: tap.label, href: tap.href } } : {}) };
   };
@@ -897,7 +898,7 @@ export function App(): JSX.Element {
   /** A run that ended: its card becomes the page's link, or says why not; with the curtain folded it also drops in as a notice. */
   const ended = (v: RunView, card?: (m: Partial<Making>) => void): void => {
     if (v.state === 'made' && v.page && v.link) {
-      card?.({ made: { id: v.page.id, title: v.page.title, color: v.page.color, link: v.link, took: (v.endedAt ?? Date.now()) - v.startedAt, cover: v.page.cover ?? null } });
+      card?.({ made: { id: v.page.id, title: v.page.title, color: v.page.color, link: v.link, took: (v.endedAt ?? Date.now()) - v.startedAt, cover: v.page.cover ?? null, cost: v.costUsd ?? null } });
       const p = v.page;
       if (!shownRuns.current.has(v.id)) setUnseen(p.id);
       if ((curtainNow.current !== 'open' || !card) && !shownRuns.current.has(v.id)) notify({ title: p.title, line: p.tiffin, color: p.color, onTap: () => openPage(p.id) });

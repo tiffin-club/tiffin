@@ -5,7 +5,8 @@ import { Composer } from './Composer.js';
 import { Back, Canopy, Clip, GoogleG } from './icons.js';
 import { Island } from './Island.js';
 import { Markdown } from './Words.js';
-import { doingOf, uncheckedOf } from './doing.js';
+import { costLine, doingOf, uncheckedOf } from './doing.js';
+import { cardWords } from './makeWords.js';
 import { backOf } from './talked.js';
 import { badgeOf, inkOn } from './badge.js';
 import { BADGES, badgeLabel } from './hello.js';
@@ -26,7 +27,7 @@ export interface Turn { step: string; answer?: string; shown?: Shown[]; lines?: 
  * A page being made from the talk, as its card shows it: when it began, the tiffin it goes in, each step so far; then
  * the page and its link, and how long it took, or why it did not come.
  */
-export interface Making { id: number; from: number; /** The run making it, once the server took the ask. */ run?: string; tiffin?: { name: string; fresh: boolean }; steps: MakingStep[]; made?: { id: string; title: string; color: string; link: string; took: number; /** The page's picture: the front the look saw. */ cover?: string | null }; failed?: string; /** Where a failure has a way on: the tap that goes to it (the house's share reached, a ChatGPT to connect). */ help?: { label: string; href: string }; /** Pages of theirs, unopened, to look at until it is made. */ meanwhile?: Meanwhile[] }
+export interface Making { id: number; from: number; /** The run making it, once the server took the ask. */ run?: string; tiffin?: { name: string; fresh: boolean }; steps: MakingStep[]; made?: { id: string; title: string; color: string; link: string; took: number; /** The page's picture: the front the look saw. */ cover?: string | null; /** What it cost tiffin, measured, in US dollars. */ cost?: number | null }; failed?: string; /** Where a failure has a way on: the tap that goes to it (the house's share reached, a ChatGPT to connect). */ help?: { label: string; href: string }; /** Pages of theirs, unopened, to look at until it is made. */ meanwhile?: Meanwhile[] }
 /** What the person sent along with an answer, as it shows in the talk. */
 export interface Shown { url: string; type: string; name: string }
 export const linesOf = (t: Turn, steps: Record<string, Step>): string[] => t.lines ?? steps[t.step]?.lines ?? [];
@@ -339,17 +340,17 @@ export function MakingCard({ making, onOpen, onStop, onAgain, ko = false }: { ma
     return <a className="making made tap" href={m.link} onClick={(e) => { e.preventDefault(); onOpen(m.id); }}>
       {m.cover ? <img className="swatch" src={m.cover} alt="" /> : <i className="swatch" style={{ background: m.color }} aria-hidden="true" />}
       <span className="made-text"><b>{m.title}</b><span>{making.tiffin?.name}</span><span className="url">{m.link.replace(/^https?:\/\//, '')}</span>{left && <span className="left">{left}</span>}</span>
-      {m.took > 0 && <span className="clock tab">{clock(m.took)}</span>}
+      {(m.took > 0 || m.cost) && <span className="took">{m.took > 0 && <span className="clock tab">{clock(m.took)}</span>}{costLine(m.cost) && <span className="cost tab">{costLine(m.cost)}</span>}</span>}
     </a>;
   }
   const items = making.steps.filter((x) => x.step === 'item');
   const seen = items.length ? items : making.steps.filter((x) => x.step === 'search' || x.step === 'read').slice(-3);
-  const doing = doingOf(making.steps, now);
+  const doing = doingOf(making.steps, now, ko), w = cardWords(ko);
   return <>
   <div className="making" role="status" aria-live="polite" data-failed={making.failed ? '' : undefined}>
-    <div className="making-top"><b>{making.tiffin ? making.tiffin.name : ' '}</b>{making.tiffin?.fresh && <span className="new">new</span>}<span className="clock tab">{clock(now - making.from)}</span>
-      {going && making.run && <button className="stop tap" type="button" aria-label="Stop making this page" onClick={() => onStop(making.run!)}><i aria-hidden="true" /></button>}</div>
-    {making.failed ? <><p className="making-row">{making.failed}</p>{making.help && <a className="again tap" href={making.help.href}>{making.help.label}</a>}{making.run && <button className="again tap" type="button" onClick={() => onAgain(making)}>Try again</button>}</> : <>
+    <div className="making-top"><b>{making.tiffin ? making.tiffin.name : ' '}</b>{making.tiffin?.fresh && <span className="new">{w.fresh}</span>}<span className="clock tab">{clock(now - making.from)}</span>
+      {going && making.run && <button className="stop tap" type="button" aria-label={w.stop} onClick={() => onStop(making.run!)}><i aria-hidden="true" /></button>}</div>
+    {making.failed ? <><p className="making-row">{making.failed}</p>{making.help && <a className="again tap" href={making.help.href}>{making.help.label}</a>}{making.run && <button className="again tap" type="button" onClick={() => onAgain(making)}>{w.again}</button>}</> : <>
       {seen.map((x, i) => <p key={i} className="making-row">{x.step === 'search' ? <><SearchMark />{x.query}</> : x.step === 'read' || x.step === 'item' ? <><span className="site">{host(x.url)}</span>{x.title}</> : null}</p>)}
       <p className="making-row now"><i aria-hidden="true" />{doing}</p>
     </>}

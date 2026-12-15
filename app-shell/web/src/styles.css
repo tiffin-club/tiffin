@@ -680,6 +680,9 @@ body[data-player-full] { overflow: hidden; }
 .made-text .url { color: var(--t3); }
 .made-text .left { color: var(--accent, #d9714e); }
 .making.made .clock { align-self: flex-start; }
+.making.made .took { margin-left: auto; align-self: flex-start; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.making.made .took .clock { margin-left: 0; }
+.making .cost { font-size: 13px; color: var(--t3); }
 /* A page to look at while another is made: the made card's shape, one step quieter, so the one being made stays the first thing seen. */
 .making.meanwhile { background: none; padding: 8px 16px 8px 8px; }
 .making.meanwhile .swatch { width: 32px; height: 42px; border-radius: 8px; }

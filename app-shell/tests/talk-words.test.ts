@@ -16,8 +16,11 @@ describe('the talk keeps its workings to itself and speaks English unless the pe
     expect(app).not.toContain("label: 'What I like'");
     expect(app).toContain('OPENINGS[Math.floor(Math.random()');
   });
-  it('the UI wording stays English', () => {
-    expect(read('../web/src/Curtain.tsx')).toContain('>Try again<');
+  it('the UI wording stays English, and the curtain\'s own words follow a Korean talk (#508)', async () => {
+    const { cardWords, failedOf } = await import('../web/src/makeWords.js');
+    expect(cardWords(false).again).toBe('Try again');
+    expect(failedOf('PAGE_FAILED', false)).toMatch(/^The page/);
+    expect(read('../web/src/Curtain.tsx')).toContain('{w.again}');
     expect(read('../web/src/Join.tsx')).not.toContain('스포츠');
     expect(read('../web/src/App.tsx')).toContain("CHECK_FAILED: 'The first page didn’t hold up");
   });
