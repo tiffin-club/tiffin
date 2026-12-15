@@ -308,7 +308,8 @@
       dispatchEvent(new CustomEvent("tiffinhold", { detail: { t: T.t } }));
     }
     say({ tiffin: "time", t: T.t, d });
-    if (T.back === void 0) setTimeout(sayFace, 0);
+    // Each time it tells: a turn shows in its next frame, not on the timer's next tick (a drag begun in between moved it as a front).
+    setTimeout(sayFace, 0);
   };
   // A page that keeps its own time has a front and a back (the 'flip' below turns it): it says which it shows, and again
   // whenever that changes, so the app offers Turn over only where there is a back. A page that only animates says none.

@@ -234,7 +234,8 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     }
     // Its back showing, up and down bring the front back first; the page does not move under the finger.
     if (axis === 'y' && typeof m.dy === 'number' && (m.tiffin === 'drag' || m.tiffin === 'release')) {
-      if (backNow.current) { if (m.tiffin === 'release' && stepOf(axis, m, innerHeight)) turnOver(); return; }
+      // A drag the page began before it said its back had already moved it: the release puts it back where it stands.
+      if (backNow.current) { if (m.tiffin === 'release') { go(at); if (stepOf(axis, m, innerHeight)) turnOver(); } return; }
     }
     if (axis === 'y' && m.tiffin === 'drag' && typeof m.dx === 'number') {
       across.drag(m.dx);

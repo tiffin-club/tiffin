@@ -114,7 +114,8 @@ try {
   if (!(await turned())) fail('Turn over on the front did not turn it to the back');
 
   // 4. The app opens on Mine, whose page turns over like a leaf (swipe.ts): an upward drag on the page turns it, and the
-  //    next page starts from its front.
+  //    next page starts from its front. Its back showing (3b left it there), a drag up brings its front back first and the
+  //    page stays (one map of gestures, #470); the next drag up turns it.
   const box = await app.locator(ON + 'iframe[title="Low tide, first light"]').boundingBox();
   const cdp = await ctx.newCDPSession(app);
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
@@ -122,17 +123,23 @@ try {
   const titled = (t) => app.waitForFunction((t) => document.querySelector('.face[data-on] .info .title')?.textContent === t, t, { timeout: 4000 });
   const mid = [box.x + box.width / 2, box.y + box.height / 2];
   await sweep([mid[0], mid[1] + 200], [mid[0], mid[1] - 200]);
+  await app.waitForTimeout(700);
+  if (await turned()) fail('on its back, an upward drag did not bring the front back');
+  const stood = await app.locator(ON + 'iframe[title="Low tide, first light"]').evaluate((f) => getComputedStyle(f).transform);
+  if (!/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/.test(stood)) fail('on its back, an upward drag left the page moved: ' + stood);
+  if ((await app.locator(ON + '.info .title').textContent()) !== 'Low tide, first light') fail('on its back, an upward drag turned to the next page');
+  await sweep([mid[0], mid[1] + 200], [mid[0], mid[1] - 200]);
   await titled('Ridge line, last light').catch(() => fail('an upward drag did not turn the page'));
   await app.waitForTimeout(500);
   const ridge = await (await app.locator(ON + 'iframe[title="Ridge line, last light"]').elementHandle()).contentFrame();
   if (await ridge.evaluate(() => document.body.classList.contains('turned'))) fail('the next page came on stage already turned');
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/3-turned.png` });
 
-  // 4b. A sweep along the screen turns the cube to the Lounge (reach.ts): the page its face held goes on from its start,
-  //     and the page on the face now turned away holds.
+  // 4b. A sweep along the screen to the left turns the cube to the Lounge (reach.ts; to the right it folds the page into Mine's
+  //     gallery, #470): the page its face held goes on from its start, and the page on the face now turned away holds.
   const slot = () => app.evaluate(() => [...document.querySelectorAll('.face')].findIndex((f) => f.hasAttribute('data-on')));
   const was = await slot();
-  await sweep([mid[0] - 120, mid[1]], [mid[0] + 120, mid[1]]);
+  await sweep([mid[0] + 120, mid[1]], [mid[0] - 120, mid[1]]);
   await app.waitForFunction((was) => [...document.querySelectorAll('.face')].findIndex((f) => f.hasAttribute('data-on')) !== was, was, { timeout: 4000 }).catch(() => fail('a sweep along the screen did not turn the cube'));
   await titled('Low tide, first light');
   await app.waitForFunction(() => /scaleX\(0\.[1-9]/.test(document.querySelector('.face[data-on] .line').style.transform), null, { timeout: 8000 }).catch(() => fail('the page on the face that came to the front did not go on'));
@@ -182,9 +189,13 @@ try {
   await ctx.route(new RegExp('^' + BASE + '/api/pages/[^/]+/feedback$'), (r) => r.fulfill({ json: { ok: true } }));
   execSync(`npx wrangler d1 execute DB --local --command "INSERT INTO alignment (track_id, who, text, made_at) VALUES ('${made.tiffin}', 'curator', '${ASK}', 0)"`, { cwd: new URL('..', import.meta.url).pathname, stdio: 'ignore' });
   await app.reload();
-  await app.waitForFunction((ask) => document.querySelector('.curtain')?.dataset.state === 'peek' && document.querySelector('.curtain').textContent.includes(ask), ASK, { timeout: 12000 })
-    .catch(() => fail('the curator did not lean in with its question'));
-  await app.locator('.peek-hit').click();
+  // On a phone nothing pushes the app (#460): the question lights the umbrella's dot, and opening the talk shows it.
+  await app.locator('[aria-label="Talk to your tiffin agent"][data-lit] .dot').waitFor({ timeout: 12000 })
+    .catch(() => fail('the curator did not lean in with its question (no dot on the umbrella)'));
+  if (await app.evaluate(() => document.querySelector('.curtain')?.dataset.state) === 'peek') fail('the question pushed the app (a peek on a phone)');
+  await app.locator('[aria-label="Talk to your tiffin agent"]').click();
+  await app.waitForFunction((ask) => document.querySelector('.curtain')?.dataset.state === 'open' && document.querySelector('.curtain').textContent.includes(ask), ASK, { timeout: 6000 })
+    .catch(() => fail('the open talk does not show the curator\'s question'));
   await app.locator('input[placeholder="Answer"]').fill('One page that keeps up');
   await app.locator('input[placeholder="Answer"]').press('Enter');
   let answered = false;

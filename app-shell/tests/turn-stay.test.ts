@@ -70,6 +70,17 @@ describe.skipIf(!browser)('a front that fades out before its end', { timeout: 30
   });
 });
 
+describe.skipIf(!browser)('a page says its new face as soon as it turns', { timeout: 30_000 }, () => {
+  // play.e2e (12-15): the face came up to 250 ms after a flip, on the bridge's timer; a drag begun in that time moved the
+  // page as if on its front and left it standing 133px up the stage when the back's rule took over.
+  it('turned by the app, its face is said within a few frames, not on the next tick of a timer', async () => {
+    const f = await faces([['', 1500], ["{tiffin:'flip'}", 40]]);
+    expect(f.slice(-2)).toEqual([true, false]);
+    const g = await faces([['', 1500], ["{tiffin:'flip'}", 1200], ["{tiffin:'flip'}", 40]]);
+    expect(g.at(-1)).toBe(true);
+  });
+});
+
 describe('Turn over says it is pressed once the turn has come round', async () => {
   const { pressedOf } = await import('../web/src/turn.js');
   it('follows the face the page said, and holds what it was while a turn is in the air', () => {
