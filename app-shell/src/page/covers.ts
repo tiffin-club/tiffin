@@ -20,8 +20,8 @@ export const SETTLED_MS = 5 * 60_000;
 const FAILED_S = 7 * 24 * 3600;
 /** A page the box could not play in COVER_MS (a heavy WebGL page in a box with no GPU) waits a day, so it does not block every tick. */
 const SLOW_S = 24 * 3600;
-/** The most of a page's own files sent with it, so a page of large pictures is still one request. */
-const FILES_BYTES = 6_000_000;
+/** The most of a page's own files sent with it, as base64, so the request stays under the box's 6 MB body (cside/box/server.mjs MAX_BODY) with room for the page. */
+const FILES_BYTES = 5_000_000;
 export const COVER_NAME = 'look-front.jpg';
 /** A box asleep wakes in up to a minute (cside/src/index.ts), then plays the page for about fifteen seconds. */
 export const COVER_MS = 90_000;
@@ -38,7 +38,7 @@ async function filesOf(r2: R2Bucket, id: string): Promise<{ name: string; base64
   const out: { name: string; base64: string; type?: string }[] = [];
   let bytes = 0;
   for (const o of listed) {
-    if ((bytes += o.size) > FILES_BYTES) break;
+    if ((bytes += Math.ceil(o.size / 3) * 4) > FILES_BYTES) break;
     const got = await r2.get(o.key);
     if (got) out.push({ name: o.key.split('/').pop()!, base64: b64(new Uint8Array(await got.arrayBuffer())), ...(got.httpMetadata?.contentType ? { type: got.httpMetadata.contentType } : {}) });
   }
