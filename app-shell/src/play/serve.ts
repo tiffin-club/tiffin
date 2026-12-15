@@ -75,7 +75,8 @@ export function playHeaders(appOrigin: string, model: boolean | readonly string[
       `style-src 'unsafe-inline' ${CDNS} https://fonts.googleapis.com ${appOrigin}${FONT_DIR} ${appOrigin}${KIT_CSS_PATH}`,
       `font-src data: ${CDNS} https://fonts.gstatic.com ${appOrigin}${FONT_DIR}${own ? ' ' + own : ''}`,
       // A page may unpack its own embedded files and show images or video; it still cannot call any server.
-      'connect-src blob: data:',
+      // A bundle may also fetch its own files (a model loader reads assets/knot.glb), and nothing else.
+      `connect-src blob: data:${own ? ' ' + own : ''}`,
       own ? `img-src data: blob: ${own}` : model ? 'img-src data: blob: https://i.ytimg.com' + pictures : 'img-src data: blob: https:',
       own ? `media-src data: blob: ${own}` : model ? 'media-src data: blob:' : 'media-src data: blob: https:',
       'worker-src blob:',

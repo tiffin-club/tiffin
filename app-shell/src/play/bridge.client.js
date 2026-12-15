@@ -303,7 +303,8 @@
   // A page that keeps its own time has a front and a back (the 'flip' below turns it): it says which it shows, and again
   // whenever that changes, so the app offers Turn over only where there is a back. A page that only animates says none.
   function sayFace() {
-    if (!T.api || !(T.d > 0)) return;
+    // A single scene (no .face.back) is one face: it is never made to say it has a back (QA #514 item 6).
+    if (!T.api || !(T.d > 0) || !document.querySelector(".face.back")) return;
     var b = !front();
     if (b === T.back) return;
     T.back = b;

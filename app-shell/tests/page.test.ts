@@ -32,7 +32,7 @@ function web() {
     asked.push(u);
     if (u === 'https://img.example/lake.jpg') return new Response(JPEG, { headers: { 'content-type': 'image/jpeg' } });
     if (u === 'https://img.example/page.html') return new Response('<html>', { headers: { 'content-type': 'text/html' } });
-    if (u === 'https://img.example/huge.jpg') return new Response(new Uint8Array(9 * 1024 * 1024), { headers: { 'content-type': 'image/jpeg' } });
+    if (u === 'https://img.example/huge.jpg') return new Response(new Uint8Array(17 * 1024 * 1024), { headers: { 'content-type': 'image/jpeg' } });
     return new Response('no', { status: 404 });
   };
   return { get, asked };
@@ -172,7 +172,7 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect(await bad({ ...BANFF, cover: 'other.jpg' })).toEqual([400, 'BAD_COVER']);
     expect(await bad({ ...BANFF, title: '' })).toEqual([400, 'BAD_TITLE']);
     expect(await bad({ ...BANFF, html: '' })).toEqual([400, 'BAD_HTML']);
-    expect(await bad({ ...BANFF, html: 'x'.repeat(2 * 1024 * 1024 + 1) })).toEqual([400, 'BAD_HTML']);
+    expect(await bad({ ...BANFF, html: 'x'.repeat(6 * 1024 * 1024 + 1) })).toEqual([400, 'BAD_HTML']);
     expect(w.kept.size).toBe(0);
     expect((await go('/api/pages', { method: 'POST', body: BANFF, plain: true })).status).toBe(403);
   });
