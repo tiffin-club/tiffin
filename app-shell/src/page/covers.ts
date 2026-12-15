@@ -18,6 +18,8 @@ export const COVERS_PER_TICK = 12;
 export const SETTLED_MS = 5 * 60_000;
 /** A page whose shot failed waits this long before it is tried again. */
 const FAILED_S = 7 * 24 * 3600;
+/** A page the box could not play in COVER_MS (a heavy WebGL page in a box with no GPU) waits a day, so it does not block every tick. */
+const SLOW_S = 24 * 3600;
 /** The most of a page's own files sent with it, so a page of large pictures is still one request. */
 const FILES_BYTES = 6_000_000;
 export const COVER_NAME = 'look-front.jpg';
@@ -56,7 +58,11 @@ export async function coverMissing(env: CoversEnv, n = COVERS_PER_TICK, now = Da
     const html = await (await r2.get(`pages/${id}/index.html`))?.text();
     let front: string | null = null;
     // A box that did not answer (asleep, starting, busy) is no fault of the page: nothing is held, the tick stops and says why.
-    try { front = html ? await frontOf(env, 'covers', html, await filesOf(r2, id), COVER_MS) : null; } catch (e) { done.down = (e as Error).message; stop = true; done.left++; continue; }
+    try { front = html ? await frontOf(env, 'covers', html, await filesOf(r2, id), COVER_MS) : null; } catch (e) {
+      done.down = (e as Error).message; stop = true;
+      if (/timeout/i.test(done.down)) { done.failed.push(id); await hold(db, 'cover:' + id, 1, SLOW_S, now); } else done.left++;
+      continue;
+    }
     if (!front) {
       // The box goes on with a load it was not answered for, so the next page would only wait behind it: the rest wait a tick.
       done.failed.push(id); await hold(db, 'cover:' + id, 1, FAILED_S, now);

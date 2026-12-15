@@ -83,6 +83,21 @@ describe('a kept page with no picture is shot as the look shoots its front', () 
     expect(await coverMissing(env, 12, T + 60_000)).toEqual({ shot: ['pg_cold'], failed: [], left: 0 });
   });
 
+  it('a page the box cannot play in time is held a day, so it no longer blocks the pages behind it', async () => {
+    const w = world(), e = eyes();
+    w.page('pg_slow', null, T - SETTLED_MS - 1);
+    w.page('pg_next', null, T - SETTLED_MS - 2);
+    const box = { fetch: async (u: string, init: { body: string }) => {
+      if (init.body.includes('>pg_slow<')) throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+      return e.CSIDE.fetch(u, init as never);
+    } } as unknown as Fetcher;
+    const env = { DB: w.db, R2: w.r2, CSIDE: box };
+    expect(await coverMissing(env, 12, T)).toEqual({ shot: [], failed: ['pg_slow'], left: 1, down: 'C-Side: The operation was aborted due to timeout' });
+    expect(await coverMissing(env, 12, T + 1_800_000)).toEqual({ shot: ['pg_next'], failed: [], left: 0 });
+    expect(w.cover('pg_slow')).toBeNull();
+    expect((await coverMissing(env, 12, T + 86_400_000 + 1)).failed).toEqual(['pg_slow']);
+  });
+
   it('a box is given the time a cold start takes', () => {
     expect(COVER_MS).toBeGreaterThanOrEqual(90_000);
     expect(readFileSync(new URL('../src/page/covers.ts', import.meta.url), 'utf8')).toMatch(/frontOf\(env, 'covers', html, await filesOf\(r2, id\), COVER_MS\)/);
