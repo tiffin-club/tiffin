@@ -1,0 +1,43 @@
+name: canary drill
+run-name: Canary drill on staging
+# The way back, proved on the real Worker (app-shell/scripts/gradual.mjs --drill): the commit staging runs is uploaded as a
+# new version named "<commit>-drill", given 10% of staging, asked for directly, and then sent back on purpose. It passes
+# only if the canary answered as itself and staging answers with its old version afterwards. Started by hand.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  # The same group as staging's release: a drill and a release never run at once.
+  group: tiffin-release-staging
+  cancel-in-progress: false
+jobs:
+  drill:
+    if: github.repository == 'tiffin-club/tiffin' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    defaults:
+      run:
+        working-directory: app-shell
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app-shell/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Drill
+        run: |
+          health() { curl -fsS https://staging.tiffin.club/api/health -H 'accept: application/json' | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).release||"")}catch{console.log("")}})'; }
+          BEFORE=$(health)
+          [ -n "$BEFORE" ] || { echo "::error::staging named no release before the drill"; exit 1; }
+          echo "Staging runs \`$BEFORE\` before the drill" | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/gradual.mjs --env staging --worker tiffin-staging --host https://staging.tiffin.club --sha "$BEFORE-drill" --drill
+          for i in 1 2 3 4 5 6; do AFTER=$(health || true); [ "$AFTER" = "$BEFORE" ] && break; sleep 10; done
+          [ "$AFTER" = "$BEFORE" ] || { echo "::error::staging runs '$AFTER' after the drill, not '$BEFORE'"; exit 1; }
+          echo "Staging runs \`$AFTER\` after the drill: the way back works" | tee -a "$GITHUB_STEP_SUMMARY"
