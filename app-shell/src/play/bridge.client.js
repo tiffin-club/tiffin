@@ -126,12 +126,12 @@
   else declare();
   // Its first frame drawn ({tiffin:'ready'}, two animation frames after the document is read), and again when the app says
   // the page is on stage ('shown'): the app keeps the page's colour over a frame that has not drawn (#513).
+  // WebKit holds back animation frames in a frame from another origin, so a short timer says it too, whichever comes first.
   function ready() {
-    requestAnimationFrame(function() {
-      requestAnimationFrame(function() {
-        say({ tiffin: "ready" });
-      });
-    });
+    var said = false;
+    function once() { if (!said) { said = true; say({ tiffin: "ready" }); } }
+    requestAnimationFrame(function() { requestAnimationFrame(once); });
+    setTimeout(once, 150);
   }
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", ready);
   else ready();

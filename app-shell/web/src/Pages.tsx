@@ -118,9 +118,11 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   const coveredRef = useRef(covered); coveredRef.current = covered;
   const current = pages[at];
   /** The frame each page said it drew its first frame in (the bridge's 'ready'): until then the stage keeps its colour (ready.ts). */
-  const [drew, setDrew] = useState<ReadonlyMap<string, Window>>(() => new Map());
+  // Keyed by the frame element, not its window: WebKit's window of a sandboxed frame is not the same object at each read
+  // (the staging iPhone check, 12-15, kept the colour over a drawn page), while the element is, until the frame is made again.
+  const [drew, setDrew] = useState<ReadonlyMap<string, HTMLIFrameElement>>(() => new Map());
   const drewRef = useRef(drew); drewRef.current = drew;
-  const drewIn = (id: string, w: Window): void => setDrew((d) => (d.get(id) === w ? d : new Map(d).set(id, w)));
+  const drewIn = (id: string, el: HTMLIFrameElement | null | undefined): void => { if (el) setDrew((d) => (d.get(id) === el ? d : new Map(d).set(id, el))); };
   // The air a page asked for lasts while it is on stage; the next page starts from the tone's own.
   useEffect(() => () => setMood(null), [current?.id]);
   const win = (): Window | null => (current ? frames.current[current.id]?.contentWindow ?? null : null);
@@ -199,11 +201,11 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     let f = 0;
     const t = window.setTimeout(() => {
       const el = frames.current[id];
-      if (!el || drawn(drewRef.current, id, el.contentWindow)) return;
+      if (!el || drawn(drewRef.current, id, el)) return;
       el.style.translate = '0 .5px';
       f = requestAnimationFrame(() => { f = requestAnimationFrame(() => { el.style.translate = ''; el.contentWindow?.postMessage({ tiffin: 'shown' }, '*'); }); });
     }, NUDGE_MS);
-    const most = window.setTimeout(() => { const w = frames.current[id]?.contentWindow; if (w) drewIn(id, w); }, WAIT_MAX_MS);
+    const most = window.setTimeout(() => drewIn(id, frames.current[id]), WAIT_MAX_MS);
     return () => { clearTimeout(t); clearTimeout(most); cancelAnimationFrame(f); };
   }, [current?.id]);
   // Covered by the curtain or a sheet: the page holds; uncovered, it goes on. (After the
@@ -265,7 +267,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       if (m.tiffin === 'time' && (e.source !== win() || coveredRef.current) && moved(e.source, m.t)) (e.source as Window).postMessage({ tiffin: 'pause', on: true }, '*');
       if (m.tiffin === 'ready') {
         const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source);
-        if (id) { drewIn(id, e.source as Window); if (e.source === win()) onFirst(); }
+        if (id) { drewIn(id, frames.current[id]); if (e.source === win()) onFirst(); }
         return;
       }
       if (m.tiffin === 'play') { const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source); if (id) onPlay?.(id); return; }
@@ -333,7 +335,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
         <iframe ref={(el) => { frames.current[p.id] = el; }} src={srcOf(p)} title={p.title}
           sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at && !covered ? 0 : -1} aria-hidden={i !== at || covered}
           // A page that comes in covered is held from its first frame, like a neighbour: the hold told before it loaded was not heard.
-          onLoad={(e) => { tellSafe(e.currentTarget.contentWindow); if (focusRef.current && p.id === current?.id) e.currentTarget.contentWindow?.postMessage({ tiffin: 'inside', on: true }, '*'); if (p.id === current?.id) onFirst(); const w = e.currentTarget.contentWindow; if (w) window.setTimeout(() => drewIn(p.id, w), 1500); if (p.id !== current?.id || coveredRef.current) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
+          onLoad={(e) => { tellSafe(e.currentTarget.contentWindow); if (focusRef.current && p.id === current?.id) e.currentTarget.contentWindow?.postMessage({ tiffin: 'inside', on: true }, '*'); if (p.id === current?.id) onFirst(); const el = e.currentTarget; window.setTimeout(() => drewIn(p.id, el), 1500); if (p.id !== current?.id || coveredRef.current) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
           style={folds ? { zIndex: z, clipPath: f ? clipOf(f.visible) : undefined, background: p.color || undefined }
             : pose ? { transform: pose.transform, opacity: pose.opacity, visibility: pose.opacity ? undefined : 'hidden', zIndex: layerOf(i - at), pointerEvents: i === at ? undefined : 'none', background: p.color || undefined }
             : { transform: `translate${axis.toUpperCase()}(calc(${(i - at) * 100}% + ${drag}px))`, background: p.color || undefined }} />
@@ -344,7 +346,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
         </>}
       </Fragment>;
     })}
-    {current && <div className="wait" aria-hidden="true" data-gone={drawn(drew, current.id, frames.current[current.id]?.contentWindow) ? '' : undefined} style={waitStyle(current)} />}
+    {current && <div className="wait" aria-hidden="true" data-gone={drawn(drew, current.id, frames.current[current.id]) ? '' : undefined} style={waitStyle(current)} />}
     <div className="line" ref={line} />
   </div>;
 }

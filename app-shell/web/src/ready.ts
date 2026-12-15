@@ -12,7 +12,7 @@ export const NUDGE_MS = 700;
  */
 export const WAIT_MAX_MS = 1200;
 
-/** Whether a page has drawn in the frame now holding it: the same page loaded again (a new window) has not. */
+/** Whether a page has drawn in the frame now holding it (its element): the same page in a frame made again has not. */
 export function drawn(said: ReadonlyMap<string, unknown>, id: string, win: unknown): boolean {
   return win != null && said.get(id) === win;
 }
