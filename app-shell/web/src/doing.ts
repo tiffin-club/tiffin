@@ -44,3 +44,12 @@ const since = (s: { at?: number }, now?: number, ko = false): string => (now !==
 export function cardShownOf(v: { page: { id: string; title: string; color: string; cover?: string | null } | null; link: string | null; startedAt: number }, card: { made?: unknown }, now = Date.now()): { made: { id: string; title: string; color: string; link: string; took: number; cover?: string | null } } | null {
   return !card.made && v.page && v.link ? { made: { id: v.page.id, title: v.page.title, color: v.page.color, link: v.link, took: now - v.startedAt, ...(v.page.cover ? { cover: v.page.cover } : {}) } } : null;
 }
+
+/**
+ * A card as the run's end leaves it (#508): one still making becomes the made or the failed card; one already made
+ * (shown early, above) keeps its page and takes the whole time and the measured cost, which only the end knows.
+ */
+export function cardEndedOf<C extends { made?: { took: number; cost?: number | null } }>(card: C, end: { made?: { took: number; cost?: number | null }; failed?: string }): C {
+  if (!card.made) return { ...card, ...end };
+  return end.made ? { ...card, made: { ...card.made, took: end.made.took, cost: end.made.cost ?? null } } : card;
+}
