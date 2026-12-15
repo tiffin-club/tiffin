@@ -4,6 +4,8 @@ type MakingStep = ({ step: 'tiffin' | 'search' | 'read' | 'pictures' | 'check' |
 const k = (chars: number): string => `${(chars / 1000).toFixed(1)}k`;
 const STAGE = { design: 'Designing the page', build: 'Building the page', look: 'Checking the screen', fix: 'Refining the details' } as const;
 const WROTE = { design: 'Designing', build: 'Building', look: 'Checking', fix: 'Refining' } as const;
+const STAGE_KO = { design: '페이지 설계 중', build: '페이지 만드는 중', look: '화면 확인 중', fix: '세부 다듬는 중' } as const;
+const WROTE_KO = { design: '설계 중', build: '만드는 중', look: '확인 중', fix: '다듬는 중' } as const;
 
 /**
  * What the making card says the run is doing: the stage it is in, from the last step told (staging 2026-12-10: the card
@@ -11,17 +13,20 @@ const WROTE = { design: 'Designing', build: 'Building', look: 'Checking', fix: '
  * what it has written so far as 12.0k, and, given the time now, how long it has been in the stage as 42s, so a stage
  * that thinks before it writes still moves on the card.
  */
-export function doingOf(steps: readonly MakingStep[], time?: number): string {
+export function doingOf(steps: readonly MakingStep[], time?: number, ko = false): string {
   const at = steps.findLastIndex((x) => x.step === 'stage' || x.step === 'write' || x.step === 'check');
   const now = steps[at];
   // Before the run has told anything, the card says nothing: its ticking clock and breathing dot show it has begun (no waiting line).
-  if (!now) return steps.some((x) => x.step === 'pictures') ? 'Capturing pictures' : steps.some((x) => x.step === 'search' || x.step === 'read' || x.step === 'item') ? 'Reading' : '';
-  if (now.step === 'check') return 'Checking the page';
+  if (!now) return steps.some((x) => x.step === 'pictures') ? (ko ? '사진 담는 중' : 'Capturing pictures') : steps.some((x) => x.step === 'search' || x.step === 'read' || x.step === 'item') ? (ko ? '자료 읽는 중' : 'Reading') : '';
+  if (now.step === 'check') return ko ? '페이지 점검 중' : 'Checking the page';
   const stage = steps.slice(0, at).findLast((x) => x.step === 'stage');
-  if (now.step === 'write') return stage?.step === 'stage' ? `${WROTE[stage.stage]} · ${k(now.chars)}${since(stage, time)}` : `Writing · ${k(now.chars)}`;
+  if (now.step === 'write') return stage?.step === 'stage' ? `${(ko ? WROTE_KO : WROTE)[stage.stage]} · ${k(now.chars)}${since(stage, time, ko)}` : `${ko ? '쓰는 중' : 'Writing'} · ${k(now.chars)}`;
   if (now.step !== 'stage') return '';
-  return STAGE[now.stage] + (now.round && now.of ? ` · ${now.round}/${now.of}` : '') + since(now, time);
+  return (ko ? STAGE_KO : STAGE)[now.stage] + (now.round && now.of ? ` · ${now.round}/${now.of}` : '') + since(now, time, ko);
 }
+
+/** What a page cost tiffin, measured, as the done card says it: two places, three under ten cents; nothing when it cost nothing. */
+export const costLine = (usd: number | null | undefined): string | null => (usd ? '$' + (usd < 0.1 ? usd.toFixed(3) : usd.toFixed(2)) : null);
 
 /** The cells the page left unchecked, as its card says them (#512): in the talk's language; nothing when every one was found. */
 export function uncheckedOf(steps: readonly { step: string; n?: unknown }[], ko: boolean): string | null {
@@ -30,7 +35,7 @@ export function uncheckedOf(steps: readonly { step: string; n?: unknown }[], ko:
 }
 
 /** How long a stage has run, as " · 42s", or nothing where the time is not known. */
-const since = (s: { at?: number }, now?: number): string => (now !== undefined && typeof s.at === 'number' ? ` · ${Math.max(0, Math.floor((now - s.at) / 1000))}s` : '');
+const since = (s: { at?: number }, now?: number, ko = false): string => (now !== undefined && typeof s.at === 'number' ? ` · ${Math.max(0, Math.floor((now - s.at) / 1000))}${ko ? '초' : 's'}` : '');
 
 /**
  * The page a run shows while it still works on it (the first keepable page is shown at once, the look and

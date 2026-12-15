@@ -203,14 +203,18 @@ export async function actsOf(db: D1Database, runId: string): Promise<{ what: Act
 export interface RunView {
   id: string; kind: Kind; state: State; steps: Step[]; tiffin: { name: string; fresh: boolean } | null; code: string;
   startedAt: number; endedAt: number | null; page: { id: string; title: string; color: string; tiffin: string; /** The page's picture, where it has one. */ cover: string | null } | null; link: string | null;
+  /** What the run cost tiffin in US dollars, from its ledger, once it has ended; null while it makes, or when it cost nothing (the person's own plan). */
+  costUsd: number | null;
 }
 
 export async function viewOf(db: D1Database, r: Row, origin: string): Promise<RunView> {
   const row = r.page_id ? await db.prepare('SELECT p.id, p.title, p.color, p.cover, t.subject AS tiffin FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ?').bind(r.page_id).first<{ id: string; title: string; color: string; cover: string | null; tiffin: string }>() : null;
   const page = row ? { ...row, cover: row.cover ? `${origin}/play/${row.id}/assets/${row.cover}` : null } : null;
+  const micros = r.state === 'making' ? 0 : (await db.prepare('SELECT SUM(cost_micros) AS c FROM run_cost WHERE run_id = ?').bind(r.id).first<{ c: number | null }>())?.c ?? 0;
   return {
     id: r.id, kind: r.kind, state: r.state, steps: JSON.parse(r.steps) as Step[], tiffin: r.tiffin ? JSON.parse(r.tiffin) as RunView['tiffin'] : null, code: r.code,
     startedAt: r.started_at, endedAt: r.ended_at, page: page ?? null, link: page ? `${origin}/?p=${page.id}` : null,
+    costUsd: micros > 0 ? micros / 1e6 : null,
   };
 }
 
