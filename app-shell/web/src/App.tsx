@@ -49,7 +49,7 @@ import { Comments } from './Comments.js';
 import { Info, Rail, Tiffins } from './Rail.js';
 import { autoOnce } from './once.js';
 import { crossTo, moveOf, shownOf, tiffinBeside, tiffinsOf, withPage, type Floor, type Move } from './reach.js';
-import { addressOf, madeCard, staysOn } from './stand.js';
+import { addressOf, lastAsk, madeCard, staysOn } from './stand.js';
 
 /** How long after the first page is in that the agent leans in, and how long it waits there before stepping back. */
 const LEAN_IN = 2800, LEAN_OUT = 1500;
@@ -289,8 +289,12 @@ export function App(): JSX.Element {
   /** Where the page stood on the face a turn brings back, so reloading its feed does not send it to the cover. */
   const stood = useRef<number | null>(null);
   // A page to land on once the feed has it: one just made, asked for from its notice.
+  // Only the feed asked last is put on stage (stand.ts lastAsk, #633).
+  const feeds = useRef(lastAsk());
   useEffect(() => {
+    const latest = feeds.current.ask();
     feed(tab).then((got) => {
+      if (!latest()) return;
       const ps = tab === 'mine' && lone.current ? withPage(got, lone.current) : tab === 'lounge' && guest.current ? withPage(got, guest.current) : got;
       // An answer for the tab the app is leaving for a page of the other one is not for the stage: the tab it hops to asks again.
       if (hop.current && hop.current !== tab) return;
