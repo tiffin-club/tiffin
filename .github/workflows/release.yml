@@ -79,6 +79,13 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
+      # A page plays in a real browser before anything ships: the bridge in the sandbox, its time, hold and turns, the talk
+      # (tests/play.e2e.mjs, on wrangler dev with local D1/R2). A gate, not a report: it was in no job and failed unseen.
+      - name: A page plays end to end
+        run: |
+          npm i --no-save --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+          node tests/play.e2e.mjs
       # Runs go through a queue (wrangler.toml, src/run/runs.ts); a deploy that names a missing queue fails, so it is made once here.
       - name: The runs queue exists
         run: |
