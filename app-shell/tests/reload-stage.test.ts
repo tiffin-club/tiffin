@@ -30,3 +30,15 @@ describe('a reload gives back what was on stage', () => {
     expect(app).toMatch(/hop\.current = o; opening\.current = want; setTab\(o\)/);
   });
 });
+
+describe('only the feed asked last is put on stage (#633)', async () => {
+  const { lastAsk } = await import('../web/src/stand.js');
+  it('an answer to an older ask is dropped once a newer one is made, whichever comes back first', () => {
+    const feeds = lastAsk();
+    const first = feeds.ask();
+    expect(first()).toBe(true);
+    const second = feeds.ask();
+    expect(first()).toBe(false);
+    expect(second()).toBe(true);
+  });
+});

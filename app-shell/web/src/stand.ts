@@ -20,3 +20,13 @@ export function madeCard<S>(v: MadeRun<S>, id: number): { id: number; run: strin
   if (v.state !== 'made' || !v.page || !v.link) return null;
   return { id, run: v.id, from: v.startedAt, steps: v.steps, ...(v.tiffin ? { tiffin: v.tiffin } : {}), made: { id: v.page.id, title: v.page.title, color: v.page.color, link: v.link, took: (v.endedAt ?? v.startedAt) - v.startedAt, cover: v.page.cover ?? null, cost: v.costUsd ?? null } };
 }
+
+/**
+ * Asks where only the last one asked is answered (#633, QA 12-15): the feed is asked on load and again once who is signed in
+ * is known, and an answer that came back after a newer ask was made put back the tiffin it was asked under, over the page
+ * the address named. `ask()` hands each ask its own check: true while no newer ask has been made.
+ */
+export function lastAsk(): { ask: () => () => boolean } {
+  let n = 0;
+  return { ask: () => { const mine = ++n; return () => mine === n; } };
+}

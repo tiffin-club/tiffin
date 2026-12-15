@@ -13,7 +13,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const PORT = 8798, BASE = `http://localhost:${PORT}`, CWD = new URL('..', import.meta.url).pathname;
 const SHOTS = process.env.SHOTS;
 /** Which checks run (CASES=526,499,633): by default the ones whose fix has landed. */
-const CASES = (process.env.CASES ?? '526,499').split(',');
+const CASES = (process.env.CASES ?? '526,499,633').split(',');
 execSync('npx wrangler d1 migrations apply DB --local', { cwd: CWD, stdio: 'ignore' });
 const dev = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'STAGING_PASS:e2e', '--var', `APP_ORIGIN:${BASE}`], { cwd: CWD, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
 const up = async () => { for (let i = 0; i < 120; i++) { try { if ((await fetch(BASE + '/manifest.webmanifest')).ok) return; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); } throw new Error('wrangler dev did not start'); };
@@ -42,12 +42,14 @@ try {
   await seed.close();
   const [fade] = made.map((m) => m.id);
 
-  const open = async (late = 0) => {
+  const open = async (late = null) => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, storageState: state, colorScheme: 'dark' });
     await ctx.addInitScript(() => { localStorage.setItem('tiffin.opens', 'mine'); });
     // The first feed answers after the one asked once who is signed in is known (QA #633's order).
-    let first = true;
-    if (late) await ctx.route('**/api/feed?tab=mine', async (r) => { const was = first; first = false; if (was) await new Promise((d) => setTimeout(d, late)); await r.continue(); });
+    // `late` is [which answer of Mine's feed (1st, 2nd) is held, for how long]: the app asks once on load and again once who is
+    // signed in is known, and either can answer last.
+    let n = 0;
+    if (late) await ctx.route('**/api/feed?tab=mine', async (r) => { n++; if (n === late[0]) await new Promise((d) => setTimeout(d, late[1])); await r.continue(); });
     return { ctx, app: await ctx.newPage() };
   };
   const pressed = (app) => app.locator(ON + '.rail [aria-label="Turn over"]').getAttribute('aria-pressed').catch(() => null);
@@ -98,7 +100,7 @@ try {
   }
 
   // #633: a page of the tiffin not shown first, named by the address, opens in its tiffin, the first feed answering late.
-  if (CASES.includes('633')) for (const late of [0, 1500]) {
+  if (CASES.includes('633')) for (const late of [null, [1, 1500], [2, 1500], [3, 1500], [4, 1500]]) {
     const { ctx, app } = await open(late);
     await app.goto(BASE + '/');
     await app.waitForTimeout(3000);
@@ -111,8 +113,8 @@ try {
     await app.waitForTimeout(6000);
     const got = await title(), url = new URL(app.url()).searchParams.get('p');
     await shot(app, `633-late${late}`);
-    if (got !== want || url !== target.id) fail(`#633 (first feed ${late} ms late) opened "${got}" (?p=${url}), not "${want}" (?p=${target.id}) from "${firstOn}"`);
-    else ok(`#633 (first feed ${late} ms late) "${want}" opens in its own tiffin from "${firstOn}"`);
+    if (got !== want || url !== target.id) fail(`#633 (feed held ${JSON.stringify(late)}) opened "${got}" (?p=${url}), not "${want}" (?p=${target.id}) from "${firstOn}"`);
+    else ok(`#633 (feed held ${JSON.stringify(late)}) "${want}" opens in its own tiffin from "${firstOn}"`);
     await ctx.close();
   }
 } finally {
