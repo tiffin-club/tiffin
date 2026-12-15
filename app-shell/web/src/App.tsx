@@ -9,6 +9,7 @@ import { doingOf, hasGoneQuiet, holdWorking, opensOnArrival } from './hermes.js'
 import { backFromPlan, talkFor, usesNext, WORDS, type Uses } from './who.js';
 import { shareLink } from './share.js';
 import { plain } from './markdown.js';
+import { splash } from './splash.js';
 import { backOf, hermesSilent, joined, limited, lineThread, threadOf, noModel, offered, paragraphs, restored, scopeAt, scopeMay, startOver, talksKorean, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
@@ -605,15 +606,19 @@ export function App(): JSX.Element {
     }).catch(() => undefined);
   }, []);
 
-  // The mark leaves once the first page is in; then the agent leans in, once, with its first words.
-  const first = useCallback(() => {
-    if (started) return;
-    setStarted(true);
-    const mark = document.getElementById('opening');
-    mark?.classList.add('gone');
-    // Gone from the page, not left over the top edge as an opaque full-screen box at opacity 0.
-    window.setTimeout(() => mark?.remove(), 400);
-  }, [started]);
+  // The mark leaves once the first page is in, or 2.5 s after the shell is drawn (splash.ts, #487); then the agent leans in, once, with its first words.
+  const lift = useRef<ReturnType<typeof splash> | null>(null);
+  useEffect(() => {
+    lift.current = splash(() => {
+      setStarted(true);
+      const mark = document.getElementById('opening');
+      mark?.classList.add('gone');
+      // Gone from the page, not left over the top edge as an opaque full-screen box at opacity 0.
+      window.setTimeout(() => mark?.remove(), 400);
+    });
+    return () => lift.current?.cancel();
+  }, []);
+  const first = useCallback(() => lift.current?.now(), []);
   useEffect(() => {
     if (!started) return;
     // Docked, until the person has opened the talk once, the lean-in stays and names itself in its pill (no way to
