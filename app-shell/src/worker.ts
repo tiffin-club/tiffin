@@ -1,3 +1,5 @@
+import { once } from './run/lease.js';
+import { begun, closeDead, closeRetried, settle } from './run/retry.js';
 import { meterOf, metered, type MeterEnv } from './make/meter.js';
 import { tracks } from './track/track.js';
 import { pages } from './page/bundle.js';
@@ -155,20 +157,30 @@ export default {
     if (env.DB) ctx.waitUntil(env.RUNS ? (env.RUNS as unknown as Queue<BeatMsg>).send({ beat: 'weather' }) : beat(env));
     // The talk is kept 30 days (src/model/lines.ts).
     if (env.DB) ctx.waitUntil(forgetOld(env.DB));
+    // Each job below takes a lease first (src/run/lease.ts): one still running from the last tick is not started beside itself.
+    const db = env.DB;
     // The Lounge tiffins people made theirs are read again from their stores, a day apart (src/store/fork.ts).
-    if (env.DB) ctx.waitUntil(keepForks(env).then((kept) => { if (kept.length) console.log(JSON.stringify({ event: 'forks_kept', kept })); }));
+    if (db) ctx.waitUntil(once(db, 'forks', () => keepForks(env)).then((kept) => { if (kept?.length) console.log(JSON.stringify({ event: 'forks_kept', kept })); }));
     // A kept page with no picture for its card is shot as the look shoots a front (src/page/covers.ts); C-Side only.
-    if (env.CSIDE) ctx.waitUntil(coverMissing(env).then((c) => { if (c.shot.length || c.failed.length || c.down) console.log(JSON.stringify({ event: 'covers', shot: c.shot.length, failed: c.failed, left: c.left, ...(c.down ? { down: c.down } : {}) })); }));
-    if (env.RUNS) ctx.waitUntil(queueDue(env).then((sent) => { if (sent.length) console.log(JSON.stringify({ event: 'keep_queued', runs: sent })); }));
-    else ctx.waitUntil(keepDue(env).then((kept) => { if (kept.length) console.log(JSON.stringify({ event: 'kept', kept })); }));
+    if (db && env.CSIDE) ctx.waitUntil(once(db, 'covers', () => coverMissing(env)).then((c) => { if (c && (c.shot.length || c.failed.length || c.down)) console.log(JSON.stringify({ event: 'covers', shot: c.shot.length, failed: c.failed, left: c.left, ...(c.down ? { down: c.down } : {}) })); }));
+    if (db && env.RUNS) ctx.waitUntil(once(db, 'keep', () => queueDue(env)).then((sent) => { if (sent?.length) console.log(JSON.stringify({ event: 'keep_queued', runs: sent })); }));
+    else if (db) ctx.waitUntil(once(db, 'keep', () => keepDue(env)).then((kept) => { if (kept?.length) console.log(JSON.stringify({ event: 'kept', kept })); }));
   },
-  /** The runs queue's consumer: one run a message, never retried (a run that failed says so on its row). */
+  /**
+   * The runs queue's consumer: one run a message. A run whose work throws is tried again later, at most MAX_RETRIES
+   * times (src/run/retry.ts); on its last try its row is closed as failed and the message goes to the dead-letter queue.
+   * A beat that fails is not retried: the next tick beats again, and health says the beat is late.
+   */
   async queue(batch: MessageBatch<RunMsg | BeatMsg>, env: Env): Promise<void> {
     env = metered(env);
     for (const m of batch.messages) {
       if (isBeat(m.body)) { try { await beat(env); } catch (e) { console.error(JSON.stringify({ level: 'error', event: 'beat_failed', message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' })); } m.ack(); continue; }
-      try { await consume(env, m.body); } catch (e) { console.error(JSON.stringify({ level: 'error', event: 'run_failed', run: m.body.run, message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' })); }
-      m.ack();
+      const msg = m.body, db = env.DB;
+      await settle(m as Message<RunMsg>, { run: msg.run }, async () => {
+        // Back after a throw: a run that had begun is closed, not made a second time.
+        if ((m.attempts ?? 1) > 1 && db && await begun(db, msg.run)) { await closeRetried(db, msg.run); return; }
+        await consume(env, msg);
+      }, async () => { if (db) await closeDead(db, msg.run); });
     }
   },
 } satisfies ExportedHandler<Env, RunMsg | BeatMsg>;
