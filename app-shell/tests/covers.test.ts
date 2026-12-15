@@ -72,6 +72,17 @@ describe('a kept page with no picture is shot as the look shoots its front', () 
     expect(await coverMissing(env, 12, T + 60_000)).toEqual({ shot: ['pg_good'], failed: [], left: 0 });
   });
 
+  it('a box that does not answer holds no page: the tick stops, says why, and the next tick shoots it', async () => {
+    const w = world(), e = eyes();
+    w.page('pg_cold', null);
+    let up = false;
+    const box = { fetch: async (u: string, init: never) => (up ? e.CSIDE.fetch(u, init) : new Response('starting', { status: 503 })) } as unknown as Fetcher;
+    const env = { DB: w.db, R2: w.r2, CSIDE: box };
+    expect(await coverMissing(env, 12, T)).toEqual({ shot: [], failed: [], left: 1, down: 'C-Side 503: starting' });
+    up = true;
+    expect(await coverMissing(env, 12, T + 60_000)).toEqual({ shot: ['pg_cold'], failed: [], left: 0 });
+  });
+
   it('a box is given the time a cold start takes', () => {
     expect(COVER_MS).toBeGreaterThanOrEqual(90_000);
     expect(readFileSync(new URL('../src/page/covers.ts', import.meta.url), 'utf8')).toMatch(/frontOf\(env, 'covers', html, await filesOf\(r2, id\), COVER_MS\)/);
