@@ -153,7 +153,7 @@ export default {
     // The Lounge tiffins people made theirs are read again from their stores, a day apart (src/store/fork.ts).
     if (env.DB) ctx.waitUntil(keepForks(env).then((kept) => { if (kept.length) console.log(JSON.stringify({ event: 'forks_kept', kept })); }));
     // A kept page with no picture for its card is shot as the look shoots a front (src/page/covers.ts); C-Side only.
-    if (env.CSIDE) ctx.waitUntil(coverMissing(env).then((c) => { if (c.shot.length || c.failed.length) console.log(JSON.stringify({ event: 'covers', shot: c.shot.length, failed: c.failed, left: c.left })); }));
+    if (env.CSIDE) ctx.waitUntil(coverMissing(env).then((c) => { if (c.shot.length || c.failed.length || c.down) console.log(JSON.stringify({ event: 'covers', shot: c.shot.length, failed: c.failed, left: c.left, ...(c.down ? { down: c.down } : {}) })); }));
     if (env.RUNS) ctx.waitUntil(queueDue(env).then((sent) => { if (sent.length) console.log(JSON.stringify({ event: 'keep_queued', runs: sent })); }));
     else ctx.waitUntil(keepDue(env).then((kept) => { if (kept.length) console.log(JSON.stringify({ event: 'kept', kept })); }));
   },

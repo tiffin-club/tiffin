@@ -10,7 +10,7 @@ import { frontOf } from '../make/critic.js';
 import type { CSideEnv } from '../make/capture.js';
 
 export interface CoversEnv extends CSideEnv { DB?: D1Database; R2?: R2Bucket }
-export interface Covered { shot: string[]; failed: string[]; left: number }
+export interface Covered { shot: string[]; failed: string[]; left: number; down?: string }
 
 /** Pages shot in one tick, one after another in one box (the box's name picks its container): each one load, a few seconds. */
 export const COVERS_PER_TICK = 12;
@@ -54,7 +54,9 @@ export async function coverMissing(env: CoversEnv, n = COVERS_PER_TICK, now = Da
     if (await held(db, 'cover:' + id, now)) continue;
     if (stop || done.shot.length + done.failed.length >= n) { done.left++; continue; }
     const html = await (await r2.get(`pages/${id}/index.html`))?.text();
-    const front = html ? await frontOf(env, 'covers', html, await filesOf(r2, id), COVER_MS) : null;
+    let front: string | null = null;
+    // A box that did not answer (asleep, starting, busy) is no fault of the page: nothing is held, the tick stops and says why.
+    try { front = html ? await frontOf(env, 'covers', html, await filesOf(r2, id), COVER_MS) : null; } catch (e) { done.down = (e as Error).message; stop = true; done.left++; continue; }
     if (!front) {
       // The box goes on with a load it was not answered for, so the next page would only wait behind it: the rest wait a tick.
       done.failed.push(id); await hold(db, 'cover:' + id, 1, FAILED_S, now);
