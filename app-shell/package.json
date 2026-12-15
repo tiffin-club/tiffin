@@ -11,6 +11,7 @@
     "e2e": "vite build && node tests/play.e2e.mjs",
     "e2e:focus": "vite build && node tests/focus.e2e.mjs",
     "e2e:turning": "vite build && node tests/turning.e2e.mjs",
+    "e2e:face": "vite build && node tests/face.e2e.mjs",
     "e2e:hear": "vite build && node tests/hear.e2e.mjs",
     "e2e:switch": "vite build && node tests/switch.e2e.mjs",
     "e2e:keyboard": "vite build && node tests/keyboard.e2e.mjs",

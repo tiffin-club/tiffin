@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Line 2, where to change</title>
+<style>
+  /* As the made page of QA 12-15 (#526): the front fades out by script over its last 0.6 s; the back is near black. */
+  html, body { margin: 0; height: 100%; background: #101614; color: #F2F0E8; font-family: system-ui, sans-serif; overflow: hidden; }
+  .face { position: fixed; inset: 0; transition: opacity .6s ease; }
+  .front { background: #00A84D; }
+  .back { opacity: 0; pointer-events: none; background: #101614; padding: 12vh 9vw; box-sizing: border-box; }
+  body.turned .back { opacity: 1; pointer-events: auto; }
+  h1 { position: absolute; left: 9vw; bottom: 30%; margin: 0; font-size: 8vmin; }
+</style>
+</head>
+<body>
+  <section class="face front" id="front"><h1>Line 2, where to change</h1></section>
+  <section class="face back"><h2>Five stations</h2><p>City Hall 1 · Jamsil 1 · Hongik 2</p></section>
+<script>
+  var D = 8, t = 0, held = false, last = 0, front = document.getElementById('front');
+  function draw() {
+    front.style.opacity = t > 7.4 ? String(1 - Math.min(1, (t - 7.4) / .6)) : '1';
+    document.body.classList.toggle('turned', t >= D);
+    if (window.tiffinTime) window.tiffinTime(t, D);
+  }
+  function frame(ms) { if (last && !held && t < D) { t = Math.min(D, t + Math.min(.1, (ms - last) / 1000)); draw(); } last = ms; requestAnimationFrame(frame); }
+  addEventListener('tiffinhold', function () { held = true; });
+  addEventListener('tiffinresume', function () { held = false; });
+  addEventListener('tiffinseek', function (e) { t = Math.max(0, Math.min(D, e.detail.t)); draw(); });
+  draw(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

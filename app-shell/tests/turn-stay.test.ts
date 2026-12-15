@@ -45,6 +45,28 @@ describe.skipIf(!browser)('a front the person turned to stays', { timeout: 30_00
   });
 });
 
+/** As the page made in QA 12-15 (#526): its front fades out by script over the last 40% of its one second, and its back is dark. */
+const FADES = `<style>.back{opacity:0}body.turned .back{opacity:1}</style>
+<div class="face front" id="front">Front</div><div class="face back">Back</div>
+<script>var d=1,t=0,held=false,last=performance.now(),fr=document.getElementById('front');function at(x){t=Math.min(x,d);fr.style.opacity=t>.6?String(1-(t-.6)/.4):'1';tiffinTime(t,d);document.body.classList.toggle('turned',t>=d)}
+addEventListener('tiffinseek',function(e){at(e.detail.t)});addEventListener('tiffinhold',function(){held=true});addEventListener('tiffinresume',function(e){held=false;at(e.detail.t)});
+(function f(n){var dt=(n-last)/1000;last=n;if(!held&&t<d)at(t+dt);requestAnimationFrame(f)})(performance.now());</script>`;
+
+describe.skipIf(!browser)('a front that fades out before its end', { timeout: 30_000 }, () => {
+  it('turned to by the person, it stands whole, never on a faded frame (#526: a black stage)', async () => {
+    const page = await browser!.newPage({ viewport: { width: 390, height: 844 } });
+    try {
+      await page.setContent(`<!doctype html><html><head><script>${BRIDGE_CLIENT}</script></head><body>${FADES}</body></html>`);
+      await page.waitForTimeout(1500);
+      await page.evaluate("postMessage({tiffin:'flip'}, '*')");
+      await page.waitForTimeout(2500);
+      const o = Number(await page.evaluate("getComputedStyle(document.getElementById('front')).opacity"));
+      expect(o).toBeGreaterThanOrEqual(.95);
+      expect(await page.evaluate("document.body.classList.contains('turned')")).toBe(false);
+    } finally { await page.close(); }
+  });
+});
+
 describe('Turn over says it is pressed once the turn has come round', async () => {
   const { pressedOf } = await import('../web/src/turn.js');
   it('follows the face the page said, and holds what it was while a turn is in the air', () => {
