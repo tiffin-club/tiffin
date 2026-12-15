@@ -124,6 +124,20 @@
   }
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", declare);
   else declare();
+  // Its first frame drawn ({tiffin:'ready'}, two animation frames after the document is read), and again when the app says
+  // the page is on stage ('shown'): the app keeps the page's colour over a frame that has not drawn (#513).
+  function ready() {
+    requestAnimationFrame(function() {
+      requestAnimationFrame(function() {
+        say({ tiffin: "ready" });
+      });
+    });
+  }
+  if (document.readyState === "loading") addEventListener("DOMContentLoaded", ready);
+  else ready();
+  addEventListener("message", function(e) {
+    if (e.source === parent && e.data && e.data.tiffin === "shown") ready();
+  });
   function y(t) {
     return t.screenY || t.clientY;
   }
