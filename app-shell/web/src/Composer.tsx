@@ -79,8 +79,9 @@ export function Composer({ placeholder, busy, onSend, onApps, onRefuse, focus, h
   // One hold: what was in the line when it began, and the hearing itself.
   const h = useRef<{ base: string; hold: Hold } | null>(null);
   const words = useRef<Words>({ said: '', soon: '' });
-  /** When the finger last lifted off the microphone: the send button takes its place, and the lift's own click must not send. */
-  const lifted = useRef(0);
+  /** When the finger last lifted off the microphone: the send button takes its place, and the lift's own click must not send.
+   * Never lifted is -Infinity, not 0: performance.now() counts from the load, so 0 refused every send for 600 ms after it. */
+  const lifted = useRef(-Infinity);
   // Asked once: where the server has no hearing at all, the button says so (off) instead of quietly not being there.
   useEffect(() => { let on = true; void hearingHere().then((here) => { if (!on) return; setMic((m) => (m !== 'none' ? m : here === 'unknown' ? 'none' : here)); }); return () => { on = false; }; }, []);
 
