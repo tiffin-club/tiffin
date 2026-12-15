@@ -2,7 +2,7 @@ import { ownerView, type MadeBy } from './madeby.js';
 import { linkedOf } from './reach.js';
 /** What the app asks the worker for. */
 import { WIN, type Heard } from './talked.js';
-export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; comments?: number; /** Its picture, where it has one (its card shows it). */ cover?: string }
+export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; comments?: number; /** Its picture, where it has one (its card shows it). */ cover?: string; /** Mine: its owner sent it to the Lounge. */ lounge?: true }
 /** One comment under a Lounge page, with the replies folded under it. */
 export interface Remark { id: string; name: string; picture: string; text: string; at: number; mine: boolean; likes: number; liked: boolean; disliked: boolean; maker: boolean; hearted: boolean; reported: boolean }
 export interface Thread { count: number; /** Whether the asker made this page's tiffin: they heart and remove. */ owner: boolean; items: (Remark & { replies: Remark[] })[] }
@@ -75,6 +75,7 @@ export const api = {
     const m = await fetch(`/api/pages/${id}/meta`, { credentials: 'same-origin' }).catch(() => null);
     return ownerView(page, m ? { ok: m.ok, status: m.status, body: m.ok ? await m.json() as MadeBy : undefined } : null);
   },
+  loungePage: (id: string, on: boolean): Promise<boolean> => post<{ ok?: boolean }>(`/api/pages/${id}/lounge`, { on }).then((r) => Boolean(r.ok), () => false),
   hidePage: (id: string, hidden: boolean): Promise<boolean> => post<{ ok?: boolean }>(`/api/pages/${id}/hide`, { hidden }).then((r) => Boolean(r.ok), () => false),
   deletePage: async (id: string): Promise<boolean> => (await fetch(`/api/pages/${id}`, { method: 'DELETE', credentials: 'same-origin', headers: { 'x-tiffin': '1' } }).catch(() => null))?.ok ?? false,
   lone: async (id: string): Promise<{ page: PageInfo; own: boolean } | null> => {

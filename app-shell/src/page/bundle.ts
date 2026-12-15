@@ -297,23 +297,29 @@ const plainObject = (v: unknown): v is Record<string, unknown> => !!v && typeof 
 /** How many of one tiffin's newest pages Mine brings: a tiffin alone brings as many as Mine did before; many share the room. */
 export const PAGES_A_TIFFIN = 12;
 /** How many pages Mine brings at most, and how many tiffins: every tiffin's newest page comes before any tiffin's second. */
-const PAGES_SHOWN = 120, TIFFINS_SHOWN = 60;
+const PAGES_SHOWN = 120, TIFFINS_SHOWN = 60, LOUNGE_SHOWN = 60;
 
 /**
  * A person's own pages, as the Mine feed lists them: every tiffin that has a page, newest page first, each under its
  * tiffin's name. Each tiffin's newest page is taken before any tiffin's second, so the rail (built from these) has a disk
  * for every tiffin, even one whose pages are older than another's latest dozen.
  */
-export async function pagesOf(db: D1Database, personId: string): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number; cover?: string }[]> {
-  const rows = (await db.prepare(`SELECT id, title, subject, color, cover, made_at, r FROM (
-      SELECT p.id, p.title, t.subject, p.color, p.cover, p.made_at, p.rowid AS r,
+export async function pagesOf(db: D1Database, personId: string): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number; cover?: string; lounge?: true }[]> {
+  const rows = (await db.prepare(`SELECT id, title, subject, color, cover, lounge_at, made_at, r FROM (
+      SELECT p.id, p.title, t.subject, p.color, p.cover, p.lounge_at, p.made_at, p.rowid AS r,
         ROW_NUMBER() OVER (PARTITION BY p.track_id ORDER BY p.made_at DESC, p.rowid DESC) AS k,
         DENSE_RANK() OVER (ORDER BY t.last DESC, t.id) AS n
       FROM pages p JOIN (SELECT t.id, t.subject, MAX(q.made_at) AS last FROM tracks t JOIN pages q ON q.track_id = t.id WHERE t.person_id = ? AND q.made_by = ? AND q.hidden_at IS NULL GROUP BY t.id) t ON t.id = p.track_id
       WHERE p.made_by = ? AND p.hidden_at IS NULL)
-    WHERE k <= ? AND n <= ? ORDER BY k, made_at DESC LIMIT ?`).bind(personId, personId, personId, PAGES_A_TIFFIN, TIFFINS_SHOWN, PAGES_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null; made_at: number; r: number }>()).results;
+    WHERE k <= ? AND n <= ? ORDER BY k, made_at DESC LIMIT ?`).bind(personId, personId, personId, PAGES_A_TIFFIN, TIFFINS_SHOWN, PAGES_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null; lounge_at: number | null; made_at: number; r: number }>()).results;
   // Its picture, where it has one, so its card in Mine shows the page (iPhone, 12-13).
-  return rows.sort((a, b) => b.made_at - a.made_at || b.r - a.r).map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}) }));
+  return rows.sort((a, b) => b.made_at - a.made_at || b.r - a.r).map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.lounge_at ? { lounge: true as const } : {}) }));
+}
+
+/** The pages people sent to the Lounge, newest sent first, as its feed lists them (a page hidden by its owner is not there). */
+export async function loungePages(db: D1Database): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number; cover?: string }[]> {
+  const rows = (await db.prepare('SELECT p.id, p.title, t.subject, p.color, p.cover FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.lounge_at IS NOT NULL AND p.hidden_at IS NULL ORDER BY p.lounge_at DESC LIMIT ?').bind(LOUNGE_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null }>()).results;
+  return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}) }));
 }
 
 /** A page of the person's own that they have not opened yet, as the agent is offered it to look at while another is made. */
@@ -390,7 +396,7 @@ const json = (body: unknown, status = 200): Response => Response.json(body, { st
 export async function pages(request: Request, env: PageEnv, get: Fetch = fetch): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname, method = request.method;
   const play = path.match(new RegExp(`^/play/(${ID})(?:/assets/([^/]+))?$`));
-  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide))?)?$`));
+  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge))?)?$`));
   if (!play && !api) return null;
   if (!env.DB || !env.R2) return play ? new Response('Not found', { status: 404 }) : json({ error: 'NOT_HERE' }, 404);
   const store = { ...env, DB: env.DB, R2: env.R2 };
@@ -464,6 +470,13 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const hidden = !(plainObject(body) && body.hidden === false);
     await env.DB.prepare('UPDATE pages SET hidden_at = ? WHERE id = ?').bind(hidden ? Date.now() : null, id).run();
     return json({ ok: true, hidden });
+  }
+  // The owner sends a page to the Lounge, or takes it back; nobody else may (owner 12-13: what is published gathers there).
+  if (what === 'lounge' && method === 'POST') {
+    if (row.made_by !== p.id) return json({ error: 'NOT_YOURS' }, 403);
+    const on = !(plainObject(body) && body.on === false);
+    await env.DB.prepare('UPDATE pages SET lounge_at = ? WHERE id = ?').bind(on ? Date.now() : null, id).run();
+    return json({ ok: true, lounge: on });
   }
   // The owner deletes a page whole (the app has already given ten seconds to undo): its files, its marks and comments, its row.
   if (!what && method === 'DELETE') {

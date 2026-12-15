@@ -975,6 +975,13 @@ export function App(): JSX.Element {
     if (done === 'copied') notify({ title: 'Link copied', line: page.title, color: page.color });
     else if (done === 'failed') notify({ title: 'Link not copied', line: url, color: page.color });
   };
+  // The person's own page to the Lounge, or back (owner 12-13): the tray turns at once, a refusal turns it back. The Lounge is asked for its pages each time it is opened.
+  const [sent, setSent] = useState<Record<string, boolean>>({});
+  const send = (p: PageInfo): void => {
+    const on = !(sent[p.id] ?? p.lounge === true);
+    setSent((s) => ({ ...s, [p.id]: on }));
+    void api.loungePage(p.id, on).then((ok) => { if (!ok) setSent((s) => ({ ...s, [p.id]: !on })); });
+  };
   // Marking needs an account: someone not signed in is brought to the talk, where signing in is.
   const mark = (kind: keyof Marks, on: boolean): void => {
     if (!page) return;
@@ -1040,7 +1047,7 @@ export function App(): JSX.Element {
               onPlay={on ? (id) => setPlays((s) => (s.has(id) ? s : new Set(s).add(id))) : undefined}
               onFace={(id, back) => setFaces((f) => (f.get(id) === back ? f : new Map(f).set(id, back)))}
               rail={lane} stow={stow} onTone={on ? tone : undefined} onBeyond={on && t === 'mine' ? beyond : undefined} />
-            {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onTurn={faces.has(pg.id) ? () => setFlip((f) => f + 1) : undefined} turned={faces.get(pg.id) === true} onMore={() => setMore(true)} onFocus={() => setFocus(true)} play={plays.has(pg.id)}
+            {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} publish={t === 'mine' && on && pg.id.startsWith('pg_') ? { on: sent[pg.id] ?? pg.lounge === true, onTap: () => send(pg) } : undefined} onTurn={faces.has(pg.id) ? () => setFlip((f) => f + 1) : undefined} turned={faces.get(pg.id) === true} onMore={() => setMore(true)} onFocus={() => setFocus(true)} play={plays.has(pg.id)}
               said={t === 'lounge' && !pg.id.startsWith('pg_') ? { count: counts[pg.id] ?? pg.comments ?? 0, onOpen: () => setSaid(true) } : undefined} onFork={forkable(t, pg.id) ? fork : undefined} />}
             {v && <Info pages={ps} at={v.at} railed={t === 'mine' && v.all.length > 0} onAt={on ? setAt : undefined} />}
           </>;
@@ -1063,7 +1070,7 @@ export function App(): JSX.Element {
       onRefuse={() => notify({ title: 'That one can’t go along', line: 'Photos, or PDFs up to 3 MB, three at a time' })} />
     {said && page && <Comments page={page} me={me?.person ? { name: me.person.name, picture: me.person.picture } : null} onClose={() => setSaid(false)} onCount={(n) => setCounts((c) => ({ ...c, [page.id]: n }))} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}
     {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => setMore(false)}
-      onFavorite={() => mark('favorite', !has('favorite'))} onReport={() => mark('report', true)}
+      onFavorite={() => mark('favorite', !has('favorite'))} onShare={() => { setMore(false); void share(); }} onReport={() => mark('report', true)}
       onCopy={() => { const url = `${location.origin}/?p=${page.id}`;
         return (navigator.clipboard?.writeText(url) ?? Promise.reject()).then(() => true, () => false).then((ok) => { if (!ok) { setMore(false); notify({ title: 'Link not copied', line: url, color: page.color }); } return ok; }); }}
       onHide={() => { const id = page.id; setMore(false); setAll((a) => a.filter((x) => x.id !== id)); void api.hidePage(id, true);

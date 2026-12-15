@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { badgesOf, inkOn } from './badge.js';
-import { Bubble, Focus, Fork, Heart, More, Plus, Share, Turn } from './icons.js';
+import { Bubble, Focus, Fork, Heart, More, Plus, Publish, Turn } from './icons.js';
 import { forkLabel } from './fork.js';
 import { runOf } from './run.js';
 
 /** Beside the page: like (its count only when there is one), share, the way over to the page's back, and More. Ported from Campsite's FeedRail. */
-export function Rail({ page, liked, onLike, onShare, onTurn, turned = false, onMore, said, onFork, onFocus, play = false }: { page: PageInfo; liked: boolean; onLike: () => void; onShare: () => void; /** Turns the page over: on the front itself, never only in More. Left out for a page with no back (the bridge's 'face'). */ onTurn?: () => void; /** The page shows its back. */ turned?: boolean; onMore: () => void; /** The Lounge's comments: how many, and the tap that opens them. */ said?: { count: number; onOpen: () => void }; /** A Lounge tiffin made the person's own (spec 12-11, Lounge Fork): fork.ts says where it is offered. */ onFork?: () => void; /** The page takes the whole screen (focus.ts); `play` is set where the page says it is played with the hands, and the button then shows it. */ onFocus: () => void; play?: boolean }): JSX.Element {
+export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onMore, said, onFork, onFocus, play = false }: { page: PageInfo; liked: boolean; onLike: () => void; /** The person's own page in Mine: sent to the Lounge (on), and the tap that sends it or takes it back (owner 12-13). Sharing elsewhere is in More. */ publish?: { on: boolean; onTap: () => void }; /** Turns the page over: on the front itself, never only in More. Left out for a page with no back (the bridge's 'face'). */ onTurn?: () => void; /** The page shows its back. */ turned?: boolean; onMore: () => void; /** The Lounge's comments: how many, and the tap that opens them. */ said?: { count: number; onOpen: () => void }; /** A Lounge tiffin made the person's own (spec 12-11, Lounge Fork): fork.ts says where it is offered. */ onFork?: () => void; /** The page takes the whole screen (focus.ts); `play` is set where the page says it is played with the hands, and the button then shows it. */ onFocus: () => void; play?: boolean }): JSX.Element {
   const likes = page.likes + (liked ? 1 : 0);
   return <div className="rail">
     <button className="tap" type="button" aria-label="Like" aria-pressed={liked} onClick={onLike}><Heart on={liked} /></button>
@@ -14,7 +14,7 @@ export function Rail({ page, liked, onLike, onShare, onTurn, turned = false, onM
     {said && <><button className="tap" type="button" aria-label="Comments" onClick={said.onOpen}><Bubble /></button>
       <span>{said.count > 0 ? said.count.toLocaleString('en-US') : ''}</span></>}
     {onFork && <button className="tap" type="button" data-bare aria-label={forkLabel()} title={forkLabel()} onClick={onFork}><Fork /></button>}
-    <button className="tap" type="button" data-bare aria-label="Share" onClick={onShare}><Share /></button>
+    {publish && <button className="tap" type="button" data-bare data-on={publish.on ? '' : undefined} aria-label={publish.on ? 'In the Lounge' : 'Send to the Lounge'} aria-pressed={publish.on} onClick={publish.onTap}><Publish on={publish.on} /></button>}
     {onTurn && <button className="tap" type="button" data-bare data-sound="flip" aria-label="Turn over" aria-pressed={turned} onClick={onTurn}><Turn /></button>}
     <button className="tap" type="button" data-bare data-play={play ? '' : undefined} aria-label="Focus" onClick={onFocus}><Focus /></button>
     <button className="tap" type="button" data-bare aria-label="More" onClick={onMore}><More /></button>

@@ -1,5 +1,5 @@
 import { personOf } from '../account/auth.js';
-import { pagesOf as ownPages } from '../page/bundle.js';
+import { loungePages, pagesOf as ownPages } from '../page/bundle.js';
 import { withBridge } from '../play/bridge.js';
 import { playHeaders } from '../play/serve.js';
 import { coverPage, pictureSites } from './pages.js';
@@ -151,7 +151,9 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     // they made into tiffins.
     const stores = mine ? await Promise.all(rows.map((r) => storeOf(env, r).catch(() => null))) : [];
     const made = [...(p ? [...await ownPages(env.DB, p.id), ...await forkPagesOf(env, p.id)] : []), ...rows.flatMap((r, i) => pagesOf(r, stores[i]))];
-    let pages = mine && made.length ? made : [...made, ...house];
+    // The Lounge leads with what people sent to it from Mine, newest first, then the stores, then the house's.
+    const sent = mine ? [] : await loungePages(env.DB);
+    let pages = mine && made.length ? made : [...sent, ...made, ...house];
     if (marked) {
       const ids = p ? (await env.DB.prepare('SELECT page_id FROM marks WHERE person_id = ? AND kind = ? ORDER BY at DESC').bind(p.id, marked).all<{ page_id: string }>()).results.map((r) => r.page_id) : [];
       pages = ids.flatMap((id) => pages.filter((x) => x.id === id));

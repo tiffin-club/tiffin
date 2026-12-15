@@ -13,8 +13,12 @@ export const ThumbDown = ({ on }: { on?: boolean }): JSX.Element => <svg width="
 export const Dots = (): JSX.Element => <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" /></svg>;
 export const Trash = (): JSX.Element => <I><path d="M5 7h14M10 4h4M7 7l1 13h8l1-13M10 11v6M14 11v6" /></I>;
 export const Send = (): JSX.Element => <I><path d="M12 19V5m0 0-6 6m6-6 6 6" /></I>;
-export const Share = ({ size = 26 }: { size?: number }): JSX.Element =>
-  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}><path d="M12 15V4m0 0-4 4m4-4 4 4M5 13v6h14v-6" /></svg>;
+/** Send to the Lounge: up out of the tray; once it is there, a check in the tray. */
+export const Publish = ({ on, size = 26 }: { on?: boolean; size?: number }): JSX.Element =>
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}>{on ? <path d="M8 9.5l3 3 5.5-6M5 13v6h14v-6" /> : <path d="M12 15V4m0 0-4 4m4-4 4 4M5 13v6h14v-6" />}</svg>;
+/** Share elsewhere: an arrow curving from left to right out of a cup. */
+export const Share = ({ size = 20 }: { size?: number }): JSX.Element =>
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}><path d="M4 11v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" /><path d="M8 15c0-4.4 3.2-7.5 8-7.5h4m0 0-3.5-3.5M20 7.5 16.5 11" /></svg>;
 /** Make it mine: a page, and a second taken from it with a plus. */
 export const Fork = ({ size = 26 }: { size?: number }): JSX.Element =>
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}><path d="M15 4H7a2 2 0 0 0-2 2v10" /><rect x="9" y="8" width="10" height="12" rx="2" /><path d="M14 11.5v5M11.5 14h5" /></svg>;

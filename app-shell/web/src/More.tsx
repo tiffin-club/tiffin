@@ -1,7 +1,7 @@
 import { useSheetSound } from './sound/chrome.js';
 import { Fragment, useEffect, useState, type JSX } from 'react';
 import { api, type PageInfo } from './api.js';
-import { Check, Copy, Flag, Hide, Star, Trash } from './icons.js';
+import { Check, Copy, Flag, Hide, Share, Star, Trash } from './icons.js';
 import { madeByLine, type MadeBy } from './madeby.js';
 import { ARMED_FOR, reportTap } from './report.js';
 
@@ -20,8 +20,8 @@ export function ReportRow({ armed, reported, onTap }: { armed: boolean; reported
     aria-label={armed && !reported ? 'Send report' : undefined} onClick={onTap}><span className="row-mark"><Flag /></span>{reported ? 'Reported' : 'Report'}</button>;
 }
 
-export function More({ page, favorite, reported, onFavorite, onCopy, onReport, onClose, onHide, onDelete }: {
-  page: PageInfo; favorite: boolean; reported: boolean; onFavorite: () => void; /** The page's address, to the clipboard: whether it went. */ onCopy: () => Promise<boolean>; onReport: () => void; onClose: () => void;
+export function More({ page, favorite, reported, onFavorite, onShare, onCopy, onReport, onClose, onHide, onDelete }: {
+  page: PageInfo; favorite: boolean; reported: boolean; onFavorite: () => void; /** Out of the app: the system's share sheet with its link (the rail's tray sends it to the Lounge). */ onShare: () => void; /** The page's address, to the clipboard: whether it went. */ onCopy: () => Promise<boolean>; onReport: () => void; onClose: () => void;
   /** Its owner's alone: hide it out of Mine, or delete it (both with ten seconds to undo). */ onHide?: () => void; onDelete?: () => void;
 }): JSX.Element {
   useSheetSound();
@@ -47,6 +47,7 @@ export function More({ page, favorite, reported, onFavorite, onCopy, onReport, o
       {own?.made && <small className="made-by">{madeByLine(own.made).split(' · ').map((w, i) => <Fragment key={i}>{i ? ' · ' : ''}<span>{w}</span></Fragment>)}</small>}
       <div className="rows">
         <button className="row tap" type="button" aria-pressed={favorite} onClick={onFavorite}><span className="row-mark"><Star on={favorite} /></span>{favorite ? 'Favorited' : 'Favorite'}</button>
+        <button className="row tap" type="button" onClick={onShare}><span className="row-mark"><Share /></span>Share</button>
         <button className="row tap" type="button" data-copied={copied || undefined} onClick={() => void copy()}><span className="row-mark">{copied ? <Check /> : <Copy />}</span>{copied ? 'Copied' : 'Copy link'}</button>
       </div>
       {own === null && <div className="rows"><ReportRow armed={armed} reported={reported} onTap={report} /></div>}
