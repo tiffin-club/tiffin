@@ -63,6 +63,9 @@ try {
     const c0 = await census();
     if (c0.turn !== (turn === 'still' ? 'fade' : turn)) fail(`${tag}: the stage plays ${c0.turn}`);
     if (c0.n > 3 || new Set(c0.ids).size !== c0.ids.length) fail(`${tag}: ${c0.n} frames loaded (${c0.ids})`);
+    // A page that turned to its back by itself is brought to its front first: up and down on a back only turn it over (Pages.tsx backNow).
+    const over = app.locator(ON + '.rail [aria-label="Turn over"]');
+    if (await over.count() && (await over.getAttribute('aria-pressed')) === 'true') { await over.click(); await app.waitForTimeout(500); }
     const fr = await app.locator(ON + '.pages').boundingBox();
     const cdp = await ctx.newCDPSession(app);
     const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });

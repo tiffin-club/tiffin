@@ -24,6 +24,10 @@ custom_domain = true
 
 [vars]
 APP_ORIGIN = "https://app.tiffin.club"
+# Hearing in the talk (src/hear/hear.ts): without a day set here /api/hear answers 404 and the microphone is never on,
+# whatever the key. The owner's own numbers, the same as staging's: one hundred minutes a day, one minute a hold (12-13).
+HEAR_DAY_SECONDS = "6000"
+HEAR_HOLD_SECONDS = "60"
 
 [[d1_databases]]
 binding = "DB"

@@ -3,7 +3,7 @@ import { withBridge } from '../play/bridge.js';
 import { playHeaders } from '../play/serve.js';
 import { coverPage, pictureSites } from './pages.js';
 import { piecePage, titleOf } from './piece.js';
-import { base, readStore, type Fetch, type Store } from './read.js';
+import { base, cardPictures, readStore, type Fetch, type Store } from './read.js';
 
 /*
  * A Lounge tiffin made the person's own (spec 12-11, Lounge Fork step 1). The tap keeps, 1:1, what the Lounge showed at
@@ -14,7 +14,7 @@ import { base, readStore, type Fetch, type Store } from './read.js';
  * Page ids: f-{fork} for the cover, f-{fork}.{n} for the n-th product page.
  */
 export interface ForkEnv { DB?: D1Database; R2?: R2Bucket }
-interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number }
+interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; cover?: string }
 
 const DAY = 24 * 3600_000, PER_TICK = 3;
 const LOUNGE = /^t-([a-z0-9-]{1,48})(?:\.([1-9]\d?))?$/;
@@ -73,12 +73,16 @@ export async function forkTiffin(env: ForkEnv, personId: string, page: unknown):
 }
 
 /** The person's copies as Mine lists them: each one's cover, then its pages, the newest copy first. */
-export async function forkPagesOf(db: D1Database, personId: string): Promise<PageInfo[]> {
-  const rows = (await db.prepare('SELECT id, name, data FROM forks WHERE person_id = ? ORDER BY made_at DESC, rowid DESC LIMIT 6').bind(personId).all<Row>()).results;
-  return rows.flatMap((r) => {
+export async function forkPagesOf(env: ForkEnv, personId: string): Promise<PageInfo[]> {
+  const rows = (await env.DB!.prepare('SELECT id, name, data FROM forks WHERE person_id = ? ORDER BY made_at DESC, rowid DESC LIMIT 6').bind(personId).all<Row>()).results;
+  const copies = await Promise.all(rows.map((r) => copyOf(env, r.data).catch(() => null)));
+  return rows.flatMap((r, k) => {
     const d = JSON.parse(r.data) as Kept, color = ('kit' in d ? d.kit?.color : d.color) ?? '';
-    return [{ id: `f-${r.id}`, title: base(d.host), tiffin: d.mark, color, likes: 0 },
-      ...d.pieces.map((p, i) => ({ id: `f-${r.id}.${i + 1}`, title: titleOf(p), tiffin: d.mark, color, likes: 0 }))];
+    // Each card shows the store's own photo its page plays (the cover's banner, the product's photo).
+    const pics = copies[k] ? cardPictures(copies[k]!.s, d.pieces) : [];
+    const cover = (i: number): { cover?: string } => (pics[i] ? { cover: pics[i] } : {});
+    return [{ id: `f-${r.id}`, title: base(d.host), tiffin: d.mark, color, likes: 0, ...cover(0) },
+      ...d.pieces.map((p, i) => ({ id: `f-${r.id}.${i + 1}`, title: titleOf(p), tiffin: d.mark, color, likes: 0, ...cover(i + 1) }))];
   });
 }
 

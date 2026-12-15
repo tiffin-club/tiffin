@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { d1 } from './d1.js';
+import { COVER_NAME, coverMissing, SETTLED_MS } from '../src/page/covers.js';
+import { cardPictures, type Store } from '../src/store/read.js';
+
+const JPEG = '/9j/4AAQSkZJRgABAQAAAQABAAD';
+const T = 1_800_000_000_000;
+
+function bucket(): R2Bucket & { keys: Map<string, Uint8Array> } {
+  const keys = new Map<string, Uint8Array>();
+  const obj = (k: string) => { const b = keys.get(k)!; return { key: k, size: b.length, text: async () => new TextDecoder().decode(b), arrayBuffer: async () => b.buffer, httpMetadata: { contentType: k.endsWith('.png') ? 'image/png' : undefined } }; };
+  return {
+    keys,
+    get: async (k: string) => (keys.has(k) ? obj(k) : null),
+    put: async (k: string, v: string | Uint8Array) => { keys.set(k, typeof v === 'string' ? new TextEncoder().encode(v) : v); },
+    list: async ({ prefix }: { prefix: string }) => ({ objects: [...keys.keys()].filter((k) => k.startsWith(prefix)).map(obj) }),
+  } as unknown as R2Bucket & { keys: Map<string, Uint8Array> };
+}
+
+/** C-Side answering the front shot: a JPEG, or nothing for the pages named. */
+function eyes(fails: string[] = []): { CSIDE: Fetcher; asked: { box: string; html: string }[] } {
+  const asked: { box: string; html: string }[] = [];
+  return {
+    asked,
+    CSIDE: { fetch: async (_u: string, init: { headers: Record<string, string>; body: string }) => {
+      const box = init.headers['x-box']!, html = (JSON.parse(init.body) as { loads: { html: string }[] }).loads[0]!.html;
+      asked.push({ box, html });
+      return Response.json({ outs: [fails.some((f) => html.includes(`>${f}<`)) ? { ok: false } : { ok: true, outputs: [null, JPEG] }] });
+    } } as unknown as Fetcher,
+  };
+}
+
+function world() {
+  const { db, raw } = d1(), r2 = bucket();
+  raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('g_1', 'a@x.example', 'A', '', 1)").run();
+  raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES ('tr_1', 'g_1', 'tides', 'Tides', 1, 1)").run();
+  const page = (id: string, cover: string | null, at = T - SETTLED_MS - 1, hidden: number | null = null) => {
+    raw.prepare('INSERT INTO pages (id, track_id, made_by, title, cover, made_at, updated_at, hidden_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(id, 'tr_1', 'g_1', id, cover, at, at, hidden);
+    void r2.put(`pages/${id}/index.html`, `<html><head></head><body><img src="assets/photo.png">${id}</body></html>`);
+    void r2.put(`pages/${id}/assets/photo.png`, new Uint8Array([137, 80, 78, 71]));
+  };
+  const cover = (id: string) => (raw.prepare('SELECT cover FROM pages WHERE id = ?').get(id) as { cover: string | null }).cover;
+  return { db, raw, r2, page, cover };
+}
+
+describe('a kept page with no picture is shot as the look shoots its front', () => {
+  it('shoots only pages that have none, keeps the front as their cover, and a second run shoots nothing', async () => {
+    const w = world(), e = eyes();
+    w.page('pg_old', null); w.page('pg_has', 'web-1.jpg'); w.page('pg_hidden', null, undefined, 1); w.page('pg_new', null, T - 1000);
+    const env = { DB: w.db, R2: w.r2, CSIDE: e.CSIDE };
+    expect(await coverMissing(env, 12, T)).toEqual({ shot: ['pg_old'], failed: [], left: 0 });
+    expect(w.cover('pg_old')).toBe(COVER_NAME);
+    expect(w.r2.keys.has(`pages/pg_old/assets/${COVER_NAME}`)).toBe(true);
+    expect(w.cover('pg_has')).toBe('web-1.jpg');
+    expect(w.cover('pg_hidden')).toBeNull();
+    // Played with its own files inline, as the look plays it.
+    expect(e.asked[0]!.html).toContain('data:image/png;base64,');
+    // One box for them all: a box's name picks its container.
+    expect(e.asked[0]!.box).toBe('covers');
+    expect(await coverMissing(env, 12, T)).toEqual({ shot: [], failed: [], left: 0 });
+    expect(e.asked).toHaveLength(1);
+  });
+
+  it('a page whose shot fails is skipped and counted, not tried again for a week; the rest go on', async () => {
+    const w = world(), e = eyes(['pg_bad']);
+    w.page('pg_bad', null, T - SETTLED_MS - 2); w.page('pg_good', null);
+    const env = { DB: w.db, R2: w.r2, CSIDE: e.CSIDE };
+    expect(await coverMissing(env, 12, T)).toEqual({ shot: ['pg_good'], failed: ['pg_bad'], left: 0 });
+    expect(w.cover('pg_bad')).toBeNull();
+    expect(await coverMissing(env, 12, T + 60_000)).toEqual({ shot: [], failed: [], left: 0 });
+    expect((await coverMissing(env, 12, T + 8 * 24 * 3600_000)).failed).toEqual(['pg_bad']);
+  });
+
+  it('a few a tick, telling how many are left', async () => {
+    const w = world(), e = eyes();
+    for (let i = 0; i < 5; i++) w.page(`pg_${i}`, null, T - SETTLED_MS - i);
+    const env = { DB: w.db, R2: w.r2, CSIDE: e.CSIDE };
+    expect(await coverMissing(env, 2, T)).toEqual({ shot: ['pg_0', 'pg_1'], failed: [], left: 3 });
+    expect((await coverMissing(env, 2, T)).left).toBe(1);
+  });
+
+  it('without C-Side nothing is shot', async () => {
+    const w = world();
+    w.page('pg_old', null);
+    expect(await coverMissing({ DB: w.db, R2: w.r2 }, 12, T)).toEqual({ shot: [], failed: [], left: 0 });
+  });
+
+  it('runs on every tick of the clock where C-Side is bound', () => {
+    expect(readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8')).toMatch(/if \(env\.CSIDE\) ctx\.waitUntil\(coverMissing\(env\)/);
+  });
+});
+
+describe("a store tiffin's cards show the store's own photos", () => {
+  const store = { origin: 'https://knit.example', host: 'knit.example', name: 'Knit', mark: 'Knit', videos: [],
+    kit: { banners: ['https://knit.example/banner.jpg'] },
+    items: [
+      { name: 'Scarf', images: ['https://knit.example/scarf.jpg'] },
+      { name: 'Hat', images: ['https://knit.example/ha"t.jpg'] },
+    ] } as unknown as Store;
+  it('the cover its banner, each product its photo, and nothing that could break out of the CSS', () => {
+    expect(cardPictures(store, ['Scarf', 'Hat', 'Gone'])).toEqual(['https://knit.example/banner.jpg', 'https://knit.example/scarf.jpg', undefined, undefined]);
+    expect(cardPictures({ ...store, kit: { banners: [] } }, [])).toEqual(['https://knit.example/scarf.jpg']);
+  });
+  it("Mine reads each store and its copies for their pictures", () => {
+    const routes = readFileSync(new URL('../src/store/routes.ts', import.meta.url), 'utf8'), fork = readFileSync(new URL('../src/store/fork.ts', import.meta.url), 'utf8');
+    expect(routes).toMatch(/const stores = mine \? await Promise\.all\(rows\.map\(\(r\) => storeOf\(env, r\)/);
+    expect(routes).toMatch(/pagesOf\(r, stores\[i\]\)/);
+    expect(fork).toMatch(/cardPictures\(copies\[k\]!\.s, d\.pieces\)/);
+  });
+});
