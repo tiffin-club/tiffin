@@ -293,6 +293,16 @@
     T.t = Math.max(0, Math.min(t, d));
     T.d = d;
     // A front the person turned to stands on its last front frame, before the page's own end would turn it over (#469).
+    // A page that fades its front out before its end stands on the last frame its front was whole (#526, QA 12-15: it stood
+    // on a front faded to 6%, a black stage for five minutes).
+    if (L.stay && !L.held) {
+      if (lit()) L.lit = T.t;
+      else if (typeof L.lit === "number" && T.t > L.lit) {
+        L.held = true;
+        dispatchEvent(new CustomEvent("tiffinhold", { detail: { t: L.lit } }));
+        dispatchEvent(new CustomEvent("tiffinseek", { detail: { t: L.lit } }));
+      }
+    }
     if (L.stay && !L.held && T.t >= T.d - STAY) {
       L.held = true;
       dispatchEvent(new CustomEvent("tiffinhold", { detail: { t: T.t } }));
@@ -319,6 +329,14 @@
     var c = getComputedStyle(b);
     // A back face is away when it is hidden, not drawn, or faded out (a page that turns by opacity never sets the first two).
     return c.visibility === "hidden" || c.display === "none" || parseFloat(c.opacity) < 0.05 || b.getAttribute("aria-hidden") === "true";
+  }
+  // Whether the front is whole: its face (.face.front, or the face that is not the back) at full opacity, as the page last set it.
+  // A page with no front face of its own is taken as whole.
+  function lit() {
+    var f = document.querySelector(".face.front") || document.querySelector(".face:not(.back)");
+    if (!f) return true;
+    var c = getComputedStyle(f), o = f.style.opacity !== "" ? parseFloat(f.style.opacity) : parseFloat(c.opacity);
+    return c.visibility !== "hidden" && c.display !== "none" && !(o < 0.95);
   }
   function seekEnd() {
     dispatchEvent(new CustomEvent("tiffinseek", { detail: { t: T.d + 0.01 } }));
@@ -379,9 +397,12 @@
       seekEnd();
     } else {
       L.stay = true;
+      L.lit = void 0;
       // Back to the front: it plays again from where it was turned, unless the app holds it (covered by a sheet).
       var f = typeof L.f === "number" && L.f < T.d - 0.5 ? L.f : 0;
       dispatchEvent(new CustomEvent("tiffinseek", { detail: { t: f } }));
+      // Turned where the front was already fading out, it comes back from its start, whole (#526).
+      if (f > 0 && !lit()) { f = 0; dispatchEvent(new CustomEvent("tiffinseek", { detail: { t: 0 } })); }
       if (!L.paused) dispatchEvent(new CustomEvent("tiffinresume", { detail: { t: f } }));
     }
   });
