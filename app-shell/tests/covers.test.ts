@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { d1 } from './d1.js';
-import { COVER_NAME, coverMissing, SETTLED_MS } from '../src/page/covers.js';
+import { COVER_MS, COVER_NAME, coverMissing, SETTLED_MS } from '../src/page/covers.js';
 import { cardPictures, type Store } from '../src/store/read.js';
 
 const JPEG = '/9j/4AAQSkZJRgABAQAAAQABAAD';
@@ -62,7 +62,22 @@ describe('a kept page with no picture is shot as the look shoots its front', () 
     expect(e.asked).toHaveLength(1);
   });
 
-  it('a page whose shot fails is skipped and counted, not tried again for a week; the rest go on', async () => {
+  it('a page whose shot fails ends the tick: it is not tried again for a week, the rest wait for the next tick', async () => {
+    const w = world(), e = eyes(['pg_bad']);
+    w.page('pg_bad', null); w.page('pg_good', null, T - SETTLED_MS - 2);
+    const env = { DB: w.db, R2: w.r2, CSIDE: e.CSIDE };
+    // A box that fails one page is still busy with it (an abandoned load is not stopped), so the next would only queue behind it.
+    expect(await coverMissing(env, 12, T)).toEqual({ shot: [], failed: ['pg_bad'], left: 1 });
+    expect(e.asked).toHaveLength(1);
+    expect(await coverMissing(env, 12, T + 60_000)).toEqual({ shot: ['pg_good'], failed: [], left: 0 });
+  });
+
+  it('a box is given the time a cold start takes', () => {
+    expect(COVER_MS).toBeGreaterThanOrEqual(90_000);
+    expect(readFileSync(new URL('../src/page/covers.ts', import.meta.url), 'utf8')).toMatch(/frontOf\(env, 'covers', html, await filesOf\(r2, id\), COVER_MS\)/);
+  });
+
+  it('a page whose shot fails is skipped and counted, not tried again for a week', async () => {
     const w = world(), e = eyes(['pg_bad']);
     w.page('pg_bad', null, T - SETTLED_MS - 2); w.page('pg_good', null);
     const env = { DB: w.db, R2: w.r2, CSIDE: e.CSIDE };
