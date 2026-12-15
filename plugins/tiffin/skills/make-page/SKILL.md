@@ -5,8 +5,8 @@ description: Make a page for the person and publish it into one of their tiffins
 
 # Make a page into the person's tiffin
 
-A page is one screen on a phone, no scrolling. Its front plays (motion that earns the open); its back stays and works
-like a small app on the subject. It plays sandboxed, so it is built to stand alone.
+A page is one screen on a phone, no scrolling, one face. It opens in motion (the wow) and, on the same screen, works
+like a small app on the subject; its detail and sources open in a sheet only when asked. It plays sandboxed, so it is built to stand alone.
 
 1. Read first, draw second. Gather the real material (facts, prices, places, photographs, clips) before writing the
    html. Nothing made up: if something cannot be read now, leave it out.
@@ -45,8 +45,10 @@ like a small app on the subject. It plays sandboxed, so it is built to stand alo
      checked: `asOf`, at least three facts from the agreed sources each with why it matters, items dated for tracking,
      a tracking page's brief (`lede`, `since` or "first", the subject's `parts` and each item's `area` among them, and
      `also` only on agreed sources), a place for travel, and anything to buy or book marked `sponsored` true or false. Every page, of any tiffin, keeps
-     its data's shape when `set_page_data` changes it, and every tap in it does something. Every page also has a
-     `<section class="face front">` that plays and a `<section class="face back">` with an https source link; parts that
+     its data's shape when `set_page_data` changes it, and every tap in it does something. Every page is also one face:
+     a scene that plays and answers the hand on the same screen, with an https source link in a sheet, drawer or popover it
+     opens when asked (two faces, `<section class="face front">` and `<section class="face back">` holding the link, are
+     still taken); parts that
      arrive within two seconds, 50 to 80 ms apart, moving opacity with transform, clip-path or blur (never a fade alone);
      no linear timing (cubic-bezier(0.22, 1, 0.36, 1) or a spring); and a prefers-reduced-motion rule that shows the
      final state at once. A page that fails comes back with its faults: fix them and send it again.

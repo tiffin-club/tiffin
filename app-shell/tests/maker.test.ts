@@ -535,7 +535,9 @@ describe('making a page is a run', () => {
     // Staging 2026-12-11: a 3D page was failed twice as "not one whole html document", which told the builder nothing.
     const doc = (body: string): string => `<!doctype html><html><head><title>x</title></head><body>${body}<script>window.tiffinTime&&tiffinTime(0,12)</script></body></html>`;
     expect(pageIn(doc('<section class="front face"></section><section class="back face"></section>'))).not.toBeNull();
-    expect(pageFaults(doc('<section class="face front"></section>'))).toEqual(['the page has <section class="face back">']);
+    // Owner 12-15: one face is a whole page; a scene needs no face class at all.
+    expect(pageFaults(doc('<section class="face front"></section>'))).toEqual([]);
+    expect(pageFaults(doc('<main class="scene"><canvas></canvas></main>'))).toEqual([]);
     expect(pageFaults(doc('<section class="face front"></section><section class="face back"></section>').replace(/tiffinTime/g, 'x'))).toEqual(['the page calls window.tiffinTime(t, d) every frame']);
     expect(pageFaults('<!doctype html><html><body><section class="face front">')).toEqual(['the answer is one whole html document, from <!doctype html> to </html>']);
   });
