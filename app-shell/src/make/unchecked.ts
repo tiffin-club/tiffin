@@ -45,3 +45,14 @@ export function filledSpec(spec: Spec, answer: string, read: readonly string[]):
   if (!swap.size) return spec;
   return { ...spec, copy: spec.copy.map((c) => swap.get(c) ?? c), back: spec.back.map((b) => (swap.has(b.text) ? { ...b, text: swap.get(b.text)! } : b)) };
 }
+
+/**
+ * A page that still marks figures unchecked once the fill checked every line its order left open (QA 12-15, after #512: the
+ * values were right and all five rows still said "확인 전"). A fault the builder is told, so the page shows them checked. Only
+ * where the fill checked something: a figure nobody looked up stays marked as it is. The kit (its own JSON) is not read.
+ */
+export function overMarked(html: string, open: number, filled: number): string[] {
+  if (!filled || open) return [];
+  const n = uncheckedIn(html.replace(/<script[^>]*id=["']tiffin-kit["'][^>]*>[\s\S]*?<\/script>/gi, ' '));
+  return n ? [`every figure on the order was checked against the page it was read on: the page marks ${n} as unchecked; show each as checked, with its source link where the order gives one`] : [];
+}
