@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { LET_GO, SNAP, lift, meet, snapFor } from '../web/src/keyboard.js';
+import { LET_GO, lift, meet, snapFor } from '../web/src/keyboard.js';
 
 const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
 
@@ -59,10 +59,12 @@ describe('the curtain while the keys come up', () => {
     // A browser tab keeps its 844 window: there the pan is real and followed.
     expect(meet({ calm: 844, vvHeight: 500, vvTop: 64, inner: 844, typing: true })).toEqual({ top: 64, height: 500 });
   });
-  it('closes the gap by shrinking without overshoot; only growth snaps, past the keys where they hide it', () => {
+  it('closes the gap by shrinking without overshoot; growing, it is on the keys at once', () => {
     expect(snapFor(700, 500)).toBe(LET_GO);
-    expect(snapFor(300, 500)).toBe(SNAP);
     expect(snapFor(500, 500)).toBe(LET_GO);
+    // A short talk on a tall phone (iPhone 16 Pro Max, 12-15): its curtain ends 26px above the keys' line. Grown from there, its
+    // edge travelled down to the keys and the page showed between them for every frame of the way.
+    expect(snapFor(586, 612)).toBeNull();
   });
   it('hides the scene while the keys are up, so no frame can show the page next to the curtain', () => {
     expect(css).toMatch(/html\[data-posture='compact'\] \.app:has\(\.curtain\[data-meet\]\) \.scene \{ visibility: hidden; \}/);

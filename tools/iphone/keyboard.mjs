@@ -138,10 +138,15 @@ export async function run({ base, engine = 'chromium', out }) {
         await page.click('[aria-label="Talk to your tiffin agent"]');
         await page.waitForSelector('.curtain[data-state="open"] .compose input', { timeout: 10000 });
         await page.waitForTimeout(1200);
-        await page.fill('.compose input', 'what did you read this morning');
-        await page.keyboard.press('Enter');
-        await page.waitForSelector('.curtain .choices .btn', { timeout: 10000 });
-        await page.waitForTimeout(2200);
+        // A talk with its history, as a person coming back has it: it fills the curtain on every class, so the talk has room to give
+        // the keys. One exchange stopped filling the tallest phone once the taps took one row (12-15): its curtain then ended above
+        // the keys' line and grew down to it, and nothing was left to give way.
+        for (const said of ['good morning', 'what did you read this morning']) {
+          await page.fill('.compose input', said);
+          await page.keyboard.press('Enter');
+          await page.waitForSelector('.curtain .choices .btn', { timeout: 10000 });
+          await page.waitForTimeout(2200);
+        }
         await page.evaluate(() => { document.querySelector('.curtain .choices')?.setAttribute('data-scope', ''); document.activeElement?.blur(); });
         await page.waitForTimeout(400);
         const calm = await page.evaluate(read);
