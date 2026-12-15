@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FILL, filledSpec, uncheckedIn, uncheckedLines } from '../src/make/unchecked.js';
+import { FILL, fillMaterial, filledSpec, uncheckedIn, uncheckedLines } from '../src/make/unchecked.js';
 import type { Spec } from '../src/make/order.js';
 
 /*
@@ -47,6 +47,31 @@ describe('a figure found is put in its line', () => {
   it('asks for a figure only as a page states it, and for its source', () => {
     expect(FILL).toMatch(/source/);
     expect(FILL).toMatch(/Leave out every line you did not find/);
+  });
+});
+
+/*
+ * #512, after: a page on three Asan hot springs (staging 12-15) left distances and prices open, and the search for them
+ * read English Wikipedia pages on train stations (Asan station, Osan station) and a Mexican hotel. The lines were bare
+ * cells ("확인 전", "거리 확인 전") with no place in them, so the search did not know what to look for, and one figure
+ * found for a bare cell went into every cell of the same words.
+ */
+describe('the search knows what each open line is about', () => {
+  const s = spec(['안성시청 출발, 온천 세 곳', '아산 스파비스', '확인 전', '파라다이스 스파 도고', '확인 전', '오후권 19,000원'], ['거리 확인 전']);
+  it('is given the whole order, so a bare cell has its place beside it', () => {
+    const parts = fillMaterial('안성시청에서 아산 온천 세 곳 비교', s);
+    expect(parts.map((p) => p.name)).toEqual(['brief', 'page', 'open']);
+    expect(parts[1]!.text).toContain('아산 스파비스\n확인 전\n파라다이스 스파 도고');
+    expect(parts[2]!.text).toBe('확인 전\n거리 확인 전');
+  });
+  it('never puts one figure into two cells of the same words', () => {
+    const answer = JSON.stringify({ filled: [{ line: '확인 전', with: '32,000원', source: 'https://www.spavis.co.kr/price' }] });
+    expect(filledSpec(s, answer, ['https://www.spavis.co.kr/price'])).toEqual(s);
+  });
+  it('searches each place in the language its own pages use, and keeps a figure only from a page about that very place', () => {
+    expect(FILL).toMatch(/language the place's own pages/);
+    expect(FILL).toMatch(/about that very place or thing/);
+    expect(FILL).toMatch(/between the same two points/);
   });
 });
 

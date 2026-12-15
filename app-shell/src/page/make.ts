@@ -1,4 +1,4 @@
-import { FILL, filledSpec, overMarked, uncheckedIn, uncheckedLines } from '../make/unchecked.js';
+import { FILL, fillMaterial, filledSpec, overMarked, uncheckedIn, uncheckedLines } from '../make/unchecked.js';
 import { personOf } from '../account/auth.js';
 import { ask, RailDown, Stopped, type Attached, type Rails } from '../model/ask.js';
 import { forkText } from '../store/fork.js';
@@ -347,7 +347,7 @@ async function builtToOrder(m: Making): Promise<Made | Said | null> {
   let filled = 0;
   if (left.length) {
     const t0 = Date.now();
-    const fill = () => ask(rails, { tier: 'scout', search: true, system: FILL, maxTokens: 3_000, own: ['brief'], user: [{ name: 'brief', text: m.a.brief }, { name: 'open', text: left.join('\n') }] }, tell)
+    const fill = () => ask(rails, { tier: 'scout', search: true, system: FILL, maxTokens: 3_000, effort: 'medium', own: ['brief'], user: fillMaterial(m.a.brief, spec) }, tell)
       .catch((e: unknown) => { if (e instanceof Stopped) throw e; return null; });
     // A fill that searched nothing can keep nothing (a figure is kept only with a page it read): it is asked once more
     // (QA 12-15: the fill ran 0 searches and all five rows stayed "확인 전").
