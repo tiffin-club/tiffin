@@ -35,8 +35,11 @@ export interface PageEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; 
 /** `advice`: what the gate found in a page it kept all the same (a connected app's), for its agent to fix on the next page. */
 export interface Manifest { id: string; tiffin: string; title: string; subtitle: string | null; cover: string | null; appUrl: string; updatedAt: number; advice?: string[] }
 
-const MAX_HTML = 2 * 1024 * 1024;
-const MAX_ASSET = 8 * 1024 * 1024;
+// A single rich scene (three.js, shaders, an inline field of data) runs to several megabytes (QA #514 item 6: 2.6 MB refused at 2).
+const MAX_HTML = 6 * 1024 * 1024;
+const MAX_ASSET = 16 * 1024 * 1024;
+/** A file sent on its own (PUT .../assets/<name>), streamed to R2 without being held in memory: a city model, a long clip. */
+const MAX_STREAM = 64 * 1024 * 1024;
 const MAX_ASSETS = 40;
 const MAX_ALL = 24 * 1024 * 1024;
 const MAX_STATE = 16 * 1024;
@@ -48,6 +51,9 @@ const KINDS: Readonly<Record<string, string>> = {
   jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif',
   mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg',
   woff2: 'font/woff2', woff: 'font/woff', json: 'application/json',
+  // 3D and what drives it: models, their buffers, compressed textures, environment light and decoders (draco, basis).
+  // None runs when opened by itself (the asset route serves every file sandboxed, default-src 'none').
+  glb: 'model/gltf-binary', gltf: 'model/gltf+json', bin: 'application/octet-stream', ktx2: 'image/ktx2', hdr: 'image/vnd.radiance', wasm: 'application/wasm',
 };
 const NAME = /^[a-z0-9][a-z0-9_-]{0,55}\.([a-z0-9]{2,5})$/i;
 const ID = 'pg_[a-z0-9]{12,32}';
@@ -397,7 +403,8 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   const url = new URL(request.url), path = url.pathname, method = request.method;
   const play = path.match(new RegExp(`^/play/(${ID})(?:/assets/([^/]+))?$`));
   const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge))?)?$`));
-  if (!play && !api) return null;
+  const up = path.match(new RegExp(`^/api/pages/(${ID})/assets/([^/]+)$`));
+  if (!play && !api && !up) return null;
   if (!env.DB || !env.R2) return play ? new Response('Not found', { status: 404 }) : json({ error: 'NOT_HERE' }, 404);
   const store = { ...env, DB: env.DB, R2: env.R2 };
 
@@ -405,13 +412,20 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const id = play[1]!;
     if (play[2] !== undefined) {
       const type = kindOf(play[2]);
-      const o = type ? await env.R2.get(key(id, 'assets/' + play[2])) : null;
-      if (!o) return new Response('Not found', { status: 404 });
-      return new Response(o.body, { headers: {
-        'content-type': type!, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff',
+      // In ranges where asked: Safari plays a video only from a server that answers them.
+      const asked = request.headers.has('range');
+      const o = type ? await env.R2.get(key(id, 'assets/' + play[2]), asked ? { range: request.headers } : {}) : null;
+      if (!o || !('body' in o)) return new Response('Not found', { status: 404 });
+      const headers = new Headers({
+        'content-type': type!, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes',
         // Opened by itself it runs nothing; a sandboxed page (no origin) may still read it as a font or a picture.
         'content-security-policy': "sandbox; default-src 'none'", 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin',
-      } });
+      });
+      const r = asked ? o.range as { offset?: number; length?: number; suffix?: number } | undefined : undefined;
+      if (!r) return new Response(o.body, { headers });
+      const from = r.suffix !== undefined ? Math.max(0, o.size - r.suffix) : r.offset ?? 0, length = r.suffix !== undefined ? o.size - from : r.length ?? o.size - from;
+      headers.set('content-range', `bytes ${from}-${from + length - 1}/${o.size}`);
+      return new Response(o.body, { status: 206, headers });
     }
     // A page plays inside the app only: opened by itself, it is sent to the app, which opens this page (?p=).
     if (request.headers.get('sec-fetch-dest') === 'document') return new Response(null, { status: 302, headers: { location: `${url.origin}/?p=${id}`, vary: 'Sec-Fetch-Dest' } });
@@ -427,6 +441,22 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     return new Response(withBridge(withInitialData(withFonts(await html.text()), data, `/play/${id}/`)), { headers });
   }
 
+  if (up) {
+    if (request.method !== 'PUT') return json({ error: 'NOT_FOUND' }, 404);
+    if (request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
+    const p = await personOf(request, env.DB);
+    if (!p) return json({ error: 'SIGN_IN' }, 401);
+    const row = await rowOf(env.DB, up[1]!);
+    if (!row || row.made_by !== p.id) return json({ error: 'NOT_FOUND' }, 404);
+    const type = kindOf(up[2]), size = Number(request.headers.get('content-length') ?? 0);
+    if (!type) return json({ error: 'BAD_ASSET' }, 400);
+    if (!request.body || !(size > 0)) return json({ error: 'BAD_ASSET' }, 400);
+    if (size > MAX_STREAM) return json({ error: 'ASSET_TOO_BIG' }, 413);
+    const have = await env.R2.list({ prefix: key(up[1]!, 'assets/') });
+    if (have.objects.length >= MAX_ASSETS && !have.objects.some((o) => o.key === key(up[1]!, 'assets/' + up[2]))) return json({ error: 'BAD_ASSET' }, 400);
+    await env.R2.put(key(up[1]!, 'assets/' + up[2]), request.body, { httpMetadata: { contentType: type } });
+    return json({ ok: true, url: `${env.APP_ORIGIN ?? url.origin}/play/${up[1]}/assets/${up[2]}` });
+  }
   const id = api![1], what = api![2];
   if (id && !what && method === 'GET') {
     const row = await rowOf(env.DB, id);
