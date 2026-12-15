@@ -13,6 +13,7 @@ import { quoted } from '../safety/outside.js';
 import { HERMES_FILES } from './files.js';
 import { roomOf, winOf } from '../model/lines.js';
 import { subjectOf } from '../track/track.js';
+import type { Fault } from '../track/character.js';
 import { VISUAL_MAX, VISUAL_WAYS, visualOf } from '../model/visual.js';
 import { unlabeled } from '../model/craft.js';
 import { floorOf, VOICE } from '../model/persona.js';
@@ -156,6 +157,12 @@ export const GUIDE = [
   'A page you send lands in the person\'s Mine at once, in their Hermes tiffin, and the app opens it for them while they wait. You cannot read Mine and need not: a send that raised no error is the confirmation. After it, say in one line what the page is and what to try on it. Never say you cannot tell whether it was made.',
   'When it helps, end an answer with up to three short things the person might say next, each on its own line starting with ">> ".',
 ].join('\n');
+
+/**
+ * A page the gate kept back, as Hermes reads it (owner 12-15): ok false, and each fault's fix in the words the builder mends
+ * it by, so Hermes fixes the page and sends it again. `error` and `faults` stay for what read them before.
+ */
+const refused = (faults: readonly Fault[]) => ({ ok: false as const, error: 'CHECK_FAILED', faults, fix: faults.map((f) => f.says) });
 
 /** The seat a bearer token speaks for, or null. */
 async function seatOf(request: Request, db: D1Database): Promise<Seat | null> {
@@ -313,11 +320,11 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
       // A page sent for a tiffin (X-Tiffin: a cron job's) goes in it when it names none.
       const subject = meta && meta.toLowerCase() !== TIFFIN.toLowerCase() ? meta : room?.subject ?? null;
       // Naming the tiffin is Hermes's own door; the floor itself is the one gate, where the page is published (src/page/bundle.ts).
-      if (!subject) return json({ error: 'CHECK_FAILED', faults: [{ code: 'NO_TIFFIN', at: 'head', says: 'name the tiffin this page belongs to: <meta name="tiffin" content="F1 2026">, the subject in a few words, the same name for every page on it, never Hermes' }, ...inspect(html)] }, 422, CORS);
+      if (!subject) return json(refused([{ code: 'NO_TIFFIN', at: 'head', says: 'name the tiffin this page belongs to: <meta name="tiffin" content="F1 2026">, the subject in a few words, the same name for every page on it, never Hermes' }, ...inspect(html)]), 422, CORS);
       // The pictures the page names (tiffin_look) become its own files; one gone or not this person's refuses the page.
       const assets = [...new Set([...html.matchAll(KEPT)].map((x) => x[0].slice('assets/'.length)))].map((name) => ({ name, capture: name.slice(0, name.indexOf('.')) }));
       const [out, status] = await publishPage({ ...env, DB: db, R2: env.R2 }, person, { subject, title: (title.trim() || named || 'A page from ' + seat.name).slice(0, 80), html, color, assets }, fetch, 'hermes');
-      if ('error' in out) return json(out, status, CORS);
+      if ('error' in out) return json('faults' in out && out.error === 'CHECK_FAILED' ? refused(out.faults as Fault[]) : out, status, CORS);
       // It stands in the talk of the tiffin it went in.
       const r = await db.prepare("INSERT INTO hermes_lines (person_id, who, seat, text, page_id, at, track_id) VALUES (?, 'hermes', ?, '', ?, ?, (SELECT track_id FROM pages WHERE id = ?)) RETURNING n").bind(person, seat.name, out.id, Date.now(), out.id).first<{ n: number }>();
       await done.run();

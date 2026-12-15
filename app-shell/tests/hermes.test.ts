@@ -348,6 +348,19 @@ describe('the thread between the person and their Hermes', () => {
     expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 1 });
     expect((await json(w.send('/api/channel/guide', { bearer: token, app: false }))).text).toMatch(/one face.*sheet.*Two faces.*still taken/s);
   });
+  // Owner 12-15: a page Hermes sends is held to the same gate as publish_page, and what fails comes back as what to fix,
+  // whole, so Hermes mends it and sends again (before, the plugin cut the answer to 200 characters).
+  it('sends a refused page back with ok false and the fixes, every one, in the words the builder fixes it by', async () => {
+    const w = await world();
+    const { token } = await paired(w);
+    const out = await json(w.send('/api/channel', { method: 'POST', bearer: token, html: '<!doctype html><html><head><meta name="tiffin" content="F1 2026"><title>One</title></head><body><p>still</p></body></html>' }));
+    expect(out).toMatchObject({ ok: false, error: 'CHECK_FAILED' });
+    expect(out.fix.length).toBeGreaterThan(1);
+    expect(out.fix).toEqual(out.faults.map((f: { says: string }) => f.says));
+    const named = await json(w.send('/api/channel', { method: 'POST', bearer: token, html: '<!doctype html><html><head><title>One</title></head><body>x</body></html>' }));
+    expect(named).toMatchObject({ ok: false, error: 'CHECK_FAILED' });
+    expect(named.fix[0]).toMatch(/name the tiffin/);
+  });
   it('lets a page move by a script that drives a transition, and by the frame loop', async () => {
     const w = await world();
     const { token } = await paired(w);
@@ -733,6 +746,27 @@ ${tool}
     expect(names).toBe(2);
     const adapter = (await import('node:fs')).readFileSync(new URL('../../plugins/hermes/tiffin/adapter.py', import.meta.url), 'utf8');
     expect(adapter).toContain('"name": "tiffin_look"');
+  });
+  it('tells Hermes every fix of a refused page, whole, and that it is to mend the page, not send the same one again', async () => {
+    const { spawnSync } = await import('node:child_process');
+    const { fileURLToPath } = await import('node:url');
+    const dir = fileURLToPath(new URL('../../plugins/hermes/', import.meta.url));
+    const fix = ['the page has a prefers-reduced-motion rule that shows the final state at once', 'x'.repeat(300)];
+    const script = CORE_HEAD + "mod('httpx', Client=object, AsyncClient=object, Timeout=lambda **k: None)\nclass S:\n    def __init__(self, **k): self.__dict__.update(k)\nsys.modules['gateway.platforms.base'].SendResult = S\n" + PLAIN_ENTRY + CORE_TAIL.split('import tiffin')[0] + String.raw`
+from tiffin import adapter
+class R:
+    status_code = 422
+    text = json.dumps({'ok': False, 'error': 'CHECK_FAILED', 'fix': FIX})
+    def json(self): return json.loads(self.text)
+s = adapter.TiffinAdapter._result(R())
+print(json.dumps({'success': s.success, 'retryable': s.retryable, 'error': s.error}))
+`.replace('FIX', JSON.stringify(fix));
+    const r = spawnSync('python3', ['-I', '-B', '-c', script, dir], { encoding: 'utf8' });
+    expect(r.stderr).not.toMatch(/Traceback/);
+    const got = JSON.parse(r.stdout.trim().split('\n').pop()!);
+    expect(got).toMatchObject({ success: false, retryable: false });
+    expect(got.error).toMatch(/kept the page back.*fix.*send it again/is);
+    for (const f of fix) expect(got.error).toContain('- ' + f);
   });
   it('a line that tells a command or a model to switch to is a notice, never shown in the talk', async () => {
     const { spawnSync } = await import('node:child_process');

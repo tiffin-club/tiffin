@@ -80,6 +80,19 @@ def is_notice(content: str, metadata: Optional[dict[str, Any]] = None) -> bool:
     return any(p.match(content or "") for p in _NOTICES)
 
 
+def _fixes(r) -> str:
+    """A page tiffin's gate kept back (422, ``fix``): every fix, whole, for Hermes to mend the page and send it again."""
+    if r.status_code != 422:
+        return ""
+    try:
+        fix = [str(f) for f in (r.json().get("fix") or []) if str(f).strip()]
+    except Exception:
+        return ""
+    if not fix:
+        return ""
+    return "tiffin kept the page back. Fix each of these in the page, then send it again:\n" + "\n".join("- " + f for f in fix)
+
+
 class _Fatal(Exception):
     """The token was refused: retrying cannot help."""
 
@@ -298,6 +311,9 @@ class TiffinAdapter(BasePlatformAdapter):
         if r.status_code < 300:
             data = r.json()
             return SendResult(success=True, message_id=str(data.get("id") or data.get("page") or uuid.uuid4().hex))
+        fix = _fixes(r)
+        if fix:
+            return SendResult(success=False, error=fix, retryable=False)
         retry = r.status_code >= 500
         return SendResult(success=False, error=f"tiffin HTTP {r.status_code}: {r.text[:200]}", retryable=retry)
 
@@ -389,7 +405,7 @@ async def _standalone_send(pconfig, chat_id: str, message: str, *, thread_id: Op
                     r = await client.post(f"{base}/api/channel", content=fh.read(),
                                           headers={**_headers(token), "Content-Type": "text/html; charset=utf-8", **room})
                 if r.status_code >= 300:
-                    return send_error(f"tiffin HTTP {r.status_code}: {r.text[:200]}")
+                    return send_error(_fixes(r) or f"tiffin HTTP {r.status_code}: {r.text[:200]}")
                 data = r.json()
             if page is not None:
                 r = await client.post(f"{base}/api/channel", content=page.encode("utf-8"),
@@ -402,7 +418,7 @@ async def _standalone_send(pconfig, chat_id: str, message: str, *, thread_id: Op
                 r = None
             if r is not None:
                 if r.status_code >= 300:
-                    return send_error(f"tiffin HTTP {r.status_code}: {r.text[:200]}")
+                    return send_error(_fixes(r) or f"tiffin HTTP {r.status_code}: {r.text[:200]}")
                 data = r.json()
         return {"success": True, "platform": "tiffin", "chat_id": chat_id, "message_id": str(data.get("id") or data.get("page") or "")}
     except Exception as e:
