@@ -39,6 +39,9 @@ describe.skipIf(!browser)('a front the person turned to stays', { timeout: 30_00
     const f = await faces([['', 1500], ["{tiffin:'flip'}", 1200], ["{tiffin:'pause',on:true}", 300], ["{tiffin:'pause',on:false}", 2000]]);
     expect(f.at(-1)).toBe(false);
   });
+  it('told to stay (a reload that kept the chosen front, #499), it plays and does not turn to its back by itself', async () => {
+    expect((await faces([['', 200], ["{tiffin:'stay'}", 2500]])).at(-1)).toBe(false);
+  });
   it('asked again, it turns to its back; come on stage anew (seek to 0), it plays to its back as any page does', async () => {
     expect((await faces([['', 1500], ["{tiffin:'flip'}", 1500], ["{tiffin:'flip'}", 400]])).at(-1)).toBe(true);
     expect((await faces([['', 1500], ["{tiffin:'flip'}", 1500], ["{tiffin:'seek',t:0}", 2000]])).at(-1)).toBe(true);

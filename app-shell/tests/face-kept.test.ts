@@ -27,6 +27,26 @@ describe('the face a page was turned to is kept across a reload', () => {
   });
 });
 
+const { keptFront, standFront } = (await import(/* @vite-ignore */ new URL('../web/src/face.ts', import.meta.url).href)) as {
+  keptFront: (kept: string | null, id: string, back: boolean, chose: boolean) => string | null;
+  standFront: (kept: string | null, id: string, back: boolean, first: boolean) => 'stay' | 'turn' | null;
+};
+
+describe('the front the person chose is kept across a reload (#499)', () => {
+  it('kept when the person\'s own turn brought it; forgotten on its back; never kept for a front the page simply plays', () => {
+    expect(keptFront(null, 'pg_a', false, true)).toBe('pg_a');
+    expect(keptFront(null, 'pg_a', false, false)).toBeNull();
+    expect(keptFront('pg_a', 'pg_a', true, false)).toBeNull();
+    expect(keptFront('pg_a', 'pg_b', true, true)).toBe('pg_a');
+  });
+  it('on its first word after a reload it is told to stay, or turned to its front once; never on a later word', () => {
+    expect(standFront('pg_a', 'pg_a', false, true)).toBe('stay');
+    expect(standFront('pg_a', 'pg_a', true, true)).toBe('turn');
+    expect(standFront('pg_a', 'pg_a', false, false)).toBeNull();
+    expect(standFront('pg_b', 'pg_a', false, true)).toBeNull();
+  });
+});
+
 const { Rail } = (await import(/* @vite-ignore */ new URL('../web/src/Rail.tsx', import.meta.url).href)) as { Rail: (p: Record<string, unknown>) => null };
 const page = { id: 'p', title: 'Pit wall', tiffin: 'F1', color: '#123', likes: 0 } as never;
 const noop = (): void => undefined;
