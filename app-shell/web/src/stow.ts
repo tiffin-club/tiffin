@@ -22,11 +22,11 @@ export function gripOf(m: Hand): Grip | null {
   return null;
 }
 
-/** What an input does on a page. Right, the left key and Escape fold it into the gallery; left goes across to the Lounge; up and down turn the pages (and their keys, in Pages). */
+/** What an input does on a page. A finger to the right and Escape fold it into the gallery; left goes across to the Lounge; up and down turn the pages. The arrow keys all turn the pages (Pages, swipe.ts keyStep); Ctrl or Cmd with left folds it (posture.ts keyDoes). */
 export function inPage(i: { drag: Hand } | { key: string }): Grip | null {
   return 'drag' in i ? gripOf(i.drag) : keyIn(i.key);
 }
-export const keyIn = (key: string): 'stow' | null => (key === 'ArrowLeft' || key === 'Escape' ? 'stow' : null);
+export const keyIn = (key: string): 'stow' | null => (key === 'Escape' ? 'stow' : null);
 
 /** Where a page stands on the stage: its top left corner, how much of its size, and how round its corners are (drawn before the scale). */
 export type Pose = { x: number; y: number; s: number; r: number };

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { EXPANDED_FROM, PANEL, STAGE, inTalk, keyDoes, postureOf, stageOf, turnsPage } from '../web/src/posture.js';
+import { EXPANDED_FROM, PANEL, STAGE, across, inTalk, keyDoes, postureOf, stageOf, turnsPage } from '../web/src/posture.js';
 
 const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
@@ -80,30 +80,55 @@ describe('a hardware keyboard talks to the panel without a tap', () => {
   });
 });
 
-describe('the arrows go two ways: pages up and down, the line left and right', () => {
-  const k = (key: string, over: Partial<{ mod: boolean; editing: boolean; line: boolean }> = {}) => ({ key, mod: false, editing: false, line: true, ...over });
+describe('the arrows stay inside the tiffin; Ctrl or Cmd with them steps Mine and the Lounge (owner 12-15)', () => {
+  const k = (key: string, over: Partial<{ mod: boolean; across: boolean; ground: boolean; editing: boolean; line: boolean }> = {}) => ({ key, mod: false, editing: false, line: true, ...over });
+  const ctrl = (key: string, over: Partial<{ ground: boolean; editing: boolean; line: boolean }> = {}) => k(key, { mod: true, across: true, ...over });
   const dock = PANEL.medium;
-  it('left and right step along the line (Lounge, then the tiffins), with a panel docked, with or without a mouse', () => {
-    expect(keyDoes(k('ArrowLeft'), 'closed', dock, false)).toBe('previous');
-    expect(keyDoes(k('ArrowRight'), 'open', dock, true)).toBe('next');
+  it('plain left and right on a page are the page turn\'s, never the line\'s: right does not leave for the Lounge', () => {
+    for (const key of ['ArrowLeft', 'ArrowRight']) for (const c of ['closed', 'peek'] as const) for (const panel of [0, dock]) {
+      expect(keyDoes(k(key), c, panel, true)).toBeNull();
+      expect(keyDoes(k(key), c, panel, false)).toBeNull();
+    }
   });
-  it('up and down are the page’s own: not this one’s', () => {
+  it('Ctrl or Cmd with left and right steps the line (Mine\'s gallery, its page, the Lounge), with a panel docked or not', () => {
+    expect(keyDoes(ctrl('ArrowLeft'), 'closed', dock, false)).toBe('previous');
+    expect(keyDoes(ctrl('ArrowRight'), 'open', dock, true)).toBe('next');
+    expect(keyDoes(ctrl('ArrowRight'), 'closed', 0, true)).toBe('next');
+    expect(keyDoes(ctrl('ArrowLeft'), 'peek', 0, false)).toBe('previous');
+  });
+  it('who counts as across: Ctrl or Cmd alone, not Alt (the browser\'s back) and not Shift', () => {
+    const e = (o: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }>) => ({ ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...o });
+    expect(across(e({ ctrlKey: true }))).toBe(true);
+    expect(across(e({ metaKey: true }))).toBe(true);
+    expect(across(e({}))).toBe(false);
+    expect(across(e({ altKey: true }))).toBe(false);
+    expect(across(e({ ctrlKey: true, altKey: true }))).toBe(false);
+    expect(across(e({ metaKey: true, shiftKey: true }))).toBe(false);
+    expect(keyDoes(k('ArrowLeft', { mod: true }), 'closed', dock, true)).toBeNull();
+  });
+  it('on Mine\'s gallery, where no page is open, plain right opens the page; plain left does nothing', () => {
+    expect(keyDoes(k('ArrowRight', { ground: true }), 'closed', dock, true)).toBe('next');
+    expect(keyDoes(k('ArrowLeft', { ground: true }), 'closed', dock, true)).toBeNull();
+    expect(keyDoes(ctrl('ArrowLeft', { ground: true }), 'closed', dock, true)).toBe('previous');
+  });
+  it('up and down are the page\'s own: not this one\'s, Ctrl or not', () => {
     expect(keyDoes(k('ArrowUp'), 'closed', dock, true)).toBeNull();
     expect(keyDoes(k('ArrowDown'), 'closed', dock, true)).toBeNull();
+    expect(keyDoes(ctrl('ArrowDown'), 'closed', dock, true)).toBeNull();
   });
-  // Owner 12-11: the keys follow the finger, which turns the cube at any width; only a curtain over the stage takes them.
-  it('in the curtain’s width too, while the stage shows', () => {
-    expect(keyDoes(k('ArrowRight'), 'closed', 0, true)).toBe('next');
-    expect(keyDoes(k('ArrowLeft'), 'peek', 0, false)).toBe('previous');
+  it('from inside a page too: Ctrl or Cmd with an arrow goes on to the app, held as it was', () => {
+    const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
+    expect(pages).toContain("dispatchEvent(new KeyboardEvent('keydown', { key: m.key, ctrlKey: m.across === true }))");
+    const bridge = readFileSync(new URL('../src/play/bridge.client.js', import.meta.url), 'utf8');
+    expect(bridge).toContain('say({ tiffin: "key", key: k, across: true })');
+    expect(app).toContain('across: across(e)');
+    expect(app).toContain("ground: floor === 'gallery'");
   });
-  it('from inside a page too: a key the page turn does not take goes on to the app', () => {
-    expect(readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8')).toContain("dispatchEvent(new KeyboardEvent('keydown', { key: m.key }))");
-  });
-  it('not under an open curtain, not where a tab has no line, not in a field, not with a shortcut', () => {
-    expect(keyDoes(k('ArrowRight'), 'open', 0, true)).toBeNull();
-    expect(keyDoes(k('ArrowRight', { line: false }), 'closed', dock, true)).toBeNull();
-    expect(keyDoes(k('ArrowRight', { editing: true }), 'open', dock, true)).toBeNull();
-    expect(keyDoes(k('ArrowRight', { mod: true }), 'closed', dock, true)).toBeNull();
+  it('not under an open curtain, not where a tab has no line, not in a field', () => {
+    expect(keyDoes(ctrl('ArrowRight'), 'open', 0, true)).toBeNull();
+    expect(keyDoes(ctrl('ArrowRight', { line: false }), 'closed', dock, true)).toBeNull();
+    expect(keyDoes(ctrl('ArrowRight', { editing: true }), 'open', dock, true)).toBeNull();
+    expect(keyDoes(k('ArrowRight', { ground: true, editing: true }), 'closed', dock, true)).toBeNull();
   });
   it('the rail stands upright where the panel docks, floating over a stage that keeps the whole width', () => {
     expect(css).toMatch(/data-posture='medium'\] \.tiffins[^{]*\{[^}]*flex-direction: column[^}]*\}/);
@@ -169,7 +194,7 @@ describe('a click in the talk gives it the arrows', () => {
   const inside = { tagName: 'DIV', closest: (q: string) => (q === '.curtain' ? {} : null) };
   const outside = { tagName: 'DIV', closest: () => null };
   const e = (target: unknown) => ({ target, ctrlKey: false, metaKey: false, altKey: false });
-  const k = (key: string, talk: boolean) => ({ key, mod: false, editing: false, line: true, talk });
+  const k = (key: string, talk: boolean) => ({ key, mod: true, across: true, editing: false, line: true, talk });
   it('a key in the talk is the talk’s', () => {
     expect(inTalk(inside)).toBe(true);
     expect(inTalk(outside)).toBe(false);

@@ -32,7 +32,7 @@ describe('how a tab turns its pages', () => {
   it('the arrows follow the axis', () => {
     expect(keyStep('y', 'ArrowDown')).toBe(1);
     expect(keyStep('y', 'ArrowUp')).toBe(-1);
-    expect(keyStep('y', 'ArrowRight')).toBe(0);
+    expect(keyStep('y', 'ArrowRight')).toBe(1);
     expect(keyStep('x', 'ArrowRight')).toBe(1);
     expect(keyStep('x', 'ArrowLeft')).toBe(-1);
   });
@@ -50,9 +50,11 @@ describe('how a tab turns its pages', () => {
     const bridge = readFileSync(new URL('../src/play/bridge.client.js', import.meta.url), 'utf8');
     expect(bridge).toContain('["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Escape"]');
   });
-  it('on the Lounge and Mine, left and right stay the line\'s, not the page\'s', () => {
-    expect(keyStep('y', 'ArrowLeft')).toBe(0);
-    expect(keyStep('y', 'ArrowRight')).toBe(0);
+  // Owner 12-15: on a computer the arrows stay inside the tiffin. Left and right turn the pages on the Lounge and Mine too;
+  // Ctrl or Cmd with them steps Mine and the Lounge (posture.ts keyDoes).
+  it('on the Lounge and Mine, right is the next page and left the one before', () => {
+    expect(keyStep('y', 'ArrowRight')).toBe(1);
+    expect(keyStep('y', 'ArrowLeft')).toBe(-1);
   });
 });
 

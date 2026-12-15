@@ -21,7 +21,7 @@ const NEXT_AFTER = 4000;
 const SETTLE_MS = 360;
 
 /** What a played page's bridge says (src/play/bridge.ts), and 'locate' from the weather page (src/weather/weather.ts). */
-export type Said = { tiffin: string; c?: string; t?: number; d?: number; dx?: number; dy?: number; v?: number; url?: string; key?: string; n?: number; op?: string; body?: unknown; /** The face a page that turns shows (the bridge's 'face'). */ back?: boolean };
+export type Said = { tiffin: string; c?: string; t?: number; d?: number; dx?: number; dy?: number; v?: number; url?: string; key?: string; /** A key held with Ctrl or Cmd, for the line (the bridge's `across`). */ across?: boolean; n?: number; op?: string; body?: unknown; /** The face a page that turns shows (the bridge's 'face'). */ back?: boolean };
 
 /** What a page may ask the app for (the bridge's tiffin.load / action / feedback), and how the app asks tiffin. */
 const ASKS: Readonly<Record<string, 'GET' | 'POST'>> = { load: 'GET', action: 'POST', feedback: 'POST' };
@@ -311,8 +311,8 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       else if (m.tiffin === 'drag' || m.tiffin === 'release') gestureRef.current(m);
       // A wheel the page did not use turns the page once per gesture, as a key does (turning.ts wheeler).
       else if (m.tiffin === 'wheel' && typeof m.dy === 'number' && axis === 'y') { const s = wheel.current(m.dy, performance.now()); if (s) key(s); }
-      // A key the page turn does not take (left and right on the line, Escape) goes on to the app, as if pressed outside the page.
-      else if (m.tiffin === 'key' && typeof m.key === 'string') { const s = focusRef.current ? 0 : keyStep(axis, m.key); if (s) key(s); else dispatchEvent(new KeyboardEvent('keydown', { key: m.key })); }
+      // A key the page turn does not take (Ctrl or Cmd with left and right, for the line; Escape) goes on to the app, as if pressed outside the page.
+      else if (m.tiffin === 'key' && typeof m.key === 'string') { const s = focusRef.current || m.across ? 0 : keyStep(axis, m.key); if (s) key(s); else dispatchEvent(new KeyboardEvent('keydown', { key: m.key, ctrlKey: m.across === true })); }
     };
     addEventListener('message', on);
     return () => removeEventListener('message', on);

@@ -36,9 +36,10 @@ describe('on an opened page a sweep outward folds it back, a sweep the other way
     expect(inPage({ drag: { dy: 0 } })).toBeNull();
   });
 
-  it('left and Escape fold the page back; right is the line, to the Lounge (reach.ts)', () => {
-    for (const key of ['ArrowLeft', 'Escape']) expect(inPage({ key })).toBe('stow');
-    expect(inPage({ key: 'ArrowRight' })).toBeNull();
+  // Owner 12-15: left and right turn the pages (swipe.ts keyStep); Escape folds it, and Ctrl or Cmd with left (posture.ts keyDoes).
+  it('Escape folds the page back; the arrows are the pages\' own', () => {
+    expect(inPage({ key: 'Escape' })).toBe('stow');
+    for (const key of ['ArrowLeft', 'ArrowRight']) expect(inPage({ key })).toBeNull();
     for (const key of ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'a', ' ']) expect(inPage({ key })).toBeNull();
   });
 });

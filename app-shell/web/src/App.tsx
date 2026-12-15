@@ -2,7 +2,7 @@ import { axisOf } from './swipe.js';
 import { afterTab, cubeAngle, cubeMs, cubeTransform, faceTransform, framesOn, leanAngle, slotOf, startTurn, type Slot } from './cube.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type JSX } from 'react';
 import { usePosture, useViewportHeal } from './viewport.js';
-import { inTalk, keyDoes, stageOf, writing } from './posture.js';
+import { across, inTalk, keyDoes, stageOf, writing } from './posture.js';
 import { isLight, isSolid, paintTop, tintsTop } from './top.js';
 import { leanIn } from './peek.js';
 import { doingOf, hasGoneQuiet, holdWorking, opensOnArrival } from './hermes.js';
@@ -652,7 +652,7 @@ export function App(): JSX.Element {
   useEffect(() => {
     const on = (e: KeyboardEvent): void => {
       if (onPage && curtain === 'closed' && !writing(e.target) && !inTalk(e.target) && !(e.ctrlKey || e.metaKey || e.altKey) && inPage({ key: e.key }) === 'stow') { e.preventDefault(); setLeave((n) => n + 1); return; }
-      const did = keyDoes({ key: e.key, mod: e.ctrlKey || e.metaKey || e.altKey, editing: writing(e.target), talk: inTalk(e.target), line: tab === 'lounge' || tab === 'mine' }, curtain, panel, matchMedia('(hover: hover) and (pointer: fine)').matches);
+      const did = keyDoes({ key: e.key, mod: e.ctrlKey || e.metaKey || e.altKey, across: across(e), ground: floor === 'gallery', editing: writing(e.target), talk: inTalk(e.target), line: tab === 'lounge' || tab === 'mine' }, curtain, panel, matchMedia('(hover: hover) and (pointer: fine)').matches);
       if (did === 'fold') setCurtain('closed');
       else if (did === 'open') { e.preventDefault(); setCurtain('open'); }
       else if (did === 'type') document.querySelector<HTMLInputElement>('.curtain .compose input[type="text"]')?.focus();
