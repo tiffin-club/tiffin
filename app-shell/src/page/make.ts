@@ -1,3 +1,4 @@
+import { FILL, filledSpec, uncheckedIn, uncheckedLines } from '../make/unchecked.js';
 import { personOf } from '../account/auth.js';
 import { ask, RailDown, Stopped, type Attached, type Rails } from '../model/ask.js';
 import { forkText } from '../store/fork.js';
@@ -338,8 +339,18 @@ async function builtToOrder(m: Making): Promise<Made | Said | null> {
   // The order's thinking counts toward its tokens: at 8,000 three orders on staging came back cut (2026-12-10).
   tell({ step: 'stage', stage: 'design' });
   const order = await ask(rails, { tier: 'top', search: true, system: SPEC, maxTokens: 16_000, effort: 'medium', own: ['name', 'likes', 'talk', 'brief'], ...deciding }, tell);
-  const spec = withPictures(specOf(order.text), shots.map((p) => 'assets/' + p.name));
-  if (!spec) return null;
+  const ordered = withPictures(specOf(order.text), shots.map((p) => 'assets/' + p.name));
+  if (!ordered) return null;
+  let spec = ordered, read = order.read ?? [];
+  // Figures the order left unchecked are looked up once more, each kept only with the page it was read on (#512).
+  const left = uncheckedLines(spec);
+  if (left.length) {
+    const t0 = Date.now();
+    const f = await ask(rails, { tier: 'scout', search: true, system: FILL, maxTokens: 3_000, own: ['brief'], user: [{ name: 'brief', text: m.a.brief }, { name: 'open', text: left.join('\n') }] }, tell)
+      .catch((e: unknown) => { if (e instanceof Stopped) throw e; return null; });
+    if (f) { spec = filledSpec(spec, f.text, f.read ?? []); read = [...read, ...(f.read ?? [])]; }
+    console.log(JSON.stringify({ level: 'info', event: 'page.fill', run: run.id, open: left.length, filled: left.length - uncheckedLines(spec).length, ms: Date.now() - t0, ...(f ? {} : { why: 'the search failed' }) }));
+  }
   const parts: Part[] = [...material, { name: 'spec', text: JSON.stringify(spec) }];
   // The order has done the thinking; the builder writes it out. At its default effort it thought 150 s of a 198 s
   // build in silence (staging 2026-12-11, owner: a first build within 60 s).
@@ -386,14 +397,14 @@ async function builtToOrder(m: Making): Promise<Made | Said | null> {
   // Stage 3: the page is played on four phone screens in C-Side, its layout says what is wrong with
   // no model, and the builder fixes the faults until none is left (src/make/critic.ts).
   const seen = await m.play(kept!, (h, f, round, stop) => mend(h, f, `look ${round}`, stop), {
-    show: m.show(order.read ?? []),
+    show: m.show(read),
     ...(spec.scene ? { frameMs: spec.scene.budget.frameMs } : {}),
   });
   console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, ...(seen.left ? { kept_with: seen.left.slice(0, 6) } : {}) }), rounds: seen.rounds }));
-  const kept_ = await keepShown(m, seen, order.read ?? []);
+  const kept_ = await keepShown(m, seen, read);
   if (kept_) return kept_;
   if ('failed' in seen) return { code: 'PAGE_FAILED', faults: seen.failed.slice(0, 6) };
-  return { text: seen.html, rail: w.rail, read: order.read ?? [] };
+  return { text: seen.html, rail: w.rail, read };
 }
 
 /** The page the model made in one call: on a person's own plan, or where the order did not come back whole. */
@@ -545,6 +556,12 @@ export async function runMake(env: MakeEnv, run: Row): Promise<void> {
   } finally {
     watch.done();
     await letGo(env.R2!, (JSON.parse(run.asked) as MakeAsk).files);
+  }
+  // The cells the page still leaves unchecked, for its card (#512): read from the page as kept.
+  if ('page' in out) {
+    const h = await env.R2?.get(`pages/${out.page}/index.html`).then((o) => o?.text() ?? null).catch(() => null);
+    const n = h ? uncheckedIn(h) : 0;
+    if (n) t.tell({ step: 'unchecked', n });
   }
   await t.flush();
   // Where the time went: when each kind of step was first told, and when the run ended, in ms from its start.
