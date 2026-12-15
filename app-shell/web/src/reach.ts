@@ -21,6 +21,15 @@ export function tiffinBeside(names: string[], shown: string | null, step: 1 | -1
   return i < 0 ? null : names[i + step] ?? null;
 }
 
+/**
+ * Where a turn past the end of a tiffin goes (owner 12-13): up from its last page to the next tiffin's first page, down
+ * from its first to the tiffin before's last. Nowhere past the very first or the very last (those give a little and come back).
+ */
+export function crossTo(names: string[], count: (tiffin: string) => number, shown: string | null, step: 1 | -1): { tiffin: string; at: number } | null {
+  const to = tiffinBeside(names, shown, step);
+  return to ? { tiffin: to, at: step === 1 ? 0 : Math.max(0, count(to) - 1) } : null;
+}
+
 /** A page no feed brought (an address naming an older one) joins the list at the end of its own tiffin's pages; once is enough. */
 export function withPage<P extends { id: string; tiffin: string }>(pages: P[], page: P): P[] {
   if (pages.some((p) => p.id === page.id)) return pages;

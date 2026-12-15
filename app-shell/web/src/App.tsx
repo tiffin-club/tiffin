@@ -45,7 +45,7 @@ import { backCloses } from './opener.js';
 import { Comments } from './Comments.js';
 import { Info, Rail, Tiffins } from './Rail.js';
 import { autoOnce } from './once.js';
-import { moveOf, shownOf, tiffinBeside, tiffinsOf, withPage, type Floor, type Move } from './reach.js';
+import { crossTo, moveOf, shownOf, tiffinBeside, tiffinsOf, withPage, type Floor, type Move } from './reach.js';
 import { addressOf, madeCard, staysOn } from './stand.js';
 
 /** How long after the first page is in that the agent leans in, and how long it waits there before stepping back. */
@@ -999,6 +999,13 @@ export function App(): JSX.Element {
   };
 
   const stage = stageOf(curtain, panel);
+  /** A turn past the end of the tiffin on Mine goes on to the tiffin beside (reach.ts crossTo): its first page up, its last down. */
+  const beyond = (step: 1 | -1): boolean => {
+    const to = crossTo(tiffinsOf(all), (x) => all.filter((p) => p.tiffin === x).length, shown, step);
+    if (!to) return false;
+    setChannel(to.tiffin); setAt(to.at);
+    return true;
+  };
   useEffect(() => { if (pages[at]?.id === unseen) setUnseen(null); }, [pages, at, unseen]);
   /** The umbrella is lit: something waits in the talk (lit.ts). */
   const umbrellaLit = lit({ signedIn: Boolean(me?.person), opened: !waiting, asking: asking !== null, unread }) && curtain === 'closed';
@@ -1032,7 +1039,7 @@ export function App(): JSX.Element {
             <Pages axis={axisOf(t)} pages={ps} at={v!.at} onAt={on ? setAt : () => undefined} covered={!on || stage === 'pushed' || more || said || Boolean(profile)} onFirst={first} flip={flip} autoNext={autoNext} turning={pageTurn} focus={on && focus}
               onPlay={on ? (id) => setPlays((s) => (s.has(id) ? s : new Set(s).add(id))) : undefined}
               onFace={(id, back) => setFaces((f) => (f.get(id) === back ? f : new Map(f).set(id, back)))}
-              rail={lane} stow={stow} onTone={on ? tone : undefined} />
+              rail={lane} stow={stow} onTone={on ? tone : undefined} onBeyond={on && t === 'mine' ? beyond : undefined} />
             {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} onShare={() => void share()} onTurn={faces.has(pg.id) ? () => setFlip((f) => f + 1) : undefined} turned={faces.get(pg.id) === true} onMore={() => setMore(true)} onFocus={() => setFocus(true)} play={plays.has(pg.id)}
               said={t === 'lounge' && !pg.id.startsWith('pg_') ? { count: counts[pg.id] ?? pg.comments ?? 0, onOpen: () => setSaid(true) } : undefined} onFork={forkable(t, pg.id) ? fork : undefined} />}
             {v && <Info pages={ps} at={v.at} railed={t === 'mine' && v.all.length > 0} onAt={on ? setAt : undefined} />}
