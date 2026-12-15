@@ -153,6 +153,10 @@ jobs:
         if: env.TARGET == 'production'
         working-directory: holding
         run: npx wrangler@4 deploy
+      # The runs queues retry and keep what fails, as wrangler.toml says (scripts/queues.mjs). Reads only.
+      - name: Runs queues retry and keep what fails
+        continue-on-error: true
+        run: node scripts/queues.mjs ${{ env.TARGET == 'staging' && 'tiffin-runs-staging tiffin-runs-hermes' || 'tiffin-runs' }}
       # The backup drill (docs/ERD.md): Time Travel has a bookmark, and every page's files are in R2. Reads only.
       - name: Backup drill
         continue-on-error: true
