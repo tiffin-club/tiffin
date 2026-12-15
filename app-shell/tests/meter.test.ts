@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { d1 } from './d1.js';
-import { METER_KEY, metered, SLEEP_S } from '../src/make/meter.js';
+import { BOX_HOLD_S, METER_KEY, meterOf, metered, SHARES, SLEEP_S, useOf } from '../src/make/meter.js';
 import { coverMissing, SETTLED_MS } from '../src/page/covers.js';
 
 /* C-Side's box time has a day's cap for the house (issue #546), as speech has HEAR_DAY_SECONDS. */
@@ -18,23 +18,25 @@ function world(perDay = '100') {
 
 describe('C-Side box time is counted and capped a day for the house (CSIDE_DAY_SECONDS)', () => {
   it('counts each call: its seconds and the box\'s sleep after it', async () => {
-    const w = world();
+    const w = world('7200');
     await w.env.CSIDE!.fetch('https://cside/load', { method: 'POST' });
     expect(w.spent()).toBe(30 + SLEEP_S);
     await w.env.CSIDE!.fetch('https://cside/load', { method: 'POST' });
     expect(w.spent()).toBe(2 * (30 + SLEEP_S));
   });
 
-  it('refuses without reaching the box once the day holds the cap, and a new day starts again', async () => {
-    const w = world('100');
+  it('refuses without reaching the box once the day cannot hold one more call, and a new day starts again', async () => {
+    // Each call holds BOX_HOLD_S (120 s) before it starts and gives back what it did not use: 50 s a call here.
+    const w = world('240');
     await w.env.CSIDE!.fetch('https://cside/load');
     await w.env.CSIDE!.fetch('https://cside/load');
-    expect(w.spent()).toBe(100);
-    await expect(w.env.CSIDE!.fetch('https://cside/load')).rejects.toThrow(/C-Side limit: 100 of 100/);
-    expect(w.calls()).toBe(2);
+    await w.env.CSIDE!.fetch('https://cside/load');
+    expect(w.spent()).toBe(150);
+    await expect(w.env.CSIDE!.fetch('https://cside/load')).rejects.toThrow(/C-Side limit: make 150 of 240/);
+    expect(w.calls()).toBe(3);
     w.at(T + 24 * 3600_000);
     await w.env.CSIDE!.fetch('https://cside/load');
-    expect(w.calls()).toBe(3);
+    expect(w.calls()).toBe(4);
     expect(w.spent('2026-12-16')).toBe(50);
   });
 
@@ -70,5 +72,90 @@ describe('C-Side box time is counted and capped a day for the house (CSIDE_DAY_S
     expect(worker.match(/env = metered\(env\);/g)).toHaveLength(3);
     const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
     expect(toml.match(/CSIDE_DAY_SECONDS = "\d+"/g)).toHaveLength(2);
+  });
+});
+
+/*
+ * The meter's own gaps (owner 12-15, "C side 안전망"; the backend incident survey's R1): a count that failed to be written
+ * let the call through and counted nothing; calls at once all read the same seconds left and all went through; and one
+ * count for every use, so the covers' clock could spend the day the making needs.
+ */
+describe('C-Side\'s meter holds when D1 fails, when calls come at once, and per use', () => {
+  const head = (box: string): RequestInit => ({ method: 'POST', headers: { 'content-type': 'application/json', 'x-box': box } });
+  const row = (raw: ReturnType<typeof d1>['raw'], key: string): number => (raw.prepare("SELECT n FROM spend WHERE key = ? AND day = '2026-12-15'").get(key) as { n: number } | undefined)?.n ?? 0;
+
+  it('a count that cannot be written stops the call: the box is not reached on credit', async () => {
+    let calls = 0;
+    const broken = { prepare: () => { throw new Error('D1_ERROR: database is unavailable'); } } as unknown as D1Database;
+    const env = metered({ DB: broken, CSIDE: { fetch: async () => { calls++; return Response.json({}); } } as unknown as Fetcher, CSIDE_DAY_SECONDS: '7200' }, () => T);
+    await expect(env.CSIDE!.fetch('https://cside/load', head('run_1'))).rejects.toThrow(/C-Side meter/);
+    expect(calls).toBe(0);
+  });
+
+  it('calls at once never take the day past its cap: each holds the longest a call may run before it starts', async () => {
+    const { db, raw } = d1();
+    let calls = 0, release: () => void = () => undefined;
+    const gate = new Promise<void>((r) => { release = r; });
+    const box = { fetch: async () => { calls++; await gate; return Response.json({}); } } as unknown as Fetcher;
+    const env = metered({ DB: db, CSIDE: box, CSIDE_DAY_SECONDS: String(3 * BOX_HOLD_S) }, () => T);
+    const all = Array.from({ length: 10 }, (_, i) => env.CSIDE!.fetch('https://cside/load', head(`run_${i}`)).then(() => 'ok', (e: Error) => e.message));
+    await new Promise((r) => setTimeout(r, 10));
+    release();
+    const out = await Promise.all(all);
+    expect(calls).toBe(3);
+    expect(out.filter((o) => o === 'ok')).toHaveLength(3);
+    expect(row(raw, METER_KEY)).toBeLessThanOrEqual(3 * BOX_HOLD_S);
+  });
+
+  it('gives back what a call did not use: the day counts the seconds the box ran and its sleep', async () => {
+    const w = world('7200');
+    await w.env.CSIDE!.fetch('https://cside/load', head('run_1'));
+    expect(w.spent()).toBe(30 + SLEEP_S);
+    expect(row(w.raw, 'cside:make')).toBe(30 + SLEEP_S);
+  });
+
+  it('counts each use on its own: the covers\' clock stops at its share and the making still runs', async () => {
+    const w = world('1000');
+    expect(useOf('covers')).toBe('covers');
+    expect(useOf('run_ab12')).toBe('make');
+    expect(useOf('look-run_ab12')).toBe('make');
+    expect(useOf('make-tr_1-1797000000')).toBe('keep');
+    expect(useOf('mcp-g_1')).toBe('eyes');
+    expect(useOf('hermes-g_1')).toBe('eyes');
+    const covers = Math.floor(1000 * SHARES.covers);
+    let n = 0;
+    while (n < 50) { try { await w.env.CSIDE!.fetch('https://cside/load', head('covers')); n++; } catch { break; } }
+    expect(row(w.raw, 'cside:covers')).toBeLessThanOrEqual(covers);
+    await expect(w.env.CSIDE!.fetch('https://cside/load', head('covers'))).rejects.toThrow(/C-Side limit: covers/);
+    await w.env.CSIDE!.fetch('https://cside/load', head('run_1'));
+    expect(row(w.raw, 'cside:make')).toBe(30 + SLEEP_S);
+  });
+
+  it('every use but making has a share, and together they leave half the day to making', () => {
+    const others = Object.entries(SHARES).filter(([k]) => k !== 'make').reduce((s, [, v]) => s + v, 0);
+    expect(SHARES.make).toBe(1);
+    expect(others).toBeLessThanOrEqual(0.5);
+  });
+
+  it('says so when it stops a call or cannot count: a line a log alert can match, and the day on /api/health', async () => {
+    const logged: string[] = [];
+    const was = console.error;
+    console.error = (s: string) => { logged.push(String(s)); };
+    try {
+      const w = world('10');
+      await expect(w.env.CSIDE!.fetch('https://cside/load', head('run_1'))).rejects.toThrow(/C-Side limit/);
+      const broken = { prepare: () => { throw new Error('D1_ERROR'); } } as unknown as D1Database;
+      await expect(metered({ DB: broken, CSIDE: { fetch: async () => Response.json({}) } as unknown as Fetcher, CSIDE_DAY_SECONDS: '10' }, () => T).CSIDE!.fetch('https://cside/load', head('run_1'))).rejects.toThrow();
+    } finally { console.error = was; }
+    expect(logged.map((l) => JSON.parse(l).event)).toEqual(['cside.limit', 'cside.meter_down']);
+    const w = world('7200');
+    await w.env.CSIDE!.fetch('https://cside/load', head('covers'));
+    expect(await meterOf(w.db, 7200, T)).toMatchObject({ day: '2026-12-15', perDay: 7200, used: 30 + SLEEP_S, by: { covers: 30 + SLEEP_S, make: 0 }, limited: [] });
+    expect(readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8')).toMatch(/meterOf\(env\.DB/);
+  });
+
+  it('holds a call for the longest the box lets one run (cside/src/pool.ts LOAD_MS) and its sleep', () => {
+    const pool = readFileSync(new URL('../../cside/src/pool.ts', import.meta.url), 'utf8');
+    expect(BOX_HOLD_S).toBe(Number(pool.match(/LOAD_MS = ([\d_]+)/)![1]!.replace(/_/g, '')) / 1000 + SLEEP_S);
   });
 });

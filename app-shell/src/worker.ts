@@ -1,4 +1,4 @@
-import { metered, type MeterEnv } from './make/meter.js';
+import { meterOf, metered, type MeterEnv } from './make/meter.js';
 import { tracks } from './track/track.js';
 import { pages } from './page/bundle.js';
 import { tiffins } from './track/align.js';
@@ -70,7 +70,10 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   // Always 200 with the release (the release workflow reads it); ok also says whether the system beat lately (src/beat/beat.ts).
   if (url.pathname === '/api/health') {
     const beat = env.DB ? await beatOf(env.DB) : null;
-    return Response.json({ ok: beat ? beat.ok : true, release: env.RELEASE ?? null, ...(beat ? { beat } : {}) }, { headers: { 'cache-control': 'no-store', ...PUBLIC } });
+    // Where C-Side is capped, its day (src/make/meter.ts): seconds used by use, and which counts refuse the next call.
+    const perDay = Math.floor(Number(env.CSIDE_DAY_SECONDS));
+    const cside = env.DB && env.CSIDE && perDay > 0 ? await meterOf(env.DB, perDay).catch(() => ({ down: true })) : null;
+    return Response.json({ ok: beat ? beat.ok : true, release: env.RELEASE ?? null, ...(beat ? { beat } : {}), ...(cside ? { cside } : {}) }, { headers: { 'cache-control': 'no-store', ...PUBLIC } });
   }
   if (url.pathname === '/manifest.webmanifest') return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=300', ...PUBLIC } });
   const answered = (await account(request, env)) ?? (await rails(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await making(request, env)) ?? (await marks(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await gateway(request, env)) ?? (await hear(request, env)) ?? (await youtube(request));

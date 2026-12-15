@@ -103,6 +103,20 @@ describe('C-Side boxes cannot run away (issue #546: 82 requests kept the boxes u
     expect(g.busy).toBe(0);
   });
 
+  it('a load that hangs past its time kills the box even with another load on it: the box cannot stay up on a hung load', async () => {
+    const { Guard } = await import('../../cside/src/pool.js');
+    let killed = 0;
+    const g = new Guard(async () => { killed++; }, 30);
+    const hung = g.run(() => new Promise<Response>(() => undefined));
+    await new Promise((r) => setTimeout(r, 15));
+    const other = g.run(() => new Promise<string>((ok) => setTimeout(() => ok('done'), 25)));
+    await expect(hung).rejects.toThrow(/timeout after 30 ms/);
+    expect(g.busy).toBe(1);
+    expect(killed).toBe(1);
+    await expect(other).resolves.toBe('done');
+    expect(killed).toBe(1);
+  });
+
   it('sleeps 20 s after its last load, and an idle or failed box is killed, not asked to stop', () => {
     const src = at('src/index.ts');
     expect(src).toContain("override sleepAfter = '20s';");
