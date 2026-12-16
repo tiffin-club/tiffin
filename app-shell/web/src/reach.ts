@@ -67,9 +67,9 @@ export function followTo(m: { scrollTop: number; scrollHeight: number; clientHei
   return to > m.scrollTop + 1 ? to : null;
 }
 
-type Look = { tiffin: string; color: string; title: string };
+type Look = { tiffin: string; color: string; title: string; uploaded?: true };
 /** A page a link names that no feed brought, from what `/api/pages/:id` answers: the opener's own, someone else's to see, or gone (null). */
-export function linkedOf(id: string, body: { look?: Look; own?: Look; error?: string } | null): { page: { id: string; title: string; tiffin: string; color: string; likes: number }; own: boolean } | null {
+export function linkedOf(id: string, body: { look?: Look; own?: Look; error?: string } | null): { page: { id: string; title: string; tiffin: string; color: string; likes: number; uploaded?: true }; own: boolean } | null {
   const look = body?.own ?? body?.look;
-  return look ? { page: { id, title: look.title, tiffin: look.tiffin, color: look.color, likes: 0 }, own: Boolean(body?.own) } : null;
+  return look ? { page: { id, title: look.title, tiffin: look.tiffin, color: look.color, likes: 0, ...(look.uploaded ? { uploaded: true as const } : {}) }, own: Boolean(body?.own) } : null;
 }

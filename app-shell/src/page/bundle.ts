@@ -135,11 +135,13 @@ async function bring(a: unknown, get: Fetch): Promise<Got> {
   return bytes.length > MAX_ASSET ? { error: 'ASSET_TOO_BIG' } : { name, type, bytes };
 }
 
-interface Row { id: string; track_id: string; made_by: string; title: string; subtitle: string | null; cover: string | null; color: string; updated_at: number }
+interface Row { id: string; track_id: string; made_by: string; title: string; subtitle: string | null; cover: string | null; color: string; updated_at: number; origin?: string }
+/** Where a page came from, as pages.origin keeps it (migrations/0033): a connected app is 'app', whichever app. */
+export const originOf = (by: string): string => (by.startsWith('app:') ? 'app' : by);
 const manifestOf = (r: Row, origin: string): Manifest => ({
   id: r.id, tiffin: r.track_id, title: r.title, subtitle: r.subtitle, cover: r.cover ? `${origin}/play/${r.id}/assets/${r.cover}` : null, appUrl: `${origin}/?p=${r.id}`, updatedAt: r.updated_at,
 });
-const rowOf = (db: D1Database, id: string): Promise<Row | null> => db.prepare('SELECT id, track_id, made_by, title, subtitle, cover, color, updated_at FROM pages WHERE id = ? AND disabled_at IS NULL').bind(id).first<Row>();
+const rowOf = (db: D1Database, id: string): Promise<Row | null> => db.prepare('SELECT id, track_id, made_by, title, subtitle, cover, color, updated_at, origin FROM pages WHERE id = ? AND disabled_at IS NULL').bind(id).first<Row>();
 
 /** Counts one page against the person's day; false once the day's pages are spent. */
 async function spendPage(db: D1Database, personId: string): Promise<boolean> {
@@ -219,8 +221,8 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   ]);
   // The html goes last: a page is playable only once everything it names is there.
   await env.R2.put(key(id, 'index.html'), html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
-  await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, tiffin.id, personId, title, subtitle, cover, color, now, now).run();
+  await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, tiffin.id, personId, title, subtitle, cover, color, now, now, originOf(by)).run();
   await revise(env, id, data, by, now);
   await kept(env.DB, tiffin.id, by, now);
   // A connected app's word on its own work is kept with the page; the app's own agent is measured from its run (src/page/meta.ts).
@@ -314,22 +316,22 @@ const PAGES_SHOWN = 120, TIFFINS_SHOWN = 60, LOUNGE_SHOWN = 60;
  * tiffin's name. Each tiffin's newest page is taken before any tiffin's second, so the rail (built from these) has a disk
  * for every tiffin, even one whose pages are older than another's latest dozen.
  */
-export async function pagesOf(db: D1Database, personId: string): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number; cover?: string; lounge?: true }[]> {
-  const rows = (await db.prepare(`SELECT id, title, subject, color, cover, lounge_at, made_at, r FROM (
-      SELECT p.id, p.title, t.subject, p.color, p.cover, p.lounge_at, p.made_at, p.rowid AS r,
+export async function pagesOf(db: D1Database, personId: string): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number; cover?: string; lounge?: true; uploaded?: true }[]> {
+  const rows = (await db.prepare(`SELECT id, title, subject, color, cover, lounge_at, made_at, r, origin FROM (
+      SELECT p.id, p.title, t.subject, p.color, p.cover, p.lounge_at, p.made_at, p.rowid AS r, p.origin,
         ROW_NUMBER() OVER (PARTITION BY p.track_id ORDER BY p.made_at DESC, p.rowid DESC) AS k,
         DENSE_RANK() OVER (ORDER BY t.last DESC, t.id) AS n
       FROM pages p JOIN (SELECT t.id, t.subject, MAX(q.made_at) AS last FROM tracks t JOIN pages q ON q.track_id = t.id WHERE t.person_id = ? AND q.made_by = ? AND q.hidden_at IS NULL AND q.disabled_at IS NULL GROUP BY t.id) t ON t.id = p.track_id
       WHERE p.made_by = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL)
-    WHERE k <= ? AND n <= ? ORDER BY k, made_at DESC LIMIT ?`).bind(personId, personId, personId, PAGES_A_TIFFIN, TIFFINS_SHOWN, PAGES_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null; lounge_at: number | null; made_at: number; r: number }>()).results;
+    WHERE k <= ? AND n <= ? ORDER BY k, made_at DESC LIMIT ?`).bind(personId, personId, personId, PAGES_A_TIFFIN, TIFFINS_SHOWN, PAGES_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null; lounge_at: number | null; made_at: number; r: number; origin: string }>()).results;
   // Its picture, where it has one, so its card in Mine shows the page (iPhone, 12-13).
-  return rows.sort((a, b) => b.made_at - a.made_at || b.r - a.r).map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.lounge_at ? { lounge: true as const } : {}) }));
+  return rows.sort((a, b) => b.made_at - a.made_at || b.r - a.r).map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.lounge_at ? { lounge: true as const } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}) }));
 }
 
 /** The pages people sent to the Lounge, newest sent first, as its feed lists them (a page hidden by its owner is not there). */
-export async function loungePages(db: D1Database): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number; cover?: string }[]> {
-  const rows = (await db.prepare('SELECT p.id, p.title, t.subject, p.color, p.cover FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.lounge_at IS NOT NULL AND p.hidden_at IS NULL AND p.disabled_at IS NULL ORDER BY p.lounge_at DESC LIMIT ?').bind(LOUNGE_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null }>()).results;
-  return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}) }));
+export async function loungePages(db: D1Database): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number; cover?: string; uploaded?: true }[]> {
+  const rows = (await db.prepare('SELECT p.id, p.title, t.subject, p.color, p.cover, p.origin FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.lounge_at IS NOT NULL AND p.hidden_at IS NULL AND p.disabled_at IS NULL ORDER BY p.lounge_at DESC LIMIT ?').bind(LOUNGE_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null; origin: string }>()).results;
+  return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}) }));
 }
 
 /** A page of the person's own that they have not opened yet, as the agent is offered it to look at while another is made. */
@@ -471,7 +473,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     // Anyone holding its link sees it (its html plays for them), so anyone is told how it stands on the stage (`look`, owner 12-13:
     // a copied link opened by someone else landed on another page). Whose it is, `own`, is told its maker alone.
     const [viewer, track] = await Promise.all([personOf(request, env.DB), env.DB.prepare('SELECT subject FROM tracks WHERE id = ?').bind(row.track_id).first<{ subject: string }>()]);
-    const look = { tiffin: track?.subject ?? row.title, color: row.color, title: row.title };
+    const look = { tiffin: track?.subject ?? row.title, color: row.color, title: row.title, ...(row.origin === 'person' ? { uploaded: true as const } : {}) };
     return json({ ...manifestOf(row, env.APP_ORIGIN ?? url.origin), look, ...(viewer?.id === row.made_by ? { own: look } : {}) });
   }
   const writes = method !== 'GET';
