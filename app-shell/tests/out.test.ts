@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { outOf, playerSrc, playtimeOf, PLAYER_HOSTS, secondsOf } from '../web/src/out.js';
+import { outOf, playerSrc, playtimeOf, PLAYER_HOSTS, secondsOf, wayOf } from '../web/src/out.js';
 import { embeddable, youtube } from '../src/out/youtube.js';
 import { SHELL_CSP } from '../src/shell.js';
 
@@ -34,6 +34,19 @@ describe('where a link from a page leads', () => {
     expect(outOf('http://example.com')).toBeNull();
     expect(outOf('javascript:alert(1)')).toBeNull();
     expect(outOf(undefined)).toBeNull();
+  });
+  it('only https leads anywhere: javascript:, data: and http: go nowhere', () => {
+    for (const u of ['javascript:alert(1)', 'JaVaScRiPt:alert(1)', 'data:text/html,<script>alert(1)</script>', 'http://example.com/track', 'blob:https://x/y', 'file:///etc/passwd', '//example.com'])
+      expect(outOf(u)).toBeNull();
+  });
+  // A page anyone may have written asks for a link: the sheet names where it goes, and only the person's tap on Open
+  // opens it. A link the app itself shows (the talk) is the person's tap already, and opens at once.
+  it('a link a page asks for waits on the sheet; the app\'s own opens at once; a clip plays', () => {
+    const link = outOf('https://track.example.com/x')!, clip = outOf('https://youtu.be/dQw4w9WgXcQ')!;
+    expect(wayOf(link, true)).toBe('sheet');
+    expect(wayOf(link, false)).toBe('browser');
+    expect(wayOf(clip, true)).toBe('player');
+    expect(wayOf(clip, false)).toBe('player');
   });
   it('a video starts at once, muted until the app unmutes it, with YouTube’s own full screen off', () => {
     const src = playerSrc({ kind: 'video', id: 'dQw4w9WgXcQ', url: '', start: 90 }, 'https://app.tiffin.club');

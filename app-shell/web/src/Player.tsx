@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type JSX, type PointerEvent as RPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { outOf, playerSrc, playtimeOf, type Media } from './out.js';
+import { outOf, playerSrc, playtimeOf, wayOf, type Media } from './out.js';
 import { backCloses, OUT } from './opener.js';
 
 /*
@@ -12,8 +12,9 @@ import { backCloses, OUT } from './opener.js';
  *     app comes back up while the episode goes on; the tab left at the top brings it back. A YouTube address's start (&t=) is where it starts. Media streams from its owner; tiffin keeps none.
  *   - Full screen is sideways, as in YouTube's own app. An iPhone's own full screen stays upright under the
  *     rotation lock, so YouTube's button is off (fs=0) and the app's, in the same corner, turns the curtain sideways.
- *   - Every other https link opens at once in the in-app browser (on a home-screen app, window.open is the system's
- *     in-app browser). A browser opens one only on a person's tap; when it holds one back, a sheet names where it goes.
+ *   - Every other https link a page asks for is shown first on a sheet that names its site, and opens in a new tab
+ *     (on a home-screen app, the system's in-app browser) only when the person taps Open there: anyone may have
+ *     written the page. A link the app itself shows (the talk) opens at once; when a browser holds it back, the sheet.
  * Only messages from the app's own frames count, and only https addresses.
  */
 
@@ -80,6 +81,8 @@ export function Player(): JSX.Element | null {
     // Where an address goes, whoever asked: a page's frame (which then hears the player's time) or the app (src/opener.ts).
     const route = (url: unknown, from: Window | null): void => {
       const o = outOf(url); if (!o) return;
+      const way = wayOf(o, from !== null);
+      if (way === 'sheet') { setLink(o.url); return; }
       if (o.kind === 'link') {
         const w = window.open(o.url, '_blank');
         if (w) { try { w.opener = null; } catch { /* other origin */ } return; }
