@@ -4,6 +4,7 @@ import { Close, Dots, Heart, Person, Send, ThumbDown, ThumbUp, Trash } from './i
 import { lift } from './keyboard.js';
 import { ReportRow } from './More.js';
 import { ARMED_FOR, reportTap } from './report.js';
+import { useDragToClose } from './drag-close.js';
 
 /*
  * What people say under a Lounge page ("댓글창 유튜브 처럼"), as YouTube's comments are: a header with the
@@ -30,6 +31,8 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn }: { page: P
   // Whether the open menu goes up: a comment low in the list has no room under it.
   const [up, setUp] = useState(false);
   const list = useRef<HTMLDivElement>(null);
+  // Down with the finger to close, as the grip says (sheet.ts); the × and Escape stay.
+  useDragToClose(panel, list, onClose);
   const [armed, setArmed] = useState(false);
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), ARMED_FOR); return () => clearTimeout(t); }, [armed]);
   useEffect(() => { setArmed(false); }, [menu]);

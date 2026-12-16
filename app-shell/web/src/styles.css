@@ -738,8 +738,12 @@ body[data-player-full] { overflow: hidden; }
 .more-menu .row[data-armed] .row-mark path { fill: currentColor; }
 @media (prefers-reduced-motion: reduce) { .more-menu, .more-menu .row-mark, .veil { animation: none; } }
 /* The Lounge's comments, as YouTube's panel: from the foot, its own head, the field with your face at the bottom. */
-.comments { position: fixed; z-index: 41; left: 50%; bottom: 0; width: min(var(--col), 100%); height: min(72dvh, 640px); transform: translateX(-50%); display: flex; flex-direction: column; border-radius: 24px 24px 0 0; background: var(--card); color: var(--t1); animation: sheet-up 360ms var(--ease) both; }
+.comments { position: fixed; z-index: 41; left: 50%; bottom: 0; width: min(var(--col), 100%); height: min(72dvh, 640px); transform: translateX(-50%); display: flex; flex-direction: column; border-radius: 24px 24px 0 0; background: var(--card); color: var(--t1); animation: sheet-up 360ms var(--ease) both; overscroll-behavior: contain; }
 :root[data-shell='screen'] .comments { position: absolute; }
+/* Dragged down (sheet.ts): it follows the finger by translate alone, selects and presses nothing, and settles on Vaul's curve. */
+.comments[data-drag] { user-select: none; -webkit-user-select: none; animation: none; }
+.comments[data-drag] > * { pointer-events: none; }
+.comments[data-settle] { transition: translate 500ms cubic-bezier(.32, .72, 0, 1); }
 .comments .sheet-grip { margin: 8px auto 0; flex: none; }
 .c-head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 4px 20px; font-size: 18px; flex: none; }
 .c-head b { font-weight: 700; }
@@ -767,7 +771,7 @@ body[data-player-full] { overflow: hidden; }
 .c-field input { flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; background: none; font-size: 16px; }
 .c-field input::placeholder { color: var(--t3); }
 .c-send { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 18px; color: var(--accent); }
-@media (prefers-reduced-motion: reduce) { .comments { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .comments, .comments[data-settle] { animation: none; transition: none; } }
 
 /* Profile (settings), ported from Campsite's: one page over the app, a column of groups, rows the whole width of it. */
 .pf { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; background: var(--deep); animation: pf-in 360ms var(--ease); }
