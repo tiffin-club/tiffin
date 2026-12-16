@@ -116,13 +116,13 @@ describe('a page that throws is never kept as done', () => {
       build: async (f) => { told.push(f); return '<p>2</p>'; },
     });
     expect(told).toEqual([['the page throws: TypeError: m is undefined at line 105 in ringAt']]);
-    expect(r).toEqual({ html: '<p>2</p>', rounds: 1, looked: false, smoked: true });
+    expect(r).toMatchObject({ html: '<p>2</p>', rounds: 1, looked: false, repair: { line: 'the page throws: TypeError: m is undefined at line 105 in ringAt', tried: true, changed: null } });
   });
-  it('still throwing after two fixes: failed, not a done card over a blank screen', async () => {
+  it('still throwing after its one repair: failed, not a done card over a blank screen', async () => {
     let built = 0;
     const r = await refine('<p>1</p>', { look: async () => null, smoke: async () => clean({ errors: ['TypeError: boom at line 105'] }), build: async () => `<p>${++built + 1}</p>` }, 2);
-    expect(built).toBe(2);
-    expect(r).toMatchObject({ failed: ['the page throws: TypeError: boom at line 105'], rounds: 2 });
+    expect(built).toBe(1);
+    expect(r).toMatchObject({ failed: ['the page throws: TypeError: boom at line 105'], rounds: 1 });
   });
   it('a blank canvas the smoke finds goes to the fixer too', async () => {
     const blank = { kind: 'CANVAS_BLANK', selector: 'canvas', px: '', css: '', at: 'iPhone 16 front' };

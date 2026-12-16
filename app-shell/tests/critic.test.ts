@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SPEC } from '../src/page/make.js';
-import { BACK_USE, CSIDE_MS, MEASURE, PHONE, SPREAD, VIEWPORTS, VOIDS, WIDE, forLook, lookAt, machineFaults, refine, type Look } from '../src/make/critic.js';
+import { BACK_USE, CSIDE_MS, MEASURE, PHONE, REPAIR_MS, SPREAD, VIEWPORTS, VOIDS, WIDE, forLook, lookAt, machineFaults, oneLine, refine, type Look } from '../src/make/critic.js';
 import { GEOMETRY } from '../src/make/geometry.js';
 
 /*
@@ -127,17 +127,18 @@ describe('the loop: look, fix what the look found, until nothing is left', () =>
       build: async (_f, round) => `<p>${round + 1}</p>`,
       show: async (h) => { said.push('show ' + h); },
     }, 2);
-    expect(said).toEqual(['look <p>1</p>', 'look <p>2</p>', 'show <p>2</p>', 'look <p>3</p>', 'show <p>3</p>']);
-    expect(r).toMatchObject({ html: '<p>3</p>', looked: true });
+    // The look after the one repair decides: kept, with its advice left, and no third look.
+    expect(said).toEqual(['look <p>1</p>', 'look <p>2</p>', 'show <p>2</p>']);
+    expect(r).toMatchObject({ html: '<p>2</p>', looked: true, left: [expect.stringMatching(/^layout defect /)] });
   });
-  it('a page still throwing, holding a void, a broken picture or a blank canvas after the last fix is not kept', async () => {
+  it('a page still throwing, holding a void, a broken picture or a blank canvas after its one repair is not kept', async () => {
     const thrown = await refine('<p>1</p>', { look: async () => look({ errors: ['x is not defined'] }), build: async () => '<p>2</p>' }, 2);
-    expect(thrown).toMatchObject({ failed: [expect.stringMatching(/x is not defined/)], rounds: 2 });
+    expect(thrown).toMatchObject({ failed: [expect.stringMatching(/x is not defined/)], rounds: 1 });
     const void_ = await refine('<p>1</p>', { look: async () => look({ voids: ['an empty box (div.a, 300×200 at 0,0)'] }), build: async () => '<p>2</p>' }, 2);
-    expect(void_).toMatchObject({ failed: [expect.stringMatching(/an empty box/)], rounds: 2 });
+    expect(void_).toMatchObject({ failed: [expect.stringMatching(/an empty box/)], rounds: 1 });
     for (const kind of ['IMG_BROKEN', 'CANVAS_BLANK']) {
       const r = await refine('<p>1</p>', { look: async () => look({ defects: [{ ...defect, kind }] }), build: async () => '<p>2</p>' }, 2);
-      expect(r, kind).toMatchObject({ failed: [expect.stringContaining(kind)], rounds: 2 });
+      expect(r, kind).toMatchObject({ failed: [expect.stringContaining(kind)], rounds: 1 });
     }
   });
   it('past its time the loop keeps the page it has, built to the order, instead of failing it', async () => {
@@ -379,5 +380,66 @@ describe('the back is a surface to decide on', () => {
   it('a control counts only if tapping it changes the back', () => {
     expect(BACK_USE).toMatch(/\.click\(\)/);
     expect(BACK_USE).toMatch(/role="tab"/);
+  });
+});
+
+/*
+ * Spec G1~G5 (2026-12-16): a page a gate fails is given one repair of exactly one line, then one look decides it.
+ * Staging: one thrown line fed back turned G2 and G3 from fail to pass in one repair; a list of every fault did not.
+ */
+describe('one line back to the builder, one repair, and the screen before and after it', () => {
+  const blank = { kind: 'CANVAS_BLANK', selector: 'canvas#scene', px: 'nothing was drawn: 390×844px of a see-through buffer', css: 'width:390px', at: 'iPhone 16 front' };
+  it('says one line: what was thrown, else the defect never kept and the way out of it, else the first gate\'s line', () => {
+    const thrown = oneLine(look({ errors: ['TypeError: Cannot set properties of undefined (setting \'visible\')\n at line 105 in ringAt; line 105 reads: "m.visible = on"' + ' x'.repeat(200)], defects: [blank, defect] }))!;
+    expect(thrown).toMatch(/^the page throws: TypeError: Cannot set properties of undefined/);
+    expect(thrown.length).toBeLessThanOrEqual(240);
+    expect(thrown).not.toMatch(/\n/);
+    expect(oneLine(look({ defects: [defect, blank] }))).toMatch(/^layout defect \{"kind":"CANVAS_BLANK".*nothing reaches the canvas/);
+    expect(oneLine(look({ defects: [defect] }))).toMatch(/^layout defect \{"kind":"OCCLUDED"/);
+    expect(oneLine(look({ frameMs: 40 }))).toBeNull();
+  });
+  it('a gate that fails gets exactly one line, one build, and one look after it: passing, it is kept', async () => {
+    const told: string[][] = [];
+    const r = await refine('<p>1</p>', {
+      look: async (h) => look(h === '<p>1</p>' ? { errors: ['TypeError: m is undefined at line 105'], defects: [blank, defect], frameMs: 40, front: 'A', back: 'a' } : { front: 'B', back: 'b' }),
+      build: async (f) => { told.push(f); return '<p>2</p>'; },
+    });
+    expect(told).toEqual([['the page throws: TypeError: m is undefined at line 105']]);
+    expect(r).toMatchObject({ html: '<p>2</p>', rounds: 1, looked: true, repair: { tried: true, changed: true }, before: { front: 'A', back: 'a' }, after: { front: 'B', back: 'b' } });
+  });
+  it('failing again after the repair is not kept, and nothing is built twice', async () => {
+    let built = 0;
+    const r = await refine('<p>1</p>', { look: async () => look({ errors: ['boom'] }), build: async () => { built++; return '<p>2</p>'; } }, 2);
+    expect(built).toBe(1);
+    expect(r).toMatchObject({ failed: ['the page throws: boom'], repair: { line: 'the page throws: boom' } });
+  });
+  it('a repair of the pixels is proven by the screen: the same bytes, or no picture, are not kept', async () => {
+    const same = await refine('<p>1</p>', { look: async (h) => look(h === '<p>1</p>' ? { defects: [blank], front: 'A' } : { front: 'A' }), build: async () => '<p>2</p>' });
+    expect(same).toMatchObject({ failed: ['the screen is the same after the repair, so nothing was shown to change'], repair: { changed: false } });
+    const none = await refine('<p>1</p>', { look: async (h) => look(h === '<p>1</p>' ? { defects: [blank] } : {}), build: async () => '<p>2</p>' });
+    expect(none).toMatchObject({ failed: ['no before and after picture at 390 by 844, so the repair is not proven'], repair: { changed: null } });
+    const shown = await refine('<p>1</p>', { look: async (h) => look(h === '<p>1</p>' ? { defects: [blank], front: 'A' } : { front: 'B' }), build: async () => '<p>2</p>' });
+    expect(shown).toMatchObject({ html: '<p>2</p>', repair: { changed: true } });
+  });
+  it('the repair has its own time: past REPAIR_MS the page is not kept, though the loop\'s own time was long up', async () => {
+    let clock = 0;
+    const r = await refine('<p>1</p>', {
+      look: async () => { clock += 10_000; return look(clock === 10_000 ? { errors: ['boom'] } : {}); },
+      build: async (_f, _r, _h, stop) => { expect(stop).toBeDefined(); clock += REPAIR_MS; return '<p>2</p>'; },
+      until: 15_000, now: () => clock,
+    });
+    expect(r).toMatchObject({ failed: ['the repair ran past its time'] });
+    let t = 0;
+    const inTime = await refine('<p>1</p>', { look: async () => { t += 10_000; return look(t === 10_000 ? { errors: ['boom'] } : {}); }, build: async () => { t += 60_000; return '<p>2</p>'; }, until: 15_000, now: () => t });
+    expect(inTime).toMatchObject({ html: '<p>2</p>', repair: { tried: true } });
+  });
+});
+
+describe('where the before and after of a repair are kept', () => {
+  it('by the page it made, else by the run, never where a visitor reaches (pages/{id}/assets)', async () => {
+    const { gateKey } = await import('../src/page/make.js');
+    expect(gateKey('pg_1', 'run_1', 'before', 'front')).toBe('pages/pg_1/gate/1-before-front.jpg');
+    expect(gateKey('pg_1', 'run_1', 'after', 'back')).toBe('pages/pg_1/gate/1-after-back.jpg');
+    expect(gateKey(null, 'run_1', 'after', 'front')).toBe('runs/run_1/gate/1-after-front.jpg');
   });
 });

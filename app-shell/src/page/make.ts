@@ -20,7 +20,8 @@ import { FRAME, SCRIM } from '../make/frame.js';
 import { MAKE, makeTiffin } from '../make/maker.js';
 import { REFERENCE } from '../make/reference.js';
 import { capture, PAGES_AT_MOST, type CSideEnv, type Picture } from '../make/capture.js';
-import { CRITIC_ROUNDS, LOOK_BUDGET_MS, lookAt, machineFaults, refine, smokeAt } from '../make/critic.js';
+import { CRITIC_ROUNDS, LOOK_BUDGET_MS, lookAt, machineFaults, refine, smokeAt, type Shots } from '../make/critic.js';
+import { keepable, verdictOf } from '../make/verdict.js';
 import { lensFor, lensPart } from '../make/lens.js';
 import { stackPart, stacksFor } from '../make/stacks.js';
 import { soundFor, soundPart, type SoundMaker } from '../make/sound.js';
@@ -158,6 +159,23 @@ async function coverFromLook(env: MakeEnv, run: Row, page: string): Promise<void
   await env.DB!.prepare('UPDATE pages SET cover = ? WHERE id = ? AND cover IS NULL').bind(name, page).run();
 }
 
+/** The 390 by 844 screens before and after each run's one repair, until the run ends and they are put by its page. */
+const repairs = new WeakMap<Row, { before?: Shots; after?: Shots }>();
+
+/**
+ * The repair's before and after (spec M8), kept where no visitor reaches: by the page it made (pages/{id}/gate/), or by
+ * the run where none was kept (runs/{run}/gate/). The first repair is 1; a page has one.
+ */
+export const gateKey = (page: string | null, run: string, when: 'before' | 'after', face: 'front' | 'back'): string => `${page ? `pages/${page}` : `runs/${run}`}/gate/1-${when}-${face}.jpg`;
+async function gateShots(env: MakeEnv, run: Row, page: string | null): Promise<void> {
+  const r = repairs.get(run);
+  if (!r) return;
+  await Promise.all((['before', 'after'] as const).flatMap((w) => (['front', 'back'] as const).flatMap((f) => {
+    const b64 = r[w]?.[f];
+    return b64 ? [env.R2!.put(gateKey(page, run.id, w, f), Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), { httpMetadata: { contentType: 'image/jpeg' } })] : [];
+  })));
+}
+
 /** Where a look and its fixes run from: the run that asks, and the rails and the card it tells. */
 export interface Playing { env: MakeEnv; run: Row; rails: Rails; tell: (s: Step) => void }
 
@@ -167,9 +185,10 @@ export interface Playing { env: MakeEnv; run: Row; rails: Rails; tell: (s: Step)
  * A fix still running when its time is up is stopped and the page it had is kept; the person's own stop is not that
  * signal, and still ends the run.
  */
-function playAndMend(c: Playing, files: readonly { name: string; base64: string; type?: string }[], html: string, fix: (h: string, f: string[], round: number, stop?: AbortSignal) => Promise<string | null>, more: Partial<Parameters<typeof refine>[1]> = {}): ReturnType<typeof refine> {
+async function playAndMend(c: Playing, files: readonly { name: string; base64: string; type?: string }[], html: string, fix: (h: string, f: string[], round: number, stop?: AbortSignal) => Promise<string | null>, more: Partial<Parameters<typeof refine>[1]> = {}): ReturnType<typeof refine> {
   const { env, run, tell } = c;
-  return refine(html, {
+  const t0 = Date.now();
+  const r = await refine(html, {
     look: async (h, round) => {
       if (env.CSIDE) tell({ step: 'stage', stage: 'look', round, of: CRITIC_ROUNDS + 1 });
       const l = await lookAt(env, `look-${run.id}`, h, files);
@@ -188,9 +207,16 @@ function playAndMend(c: Playing, files: readonly { name: string; base64: string;
       tell({ step: 'stage', stage: 'fix', round, of: CRITIC_ROUNDS, found: f.slice(0, 8).map((x) => x.slice(0, 140)) });
       try { return await fix(h, f, round, stop); } catch (e) { if (e instanceof Stopped && stop?.aborted) return null; throw e; }
     },
+    // The five gates decide what is repaired and what is kept (src/make/verdict.ts).
+    fails: (h, l) => !keepable(verdictOf({ html: h, look: l })),
     until: Date.now() + LOOK_BUDGET_MS,
     ...more,
   });
+  if (r.repair) {
+    repairs.set(run, { before: r.before, after: r.after });
+    console.log(JSON.stringify({ level: 'info', event: 'page.repair', run: run.id, line: r.repair.line, changed: r.repair.changed, kept: !('failed' in r), ms: Date.now() - t0 }));
+  }
+  return r;
 }
 
 /** A fix for a page with no work order: edits to the page as it is, refused if they break the stage floor; null leaves the page it had. */
@@ -584,6 +610,7 @@ export async function runMake(env: MakeEnv, run: Row): Promise<void> {
   console.log(JSON.stringify({ level: 'info', event: 'run.timing', run: run.id, kind: run.kind, ok: 'page' in out, code: 'code' in out ? out.code : '', first: t.marks(), total: Date.now() - run.started_at }));
   // What the page cost and how fast; never a reason for the run to fail.
   if ('page' in out) await coverFromLook(env, run, out.page).catch(() => undefined);
+  await gateShots(env, run, 'page' in out ? out.page : null).catch(() => undefined);
   if ('page' in out && out.firstMs !== undefined) await recordRun(db, run, out.page, { firstMs: out.firstMs, enriched: out.enriched ?? false }).catch(() => undefined);
   // A page made again takes the old one's place: the old steps aside (hidden, as its owner can hide it), only once the new is in.
   const redo = (JSON.parse(run.asked) as MakeAsk).redo;

@@ -156,7 +156,7 @@ async function spendPage(db: D1Database, personId: string): Promise<boolean> {
  * Publishes a page in one call: checks it, brings its files home, keeps it in R2 and its card in D1. Nothing is kept
  * when any part of it is refused.
  */
-export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch, by = 'person'): Promise<[Manifest | { error: string; faults?: Fault[]; gates?: Gates }, number]> {
+export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch, by = 'person'): Promise<[Manifest | { error: string; faults?: Fault[]; gates?: Gates; repair?: { line: string } }, number]> {
   // Every page is published into one of the person's tiffins: by its id, or by its subject (found or made).
   const tiffin = await tiffinFor(env.DB, personId, b.tiffin !== undefined ? { id: b.tiffin } : { subject: b.subject, field: b.field });
   if ('error' in tiffin) return tiffin.error === 'TIFFIN_LIMIT' ? [tiffin, 429] : [tiffin.error === 'NOT_FOUND' ? { error: 'NO_TIFFIN' } : { error: 'BAD_TIFFIN' }, 400];
@@ -210,7 +210,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (hold) {
     const files = assets.map((a) => ({ name: a.name, type: a.type, base64: btoa(Array.from(a.bytes, (c) => String.fromCharCode(c)).join('')) }));
     const { faults: seen, looked, gates } = await played(env, personId, html, files);
-    if (seen.length && hold === 'block') return [{ error: 'CHECK_FAILED', faults: seen, gates }, 422];
+    if (seen.length && hold === 'block') return [{ error: 'CHECK_FAILED', faults: seen, gates, ...(gates.repair ? { repair: { line: gates.repair.line } } : {}) }, 422];
     advice = [...advice, ...seen.map((f) => f.says)];
     unchecked = !looked;
   }

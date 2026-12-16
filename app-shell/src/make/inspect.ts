@@ -1,6 +1,6 @@
 import { faceFaults, motionFaults, stageFaults, type Fault } from '../track/character.js';
 import { gateFaults } from './gate.js';
-import { lookAt, machineFaults, smokeAt, type Look } from './critic.js';
+import { lookAt, machineFaults, oneLine, smokeAt, type Look } from './critic.js';
 import { keepable, verdictOf, type Gates } from './verdict.js';
 import { orderFaults, type Spec } from './order.js';
 import { spendLook } from './held.js';
@@ -52,6 +52,9 @@ export async function played(env: CSideEnv & { DB?: D1Database }, person: string
   const gates = verdictOf({ html, look });
   if (!look) return { faults: [], looked: false, gates };
   // The gates decide; the agent is told what each gate said and everything else the look found, so it fixes it in one round.
+  if (keepable(gates)) return { faults: [], looked: !look.smoke, gates };
   const found = machineFaults(look), told = [...gates.says.filter((x) => !found.includes(x)), ...found];
-  return { faults: keepable(gates) ? [] : told.map((says): Fault => ({ code: 'LOOK', at: 'phone', says })), looked: !look.smoke, gates };
+  // The one line to fix first, as the house's own repair is given it (src/make/critic.ts oneLine): the agent fixes it and sends again.
+  const line = oneLine(look) ?? gates.says[0];
+  return { faults: told.map((says): Fault => ({ code: 'LOOK', at: 'phone', says })), looked: !look.smoke, gates: line ? { ...gates, repair: { line, tried: false, changed: null } } : gates };
 }
