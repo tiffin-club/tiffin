@@ -1,6 +1,7 @@
 import { personOf } from '../account/auth.js';
 import { CADENCES, keyOf, subjectOf, type Cadence } from './track.js';
 import { nextKeep, storedUpkeep, upkeepOf, type Upkeep } from './upkeep.js';
+import { roomForTiffin } from './quota.js';
 
 /*
  * A tiffin is the curator's board for one of a person's tracks (like a channel, its pages like threads).
@@ -40,6 +41,7 @@ export async function tiffinFor(db: D1Database, personId: string, by: { id?: unk
   const subject = subjectOf(by.subject);
   if (!subject) return { error: 'BAD_SUBJECT' };
   const field = typeof by.field === 'string' ? subjectOf(by.field) : null;
+  if (!(await roomForTiffin(db, personId, keyOf(subject)))) return { error: 'TIFFIN_LIMIT' };
   const now = Date.now();
   await db.prepare('INSERT INTO tracks (id, person_id, key, subject, field, made_at, asked_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (person_id, key) DO NOTHING')
     .bind(newId(), personId, keyOf(subject), subject, field, now, now).run();

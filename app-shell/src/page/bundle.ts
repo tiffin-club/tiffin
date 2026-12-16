@@ -13,6 +13,7 @@ import { take } from '../make/held.js';
 import { briefKitOf, withKit, withoutKit } from '../make/briefkit.js';
 import { metaOf, recordReported, reportedOf } from './meta.js';
 import { pictureFault } from './supply.js';
+import { spendUpload } from '../track/quota.js';
 
 /*
  * The page runtime. A page the curator makes is a bundle: its own index.html, its own files (pictures,
@@ -153,7 +154,7 @@ async function spendPage(db: D1Database, personId: string): Promise<boolean> {
 export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch, by = 'person'): Promise<[Manifest | { error: string; faults?: Fault[] }, number]> {
   // Every page is published into one of the person's tiffins: by its id, or by its subject (found or made).
   const tiffin = await tiffinFor(env.DB, personId, b.tiffin !== undefined ? { id: b.tiffin } : { subject: b.subject, field: b.field });
-  if ('error' in tiffin) return [tiffin.error === 'NOT_FOUND' ? { error: 'NO_TIFFIN' } : { error: 'BAD_TIFFIN' }, 400];
+  if ('error' in tiffin) return tiffin.error === 'TIFFIN_LIMIT' ? [tiffin, 429] : [tiffin.error === 'NOT_FOUND' ? { error: 'NO_TIFFIN' } : { error: 'BAD_TIFFIN' }, 400];
   const title = text(b.title, 80);
   if (!title) return [{ error: 'BAD_TITLE' }, 400];
   const subtitle = b.subtitle === undefined || b.subtitle === null ? null : text(b.subtitle, 120);
@@ -208,6 +209,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     advice = [...advice, ...seen.map((f) => f.says)];
     unchecked = !looked;
   }
+  if (by === 'person' && !(await spendUpload(env.DB, personId))) return [{ error: 'UPLOAD_LIMIT' }, 429];
   if (!(await spendPage(env.DB, personId))) return [{ error: 'PAGE_LIMIT' }, 429];
 
   const id = newId(), now = Date.now();

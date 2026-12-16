@@ -47,6 +47,18 @@ describe('a track: what a person keeps coming back to', () => {
     expect(mine.tracks.map((t) => [t.subject, t.asked])).toEqual([['Winter mohair', 1], ['Lotte Giants', 2]]);
   });
 
+  // Spec 12-16: making tiffins is not free to the house, so a person starts at most ten new ones a day.
+  it('ten new tiffins a day; the eleventh waits for tomorrow, while one already kept is still asked for', async () => {
+    const p = await person();
+    const keep = (subject: string) => p.go('/api/track', { method: 'POST', body: { subject } });
+    for (let i = 1; i <= 10; i++) expect((await keep(`Subject ${i}`)).status).toBe(200);
+    const r = await keep('Subject 11');
+    expect([r.status, await r.json()]).toEqual([429, { error: 'TIFFIN_LIMIT' }]);
+    expect((await keep('subject 3')).status).toBe(200);
+    const other = await person(p.shared);
+    expect((await other.go('/api/track', { method: 'POST', body: { subject: 'Subject 11' } })).status).toBe(200);
+  });
+
   it('belongs to its person alone, and is refused when it is not a subject', async () => {
     const a = await person();
     await a.go('/api/track', { method: 'POST', body: { subject: 'Lotte Giants' } });
