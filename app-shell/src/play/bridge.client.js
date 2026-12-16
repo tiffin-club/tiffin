@@ -89,7 +89,7 @@
 
   // Drag: a clearly sideways drag (the page turn) or vertical drag (the next tiffin) that scrolled nothing, on an element
   // the work does not claim, is the app's. Sideways drags carry dx, vertical ones dy.
-  var sy, sx, sc, claimed, axis, dy, dx, pts, lx = 0, ly = 0;
+  var sy, sx, sc, claimed, gripped, axis, dy, dx, pts, lx = 0, ly = 0;
   // Which way the app turns this page's tab ({tiffin:'stage', turns}): up and down unless it says sideways.
   var turns = "y";
   addEventListener("message", function(e) {
@@ -104,7 +104,9 @@
     if (d) s.push([d, d.scrollTop]);
     return s;
   }
-  function owns(t) {
+  // strong: only what says it plays with the finger (touch-action, or a canvas or svg it listens to), not a listener for a moving
+  // finger alone (a parallax sky follows the finger without being played): the way into Focus asks for that (grip).
+  function owns(t, strong) {
     for (var e = t; e && e.nodeType === 1; e = e.parentElement) {
       var a = getComputedStyle(e).touchAction;
       if (a === "none" || a.indexOf("pan-x") === 0 || a === "pinch-zoom") return true;
@@ -112,7 +114,7 @@
       // canvas or svg it listens to: the drag is the page's, without Focus. A listener on the window, document, html or body
       // claims nothing, or the person could never sweep on to the next page.
       if (e === document.documentElement || e === document.body) continue;
-      if (moving.has(e) || e.onpointermove || e.ontouchmove || e.onmousemove || (heard.has(e) && /^(CANVAS|svg)$/.test(e.tagName))) return true;
+      if ((!strong && (moving.has(e) || e.onpointermove || e.ontouchmove || e.onmousemove)) || ((heard.has(e) || moving.has(e)) && /^(CANVAS|svg)$/.test(e.tagName))) return true;
     }
     return false;
   }
@@ -195,6 +197,7 @@
     pts = [[e.timeStamp, sy]];
     sc = scrolls(e.target);
     claimed = owns(e.target);
+    gripped = owns(e.target, true);
     settling = glides(e.target, e.timeStamp);
     say({ tiffin: "touch", kit: !!window.tiffinKit, claimed: claimed });
   }, { passive: true, capture: true });
@@ -246,7 +249,7 @@
     if (axis !== "y" && axis !== "x") {
       // A still tap on what the page claims is the way into Focus (State B, docs/INTERACTION_SPEC.md §1): the app goes in,
       // and the tap is the page's too.
-      if (axis == null && claimed && !inside()) say({ tiffin: "grip" });
+      if (axis == null && gripped && !inside()) say({ tiffin: "grip" });
       axis = null;
       return;
     }
