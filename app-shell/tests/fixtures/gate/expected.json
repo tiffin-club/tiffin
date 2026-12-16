@@ -1,0 +1,7 @@
+{
+  "good.html": { "g1": "pass", "g2": "pass", "g3": "pass", "g5": "pass" },
+  "good-three.html": { "g1": "pass", "g2": "pass", "g3": "pass", "g5": "pass" },
+  "p2-syntax.html": { "g2": "fail", "g3": "fail" },
+  "p1-throws.html": { "g2": "fail", "g3": "fail" },
+  "stretched.html": { "g3": "fail" }
+}

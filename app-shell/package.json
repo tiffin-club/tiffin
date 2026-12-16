@@ -8,6 +8,8 @@
     "check": "tsc -p tsconfig.json && tsc -p tsconfig.web.json",
     "test": "vitest run",
     "eval": "vitest run --config vitest.eval.config.ts",
+    "gate": "node ../tools/smoke/gate.mjs",
+    "gate:fixtures": "node ../tools/smoke/gate.mjs --fixtures",
     "e2e": "vite build && node tests/play.e2e.mjs",
     "e2e:focus": "vite build && node tests/focus.e2e.mjs",
     "e2e:turning": "vite build && node tests/turning.e2e.mjs",

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dusk</title>
+<style>html, body { margin: 0; height: 100%; background: #1b2431; overflow: hidden; } #scene { position: absolute; left: 0; top: 84px; width: 390px; height: 676px; display: block; }</style>
+</head>
+<body>
+<section class="face front"><canvas id="scene" width="300" height="150"></canvas></section>
+<script>
+  const g = document.getElementById('scene').getContext('2d');
+  const sky = g.createLinearGradient(0, 0, 0, 150);
+  sky.addColorStop(0, '#1d2836'); sky.addColorStop(1, '#212d3c');
+  g.fillStyle = sky; g.fillRect(0, 0, 300, 150);
+</script>
+</body>
+</html>

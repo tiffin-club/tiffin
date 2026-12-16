@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Exhibit</title>
+<style>html, body { margin: 0; background: #f4efe6; color: #222; font: 16px/1.4 system-ui, sans-serif; } h1 { margin: 0; padding: calc(var(--tf-safe-top, 0px) + 16px) 20px 0; }</style>
+</head>
+<body>
+<h1>Exhibit</h1>
+<p style="padding: 0 20px">Loading the room…</p>
+<script type="module">
+  const names = ['lamp', 'vase', 'chair'];
+  const room = { children: [] };
+  function exposure(o) {
+    return names.includes(o.userData.n)?o.userData.exp:( o.userData.base * 0.5 ;
+  }
+  room.children.forEach(exposure);
+</script>
+</body>
+</html>
