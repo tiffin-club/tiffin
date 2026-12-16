@@ -41,6 +41,13 @@ export type Hold = 'block' | 'advise';
 export const heldBy = (by: string): Hold | null => (by === 'hermes' || by.startsWith('app:') ? 'block' : null);
 
 /**
+ * How the played look (the five gates, src/make/verdict.ts) holds a page where it is published. A person's own page is
+ * played too (owner 12-16: an upload that drew nothing or threw was kept as done): it is held to what the phone measured,
+ * never to the house's static floor above, which is the agents' (`heldBy`). The house's own pages are played in their make.
+ */
+export const playedBy = (by: string): Hold | null => (by === 'person' ? 'block' : heldBy(by));
+
+/**
  * The page played on four phone screens in C-Side, as the house's own are (no model is asked), and judged by the five
  * gates (src/make/verdict.ts): a page a gate fails is told everything the look found, so the agent fixes it in one round. `looked` is false when no eyes are bound, none answered, or the day's looks are spent: the
  * page is then let through on the static gate alone, and its maker marks it unchecked rather than passed.

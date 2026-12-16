@@ -494,7 +494,7 @@ export async function builtWhole(m: Making): Promise<Made | Said> {
   return said;
 }
 
-/** Their own page goes in as it is: no model reads it, its inline pictures become its files, and it passes the checks. */
+/** Their own page goes in as it is: no model reads it, its inline pictures become its files, and it passes the checks and the five gates. */
 async function takenAsIs(env: MakeEnv, run: Row, a: MakeAsk, own: Attached, into: { tiffin?: string; subject?: string }): Promise<Made> {
   const html = htmlOf(own.data);
   const title = titleOf(html) || own.name?.replace(/\.html?$/i, '').slice(0, 60) || a.brief.slice(0, 60);
@@ -502,7 +502,10 @@ async function takenAsIs(env: MakeEnv, run: Row, a: MakeAsk, own: Attached, into
   const [out] = await publishPage({ ...env, DB: env.DB!, R2: env.R2! }, run.person_id, { ...into, title, html, color }, fetch, 'person');
   if (!('error' in out)) return { page: out.id };
   // A script from a site the page may not reach is said as its own cause (spec 12-16), not as a failed check.
-  return { code: out.faults?.some((f) => f.at.startsWith('script[src=')) ? 'SCRIPT_HOST' : out.error };
+  if (out.faults?.some((f) => f.at.startsWith('script[src='))) return { code: 'SCRIPT_HOST' };
+  // The five gates played it and one failed (owner 12-16): the screen check, with what each gate said.
+  if (out.gates) return { code: 'PAGE_FAILED', faults: out.gates.says.slice(0, 6) };
+  return { code: out.error };
 }
 
 /** The language of the talk a keep comes from: the person's last line, as the talk answers in (owner spec 12-13); none when it says none. */
