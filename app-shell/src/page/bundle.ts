@@ -15,6 +15,7 @@ import { kept, storedUpkeep } from '../track/upkeep.js';
 import { take } from '../make/held.js';
 import { briefKitOf, withKit, withoutKit } from '../make/briefkit.js';
 import { metaOf, recordGate, recordReported, reportedOf } from './meta.js';
+import { audit } from './audit.js';
 import { pictureFault } from './supply.js';
 import { spendUpload } from '../track/quota.js';
 
@@ -414,7 +415,7 @@ const json = (body: unknown, status = 200): Response => Response.json(body, { st
 export async function pages(request: Request, env: PageEnv, get: Fetch = fetch): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname, method = request.method;
   const play = path.match(new RegExp(`^/play/(${ID})(?:/assets/([^/]+))?$`));
-  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge))?)?$`));
+  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|audit))?)?$`));
   const up = path.match(new RegExp(`^/api/pages/(${ID})/assets/([^/]+)$`));
   if (!play && !api && !up) return null;
   if (!env.DB || !env.R2) return play ? new Response('Not found', { status: 404 }) : json({ error: 'NOT_HERE' }, 404);
@@ -508,6 +509,12 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const m = await metaOf(env.DB, p.id, id);
     // How it was made is shown to its owner; a model tiffin's own agent used is named to nobody (only a connected app's own report names one).
     return m ? json({ ...m, models: m.reported ? m.models : [] }) : json({ error: 'NOT_FOUND' }, 404);
+  }
+  // The owner has a kept page judged again by the five gates (src/page/audit.ts); nobody else may.
+  if (what === 'audit' && method === 'POST') {
+    if (row.made_by !== p.id) return json({ error: 'NOT_YOURS' }, 403);
+    const out = await audit({ ...env, DB: env.DB, R2: env.R2 }, p.id, id);
+    return 'error' in out ? json(out, out.error === 'NOT_FOUND' ? 404 : 429) : json(out);
   }
   // The owner hides a page out of Mine, or shows it again; nobody else may.
   if (what === 'hide' && method === 'POST') {

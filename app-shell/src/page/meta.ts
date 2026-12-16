@@ -107,10 +107,11 @@ function gateOf(raw: string | null | undefined): Gates | null {
   } catch { return null; }
 }
 
-/** The gates a page was kept under, on its meta row (the pictures stay in R2). */
-export async function recordGate(db: D1Database, page: string, g: Gates): Promise<void> {
+/** The gates a page was kept under, on its meta row (the pictures stay in R2); a page with no row yet is given one. */
+export async function recordGate(db: D1Database, page: string, g: Gates, now = Date.now()): Promise<void> {
   const { shots: _, ...kept } = g;
-  await db.prepare('UPDATE page_meta SET gate = ? WHERE page_id = ?').bind(JSON.stringify(kept), page).run();
+  await db.prepare('INSERT INTO page_meta (page_id, source, at, gate) SELECT id, origin, ?, ? FROM pages WHERE id = ? ON CONFLICT(page_id) DO UPDATE SET gate = excluded.gate')
+    .bind(now, JSON.stringify(kept), page).run();
 }
 
 /** A page's meta, for the person who made it only; null for any other page or a page without one. */
