@@ -47,7 +47,9 @@ describe('the done card says what the gates measured, never a tick it did not me
     expect(gateOf(step(all('pass')), true)).toBe('G1~G5 통과');
     expect(gateOf(step({ ...all('pass'), g3: 'fail' }), false)).toBe('G3 ✗');
     expect(gateOf(step({ ...all('pass'), g2: 'fail', g3: 'fail' }), true)).toBe('G2·G3 미통과');
-    expect(gateOf(step({ ...all('unchecked'), g1: 'pass' }), false)).toBe('G2 G3 G4 G5 not checked');
+    expect(gateOf(step({ ...all('unchecked'), g1: 'pass' }), false)).toBe('G2–G5 not checked');
+    expect(gateOf(step({ ...all('unchecked'), g1: 'pass' }), true)).toBe('G2~G5 미검사');
+    expect(gateOf(step({ ...all('pass'), g2: 'unchecked', g4: 'unchecked' }), false)).toBe('G2 G4 not checked');
     expect(gateOf(step({ ...all('pass'), g4: 'unchecked' }), true)).toBe('G4 미검사');
     expect(gateOf([{ step: 'stage' }], false)).toBeNull();
   });

@@ -697,6 +697,8 @@ body[data-player-full] { overflow: hidden; }
 .making.made .took .clock { margin-left: 0; }
 .making .cost { font-size: 13px; color: var(--t3); }
 .making .gate { font-size: 13px; color: var(--t3); white-space: nowrap; }
+/* On a made card it is a line under the title (12-16: beside the time it pressed the title to a word a line). */
+.made-text .gate { color: var(--t3); }
 /* A page to look at while another is made: the made card's shape, one step quieter, so the one being made stays the first thing seen. */
 .making.meanwhile { background: none; padding: 8px 16px 8px 8px; }
 .making.meanwhile .swatch { width: 32px; height: 42px; border-radius: 8px; }
