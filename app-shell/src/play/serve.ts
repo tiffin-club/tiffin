@@ -9,6 +9,7 @@
 
 import { FONT_DIR } from './fonts.js';
 import { KIT_CSS_PATH, KIT_JS_PATH } from './microkit.js';
+import { THREE_DIR } from './three.js';
 
 /** Where a page may load scripts, styles and fonts from. Agent-made HTML often uses these. */
 export const SCRIPT_HOSTS = ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'unpkg.com', 'cdn.tailwindcss.com', 'esm.sh'] as const;
@@ -71,7 +72,7 @@ export function playHeaders(appOrigin: string, model: boolean | readonly string[
     'content-security-policy': [
       'sandbox allow-scripts allow-pointer-lock',
       "default-src 'none'",
-      `script-src 'unsafe-inline' 'unsafe-eval' blob: ${CDNS} ${appOrigin}${KIT_JS_PATH}`,
+      `script-src 'unsafe-inline' 'unsafe-eval' blob: ${CDNS} ${appOrigin}${KIT_JS_PATH} ${appOrigin}${THREE_DIR}`,
       `style-src 'unsafe-inline' ${CDNS} https://fonts.googleapis.com ${appOrigin}${FONT_DIR} ${appOrigin}${KIT_CSS_PATH}`,
       `font-src data: ${CDNS} https://fonts.gstatic.com ${appOrigin}${FONT_DIR}${own ? ' ' + own : ''}`,
       // A page may unpack its own embedded files and show images or video; it still cannot call any server.

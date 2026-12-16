@@ -153,8 +153,10 @@ describe('reference code for the pages a model writes', () => {
 
   it('a library is loaded at one pinned version, never "latest"', () => {
     const versions = REFERENCES.flatMap((r) => [...r.code.matchAll(/https:\/\/[^\s'"]*?(?:three|animejs|motion)@([^\s/'"]+)/g)].map((m) => m[1]!));
-    expect(versions.length).toBeGreaterThanOrEqual(3);
+    expect(versions.length).toBeGreaterThanOrEqual(2);
     for (const v of versions) expect(v).toMatch(/^\d+\.\d+\.\d+$/);
+    // three is pinned by the server's import map (src/play/three.ts): the reference imports it by its bare name.
+    expect(REFERENCES.find((r) => r.name === 'three-touch')!.code).toContain(`from 'three'`);
   });
 
   it('they load only from the hosts a page may load from', () => {
