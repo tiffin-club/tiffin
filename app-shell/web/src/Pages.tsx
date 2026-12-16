@@ -19,9 +19,13 @@ const HERE = 'tiffin.here';
 const NEXT_AFTER = 4000;
 /** How long a turn settles once let go (styles.css `.pages[data-settle]`). */
 const SETTLE_MS = 360;
+/** A drag the app stops hearing from this long (no move, no 'holding') is put back where it began (#570). */
+export const LOST_MS = 450;
+/** How long a key, wheel or dot waits for the page it goes to to draw before it turns anyway (#570). */
+export const MOUNT_WAIT = 150;
 
 /** What a played page's bridge says (src/play/bridge.ts), and 'locate' from the weather page (src/weather/weather.ts). */
-export type Said = { tiffin: string; /** A touch on what the page claims (the bridge's 'touch'). */ claimed?: boolean; c?: string; t?: number; d?: number; dx?: number; dy?: number; v?: number; url?: string; key?: string; /** A key held with Ctrl or Cmd, for the line (the bridge's `across`). */ across?: boolean; n?: number; op?: string; body?: unknown; /** The face a page that turns shows (the bridge's 'face'). */ back?: boolean };
+export type Said = { tiffin: string; /** A release the bridge (or the app's watch) gives up on: it puts the drag back, never turns. */ cancel?: boolean; /** A touch on what the page claims (the bridge's 'touch'). */ claimed?: boolean; c?: string; t?: number; d?: number; dx?: number; dy?: number; v?: number; url?: string; key?: string; /** A key held with Ctrl or Cmd, for the line (the bridge's `across`). */ across?: boolean; n?: number; op?: string; body?: unknown; /** The face a page that turns shows (the bridge's 'face'). */ back?: boolean };
 
 /** What a page may ask the app for (the bridge's tiffin.load / action / feedback), and how the app asks tiffin. */
 const ASKS: Readonly<Record<string, 'GET' | 'POST'>> = { load: 'GET', action: 'POST', feedback: 'POST' };
@@ -72,6 +76,15 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     return () => ro.disconnect();
   }, []);
   const settling = useRef(new Map<string, { from: number; to: number; t0: number; ms: number }>());
+  /**
+   * The one page loaded beside the page on stage, only while a turn needs it (#570): the one a drag reaches for, the one a
+   * key goes to, or the one a turn leaves, until it has settled. At rest the page on stage is the only page loaded.
+   */
+  const [pair, setPair] = useState<string | null>(null);
+  const pairRef = useRef(pair); pairRef.current = pair;
+  const parting = useRef(0);
+  const pairWith = (id: string | null, ms = 0): void => { clearTimeout(parting.current); if (pairRef.current !== id) setPair(id); pairRef.current = id; if (id && ms) parting.current = window.setTimeout(() => setPair(null), ms); };
+  useEffect(() => () => clearTimeout(parting.current), []);
   const frame = useRef(0);
   const still = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches);
   /** The turn played (less motion asked: the fade), and whether it is Mine's folding leaf. */
@@ -92,23 +105,39 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     if (settling.current.size) frame.current = requestAnimationFrame(step);
   };
   /** Lets a leaf go on to `to` from wherever it is, as slowly as its way is long: the paper settles, it is not thrown. */
-  const settleLeaf = (id: string, to: number, v?: number): void => {
+  const settleLeaf = (id: string, to: number, v?: number): number => {
     const from = leafOf(id);
-    if (still.current || from === to) { settling.current.delete(id); setLeaf((l) => { const n = { ...l }; delete n[id]; return n; }); return; }
-    settling.current.set(id, { from, to, t0: performance.now(), ms: settleMs(Math.abs(to - from), v, sizeRef.current.h) });
+    if (still.current || from === to) { settling.current.delete(id); setLeaf((l) => { const n = { ...l }; delete n[id]; return n; }); return 0; }
+    const a = { from, to, t0: performance.now(), ms: settleMs(Math.abs(to - from), v, sizeRef.current.h) };
+    settling.current.set(id, a);
     setLeaf((l) => ({ ...l, [id]: from }));
     if (!frame.current) frame.current = requestAnimationFrame(step);
+    // The frames may never come (a starved or hidden window): the leaf still lies where it was let go to, on time.
+    window.setTimeout(() => { if (settling.current.get(id) === a) { settling.current.delete(id); setLeaf((l) => { const n = { ...l }; delete n[id]; return n; }); } }, a.ms + 250);
+    return a.ms;
   };
-  useEffect(() => { settling.current.clear(); setLeaf({}); }, [pages]);
+  // A new list of pages lets every leaf go; the same pages handed again (a refresh mid-drag) do not.
+  const ids = pages.map((p) => p.id).join(' ');
+  useEffect(() => { settling.current.clear(); setLeaf({}); }, [ids]);
+  // What a page let go of (its frame gone) is forgotten with it: its leaf, its settling and the frame it drew in.
+  useEffect(() => {
+    const kept = new Set([pages[at]?.id, pair]);
+    for (const id of settling.current.keys()) if (!kept.has(id)) settling.current.delete(id);
+    setLeaf((l) => (Object.keys(l).every((id) => kept.has(id)) ? l : Object.fromEntries(Object.entries(l).filter(([id]) => kept.has(id)))));
+    setDrew((d) => ([...d.keys()].every((id) => kept.has(id)) ? d : new Map([...d].filter(([id]) => kept.has(id)))));
+  }, [at, pair, ids]);
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
   /** Mine turns a leaf over: on to the next page (1), back to the one behind (-1), or the leaf let go where it was (0). */
   const turn = (st: number, v?: number): void => {
     const stage = pages[at], back = pages[at - 1];
     const ok = (st === 1 && at < pages.length - 1) || (st === -1 && at > 0);
     if (!ok && st && onBeyond?.(st as 1 | -1)) return;
-    if (ok && st === 1) settleLeaf(stage!.id, 1, v);
-    else if (ok) settleLeaf(back!.id, 0, v);
-    else { if (stage) settleLeaf(stage.id, 0, v); if (back) settleLeaf(back.id, 1, v); }
+    let ms = 0;
+    if (ok && st === 1) ms = settleLeaf(stage!.id, 1, v);
+    else if (ok) ms = settleLeaf(back!.id, 0, v);
+    else { if (stage) ms = settleLeaf(stage.id, 0, v); if (back) ms = Math.max(ms, settleLeaf(back.id, 1, v)); }
+    // The page turned from stays loaded while its leaf settles; let go where it was, the one reached for does.
+    pairWith(ok ? stage?.id ?? null : pairRef.current, ms + 60);
     if (ok) onAt(at + st);
   };
   /** The page playing has a front and a back a tap can turn between (it said 'face'). */
@@ -147,20 +176,33 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
 
   const go = (i: number): void => {
     if (paper) { turn(Math.sign(i - at)); return; }
-    if ((i < 0 || i >= pages.length) && onBeyond?.(i < 0 ? -1 : 1)) { setDrag(0); return; }
-    stir(SETTLE_MS + 60); setSettle(true); setDrag(0); if (i >= 0 && i < pages.length && i !== at) onAt(i);
+    if ((i < 0 || i >= pages.length) && onBeyond?.(i < 0 ? -1 : 1)) { setDrag(0); pairWith(null); return; }
+    const on = i >= 0 && i < pages.length && i !== at;
+    // The page left (or, put back, the one reached for) stays loaded until the turn has settled, then only the page on stage is.
+    pairWith(on ? pages[at]?.id ?? null : pairRef.current, SETTLE_MS + 60);
+    stir(SETTLE_MS + 60); setSettle(true); setDrag(0); if (on) onAt(i);
+  };
+  /** A turn with no drag before it (a key, the wheel, a dot): the page it goes to is loaded first, and the turn starts once it drew, or after MOUNT_WAIT. */
+  const waiting = useRef<{ id: string; run: () => void; t: number } | null>(null);
+  const loadThen = (i: number, f: () => void): void => {
+    const id = pages[i]?.id;
+    if (waiting.current) { clearTimeout(waiting.current.t); waiting.current = null; }
+    if (!id || frames.current[id]) { f(); return; }
+    pairWith(id);
+    const run = (): void => { if (waiting.current?.id !== id) return; clearTimeout(waiting.current.t); waiting.current = null; f(); };
+    waiting.current = { id, run, t: window.setTimeout(run, MOUNT_WAIT) };
   };
   /** A key turns the page; at the first or last page it gives the little a finger gets there and comes back: the end is felt, not told. */
   const key = (s: 1 | -1): void => {
     if (backNow.current) { turnOver(); return; }
     const o = edgeOf(at, pages.length, s);
-    if (!o || onBeyond?.(s)) { if (!o) go(at + s); return; }
+    if (!o || onBeyond?.(s)) { if (!o) loadThen(at + s, () => go(at + s)); return; }
     if (still.current) return;
     const p = pages[at];
     if (paper) { if (s === 1 && p) { setLeaf((l) => ({ ...l, [p.id]: .1 })); window.setTimeout(() => settleLeaf(p.id, 0), 160); } return; }
     stir(SETTLE_MS + 220); setSettle(true); setDrag(o); window.setTimeout(() => setDrag(0), 160);
   };
-  if (hand) hand.current = { key, to: (i) => { if (Math.abs(i - at) === 1) key(i > at ? 1 : -1); else if (i !== at) go(i); } };
+  if (hand) hand.current = { key, to: (i) => { if (Math.abs(i - at) === 1) key(i > at ? 1 : -1); else if (i !== at) loadThen(i, () => go(i)); } };
   // Where the person is, for the weather, once they have said so on the weather page: kept on this device, roughly.
   const [here, setHere] = useState<string | null>(() => localStorage.getItem(HERE));
   const locate = (): void => navigator.geolocation?.getCurrentPosition((p) => {
@@ -226,7 +268,10 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   /** A drag or a release, from the page's bridge: the leaf follows the finger, the stage goes sideways with it, or the page slides. */
   const gesture = (said: Said): void => {
     if (focusRef.current) return;
-    let m = said;
+    // A cancelled drag is put back, however far it went or how fast: it never turns (#570).
+    let m: Said = said.cancel ? { ...said, v: 0, ...(typeof said.dx === 'number' ? { dx: 0 } : {}), ...(typeof said.dy === 'number' ? { dy: 0 } : {}) } : said;
+    // The page a drag along the turn reaches for is loaded the moment it locks, so it is there under the finger.
+    if (m.tiffin === 'drag') { const d = axis === 'y' ? m.dy : m.dx, to = typeof d === 'number' && d !== 0 ? pages[at + (d < 0 ? 1 : -1)] : undefined; if (to && pairRef.current !== to.id) pairWith(to.id); }
     // Mine's page full screen (stow.ts): right folds it into the gallery, left goes across to the Lounge, up and down turn.
     if (stowRef.current && (m.tiffin === 'drag' || m.tiffin === 'release') && (typeof m.dx === 'number' || typeof m.dy === 'number')) {
       const hand: Hand = { dx: m.dx, dy: m.dy, v: m.v };
@@ -265,6 +310,15 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     }
   };
   const gestureRef = useRef(gesture); gestureRef.current = gesture;
+  /** A drag the bridge began and then went quiet on (no move, no 'holding', no release) is put back after LOST_MS (#570). */
+  const lost = useRef(0), along = useRef<'dx' | 'dy'>('dy');
+  const watch = (m?: Said): void => {
+    clearTimeout(lost.current); lost.current = 0;
+    if (m && m.tiffin !== 'drag') return;
+    if (m) along.current = typeof m.dx === 'number' ? 'dx' : 'dy';
+    lost.current = window.setTimeout(() => { lost.current = 0; gestureRef.current({ tiffin: 'release', [along.current]: 0, v: 0, cancel: true }); }, LOST_MS);
+  };
+  useEffect(() => () => clearTimeout(lost.current), []);
   /** Where each page last said it was: one that holds and says the same time again is not told twice. */
   const said = useRef(new WeakMap<MessageEventSource, number | undefined>());
   const moved = (who: MessageEventSource, t?: number): boolean => { const was = said.current.get(who), first = !said.current.has(who); said.current.set(who, t); return first || was !== t; };
@@ -277,7 +331,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       if (m.tiffin === 'time' && (e.source !== win() || coveredRef.current) && moved(e.source, m.t)) (e.source as Window).postMessage({ tiffin: 'pause', on: true }, '*');
       if (m.tiffin === 'ready') {
         const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source);
-        if (id) { drewIn(id, frames.current[id]); if (e.source === win()) onFirst(); }
+        if (id) { drewIn(id, frames.current[id]); if (e.source === win()) onFirst(); if (waiting.current?.id === id) waiting.current.run(); }
         return;
       }
       if (m.tiffin === 'play') { const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source); if (id) onPlay?.(id); return; }
@@ -302,8 +356,12 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
         if (kf !== front) { if (kf) sessionStorage.setItem(FRONT, kf); else sessionStorage.removeItem(FRONT); }
         return;
       }
+      // A wheel the page did not use turns the page once per gesture, as a key does (turning.ts wheeler). The page a turn is
+      // leaving is part of the same gesture while it settles under the wheel, so what it hears counts too (#570: one page loaded).
+      if (m.tiffin === 'wheel') { if (typeof m.dy === 'number' && axis === 'y' && !focusRef.current) { const s = wheel.current(m.dy, performance.now()); if (s) key(s); } return; }
       if (e.source !== win()) return;
       if (m.tiffin === 'touch') { if (m.claimed === true && !focusRef.current) setHard(true); return; }
+      if (m.tiffin === 'holding') { if (lost.current) watch(); return; }
       if (m.tiffin === 'sound' || m.tiffin === 'ambience') { heardFromPage(m); return; }
       const w = innerWidth;
       if (focusRef.current && (m.tiffin === 'drag' || m.tiffin === 'release')) return;
@@ -312,13 +370,11 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       if (m.tiffin === 'time' && m.d && m.d > 0 && line.current) {
         line.current.style.transform = `scaleX(${Math.min(1, (m.t ?? 0) / m.d)})`;
         // Play the next one (Profile): a page that played to its end stands a moment, then the next comes on.
-        if (autoNext && (m.t ?? 0) >= m.d && at < pages.length - 1 && !next.current) next.current = window.setTimeout(() => { next.current = 0; if (!coveredRef.current && !focusRef.current) go(at + 1); }, NEXT_AFTER);
+        if (autoNext && (m.t ?? 0) >= m.d && at < pages.length - 1 && !next.current) next.current = window.setTimeout(() => { next.current = 0; if (!coveredRef.current && !focusRef.current) loadThen(at + 1, () => go(at + 1)); }, NEXT_AFTER);
       }
       else if (m.tiffin === 'locate') locate();
       // A tap on the page is the page's (owner 12-13): it turns over only by Turn over, and nothing pauses it but a sheet over it.
-      else if (m.tiffin === 'drag' || m.tiffin === 'release') gestureRef.current(m);
-      // A wheel the page did not use turns the page once per gesture, as a key does (turning.ts wheeler).
-      else if (m.tiffin === 'wheel' && typeof m.dy === 'number' && axis === 'y') { const s = wheel.current(m.dy, performance.now()); if (s) key(s); }
+      else if (m.tiffin === 'drag' || m.tiffin === 'release') { watch(m); gestureRef.current(m); }
       // A key the page turn does not take (Ctrl or Cmd with left and right, for the line; Escape) goes on to the app, as if pressed outside the page.
       else if (m.tiffin === 'key' && typeof m.key === 'string') { const s = focusRef.current || m.across ? 0 : keyStep(axis, m.key); if (s) key(s); else dispatchEvent(new KeyboardEvent('keydown', { key: m.key, ctrlKey: m.across === true })); }
     };
@@ -342,7 +398,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   return <div className="pages" ref={stage} data-settle={settle ? '' : undefined} data-turn={axis === 'y' ? played : undefined}
     style={axis === 'y' ? across.style : undefined}>
     {pages.map((p, i) => {
-      if (Math.abs(i - at) > 1) return null;
+      if (i !== at && p.id !== pair) return null;
       const s = folds ? leaf[p.id] ?? (i < at ? 1 : 0) : 0;
       const f = folds && s > 0 ? foldOf(w, h, s) : null;
       const z = i < at ? 12 : i === at ? 6 : 1;
@@ -350,7 +406,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       // Up and down, every turn is a pose of the page at its place, the finger's drag included (turning.ts); sideways tabs slide.
       const pose = axis === 'y' && !folds ? poseOf(played, i - at + drag / (h || 1), h, rest) : null;
       return <Fragment key={p.id}>
-        <iframe ref={(el) => { frames.current[p.id] = el; }} src={srcOf(p)} title={p.title}
+        <iframe ref={(el) => { if (el) frames.current[p.id] = el; else { delete frames.current[p.id]; } }} src={srcOf(p)} title={p.title}
           sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at && !covered ? 0 : -1} aria-hidden={i !== at || covered}
           // A page that comes in covered is held from its first frame, like a neighbour: the hold told before it loaded was not heard.
           onLoad={(e) => { tellSafe(e.currentTarget.contentWindow); if (focusRef.current && p.id === current?.id) e.currentTarget.contentWindow?.postMessage({ tiffin: 'inside', on: true }, '*'); if (p.id === current?.id) onFirst(); const el = e.currentTarget; window.setTimeout(() => drewIn(p.id, el), 1500); if (p.id !== current?.id || coveredRef.current) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
@@ -365,6 +421,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       </Fragment>;
     })}
     {hard && !focus && !covered && (['left', 'right'] as const).map((side) => <Edge key={side} side={side} onHand={(m) => gestureRef.current(m)} />)}
+    {[pages[at - 1], pages[at + 1]].map((p) => p && p.id !== pair && <link key={p.id} rel="prefetch" href={srcOf(p)} />)}
     {current && <div className="wait" aria-hidden="true" data-gone={drawn(drew, current.id, frames.current[current.id]) ? '' : undefined} style={waitStyle(current)} />}
     <div className="line" ref={line} />
   </div>;

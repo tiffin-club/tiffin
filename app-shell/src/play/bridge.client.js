@@ -177,6 +177,7 @@
       var vert = Math.abs(ddy) >= Math.abs(ddx), scrolls = vert ? canScroll(e.target, -ddy) : canScrollX(e.target, -ddx);
       axis = claimed ? (scrolls ? "no" : "keep") : settling ? "no" : Math.abs(ddy) > 1.5 * Math.abs(ddx) ? (canScroll(e.target, -ddy) ? "no" : "y") : Math.abs(ddx) > 1.5 * Math.abs(ddy) ? (canScrollX(e.target, -ddx) ? "no" : "x") : "no";
       if (axis === "x") pts = [[e.timeStamp, sx]];
+      if (axis === "x" || axis === "y") lock();
     }
     if (axis === "keep") {
       if (e.cancelable) e.preventDefault();
@@ -185,6 +186,7 @@
     if ((axis === "y" || axis === "x") && (claimed || moved())) {
       say(axis === "y" ? { tiffin: "release", dy: 0, v: 0 } : { tiffin: "release", dx: 0, v: 0 });
       axis = "no";
+      unlock();
       return;
     }
     if (axis !== "y" && axis !== "x") return;
@@ -197,6 +199,7 @@
   function end(e) {
     if (sy == null) return;
     sy = null;
+    unlock();
     if (axis !== "y" && axis !== "x") {
       axis = null;
       return;
@@ -206,12 +209,70 @@
     axis = null;
   }
   addEventListener("touchend", end, { passive: true, capture: true });
-  addEventListener("touchcancel", function() {
-    if (axis === "y") say({ tiffin: "release", dy: 0, v: 0 });
-    if (axis === "x") say({ tiffin: "release", dx: 0, v: 0 });
+  // Every way a finger can be taken away lets the drag go where it began, once (#570): the touch cancelled, the pointer
+  // cancelled (the system took the gesture: a selection, a callout), the window losing focus, the page hidden or left.
+  // The app puts a cancelled drag back and never turns on it.
+  function cancel() {
+    var a = axis;
     sy = null;
     axis = null;
+    unlock();
+    if (a === "y") say({ tiffin: "release", dy: 0, v: 0, cancel: true });
+    if (a === "x") say({ tiffin: "release", dx: 0, v: 0, cancel: true });
+  }
+  addEventListener("touchcancel", cancel, { passive: true, capture: true });
+  addEventListener("pointercancel", function(e) {
+    if (e.pointerType === "touch") cancel();
   }, { passive: true, capture: true });
+  addEventListener("blur", cancel);
+  addEventListener("pagehide", cancel);
+  document.addEventListener("visibilitychange", function() {
+    if (document.hidden) cancel();
+  });
+  // While a drag is the app's, the app hears it is still held every 100 ms, even with the finger still: a drag it stops hearing
+  // from (a release lost on the way) it puts back itself.
+  var beat = 0;
+  function lock() {
+    clearInterval(beat);
+    beat = setInterval(function() { say({ tiffin: "holding" }); }, 100);
+    try { getSelection().removeAllRanges(); } catch (_) {}
+  }
+  function unlock() {
+    clearInterval(beat);
+    beat = 0;
+  }
+
+  // On the stage (not in focus) the page's words are not picked up by a press: no selection, no handles, no callout (#570).
+  // Fields and what the page made editable keep theirs; in focus the person can select and copy again.
+  var STAGE = "html[data-tf-stage] :not(input):not(textarea):not([contenteditable]):not([contenteditable] *){-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}";
+  function editable(t) {
+    return !!t && t.nodeType === 1 && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+  }
+  function staged() {
+    var on = !inside();
+    if (on) document.documentElement.setAttribute("data-tf-stage", "");
+    else document.documentElement.removeAttribute("data-tf-stage");
+  }
+  function stageStyle() {
+    var st = document.createElement("style");
+    st.setAttribute("data-tiffin", "stage");
+    st.textContent = STAGE;
+    (document.body || document.documentElement).appendChild(st);
+    staged();
+  }
+  staged();
+  if (document.readyState === "loading") addEventListener("DOMContentLoaded", stageStyle);
+  else stageStyle();
+  ["selectstart", "contextmenu"].forEach(function(k) {
+    addEventListener(k, function(e) {
+      if (!inside() && !editable(e.target)) e.preventDefault();
+    }, true);
+  });
+  addEventListener("message", function(e) {
+    if (e.source !== parent || !e.data || e.data.tiffin !== "inside") return;
+    staged();
+    if (e.data.on !== true) try { getSelection().removeAllRanges(); } catch (_) {}
+  });
 
   // Touch and a moving mouse: the app only hears that they happened.
   addEventListener("pointerdown", function(e) {

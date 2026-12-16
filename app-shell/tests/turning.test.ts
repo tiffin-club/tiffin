@@ -86,8 +86,9 @@ describe('the wiring', () => {
   it('only the page on stage takes a touch: a neighbour posed over it never does', () => {
     expect(pages).toMatch(/pointerEvents: i === at \? undefined : 'none'/);
   });
-  it('no more than the page on stage and its two neighbours are ever loaded', () => {
-    expect(pages).toMatch(/if \(Math\.abs\(i - at\) > 1\) return null;/);
+  // #570: at rest only the page on stage is loaded; the page beside it only while a turn needs it (tests/single-mount.e2e.mjs).
+  it('at rest only the page on stage is loaded, and the one beside it only while a turn needs it', () => {
+    expect(pages).toMatch(/if \(i !== at && p\.id !== pair\) return null;/);
   });
   it('Turn over still turns a page that lies flat with no transform of its own', () => {
     const [away] = turnFrames('none');

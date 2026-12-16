@@ -14,6 +14,9 @@ import { BRIDGE_CLIENT } from './bridge.gen.js';
  *                      nothing, on an element the page does not claim (preventDefault, touch-action none / pan-x, a
  *                      listener for the moving finger on it, a canvas or svg it listens to), and its end (v in px/ms).
  *                      A brush stroke, a chart or a dial is never a page turn, Focus or not.
+ *                      A release that carries `cancel` (the touch or pointer cancelled, the window blurred, the page hidden
+ *                      or left) puts the drag back; it never turns the page. 'holding' every 100 ms while a drag is the app's.
+ *                      On the stage the page's words cannot be selected or called out (data-tf-stage); in focus they can.
  *   'touch'            the person touched the page; 'mouse' a mouse moved over it (at most twice a second).
  *                      A touch carries `claimed`: it began on what the page claims, so the app keeps a thin edge of the stage to turn it.
  *   'tap'              a tap on a part of the page that does nothing with it (no link, button, field, media, tap
