@@ -52,6 +52,8 @@ import { addressOf, lastAsk, madeCard, staysOn } from './stand.js';
 
 /** How long after the first page is in that the agent leans in, and how long it waits there before stepping back. */
 const LEAN_IN = 2800, LEAN_OUT = 1500;
+/** How long the app waits with no hand on it before its marks step back (spec 12-16 ④). */
+export const CALM_AFTER = 2500;
 
 /** A page shared as /?p={id} opens on that page. Back from Google, the address says how it went; it is read once. */
 const query = new URLSearchParams(location.search);
@@ -981,6 +983,26 @@ export function App(): JSX.Element {
     const undo = backCloses(() => setFocus(false));
     return () => { removeEventListener('keydown', esc, true); undo(); };
   }, [focus]);
+  // The app's marks step back (spec 12-16 ④, styles.css `.app[data-calm]`): once the page on stage is touched or dragged, or after
+  // CALM_AFTER with no hand on the app (counted from when the opening mark lifts), the header, the rail (all but Focus), the tiffins and the page's name go, and the foot's
+  // arrows and dots and Focus stay. Any touch on the app itself (the foot, the header's band) brings them back at once.
+  // The wait is a ref, not state: a key that wakes the app must not draw it again mid-key, or a sheet's own Escape listener is
+  // swapped out under that key and never hears it (More, Comments).
+  const [calm, setCalm] = useState(false);
+  const quiet = started && curtain === 'closed' && !more && !said && !profile && !focus && floor !== 'gallery';
+  const idle = useRef(0), quietNow = useRef(quiet);
+  quietNow.current = quiet;
+  const settle = useCallback(() => { clearTimeout(idle.current); if (quietNow.current) idle.current = window.setTimeout(() => setCalm(true), CALM_AFTER); }, []);
+  useEffect(() => { if (!quiet) setCalm(false); }, [quiet]);
+  useEffect(() => { if (!calm) settle(); return () => clearTimeout(idle.current); }, [quiet, calm, tab, settle]);
+  // The friend speaks first (CLAUDE.md): when the agent leans in or answers, its marks come back so its dot is seen, then step back again.
+  useEffect(() => { if (nudged || unread) { setCalm(false); settle(); } }, [nudged, unread, settle]);
+  useEffect(() => {
+    const wake = (): void => { setCalm(false); settle(); };
+    addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
+    return () => { removeEventListener('pointerdown', wake, true); removeEventListener('keydown', wake, true); };
+  }, [settle]);
+  const touched = useCallback(() => { if (focusNow.current) return; setCalm(true); }, []);
   // A face turned to the front gives the band its page's colour (the one turned away does not speak, Pages.tsx).
   useEffect(() => { if (page?.color) tone(page.color); }, [slotOf(tab)]);
   // Mine's gallery is the floor, on the app's own ground and not a page's colour: the band and the header follow it (styles.css, data-floor).
@@ -1054,7 +1076,7 @@ export function App(): JSX.Element {
   const offShown = useMemo(() => (offSlot === 'mine' && off ? shownOf(tiffinsOf(off.all), off.channel) : null), [off, offSlot]);
   const offPages = useMemo(() => (off ? (offShown ? off.all.filter((p) => p.tiffin === offShown) : off.all) : []), [off, offShown]);
   const pushed = stage === 'pushed' ? `translateY(calc(${bottom}px - var(--safe-top) + 8px))` : 'none';
-  return <div className="app" data-focus={focus ? '' : undefined}>
+  return <div className="app" data-focus={focus ? '' : undefined} data-calm={calm && quiet ? '' : undefined}>
     <div className="scene" data-behind={stage === 'pushed' ? '' : undefined} data-beside={stage === 'beside' ? '' : undefined} inert={stage === 'pushed'} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '220ms' : curtain === 'peek' ? '720ms' : '280ms' }}>
       <div className="stage"><div className="cube" style={{ transform: cubeTransform(rest && !lean, lean ? leanAngle(tab, lean.step, lean.p) : cubeAngle(drawn)), transition: lean || !turning ? 'none' : `transform ${cubeTime}ms var(--ease)`, '--cube-ms': `${cubeTime}ms` } as CSSProperties}>
         {(['lounge', 'mine'] as Slot[]).map((sl) => {
@@ -1072,7 +1094,7 @@ export function App(): JSX.Element {
               onPlay={on ? (id) => setPlays((s) => (s.has(id) ? s : new Set(s).add(id))) : undefined}
               onFace={(id, back) => setFaces((f) => (f.get(id) === back ? f : new Map(f).set(id, back)))}
               onSpin={on ? (going) => setSpun(going ? faces.get(ps[v!.at]?.id ?? '') === true : null) : undefined}
-              rail={lane} stow={stow} onTone={on ? tone : undefined} onBeyond={on && t === 'mine' ? beyond : undefined} hand={hands.current[sl]} />
+              rail={lane} stow={stow} onTone={on ? tone : undefined} onBeyond={on && t === 'mine' ? beyond : undefined} hand={hands.current[sl]} onTouched={on ? touched : undefined} />
             {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} publish={t === 'mine' && on && pg.id.startsWith('pg_') ? { on: sent[pg.id] ?? pg.lounge === true, onTap: () => send(pg) } : undefined} onTurn={faces.has(pg.id) ? () => setFlip((f) => f + 1) : undefined} turned={pressedOf(faces.get(pg.id), spun)} onMore={() => setMore(true)} onFocus={() => setFocus(true)} play={plays.has(pg.id)}
               said={t === 'lounge' && !pg.id.startsWith('pg_') ? { count: counts[pg.id] ?? pg.comments ?? 0, onOpen: () => setSaid(true) } : undefined} onFork={forkable(t, pg.id) ? fork : undefined} />}
             {v && <Info pages={ps} at={v.at} railed={t === 'mine' && v.all.length > 0} onAt={on ? (i) => hands.current[sl].current?.to(i) : undefined} onTurn={on ? (s) => hands.current[sl].current?.key(s) : undefined} />}
@@ -1087,6 +1109,7 @@ export function App(): JSX.Element {
         })}
       </div></div>
       <Header tab={tab} onTab={setTab} onMark={onMark} waiting={umbrellaLit} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
+      {calm && quiet && <div className="wake" aria-hidden="true" />}
       <button className="focus-exit tap" type="button" aria-label="Exit focus" data-on={focus ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={() => setFocus(false)}><i><Focus out={false} /></i></button>
     </div>
     {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" data-sound="none" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}

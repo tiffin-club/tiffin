@@ -135,6 +135,9 @@ export async function run({ base, engine = 'chromium', out }) {
       try {
         await page.goto(base.replace(/\/$/, '') + '/', { waitUntil: 'domcontentloaded' });
         await page.waitForSelector('[aria-label="Talk to your tiffin agent"]', { timeout: 20000 });
+        // The app's marks step back after 2.5 s with no hand on it (App.tsx CALM_AFTER): a touch on the app brings them back first.
+        await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+        await page.waitForTimeout(220);
         await page.click('[aria-label="Talk to your tiffin agent"]');
         await page.waitForSelector('.curtain[data-state="open"] .compose input', { timeout: 10000 });
         await page.waitForTimeout(1200);
@@ -189,7 +192,7 @@ export async function run({ base, engine = 'chromium', out }) {
         if (wrong.length) ok = false;
       } catch (e) {
         ok = false;
-        lines.push(`FAIL ${label}\n  - ${String(e.message).split('\n')[0]}`);
+        lines.push(`FAIL ${label}\n  - ${String(e.message)}`); await page.screenshot({ path: '/tmp/claude-0/s/196467554684/scratchpad/kb-fail.png' }).catch(() => {});
       }
       await ctx.close();
     }

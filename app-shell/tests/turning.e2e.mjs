@@ -17,6 +17,8 @@ execSync('npx wrangler d1 migrations apply DB --local', { cwd: CWD, stdio: 'igno
 const dev = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'STAGING_PASS:e2e', '--var', `APP_ORIGIN:${BASE}`], { cwd: CWD, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
 const up = async () => { for (let i = 0; i < 120; i++) { try { if ((await fetch(BASE + '/manifest.webmanifest')).ok) return; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); } throw new Error('wrangler dev did not start'); };
 const fails = [];
+// The app's marks step back after 2.5 s (App.tsx CALM_AFTER): a touch on the app brings them back before a hidden button is pressed.
+const wake = async (app) => { await app.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await app.waitForTimeout(220); };
 const fail = (m) => { fails.push(m); console.log('FAIL ' + m); };
 const PAGES = [['first', 'Low tide, first light'], ['pour', 'The pour'], ['ridge', 'Over the ridge']];
 
@@ -65,7 +67,7 @@ try {
     if (c0.n > 3 || new Set(c0.ids).size !== c0.ids.length) fail(`${tag}: ${c0.n} frames loaded (${c0.ids})`);
     // A page that turned to its back by itself is brought to its front first: up and down on a back only turn it over (Pages.tsx backNow).
     const over = app.locator(ON + '.rail [aria-label="Turn over"]');
-    if (await over.count() && (await over.getAttribute('aria-pressed')) === 'true') { await over.click(); await app.waitForTimeout(500); }
+    if (await over.count() && (await over.getAttribute('aria-pressed')) === 'true') { await wake(app); await over.click(); await app.waitForTimeout(500); }
     const fr = await app.locator(ON + '.pages').boundingBox();
     const cdp = await ctx.newCDPSession(app);
     const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
@@ -101,7 +103,7 @@ try {
     // 4. Turn over still turns the page on stage, and its back is kept across a reload.
     const turnBtn = app.locator(ON + '.rail [aria-label="Turn over"]');
     if (await turnBtn.count()) {
-      await turnBtn.click(); await app.waitForTimeout(900);
+      await wake(app); await turnBtn.click(); await app.waitForTimeout(900);
       const back = await app.evaluate(() => sessionStorage.getItem('tiffin.back'));
       if (!back) fail(`${tag}: Turn over did not leave the page on its back`);
       if (SHOTS) await app.screenshot({ path: `${SHOTS}/${tag}-7-back.png` });
@@ -121,7 +123,7 @@ try {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: true, storageState: state, colorScheme: 'dark' });
     const app = await ctx.newPage();
     await app.goto(BASE + '/'); await app.waitForTimeout(2500);
-    await app.locator('button[aria-label="You"]').click(); await app.waitForTimeout(900);
+    await wake(app); await app.locator('button[aria-label="You"]').click(); await app.waitForTimeout(900);
     await app.locator('.pf-row', { hasText: /Page turn|넘김/ }).click(); await app.waitForTimeout(600);
     const names = app.locator('.turn-names [role="radio"]');
     if ((await names.count()) !== 4) fail(`${tag}: ${await names.count()} names`);

@@ -109,7 +109,7 @@ describe('a picker is the only pill', () => {
   });
   it('is a pill in both places a person picks: the tabs and the tiffins', () => {
     expect(rule('.tabs')).toMatch(/border-radius: 22px/);
-    expect(rule('.tiffins')).toMatch(/border-radius: 30px/);
+    expect(rule('.tiffins')).toMatch(/border-radius: 22px/);
   });
   it('is made for dark whatever the phone says, as everything that floats over a page', () => {
     expect(css).toMatch(/^:root, \.header, [^{]*\.tiffins[^{]*\{/m);

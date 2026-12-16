@@ -11,7 +11,7 @@ const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf
 
 describe('the stage box', () => {
   it('clips the pages posed outside it, for every turn, out of focus', () => {
-    const rule = css.match(/\.app:not\(\[data-focus\]\) \.pages \{([^}]*)\}/)?.[1] ?? '';
+    const rule = css.match(/^\.app:not\(\[data-focus\]\) \.pages \{([^}]*)\}/m)?.[1] ?? '';
     expect(rule).toMatch(/overflow: hidden/);
   });
 });
