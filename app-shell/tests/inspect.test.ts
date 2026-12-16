@@ -93,12 +93,22 @@ describe('how an outside agent is held to it where its page is published', () =>
     const [bad, status] = await publishPage({ ...env, CSIDE: broken.CSIDE }, 'g_1', page(GOOD), fetch, 'hermes');
     expect(status).toBe(422);
     expect(bad).toMatchObject({ error: 'CHECK_FAILED', faults: [expect.objectContaining({ says: expect.stringContaining('three is not defined') })] });
+    // The gates ride with the refusal, so the agent sees which one failed, and why, in one line.
+    expect(bad).toMatchObject({ gates: { g2: 'fail', says: [expect.stringContaining('three is not defined')] } });
     const [told, no] = await publishPage({ ...env, CSIDE: broken.CSIDE }, 'g_1', page(GOOD), fetch, 'app:Claude');
     expect(no).toBe(422);
     expect(told).toMatchObject({ error: 'CHECK_FAILED', faults: [expect.objectContaining({ says: expect.stringContaining('three is not defined') })] });
     const clean = eyes(SAME);
     expect((await publishPage({ ...env, CSIDE: clean.CSIDE }, 'g_1', page(GOOD), fetch, 'hermes'))[1]).toBe(200);
     expect(clean.asked).toBe(1);
+  });
+
+  it('a page whose main canvas drew nothing is sent back with G3, though nothing was thrown', async () => {
+    const { env } = await world();
+    const dead = eyes({ ...SAME, front: [{ kind: 'CANVAS_BLANK', selector: 'canvas#scene', px: 'nothing was drawn: 390×844px of a see-through buffer', css: '' }] });
+    const [bad, status] = await publishPage({ ...env, CSIDE: dead.CSIDE }, 'g_1', page(GOOD), fetch, 'hermes');
+    expect(status).toBe(422);
+    expect(bad).toMatchObject({ gates: { g2: 'pass', g3: 'fail', says: [expect.stringContaining('CANVAS_BLANK')] } });
   });
 
   it('with no eyes, or for the house\'s own page (already played), the page is not played again', async () => {

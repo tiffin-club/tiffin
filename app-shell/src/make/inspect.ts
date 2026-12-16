@@ -1,6 +1,7 @@
 import { faceFaults, motionFaults, stageFaults, type Fault } from '../track/character.js';
 import { gateFaults } from './gate.js';
-import { lookAt, machineFaults, smokeAt, unkeepable, type Look } from './critic.js';
+import { lookAt, machineFaults, smokeAt, type Look } from './critic.js';
+import { keepable, verdictOf, type Gates } from './verdict.js';
 import { orderFaults, type Spec } from './order.js';
 import { spendLook } from './held.js';
 import type { CSideEnv } from './capture.js';
@@ -40,15 +41,16 @@ export type Hold = 'block' | 'advise';
 export const heldBy = (by: string): Hold | null => (by === 'hermes' || by.startsWith('app:') ? 'block' : null);
 
 /**
- * The page played on four phone screens in C-Side, as the house's own are (no model is asked): what a machine finds that a
- * page is never kept with (it throws, an empty box or canvas, a broken picture), told with everything else it found so the
- * agent fixes it in one round. `looked` is false when no eyes are bound, none answered, or the day's looks are spent: the
+ * The page played on four phone screens in C-Side, as the house's own are (no model is asked), and judged by the five
+ * gates (src/make/verdict.ts): a page a gate fails is told everything the look found, so the agent fixes it in one round. `looked` is false when no eyes are bound, none answered, or the day's looks are spent: the
  * page is then let through on the static gate alone, and its maker marks it unchecked rather than passed.
  */
-export async function played(env: CSideEnv & { DB?: D1Database }, person: string, html: string, files: readonly { name: string; base64: string; type?: string }[]): Promise<{ faults: Fault[]; looked: boolean }> {
-  if (!env.CSIDE || (env.DB && !(await spendLook(env.DB, person)))) return { faults: [], looked: false };
+export async function played(env: CSideEnv & { DB?: D1Database }, person: string, html: string, files: readonly { name: string; base64: string; type?: string }[]): Promise<{ faults: Fault[]; looked: boolean; gates: Gates }> {
+  if (!env.CSIDE || (env.DB && !(await spendLook(env.DB, person)))) return { faults: [], looked: false, gates: verdictOf({ html, look: null }) };
   // Where the whole look did not answer, the smoke plays it once for what is never kept (src/make/critic.ts smokeAt).
   const look: Look | null = await lookAt(env, 'publish-' + person, html, files) ?? await smokeAt(env, 'publish-' + person, html, files);
-  if (!look) return { faults: [], looked: false };
-  return { faults: unkeepable(look) ? machineFaults(look).map((says): Fault => ({ code: 'LOOK', at: 'phone', says })) : [], looked: !look.smoke };
+  const gates = verdictOf({ html, look });
+  if (!look) return { faults: [], looked: false, gates };
+  // The gates decide; the agent is told everything the look found, so it fixes it in one round.
+  return { faults: keepable(gates) ? [] : machineFaults(look).map((says): Fault => ({ code: 'LOOK', at: 'phone', says })), looked: !look.smoke, gates };
 }

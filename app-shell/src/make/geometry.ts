@@ -9,7 +9,8 @@
  *
  * Blocking:
  * - TEXT_OVERLAP: two lines of words from different elements cross by 40% of the smaller. Echoes (the same words twice)
- *   and anything under a third of its opacity are not counted.
+ *   and anything under a third of its opacity are not counted. Where one is a heading (h1, h2), 'px' starts
+ *   "a heading crossed: ".
  * - OCCLUDED: words or a control (6 px or more, a fifth of it or more) under the app's header, rail or foot (ZONES).
  *   A page that says it is played with the hands (tiffin-mode play) is given the whole screen, so it has no zones.
  * - OFF_SCREEN: words or a control part on and part off the screen's side, not inside a box that clips or scrolls it.
@@ -19,9 +20,14 @@
  * - V_OVERFLOW: the page scrolls down: a page is one screen (src/make/maker.ts), and what is past it slides under the
  *   app's header, rail and foot. A box that scrolls its own column is free.
  * - IMG_BROKEN: a picture that did not load (naturalWidth 0).
- * - CANVAS_BLANK: an opaque canvas, 2D or WebGL, 120 by 120 or more that is one colour (all black, never drawn). A
- *   see-through one is a layer (grain, dust) and is left alone. A WebGL canvas can be read because the look makes the
- *   page keep its buffer.
+ * - CANVAS_BLANK: an opaque canvas, 2D or WebGL, 120 by 120 or more that is one colour (all black, never drawn), one
+ *   with no buffer, or the face's main canvas (its largest, over 40% of the screen) left see-through: nothing was drawn
+ *   (staging 2026-12-16: a 3D page whose first frame threw showed only its CSS gradient). Any other see-through canvas
+ *   is a layer (grain, dust, a HUD over a scene) and is left alone. A WebGL canvas can be read because the look makes
+ *   the page keep its buffer.
+ * - CANVAS_SCALE: the main canvas's buffer under nine tenths of its box at the phone's pixel ratio (up to 2): the
+ *   300 by 150 default stretched over the screen. 'px' starts "main canvas: ".
+ * - CANVAS_FLAT: the main canvas drawn, but its centre one tone (luma deviation 6 or under): a bare gradient.
  * - EMPTY_SCREEN: the words and pictures on the face cover under 3% of the screen.
  * - IMG_CROPPED: a picture cut by cover so that under half of it shows (a wide photograph on a tall screen), unless the same
  *   picture is shown whole beside it.
@@ -97,7 +103,8 @@ export const GEOMETRY = (face: 'front' | 'back'): string => `(async function(fac
   for(var i=0;i<texts.length;i++)for(var j=i+1;j<texts.length;j++){var p=texts[i],q=texts[j];
     if(p.el===q.el||p.el.contains(q.el)||q.el.contains(p.el)||p.t===q.t)continue;
     var o=inter(p.seen,q.seen);if(!o||area(o)<.4*Math.min(area(p.seen),area(q.seen)))continue;
-    add('TEXT_OVERLAP',q.el,q.t,Math.round(o.width)+'×'+Math.round(o.height)+'px over "'+p.t.slice(0,20)+'"',st(q.el,POS.concat(['line-height'])))}
+    var head=/^H[12]$/.test(p.el.tagName)||/^H[12]$/.test(q.el.tagName);
+    add('TEXT_OVERLAP',q.el,q.t,(head?'a heading crossed: ':'')+Math.round(o.width)+'×'+Math.round(o.height)+'px over "'+p.t.slice(0,20)+'"',st(q.el,POS.concat(['line-height'])))}
   /* the page scrolls sideways */
   var de=document.documentElement,hid=function(e){return /^(hidden|clip)$/.test(getComputedStyle(e).overflowX)};
   if(Math.max(de.scrollWidth,document.body.scrollWidth)>W+1&&!hid(de)&&!hid(document.body)){var wide=null,most=W;
@@ -114,12 +121,23 @@ export const GEOMETRY = (face: 'front' | 'back'): string => `(async function(fac
     add('IMG_CROPPED',e,e.alt,Math.round(seen*100)+'% of the '+nw+'×'+nh+' picture shows on '+W+'×'+H,st(e,prop?['background-size','background-position','width','height']:['object-fit','object-position','width','height']))}
   /* what it shows: pictures that did not load, canvases that never drew, and how much of the screen is anything at all */
   var media=0;
+  var dpr=Math.min(window.devicePixelRatio||1,2),heart=null,most=.4*W*H;
+  document.body.querySelectorAll('canvas').forEach(function(e){if(!live(e))return;var v=inter(clipTo(e,e.getBoundingClientRect(),false)||{left:0,top:0,right:0,bottom:0},VIEW);if(v&&area(v)>=most){most=area(v);heart=e}});
   document.body.querySelectorAll('img,video,canvas,svg,picture,iframe').forEach(function(e){if(!live(e))return;var b=e.getBoundingClientRect(),v=inter(clipTo(e,b,false)||{left:0,top:0,right:0,bottom:0},VIEW);if(!v)return;
     if(e.tagName==='IMG'&&e.getAttribute('src')&&e.complete&&!e.naturalWidth){add('IMG_BROKEN',e,e.alt,Math.round(b.width)+'×'+Math.round(b.height)+'px of nothing',st(e,['width','height','object-fit']));return}
-    if(e.tagName==='CANVAS'&&b.width>=120&&b.height>=120&&e.width&&e.height){var s=document.createElement('canvas');s.width=s.height=48;var c=s.getContext('2d',{willReadFrequently:true}),d,u=true;c.imageSmoothingEnabled=false;
+    if(e.tagName==='CANVAS'&&b.width>=120&&b.height>=120){
+      if(!e.width||!e.height){add('CANVAS_BLANK',e,'','a canvas '+Math.round(b.width)+'×'+Math.round(b.height)+' with no buffer (width or height is 0)',st(e,['width','height']));return}
+      /* the face's heart, its largest canvas over 40% of the screen: drawn at the phone's pixels, drawn at all, and not one tone */
+      var main=e===heart;
+      if(main&&(e.width<.9*b.width*dpr||e.height<.9*b.height*dpr))add('CANVAS_SCALE',e,'','main canvas: '+e.width+'×'+e.height+' of buffer for '+Math.round(b.width)+'×'+Math.round(b.height)+' at dpr '+dpr,st(e,['width','height']));
+      var s=document.createElement('canvas');s.width=s.height=48;var c=s.getContext('2d',{willReadFrequently:true}),d,u=true;c.imageSmoothingEnabled=false;
       try{c.drawImage(e,0,0,48,48);d=c.getImageData(0,0,48,48).data}catch(x){d=null}
       if(d){for(var k=4;k<d.length;k+=4){if(Math.abs(d[k]-d[0])>3||Math.abs(d[k+1]-d[1])>3||Math.abs(d[k+2]-d[2])>3||Math.abs(d[k+3]-d[3])>3){u=false;break}}
-        if(u&&d[3]>200){add('CANVAS_BLANK',e,'',Math.round(b.width)+'×'+Math.round(b.height)+'px of rgba('+d[0]+','+d[1]+','+d[2]+','+Math.round(d[3]/255*100)/100+')',st(e,['width','height','display']));return}}}
+        if(u&&d[3]>200){add('CANVAS_BLANK',e,'',Math.round(b.width)+'×'+Math.round(b.height)+'px of rgba('+d[0]+','+d[1]+','+d[2]+','+Math.round(d[3]/255*100)/100+')',st(e,['width','height','display']));return}
+        if(main&&u&&d[3]<=8){add('CANVAS_BLANK',e,'','nothing was drawn: '+Math.round(b.width)+'×'+Math.round(b.height)+'px of a see-through buffer',st(e,['width','height','display']));return}
+        if(main&&!u){var m=0,q=0,vs=[];for(var y=12;y<36;y++)for(var x=12;x<36;x++){var ix=(y*48+x)*4;vs.push(.2126*d[ix]+.7152*d[ix+1]+.0722*d[ix+2])}
+          vs.forEach(function(w){m+=w});m/=vs.length;vs.forEach(function(w){q+=(w-m)*(w-m)});q=Math.sqrt(q/vs.length);
+          if(q<=6)add('CANVAS_FLAT',e,'','the centre is one tone (std '+Math.round(q*10)/10+') over '+Math.round(b.width)+'×'+Math.round(b.height)+'px','')}}}
     if(e.tagName==='IMG'&&e.naturalWidth)crop(e,e.naturalWidth,e.naturalHeight,b,v,getComputedStyle(e),e.currentSrc||e.src);
     media+=area(v)});
   var shown=[];document.body.querySelectorAll('*').forEach(function(e){var s=getComputedStyle(e),u=(s.backgroundImage.match(/url\\("?([^")]+)"?\\)/)||[])[1];if(u&&s.backgroundSize==='cover'&&shown.length<6&&live(e))shown.push([e,u,s])});

@@ -14,8 +14,8 @@ const chromium = (() => { try { return (createRequire(import.meta.url)('playwrig
 const browser = chromium ? await (chromium.launch({ args: ['--no-sandbox'] }) as Promise<{ newPage(o: unknown): Promise<Page>; close(): Promise<void> }>).catch(() => null) : null;
 
 /** The defects GEOMETRY names for a page on a screen, face 'front' unless told. */
-async function found(html: string, o: { w?: number; h?: number; face?: 'front' | 'back'; wait?: number } = {}): Promise<Defect[]> {
-  const page = await browser!.newPage({ viewport: { width: o.w ?? 390, height: o.h ?? 844 } });
+async function found(html: string, o: { w?: number; h?: number; face?: 'front' | 'back'; wait?: number; dpr?: number } = {}): Promise<Defect[]> {
+  const page = await browser!.newPage({ viewport: { width: o.w ?? 390, height: o.h ?? 844 }, deviceScaleFactor: o.dpr ?? 1 });
   try {
     await page.setContent(forLook(html));
     await page.waitForTimeout(o.wait ?? 150);
@@ -124,6 +124,29 @@ describe.skipIf(!browser)('the zero-token oracle, in a real browser', { timeout:
       expect(kinds(await found(canvas("var x=c.getContext('webgl');x.clearColor(0,0,0,1);x.clear(x.COLOR_BUFFER_BIT)")))).toEqual(['CANVAS_BLANK']);
       expect(await found(canvas("var x=c.getContext('webgl');x.clearColor(0,0,0,1);x.clear(x.COLOR_BUFFER_BIT);x.enable(x.SCISSOR_TEST);x.scissor(120,120,60,60);x.clearColor(0.9,0.4,0.1,1);x.clear(x.COLOR_BUFFER_BIT)"))).toEqual([]);
     }
+  });
+
+  it('the main canvas (the largest, over 40% of the screen) is drawn, at the phone\'s pixels, and not one tone', async () => {
+    // Staging 2026-12-16: a 3D page whose first frame threw (see-through buffer over a CSS gradient), one whose module
+    // never ran (the 300 by 150 default stretched), and one kept as a bare gradient all passed with no defect.
+    const main = (draw: string, size = '', css = 'position:fixed;inset:0;width:100%;height:100%'): string => page(`body{background:linear-gradient(#123,#456)}canvas#scene{${css}}`, `<canvas id="scene"${size}></canvas><script>var c=document.getElementById('scene');${draw}</script>`);
+    const fill = "c.width=innerWidth*Math.min(devicePixelRatio,2);c.height=innerHeight*Math.min(devicePixelRatio,2);var g=c.getContext('2d');";
+    const scene = fill + "for(var i=0;i<400;i++){g.fillStyle='hsl('+(i*37%360)+',70%,'+(20+i%60)+'%)';g.fillRect((i*53)%c.width,(i*97)%c.height,40,40)}";
+    expect(await found(main(scene), { dpr: 2 })).toEqual([]);
+    // Never sized and never drawn: both are said.
+    expect(await found(main("c.getContext('2d')"), { dpr: 2 })).toEqual([expect.objectContaining({ kind: 'CANVAS_SCALE' }), expect.objectContaining({ kind: 'CANVAS_BLANK', px: expect.stringMatching(/^nothing was drawn/) })]);
+    expect(await found(main(fill), { dpr: 2 })).toEqual([expect.objectContaining({ kind: 'CANVAS_BLANK', px: expect.stringMatching(/^nothing was drawn/) })]);
+    const stretched = await found(main("var g=c.getContext('2d');for(var i=0;i<30;i++){g.fillStyle='hsl('+i*12+',70%,50%)';g.fillRect(i*10,(i*37)%150,9,9)}", ' width="300" height="150"', 'display:block;width:390px;height:676px'), { dpr: 2 });
+    expect(stretched).toEqual([expect.objectContaining({ kind: 'CANVAS_SCALE', px: 'main canvas: 300×150 of buffer for 390×676 at dpr 2' })]);
+    const flat = await found(main(fill + "var r=g.createLinearGradient(0,0,0,c.height);r.addColorStop(0,'#202a40');r.addColorStop(1,'#26304a');g.fillStyle=r;g.fillRect(0,0,c.width,c.height)"), { dpr: 2 });
+    expect(kinds(flat)).toEqual(['CANVAS_FLAT']);
+    // A see-through layer over the scene (dust, a HUD) is a layer, and a small canvas under-buffered is not the page's heart.
+    expect(await found(page('canvas{position:fixed;inset:0;width:100%;height:100%}', `<canvas id="scene"></canvas><canvas id="dust" style="width:90%;height:90%"></canvas><canvas id="mini" width="60" height="60" style="position:absolute;left:20px;top:300px;width:120px;height:120px"></canvas><script>var c=document.getElementById('scene');${scene}var m=document.getElementById('mini').getContext('2d');m.fillStyle='#f80';m.fillRect(0,0,30,60);document.getElementById('dust').getContext('2d')</script>`), { dpr: 2 })).toEqual([]);
+  });
+
+  it('TEXT_OVERLAP over a heading says so first: a readout over the title is never taste', async () => {
+    const d = await found(page('h1,div{position:absolute;left:24px;top:200px;font-size:40px;margin:0}', '<h1>Block Down</h1><div id="hud">13% gone</div>'));
+    expect(d).toEqual([expect.objectContaining({ kind: 'TEXT_OVERLAP', px: expect.stringMatching(/^a heading crossed: \d+×\d+px over /) })]);
   });
 
   it('EMPTY_SCREEN: a face that holds almost nothing is named', async () => {

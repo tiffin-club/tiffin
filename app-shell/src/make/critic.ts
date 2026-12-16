@@ -24,6 +24,12 @@ export const LOOK_BUDGET_MS = 90_000;
 /** What a fix may run past the budget it started inside. */
 export const FIX_GRACE_MS = 15_000;
 export const SHOT = { width: 390, height: 844 } as const;
+/**
+ * The pixel ratio the phone's look and the smoke play at: a phone draws at 3, and a page is told min(dpr, 2). At 1 a
+ * 300 by 150 canvas stretched over the screen looked whole (staging 2026-12-16, a 3D page kept blurred); the Duo, the
+ * wide screen and the cover's shot stay at 1.
+ */
+export const PHONE_DPR = 2;
 /** The wide screen the front is also played on (a phone column on a desktop left the rest of it dark). */
 export const WIDE = { width: 1440, height: 900 } as const;
 /** Under this share of the wide screen's width, the front keeps to one side. */
@@ -159,7 +165,8 @@ export const FRONT_IDLE = `(async function(){var f=document.querySelector('.face
   var cs=Array.prototype.filter.call(f.querySelectorAll('canvas'),function(c){var b=c.getBoundingClientRect();return b.width>=40&&b.height>=40&&(play||c.__tiffinGL)});if(!cs.length)return [];
   var n=cs.map(function(c){return c.__tiffinDraws||0});await new Promise(function(r){setTimeout(r,600)});
   var out=[];cs.forEach(function(c,i){var d=(c.__tiffinDraws||0)-n[i];if(d>0&&out.length<2)out.push(['front-loop','canvas'+(c.id?'#'+c.id:'')+', '+d+' draws in 600 ms'])});return out})()`;
-const SHOOT = { shot: { qualities: [70, 50], maxChars: 500_000 } };
+// The phone plays at PHONE_DPR, so its picture has four times the pixels: a lower last quality keeps it under the cap.
+const SHOOT = { shot: { qualities: [70, 50, 35], maxChars: 500_000 } };
 
 /** The page as the look plays it: its own files inline (it has no address of its own there), and the meter first. */
 export function forLook(html: string, files: readonly { name: string; base64: string; type?: string }[] = []): string {
@@ -205,7 +212,7 @@ export async function lookAt(env: CSideEnv, box: string, html: string, files: re
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
       body: JSON.stringify({ loads: [
-        { html: forLook(html, files), net: 'work', settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps },
+        { html: forLook(html, files), net: 'work', settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: PHONE_DPR, isMobile: true, hasTouch: true }, steps },
         ...VIEWPORTS.slice(1).map((v) => ({ html: forLook(html, files), net: 'work', settleMs: 4000, viewport: { width: v.width, height: v.height, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: DUO })),
         // The same front on a wide screen, beside the phones' look (C-Side plays the loads at once).
         { html: forLook(html, files), net: 'work', settleMs: 4000, viewport: { ...WIDE, deviceScaleFactor: 1 }, steps: [{ eval: seek(6) }, { eval: SPREAD }] },
@@ -254,14 +261,14 @@ export async function smokeAt(env: CSideEnv, box: string, html: string, files: r
     const r = await env.CSIDE.fetch('https://cside/load', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
-      body: JSON.stringify({ loads: [{ html: forLook(html, files), net: 'work', settleMs: 1500, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: [{ eval: THREE_FRAMES }, { eval: ERRS }, { eval: GEOMETRY('front') }] }] }),
+      body: JSON.stringify({ loads: [{ html: forLook(html, files), net: 'work', settleMs: 1500, viewport: { ...SHOT, deviceScaleFactor: PHONE_DPR, isMobile: true, hasTouch: true }, steps: [{ eval: THREE_FRAMES }, { eval: ERRS }, { eval: GEOMETRY('front') }] }] }),
       signal: AbortSignal.timeout(SMOKE_MS),
     });
     if (!r.ok) return null;
     const o = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[]; errors?: unknown[] }[] }).outs?.[0];
     if (!o?.ok || !Array.isArray(o.outputs)) return null;
     const defects = (Array.isArray(o.outputs[2]) ? o.outputs[2] as Partial<Defect>[] : [])
-      .filter((d): d is Defect => !!d && typeof d.kind === 'string' && NEVER_KEPT.includes(d.kind) && typeof d.selector === 'string')
+      .filter((d): d is Defect => !!d && typeof d.kind === 'string' && typeof d.selector === 'string' && fatal({ kind: d.kind, px: String(d.px ?? '') }))
       .map((d) => ({ kind: d.kind, selector: d.selector.slice(0, 80), px: String(d.px ?? '').slice(0, 80), css: String(d.css ?? '').slice(0, 200), at: `${VIEWPORTS[0].name} front` }));
     return { frameMs: null, errors: heard(html, o.outputs[1], o.errors ?? []), defects, smoke: true };
   } catch { return null; }
@@ -339,8 +346,10 @@ export function machineFaults(look: Look, frameMs = 11): string[] {
 export type Refined = { html: string; rounds: number; looked: boolean; smoked?: boolean; left?: string[] } | { failed: string[]; rounds: number };
 
 /** What the machine measured that is never kept: a page that throws, an empty canvas or box, a broken picture. */
-const NEVER_KEPT = ['IMG_BROKEN', 'CANVAS_BLANK'];
-export const unkeepable = (look: Look): boolean => look.errors.length > 0 || (look.voids?.length ?? 0) > 0 || (look.defects ?? []).some((d) => NEVER_KEPT.includes(d.kind));
+const NEVER_KEPT = ['IMG_BROKEN', 'CANVAS_BLANK', 'CANVAS_FLAT'];
+/** A defect never kept, whatever its size; a canvas under-buffered is fatal only where it is the face's main canvas. */
+export const fatal = (d: Pick<Defect, 'kind' | 'px'>): boolean => NEVER_KEPT.includes(d.kind) || (d.kind === 'CANVAS_SCALE' && d.px.startsWith('main canvas: '));
+export const unkeepable = (look: Look): boolean => look.errors.length > 0 || (look.voids?.length ?? 0) > 0 || (look.defects ?? []).some(fatal);
 
 const fixTime = (d: { until?: number; grace?: number; now?: () => number }): AbortSignal | undefined => {
   const ms = d.until === undefined ? NaN : Math.max(1000, d.until - (d.now ?? Date.now)() + (d.grace ?? FIX_GRACE_MS));
