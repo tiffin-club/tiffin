@@ -5,23 +5,35 @@
  */
 export type Safe = { top: number; right: number; bottom: number; left: number };
 
-/**
- * The room the app's own marks take, under the status bar: the header (4 + 44 + 8, stage.ts headerBottom), the rail on the right,
- * the page's name and the tiffins at the foot. Out of focus the stage is drawn inside them (styles.css `.app:not([data-focus]) .pages`),
- * so none lies over the page (owner 12-13: the words ran under the header, the buttons and the rail).
- */
-export const HEAD = 56, RAIL = 72, FOOT = 150;
+/** The header's room under the status bar (4 + 44 + 8, stage.ts headerBottom). */
+export const HEAD = 56;
 
 /** From this width the rail keeps its own column; under it (a phone) the page keeps the whole width and the rail floats over its right edge (owner 12-13). */
 export const WIDE_FROM = 720;
 
+/** A mark the app draws over the page, as the screen has it; `corner` keeps the page clear of it on both edges it touches (Focus's ⛶). */
+export type Mark = { x: number; y: number; w: number; h: number; corner?: boolean };
+
 /**
- * What the app lays over a page: out of focus, nothing but, on a narrow screen, the rail over its right edge, since the stage is drawn in the box they leave. In focus (focus.ts: the
- * page has the whole screen, the header, rail and foot gone) only the device's own edges (`focus`: stage.ts deviceInsets) and, at the
- * top, the one button that leads back, which sits where the header's buttons do.
+ * The safe box from what the app draws over the page now (#spec 12-16 ④): the page runs under the whole screen (styles.css `.pages`,
+ * full bleed), and every mark the app draws pushes in the edge it lies nearest, never less than the device's own (`device`: the
+ * notch or island, the home bar, a rounded side; stage.ts deviceInsets). A corner mark pushes in both its edges. Nothing drawn: the
+ * device's insets alone. Measured, not counted from constants, so the box is what the screen shows (12-16: Focus's ⛶ lay over a page told 0).
  */
-export function safeOf(top: number, focus: Safe | null = null, narrow = false): Safe {
-  return focus ? { top, right: focus.right, bottom: focus.bottom, left: focus.left } : { top: 0, right: narrow ? RAIL : 0, bottom: 0, left: 0 };
+export function boxOf(marks: readonly Mark[], width: number, height: number, device: Safe): Safe {
+  const box = { ...device };
+  for (const m of marks) {
+    if (m.w <= 0 || m.h <= 0) continue;
+    const need = { top: m.y + m.h, right: width - m.x, bottom: height - m.y, left: m.x + m.w };
+    if (m.corner) {
+      const v = need.top <= need.bottom ? 'top' : 'bottom', h = need.left <= need.right ? 'left' : 'right';
+      box[v] = Math.max(box[v], need[v]); box[h] = Math.max(box[h], need[h]);
+      continue;
+    }
+    const edge = (Object.keys(need) as (keyof Safe)[]).reduce((a, k) => (need[k] < need[a] ? k : a));
+    box[edge] = Math.max(box[edge], need[edge]);
+  }
+  return { top: Math.round(box.top), right: Math.round(box.right), bottom: Math.round(box.bottom), left: Math.round(box.left) };
 }
 
 /** The address's form of the box, and the page's own (bridge) reading of it. */

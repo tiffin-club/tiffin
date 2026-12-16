@@ -42,7 +42,7 @@ try {
   const shot = (n) => process.env.SHOTS && app.screenshot({ path: `${process.env.SHOTS}/${n}.png` });
 
   // 1. At rest: an arrow at each end, each dot a reach of at least 24 by 44.
-  const reach = await app.evaluate(() => [...document.querySelectorAll('.face[data-on] .info .turns button')].map((b) => [b.getAttribute('aria-label'), Math.round(b.getBoundingClientRect().width), Math.round(b.getBoundingClientRect().height)]));
+  const reach = await app.evaluate(() => [...document.querySelectorAll('.face[data-on] .info button')].map((b) => [b.getAttribute('aria-label'), Math.round(b.getBoundingClientRect().width), Math.round(b.getBoundingClientRect().height)]));
   if (reach[0][0] !== 'Previous page' || reach.at(-1)[0] !== 'Next page' || reach[0][1] < 40 || reach[0][2] < 44) fail('no arrows at the foot: ' + JSON.stringify(reach));
   if (reach.slice(1, -1).some(([, w, h]) => w < 24 || h < 44)) fail('a dot reaches less than 24 by 44: ' + JSON.stringify(reach));
   await shot('1-foot-at-rest');

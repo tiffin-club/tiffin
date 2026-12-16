@@ -1,0 +1,113 @@
+{
+  "title0": "Canvas: draw with a finger",
+  "pagesRect": {
+    "x": 0,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "pe": "auto",
+    "vis": "visible",
+    "op": "1"
+  },
+  "info": {
+    "x": 4,
+    "y": 740,
+    "w": 298,
+    "h": 44,
+    "pe": "auto",
+    "vis": "visible",
+    "op": "1"
+  },
+  "dots": [
+    [
+      24,
+      44
+    ],
+    [
+      24,
+      44
+    ],
+    [
+      24,
+      44
+    ],
+    [
+      24,
+      44
+    ],
+    [
+      24,
+      44
+    ]
+  ],
+  "arrows": [
+    [
+      "Previous page",
+      40,
+      44
+    ],
+    [
+      "Next page",
+      40,
+      44
+    ]
+  ],
+  "iframesAtRest": 1,
+  "safeStage": "0px 60px 104px 0px",
+  "srcStage": "/play/cnv?tfsafe=56,60,104,0",
+  "heavyMountedAtRest": false,
+  "offstage": "heavy page not mounted at rest (single mount)",
+  "footSwipeTitle": "Heavy: its own loop",
+  "edgeSwipeTitle": "Heavy: its own loop",
+  "iframesAfterTurn": 1,
+  "textTitle": "A long read",
+  "selection": "",
+  "hudTitle": "Play: score top right",
+  "safeHudStage": "56px 60px 104px 0px",
+  "chromeAfterIdle": {
+    "header": {
+      "x": 286,
+      "y": 12,
+      "w": 92,
+      "h": 44,
+      "pe": "none",
+      "vis": "visible",
+      "op": "1"
+    },
+    "info": {
+      "x": 4,
+      "y": 740,
+      "w": 298,
+      "h": 44,
+      "pe": "auto",
+      "vis": "visible",
+      "op": "1"
+    },
+    "rail": {
+      "x": 330,
+      "y": 544,
+      "w": 48,
+      "h": 192,
+      "pe": "none",
+      "vis": "visible",
+      "op": "1"
+    }
+  },
+  "safeFocus": "56px 56px 0px 0px",
+  "exit": {
+    "x": 334,
+    "y": 12,
+    "w": 44,
+    "h": 44,
+    "pe": "auto",
+    "vis": "visible",
+    "op": "1"
+  },
+  "hud": [
+    241,
+    56,
+    334,
+    89
+  ],
+  "hudUnderExit": false
+}

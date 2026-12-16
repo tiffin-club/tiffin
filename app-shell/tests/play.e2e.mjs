@@ -13,6 +13,8 @@ const PORT = 8799, BASE = `http://localhost:${PORT}`;
 execSync('npx wrangler d1 migrations apply DB --local', { cwd: new URL('..', import.meta.url).pathname, stdio: 'ignore' });
 const dev = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'STAGING_PASS:e2e', '--var', `APP_ORIGIN:${BASE}`], { cwd: new URL('..', import.meta.url).pathname, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
 const up = async () => { for (let i = 0; i < 120; i++) { try { if ((await fetch(BASE + '/manifest.webmanifest')).ok) return; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); } throw new Error('wrangler dev did not start'); };
+// The app's marks step back after 2.5 s (App.tsx CALM_AFTER): a touch on the app brings them back before a hidden button is pressed.
+const wake = async (app) => { await app.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await app.waitForTimeout(220); };
 const fail = (m) => { throw new Error(m); };
 // The bridge is checked on fixed pages (tests/fixtures/pages), handed to the app in place of its feed: the app's own
 // first page is the live weather, which a test cannot hold still.
@@ -68,7 +70,9 @@ try {
 
   // 2a. The page hears its safe box (safe.ts): in its first frame from the address, then by message, and the page is not loaded again.
   const safeBox = () => inside.evaluate(() => ['top', 'right', 'bottom', 'left'].map((k) => getComputedStyle(document.documentElement).getPropertyValue('--tf-safe-' + k)).join(' '));
-  if (!/^0px (0|72)px 0px 0px$/.test(await safeBox())) fail('the page was not told its safe box: ' + (await safeBox()));
+  // Spec 12-16 ④: the page runs under the whole screen and is told what of the app lies over it (the header, the rail, the foot).
+  const told = (await safeBox()).split(' ').map(parseFloat);
+  if (!(told[0] >= 0 && told[1] >= 48 && told[2] >= 44 && told[3] === 0)) fail('the page was not told its safe box: ' + (await safeBox()));
   await inside.evaluate(() => { window.__same = 1; });
   await app.evaluate(() => document.querySelector('.face[data-on] iframe[aria-hidden="false"]').contentWindow.postMessage({ tiffin: 'safe', top: 10, right: 20, bottom: 30, left: 40 }, '*'));
   await app.waitForTimeout(100);
@@ -102,7 +106,7 @@ try {
   await app.waitForTimeout(400);
   if (!(await turned())) fail('a tap on the page turned it');
   const over = app.locator('.face[data-on] .rail [aria-label="Turn over"]');
-  await over.click();
+  await wake(app); await over.click();
   await app.waitForTimeout(400);
   if (await turned()) fail('Turn over on the back did not bring the front');
   const t0 = seen.filter((m) => !m.away && m.tiffin === 'time').length;
@@ -111,7 +115,7 @@ try {
   await frame.locator('.face.front h1').tap();
   await app.waitForTimeout(400);
   if (await turned()) fail('a tap on the front turned it');
-  await over.click();
+  await wake(app); await over.click();
   await app.waitForTimeout(400);
   if (!(await turned())) fail('Turn over on the front did not turn it to the back');
 
@@ -195,7 +199,7 @@ try {
   await app.locator('[aria-label="Talk to your tiffin agent"][data-lit] .dot').waitFor({ timeout: 12000 })
     .catch(() => fail('the curator did not lean in with its question (no dot on the umbrella)'));
   if (await app.evaluate(() => document.querySelector('.curtain')?.dataset.state) === 'peek') fail('the question pushed the app (a peek on a phone)');
-  await app.locator('[aria-label="Talk to your tiffin agent"]').click();
+  await wake(app); await app.locator('[aria-label="Talk to your tiffin agent"]').click();
   await app.waitForFunction((ask) => document.querySelector('.curtain')?.dataset.state === 'open' && document.querySelector('.curtain').textContent.includes(ask), ASK, { timeout: 6000 })
     .catch(() => fail('the open talk does not show the curator\'s question'));
   await app.locator('input[placeholder="Answer"]').fill('One page that keeps up');
@@ -235,7 +239,7 @@ try {
   // The page's own colour (the fixtures' #36414F), which the band takes from the page on the face in front.
   const b1 = await band();
   if (b1.h !== 62 || b1.w !== 402 || b1.bg !== b1.page || b1.bg !== 'rgb(54, 65, 79)') fail('no flat band in the page colour under the status bar: ' + JSON.stringify(b1));
-  await ph.getByRole('button', { name: 'Talk to your tiffin agent' }).click(); await ph.waitForTimeout(600);
+  await wake(ph); await ph.getByRole('button', { name: 'Talk to your tiffin agent' }).click(); await ph.waitForTimeout(600);
   const b2 = await band();
   if (b2.bg !== 'rgb(25, 25, 27)') fail('under an open curtain the band is not the curtain colour: ' + JSON.stringify(b2));
   if (process.env.SHOTS) await ph.screenshot({ path: `${process.env.SHOTS}/5-home-screen.png` });

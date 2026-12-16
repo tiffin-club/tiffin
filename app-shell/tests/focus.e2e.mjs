@@ -49,7 +49,10 @@ try {
   // 1. The page says it is played with the hands: the rail's Focus button shows it. The app does not go in for the person.
   await app.waitForFunction(() => document.querySelector('.face[data-on] .rail [aria-label="Focus"]')?.hasAttribute('data-play'), null, { timeout: 5000 }).catch(() => fail('the rail does not show that the page is played with the hands'));
   if (await focused()) fail('the app went into focus on its own');
-  if (!/^\d+px 72px 150px 0px$/.test(await safeBox())) fail('out of focus the page is told ' + (await safeBox()));
+  // Out of focus the page runs under the whole screen and is told what the app draws over it (safe.ts boxOf, spec 12-16 ④).
+  // Stepped back (data-calm) the header is gone and the top is the device's own; the foot and Focus stay.
+  const stageBox = async () => { const b = await safeBox(), calm = await app.evaluate(() => document.querySelector('.app').hasAttribute('data-calm')); const [t, r, bo, l] = b.split(' ').map(parseFloat); return (calm || t >= 56) && r >= 48 && bo >= 44 && l === 0; };
+  if (!(await stageBox())) fail('out of focus the page is told ' + (await safeBox()));
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/f1-before.png` });
 
   // 2. In focus: the header, rail, name and tiffins are gone and the page has the whole screen.
@@ -71,7 +74,10 @@ try {
   });
   if (covers.length) fail(`${covers.length} places on the page are covered in focus: ${covers.slice(0, 4)}`);
   const safe = await safeBox();
-  if (safe !== await inside.evaluate(() => ['top', 'right', 'bottom', 'left'].map((k) => getComputedStyle(document.documentElement).getPropertyValue('--tf-safe-' + k)).join(' ')) || !/^\d+px 0px 0px 0px$/.test(safe)) fail('in focus the page is told ' + safe);
+  // In focus the box holds the one button back (both edges it touches) and the device's own insets, nothing more.
+  const ex = await app.evaluate(() => { const e = document.querySelector('.focus-exit'); return { left: e.offsetLeft, bottom: e.offsetTop + e.offsetHeight, w: innerWidth }; });
+  const [ft, fr, fb, fl] = safe.split(' ').map(parseFloat);
+  if (ft < ex.bottom || fr < ex.w - ex.left || fb !== 0 || fl !== 0) fail(`in focus the page is told ${safe}, the button back reaches ${ex.bottom} down and ${ex.w - ex.left} in`);
   // The brake and the score are inside the safe box, and clear of the button back.
   const hud = await inside.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect().toJSON(); return { brake: r('#brake'), score: r('#hud') }; });
   const exit = await app.locator('.focus-exit i').boundingBox();
@@ -98,7 +104,7 @@ try {
   await app.locator('.focus-exit').click();
   await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 2000 });
   await app.waitForTimeout(400);
-  if (!/^\d+px 72px 150px 0px$/.test(await safeBox())) fail('out of focus again the page is told ' + (await safeBox()));
+  if (!(await stageBox())) fail('out of focus again the page is told ' + (await safeBox()));
   await app.locator(ON + '.rail [aria-label="Focus"]').waitFor({ state: 'visible' });
   await sweep([mid[0], mid[1] + 200], [mid[0], mid[1] - 200]);
   await app.waitForFunction(() => document.querySelector('.face[data-on] .info .title')?.textContent === 'Low tide, first light', null, { timeout: 4000 }).catch(() => fail('out of focus an upward drag did not turn the page'));

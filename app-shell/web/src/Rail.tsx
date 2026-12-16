@@ -43,20 +43,17 @@ export function Info({ pages, at, railed = false, onAt, onTurn }: { pages: PageI
   if (!p) return null;
   const many = pages.length > 1, pitch = pitchOf(width, pages.length);
   const tap = (f: () => void) => (): void => { if (swept.current) { swept.current = false; return; } f(); };
-  return <div className="info" ref={foot} data-railed={railed ? '' : undefined} aria-live="polite"
+  return <div className="info" ref={foot} data-railed={railed ? '' : undefined} data-many={many ? '' : undefined} aria-live="polite"
     onPointerDown={(e) => { swept.current = false; sweep.current.start(e.clientX, e.clientY, e.timeStamp); }}
     onPointerMove={(e) => { const d = sweep.current.move(e.clientX, e.clientY, e.timeStamp); if (d && typeof d.dx === 'number') { swept.current = true; foot.current?.setAttribute('data-sweep', ''); } }}
     onPointerUp={(e) => { foot.current?.removeAttribute('data-sweep'); const d = sweep.current.end(e.timeStamp); if (d && typeof d.dx === 'number') { const s = footStep(d, width); if (s) onTurn?.(s); } }}
     onPointerCancel={() => { foot.current?.removeAttribute('data-sweep'); sweep.current.cancel(); swept.current = false; }}>
-    <span className="from">{p.tiffin}{p.uploaded && <span className="uploaded">Uploaded</span>}</span>
-    <span className="title">{p.title}</span>
-    {many && <span className="turns">
-      <button type="button" className="tap arrow" aria-label="Previous page" onClick={tap(() => onTurn?.(-1))}><Back /></button>
-      {pitch === null
-        ? <span className="count">{at + 1} / {pages.length}</span>
-        : <span className="dots" style={{ '--pitch': `${pitch}px` } as CSSProperties}>{pages.map((q, i) => <button key={q.id} type="button" className="tap" aria-label={`Page ${i + 1}: ${q.title}`} aria-current={i === at ? 'true' : undefined} onClick={tap(() => { if (i !== at) onAt?.(i); })}><i data-on={i === at ? '' : undefined} /></button>)}</span>}
-      <button type="button" className="tap arrow" data-next aria-label="Next page" onClick={tap(() => onTurn?.(1))}><Back /></button>
-    </span>}
+    {many && <button type="button" className="tap arrow" aria-label="Previous page" onClick={tap(() => onTurn?.(-1))}><Back /></button>}
+    <span className="line"><span className="from">{p.tiffin}{p.uploaded && <span className="uploaded">Uploaded</span>}</span><span className="title">{p.title}</span></span>
+    {many && (pitch === null
+      ? <span className="count">{at + 1} / {pages.length}</span>
+      : <span className="dots" style={{ '--pitch': `${pitch}px` } as CSSProperties}>{pages.map((q, i) => <button key={q.id} type="button" className="tap" aria-label={`Page ${i + 1}: ${q.title}`} aria-current={i === at ? 'true' : undefined} onClick={tap(() => { if (i !== at) onAt?.(i); })}><i data-on={i === at ? '' : undefined} /></button>)}</span>)}
+    {many && <button type="button" className="tap arrow" data-next aria-label="Next page" onClick={tap(() => onTurn?.(1))}><Back /></button>}
   </div>;
 }
 

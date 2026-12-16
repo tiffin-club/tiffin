@@ -93,7 +93,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 /* Out of focus the stage is drawn in the box the header, the rail and the foot leave (safe.ts HEAD, RAIL, FOOT): none of them lies over a page. In focus it has the whole screen. */
 /* On a phone the stage keeps the whole width and only the rail floats over its right edge (owner 12-13: the page grew too narrow). */
 /* The box clips what is posed outside it (push neighbours, a sideways slide), so no page shows under the foot or the rail. */
-.app:not([data-focus]) .pages { top: calc(var(--safe-top) + 56px); bottom: calc(var(--safe-bottom) + 150px); overflow: hidden; }
+.app:not([data-focus]) .pages { overflow: hidden; }
 @media (min-width: 720px) { .app:not([data-focus]) .pages { right: 72px; } }
 .face[data-on] { background: var(--tone, var(--deep)); }
 .pages iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--deep); }
@@ -160,13 +160,23 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) { .header .tabs { background: #141415; } }
 
 /* The rail beside a page, and what the page is, at its foot. */
-.rail { position: absolute; z-index: 5; right: 12px; bottom: calc(var(--safe-bottom) + 76px); display: flex; flex-direction: column; align-items: center; gap: 0; transition: opacity 200ms var(--ease); }
+.rail { position: absolute; z-index: 5; right: 12px; bottom: calc(var(--safe-bottom) + 100px); display: flex; flex-direction: column; align-items: center; gap: 0; transition: opacity 200ms var(--ease); }
 .rail button { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; color: #fff; }
 .rail button svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45)); }
 .rail button[data-bare] { margin-bottom: 16px; }
 .rail span { height: 16px; margin: 0; font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
 /* Focus: a page played with the hands has the whole screen. The header, the rail, the page's name and the tiffins go
    (hidden, so no tap or focus reaches them), the one button that leads back comes, and the page's own touches stay its own (Pages). */
+/* Stepped back (spec 12-16 ④, App.tsx `calm`): once the page is touched, or after 2.5 s with no hand on the app, the header, the
+   rail but Focus, the tiffins and the page's name go; the foot's arrows and dots and Focus stay, the ways on and out. A touch on
+   the app (the foot, the strip along the top) brings them back within 160 ms. The page under them does not move. */
+.app[data-calm] :is(.header, .tiffins, .info .line), .app[data-calm] .rail > :not([aria-label='Focus']) { opacity: 0; pointer-events: none; }
+.app[data-calm] .header > * { pointer-events: none; }
+/* The rail's gaps let a touch through to the page too: the page is told that side is its own (Pages `measure`). */
+.app[data-calm] .rail { pointer-events: none; }
+.app[data-calm] .rail > [aria-label='Focus'] { pointer-events: auto; }
+.header, .rail > * { transition: opacity 160ms var(--ease); }
+.wake { position: absolute; z-index: 12; top: 0; left: 0; right: 0; height: calc(var(--safe-top) + 16px); touch-action: none; }
 .app[data-focus] :is(.header, .rail, .info, .tiffins) { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
 .focus-exit { position: absolute; z-index: 11; top: calc(var(--safe-top) + 4px); right: 12px; width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; scale: .8; transition: opacity 200ms var(--ease), scale 300ms var(--ease), visibility 0s linear 200ms; }
 .focus-exit i { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; background: rgba(0, 0, 0, .3); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); color: rgba(255, 255, 255, .88); }
@@ -175,20 +185,22 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .rail button[data-play] { background: rgba(255, 255, 255, .18); animation: playing 1.4s var(--ease) 1; }
 :root[data-light-page] .rail button[data-play] { background: rgba(28, 28, 30, .1); }
 @keyframes playing { 0% { scale: 1; } 35% { scale: 1.18; } 100% { scale: 1; } }
-.info { position: absolute; z-index: 5; left: 16px; right: 88px; bottom: calc(var(--safe-bottom) + 16px); display: flex; flex-direction: column; gap: 8px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); transition: opacity 200ms var(--ease); min-height: 44px; touch-action: none; -webkit-user-select: none; user-select: none; }
-.info .from { font-size: 13px; line-height: 20px; color: rgba(255, 255, 255, .8); }
-/* A page the person uploaded as it is (pages.origin): said beside its tiffin, quieter than it. */
+/* The foot, one line of 44 over the page (spec 12-16 ④: the page runs under the whole screen; the app's marks float over it).
+   The line of pages (#569): a sweep along it, the arrows at its ends and each dot turn the page the way a key does (Rail.tsx
+   Info, foot.ts). Each dot's reach is --pitch wide and 44 tall, over the name above it; the dot itself stays 6 px. */
+.info { position: absolute; z-index: 5; left: 4px; right: 88px; bottom: calc(var(--safe-bottom) + 4px); height: 44px; display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; grid-template-rows: 26px 18px; align-items: center; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); transition: opacity 160ms var(--ease); touch-action: none; -webkit-user-select: none; user-select: none; }
+.info .line { grid-column: 2; grid-row: 1; display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; transition: opacity 160ms var(--ease); }
+.info:not([data-many]) .line { grid-column: 1 / -1; grid-row: 1 / -1; padding-left: 12px; }
+.info .from { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; font-size: 13px; line-height: 20px; color: rgba(255, 255, 255, .8); }
 .info .from .uploaded { margin-left: 8px; opacity: .6; }
-.info .title { font-size: 16px; line-height: 22px; font-weight: 500; max-width: 32ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* The foot is the line of pages (#569): a sweep along it, the arrows at its ends and each dot turn the page the way a key does
-   (Rail.tsx Info, foot.ts). Each dot's reach is --pitch wide and 44 tall; the dot itself stays 6 px. */
-.info .turns { display: flex; align-items: center; margin: -10px 0 -10px -12px; }
-.info .arrow { flex: none; width: 40px; height: 44px; display: grid; place-items: center; color: inherit; cursor: pointer; }
+.info .title { flex: 0 1 auto; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+.info .arrow { grid-row: 1 / -1; width: 40px; height: 44px; display: grid; place-items: center; color: inherit; cursor: pointer; }
+.info .arrow[data-next] { grid-column: 3; }
 .info .arrow[data-next] svg { transform: scaleX(-1); }
-.info .dots { display: flex; min-width: 0; }
-.info .dots button { flex: none; width: var(--pitch, 24px); height: 44px; display: grid; place-items: center; cursor: pointer; }
-.info .count { font-size: 13px; line-height: 44px; font-variant-numeric: tabular-nums; opacity: .8; }
-.info[data-sweep] .turns { opacity: .6; }
+.info .dots, .info .count { grid-column: 2; grid-row: 2; display: flex; min-width: 0; align-self: stretch; }
+.info .dots button { flex: none; width: var(--pitch, 24px); height: 44px; margin-top: -26px; display: grid; justify-items: center; align-content: end; padding-bottom: 6px; cursor: pointer; }
+.info .count { font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; opacity: .8; }
+.info[data-sweep] :is(.dots, .arrow) { opacity: .6; }
 .info .dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .36); transition: width 300ms var(--ease), background-color 300ms var(--ease); }
 .info .dots i[data-on] { width: 16px; background: #fff; }
 /* On a light page the foot writes in graphite; nothing is laid over the page to make white readable. */
@@ -199,9 +211,9 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 :root[data-light-page] .info .from { color: rgba(28, 28, 30, .72); }
 :root[data-light-page] .info .dots i { background: rgba(28, 28, 30, .26); }
 :root[data-light-page] .info .dots i[data-on] { background: #1c1c1e; }
-.info[data-railed] { bottom: calc(var(--safe-bottom) + 76px); }
+.info[data-railed] { bottom: calc(var(--safe-bottom) + 52px); }
 /* Mine's tiffins (Rail.tsx Tiffins): a see-through pill of disks at the foot (the solid one was heavy). The page shows behind it crisp, never blurred (12-09); the disks are a tint of the ink, only the picked one is solid. */
-.tiffins { position: absolute; z-index: 6; left: 12px; right: 12px; bottom: var(--safe-bottom); height: 60px; border-radius: 30px; background: color-mix(in srgb, var(--card) 76%, transparent); box-shadow: 0 1px 8px rgba(0, 0, 0, .1), inset 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: safe center; gap: 8px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain; transition: opacity 200ms var(--ease); }
+.tiffins { position: absolute; z-index: 6; left: 12px; right: 12px; bottom: var(--safe-bottom); height: 44px; border-radius: 22px; background: color-mix(in srgb, var(--card) 76%, transparent); box-shadow: 0 1px 8px rgba(0, 0, 0, .1), inset 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: safe center; gap: 8px; padding: 0; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain; transition: opacity 160ms var(--ease); }
 .tiffins::-webkit-scrollbar, .tiffins .disks::-webkit-scrollbar { display: none; }
 /* The disks scroll in their own band, so the + after them stays at the rail's right end, never over a disk. */
 .tiffins .disks { flex: 1 1 auto; min-width: 0; align-self: stretch; display: flex; align-items: center; justify-content: safe center; gap: 8px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain; }

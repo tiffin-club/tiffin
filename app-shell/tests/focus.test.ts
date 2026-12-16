@@ -5,7 +5,7 @@ import { GUIDE } from '../src/hermes/gateway.js';
 import { MAKE } from '../src/make/maker.js';
 import { PLAY } from '../src/make/safe.js';
 import { PLAYBOOK } from '../src/page/make.js';
-import { safeOf } from '../web/src/safe.js';
+import { boxOf } from '../web/src/safe.js';
 
 /*
  * Focus: a game or a 3D simulator is steered with the hands, and the rail, the header and the app's own swipes
@@ -17,12 +17,11 @@ const read = (p: string): string => readFileSync(new URL(p, import.meta.url), 'u
 
 describe('what a page in focus is told', () => {
   it('keeps clear of the device\'s own edges and the one button back, not of the rail or the foot', () => {
-    expect(safeOf(64)).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
-    expect(safeOf(64, { top: 59, right: 0, bottom: 34, left: 0 })).toEqual({ top: 64, right: 0, bottom: 34, left: 0 });
+    expect(boxOf([{ x: 334, y: 59 + 4, w: 44, h: 44, corner: true }], 390, 844, { top: 59, right: 0, bottom: 34, left: 0 })).toEqual({ top: 107, right: 56, bottom: 34, left: 0 });
   });
   it('is told by message, the address never changing', () => {
     const pages = read('../web/src/Pages.tsx');
-    expect(pages).toMatch(/safeOf\(top, focus \? insets : null, innerWidth < WIDE_FROM\)/);
+    expect(pages).toMatch(/useLayoutEffect\(reboxed, \[focus, calm, size\.w, size\.h, at, pages\.length\]\)/);
     expect(pages).toMatch(/tell\(\{ tiffin: 'inside', on: focus \}\)/);
   });
 });

@@ -8,6 +8,8 @@ const PORT = 8801, BASE = `http://localhost:${PORT}`, CWD = new URL('..', import
 execSync('npx wrangler d1 migrations apply DB --local', { cwd: CWD, stdio: 'ignore' });
 const dev = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'STAGING_PASS:e2e', '--var', `APP_ORIGIN:${BASE}`], { cwd: CWD, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
 const up = async () => { for (let i = 0; i < 120; i++) { try { if ((await fetch(BASE + '/manifest.webmanifest')).ok) return; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); } throw new Error('wrangler dev did not start'); };
+// The app's marks step back after 2.5 s (App.tsx CALM_AFTER): a touch on the app brings them back before a hidden button is pressed.
+const wake = async (app) => { await app.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await app.waitForTimeout(220); };
 const fail = (m) => { throw new Error(m); };
 const { bridgeModule } = await import('../scripts/build-bridge.mjs');
 const BRIDGE = JSON.parse(bridgeModule().match(/= (".*");\n$/)[1]);
@@ -53,6 +55,7 @@ try {
   if (later.slowest > 3100) fail(`an ask waited ${Math.round(later.slowest)} ms`);
 
   // 3. Covered by a sheet the page is held: its own loop stands; uncovered it runs again.
+  await wake(app);
   await app.locator(ON + '.rail [aria-label="More"]').click();
   await app.waitForTimeout(500);
   const f0 = await asker.evaluate(() => R.frames);

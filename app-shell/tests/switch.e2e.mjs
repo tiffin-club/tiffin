@@ -16,6 +16,8 @@ execSync('npx wrangler d1 migrations apply DB --local', { cwd: CWD, stdio: 'igno
 const dev = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'STAGING_PASS:e2e', '--var', `APP_ORIGIN:${BASE}`], { cwd: CWD, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
 const up = async () => { for (let i = 0; i < 120; i++) { try { if ((await fetch(BASE + '/manifest.webmanifest')).ok) return; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); } throw new Error('wrangler dev did not start'); };
 const fails = [];
+// The app's marks step back after 2.5 s (App.tsx CALM_AFTER): a touch on the app brings them back before a hidden button is pressed.
+const wake = async (app) => { await app.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await app.waitForTimeout(220); };
 const fail = (m) => { fails.push(m); console.log('FAIL ' + m); };
 const SUBJECTS = ['자연 페이지', 'AI 반도체 공급망', 'F1 2026', '리스본'];
 
@@ -45,6 +47,7 @@ try {
     const app = await ctx.newPage();
     await app.goto(BASE + '/');
     await app.waitForTimeout(2500);
+    await wake(app);
     await app.locator('button[aria-label="Talk to your tiffin agent"]').click();
     await app.waitForTimeout(1200);
     const shot = (name) => SHOTS ? app.screenshot({ path: `${SHOTS}/${tag}-${name}.png` }) : undefined;
