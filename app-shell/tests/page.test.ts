@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { account } from '../src/account/auth.js';
 import { forgetPages, pages, PAGES_A_TIFFIN, withInitialData } from '../src/page/bundle.js';
 import { stores } from '../src/store/routes.js';
+import { sharedShell } from '../src/page/share.js';
 import { d1 } from './d1.js';
 
 const ORIGIN = 'https://staging.tiffin.club';
@@ -175,6 +176,26 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect(await bad({ ...BANFF, html: 'x'.repeat(10_000_000 + 1) })).toEqual([400, 'BAD_HTML']);
     expect(w.kept.size).toBe(0);
     expect((await go('/api/pages', { method: 'POST', body: BANFF, plain: true })).status).toBe(403);
+  });
+
+  // Spec 12-16: the house takes a page down (abuse, a rights claim) by setting disabled_at; the page is gone from that
+  // moment everywhere it could be reached, for its maker too, and nothing of it is deleted, so it can be put back.
+  it('a page the house takes down is gone at once: it plays nowhere, no file of it is served, no feed or link shows it', async () => {
+    const w = await world(), go = await w.someone(), other = await w.someone();
+    const m = await published(w, go);
+    await go(`/api/pages/${m.id}/lounge`, { method: 'POST', body: { on: true } });
+    w.raw.prepare('UPDATE pages SET disabled_at = ? WHERE id = ?').run(Date.now(), m.id);
+    expect((await go(`/play/${m.id}`, { dest: 'iframe' })).status).toBe(404);
+    expect((await other(`/play/${m.id}/assets/lake.jpg`)).status).toBe(404);
+    expect((await go(`/api/pages/${m.id}`)).status).toBe(404);
+    expect((await go(`/api/pages/${m.id}/lounge`, { method: 'POST', body: { on: true } })).status).toBe(404);
+    const feed = async (who: typeof go, tab: string) => ((await (await who(`/api/feed?tab=${tab}`)).json()) as { pages: { id: string }[] }).pages.map((p) => p.id);
+    expect(await feed(go, 'mine')).not.toContain(m.id);
+    expect(await feed(other, 'lounge')).not.toContain(m.id);
+    expect(await sharedShell('<html><head></head><body></body></html>', w.env.DB, m.id, ORIGIN)).toBeNull();
+    expect(w.kept.has(`pages/${m.id}/index.html`)).toBe(true);
+    w.raw.prepare('UPDATE pages SET disabled_at = NULL WHERE id = ?').run(m.id);
+    expect((await go(`/play/${m.id}`, { dest: 'iframe' })).status).toBe(200);
   });
 
   it('takes its data again without its html: only data.json changes, and only its maker may change it', async () => {
