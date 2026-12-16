@@ -1,3 +1,4 @@
+import { pinnedThree } from '../play/three.js';
 import { freshFor, looked, seenOf, withoutFresh } from './fresh.js';
 import { personOf } from '../account/auth.js';
 import { withBridge } from '../play/bridge.js';
@@ -446,7 +447,8 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const headers = playHeaders(url.origin, { own: `${url.origin}/play/${id}/assets/` });
     headers.set('vary', 'Sec-Fetch-Dest, Cookie');
     headers.set('cache-control', 'no-cache, private');
-    return new Response(withBridge(withInitialData(withFonts(await html.text()), data, `/play/${id}/`)), { headers });
+    // One three.js for every page, from the app's own files (src/play/three.ts).
+    return new Response(withBridge(withInitialData(withFonts(pinnedThree(await html.text())), data, `/play/${id}/`)), { headers });
   }
 
   if (up) {

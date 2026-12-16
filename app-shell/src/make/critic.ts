@@ -2,6 +2,7 @@ import type { CSideEnv } from './capture.js';
 import { GEOMETRY, ZONES, type Defect } from './geometry.js';
 import { withKitInline } from '../play/microkit.js';
 import { located, namedScripts } from './scripts.js';
+import { LOOKED, pinnedThree } from '../play/three.js';
 
 /*
  * Stage 3 of making a page the finger moves: after it is built, tiffin's browser (C-Side) plays it on
@@ -150,8 +151,9 @@ const SHOOT = { shot: { qualities: [70, 50], maxChars: 500_000 } };
 
 /** The page as the look plays it: its own files inline (it has no address of its own there), and the meter first. */
 export function forLook(html: string, files: readonly { name: string; base64: string; type?: string }[] = []): string {
-  // Each script named for its page line first, so what the look hears thrown says where (src/make/scripts.ts).
-  let h = withKitInline(namedScripts(html));
+  // Each script named for its page line first, so what the look hears thrown says where (src/make/scripts.ts), and the
+  // same three.js the page is served with, from jsdelivr (it has no address of its own).
+  let h = pinnedThree(withKitInline(namedScripts(html)), LOOKED);
   for (const f of files) {
     const type = f.type ?? (/\.png$/i.test(f.name) ? 'image/png' : /\.webp$/i.test(f.name) ? 'image/webp' : 'image/jpeg');
     h = h.split('assets/' + f.name).join(`data:${type};base64,${f.base64}`);

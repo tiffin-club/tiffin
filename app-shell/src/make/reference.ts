@@ -47,7 +47,7 @@ ${CLOCK}`,
   },
   {
     name: 'three-touch',
-    code: `import * as THREE from 'https://esm.sh/three@0.170.0';
+    code: `import * as THREE from 'three';
 // The scene's numbers come from the work order: camera fov 35 at [0, 1.6, 8], key light #fff4e0 2.2, body #a3341d roughness .45.
 var cv = document.getElementById('scene'); cv.style.touchAction = 'none'; // a drag turns the object, not the page
 var r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); r.shadowMap.enabled = true;

@@ -164,11 +164,11 @@ describe('the page kit: small, opt-in, and the page keeps its own look', () => {
     expect(JS).toContain('window.tk =');
   });
 
-  it('is allowed to load into a page, and nothing else of the app is', () => {
+  it('is allowed to load into a page, and nothing else of the app is but the pinned three.js (src/play/three.ts)', () => {
     const csp = playHeaders(ORIGIN).get('content-security-policy')!;
     expect(csp).toMatch(new RegExp(`script-src [^;]*${ORIGIN}${KIT_JS_PATH}`));
     expect(csp).toMatch(new RegExp(`style-src [^;]*${ORIGIN}${KIT_CSS_PATH}`));
-    expect(csp).not.toMatch(new RegExp(`script-src [^;]*${ORIGIN}/assets/(?!tiffin-kit)`));
+    expect(csp).not.toMatch(new RegExp(`script-src [^;]*${ORIGIN}/assets/(?!tiffin-kit|three/\\d+\\.\\d+\\.\\d+/)`));
   });
 
   it('is kept an hour, not a year, since its name is not hashed', async () => {

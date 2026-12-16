@@ -1,3 +1,4 @@
+import { THREE_DIR } from './play/three.js';
 import { once } from './run/lease.js';
 import { begun, closeDead, closeRetried, settle } from './run/retry.js';
 import { meterOf, metered, type MeterEnv } from './make/meter.js';
@@ -63,7 +64,8 @@ async function asset(request: Request, env: Env, path: string, extra: Record<str
   // The app's own sounds (tools/sound/ingest-suno.mjs) are not hashed either: an hour, so a new take reaches the app soon.
   if (path.startsWith('/sounds/') && r.ok) h.set('cache-control', 'public, max-age=3600');
   // A page plays with no origin, so it reads the typefaces it is given (src/play/fonts.ts) across origins.
-  if (path.startsWith(FONT_DIR) && r.ok) { h.set('access-control-allow-origin', '*'); h.set('cross-origin-resource-policy', 'cross-origin'); }
+  // three.js is imported as a module by a page with no origin, which asks across origins (src/play/three.ts).
+  if ((path.startsWith(FONT_DIR) || path.startsWith(THREE_DIR)) && r.ok) { h.set('access-control-allow-origin', '*'); h.set('cross-origin-resource-policy', 'cross-origin'); }
   return new Response(r.body, { status: r.status, headers: h });
 }
 

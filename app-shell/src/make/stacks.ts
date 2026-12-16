@@ -14,7 +14,7 @@ import { STACKS_AT_MOST, type FrontMotion, type Lens, type Stack } from './lens.
 export const STACK_GUIDE: Readonly<Record<Stack, string>> = {
   threejs: [
     'Stack: 3D with three.js. The heart of the page is a real object the finger moves.',
-    'Load it in <script type="module"> with import * as THREE from \'https://esm.sh/three@0.170.0\'. No other 3D library, and no model or texture file: the page has no network, so build the shape from geometry and draw any texture on a canvas.',
+    'Load it in <script type="module"> with import * as THREE from \'three\' and an addon by its bare name (import { OrbitControls } from \'three/addons/controls/OrbitControls.js\'): tiffin serves one pinned three.js and writes the import map itself, so never an address of three on a CDN and never an import map of your own. No other 3D library, and no model or texture file: the page has no network, so build the shape from geometry and draw any texture on a canvas.',
     'Build once, move per frame: make the renderer, scene, camera, lights, geometry and materials before the first frame, never inside one. renderer.setPixelRatio(Math.min(devicePixelRatio, 2)). Size the canvas from its box with setSize(w, h, false), again on resize; the box has a CSS height, never 0.',
     'Light it with a key light and a fill or a hemisphere light, and give it a shadow (castShadow on the object, receiveShadow on a ShadowMaterial floor). One flat colour under no light reads as a failed scene.',
     'The finger: pointer events on the canvas with touch-action: none. One pointer turns the object and lets go with its speed (inertia); two pinch the camera. The answer starts within 100 ms and comes to rest within two seconds.',
