@@ -1,0 +1,55 @@
+{
+  "base": "https://staging.tiffin.club",
+  "rest": {
+    "title": "Canvas: draw with a finger",
+    "calm": false,
+    "focus": false
+  },
+  "afterTap": {
+    "title": "Canvas: draw with a finger",
+    "calm": false,
+    "focus": true
+  },
+  "verticalOnCanvas": {
+    "title": "Second page",
+    "turned": true,
+    "calm": false,
+    "focus": false
+  },
+  "sidewaysOnCanvas": {
+    "title": "Canvas: draw with a finger",
+    "pageMoves": 10,
+    "calm": false,
+    "focus": false
+  },
+  "focus": {
+    "calm": false,
+    "focus": true,
+    "safe": "56px 56px 0px 0px",
+    "exit": [
+      334,
+      12,
+      378,
+      56
+    ],
+    "hud": [
+      241,
+      56,
+      334,
+      89
+    ],
+    "overlap": false,
+    "verticalKeptByPage": {
+      "pageMoves": 10,
+      "title": "Canvas: draw with a finger"
+    }
+  },
+  "afterEsc": {
+    "calm": false,
+    "focus": false
+  },
+  "m0": {
+    "down": 1,
+    "move": 0
+  }
+}
