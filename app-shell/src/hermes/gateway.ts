@@ -347,7 +347,7 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
     // Each line names the tiffin it was said in (`room`, its subject; null: Home): the app shows it in that tiffin's talk.
     const rows = (await db.prepare('SELECT l.*, t.subject FROM hermes_lines l LEFT JOIN tracks t ON t.id = l.track_id WHERE l.person_id = ? AND l.n > ? ORDER BY l.n DESC LIMIT 50').bind(p.id, after).all<LineRow>()).results.reverse();
     const ids = rows.map((r) => r.page_id).filter((x): x is string => Boolean(x));
-    const pages = new Map(ids.length ? (await db.prepare(`SELECT p.id, p.title, p.color, t.subject AS tiffin FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all<{ id: string; title: string; color: string; tiffin: string }>()).results.map((r) => [r.id, { title: r.title, color: r.color, tiffin: r.tiffin }]) : []);
+    const pages = new Map(ids.length ? (await db.prepare(`SELECT p.id, p.title, p.color, t.subject AS tiffin FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.disabled_at IS NULL AND p.id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all<{ id: string; title: string; color: string; tiffin: string }>()).results.map((r) => [r.id, { title: r.title, color: r.color, tiffin: r.tiffin }]) : []);
     const working = await db.prepare('SELECT COUNT(*) AS n FROM hermes_seats WHERE person_id = ? AND typing_at > ?').bind(p.id, now - TYPING_MS).first<{ n: number }>();
     const busy = (working?.n ?? 0) > 0;
     return json({ lines: rows.map((r) => lineOf(r, pages, origin)), working: busy, step: busy ? await held<Step>(db, stepKey(p.id)) : null, cursor: rows.at(-1)?.n ?? after });
