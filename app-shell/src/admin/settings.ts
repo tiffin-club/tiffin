@@ -19,6 +19,7 @@ export const KNOBS: readonly Knob[] = [
   { key: 'turn_default', env: 'HOUSE_TURN', group: 'motion', label: 'Page turn for someone who never chose one', kind: 'choice', choices: ['push', 'paper', 'cube', 'fade'], dflt: 'push' },
   { key: 'makes_per_day', env: 'MAKES_PER_DAY', group: 'limits', label: 'Makes a person a day', kind: 'int', min: 1, max: 1000, dflt: 12, twin: true },
   { key: 'pages_per_day', env: 'PAGES_PER_DAY', group: 'limits', label: 'Pages a person a day', kind: 'int', min: 1, max: 1000, dflt: 40, twin: true },
+  { key: 'uploads_per_day', env: 'UPLOADS_PER_DAY', group: 'limits', label: 'Own uploads a person a day', kind: 'int', min: 1, max: 1000, dflt: 20, twin: true },
   { key: 'cside_day_seconds', env: 'CSIDE_DAY_SECONDS', group: 'limits', label: 'C-Side box seconds a day, the house', kind: 'int', min: 60, max: 86_400, dflt: 0 },
 ];
 

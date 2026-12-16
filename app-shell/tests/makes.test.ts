@@ -3,12 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { isTwin } from '../src/gate.js';
 import { makesADay, spendMake } from '../src/store/routes.js';
 import { pagesADay, spendPage } from '../src/page/bundle.js';
+import { spendUpload, uploadsADay } from '../src/track/quota.js';
 import { d1 } from './d1.js';
 
 /*
  * #597: staging's testing ran out of makes at 12 a day (a make answered MAKE_LIMIT in half a second), and 40 pages a day
  * would have stopped it again at the 41st. A twin's day is its own, set in wrangler.toml's env vars; production's day is
  * the code's own 12 and 40, and no env var reaches it.
+ *
+ * 12-16: the same for a person's own uploads, which staging ran out of at 20 while a page was being published there. The
+ * constant stays 20; a twin reads UPLOADS_PER_DAY from its env vars.
  */
 const PRODUCTION = 'https://app.tiffin.club';
 const TWIN = 'https://staging.tiffin.club';
@@ -50,6 +54,25 @@ describe('the day a make and a page come out of', () => {
     }
   });
 
+  it('is 20 of a person’s own uploads in production, 100 where a twin says so', async () => {
+    expect(uploadsADay({ APP_ORIGIN: PRODUCTION })).toBe(20);
+    expect(uploadsADay({ APP_ORIGIN: TWIN, UPLOADS_PER_DAY: '100' })).toBe(100);
+    expect(uploadsADay({ APP_ORIGIN: HERMES, UPLOADS_PER_DAY: '100' })).toBe(100);
+    expect(allowed(await spent(spendUpload, { APP_ORIGIN: PRODUCTION }, 'p1', 21))).toBe(20);
+    expect(allowed(await spent(spendUpload, { APP_ORIGIN: TWIN, UPLOADS_PER_DAY: '100' }, 'p1', 101))).toBe(100);
+    expect(allowed(await spent(spendUpload, { APP_ORIGIN: HERMES, UPLOADS_PER_DAY: '100' }, 'p1', 101))).toBe(100);
+    // The staging page test's own case: a twin with no variable set keeps production's 20.
+    expect(allowed(await spent(spendUpload, { APP_ORIGIN: TWIN }, 'p1', 21))).toBe(20);
+  });
+
+  it('stays 20 in production whatever a variable says, and 20 when it is not a count', async () => {
+    expect(uploadsADay({ APP_ORIGIN: PRODUCTION, UPLOADS_PER_DAY: '100' })).toBe(20);
+    expect(allowed(await spent(spendUpload, { APP_ORIGIN: PRODUCTION, UPLOADS_PER_DAY: '100' }, 'p1', 21))).toBe(20);
+    for (const v of ['abc', '0', '-5', '1e9', '', '2.5', '1001']) {
+      expect(uploadsADay({ APP_ORIGIN: TWIN, UPLOADS_PER_DAY: v }), v).toBe(20);
+    }
+  });
+
   it('tells a twin from production the way the gate does', () => {
     expect(isTwin({ APP_ORIGIN: PRODUCTION })).toBe(false);
     expect(isTwin({})).toBe(false);
@@ -70,14 +93,16 @@ describe('wrangler.toml', () => {
     return next < 0 ? toml.slice(from) : toml.slice(from, from + 1 + next);
   };
 
-  it('opens the day on staging and Hermes only: 100 makes, 120 pages', () => {
-    // The comment above production's vars names both, to say they are never set there; what matters is no assignment.
+  it('opens the day on staging and Hermes only: 100 makes, 120 pages, 100 uploads', () => {
+    // The comment above production's vars names all three, to say they are never set there; what matters is no assignment.
     const set = vars.replace(/^\s*#.*$/gm, '');
     expect(set).not.toMatch(/^MAKES_PER_DAY\s*=/m);
     expect(set).not.toMatch(/^PAGES_PER_DAY\s*=/m);
+    expect(set).not.toMatch(/^UPLOADS_PER_DAY\s*=/m);
     for (const name of ['staging', 'hermes']) {
       expect(env(name), name).toContain('MAKES_PER_DAY = "100"');
       expect(env(name), name).toContain('PAGES_PER_DAY = "120"');
+      expect(env(name), name).toContain('UPLOADS_PER_DAY = "100"');
     }
   });
 });
