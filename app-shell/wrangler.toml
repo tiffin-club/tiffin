@@ -28,6 +28,8 @@ APP_ORIGIN = "https://app.tiffin.club"
 # whatever the key. The owner's own numbers, the same as staging's: one hundred minutes a day, one minute a hold (12-13).
 HEAR_DAY_SECONDS = "6000"
 HEAR_HOLD_SECONDS = "60"
+# No MAKES_PER_DAY or PAGES_PER_DAY here, ever: production's day is the code's own 12 makes and 40 pages (#597). The two
+# are read on a twin only (src/gate.ts isTwin), so staging's 100/120 opens tests and never someone making tiffins for real.
 
 [[d1_databases]]
 binding = "DB"
@@ -63,7 +65,7 @@ account_id = "694f1b84cf94081d209cff8c612d51fc"
 workers_dev = false
 preview_urls = false
 routes = [{ pattern = "staging.tiffin.club", custom_domain = true }]
-vars = { APP_ORIGIN = "https://staging.tiffin.club", HOUSE_UNLIMITED = "*", HEAR_DAY_SECONDS = "6000", HEAR_HOLD_SECONDS = "60", CSIDE_DAY_SECONDS = "7200" }
+vars = { APP_ORIGIN = "https://staging.tiffin.club", HOUSE_UNLIMITED = "*", HEAR_DAY_SECONDS = "6000", HEAR_HOLD_SECONDS = "60", CSIDE_DAY_SECONDS = "7200", MAKES_PER_DAY = "100", PAGES_PER_DAY = "120" }
 triggers = { crons = ["*/30 * * * *"] }
 
 [[env.staging.d1_databases]]
@@ -102,7 +104,7 @@ account_id = "694f1b84cf94081d209cff8c612d51fc"
 workers_dev = false
 preview_urls = false
 routes = [{ pattern = "hermes.tiffin.club", custom_domain = true }]
-vars = { APP_ORIGIN = "https://hermes.tiffin.club", HOUSE_UNLIMITED = "*", HEAR_DAY_SECONDS = "6000", HEAR_HOLD_SECONDS = "60", CSIDE_DAY_SECONDS = "7200" }
+vars = { APP_ORIGIN = "https://hermes.tiffin.club", HOUSE_UNLIMITED = "*", HEAR_DAY_SECONDS = "6000", HEAR_HOLD_SECONDS = "60", CSIDE_DAY_SECONDS = "7200", MAKES_PER_DAY = "100", PAGES_PER_DAY = "120" }
 # No clock of its own: staging's ticks already keep this data, and a second tick ran every job twice on it (two covers jobs on one C-Side box).
 triggers = { crons = [] }
 
