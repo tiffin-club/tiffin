@@ -44,10 +44,10 @@ describe('the app puts back a drag it lost', () => {
 });
 
 describe('the page\'s words on the stage', () => {
-  it('are not selected or called out on the stage, fields aside; in focus they are again', () => {
-    expect(bridge).toMatch(/html\[data-tf-stage\] :not\(input\):not\(textarea\):not\(\[contenteditable\]\)/);
+  it('are not selected or called out, on the stage or in focus, fields aside', () => {
+    expect(bridge).toMatch(/\}:not\(input\):not\(textarea\):not\(\[contenteditable\]\)/);
     expect(bridge).toMatch(/-webkit-touch-callout:none!important/);
-    expect(bridge).toMatch(/\["selectstart", "contextmenu"\]\.forEach[\s\S]{0,120}if \(\(!inside\(\) \|\| playing\) && !editable\(e\.target\)\) e\.preventDefault\(\);/);
+    expect(bridge).toMatch(/\["selectstart", "contextmenu"\]\.forEach[\s\S]{0,120}if \(!editable\(e\.target\)\) e\.preventDefault\(\);/);
     expect(bridge).toMatch(/function staged\(\) \{\s*var on = !inside\(\);/);
   });
 });
