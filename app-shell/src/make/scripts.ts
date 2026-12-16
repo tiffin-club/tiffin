@@ -89,3 +89,16 @@ export function located(html: string, message: string, stack: string): string {
   if (!at) return message;
   return `${message} at line ${at.line}${at.col ? `, column ${at.col}` : ''}${at.fn ? ` in ${at.fn}` : ''}; line ${at.line} reads: ${JSON.stringify(lineText(html, at.line, at.col))}`;
 }
+
+/**
+ * The addresses a page's inline scripts import from (import or export ... from, and import()): a page that waits on a
+ * site it may not reach when it plays (spec G1, 2026-12-16: three 3D pages imported from esm.sh). Five at most.
+ */
+export function externalImports(html: string): string[] {
+  const out: string[] = [];
+  for (const s of inlineScripts(html)) {
+    for (const m of s.body.matchAll(/\b(?:import|export)\b[\s\S]{0,200}?\bfrom\s*["'](https?:\/\/[^"'\s]+)["']/g)) out.push(m[1]!);
+    for (const m of s.body.matchAll(/\bimport\s*\(\s*["'](https?:\/\/[^"'\s]+)["']\s*\)/g)) out.push(m[1]!);
+  }
+  return [...new Set(out)].slice(0, 5);
+}

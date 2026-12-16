@@ -51,6 +51,7 @@ export async function played(env: CSideEnv & { DB?: D1Database }, person: string
   const look: Look | null = await lookAt(env, 'publish-' + person, html, files) ?? await smokeAt(env, 'publish-' + person, html, files);
   const gates = verdictOf({ html, look });
   if (!look) return { faults: [], looked: false, gates };
-  // The gates decide; the agent is told everything the look found, so it fixes it in one round.
-  return { faults: keepable(gates) ? [] : machineFaults(look).map((says): Fault => ({ code: 'LOOK', at: 'phone', says })), looked: !look.smoke, gates };
+  // The gates decide; the agent is told what each gate said and everything else the look found, so it fixes it in one round.
+  const found = machineFaults(look), told = [...gates.says.filter((x) => !found.includes(x)), ...found];
+  return { faults: keepable(gates) ? [] : told.map((says): Fault => ({ code: 'LOOK', at: 'phone', says })), looked: !look.smoke, gates };
 }

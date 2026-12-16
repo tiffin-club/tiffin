@@ -118,11 +118,14 @@ async function one(b, l) {
   const t0 = performance.now();
   const { width = 390, height = 844, deviceScaleFactor = 1, isMobile = false, hasTouch = false } = l.viewport ?? {};
   const context = await b.newContext({ viewport: { width, height }, deviceScaleFactor, isMobile, hasTouch, serviceWorkers: 'block', acceptDownloads: false, ...(l.ua ? { userAgent: l.ua } : {}) });
-  const inflight = { n: 0 }, errors = [];
+  // Every address the page reached for code or data, let through or not: a page that waits on a site is seen, not
+  // silently aborted (G1). Fonts, pictures and styles are the page's look, not its bundle, and are not logged.
+  const inflight = { n: 0 }, errors = [], asked = new Set();
   try {
     await context.route('**/*', (r) => {
       const q = r.request(), u = q.url(), type = q.resourceType();
       let ok = u.startsWith('data:') || u.startsWith('blob:') || u.startsWith('about:');
+      if (!ok && asked.size < 30 && ['script', 'fetch', 'xhr', 'websocket'].includes(type)) asked.add(u.slice(0, 300));
       if (!ok && l.net === 'work') { try { ok = ['script', 'stylesheet', 'font'].includes(type) && allowedHost(new URL(u).hostname); } catch { ok = false; } }
       // The photos a work may show where it plays (worker/html.ts playHeaders): a model's page, from the sites its mark
       // names and a clip's thumbnail; a person's own work ('*'), any public https picture.
@@ -168,9 +171,9 @@ async function one(b, l) {
       } else if (typeof s.text === 'number') outputs.push(await page.evaluate(`({ title: document.title || '', text: ((document.body && document.body.innerText) || '').slice(0, ${Math.min(100_000, +s.text)}) })`));
       else outputs.push(null);
     }
-    return { ok: true, url: page.url(), loadMs, settledBy: settled.by, settleMs: settled.ms, outputs, errors };
+    return { ok: true, url: page.url(), loadMs, settledBy: settled.by, settleMs: settled.ms, outputs, errors, asked: [...asked] };
   } catch (e) {
-    return { ok: false, error: String(e?.message ?? e).slice(0, 300), errors };
+    return { ok: false, error: String(e?.message ?? e).slice(0, 300), errors, asked: [...asked] };
   } finally { await context.close().catch(() => undefined); }
 }
 

@@ -44,7 +44,7 @@ export const VIEWPORTS = [
 ] as const;
 export interface Floor { code: string; at: string }
 /** still: the front was the same at 1.5 s and at 6 s; dead: a drag left the screen as it was; voids: where nothing shows that should (VOIDS); wide: the front's spread on a wide screen (SPREAD), null when not measured; defects: GEOMETRY on every screen; ms: how long the browser took. */
-export interface Look { /** Only the smoke played it (smokeAt): what it says is what is never kept, nothing else was measured. */ smoke?: boolean; /** The front at 6 s as the phone shot it (JPEG, base64): the page's picture where it has none. */ front?: string; frameMs: number | null; errors: string[]; still?: boolean; dead?: boolean; voids?: string[]; floor?: Floor[]; wide?: Spread | null; defects?: Defect[]; ms?: number }
+export interface Look { /** Every address the page reached for as it played, let through or not (C-Side's log): G1. Absent where the box keeps no log. */ asked?: string[]; /** Only the smoke played it (smokeAt): what it says is what is never kept, nothing else was measured. */ smoke?: boolean; /** The front at 6 s as the phone shot it (JPEG, base64): the page's picture where it has none. */ front?: string; frameMs: number | null; errors: string[]; still?: boolean; dead?: boolean; voids?: string[]; floor?: Floor[]; wide?: Spread | null; defects?: Defect[]; ms?: number }
 /** How much of the wide screen's width what the front shows spans, and from where to where (px). */
 export interface Spread { span: number; from: number; to: number }
 
@@ -220,7 +220,7 @@ export async function lookAt(env: CSideEnv, box: string, html: string, files: re
       signal: AbortSignal.timeout(CSIDE_MS),
     });
     if (!r.ok) return null;
-    const outs = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[]; errors?: unknown[] }[] }).outs, o = outs?.[0];
+    const outs = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[]; errors?: unknown[]; asked?: unknown }[] }).outs, o = outs?.[0];
     if (!o?.ok || !Array.isArray(o.outputs)) return null;
     const out = (n: string): unknown => o.outputs![names.indexOf(n)];
     const same = (a: unknown, b: unknown): boolean => typeof a === 'string' && a !== '' && a === b;
@@ -242,7 +242,7 @@ export async function lookAt(env: CSideEnv, box: string, html: string, files: re
     VIEWPORTS.slice(1).forEach((v, i) => { const d = outs?.[i + 1]; if (d?.ok && Array.isArray(d.outputs)) { read(`${v.name} front`, d.outputs[1]); read(`${v.name} back`, d.outputs[3]); } });
     const wo = outs?.[VIEWPORTS.length];
     const front = typeof out('p2') === 'string' && (out('p2') as string).startsWith('/9j/') ? out('p2') as string : undefined;
-    return { ...(front ? { front } : {}), frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: heard(html, out('errs'), o.errors), still: same(out('p1'), out('p2')), dead: out('drag') === true && same(out('p2'), out('p3')), voids: Array.isArray(out('voids')) ? (out('voids') as unknown[]).filter((v): v is string => typeof v === 'string').slice(0, 6) : [], floor: floorOf(out('mback'), out('mfront'), out('use'), out('idle')), wide: spreadOf(wo?.ok ? wo.outputs?.[1] : null), defects: [...seen.values()].slice(0, 12), ms: Date.now() - t0 };
+    return { ...(front ? { front } : {}), ...askedOf(o.asked), frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: heard(html, out('errs'), o.errors), still: same(out('p1'), out('p2')), dead: out('drag') === true && same(out('p2'), out('p3')), voids: Array.isArray(out('voids')) ? (out('voids') as unknown[]).filter((v): v is string => typeof v === 'string').slice(0, 6) : [], floor: floorOf(out('mback'), out('mfront'), out('use'), out('idle')), wide: spreadOf(wo?.ok ? wo.outputs?.[1] : null), defects: [...seen.values()].slice(0, 12), ms: Date.now() - t0 };
   } catch { return null; }
 }
 
@@ -265,14 +265,16 @@ export async function smokeAt(env: CSideEnv, box: string, html: string, files: r
       signal: AbortSignal.timeout(SMOKE_MS),
     });
     if (!r.ok) return null;
-    const o = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[]; errors?: unknown[] }[] }).outs?.[0];
+    const o = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[]; errors?: unknown[]; asked?: unknown }[] }).outs?.[0];
     if (!o?.ok || !Array.isArray(o.outputs)) return null;
     const defects = (Array.isArray(o.outputs[2]) ? o.outputs[2] as Partial<Defect>[] : [])
       .filter((d): d is Defect => !!d && typeof d.kind === 'string' && typeof d.selector === 'string' && fatal({ kind: d.kind, px: String(d.px ?? '') }))
       .map((d) => ({ kind: d.kind, selector: d.selector.slice(0, 80), px: String(d.px ?? '').slice(0, 80), css: String(d.css ?? '').slice(0, 200), at: `${VIEWPORTS[0].name} front` }));
-    return { frameMs: null, errors: heard(html, o.outputs[1], o.errors ?? []), defects, smoke: true };
+    return { frameMs: null, errors: heard(html, o.outputs[1], o.errors ?? []), defects, smoke: true, ...askedOf(o.asked) };
   } catch { return null; }
 }
+/** The box's log of what the page reached for, read strictly; nothing where the box keeps none. */
+const askedOf = (v: unknown): { asked?: string[] } => (Array.isArray(v) ? { asked: v.filter((u): u is string => typeof u === 'string').map((u) => u.slice(0, 300)).slice(0, 30) } : {});
 const THREE_FRAMES = 'new Promise(function(r){var n=0;(function f(){if(++n>3)return r(n);requestAnimationFrame(f)})()})';
 
 /**
