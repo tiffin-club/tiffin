@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { forkable, forkLabel } from '../web/src/fork.js';
+import { forkable, forkLabel, forkRefused } from '../web/src/fork.js';
 
 /*
  * The Lounge's own tap (spec 12-11, Lounge Fork): beside like and share, bare like them, never inside More. Only a store
@@ -28,5 +28,12 @@ describe('making a Lounge tiffin yours, from the rail', () => {
     expect(forkLabel('ko-KR')).toBe('내 티핀에 담기');
     expect(forkLabel('ko')).toBe('내 티핀에 담기');
     expect(forkLabel('en-US')).toBe('Make it mine');
+  });
+
+  it('a refused fork says why under its title, and the way on is the same tap (#566)', () => {
+    expect(forkRefused('OFFLINE', 'en')).toBe('No connection. Tap it again.');
+    expect(forkRefused('NOT_FOUND', 'ko-KR')).toBe('이 페이지는 이제 라운지에 없어요.');
+    expect(forkRefused('INTERNAL', 'en')).toBe('It was not kept. Tap it again.');
+    expect(readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8')).toMatch(/notify\(\{ title: 'Not made yours', line: `\$\{was\.title\} · \$\{forkRefused\(r\.error\)\}`/);
   });
 });

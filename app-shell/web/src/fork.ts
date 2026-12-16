@@ -30,3 +30,11 @@ export const forkAskNow = (waiting: { tiffin: string } | null, tab: string, show
 
 /** The fork tap's name: 내 티핀에 담기 on a Korean phone, Make it mine otherwise. */
 export const forkLabel = (lang = typeof navigator === 'undefined' ? 'en' : navigator.language): string => (/^ko/i.test(lang) ? '내 티핀에 담기' : 'Make it mine');
+
+/** Why a fork was refused, in one line under its title, and the way on: the same tap again (#566). */
+export function forkRefused(code: string, lang = typeof navigator === 'undefined' ? 'en' : navigator.language): string {
+  const ko = /^ko/i.test(lang);
+  if (code === 'OFFLINE') return ko ? '연결이 끊겼어요. 다시 눌러 주세요.' : 'No connection. Tap it again.';
+  if (code === 'NOT_FOUND') return ko ? '이 페이지는 이제 라운지에 없어요.' : 'This page is no longer in the Lounge.';
+  return ko ? '담지 못했어요. 다시 눌러 주세요.' : 'It was not kept. Tap it again.';
+}

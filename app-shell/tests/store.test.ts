@@ -3,7 +3,7 @@ import { account } from '../src/account/auth.js';
 import { itemOf, markOf, readStore, storeUrl } from '../src/store/read.js';
 import { pageChoices, titleOf } from '../src/store/piece.js';
 import { stores } from '../src/store/routes.js';
-import { keepForks } from '../src/store/fork.js';
+import { forkText, keepForks } from '../src/store/fork.js';
 import { d1 } from './d1.js';
 
 const ORIGIN = 'https://staging.tiffin.club';
@@ -344,9 +344,18 @@ describe('a Lounge tiffin made yours', () => {
       const r = await b.go('/api/fork', { method: 'POST', body: { id } });
       expect([id, r.status]).toEqual([id, 404]);
     }
-    // The person who holds it has it in Mine already: nothing is copied, and the page opens where it is.
-    expect(await (await a.go('/api/fork', { method: 'POST', body: { id: 't-knit-example.1' } })).json()).toEqual({ page: 't-knit-example.1' });
+  });
+
+  // #566: forking one's own store tiffin answered its Lounge id with no copy, so the twist that follows asked for a fork
+  // page the server could not read and failed at 0:00. The one who holds it gets a copy as anyone does.
+  it('made yours by the one who holds it: a copy too, and the twist on it is read', async () => {
+    const { a } = await twoPeople();
+    const out = (await (await a.go('/api/fork', { method: 'POST', body: { id: 't-knit-example.1' } })).json()) as { fork: { id: string }; page: string };
+    expect(out.page).toBe('f-' + out.fork.id + '.1');
     expect(a.raw.prepare('SELECT COUNT(*) AS n FROM forks').get()).toEqual({ n: 1 });
+    expect((await a.go('/play/' + out.page)).status).toBe(200);
+    const { made_by } = a.raw.prepare("SELECT made_by FROM tiffins WHERE id = 'knit-example'").get() as { made_by: string };
+    expect(await forkText({ DB: a.db.db }, made_by, out.page)).toContain('tiffin: KNIT-A');
   });
 
   it('asks for a sign-in, and only from the app', async () => {

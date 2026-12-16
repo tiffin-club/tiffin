@@ -53,16 +53,16 @@ const pageIn = (id: string, pieces: string[], name: string | undefined): string 
 };
 
 /**
- * Makes a Lounge page's store tiffin the person's own. 404 for anything but a store tiffin's page as the Lounge has it;
- * the person who holds the tiffin has it in Mine already, so nothing is copied. Asked again, the same copy.
+ * Makes a Lounge page's store tiffin the person's own. 404 for anything but a store tiffin's page as the Lounge has it.
+ * The one who holds the tiffin gets a copy too (#566: answered with the Lounge's id and no copy, the twist after it had no
+ * fork page to read and failed at once). Asked again, the same copy.
  */
 export async function forkTiffin(env: ForkEnv, personId: string, page: unknown): Promise<[unknown, number]> {
   const m = typeof page === 'string' ? LOUNGE.exec(page) : null;
-  const row = m ? await env.DB!.prepare('SELECT id, name, data, made_by FROM tiffins WHERE id = ?').bind(m[1]!).first<Row & { made_by: string | null }>() : null;
+  const row = m ? await env.DB!.prepare('SELECT id, name, data FROM tiffins WHERE id = ?').bind(m[1]!).first<Row>() : null;
   const read = row ? await readOf(env, row.data).catch(() => null) : null;
   const n = m?.[2] ? Number(m[2]) : 0;
   if (!m || !row || !read || n > read.pieces.length) return [{ error: 'NOT_FOUND' }, 404];
-  if (row.made_by === personId) return [{ page }, 200];
   const name = n ? read.pieces[n - 1] : undefined;
   const had = await env.DB!.prepare('SELECT id, name, data FROM forks WHERE person_id = ? AND tiffin_id = ?').bind(personId, row.id).first<Row>();
   if (had) return [{ fork: { id: had.id, name: had.name }, page: pageIn(had.id, (JSON.parse(had.data) as Kept).pieces, name) }, 200];
