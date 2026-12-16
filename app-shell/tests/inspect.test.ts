@@ -121,6 +121,18 @@ describe('how an outside agent is held to it where its page is published', () =>
     expect(bad).toMatchObject({ gates: { g1: 'fail', says: [expect.stringMatching(/played: api\.example\.com;/)] } });
   });
 
+  it('a page kept after its gates says them: to the agent that sent it, and on its meta', async () => {
+    const { env } = await world();
+    const [kept, status] = await publishPage({ ...env, CSIDE: eyes(SAME).CSIDE }, 'g_1', page(GOOD), fetch, 'hermes');
+    expect(status).toBe(200);
+    expect(kept).toMatchObject({ gates: { g1: 'pass', g2: 'pass', g3: 'pass', g5: 'pass' } });
+    const row = await env.DB.prepare('SELECT gate FROM page_meta WHERE page_id = ?').bind((kept as { id: string }).id).first<{ gate: string }>();
+    expect(JSON.parse(row!.gate)).toMatchObject({ g1: 'pass', g2: 'pass', g3: 'pass', g4: 'unchecked', g5: 'pass' });
+    // A person's own upload is theirs as it is: no gate is written (spec §7-1).
+    const [own] = await publishPage({ ...env, CSIDE: eyes(SAME).CSIDE }, 'g_1', page(GOOD), fetch, 'person');
+    expect(own).not.toHaveProperty('gates');
+  });
+
   it('with no eyes, or for the house\'s own page (already played), the page is not played again', async () => {
     const { env } = await world();
     const e = eyes(SAME, ['boom']);

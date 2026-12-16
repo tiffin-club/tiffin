@@ -5,7 +5,7 @@ import { Composer } from './Composer.js';
 import { Back, Canopy, Clip, GoogleG } from './icons.js';
 import { Island } from './Island.js';
 import { Markdown } from './Words.js';
-import { costLine, doingOf, uncheckedOf } from './doing.js';
+import { costLine, doingOf, gateOf, uncheckedOf } from './doing.js';
 import { cardWords } from './makeWords.js';
 import { backOf } from './talked.js';
 import { badgeOf, inkOn } from './badge.js';
@@ -330,6 +330,8 @@ const host = (url: string): string => { try { return new URL(url).hostname.repla
 export function MakingCard({ making, onOpen, onStop, onAgain, ko = false }: { making: Making; onOpen: (page: string) => void; onStop: (run: string) => void; onAgain: (making: Making) => void; /** The talk is Korean: the card's words are too. */ ko?: boolean }): JSX.Element {
   const [now, setNow] = useState(Date.now());
   const going = !making.made && !making.failed;
+  // A page not kept says which gates it failed, after why.
+  const failedGate = making.failed ? gateOf(making.steps, ko) : null;
   useEffect(() => {
     if (!going) return;
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -338,10 +340,11 @@ export function MakingCard({ making, onOpen, onStop, onAgain, ko = false }: { ma
   const m = making.made;
   if (m) {
     const left = uncheckedOf(making.steps, ko);
+    const gate = gateOf(making.steps, ko);
     return <a className="making made tap" href={m.link} onClick={(e) => { e.preventDefault(); onOpen(m.id); }}>
       {m.cover ? <img className="swatch" src={m.cover} alt="" /> : <i className="swatch" style={{ background: m.color }} aria-hidden="true" />}
       <span className="made-text"><b>{m.title}</b><span>{making.tiffin?.name}</span><span className="url">{m.link.replace(/^https?:\/\//, '')}</span>{left && <span className="left">{left}</span>}</span>
-      {(m.took > 0 || m.cost) && <span className="took">{m.took > 0 && <span className="clock tab">{clock(m.took)}</span>}{costLine(m.cost) && <span className="cost tab">{costLine(m.cost)}</span>}</span>}
+      {(m.took > 0 || m.cost || gate) && <span className="took">{m.took > 0 && <span className="clock tab">{clock(m.took)}</span>}{costLine(m.cost) && <span className="cost tab">{costLine(m.cost)}</span>}{gate && <span className="gate tab">{gate}</span>}</span>}
     </a>;
   }
   const items = making.steps.filter((x) => x.step === 'item');
@@ -351,7 +354,7 @@ export function MakingCard({ making, onOpen, onStop, onAgain, ko = false }: { ma
   <div className="making" role="status" aria-live="polite" data-failed={making.failed ? '' : undefined}>
     <div className="making-top"><b>{making.tiffin ? making.tiffin.name : ' '}</b>{making.tiffin?.fresh && <span className="new">{w.fresh}</span>}<span className="clock tab">{clock(now - making.from)}</span>
       {going && making.run && <button className="stop tap" type="button" aria-label={w.stop} onClick={() => onStop(making.run!)}><i aria-hidden="true" /></button>}</div>
-    {making.failed ? <><p className="making-row">{making.failed}</p>{making.help && <a className="again tap" href={making.help.href}>{making.help.label}</a>}{making.run && <button className="again tap" type="button" onClick={() => onAgain(making)}>{w.again}</button>}</> : <>
+    {making.failed ? <><p className="making-row">{making.failed}{failedGate && <span className="gate tab"> {failedGate}</span>}</p>{making.help && <a className="again tap" href={making.help.href}>{making.help.label}</a>}{making.run && <button className="again tap" type="button" onClick={() => onAgain(making)}>{w.again}</button>}</> : <>
       {seen.map((x, i) => <p key={i} className="making-row">{x.step === 'search' ? <><SearchMark />{x.query}</> : x.step === 'read' || x.step === 'item' ? <><span className="site">{host(x.url)}</span>{x.title}</> : null}</p>)}
       <p className="making-row now"><i aria-hidden="true" />{doing}</p>
     </>}

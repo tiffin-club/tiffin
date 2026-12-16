@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { doingOf, cardShownOf } from '../web/src/doing.js';
+import { doingOf, cardShownOf, gateOf } from '../web/src/doing.js';
 
 /*
  * What the making card says it is doing (staging 2026-12-10: "Writing · 3.4k" stood still for minutes while the page was
@@ -36,5 +36,19 @@ describe('a page shown while its run still works on it', () => {
     expect(cardShownOf(v, {}, 61_000)).toEqual({ made: { id: 'pg_1', title: 'Orbits', color: '#0F1A2E', link: 'https://app.example/?p=pg_1', took: 60_000 } });
     expect(cardShownOf(v, { made: { id: 'pg_1' } }, 90_000)).toBeNull();
     expect(cardShownOf({ ...v, page: null, link: null }, {}, 61_000)).toBeNull();
+  });
+});
+
+describe('the done card says what the gates measured, never a tick it did not measure', () => {
+  const step = (v: Record<string, string>) => [{ step: 'stage' }, { step: 'gate', v }];
+  const all = (x: string) => ({ g1: x, g2: x, g3: x, g4: x, g5: x });
+  it('all five passed, the gates that failed, or the ones no eyes reached', () => {
+    expect(gateOf(step(all('pass')), false)).toBe('G1–G5 ✓');
+    expect(gateOf(step(all('pass')), true)).toBe('G1~G5 통과');
+    expect(gateOf(step({ ...all('pass'), g3: 'fail' }), false)).toBe('G3 ✗');
+    expect(gateOf(step({ ...all('pass'), g2: 'fail', g3: 'fail' }), true)).toBe('G2·G3 미통과');
+    expect(gateOf(step({ ...all('unchecked'), g1: 'pass' }), false)).toBe('G2 G3 G4 G5 not checked');
+    expect(gateOf(step({ ...all('pass'), g4: 'unchecked' }), true)).toBe('G4 미검사');
+    expect(gateOf([{ step: 'stage' }], false)).toBeNull();
   });
 });

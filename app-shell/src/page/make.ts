@@ -20,8 +20,8 @@ import { FRAME, SCRIM } from '../make/frame.js';
 import { MAKE, makeTiffin } from '../make/maker.js';
 import { REFERENCE } from '../make/reference.js';
 import { capture, PAGES_AT_MOST, type CSideEnv, type Picture } from '../make/capture.js';
-import { CRITIC_ROUNDS, LOOK_BUDGET_MS, lookAt, machineFaults, refine, smokeAt, type Shots } from '../make/critic.js';
-import { keepable, verdictOf } from '../make/verdict.js';
+import { CRITIC_ROUNDS, LOOK_BUDGET_MS, lookAt, machineFaults, refine, smokeAt, type Look, type Shots } from '../make/critic.js';
+import { keepable, verdictOf, type Gates } from '../make/verdict.js';
 import { lensFor, lensPart } from '../make/lens.js';
 import { stackPart, stacksFor } from '../make/stacks.js';
 import { soundFor, soundPart, type SoundMaker } from '../make/sound.js';
@@ -38,7 +38,7 @@ import { recentVisual, roomOf } from '../model/lines.js';
 import { askStop, end, metered, openRun, recentRuns, rulesOf, runOf, send, showing, stopWatch, teller, viewOf, type Row, type RunsEnv, type Step } from '../run/runs.js';
 import { publishPage, pagesIn, replaceHtml, type PageEnv } from './bundle.js';
 import { kitIn, type TiffinKit } from './kit.js';
-import { recordRun } from './meta.js';
+import { recordGate, recordRun } from './meta.js';
 
 /*
  * A page made from the talk (ledger step 5). Campsite never quite got here: a brand kit, then the playbook, then one
@@ -159,6 +159,9 @@ async function coverFromLook(env: MakeEnv, run: Row, page: string): Promise<void
   await env.DB!.prepare('UPDATE pages SET cover = ? WHERE id = ? AND cover IS NULL').bind(name, page).run();
 }
 
+/** The gates each run's page ended under, until the run ends and they are kept on its meta. */
+const judged = new WeakMap<Row, Gates>();
+
 /** The 390 by 844 screens before and after each run's one repair, until the run ends and they are put by its page. */
 const repairs = new WeakMap<Row, { before?: Shots; after?: Shots }>();
 
@@ -188,10 +191,15 @@ export interface Playing { env: MakeEnv; run: Row; rails: Rails; tell: (s: Step)
 async function playAndMend(c: Playing, files: readonly { name: string; base64: string; type?: string }[], html: string, fix: (h: string, f: string[], round: number, stop?: AbortSignal) => Promise<string | null>, more: Partial<Parameters<typeof refine>[1]> = {}): ReturnType<typeof refine> {
   const { env, run, tell } = c;
   const t0 = Date.now();
+  // What each page was last seen as, so the gates are judged on the page the loop ends with.
+  const seen = new Map<string, Look | null>();
+  let last: string = html;
   const r = await refine(html, {
     look: async (h, round) => {
       if (env.CSIDE) tell({ step: 'stage', stage: 'look', round, of: CRITIC_ROUNDS + 1 });
       const l = await lookAt(env, `look-${run.id}`, h, files);
+      last = h;
+      if (l || !seen.has(h)) seen.set(h, l);
       if (l?.front) fronts.set(run, l.front);
       // What a look cost and found, for the run's log: no model is asked, so there is no token to count.
       if (env.CSIDE) console.log(JSON.stringify({ level: 'info', event: 'page.look', run: run.id, round, ms: l?.ms ?? null, answered: !!l, faults: l ? machineFaults(l).length : null, defects: l?.defects?.map((d) => d.kind) ?? [] }));
@@ -200,6 +208,8 @@ async function playAndMend(c: Playing, files: readonly { name: string; base64: s
     // Where the look did not answer, the smoke still plays the page once: what it throws, said where, and a blank canvas.
     smoke: async (h, round) => {
       const l = await smokeAt(env, `look-${run.id}`, h, files);
+      last = h;
+      if (l) seen.set(h, l);
       if (env.CSIDE) console.log(JSON.stringify({ level: 'info', event: 'page.smoke', run: run.id, round, answered: !!l, errors: l?.errors.length ?? null, defects: l?.defects?.map((d) => d.kind) ?? [] }));
       return l;
     },
@@ -212,6 +222,11 @@ async function playAndMend(c: Playing, files: readonly { name: string; base64: s
     until: Date.now() + LOOK_BUDGET_MS,
     ...more,
   });
+  // The five gates of the page as it ends, told once to the card and kept with the page (src/make/verdict.ts).
+  const ended = 'html' in r ? r.html : last, g = verdictOf({ html: ended, look: seen.get(ended) ?? null });
+  const gates: Gates = r.repair ? { ...g, repair: r.repair } : g;
+  judged.set(run, gates);
+  tell({ step: 'gate', v: { g1: gates.g1, g2: gates.g2, g3: gates.g3, g4: gates.g4, g5: gates.g5 }, ...(gates.says.length ? { says: gates.says } : {}) });
   if (r.repair) {
     repairs.set(run, { before: r.before, after: r.after });
     console.log(JSON.stringify({ level: 'info', event: 'page.repair', run: run.id, line: r.repair.line, changed: r.repair.changed, kept: !('failed' in r), ms: Date.now() - t0 }));
@@ -612,6 +627,8 @@ export async function runMake(env: MakeEnv, run: Row): Promise<void> {
   if ('page' in out) await coverFromLook(env, run, out.page).catch(() => undefined);
   await gateShots(env, run, 'page' in out ? out.page : null).catch(() => undefined);
   if ('page' in out && out.firstMs !== undefined) await recordRun(db, run, out.page, { firstMs: out.firstMs, enriched: out.enriched ?? false }).catch(() => undefined);
+  const gates = judged.get(run);
+  if ('page' in out && gates) await recordGate(db, out.page, gates).catch(() => undefined);
   // A page made again takes the old one's place: the old steps aside (hidden, as its owner can hide it), only once the new is in.
   const redo = (JSON.parse(run.asked) as MakeAsk).redo;
   if ('page' in out && redo) await db.prepare('UPDATE pages SET hidden_at = ? WHERE id = ? AND made_by = ? AND hidden_at IS NULL').bind(Date.now(), redo, run.person_id).run();

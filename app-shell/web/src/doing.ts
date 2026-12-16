@@ -34,6 +34,21 @@ export function uncheckedOf(steps: readonly { step: string; n?: unknown }[], ko:
   return typeof n === 'number' && n > 0 ? (ko ? `확인 못 한 항목 ${n}개` : `${n} not checked`) : null;
 }
 
+/**
+ * What the five gates measured, as the done card says it (src/make/verdict.ts judges; the app only reads): the gates that
+ * failed, or the ones no eyes reached, or all five passed. Never a tick for a gate that was not measured.
+ */
+export function gateOf(steps: readonly { step: string; v?: unknown }[], ko: boolean): string | null {
+  const v = steps.findLast((x) => x.step === 'gate')?.v as Record<string, string> | undefined;
+  if (!v) return null;
+  const g = ['g1', 'g2', 'g3', 'g4', 'g5'] as const;
+  const bad = g.filter((k) => v[k] === 'fail').map((k) => k.toUpperCase());
+  const none = g.filter((k) => v[k] === 'unchecked').map((k) => k.toUpperCase());
+  if (bad.length) return ko ? `${bad.join('·')} 미통과` : `${bad.join(' ')} ✗`;
+  if (none.length) return none.length === 1 ? (ko ? `${none[0]} 미검사` : `${none[0]} not checked`) : ko ? `${none.join('·')} 미검사` : `${none.join(' ')} not checked`;
+  return ko ? 'G1~G5 통과' : 'G1–G5 ✓';
+}
+
 /** How long a stage has run, as " · 42s", or nothing where the time is not known. */
 const since = (s: { at?: number }, now?: number, ko = false): string => (now !== undefined && typeof s.at === 'number' ? ` · ${Math.max(0, Math.floor((now - s.at) / 1000))}${ko ? '초' : 's'}` : '');
 
