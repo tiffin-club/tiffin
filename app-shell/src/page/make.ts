@@ -452,7 +452,9 @@ async function takenAsIs(env: MakeEnv, run: Row, a: MakeAsk, own: Attached, into
   const title = titleOf(html) || own.name?.replace(/\.html?$/i, '').slice(0, 60) || a.brief.slice(0, 60);
   const color = html.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{6})["']/i)?.[1] ?? '#121110';
   const [out] = await publishPage({ ...env, DB: env.DB!, R2: env.R2! }, run.person_id, { ...into, title, html, color }, fetch, 'person');
-  return 'error' in out ? { code: out.error } : { page: out.id };
+  if (!('error' in out)) return { page: out.id };
+  // A script from a site the page may not reach is said as its own cause (spec 12-16), not as a failed check.
+  return { code: out.faults?.some((f) => f.at.startsWith('script[src=')) ? 'SCRIPT_HOST' : out.error };
 }
 
 /** The language of the talk a keep comes from: the person's last line, as the talk answers in (owner spec 12-13); none when it says none. */
