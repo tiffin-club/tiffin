@@ -1,5 +1,7 @@
 import type { Source } from './sources.js';
 import { openingFaults } from '../make/opening.js';
+import { SCRIPT_HOSTS } from '../play/serve.js';
+import { KIT_JS_PATH } from '../play/microkit.js';
 
 /*
  * A tiffin's character ("tiffin 마다 성격이 다르니까요, 하나의 계약은 최소조건으로"). The upkeep is the minimum
@@ -238,6 +240,15 @@ export function stageFaults(html: string): Fault[] {
   return out;
 }
 
+/** A script source a playing page can load: a library host's, or the app's own kit. */
+function scriptAllowed(src: string): boolean {
+  if (src === KIT_JS_PATH) return true;
+  try {
+    const u = new URL(src);
+    return u.protocol === 'https:' && ((SCRIPT_HOSTS as readonly string[]).includes(u.hostname) || (u.pathname === KIT_JS_PATH && /(^|\.)tiffin\.club$/.test(u.hostname)));
+  } catch { return false; }
+}
+
 export function htmlFaults(html: string, character: Character | null): Fault[] {
   const out: Fault[] = [];
   for (const m of html.matchAll(/<a\b[^>]*\bhref\s*=\s*["']([^"']*)["']/gi)) {
@@ -246,6 +257,11 @@ export function htmlFaults(html: string, character: Character | null): Fault[] {
     else if (h && !h.startsWith('#') && !/^https:\/\//i.test(h)) out.push(fault('DEAD_TAP', `a[href="${h.slice(0, 40)}"]`, 'a page has no address of its own: link with a full https address'));
   }
   if (/<form\b[^>]*\baction\s*=/i.test(html)) out.push(fault('DEAD_TAP', 'form[action]', 'a page cannot post a form anywhere'));
+  // A script from anywhere else never loads when the page plays (src/play/serve.ts): refused here, with where it pointed.
+  for (const m of html.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"']*)["']/gi)) {
+    const src = m[1]!.trim();
+    if (!scriptAllowed(src)) out.push(fault('NOT_GRANTED', `script[src="${src.slice(0, 60)}"]`, `a page loads scripts only from ${SCRIPT_HOSTS.join(', ')} or the kit (${KIT_JS_PATH}); put this one inline`));
+  }
   const scripts = (html.match(/<script\b[^>]*>[\s\S]*?<\/script>/gi) ?? []).join('\n');
   for (const m of html.matchAll(/\son(?:click|pointerdown|pointerup|touchstart|change|input)\s*=\s*["']\s*([A-Za-z_$][\w$]*)\s*\(/gi)) {
     const fn = m[1]!;

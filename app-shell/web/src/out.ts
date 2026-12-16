@@ -2,6 +2,7 @@
  * Where a link a page asks for leads (ported from Campsite next/worker/wiring.ts and web/src/Outlink.tsx, owner 12-03:
  * "as much as possible experienced in-app"). A YouTube video, a YouTube playlist, Spotify, Apple Music and SoundCloud play in the
  * app's own player curtain; every other https link opens in the in-app browser; anything else goes nowhere.
+ * A link a page asks for is shown first on a sheet that names its site, and opens only on the person's tap there.
  * Pure: no browser, no network, so tests hold it.
  */
 export type Out =
@@ -48,6 +49,12 @@ export function outOf(raw: unknown): Out | null {
   }
   return { kind: 'link', url: u.toString() };
 }
+
+/**
+ * How an address opens: a clip in the player; a link the app itself shows (the talk) in the browser at once, as the
+ * person's tap; a link a page asks for on the sheet first, since anyone may have written the page.
+ */
+export const wayOf = (o: Out, fromPage: boolean): 'player' | 'sheet' | 'browser' => (o.kind !== 'link' ? 'player' : fromPage ? 'sheet' : 'browser');
 
 /** SoundCloud's own pages, which are not a person, and a person's pages, which are not a track. */
 const SC_NOT_PEOPLE = new Set(['discover', 'search', 'stream', 'you', 'upload', 'charts', 'pages', 'settings', 'messages', 'notifications', 'people', 'tags', 'signin', 'mobile', 'jobs', 'imprint', 'terms-of-use']);

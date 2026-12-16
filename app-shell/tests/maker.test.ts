@@ -703,6 +703,21 @@ describe('a page from what the person gives (an album page made elsewhere had no
     expect(await asked(s, { ...own, files: [{ type: 'text/html', name: 'over.html', data: b64(over) }] })).toEqual([400, { error: 'FILE_REFUSED' }]);
   });
 
+  // Spec 12-16 (HTML upload hardening): the page could never load such a script when it plays (CSP), so it is refused
+  // at the door with the reason, not kept to play broken.
+  it('their page is refused, saying why, when it loads a script from a site the page may not reach', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => streamed([text(page('never'))]));
+    const v = await made(s, { ...own, files: [{ type: 'text/html', name: 'x.html', data: b64(ALBUM.replace('</head>', '<script src="https://cdn.tracker.example/t.js"></script></head>')) }] });
+    expect(v).toMatchObject({ state: 'failed', code: 'SCRIPT_HOST', page: null });
+    expect(s.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
+    const ok = await made(s, { ...own, files: [{ type: 'text/html', name: 'y.html', data: b64(ALBUM.replace('</head>', '<script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script><script src="/assets/tiffin-kit.js"></script></head>')) }] });
+    expect(ok).toMatchObject({ state: 'made' });
+    // and it plays showing no picture or sound from the web: only its own files (no tracking pixel, no hotlink)
+    const csp = (await s.go(`/play/${ok.page!.id}`, { dest: 'iframe' })).headers.get('content-security-policy')!;
+    for (const d of ['img-src', 'media-src']) expect(csp.split('; ').find((x) => x.startsWith(d))).toMatch(new RegExp(`^${d} data: blob: https://[^ ]+/play/${ok.page!.id}/assets/$`));
+  });
+
   it('from their photos, the model sees them and the page shows them as its own files', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     const calls = net(() => streamed([text(page('Morning walk').replace('<h1>', '<img src="assets/photo-1.jpg"><h1>'))]));

@@ -21,6 +21,7 @@ const KO: Readonly<Record<string, string>> = {
   BAD_HTML: '페이지가 10MB를 넘거나 비어 있어 올리지 않았어요. 그림을 파일로 나누거나 페이지를 나눠 주세요.',
   ASSET_TOO_BIG: '페이지와 그 파일이 모두 30MB를 넘어 올리지 않았어요. 그림이나 영상을 줄여 주세요.',
   PAGE_LIMIT: '오늘 올릴 수 있는 페이지를 다 썼어요. 내일 다시 올려 주세요.',
+  SCRIPT_HOST: '이 페이지는 허용되지 않은 곳에서 스크립트를 불러와 올리지 않았어요. 스크립트를 페이지 안에 직접 넣어 주세요.',
 };
 const EN: Readonly<Record<string, string>> = {
   PAGE_FAILED: 'The page did not pass its screen check. Try again, or ask for it another way.',
@@ -39,6 +40,7 @@ const EN: Readonly<Record<string, string>> = {
   BAD_HTML: 'That page is over 10 MB, or empty, so it was not kept. Split out its pictures, or split the page.',
   ASSET_TOO_BIG: 'The page with its files is over 30 MB, so it was not kept. Make its pictures or clips smaller.',
   PAGE_LIMIT: 'That is all the pages for today. Try again tomorrow.',
+  SCRIPT_HOST: 'That page loads a script from a site pages cannot reach, so it was not kept. Put the script inline, or load it from cdnjs, jsdelivr, unpkg or esm.sh.',
 };
 
 /** A page's failure for its card; a code with no line of its own says the page failed. */

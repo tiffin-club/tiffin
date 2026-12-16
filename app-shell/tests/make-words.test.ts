@@ -20,7 +20,7 @@ describe('the making card speaks the talk\'s language', () => {
     expect(doingOf([{ step: 'search', query: 'x' } as never], undefined, true)).toBe('자료 읽는 중');
   });
   it('a failure says what failed and what to do next, in the talk\'s language; no English is left on a Korean card', () => {
-    for (const code of ['PAGE_FAILED', 'MODEL_FAILED', 'MODEL_OFF', 'MODEL_BUSY', 'STOPPED', 'STALE', 'CHECK_FAILED', 'OFFLINE', 'MAKING', 'NOT_PUBLISHED', 'SOMETHING_NEW']) {
+    for (const code of ['PAGE_FAILED', 'MODEL_FAILED', 'MODEL_OFF', 'MODEL_BUSY', 'STOPPED', 'STALE', 'CHECK_FAILED', 'OFFLINE', 'MAKING', 'NOT_PUBLISHED', 'SCRIPT_HOST', 'SOMETHING_NEW']) {
       const ko = failedOf(code, true);
       expect(ko).toMatch(/[가-힣]/);
       expect(ko).not.toMatch(/[A-Za-z]{3,}/);

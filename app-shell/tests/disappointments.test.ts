@@ -185,6 +185,9 @@ describe('the disappointments of the research, held off in code', () => {
 
   it('인터랙션이 작동하지 않음: every tap does something, and a page asks the app only for what its character grants', async () => {
     expect(htmlFaults('<a href="javascript:void(0)">x</a><a href="/more">more</a><a href="#top">top</a><a href="https://x.example">x</a>', null).map((f) => f.code)).toEqual(['DEAD_TAP', 'DEAD_TAP']);
+    expect(htmlFaults('<script src="https://evil.example/x.js"></script><script src="//evil.example/y.js"></script><script src="x.js"></script>', null).map((f) => [f.code, f.at])).toEqual([
+      ['NOT_GRANTED', 'script[src="https://evil.example/x.js"]'], ['NOT_GRANTED', 'script[src="//evil.example/y.js"]'], ['NOT_GRANTED', 'script[src="x.js"]']]);
+    expect(htmlFaults('<script src="https://cdnjs.cloudflare.com/a.js"></script><script src="https://unpkg.com/b"></script><script src="/assets/tiffin-kit.js"></script><script src="https://app.tiffin.club/assets/tiffin-kit.js"></script><script>1</script>', null)).toEqual([]);
     expect(htmlFaults('<button onclick="buy()">Buy</button>', null)).toMatchObject([{ code: 'DEAD_TAP', says: 'buy is not defined in the page' }]);
     expect(htmlFaults('<button onclick="go()">Go</button><script>const go = () => {}</script>', null)).toEqual([]);
     expect(htmlFaults('<form action="https://x.example/"></form>', null).map((f) => f.code)).toEqual(['DEAD_TAP']);
