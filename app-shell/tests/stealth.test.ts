@@ -26,13 +26,13 @@ describe('the stage steps back', () => {
     expect(css).not.toMatch(/^\.app:not\(\[data-focus\]\) \.pages \{[^}]*(top|bottom):/m);
   });
 
-  it('only the foot\'s arrows and dots and Focus stay, and what goes lets a touch through to the page', () => {
-    expect(css).toMatch(/\.app\[data-calm\] :is\(\.header, \.tiffins, \.info \.line\), \.app\[data-calm\] \.rail > :not\(\[aria-label='Focus'\]\) \{ opacity: 0; pointer-events: none; \}/);
-    expect(css).toMatch(/\.app\[data-calm\] \.rail \{ pointer-events: none; \}/);
+  it('only the foot\'s arrows and dots stay: the rail goes whole, Focus too, so no lone ⛶ floats on a page that already fills the screen', () => {
+    expect(css).toMatch(/\.app\[data-calm\] :is\(\.header, \.tiffins, \.info \.line, \.rail\) \{ opacity: 0; pointer-events: none; \}/);
+    expect(css).not.toMatch(/data-calm\][^{]*aria-label='Focus'/);
   });
 
   it('comes back within 200 ms of a touch on the app, without drawing the app again mid-key', () => {
-    expect(css).toMatch(/\.header, \.rail > \* \{ transition: opacity 160ms/);
+    expect(css).toMatch(/\.header, \.rail, \.rail > \* \{ transition: opacity 160ms/);
     expect(app).toMatch(/addEventListener\('pointerdown', wake, true\); addEventListener\('keydown', wake, true\)/);
     expect(app).not.toMatch(/setStirred/);
     // A touch where the header stood wakes it: the band the page is told is not its own (Pages \`measure\`).

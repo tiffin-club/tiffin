@@ -173,14 +173,12 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 /* Focus: a page played with the hands has the whole screen. The header, the rail, the page's name and the tiffins go
    (hidden, so no tap or focus reaches them), the one button that leads back comes, and the page's own touches stay its own (Pages). */
 /* Stepped back (spec 12-16 ④, App.tsx `calm`): after 2.5 s with no hand on the app (never on a touch on the page, docs/INTERACTION_SPEC.md §1), the header, the
-   rail but Focus, the tiffins and the page's name go; the foot's arrows and dots and Focus stay, the ways on and out. A touch on
-   the app (the foot, the header's band, where they stood) brings them back within 160 ms. The page under them does not move. */
-.app[data-calm] :is(.header, .tiffins, .info .line), .app[data-calm] .rail > :not([aria-label='Focus']) { opacity: 0; pointer-events: none; }
+   rail (Focus too: a lone ⛶ floating on a page that already fills the screen read as clutter, owner 12-17), the tiffins and the
+   page's name go; the foot's arrows and dots stay, the way on. A tap on what the page plays with still goes into Focus (#613).
+   A touch on the app (the foot, the header's band) brings them back within 160 ms. The page under them does not move. */
+.app[data-calm] :is(.header, .tiffins, .info .line, .rail) { opacity: 0; pointer-events: none; }
 .app[data-calm] .header > * { pointer-events: none; }
-/* The rail's gaps let a touch through to the page too: the page is told that side is its own (Pages `measure`). */
-.app[data-calm] .rail { pointer-events: none; }
-.app[data-calm] .rail > [aria-label='Focus'] { pointer-events: auto; }
-.header, .rail > * { transition: opacity 160ms var(--ease); }
+.header, .rail, .rail > * { transition: opacity 160ms var(--ease); }
 .wake { position: absolute; z-index: 12; top: 0; left: 0; right: 0; height: calc(var(--safe-top) + 56px); touch-action: none; }
 .app[data-focus] :is(.header, .rail, .info, .tiffins) { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
 .focus-exit { position: absolute; z-index: 11; top: calc(var(--safe-top) + 4px); right: max(12px, calc(env(safe-area-inset-right) + 4px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; scale: .8; transition: opacity 200ms var(--ease), scale 300ms var(--ease), visibility 0s linear 200ms; }
