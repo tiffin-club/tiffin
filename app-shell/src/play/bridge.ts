@@ -35,6 +35,10 @@ import { BRIDGE_CLIENT } from './bridge.gen.js';
  * The story's life is the same in every page: a touch never stops it (owner 12-13); the app's pause holds it ('tiffinhold'),
  * and let go it goes on ('tiffinresume' {t}); a page that does not go on is sent to its end ('tiffinseek' past its
  * duration), so its front turns to its back (.face.back). A page someone has entered (window.tiffinInside) is left alone.
+ * An ask (tiffin.load / action / feedback) is answered within 8 s, or fails with Error#code TIMEOUT; the app answers a page off
+ * the stage at once with OFF_STAGE, and one taken off mid-ask with LEFT. {tiffin:'stage', on} sets window.tiffinOnStage and fires
+ * 'tiffinstage'. While the app's pause holds a drawn page (not in focus), its requestAnimationFrame waits and its CSS animations
+ * stand (data-tf-calm, 'tiffincalm').
  * The app may send {tiffin:'flip'}, {tiffin:'stay'}, {tiffin:'seek', t}, {tiffin:'pause', on}, {tiffin:'safe', top, right, bottom, left} (the CSS
  * variables --tf-safe-*) and {tiffin:'inside', on}: in Focus the page keeps every drag, key, wheel and tap, as one that entered itself.
  */

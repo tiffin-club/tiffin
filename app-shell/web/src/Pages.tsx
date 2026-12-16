@@ -30,6 +30,14 @@ export type Said = { tiffin: string; /** A release the bridge (or the app's watc
 /** What a page may ask the app for (the bridge's tiffin.load / action / feedback), and how the app asks tiffin. */
 const ASKS: Readonly<Record<string, 'GET' | 'POST'>> = { load: 'GET', action: 'POST', feedback: 'POST' };
 
+/** How long an ask from the page a turn is bringing on waits for it to come on stage before it is answered OFF_STAGE (#570 ③). */
+export const ASK_WAIT = 3000;
+
+/** Answers a page's ask without asking tiffin: OFF_STAGE (not on the stage), LEFT (taken off while it asked). The bridge then never waits out its 8 s. */
+export function refuse(m: Said, to: Window, error: 'OFF_STAGE' | 'LEFT'): void {
+  try { to.postMessage({ tiffin: 'answer', n: m.n, ok: false, body: { error } }, '*'); } catch { /* the frame is gone */ }
+}
+
 /** Asks tiffin for a page, as the person, and answers the page that asked. Only a bundled page (pg_) has a runtime. */
 async function answer(id: string, m: Said, to: Window): Promise<void> {
   const method = ASKS[m.op ?? ''];
@@ -236,8 +244,11 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     addEventListener('pagehide', saw);
     return () => { removeEventListener('pagehide', saw); saw(); };
   }, [current?.id]);
-  // A page comes on stage from its start; the neighbours waiting beside it hold.
+  // A page comes on stage from its start; the neighbours waiting beside it hold. What it asked on its way on is answered now,
+  // and every page loaded hears whether it is on the stage (the bridge's tiffinOnStage).
   useEffect(() => {
+    if (current) settleAsks(current.id, 'answer');
+    for (const [id, f] of Object.entries(frames.current)) f?.contentWindow?.postMessage({ tiffin: 'stage', on: id === current?.id }, '*');
     backNow.current = false;
     timed.current = current ? backs.current.has(current.id) : false;
     if (line.current) line.current.style.transform = 'scaleX(0)';
@@ -310,6 +321,14 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     }
   };
   const gestureRef = useRef(gesture); gestureRef.current = gesture;
+  /** Asks from the page a turn is bringing on, waiting for it to come on stage (at most ASK_WAIT). */
+  const asks = useRef(new Map<string, Set<{ m: Said; to: Window; t: number }>>());
+  const settleAsks = (id: string, how: 'answer' | 'LEFT'): void => {
+    const q = asks.current.get(id);
+    if (!q) return;
+    asks.current.delete(id);
+    for (const a of q) { clearTimeout(a.t); if (how === 'answer') void answer(id, a.m, a.to); else refuse(a.m, a.to, 'LEFT'); }
+  };
   /** A drag the bridge began and then went quiet on (no move, no 'holding', no release) is put back after LOST_MS (#570). */
   const lost = useRef(0), along = useRef<'dx' | 'dy'>('dy');
   const watch = (m?: Said): void => {
@@ -359,13 +378,22 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       // A wheel the page did not use turns the page once per gesture, as a key does (turning.ts wheeler). The page a turn is
       // leaving is part of the same gesture while it settles under the wheel, so what it hears counts too (#570: one page loaded).
       if (m.tiffin === 'wheel') { if (typeof m.dy === 'number' && axis === 'y' && !focusRef.current) { const s = wheel.current(m.dy, performance.now()); if (s) key(s); } return; }
+      // An ask is answered for the page whose frame asked, never for the page on stage (#570 ③): on stage at once; a page a
+      // turn is bringing on once it is there (at most ASK_WAIT); any other page off the stage at once, OFF_STAGE.
+      if (m.tiffin === 'ask' && typeof m.n === 'number') {
+        const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source);
+        if (!id) return;
+        if (e.source === win()) void answer(id, m, e.source as Window);
+        else if (id === pairRef.current) { const q = { m, to: e.source as Window, t: window.setTimeout(() => { asks.current.get(id)?.delete(q); refuse(m, q.to, 'OFF_STAGE'); }, ASK_WAIT) }; asks.current.set(id, (asks.current.get(id) ?? new Set()).add(q)); }
+        else refuse(m, e.source as Window, 'OFF_STAGE');
+        return;
+      }
       if (e.source !== win()) return;
       if (m.tiffin === 'touch') { if (m.claimed === true && !focusRef.current) setHard(true); return; }
       if (m.tiffin === 'holding') { if (lost.current) watch(); return; }
       if (m.tiffin === 'sound' || m.tiffin === 'ambience') { heardFromPage(m); return; }
       const w = innerWidth;
       if (focusRef.current && (m.tiffin === 'drag' || m.tiffin === 'release')) return;
-      if (m.tiffin === 'ask' && current && typeof m.n === 'number') { void answer(current.id, m, e.source as Window); return; }
       if (m.tiffin === 'tone' && typeof m.c === 'string' && /^rgba?\([\d.,\s]+\)$/.test(m.c)) { onTone?.(m.c); return; }
       if (m.tiffin === 'time' && m.d && m.d > 0 && line.current) {
         line.current.style.transform = `scaleX(${Math.min(1, (m.t ?? 0) / m.d)})`;
@@ -406,10 +434,10 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       // Up and down, every turn is a pose of the page at its place, the finger's drag included (turning.ts); sideways tabs slide.
       const pose = axis === 'y' && !folds ? poseOf(played, i - at + drag / (h || 1), h, rest) : null;
       return <Fragment key={p.id}>
-        <iframe ref={(el) => { if (el) frames.current[p.id] = el; else { delete frames.current[p.id]; } }} src={srcOf(p)} title={p.title}
+        <iframe ref={(el) => { if (el) frames.current[p.id] = el; else { delete frames.current[p.id]; window.setTimeout(() => { if (!frames.current[p.id]) settleAsks(p.id, 'LEFT'); }); } }} src={srcOf(p)} title={p.title}
           sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at && !covered ? 0 : -1} aria-hidden={i !== at || covered}
           // A page that comes in covered is held from its first frame, like a neighbour: the hold told before it loaded was not heard.
-          onLoad={(e) => { tellSafe(e.currentTarget.contentWindow); if (focusRef.current && p.id === current?.id) e.currentTarget.contentWindow?.postMessage({ tiffin: 'inside', on: true }, '*'); if (p.id === current?.id) onFirst(); const el = e.currentTarget; window.setTimeout(() => drewIn(p.id, el), 1500); if (p.id !== current?.id || coveredRef.current) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
+          onLoad={(e) => { tellSafe(e.currentTarget.contentWindow); e.currentTarget.contentWindow?.postMessage({ tiffin: 'stage', on: p.id === current?.id }, '*'); if (focusRef.current && p.id === current?.id) e.currentTarget.contentWindow?.postMessage({ tiffin: 'inside', on: true }, '*'); if (p.id === current?.id) onFirst(); const el = e.currentTarget; window.setTimeout(() => drewIn(p.id, el), 1500); if (p.id !== current?.id || coveredRef.current) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
           style={folds ? { zIndex: z, clipPath: f ? clipOf(f.visible) : undefined, background: p.color || undefined }
             : pose ? { transform: pose.transform, opacity: pose.opacity, visibility: pose.opacity ? undefined : 'hidden', zIndex: layerOf(i - at), pointerEvents: i === at ? undefined : 'none', background: p.color || undefined }
             : { transform: `translate${axis.toUpperCase()}(calc(${(i - at) * 100}% + ${drag}px))`, background: p.color || undefined }} />

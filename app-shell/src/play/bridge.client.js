@@ -25,6 +25,34 @@
     if (e.source === parent && e.data && e.data.tiffin === "safe") safe(e.data);
   });
 
+  // The app's hold stops the page's own loop too (#570 ③): while held (off the stage, or covered) and once its first frame is
+  // drawn, the frames a page asks for wait, and run when it goes on. Not in focus. A page keeping time with tiffinTime keeps its hold and resume.
+  var RAF = window.requestAnimationFrame.bind(window), CAF = window.cancelAnimationFrame.bind(window), drewOnce = false, gated = [], gid = 0;
+  function gate() {
+    return drewOnce && typeof L === "object" && L.paused && !inside();
+  }
+  window.requestAnimationFrame = function(f) {
+    if (!gate()) return RAF(f);
+    var id = -(++gid);
+    gated.push([id, f]);
+    return id;
+  };
+  window.cancelAnimationFrame = function(id) {
+    if (id < 0) gated = gated.filter(function(g) { return g[0] !== id; });
+    else CAF(id);
+  };
+  function ungate() {
+    var q = gated;
+    gated = [];
+    for (var i = 0; i < q.length; i++) RAF(q[i][1]);
+  }
+  // Held, the page's CSS animations stand too, and it hears 'tiffincalm' {on}.
+  function calm(on) {
+    if (on && !inside()) document.documentElement.setAttribute("data-tf-calm", "");
+    else document.documentElement.removeAttribute("data-tf-calm");
+    dispatchEvent(new CustomEvent("tiffincalm", { detail: { on: on } }));
+  }
+
   // Web Storage: the play origin's sandbox gives a work no origin, so touching localStorage throws and a page made
   // elsewhere stops on its first line. It gets a store of the same shape that keeps what it holds for this visit.
   ["localStorage", "sessionStorage"].forEach(function(n) {
@@ -129,8 +157,8 @@
   // WebKit holds back animation frames in a frame from another origin, so a short timer says it too, whichever comes first.
   function ready() {
     var said = false;
-    function once() { if (!said) { said = true; say({ tiffin: "ready" }); } }
-    requestAnimationFrame(function() { requestAnimationFrame(once); });
+    function once() { if (!said) { said = true; drewOnce = true; say({ tiffin: "ready" }); } }
+    RAF(function() { RAF(once); });
     setTimeout(once, 150);
   }
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", ready);
@@ -244,7 +272,7 @@
 
   // On the stage (not in focus) the page's words are not picked up by a press: no selection, no handles, no callout (#570).
   // Fields and what the page made editable keep theirs; in focus the person can select and copy again.
-  var STAGE = "html[data-tf-stage] :not(input):not(textarea):not([contenteditable]):not([contenteditable] *){-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}";
+  var STAGE = "html[data-tf-calm] *,html[data-tf-calm] *::before,html[data-tf-calm] *::after{animation-play-state:paused!important}html[data-tf-stage] :not(input):not(textarea):not([contenteditable]):not([contenteditable] *){-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}";
   function editable(t) {
     return !!t && t.nodeType === 1 && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
   }
@@ -436,6 +464,8 @@
     if (e.source !== parent || !e.data || e.data.tiffin !== "pause") return;
     var was = L.paused;
     L.paused = e.data.on === true;
+    if (L.paused !== !!was) calm(L.paused);
+    if (!L.paused) ungate();
     if (!L.paused && !was) return;
     if (T.api) {
       if (L.paused) hold();
@@ -691,16 +721,30 @@
       asked[k] = [done, fail];
       say({ tiffin: "ask", n: k, op: op, body: body });
       setTimeout(function() {
-        if (asked[k]) { delete asked[k]; fail(new Error("tiffin did not answer")); }
-      }, 15e3);
+        if (asked[k]) { delete asked[k]; fail(failed("TIMEOUT", "tiffin did not answer")); }
+      }, 8e3);
     });
   }
+  // Why an ask failed, as Error#code: OFF_STAGE (asked while not on the stage: ask again when 'tiffinstage' says it is),
+  // LEFT (the page was taken off while it asked), OFFLINE, refused, TIMEOUT.
+  function failed(code, message) {
+    var x = new Error(message || code);
+    x.code = code;
+    return x;
+  }
+  // Whether the page is on the stage now ({tiffin:'stage', on} from the app): window.tiffinOnStage, and 'tiffinstage' {on}.
+  // A page keeps what it would save until it is. The bridge answers nothing itself: the app does.
+  ADD.call(window, "message", function(e) {
+    if (e.source !== parent || !e.data || e.data.tiffin !== "stage") return;
+    window.tiffinOnStage = e.data.on === true;
+    dispatchEvent(new CustomEvent("tiffinstage", { detail: { on: window.tiffinOnStage } }));
+  });
   ADD.call(window, "message", function(e) {
     var d = e.data;
     if (e.source !== parent || !d || d.tiffin !== "answer" || !asked[d.n]) return;
     var a = asked[d.n];
     delete asked[d.n];
-    if (d.ok) a[0](d.body); else a[1](new Error(d.body && d.body.error || "refused"));
+    if (d.ok) a[0](d.body); else a[1](failed(d.body && d.body.error || "refused"));
   });
   // Tone: the colour at the top of the page as it shows now, so the app paints the band under the status bar in it
   // (iOS blurs that band and mixes it with what is there: one flat colour of the page's own shows as nothing).
