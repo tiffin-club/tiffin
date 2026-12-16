@@ -77,6 +77,11 @@ describe.skipIf(!chromium)('a still tap on what the page claims (State B in)', (
     expect(r.got).toContain('grip');
     expect(r.moves).toBeGreaterThan(0);
   });
+  it('asks nothing where the page only listens for a moving finger (a parallax sky): a tap there is no wish to play', async () => {
+    const sky = '<style>html,body{margin:0;overflow:hidden}</style><body><div id="sky" style="height:100vh"></div>'
+      + "<script>window.moves=0;document.getElementById('sky').addEventListener('pointermove',function(){moves++});</script>";
+    expect((await tap(sky, [], [195, 350])).got).not.toContain('grip');
+  });
   it('asks nothing on a page that claims nothing, or once in Focus', async () => {
     expect((await tap('<body style="margin:0;height:100vh"><p>words</p>', [], [195, 350])).got).not.toContain('grip');
     expect((await tap(CANVAS, [{ tiffin: 'inside', on: true }], [195, 350])).got).not.toContain('grip');
