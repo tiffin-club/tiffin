@@ -1,5 +1,4 @@
 import { useEffect, useState, type JSX } from 'react';
-import { sound } from './sound/engine.js';
 
 export interface Note { id: number; title: string; line?: string; color?: string; onTap?: () => void; /** How long it stays, in ms (an undo stays ten seconds). */ ms?: number }
 
@@ -12,8 +11,6 @@ export function Notice({ note, onDone }: { note: Note | null; onDone: () => void
   useEffect(() => {
     if (!note) return;
     setLeaving(false);
-    // A page that arrives (it comes with its colour) is set down like a cup on a saucer; a plain notice is silent.
-    if (note.color) sound.play('drop');
     const stay = note.ms ?? 3200, a = setTimeout(() => setLeaving(true), stay), b = setTimeout(onDone, stay + 360);
     return () => { clearTimeout(a); clearTimeout(b); };
   }, [note?.id]);

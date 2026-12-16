@@ -8,8 +8,6 @@ import { Tones } from './Tones.js';
 import { TurnPicker, turnName, turnWord } from './Turnings.js';
 import type { Turning } from './turning.js';
 import { GoogleG, Heart, Star } from './icons.js';
-import { useMuted } from './sound/chrome.js';
-import { sound } from './sound/engine.js';
 
 /*
  * Settings, as campsite.ing has them ("동물빼고 다 가지고와", everything but the animals), ported from
@@ -30,9 +28,6 @@ const PENCIL = <svg {...I} width={14} height={14} className="pf-chev"><path d="M
 const CHECK = <svg {...I} width={18} height={18} strokeWidth={2}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
 const PLUS = <svg {...I} width={14} height={14} strokeWidth={2}><path d="M12 5v14M5 12h14" /></svg>;
 const COPY = <svg {...I} width={16} height={16}><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></svg>;
-/** The sound, drawn in the state it is in: a speaker with its waves, or with a slash across it. No word says which. */
-const SPEAKER = (muted: boolean): JSX.Element => <svg {...I} width={20} height={20} className="pf-sound-ico">
-  <path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z" />{muted ? <path d="M16 9.5l5 5M21 9.5l-5 5" /> : <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />}</svg>;
 const MINE = <svg {...I} width={20} height={20}><rect x="5" y="3.5" width="14" height="17" rx="2.5" /><path d="M9 9h6M9 13h6" /></svg>;
 
 /** A square photo, small: what the server keeps (src/account/profile.ts). */
@@ -64,7 +59,6 @@ export function Profile(p: ProfileProps): JSX.Element {
   const [page, setPage] = useState<Page>(p.start ?? 'main');
   const [confirm, setConfirm] = useState(false);
   const [look, setLook] = useState<Look>(currentLook);
-  const muted = useMuted();
   const [mine, setMine] = useState<{ id: string; name: string; pages: number }[] | null>(null);
   const [apps, setApps] = useState<string[] | null>(null);
   useEffect(() => {
@@ -123,10 +117,6 @@ export function Profile(p: ProfileProps): JSX.Element {
               <span className="pf-label">Play the next one</span><span className="pf-switch" aria-hidden="true"><i /></span></button>
             {/* The turn has its own page, as Look & Tone does: its name here, the four to try there. */}
             <Row label={turnWord(p.ko)} value={turnName(p.turning, p.ko)} onClick={() => setPage('turn')} />
-            {/* The switch that wakes the sound is a gesture, so it can answer with the sound it turns on. */}
-            <button className="tap pf-row" type="button" role="switch" aria-label="Sound" aria-checked={!muted} data-sound="none"
-              onClick={() => { sound.setMuted(!muted); if (muted) void sound.unlock().then(() => sound.play('pick')); }}>
-              {SPEAKER(muted)}<span className="pf-label" aria-hidden="true" /><span className="pf-switch" aria-hidden="true"><i /></span></button>
           </div>
         </section>
 
