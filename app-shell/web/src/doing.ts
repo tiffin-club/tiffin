@@ -42,10 +42,15 @@ export function gateOf(steps: readonly { step: string; v?: unknown }[], ko: bool
   const v = steps.findLast((x) => x.step === 'gate')?.v as Record<string, string> | undefined;
   if (!v) return null;
   const g = ['g1', 'g2', 'g3', 'g4', 'g5'] as const;
-  const bad = g.filter((k) => v[k] === 'fail').map((k) => k.toUpperCase());
-  const none = g.filter((k) => v[k] === 'unchecked').map((k) => k.toUpperCase());
-  if (bad.length) return ko ? `${bad.join('·')} 미통과` : `${bad.join(' ')} ✗`;
-  if (none.length) return none.length === 1 ? (ko ? `${none[0]} 미검사` : `${none[0]} not checked`) : ko ? `${none.join('·')} 미검사` : `${none.join(' ')} not checked`;
+  // Gates in a row are said as a range, so the line fits under the card's title (G2–G5, not G2 G3 G4 G5).
+  const said = (want: string, sep: string): string => {
+    const n = g.map((k, i) => (v[k] === want ? i + 1 : 0)).filter(Boolean), runs: number[][] = [];
+    for (const x of n) { const r = runs.at(-1); if (r && r.at(-1) === x - 1) r.push(x); else runs.push([x]); }
+    return runs.flatMap((r) => (r.length > 2 ? [`G${r[0]}${ko ? '~' : '–'}G${r.at(-1)}`] : r.map((x) => `G${x}`))).join(sep);
+  };
+  const bad = said('fail', ko ? '·' : ' '), none = said('unchecked', ko ? '·' : ' ');
+  if (bad) return ko ? `${bad} 미통과` : `${bad} ✗`;
+  if (none) return ko ? `${none} 미검사` : `${none} not checked`;
   return ko ? 'G1~G5 통과' : 'G1–G5 ✓';
 }
 

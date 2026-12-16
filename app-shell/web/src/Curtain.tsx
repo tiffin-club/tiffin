@@ -343,8 +343,8 @@ export function MakingCard({ making, onOpen, onStop, onAgain, ko = false }: { ma
     const gate = gateOf(making.steps, ko);
     return <a className="making made tap" href={m.link} onClick={(e) => { e.preventDefault(); onOpen(m.id); }}>
       {m.cover ? <img className="swatch" src={m.cover} alt="" /> : <i className="swatch" style={{ background: m.color }} aria-hidden="true" />}
-      <span className="made-text"><b>{m.title}</b><span>{making.tiffin?.name}</span><span className="url">{m.link.replace(/^https?:\/\//, '')}</span>{left && <span className="left">{left}</span>}</span>
-      {(m.took > 0 || m.cost || gate) && <span className="took">{m.took > 0 && <span className="clock tab">{clock(m.took)}</span>}{costLine(m.cost) && <span className="cost tab">{costLine(m.cost)}</span>}{gate && <span className="gate tab">{gate}</span>}</span>}
+      <span className="made-text"><b>{m.title}</b><span>{making.tiffin?.name}</span><span className="url">{m.link.replace(/^https?:\/\//, '')}</span>{left && <span className="left">{left}</span>}{gate && <span className="gate tab">{gate}</span>}</span>
+      {(m.took > 0 || m.cost) && <span className="took">{m.took > 0 && <span className="clock tab">{clock(m.took)}</span>}{costLine(m.cost) && <span className="cost tab">{costLine(m.cost)}</span>}</span>}
     </a>;
   }
   const items = making.steps.filter((x) => x.step === 'item');
