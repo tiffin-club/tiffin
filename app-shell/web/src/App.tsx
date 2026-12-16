@@ -15,7 +15,7 @@ import { pressedOf } from './turn.js';
 import { backOf, hermesSilent, joined, limited, lineThread, threadOf, noModel, offered, paragraphs, restored, scopeAt, scopeMay, startOver, talksKorean, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
-import { forkAskNow, forkAsked, forkable } from './fork.js';
+import { forkAskNow, forkAsked, forkRefused, forkable } from './fork.js';
 import { Profile, type Opens } from './Profile.js';
 import { Agree, TOPICS, Topics } from './Join.js';
 import { bornSaid } from './onboard.js';
@@ -1044,7 +1044,7 @@ export function App(): JSX.Element {
     if (!me?.person) { setMore(false); begin('hello'); return; }
     const was = page;
     void api.fork(was.id).then((r) => {
-      if ('error' in r) { notify({ title: 'Not made yours', line: was.title, color: was.color }); return; }
+      if ('error' in r) { notify({ title: 'Not made yours', line: `${was.title} · ${forkRefused(r.error)}`, color: was.color }); return; }
       openPage(r.page);
       // Asked once its tiffin is on screen (forkAskNow, below), not over whichever tiffin Mine opens on first.
       setForked({ tiffin: was.tiffin, turn: forkAsked({ id: r.page, title: was.title, tiffin: was.tiffin }) });
