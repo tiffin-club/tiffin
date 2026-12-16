@@ -135,7 +135,9 @@ export async function run({ base, engine = 'chromium', out }) {
       try {
         await page.goto(base.replace(/\/$/, '') + '/', { waitUntil: 'domcontentloaded' });
         await page.waitForSelector('[aria-label="Talk to your tiffin agent"]', { timeout: 20000 });
-        // The app's marks step back after 2.5 s with no hand on it (App.tsx CALM_AFTER): a touch on the app brings them back first.
+        // The app's marks step back 2.5 s after the opening mark lifts with no hand on it (App.tsx CALM_AFTER). On a slow host the mark
+        // lifts late, so wait for it to go, then touch the app to bring the marks back, and press at once.
+        await page.waitForSelector('#opening', { state: 'detached', timeout: 20000 }).catch(() => undefined);
         await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
         await page.waitForTimeout(220);
         await page.click('[aria-label="Talk to your tiffin agent"]');
