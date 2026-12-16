@@ -26,7 +26,7 @@ export function Info({ pages, at, railed = false, onAt }: { pages: PageInfo[]; a
   const p = pages[at];
   if (!p) return null;
   return <div className="info" data-railed={railed ? '' : undefined} aria-live="polite">
-    <span className="from">{p.tiffin}</span>
+    <span className="from">{p.tiffin}{p.uploaded && <span className="uploaded">Uploaded</span>}</span>
     <span className="title">{p.title}</span>
     {pages.length > 1 && <span className="dots">{pages.map((q, i) => <button key={q.id} type="button" className="tap" aria-label={`Page ${i + 1}: ${q.title}`} aria-current={i === at ? 'true' : undefined} onClick={() => { if (i !== at) onAt?.(i); }}><i data-on={i === at ? '' : undefined} /></button>)}</span>}
   </div>;
