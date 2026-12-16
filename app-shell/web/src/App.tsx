@@ -655,6 +655,8 @@ export function App(): JSX.Element {
   useEffect(() => { if (open) { setWaiting(false); setUnread(false); setNudged(false); localStorage.setItem(TALKED, '1'); } }, [open]);
   useEffect(() => {
     const on = (e: KeyboardEvent): void => {
+      // In focus every key is the page's, and Escape only leads out of focus (its own listener): nothing of the app's runs on it.
+      if (focusNow.current) return;
       if (onPage && curtain === 'closed' && !writing(e.target) && !inTalk(e.target) && !(e.ctrlKey || e.metaKey || e.altKey) && inPage({ key: e.key }) === 'stow') { e.preventDefault(); setLeave((n) => n + 1); return; }
       const did = keyDoes({ key: e.key, mod: e.ctrlKey || e.metaKey || e.altKey, across: across(e), ground: floor === 'gallery', editing: writing(e.target), talk: inTalk(e.target), line: tab === 'lounge' || tab === 'mine' }, curtain, panel, matchMedia('(hover: hover) and (pointer: fine)').matches);
       if (did === 'fold') setCurtain('closed');

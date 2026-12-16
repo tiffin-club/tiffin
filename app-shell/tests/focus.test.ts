@@ -26,6 +26,15 @@ describe('what a page in focus is told', () => {
   });
 });
 
+describe('one key, one result in focus (docs/INTERACTION_SPEC.md §1)', () => {
+  it('the app\'s own keys (Mine folds a page on Escape) wait while the page is in focus: Escape only leads out', () => {
+    // An Escape the page hands up is dispatched on the window, where Chromium runs the listeners in the order they were added:
+    // the app's key listener ran before focus's own and folded the page into its gallery as focus ended.
+    const app = read('../web/src/App.tsx');
+    expect(app).toMatch(/const on = \(e: KeyboardEvent\): void => \{\n\s*\/\/[^\n]*\n\s*if \(focusNow\.current\) return;/);
+  });
+});
+
 describe('the app lets go of the page in focus', () => {
   const pages = read('../web/src/Pages.tsx');
   it('turns nothing on a drag, a release or a tap, and no page on a key, and plays no next one', () => {
