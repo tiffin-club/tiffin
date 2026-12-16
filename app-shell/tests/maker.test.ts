@@ -693,6 +693,20 @@ describe('a page from what the person gives (an album page made elsewhere had no
     expect(s.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
   });
 
+  // Owner 12-16: their own page goes through the five gates (src/make/verdict.ts) as every other page does; one that
+  // throws as it plays is not kept, and the run says the screen check failed with what the gate said.
+  it('their page that throws as it plays fails G2, is not kept, and the run says why', async () => {
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html
+      ? Response.json({ outs: [looked({}, String(init.body).includes('boom') ? ["TypeError: Cannot read properties of null (reading 'boom')"] : [])] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
+    net(() => streamed([text(page('never'))]));
+    const v = await made(s, { ...own, files: [{ type: 'text/html', name: 'x.html', data: b64(ALBUM.replace('</body>', '<script>null.boom()</script></body>')) }] });
+    expect(v).toMatchObject({ state: 'failed', code: 'PAGE_FAILED', page: null });
+    expect(s.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
+    const ok = await made(s, own);
+    expect(ok).toMatchObject({ state: 'made' });
+  });
+
   // #558: a 6.58 MB page was taken into the talk, then refused at publishing as "did not pass its screen check".
   it('a page of 6.6 MB goes in whole; one over 10 MB is refused at the door', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });

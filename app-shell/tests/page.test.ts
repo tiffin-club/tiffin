@@ -83,7 +83,9 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect(m.tiffin).toBe((w.raw.prepare("SELECT id FROM tracks WHERE subject = 'Banff trip'").get() as { id: string }).id);
     // Besides each version of its data, kept by its hash (tests/runs.test.ts).
     expect([...w.kept.keys()].filter((k) => !k.includes('/data/')).sort()).toEqual([`pages/${m.id}/assets/lake.jpg`, `pages/${m.id}/data.json`, `pages/${m.id}/index.html`]);
-    expect((await (await go(`/api/pages/${m.id}`)).json())).toMatchObject(m);
+    // The card the feed shows; the gates it was judged by are said to the one who published it (tests/upload-gates.test.ts).
+    const { gates: _gates, ...card } = m as Manifest & { gates?: unknown };
+    expect((await (await go(`/api/pages/${m.id}`)).json())).toMatchObject(card);
   });
 
   it('brings the pictures home when it is made, so playing it never reaches another site', async () => {

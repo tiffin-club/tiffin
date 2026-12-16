@@ -9,7 +9,7 @@ import { PAGE_ALL_MAX, PAGE_HTML_MAX } from './limits.js';
 import type { Fetch } from '../store/read.js';
 import { say, tiffinFor } from '../track/align.js';
 import { dataFaults, htmlFaults, shapeFaults, type Fault } from '../track/character.js';
-import { heldBy, inspect, played } from '../make/inspect.js';
+import { heldBy, inspect, played, playedBy } from '../make/inspect.js';
 import type { Gates } from '../make/verdict.js';
 import { kept, storedUpkeep } from '../track/upkeep.js';
 import { take } from '../make/held.js';
@@ -216,10 +216,11 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // Played on the phone screens as the house's own pages are, with the files it names; what is never kept is sent back.
   let advice = hold === 'advise' ? gate.map((f) => f.says) : [];
   let unchecked = false, judged: Gates | null = null;
-  if (hold) {
+  const look = playedBy(by);
+  if (look) {
     const files = assets.map((a) => ({ name: a.name, type: a.type, base64: btoa(Array.from(a.bytes, (c) => String.fromCharCode(c)).join('')) }));
     const { faults: seen, looked, gates } = await played(env, personId, html, files);
-    if (seen.length && hold === 'block') return [{ error: 'CHECK_FAILED', faults: seen, gates, ...(gates.repair ? { repair: { line: gates.repair.line } } : {}) }, 422];
+    if (seen.length && look === 'block') return [{ error: 'CHECK_FAILED', faults: seen, gates, ...(gates.repair ? { repair: { line: gates.repair.line } } : {}) }, 422];
     advice = [...advice, ...seen.map((f) => f.says)];
     unchecked = !looked;
     judged = gates;

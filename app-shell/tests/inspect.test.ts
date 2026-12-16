@@ -128,9 +128,9 @@ describe('how an outside agent is held to it where its page is published', () =>
     expect(kept).toMatchObject({ gates: { g1: 'pass', g2: 'pass', g3: 'pass', g5: 'pass' } });
     const row = await env.DB.prepare('SELECT gate FROM page_meta WHERE page_id = ?').bind((kept as { id: string }).id).first<{ gate: string }>();
     expect(JSON.parse(row!.gate)).toMatchObject({ g1: 'pass', g2: 'pass', g3: 'pass', g4: 'unchecked', g5: 'pass' });
-    // A person's own upload is theirs as it is: no gate is written (spec §7-1).
+    // A person's own upload is judged by the five gates too (owner 12-16, reversing spec §7-1's "theirs as it is").
     const [own] = await publishPage({ ...env, CSIDE: eyes(SAME).CSIDE }, 'g_1', page(GOOD), fetch, 'person');
-    expect(own).not.toHaveProperty('gates');
+    expect(own).toMatchObject({ gates: { g2: 'pass', g3: 'pass' } });
   });
 
   it('with no eyes, or for the house\'s own page (already played), the page is not played again', async () => {
