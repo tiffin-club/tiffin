@@ -131,7 +131,7 @@ describe('C-Side boxes cannot run away (issue #546: 82 requests kept the boxes u
   });
 });
 
-describe('the last net: a box stops without the library (owner 12-16)', () => {
+describe('the last nets: a box stops without the library, and runs at most its day (owner 12-16)', () => {
   const T = Date.UTC(2026, 11, 16, 10);
   it('the watchdog kills a box that ran too long or sits idle, and leaves a working one', async () => {
     const { verdict, MAX_LIFE_MS, IDLE_KILL_MS } = await import('../../cside/src/pool.js');
@@ -148,6 +148,22 @@ describe('the last net: a box stops without the library (owner 12-16)', () => {
     expect(at('wrangler.toml')).toMatch(/^\[triggers\]\ncrons = \["\*\/10 \* \* \* \*"\]$/m);
     const src = at('src/index.ts');
     expect(src).toMatch(/for \(let i = 0; i < POOL; i\+\+\)[\s\S]*getContainer\(env\.CSIDE, box\)\.reap\(\)/);
-    expect(src).toMatch(/if \(v !== 'keep'\) await this\.destroy\(\)/);
+    expect(src).toMatch(/if \(v !== 'keep'\) \{ await this\.destroy\(\)/);
+  });
+
+  it('a box counts the seconds it really ran today, from midnight for a run across it', async () => {
+    const { ranToday } = await import('../../cside/src/pool.js');
+    expect(ranToday(T, 100)).toBe(100);
+    expect(ranToday(T, 100, T - 90_000)).toBe(190);
+    expect(ranToday(Date.UTC(2026, 11, 16, 0, 5), 0, Date.UTC(2026, 11, 15, 23, 50))).toBe(300);
+  });
+
+  it('a box past its day of running refuses to start: three boxes run at most three hours a day', async () => {
+    const { BOX_DAY_S, POOL } = await import('../../cside/src/pool.js');
+    expect(BOX_DAY_S * POOL).toBeLessThanOrEqual(3 * 3600);
+    const src = at('src/index.ts');
+    expect(src).toMatch(/if \(ran >= BOX_DAY_S\) return Response\.json\([^)]*\{ status: 503 \}\);\n\s+try \{\n\s+return await this\.guard\.run/);
+    expect(src).toMatch(/override async onStart\(\)/);
+    expect(src).toMatch(/override async onStop\(\)/);
   });
 });
