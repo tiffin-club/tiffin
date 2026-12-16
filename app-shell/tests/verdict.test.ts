@@ -14,7 +14,7 @@ const d = (kind: string, px = '', at = 'iPhone 16 front') => ({ kind, selector: 
 describe('the five gates are judged in one place', () => {
   it('keeps a page no gate failed, and names the ones that did', () => {
     const g = verdictOf({ html: HTML, look: look(), now: 1 });
-    expect(g).toEqual({ g1: 'pass', g2: 'pass', g3: 'pass', g4: 'unchecked', g5: 'unchecked', says: [], at: 1 });
+    expect(g).toEqual({ g1: 'pass', g2: 'pass', g3: 'pass', g4: 'unchecked', g5: 'pass', says: [], at: 1 });
     expect(keepable(g)).toBe(true);
     expect(failed(g)).toEqual([]);
     const bad = verdictOf({ html: HTML, look: look({ errors: ['TypeError: m is undefined at line 105: ringAt(m)'] }) });
@@ -86,5 +86,16 @@ describe('the five gates are judged in one place', () => {
     expect(reached.g1).toBe('fail');
     expect(reached.says).toEqual([expect.stringMatching(/reached outside itself as it played: api\.example\.com, esm\.sh;/)]);
     expect(verdictOf({ html: HTML, look: look({ asked: ['https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js', 'blob:x'] }) }).g1).toBe('pass');
+  });
+
+  it('G5 fails what the 390 by 844 screen shows wrong on either face, and leaves taste and the other screens to advice', () => {
+    for (const k of ['OCCLUDED', 'OFF_SCREEN', 'EMPTY_SCREEN', 'TEXT_CLIPPED', 'H_OVERFLOW', 'V_OVERFLOW'])
+      expect(verdictOf({ html: HTML, look: look({ defects: [{ ...d(k, '8px'), selector: 'h1' }] }) }).g5, k).toBe('fail');
+    expect(verdictOf({ html: HTML, look: look({ defects: [{ ...d('OCCLUDED', '8px'), at: 'Duo folded front, iPhone 16 back' }] }) }).g5).toBe('fail');
+    const title = verdictOf({ html: HTML, look: look({ defects: [d('TEXT_OVERLAP', 'a heading crossed: 80×30px over "Block Down"')] }) });
+    expect(title).toMatchObject({ g5: 'fail', says: [expect.stringMatching(/a heading crossed/)] });
+    for (const x of [d('TEXT_OVERLAP', '80×30px over "caption"'), d('IMG_CROPPED', '40% of the picture'), d('LOW_CONTRAST', '2.1:1'), d('OCCLUDED', '8px', 'Duo folded front')])
+      expect(verdictOf({ html: HTML, look: look({ defects: [x] }) }).g5, x.kind + ' ' + x.at).toBe('pass');
+    expect(verdictOf({ html: HTML, look: look({ smoke: true, defects: [d('OCCLUDED', '8px')] }) }).g5).toBe('unchecked');
   });
 });

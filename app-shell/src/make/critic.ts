@@ -358,12 +358,25 @@ const NEVER_KEPT = ['IMG_BROKEN', 'CANVAS_BLANK', 'CANVAS_FLAT'];
 export const fatal = (d: Pick<Defect, 'kind' | 'px'>): boolean => NEVER_KEPT.includes(d.kind) || (d.kind === 'CANVAS_SCALE' && d.px.startsWith('main canvas: '));
 export const unkeepable = (look: Look): boolean => look.errors.length > 0 || (look.voids?.length ?? 0) > 0 || (look.defects ?? []).some(fatal);
 
+/**
+ * What the 390 by 844 screen never keeps (G5): words or a control under the app or off the side, words cut, a page that
+ * scrolls, a face that shows nothing, and words over a heading. Measured on the first phone, front or back.
+ */
+const SCREEN = ['OCCLUDED', 'OFF_SCREEN', 'EMPTY_SCREEN', 'TEXT_CLIPPED', 'H_OVERFLOW', 'V_OVERFLOW'];
+export const onPhone = (d: Pick<Defect, 'at'>): boolean => d.at.split(', ').some((a) => a.startsWith(`${VIEWPORTS[0].name} `));
+export const screenFault = (d: Defect): boolean => onPhone(d) && (SCREEN.includes(d.kind) || (d.kind === 'TEXT_OVERLAP' && d.px.startsWith('a heading crossed: ')));
+
 /** What each defect that is never kept asks of the builder, as the one line of its repair. */
 const FIX_SAYS: Record<string, string> = {
   CANVAS_SCALE: 'call renderer.setSize(w, h, false) and renderer.setPixelRatio(Math.min(devicePixelRatio, 2)) once, before the first frame (a 2D canvas: width and height = its box times min(devicePixelRatio, 2))',
   CANVAS_FLAT: 'the scene is not drawn: light it, put the camera where the subject is, and draw it in the first frame',
   CANVAS_BLANK: 'nothing reaches the canvas: start the loop that draws it, and check the first frame does not throw',
   IMG_BROKEN: 'the picture does not load: use one of the files given, by its name, or draw it',
+  TEXT_OVERLAP: 'set the title and the readout side by side in one flex row with a gap; never position the readout on its own where the title is',
+  OCCLUDED: 'keep it inside var(--tf-safe-top), var(--tf-safe-right) and var(--tf-safe-bottom)',
+  OFF_SCREEN: 'keep it inside the screen: min-width: 0 on the flex or grid child that holds it, and nothing placed past the side',
+  H_OVERFLOW: 'nothing is wider than the screen: min-width: 0 on flex and grid children, and nothing placed past the left or right edge',
+  V_OVERFLOW: 'a page is one screen: fit it to 100dvh, or let one box scroll its own column',
 };
 /** The floor's lines the gates judge (G4 two faces, G5 the 390 by 844 screen), for the one-line repair. */
 const GATE_FAULT = /^(the turn does not show the back|the front still shows|the front does not come back|the back still shows|the back cannot be used|the back repeats|the front's loop|layout defect|nothing shows where|an element with no size|a typeface did not load)/;
@@ -376,8 +389,8 @@ const GATE_FAULT = /^(the turn does not show the back|the front still shows|the 
 export function oneLine(look: Look): string | null {
   const thrown = look.errors[0];
   if (thrown) return `the page throws: ${thrown}`.replace(/\s+/g, ' ').slice(0, 240);
-  const dead = (look.defects ?? []).find(fatal);
-  if (dead) return `layout defect ${JSON.stringify({ kind: dead.kind, selector: dead.selector, px: dead.px })}; ${FIX_SAYS[dead.kind] ?? ''}`.replace(/\s+/g, ' ').trim().slice(0, 240);
+  const dead = (look.defects ?? []).find(fatal) ?? (look.smoke ? undefined : (look.defects ?? []).find(screenFault));
+  if (dead) return `layout defect ${JSON.stringify({ kind: dead.kind, selector: dead.selector, px: dead.px, css: dead.css })}; ${FIX_SAYS[dead.kind] ?? ''}`.replace(/\s+/g, ' ').trim().slice(0, 240);
   return machineFaults(look).find((f) => GATE_FAULT.test(f))?.replace(/\s+/g, ' ').slice(0, 240) ?? null;
 }
 

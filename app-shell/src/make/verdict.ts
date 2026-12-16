@@ -1,4 +1,4 @@
-import { fatal, machineFaults, VIEWPORTS, type Look } from './critic.js';
+import { fatal, machineFaults, screenFault, VIEWPORTS, type Look } from './critic.js';
 import { externalImports, scriptFaults } from './scripts.js';
 import { bareThree } from '../play/three.js';
 import { granted, SCRIPT_HOSTS } from '../play/serve.js';
@@ -13,8 +13,8 @@ import { granted, SCRIPT_HOSTS } from '../play/serve.js';
  * - G4 two faces: the back turns, is used, and the front rests behind it;
  * - G5 the 390 by 844 screen: nothing is under the app, off the side, or over the title.
  * A gate with no eyes on it is 'unchecked', never 'pass': the card writes no tick it did not measure. G1 is read from
- * the page's own text where no box logged what it reached for. G4 and G5 are judged by the pull request that measures
- * them; until then they say 'unchecked'.
+ * the page's own text where no box logged what it reached for. G4 says 'unchecked' until the owner decides whether a page
+ * of one face is refused (spec §8-1; the connector's guide asks for one face since 12-15).
  * Only the server judges; the app reads the words (web/src/doing.ts).
  */
 export type Gate = 'g1' | 'g2' | 'g3' | 'g4' | 'g5';
@@ -83,9 +83,16 @@ function pixels(html: string, look: Look | null): [Verdict, string?] {
   return ['pass'];
 }
 
+/** G5: what the 390 by 844 screen shows wrong on either face; the smoke does not measure it. */
+function screen(look: Look | null): [Verdict, string?] {
+  if (!look || look.smoke) return ['unchecked'];
+  const bad = (look.defects ?? []).find(screenFault);
+  return bad ? ['fail', machineFaults({ frameMs: null, errors: [], defects: [bad] })[0]] : ['pass'];
+}
+
 /** The five gates for a page and its look (null: no eyes answered). */
 export function verdictOf(input: { html: string; look: Look | null; now?: number }): Gates {
-  const [g1, s1] = bundle(input.html, input.look), [g2, s2] = boot(input.html, input.look), [g3, s3] = pixels(input.html, input.look);
-  const says = [s1, s2, s3].filter((s): s is string => !!s).map((s) => s.replace(/\s+/g, ' ').slice(0, 300));
-  return { g1, g2, g3, g4: 'unchecked', g5: 'unchecked', says, at: input.now ?? Date.now() };
+  const [g1, s1] = bundle(input.html, input.look), [g2, s2] = boot(input.html, input.look), [g3, s3] = pixels(input.html, input.look), [g5, s5] = screen(input.look);
+  const says = [s1, s2, s3, s5].filter((s): s is string => !!s).map((s) => s.replace(/\s+/g, ' ').slice(0, 300));
+  return { g1, g2, g3, g4: 'unchecked', g5, says, at: input.now ?? Date.now() };
 }

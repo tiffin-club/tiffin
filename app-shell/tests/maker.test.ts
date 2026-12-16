@@ -765,7 +765,7 @@ describe('a page from what the person gives (an album page made elsewhere had no
     const calls = net((_n, body) => {
       if (body.model === 'claude-haiku-5-5') return streamed([text('nothing found')]);
       if (isPatch(body)) {
-        // the page is shown once the machine finds it keepable; the fixes go on behind the person.
+        // a page a gate fails is repaired before it is shown.
         shownAtFix.push((s.raw.prepare("SELECT page_id FROM runs WHERE kind = 'make'").get() as { page_id: string | null }).page_id);
         return streamed([text('{"edits":[{"find":"<h1>Knitting, this winter</h1>","replace":"<h1 style=\\"margin-top:96px\\">Knitting, this winter</h1>"}]}')]);
       }
@@ -778,13 +778,14 @@ describe('a page from what the person gives (an album page made elsewhere had no
     const builds = calls.filter((c) => c.body.model === 'claude-sonnet-5-5');
     expect(builds.map((c) => isPatch(c.body))).toEqual([false, true]);
     const fix = (builds[1]!.body as { messages: { content: string }[] }).messages[0]!.content;
-    expect(fix).toContain('layout defect {"kind":"OCCLUDED","selector":"h1 \\"Knitting\\"","px":"40px under the app\'s top (96px)","css":"position:absolute; top:20px","at":"iPhone 16 front"}');
+    // Words under the app on the 390 by 844 screen fail G5: the one repair is given that one line, with the way out.
+    expect(fix).toContain('layout defect {"kind":"OCCLUDED","selector":"h1 \\"Knitting\\"","px":"40px under the app\'s top (96px)","css":"position:absolute; top:20px"}; keep it inside var(--tf-safe-top)');
     expect(fix).toContain('<h1>Knitting, this winter</h1>');
     expect(looks).toHaveLength(2);
     expect(looks[1]!.html).toContain('margin-top:96px');
     expect(looks[0]!.viewport).toMatchObject({ width: 390, height: 844 });
-    // The page was shown before its fix, and the fixed page took its place under the same link.
-    expect(shownAtFix).toEqual([v.page!.id]);
+    // A page a gate fails is not shown before its repair; the repaired page is the one kept.
+    expect(shownAtFix).toEqual([null]);
     expect((s.raw.prepare('SELECT COUNT(*) AS n FROM pages').get() as { n: number }).n).toBe(1);
     expect(s.kept.get(`pages/${v.page!.id}/index.html`)).toContain('margin-top:96px');
   });

@@ -395,7 +395,7 @@ describe('one line back to the builder, one repair, and the screen before and af
     expect(thrown.length).toBeLessThanOrEqual(240);
     expect(thrown).not.toMatch(/\n/);
     expect(oneLine(look({ defects: [defect, blank] }))).toMatch(/^layout defect \{"kind":"CANVAS_BLANK".*nothing reaches the canvas/);
-    expect(oneLine(look({ defects: [defect] }))).toMatch(/^layout defect \{"kind":"OCCLUDED"/);
+    expect(oneLine(look({ defects: [defect] }))).toMatch(/^layout defect \{"kind":"OCCLUDED".*\}; keep it inside var\(--tf-safe-top\)/);
     expect(oneLine(look({ frameMs: 40 }))).toBeNull();
   });
   it('a gate that fails gets exactly one line, one build, and one look after it: passing, it is kept', async () => {
