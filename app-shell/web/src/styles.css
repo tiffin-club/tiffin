@@ -167,7 +167,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .rail span { height: 16px; margin: 0; font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
 /* Focus: a page played with the hands has the whole screen. The header, the rail, the page's name and the tiffins go
    (hidden, so no tap or focus reaches them), the one button that leads back comes, and the page's own touches stay its own (Pages). */
-/* Stepped back (spec 12-16 ④, App.tsx `calm`): once the page is touched, or after 2.5 s with no hand on the app, the header, the
+/* Stepped back (spec 12-16 ④, App.tsx `calm`): after 2.5 s with no hand on the app (never on a touch on the page, docs/INTERACTION_SPEC.md §1), the header, the
    rail but Focus, the tiffins and the page's name go; the foot's arrows and dots and Focus stay, the ways on and out. A touch on
    the app (the foot, the header's band, where they stood) brings them back within 160 ms. The page under them does not move. */
 .app[data-calm] :is(.header, .tiffins, .info .line), .app[data-calm] .rail > :not([aria-label='Focus']) { opacity: 0; pointer-events: none; }

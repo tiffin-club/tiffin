@@ -983,8 +983,8 @@ export function App(): JSX.Element {
     const undo = backCloses(() => setFocus(false));
     return () => { removeEventListener('keydown', esc, true); undo(); };
   }, [focus]);
-  // The app's marks step back (spec 12-16 ④, styles.css `.app[data-calm]`): once the page on stage is touched or dragged, or after
-  // CALM_AFTER with no hand on the app (counted from when the opening mark lifts), the header, the rail (all but Focus), the tiffins and the page's name go, and the foot's
+  // The app's marks step back (spec 12-16 ④, styles.css `.app[data-calm]`): after CALM_AFTER with no hand on the app (a touch on the page never
+  // hides them: State A, docs/INTERACTION_SPEC.md §1) (counted from when the opening mark lifts), the header, the rail (all but Focus), the tiffins and the page's name go, and the foot's
   // arrows and dots and Focus stay. Any touch on the app itself (the foot, the header's band) brings them back at once.
   // The wait is a ref, not state: a key that wakes the app must not draw it again mid-key, or a sheet's own Escape listener is
   // swapped out under that key and never hears it (More, Comments).
@@ -1002,7 +1002,6 @@ export function App(): JSX.Element {
     addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
     return () => { removeEventListener('pointerdown', wake, true); removeEventListener('keydown', wake, true); };
   }, [settle]);
-  const touched = useCallback(() => { if (focusNow.current) return; setCalm(true); }, []);
   // A face turned to the front gives the band its page's colour (the one turned away does not speak, Pages.tsx).
   useEffect(() => { if (page?.color) tone(page.color); }, [slotOf(tab)]);
   // Mine's gallery is the floor, on the app's own ground and not a page's colour: the band and the header follow it (styles.css, data-floor).
@@ -1094,7 +1093,7 @@ export function App(): JSX.Element {
               onPlay={on ? (id) => setPlays((s) => (s.has(id) ? s : new Set(s).add(id))) : undefined}
               onFace={(id, back) => setFaces((f) => (f.get(id) === back ? f : new Map(f).set(id, back)))}
               onSpin={on ? (going) => setSpun(going ? faces.get(ps[v!.at]?.id ?? '') === true : null) : undefined}
-              rail={lane} stow={stow} onTone={on ? tone : undefined} onBeyond={on && t === 'mine' ? beyond : undefined} hand={hands.current[sl]} onTouched={on ? touched : undefined} />
+              rail={lane} stow={stow} onTone={on ? tone : undefined} onBeyond={on && t === 'mine' ? beyond : undefined} hand={hands.current[sl]} />
             {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} publish={t === 'mine' && on && pg.id.startsWith('pg_') ? { on: sent[pg.id] ?? pg.lounge === true, onTap: () => send(pg) } : undefined} onTurn={faces.has(pg.id) ? () => setFlip((f) => f + 1) : undefined} turned={pressedOf(faces.get(pg.id), spun)} onMore={() => setMore(true)} onFocus={() => setFocus(true)} play={plays.has(pg.id)}
               said={t === 'lounge' && !pg.id.startsWith('pg_') ? { count: counts[pg.id] ?? pg.comments ?? 0, onOpen: () => setSaid(true) } : undefined} onFork={forkable(t, pg.id) ? fork : undefined} />}
             {v && <Info pages={ps} at={v.at} railed={t === 'mine' && v.all.length > 0} onAt={on ? (i) => hands.current[sl].current?.to(i) : undefined} onTurn={on ? (s) => hands.current[sl].current?.key(s) : undefined} />}

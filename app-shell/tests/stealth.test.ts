@@ -1,17 +1,19 @@
-// The stage stepped back (spec 12-16 ④): the page runs under the whole screen, the app's marks go once it is touched or
-// after 2.5 s, and a touch on the app brings them back. The real browser holds it in tests/stealth.e2e.mjs.
+// The stage stepped back (spec 12-16 ④): the page runs under the whole screen, the app's marks go after 2.5 s with no hand
+// (a touch on the page never hides them, docs/INTERACTION_SPEC.md §1), and a touch on the app brings them back. The real browser holds it in tests/stealth.e2e.mjs.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const read = (p: string): string => readFileSync(new URL(p, import.meta.url), 'utf8');
 const app = read('../web/src/App.tsx');
 const css = read('../web/src/styles.css');
+const pages = read('../web/src/Pages.tsx');
 
 describe('the stage steps back', () => {
-  it('after 2.5 s with no hand on the app, or once the page is touched', () => {
+  it('after 2.5 s with no hand on the app, and never because the page was touched (State A, docs/INTERACTION_SPEC.md §1)', () => {
     expect(app).toMatch(/export const CALM_AFTER = 2500;/);
     expect(app).toMatch(/window\.setTimeout\(\(\) => setCalm\(true\), CALM_AFTER\)/);
-    expect(app).toMatch(/onTouched=\{on \? touched : undefined\}/);
+    expect(app).not.toMatch(/onTouched/);
+    expect(pages).not.toMatch(/onTouched/);
     // Not while the opening mark is still up: the person sees the header once the app is there.
     expect(app).toMatch(/const quiet = started && curtain === 'closed'/);
   });
