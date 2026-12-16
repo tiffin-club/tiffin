@@ -15,7 +15,8 @@ export const TURNING_KEY = 'tiffin.turn';
 export const turningOf = (v: unknown): Turning => ((TURNS as readonly unknown[]).includes(v) ? (v as Turning) : 'push');
 
 /** The turn shown: the account's, where they chose one there (it follows them to every device); else this device's. */
-export const keptTurning = (account: unknown, device: unknown): Turning => turningOf(TURNS.includes(account as Turning) ? account : device);
+/** The account's turn, else this device's, else the house's own default (/admin, src/admin/settings.ts), else push. */
+export const keptTurning = (account: unknown, device: unknown, house?: unknown): Turning => turningOf(TURNS.includes(account as Turning) ? account : TURNS.includes(device as Turning) ? device : house);
 
 /** The turn played: a person who asked for less motion gets the fade, whatever they chose. */
 export const playedTurning = (chosen: Turning, still: boolean): Turning => (still ? 'fade' : chosen);
