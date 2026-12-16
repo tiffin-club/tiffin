@@ -21,7 +21,7 @@ describe('what a page in focus is told', () => {
   });
   it('is told by message, the address never changing', () => {
     const pages = read('../web/src/Pages.tsx');
-    expect(pages).toMatch(/useLayoutEffect\(reboxed, \[focus, calm, size\.w, size\.h, at, pages\.length\]\)/);
+    expect(pages).toMatch(/useLayoutEffect\(reboxed, \[focus, size\.w, size\.h, at, pages\.length\]\)/);
     expect(pages).toMatch(/tell\(\{ tiffin: 'inside', on: focus \}\)/);
   });
 });

@@ -42,10 +42,10 @@ describe('the box the app tells a page', () => {
     expect(css).toContain(".app:not([data-focus]) .face:has(> .tiffins) .pages { left: var(--rail-w); }");
     expect(css).not.toMatch(/\] \.face:has\(> \.tiffins\) \.pages/);
   });
-  it('measures what the app draws in the mode it is in: all its marks, stepped back what stays, in focus the button back', () => {
+  it('measures what the app draws in the mode it is in: all its marks (faded or not, so the page never moves), in focus the button back', () => {
     const pages = read('../web/src/Pages.tsx');
     expect(pages).toMatch(/if \(focusRef\.current\) add\(app\.querySelector\('\.focus-exit'\), true\);/);
-    expect(pages).toMatch(/else if \(calmRef\.current\) \{ add\(face\.querySelector\('\.info'\)\); add\(face\.querySelector\('\.rail \[aria-label="Focus"\]'\)\); \}/);
+    expect(pages).not.toMatch(/calmRef/);
     expect(pages).toMatch(/return boxOf\(marks, at\.width, at\.height, insets\);/);
   });
   // Staging 30 (local 12-13): a page's name on two lines lifted the caption over the box's foot. One line keeps it inside.

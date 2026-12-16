@@ -46,6 +46,11 @@ try {
     return { rows, spans };
   });
 
+  // The agent leans in once the app has opened (App.tsx LEAN_IN) and the marks come back for it: start after that, awake.
+  await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-calm'), null, { timeout: 8000 });
+  await app.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+  await app.waitForTimeout(220);
+
   // 1. The page runs under the whole screen.
   const stage = await app.evaluate(() => { const r = document.querySelector('.face[data-on] .pages iframe[aria-hidden="false"]').getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); });
   if (stage.join() !== '0,0,390,844') fail('the page is drawn at ' + stage);
@@ -54,23 +59,30 @@ try {
 
   // 2. A touch on the page steps the marks back at once, and at most 100 px of them stay.
   const frame = await (await app.locator(ON + 'iframe[title="First"]').elementHandle()).contentFrame();
+  const told = () => frame.evaluate(() => ['top', 'right', 'bottom', 'left'].map((k) => getComputedStyle(document.documentElement).getPropertyValue('--tf-safe-' + k)).join(' '));
+  await app.waitForTimeout(500);
+  const before = await told();
   const cdp = await ctx.newCDPSession(app);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 420 }] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-calm'), null, { timeout: 600 }).catch(() => fail('a touch on the page did not step the marks back'));
-  await app.waitForTimeout(250);
+  await app.waitForTimeout(400);
   const back = await chrome();
+  // The page does not move as the marks go: the box it is told stays the same.
+  const after = await told();
+  if (after !== before) fail(`the page was told a new box as the marks stepped back: ${before} → ${after}`);
   await shot('stealth-2-calm');
   if (back.rows > 100) fail(`stepped back, ${back.rows} px of the app stay drawn: ` + JSON.stringify(back.spans));
   if (!(await frame.evaluate(() => !!document.body))) fail('the page went away');
 
-  // 3. A touch on the app (the strip along the top) brings them back within 200 ms.
+  // 3. A touch where the header stood (its talk button, top right) brings them back within 200 ms, and does not press it.
   const t0 = Date.now();
-  await app.mouse.click(195, 8);
+  await app.mouse.click(355, 34);
   await app.waitForFunction(() => +getComputedStyle(document.querySelector('.face[data-on] .header') ?? document.querySelector('.header')).opacity > 0.95, null, { timeout: 1000, polling: 'raf' }).catch(() => fail('a touch on the app did not bring the marks back'));
   const woke = Date.now() - t0;
   if (woke > 200 + 60) fail(`the marks came back in ${woke} ms`);
   if (await calm()) fail('still stepped back after the touch');
+  if (await app.evaluate(() => document.querySelector('.curtain')?.getAttribute('data-state') === 'open')) fail('the touch that woke the app also opened the talk');
 
   // 4. With no hand on the app they step back again after 2.5 s, and not before.
   await app.waitForTimeout(2000);
@@ -80,7 +92,7 @@ try {
   // 5. Stepped back, the foot still turns the page.
   await app.locator(ON + '.info [aria-label="Next page"]').click();
   await app.waitForFunction(() => document.querySelector('.face[data-on] .info .title')?.textContent === 'Second', null, { timeout: 2000 }).catch(() => fail('the foot did not turn the page'));
-  console.log('stealth e2e ok', JSON.stringify({ stage, awake: awake.rows, back, woke }));
+  console.log('stealth e2e ok', JSON.stringify({ stage, awake: awake.rows, back, woke, box: before }));
 } finally {
   await browser.close();
   process.kill(-dev.pid, 'SIGTERM');

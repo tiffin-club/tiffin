@@ -984,17 +984,19 @@ export function App(): JSX.Element {
     return () => { removeEventListener('keydown', esc, true); undo(); };
   }, [focus]);
   // The app's marks step back (spec 12-16 ④, styles.css `.app[data-calm]`): once the page on stage is touched or dragged, or after
-  // CALM_AFTER with no hand on the app, the header, the rail (all but Focus), the tiffins and the page's name go, and the foot's
-  // arrows and dots and Focus stay. Any touch on the app itself (the foot, the strip along the top) brings them back at once.
+  // CALM_AFTER with no hand on the app (counted from when the opening mark lifts), the header, the rail (all but Focus), the tiffins and the page's name go, and the foot's
+  // arrows and dots and Focus stay. Any touch on the app itself (the foot, the header's band) brings them back at once.
   // The wait is a ref, not state: a key that wakes the app must not draw it again mid-key, or a sheet's own Escape listener is
   // swapped out under that key and never hears it (More, Comments).
   const [calm, setCalm] = useState(false);
-  const quiet = curtain === 'closed' && !more && !said && !profile && !focus && floor !== 'gallery';
+  const quiet = started && curtain === 'closed' && !more && !said && !profile && !focus && floor !== 'gallery';
   const idle = useRef(0), quietNow = useRef(quiet);
   quietNow.current = quiet;
   const settle = useCallback(() => { clearTimeout(idle.current); if (quietNow.current) idle.current = window.setTimeout(() => setCalm(true), CALM_AFTER); }, []);
   useEffect(() => { if (!quiet) setCalm(false); }, [quiet]);
   useEffect(() => { if (!calm) settle(); return () => clearTimeout(idle.current); }, [quiet, calm, tab, settle]);
+  // The friend speaks first (CLAUDE.md): when the agent leans in or answers, its marks come back so its dot is seen, then step back again.
+  useEffect(() => { if (nudged || unread) { setCalm(false); settle(); } }, [nudged, unread, settle]);
   useEffect(() => {
     const wake = (): void => { setCalm(false); settle(); };
     addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
@@ -1092,7 +1094,7 @@ export function App(): JSX.Element {
               onPlay={on ? (id) => setPlays((s) => (s.has(id) ? s : new Set(s).add(id))) : undefined}
               onFace={(id, back) => setFaces((f) => (f.get(id) === back ? f : new Map(f).set(id, back)))}
               onSpin={on ? (going) => setSpun(going ? faces.get(ps[v!.at]?.id ?? '') === true : null) : undefined}
-              rail={lane} stow={stow} onTone={on ? tone : undefined} onBeyond={on && t === 'mine' ? beyond : undefined} hand={hands.current[sl]} calm={on && calm && quiet} onTouched={on ? touched : undefined} />
+              rail={lane} stow={stow} onTone={on ? tone : undefined} onBeyond={on && t === 'mine' ? beyond : undefined} hand={hands.current[sl]} onTouched={on ? touched : undefined} />
             {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} publish={t === 'mine' && on && pg.id.startsWith('pg_') ? { on: sent[pg.id] ?? pg.lounge === true, onTap: () => send(pg) } : undefined} onTurn={faces.has(pg.id) ? () => setFlip((f) => f + 1) : undefined} turned={pressedOf(faces.get(pg.id), spun)} onMore={() => setMore(true)} onFocus={() => setFocus(true)} play={plays.has(pg.id)}
               said={t === 'lounge' && !pg.id.startsWith('pg_') ? { count: counts[pg.id] ?? pg.comments ?? 0, onOpen: () => setSaid(true) } : undefined} onFork={forkable(t, pg.id) ? fork : undefined} />}
             {v && <Info pages={ps} at={v.at} railed={t === 'mine' && v.all.length > 0} onAt={on ? (i) => hands.current[sl].current?.to(i) : undefined} onTurn={on ? (s) => hands.current[sl].current?.key(s) : undefined} />}

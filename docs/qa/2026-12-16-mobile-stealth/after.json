@@ -53,7 +53,7 @@
     ]
   ],
   "iframesAtRest": 1,
-  "safeStage": "0px 60px 104px 0px",
+  "safeStage": "56px 60px 104px 0px",
   "srcStage": "/play/cnv?tfsafe=56,60,104,0",
   "heavyMountedAtRest": false,
   "offstage": "heavy page not mounted at rest (single mount)",

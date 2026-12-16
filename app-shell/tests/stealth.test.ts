@@ -12,6 +12,12 @@ describe('the stage steps back', () => {
     expect(app).toMatch(/export const CALM_AFTER = 2500;/);
     expect(app).toMatch(/window\.setTimeout\(\(\) => setCalm\(true\), CALM_AFTER\)/);
     expect(app).toMatch(/onTouched=\{on \? touched : undefined\}/);
+    // Not while the opening mark is still up: the person sees the header once the app is there.
+    expect(app).toMatch(/const quiet = started && curtain === 'closed'/);
+  });
+
+  it('comes back when the agent leans in or answers: the friend speaks first', () => {
+    expect(app).toMatch(/useEffect\(\(\) => \{ if \(nudged \|\| unread\) \{ setCalm\(false\); settle\(\); \} \}, \[nudged, unread, settle\]\);/);
   });
 
   it('the page is not moved: no rule keeps it inside the header and the foot', () => {
@@ -27,5 +33,7 @@ describe('the stage steps back', () => {
     expect(css).toMatch(/\.header, \.rail > \* \{ transition: opacity 160ms/);
     expect(app).toMatch(/addEventListener\('pointerdown', wake, true\); addEventListener\('keydown', wake, true\)/);
     expect(app).not.toMatch(/setStirred/);
+    // A touch where the header stood wakes it: the band the page is told is not its own (Pages \`measure\`).
+    expect(css).toMatch(/\.wake \{[^}]*height: calc\(var\(--safe-top\) \+ 56px\)/);
   });
 });

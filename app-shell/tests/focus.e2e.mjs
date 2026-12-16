@@ -50,8 +50,8 @@ try {
   await app.waitForFunction(() => document.querySelector('.face[data-on] .rail [aria-label="Focus"]')?.hasAttribute('data-play'), null, { timeout: 5000 }).catch(() => fail('the rail does not show that the page is played with the hands'));
   if (await focused()) fail('the app went into focus on its own');
   // Out of focus the page runs under the whole screen and is told what the app draws over it (safe.ts boxOf, spec 12-16 ④).
-  // Stepped back (data-calm) the header is gone and the top is the device's own; the foot and Focus stay.
-  const stageBox = async () => { const b = await safeBox(), calm = await app.evaluate(() => document.querySelector('.app').hasAttribute('data-calm')); const [t, r, bo, l] = b.split(' ').map(parseFloat); return (calm || t >= 56) && r >= 48 && bo >= 44 && l === 0; };
+  // Stepped back (data-calm) or not, the box is the header, the rail and the foot: the page does not move as they fade.
+  const stageBox = async () => { const [t, r, bo, l] = (await safeBox()).split(' ').map(parseFloat); return t >= 56 && r >= 48 && bo >= 44 && l === 0; };
   if (!(await stageBox())) fail('out of focus the page is told ' + (await safeBox()));
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/f1-before.png` });
 
