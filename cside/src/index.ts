@@ -1,5 +1,5 @@
 import { Container, getContainer } from '@cloudflare/containers';
-import { Guard, POOL, poolOf, verdict } from './pool.js';
+import { BOX_DAY_S, dayOf, Guard, POOL, poolOf, ranToday, verdict } from './pool.js';
 
 /*
  * C-Side, the browser tiffin brought from Campsite ("C-Side라는 브라우저가 있고 그것을 쓴다. 렌더링 쓰지 않는다";
@@ -20,6 +20,8 @@ export class CSide extends Container {
 
   /** A cold start can take longer than the library's 8 s wait (Campsite 12-04: 4 of 15 checks failed while several boxes started). */
   override async fetch(request: Request): Promise<Response> {
+    const ran = await this.ranToday();
+    if (ran >= BOX_DAY_S) return Response.json({ error: `C-Side box budget: ran ${ran} of ${BOX_DAY_S} s today` }, { status: 503 });
     try {
       return await this.guard.run(async () => {
         await this.startAndWaitForPorts(this.defaultPort, { instanceGetTimeoutMS: 30_000, portReadyTimeoutMS: 30_000, abort: request.signal });
@@ -29,14 +31,28 @@ export class CSide extends Container {
     finally { await this.ctx.storage.put('activeAt', Date.now()); }
   }
 
-  /** When the box started, so the watchdog knows its age. */
+  /** When the box started, so the seconds it runs are counted from there (the bill counts a box from its start). */
   override async onStart(): Promise<void> { await this.ctx.storage.put({ startedAt: Date.now(), activeAt: Date.now() }); }
+
+  /** The run that ended is added to today's seconds; a run over midnight counts from midnight. */
+  override async onStop(): Promise<void> {
+    const now = Date.now(), day = 'ran:' + dayOf(now);
+    const startedAt = await this.ctx.storage.get<number>('startedAt');
+    await this.ctx.storage.put(day, ranToday(now, (await this.ctx.storage.get<number>(day)) ?? 0, startedAt));
+    await this.ctx.storage.delete('startedAt');
+  }
+
+  private async ranToday(): Promise<number> {
+    const now = Date.now();
+    return ranToday(now, (await this.ctx.storage.get<number>('ran:' + dayOf(now))) ?? 0, this.ctx.container?.running ? await this.ctx.storage.get<number>('startedAt') : undefined);
+  }
 
   /** The watchdog's look (scheduled, below): a box too old or idle is killed, whether or not the library's alarm still runs. */
   async reap(): Promise<string> {
     const running = this.ctx.container?.running ?? false;
     const v = verdict(Date.now(), { running, startedAt: await this.ctx.storage.get<number>('startedAt'), activeAt: await this.ctx.storage.get<number>('activeAt'), busy: this.guard.busy });
-    if (v !== 'keep') await this.destroy().catch(() => undefined);
+    if (v !== 'keep') { await this.destroy().catch(() => undefined); await this.onStop(); }
+    else if (!running && (await this.ctx.storage.get<number>('startedAt')) !== undefined) await this.onStop();
     return v;
   }
 
