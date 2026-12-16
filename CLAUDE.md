@@ -110,6 +110,7 @@ Secrets: Cloudflare + local env files only (mode 0600). Never in git, chat dumps
 - CI `pr` labels each PR `type:*` / `area:*` from its title and refuses it unless it is one canonical task with a filled
   `## Grill`, and `feat`/`fix` carry a test — the rule is `tools/pr/rules.mjs`, not these lines
 - Co-author trailer with the model name when Claude authors the commit
+- **A UI, touch, gesture, sheet or animation PR passes the checklist in [`docs/INTERACTION_SPEC.md`](docs/INTERACTION_SPEC.md) §5** before it merges: the Stage's two states (A browse, B Focus), 44 px targets, `touch-action`, `overscroll-behavior: contain`, `prefers-reduced-motion`, a button and a key for every gesture, safe area. Say in the PR's `## Checked` which boxes it touched and how they were checked.
 
 ## Repo map (now)
 
