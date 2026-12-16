@@ -1,5 +1,6 @@
 import type { Part } from '../safety/outside.js';
 import { STACKS_AT_MOST, type FrontMotion, type Lens, type Stack } from './lens.js';
+import { SCENE } from './scene.js';
 
 /*
  * What a page's heart is built with. The lens names the page's scenario and up to two stacks (src/make/lens.ts STACKS);
@@ -61,6 +62,9 @@ export const STACK_GUIDE: Readonly<Record<Stack, string>> = {
   ].join('\n'),
 };
 
+/** The stacks whose page is a scene, built to the scene contract (src/make/scene.ts). */
+export const SCENE_STACKS: readonly Stack[] = ['threejs', 'canvas'];
+
 /** The guide each front motion is built with. */
 const OF_FRONT: Readonly<Record<FrontMotion, Stack>> = { threejs: 'threejs', canvas2d: 'canvas', editorial: 'editorial' };
 
@@ -75,6 +79,9 @@ export function stacksFor(lens: Pick<Lens, 'stack' | 'scenario'> | null | undefi
 
 /** The guides of those stacks, as one part of a page's material, the front's first; null where there are none. */
 export function stackPart(stacks: readonly Stack[]): Part | null {
-  const guides = stacks.filter((x, i) => Object.hasOwn(STACK_GUIDE, x) && stacks.indexOf(x) === i).slice(0, STACKS_AT_MOST).map((x) => STACK_GUIDE[x]);
+  const kept = stacks.filter((x, i) => Object.hasOwn(STACK_GUIDE, x) && stacks.indexOf(x) === i).slice(0, STACKS_AT_MOST);
+  const guides = kept.map((x) => STACK_GUIDE[x]);
+  // A scene, a game or a toy (the 3D or canvas stack) is built to the scene contract; no other page reads it.
+  if (kept.some((x) => SCENE_STACKS.includes(x))) guides.push(SCENE);
   return guides.length ? { name: 'stack', text: guides.join('\n\n') } : null;
 }

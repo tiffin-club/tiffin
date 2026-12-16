@@ -49,7 +49,8 @@ export interface Spread { span: number; from: number; to: number }
 const METER = `<script>(function(){var raf=window.requestAnimationFrame.bind(window),by={};window.__tiffinFrames=by;
 window.requestAnimationFrame=function(f){return raf(function(ts){var a=performance.now();try{f(ts)}finally{by[ts]=(by[ts]||0)+performance.now()-a}})};
 var cap=Element.prototype.setPointerCapture;Element.prototype.setPointerCapture=function(id){try{cap.call(this,id)}catch(e){}};
-var gc=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,o){if(/^(experimental-)?webgl2?$/.test(t))o=Object.assign({},o,{preserveDrawingBuffer:true});return gc.call(this,t,o)};
+var gc=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,o){if(/^(experimental-)?webgl2?$/.test(t))o=Object.assign({},o,{preserveDrawingBuffer:true});var c=gc.call(this,t,o),el=this;if(c&&/webgl/.test(t))el.__tiffinGL=1;
+if(c&&!c.__tiffinCounted){c.__tiffinCounted=1;el.__tiffinDraws=el.__tiffinDraws||0;['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced','clearRect','fillRect','drawImage','fill','stroke','putImageData'].forEach(function(k){var f=c[k];if(typeof f==='function')c[k]=function(){el.__tiffinDraws++;return f.apply(this,arguments)}})}return c};
 var es=window.__tiffinErrs=[];function err(m,s){if(es.length<8)es.push([String(m).slice(0,240),String(s||'').slice(0,800)])}
 addEventListener('error',function(e){if(e.target&&e.target!==window)return;err(e.message,(e.error&&e.error.stack)||(e.filename+':'+e.lineno+':'+e.colno))},true);
 addEventListener('unhandledrejection',function(e){var r=e.reason;err('Unhandled rejection: '+((r&&r.message)||r),r&&r.stack)});})();</script>`;
@@ -147,6 +148,16 @@ export const BACK_USE = `(async function(){var b=document.querySelector('.face.b
     await wait();if(up()&&state()!==before)moved=true}
   if(!moved)out.push(['back-inert',cs.length?cs.length+' control'+(cs.length>1?'s':'')+', none changes the back':'no control']);
   return out.slice(0,4)})()`;
+/*
+ * The front's loop while the back shows (the scene contract, src/make/scene.ts): with the back up, the draws on each
+ * front canvas of a scene (a WebGL canvas, or any canvas of a page in play mode) are counted for 600 ms. A canvas
+ * drawn again behind the back is a loop left running ('front-loop').
+ */
+export const FRONT_IDLE = `(async function(){var f=document.querySelector('.face.front');if(!f)return [];
+  var play=!!document.querySelector('meta[name="tiffin-mode"][content="play"]');
+  var cs=Array.prototype.filter.call(f.querySelectorAll('canvas'),function(c){var b=c.getBoundingClientRect();return b.width>=40&&b.height>=40&&(play||c.__tiffinGL)});if(!cs.length)return [];
+  var n=cs.map(function(c){return c.__tiffinDraws||0});await new Promise(function(r){setTimeout(r,600)});
+  var out=[];cs.forEach(function(c,i){var d=(c.__tiffinDraws||0)-n[i];if(d>0&&out.length<2)out.push(['front-loop','canvas'+(c.id?'#'+c.id:'')+', '+d+' draws in 600 ms'])});return out})()`;
 const SHOOT = { shot: { qualities: [70, 50], maxChars: 500_000 } };
 
 /** The page as the look plays it: its own files inline (it has no address of its own there), and the meter first. */
@@ -170,7 +181,7 @@ export const PHONE = (() => {
   const add = (name: string, step: Record<string, unknown>): void => { names.push(name); steps.push(step); };
   const back = `(${seek(999)}).then(function(){return new Promise(function(r){setTimeout(r,700)})})`;
   add('s1', { eval: seek(1.5) }); add('p1', SHOOT); add('s2', { eval: seek(6) }); add('p2', SHOOT); add('front', { eval: GEOMETRY('front') });
-  add('drag', { eval: DRAG }); add('p3', SHOOT); add('turn', { eval: back }); add('p4', SHOOT); add('geoback', { eval: GEOMETRY('back') });
+  add('drag', { eval: DRAG }); add('p3', SHOOT); add('turn', { eval: back }); add('p4', SHOOT); add('geoback', { eval: GEOMETRY('back') }); add('idle', { eval: FRONT_IDLE });
   add('frames', { eval: FRAMES }); add('voids', { eval: VOIDS }); add('mback', { eval: MEASURE('back') }); add('reset', { eval: `(${seek(0)}).then(function(){return new Promise(function(r){setTimeout(r,700)})})` });
   add('mfront', { eval: MEASURE('front') }); add('errs', { eval: ERRS }); add('end', { eval: back }); add('use', { eval: BACK_USE });
   return { names, steps };
@@ -223,7 +234,7 @@ export async function lookAt(env: CSideEnv, box: string, html: string, files: re
     VIEWPORTS.slice(1).forEach((v, i) => { const d = outs?.[i + 1]; if (d?.ok && Array.isArray(d.outputs)) { read(`${v.name} front`, d.outputs[1]); read(`${v.name} back`, d.outputs[3]); } });
     const wo = outs?.[VIEWPORTS.length];
     const front = typeof out('p2') === 'string' && (out('p2') as string).startsWith('/9j/') ? out('p2') as string : undefined;
-    return { ...(front ? { front } : {}), frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: heard(html, out('errs'), o.errors), still: same(out('p1'), out('p2')), dead: out('drag') === true && same(out('p2'), out('p3')), voids: Array.isArray(out('voids')) ? (out('voids') as unknown[]).filter((v): v is string => typeof v === 'string').slice(0, 6) : [], floor: floorOf(out('mback'), out('mfront'), out('use')), wide: spreadOf(wo?.ok ? wo.outputs?.[1] : null), defects: [...seen.values()].slice(0, 12), ms: Date.now() - t0 };
+    return { ...(front ? { front } : {}), frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: heard(html, out('errs'), o.errors), still: same(out('p1'), out('p2')), dead: out('drag') === true && same(out('p2'), out('p3')), voids: Array.isArray(out('voids')) ? (out('voids') as unknown[]).filter((v): v is string => typeof v === 'string').slice(0, 6) : [], floor: floorOf(out('mback'), out('mfront'), out('use'), out('idle')), wide: spreadOf(wo?.ok ? wo.outputs?.[1] : null), defects: [...seen.values()].slice(0, 12), ms: Date.now() - t0 };
   } catch { return null; }
 }
 
@@ -305,6 +316,7 @@ const FLOOR_SAYS: Record<string, (at: string) => string> = {
   'no-size': (at) => `an element with no size: ${at}; give it the width and height of the space it fills (set in CSS, a canvas takes its container's size) or take it out`,
   'back-inert': (at) => `the back cannot be used: ${at}; make the back where a person decides: controls that change it in place (sort or filter chips, tabs, a switch, a slider, a checklist), a comparison they work, and the next action`,
   'back-same': (at) => `the back repeats one button: ${at}; give each row its own action, or one action for the whole back`,
+  'front-loop': (at) => `the front's loop still draws while the back shows: ${at}; cancel its requestAnimationFrame when the front hides (the turn, tiffinhold) and start it again when the front shows (tiffinresume, the way back)`,
   font: (at) => `a typeface did not load: ${at}; use a Google Fonts family named exactly, or a system font`,
 };
 

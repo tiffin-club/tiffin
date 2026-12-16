@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { SCRIPT_HOSTS } from '../src/play/serve.js';
 import { NEVER_SAID } from '../src/model/persona.js';
 import { STACKS, type FrontMotion } from '../src/make/lens.js';
-import { STACK_GUIDE, stackPart, stacksFor } from '../src/make/stacks.js';
+import { SCENE_STACKS, STACK_GUIDE, stackPart, stacksFor } from '../src/make/stacks.js';
+import { SCENE } from '../src/make/scene.js';
 import { PLAYBOOK, SPEC, WRITE } from '../src/page/make.js';
 
 describe('the stacks: what a page of each kind is built with, one guide to a page', () => {
@@ -40,14 +41,16 @@ describe('the stacks: what a page of each kind is built with, one guide to a pag
     expect(c).toMatch(/comes? from the material and nowhere else/);
   });
   it('hands the page its guides as one part named "stack": one guide for one stack, and none where there is none or the stack is not ours', () => {
-    for (const s of STACKS) expect(stackPart([s])).toEqual({ name: 'stack', text: STACK_GUIDE[s] });
+    // A scene stack (3D, canvas) carries the scene contract after its guide (src/make/scene.ts); no other does.
+    for (const s of STACKS) expect(stackPart([s])).toEqual({ name: 'stack', text: SCENE_STACKS.includes(s) ? `${STACK_GUIDE[s]}\n\n${SCENE}` : STACK_GUIDE[s] });
     expect(stackPart([])).toBeNull();
     for (const bad of ['rust', '', '__proto__', 'constructor', 'toString']) expect(stackPart([bad as never])).toBeNull();
   });
   it('puts two guides in one part, the first first, none twice, never a third', () => {
-    expect(stackPart(['threejs', 'chart'])!.text).toBe(`${STACK_GUIDE.threejs}\n\n${STACK_GUIDE.chart}`);
+    expect(stackPart(['threejs', 'chart'])!.text).toBe(`${STACK_GUIDE.threejs}\n\n${STACK_GUIDE.chart}\n\n${SCENE}`);
     expect(stackPart(['chart', 'chart'])!.text).toBe(STACK_GUIDE.chart);
-    expect(stackPart(['chart', 'canvas', 'commerce'])!.text).toBe(`${STACK_GUIDE.chart}\n\n${STACK_GUIDE.canvas}`);
+    expect(stackPart(['chart', 'canvas', 'commerce'])!.text).toBe(`${STACK_GUIDE.chart}\n\n${STACK_GUIDE.canvas}\n\n${SCENE}`);
+    expect(stackPart(['chart', 'editorial'])!.text).not.toContain(SCENE);
   });
 });
 
