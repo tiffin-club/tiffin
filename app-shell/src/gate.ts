@@ -17,9 +17,12 @@ const PRODUCTION = 'https://app.tiffin.club';
 /** Where the test sign-in's people live: no real person's address is ever at it. */
 export const TEST_DOMAIN = 'staging.tiffin.club';
 
+/** Whether this is a twin: an origin set at all, and not production's. */
+export const isTwin = (env: GateEnv): boolean => Boolean(env.APP_ORIGIN) && env.APP_ORIGIN !== PRODUCTION;
+
 /** The answer as it goes out: on a twin, marked so search engines leave it alone. */
 export function twin(r: Response, env: GateEnv): Response {
-  if (!env.APP_ORIGIN || env.APP_ORIGIN === PRODUCTION) return r;
+  if (!isTwin(env)) return r;
   const out = new Response(r.body, r);
   out.headers.set('x-robots-tag', 'noindex');
   return out;

@@ -243,7 +243,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         if (name === 'make_tiffin') {
           const at = storeUrl(args.url);
           if (!at) return ok(m.id, text(SAID.BAD_URL!, true));
-          if (!(await spendMake(env.DB!, who.person))) return ok(m.id, text(SAID.MAKE_LIMIT!, true));
+          if (!(await spendMake(env, who.person))) return ok(m.id, text(SAID.MAKE_LIMIT!, true));
           const [made] = await makeTiffin(env, who.person, at, get);
           if ('error' in made) return ok(m.id, text(SAID[made.error] ?? made.error, true));
           // Someone else holds this store's tiffin: it was refreshed, not published again.

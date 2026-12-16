@@ -4,7 +4,7 @@ import { withBridge } from '../play/bridge.js';
 import { playHeaders } from '../play/serve.js';
 import { coverPage, pictureSites } from './pages.js';
 import { forkPagesOf, forks } from './fork.js';
-import { TEST_DOMAIN } from '../gate.js';
+import { isTwin, TEST_DOMAIN } from '../gate.js';
 import { chosen, leadsOf, MAX_PAGES, pageChoices, piecePage, titleOf } from './piece.js';
 import { base, cardPictures, readStore, storeUrl, type Fetch, type Seen, type Store } from './read.js';
 
@@ -14,9 +14,10 @@ import { base, cardPictures, readStore, storeUrl, type Fetch, type Seen, type St
  * makes it again. Lounge shows every store's tiffin; Mine shows the ones you made. The pages are drawn from what was
  * read each time they are asked for, so a better page design reaches every tiffin at once.
  */
-export interface StoreEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string }
+export interface StoreEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; /** A twin's own day's makes, from wrangler.toml's env vars (#597). Production never sets it. */ MAKES_PER_DAY?: string }
 export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; /** What the feed adds: how many comments the page holds (src/marks/comments.ts). */ comments?: number; /** The card's picture. */ cover?: string }
 
+/** The day's makes: 12. A twin opens it in wrangler.toml's [env.staging]/[env.hermes] vars (MAKES_PER_DAY, #597); production keeps 12. */
 const MAKES_PER_DAY = 12;
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 export const tiffinId = (host: string): string => base(host).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
@@ -59,10 +60,16 @@ async function storeOf(env: StoreEnv, r: Row): Promise<Store | null> {
 }
 const piecesIn = (data: string): string[] => (JSON.parse(data) as { pieces?: string[] }).pieces ?? [];
 
+/** The most makes a person has in a day: the constant, or a twin's own count (1 to 1000); never production's. */
+export const makesADay = (env: StoreEnv): number => {
+  const n = Number(env.MAKES_PER_DAY);
+  return isTwin(env) && Number.isInteger(n) && n >= 1 && n <= 1000 ? n : MAKES_PER_DAY;
+};
+
 /** Counts one make against the person's day; false once the day's makes are spent. */
-export async function spendMake(db: D1Database, personId: string): Promise<boolean> {
-  const n = (await db.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind('make:' + personId, day()).first<{ n: number }>())?.n ?? 0;
-  return n <= MAKES_PER_DAY;
+export async function spendMake(env: StoreEnv, personId: string): Promise<boolean> {
+  const n = (await env.DB!.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind('make:' + personId, day()).first<{ n: number }>())?.n ?? 0;
+  return n <= makesADay(env);
 }
 
 /** `pages`: the counts it can be published with; `yours`: whether the person holds it, and so may publish it. */
@@ -204,7 +211,7 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     if (!p) return json({ error: 'SIGN_IN' }, 401);
     const at = storeUrl(((await request.json().catch(() => ({}))) as { url?: unknown }).url);
     if (!at) return json({ error: 'BAD_URL' }, 400);
-    if (!(await spendMake(env.DB, p.id))) return json({ error: 'MAKE_LIMIT' }, 429);
+    if (!(await spendMake(env, p.id))) return json({ error: 'MAKE_LIMIT' }, 429);
     // Asked for as a stream, the store's name and each product go out as they are read, so the person watches the
     // tiffin being made instead of waiting; the last line is the outcome. Otherwise the outcome alone.
     const make = (seen?: (e: Seen) => void): Promise<[unknown, number]> => makeTiffin(env, p.id, at, get, seen);

@@ -18,6 +18,7 @@ import { metaOf, recordGate, recordReported, reportedOf } from './meta.js';
 import { audit } from './audit.js';
 import { pictureFault } from './supply.js';
 import { spendUpload } from '../track/quota.js';
+import { isTwin } from '../gate.js';
 
 /*
  * The page runtime. A page the curator makes is a bundle: its own index.html, its own files (pictures,
@@ -35,7 +36,7 @@ import { spendUpload } from '../track/quota.js';
  * - Libraries come from the CDNs every page may use (src/play/serve.ts), never as a page's own files: Pickle's maker
  *   spent minutes checking a 590 KB engine uploaded with one page (owner's screenshots, 12-09).
  */
-export interface PageEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; CSIDE?: Fetcher }
+export interface PageEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; CSIDE?: Fetcher; /** A twin's own day's pages, from wrangler.toml's env vars (#597). Production never sets it. */ PAGES_PER_DAY?: string }
 
 /** The card a feed shows before the page is opened. */
 /** `advice`: what the gate found in a page it kept all the same (a connected app's), for its agent to fix on the next page. */
@@ -51,6 +52,7 @@ const MAX_STREAM = 64 * 1024 * 1024;
 const MAX_ASSETS = 40;
 const MAX_STATE = 16 * 1024;
 const MAX_NOTE = 1000;
+/** The day's pages: 40. A twin opens it in wrangler.toml's [env.staging]/[env.hermes] vars (PAGES_PER_DAY, #597); production keeps 40. */
 const PAGES_PER_DAY = 40;
 
 /** What a page may carry as its own files, by extension. Scripts and SVG are not among them: both can run. */
@@ -147,10 +149,16 @@ const manifestOf = (r: Row, origin: string): Manifest => ({
 });
 const rowOf = (db: D1Database, id: string): Promise<Row | null> => db.prepare('SELECT id, track_id, made_by, title, subtitle, cover, color, updated_at, origin FROM pages WHERE id = ? AND disabled_at IS NULL').bind(id).first<Row>();
 
+/** The most pages a person publishes in a day: the constant, or a twin's own count (1 to 1000); never production's. */
+export const pagesADay = (env: PageEnv): number => {
+  const n = Number(env.PAGES_PER_DAY);
+  return isTwin(env) && Number.isInteger(n) && n >= 1 && n <= 1000 ? n : PAGES_PER_DAY;
+};
+
 /** Counts one page against the person's day; false once the day's pages are spent. */
-async function spendPage(db: D1Database, personId: string): Promise<boolean> {
-  const n = (await db.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind('page:' + personId, new Date().toISOString().slice(0, 10)).first<{ n: number }>())?.n ?? 0;
-  return n <= PAGES_PER_DAY;
+export async function spendPage(env: Required<Pick<PageEnv, 'DB'>> & PageEnv, personId: string): Promise<boolean> {
+  const n = (await env.DB.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind('page:' + personId, new Date().toISOString().slice(0, 10)).first<{ n: number }>())?.n ?? 0;
+  return n <= pagesADay(env);
 }
 
 /**
@@ -217,7 +225,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     judged = gates;
   }
   if (by === 'person' && !(await spendUpload(env.DB, personId))) return [{ error: 'UPLOAD_LIMIT' }, 429];
-  if (!(await spendPage(env.DB, personId))) return [{ error: 'PAGE_LIMIT' }, 429];
+  if (!(await spendPage(env, personId))) return [{ error: 'PAGE_LIMIT' }, 429];
 
   const id = newId(), now = Date.now();
   await Promise.all([

@@ -723,7 +723,7 @@ async function begin(env: MakeEnv, person: string, asked: MakeAsk, kept: Held[],
   // A second tap on the same ask is the run already making it; another ask waits until it ends.
   if (!fresh) await letGo(env.R2!, kept);
   if (!fresh) return (JSON.parse(row.asked) as MakeAsk).brief === asked.brief ? json(await viewOf(db, row, origin), 202) : json({ error: 'MAKING', run: row.id }, 409);
-  if (!(await spendMake(db, person))) { await end(db, row.id, { state: 'failed', code: 'MAKE_LIMIT' }); await letGo(env.R2!, kept); return json({ error: 'MAKE_LIMIT' }, 429); }
+  if (!(await spendMake(env, person))) { await end(db, row.id, { state: 'failed', code: 'MAKE_LIMIT' }); await letGo(env.R2!, kept); return json({ error: 'MAKE_LIMIT' }, 429); }
   if (!(await send(env, row))) { await letGo(env.R2!, kept); return json({ error: 'QUEUE_DOWN' }, 503); }
   return json(await viewOf(db, row, origin), 202);
 }
