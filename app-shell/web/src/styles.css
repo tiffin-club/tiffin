@@ -101,6 +101,11 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 /* Up and down, the turn the person chose (turning.ts): each page is posed at its place; a cut has no motion to ease. */
 .pages[data-turn]:not([data-turn='push']) { overflow: hidden; }
 .pages .dim { position: absolute; inset: 0; background: #000; pointer-events: none; }
+/* A page that claims its drags keeps them; a 16 px edge on each side is the app's, to turn it (#569, Pages.tsx Edge). Above the
+   paper's leaves (z 12, flap 13). Gone in focus, where the page has every touch. */
+.pages .edge { position: absolute; z-index: 20; top: 0; bottom: 0; width: 16px; touch-action: none; }
+.pages .edge[data-side='left'] { left: 0; }
+.pages .edge[data-side='right'] { right: 0; }
 /* Paper: the page is turned from its bottom right corner (src/fold.ts): the page is clipped to what is
    still flat, the fold's back and the shadow it throws are shapes of their own. */
 .cast, .flap { position: absolute; inset: 0; pointer-events: none; }
@@ -170,14 +175,20 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .rail button[data-play] { background: rgba(255, 255, 255, .18); animation: playing 1.4s var(--ease) 1; }
 :root[data-light-page] .rail button[data-play] { background: rgba(28, 28, 30, .1); }
 @keyframes playing { 0% { scale: 1; } 35% { scale: 1.18; } 100% { scale: 1; } }
-.info { position: absolute; z-index: 5; left: 16px; right: 88px; bottom: calc(var(--safe-bottom) + 16px); display: flex; flex-direction: column; gap: 8px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); transition: opacity 200ms var(--ease); pointer-events: none; }
+.info { position: absolute; z-index: 5; left: 16px; right: 88px; bottom: calc(var(--safe-bottom) + 16px); display: flex; flex-direction: column; gap: 8px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); transition: opacity 200ms var(--ease); min-height: 44px; touch-action: none; -webkit-user-select: none; user-select: none; }
 .info .from { font-size: 13px; line-height: 20px; color: rgba(255, 255, 255, .8); }
 /* A page the person uploaded as it is (pages.origin): said beside its tiffin, quieter than it. */
 .info .from .uploaded { margin-left: 8px; opacity: .6; }
 .info .title { font-size: 16px; line-height: 22px; font-weight: 500; max-width: 32ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.info .dots { display: flex; gap: 0; margin-left: -2px; }
-/* Each dot is a button with a hand's reach (the dot itself stays 6 px): the one way to a page from the foot. The rest of .info takes no touch. */
-.info .dots button { pointer-events: auto; display: grid; place-items: center; padding: 12px 2px; margin: -12px 0; cursor: pointer; }
+/* The foot is the line of pages (#569): a sweep along it, the arrows at its ends and each dot turn the page the way a key does
+   (Rail.tsx Info, foot.ts). Each dot's reach is --pitch wide and 44 tall; the dot itself stays 6 px. */
+.info .turns { display: flex; align-items: center; margin: -10px 0 -10px -12px; }
+.info .arrow { flex: none; width: 40px; height: 44px; display: grid; place-items: center; color: inherit; cursor: pointer; }
+.info .arrow[data-next] svg { transform: scaleX(-1); }
+.info .dots { display: flex; min-width: 0; }
+.info .dots button { flex: none; width: var(--pitch, 24px); height: 44px; display: grid; place-items: center; cursor: pointer; }
+.info .count { font-size: 13px; line-height: 44px; font-variant-numeric: tabular-nums; opacity: .8; }
+.info[data-sweep] .turns { opacity: .6; }
 .info .dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .36); transition: width 300ms var(--ease), background-color 300ms var(--ease); }
 .info .dots i[data-on] { width: 16px; background: #fff; }
 /* On a light page the foot writes in graphite; nothing is laid over the page to make white readable. */

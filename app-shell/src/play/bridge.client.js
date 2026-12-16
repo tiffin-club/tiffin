@@ -163,7 +163,7 @@
     sc = scrolls(e.target);
     claimed = owns(e.target);
     settling = glides(e.target, e.timeStamp);
-    say({ tiffin: "touch", kit: !!window.tiffinKit });
+    say({ tiffin: "touch", kit: !!window.tiffinKit, claimed: claimed });
   }, { passive: true, capture: true });
   addEventListener("touchmove", function(e) {
     if (sy == null || inside()) return;

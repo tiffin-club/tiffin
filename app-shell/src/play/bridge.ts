@@ -15,6 +15,7 @@ import { BRIDGE_CLIENT } from './bridge.gen.js';
  *                      listener for the moving finger on it, a canvas or svg it listens to), and its end (v in px/ms).
  *                      A brush stroke, a chart or a dial is never a page turn, Focus or not.
  *   'touch'            the person touched the page; 'mouse' a mouse moved over it (at most twice a second).
+ *                      A touch carries `claimed`: it began on what the page claims, so the app keeps a thin edge of the stage to turn it.
  *   'tap'              a tap on a part of the page that does nothing with it (no link, button, field, media, tap
  *                      listener or pointer cursor there). The app does nothing with it: a tap on a page is the page's.
  *   'knock'            a still tap on a 3D page (window.tiffinKit) not yet entered.

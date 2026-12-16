@@ -35,7 +35,7 @@ import { cardEndedOf, cardShownOf } from './doing.js';
 import { Header, type Tab } from './Header.js';
 import { atHome, logoGoes } from './logo.js';
 import { Notice, type Note } from './Notice.js';
-import { Pages } from './Pages.js';
+import { Pages, type Turner } from './Pages.js';
 import { Gallery, cardBoxOf } from './Gallery.js';
 import { Opened, type Stow } from './Opened.js';
 import { hasGallery, inPage, type Box } from './stow.js';
@@ -269,6 +269,8 @@ export function App(): JSX.Element {
   // Turn over's pressed state, held while a turn is in the air (turn.ts pressedOf, #469).
   const [spun, setSpun] = useState<boolean | null>(null);
   const focusNow = useRef(false); focusNow.current = focus;
+  /** Each face's pages, as the foot turns them (Pages `hand`, Rail.tsx Info). */
+  const hands = useRef<Record<Slot, { current: Turner | null }>>({ lounge: { current: null }, mine: { current: null } });
   const [started, setStarted] = useState(false);
   const [rail, setRail] = useState<Rails | null>(null);
   // The person's own Hermes (src/hermes/gateway.ts): its seats, and a QR waiting for their yes.
@@ -1072,10 +1074,10 @@ export function App(): JSX.Element {
               onPlay={on ? (id) => setPlays((s) => (s.has(id) ? s : new Set(s).add(id))) : undefined}
               onFace={(id, back) => setFaces((f) => (f.get(id) === back ? f : new Map(f).set(id, back)))}
               onSpin={on ? (going) => setSpun(going ? faces.get(ps[v!.at]?.id ?? '') === true : null) : undefined}
-              rail={lane} stow={stow} onTone={on ? tone : undefined} onBeyond={on && t === 'mine' ? beyond : undefined} />
+              rail={lane} stow={stow} onTone={on ? tone : undefined} onBeyond={on && t === 'mine' ? beyond : undefined} hand={hands.current[sl]} />
             {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} publish={t === 'mine' && on && pg.id.startsWith('pg_') ? { on: sent[pg.id] ?? pg.lounge === true, onTap: () => send(pg) } : undefined} onTurn={faces.has(pg.id) ? () => setFlip((f) => f + 1) : undefined} turned={pressedOf(faces.get(pg.id), spun)} onMore={() => setMore(true)} onFocus={() => setFocus(true)} play={plays.has(pg.id)}
               said={t === 'lounge' && !pg.id.startsWith('pg_') ? { count: counts[pg.id] ?? pg.comments ?? 0, onOpen: () => setSaid(true) } : undefined} onFork={forkable(t, pg.id) ? fork : undefined} />}
-            {v && <Info pages={ps} at={v.at} railed={t === 'mine' && v.all.length > 0} onAt={on ? setAt : undefined} />}
+            {v && <Info pages={ps} at={v.at} railed={t === 'mine' && v.all.length > 0} onAt={on ? (i) => hands.current[sl].current?.to(i) : undefined} onTurn={on ? (s) => hands.current[sl].current?.key(s) : undefined} />}
           </>;
           return <div key={sl} className="face" data-on={on ? '' : undefined} data-lean={dest ? '' : undefined} inert={!on} style={{ transform: faceTransform(rest && !lean, on, sl) }}>
             {gallery ? <>
