@@ -2,6 +2,7 @@
 
 390×844, DPR 2, `hasTouch`, 로컬 `wrangler dev`(실제 브리지 주입), CDP 실터치. Chromium 기준이며 실기기(WebKit)가 아니다.
 다시 찍기: `cd app-shell && npx vite build && node ../docs/qa/2026-12-16-mobile-stealth/shots.mjs ../docs/qa/2026-12-16-mobile-stealth after`.
+한 장 비교: `compare.png` (위 전, 아래 후).
 수치는 `before.json`(HEAD `052f718` 계열)과 `after.json`에 있다.
 
 | # | 판정 | 전 | 후 | 잡는 테스트 |
