@@ -1,6 +1,7 @@
 import type { CSideEnv } from './capture.js';
 import { GEOMETRY, ZONES, type Defect } from './geometry.js';
 import { withKitInline } from '../play/microkit.js';
+import { located, namedScripts } from './scripts.js';
 
 /*
  * Stage 3 of making a page the finger moves: after it is built, tiffin's browser (C-Side) plays it on
@@ -35,7 +36,7 @@ export const VIEWPORTS = [
 ] as const;
 export interface Floor { code: string; at: string }
 /** still: the front was the same at 1.5 s and at 6 s; dead: a drag left the screen as it was; voids: where nothing shows that should (VOIDS); wide: the front's spread on a wide screen (SPREAD), null when not measured; defects: GEOMETRY on every screen; ms: how long the browser took. */
-export interface Look { /** The front at 6 s as the phone shot it (JPEG, base64): the page's picture where it has none. */ front?: string; frameMs: number | null; errors: string[]; still?: boolean; dead?: boolean; voids?: string[]; floor?: Floor[]; wide?: Spread | null; defects?: Defect[]; ms?: number }
+export interface Look { /** Only the smoke played it (smokeAt): what it says is what is never kept, nothing else was measured. */ smoke?: boolean; /** The front at 6 s as the phone shot it (JPEG, base64): the page's picture where it has none. */ front?: string; frameMs: number | null; errors: string[]; still?: boolean; dead?: boolean; voids?: string[]; floor?: Floor[]; wide?: Spread | null; defects?: Defect[]; ms?: number }
 /** How much of the wide screen's width what the front shows spans, and from where to where (px). */
 export interface Spread { span: number; from: number; to: number }
 
@@ -47,7 +48,12 @@ export interface Spread { span: number; from: number; to: number }
 const METER = `<script>(function(){var raf=window.requestAnimationFrame.bind(window),by={};window.__tiffinFrames=by;
 window.requestAnimationFrame=function(f){return raf(function(ts){var a=performance.now();try{f(ts)}finally{by[ts]=(by[ts]||0)+performance.now()-a}})};
 var cap=Element.prototype.setPointerCapture;Element.prototype.setPointerCapture=function(id){try{cap.call(this,id)}catch(e){}};
-var gc=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,o){if(/^(experimental-)?webgl2?$/.test(t))o=Object.assign({},o,{preserveDrawingBuffer:true});return gc.call(this,t,o)};})();</script>`;
+var gc=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,o){if(/^(experimental-)?webgl2?$/.test(t))o=Object.assign({},o,{preserveDrawingBuffer:true});return gc.call(this,t,o)};
+var es=window.__tiffinErrs=[];function err(m,s){if(es.length<8)es.push([String(m).slice(0,240),String(s||'').slice(0,800)])}
+addEventListener('error',function(e){if(e.target&&e.target!==window)return;err(e.message,(e.error&&e.error.stack)||(e.filename+':'+e.lineno+':'+e.colno))},true);
+addEventListener('unhandledrejection',function(e){var r=e.reason;err('Unhandled rejection: '+((r&&r.message)||r),r&&r.stack)});})();</script>`;
+/** What the page threw as it played, each with its stack (read after the meter's collector above). */
+export const ERRS = '(window.__tiffinErrs||[])';
 
 const settle = 'new Promise(function(r){requestAnimationFrame(function(){requestAnimationFrame(function(){setTimeout(r,120)})})})';
 const seek = (t: number): string => `(dispatchEvent(new CustomEvent('tiffinseek',{detail:{t:${t}}})), ${settle})`;
@@ -144,7 +150,8 @@ const SHOOT = { shot: { qualities: [70, 50], maxChars: 500_000 } };
 
 /** The page as the look plays it: its own files inline (it has no address of its own there), and the meter first. */
 export function forLook(html: string, files: readonly { name: string; base64: string; type?: string }[] = []): string {
-  let h = withKitInline(html);
+  // Each script named for its page line first, so what the look hears thrown says where (src/make/scripts.ts).
+  let h = withKitInline(namedScripts(html));
   for (const f of files) {
     const type = f.type ?? (/\.png$/i.test(f.name) ? 'image/png' : /\.webp$/i.test(f.name) ? 'image/webp' : 'image/jpeg');
     h = h.split('assets/' + f.name).join(`data:${type};base64,${f.base64}`);
@@ -163,7 +170,7 @@ export const PHONE = (() => {
   add('s1', { eval: seek(1.5) }); add('p1', SHOOT); add('s2', { eval: seek(6) }); add('p2', SHOOT); add('front', { eval: GEOMETRY('front') });
   add('drag', { eval: DRAG }); add('p3', SHOOT); add('turn', { eval: back }); add('p4', SHOOT); add('geoback', { eval: GEOMETRY('back') });
   add('frames', { eval: FRAMES }); add('voids', { eval: VOIDS }); add('mback', { eval: MEASURE('back') }); add('reset', { eval: `(${seek(0)}).then(function(){return new Promise(function(r){setTimeout(r,700)})})` });
-  add('mfront', { eval: MEASURE('front') }); add('end', { eval: back }); add('use', { eval: BACK_USE });
+  add('mfront', { eval: MEASURE('front') }); add('errs', { eval: ERRS }); add('end', { eval: back }); add('use', { eval: BACK_USE });
   return { names, steps };
 })();
 /** What each Duo screen gets: the front at 6 s and the back at the end, measured by layout (src/make/geometry.ts). */
@@ -214,9 +221,38 @@ export async function lookAt(env: CSideEnv, box: string, html: string, files: re
     VIEWPORTS.slice(1).forEach((v, i) => { const d = outs?.[i + 1]; if (d?.ok && Array.isArray(d.outputs)) { read(`${v.name} front`, d.outputs[1]); read(`${v.name} back`, d.outputs[3]); } });
     const wo = outs?.[VIEWPORTS.length];
     const front = typeof out('p2') === 'string' && (out('p2') as string).startsWith('/9j/') ? out('p2') as string : undefined;
-    return { ...(front ? { front } : {}), frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: (o.errors ?? []).map(String).slice(0, 5), still: same(out('p1'), out('p2')), dead: out('drag') === true && same(out('p2'), out('p3')), voids: Array.isArray(out('voids')) ? (out('voids') as unknown[]).filter((v): v is string => typeof v === 'string').slice(0, 6) : [], floor: floorOf(out('mback'), out('mfront'), out('use')), wide: spreadOf(wo?.ok ? wo.outputs?.[1] : null), defects: [...seen.values()].slice(0, 12), ms: Date.now() - t0 };
+    return { ...(front ? { front } : {}), frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: heard(html, out('errs'), o.errors), still: same(out('p1'), out('p2')), dead: out('drag') === true && same(out('p2'), out('p3')), voids: Array.isArray(out('voids')) ? (out('voids') as unknown[]).filter((v): v is string => typeof v === 'string').slice(0, 6) : [], floor: floorOf(out('mback'), out('mfront'), out('use')), wide: spreadOf(wo?.ok ? wo.outputs?.[1] : null), defects: [...seen.values()].slice(0, 12), ms: Date.now() - t0 };
   } catch { return null; }
 }
+
+/** How long the smoke has for its one load: shorter than a look, and asked only when a look did not answer. */
+export const SMOKE_MS = 20_000;
+
+/**
+ * The smoke: the page played once on the first phone screen for a few frames, where the whole look did not answer
+ * (C-Side was cold, slow on a 3D page, or out of its time). It says only what is never kept: what the page threw, said
+ * where, and a canvas that drew nothing (staging 2026-12-16: two 3D pages the look never saw were kept blank). Null
+ * when it did not answer either.
+ */
+export async function smokeAt(env: CSideEnv, box: string, html: string, files: readonly { name: string; base64: string; type?: string }[] = []): Promise<Look | null> {
+  if (!env.CSIDE) return null;
+  try {
+    const r = await env.CSIDE.fetch('https://cside/load', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
+      body: JSON.stringify({ loads: [{ html: forLook(html, files), net: 'work', settleMs: 1500, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: [{ eval: THREE_FRAMES }, { eval: ERRS }, { eval: GEOMETRY('front') }] }] }),
+      signal: AbortSignal.timeout(SMOKE_MS),
+    });
+    if (!r.ok) return null;
+    const o = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[]; errors?: unknown[] }[] }).outs?.[0];
+    if (!o?.ok || !Array.isArray(o.outputs)) return null;
+    const defects = (Array.isArray(o.outputs[2]) ? o.outputs[2] as Partial<Defect>[] : [])
+      .filter((d): d is Defect => !!d && typeof d.kind === 'string' && NEVER_KEPT.includes(d.kind) && typeof d.selector === 'string')
+      .map((d) => ({ kind: d.kind, selector: d.selector.slice(0, 80), px: String(d.px ?? '').slice(0, 80), css: String(d.css ?? '').slice(0, 200), at: `${VIEWPORTS[0].name} front` }));
+    return { frameMs: null, errors: heard(html, o.outputs[1], o.errors ?? []), defects, smoke: true };
+  } catch { return null; }
+}
+const THREE_FRAMES = 'new Promise(function(r){var n=0;(function f(){if(++n>3)return r(n);requestAnimationFrame(f)})()})';
 
 /**
  * The page's front as the look shoots it (the first screen at 6 s, p2), alone: one load, no measure. A page kept
@@ -236,6 +272,16 @@ export async function frontOf(env: CSideEnv, box: string, html: string, files: r
     const o = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[] }[] }).outs?.[0], shot = o?.ok ? o.outputs?.[1] : null;
     return typeof shot === 'string' && shot.startsWith('/9j/') ? shot : null;
   } catch (e) { throw e instanceof Error && e.message.startsWith('C-Side') ? e : new Error(`C-Side: ${e instanceof Error ? e.message.slice(0, 120) : 'no answer'}`); }
+}
+
+/**
+ * What the page threw, each said where on the page and what that line reads where its stack names a script
+ * (src/make/scripts.ts), then whatever else the browser heard that those do not already say; five at most.
+ */
+export function heard(html: string, thrown: unknown, browser: readonly unknown[] = []): string[] {
+  const own = (Array.isArray(thrown) ? thrown : []).flatMap((x): string[] => (Array.isArray(x) && typeof x[0] === 'string' ? [located(html, x[0].replace(/^Uncaught\s+/, ''), String(x[1] ?? ''))] : []));
+  const rest = browser.map(String).filter((m) => !own.some((o) => o.includes(m.replace(/^Uncaught\s+/, '').slice(0, 60))));
+  return [...new Set([...own, ...rest])].slice(0, 5);
 }
 
 /** What the two measures of the floor said: pairs of a code and a place; anything else is no fault. */
@@ -275,7 +321,7 @@ export function machineFaults(look: Look, frameMs = 11): string[] {
 }
 
 /** `left`: the major faults a page was kept with, once its fixes were used up. */
-export type Refined = { html: string; rounds: number; looked: boolean; left?: string[] } | { failed: string[]; rounds: number };
+export type Refined = { html: string; rounds: number; looked: boolean; smoked?: boolean; left?: string[] } | { failed: string[]; rounds: number };
 
 /** What the machine measured that is never kept: a page that throws, an empty canvas or box, a broken picture. */
 const NEVER_KEPT = ['IMG_BROKEN', 'CANVAS_BLANK'];
@@ -295,24 +341,38 @@ const fixTime = (d: { until?: number; grace?: number; now?: () => number }): Abo
  * (the person sees the page built to its order, not minutes of waiting or a failure).
  * Each look and fix is given its round, from 1, so the run can tell it.
  */
-export async function refine(first: string, d: { look(html: string, round: number): Promise<Look | null>; build(faults: string[], round: number, html: string, stop?: AbortSignal): Promise<string | null>; show?(html: string): Promise<void>; frameMs?: number; until?: number; grace?: number; now?: () => number }, rounds = CRITIC_ROUNDS): Promise<Refined> {
-  let html = first;
+export async function refine(first: string, d: { look(html: string, round: number): Promise<Look | null>; smoke?(html: string, round: number): Promise<Look | null>; build(faults: string[], round: number, html: string, stop?: AbortSignal): Promise<string | null>; show?(html: string): Promise<void>; frameMs?: number; until?: number; grace?: number; now?: () => number }, rounds = CRITIC_ROUNDS): Promise<Refined> {
+  let html = first, good: string | null = null;
   const late = (): boolean => d.until !== undefined && (d.now ?? Date.now)() >= d.until;
+  // A page the look could not play, or a fix made once the time was up, is still played once by the smoke: what it
+  // finds thrown or blank is never kept as done (staging 2026-12-16). The last page that held is kept in its place.
+  const unseen = async (i: number): Promise<Refined> => {
+    const s = await d.smoke?.(html, i + 1) ?? null;
+    if (!s || !unkeepable(s)) return { html, rounds: i, looked: false, ...(s ? { smoked: true } : {}) };
+    const major = machineFaults(s, d.frameMs);
+    return good ? { html: good, rounds: i, looked: false, smoked: true, left: major } : { failed: major, rounds: i };
+  };
   for (let i = 0; ; i++) {
-    if (late()) return { html, rounds: i, looked: false };
-    const look = await d.look(html, i + 1);
+    if (late()) return i ? unseen(i) : { html, rounds: i, looked: false };
+    let look = await d.look(html, i + 1);
+    if (!look && d.smoke) {
+      look = await d.smoke(html, i + 1);
+      if (look && !unkeepable(look)) { await d.show?.(html); return { html, rounds: i, looked: false, smoked: true }; }
+    }
     // The first page the machine finds keepable is shown at once; the fixes go on behind it.
-    if (look && !unkeepable(look)) await d.show?.(html);
+    if (look && !unkeepable(look)) { good = html; await d.show?.(html); }
     if (!look) return { html, rounds: i, looked: false };
     const major = machineFaults(look, d.frameMs);
-    if (!major.length) return { html, rounds: i, looked: true };
-    if (i === rounds) return unkeepable(look) ? { failed: major, rounds: i } : { html, rounds: i, looked: false, left: major };
-    if (late()) return { html, rounds: i, looked: false };
+    if (!major.length) return { html, rounds: i, looked: !look.smoke };
+    // Out of fixes, a page that still throws or draws nothing is not kept as done; one that held before a fix broke it is.
+    const spent = (n: number): Refined => (!unkeepable(look!) ? { html, rounds: n, looked: false, left: major } : good ? { html: good, rounds: n, looked: false, left: major } : { failed: major, rounds: n });
+    if (i === rounds) return spent(i);
+    if (late()) return spent(i);
     // A fix in flight is given what is left of the budget and a short grace for a patch that is nearly done, never more:
     // a page rebuilt whole took a minute, and the person waited minutes for a page they already had (QA of the staging make).
     const next = await d.build(major, i + 1, html, fixTime(d));
     // A fix that could not be made keeps the page it had: it met its order.
-    if (!next) return late() ? { html, rounds: i + 1, looked: false } : unkeepable(look) ? { failed: major, rounds: i + 1 } : { html, rounds: i + 1, looked: false, left: major };
+    if (!next) return late() && !unkeepable(look) ? { html, rounds: i + 1, looked: false } : spent(i + 1);
     html = next;
   }
 }

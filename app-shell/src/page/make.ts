@@ -20,7 +20,7 @@ import { FRAME, SCRIM } from '../make/frame.js';
 import { MAKE, makeTiffin } from '../make/maker.js';
 import { REFERENCE } from '../make/reference.js';
 import { capture, PAGES_AT_MOST, type CSideEnv, type Picture } from '../make/capture.js';
-import { CRITIC_ROUNDS, LOOK_BUDGET_MS, lookAt, machineFaults, refine } from '../make/critic.js';
+import { CRITIC_ROUNDS, LOOK_BUDGET_MS, lookAt, machineFaults, refine, smokeAt } from '../make/critic.js';
 import { lensFor, lensPart } from '../make/lens.js';
 import { stackPart, stacksFor } from '../make/stacks.js';
 import { soundFor, soundPart, type SoundMaker } from '../make/sound.js';
@@ -175,6 +175,12 @@ function playAndMend(c: Playing, files: readonly { name: string; base64: string;
       if (l?.front) fronts.set(run, l.front);
       // What a look cost and found, for the run's log: no model is asked, so there is no token to count.
       if (env.CSIDE) console.log(JSON.stringify({ level: 'info', event: 'page.look', run: run.id, round, ms: l?.ms ?? null, answered: !!l, faults: l ? machineFaults(l).length : null, defects: l?.defects?.map((d) => d.kind) ?? [] }));
+      return l;
+    },
+    // Where the look did not answer, the smoke still plays the page once: what it throws, said where, and a blank canvas.
+    smoke: async (h, round) => {
+      const l = await smokeAt(env, `look-${run.id}`, h, files);
+      if (env.CSIDE) console.log(JSON.stringify({ level: 'info', event: 'page.smoke', run: run.id, round, answered: !!l, errors: l?.errors.length ?? null, defects: l?.defects?.map((d) => d.kind) ?? [] }));
       return l;
     },
     build: async (f, round, h, stop) => {
