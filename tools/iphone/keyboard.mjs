@@ -99,6 +99,15 @@ function engineOf(name) {
 }
 
 /** Runs every class in every mode against `base`; returns the lines to print, and whether all passed. */
+/** Wakes the app's marks and presses the talk; tried again where the marks stepped back under the press. */
+export async function pressTalk(page, tries = 4) {
+  for (let i = 1; ; i++) {
+    await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+    await page.waitForTimeout(220);
+    try { await page.click('[aria-label="Talk to your tiffin agent"]', { timeout: 5000 }); return i; } catch (e) { if (i >= tries) throw e; }
+  }
+}
+
 export async function run({ base, engine = 'chromium', out }) {
   // Through the agent's proxy (a cloud session) the browser goes out by it and trusts its certificate; a local page needs neither.
   const via = !/^https?:\/\/(localhost|127\.)/.test(base) ? process.env.HTTPS_PROXY || process.env.https_proxy : undefined;
@@ -138,9 +147,9 @@ export async function run({ base, engine = 'chromium', out }) {
         // The app's marks step back 2.5 s after the opening mark lifts with no hand on it (App.tsx CALM_AFTER). On a slow host the mark
         // lifts late, so wait for it to go, then touch the app to bring the marks back, and press at once.
         await page.waitForSelector('#opening', { state: 'detached', timeout: 20000 }).catch(() => undefined);
-        await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
-        await page.waitForTimeout(220);
-        await page.click('[aria-label="Talk to your tiffin agent"]');
+        // WebKit on a slow runner can lift the mark after the touch, so the marks step back again under the press and the wake
+        // strip (styles.css .wake) takes it: wake and press again, a few times, before calling it a failure (run 49809662387).
+        await pressTalk(page);
         await page.waitForSelector('.curtain[data-state="open"] .compose input', { timeout: 10000 });
         await page.waitForTimeout(1200);
         // A talk with its history, as a person coming back has it: it fills the curtain on every class, so the talk has room to give

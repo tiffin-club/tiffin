@@ -84,6 +84,21 @@ test('the release runs it on staging and on hermes, in WebKit, as a job of its o
 // Staging 12-16 (#604): the opening mark lifted late, the app's marks stepped back before the press, and the wake strip took it.
 test('waits for the opening mark to lift, then wakes the app, before it presses the talk', () => {
   const src = readFileSync(new URL('./keyboard.mjs', import.meta.url), 'utf8');
-  const lifted = src.indexOf("waitForSelector('#opening', { state: 'detached'"), woke = src.indexOf("new PointerEvent('pointerdown'"), pressed = src.indexOf(`page.click('[aria-label="Talk to your tiffin agent"]')`);
-  assert.ok(lifted > 0 && lifted < woke && woke < pressed);
+  const lifted = src.indexOf("waitForSelector('#opening', { state: 'detached'"), press = src.indexOf('await pressTalk(page)');
+  const woke = src.indexOf("new PointerEvent('pointerdown'"), pressed = src.indexOf(`page.click('[aria-label="Talk to your tiffin agent"]'`);
+  assert.ok(lifted > 0 && lifted < press && woke > 0 && woke < pressed);
+});
+
+test('the talk is pressed again when the marks stepped back under the first press (WebKit, run 49809662387)', async () => {
+  const { pressTalk } = await import('./keyboard.mjs');
+  let clicks = 0, woken = 0;
+  const page = {
+    evaluate: async () => { woken++; },
+    waitForTimeout: async () => undefined,
+    click: async () => { clicks++; if (clicks < 3) throw new Error('page.click: Timeout 5000ms exceeded.'); },
+  };
+  assert.equal(await pressTalk(page), 3);
+  assert.equal(woken, 3);
+  clicks = -10;
+  await assert.rejects(() => pressTalk(page, 2), /Timeout/);
 });
