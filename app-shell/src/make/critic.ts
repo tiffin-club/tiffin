@@ -44,7 +44,7 @@ export const VIEWPORTS = [
 ] as const;
 export interface Floor { code: string; at: string }
 /** still: the front was the same at 1.5 s and at 6 s; dead: a drag left the screen as it was; voids: where nothing shows that should (VOIDS); wide: the front's spread on a wide screen (SPREAD), null when not measured; defects: GEOMETRY on every screen; ms: how long the browser took. */
-export interface Look { /** Every address the page reached for as it played, let through or not (C-Side's log): G1. Absent where the box keeps no log. */ asked?: string[]; /** Only the smoke played it (smokeAt): what it says is what is never kept, nothing else was measured. */ smoke?: boolean; /** The front at 6 s as the phone shot it (JPEG, base64): the page's picture where it has none. */ front?: string; frameMs: number | null; errors: string[]; still?: boolean; dead?: boolean; voids?: string[]; floor?: Floor[]; wide?: Spread | null; defects?: Defect[]; ms?: number }
+export interface Look { /** Every address the page reached for as it played, let through or not (C-Side's log): G1. Absent where the box keeps no log. */ asked?: string[]; /** Only the smoke played it (smokeAt): what it says is what is never kept, nothing else was measured. */ smoke?: boolean; /** The front at 6 s as the phone shot it (JPEG, base64): the page's picture where it has none. */ front?: string; /** The back as the phone shot it once turned (p4): the other half of the before and after. */ back?: string; frameMs: number | null; errors: string[]; still?: boolean; dead?: boolean; voids?: string[]; floor?: Floor[]; wide?: Spread | null; defects?: Defect[]; ms?: number }
 /** How much of the wide screen's width what the front shows spans, and from where to where (px). */
 export interface Spread { span: number; from: number; to: number }
 
@@ -241,8 +241,9 @@ export async function lookAt(env: CSideEnv, box: string, html: string, files: re
     read(`${VIEWPORTS[0].name} front`, out('front')); read(`${VIEWPORTS[0].name} back`, out('geoback'));
     VIEWPORTS.slice(1).forEach((v, i) => { const d = outs?.[i + 1]; if (d?.ok && Array.isArray(d.outputs)) { read(`${v.name} front`, d.outputs[1]); read(`${v.name} back`, d.outputs[3]); } });
     const wo = outs?.[VIEWPORTS.length];
-    const front = typeof out('p2') === 'string' && (out('p2') as string).startsWith('/9j/') ? out('p2') as string : undefined;
-    return { ...(front ? { front } : {}), ...askedOf(o.asked), frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: heard(html, out('errs'), o.errors), still: same(out('p1'), out('p2')), dead: out('drag') === true && same(out('p2'), out('p3')), voids: Array.isArray(out('voids')) ? (out('voids') as unknown[]).filter((v): v is string => typeof v === 'string').slice(0, 6) : [], floor: floorOf(out('mback'), out('mfront'), out('use'), out('idle')), wide: spreadOf(wo?.ok ? wo.outputs?.[1] : null), defects: [...seen.values()].slice(0, 12), ms: Date.now() - t0 };
+    const jpeg = (n: string): string | undefined => (typeof out(n) === 'string' && (out(n) as string).startsWith('/9j/') ? out(n) as string : undefined);
+    const front = jpeg('p2'), back = jpeg('p4');
+    return { ...(front ? { front } : {}), ...(back ? { back } : {}), ...askedOf(o.asked), frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: heard(html, out('errs'), o.errors), still: same(out('p1'), out('p2')), dead: out('drag') === true && same(out('p2'), out('p3')), voids: Array.isArray(out('voids')) ? (out('voids') as unknown[]).filter((v): v is string => typeof v === 'string').slice(0, 6) : [], floor: floorOf(out('mback'), out('mfront'), out('use'), out('idle')), wide: spreadOf(wo?.ok ? wo.outputs?.[1] : null), defects: [...seen.values()].slice(0, 12), ms: Date.now() - t0 };
   } catch { return null; }
 }
 
@@ -344,8 +345,12 @@ export function machineFaults(look: Look, frameMs = 11): string[] {
   ];
 }
 
-/** `left`: the major faults a page was kept with, once its fixes were used up. */
-export type Refined = { html: string; rounds: number; looked: boolean; smoked?: boolean; left?: string[] } | { failed: string[]; rounds: number };
+/** The one-line repair a page was given: the line, and whether the 390 by 844 screen changed after it (null: no pictures). */
+export interface Repair { line: string; tried: boolean; changed: boolean | null }
+/** The front and back the phone shot, before the repair and after it. */
+export interface Shots { front?: string; back?: string }
+/** `left`: the major faults a page was kept with, once its fixes were used up. `repair`, `before`, `after`: its one repair. */
+export type Refined = ({ html: string; rounds: number; looked: boolean; smoked?: boolean; left?: string[] } | { failed: string[]; rounds: number }) & { repair?: Repair; before?: Shots; after?: Shots };
 
 /** What the machine measured that is never kept: a page that throws, an empty canvas or box, a broken picture. */
 const NEVER_KEPT = ['IMG_BROKEN', 'CANVAS_BLANK', 'CANVAS_FLAT'];
@@ -353,52 +358,114 @@ const NEVER_KEPT = ['IMG_BROKEN', 'CANVAS_BLANK', 'CANVAS_FLAT'];
 export const fatal = (d: Pick<Defect, 'kind' | 'px'>): boolean => NEVER_KEPT.includes(d.kind) || (d.kind === 'CANVAS_SCALE' && d.px.startsWith('main canvas: '));
 export const unkeepable = (look: Look): boolean => look.errors.length > 0 || (look.voids?.length ?? 0) > 0 || (look.defects ?? []).some(fatal);
 
+/** What each defect that is never kept asks of the builder, as the one line of its repair. */
+const FIX_SAYS: Record<string, string> = {
+  CANVAS_SCALE: 'call renderer.setSize(w, h, false) and renderer.setPixelRatio(Math.min(devicePixelRatio, 2)) once, before the first frame (a 2D canvas: width and height = its box times min(devicePixelRatio, 2))',
+  CANVAS_FLAT: 'the scene is not drawn: light it, put the camera where the subject is, and draw it in the first frame',
+  CANVAS_BLANK: 'nothing reaches the canvas: start the loop that draws it, and check the first frame does not throw',
+  IMG_BROKEN: 'the picture does not load: use one of the files given, by its name, or draw it',
+};
+/** The floor's lines the gates judge (G4 two faces, G5 the 390 by 844 screen), for the one-line repair. */
+const GATE_FAULT = /^(the turn does not show the back|the front still shows|the front does not come back|the back still shows|the back cannot be used|the back repeats|the front's loop|layout defect|nothing shows where|an element with no size|a typeface did not load)/;
+
+/**
+ * The one line a page's repair is given: what it threw, where on the page and what that line reads; or, where nothing
+ * threw, the one defect that is never kept and the way out of it; or the first gate's line. Never two lines: a fixer given
+ * a list fixes none of them (staging 2026-12-16: one line turned G2 and G3 from fail to pass in one repair).
+ */
+export function oneLine(look: Look): string | null {
+  const thrown = look.errors[0];
+  if (thrown) return `the page throws: ${thrown}`.replace(/\s+/g, ' ').slice(0, 240);
+  const dead = (look.defects ?? []).find(fatal);
+  if (dead) return `layout defect ${JSON.stringify({ kind: dead.kind, selector: dead.selector, px: dead.px })}; ${FIX_SAYS[dead.kind] ?? ''}`.replace(/\s+/g, ' ').trim().slice(0, 240);
+  return machineFaults(look).find((f) => GATE_FAULT.test(f))?.replace(/\s+/g, ' ').slice(0, 240) ?? null;
+}
+
+/** How long the one repair has, the fix and the look after it: past it the page is not kept. */
+export const REPAIR_MS = 120_000;
+
+/** The screen after the repair is not the screen before it: Chromium encodes the same pixels to the same bytes (`still` leans on it too). */
+export const changed = (before?: string, after?: string): boolean | null => (!before || !after ? null : before !== after);
+
 const fixTime = (d: { until?: number; grace?: number; now?: () => number }): AbortSignal | undefined => {
   const ms = d.until === undefined ? NaN : Math.max(1000, d.until - (d.now ?? Date.now)() + (d.grace ?? FIX_GRACE_MS));
   return Number.isFinite(ms) ? AbortSignal.timeout(Math.min(ms, 600_000)) : undefined;
 };
 
 /**
- * The loop: look, fix what the look found, look again, at most `rounds` fixes. The page is kept once the look finds
- * nothing, with no model asked (a page with no fault costs no token to pass). A page that still has faults after the
- * last fix is kept too, left as it is (staging 2026-12-11: two pages built to their order were failed whole after 3 to
- * 4 minutes), unless the machine found it throwing or holding an empty box, an undrawn canvas or a broken picture: that
- * is never kept. No eyes (no C-Side, or it did not answer) keep the page as it is, and so does a loop past `until`
- * (the person sees the page built to its order, not minutes of waiting or a failure).
+ * The loop. A look that makes a gate fail (it throws, draws nothing, holds an empty box; `fails`, by default what the
+ * look never keeps) is given one repair: exactly one line (`oneLine`), one build, one look after it. That look decides:
+ * a page that passes is kept, one that does not is not, and there is no third look. A page whose pixels failed passes
+ * only if the 390 by 844 screen changed after the repair (no picture, or the same bytes: not shown to change). The
+ * repair has its own time, REPAIR_MS, and a page past it is not kept.
+ * A look with no gate failing but with advice (a layout defect, a frame over budget) is fixed with the list, at most
+ * `rounds` times, and kept with what it was left with; a fix that breaks a page that held keeps the page that held.
+ * No eyes (no C-Side, or it did not answer) keep the page as it is, and so does a loop past `until`.
  * Each look and fix is given its round, from 1, so the run can tell it.
  */
-export async function refine(first: string, d: { look(html: string, round: number): Promise<Look | null>; smoke?(html: string, round: number): Promise<Look | null>; build(faults: string[], round: number, html: string, stop?: AbortSignal): Promise<string | null>; show?(html: string): Promise<void>; frameMs?: number; until?: number; grace?: number; now?: () => number }, rounds = CRITIC_ROUNDS): Promise<Refined> {
-  let html = first, good: string | null = null;
-  const late = (): boolean => d.until !== undefined && (d.now ?? Date.now)() >= d.until;
+export async function refine(first: string, d: { look(html: string, round: number): Promise<Look | null>; smoke?(html: string, round: number): Promise<Look | null>; build(faults: string[], round: number, html: string, stop?: AbortSignal): Promise<string | null>; show?(html: string): Promise<void>; fails?(html: string, look: Look): boolean; frameMs?: number; until?: number; grace?: number; now?: () => number }, rounds = CRITIC_ROUNDS): Promise<Refined> {
+  let html = first, good: string | null = null, repair: Repair | undefined, before: Shots | undefined, repairUntil = Infinity;
+  const now = (): number => (d.now ?? Date.now)();
+  const late = (): boolean => d.until !== undefined && now() >= d.until;
+  const fails = (h: string, l: Look): boolean => (d.fails ? d.fails(h, l) : unkeepable(l));
+  const shots = (l: Look | null): Shots => ({ ...(l?.front ? { front: l.front } : {}), ...(l?.back ? { back: l.back } : {}) });
+  const pixelsFailed = (l: Look): boolean => (l.voids?.length ?? 0) > 0 || (l.defects ?? []).some(fatal);
   // A page the look could not play, or a fix made once the time was up, is still played once by the smoke: what it
   // finds thrown or blank is never kept as done (staging 2026-12-16). The last page that held is kept in its place.
   const unseen = async (i: number): Promise<Refined> => {
     const s = await d.smoke?.(html, i + 1) ?? null;
-    if (!s || !unkeepable(s)) return { html, rounds: i, looked: false, ...(s ? { smoked: true } : {}) };
+    if (!s || !fails(html, s)) return { html, rounds: i, looked: false, ...(s ? { smoked: true } : {}) };
     const major = machineFaults(s, d.frameMs);
     return good ? { html: good, rounds: i, looked: false, smoked: true, left: major } : { failed: major, rounds: i };
   };
   for (let i = 0; ; i++) {
-    if (late()) return i ? unseen(i) : { html, rounds: i, looked: false };
+    if (!repair && late()) return i ? unseen(i) : { html, rounds: i, looked: false };
     let look = await d.look(html, i + 1);
     if (!look && d.smoke) {
       look = await d.smoke(html, i + 1);
-      if (look && !unkeepable(look)) { await d.show?.(html); return { html, rounds: i, looked: false, smoked: true }; }
+      if (look && !fails(html, look) && !repair) { await d.show?.(html); return { html, rounds: i, looked: false, smoked: true }; }
     }
-    // The first page the machine finds keepable is shown at once; the fixes go on behind it.
-    if (look && !unkeepable(look)) { good = html; await d.show?.(html); }
+    if (repair) {
+      // The look after the one repair decides; no third look.
+      const after = shots(look), wasPixels = repair.changed === null;
+      repair.changed = changed(before?.front, after.front);
+      const major = look ? machineFaults(look, d.frameMs) : [];
+      const out = { repair, before, after };
+      if (now() > repairUntil) return { failed: ['the repair ran past its time', ...major], rounds: i, ...out };
+      if (!look) return { failed: ['the page was not seen after its repair'], rounds: i, ...out };
+      if (fails(html, look)) return { failed: major, rounds: i, ...out };
+      if (wasPixels && repair.changed !== true)
+        return { failed: [repair.changed === false ? 'the screen is the same after the repair, so nothing was shown to change' : 'no before and after picture at 390 by 844, so the repair is not proven', ...major], rounds: i, ...out };
+      await d.show?.(html);
+      return { html, rounds: i, looked: !look.smoke, ...(major.length ? { left: major } : {}), ...out };
+    }
     if (!look) return { html, rounds: i, looked: false };
     const major = machineFaults(look, d.frameMs);
+    if (fails(html, look)) {
+      // A fix that broke a page that held keeps the page that held.
+      if (good) return { html: good, rounds: i, looked: false, left: major };
+      const line = oneLine(look);
+      if (!line) return { failed: major, rounds: i };
+      before = shots(look);
+      // `changed` null marks a repair of the pixels until the look after it says whether the screen changed.
+      repair = { line, tried: true, changed: pixelsFailed(look) ? null : false };
+      repairUntil = now() + REPAIR_MS;
+      const next = await d.build([line], i + 1, html, AbortSignal.timeout(REPAIR_MS));
+      if (!next) return { failed: major, rounds: i + 1, repair, before };
+      html = next;
+      continue;
+    }
+    // The first page the machine finds keepable is shown at once; the advice goes on behind it.
+    if (!good) { good = html; await d.show?.(html); }
+    good = html;
     if (!major.length) return { html, rounds: i, looked: !look.smoke };
-    // Out of fixes, a page that still throws or draws nothing is not kept as done; one that held before a fix broke it is.
-    const spent = (n: number): Refined => (!unkeepable(look!) ? { html, rounds: n, looked: false, left: major } : good ? { html: good, rounds: n, looked: false, left: major } : { failed: major, rounds: n });
-    if (i === rounds) return spent(i);
-    if (late()) return spent(i);
+    const spent = (n: number): Refined => ({ html, rounds: n, looked: false, left: major });
+    if (i === rounds || late()) return spent(i);
     // A fix in flight is given what is left of the budget and a short grace for a patch that is nearly done, never more:
     // a page rebuilt whole took a minute, and the person waited minutes for a page they already had (QA of the staging make).
     const next = await d.build(major, i + 1, html, fixTime(d));
     // A fix that could not be made keeps the page it had: it met its order.
-    if (!next) return late() && !unkeepable(look) ? { html, rounds: i + 1, looked: false } : spent(i + 1);
+    if (!next) return late() ? { html, rounds: i + 1, looked: false } : spent(i + 1);
     html = next;
   }
 }
