@@ -90,6 +90,11 @@
   // Drag: a clearly sideways drag (the page turn) or vertical drag (the next tiffin) that scrolled nothing, on an element
   // the work does not claim, is the app's. Sideways drags carry dx, vertical ones dy.
   var sy, sx, sc, claimed, axis, dy, dx, pts, lx = 0, ly = 0;
+  // Which way the app turns this page's tab ({tiffin:'stage', turns}): up and down unless it says sideways.
+  var turns = "y";
+  addEventListener("message", function(e) {
+    if (e.source === parent && e.data && e.data.tiffin === "stage" && (e.data.turns === "x" || e.data.turns === "y")) turns = e.data.turns;
+  });
   function scrolls(t) {
     var s = [];
     for (var e = t; e && e.nodeType === 1; e = e.parentElement) {
@@ -202,8 +207,11 @@
     if (axis == null && (Math.abs(ddx) > 10 || Math.abs(ddy) > 10)) {
       // A drag on what the page claims, where nothing in the page would scroll, is kept on the page ("keep"): no pan of the
       // app around it takes the finger away (a pan would cancel the page's own pointer events mid-stroke).
+      // State A (docs/INTERACTION_SPEC.md §1): the axis the pages turn along is the app's even there, once nothing scrolls
+      // that way; only the cross axis is kept. A still scrolling page keeps the finger (settling), as everywhere.
       var vert = Math.abs(ddy) >= Math.abs(ddx), scrolls = vert ? canScroll(e.target, -ddy) : canScrollX(e.target, -ddx);
-      axis = claimed ? (scrolls ? "no" : "keep") : settling ? "no" : Math.abs(ddy) > 1.5 * Math.abs(ddx) ? (canScroll(e.target, -ddy) ? "no" : "y") : Math.abs(ddx) > 1.5 * Math.abs(ddy) ? (canScrollX(e.target, -ddx) ? "no" : "x") : "no";
+      var along = turns === "y" ? Math.abs(ddy) > 1.5 * Math.abs(ddx) : Math.abs(ddx) > 1.5 * Math.abs(ddy);
+      axis = claimed ? (scrolls || settling ? "no" : along ? turns : "keep") : settling ? "no" : Math.abs(ddy) > 1.5 * Math.abs(ddx) ? (canScroll(e.target, -ddy) ? "no" : "y") : Math.abs(ddx) > 1.5 * Math.abs(ddy) ? (canScrollX(e.target, -ddx) ? "no" : "x") : "no";
       if (axis === "x") pts = [[e.timeStamp, sx]];
       if (axis === "x" || axis === "y") lock();
     }
@@ -211,7 +219,7 @@
       if (e.cancelable) e.preventDefault();
       return;
     }
-    if ((axis === "y" || axis === "x") && (claimed || moved())) {
+    if ((axis === "y" || axis === "x") && ((claimed && axis !== turns) || moved())) {
       say(axis === "y" ? { tiffin: "release", dy: 0, v: 0 } : { tiffin: "release", dx: 0, v: 0 });
       axis = "no";
       unlock();
