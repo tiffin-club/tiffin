@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { externalImports } from '../src/make/scripts.js';
+import { gateFaults } from '../src/make/gate.js';
 import { heard, refine, smokeAt, ERRS, PHONE, forLook, type Look } from '../src/make/critic.js';
 import { inspect } from '../src/make/inspect.js';
 import { inlineScripts, located, namedScripts, placeOf, scriptFaults } from '../src/make/scripts.js';
@@ -151,5 +153,19 @@ describe('a page that throws is never kept as done', () => {
       until: 60_000, now: () => clock,
     });
     expect(r).toMatchObject({ html: '<p>1</p>', smoked: true, left: [expect.stringMatching(/THREE is not defined/)] });
+  });
+});
+
+describe('a module that imports from a site it cannot reach is held before the look (G1)', () => {
+  const mod = (body: string) => `<!doctype html><html><head><title>T</title></head><body><section class="face front"></section><section class="face back"><a href="https://a.example/x">go</a></section><script type="module">${body}</script></body></html>`;
+  it('names each address imported, export ... from, or import(); five at most', () => {
+    expect(externalImports(mod("import gsap from 'https://esm.sh/gsap';\nexport { a } from \"https://x.example/a.js\";\nconst m = await import( 'https://unpkg.com/y' );"))).toEqual(['https://esm.sh/gsap', 'https://x.example/a.js', 'https://unpkg.com/y']);
+    expect(externalImports(mod("import * as THREE from 'three'; import x from './x.js'"))).toEqual([]);
+  });
+  it('turns back a site the page cannot reach as NOT_GRANTED; a granted host passes, and three on a CDN is read as its bare name', () => {
+    const bad = gateFaults(mod("import gsap from 'https://cdn.skypack.dev/gsap'"));
+    expect(bad).toEqual([expect.objectContaining({ code: 'NOT_GRANTED', at: 'import https://cdn.skypack.dev/gsap', says: expect.stringMatching(/a site a page cannot reach when it plays; load it from cdnjs/) })]);
+    expect(gateFaults(mod("import gsap from 'https://esm.sh/gsap'"))).toEqual([]);
+    expect(gateFaults(mod("import * as THREE from 'https://esm.sh/three@0.170.0'; import { OrbitControls } from 'https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js'"))).toEqual([]);
   });
 });

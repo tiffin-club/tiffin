@@ -78,9 +78,9 @@ describe('how an outside agent is held to it where its page is published', () =>
   });
 
   /** C-Side as `lookAt` reads it: the first load answers with these outputs and errors. */
-  const eyes = (o: Record<string, unknown>, errors: string[] = []): { CSIDE: Fetcher; asked: number } => {
+  const eyes = (o: Record<string, unknown>, errors: string[] = [], reached?: string[]): { CSIDE: Fetcher; asked: number } => {
     const seen = { CSIDE: null as unknown as Fetcher, asked: 0 };
-    const out = { ok: true, outputs: PHONE.names.map((n) => o[n] ?? null), errors };
+    const out = { ok: true, outputs: PHONE.names.map((n) => o[n] ?? null), errors, ...(reached ? { asked: reached } : {}) };
     // One look is five loads (four phones and the wide screen); anything else C-Side is asked is not counted.
     seen.CSIDE = { fetch: async (_u: string, init: { body: string }) => { if ((JSON.parse(init.body) as { loads: unknown[] }).loads.length === 5) seen.asked++; return Response.json({ outs: [out, { ok: false }, { ok: false }, { ok: false }, { ok: false }] }); } } as unknown as Fetcher;
     return seen;
@@ -109,6 +109,14 @@ describe('how an outside agent is held to it where its page is published', () =>
     const [bad, status] = await publishPage({ ...env, CSIDE: dead.CSIDE }, 'g_1', page(GOOD), fetch, 'hermes');
     expect(status).toBe(422);
     expect(bad).toMatchObject({ gates: { g2: 'pass', g3: 'fail', says: [expect.stringContaining('CANVAS_BLANK')] } });
+  });
+
+  it('a page that reached a site as it played is sent back with G1, naming the host', async () => {
+    const { env } = await world();
+    const cdn = eyes(SAME, [], ['https://api.example.com/scores.json', 'https://cdn.tailwindcss.com/3.4.1']);
+    const [bad, status] = await publishPage({ ...env, CSIDE: cdn.CSIDE }, 'g_1', page(GOOD), fetch, 'hermes');
+    expect(status).toBe(422);
+    expect(bad).toMatchObject({ gates: { g1: 'fail', says: [expect.stringMatching(/played: api\.example\.com;/)] } });
   });
 
   it('with no eyes, or for the house\'s own page (already played), the page is not played again', async () => {

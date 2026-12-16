@@ -57,6 +57,14 @@ describe('C-Side, the box that reads a site as it is drawn', () => {
     expect(at('box/server.mjs')).toMatch(/await settle\(page, [^;]*l\.settle === 'words'\)/);
   });
 
+  it('says what code or data the page reached for, let through or blocked, so a page waiting on a site is seen (G1); fonts and pictures are its look', () => {
+    const src = at('box/server.mjs');
+    // Logged before the route decides, so what the work net aborts is in the log too; data:, blob: and about: are the page's own.
+    expect(src).toMatch(/let ok = u\.startsWith\('data:'\)[^\n]*\n\s*if \(!ok && asked\.size < 30 && \['script', 'fetch', 'xhr', 'websocket'\]\.includes\(type\)\) asked\.add\(u\.slice\(0, 300\)\);/);
+    expect(src).toMatch(/return \{ ok: true, [^}]*errors, asked: \[\.\.\.asked\] \};/);
+    expect(src).toMatch(/return \{ ok: false, [^}]*errors, asked: \[\.\.\.asked\] \};/);
+  });
+
   it('gives up opening a site that does not answer in 8 s, so one silent host no longer holds every article read with it', async () => {
     let sent: { loads: { settle?: string; openMs?: number }[] } | undefined;
     const env = { CSIDE: { fetch: async (_u: string, init?: RequestInit) => { sent = JSON.parse(String(init?.body)); return Response.json({ outs: [] }); } } };

@@ -14,7 +14,7 @@ const d = (kind: string, px = '', at = 'iPhone 16 front') => ({ kind, selector: 
 describe('the five gates are judged in one place', () => {
   it('keeps a page no gate failed, and names the ones that did', () => {
     const g = verdictOf({ html: HTML, look: look(), now: 1 });
-    expect(g).toEqual({ g1: 'unchecked', g2: 'pass', g3: 'pass', g4: 'unchecked', g5: 'unchecked', says: [], at: 1 });
+    expect(g).toEqual({ g1: 'pass', g2: 'pass', g3: 'pass', g4: 'unchecked', g5: 'unchecked', says: [], at: 1 });
     expect(keepable(g)).toBe(true);
     expect(failed(g)).toEqual([]);
     const bad = verdictOf({ html: HTML, look: look({ errors: ['TypeError: m is undefined at line 105: ringAt(m)'] }) });
@@ -22,8 +22,8 @@ describe('the five gates are judged in one place', () => {
     expect(failed(bad)).toEqual(['g2']);
   });
 
-  it('with no eyes, only what the page\'s own text shows is judged; nothing is passed unseen', () => {
-    expect(verdictOf({ html: HTML, look: null })).toMatchObject({ g1: 'unchecked', g2: 'unchecked', g3: 'unchecked', g4: 'unchecked', g5: 'unchecked', says: [] });
+  it('with no eyes, only what the page\'s own text shows is judged (G1 and a script that does not parse); nothing else is passed unseen', () => {
+    expect(verdictOf({ html: HTML, look: null })).toMatchObject({ g1: 'pass', g2: 'unchecked', g3: 'unchecked', g4: 'unchecked', g5: 'unchecked', says: [] });
     // A script that does not parse fails G2 before anything plays.
     const g = verdictOf({ html: HTML.replace('getContext("2d")', 'getContext("2d"'), look: null });
     expect(g.g2).toBe('fail');
@@ -71,5 +71,20 @@ describe('the five gates are judged in one place', () => {
       expect(keepable(verdictOf({ html: HTML, look: l }))).toBe(false);
     }
     expect(GATES).toHaveLength(5);
+  });
+
+  it('G1 fails a page that imports from, or reaches as it plays, a site it may not reach; three by any CDN address is pinned', () => {
+    const mod = (body: string) => HTML.replace('<script>', '<script type="module">' + body + ';');
+    expect(verdictOf({ html: mod("import * as THREE from 'https://esm.sh/three@0.170.0'"), look: null }).g1).toBe('pass');
+    // A library from a host the page's CSP grants is reachable where it plays (the makers are told to load from them).
+    expect(verdictOf({ html: mod("import gsap from 'https://esm.sh/gsap'"), look: null }).g1).toBe('pass');
+    const skypack = verdictOf({ html: mod("import gsap from 'https://cdn.skypack.dev/gsap'"), look: null });
+    expect(skypack.g1).toBe('fail');
+    expect(skypack.says[0]).toMatch(/^a script imports https:\/\/cdn\.skypack\.dev\/gsap from the web; a page reaches only cdnjs/);
+    expect(verdictOf({ html: mod("const m = await import('https://x.example/x.js')"), look: null }).g1).toBe('fail');
+    const reached = verdictOf({ html: HTML, look: look({ asked: ['data:image/png;base64,x', 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js', 'https://api.example.com/scores', 'https://api.example.com/x', 'http://esm.sh/x'] }) });
+    expect(reached.g1).toBe('fail');
+    expect(reached.says).toEqual([expect.stringMatching(/reached outside itself as it played: api\.example\.com, esm\.sh;/)]);
+    expect(verdictOf({ html: HTML, look: look({ asked: ['https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js', 'blob:x'] }) }).g1).toBe('pass');
   });
 });

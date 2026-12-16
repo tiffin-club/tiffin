@@ -14,6 +14,8 @@ import { THREE_DIR } from './three.js';
 /** Where a page may load scripts, styles and fonts from. Agent-made HTML often uses these. */
 export const SCRIPT_HOSTS = ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'unpkg.com', 'cdn.tailwindcss.com', 'esm.sh'] as const;
 const CDNS = SCRIPT_HOSTS.map((h) => 'https://' + h).join(' ');
+/** Whether a page may reach this address for a library when it plays: https, on a host its CSP grants. */
+export const granted = (u: string): boolean => { try { const x = new URL(u); return x.protocol === 'https:' && (SCRIPT_HOSTS as readonly string[]).includes(x.hostname); } catch { return false; } };
 
 /*
  * The mark on a page a model wrote. The server sets it after the model has answered, so the model cannot leave it
