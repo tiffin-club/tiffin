@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import { unkeepable, type Look } from '../src/make/critic.js';
+import { failed, keepable, verdictOf, GATES } from '../src/make/verdict.js';
+
+/*
+ * The five gates, judged in one place from what a machine measured (src/make/verdict.ts). These looks are written for
+ * the test: they say what the judge does with a measure, not how good any made page is.
+ */
+const HTML = '<!doctype html><html><head><title>T</title></head><body><section class="face front"><canvas id="scene"></canvas></section><script>var c=document.getElementById("scene").getContext("2d")</script></body></html>';
+const TEXT = '<!doctype html><html><head><title>T</title></head><body><section class="face front"><h1>Words</h1></section></body></html>';
+const look = (o: Partial<Look> = {}): Look => ({ frameMs: 4, errors: [], still: false, voids: [], defects: [], ...o });
+const d = (kind: string, px = '', at = 'iPhone 16 front') => ({ kind, selector: 'canvas#scene', px, css: '', at });
+
+describe('the five gates are judged in one place', () => {
+  it('keeps a page no gate failed, and names the ones that did', () => {
+    const g = verdictOf({ html: HTML, look: look(), now: 1 });
+    expect(g).toEqual({ g1: 'unchecked', g2: 'pass', g3: 'pass', g4: 'unchecked', g5: 'unchecked', says: [], at: 1 });
+    expect(keepable(g)).toBe(true);
+    expect(failed(g)).toEqual([]);
+    const bad = verdictOf({ html: HTML, look: look({ errors: ['TypeError: m is undefined at line 105: ringAt(m)'] }) });
+    expect(keepable(bad)).toBe(false);
+    expect(failed(bad)).toEqual(['g2']);
+  });
+
+  it('with no eyes, only what the page\'s own text shows is judged; nothing is passed unseen', () => {
+    expect(verdictOf({ html: HTML, look: null })).toMatchObject({ g1: 'unchecked', g2: 'unchecked', g3: 'unchecked', g4: 'unchecked', g5: 'unchecked', says: [] });
+    // A script that does not parse fails G2 before anything plays.
+    const g = verdictOf({ html: HTML.replace('getContext("2d")', 'getContext("2d"'), look: null });
+    expect(g.g2).toBe('fail');
+    expect(g.says[0]).toMatch(/line \d+/);
+  });
+
+  it('the smoke judges what it measures: it fails G3 on a dead canvas, and never passes G3, G4 or G5', () => {
+    const smoke = verdictOf({ html: HTML, look: look({ smoke: true }) });
+    expect(smoke).toMatchObject({ g2: 'pass', g3: 'unchecked', g4: 'unchecked', g5: 'unchecked' });
+    expect(verdictOf({ html: HTML, look: look({ smoke: true, defects: [d('CANVAS_BLANK', 'nothing was drawn: 390×844px of a see-through buffer')] }) }).g3).toBe('fail');
+  });
+
+  it('G3 fails on a canvas that draws nothing, flat, or under the phone\'s pixels; a small canvas under-buffered is not fatal', () => {
+    for (const x of [d('CANVAS_BLANK', 'nothing was drawn'), d('CANVAS_FLAT', 'the centre is one tone (std 2.9)'), d('CANVAS_SCALE', 'main canvas: 300×150 of buffer for 390×676 at dpr 2'), d('IMG_BROKEN', '120×80px of nothing')])
+      expect(verdictOf({ html: HTML, look: look({ defects: [x] }) }).g3, x.kind).toBe('fail');
+    expect(verdictOf({ html: HTML, look: look({ defects: [d('CANVAS_SCALE', '60×60 of buffer for 120×120 at dpr 2')] }) }).g3).toBe('pass');
+    expect(verdictOf({ html: HTML, look: look({ voids: ['an empty box (div.card, 300×200 at 0,0)'] }) }).g3).toBe('fail');
+  });
+
+  it('G3 for a page that draws no canvas: it moves, and it shows something on the phone', () => {
+    expect(verdictOf({ html: TEXT, look: look({ still: true }) }).g3).toBe('fail');
+    expect(verdictOf({ html: TEXT, look: look({ defects: [{ ...d('EMPTY_SCREEN', '1.2% of the screen holds anything'), selector: 'body' }] }) }).g3).toBe('fail');
+    expect(verdictOf({ html: TEXT, look: look() }).g3).toBe('pass');
+    // A scene still for a moment is the canvas's own gate, not this one.
+    expect(verdictOf({ html: HTML, look: look({ still: true }) }).g3).toBe('pass');
+  });
+
+  it('says exactly one line, with no line breaks, for each gate that failed', () => {
+    const g = verdictOf({ html: HTML, look: look({ errors: ['TypeError: a\n  at b', 'second'], defects: [d('CANVAS_FLAT', 'the centre is one tone (std 1)'), d('CANVAS_BLANK', 'x')] }) });
+    expect(failed(g)).toEqual(['g2', 'g3']);
+    expect(g.says).toHaveLength(2);
+    for (const s of g.says) expect(s).not.toMatch(/\n/);
+    expect(g.says[1]).toMatch(/CANVAS_FLAT/);
+  });
+
+  it('never keeps what the look already refuses', () => {
+    const refused: Look[] = [
+      look({ errors: ['boom'] }), look({ voids: ['an empty box'] }),
+      ...['IMG_BROKEN', 'CANVAS_BLANK', 'CANVAS_FLAT'].map((k) => look({ defects: [d(k, 'x')] })),
+      look({ defects: [d('CANVAS_SCALE', 'main canvas: 300×150 of buffer for 390×676 at dpr 2')] }),
+      look({ smoke: true, errors: ['boom'] }), look({ smoke: true, defects: [d('CANVAS_BLANK', 'x')] }),
+    ];
+    for (const l of refused) {
+      expect(unkeepable(l)).toBe(true);
+      expect(keepable(verdictOf({ html: HTML, look: l }))).toBe(false);
+    }
+    expect(GATES).toHaveLength(5);
+  });
+});

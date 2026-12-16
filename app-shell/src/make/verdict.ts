@@ -1,0 +1,69 @@
+import { fatal, machineFaults, VIEWPORTS, type Look } from './critic.js';
+import { scriptFaults } from './scripts.js';
+
+/*
+ * The five gates a made page is judged by, in one place (spec G1~G5, 2026-12-16: a 3D page that drew nothing passed
+ * every check and was kept as done). Each gate is judged from what a machine measured, never by a model:
+ * - G1 bundle: the page reaches no site of its own when it plays;
+ * - G2 boot: every script parses, and nothing is thrown as it plays;
+ * - G3 pixels: the face's main canvas is drawn, at the phone's pixels and not one tone; a page with no canvas moves
+ *   and shows something; no box stands empty and no picture is broken;
+ * - G4 two faces: the back turns, is used, and the front rests behind it;
+ * - G5 the 390 by 844 screen: nothing is under the app, off the side, or over the title.
+ * A gate with no eyes on it is 'unchecked', never 'pass': the card writes no tick it did not measure. G1, G4 and G5
+ * are judged by the pull requests that measure them; until then they say 'unchecked'.
+ * Only the server judges; the app reads the words (web/src/doing.ts).
+ */
+export type Gate = 'g1' | 'g2' | 'g3' | 'g4' | 'g5';
+export type Verdict = 'pass' | 'fail' | 'unchecked';
+export const GATES = ['g1', 'g2', 'g3', 'g4', 'g5'] as const;
+
+export interface Gates {
+  g1: Verdict; g2: Verdict; g3: Verdict; g4: Verdict; g5: Verdict;
+  /** One line for each gate that failed, in the builder's own words (what to change). At most 5. */
+  says: string[];
+  /** The one-line repair this page was given, and whether the screen changed after it. */
+  repair?: { line: string; tried: boolean; changed: boolean | null };
+  /** The 390 by 844 front and back as the gate last shot them (base64 JPEG), for the evidence gate. */
+  shots?: { front?: string; back?: string };
+  at: number;
+}
+
+/** Whether the page may be kept: no gate failed (a gate with no eyes is kept, and marked). */
+export const keepable = (g: Gates): boolean => !GATES.some((k) => g[k] === 'fail');
+/** The gates that failed, for the card and the log: [] when none did. */
+export const failed = (g: Gates): Gate[] => GATES.filter((k) => g[k] === 'fail');
+
+/** A page that draws: a canvas in its markup, or one its script makes (three.js makes its own). */
+const DRAWS = /<canvas\b|getContext\s*\(|WebGLRenderer|createElement\(\s*["']canvas["']\)/i;
+const PHONE = VIEWPORTS[0].name;
+
+/** G2: a script that does not parse, or what the page threw; the first, in one line. */
+function boot(html: string, look: Look | null): [Verdict, string?] {
+  const bad = scriptFaults(html)[0];
+  if (bad) return ['fail', bad.says];
+  if (!look) return ['unchecked'];
+  return look.errors[0] ? ['fail', `the page throws: ${look.errors[0]}`] : ['pass'];
+}
+
+/** G3: what the phone saw drawn. The smoke measures only what is never kept, so it can fail this gate, never pass it. */
+function pixels(html: string, look: Look | null): [Verdict, string?] {
+  if (!look) return ['unchecked'];
+  const dead = (look.defects ?? []).find(fatal);
+  if (dead) return ['fail', machineFaults({ frameMs: null, errors: [], defects: [dead] })[0]];
+  if (look.voids?.length) return ['fail', machineFaults({ frameMs: null, errors: [], voids: look.voids.slice(0, 1) })[0]];
+  if (look.smoke) return ['unchecked'];
+  if (!DRAWS.test(html)) {
+    if (look.still) return ['fail', machineFaults({ frameMs: null, errors: [], still: true })[0]];
+    const empty = (look.defects ?? []).find((d) => d.kind === 'EMPTY_SCREEN' && d.at.includes(PHONE));
+    if (empty) return ['fail', machineFaults({ frameMs: null, errors: [], defects: [empty] })[0]];
+  }
+  return ['pass'];
+}
+
+/** The five gates for a page and its look (null: no eyes answered). */
+export function verdictOf(input: { html: string; look: Look | null; now?: number }): Gates {
+  const [g2, s2] = boot(input.html, input.look), [g3, s3] = pixels(input.html, input.look);
+  const says = [s2, s3].filter((s): s is string => !!s).map((s) => s.replace(/\s+/g, ' ').slice(0, 300));
+  return { g1: 'unchecked', g2, g3, g4: 'unchecked', g5: 'unchecked', says, at: input.now ?? Date.now() };
+}

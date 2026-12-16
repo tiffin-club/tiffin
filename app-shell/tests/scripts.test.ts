@@ -93,6 +93,15 @@ describe('the smoke: a page the look could not play is still played once', () =>
     expect(got!.defects).toHaveLength(1);
     expect(await smokeAt({ CSIDE: fake(null) }, 'b', page('x()'))).toBeNull();
   });
+
+  it('plays at the phone\'s pixel ratio, and keeps a main canvas left at the 300 by 150 default as never kept', async () => {
+    let body: { loads: { steps: unknown[]; viewport: { width: number; deviceScaleFactor?: number } }[] } | null = null;
+    const main = { kind: 'CANVAS_SCALE', selector: 'canvas#scene', px: 'main canvas: 300×150 of buffer for 390×676 at dpr 2', css: '' };
+    const small = { kind: 'CANVAS_SCALE', selector: 'canvas#mini', px: '60×60 of buffer for 120×120 at dpr 2', css: '' };
+    const got = await smokeAt({ CSIDE: fake([{ ok: true, outputs: [4, [], [main, small]] }], (b) => { body = b; }) }, 'b', page('x()'));
+    expect(body!.loads[0]!.viewport.deviceScaleFactor).toBe(2);
+    expect(got!.defects!.map((d) => d.selector)).toEqual(['canvas#scene']);
+  });
 });
 
 describe('a page that throws is never kept as done', () => {
