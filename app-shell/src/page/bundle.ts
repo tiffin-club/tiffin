@@ -3,6 +3,7 @@ import { personOf } from '../account/auth.js';
 import { withBridge } from '../play/bridge.js';
 import { withFonts } from '../play/fonts.js';
 import { playHeaders, privateHost } from '../play/serve.js';
+import { PAGE_ALL_MAX, PAGE_HTML_MAX } from './limits.js';
 import type { Fetch } from '../store/read.js';
 import { say, tiffinFor } from '../track/align.js';
 import { dataFaults, htmlFaults, shapeFaults, type Fault } from '../track/character.js';
@@ -37,12 +38,13 @@ export interface PageEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; 
 export interface Manifest { id: string; tiffin: string; title: string; subtitle: string | null; cover: string | null; appUrl: string; updatedAt: number; advice?: string[] }
 
 // A single rich scene (three.js, shaders, an inline field of data) runs to several megabytes (QA #514 item 6: 2.6 MB refused at 2).
-const MAX_HTML = 6 * 1024 * 1024;
+const MAX_HTML = PAGE_HTML_MAX;
+/** A page's data, apart from its html. */
+const MAX_DATA = 6 * 1024 * 1024;
 const MAX_ASSET = 16 * 1024 * 1024;
 /** A file sent on its own (PUT .../assets/<name>), streamed to R2 without being held in memory: a city model, a long clip. */
 const MAX_STREAM = 64 * 1024 * 1024;
 const MAX_ASSETS = 40;
-const MAX_ALL = 24 * 1024 * 1024;
 const MAX_STATE = 16 * 1024;
 const MAX_NOTE = 1000;
 const PAGES_PER_DAY = 40;
@@ -157,7 +159,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (!title) return [{ error: 'BAD_TITLE' }, 400];
   const subtitle = b.subtitle === undefined || b.subtitle === null ? null : text(b.subtitle, 120);
   if (b.subtitle !== undefined && b.subtitle !== null && !subtitle) return [{ error: 'BAD_SUBTITLE' }, 400];
-  if (typeof b.html !== 'string' || b.html.length > MAX_HTML + MAX_ALL * 1.4) return [{ error: 'BAD_HTML' }, 400];
+  if (typeof b.html !== 'string' || b.html.length > PAGE_ALL_MAX * 1.4) return [{ error: 'BAD_HTML' }, 400];
   const lifted = liftInline(b.html), html = lifted.html;
   if (!html.trim() || html.length > MAX_HTML) return [{ error: 'BAD_HTML' }, 400];
   const given = b.assets === undefined ? [] : b.assets;
@@ -180,7 +182,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (cover !== null && !names.includes(cover)) return [{ error: 'BAD_COVER' }, 400];
   const color = typeof b.color === 'string' && /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : '#121110';
   const data = JSON.stringify(withoutKit(withoutFresh(b.data ?? null)));
-  if (data.length > MAX_HTML) return [{ error: 'BAD_DATA' }, 400];
+  if (data.length > MAX_DATA) return [{ error: 'BAD_DATA' }, 400];
   // Held to its tiffin's character, whichever agent made it (src/track/character.ts): what fails goes back to fix.
   const character = tiffin.upkeep?.character ?? null;
   // A page an outside agent wrote is held to the one gate too (src/make/inspect.ts): sent back to be fixed with its faults, or kept and told them.
@@ -196,7 +198,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const bad = got.find((g): g is { error: string } => 'error' in g);
   if (bad) return [bad, 400];
   const assets = got as Asset[];
-  if (assets.reduce((n, a) => n + a.bytes.length, 0) > MAX_ALL) return [{ error: 'ASSET_TOO_BIG' }, 400];
+  if (html.length + assets.reduce((n, a) => n + a.bytes.length, 0) > PAGE_ALL_MAX) return [{ error: 'ASSET_TOO_BIG' }, 400];
   // Played on the phone screens as the house's own pages are, with the files it names; what is never kept is sent back.
   let advice = hold === 'advise' ? gate.map((f) => f.says) : [];
   let unchecked = false;
@@ -261,7 +263,7 @@ export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
   if (row.made_by !== personId) return [{ error: 'NOT_YOURS' }, 403];
   data = withoutKit(withoutFresh(data ?? null));
   const json = JSON.stringify(data);
-  if (json.length > MAX_HTML) return [{ error: 'BAD_DATA' }, 400];
+  if (json.length > MAX_DATA) return [{ error: 'BAD_DATA' }, 400];
   // New data keeps the shape the page was made for, and its tiffin's character (src/track/character.ts).
   const upkeep = storedUpkeep((await env.DB.prepare('SELECT upkeep FROM tracks WHERE id = ?').bind(row.track_id).first<{ upkeep: string | null }>())?.upkeep ?? null);
   const was = await dataOf(env.R2, id);

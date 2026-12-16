@@ -43,7 +43,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
   /** The first visit on this device: open, its grip says what to tell it (no lean-in shows it on a phone: peek.ts). */ first?: boolean;
   state: CurtainState; focus?: boolean; /** The colour of the tiffin the talk stands in (none: Home, neutral). */ tint?: string | null; /** A swipe across the open sheet: to the tiffin beside (1: next, -1: before). */ onSwipe?: (step: 1 | -1) => void; /** The tiffin picked on Mine (spec 12-11): the curtain's top always shows it. */ picked?: string | null; /** Mine's tiffins, for the island's reel (spec 12-13): a pick turns Mine, a new one starts the talk for it. */ tiffins?: string[]; onPick?: (tiffin: string) => void; onFresh?: () => void; /** A panel beside the stage: folded, its lip stays hanging in the column and is the way in. */ docked?: boolean; steps: Record<string, Step>; turns: Turn[];
   onState: (s: CurtainState) => void; onAnswer: (c: Choice | string, files?: Attachment[]) => void; onBack: () => void; onBottom: (px: number) => void;
-  onApps: () => void; onRefuse: (why: 'file') => void; onOpen: (page: string) => void; onStop: (run: string) => void; onAgain: (making: Making) => void;
+  onApps: () => void; onRefuse: (why: 'file' | { html: number }) => void; onOpen: (page: string) => void; onStop: (run: string) => void; onAgain: (making: Making) => void;
 }): JSX.Element {
   const body = useRef<HTMLDivElement>(null);
   const talk = useRef<HTMLDivElement>(null);

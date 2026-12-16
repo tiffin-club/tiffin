@@ -172,7 +172,7 @@ const SAID: Record<string, string> = {
   BAD_CADENCE: 'Cadence is daily or weekly.',
   BAD_TITLE: 'Give the page a title of at most 80 characters.',
   BAD_SUBTITLE: 'The subtitle is one line of at most 120 characters.',
-  BAD_HTML: 'Give the whole page as one html document of at most 6 MB, once data: pictures in it are taken out into assets (that is done for you).',
+  BAD_HTML: 'Give the whole page as one html document of at most 10 MB (30 MB with its files), once data: pictures in it are taken out into assets (that is done for you).',
   BAD_DATA: 'The data must be JSON of at most 6 MB.',
   BAD_ASSET: 'Each asset needs a plain file name with one of the extensions listed (no scripts, no SVG, no folders), named once, and an https address or base64.',
   ASSET_UNREADABLE: 'An asset could not be read as what its name says. Give an address that answers with the picture, clip or font itself.',
