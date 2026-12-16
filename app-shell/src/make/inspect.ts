@@ -1,7 +1,7 @@
 import { faceFaults, motionFaults, stageFaults, type Fault } from '../track/character.js';
 import { gateFaults } from './gate.js';
 import { lookAt, machineFaults, oneLine, smokeAt, type Look } from './critic.js';
-import { keepable, verdictOf, type Gates } from './verdict.js';
+import { keepable, ownKeepable, verdictOf, type Gates } from './verdict.js';
 import { orderFaults, type Spec } from './order.js';
 import { spendLook } from './held.js';
 import type { CSideEnv } from './capture.js';
@@ -52,14 +52,15 @@ export const playedBy = (by: string): Hold | null => (by === 'person' ? 'block' 
  * gates (src/make/verdict.ts): a page a gate fails is told everything the look found, so the agent fixes it in one round. `looked` is false when no eyes are bound, none answered, or the day's looks are spent: the
  * page is then let through on the static gate alone, and its maker marks it unchecked rather than passed.
  */
-export async function played(env: CSideEnv & { DB?: D1Database }, person: string, html: string, files: readonly { name: string; base64: string; type?: string }[]): Promise<{ faults: Fault[]; looked: boolean; gates: Gates }> {
+export async function played(env: CSideEnv & { DB?: D1Database }, person: string, html: string, files: readonly { name: string; base64: string; type?: string }[], own = false): Promise<{ faults: Fault[]; looked: boolean; gates: Gates }> {
   if (!env.CSIDE || (env.DB && !(await spendLook(env.DB, person)))) return { faults: [], looked: false, gates: verdictOf({ html, look: null }) };
   // Where the whole look did not answer, the smoke plays it once for what is never kept (src/make/critic.ts smokeAt).
   const look: Look | null = await lookAt(env, 'publish-' + person, html, files) ?? await smokeAt(env, 'publish-' + person, html, files);
   const gates = verdictOf({ html, look });
   if (!look) return { faults: [], looked: false, gates };
   // The gates decide; the agent is told what each gate said and everything else the look found, so it fixes it in one round.
-  if (keepable(gates)) return { faults: [], looked: !look.smoke, gates };
+  // A person's own page is held only to what is never kept (verdict.ts ownKeepable); every other page to all five gates.
+  if (own ? ownKeepable(gates, look) : keepable(gates)) return { faults: [], looked: !look.smoke, gates };
   const found = machineFaults(look), told = [...gates.says.filter((x) => !found.includes(x)), ...found];
   // The one line to fix first, as the house's own repair is given it (src/make/critic.ts oneLine): the agent fixes it and sends again.
   const line = oneLine(look) ?? gates.says[0];

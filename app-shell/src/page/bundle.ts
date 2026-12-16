@@ -219,7 +219,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const look = playedBy(by);
   if (look) {
     const files = assets.map((a) => ({ name: a.name, type: a.type, base64: btoa(Array.from(a.bytes, (c) => String.fromCharCode(c)).join('')) }));
-    const { faults: seen, looked, gates } = await played(env, personId, html, files);
+    const { faults: seen, looked, gates } = await played(env, personId, html, files, by === 'person');
     if (seen.length && look === 'block') return [{ error: 'CHECK_FAILED', faults: seen, gates, ...(gates.repair ? { repair: { line: gates.repair.line } } : {}) }, 422];
     advice = [...advice, ...seen.map((f) => f.says)];
     unchecked = !looked;
