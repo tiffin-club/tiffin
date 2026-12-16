@@ -290,7 +290,7 @@
 
   // On the stage (not in focus) the page's words are not picked up by a press: no selection, no handles, no callout (#570).
   // Fields and what the page made editable keep theirs; in focus the person can select and copy again.
-  var STAGE = "html[data-tf-calm] *,html[data-tf-calm] *::before,html[data-tf-calm] *::after{animation-play-state:paused!important}html[data-tf-stage] :not(input):not(textarea):not([contenteditable]):not([contenteditable] *){-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}";
+  var STAGE = "html[data-tf-calm] *,html[data-tf-calm] *::before,html[data-tf-calm] *::after{animation-play-state:paused!important}html[data-tf-stage] :not(input):not(textarea):not([contenteditable]):not([contenteditable] *){-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}canvas,svg,video,img{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}";
   function editable(t) {
     return !!t && t.nodeType === 1 && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
   }
@@ -309,9 +309,19 @@
   staged();
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", stageStyle);
   else stageStyle();
+  // In focus a press that starts on what the page plays with (what it claims, a canvas, svg, video or picture) picks up no
+  // words and calls nothing out: iOS turned a long press on a game into a selection with its Copy / Translate callout
+  // (owner, 2026-12-16). A press on the words still selects them.
+  var playing = false;
+  addEventListener("pointerdown", function(e) {
+    var t = e.target;
+    playing = owns(t) || !!(t && t.closest && t.closest("canvas,svg,video,img"));
+  }, true);
+  addEventListener("pointerup", function() { playing = false; }, true);
+  addEventListener("touchend", function() { playing = false; }, true);
   ["selectstart", "contextmenu"].forEach(function(k) {
     addEventListener(k, function(e) {
-      if (!inside() && !editable(e.target)) e.preventDefault();
+      if ((!inside() || playing) && !editable(e.target)) e.preventDefault();
     }, true);
   });
   addEventListener("message", function(e) {

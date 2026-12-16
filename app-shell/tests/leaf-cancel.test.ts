@@ -47,7 +47,7 @@ describe('the page\'s words on the stage', () => {
   it('are not selected or called out on the stage, fields aside; in focus they are again', () => {
     expect(bridge).toMatch(/html\[data-tf-stage\] :not\(input\):not\(textarea\):not\(\[contenteditable\]\)/);
     expect(bridge).toMatch(/-webkit-touch-callout:none!important/);
-    expect(bridge).toMatch(/\["selectstart", "contextmenu"\]\.forEach[\s\S]{0,120}if \(!inside\(\) && !editable\(e\.target\)\) e\.preventDefault\(\);/);
+    expect(bridge).toMatch(/\["selectstart", "contextmenu"\]\.forEach[\s\S]{0,120}if \(\(!inside\(\) \|\| playing\) && !editable\(e\.target\)\) e\.preventDefault\(\);/);
     expect(bridge).toMatch(/function staged\(\) \{\s*var on = !inside\(\);/);
   });
 });
