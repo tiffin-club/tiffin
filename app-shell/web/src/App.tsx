@@ -235,9 +235,11 @@ export function App(): JSX.Element {
   const [me, setMe] = useState<Me | null>(null);
   // Signed in, the turn kept on the account is the one shown, on this device too (turning.ts keptTurning).
   useEffect(() => {
-    const t = keptTurning(me?.person?.turn, localStorage.getItem(TURNING_KEY));
-    localStorage.setItem(TURNING_KEY, t); setPageTurn(t);
-  }, [me?.person?.turn]);
+    // The house's default (/admin) is shown where neither the account nor this device chose one, and never kept as a choice.
+    const t = keptTurning(me?.person?.turn, localStorage.getItem(TURNING_KEY), me?.houseTurn);
+    if (me?.person?.turn || localStorage.getItem(TURNING_KEY)) localStorage.setItem(TURNING_KEY, t);
+    setPageTurn(t);
+  }, [me?.person?.turn, me?.houseTurn]);
   /** A turn picked in the settings: it plays at once, kept on this device, and on the account when signed in. */
   const pickTurn = (t: Turning): void => {
     localStorage.setItem(TURNING_KEY, t); setPageTurn(t);

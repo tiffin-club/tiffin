@@ -19,6 +19,8 @@ export interface Me {
   age: 'ok' | 'no' | null;
   google: boolean;
   test: boolean;
+  /** The page turn for someone who never chose one, set on /admin. */
+  houseTurn?: string;
 }
 
 const post = async <T>(path: string, body: unknown = {}): Promise<T> => {

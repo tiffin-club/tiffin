@@ -69,7 +69,8 @@ describe('C-Side box time is counted and capped a day for the house (CSIDE_DAY_S
 
   it('is on every way into the worker, and set on staging and hermes', () => {
     const worker = readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8');
-    expect(worker.match(/env = metered\(env\);/g)).toHaveLength(3);
+    // The owner's knobs (src/admin/settings.ts) are laid over the env first, so a C-Side day set on /admin is the one metered.
+    expect(worker.match(/env = metered\(await tuned\(env\)\);/g)).toHaveLength(3);
     const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
     expect(toml.match(/CSIDE_DAY_SECONDS = "\d+"/g)).toHaveLength(2);
   });

@@ -9,7 +9,7 @@ export const TYPES = ['feat', 'fix', 'perf', 'refactor', 'test', 'docs', 'ci', '
 export const SURFACES = [
   'app', 'holding', 'staging', 'brand', 'plugin', 'release', 'pr', 'claude',
   'talk', 'player', 'connector', 'join', 'auth', 'oauth', 'model', 'hosts', 'ledger', 'deps', 'cside',
-  'make', 'play',
+  'make', 'play', 'admin',
 ];
 
 const TITLE = /^([a-z]+)\(([a-z0-9-]+)\): (\S.*)$/;

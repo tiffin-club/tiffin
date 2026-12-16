@@ -9,7 +9,7 @@ import { RailDown, Stopped, type Attached, type Heard, type Rail, type Reply, ty
  * A person's share is two (owner 12-11): chat, the quick answers (`data`), and making, the lookups and the writing of a
  * page (`scout`, `write`, `top`). One spent leaves the other whole, and each says which it was (HOUSE_LIMIT, HOUSE_MAKE_LIMIT).
  */
-export interface HouseEnv { DB?: D1Database; ANTHROPIC_API_KEY?: string; MODEL_API_BASE?: string; HOUSE_PER_PERSON?: string; HOUSE_PER_MAKE?: string; HOUSE_PER_DAY?: string; HOUSE_UNLIMITED?: string }
+export interface HouseEnv { DB?: D1Database; ANTHROPIC_API_KEY?: string; MODEL_API_BASE?: string; HOUSE_PER_PERSON?: string; HOUSE_PER_MAKE?: string; HOUSE_PER_DAY?: string; HOUSE_UNLIMITED?: string; /** The owner's model per tier, from /admin (src/admin/settings.ts); held there to LATEST's names. */ HOUSE_MODEL_TOP?: string; HOUSE_MODEL_WRITE?: string; HOUSE_MODEL_DATA?: string }
 
 import { LATEST } from '../family.js';
 
@@ -66,7 +66,7 @@ export function houseRail(env: HouseEnv, person: string): Rail | undefined {
         for (let resumed = 0; ; resumed++) {
           const params = {
             // A quick answer and a lookup run on the small family; only a page written whole runs on the Opus.
-            model: q.tier === 'top' ? MODEL : q.tier === 'write' ? LATEST.sonnet : LATEST.haiku,
+            model: q.tier === 'top' ? env.HOUSE_MODEL_TOP ?? MODEL : q.tier === 'write' ? env.HOUSE_MODEL_WRITE ?? LATEST.sonnet : env.HOUSE_MODEL_DATA ?? LATEST.haiku,
             max_tokens: Math.max(q.maxTokens, 4000),
             output_config: { effort: q.effort ?? (q.tier === 'top' ? 'high' as const : q.tier === 'write' ? 'medium' as const : 'low' as const) },
             system: q.system,
