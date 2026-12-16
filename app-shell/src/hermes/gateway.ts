@@ -159,6 +159,7 @@ export const GUIDE = [
   SCRIM,
   'A page you send lands in the person\'s Mine at once, in their Hermes tiffin, and the app opens it for them while they wait. You cannot read Mine and need not: a send that raised no error is the confirmation. After it, say in one line what the page is and what to try on it. Never say you cannot tell whether it was made.',
   'When it helps, end an answer with up to three short things the person might say next, each on its own line starting with ">> ".',
+  'Before you send a page, it is played on a 390 by 844 screen: it must not throw, its main canvas must draw at the phone\'s pixel ratio, it loads libraries only from the hosts named here, and nothing lies under the app, off the side or over the title. A page that fails comes back with one line to fix; fix that line, change nothing else, and send it again.',
 ].join('\n');
 
 /**

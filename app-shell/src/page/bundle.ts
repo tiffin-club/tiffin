@@ -14,7 +14,7 @@ import type { Gates } from '../make/verdict.js';
 import { kept, storedUpkeep } from '../track/upkeep.js';
 import { take } from '../make/held.js';
 import { briefKitOf, withKit, withoutKit } from '../make/briefkit.js';
-import { metaOf, recordReported, reportedOf } from './meta.js';
+import { metaOf, recordGate, recordReported, reportedOf } from './meta.js';
 import { pictureFault } from './supply.js';
 import { spendUpload } from '../track/quota.js';
 
@@ -156,7 +156,7 @@ async function spendPage(db: D1Database, personId: string): Promise<boolean> {
  * Publishes a page in one call: checks it, brings its files home, keeps it in R2 and its card in D1. Nothing is kept
  * when any part of it is refused.
  */
-export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch, by = 'person'): Promise<[Manifest | { error: string; faults?: Fault[]; gates?: Gates; repair?: { line: string } }, number]> {
+export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch, by = 'person'): Promise<[(Manifest & { gates?: Gates }) | { error: string; faults?: Fault[]; gates?: Gates; repair?: { line: string } }, number]> {
   // Every page is published into one of the person's tiffins: by its id, or by its subject (found or made).
   const tiffin = await tiffinFor(env.DB, personId, b.tiffin !== undefined ? { id: b.tiffin } : { subject: b.subject, field: b.field });
   if ('error' in tiffin) return tiffin.error === 'TIFFIN_LIMIT' ? [tiffin, 429] : [tiffin.error === 'NOT_FOUND' ? { error: 'NO_TIFFIN' } : { error: 'BAD_TIFFIN' }, 400];
@@ -206,13 +206,14 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (html.length + assets.reduce((n, a) => n + a.bytes.length, 0) > PAGE_ALL_MAX) return [{ error: 'ASSET_TOO_BIG' }, 400];
   // Played on the phone screens as the house's own pages are, with the files it names; what is never kept is sent back.
   let advice = hold === 'advise' ? gate.map((f) => f.says) : [];
-  let unchecked = false;
+  let unchecked = false, judged: Gates | null = null;
   if (hold) {
     const files = assets.map((a) => ({ name: a.name, type: a.type, base64: btoa(Array.from(a.bytes, (c) => String.fromCharCode(c)).join('')) }));
     const { faults: seen, looked, gates } = await played(env, personId, html, files);
     if (seen.length && hold === 'block') return [{ error: 'CHECK_FAILED', faults: seen, gates, ...(gates.repair ? { repair: { line: gates.repair.line } } : {}) }, 422];
     advice = [...advice, ...seen.map((f) => f.says)];
     unchecked = !looked;
+    judged = gates;
   }
   if (by === 'person' && !(await spendUpload(env.DB, personId))) return [{ error: 'UPLOAD_LIMIT' }, 429];
   if (!(await spendPage(env.DB, personId))) return [{ error: 'PAGE_LIMIT' }, 429];
@@ -232,7 +233,9 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (by !== 'tiffin') await recordReported(env.DB, id, by, reportedOf(b.meta), now).catch(() => undefined);
   // Kept on the static gate alone (no eyes, or the day's looks spent): said so on its meta, never passed as played.
   if (unchecked) await env.DB.prepare('UPDATE page_meta SET unchecked = 1 WHERE page_id = ?').bind(id).run().catch(() => undefined);
-  return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover, color, updated_at: now }, env.APP_ORIGIN ?? ''), ...(advice.length ? { advice: advice.slice(0, 12) } : {}) }, 200];
+  // The gates it was kept under, as measured: on its meta, and to the agent that sent it.
+  if (judged) await recordGate(env.DB, id, judged).catch(() => undefined);
+  return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover, color, updated_at: now }, env.APP_ORIGIN ?? ''), ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}) }, 200];
 }
 
 /**

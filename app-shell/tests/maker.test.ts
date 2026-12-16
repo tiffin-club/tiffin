@@ -786,6 +786,8 @@ describe('a page from what the person gives (an album page made elsewhere had no
     expect(looks[0]!.viewport).toMatchObject({ width: 390, height: 844 });
     // A page a gate fails is not shown before its repair; the repaired page is the one kept.
     expect(shownAtFix).toEqual([null]);
+    // The card is told the five gates of the page as kept, and its meta keeps them.
+    expect((v as unknown as { steps: { step: string; v?: Record<string, string> }[] }).steps.findLast((x) => x.step === 'gate')?.v).toMatchObject({ g2: 'pass', g3: 'pass', g5: 'pass' });
     expect((s.raw.prepare('SELECT COUNT(*) AS n FROM pages').get() as { n: number }).n).toBe(1);
     expect(s.kept.get(`pages/${v.page!.id}/index.html`)).toContain('margin-top:96px');
   });

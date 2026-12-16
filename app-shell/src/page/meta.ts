@@ -1,5 +1,6 @@
 import { priceOf } from '../model/family.js';
 import type { Row } from '../run/runs.js';
+import { GATES, type Gates } from '../make/verdict.js';
 
 /*
  * What a page cost to make and how fast (the in-app agent set against a connected one, page by page).
@@ -18,6 +19,8 @@ export interface PageMeta {
   /** US dollars: what tiffin paid (0 on the person's own plan), and the same tokens at list price. */
   costUsd: number | null; listUsd: number | null;
   ms: number | null; firstMs: number | null; enriched: boolean | null; reported: boolean; at: number;
+  /** The five gates the page was kept under, as measured (src/make/verdict.ts); null where it was never judged. */
+  gate: Gates | null;
 }
 
 const count = (v: unknown, max: number): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max ? Math.round(v) : undefined);
@@ -88,13 +91,27 @@ export async function recordRun(db: D1Database, run: Row, page: string, shown: {
   }, now);
 }
 
-interface Stored { source: string; run_id: string | null; models: string; turns: number | null; tokens_in: number | null; tokens_out: number | null; cache_read: number | null; cache_write: number | null; cost_micros: number | null; list_micros: number | null; ms: number | null; first_ms: number | null; enriched: number | null; reported: number; at: number }
+interface Stored { source: string; run_id: string | null; models: string; turns: number | null; tokens_in: number | null; tokens_out: number | null; cache_read: number | null; cache_write: number | null; cost_micros: number | null; list_micros: number | null; ms: number | null; first_ms: number | null; enriched: number | null; reported: number; at: number; gate?: string | null }
 
 const fromRow = (page: string, r: Stored): PageMeta => ({
   page, source: r.source, run: r.run_id, models: JSON.parse(r.models) as string[], turns: r.turns,
   tokens: r.tokens_in === null && r.tokens_out === null ? null : { in: r.tokens_in ?? 0, out: r.tokens_out ?? 0, cacheRead: r.cache_read ?? 0, cacheWrite: r.cache_write ?? 0 },
-  costUsd: usd(r.cost_micros), listUsd: usd(r.list_micros), ms: r.ms, firstMs: r.first_ms, enriched: r.enriched === null ? null : r.enriched === 1, reported: r.reported === 1, at: r.at,
+  costUsd: usd(r.cost_micros), listUsd: usd(r.list_micros), ms: r.ms, firstMs: r.first_ms, enriched: r.enriched === null ? null : r.enriched === 1, reported: r.reported === 1, at: r.at, gate: gateOf(r.gate),
 });
+
+/** The gates as kept, read strictly: anything that is not five verdicts is null. */
+function gateOf(raw: string | null | undefined): Gates | null {
+  try {
+    const g = raw ? JSON.parse(raw) as Partial<Gates> : null;
+    return g && GATES.every((k) => g[k] === 'pass' || g[k] === 'fail' || g[k] === 'unchecked') ? { ...g, says: Array.isArray(g.says) ? g.says : [] } as Gates : null;
+  } catch { return null; }
+}
+
+/** The gates a page was kept under, on its meta row (the pictures stay in R2). */
+export async function recordGate(db: D1Database, page: string, g: Gates): Promise<void> {
+  const { shots: _, ...kept } = g;
+  await db.prepare('UPDATE page_meta SET gate = ? WHERE page_id = ?').bind(JSON.stringify(kept), page).run();
+}
 
 /** A page's meta, for the person who made it only; null for any other page or a page without one. */
 export async function metaOf(db: D1Database, personId: string, page: string): Promise<PageMeta | null> {

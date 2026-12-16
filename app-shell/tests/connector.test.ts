@@ -232,7 +232,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
 describe('how a page was made, as a connected app reads it', () => {
   it('names a model only as a connected app reported its own', async () => {
     const { metaLine } = await import('../src/page/meta.js');
-    const base = { page: 'pg_x', run: null, turns: 3, tokens: null, costUsd: 0.01, listUsd: 0.01, ms: 4000, firstMs: null, enriched: null, at: 1 };
+    const base = { page: 'pg_x', run: null, turns: 3, tokens: null, costUsd: 0.01, listUsd: 0.01, ms: 4000, firstMs: null, enriched: null, at: 1, gate: null };
     expect(metaLine({ ...base, source: 'app', models: ['claude-opus-5-5'], reported: false })).not.toMatch(/claude|opus/i);
     expect(metaLine({ ...base, source: 'app', models: ['claude-opus-5-5'], reported: false })).toMatch(/^measured, 3 turns/);
     expect(metaLine({ ...base, source: 'chatgpt', models: ['gpt-5'], reported: true })).toMatch(/^chatgpt reported, gpt-5, 3 turns/);

@@ -13,6 +13,7 @@ import { VOICE } from '../model/persona.js';
 import { FONTS_NOTE } from '../play/fonts.js';
 import { metaLine, metasOf } from '../page/meta.js';
 import { KIT_NOTE } from '../play/microkit.js';
+import { GATES, type Gates } from '../make/verdict.js';
 
 /*
  * tiffin's MCP server (Streamable HTTP, answered as plain JSON). An AI app the person connected hands tiffin what the
@@ -25,6 +26,10 @@ const VERSION = '2025-06-18';
 /** The one rule on a tiffin's name (subjectOf, src/track/track.ts), told to the app before it names one. */
 const NAMED = 'It is the tiffin\'s name: say what it is about, in any words or language you like, never who made it (not "From tiffin").';
 /** The one gate a page from an app is held to (src/make/inspect.ts heldBy 'block'), told where the app reads how to make a page. */
+/** The five gates as an agent reads them: each verdict, then the line of each that failed. */
+const gatesLine = (g: Gates): string => `gates (played on a 390 by 844 screen): ${GATES.map((k) => `${k.toUpperCase()} ${g[k]}`).join(', ')}${g.says.length ? `; ${g.says.join('; ')}` : ''}`;
+/** What publishing said of the gates, where it said anything. */
+const judgedOf = (o: object): { gates?: Gates; repair?: { line: string } } => o as { gates?: Gates; repair?: { line: string } };
 const FLOOR = 'A page from you is checked before it is kept, and one that fails comes back with its faults, each with how to fix it: one face, a living scene that plays and answers the hand on the same screen, with its detail and a link (https) to a source in a sheet, drawer or popover it opens when asked (two faces, <section class="face front"> and <section class="face back"> with the link, are still taken); parts that arrive within two seconds, one after another 50 to 80 ms apart, moving opacity with transform, clip-path or blur, never a fade alone; no linear timing (cubic-bezier(0.22, 1, 0.36, 1) or a spring); a prefers-reduced-motion rule that shows the final state at once; and every tap does something.';
 const TOOLS = [
   {
@@ -271,8 +276,8 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
           const at = { ...env, DB: env.DB!, R2: env.R2 };
           const [out] = name === 'publish_page' ? await publishPage(at, who.person, args, get, by) : await patchData(at, who.person, String(args.id ?? ''), args.data, by);
-          if ('error' in out) return ok(m.id, text([SAID[out.error] ?? out.error, ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`)].join('\n'), true));
-          return ok(m.id, text(`${out.title} is ${name === 'publish_page' ? 'in their Mine, seen by no one else unless they share the link' : 'up to date'}: ${out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}${out.cover ? `\ncover: ${out.cover}` : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next page:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}`));
+          if ('error' in out) return ok(m.id, text([SAID[out.error] ?? out.error, ...(judgedOf(out).repair ? [`fix this one line first: ${judgedOf(out).repair!.line}`] : []), ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`), ...(judgedOf(out).gates ? [gatesLine(judgedOf(out).gates!)] : [])].join('\n'), true));
+          return ok(m.id, text(`${out.title} is ${name === 'publish_page' ? 'in their Mine, seen by no one else unless they share the link' : 'up to date'}: ${out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}${out.cover ? `\ncover: ${out.cover}` : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next page:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '')));
         }
         if ((name === 'look_at_page' || name === 'watch_video') && env.CSIDE && env.R2) {
           if (!(await spendLook(env.DB!, who.person))) return ok(m.id, text(SAID.LOOK_LIMIT!, true));
