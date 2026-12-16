@@ -1,5 +1,5 @@
 import { Container, getContainer } from '@cloudflare/containers';
-import { Guard, poolOf } from './pool.js';
+import { Guard, POOL, poolOf, verdict } from './pool.js';
 
 /*
  * C-Side, the browser tiffin brought from Campsite ("C-Side라는 브라우저가 있고 그것을 쓴다. 렌더링 쓰지 않는다";
@@ -26,6 +26,18 @@ export class CSide extends Container {
         return super.fetch(request);
       }, request.signal);
     } catch (e) { return Response.json({ error: e instanceof Error ? e.message.slice(0, 200) : 'C-Side box failed' }, { status: 502 }); }
+    finally { await this.ctx.storage.put('activeAt', Date.now()); }
+  }
+
+  /** When the box started, so the watchdog knows its age. */
+  override async onStart(): Promise<void> { await this.ctx.storage.put({ startedAt: Date.now(), activeAt: Date.now() }); }
+
+  /** The watchdog's look (scheduled, below): a box too old or idle is killed, whether or not the library's alarm still runs. */
+  async reap(): Promise<string> {
+    const running = this.ctx.container?.running ?? false;
+    const v = verdict(Date.now(), { running, startedAt: await this.ctx.storage.get<number>('startedAt'), activeAt: await this.ctx.storage.get<number>('activeAt'), busy: this.guard.busy });
+    if (v !== 'keep') await this.destroy().catch(() => undefined);
+    return v;
   }
 
   /** A box that failed or hung is killed, SIGKILL, so it cannot keep the object's alarm going (the library's own stop only asks). */
@@ -47,5 +59,12 @@ export default {
     const name = request.headers.get('x-box') ?? '';
     if (!BOX.test(name)) return Response.json({ error: 'x-box names the box' }, { status: 400 });
     return getContainer(env.CSIDE, poolOf(name)).fetch(new Request('http://cside' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: request.body }));
+  },
+  /** The watchdog (wrangler.toml crons): every box of the pool is looked at, and one too old or idle is killed. */
+  async scheduled(_event: ScheduledController, env: Env): Promise<void> {
+    for (let i = 0; i < POOL; i++) {
+      const box = `cside-${i}`, v = await getContainer(env.CSIDE, box).reap().catch((e: unknown) => `failed: ${e instanceof Error ? e.message.slice(0, 120) : 'unknown'}`);
+      if (v !== 'keep') console.log(JSON.stringify({ level: 'warn', event: 'cside.reaped', box, verdict: v }));
+    }
   },
 };

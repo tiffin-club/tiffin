@@ -130,3 +130,24 @@ describe('C-Side boxes cannot run away (issue #546: 82 requests kept the boxes u
     expect(stop).not.toMatch(/browser\?\.close\(\)\.catch/);
   });
 });
+
+describe('the last net: a box stops without the library (owner 12-16)', () => {
+  const T = Date.UTC(2026, 11, 16, 10);
+  it('the watchdog kills a box that ran too long or sits idle, and leaves a working one', async () => {
+    const { verdict, MAX_LIFE_MS, IDLE_KILL_MS } = await import('../../cside/src/pool.js');
+    expect(verdict(T, { running: false, startedAt: T - 3600_000, busy: 0 })).toBe('keep');
+    expect(verdict(T, { running: true, startedAt: T - MAX_LIFE_MS - 1, activeAt: T, busy: 1 })).toBe('old');
+    expect(verdict(T, { running: true, startedAt: T - 5 * 60_000, activeAt: T - IDLE_KILL_MS - 1, busy: 0 })).toBe('idle');
+    expect(verdict(T, { running: true, startedAt: T - 5 * 60_000, activeAt: T - IDLE_KILL_MS - 1, busy: 1 })).toBe('keep');
+    expect(verdict(T, { running: true, startedAt: T - 60_000, activeAt: T - 10_000, busy: 0 })).toBe('keep');
+    // A box whose start was never seen (started before this code) is killed once it looks idle.
+    expect(verdict(T, { running: true, busy: 0 })).toBe('idle');
+  });
+
+  it('the watchdog runs every ten minutes over every box of the pool', () => {
+    expect(at('wrangler.toml')).toMatch(/^\[triggers\]\ncrons = \["\*\/10 \* \* \* \*"\]$/m);
+    const src = at('src/index.ts');
+    expect(src).toMatch(/for \(let i = 0; i < POOL; i\+\+\)[\s\S]*getContainer\(env\.CSIDE, box\)\.reap\(\)/);
+    expect(src).toMatch(/if \(v !== 'keep'\) await this\.destroy\(\)/);
+  });
+});
