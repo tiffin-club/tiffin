@@ -5,7 +5,7 @@ import { drop, held, hold, take } from '../account/held.js';
 import { publishPage } from '../page/bundle.js';
 import { inspect } from '../make/inspect.js';
 import { STAGE } from '../make/stage.js';
-import { PLAY, SAFE } from '../make/safe.js';
+import { PLAY, ROW, SAFE } from '../make/safe.js';
 import { SCENE } from '../make/scene.js';
 import { FRAME, SCRIM } from '../make/frame.js';
 import { capture, openable, type CSideEnv } from '../make/capture.js';
@@ -152,6 +152,7 @@ export const GUIDE = [
   STAGE,
   'Keep side margins; only backgrounds run edge to edge.',
   SAFE,
+  ROW,
   PLAY,
   SCENE,
   FRAME,
