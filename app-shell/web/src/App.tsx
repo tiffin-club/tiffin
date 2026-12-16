@@ -10,7 +10,7 @@ import { backFromPlan, talkFor, usesNext, WORDS, type Uses } from './who.js';
 import { shareLink } from './share.js';
 import { plain } from './markdown.js';
 import { splash } from './splash.js';
-import { failedOf } from './makeWords.js';
+import { failedOf, htmlTooBig } from './makeWords.js';
 import { pressedOf } from './turn.js';
 import { backOf, hermesSilent, joined, limited, lineThread, threadOf, noModel, offered, paragraphs, restored, scopeAt, scopeMay, startOver, talksKorean, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
@@ -1093,7 +1093,7 @@ export function App(): JSX.Element {
     <Curtain ko={ko} first={firstVisit} picked={me?.person && tab === 'mine' && !blank ? shown : null} tint={room ? (pages[at] ?? pages[0])?.color ?? null : null}
       onSwipe={(step) => { const next = tiffinBeside(tiffinsOf(all), shown, step); if (next) { setChannel(next); setAt(0); } }} tiffins={tiffinsOf(all)} onPick={(c) => { setChannel(c); setAt(0); scopedOn.current = c; scopeTo(c); }} onFresh={newTiffin} docked={panel > 0} focus={panel > 0 && matchMedia('(hover: hover) and (pointer: fine)').matches} state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom}
       onApps={() => { if (turns[turns.length - 1]?.step !== 'apps') advance(undefined, 'apps'); }} onOpen={openPage} onStop={(run) => void api.stop(run)} onAgain={again}
-      onRefuse={() => notify({ title: 'That one can’t go along', line: 'Photos, or PDFs up to 3 MB, three at a time' })} />
+      onRefuse={(why) => notify(typeof why === 'object' ? htmlTooBig(why.html, ko) : { title: 'That one can’t go along', line: 'Photos, or PDFs up to 3 MB, three at a time' })} />
     {said && page && <Comments page={page} me={me?.person ? { name: me.person.name, picture: me.person.picture } : null} onClose={() => setSaid(false)} onCount={(n) => setCounts((c) => ({ ...c, [page.id]: n }))} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}
     {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => setMore(false)}
       onFavorite={() => mark('favorite', !has('favorite'))} onShare={() => { setMore(false); void share(); }} onReport={() => mark('report', true)}

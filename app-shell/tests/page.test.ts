@@ -172,7 +172,7 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect(await bad({ ...BANFF, cover: 'other.jpg' })).toEqual([400, 'BAD_COVER']);
     expect(await bad({ ...BANFF, title: '' })).toEqual([400, 'BAD_TITLE']);
     expect(await bad({ ...BANFF, html: '' })).toEqual([400, 'BAD_HTML']);
-    expect(await bad({ ...BANFF, html: 'x'.repeat(6 * 1024 * 1024 + 1) })).toEqual([400, 'BAD_HTML']);
+    expect(await bad({ ...BANFF, html: 'x'.repeat(10_000_000 + 1) })).toEqual([400, 'BAD_HTML']);
     expect(w.kept.size).toBe(0);
     expect((await go('/api/pages', { method: 'POST', body: BANFF, plain: true })).status).toBe(403);
   });
