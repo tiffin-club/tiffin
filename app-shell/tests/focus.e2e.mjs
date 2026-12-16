@@ -22,7 +22,7 @@ const fixtures = async (ctx) => {
   await ctx.route(new RegExp('^' + BASE + '/play/pg_(steer|first)(\\?.*)?$'), async (r) => {
     const id = new URL(r.request().url()).pathname.slice('/play/pg_'.length);
     if (r.request().headers()['sec-fetch-dest'] === 'document') return r.fulfill({ status: 302, headers: { location: BASE + '/' } });
-    const html = readFileSync(new URL(`./fixtures/pages/${id}.html`, import.meta.url), 'utf8').replace('<head>', `<head><script>${BRIDGE}</script>`);
+    const html = readFileSync(new URL(`./fixtures/pages/${id}.html`, import.meta.url), 'utf8').replace('<head>', () => `<head><script>${BRIDGE}</script>`);
     return r.fulfill({ body: html, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': SANDBOX } });
   });
 };

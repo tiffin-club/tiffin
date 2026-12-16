@@ -46,7 +46,7 @@ const routes = async (ctx, run) => {
   await ctx.route(new RegExp('^' + BASE + '/play/(first|ridge|pour|fresh)(\\?.*)?$'), async (r) => {
     const id = new URL(r.request().url()).pathname.slice(6);
     if (r.request().headers()['sec-fetch-dest'] === 'document') return r.fulfill({ status: 302, headers: { location: BASE + '/' } });
-    const html = readFileSync(new URL(`./fixtures/pages/${FILE[id]}.html`, import.meta.url), 'utf8').replace('<head>', `<head><script>${BRIDGE}</script>`);
+    const html = readFileSync(new URL(`./fixtures/pages/${FILE[id]}.html`, import.meta.url), 'utf8').replace('<head>', () => `<head><script>${BRIDGE}</script>`);
     return r.fulfill({ body: html, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': SANDBOX } });
   });
 };
