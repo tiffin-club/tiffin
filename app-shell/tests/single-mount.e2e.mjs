@@ -72,7 +72,7 @@ try {
   if (away === rest) fail('the lost drag never moved the page (the test is wrong)');
   if ((await pose()) !== rest || (await title()) !== 'A long read') fail(`a drag with no release stays at ${await pose()} on ${await title()}`);
 
-  // 4. The words on the stage are not selected by a press and drag; in focus they are, and out again they are not.
+  // 4. The words on the stage are not selected by a press and drag; nor in focus, and out again the stage mark is back.
   await app.waitForTimeout(400);
   const box = await app.locator(ON + 'iframe[title="A long read"]').boundingBox();
   const drag = async () => { await app.mouse.move(box.x + 40, box.y + 160); await app.mouse.down(); await app.mouse.move(box.x + 300, box.y + 300, { steps: 8 }); await app.mouse.up(); return words.evaluate(() => getSelection().toString()); };
@@ -85,7 +85,7 @@ try {
   await app.waitForTimeout(400);
   const inFocus = await drag();
   await shot('4-focus-selection');
-  if (!inFocus) fail('in focus the words cannot be selected');
+  if (inFocus) fail('in focus the words were selected: ' + inFocus.slice(0, 30));
   await app.locator('.focus-exit').click();
   await app.waitForTimeout(400);
   if (await words.evaluate(() => getSelection().toString())) fail('out of focus the selection stays');

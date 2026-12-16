@@ -5,8 +5,8 @@ import { bridgeModule } from '../scripts/build-bridge.mjs';
 /*
  * State B (docs/INTERACTION_SPEC.md §1): in Focus the page has every touch, and its words can be selected again (#601). A long
  * press on a game (a canvas the page plays with) then raised iOS's selection and its Copy / Translate callout over the game
- * (owner, 2026-12-16). In Focus a press that starts on what the page plays with (what it claims, a canvas, svg, video or
- * picture) picks up no words; a press on the words still selects them. Real Chromium; skipped where playwright is not installed.
+ * (owner, 2026-12-16), and then a selection ran across a game's own ship log. A page is never selected or called out,
+ * on the stage or in Focus; fields and contenteditable keep theirs. Real Chromium; skipped where playwright is not installed.
  */
 let chromium: { launch: () => Promise<any> } | null = null;
 try { chromium = createRequire(import.meta.url)('playwright').chromium; } catch { /* not installed */ }
@@ -47,8 +47,15 @@ describe.skipIf(!chromium)('a press in Focus', () => {
     const { browser, page } = await open();
     try { expect(await drag(page, [300, 450], [20, 80])).toBe(''); } finally { await browser.close(); }
   });
-  it('dragged across the words still selects them', async () => {
+  it('dragged across the words selects nothing either: the page is not a document to copy from (owner, 2026-12-16)', async () => {
     const { browser, page } = await open();
-    try { expect(await drag(page, [24, 90], [200, 100])).not.toBe(''); } finally { await browser.close(); }
+    try { expect(await drag(page, [24, 90], [200, 100])).toBe(''); } finally { await browser.close(); }
+  });
+  it('a field still takes a selection', async () => {
+    const { browser, page } = await open();
+    try {
+      expect(await page.evaluate("(() => { const i = document.createElement('input'); i.value = 'a field'; document.body.append(i); i.select(); return i.selectionEnd - i.selectionStart; })()")).toBe(7);
+      expect(await page.evaluate("!document.querySelector('input').dispatchEvent(new Event('selectstart', { bubbles: true, cancelable: true }))")).toBe(false);
+    } finally { await browser.close(); }
   });
 });
