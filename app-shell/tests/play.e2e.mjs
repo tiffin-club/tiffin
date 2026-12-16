@@ -88,18 +88,9 @@ try {
   await frame.locator('.face.back a').waitFor({ state: 'visible', timeout: 12000 });
   await app.waitForTimeout(700); // the turn's fade
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/2-back.png` });
-  //    A link a page asks for waits on the sheet that names its site; only the person's tap on Open opens it (#571).
-  let early = false;
-  const onPage = () => { early = true; };
-  ctx.on('page', onPage);
-  await frame.locator('.face.back a').click();
-  const sheet = app.locator('.out-link');
-  await sheet.waitFor({ state: 'visible', timeout: 5000 });
-  ctx.off('page', onPage);
-  if (early) fail('the link opened before the person tapped Open');
-  if ((await sheet.locator('span').textContent()) !== 'tidesandcurrents.noaa.gov') fail('the sheet did not name the link\'s site');
-  if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/2-sheet.png` });
-  const [popup] = await Promise.all([ctx.waitForEvent('page', { timeout: 5000 }), sheet.locator('a').click()]);
+  //    It opens at once in the in-app browser, with no sheet before it (owner 12-16).
+  const [popup] = await Promise.all([ctx.waitForEvent('page', { timeout: 5000 }), frame.locator('.face.back a').click()]);
+  if (await app.locator('.out-link').count()) fail('a sheet stood before the in-app browser');
   if (!seen.some((m) => m.tiffin === 'open' && m.url === 'https://tidesandcurrents.noaa.gov/')) fail('the link did not go through the app');
   if (!(await inside.evaluate(() => location.pathname)).endsWith('/play/first')) fail('the page frame navigated');
   console.log('popup:', popup.url() || '(opening)');
