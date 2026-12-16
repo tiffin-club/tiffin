@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { badgesOf, inkOn } from './badge.js';
-import { Bubble, Focus, Fork, Heart, More, Plus, Publish, Turn } from './icons.js';
+import { Back, Bubble, Focus, Fork, Heart, More, Plus, Publish, Turn } from './icons.js';
+import { footStep, pitchOf } from './foot.js';
+import { sweeper } from './swipe.js';
 import { forkLabel } from './fork.js';
 import { runOf } from './run.js';
 
@@ -21,14 +23,40 @@ export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onM
   </div>;
 }
 
-/** What is playing, at the page's foot: its tiffin, its title, and where it sits among the pages. */
-export function Info({ pages, at, railed = false, onAt }: { pages: PageInfo[]; at: number; railed?: boolean; /** A dot is a way to its page. */ onAt?: (i: number) => void }): JSX.Element | null {
+/** What is playing, at the page's foot: its tiffin, its title, and where it sits among the pages. The whole foot turns the page (foot.ts):
+ * a sweep along it, the arrows at its ends, a dot. Each goes the one way a key does (`onTurn`, `onAt`: Pages), never straight to a page. */
+export function Info({ pages, at, railed = false, onAt, onTurn }: { pages: PageInfo[]; at: number; railed?: boolean; /** A dot is a way to its page. */ onAt?: (i: number) => void; /** The arrows and a sweep along the foot: on (+1) or back (-1), as a key turns it. */ onTurn?: (s: 1 | -1) => void }): JSX.Element | null {
+  const foot = useRef<HTMLDivElement>(null);
+  const sweep = useRef(sweeper());
+  /** A sweep that locked is not also a tap on the dot or arrow it began on. */
+  const swept = useRef(false);
+  const [width, setWidth] = useState(286);
+  useLayoutEffect(() => {
+    const el = foot.current;
+    if (!el) return;
+    const read = (): void => setWidth(el.clientWidth || 286);
+    read();
+    const ro = new ResizeObserver(read); ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const p = pages[at];
   if (!p) return null;
-  return <div className="info" data-railed={railed ? '' : undefined} aria-live="polite">
+  const many = pages.length > 1, pitch = pitchOf(width, pages.length);
+  const tap = (f: () => void) => (): void => { if (swept.current) { swept.current = false; return; } f(); };
+  return <div className="info" ref={foot} data-railed={railed ? '' : undefined} aria-live="polite"
+    onPointerDown={(e) => { swept.current = false; sweep.current.start(e.clientX, e.clientY, e.timeStamp); }}
+    onPointerMove={(e) => { const d = sweep.current.move(e.clientX, e.clientY, e.timeStamp); if (d && typeof d.dx === 'number') { swept.current = true; foot.current?.setAttribute('data-sweep', ''); } }}
+    onPointerUp={(e) => { foot.current?.removeAttribute('data-sweep'); const d = sweep.current.end(e.timeStamp); if (d && typeof d.dx === 'number') { const s = footStep(d, width); if (s) onTurn?.(s); } }}
+    onPointerCancel={() => { foot.current?.removeAttribute('data-sweep'); sweep.current.cancel(); swept.current = false; }}>
     <span className="from">{p.tiffin}{p.uploaded && <span className="uploaded">Uploaded</span>}</span>
     <span className="title">{p.title}</span>
-    {pages.length > 1 && <span className="dots">{pages.map((q, i) => <button key={q.id} type="button" className="tap" aria-label={`Page ${i + 1}: ${q.title}`} aria-current={i === at ? 'true' : undefined} onClick={() => { if (i !== at) onAt?.(i); }}><i data-on={i === at ? '' : undefined} /></button>)}</span>}
+    {many && <span className="turns">
+      <button type="button" className="tap arrow" aria-label="Previous page" onClick={tap(() => onTurn?.(-1))}><Back /></button>
+      {pitch === null
+        ? <span className="count">{at + 1} / {pages.length}</span>
+        : <span className="dots" style={{ '--pitch': `${pitch}px` } as CSSProperties}>{pages.map((q, i) => <button key={q.id} type="button" className="tap" aria-label={`Page ${i + 1}: ${q.title}`} aria-current={i === at ? 'true' : undefined} onClick={tap(() => { if (i !== at) onAt?.(i); })}><i data-on={i === at ? '' : undefined} /></button>)}</span>}
+      <button type="button" className="tap arrow" data-next aria-label="Next page" onClick={tap(() => onTurn?.(1))}><Back /></button>
+    </span>}
   </div>;
 }
 

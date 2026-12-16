@@ -16,8 +16,8 @@ describe('the dots at the foot are the way to a page', () => {
     expect(html.match(/<button[^>]*aria-label="Page \d: /g)).toHaveLength(3);
     expect(html).toMatch(/aria-label="Page 2: Ferry" aria-current="true"/);
   });
-  it('take the touch the rest of the foot does not, with a reach wider than the 6 px dot', () => {
-    expect(css).toMatch(/\.info \.dots button \{[^}]*pointer-events: auto;[^}]*padding: 12px 2px/);
-    expect(css).toMatch(/\.info \{[^}]*pointer-events: none/);
+  // #569: the whole foot takes the touch now (tests/foot-turn.test.ts); each dot's reach is wider and taller than the 6 px dot.
+  it('reach wider and taller than the 6 px dot', () => {
+    expect(css).toMatch(/\.info \.dots button \{[^}]*width: var\(--pitch, 24px\); height: 44px/);
   });
 });
