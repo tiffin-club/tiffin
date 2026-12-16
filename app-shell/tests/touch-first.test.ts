@@ -31,7 +31,8 @@ describe('a drag on what the page moves with the finger is the page\'s', () => {
     expect(owns).toMatch(/heard\.has\(e\) && \/\^\(CANVAS\|svg\)\$\/\.test\(e\.tagName\)/);
   });
   it('keeps such a drag on the page where nothing in it would scroll, so no pan of the app cancels the stroke', () => {
-    expect(bridge).toMatch(/axis = claimed \? \(scrolls \? "no" : "keep"\)/);
+    // Only the cross axis: the axis the pages turn along is the app's (State A, docs/INTERACTION_SPEC.md §1, tests/turn-axis.test.ts).
+    expect(bridge).toMatch(/axis = claimed \? \(scrolls \|\| settling \? "no" : along \? turns : "keep"\)/);
     expect(bridge).toMatch(/if \(axis === "keep"\) \{\n\s*if \(e\.cancelable\) e\.preventDefault\(\);\n\s*return;/);
   });
   it('keeps the old marks: touch-action none, pan-x or pinch-zoom', () => {

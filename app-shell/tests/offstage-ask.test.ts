@@ -38,7 +38,7 @@ describe('the bridge', () => {
   });
   it('tells the page whether it is on the stage, and answers nothing itself', () => {
     expect(bridge).toMatch(/window\.tiffinOnStage = e\.data\.on === true;\s*dispatchEvent\(new CustomEvent\("tiffinstage"/);
-    expect(pages).toMatch(/postMessage\(\{ tiffin: 'stage', on: id === current\?\.id \}/);
+    expect(pages).toMatch(/postMessage\(\{ tiffin: 'stage', on: id === current\?\.id, turns: axis \}/);
   });
   it('holds a drawn page\'s own frames and animations while the app holds it, never in focus', () => {
     expect(bridge).toMatch(/return drewOnce && typeof L === "object" && L\.paused && !inside\(\);/);
