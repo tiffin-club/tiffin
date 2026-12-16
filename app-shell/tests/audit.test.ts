@@ -10,7 +10,7 @@ import { d1 } from './d1.js';
  */
 const PAGE = '<!doctype html><html><head><title>T</title></head><body><section class="face front"><canvas id="scene"></canvas></section><script>document.getElementById("scene").getContext("2d")</script></body></html>';
 
-function world(outputs: Record<string, unknown>) {
+function world(outputs: Record<string, unknown>, down = false) {
   const { db, raw } = d1();
   const sessions: [string, string][] = [['g_1', 'tok1tok1tok1tok1'], ['g_2', 'tok2tok2tok2tok2']];
   for (const [id, sess] of sessions) {
@@ -22,7 +22,7 @@ function world(outputs: Record<string, unknown>) {
   const r2 = new Map<string, string>([['pages/pg_aaaaaaaaaaaa1/index.html', PAGE]]);
   const R2 = { get: async (k: string) => (r2.has(k) ? { text: async () => r2.get(k)!, arrayBuffer: async () => new TextEncoder().encode(r2.get(k)!).buffer } : null), list: async () => ({ objects: [] }), put: async () => ({}) } as unknown as R2Bucket;
   const out = { ok: true, outputs: PHONE.names.map((n) => outputs[n] ?? null), errors: [] };
-  const CSIDE = { fetch: async () => Response.json({ outs: [out, { ok: false }, { ok: false }, { ok: false }, { ok: false }] }) } as unknown as Fetcher;
+  const CSIDE = { fetch: async () => down ? new Response('C-Side box failed', { status: 502 }) : Response.json({ outs: [out, { ok: false }, { ok: false }, { ok: false }, { ok: false }] }) } as unknown as Fetcher;
   const ask = (token: string) => pages(new Request('https://staging.tiffin.club/api/pages/pg_aaaaaaaaaaaa1/audit', { method: 'POST', headers: { cookie: `tf_sess=${token}`, 'x-tiffin': '1', 'content-type': 'application/json' }, body: '{}' }), { DB: db, R2, CSIDE });
   return { raw, ask };
 }
@@ -45,5 +45,14 @@ describe('a kept page judged again by the five gates', () => {
     const w = world({ p1: 'A', p2: 'B' });
     expect((await w.ask('tok2tok2tok2tok2'))!.status).toBe(403);
     expect(w.raw.prepare("SELECT COUNT(*) AS n FROM page_meta").get()).toEqual({ n: 0 });
+  });
+  it('with no eyes to look, the gates it was kept under stay as they were, and it is said', async () => {
+    const w = world({}, true);
+    w.raw.prepare("INSERT INTO page_meta (page_id, source, at, gate) VALUES ('pg_aaaaaaaaaaaa1', 'tiffin', 1, '{\"g1\":\"pass\",\"g2\":\"pass\",\"g3\":\"fail\",\"g4\":\"unchecked\",\"g5\":\"pass\",\"says\":[],\"at\":1}')").run();
+    const r = await w.ask('tok1tok1tok1tok1');
+    expect(r!.status).toBe(503);
+    expect(await r!.json()).toEqual({ error: 'NO_EYES' });
+    const row = w.raw.prepare("SELECT gate FROM page_meta WHERE page_id = 'pg_aaaaaaaaaaaa1'").get() as { gate: string };
+    expect(JSON.parse(row.gate).g3).toBe('fail');
   });
 });
