@@ -1,5 +1,5 @@
-// The stage stepped back (spec 12-16 ④), in a real browser: the page runs under the whole screen, the app's marks go once the
-// page is touched or after 2.5 s, at most 100 px of them stay, and a touch on the app brings them back within 200 ms.
+// The stage stepped back (spec 12-16 ④), in a real browser: the page runs under the whole screen, the app's marks stay on a
+// touch on the page (docs/INTERACTION_SPEC.md §1, State A) and go after 2.5 s with no hand, at most 100 px of them stay, and a touch on the app brings them back within 200 ms.
 //   node tests/stealth.e2e.mjs        (SHOTS=<dir> to keep screenshots)
 import { execSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -57,7 +57,7 @@ try {
   const awake = await chrome();
   await shot('stealth-1-awake');
 
-  // 2. A touch on the page steps the marks back at once, and at most 100 px of them stay.
+  // 2. A touch on the page leaves the marks where they are; after 2.5 s with no hand on the app they step back, and at most 100 px of them stay.
   const frame = await (await app.locator(ON + 'iframe[title="First"]').elementHandle()).contentFrame();
   const told = () => frame.evaluate(() => ['top', 'right', 'bottom', 'left'].map((k) => getComputedStyle(document.documentElement).getPropertyValue('--tf-safe-' + k)).join(' '));
   await app.waitForTimeout(500);
@@ -65,7 +65,12 @@ try {
   const cdp = await ctx.newCDPSession(app);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 420 }] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-calm'), null, { timeout: 600 }).catch(() => fail('a touch on the page did not step the marks back'));
+  // State A (docs/INTERACTION_SPEC.md §1): a touch on the page never hides the chrome; only the quiet wait steps it back.
+  await app.waitForTimeout(400);
+  if (await calm()) fail('a first touch on the page stepped the marks back');
+  if ((await chrome()).rows !== awake.rows) fail('a first touch on the page moved the chrome');
+  await shot('stealth-2-touched-awake');
+  await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-calm'), null, { timeout: 3000 }).catch(() => fail('2.5 s with no hand did not step the marks back'));
   await app.waitForTimeout(400);
   const back = await chrome();
   // The page does not move as the marks go: the box it is told stays the same.
