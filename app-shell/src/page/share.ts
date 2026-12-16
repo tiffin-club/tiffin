@@ -12,7 +12,7 @@ const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/"/g, '&quot
 /** The shell with the tags of the page its link names, or null when it names none that is kept. */
 export async function sharedShell(html: string, db: D1Database | undefined, id: string | null, origin: string): Promise<string | null> {
   if (!db || !id || !PAGE.test(id) || !html.includes('</head>')) return null;
-  const r = await db.prepare('SELECT title, subtitle, cover FROM pages WHERE id = ?').bind(id).first<{ title: string; subtitle: string | null; cover: string | null }>();
+  const r = await db.prepare('SELECT title, subtitle, cover FROM pages WHERE id = ? AND disabled_at IS NULL').bind(id).first<{ title: string; subtitle: string | null; cover: string | null }>();
   if (!r) return null;
   const tags: [string, string][] = [
     ['og:site_name', 'tiffin'], ['og:type', 'article'], ['og:title', r.title],

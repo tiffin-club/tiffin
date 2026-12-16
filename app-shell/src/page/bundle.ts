@@ -139,7 +139,7 @@ interface Row { id: string; track_id: string; made_by: string; title: string; su
 const manifestOf = (r: Row, origin: string): Manifest => ({
   id: r.id, tiffin: r.track_id, title: r.title, subtitle: r.subtitle, cover: r.cover ? `${origin}/play/${r.id}/assets/${r.cover}` : null, appUrl: `${origin}/?p=${r.id}`, updatedAt: r.updated_at,
 });
-const rowOf = (db: D1Database, id: string): Promise<Row | null> => db.prepare('SELECT id, track_id, made_by, title, subtitle, cover, color, updated_at FROM pages WHERE id = ?').bind(id).first<Row>();
+const rowOf = (db: D1Database, id: string): Promise<Row | null> => db.prepare('SELECT id, track_id, made_by, title, subtitle, cover, color, updated_at FROM pages WHERE id = ? AND disabled_at IS NULL').bind(id).first<Row>();
 
 /** Counts one page against the person's day; false once the day's pages are spent. */
 async function spendPage(db: D1Database, personId: string): Promise<boolean> {
@@ -319,8 +319,8 @@ export async function pagesOf(db: D1Database, personId: string): Promise<{ id: s
       SELECT p.id, p.title, t.subject, p.color, p.cover, p.lounge_at, p.made_at, p.rowid AS r,
         ROW_NUMBER() OVER (PARTITION BY p.track_id ORDER BY p.made_at DESC, p.rowid DESC) AS k,
         DENSE_RANK() OVER (ORDER BY t.last DESC, t.id) AS n
-      FROM pages p JOIN (SELECT t.id, t.subject, MAX(q.made_at) AS last FROM tracks t JOIN pages q ON q.track_id = t.id WHERE t.person_id = ? AND q.made_by = ? AND q.hidden_at IS NULL GROUP BY t.id) t ON t.id = p.track_id
-      WHERE p.made_by = ? AND p.hidden_at IS NULL)
+      FROM pages p JOIN (SELECT t.id, t.subject, MAX(q.made_at) AS last FROM tracks t JOIN pages q ON q.track_id = t.id WHERE t.person_id = ? AND q.made_by = ? AND q.hidden_at IS NULL AND q.disabled_at IS NULL GROUP BY t.id) t ON t.id = p.track_id
+      WHERE p.made_by = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL)
     WHERE k <= ? AND n <= ? ORDER BY k, made_at DESC LIMIT ?`).bind(personId, personId, personId, PAGES_A_TIFFIN, TIFFINS_SHOWN, PAGES_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null; lounge_at: number | null; made_at: number; r: number }>()).results;
   // Its picture, where it has one, so its card in Mine shows the page (iPhone, 12-13).
   return rows.sort((a, b) => b.made_at - a.made_at || b.r - a.r).map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.lounge_at ? { lounge: true as const } : {}) }));
@@ -328,7 +328,7 @@ export async function pagesOf(db: D1Database, personId: string): Promise<{ id: s
 
 /** The pages people sent to the Lounge, newest sent first, as its feed lists them (a page hidden by its owner is not there). */
 export async function loungePages(db: D1Database): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number; cover?: string }[]> {
-  const rows = (await db.prepare('SELECT p.id, p.title, t.subject, p.color, p.cover FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.lounge_at IS NOT NULL AND p.hidden_at IS NULL ORDER BY p.lounge_at DESC LIMIT ?').bind(LOUNGE_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null }>()).results;
+  const rows = (await db.prepare('SELECT p.id, p.title, t.subject, p.color, p.cover FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.lounge_at IS NOT NULL AND p.hidden_at IS NULL AND p.disabled_at IS NULL ORDER BY p.lounge_at DESC LIMIT ?').bind(LOUNGE_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null }>()).results;
   return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}) }));
 }
 
@@ -339,7 +339,7 @@ export interface Unseen { id: string; title: string; subtitle: string | null; ti
  * the ones they reported. Only their own: another person's page never reaches the model or the card.
  */
 export async function unseenOf(db: D1Database, personId: string): Promise<Unseen[]> {
-  const rows = (await db.prepare("SELECT p.id, p.title, p.subtitle, t.subject, p.color FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.made_by = ? AND p.hidden_at IS NULL AND p.id NOT IN (SELECT page_id FROM page_seen WHERE person_id = ?) AND p.id NOT IN (SELECT page_id FROM marks WHERE person_id = ? AND kind = 'report') ORDER BY p.made_at DESC, p.rowid DESC LIMIT 8").bind(personId, personId, personId).all<{ id: string; title: string; subtitle: string | null; subject: string; color: string }>()).results;
+  const rows = (await db.prepare("SELECT p.id, p.title, p.subtitle, t.subject, p.color FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.made_by = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.id NOT IN (SELECT page_id FROM page_seen WHERE person_id = ?) AND p.id NOT IN (SELECT page_id FROM marks WHERE person_id = ? AND kind = 'report') ORDER BY p.made_at DESC, p.rowid DESC LIMIT 8").bind(personId, personId, personId).all<{ id: string; title: string; subtitle: string | null; subject: string; color: string }>()).results;
   return rows.map((r) => ({ id: r.id, title: r.title, subtitle: r.subtitle, tiffin: r.subject, color: r.color }));
 }
 
@@ -365,7 +365,7 @@ export function wordsOf(html: string): string {
  */
 export async function openedPage(env: PageEnv, personId: string, id: unknown): Promise<string | null> {
   if (!env.DB || typeof id !== 'string' || !new RegExp(`^${ID}$`).test(id)) return null;
-  const r = await env.DB.prepare('SELECT p.title, p.subtitle, t.subject FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ? AND p.made_by = ?').bind(id, personId).first<{ title: string; subtitle: string | null; subject: string }>();
+  const r = await env.DB.prepare('SELECT p.title, p.subtitle, t.subject FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ? AND p.made_by = ? AND p.disabled_at IS NULL').bind(id, personId).first<{ title: string; subtitle: string | null; subject: string }>();
   if (!r) return null;
   const data = env.R2 ? await dataOf(env.R2, id).catch(() => null) : null;
   // Its own words, read from the page as it plays: best effort, and never a reason for the turn to fail.
@@ -376,7 +376,7 @@ export async function openedPage(env: PageEnv, personId: string, id: unknown): P
 
 /** The pages of one of the person's tiffins, newest first: what the agent looks at before adding one or updating one. */
 export async function pagesIn(db: D1Database, personId: string, trackId: string, origin: string): Promise<Manifest[]> {
-  const rows = (await db.prepare('SELECT id, track_id, made_by, title, subtitle, cover, color, updated_at FROM pages WHERE track_id = ? AND made_by = ? ORDER BY made_at DESC, rowid DESC LIMIT 50').bind(trackId, personId).all<Row>()).results;
+  const rows = (await db.prepare('SELECT id, track_id, made_by, title, subtitle, cover, color, updated_at FROM pages WHERE track_id = ? AND made_by = ? AND disabled_at IS NULL ORDER BY made_at DESC, rowid DESC LIMIT 50').bind(trackId, personId).all<Row>()).results;
   return rows.map((r) => manifestOf(r, origin));
 }
 
@@ -414,6 +414,8 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
 
   if (play) {
     const id = play[1]!;
+    // A page the house took down plays nowhere, and none of its files is served (migrations/0032).
+    if (!(await env.DB.prepare('SELECT 1 FROM pages WHERE id = ? AND disabled_at IS NULL').bind(id).first())) return new Response('Not found', { status: 404 });
     if (play[2] !== undefined) {
       const type = kindOf(play[2]);
       // In ranges where asked: Safari plays a video only from a server that answers them.
