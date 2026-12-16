@@ -138,9 +138,13 @@ export async function run({ base, engine = 'chromium', out }) {
         // The app's marks step back 2.5 s after the opening mark lifts with no hand on it (App.tsx CALM_AFTER). On a slow host the mark
         // lifts late, so wait for it to go, then touch the app to bring the marks back, and press at once.
         await page.waitForSelector('#opening', { state: 'detached', timeout: 20000 }).catch(() => undefined);
-        await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
-        await page.waitForTimeout(220);
-        await page.click('[aria-label="Talk to your tiffin agent"]');
+        // WebKit on a busy runner can take longer than the 2.5 s between the wake and the press, and the marks step back under
+        // it (the wake strip then takes the click): wake and press again, up to three times.
+        for (let n = 0; ; n++) {
+          await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+          await page.waitForTimeout(220);
+          try { await page.click('[aria-label="Talk to your tiffin agent"]', { timeout: 2000 }); break; } catch (e) { if (n === 2) throw e; }
+        }
         await page.waitForSelector('.curtain[data-state="open"] .compose input', { timeout: 10000 });
         await page.waitForTimeout(1200);
         // A talk with its history, as a person coming back has it: it fills the curtain on every class, so the talk has room to give
