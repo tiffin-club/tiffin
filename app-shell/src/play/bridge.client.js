@@ -199,7 +199,14 @@
     say({ tiffin: "touch", kit: !!window.tiffinKit, claimed: claimed });
   }, { passive: true, capture: true });
   addEventListener("touchmove", function(e) {
-    if (sy == null || inside()) return;
+    if (sy == null) return;
+    // In Focus (State B) the drag is the page's: on what the page claims, where nothing in it scrolls that way, the finger is
+    // kept, or the browser takes the drag as a pan and cancels the page's pointer mid-stroke.
+    if (inside()) {
+      var f = e.touches[0], fy = y(f) - sy, fx = x(f) - sx;
+      if (claimed && e.cancelable && !(Math.abs(fy) >= Math.abs(fx) ? canScroll(e.target, -fy) : canScrollX(e.target, -fx))) e.preventDefault();
+      return;
+    }
     if (e.defaultPrevented) claimed = true;
     var t = e.touches[0], ddx = x(t) - sx, ddy = y(t) - sy, now = e.timeStamp;
     lx = ddx;

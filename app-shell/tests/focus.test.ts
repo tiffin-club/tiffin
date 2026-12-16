@@ -49,7 +49,8 @@ describe('the bridge lets the page keep everything in focus', () => {
     expect(src).toMatch(/e\.data\.tiffin === "inside"\) focused = e\.data\.on === true/);
   });
   it('holds back the drag, the keys but Escape, the wheel, the tap and the story\'s hold while inside', () => {
-    expect(src).toMatch(/if \(sy == null \|\| inside\(\)\) return;/);
+    // The drag says nothing to the app inside; it only keeps the finger on what the page claims (focus-stroke.test.ts).
+    expect(src).toMatch(/if \(inside\(\)\) \{\n[^}]*e\.preventDefault\(\);\n\s*return;\n\s*\}/);
     expect(src).toMatch(/if \(inside\(\) && k !== "Escape"\) return;/);
     expect(src).toMatch(/e\.defaultPrevented \|\| inside\(\) \|\| e\.ctrlKey/);
     expect(src).toMatch(/!\(s\.d > 0\) \|\| inside\(\)|!\(T\.d > 0\) \|\| inside\(\)/);
