@@ -17,6 +17,7 @@ import { openedPage, unseenOf, type Unseen } from '../page/bundle.js';
 import { connected } from '../connector/oauth.js';
 import { openedStore } from '../store/routes.js';
 import { floorOf, PERSONA } from './persona.js';
+import { PAGE_HTML_MAX } from '../page/limits.js';
 import { keepLine, linesAfter, roomOf, winOf, type Shows } from './lines.js';
 
 
@@ -73,7 +74,7 @@ export const talkFor = (manner: Manner): string => [TALK, ...PERSONA, ...VISUAL_
 /** What can be attached to a line, how many, and how large (base64 characters: a phone photo the app has shrunk is far under). */
 const KINDS = /^(image\/(jpeg|png|webp|gif)|application\/pdf|text\/html)$/;
 /** A page the person made elsewhere is larger (its pictures inside): it goes into tiffin as it is, and no model reads it. */
-export const MAX_FILES = 3, MAX_FILE = 5_000_000, MAX_HTML_FILE = 12_000_000;
+export const MAX_FILES = 3, MAX_FILE = 5_000_000, MAX_HTML_FILE = Math.ceil(PAGE_HTML_MAX / 3) * 4;
 /** The first bytes each kind begins with, in base64: a file is what it says it is, or it is refused. */
 const MAGIC: Record<string, RegExp> = { 'image/jpeg': /^\/9j\//, 'image/png': /^iVBORw0KGgo/, 'image/gif': /^R0lGOD/, 'image/webp': /^UklGR.{6}XRUJQ/, 'application/pdf': /^JVBERi0/ };
 

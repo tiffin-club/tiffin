@@ -693,6 +693,16 @@ describe('a page from what the person gives (an album page made elsewhere had no
     expect(s.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
   });
 
+  // #558: a 6.58 MB page was taken into the talk, then refused at publishing as "did not pass its screen check".
+  it('a page of 6.6 MB goes in whole; one over 10 MB is refused at the door', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    net(() => streamed([text(page('never'))]));
+    const big = ALBUM.replace('</body>', `<!-- ${'x'.repeat(6_600_000)} --></body>`);
+    expect(await made(s, { ...own, files: [{ type: 'text/html', name: 'big.html', data: b64(big) }] })).toMatchObject({ state: 'made' });
+    const over = ALBUM.replace('</body>', `<!-- ${'x'.repeat(10_000_001)} --></body>`);
+    expect(await asked(s, { ...own, files: [{ type: 'text/html', name: 'over.html', data: b64(over) }] })).toEqual([400, { error: 'FILE_REFUSED' }]);
+  });
+
   // Spec 12-16 (HTML upload hardening): the page could never load such a script when it plays (CSP), so it is refused
   // at the door with the reason, not kept to play broken.
   it('their page is refused, saying why, when it loads a script from a site the page may not reach', async () => {

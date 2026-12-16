@@ -1,3 +1,5 @@
+import { PAGE_HTML_MAX } from '../../src/page/limits.js';
+
 /*
  * Why a page was not made, as its card says it (#508: a Korean talk saw "That page didn't come together." with no cause).
  * In the talk's language: what failed (the search, the build, the check), and what can be done next, in one line.
@@ -16,6 +18,9 @@ const KO: Readonly<Record<string, string>> = {
   NOT_PUBLISHED: '페이지를 저장하지 못했어요. 다시 시도해 주세요.',
   NO_SOURCES: '계속 챙길 출처를 찾지 못했어요. 다르게 요청해 주세요.',
   NO_PLACE: '그 장소를 지도에서 찾지 못했어요. 어느 도시인가요?',
+  BAD_HTML: '페이지가 10MB를 넘거나 비어 있어 올리지 않았어요. 그림을 파일로 나누거나 페이지를 나눠 주세요.',
+  ASSET_TOO_BIG: '페이지와 그 파일이 모두 30MB를 넘어 올리지 않았어요. 그림이나 영상을 줄여 주세요.',
+  PAGE_LIMIT: '오늘 올릴 수 있는 페이지를 다 썼어요. 내일 다시 올려 주세요.',
   SCRIPT_HOST: '이 페이지는 허용되지 않은 곳에서 스크립트를 불러와 올리지 않았어요. 스크립트를 페이지 안에 직접 넣어 주세요.',
 };
 const EN: Readonly<Record<string, string>> = {
@@ -32,6 +37,9 @@ const EN: Readonly<Record<string, string>> = {
   NOT_PUBLISHED: 'The page was not saved. Try again.',
   NO_SOURCES: 'I could not find sources I can keep that from. Ask for it another way?',
   NO_PLACE: 'I could not find that place on the map. Which city is it?',
+  BAD_HTML: 'That page is over 10 MB, or empty, so it was not kept. Split out its pictures, or split the page.',
+  ASSET_TOO_BIG: 'The page with its files is over 30 MB, so it was not kept. Make its pictures or clips smaller.',
+  PAGE_LIMIT: 'That is all the pages for today. Try again tomorrow.',
   SCRIPT_HOST: 'That page loads a script from a site pages cannot reach, so it was not kept. Put the script inline, or load it from cdnjs, jsdelivr, unpkg or esm.sh.',
 };
 
@@ -39,6 +47,13 @@ const EN: Readonly<Record<string, string>> = {
 export function failedOf(code: string, ko: boolean): string {
   const words = ko ? KO : EN;
   return words[code] ?? words.PAGE_FAILED!;
+}
+
+/** A page attached that is over the one limit (src/page/limits.ts), with its own size (#558). */
+export function htmlTooBig(bytes: number, ko: boolean): { title: string; line: string } {
+  const mb = (bytes / 1_000_000).toFixed(2), max = PAGE_HTML_MAX / 1_000_000;
+  return ko ? { title: '이 HTML은 올릴 수 없어요', line: `${max}MB까지 올릴 수 있어요(이 파일 ${mb}MB). 그림을 파일로 나누거나 페이지를 나눠 주세요.` }
+    : { title: 'That page is too large', line: `Pages go up to ${max} MB (this one is ${mb} MB). Split out its pictures, or split the page.` };
 }
 
 /** The card's own words. */

@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type JSX, type PointerEvent as Press } from 'react';
 import type { Attachment } from './api.js';
+import { PAGE_HTML_MAX } from '../../src/page/limits.js';
 import { pasted } from './pasted.js';
 import { Camera, Clip, Close, Mic, Photo, Plug, Plus, Up } from './icons.js';
 import { HEAR_MAX_MS, START_MS, ended } from './mic.js';
 import { hearingHere, listen, SLIP_MS, type Hold, type Miss, type Words } from './listen.js';
 
 /** How many go with one line, the longest edge a photo is shrunk to (what a model reads), and the largest a file may be. */
-const MAX = 3, EDGE = 1568, RAW = 3_600_000, RAW_HTML = 9_000_000;
+const MAX = 3, EDGE = 1568, RAW = 3_600_000;
 /** A click this soon after the microphone was let go is the lift itself, landing on the send button now in its place. */
 const LIFT_MS = 600;
 
@@ -17,11 +18,13 @@ const b64 = (b: Blob): Promise<string> => new Promise((ok, no) => {
   r.readAsDataURL(b);
 });
 
+const isHtml = (f: File): boolean => f.type === 'text/html' || /\.html?$/i.test(f.name);
+
 /** A photo shrunk and turned the right way up, as a JPEG; a PDF, a GIF or an html page as it is. Null when it cannot go. */
 export async function prepare(f: File): Promise<Attachment | null> {
   // A page they made elsewhere goes as it is: tiffin puts it in without a model reading it.
-  if (f.type === 'text/html' || /\.html?$/i.test(f.name)) {
-    return f.size > RAW_HTML ? null : { name: f.name, type: 'text/html', data: await b64(f), url: URL.createObjectURL(f) };
+  if (isHtml(f)) {
+    return f.size > PAGE_HTML_MAX ? null : { name: f.name, type: 'text/html', data: await b64(f), url: URL.createObjectURL(f) };
   }
   if (f.type === 'application/pdf' || f.type === 'image/gif') {
     return f.size > RAW ? null : { name: f.name, type: f.type, data: await b64(f), url: URL.createObjectURL(f) };
@@ -51,7 +54,7 @@ export async function prepare(f: File): Promise<Attachment | null> {
 export function Composer({ placeholder, busy, onSend, onApps, onRefuse, focus, hint = '' }: {
   placeholder: string; busy: boolean; /** The cursor is in the line as it comes (a panel beside the stage, with a mouse). */ focus?: boolean;
   /** The agent's last line: what Scribe is told came before, so it leans toward the talk's language. */ hint?: string;
-  onSend: (text: string, files: Attachment[]) => void; onApps: () => void; onRefuse: (why: 'file') => void;
+  onSend: (text: string, files: Attachment[]) => void; onApps: () => void; onRefuse: (why: 'file' | { html: number }) => void;
 }): JSX.Element {
   const [draft, setDraft] = useState('');
   const [files, setFiles] = useState<Attachment[]>([]);
@@ -102,7 +105,10 @@ export function Composer({ placeholder, busy, onSend, onApps, onRefuse, focus, h
     const room = MAX - files.length;
     const got = await Promise.all([...(list ?? [])].slice(0, room).map(prepare));
     const ok = got.filter((a): a is Attachment => a !== null);
-    if (ok.length < got.length || (list?.length ?? 0) > room) onRefuse('file');
+    // A page too large says its own size and the limit (#558), not the line about photos.
+    const big = [...(list ?? [])].slice(0, room).find((f) => isHtml(f) && f.size > PAGE_HTML_MAX);
+    if (big) onRefuse({ html: big.size });
+    else if (ok.length < got.length || (list?.length ?? 0) > room) onRefuse('file');
     if (ok.length) setFiles((f) => [...f, ...ok].slice(0, MAX));
   };
   const open = (which: keyof typeof pick): void => { setMenu(false); pick[which].current?.click(); };
