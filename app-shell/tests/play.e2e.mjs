@@ -29,7 +29,7 @@ const fixtures = async (ctx) => {
     const id = new URL(r.request().url()).pathname.slice(6);
     if (r.request().headers()['sec-fetch-dest'] === 'document') return r.fulfill({ status: 302, headers: { location: BASE + '/' } });
     // Each page waits on a picture, as a store's does: its `load` comes 3 s after it has begun to play.
-    const html = readFileSync(new URL(`./fixtures/pages/${id}.html`, import.meta.url), 'utf8').replace('<head>', `<head><script>${BRIDGE}</script>`).replace('</body>', `<img src="${BASE}/slow.png" alt="" hidden></body>`);
+    const html = readFileSync(new URL(`./fixtures/pages/${id}.html`, import.meta.url), 'utf8').replace('<head>', () => `<head><script>${BRIDGE}</script>`).replace('</body>', `<img src="${BASE}/slow.png" alt="" hidden></body>`);
     return r.fulfill({ body: html, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': SANDBOX } });
   });
 };
