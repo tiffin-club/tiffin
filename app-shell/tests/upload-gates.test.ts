@@ -70,4 +70,21 @@ describe("a person's own page goes through the five gates", () => {
     expect(w.kept()).toBe(1);
     expect(w.meta()!.unchecked).toBe(1);
   });
+
+  // Measured 12-16 with C-Side's own box (tools/smoke/gate.mjs): a plain page of text fails G3 ("the front does not move")
+  // and G5 (EMPTY_SCREEN, 1.4%) by the house's motion and layout rules. Their own page is refused only for what is never
+  // kept: a throw, nothing drawn on its canvas, a face with nothing at all on it, a reach outside. The rest is recorded.
+  it('a still page of plain text is kept: the house\'s motion and layout rules are recorded, not held to', async () => {
+    const w = world({ p1: 'A', p2: 'A', frames: 4, front: [{ kind: 'EMPTY_SCREEN', selector: 'body', px: '1.4% of the screen holds anything', css: '', at: 'iPhone 16 front' }] });
+    const r = await w.upload('<!doctype html><html><head><title>Mine</title></head><body><main><h1>Tide table</h1></main></body></html>');
+    expect(r.status).toBe(200);
+    expect(w.kept()).toBe(1);
+  });
+
+  it('a face with nothing at all on it is not kept', async () => {
+    const w = world({ p1: 'A', p2: '/9j/front', frames: 4, front: [{ kind: 'EMPTY_SCREEN', selector: 'body', px: '0% of the screen holds anything', css: '', at: 'iPhone 16 front' }] });
+    const r = await w.upload('<!doctype html><html><head><title>Mine</title></head><body style="background:#000"></body></html>');
+    expect(r.status).toBe(422);
+    expect(w.kept()).toBe(0);
+  });
 });
