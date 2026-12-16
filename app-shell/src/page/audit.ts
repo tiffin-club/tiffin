@@ -28,6 +28,8 @@ export async function audit(env: CSideEnv & { DB: D1Database; R2: R2Bucket }, pe
     return { name, type: TYPES[ext]!, base64: btoa(s) };
   }))).filter((f): f is { name: string; type: string; base64: string } => !!f);
   const look: Look | null = await lookAt(env, 'audit-' + person, html, files) ?? await smokeAt(env, 'audit-' + person, html, files);
+  // No box answered (C-Side down or out of its time): nothing was measured, so what the page was kept under stays.
+  if (!look) return { error: 'NO_EYES' };
   const gates = verdictOf({ html, look });
   await recordGate(env.DB, id, gates).catch(() => undefined);
   const ms = Date.now() - t0;

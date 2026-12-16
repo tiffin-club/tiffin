@@ -514,7 +514,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   if (what === 'audit' && method === 'POST') {
     if (row.made_by !== p.id) return json({ error: 'NOT_YOURS' }, 403);
     const out = await audit({ ...env, DB: env.DB, R2: env.R2 }, p.id, id);
-    return 'error' in out ? json(out, out.error === 'NOT_FOUND' ? 404 : 429) : json(out);
+    return 'error' in out ? json(out, out.error === 'NOT_FOUND' ? 404 : out.error === 'NO_EYES' ? 503 : 429) : json(out);
   }
   // The owner hides a page out of Mine, or shows it again; nobody else may.
   if (what === 'hide' && method === 'POST') {
