@@ -14,12 +14,13 @@ const up = async () => { for (let i = 0; i < 120; i++) { try { if ((await fetch(
 const fail = (m) => { throw new Error(m); };
 const { bridgeModule } = await import('../scripts/build-bridge.mjs');
 const BRIDGE = JSON.parse(bridgeModule().match(/= (".*");\n$/)[1]);
-const FIXTURES = { steer: 'Steer the line', first: 'Low tide, first light' };
+// Made pages (pg_): Mine has its gallery under them, where an Escape that only meant to leave focus must not fold the page.
+const FIXTURES = { pg_steer: 'Steer the line', pg_first: 'Low tide, first light' };
 const SANDBOX = "sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: " + BASE + "; connect-src blob: data:; frame-ancestors " + BASE;
 const fixtures = async (ctx) => {
   await ctx.route(BASE + '/api/feed*', (r) => r.fulfill({ json: { pages: Object.entries(FIXTURES).map(([id, title]) => ({ id, title, tiffin: 'Fixtures', color: '#12202B', likes: 0 })) } }));
-  await ctx.route(new RegExp('^' + BASE + '/play/(steer|first)(\\?.*)?$'), async (r) => {
-    const id = new URL(r.request().url()).pathname.slice(6);
+  await ctx.route(new RegExp('^' + BASE + '/play/pg_(steer|first)(\\?.*)?$'), async (r) => {
+    const id = new URL(r.request().url()).pathname.slice('/play/pg_'.length);
     if (r.request().headers()['sec-fetch-dest'] === 'document') return r.fulfill({ status: 302, headers: { location: BASE + '/' } });
     const html = readFileSync(new URL(`./fixtures/pages/${id}.html`, import.meta.url), 'utf8').replace('<head>', `<head><script>${BRIDGE}</script>`);
     return r.fulfill({ body: html, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': SANDBOX } });
@@ -113,6 +114,15 @@ try {
   await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'));
   await app.keyboard.press('Escape');
   await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 2000 }).catch(() => fail('Escape did not lead out of focus'));
+  // Escape pressed in the page (the bridge hands it up) leads out of focus and no further: the page stays, not folded into the gallery.
+  await app.locator(ON + '.rail [aria-label="Focus"]').click();
+  await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'));
+  const deep = await (await app.locator(ON + 'iframe[aria-hidden="false"]').elementHandle()).contentFrame();
+  await deep.locator('body').click({ position: { x: 200, y: 300 } });
+  await app.keyboard.press('Escape');
+  await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 2000 }).catch(() => fail('Escape in the page did not lead out of focus'));
+  await app.waitForTimeout(800);
+  if (await app.evaluate(() => document.documentElement.hasAttribute('data-floor'))) fail('Escape in the page left focus and folded the page into the gallery');
   // 5. The rail with its Focus button fits on the simulated iPhone classes, in light and dark, in Mine and in the Lounge (the tallest rail:
   //    comments and a fork too): below the header, above the foot, and in focus the page has the whole screen with one button back.
   for (const name of ['iPhone SE (3rd gen)', 'iPhone 14', 'iPhone 15 Pro Max']) for (const scheme of ['light', 'dark']) for (const tab of ['Mine', 'Lounge']) {
