@@ -177,6 +177,16 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect((await go('/api/pages', { method: 'POST', body: BANFF, plain: true })).status).toBe(403);
   });
 
+  // Spec 12-16: a person's own uploads, twenty a day (the day's forty pages are for all its makers together).
+  it('a person uploads twenty pages a day; the twenty-first is refused and nothing of it is kept', async () => {
+    const w = await world(), go = await w.someone();
+    for (let i = 0; i < 20; i++) expect((await go('/api/pages', { method: 'POST', body: BANFF })).status).toBe(200);
+    const before = w.kept.size;
+    const r = await go('/api/pages', { method: 'POST', body: BANFF });
+    expect([r.status, ((await r.json()) as { error: string }).error]).toEqual([429, 'UPLOAD_LIMIT']);
+    expect(w.kept.size).toBe(before);
+  });
+
   it('takes its data again without its html: only data.json changes, and only its maker may change it', async () => {
     const w = await world(), go = await w.someone(), other = await w.someone();
     const m = await published(w, go);

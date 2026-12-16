@@ -1,4 +1,5 @@
 import { personOf } from '../account/auth.js';
+import { roomForTiffin } from './quota.js';
 
 /*
  * A track: something a person keeps coming back to, through the agents they use (tiffin is the app that
@@ -41,6 +42,7 @@ export async function keepTrack(db: D1Database, personId: string, b: { subject?:
   const field = b.field === undefined || b.field === null ? null : subjectOf(b.field);
   if (b.field !== undefined && b.field !== null && !field) return [{ error: 'BAD_FIELD' }, 400];
   if (b.cadence !== undefined && !CADENCES.includes(b.cadence as Cadence)) return [{ error: 'BAD_CADENCE' }, 400];
+  if (!(await roomForTiffin(db, personId, keyOf(subject)))) return [{ error: 'TIFFIN_LIMIT' }, 429];
   const now = Date.now();
   const track = await db.prepare(`INSERT INTO tracks (id, person_id, key, subject, field, cadence, made_at, asked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (person_id, key) DO UPDATE SET asked = tracks.asked + 1, asked_at = excluded.asked_at,

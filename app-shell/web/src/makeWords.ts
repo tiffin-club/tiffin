@@ -16,6 +16,8 @@ const KO: Readonly<Record<string, string>> = {
   NOT_PUBLISHED: '페이지를 저장하지 못했어요. 다시 시도해 주세요.',
   NO_SOURCES: '계속 챙길 출처를 찾지 못했어요. 다르게 요청해 주세요.',
   NO_PLACE: '그 장소를 지도에서 찾지 못했어요. 어느 도시인가요?',
+  UPLOAD_LIMIT: '오늘은 직접 올릴 수 있는 페이지 20개를 다 올렸어요. 내일 다시 올려 주세요.',
+  TIFFIN_LIMIT: '오늘은 새 티핀을 10개까지 만들 수 있어요. 지금 있는 티핀에 넣거나 내일 다시 만들어 주세요.',
   SCRIPT_HOST: '이 페이지는 허용되지 않은 곳에서 스크립트를 불러와 올리지 않았어요. 스크립트를 페이지 안에 직접 넣어 주세요.',
 };
 const EN: Readonly<Record<string, string>> = {
@@ -32,6 +34,8 @@ const EN: Readonly<Record<string, string>> = {
   NOT_PUBLISHED: 'The page was not saved. Try again.',
   NO_SOURCES: 'I could not find sources I can keep that from. Ask for it another way?',
   NO_PLACE: 'I could not find that place on the map. Which city is it?',
+  UPLOAD_LIMIT: 'That is all twenty of your own pages for today. Upload again tomorrow.',
+  TIFFIN_LIMIT: 'Ten new tiffins a day is the most. Put it in one you have, or start it tomorrow.',
   SCRIPT_HOST: 'That page loads a script from a site pages cannot reach, so it was not kept. Put the script inline, or load it from cdnjs, jsdelivr, unpkg or esm.sh.',
 };
 
