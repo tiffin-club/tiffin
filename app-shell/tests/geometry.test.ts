@@ -80,11 +80,14 @@ describe.skipIf(!browser)('the zero-token oracle, in a real browser', { timeout:
     expect(await found(page('@keyframes m{to{transform:translateX(-300px)}}.t{margin-top:300px;overflow:hidden;width:390px;white-space:nowrap}.t div{display:inline-block;animation:m 8s linear infinite}', '<div class="t"><div>LIVE · FORMULA 1 · LIVE · FORMULA 1 · LIVE · FORMULA 1 · LIVE · FORMULA 1</div></div>'))).toEqual([]);
   });
 
-  it('H_OVERFLOW: a page that scrolls sideways is named, with the piece that makes it; one that hides it is not', async () => {
+  it('H_OVERFLOW: no page scrolls sideways, whatever its own styles say: it is played with the floor it is served with (src/make/safe.ts)', async () => {
+    // 2026-12-16, Block Down at 390 by 844: 21 pixels off the left. The floor hides sideways overflow on html and body;
+    // words past an edge are still named (OFF_SCREEN), and the oracle names a sideways scroll where a page has no floor.
     const body = '<div id="w" style="position:absolute;top:300px;width:600px;height:40px;background:#a33"></div>';
-    const d = await found(page('html,body{overflow:visible}', body));
-    expect(d).toEqual([expect.objectContaining({ kind: 'H_OVERFLOW', selector: 'div#w', px: expect.stringMatching(/^\d+px of sideways scroll$/), css: expect.stringContaining('width:600px') })]);
+    expect(await found(page('html,body{overflow:visible}', body))).toEqual([]);
     expect(await found(page('', body))).toEqual([]);
+    const words = '<p id="o" style="position:absolute;top:300px;left:-21px;width:420px;margin:0;font-size:20px">Block Down, a city block made to fall</p>';
+    expect((await found(page('html,body{overflow:visible}', words))).map((x) => x.kind)).toContain('OFF_SCREEN');
   });
 
   it('V_OVERFLOW: a page that scrolls down is named, with the piece that makes it; one that hides it, or scrolls a box of its own, is not', async () => {

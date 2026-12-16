@@ -13,7 +13,7 @@ import { keepTrack } from '../track/track.js';
 import { capture, type CSideEnv } from './capture.js';
 import { REFERENCE } from './reference.js';
 import { STAGE } from './stage.js';
-import { PLAY, SAFE } from './safe.js';
+import { PLAY, ROW, SAFE } from './safe.js';
 import { FRAME, SCRIM } from './frame.js';
 import { dataSoFar, itemsOf } from './early.js';
 import { briefPage } from './brief.js';
@@ -48,6 +48,7 @@ export const MAKE = [
   'Make one page: a complete html document for a phone screen (height 100dvh, no scrolling, safe-area padding). It has two faces. The front plays: a motion graphic of about eight seconds that earns the open, driving window.tiffinTime(t, d) as it plays. The back (an element with class "face back", shown when body has class "turned") stays still and works like a small app on the subject: the facts, each with where it came from, and taps that do something.',
   'Keep side margins; only backgrounds run edge to edge. Nothing scrolls: html and body hide overflow.',
   SAFE,
+  ROW,
   PLAY,
   FRAME,
   SCRIM,

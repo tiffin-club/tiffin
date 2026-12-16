@@ -1,4 +1,5 @@
 import { pinnedThree } from '../play/three.js';
+import { withFloor } from '../make/safe.js';
 import { freshFor, looked, seenOf, withoutFresh } from './fresh.js';
 import { personOf } from '../account/auth.js';
 import { withBridge } from '../play/bridge.js';
@@ -447,8 +448,8 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const headers = playHeaders(url.origin, { own: `${url.origin}/play/${id}/assets/` });
     headers.set('vary', 'Sec-Fetch-Dest, Cookie');
     headers.set('cache-control', 'no-cache, private');
-    // One three.js for every page, from the app's own files (src/play/three.ts).
-    return new Response(withBridge(withInitialData(withFonts(pinnedThree(await html.text())), data, `/play/${id}/`)), { headers });
+    // One three.js for every page, from the app's own files (src/play/three.ts), and it never scrolls sideways (src/make/safe.ts FLOOR_CSS).
+    return new Response(withBridge(withInitialData(withFonts(withFloor(pinnedThree(await html.text()))), data, `/play/${id}/`)), { headers });
   }
 
   if (up) {

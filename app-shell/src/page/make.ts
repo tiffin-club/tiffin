@@ -15,7 +15,7 @@ import { spendMake } from '../store/routes.js';
 import { keyOf, subjectOf } from '../track/track.js';
 import { CHARACTERS, type Character } from '../track/character.js';
 import { STAGE } from '../make/stage.js';
-import { PLAY, SAFE } from '../make/safe.js';
+import { PLAY, ROW, SAFE } from '../make/safe.js';
 import { FRAME, SCRIM } from '../make/frame.js';
 import { MAKE, makeTiffin } from '../make/maker.js';
 import { REFERENCE } from '../make/reference.js';
@@ -73,6 +73,7 @@ export const PLAYBOOK = [
   'A page is HTML in motion and never a video file: no mp4, webm or gif is made or shown, and nothing is recorded; every movement is drawn by the page itself.',
   'Keep side margins; only backgrounds run edge to edge. Nothing scrolls: html and body hide overflow.',
   SAFE,
+  ROW,
   PLAY,
   FRAME,
   SCRIM,
