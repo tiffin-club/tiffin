@@ -1,6 +1,6 @@
 import { faceFaults, motionFaults, stageFaults, type Fault } from '../track/character.js';
 import { gateFaults } from './gate.js';
-import { lookAt, machineFaults, unkeepable, type Look } from './critic.js';
+import { lookAt, machineFaults, smokeAt, unkeepable, type Look } from './critic.js';
 import { orderFaults, type Spec } from './order.js';
 import { spendLook } from './held.js';
 import type { CSideEnv } from './capture.js';
@@ -47,7 +47,8 @@ export const heldBy = (by: string): Hold | null => (by === 'hermes' || by.starts
  */
 export async function played(env: CSideEnv & { DB?: D1Database }, person: string, html: string, files: readonly { name: string; base64: string; type?: string }[]): Promise<{ faults: Fault[]; looked: boolean }> {
   if (!env.CSIDE || (env.DB && !(await spendLook(env.DB, person)))) return { faults: [], looked: false };
-  const look: Look | null = await lookAt(env, 'publish-' + person, html, files);
+  // Where the whole look did not answer, the smoke plays it once for what is never kept (src/make/critic.ts smokeAt).
+  const look: Look | null = await lookAt(env, 'publish-' + person, html, files) ?? await smokeAt(env, 'publish-' + person, html, files);
   if (!look) return { faults: [], looked: false };
-  return { faults: unkeepable(look) ? machineFaults(look).map((says): Fault => ({ code: 'LOOK', at: 'phone', says })) : [], looked: true };
+  return { faults: unkeepable(look) ? machineFaults(look).map((says): Fault => ({ code: 'LOOK', at: 'phone', says })) : [], looked: !look.smoke };
 }

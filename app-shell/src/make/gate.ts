@@ -1,5 +1,6 @@
 import { kitIn } from '../page/kit.js';
 import { htmlFaults, type Fault } from '../track/character.js';
+import { scriptFaults } from './scripts.js';
 
 /*
  * The gate before the look: what a machine can read in a page's own text, with no model and no C-Side. A page that
@@ -16,5 +17,7 @@ const KIT_BLOCK = /<script\s+type=["']application\/json["']\s+id=["']tiffin-kit[
 export function gateFaults(html: string): Fault[] {
   const out: Fault[] = htmlFaults(html, null).filter((f) => f.code === 'DEAD_TAP');
   if (KIT_BLOCK.test(html) && !kitIn(html)) out.push({ code: 'SHALLOW', at: 'kit', says: 'the tiffin-kit block is JSON with a palette of two to six #RRGGBB colors, a type with a display and a text face, and a motif' });
+  // A script that does not parse runs nothing: held here, with its line, on every path (src/make/scripts.ts).
+  out.push(...scriptFaults(html));
   return out;
 }
