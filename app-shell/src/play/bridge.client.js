@@ -237,6 +237,9 @@
     sy = null;
     unlock();
     if (axis !== "y" && axis !== "x") {
+      // A still tap on what the page claims is the way into Focus (State B, docs/INTERACTION_SPEC.md §1): the app goes in,
+      // and the tap is the page's too.
+      if (axis == null && claimed && !inside()) say({ tiffin: "grip" });
       axis = null;
       return;
     }

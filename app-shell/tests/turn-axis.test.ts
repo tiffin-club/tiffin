@@ -54,6 +54,48 @@ describe.skipIf(!chromium)('the turning axis on a page that claims the finger', 
   });
 });
 
+describe.skipIf(!chromium)('a still tap on what the page claims (State B in)', () => {
+  const tap = async (html: string, tell: object[], at: [number, number]) => {
+    const browser = await chromium!.launch();
+    try {
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true });
+      const page = await ctx.newPage();
+      await page.setContent(`<!doctype html><html><head><meta name="viewport" content="width=device-width"><script>${BRIDGE}</script>${html}`);
+      await page.evaluate("window.__got = []; addEventListener('message', function (e) { if (e.data && e.data.tiffin) window.__got.push(e.data.tiffin); });");
+      for (const m of tell) await page.evaluate('postMessage(' + JSON.stringify(m) + ", '*')");
+      await page.waitForTimeout(50);
+      const cdp = await ctx.newCDPSession(page);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at[0], y: at[1] }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at[0] + 3, y: at[1] + 2 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForTimeout(50);
+      return { got: (await page.evaluate('window.__got')) as string[], moves: (await page.evaluate('window.moves || 0')) as number };
+    } finally { await browser.close(); }
+  };
+  it('asks the app for Focus, and the tap still reaches the page', async () => {
+    const r = await tap(CANVAS, [], [195, 350]);
+    expect(r.got).toContain('grip');
+    expect(r.moves).toBeGreaterThan(0);
+  });
+  it('asks nothing on a page that claims nothing, or once in Focus', async () => {
+    expect((await tap('<body style="margin:0;height:100vh"><p>words</p>', [], [195, 350])).got).not.toContain('grip');
+    expect((await tap(CANVAS, [{ tiffin: 'inside', on: true }], [195, 350])).got).not.toContain('grip');
+  });
+});
+
+describe('the app goes into Focus on a grip, and its way out keeps inside the safe area', () => {
+  it('a grip on the page on stage, never while something covers it', () => {
+    const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
+    const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+    expect(pages).toMatch(/if \(m\.tiffin === 'grip'\) \{ if \(!focusRef\.current && !coveredRef\.current\) gripRef\.current\?\.\(\); return; \}/);
+    expect(app).toMatch(/onGrip=\{on \? \(\) => setFocus\(true\) : undefined\}/);
+  });
+  it('the exit sits inside the right inset too (a phone on its side)', () => {
+    const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.focus-exit \{[^}]*right: max\(12px, calc\(env\(safe-area-inset-right\) \+ 4px\)\)/);
+  });
+});
+
 describe('the app tells the page which way its pages turn', () => {
   it('in every stage message', () => {
     const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
