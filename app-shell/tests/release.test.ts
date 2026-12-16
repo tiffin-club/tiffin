@@ -156,3 +156,12 @@ describe('a page plays in a real browser before a release ships', () => {
     expect(body).not.toMatch(/continue-on-error|\|\| true/);
   });
 });
+
+describe('a change to the release checks releases', () => {
+  // d2ef35b's keyboard job failed; its fix (#605) touched only tools/iphone/, so no release ran again and staging stayed
+  // on a red run. Every path the release's own checks read from main starts a release when it changes.
+  it('the push paths hold every folder a release job runs from', () => {
+    const paths = release.match(/^\s+paths: \[(.*)\]$/m)?.[1] ?? '';
+    for (const p of ['app-shell/**', 'tools/iphone/**', '.github/workflows/release.yml']) expect(paths).toContain(`'${p}'`);
+  });
+});

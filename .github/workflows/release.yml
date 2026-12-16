@@ -5,7 +5,8 @@ run-name: Release ${{ github.event_name == 'push' && 'staging' || inputs.target 
 on:
   push:
     branches: [main]
-    paths: ['app-shell/**', '.github/workflows/release.yml']
+    # tools/iphone/ is what the iphone and keyboard jobs run: a fix to a check releases again (#605 did not, 12-16).
+    paths: ['app-shell/**', 'tools/iphone/**', '.github/workflows/release.yml']
   workflow_dispatch:
     inputs:
       target:
