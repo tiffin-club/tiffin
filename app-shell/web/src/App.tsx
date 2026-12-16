@@ -41,7 +41,6 @@ import { Opened, type Stow } from './Opened.js';
 import { hasGallery, inPage, type Box } from './stow.js';
 import type { Rail as Lane } from './across.js';
 import { Player } from './Player.js';
-import { useChromeSound } from './sound/chrome.js';
 import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js';
 import { Focus } from './icons.js';
 import { backCloses } from './opener.js';
@@ -251,7 +250,6 @@ export function App(): JSX.Element {
   const [firstVisit] = useState(() => !localStorage.getItem(TALKED));
   /** The newest page made for the person that has not been on stage yet: the mark opens it (logo.ts). */
   const [unseen, setUnseen] = useState<string | null>(null);
-  useChromeSound(curtain, unread);
   // What the person marked, kept on the server (src/marks/marks.ts); the screen moves first, a refusal puts it back.
   const [marks, setMarks] = useState<Marks>({ like: [], favorite: [], report: [] });
   const [more, setMore] = useState(false);

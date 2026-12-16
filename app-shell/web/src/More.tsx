@@ -1,4 +1,3 @@
-import { useSheetSound } from './sound/chrome.js';
 import { Fragment, useEffect, useState, type JSX } from 'react';
 import { api, type PageInfo } from './api.js';
 import { Check, Copy, Flag, Hide, Share, Star, Trash } from './icons.js';
@@ -24,7 +23,6 @@ export function More({ page, favorite, reported, onFavorite, onShare, onCopy, on
   page: PageInfo; favorite: boolean; reported: boolean; onFavorite: () => void; /** Out of the app: the system's share sheet with its link (the rail's tray sends it to the Lounge). */ onShare: () => void; /** The page's address, to the clipboard: whether it went. */ onCopy: () => Promise<boolean>; onReport: () => void; onClose: () => void;
   /** Its owner's alone: hide it out of Mine, or delete it (both with ten seconds to undo). */ onHide?: () => void; onDelete?: () => void;
 }): JSX.Element {
-  useSheetSound();
   const [armed, setArmed] = useState(false);
   // Copy link answers in its own row, by shape: a check, then the menu goes (owner 12-13: no banner across the top).
   const [copied, setCopied] = useState(false);

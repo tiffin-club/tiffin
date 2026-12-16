@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
-import { sound } from './sound/engine.js';
 import { LAPS, START_YEAR, detent, lapRow, recentre, startRow, ticks, valueOf, yearsBack } from './wheel.js';
 
 /*
@@ -20,11 +19,9 @@ const ORDER: Part[] = (() => {
 const MONTHS = Array.from({ length: 12 }, (_, i) => new Intl.DateTimeFormat('en-US', { month: 'short' }).format(new Date(2000, i, 1)));
 
 /**
- * The ratchet's click: the app's own tick (src/sound/catalog.ts, played by the one engine, so the wheels have no
- * context of their own and the mute switch silences them too), and a short buzz where the phone can: the vibration
- * API, or on iOS (Safari 18+, which has none) the tick a switch gives when its label is pressed.
+ * The ratchet's click is felt, not heard: a short buzz where the phone can, the vibration API, or on iOS (Safari 18+,
+ * which has none) the tick a switch gives when its label is pressed.
  */
-const wake = (): void => { void sound.unlock(); };
 let tap: HTMLLabelElement | null = null;
 const buzz = (): void => {
   if (navigator.vibrate) { navigator.vibrate(4); return; }
@@ -35,10 +32,7 @@ const buzz = (): void => {
   }
   tap.click();
 };
-const click = (): void => {
-  buzz();
-  sound.play('tick', { volume: .6 });
-};
+const click = buzz;
 
 /**
  * One rolling column. A pick is the row it comes to rest on; `hand` says whether the person rolled it there. The
@@ -86,7 +80,7 @@ export function Wheel({ name, items, start, round = false, onPick, row: ROW = WH
         goal.current = null; seen.current = i; setAt(i); pick.current(i, hand.current);
       }, 80);
     };
-    const touched = (): void => { hand.current = true; wake(); };
+    const touched = (): void => { hand.current = true; };
     paint();
     el.addEventListener('scroll', scroll, { passive: true });
     for (const e of ['pointerdown', 'wheel', 'keydown', 'touchstart'] as const) el.addEventListener(e, touched, { passive: true });
