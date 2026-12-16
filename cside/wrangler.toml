@@ -5,6 +5,9 @@ main = "src/index.ts"
 compatibility_date = "2025-11-01"
 workers_dev = false
 preview_urls = false
+# The watchdog (src/index.ts scheduled): every box of the pool, every ten minutes.
+[triggers]
+crons = ["*/10 * * * *"]
 
 [[containers]]
 class_name = "CSide"

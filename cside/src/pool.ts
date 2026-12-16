@@ -48,3 +48,22 @@ export class Guard {
     }
   }
 }
+
+/*
+ * The last nets (owner 12-16, "C-Side 훨씬 더 안전하고 안정적으로"): nothing above may rely on the container library's own
+ * alarm. A watchdog (index.ts scheduled) looks at every box of the pool and kills one that has run too long or sits idle.
+ */
+/** No box runs longer than this in one go, whatever it is doing; a make's loads start a fresh one. */
+export const MAX_LIFE_MS = 15 * 60_000;
+/** A running box with no load for this long is killed by the watchdog (its own sleep should have taken it at 20 s). */
+export const IDLE_KILL_MS = 2 * 60_000;
+
+export interface BoxState { running: boolean; startedAt?: number; activeAt?: number; busy: number }
+
+/** What the watchdog does with a box: keep it, or kill it because it is too old or idle. */
+export function verdict(now: number, s: BoxState): 'keep' | 'old' | 'idle' {
+  if (!s.running) return 'keep';
+  if (s.startedAt !== undefined && now - s.startedAt > MAX_LIFE_MS) return 'old';
+  if (s.busy === 0 && now - (s.activeAt ?? s.startedAt ?? 0) > IDLE_KILL_MS) return 'idle';
+  return 'keep';
+}
