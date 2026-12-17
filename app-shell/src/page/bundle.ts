@@ -36,7 +36,7 @@ import { isTwin } from '../gate.js';
  * - Libraries come from the CDNs every page may use (src/play/serve.ts), never as a page's own files: Pickle's maker
  *   spent minutes checking a 590 KB engine uploaded with one page (owner's screenshots, 12-09).
  */
-export interface PageEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; CSIDE?: Fetcher; /** A twin's own day's pages, from wrangler.toml's env vars (#597). Production never sets it. */ PAGES_PER_DAY?: string; /** A twin's own day's uploads (UPLOADS_PER_DAY, src/track/quota.ts). Production never sets it. */ UPLOADS_PER_DAY?: string }
+export interface PageEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; /** Which Worker on a shared D1 this is (wrangler.toml): 'hermes' on hermes.tiffin.club; none elsewhere. */ PLACE?: string; CSIDE?: Fetcher; /** A twin's own day's pages, from wrangler.toml's env vars (#597). Production never sets it. */ PAGES_PER_DAY?: string; /** A twin's own day's uploads (UPLOADS_PER_DAY, src/track/quota.ts). Production never sets it. */ UPLOADS_PER_DAY?: string }
 
 /** The card a feed shows before the page is opened. */
 /** `advice`: what the gate found in a page it kept all the same (a connected app's), for its agent to fix on the next page. */
@@ -242,8 +242,8 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   ]);
   // The html goes last: a page is playable only once everything it names is there.
   await env.R2.put(key(id, 'index.html'), html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
-  await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, origin, take_of) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, tiffin.id, personId, title, subtitle, cover, color, now, now, originOf(by), takeOf).run();
+  await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, origin, take_of, place) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, tiffin.id, personId, title, subtitle, cover, color, now, now, originOf(by), takeOf, placeOf(env)).run();
   await revise(env, id, data, by, now);
   await kept(env.DB, tiffin.id, by, now);
   // A connected app's word on its own work is kept with the page; the app's own agent is measured from its run (src/page/meta.ts).
@@ -339,21 +339,21 @@ const PAGES_SHOWN = 120, TIFFINS_SHOWN = 60, LOUNGE_SHOWN = 60;
  * tiffin's name. Each tiffin's newest page is taken before any tiffin's second, so the rail (built from these) has a disk
  * for every tiffin, even one whose pages are older than another's latest dozen.
  */
-export async function pagesOf(db: D1Database, personId: string): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number; cover?: string; lounge?: true; uploaded?: true }[]> {
+export async function pagesOf(db: D1Database, personId: string, place = ''): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number; cover?: string; lounge?: true; uploaded?: true }[]> {
   const rows = (await db.prepare(`SELECT id, title, subject, color, cover, lounge_at, made_at, r, origin FROM (
       SELECT p.id, p.title, t.subject, p.color, p.cover, p.lounge_at, p.made_at, p.rowid AS r, p.origin,
         ROW_NUMBER() OVER (PARTITION BY p.track_id ORDER BY p.made_at DESC, p.rowid DESC) AS k,
         DENSE_RANK() OVER (ORDER BY t.last DESC, t.id) AS n
-      FROM pages p JOIN (SELECT t.id, t.subject, MAX(q.made_at) AS last FROM tracks t JOIN pages q ON q.track_id = t.id WHERE t.person_id = ? AND q.made_by = ? AND q.hidden_at IS NULL AND q.disabled_at IS NULL GROUP BY t.id) t ON t.id = p.track_id
-      WHERE p.made_by = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.take_of IS NULL)
-    WHERE k <= ? AND n <= ? ORDER BY k, made_at DESC LIMIT ?`).bind(personId, personId, personId, PAGES_A_TIFFIN, TIFFINS_SHOWN, PAGES_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null; lounge_at: number | null; made_at: number; r: number; origin: string }>()).results;
+      FROM pages p JOIN (SELECT t.id, t.subject, MAX(q.made_at) AS last FROM tracks t JOIN pages q ON q.track_id = t.id WHERE t.person_id = ? AND q.made_by = ? AND q.place = ? AND q.hidden_at IS NULL AND q.disabled_at IS NULL GROUP BY t.id) t ON t.id = p.track_id
+      WHERE p.made_by = ? AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.take_of IS NULL)
+    WHERE k <= ? AND n <= ? ORDER BY k, made_at DESC LIMIT ?`).bind(personId, personId, place, personId, place, PAGES_A_TIFFIN, TIFFINS_SHOWN, PAGES_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null; lounge_at: number | null; made_at: number; r: number; origin: string }>()).results;
   // Its picture, where it has one, so its card in Mine shows the page (iPhone, 12-13).
   return rows.sort((a, b) => b.made_at - a.made_at || b.r - a.r).map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.lounge_at ? { lounge: true as const } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}) }));
 }
 
 /** The pages people sent to the Lounge, newest sent first, as its feed lists them (a page hidden by its owner is not there). */
-export async function loungePages(db: D1Database): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number; cover?: string; uploaded?: true }[]> {
-  const rows = (await db.prepare('SELECT p.id, p.title, t.subject, p.color, p.cover, p.origin FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.lounge_at IS NOT NULL AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.take_of IS NULL ORDER BY p.lounge_at DESC LIMIT ?').bind(LOUNGE_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null; origin: string }>()).results;
+export async function loungePages(db: D1Database, place = ''): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number; cover?: string; uploaded?: true }[]> {
+  const rows = (await db.prepare('SELECT p.id, p.title, t.subject, p.color, p.cover, p.origin FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.lounge_at IS NOT NULL AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.take_of IS NULL ORDER BY p.lounge_at DESC LIMIT ?').bind(place, LOUNGE_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null; origin: string }>()).results;
   return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}) }));
 }
 
@@ -427,6 +427,14 @@ export async function forgetPages(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, per
 
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
+/** Where a page is played and listed: the place it was made in (migrations/0037). */
+export const placeOf = (env: { PLACE?: string }): string => env.PLACE ?? '';
+
+/** The place of a tiffin's newest page, for a page added to it from elsewhere (the keeper ticks on staging alone). */
+export async function placeOfTrack(db: D1Database, trackId: string): Promise<string> {
+  return (await db.prepare('SELECT place FROM pages WHERE track_id = ? ORDER BY made_at DESC, rowid DESC LIMIT 1').bind(trackId).first<{ place: string }>())?.place ?? '';
+}
+
 /** The page routes: playing a bundle and its files, and what the app asks about a page. Null for anything else. */
 export async function pages(request: Request, env: PageEnv, get: Fetch = fetch): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname, method = request.method;
@@ -436,6 +444,10 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   if (!play && !api && !up) return null;
   if (!env.DB || !env.R2) return play ? new Response('Not found', { status: 404 }) : json({ error: 'NOT_HERE' }, 404);
   const store = { ...env, DB: env.DB, R2: env.R2 };
+  // A page made in another place on the same D1 (staging, hermes) is not here, for any route of it (migrations/0037).
+  const named = play?.[1] ?? up?.[1] ?? api?.[1];
+  const made = named ? await env.DB.prepare('SELECT place FROM pages WHERE id = ?').bind(named).first<{ place: string }>() : null;
+  if (made && made.place !== placeOf(env)) return play ? new Response('Not found', { status: 404 }) : json({ error: 'NOT_FOUND' }, 404);
 
   if (play) {
     const id = play[1]!;

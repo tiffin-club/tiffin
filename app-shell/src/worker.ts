@@ -54,7 +54,7 @@ const HSTS = { 'strict-transport-security': 'max-age=31536000; includeSubDomains
 const PUBLIC = { ...HSTS, 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()' };
 
 /** What the worker is given. Production sets none of the staging names. */
-export interface Env extends GateEnv, AccountEnv, TalkEnv, RunsEnv, MeterEnv, HearEnv { APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string; /** A twin's day's makes, pages and uploads (wrangler.toml's env vars, #597 and the uploads); production sets none. */ MAKES_PER_DAY?: string; PAGES_PER_DAY?: string; UPLOADS_PER_DAY?: string; /** Who may open /admin (src/admin/settings.ts), set on the Worker by hand. */ ADMIN_EMAILS?: string }
+export interface Env extends GateEnv, AccountEnv, TalkEnv, RunsEnv, MeterEnv, HearEnv { APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string; /** A twin's day's makes, pages and uploads (wrangler.toml's env vars, #597 and the uploads); production sets none. */ MAKES_PER_DAY?: string; PAGES_PER_DAY?: string; UPLOADS_PER_DAY?: string; /** Who may open /admin (src/admin/settings.ts), set on the Worker by hand. */ ADMIN_EMAILS?: string; /** Which Worker on a shared D1 this is: 'hermes' on hermes.tiffin.club (src/page/bundle.ts placeOf). */ PLACE?: string }
 
 /** A static file of the app with the public hardening; the hashed build files are kept for a year. */
 async function asset(request: Request, env: Env, path: string, extra: Record<string, string> = {}): Promise<Response> {
@@ -122,7 +122,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   const shell = await asset(request, env, '/', { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': SHELL_CSP, 'referrer-policy': 'no-referrer', 'permissions-policy': SHELL_PERMISSIONS });
   // A link to one page names that page where it is sent (src/page/share.ts); its body is no longer the file's, nor its tag.
   if (!url.searchParams.has('p') || !shell.ok) return shell;
-  const named = await sharedShell(await shell.clone().text(), env.DB, url.searchParams.get('p'), env.APP_ORIGIN ?? url.origin);
+  const named = await sharedShell(await shell.clone().text(), env.DB, url.searchParams.get('p'), env.APP_ORIGIN ?? url.origin, env.PLACE ?? '');
   if (!named) return shell;
   const h = new Headers(shell.headers);
   h.delete('etag'); h.delete('content-length');

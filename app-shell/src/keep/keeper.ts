@@ -2,7 +2,7 @@ import { expertPart, stanceOf } from '../track/stance.js';
 import { ask, type Rails } from '../model/ask.js';
 import { houseRail, type HouseEnv } from '../model/rails/house.js';
 import { planRailOf, type PlanEnv } from '../model/chatgpt.js';
-import { pagesIn, patchData, publishPage, type PageEnv } from '../page/bundle.js';
+import { pagesIn, patchData, placeOfTrack, publishPage, type PageEnv } from '../page/bundle.js';
 import { SCRIPT_HOSTS } from '../play/serve.js';
 import { noNewSites, quoted, withoutUnread, type Part } from '../safety/outside.js';
 import { readSource, storedSeen, type Fetch, type Read, type Seen } from '../track/sources.js';
@@ -139,7 +139,7 @@ export async function keepTiffin(env: Required<Pick<KeepEnv, 'DB' | 'R2'>> & Kee
         }
       }
       if (!added && d.add && upkeep.grows !== 'one' && typeof d.add.html === 'string') {
-        const [out] = await publishPage(env, due.person, { tiffin: t.id, title: d.add.title, subtitle: d.add.subtitle ?? null, html: noNewSites(d.add.html, '', sites), data: scrub(d.add.data ?? null, sites) }, get, 'tiffin');
+        const [out] = await publishPage({ ...env, PLACE: await placeOfTrack(env.DB, t.id) }, due.person, { tiffin: t.id, title: d.add.title, subtitle: d.add.subtitle ?? null, html: noNewSites(d.add.html, '', sites), data: scrub(d.add.data ?? null, sites) }, get, 'tiffin');
         if (!('error' in out)) { added = out.id; refused.delete('add'); acts.push({ what: 'add', page: out.id }); } else {
           refused.set('add', { what: 'refused', code: out.error });
           if (out.faults) faults.push(...out.faults.map((f) => ({ ...f, at: `add ${f.at}` })));
