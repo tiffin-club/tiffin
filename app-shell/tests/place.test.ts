@@ -74,8 +74,8 @@ describe('a page plays only where it was made', () => {
     const w = await twins();
     const [s] = await publishPage(w.staging.env, w.person, { subject: 'Banff', title: 'On staging', html: HTML });
     const shell = '<html><head></head><body></body></html>', id = (s as { id: string }).id;
-    expect(await sharedShell(shell, w.db, id, 'https://staging.tiffin.club')).toContain('On staging');
-    expect(await sharedShell(shell, w.db, id, 'https://hermes.tiffin.club', 'hermes')).toBeNull();
+    expect(await sharedShell(shell, w.db, id, 'https://staging.tiffin.club', '', async () => true)).toContain('On staging');
+    expect(await sharedShell(shell, w.db, id, 'https://hermes.tiffin.club', 'hermes', async () => true)).toBeNull();
   });
 
   it('the keeper, which ticks on staging alone, adds a page to a tiffin in the place of that tiffin\'s pages', () => {

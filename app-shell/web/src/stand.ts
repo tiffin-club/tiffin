@@ -4,7 +4,10 @@
  */
 
 /** The address that names the page on stage, so a reload opens it again; Mine's gallery, or nothing on stage, is the bare address. */
-export const addressOf = (page: string | undefined, floor: 'page' | 'gallery' | null): string => (page && floor !== 'gallery' ? `/?p=${page}` : '/');
+export const addressOf = (page: string | undefined, floor: 'page' | 'gallery' | null, key?: string | null): string => (page && floor !== 'gallery' ? `/?p=${page}${key ? `&k=${encodeURIComponent(key)}` : ''}` : '/');
+
+/** A page's link to send: with the key its owner's Mine carries (src/page/link.ts), so it plays for whoever it is sent to. */
+export const linkOf = (origin: string, page: { id: string; key?: string }): string => origin + addressOf(page.id, 'page', page.key);
 
 /**
  * Where a list asked for again keeps the stage: on the page that was there, unless a page is named (that one opens) or the

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { handle } from '../src/worker.js';
+import { linkKey } from '../src/page/link.js';
 import { d1 } from './d1.js';
 
 const ORIGIN = 'https://staging.tiffin.club';
@@ -8,14 +9,16 @@ const ORIGIN = 'https://staging.tiffin.club';
 const SHELL = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
 const ASSETS = { fetch: async () => new Response(SHELL, { headers: { 'content-type': 'text/html', etag: '"shell"' } }) } as unknown as Fetcher;
 
-function world() {
+const SECRET = btoa(String.fromCharCode(...new Uint8Array(32).fill(5)));
+/** A page in the Lounge, which names itself to anyone; with lounge false, one in Mine (src/page/link.ts). */
+function world(lounge = true) {
   const { db, raw } = d1();
   raw.prepare("INSERT INTO people (id, email, name, created_at) VALUES ('p1', 'a@b.c', 'A', 1)").run();
   raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES ('tr_a', 'p1', 'hbm', 'HBM', 1, 1)").run();
-  raw.prepare("INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, made_at, updated_at) VALUES ('pg_abcdefghijkl', 'tr_a', 'p1', 'HBM \"supply\" <tightens>', 'Thirteen articles today', 'cover.jpg', 1, 1)").run();
-  return { DB: db, R2: {} as R2Bucket, ASSETS, APP_ORIGIN: ORIGIN };
+  raw.prepare("INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, made_at, updated_at, lounge_at) VALUES ('pg_abcdefghijkl', 'tr_a', 'p1', 'HBM \"supply\" <tightens>', 'Thirteen articles today', 'cover.jpg', 1, 1, ?)").run(lounge ? 1 : null);
+  return { DB: db, R2: {} as R2Bucket, ASSETS, APP_ORIGIN: ORIGIN, VAULT_SECRET: SECRET };
 }
-const open = async (q: string) => (await handle(new Request(ORIGIN + '/' + q), world() as never));
+const open = async (q: string, lounge = true) => (await handle(new Request(ORIGIN + '/' + q), world(lounge) as never));
 const meta = (html: string, p: string) => html.match(new RegExp(`<meta property="${p}" content="([^"]*)">`))?.[1];
 
 describe('a shared link names its page to whoever it is sent to (a link sent to KakaoTalk or iMessage showed nothing)', () => {
@@ -40,5 +43,12 @@ describe('a shared link names its page to whoever it is sent to (a link sent to 
   it('a named page is not answered from the plain shell\'s tag', async () => {
     const r = await open('?p=pg_abcdefghijkl');
     expect(r.headers.get('etag')).toBeNull();
+  });
+  it('a page in Mine names itself only by the link its owner shared, which keeps its key', async () => {
+    expect(meta(await (await open('?p=pg_abcdefghijkl', false)).text(), 'og:title')).toBe('tiffin');
+    const k = (await linkKey({ VAULT_SECRET: SECRET }, 'pg_abcdefghijkl'))!;
+    const html = await (await open(`?p=pg_abcdefghijkl&k=${k}`, false)).text();
+    expect(meta(html, 'og:title')).toBe('HBM &quot;supply&quot; &lt;tightens&gt;');
+    expect(meta(html, 'og:url')).toBe(`${ORIGIN}/?p=pg_abcdefghijkl&amp;k=${k}`);
   });
 });

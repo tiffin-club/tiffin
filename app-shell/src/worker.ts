@@ -16,8 +16,9 @@ import { playHeaders } from './play/serve.js';
 import { visualFrame } from './model/visual.js';
 import { SHELL_CSP, SHELL_PERMISSIONS } from './shell.js';
 import { sharedShell } from './page/share.js';
+import { canSee } from './page/link.js';
 import { twin, type GateEnv } from './gate.js';
-import { account, type AccountEnv } from './account/auth.js';
+import { account, personOf, type AccountEnv } from './account/auth.js';
 import { rails, type TalkEnv } from './model/talk.js';
 import { forgetOld } from './model/lines.js';
 import { stores } from './store/routes.js';
@@ -122,7 +123,8 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   const shell = await asset(request, env, '/', { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': SHELL_CSP, 'referrer-policy': 'no-referrer', 'permissions-policy': SHELL_PERMISSIONS });
   // A link to one page names that page where it is sent (src/page/share.ts); its body is no longer the file's, nor its tag.
   if (!url.searchParams.has('p') || !shell.ok) return shell;
-  const named = await sharedShell(await shell.clone().text(), env.DB, url.searchParams.get('p'), env.APP_ORIGIN ?? url.origin, env.PLACE ?? '');
+  const named = await sharedShell(await shell.clone().text(), env.DB, url.searchParams.get('p'), env.APP_ORIGIN ?? url.origin, env.PLACE ?? '',
+    async (row) => canSee(env, row, env.DB ? (await personOf(request, env.DB))?.id ?? null : null, url.searchParams.get('k')), url.searchParams.get('k'));
   if (!named) return shell;
   const h = new Headers(shell.headers);
   h.delete('etag'); h.delete('content-length');

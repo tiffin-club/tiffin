@@ -238,7 +238,8 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect(JSON.parse(new TextDecoder().decode(w.kept.get(`pages/${m.id}/data.json`)!.bytes))).toEqual(day2);
     expect(await play(go)).toContain('"title":"B","source":"https://a.example/2","fresh":true}');
     expect((await load(go)).items.map((i) => i.fresh)).toEqual([true, undefined]);
-    // Someone who never looked sees nothing marked.
+    // Someone who never looked, once it plays for them (the Lounge, src/page/link.ts), sees nothing marked.
+    w.raw.prepare('UPDATE pages SET lounge_at = 1').run();
     expect((await load(other)).items.map((i) => i.fresh)).toEqual([undefined, undefined]);
     await go(`/api/pages/${m.id}/seen`, { method: 'POST' });
     expect((await load(go)).items.map((i) => i.fresh)).toEqual([undefined, undefined]);
@@ -253,6 +254,7 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect((await go(`/api/pages/${m.id}/action`, { method: 'POST', body: { set: { saved: ['Lake Louise'] } } })).status).toBe(200);
     await go(`/api/pages/${m.id}/action`, { method: 'POST', body: { set: { day: 2 } } });
     expect((await load(go)).mine).toEqual({ saved: ['Lake Louise'], day: 2 });
+    w.raw.prepare('UPDATE pages SET lounge_at = 1').run();
     expect((await load(other)).mine).toEqual({});
     expect((await go(`/api/pages/${m.id}/action`, { method: 'POST', body: { set: { big: 'x'.repeat(17 * 1024) } } })).status).toBe(413);
     expect((await go(`/api/pages/${m.id}/action`, { method: 'POST', body: { set: 'no' } })).status).toBe(400);
@@ -486,9 +488,12 @@ describe('the owner\'s rows show on the owner\'s page alone', () => {
  * anyone with its link (its html plays for them), so what it looks like on the stage is told to anyone; whose it is, to its maker alone.
  */
 describe('a page asked for by its link is shown to whoever holds the link', () => {
-  it('a stranger, and someone not signed in, are told its tiffin and colour, and not that it is theirs', async () => {
+  it('a stranger, and someone not signed in, are told its tiffin and colour where it plays for them, and not that it is theirs', async () => {
     const w = await world(), go = await w.someone(), other = await w.someone();
     const m = await published(w, go);
+    // A page of Mine is its owner's (src/page/link.ts): the Lounge opens it to anyone.
+    expect((await other(`/api/pages/${m.id}`)).status).toBe(404);
+    w.raw.prepare('UPDATE pages SET lounge_at = 1').run();
     const look = { tiffin: 'Banff trip', title: 'Banff, this week' };
     expect(await (await other(`/api/pages/${m.id}`)).json()).toMatchObject({ id: m.id, look });
     const anon = await pages(new Request(`${ORIGIN}/api/pages/${m.id}`), w.env, w.net.get);

@@ -1,6 +1,7 @@
 import { personOf } from '../account/auth.js';
 import { loungePages, pagesOf as ownPages, placeOf } from '../page/bundle.js';
 import { nest, takesOf } from '../page/takes.js';
+import { linkKey, type LinkEnv } from '../page/link.js';
 import { withBridge } from '../play/bridge.js';
 import { playHeaders } from '../play/serve.js';
 import { coverPage, pictureSites } from './pages.js';
@@ -15,7 +16,7 @@ import { base, cardPictures, readStore, storeUrl, type Fetch, type Seen, type St
  * makes it again. Lounge shows every store's tiffin; Mine shows the ones you made. The pages are drawn from what was
  * read each time they are asked for, so a better page design reaches every tiffin at once.
  */
-export interface StoreEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; PLACE?: string; /** A twin's own day's makes, from wrangler.toml's env vars (#597). Production never sets it. */ MAKES_PER_DAY?: string }
+export interface StoreEnv extends LinkEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; PLACE?: string; /** A twin's own day's makes, from wrangler.toml's env vars (#597). Production never sets it. */ MAKES_PER_DAY?: string }
 export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; /** What the feed adds: how many comments the page holds (src/marks/comments.ts). */ comments?: number; /** The card's picture. */ cover?: string }
 
 /** The day's makes: 12. A twin opens it in wrangler.toml's [env.staging]/[env.hermes] vars (MAKES_PER_DAY, #597); production keeps 12. */
@@ -141,6 +142,11 @@ export async function openedStore(env: StoreEnv, id: unknown): Promise<string | 
 }
 
 /** Answers the store routes; null for anything else. `house`: the pages a person sees when there is nothing else. */
+/** The person's own pages, each with the key its shared link carries (src/page/link.ts): Mine is the only place a key is given. */
+async function keyed<T extends { id: string }>(env: LinkEnv, ps: T[]): Promise<(T & { key?: string })[]> {
+  return Promise.all(ps.map(async (p) => { const key = await linkKey(env, p.id); return key ? { ...p, key } : p; }));
+}
+
 export async function stores(request: Request, env: StoreEnv, house: PageInfo[], get: Fetch = fetch): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname;
   const forked = await forks(request, env);
@@ -158,12 +164,13 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     // Mine leads with the pages the curator made for this person, then the Lounge tiffins they made theirs, then the stores
     // they made into tiffins.
     const stores = mine ? await Promise.all(rows.map((r) => storeOf(env, r).catch(() => null))) : [];
-    const made = [...(p ? [...await ownPages(env.DB, p.id, placeOf(env)), ...await forkPagesOf(env, p.id)] : []), ...rows.flatMap((r, i) => pagesOf(r, stores[i]))];
+    const made = [...(p ? [...await keyed(env, await ownPages(env.DB, p.id, placeOf(env))), ...await forkPagesOf(env, p.id)] : []), ...rows.flatMap((r, i) => pagesOf(r, stores[i]))];
     // The Lounge leads with what people sent to it from Mine, newest first, then the stores, then the house's.
     const sent = mine ? [] : await loungePages(env.DB, placeOf(env));
     let pages: (PageInfo & { takes?: PageInfo[] })[] = mine && made.length ? made : [...sent, ...made, ...house];
     // A subject is listed once, its other takes under it (src/page/takes.ts).
-    const takes = await takesOf(env.DB, pages.map((x) => x.id));
+    // A take of the person's own carries its key too, so a take they share plays for whoever it is sent to.
+    const takes = mine ? await keyed(env, await takesOf(env.DB, pages.map((x) => x.id))) : await takesOf(env.DB, pages.map((x) => x.id));
     if (marked) {
       // Liked and Favorites list the take that was marked, as it is, with no takes beside it.
       const all = [...pages, ...takes.map(({ take_of: _, ...t }) => t)];
