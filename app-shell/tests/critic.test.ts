@@ -14,7 +14,7 @@ const defect = { kind: 'OCCLUDED', selector: 'div#k "FORMULA 1"', px: "8px under
 /** What the first screen's steps answer, by step name: the rest are null. */
 const phone = (o: Record<string, unknown> = {}): unknown[] => PHONE.names.map((n) => o[n] ?? null);
 const same = { p1: 'S1', p2: 'S2', drag: true, p3: 'S3', p4: 'B', frames: 4 };
-const fake = (outs: unknown[], seen?: (b: { loads: { html: string; net: string; viewport: { width: number; height: number }; steps: Record<string, unknown>[] }[] }, box: string) => void): Fetcher => ({ fetch: async (_u: string, init: RequestInit) => {
+const fake = (outs: unknown[], seen?: (b: { page?: string; loads: { html?: string; net: string; viewport: { width: number; height: number }; steps: Record<string, unknown>[] }[] }, box: string) => void): Fetcher => ({ fetch: async (_u: string, init: RequestInit) => {
   seen?.(JSON.parse(String(init.body)), new Headers(init.headers).get('x-box')!);
   return Response.json({ outs });
 } }) as unknown as Fetcher;
@@ -31,21 +31,24 @@ describe('the screens it plays', () => {
 
 describe('the look', () => {
   it('plays the page with its own files inline and the meter first, on four phone screens and a wide screen, at once', async () => {
-    const sent: { body: { loads: { html: string; net: string; viewport: { width: number; height: number }; steps: Record<string, unknown>[] }[] }; box: string }[] = [];
+    const sent: { body: { page?: string; loads: { html?: string; net: string; viewport: { width: number; height: number }; steps: Record<string, unknown>[] }[] }; box: string }[] = [];
     const CSIDE = fake([{ ok: true, outputs: phone({ ...same, p1: 'S1', p2: 'S2', frames: 6.24 }), errors: ['boom'] }], (body, box) => sent.push({ body, box }));
     const got = await lookAt({ CSIDE }, 'look-run_1', '<!doctype html><html><head><title>x</title></head><body><img src="assets/web-1.jpg"></body></html>', [{ name: 'web-1.jpg', base64: 'QUJD' }]);
     const loads = sent[0]!.body.loads;
     expect(sent[0]!.box).toBe('look-run_1');
     expect(loads.map((l) => [l.viewport.width, l.viewport.height])).toEqual([[390, 844], [466, 678], [626, 890], [890, 626], [1440, 900]]);
     expect(loads[0]!.net).toBe('work');
-    expect(loads[0]!.html).toContain('src="data:image/jpeg;base64,QUJD"');
-    expect(loads[0]!.html.indexOf('__tiffinFrames')).toBeLessThan(loads[0]!.html.indexOf('<title>'));
+    // The page goes once, beside the loads, and no load carries a copy of it.
+    const page = sent[0]!.body.page!;
+    expect(page).toContain('src="data:image/jpeg;base64,QUJD"');
+    expect(page.indexOf('__tiffinFrames')).toBeLessThan(page.indexOf('<title>'));
+    expect(loads.every((l) => l.html === undefined)).toBe(true);
     expect(loads[0]!.steps.filter((s) => s.shot)).toHaveLength(4);
     expect(got).toMatchObject({ frameMs: 6.2, errors: ['boom'], still: false, dead: false, voids: [], floor: [], wide: null, defects: [] });
     expect(got?.ms).toBeGreaterThanOrEqual(0);
   });
-  it('gives the browser 25 seconds, and a look that runs over is no look', async () => {
-    expect(CSIDE_MS).toBe(25_000);
+  it('gives the browser 40 seconds, room for a box that starts cold, and a look that runs over is no look', async () => {
+    expect(CSIDE_MS).toBe(40_000);
     let signal: AbortSignal | undefined;
     const CSIDE = { fetch: async (_u: string, init: RequestInit) => { signal = init.signal ?? undefined; throw new DOMException('timed out', 'TimeoutError'); } } as unknown as Fetcher;
     expect(await lookAt({ CSIDE }, 'b', '<html></html>')).toBeNull();
@@ -54,6 +57,33 @@ describe('the look', () => {
   it('no browser, or one that does not answer, is no look', async () => {
     expect(await lookAt({}, 'b', '<html></html>')).toBeNull();
     expect(await lookAt({ CSIDE: { fetch: async () => new Response('down', { status: 502 }) } as unknown as Fetcher }, 'b', '<html></html>')).toBeNull();
+  });
+  it('sends a page of eight large photos in one body under the box\'s 24 MB, where five copies passed it (C-Side 413, 2026-12-17)', async () => {
+    const photo = 'A'.repeat(Math.ceil(400_000 / 3) * 4);
+    const files = Array.from({ length: 8 }, (_, i) => ({ name: `p${i}.jpg`, base64: photo }));
+    const html = `<!doctype html><html><body>${files.map((f) => `<img src="assets/${f.name}">`).join('')}</body></html>`;
+    let size = 0, body: { page?: string; loads: { html?: string }[] } | undefined;
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => { size = String(init.body).length; body = JSON.parse(String(init.body)); return Response.json({ outs: [{ ok: true, outputs: phone(same) }] }); } } as unknown as Fetcher;
+    expect(await lookAt({ CSIDE }, 'b', html, files)).not.toBeNull();
+    expect(body!.page!.split('data:image/jpeg;base64,')).toHaveLength(9);
+    expect(body!.loads.every((l) => l.html === undefined)).toBe(true);
+    expect(size).toBeGreaterThan(8 * photo.length);
+    expect(size).toBeLessThan(24_000_000);
+    // The same page sent once a screen, as before, would have been five times over.
+    expect(5 * body!.page!.length).toBeGreaterThan(size * 4);
+  });
+  it('logs a box that refuses the look, with its status and why, before the look is given up', async () => {
+    const logged: string[] = [], was = console.error;
+    console.error = (m: string) => { logged.push(m); };
+    try {
+      const too = { fetch: async () => Response.json({ error: 'body too large', max: 24_000_000 }, { status: 413 }) } as unknown as Fetcher;
+      expect(await lookAt({ CSIDE: too }, 'publish-u_1', '<html></html>')).toBeNull();
+      const cold = { fetch: async () => { throw new DOMException('The operation was aborted due to timeout', 'TimeoutError'); } } as unknown as Fetcher;
+      expect(await lookAt({ CSIDE: cold }, 'look-run_2', '<html></html>')).toBeNull();
+    } finally { console.error = was; }
+    const lines = logged.map((l) => JSON.parse(l));
+    expect(lines[0]).toEqual({ level: 'warn', event: 'page.look.down', box: 'publish-u_1', status: 413, why: '{"error":"body too large","max":24000000}' });
+    expect(lines[1]).toMatchObject({ level: 'warn', event: 'page.look.down', box: 'look-run_2', status: 0, why: expect.stringMatching(/timeout/) });
   });
   it('the meter goes in even without a head, and a WebGL canvas is made to keep what it drew', () => {
     expect(forLook('<body>x</body>').startsWith('<script>')).toBe(true);

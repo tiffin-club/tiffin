@@ -435,7 +435,7 @@ describe('making a page is a run', () => {
   // The front stage's floor (src/make/stage.ts) holds the one-call page too: told what it broke, it is written again once.
   it('a page made in one call is played in C-Side too: what the look measured is mended by edits to it, and the page is kept as edited', async () => {
     let n = 0;
-    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).page
       ? Response.json({ outs: [looked({ mback: n++ ? [] : [['no-size', 'canvas#scene, 0×0 at 0,96']] })] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
     const calls = net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([text('none')])
@@ -453,7 +453,7 @@ describe('making a page is a run', () => {
   });
 
   it('a page made in one call that the look finds throwing is not kept', async () => {
-    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).page
       ? Response.json({ outs: [looked({}, ['ReferenceError: THREE is not defined'])] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
     net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([text('none')])
@@ -722,7 +722,7 @@ describe('a page from what the person gives (an album page made elsewhere had no
   // Owner 12-16: their own page goes through the five gates (src/make/verdict.ts) as every other page does; one that
   // throws as it plays is not kept, and the run says the screen check failed with what the gate said.
   it('their page that throws as it plays fails G2, is not kept, and the run says why', async () => {
-    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).page
       ? Response.json({ outs: [looked({}, String(init.body).includes('boom') ? ["TypeError: Cannot read properties of null (reading 'boom')"] : [])] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
     net(() => streamed([text(page('never'))]));
@@ -816,8 +816,8 @@ describe('a page from what the person gives (an album page made elsewhere had no
     let n = 0;
     const CSIDE = { fetch: async (_u: string, init: RequestInit) => {
       const body = JSON.parse(String(init.body));
-      if (!body.loads[0].html) return Response.json({ outs: [] });
-      looks.push(body.loads[0]);
+      if (!body.page) return Response.json({ outs: [] });
+      looks.push({ ...body.loads[0], html: body.page });
       return Response.json({ outs: [looked({ front: n++ ? [] : [{ kind: 'OCCLUDED', selector: 'h1 "Knitting"', px: "40px under the app's top (96px)", css: 'position:absolute; top:20px' }], frames: 3.1 })] });
     } } as unknown as Fetcher;
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
@@ -876,7 +876,7 @@ describe('a page from what the person gives (an album page made elsewhere had no
 
   it('what the browser measured of its layout goes to the builder, and the run\'s row keeps what each fix was sent', async () => {
     let n = 0;
-    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).page
       ? Response.json({ outs: [looked({ mback: n++ ? [] : [['no-size', 'canvas#scene, 0×0 at 0,96']] })] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
     const calls = net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([text('none')])
@@ -892,20 +892,20 @@ describe('a page from what the person gives (an album page made elsewhere had no
 
   it('the front the look saw becomes the page\'s picture, and the made card shows it (integrated prompt 12-13, axis 6)', async () => {
     const FRONT = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1, 0xff, 0xd9]).toString('base64');
-    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html ? Response.json({ outs: [looked({ p2: FRONT })] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).page ? Response.json({ outs: [looked({ p2: FRONT })] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
     net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([text('none')]) : streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))])));
     const v = await made(s) as View & { page: { id: string; cover?: string | null } };
     expect(v.page.cover).toBe(`${ORIGIN}/play/${v.page.id}/assets/look-${v.id}.jpg`);
     expect(s.kept.has(`pages/${v.page.id}/assets/look-${v.id}.jpg`)).toBe(true);
     // A page with a picture of its own keeps it; a look with no front leaves the page without one.
-    const t = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE: { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html ? Response.json({ outs: [looked()] }) : Response.json({ outs: [] })) } as unknown as Fetcher });
+    const t = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE: { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).page ? Response.json({ outs: [looked()] }) : Response.json({ outs: [] })) } as unknown as Fetcher });
     net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([text('none')]) : streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))])));
     expect(((await made(t)) as View & { page: { cover?: string | null } }).page.cover).toBeNull();
   });
 
   it('a page the look still finds wrong after the last fix is kept, as the person is not left with nothing (staging 2026-12-11)', async () => {
-    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html ? Response.json({ outs: [looked({ front: [{ kind: 'TEXT_OVERLAP', selector: 'span "COMBUSTION"', px: '94×14px over "battery"', css: '' }] })] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).page ? Response.json({ outs: [looked({ front: [{ kind: 'TEXT_OVERLAP', selector: 'span "COMBUSTION"', px: '94×14px over "battery"', css: '' }] })] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
     net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([text('none')])
       : isPatch(body) ? streamed([text('{"edits":[{"find":"<h1>Knitting, this winter</h1>","replace":"<h1 style=\\"margin-top:96px\\">Knitting, this winter</h1>"}]}')])
@@ -914,7 +914,7 @@ describe('a page from what the person gives (an album page made elsewhere had no
   });
 
   it('a page the machine still finds throwing after the last fix is never kept', async () => {
-    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).loads[0].html ? Response.json({ outs: [looked({}, ['x is not defined'])] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => (JSON.parse(String(init.body)).page ? Response.json({ outs: [looked({}, ['x is not defined'])] }) : Response.json({ outs: [] })) } as unknown as Fetcher;
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
     net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([text('none')])
       : isPatch(body) ? streamed([text('{"edits":[{"find":"<h1>Knitting, this winter</h1>","replace":"<h1 style=\\"margin-top:96px\\">Knitting, this winter</h1>"}]}')])

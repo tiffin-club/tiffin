@@ -18,9 +18,10 @@ import { withFloor } from './safe.js';
  */
 export const CRITIC_ROUNDS = 2;
 /** How long the browser and the critic each have for one look: past it, the page is kept as it is. */
-export const CSIDE_MS = 25_000;
-/** How long the whole loop may run once the page is built: past it, the page it has is kept. */
-export const LOOK_BUDGET_MS = 90_000;
+export const CSIDE_MS = 40_000;
+/** How long the whole loop may run once the page is built: past it, the page it has is kept. Two rounds of a look (40 s)
+ * and a fix, with room for a box that starts cold. */
+export const LOOK_BUDGET_MS = 150_000;
 /** What a fix may run past the budget it started inside. */
 export const FIX_GRACE_MS = 15_000;
 export const SHOT = { width: 390, height: 844 } as const;
@@ -212,15 +213,17 @@ export async function lookAt(env: CSideEnv, box: string, html: string, files: re
     const r = await env.CSIDE.fetch('https://cside/load', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
-      body: JSON.stringify({ loads: [
-        { html: forLook(html, files), net: 'work', settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: PHONE_DPR, isMobile: true, hasTouch: true }, steps },
-        ...VIEWPORTS.slice(1).map((v) => ({ html: forLook(html, files), net: 'work', settleMs: 4000, viewport: { width: v.width, height: v.height, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: DUO })),
+      // The page, its photos inlined, goes once and the box plays it on every screen: five copies of a page with a few
+      // photos passed the box's body limit, and the look was refused unseen (C-Side 413, 2026-12-17).
+      body: JSON.stringify({ page: forLook(html, files), loads: [
+        { net: 'work', settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: PHONE_DPR, isMobile: true, hasTouch: true }, steps },
+        ...VIEWPORTS.slice(1).map((v) => ({ net: 'work', settleMs: 4000, viewport: { width: v.width, height: v.height, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: DUO })),
         // The same front on a wide screen, beside the phones' look (C-Side plays the loads at once).
-        { html: forLook(html, files), net: 'work', settleMs: 4000, viewport: { ...WIDE, deviceScaleFactor: 1 }, steps: [{ eval: seek(6) }, { eval: SPREAD }] },
+        { net: 'work', settleMs: 4000, viewport: { ...WIDE, deviceScaleFactor: 1 }, steps: [{ eval: seek(6) }, { eval: SPREAD }] },
       ] }),
       signal: AbortSignal.timeout(CSIDE_MS),
     });
-    if (!r.ok) return null;
+    if (!r.ok) return await down('page.look.down', box, r);
     const outs = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[]; errors?: unknown[]; asked?: unknown }[] }).outs, o = outs?.[0];
     if (!o?.ok || !Array.isArray(o.outputs)) return null;
     const out = (n: string): unknown => o.outputs![names.indexOf(n)];
@@ -245,11 +248,22 @@ export async function lookAt(env: CSideEnv, box: string, html: string, files: re
     const jpeg = (n: string): string | undefined => (typeof out(n) === 'string' && (out(n) as string).startsWith('/9j/') ? out(n) as string : undefined);
     const front = jpeg('p2'), back = jpeg('p4');
     return { ...(front ? { front } : {}), ...(back ? { back } : {}), ...askedOf(o.asked), frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: heard(html, out('errs'), o.errors), still: same(out('p1'), out('p2')), dead: out('drag') === true && same(out('p2'), out('p3')), voids: Array.isArray(out('voids')) ? (out('voids') as unknown[]).filter((v): v is string => typeof v === 'string').slice(0, 6) : [], floor: floorOf(out('mback'), out('mfront'), out('use'), out('idle')), wide: spreadOf(wo?.ok ? wo.outputs?.[1] : null), defects: [...seen.values()].slice(0, 12), ms: Date.now() - t0 };
-  } catch { return null; }
+  } catch (e) { return await down('page.look.down', box, e); }
+}
+
+/**
+ * A box that did not answer is logged before the look is given up, with its status and the start of its reason (a 413
+ * says the body's limit): a look refused in silence left G3 and G5 unchecked for days with nothing in the log.
+ */
+async function down(event: 'page.look.down' | 'page.smoke.down', box: string, why: Response | unknown): Promise<null> {
+  const status = why instanceof Response ? why.status : 0;
+  const text = why instanceof Response ? await why.text().catch(() => '') : why instanceof Error ? why.message : String(why);
+  console.error(JSON.stringify({ level: 'warn', event, box, status, why: text.slice(0, 160) }));
+  return null;
 }
 
 /** How long the smoke has for its one load: shorter than a look, and asked only when a look did not answer. */
-export const SMOKE_MS = 20_000;
+export const SMOKE_MS = 30_000;
 
 /**
  * The smoke: the page played once on the first phone screen for a few frames, where the whole look did not answer
@@ -263,17 +277,17 @@ export async function smokeAt(env: CSideEnv, box: string, html: string, files: r
     const r = await env.CSIDE.fetch('https://cside/load', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
-      body: JSON.stringify({ loads: [{ html: forLook(html, files), net: 'work', settleMs: 1500, viewport: { ...SHOT, deviceScaleFactor: PHONE_DPR, isMobile: true, hasTouch: true }, steps: [{ eval: THREE_FRAMES }, { eval: ERRS }, { eval: GEOMETRY('front') }] }] }),
+      body: JSON.stringify({ page: forLook(html, files), loads: [{ net: 'work', settleMs: 1500, viewport: { ...SHOT, deviceScaleFactor: PHONE_DPR, isMobile: true, hasTouch: true }, steps: [{ eval: THREE_FRAMES }, { eval: ERRS }, { eval: GEOMETRY('front') }] }] }),
       signal: AbortSignal.timeout(SMOKE_MS),
     });
-    if (!r.ok) return null;
+    if (!r.ok) return await down('page.smoke.down', box, r);
     const o = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[]; errors?: unknown[]; asked?: unknown }[] }).outs?.[0];
     if (!o?.ok || !Array.isArray(o.outputs)) return null;
     const defects = (Array.isArray(o.outputs[2]) ? o.outputs[2] as Partial<Defect>[] : [])
       .filter((d): d is Defect => !!d && typeof d.kind === 'string' && typeof d.selector === 'string' && fatal({ kind: d.kind, px: String(d.px ?? '') }))
       .map((d) => ({ kind: d.kind, selector: d.selector.slice(0, 80), px: String(d.px ?? '').slice(0, 80), css: String(d.css ?? '').slice(0, 200), at: `${VIEWPORTS[0].name} front` }));
     return { frameMs: null, errors: heard(html, o.outputs[1], o.errors ?? []), defects, smoke: true, ...askedOf(o.asked) };
-  } catch { return null; }
+  } catch (e) { return await down('page.smoke.down', box, e); }
 }
 /** The box's log of what the page reached for, read strictly; nothing where the box keeps none. */
 const askedOf = (v: unknown): { asked?: string[] } => (Array.isArray(v) ? { asked: v.filter((u): u is string => typeof u === 'string').map((u) => u.slice(0, 300)).slice(0, 30) } : {});
