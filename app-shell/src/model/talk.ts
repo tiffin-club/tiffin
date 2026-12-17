@@ -13,7 +13,7 @@ import { countryOf } from '../account/age.js';
 import { mannerFor, type Manner } from '../market/packs.js';
 import { glance, storeUrl, type Fetch, type Glance } from '../store/read.js';
 import { drawingOf, VISUAL_WAYS, visualOf } from './visual.js';
-import { openedPage, unseenOf, type Unseen } from '../page/bundle.js';
+import { openedPage, placeOf, unseenOf, type Unseen } from '../page/bundle.js';
 import { connected } from '../connector/oauth.js';
 import { openedStore } from '../store/routes.js';
 import { floorOf, PERSONA } from './persona.js';
@@ -26,7 +26,7 @@ import { keepLine, linesAfter, roomOf, winOf, type Shows } from './lines.js';
  * person's own ChatGPT plan first, tiffin's key when there is none or it cannot answer now. What goes wrong comes back
  * as one code the app says plainly, never a provider's text and never a made-up answer in place of a reply.
  */
-export interface TalkEnv extends PlanEnv, HouseEnv, WorkspaceEnv { R2?: R2Bucket }
+export interface TalkEnv extends PlanEnv, HouseEnv, WorkspaceEnv { R2?: R2Bucket; PLACE?: string }
 
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const back = (env: TalkEnv, query: string): Response => new Response(null, { status: 302, headers: { location: `${env.APP_ORIGIN ?? ''}/?${query}`, 'cache-control': 'no-store' } });
@@ -299,7 +299,7 @@ async function replied(env: TalkEnv & { DB: D1Database }, p: Person, body: unkno
   try {
     const tiffins = (await env.DB.prepare('SELECT subject FROM tracks WHERE person_id = ? ORDER BY asked_at DESC LIMIT 20').bind(p.id).all<{ subject: string }>()).results.map((r) => r.subject);
     const stances = await stancesOf(env.DB, p.id);
-    const unseen = await unseenOf(env.DB, p.id).catch((): Unseen[] => []);
+    const unseen = await unseenOf(env.DB, p.id, placeOf(env)).catch((): Unseen[] => []);
     // An AI just connected: which one, from tiffin's own state (the app only says the kind), so the agent speaks first.
     const kind = wakeKind(body), woke = kind ? await wakeNamed(env, p.id, kind) : null;
     // The page open under the curtain, by the id the app sends: read here, a made page only if it is the person's own, a store's page as the Lounge shows it to everyone.

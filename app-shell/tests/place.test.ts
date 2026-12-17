@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { account } from '../src/account/auth.js';
-import { pages, publishPage } from '../src/page/bundle.js';
+import { pages, publishPage, unseenOf } from '../src/page/bundle.js';
 import { sharedShell } from '../src/page/share.js';
 import { stores } from '../src/store/routes.js';
 import { d1 } from './d1.js';
@@ -87,5 +87,12 @@ describe('a page plays only where it was made', () => {
     const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
     expect(toml.match(/PLACE = "hermes"/g)).toHaveLength(1);
     expect(toml.split('[env.hermes]')[1]).toMatch(/PLACE = "hermes"/);
+  });
+  it('the pages offered while another is made (unseen) are of this place only', async () => {
+    const w = await twins();
+    await publishPage(w.staging.env, w.person, { subject: 'Banff', title: 'On staging', html: HTML });
+    await publishPage(w.hermes.env, w.person, { subject: 'Banff', title: 'On hermes', html: HTML });
+    expect((await unseenOf(w.db, w.person)).map((p) => p.title)).toEqual(['On staging']);
+    expect((await unseenOf(w.db, w.person, 'hermes')).map((p) => p.title)).toEqual(['On hermes']);
   });
 });
