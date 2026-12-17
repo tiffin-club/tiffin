@@ -363,10 +363,11 @@ export async function loungePages(db: D1Database, place = ''): Promise<{ id: str
 export interface Unseen { id: string; title: string; subtitle: string | null; tiffin: string; color: string }
 /**
  * The person's own pages they have never left after seeing (no page_seen row: src/page/fresh.ts), newest first, without
- * the ones they reported. Only their own: another person's page never reaches the model or the card.
+ * the ones they reported. Only their own: another person's page never reaches the model or the card. Only of this place
+ * (migrations/0037): a card from the other Worker on the same D1 would not open.
  */
-export async function unseenOf(db: D1Database, personId: string): Promise<Unseen[]> {
-  const rows = (await db.prepare("SELECT p.id, p.title, p.subtitle, t.subject, p.color FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.made_by = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.id NOT IN (SELECT page_id FROM page_seen WHERE person_id = ?) AND p.id NOT IN (SELECT page_id FROM marks WHERE person_id = ? AND kind = 'report') ORDER BY p.made_at DESC, p.rowid DESC LIMIT 8").bind(personId, personId, personId).all<{ id: string; title: string; subtitle: string | null; subject: string; color: string }>()).results;
+export async function unseenOf(db: D1Database, personId: string, place = ''): Promise<Unseen[]> {
+  const rows = (await db.prepare("SELECT p.id, p.title, p.subtitle, t.subject, p.color FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.made_by = ? AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.id NOT IN (SELECT page_id FROM page_seen WHERE person_id = ?) AND p.id NOT IN (SELECT page_id FROM marks WHERE person_id = ? AND kind = 'report') ORDER BY p.made_at DESC, p.rowid DESC LIMIT 8").bind(personId, place, personId, personId).all<{ id: string; title: string; subtitle: string | null; subject: string; color: string }>()).results;
   return rows.map((r) => ({ id: r.id, title: r.title, subtitle: r.subtitle, tiffin: r.subject, color: r.color }));
 }
 
