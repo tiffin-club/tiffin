@@ -538,8 +538,19 @@ describe('making a page is a run', () => {
     // Owner 12-15: one face is a whole page; a scene needs no face class at all.
     expect(pageFaults(doc('<section class="face front"></section>'))).toEqual([]);
     expect(pageFaults(doc('<main class="scene"><canvas></canvas></main>'))).toEqual([]);
-    expect(pageFaults(doc('<section class="face front"></section><section class="face back"></section>').replace(/tiffinTime/g, 'x'))).toEqual(['the page calls window.tiffinTime(t, d) every frame']);
+    expect(pageFaults(doc('<section class="face front"></section><section class="face back"></section>').replace(/tiffinTime/g, 'x'))).toEqual(['the page calls window.tiffinTime(t, d) every frame, itself or through the kit\'s tk.scrub']);
     expect(pageFaults('<!doctype html><html><body><section class="face front">')).toEqual(['the answer is one whole html document, from <!doctype html> to </html>']);
+  });
+
+  it('takes a page whose clock is the kit\'s tk.scrub as keeping its own time, and not one that only links the kit', () => {
+    // Staging 2026-12-17: seven makes in a row failed as "not whole" before any look: the builder ran its clock on tk.scrub,
+    // as the kit note tells it, and the page never spelled tiffinTime itself.
+    const kit = (script: string): string => `<!doctype html><html><head><title>x</title><script src="/assets/tiffin-kit.js"></script></head><body><section class="face front"></section><script>${script}</script></body></html>`;
+    expect(pageFaults(kit('tk.scrub(12, (t) => draw(t));'))).toEqual([]);
+    expect(pageIn(kit('const c = tk.scrub (8, draw, { rate: 1 });'))).not.toBeNull();
+    expect(pageFaults(kit('tk.spring.at(0, { from: 0, to: 1 });'))).toHaveLength(1);
+    // tk.scrub with no kit linked runs nothing.
+    expect(pageFaults(kit('tk.scrub(12, draw);').replace('<script src="/assets/tiffin-kit.js"></script>', ''))).toHaveLength(1);
   });
 
   it('reads a work order only when it is whole, and says what a page keeps of it', () => {
