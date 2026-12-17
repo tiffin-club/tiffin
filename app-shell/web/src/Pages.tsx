@@ -259,7 +259,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   const focusRef = useRef(focus); focusRef.current = focus;
   /** The address each loaded page was given when it was loaded, kept while it is: a page loads told the box of the mode it lands in. */
   const srcs = useRef<Record<string, string>>({});
-  const srcOf = (p: PageInfo): string => (srcs.current[p.id] ??= `/play/${p.id}?tfsafe=${now}${p.id === 'weather' && here ? `&at=${here}` : ''}`);
+  const srcOf = (p: PageInfo): string => (srcs.current[p.id] ??= `/play/${p.id}?tfsafe=${now}${p.id === 'weather' && here ? `&at=${here}` : ''}${p.key ? `&k=${encodeURIComponent(p.key)}` : ''}`);
   const tellSafe = (w: Window | null | undefined): void => { if (safe) w?.postMessage({ tiffin: 'safe', ...safe }, '*'); };
   useEffect(() => { for (const f of Object.values(frames.current)) tellSafe(f?.contentWindow); }, [now]);
 

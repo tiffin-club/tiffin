@@ -26,3 +26,17 @@ describe('a page a link names, that no feed brought', () => {
     expect(app).toMatch(/if \(!found\) \{ sharedLeft\.current = null; notify\(\{ title: 'That page is gone' \}\); return; \}/);
   });
 });
+
+/* Owner 12-17: a page in Mine is its owner's; the link they share carries its key (src/page/link.ts). */
+describe('a shared link carries the page\'s key', () => {
+  it('the address, the share and the frame name the key where the page has one', async () => {
+    const { addressOf, linkOf } = await import('../web/src/stand.js');
+    expect(linkOf('https://x', { id: 'pg_a', key: 'abc.def' })).toBe('https://x/?p=pg_a&k=abc.def');
+    expect(linkOf('https://x', { id: 'pg_a' })).toBe('https://x/?p=pg_a');
+    expect(addressOf('pg_a', 'page', 'abc.def')).toBe('/?p=pg_a&k=abc.def');
+    expect(linkedOf('pg_a', { look: { tiffin: 'Sea', color: '#123', title: 'Tide' } }, 'abc.def')?.page.key).toBe('abc.def');
+    expect(app).toMatch(/const url = linkOf\(location\.origin, page\);[\s\S]*const url = linkOf\(location\.origin, page\);/);
+    expect(app).toMatch(/api\.lone\(want, want === sharedPage \? sharedKey : null\)/);
+    expect(readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8')).toMatch(/\$\{p\.key \? `&k=\$\{encodeURIComponent\(p\.key\)\}` : ''\}/);
+  });
+});

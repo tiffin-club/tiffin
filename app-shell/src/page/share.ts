@@ -1,7 +1,7 @@
 /*
  * What a shared link says about itself where it is sent (KakaoTalk, iMessage, Slack read the shell's <meta>, not the
  * app). The shell names tiffin alone (web/index.html); a link to one page, /?p=<id>, names that page: its title, its
- * line, its cover. A page's link is already open to whoever holds it (GET /api/pages/<id>), so this tells nothing more.
+ * line, its cover, only where the page plays for whoever opens the link (src/page/link.ts canSee).
  * Owner 12-11: a link sent from the app showed nothing where it landed.
  */
 const PAGE = /^pg_[a-z0-9]{12,32}$/;
@@ -10,15 +10,16 @@ const SHELL_TAGS = /[ \t]*<meta (?:property="og:[a-z_:]+"|name="twitter:[a-z]+")
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** The shell with the tags of the page its link names, or null when it names none that is kept. */
-export async function sharedShell(html: string, db: D1Database | undefined, id: string | null, origin: string, place = ''): Promise<string | null> {
+export async function sharedShell(html: string, db: D1Database | undefined, id: string | null, origin: string, place = '', sees: (row: { id: string; made_by: string; lounge_at: number | null }) => Promise<boolean> = async () => false, key: string | null = null): Promise<string | null> {
   if (!db || !id || !PAGE.test(id) || !html.includes('</head>')) return null;
-  const r = await db.prepare('SELECT title, subtitle, cover FROM pages WHERE id = ? AND place = ? AND disabled_at IS NULL').bind(id, place).first<{ title: string; subtitle: string | null; cover: string | null }>();
-  if (!r) return null;
+  const r = await db.prepare('SELECT id, made_by, COALESCE(lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = pages.take_of)) AS lounge_at, title, subtitle, cover FROM pages WHERE id = ? AND place = ? AND disabled_at IS NULL').bind(id, place).first<{ id: string; made_by: string; lounge_at: number | null; title: string; subtitle: string | null; cover: string | null }>();
+  // Named only to whom the page plays for (src/page/link.ts): the Lounge, its owner, a shared link's key.
+  if (!r || !(await sees(r))) return null;
   const tags: [string, string][] = [
     ['og:site_name', 'tiffin'], ['og:type', 'article'], ['og:title', r.title],
     ...(r.subtitle ? [['og:description', r.subtitle] as [string, string]] : []),
     ...(r.cover ? [['og:image', `${origin}/play/${id}/assets/${r.cover}`] as [string, string]] : []),
-    ['og:url', `${origin}/?p=${id}`],
+    ['og:url', `${origin}/?p=${id}${key ? `&k=${encodeURIComponent(key)}` : ''}`],
   ];
   const lines = tags.map(([k, v]) => `<meta property="${k}" content="${esc(v)}">`);
   lines.push(`<meta name="twitter:card" content="${r.cover ? 'summary_large_image' : 'summary'}">`);

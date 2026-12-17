@@ -2,7 +2,7 @@ import { ownerView, type MadeBy } from './madeby.js';
 import { linkedOf } from './reach.js';
 /** What the app asks the worker for. */
 import { WIN, type Heard } from './talked.js';
-export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; comments?: number; /** Its picture, where it has one (its card shows it). */ cover?: string; /** Mine: its owner sent it to the Lounge. */ lounge?: true; /** The person uploaded it as it is: no curator made it (pages.origin). */ uploaded?: true; /** A subject's other takes, oldest first (takes.ts). */ takes?: PageInfo[]; /** Shown as a take: the subject's first page, and which take it is. */ subject?: string; take?: number }
+export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; comments?: number; /** Its picture, where it has one (its card shows it). */ cover?: string; /** Mine: its owner sent it to the Lounge. */ lounge?: true; /** The person uploaded it as it is: no curator made it (pages.origin). */ uploaded?: true; /** The key its shared link carries (src/page/link.ts): in its owner's Mine, or the link it was opened by. */ key?: string; /** A subject's other takes, oldest first (takes.ts). */ takes?: PageInfo[]; /** Shown as a take: the subject's first page, and which take it is. */ subject?: string; take?: number }
 /** One comment under a Lounge page, with the replies folded under it. */
 export interface Remark { id: string; name: string; picture: string; text: string; at: number; mine: boolean; likes: number; liked: boolean; disliked: boolean; maker: boolean; hearted: boolean; reported: boolean }
 export interface Thread { count: number; /** Whether the asker made this page's tiffin: they heart and remove. */ owner: boolean; items: (Remark & { replies: Remark[] })[] }
@@ -82,9 +82,9 @@ export const api = {
   loungePage: (id: string, on: boolean): Promise<boolean> => post<{ ok?: boolean }>(`/api/pages/${id}/lounge`, { on }).then((r) => Boolean(r.ok), () => false),
   hidePage: (id: string, hidden: boolean): Promise<boolean> => post<{ ok?: boolean }>(`/api/pages/${id}/hide`, { hidden }).then((r) => Boolean(r.ok), () => false),
   deletePage: async (id: string): Promise<boolean> => (await fetch(`/api/pages/${id}`, { method: 'DELETE', credentials: 'same-origin', headers: { 'x-tiffin': '1' } }).catch(() => null))?.ok ?? false,
-  lone: async (id: string): Promise<{ page: PageInfo; own: boolean } | null> => {
-    const r = await fetch('/api/pages/' + encodeURIComponent(id), { credentials: 'same-origin' }).catch(() => null);
-    return linkedOf(id, r?.ok ? await r.json().catch(() => null) : null);
+  lone: async (id: string, key: string | null = null): Promise<{ page: PageInfo; own: boolean } | null> => {
+    const r = await fetch('/api/pages/' + encodeURIComponent(id) + (key ? '?k=' + encodeURIComponent(key) : ''), { credentials: 'same-origin' }).catch(() => null);
+    return linkedOf(id, r?.ok ? await r.json().catch(() => null) : null, key);
   },
   /** Asks for the page a brief names, into a tiffin: the run that makes it, or why not (with the run already making one). */
   page: async (make: MakeAsk, said: Said[], files: Attachment[] = []): Promise<RunView | { error: string; run?: string }> => {

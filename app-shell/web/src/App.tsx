@@ -49,7 +49,7 @@ import { Comments } from './Comments.js';
 import { Info, Rail, Tiffins } from './Rail.js';
 import { autoOnce } from './once.js';
 import { crossTo, moveOf, shownOf, tiffinBeside, tiffinsOf, withPage, type Floor, type Move } from './reach.js';
-import { addressOf, lastAsk, madeCard, staysOn } from './stand.js';
+import { addressOf, lastAsk, linkOf, madeCard, staysOn } from './stand.js';
 
 /** How long after the first page is in that the agent leans in, and how long it waits there before stepping back. */
 const LEAN_IN = 2800, LEAN_OUT = 1500;
@@ -59,8 +59,10 @@ export const CALM_AFTER = 2500;
 /** A page shared as /?p={id} opens on that page. Back from Google, the address says how it went; it is read once. */
 const query = new URLSearchParams(location.search);
 const sharedPage = query.get('p');
+/** The key a shared link carries (src/page/link.ts): a page in someone's Mine plays only by it. */
+const sharedKey = /^[0-9a-z]{1,12}\.[A-Za-z0-9_-]{43}$/.test(query.get('k') ?? '') ? query.get('k') : null;
 const arrival = { join: query.get('join') === '1', ok: query.get('auth') === 'ok', error: query.get('auth_error'), young: query.get('age') === 'no', chatgpt: query.get('chatgpt'), google: query.get('google') };
-if (arrival.join || arrival.ok || arrival.error || arrival.young || arrival.chatgpt || arrival.google) history.replaceState(null, '', sharedPage ? `/?p=${sharedPage}` : '/');
+if (arrival.join || arrival.ok || arrival.error || arrival.young || arrival.chatgpt || arrival.google) history.replaceState(null, '', sharedPage ? addressOf(sharedPage, 'page', sharedKey) : '/');
 /** A Hermes's QR opened the app (src/hermes/gateway.ts): kept ten minutes, so it survives the sign-in on the way (Campsite #361). */
 const LINK = 'hermes-link';
 {
@@ -338,7 +340,7 @@ export function App(): JSX.Element {
         void feed(o).then(async (os) => {
           if (os.some((p) => p.id === want)) { hop.current = o; opening.current = want; setTab(o); setFresh((f) => f + 1); return; }
           // In neither feed: a page of theirs older than Mine brings opens in its own tiffin; someone else's, shared by its link, in the Lounge.
-          const found = await api.lone(want);
+          const found = await api.lone(want, want === sharedPage ? sharedKey : null);
           if (!found) { sharedLeft.current = null; notify({ title: 'That page is gone' }); return; }
           opening.current = want;
           if (found.own) { lone.current = found.page; if (tab !== 'mine') { hop.current = 'mine'; setTab('mine'); } }
@@ -984,7 +986,7 @@ export function App(): JSX.Element {
   // The address says which page is on stage (/?p=…), so a reload opens it again. In Mine's gallery, with the page folded back, there is none.
   useEffect(() => {
     if (!opened.current) return;
-    const want = addressOf(page?.id, floor);
+    const want = addressOf(page?.id, floor, page?.key);
     if (location.pathname + location.search !== want) history.replaceState(null, '', want);
   }, [page?.id, floor, tab]);
   // Another page or tab on stage, or anything laid over it (the talk, a sheet, the profile), ends focus.
@@ -1031,7 +1033,7 @@ export function App(): JSX.Element {
   }, [onGround]);
   const share = async (): Promise<void> => {
     if (!page) return;
-    const url = `${location.origin}/?p=${page.id}`;
+    const url = linkOf(location.origin, page);
     const done = await shareLink(navigator, { title: page.title, url });
     if (done === 'copied') notify({ title: 'Link copied', line: page.title, color: page.color });
     else if (done === 'failed') notify({ title: 'Link not copied', line: url, color: page.color });
@@ -1136,7 +1138,7 @@ export function App(): JSX.Element {
     {said && page && <Comments page={page} me={me?.person ? { name: me.person.name, picture: me.person.picture } : null} onClose={() => setSaid(false)} onCount={(n) => setCounts((c) => ({ ...c, [page.id]: n }))} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}
     {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => setMore(false)}
       onFavorite={() => mark('favorite', !has('favorite'))} onShare={() => { setMore(false); void share(); }} onReport={() => mark('report', true)}
-      onCopy={() => { const url = `${location.origin}/?p=${page.id}`;
+      onCopy={() => { const url = linkOf(location.origin, page);
         return (navigator.clipboard?.writeText(url) ?? Promise.reject()).then(() => true, () => false).then((ok) => { if (!ok) { setMore(false); notify({ title: 'Link not copied', line: url, color: page.color }); } return ok; }); }}
       onHide={() => { const id = page.id; setMore(false); setAll((a) => a.filter((x) => x.id !== id)); void api.hidePage(id, true);
         notify({ title: 'Hidden from Mine', line: 'Tap to undo', ms: 10_000, onTap: () => void api.hidePage(id, false).then(() => setFresh((f) => f + 1)) }); }}

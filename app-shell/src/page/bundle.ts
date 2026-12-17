@@ -1,3 +1,4 @@
+import { canSee, type LinkEnv } from './link.js';
 import { pinnedThree } from '../play/three.js';
 import { withFloor } from '../make/safe.js';
 import { freshFor, looked, seenOf, withoutFresh } from './fresh.js';
@@ -36,7 +37,7 @@ import { isTwin } from '../gate.js';
  * - Libraries come from the CDNs every page may use (src/play/serve.ts), never as a page's own files: Pickle's maker
  *   spent minutes checking a 590 KB engine uploaded with one page (owner's screenshots, 12-09).
  */
-export interface PageEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; /** Which Worker on a shared D1 this is (wrangler.toml): 'hermes' on hermes.tiffin.club; none elsewhere. */ PLACE?: string; CSIDE?: Fetcher; /** A twin's own day's pages, from wrangler.toml's env vars (#597). Production never sets it. */ PAGES_PER_DAY?: string; /** A twin's own day's uploads (UPLOADS_PER_DAY, src/track/quota.ts). Production never sets it. */ UPLOADS_PER_DAY?: string }
+export interface PageEnv extends LinkEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; /** Which Worker on a shared D1 this is (wrangler.toml): 'hermes' on hermes.tiffin.club; none elsewhere. */ PLACE?: string; CSIDE?: Fetcher; /** A twin's own day's pages, from wrangler.toml's env vars (#597). Production never sets it. */ PAGES_PER_DAY?: string; /** A twin's own day's uploads (UPLOADS_PER_DAY, src/track/quota.ts). Production never sets it. */ UPLOADS_PER_DAY?: string }
 
 /** The card a feed shows before the page is opened. */
 /** `advice`: what the gate found in a page it kept all the same (a connected app's), for its agent to fix on the next page. */
@@ -141,13 +142,14 @@ async function bring(a: unknown, get: Fetch): Promise<Got> {
   return bytes.length > MAX_ASSET ? { error: 'ASSET_TOO_BIG' } : { name, type, bytes };
 }
 
-interface Row { id: string; track_id: string; made_by: string; title: string; subtitle: string | null; cover: string | null; color: string; updated_at: number; origin?: string }
+/** `lounge_at`: when it, or the page it is a take of (listed with it), went to the Lounge (src/page/link.ts canSee). */
+interface Row { id: string; track_id: string; made_by: string; title: string; subtitle: string | null; cover: string | null; color: string; updated_at: number; origin?: string; lounge_at: number | null }
 /** Where a page came from, as pages.origin keeps it (migrations/0033): a connected app is 'app', whichever app. */
 export const originOf = (by: string): string => (by.startsWith('app:') ? 'app' : by);
 const manifestOf = (r: Row, origin: string): Manifest => ({
   id: r.id, tiffin: r.track_id, title: r.title, subtitle: r.subtitle, cover: r.cover ? `${origin}/play/${r.id}/assets/${r.cover}` : null, appUrl: `${origin}/?p=${r.id}`, updatedAt: r.updated_at,
 });
-const rowOf = (db: D1Database, id: string): Promise<Row | null> => db.prepare('SELECT id, track_id, made_by, title, subtitle, cover, color, updated_at, origin FROM pages WHERE id = ? AND disabled_at IS NULL').bind(id).first<Row>();
+const rowOf = (db: D1Database, id: string): Promise<Row | null> => db.prepare('SELECT id, track_id, made_by, title, subtitle, cover, color, updated_at, origin, COALESCE(lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = pages.take_of)) AS lounge_at FROM pages WHERE id = ? AND disabled_at IS NULL').bind(id).first<Row>();
 
 /** The most pages a person publishes in a day: the constant, or a twin's own count (1 to 1000); never production's. */
 export const pagesADay = (env: PageEnv): number => {
@@ -252,7 +254,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (unchecked) await env.DB.prepare('UPDATE page_meta SET unchecked = 1 WHERE page_id = ?').bind(id).run().catch(() => undefined);
   // The gates it was kept under, as measured: on its meta, and to the agent that sent it.
   if (judged) await recordGate(env.DB, id, judged).catch(() => undefined);
-  return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover, color, updated_at: now }, env.APP_ORIGIN ?? ''), ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}) }, 200];
+  return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover, color, updated_at: now, lounge_at: null }, env.APP_ORIGIN ?? ''), ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}) }, 200];
 }
 
 /**
@@ -470,9 +472,12 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       headers.set('content-range', `bytes ${from}-${from + length - 1}/${o.size}`);
       return new Response(o.body, { status: 206, headers });
     }
+    // A page in Mine plays for its owner, or by the link its owner shared (src/page/link.ts); one in the Lounge for anyone.
+    const k = url.searchParams.get('k'), viewer = await personOf(request, env.DB);
+    if (!(await canSee(env, (await rowOf(env.DB, id))!, viewer?.id ?? null, k))) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
     // A page plays inside the app only: opened by itself, it is sent to the app, which opens this page (?p=).
-    if (request.headers.get('sec-fetch-dest') === 'document') return new Response(null, { status: 302, headers: { location: `${url.origin}/?p=${id}`, vary: 'Sec-Fetch-Dest' } });
-    const [html, kept, viewer] = await Promise.all([env.R2.get(key(id, 'index.html')), dataOf(env.R2, id), personOf(request, env.DB)]);
+    if (request.headers.get('sec-fetch-dest') === 'document') return new Response(null, { status: 302, headers: { location: `${url.origin}/?p=${id}${k ? `&k=${encodeURIComponent(k)}` : ''}`, vary: 'Sec-Fetch-Dest' } });
+    const [html, kept] = await Promise.all([env.R2.get(key(id, 'index.html')), dataOf(env.R2, id)]);
     if (!html) return new Response('Not found', { status: 404 });
     // Served to someone who looked before, what came in since is marked fresh for them (src/page/fresh.ts).
     // and with the tiffin's own kit in it, whatever the data says (src/make/briefkit.ts).
@@ -505,10 +510,12 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   if (id && !what && method === 'GET') {
     const row = await rowOf(env.DB, id);
     if (!row) return json({ error: 'NOT_FOUND' }, 404);
+    const viewer = await personOf(request, env.DB);
+    if (!(await canSee(env, row, viewer?.id ?? null, url.searchParams.get('k')))) return json({ error: 'NOT_FOUND' }, 404);
     // Its maker, opening it by its address, is told which tiffin holds it, so the app opens it there (a page older than Mine brings).
-    // Anyone holding its link sees it (its html plays for them), so anyone is told how it stands on the stage (`look`, owner 12-13:
+    // Whoever it plays for (its owner, a shared link's key, the Lounge) is told how it stands on the stage (`look`, owner 12-13:
     // a copied link opened by someone else landed on another page). Whose it is, `own`, is told its maker alone.
-    const [viewer, track] = await Promise.all([personOf(request, env.DB), env.DB.prepare('SELECT subject FROM tracks WHERE id = ?').bind(row.track_id).first<{ subject: string }>()]);
+    const track = await env.DB.prepare('SELECT subject FROM tracks WHERE id = ?').bind(row.track_id).first<{ subject: string }>();
     const look = { tiffin: track?.subject ?? row.title, color: row.color, title: row.title, ...(row.origin === 'person' ? { uploaded: true as const } : {}) };
     return json({ ...manifestOf(row, env.APP_ORIGIN ?? url.origin), look, ...(viewer?.id === row.made_by ? { own: look } : {}) });
   }
@@ -528,6 +535,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   if (!row) return json({ error: 'NOT_FOUND' }, 404);
 
   if (what === 'load' && method === 'GET') {
+    if (!(await canSee(env, row, p.id, url.searchParams.get('k')))) return json({ error: 'NOT_FOUND' }, 404);
     const s = await env.DB.prepare('SELECT state FROM page_state WHERE page_id = ? AND person_id = ?').bind(id, p.id).first<{ state: string }>();
     return json({ data: freshFor(await dataOf(env.R2, id), await seenOf(env.DB, id, p.id)), mine: s ? JSON.parse(s.state) : {} });
   }
