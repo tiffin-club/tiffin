@@ -93,7 +93,8 @@ export const SPREAD = `(function(){var W=innerWidth,H=innerHeight,lo=W,hi=0;
  * square). Both faces are measured by layout (offset sizes), so the face turned away counts: a box, 120 by 80 or more
  * and under nine tenths of the screen, painted in one flat fill or a border, holding no words, no picture, no drawing,
  * and nothing painted inside it (a band drawn of painted parts is a drawing, not a void), and not see-through (a
- * translucent slab is a shade laid over something, as a carousel dims its far cards). A picture that did not load and a
+ * translucent slab is a shade laid over something, as a carousel dims its far cards; so is a fill seen through by its own
+ * alpha or its blend mode, as the colour grade the stage's rules lay over every front, staging 12-17). A picture that did not load and a
  * canvas that never drew are GEOMETRY's (src/make/geometry.ts).
  * Each is named as the builder can find it: tag, id or first class, size and place. At most six.
  */
@@ -103,7 +104,7 @@ export const VOIDS = `(function(){var out=[],W=innerWidth,H=innerHeight;
   var FULL='img,svg,canvas,video,picture,iframe,object,embed',boxes=[];
   document.querySelectorAll('body *').forEach(function(e){if(out.length>5||!(e instanceof HTMLElement)||e.matches(FULL+',script,style,html,body'))return;
     var w=e.offsetWidth,h=e.offsetHeight;if(w<120||h<80||w*h>W*H*.9)return;
-    var s=getComputedStyle(e);if(s.display==='none'||s.visibility==='hidden'||parseFloat(s.opacity)<1)return;
+    var s=getComputedStyle(e);if(s.display==='none'||s.visibility==='hidden'||parseFloat(s.opacity)<1||s.mixBlendMode!=='normal'||/rgba\\([^)]*,\\s*0?\\.\\d+\\)/.test(s.backgroundColor))return;
     function painted(x){var t=getComputedStyle(x);return !/rgba\\(0, 0, 0, 0\\)|transparent/.test(t.backgroundColor)||parseFloat(t.borderTopWidth)>0||parseFloat(t.borderLeftWidth)>0||t.backgroundImage!=='none'}
     if(!painted(e)||s.backgroundImage!=='none'||(e.textContent||'').trim()||e.querySelector(FULL))return;
     var inner=e.querySelectorAll('*');for(var i=0;i<inner.length;i++){if(painted(inner[i]))return}
