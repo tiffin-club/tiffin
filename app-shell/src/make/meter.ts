@@ -19,7 +19,7 @@ export const METER_KEY = 'cside:all';
 /** The box stays up this long after its last load (cside/src/index.ts sleepAfter), and that is paid for too. */
 export const SLEEP_S = 20;
 /** The longest the box lets one request run (cside/src/pool.ts LOAD_MS), and its sleep: what a call holds before it starts. */
-export const BOX_HOLD_S = 100 + SLEEP_S;
+export const BOX_HOLD_S = 130 + SLEEP_S;
 
 export type Use = 'make' | 'keep' | 'covers' | 'eyes';
 /**

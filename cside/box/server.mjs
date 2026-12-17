@@ -4,8 +4,9 @@
  * It runs only Campsite's own code (the page-side strings in worker/agents/siteqa.ts, brandSeen.ts, pages.ts): no
  * model-written script runs here (that was check-sandbox, option B).
  *
- *   POST /load  { loads: [{ html | url, viewport, net, ua?, stub?, settleMs?, settle?: 'words', openMs?, steps: [step] }] }
- *               every load in its own context, in parallel; one load gives many outputs:
+ *   POST /load  { page?, loads: [{ html | url, viewport, net, ua?, stub?, settleMs?, settle?: 'words', openMs?, steps: [step] }] }
+ *               every load in its own context, in parallel; one load gives many outputs. A load with neither html nor url
+ *               plays the top-level page, so a look sends its page (photos inlined) once, not once per screen:
  *               step = { eval: string } | { seek: number } | { shot: { qualities: number[], maxChars: number } } | { text: number }
  *                    | { frames: { at: [seconds] } }  stills of a YouTube watch page's player, at those seconds: [{ t, type, b64 }]
  *                    | { pictures: { max } }  the photographs the page shows, as received: [{ src, alt, w, h, type, b64 }]
@@ -28,7 +29,7 @@ import { withStub, STUB, allowedHost } from './page.mjs';
 import { FIND_JS, SCROLL_JS, pickPictures } from './pictures.mjs';
 import { webSettled } from './settle.mjs';
 
-const PORT = +(process.env.PORT || 8080), T0 = performance.now(), TICK = 100, MAX_BODY = 6_000_000, MAX_LOADS = 8;
+const PORT = +(process.env.PORT || 8080), T0 = performance.now(), TICK = 100, MAX_BODY = 24_000_000, MAX_LOADS = 8;
 const PRIVATE = /^(localhost|.*\.local|.*\.internal|metadata\.google\.internal)$|^\d+\.\d+\.\d+\.\d+$|^\[|:/i;
 const publicHttps = (u) => { try { const x = new URL(u); return (x.protocol === 'https:' || x.protocol === 'wss:') && !PRIVATE.test(x.hostname); } catch { return false; } };
 
@@ -114,7 +115,7 @@ async function stills(page, o) {
   return out;
 }
 
-async function one(b, l) {
+async function one(b, l, page0) {
   const t0 = performance.now();
   const { width = 390, height = 844, deviceScaleFactor = 1, isMobile = false, hasTouch = false } = l.viewport ?? {};
   const context = await b.newContext({ viewport: { width, height }, deviceScaleFactor, isMobile, hasTouch, serviceWorkers: 'block', acceptDownloads: false, ...(l.ua ? { userAgent: l.ua } : {}) });
@@ -146,7 +147,8 @@ async function one(b, l) {
     page.on('requestfailed', () => { inflight.n = Math.max(0, inflight.n - 1); });
     page.on('pageerror', (e) => errors.push(String(e.message ?? e).slice(0, 160)));
     page.on('console', (m) => { if (m.type() === 'error' && !/favicon|ERR_BLOCKED|ERR_FAILED|net::/i.test(m.text())) errors.push(m.text().slice(0, 160)); });
-    if (typeof l.html === 'string') await page.setContent(l.stub ? withStub(l.html) : l.html, { waitUntil: 'load', timeout: 20_000 });
+    const html = typeof l.html === 'string' ? l.html : typeof l.url === 'string' ? null : page0;
+    if (typeof html === 'string') await page.setContent(l.stub ? withStub(html) : html, { waitUntil: 'load', timeout: 20_000 });
     else if (typeof l.url === 'string' && publicHttps(l.url)) await page.goto(l.url, { waitUntil: 'domcontentloaded', timeout: Math.min(15_000, Math.max(3000, +l.openMs || 15_000)) });
     else throw new Error('html or a public https url');
     const loadMs = Math.round(performance.now() - t0);
@@ -180,7 +182,8 @@ async function one(b, l) {
 async function load(body) {
   const loads = Array.isArray(body?.loads) ? body.loads.slice(0, MAX_LOADS) : [];
   const t0 = performance.now(), b = await getBrowser(), launchMs = Math.round(performance.now() - t0);
-  const outs = await Promise.all(loads.map((l) => one(b, l)));
+  const page = typeof body?.page === 'string' ? body.page : null;
+  const outs = await Promise.all(loads.map((l) => one(b, l, page)));
   return { outs, launchMs, ms: Math.round(performance.now() - t0) };
 }
 
@@ -198,7 +201,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && req.url === '/stats') { const t = tree(); peakMb = Math.max(peakMb, t.rssMb); return send(200, { aliveMs: Math.round(performance.now() - T0), cpuMs: Math.round(t.cpuMs), peakMb: Math.round(peakMb) }); }
     if (req.method !== 'POST' || (req.url !== '/load' && req.url !== '/captions')) return send(404, { error: 'POST /load or /captions' });
     let n = 0; const chunks = [];
-    for await (const c of req) { n += c.length; if (n > MAX_BODY) return send(413, { error: 'body too large' }); chunks.push(c); }
+    for await (const c of req) { n += c.length; if (n > MAX_BODY) return send(413, { error: 'body too large', max: MAX_BODY }); chunks.push(c); }
     const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
     if (req.url === '/captions') return send(200, { clips: await Promise.all((Array.isArray(body?.ids) ? body.ids : []).filter((i) => /^[\w-]{11}$/.test(i)).slice(0, MAX_LOADS).map(captions)) });
     send(200, await load(body));
