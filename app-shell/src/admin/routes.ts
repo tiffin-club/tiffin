@@ -1,4 +1,5 @@
 import { personOf } from '../account/auth.js';
+import { beatOf } from '../beat/beat.js';
 import { meterOf } from '../make/meter.js';
 import { isAdmin, knobsOf, setKnob, type SettingsEnv } from './settings.js';
 
@@ -57,6 +58,7 @@ const APP = `(() => {
         parts.push(row);
       }
     }
+    if (d.beat) parts.push(el('h2', {}, 'beat'), el('p', { style: 'color:var(--dim);font-size:12px' }, (d.beat.ok ? 'ok' : d.beat.code) + (d.beat.at ? ' · ' + when(d.beat.at) : '')));
     parts.push(el('h2', {}, 'release'), el('p', { style: 'color:var(--dim);font-size:12px' }, d.release || '—'));
     m.replaceChildren(...parts);
   }
@@ -75,7 +77,8 @@ export async function admin(request: Request, env: AdminEnv & Record<string, unk
   if (request.method === 'GET') {
     const perDay = Math.floor(Number(env.CSIDE_DAY_SECONDS));
     const cside = env.CSIDE && perDay > 0 ? await meterOf(env.DB!, perDay).catch(() => null) : null;
-    return json({ knobs: await knobsOf(env), cside, release: env.RELEASE ?? null });
+    // How the system beat (src/beat/beat.ts): /api/health tells anyone only whether it did.
+    return json({ knobs: await knobsOf(env), cside, beat: await beatOf(env.DB!), release: env.RELEASE ?? null });
   }
   if (request.method === 'POST') {
     const b = await request.json().catch(() => null) as { key?: unknown; value?: unknown } | null;

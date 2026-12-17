@@ -138,7 +138,7 @@ describe('C-Side\'s meter holds when D1 fails, when calls come at once, and per 
     expect(others).toBeLessThanOrEqual(0.5);
   });
 
-  it('says so when it stops a call or cannot count: a line a log alert can match, and the day on /api/health', async () => {
+  it('says so when it stops a call or cannot count: a line a log alert can match, and the day on /admin', async () => {
     const logged: string[] = [];
     const was = console.error;
     console.error = (s: string) => { logged.push(String(s)); };
@@ -152,7 +152,7 @@ describe('C-Side\'s meter holds when D1 fails, when calls come at once, and per 
     const w = world('7200');
     await w.env.CSIDE!.fetch('https://cside/load', head('covers'));
     expect(await meterOf(w.db, 7200, T)).toMatchObject({ day: '2026-12-15', perDay: 7200, used: 30 + SLEEP_S, by: { covers: 30 + SLEEP_S, make: 0 }, limited: [] });
-    expect(readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8')).toMatch(/meterOf\(env\.DB/);
+    expect(readFileSync(new URL('../src/admin/routes.ts', import.meta.url), 'utf8')).toMatch(/meterOf\(env\.DB/);
   });
 
   it('holds a call for the longest the box lets one run (cside/src/pool.ts LOAD_MS) and its sleep', () => {
