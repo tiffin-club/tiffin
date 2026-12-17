@@ -93,6 +93,12 @@ or popover only when asked. Some have two faces: a front that plays and a back t
 own html, its own files brought home when it is made, and its data, kept apart so it can change.
 _Avoid_: vista, post, slide, card, mini app
 
+**Take**:
+Another page on the same subject as a page before it: the Sagrada Família in 1926, today, complete, in plaster. Each is
+a page of its own (its html, data, likes, link) that names the subject's first page. Turned up and down, a subject is one
+page; swept sideways, its takes come first, and past the last one the sweep goes on as it does for any page.
+_Avoid_: version (a page's data has versions), variant, remix
+
 **Front face**:
 The playing side of a page: a promotional motion graphic with depth and timing. It is watched and can be scrubbed.
 _Avoid_: hero, intro
