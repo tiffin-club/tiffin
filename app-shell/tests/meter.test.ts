@@ -26,13 +26,13 @@ describe('C-Side box time is counted and capped a day for the house (CSIDE_DAY_S
   });
 
   it('refuses without reaching the box once the day cannot hold one more call, and a new day starts again', async () => {
-    // Each call holds BOX_HOLD_S (120 s) before it starts and gives back what it did not use: 50 s a call here.
-    const w = world('240');
+    // Each call holds BOX_HOLD_S (150 s) before it starts and gives back what it did not use: 50 s a call here.
+    const w = world('260');
     await w.env.CSIDE!.fetch('https://cside/load');
     await w.env.CSIDE!.fetch('https://cside/load');
     await w.env.CSIDE!.fetch('https://cside/load');
     expect(w.spent()).toBe(150);
-    await expect(w.env.CSIDE!.fetch('https://cside/load')).rejects.toThrow(/C-Side limit: make 150 of 240/);
+    await expect(w.env.CSIDE!.fetch('https://cside/load')).rejects.toThrow(/C-Side limit: make 150 of 260/);
     expect(w.calls()).toBe(3);
     w.at(T + 24 * 3600_000);
     await w.env.CSIDE!.fetch('https://cside/load');

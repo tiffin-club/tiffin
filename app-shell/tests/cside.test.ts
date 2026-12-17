@@ -87,28 +87,52 @@ describe('C-Side boxes cannot run away (issue #546: 82 requests kept the boxes u
     expect(at('wrangler.toml')).toMatch(/^max_instances = 3$/m);
   });
 
-  it('kills a box whose load times out, is given up, or throws, unless another load is still on it', async () => {
+  it('kills a box whose load times out or throws, unless another load is still on it', async () => {
     const { Guard } = await import('../../cside/src/pool.js');
     let killed = 0;
     const g = new Guard(async () => { killed++; }, 30);
     const never = () => new Promise<Response>(() => undefined);
     await expect(g.run(never)).rejects.toThrow(/timeout/);
     expect(killed).toBe(1);
-    const gone = new AbortController();
-    const p = g.run(never, gone.signal); gone.abort();
-    await expect(p).rejects.toThrow(/timeout/);
-    expect(killed).toBe(2);
     await expect(g.run(async () => { throw new Error('port not ready'); })).rejects.toThrow('port not ready');
-    expect(killed).toBe(3);
+    expect(killed).toBe(2);
     await expect(g.run(async () => new Response('ok'))).resolves.toBeInstanceOf(Response);
-    expect(killed).toBe(3);
+    expect(killed).toBe(2);
     // Two loads on one box: the one that fails leaves the box to the other, and its sleep.
     let finish!: () => void;
     const other = g.run(() => new Promise<string>((ok) => { finish = () => ok('done'); }));
     await expect(g.run(async () => { throw new Error('bad page'); })).rejects.toThrow();
-    expect(killed).toBe(3);
+    expect(killed).toBe(2);
     finish(); await expect(other).resolves.toBe('done');
     expect(g.busy).toBe(0);
+  });
+
+  it('leaves a box to its sleep when the app gives up its load: the next look finds it warm (C-Side 413 fix, M5)', async () => {
+    const { Guard } = await import('../../cside/src/pool.js');
+    let killed = 0;
+    const g = new Guard(async () => { killed++; }, 1000);
+    const gone = new AbortController();
+    const p = g.run(() => new Promise<Response>(() => undefined), gone.signal); gone.abort();
+    await expect(p).rejects.toThrow(/the app gave up/);
+    expect(killed).toBe(0);
+    expect(g.busy).toBe(0);
+    // Given up before it ran: the same.
+    const early = new AbortController(); early.abort();
+    await expect(g.run(() => new Promise<Response>(() => undefined), early.signal)).rejects.toThrow(/the app gave up/);
+    expect(killed).toBe(0);
+    // A load that hangs past its time still kills the box, signal or not.
+    const short = new Guard(async () => { killed++; }, 30);
+    await expect(short.run(() => new Promise<Response>(() => undefined), new AbortController().signal)).rejects.toThrow(/timeout after 30 ms/);
+    expect(killed).toBe(1);
+  });
+
+  it('takes a look\'s page once and plays it on every screen, up to 24 MB, and says its limit when a body is too big', () => {
+    const src = at('box/server.mjs');
+    expect(src).toMatch(/MAX_BODY = 24_000_000/);
+    expect(src).toContain("send(413, { error: 'body too large', max: MAX_BODY })");
+    expect(src).toMatch(/const page = typeof body\?\.page === 'string' \? body\.page : null;\n\s*const outs = await Promise\.all\(loads\.map\(\(l\) => one\(b, l, page\)\)\);/);
+    expect(src).toMatch(/const html = typeof l\.html === 'string' \? l\.html : typeof l\.url === 'string' \? null : page0;/);
+    expect(src).toContain("else throw new Error('html or a public https url')");
   });
 
   it('a load that hangs past its time kills the box even with another load on it: the box cannot stay up on a hung load', async () => {

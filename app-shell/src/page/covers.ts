@@ -21,7 +21,7 @@ export const SETTLED_MS = 5 * 60_000;
 const FAILED_S = 7 * 24 * 3600;
 /** A page the box could not play in COVER_MS (a heavy WebGL page in a box with no GPU) waits a day, so it does not block every tick. */
 const SLOW_S = 24 * 3600;
-/** The most of a page's own files sent with it, as base64, so the request stays under the box's 6 MB body (cside/box/server.mjs MAX_BODY) with room for the page. */
+/** The most of a page's own files sent with it, as base64, so the request stays well under the box's body limit (cside/box/server.mjs MAX_BODY, 24 MB) with room for the page. */
 const FILES_BYTES = 5_000_000;
 /** A page whose shot failed this many times, a day or a week apart, is not tried again by the clock. */
 export const GIVE_UP_AFTER = 2;

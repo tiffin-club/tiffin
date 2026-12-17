@@ -13,12 +13,14 @@ export function poolOf(name: string, n = POOL): string {
   return `cside-${(h >>> 0) % n}`;
 }
 
-/** The longest one request may hold a box: the app's longest wait (covers, 90 s) and a little more. */
-export const LOAD_MS = 100_000;
+/** The longest one request may hold a box: the app's longest wait (a look on a cold box, 40 s of the app's 150 s budget
+ * per round, covers 90 s) and room for a cold start of up to a minute. */
+export const LOAD_MS = 130_000;
 
 /**
- * One box's requests. A request that throws or is given up by the app kills the box (`kill`), unless another request
- * is still running on it: then the box is left to its sleep, which kills it too (index.ts). A request that outlives `ms`
+ * One box's requests. A request that throws kills the box (`kill`), unless another request is still running on it: then
+ * the box is left to its sleep, which kills it too (index.ts). A request the app gave up (its signal aborted) leaves the
+ * box to its sleep: the box is not at fault, and killing it made the app's next request wait out a cold start. A request that outlives `ms`
  * kills the box whatever else runs on it: a hung load keeps the box awake, and its sleep may never come (owner 12-15,
  * "C side 안전망"); the other request fails, and its caller makes do without the box.
  */
@@ -39,7 +41,8 @@ export class Guard {
         }),
       ]);
     } catch (e) {
-      if (this.busy === 1 || hung) await this.kill().catch(() => undefined);
+      // Killed when it hung or its work threw; an app that gave up leaves it to its sleep.
+      if (hung || (!signal?.aborted && this.busy === 1)) await this.kill().catch(() => undefined);
       throw e;
     } finally {
       clearTimeout(timer);
