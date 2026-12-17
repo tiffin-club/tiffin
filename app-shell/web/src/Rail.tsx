@@ -25,7 +25,7 @@ export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onM
 
 /** What is playing, at the page's foot: its tiffin, its title, and where it sits among the pages. The whole foot turns the page (foot.ts):
  * a sweep along it, the arrows at its ends, a dot. Each goes the one way a key does (`onTurn`, `onAt`: Pages), never straight to a page. */
-export function Info({ pages, at, railed = false, onAt, onTurn }: { pages: PageInfo[]; at: number; railed?: boolean; /** A dot is a way to its page. */ onAt?: (i: number) => void; /** The arrows and a sweep along the foot: on (+1) or back (-1), as a key turns it. */ onTurn?: (s: 1 | -1) => void }): JSX.Element | null {
+export function Info({ pages, at, railed = false, onAt, onTurn, takes, onTake }: { pages: PageInfo[]; at: number; railed?: boolean; /** The subject's takes (takes.ts): how many, and which is shown. */ takes?: { at: number; n: number }; /** A mark is a way to its take. */ onTake?: (i: number) => void; /** A dot is a way to its page. */ onAt?: (i: number) => void; /** The arrows and a sweep along the foot: on (+1) or back (-1), as a key turns it. */ onTurn?: (s: 1 | -1) => void }): JSX.Element | null {
   const foot = useRef<HTMLDivElement>(null);
   const sweep = useRef(sweeper());
   /** A sweep that locked is not also a tap on the dot or arrow it began on. */
@@ -49,6 +49,7 @@ export function Info({ pages, at, railed = false, onAt, onTurn }: { pages: PageI
     onPointerUp={(e) => { foot.current?.removeAttribute('data-sweep'); const d = sweep.current.end(e.timeStamp); if (d && typeof d.dx === 'number') { const s = footStep(d, width); if (s) onTurn?.(s); } }}
     onPointerCancel={() => { foot.current?.removeAttribute('data-sweep'); sweep.current.cancel(); swept.current = false; }}>
     {many && <button type="button" className="tap arrow" aria-label="Previous page" onClick={tap(() => onTurn?.(-1))}><Back /></button>}
+    {takes && takes.n > 1 && <span className="takes">{Array.from({ length: takes.n }, (_, i) => <button key={i} type="button" className="tap" aria-label={`Take ${i + 1} of ${takes.n}`} aria-current={i === takes.at ? 'true' : undefined} onClick={tap(() => { if (i !== takes.at) onTake?.(i); })}><i data-on={i === takes.at ? '' : undefined} /></button>)}</span>}
     <span className="line"><span className="from">{p.tiffin}{p.uploaded && <span className="uploaded">Uploaded</span>}</span><span className="title">{p.title}</span></span>
     {many && (pitch === null
       ? <span className="count">{at + 1} / {pages.length}</span>

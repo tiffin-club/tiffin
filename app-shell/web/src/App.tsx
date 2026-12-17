@@ -36,6 +36,7 @@ import { Header, type Tab } from './Header.js';
 import { atHome, logoGoes } from './logo.js';
 import { Notice, type Note } from './Notice.js';
 import { Pages, type Turner } from './Pages.js';
+import { shownTake, takeStep, takesIn, type Chosen } from './takes.js';
 import { Gallery, cardBoxOf } from './Gallery.js';
 import { Opened, type Stow } from './Opened.js';
 import { hasGallery, inPage, type Box } from './stow.js';
@@ -191,7 +192,16 @@ export function App(): JSX.Element {
   /** The talk was opened on a new tiffin (newTiffin): no tiffin is picked over it until another is picked, or the tab turns. */
   const [blank, setBlank] = useState(false);
   useEffect(() => setBlank(false), [shown, tab]);
-  const pages = useMemo(() => (shown ? all.filter((p) => p.tiffin === shown) : all), [all, shown]);
+  /** Which take of each subject is shown (takes.ts): its own page, id and likes, everywhere the page on stage is used. */
+  const [chosen, setChosen] = useState<Chosen>(new Map());
+  const pages = useMemo(() => (shown ? all.filter((p) => p.tiffin === shown) : all).map((p) => shownTake(p, chosen.get(p.id) ?? 0)), [all, shown, chosen]);
+  /** Steps the take of the page on stage, if there is one that way. */
+  const stepTake = (pg: PageInfo | undefined, st: 1 | -1): boolean => {
+    const to = takeStep(pg, pg?.take ?? 0, st);
+    if (to === null || !pg) return false;
+    setChosen((c) => new Map(c).set(pg.subject ?? pg.id, to));
+    return true;
+  };
   /** Where Mine stands (reach.ts): on its page full screen, or on its gallery; the house page alone has no gallery. Left and Escape fold a page into the gallery. */
   const floor: Floor | null = tab === 'mine' && hasGallery(pages) ? (reading ? 'page' : 'gallery') : null;
   const onPage = floor === 'page';
@@ -1089,10 +1099,12 @@ export function App(): JSX.Element {
           const dest = lean && slotOf(tab) !== sl && 'tab' in (moveOf(tab, floor, lean.step) ?? {});
           // Mine's floor is the gallery of the tiffin's pages; a page plays over it only once opened (stow.ts). The house page alone has none.
           const gallery = t === 'mine' && hasGallery(ps), rd = gallery ? v?.reading ?? null : null;
-          const lane: Lane | undefined = on ? { can: (st) => moveOf(tab, floor, st) !== null,
-            cube: (st) => 'tab' in (moveOf(tab, floor, st) ?? {}),
+          // A sweep sideways steps the page's takes first; past the first or the last it goes along the line (takes.ts).
+          const lane: Lane | undefined = on ? { take: (st) => takeStep(pg, pg?.take ?? 0, st) !== null,
+            can: (st) => takeStep(pg, pg?.take ?? 0, st) !== null || moveOf(tab, floor, st) !== null,
+            cube: (st) => takeStep(pg, pg?.take ?? 0, st) === null && 'tab' in (moveOf(tab, floor, st) ?? {}),
             lean: (st, p) => { if (p === null) { setCubeTime(cubeMs(leanP.current, undefined, innerWidth)); setTurning(true); } else setRest(false); leanP.current = p ?? 0; setLean(p === null ? null : { step: st, p }); },
-            go: (st, vel) => { const to = moveOf(tab, floor, st); if (to) go(to, vel); } } : undefined;
+            go: (st, vel) => { if (stepTake(pg, st)) return; const to = moveOf(tab, floor, st); if (to) go(to, vel); } } : undefined;
           const page = (stow?: Stow): JSX.Element => <>
             <Pages axis={axisOf(t)} pages={ps} at={v!.at} onAt={on ? setAt : () => undefined} covered={!on || stage === 'pushed' || more || said || Boolean(profile)} onFirst={first} flip={flip} autoNext={autoNext} turning={pageTurn} focus={on && focus}
               onPlay={on ? (id) => setPlays((s) => (s.has(id) ? s : new Set(s).add(id))) : undefined}
@@ -1101,7 +1113,7 @@ export function App(): JSX.Element {
               rail={lane} stow={stow} onTone={on ? tone : undefined} onBeyond={on && t === 'mine' ? beyond : undefined} hand={hands.current[sl]} onGrip={on ? () => setFocus(true) : undefined} />
             {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} publish={t === 'mine' && on && pg.id.startsWith('pg_') ? { on: sent[pg.id] ?? pg.lounge === true, onTap: () => send(pg) } : undefined} onTurn={faces.has(pg.id) ? () => setFlip((f) => f + 1) : undefined} turned={pressedOf(faces.get(pg.id), spun)} onMore={() => setMore(true)} onFocus={() => setFocus(true)} play={plays.has(pg.id)}
               said={t === 'lounge' && !pg.id.startsWith('pg_') ? { count: counts[pg.id] ?? pg.comments ?? 0, onOpen: () => setSaid(true) } : undefined} onFork={forkable(t, pg.id) ? fork : undefined} />}
-            {v && <Info pages={ps} at={v.at} railed={t === 'mine' && v.all.length > 0} onAt={on ? (i) => hands.current[sl].current?.to(i) : undefined} onTurn={on ? (s) => hands.current[sl].current?.key(s) : undefined} />}
+            {v && <Info pages={ps} at={v.at} railed={t === 'mine' && v.all.length > 0} takes={on && takesIn(pg) > 1 ? { at: pg?.take ?? 0, n: takesIn(pg) } : undefined} onTake={on ? (i) => pg && setChosen((c) => new Map(c).set(pg.subject ?? pg.id, i)) : undefined} onAt={on ? (i) => hands.current[sl].current?.to(i) : undefined} onTurn={on ? (s) => hands.current[sl].current?.key(s) : undefined} />}
           </>;
           return <div key={sl} className="face" data-on={on ? '' : undefined} data-lean={dest ? '' : undefined} inert={!on} style={{ transform: faceTransform(rest && !lean, on, sl) }}>
             {gallery ? <>

@@ -22,6 +22,13 @@ Sources, read 2026-12-16 (each line below names the one it rests on; a line with
 | **A · Browse** | **The app owns the turning axis** (up/down on Lounge and Mine, sideways on the others). A drag along it turns the page even on what the page claims (`owns()`: a canvas, a map, `touch-action: none`). Only a scroller in the page that can still move that way takes it first; at its end the next drag turns. The cross axis on a claimed element stays the page's (`keep`). | Stays as it is. A touch on the page never hides it (no `onTouched` → `calm`). | The default. |
 | **B · Focus `⛶`** | **The page owns every drag, pinch, key and tap** (`inside()` in the bridge). The app turns nothing. | Gone: the page is full-bleed. Only the exit `⛶` stays, inside `env(safe-area-inset-*)`, and the page is told the box it lies in (`--tf-safe-*`). | In: the rail's Focus button, or a still tap on what the page claims. Out: the exit, `Esc`, the system back. No exit gesture: in B every gesture is the page's. |
 
+- **Takes first** (owner 12-17; CONTEXT.md Take): on Lounge and Mine a sweep sideways on a page that has other takes of its
+  subject steps the take, and only past the first or the last does it do what it does on any page (the tiffin beside, the
+  Lounge, Mine's fold into the gallery: a finger to the right goes back a take before it folds). Which of the two a drag is,
+  is known when it locks, from where it is going, and kept to its end. Liked and Favorites turn sideways already: they
+  list the take that was marked, alone. The button is the marks above the title (one per take, 44 px each), the key ← →.
+  On what the page claims, the cross axis stays the page's (`keep`): its takes are reached there by the marks and the keys.
+  In B there are no takes: the page has every gesture.
 - One gesture, one result: an axis belongs to one owner in each state. (Sourced by Vercel's "animations interruptible
   and input-driven" and M3's single-pointer alternatives; the one-meaning rule itself is ours.)
 - The bridge decides like `@use-gesture`'s `axis: 'lock'`: no owner until the finger has gone 10 px, then the axis is

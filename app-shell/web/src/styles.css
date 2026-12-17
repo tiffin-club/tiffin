@@ -202,6 +202,12 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .info .arrow[data-next] svg { transform: scaleX(-1); }
 .info .dots, .info .count { grid-column: 2; grid-row: 2; display: flex; min-width: 0; align-self: stretch; }
 .info .dots button { flex: none; width: var(--pitch, 24px); height: 44px; margin-top: -26px; display: grid; justify-items: center; align-content: end; padding-bottom: 6px; cursor: pointer; }
+/* A subject's takes (takes.ts): flat marks on the line above the title, the shown one long; each a 44 px way to its take. */
+.info .takes { position: absolute; left: 40px; bottom: 100%; display: flex; margin-bottom: -14px; }
+.info:not([data-many]) .takes { left: 4px; }
+.info .takes button { flex: none; width: 24px; height: 44px; display: grid; place-items: center; cursor: pointer; }
+.info .takes i { width: 20px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .36); scale: .6 1; transition: scale 300ms var(--ease), background-color 300ms var(--ease); }
+.info .takes i[data-on] { scale: 1; background: #fff; }
 .info .count { font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; opacity: .8; }
 .info[data-sweep] :is(.dots, .arrow) { opacity: .6; }
 .info .dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .36); transition: width 300ms var(--ease), background-color 300ms var(--ease); }
