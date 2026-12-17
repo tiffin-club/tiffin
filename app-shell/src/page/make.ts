@@ -21,7 +21,7 @@ import { MAKE, makeTiffin } from '../make/maker.js';
 import { REFERENCE } from '../make/reference.js';
 import { capture, PAGES_AT_MOST, type CSideEnv, type Picture } from '../make/capture.js';
 import { CRITIC_ROUNDS, LOOK_BUDGET_MS, lookAt, machineFaults, refine, smokeAt, type Look, type Shots } from '../make/critic.js';
-import { keepable, verdictOf, type Gates } from '../make/verdict.js';
+import { failed, keepable, verdictOf, type Gates } from '../make/verdict.js';
 import { lensFor, lensPart } from '../make/lens.js';
 import { stackPart, stacksFor } from '../make/stacks.js';
 import { soundFor, soundPart, type SoundMaker } from '../make/sound.js';
@@ -324,7 +324,9 @@ const tiffinPart = (p: Place): string => p.id === null
  * or the code it ended on, and the faults it was left with where the gate refused it. This is `make(brief)`: a page, or what
  * is wrong with it. Whoever writes the page, it is kept only through the one gate (src/make/inspect.ts) and the look.
  */
-export type Made = { page: string; firstMs?: number; enriched?: boolean } | { code: string; faults?: string[] };
+/** Where a page was refused: before the look, held to its order or to being a page at all; by the five gates after the look; or where it was published. */
+export type Refused = 'order' | 'look' | 'publish';
+export type Made = { page: string; firstMs?: number; enriched?: boolean } | { code: string; faults?: string[]; at?: Refused };
 
 /** What a hand that writes the page gives back to be published: the answer, the pages it read, and the rail that wrote it. */
 interface Said { text: string; read?: readonly string[]; rail: string }
@@ -415,6 +417,8 @@ async function builtToOrder(m: Making): Promise<Made | Said | null> {
   // or leave the page off its order, the page is built again whole, told its faults, as before.
   // Each fix is logged as `page.patch`: where it was (the order check or the look's round), whether the edits held,
   // why not (the edit that did not fit, what the edited page missed, the model's error), and how the build after went.
+  // What the last whole build after a failed fix was refused for, so the run ends on that and not on the build before it.
+  let lastOff: string[] = [];
   const mend = async (h: string | null, f: string[], at: string, stop?: AbortSignal): Promise<string | null> => {
     const log: Record<string, unknown> = { level: 'info', event: 'page.patch', run: run.id, at, faults: f.length };
     if (h) {
@@ -431,6 +435,7 @@ async function builtToOrder(m: Making): Promise<Made | Said | null> {
       }
     } else log.why = 'the page was not whole, so there was nothing to edit';
     const again = await build(f, stop), g = pageIn(again.text), off = g ? breaks(spec, g) : [];
+    lastOff = !g ? pageFaults(again.text) : off;
     log.rebuilt = !g ? `not whole: ${pageFaults(again.text).join('; ')}` : off.length ? `off its order: ${off.slice(0, 4).join('; ')}` : 'ok';
     console.error(JSON.stringify({ ...log, level: 'warn', ok: false }));
     if (!g || off.length) return null;
@@ -443,11 +448,11 @@ async function builtToOrder(m: Making): Promise<Made | Said | null> {
   if (faults.length) {
     tell({ step: 'stage', stage: 'fix', round: 1, of: 1 });
     const fixed = await mend(kept, faults, 'order');
-    if (fixed) { kept = fixed; faults = []; } else faults = faultsOf(w.text);
+    if (fixed) { kept = fixed; faults = []; } else faults = lastOff.length ? lastOff : faultsOf(w.text);
   }
   if (faults.length) {
     console.error(JSON.stringify({ level: 'warn', event: 'page.off_spec', faults: faults.slice(0, 6) }));
-    return { code: 'PAGE_FAILED', faults: faults.slice(0, 6) };
+    return { code: 'PAGE_FAILED', faults: faults.slice(0, 6), at: 'order' };
   }
   // Stage 3: the page is played on four phone screens in C-Side, its layout says what is wrong with
   // no model, and the builder fixes the faults until none is left (src/make/critic.ts).
@@ -458,7 +463,7 @@ async function builtToOrder(m: Making): Promise<Made | Said | null> {
   console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, ...(seen.left ? { kept_with: seen.left.slice(0, 6) } : {}) }), rounds: seen.rounds }));
   const kept_ = await keepShown(m, seen, read);
   if (kept_) return kept_;
-  if ('failed' in seen) return { code: 'PAGE_FAILED', faults: seen.failed.slice(0, 6) };
+  if ('failed' in seen) return { code: 'PAGE_FAILED', faults: seen.failed.slice(0, 6), at: 'look' };
   return { text: seen.html, rail: w.rail, read };
 }
 
@@ -476,7 +481,7 @@ export async function builtWhole(m: Making): Promise<Made | Said> {
     const again = await ask(rails, { tier: 'top', system: PLAYBOOK + '\n' + REDO, maxTokens: 32_000, own: ['name', 'likes', 'talk', 'brief'], ...deciding, user: [...deciding.user, { name: 'page', text: pageIn(said.text)! }, { name: 'faults', text: faults.join('\n') }] }, tell);
     if (broke(again.text).length || !pageIn(again.text)) {
       console.error(JSON.stringify({ level: 'warn', event: 'page.off_spec', faults: faults.slice(0, 6) }));
-      return { code: 'PAGE_FAILED', faults: faults.slice(0, 6) };
+      return { code: 'PAGE_FAILED', faults: faults.slice(0, 6), at: 'order' };
     }
     said = again;
   }
@@ -488,7 +493,7 @@ export async function builtWhole(m: Making): Promise<Made | Said> {
     console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, path: 'one-call', ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, ...(seen.left ? { kept_with: seen.left.slice(0, 6) } : {}) }), rounds: seen.rounds }));
     const shown = await keepShown(m, seen, said.read ?? []);
     if (shown) return shown;
-    if ('failed' in seen) return { code: 'PAGE_FAILED', faults: seen.failed.slice(0, 6) };
+    if ('failed' in seen) return { code: 'PAGE_FAILED', faults: seen.failed.slice(0, 6), at: 'look' };
     said = { ...said, text: seen.html };
   }
   return said;
@@ -504,7 +509,7 @@ async function takenAsIs(env: MakeEnv, run: Row, a: MakeAsk, own: Attached, into
   // A script from a site the page may not reach is said as its own cause (spec 12-16), not as a failed check.
   if (out.faults?.some((f) => f.at.startsWith('script[src='))) return { code: 'SCRIPT_HOST' };
   // The five gates played it and one failed (owner 12-16): the screen check, with what each gate said.
-  if (out.gates) return { code: 'PAGE_FAILED', faults: out.gates.says.slice(0, 6) };
+  if (out.gates) return { code: 'PAGE_FAILED', faults: out.gates.says.slice(0, 6), at: 'publish' };
   return { code: out.error };
 }
 
@@ -622,6 +627,13 @@ export async function runMake(env: MakeEnv, run: Row): Promise<void> {
     const h = await env.R2?.get(`pages/${out.page}/index.html`).then((o) => o?.text() ?? null).catch(() => null);
     const n = h ? uncheckedIn(h) : 0;
     if (n) t.tell({ step: 'unchecked', n });
+  }
+  // Where a page was refused and for what, on the run's row and in the log (staging 12-17: seven PAGE_FAILED in a row
+  // said nothing of where; they had never reached the look). The gates that failed, where the look judged it.
+  if ('code' in out && out.faults?.length) {
+    const g = judged.get(run), gates = out.at === 'look' && g ? failed(g) : [];
+    t.tell({ step: 'refused', where: out.at ?? 'order', faults: out.faults.map((f) => f.slice(0, 300)), ...(gates.length ? { gates } : {}) });
+    console.error(JSON.stringify({ level: 'warn', event: 'page.refused', run: run.id, code: out.code, at: out.at ?? 'order', gates, faults: out.faults }));
   }
   await t.flush();
   // Where the time went: when each kind of step was first told, and when the run ended, in ms from its start.

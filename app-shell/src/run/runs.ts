@@ -26,7 +26,9 @@ export interface RunMsg { readonly run: string; readonly kind?: Kind }
 export type Kind = 'make' | 'keep';
 export type State = 'making' | 'made' | 'failed' | 'stopped';
 /** A step a run told: what the model did (Heard), the tiffin it makes into, or the check after the model. */
-export type Step = (Heard | { step: 'tiffin'; name: string; fresh: boolean } | { step: 'pictures'; n: number } | { step: 'check' } | { step: 'unchecked'; n: number } | { step: 'item'; title: string; url: string } | Stage | GateStep) & { at?: number };
+export type Step = (Heard | { step: 'tiffin'; name: string; fresh: boolean } | { step: 'pictures'; n: number } | { step: 'check' } | { step: 'unchecked'; n: number } | { step: 'item'; title: string; url: string } | Stage | GateStep | RefusedStep) & { at?: number };
+/** Where a make's page was refused (src/page/make.ts Refused) and what for, as it ended: the gates that failed where the look judged it. */
+export type RefusedStep = { step: 'refused'; where: 'order' | 'look' | 'publish'; faults: string[]; gates?: Gate[] };
 /** What the five gates said of the page a make kept or let go (src/make/verdict.ts), as the done card says it. */
 export type GateStep = { step: 'gate'; v: Record<Gate, Verdict>; says?: string[] };
 /** The stage a make is in, so the card names it while the model thinks in silence: designing, building, a look at the screen, a fix. */

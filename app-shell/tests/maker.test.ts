@@ -409,6 +409,21 @@ describe('making a page is a run', () => {
     expect((bad.raw.prepare('SELECT COUNT(*) AS n FROM pages').get() as { n: number }).n).toBe(0);
   });
 
+  it('keeps on the run where its page was refused and what for: the last build\'s faults, not the build before it', async () => {
+    // Staging 2026-12-17: seven PAGE_FAILED in a row said nothing of where, and the fault a run ended on was the first
+    // build's ("not whole") while the whole build after it had been refused for something else.
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
+    const off = page('Knitting, this winter').replace('#C8553D', '#123456');
+    let builds = 0;
+    net((_n, body) => streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : builds++ ? off : off.replace(/tiffinTime/g, 'clock'))]));
+    expect(await made(s)).toMatchObject({ state: 'failed', code: 'PAGE_FAILED', page: null });
+    const steps = JSON.parse((s.raw.prepare("SELECT steps FROM runs WHERE kind = 'make'").get() as { steps: string }).steps) as { step: string; where?: string; faults?: string[] }[];
+    const refused = steps.findLast((x) => x.step === 'refused')!;
+    expect(refused).toMatchObject({ where: 'order' });
+    expect(refused.faults!.join(' ')).toMatch(/the palette color #c8553d is used/);
+    expect(refused.faults!.join(' ')).not.toMatch(/tiffinTime/);
+  });
+
   it('is made in one call, as before, where the work order does not come back whole', async () => {
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     const calls = net((_n, body) => streamed([text(isOrder(body) ? 'I could not decide.' : page('Knitting, this winter'))]));
@@ -713,6 +728,8 @@ describe('a page from what the person gives (an album page made elsewhere had no
     net(() => streamed([text(page('never'))]));
     const v = await made(s, { ...own, files: [{ type: 'text/html', name: 'x.html', data: b64(ALBUM.replace('</body>', '<script>null.boom()</script></body>')) }] });
     expect(v).toMatchObject({ state: 'failed', code: 'PAGE_FAILED', page: null });
+    const said = JSON.parse((s.raw.prepare("SELECT steps FROM runs WHERE kind = 'make' ORDER BY started_at DESC LIMIT 1").get() as { steps: string }).steps) as { step: string; where?: string; faults?: string[] }[];
+    expect(said.findLast((x) => x.step === 'refused')).toMatchObject({ where: 'publish', faults: [expect.stringMatching(/boom/)] });
     expect(s.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
     const ok = await made(s, own);
     expect(ok).toMatchObject({ state: 'made' });
