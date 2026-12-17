@@ -1,11 +1,12 @@
 {
   "base": {
     "errors": [
+      "http 503 /api/talk",
       "console: Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
     ],
     "entry": {
       "first": "stage",
-      "firstMs": 176
+      "firstMs": 160
     },
     "chrome": {
       "marks": {
@@ -53,37 +54,61 @@
     },
     "turn": {
       "from": "The scene",
-      "settleMs": 309,
+      "settleMs": 313,
       "to": "Over the ridge",
       "gap": 17,
       "drags": 11
     },
     "across": {
       "from": "Lounge",
-      "settleMs": 329,
+      "settleMs": 328,
       "to": "Mine",
-      "gap": 67,
+      "gap": 83,
       "drags": 11
     },
     "mineLeft": {
       "from": "The scene",
-      "settleMs": 232,
+      "settleMs": 267,
       "to": "The scene",
       "tab": "Lounge",
       "gap": 17,
       "drags": 11
     },
-    "keyTurn": true
+    "keyTurn": true,
+    "floorKeys": {
+      "where": "Mine",
+      "at": {
+        "cards": 4,
+        "open": false,
+        "focus": "tap"
+      },
+      "down": {
+        "cards": 4,
+        "open": false,
+        "focus": "tap"
+      },
+      "right": {
+        "cards": 4,
+        "open": true,
+        "focus": "tap"
+      },
+      "enter": {
+        "cards": 4,
+        "open": true,
+        "focus": "tap"
+      }
+    }
   },
   "cards": {
     "errors": [
+      "http 503 /api/talk",
       "console: Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
     ],
     "entry": {
       "first": "cards",
-      "firstMs": 141,
+      "firstMs": 169,
       "cards": 5,
-      "tapToStageMs": 77
+      "tapToStageMs": 68
     },
     "chrome": {
       "marks": {
@@ -131,16 +156,16 @@
     },
     "turn": {
       "from": "The scene",
-      "settleMs": 296,
+      "settleMs": 308,
       "to": "Over the ridge",
-      "gap": 17,
+      "gap": 33,
       "drags": 11
     },
     "across": {
       "from": "Lounge",
-      "settleMs": 300,
+      "settleMs": 307,
       "to": "Mine",
-      "gap": 67,
+      "gap": 100,
       "drags": 0
     },
     "mineLeft": {
@@ -151,15 +176,39 @@
       "gap": 17,
       "drags": 11
     },
-    "keyTurn": false
+    "keyTurn": "on a card floor: see floorKeys",
+    "floorKeys": {
+      "where": "Lounge",
+      "at": {
+        "cards": 5,
+        "open": false,
+        "focus": ""
+      },
+      "down": {
+        "cards": 5,
+        "open": false,
+        "focus": ""
+      },
+      "right": {
+        "cards": 5,
+        "open": false,
+        "focus": ""
+      },
+      "enter": {
+        "cards": 5,
+        "open": true,
+        "focus": ""
+      }
+    }
   },
   "x": {
     "errors": [
+      "http 503 /api/talk",
       "console: Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
     ],
     "entry": {
       "first": "stage",
-      "firstMs": 210
+      "firstMs": 152
     },
     "chrome": {
       "marks": {
@@ -207,21 +256,21 @@
     },
     "turn": {
       "from": "The scene",
-      "settleMs": 267,
+      "settleMs": 271,
       "to": "Over the ridge",
       "gap": 33,
       "drags": 10
     },
     "across": {
       "from": "Lounge",
-      "settleMs": 340,
+      "settleMs": 331,
       "to": "Mine",
-      "gap": 100,
+      "gap": 83,
       "drags": 11
     },
     "mineLeft": {
       "from": "The scene",
-      "settleMs": 254,
+      "settleMs": 249,
       "to": "Over the ridge",
       "tab": "Mine",
       "gap": 17,
@@ -231,11 +280,12 @@
   },
   "pill": {
     "errors": [
+      "http 429 /api/talk",
       "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)"
     ],
     "entry": {
       "first": "stage",
-      "firstMs": 172
+      "firstMs": 171
     },
     "chrome": {
       "marks": {
@@ -283,14 +333,14 @@
     },
     "turn": {
       "from": "The scene",
-      "settleMs": 300,
+      "settleMs": 297,
       "to": "Over the ridge",
       "gap": 33,
       "drags": 11
     },
     "across": {
       "from": "Lounge",
-      "settleMs": 328,
+      "settleMs": 326,
       "to": "Mine",
       "gap": 83,
       "drags": 11
@@ -307,11 +357,12 @@
   },
   "calm": {
     "errors": [
+      "http 429 /api/talk",
       "console: Failed to load resource: the server responded with a status of 429 (Too Many Requests)"
     ],
     "entry": {
       "first": "stage",
-      "firstMs": 156
+      "firstMs": 195
     },
     "chrome": {
       "marks": {
@@ -359,24 +410,24 @@
     },
     "turn": {
       "from": "The scene",
-      "settleMs": 314,
+      "settleMs": 303,
       "to": "Over the ridge",
-      "gap": 33,
+      "gap": 17,
       "drags": 11
     },
     "across": {
       "from": "Lounge",
-      "settleMs": 321,
+      "settleMs": 316,
       "to": "Mine",
-      "gap": 100,
+      "gap": 83,
       "drags": 11
     },
     "mineLeft": {
       "from": "The scene",
-      "settleMs": 263,
+      "settleMs": 244,
       "to": "The scene",
       "tab": "Lounge",
-      "gap": 50,
+      "gap": 17,
       "drags": 11
     },
     "keyTurn": true

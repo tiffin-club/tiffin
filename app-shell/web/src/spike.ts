@@ -8,11 +8,13 @@
  */
 export type Spike = 'cards' | 'x' | 'pill' | 'calm';
 
-const named: string[] = (() => { try { return (localStorage.getItem('tiffin.spike') ?? '').split(',').map((s) => s.trim()).filter(Boolean); } catch { return []; } })();
+// Read through globalThis: swipe.ts, which asks, is also built into the worker, which has no DOM.
+const g = globalThis as unknown as { localStorage?: { getItem(k: string): string | null }; document?: { documentElement: { dataset: Record<string, string> } } };
+const named: string[] = (() => { try { return (g.localStorage?.getItem('tiffin.spike') ?? '').split(',').map((s) => s.trim()).filter(Boolean); } catch { return []; } })();
 
 export const spike = (k: Spike): boolean => named.includes(k);
 
-if (named.length && typeof document !== 'undefined') document.documentElement.dataset.spike = named.join(' ');
+if (named.length && g.document) g.document.documentElement.dataset.spike = named.join(' ');
 
 /** A page at place x (0 on stage, 1 the next to the right) as a face of a cube turning about the vertical axis, w px wide. Flat at rest (cube.ts: WebKit paints no page in a frame turned in 3D). */
 export function poseX(x: number, w: number, rest: boolean): { transform: string; opacity: number; dim: number } {

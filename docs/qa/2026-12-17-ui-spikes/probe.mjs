@@ -44,6 +44,7 @@ try {
     }, v === 'base' ? '' : v);
     const app = await ctx.newPage();
     app.on('pageerror', (e) => r.errors.push('pageerror: ' + e.message));
+    app.on('response', (res) => { if (res.status() >= 400) r.errors.push(`http ${res.status()} ${new URL(res.url()).pathname}`); });
     app.on('console', (m) => { if (m.type() === 'error') r.errors.push('console: ' + m.text().slice(0, 140)); });
     const t0 = Date.now();
     await app.goto(BASE + '/');
@@ -124,7 +125,19 @@ try {
       await app.waitForTimeout(700); await shot('6-mine-left');
     }
     // Keys still turn (a button and a key for every gesture).
-    r.keyTurn = await (async () => { const a = await title(); await app.keyboard.press('ArrowDown'); await app.waitForTimeout(800); return (await title()) !== a; })();
+    r.keyTurn = await (async () => { if (await app.locator(ON + '.gallery .card').count() && !(await app.locator(ON + '.opened').count())) return 'on a card floor: see floorKeys'; const a = await title(); await app.keyboard.press('ArrowDown'); await app.waitForTimeout(800); return (await title()) !== a; })();
+    // Keys on a card floor (spike cards: the Lounge's; main: Mine's gallery): does ArrowDown, ArrowRight or Tab+Enter open or move anything?
+    if (v === 'base' || v === 'cards') r.floorKeys = await (async () => {
+      if (v === 'cards') { if ((await tab()) !== 'Lounge') { await app.locator('.header [role="tab"]', { hasText: 'Lounge' }).click(); await app.waitForTimeout(900); } }
+      else { if ((await tab()) !== 'Mine') { await app.locator('.header [role="tab"]', { hasText: 'Mine' }).click(); await app.waitForTimeout(900); } await app.keyboard.press('Escape'); await app.waitForTimeout(900); }
+      const floor = async () => app.evaluate(() => ({ cards: document.querySelectorAll('.face[data-on] .gallery .card').length, open: Boolean(document.querySelector('.face[data-on] .opened')), focus: document.activeElement?.className ?? '' }));
+      const out = { where: await tab(), at: await floor() };
+      if (!out.at.cards) return out;
+      await app.keyboard.press('ArrowDown'); await app.waitForTimeout(500); out.down = await floor();
+      await app.keyboard.press('ArrowRight'); await app.waitForTimeout(500); out.right = await floor();
+      await app.locator('.face[data-on] .gallery .card').first().focus(); await app.keyboard.press('Enter'); await app.waitForTimeout(900); out.enter = await floor();
+      return out;
+    })();
     await ctx.close();
   }
 } finally {
