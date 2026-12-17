@@ -27,7 +27,9 @@
  *   the page keep its buffer.
  * - CANVAS_SCALE: the main canvas's buffer under nine tenths of its box at the phone's pixel ratio (up to 2): the
  *   300 by 150 default stretched over the screen. 'px' starts "main canvas: ".
- * - CANVAS_FLAT: the main canvas drawn, but its centre one tone (luma deviation 6 or under): a bare gradient.
+ * - CANVAS_FLAT: the main canvas drawn, but its centre one tone (luma deviation 6 or under): a bare gradient. Not where
+ *   the page's own words, pictures or painted boxes cover a fifth of its centre: that canvas is their backdrop (staging
+ *   12-17: a daily puzzle's tiles and words over a soft canvas glow were refused as a scene not drawn).
  * - EMPTY_SCREEN: the words and pictures on the face cover under 3% of the screen.
  * - IMG_CROPPED: a picture cut by cover so that under half of it shows (a wide photograph on a tall screen), unless the same
  *   picture is shown whole beside it.
@@ -121,6 +123,13 @@ export const GEOMETRY = (face: 'front' | 'back'): string => `(async function(fac
     add('IMG_CROPPED',e,e.alt,Math.round(seen*100)+'% of the '+nw+'×'+nh+' picture shows on '+W+'×'+H,st(e,prop?['background-size','background-position','width','height']:['object-fit','object-position','width','height']))}
   /* what it shows: pictures that did not load, canvases that never drew, and how much of the screen is anything at all */
   var media=0;
+  /* a canvas whose centre the page's own words, pictures or painted boxes cover (a fifth of it or more) is the backdrop
+     they stand on, as the stage's rules ask for a background mesh or gradient under the front: its flatness is no fault */
+  function backdrop(e,b){var cx={left:b.left+b.width/4,top:b.top+b.height/4,right:b.right-b.width/4,bottom:b.bottom-b.height/4,width:b.width/2,height:b.height/2},got=0;
+    document.body.querySelectorAll('*').forEach(function(o){if(o===e||o.contains(e)||!live(o))return;var t=getComputedStyle(o);
+      var own=[].some.call(o.childNodes,function(n){return n.nodeType===3&&n.textContent.trim()})||/^(IMG|SVG|VIDEO|PICTURE|IFRAME)$/i.test(o.tagName)||(!/rgba\(0, 0, 0, 0\)|transparent/.test(t.backgroundColor)&&!/rgba\([^)]*,\s*0?\.\d+\)/.test(t.backgroundColor));
+      if(!own)return;var v=inter(o.getBoundingClientRect(),cx);if(v)got+=area(v)});
+    return got>=.2*area(cx)}
   var dpr=Math.min(window.devicePixelRatio||1,2),heart=null,most=.4*W*H;
   document.body.querySelectorAll('canvas').forEach(function(e){if(!live(e))return;var v=inter(clipTo(e,e.getBoundingClientRect(),false)||{left:0,top:0,right:0,bottom:0},VIEW);if(v&&area(v)>=most){most=area(v);heart=e}});
   document.body.querySelectorAll('img,video,canvas,svg,picture,iframe').forEach(function(e){if(!live(e))return;var b=e.getBoundingClientRect(),v=inter(clipTo(e,b,false)||{left:0,top:0,right:0,bottom:0},VIEW);if(!v)return;
@@ -137,7 +146,7 @@ export const GEOMETRY = (face: 'front' | 'back'): string => `(async function(fac
         if(main&&u&&d[3]<=8){add('CANVAS_BLANK',e,'','nothing was drawn: '+Math.round(b.width)+'×'+Math.round(b.height)+'px of a see-through buffer',st(e,['width','height','display']));return}
         if(main&&!u){var m=0,q=0,vs=[];for(var y=12;y<36;y++)for(var x=12;x<36;x++){var ix=(y*48+x)*4;vs.push(.2126*d[ix]+.7152*d[ix+1]+.0722*d[ix+2])}
           vs.forEach(function(w){m+=w});m/=vs.length;vs.forEach(function(w){q+=(w-m)*(w-m)});q=Math.sqrt(q/vs.length);
-          if(q<=6)add('CANVAS_FLAT',e,'','the centre is one tone (std '+Math.round(q*10)/10+') over '+Math.round(b.width)+'×'+Math.round(b.height)+'px','')}}}
+          if(q<=6&&!backdrop(e,b))add('CANVAS_FLAT',e,'','the centre is one tone (std '+Math.round(q*10)/10+') over '+Math.round(b.width)+'×'+Math.round(b.height)+'px','')}}}
     if(e.tagName==='IMG'&&e.naturalWidth)crop(e,e.naturalWidth,e.naturalHeight,b,v,getComputedStyle(e),e.currentSrc||e.src);
     media+=area(v)});
   var shown=[];document.body.querySelectorAll('*').forEach(function(e){var s=getComputedStyle(e),u=(s.backgroundImage.match(/url\\("?([^")]+)"?\\)/)||[])[1];if(u&&s.backgroundSize==='cover'&&shown.length<6&&live(e))shown.push([e,u,s])});
