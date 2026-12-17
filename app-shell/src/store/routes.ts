@@ -1,5 +1,6 @@
 import { personOf } from '../account/auth.js';
 import { loungePages, pagesOf as ownPages } from '../page/bundle.js';
+import { nest, takesOf } from '../page/takes.js';
 import { withBridge } from '../play/bridge.js';
 import { playHeaders } from '../play/serve.js';
 import { coverPage, pictureSites } from './pages.js';
@@ -160,20 +161,25 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     const made = [...(p ? [...await ownPages(env.DB, p.id), ...await forkPagesOf(env, p.id)] : []), ...rows.flatMap((r, i) => pagesOf(r, stores[i]))];
     // The Lounge leads with what people sent to it from Mine, newest first, then the stores, then the house's.
     const sent = mine ? [] : await loungePages(env.DB);
-    let pages = mine && made.length ? made : [...sent, ...made, ...house];
+    let pages: (PageInfo & { takes?: PageInfo[] })[] = mine && made.length ? made : [...sent, ...made, ...house];
+    // A subject is listed once, its other takes under it (src/page/takes.ts).
+    const takes = await takesOf(env.DB, pages.map((x) => x.id));
     if (marked) {
+      // Liked and Favorites list the take that was marked, as it is, with no takes beside it.
+      const all = [...pages, ...takes.map(({ take_of: _, ...t }) => t)];
       const ids = p ? (await env.DB.prepare('SELECT page_id FROM marks WHERE person_id = ? AND kind = ? ORDER BY at DESC').bind(p.id, marked).all<{ page_id: string }>()).results.map((r) => r.page_id) : [];
-      pages = ids.flatMap((id) => pages.filter((x) => x.id === id));
-    }
+      pages = ids.flatMap((id) => all.filter((x) => x.id === id));
+    } else pages = nest(pages, takes);
     // Each page's likes from everyone but the asker, whose own like the app adds (src/marks/marks.ts).
     const asker = p ?? await personOf(request, env.DB);
     // Asked in pieces: D1 binds at most 100 values to one query, and Mine can bring more pages than that.
-    const ids = pages.map((x) => x.id), pieces = Array.from({ length: Math.ceil(ids.length / 90) }, (_, i) => ids.slice(i * 90, i * 90 + 90));
+    const ids = pages.flatMap((x) => [x.id, ...(x.takes ?? []).map((t) => t.id)]), pieces = Array.from({ length: Math.ceil(ids.length / 90) }, (_, i) => ids.slice(i * 90, i * 90 + 90));
     const counts = (await Promise.all(pieces.map(async (part) => (await env.DB!.prepare(`SELECT page_id, COUNT(*) AS n FROM marks WHERE kind = 'like' AND person_id != ? AND page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
       .bind(asker?.id ?? '', ...part).all<{ page_id: string; n: number }>()).results))).flat();
     const said = (await Promise.all(pieces.map(async (part) => (await env.DB!.prepare(`SELECT page_id, COUNT(*) AS n FROM comments WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
       .bind(...part).all<{ page_id: string; n: number }>()).results))).flat();
-    return json({ pages: pages.map((x) => ({ ...x, likes: counts.find((c) => c.page_id === x.id)?.n ?? 0, comments: said.find((c) => c.page_id === x.id)?.n ?? 0 })) });
+    const counted = <T extends PageInfo>(x: T): T => ({ ...x, likes: counts.find((c) => c.page_id === x.id)?.n ?? 0, comments: said.find((c) => c.page_id === x.id)?.n ?? 0 });
+    return json({ pages: pages.map((x) => ({ ...counted(x), ...(x.takes ? { takes: x.takes.map(counted) } : {}) })) });
   }
 
   const play = path.match(/^\/play\/t-([a-z0-9-]{1,48})(?:\.([1-9]\d?))?$/);

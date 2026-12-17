@@ -166,8 +166,15 @@ export async function spendPage(env: Required<Pick<PageEnv, 'DB'>> & PageEnv, pe
  * when any part of it is refused.
  */
 export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch, by = 'person'): Promise<[(Manifest & { gates?: Gates }) | { error: string; faults?: Fault[]; gates?: Gates; repair?: { line: string } }, number]> {
+  // A take of a page of their own goes into that page's tiffin, as a take of its first (src/page/takes.ts).
+  let takeOf: string | null = null, takeTrack: string | null = null;
+  if (b.take_of !== undefined && b.take_of !== null) {
+    const of = typeof b.take_of === 'string' ? await env.DB.prepare('SELECT id, take_of, track_id FROM pages WHERE id = ? AND made_by = ? AND disabled_at IS NULL').bind(b.take_of, personId).first<{ id: string; take_of: string | null; track_id: string }>() : null;
+    if (!of) return [{ error: 'BAD_TAKE' }, 400];
+    takeOf = of.take_of ?? of.id; takeTrack = of.track_id;
+  }
   // Every page is published into one of the person's tiffins: by its id, or by its subject (found or made).
-  const tiffin = await tiffinFor(env.DB, personId, b.tiffin !== undefined ? { id: b.tiffin } : { subject: b.subject, field: b.field });
+  const tiffin = await tiffinFor(env.DB, personId, takeTrack ? { id: takeTrack } : b.tiffin !== undefined ? { id: b.tiffin } : { subject: b.subject, field: b.field });
   if ('error' in tiffin) return tiffin.error === 'TIFFIN_LIMIT' ? [tiffin, 429] : [tiffin.error === 'NOT_FOUND' ? { error: 'NO_TIFFIN' } : { error: 'BAD_TIFFIN' }, 400];
   const title = text(b.title, 80);
   if (!title) return [{ error: 'BAD_TITLE' }, 400];
@@ -235,8 +242,8 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   ]);
   // The html goes last: a page is playable only once everything it names is there.
   await env.R2.put(key(id, 'index.html'), html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
-  await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, tiffin.id, personId, title, subtitle, cover, color, now, now, originOf(by)).run();
+  await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, origin, take_of) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, tiffin.id, personId, title, subtitle, cover, color, now, now, originOf(by), takeOf).run();
   await revise(env, id, data, by, now);
   await kept(env.DB, tiffin.id, by, now);
   // A connected app's word on its own work is kept with the page; the app's own agent is measured from its run (src/page/meta.ts).
@@ -338,7 +345,7 @@ export async function pagesOf(db: D1Database, personId: string): Promise<{ id: s
         ROW_NUMBER() OVER (PARTITION BY p.track_id ORDER BY p.made_at DESC, p.rowid DESC) AS k,
         DENSE_RANK() OVER (ORDER BY t.last DESC, t.id) AS n
       FROM pages p JOIN (SELECT t.id, t.subject, MAX(q.made_at) AS last FROM tracks t JOIN pages q ON q.track_id = t.id WHERE t.person_id = ? AND q.made_by = ? AND q.hidden_at IS NULL AND q.disabled_at IS NULL GROUP BY t.id) t ON t.id = p.track_id
-      WHERE p.made_by = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL)
+      WHERE p.made_by = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.take_of IS NULL)
     WHERE k <= ? AND n <= ? ORDER BY k, made_at DESC LIMIT ?`).bind(personId, personId, personId, PAGES_A_TIFFIN, TIFFINS_SHOWN, PAGES_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null; lounge_at: number | null; made_at: number; r: number; origin: string }>()).results;
   // Its picture, where it has one, so its card in Mine shows the page (iPhone, 12-13).
   return rows.sort((a, b) => b.made_at - a.made_at || b.r - a.r).map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.lounge_at ? { lounge: true as const } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}) }));
@@ -346,7 +353,7 @@ export async function pagesOf(db: D1Database, personId: string): Promise<{ id: s
 
 /** The pages people sent to the Lounge, newest sent first, as its feed lists them (a page hidden by its owner is not there). */
 export async function loungePages(db: D1Database): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number; cover?: string; uploaded?: true }[]> {
-  const rows = (await db.prepare('SELECT p.id, p.title, t.subject, p.color, p.cover, p.origin FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.lounge_at IS NOT NULL AND p.hidden_at IS NULL AND p.disabled_at IS NULL ORDER BY p.lounge_at DESC LIMIT ?').bind(LOUNGE_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null; origin: string }>()).results;
+  const rows = (await db.prepare('SELECT p.id, p.title, t.subject, p.color, p.cover, p.origin FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.lounge_at IS NOT NULL AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.take_of IS NULL ORDER BY p.lounge_at DESC LIMIT ?').bind(LOUNGE_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null; origin: string }>()).results;
   return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}) }));
 }
 
@@ -548,6 +555,9 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       env.DB.prepare('DELETE FROM comments WHERE page_id = ?').bind(id),
       env.DB.prepare("DELETE FROM hermes_lines WHERE page_id = ? AND text = ''").bind(id),
       env.DB.prepare('DELETE FROM pages WHERE id = ?').bind(id),
+      // A subject's first page gone, its next take stands first and the rest are takes of it (src/page/takes.ts).
+      env.DB.prepare('UPDATE pages SET take_of = (SELECT id FROM pages q WHERE q.take_of = ?1 ORDER BY q.made_at, q.rowid LIMIT 1) WHERE take_of = ?1').bind(id),
+      env.DB.prepare('UPDATE pages SET take_of = NULL WHERE take_of = id'),
     ]);
     return json({ ok: true });
   }
