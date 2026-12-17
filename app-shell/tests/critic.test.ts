@@ -347,6 +347,19 @@ async function measured(html: string): Promise<string[]> {
 describe.skipIf(!launch)('the measures, in a real browser', { timeout: 30_000 }, () => {
   const ok = shell('h1{margin:120px 32px;font:700 40px sans-serif}', '<canvas width="300" height="300" style="width:300px;height:300px"></canvas>', '<h1>Brew</h1><img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="40" height="40">');
   it('a page that turns, comes back and fits is clean', async () => { expect(await measured(ok)).toEqual([]); });
+  // Staging 2026-12-17: a daily puzzle was refused (G3) for "an empty box (div.grade, 390×844 at 0,0)", the colour grade
+  // the stage's rules ask every front to lay over itself (src/make/stage.ts rule 4): a flat fill seen through by its own
+  // alpha or its blend mode is a layer over the page, not a box where something should be.
+  it('a colour grade laid over the page is no void; an empty solid or framed box still is', async () => {
+    const voids = async (body: string): Promise<unknown> => {
+      const page = await launch!.newPage({ viewport: { width: 669, height: 951 } });
+      try { await page.setContent(`<!doctype html><html><body style="margin:0"><main style="position:relative;width:390px;height:844px"><h1>오늘의 색 암호</h1>${body}</main></body></html>`); return await page.evaluate(VOIDS); } finally { await page.close(); }
+    };
+    expect(await voids('<div class="grade" style="position:absolute;inset:0;background:rgba(16,22,20,.2)"></div>')).toEqual([]);
+    expect(await voids('<div class="grade" style="position:absolute;inset:0;background:#1F3A3D;mix-blend-mode:multiply;pointer-events:none"></div>')).toEqual([]);
+    expect(await voids('<div class="slot" style="width:200px;height:120px;border:1px solid #999"></div>')).toEqual([expect.stringMatching(/^an empty box \(div\.slot, 20\d×12\d/)]);
+    expect(await voids('<div class="slab" style="width:200px;height:200px;background:#222"></div>')).toEqual([expect.stringMatching(/^an empty box \(div\.slab/)]);
+  });
   it('the three pages made for the tests are clean', async () => {
     const { readFileSync } = await import('node:fs');
     for (const n of ['first', 'pour', 'ridge']) expect(await measured(readFileSync(new URL(`./fixtures/pages/${n}.html`, import.meta.url), 'utf8')), n).toEqual([]);
