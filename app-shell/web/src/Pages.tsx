@@ -65,6 +65,14 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   const [drag, setDrag] = useState(0);
   const [settle, setSettle] = useState(false);
   const across = useAcross(rail);
+  const railRef = useRef(rail); railRef.current = rail;
+  /** ← and → step the page's takes where it has them (takes.ts), before they turn the page: true where it did. */
+  const sideKey = (k: string): boolean => {
+    const st = k === 'ArrowRight' ? 1 : k === 'ArrowLeft' ? -1 : 0;
+    if (!st || !railRef.current?.take?.(st)) return false;
+    across.step(st);
+    return true;
+  };
   const stowRef = useRef(stow); stowRef.current = stow;
   /** What the finger now on an opened page is doing, from its first move to its release. */
   const grip = useRef<Grip | null>(null);
@@ -312,12 +320,13 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     // Mine's page full screen (stow.ts): right folds it into the gallery, left goes across to the Lounge, up and down turn.
     if (stowRef.current && (m.tiffin === 'drag' || m.tiffin === 'release') && (typeof m.dx === 'number' || typeof m.dy === 'number')) {
       const hand: Hand = { dx: m.dx, dy: m.dy, v: m.v };
-      if (m.tiffin === 'drag') grip.current ??= inPage({ drag: hand });
+      // A finger to the right goes back a take before it folds the page (takes.ts); the grip is kept to the end of the drag.
+      if (m.tiffin === 'drag' && !grip.current) { const g0 = inPage({ drag: hand }); grip.current = g0 === 'stow' && railRef.current?.take?.(-1) ? 'across' : g0; }
       const g = grip.current ?? gripOf(hand);
       if (m.tiffin === 'release') grip.current = null;
       if (g === 'stow') { (m.tiffin === 'drag' ? stowRef.current.drag : stowRef.current.release)({ ...hand, dx: hand.dx === undefined ? undefined : Math.max(0, hand.dx) }); return; }
       // Going on to the Lounge: only leftward, as the rail has it (Mine's floor of pages is a face of the cube).
-      if (g === 'across') { if (typeof m.dx === 'number') { if (m.tiffin === 'drag') across.drag(Math.min(-1, m.dx)); else across.release({ dx: Math.min(-1, m.dx), v: Math.min(0, m.v ?? 0) }); } return; }
+      if (g === 'across') { if (typeof m.dx === 'number') { const back = railRef.current?.take?.(-1) === true, dx = back ? m.dx : Math.min(-1, m.dx), v = back ? m.v : Math.min(0, m.v ?? 0); if (m.tiffin === 'drag') across.drag(dx); else across.release({ dx, v }); } return; }
       if (g !== 'turn') return;
       m = { ...m, dx: undefined };
     }
@@ -432,7 +441,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       // A tap on the page is the page's (owner 12-13): it turns over only by Turn over, and nothing pauses it but a sheet over it.
       else if (m.tiffin === 'drag' || m.tiffin === 'release') { watch(m); gestureRef.current(m); }
       // A key the page turn does not take (Ctrl or Cmd with left and right, for the line; Escape) goes on to the app, as if pressed outside the page.
-      else if (m.tiffin === 'key' && typeof m.key === 'string') { const s = focusRef.current || m.across ? 0 : keyStep(axis, m.key); if (s) key(s); else dispatchEvent(new KeyboardEvent('keydown', { key: m.key, ctrlKey: m.across === true })); }
+      else if (m.tiffin === 'key' && typeof m.key === 'string') { if (!focusRef.current && !m.across && sideKey(m.key)) return; const s = focusRef.current || m.across ? 0 : keyStep(axis, m.key); if (s) key(s); else dispatchEvent(new KeyboardEvent('keydown', { key: m.key, ctrlKey: m.across === true })); }
     };
     addEventListener('message', on);
     return () => removeEventListener('message', on);
@@ -442,6 +451,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   useEffect(() => {
     const on = (e: KeyboardEvent): void => {
       if (covered || focusRef.current || !turnsPage(e)) return;
+      if (sideKey(e.key)) return;
       const s = keyStep(axis, e.key);
       if (s) key(s);
     };
