@@ -12,6 +12,7 @@ import { gripOf, inPage, type Grip, type Hand } from './stow.js';
 import { heardFromPage, setMood } from './sound/air.js';
 import { layerOf, playedTurning, poseOf, wheeler, type Turning } from './turning.js';
 import { NUDGE_MS, drawn, waitStyle } from './ready.js';
+import { poseX, spike } from './spike.js';
 
 /** The device's own place, rounded to about a kilometre, once the person has asked for the weather where they are. */
 const HERE = 'tiffin.here';
@@ -312,14 +313,20 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     // Mine's page full screen (stow.ts): right folds it into the gallery, left goes across to the Lounge, up and down turn.
     if (stowRef.current && (m.tiffin === 'drag' || m.tiffin === 'release') && (typeof m.dx === 'number' || typeof m.dy === 'number')) {
       const hand: Hand = { dx: m.dx, dy: m.dy, v: m.v };
-      if (m.tiffin === 'drag') grip.current ??= inPage({ drag: hand });
-      const g = grip.current ?? gripOf(hand);
+      if (m.tiffin === 'drag') grip.current ??= sideTurn(inPage({ drag: hand }));
+      const g = grip.current ?? sideTurn(gripOf(hand));
       if (m.tiffin === 'release') grip.current = null;
       if (g === 'stow') { (m.tiffin === 'drag' ? stowRef.current.drag : stowRef.current.release)({ ...hand, dx: hand.dx === undefined ? undefined : Math.max(0, hand.dx) }); return; }
       // Going on to the Lounge: only leftward, as the rail has it (Mine's floor of pages is a face of the cube).
       if (g === 'across') { if (typeof m.dx === 'number') { if (m.tiffin === 'drag') across.drag(Math.min(-1, m.dx)); else across.release({ dx: Math.min(-1, m.dx), v: Math.min(0, m.v ?? 0) }); } return; }
       if (g !== 'turn') return;
-      m = { ...m, dx: undefined };
+      m = axis === 'x' ? { ...m, dy: undefined } : { ...m, dx: undefined };
+    }
+    // Spike x on the Lounge: a sweep past the first page goes on across the cube to Mine, as the up-and-down Lounge's sweep does.
+    if (axis === 'x' && spike('x') && !stowRef.current && typeof m.dx === 'number' && (m.tiffin === 'drag' || m.tiffin === 'release')) {
+      if (m.tiffin === 'drag' && edgeHand.current === null) { const st = m.dx < 0 ? 1 : -1; edgeHand.current = m.dx !== 0 && (st === 1 ? at === pages.length - 1 : at === 0) && Boolean(rail?.cube?.(st)); }
+      if (edgeHand.current) { if (m.tiffin === 'drag') across.drag(m.dx); else { across.release({ dx: m.dx, v: m.v }); edgeHand.current = null; } return; }
+      if (m.tiffin === 'release') edgeHand.current = null;
     }
     // Its back showing, up and down bring the front back first; the page does not move under the finger.
     if (axis === 'y' && typeof m.dy === 'number' && (m.tiffin === 'drag' || m.tiffin === 'release')) {
@@ -347,6 +354,16 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     }
   };
   const gestureRef = useRef(gesture); gestureRef.current = gesture;
+  /** Spike x: whether this sweep, begun at the end of the pages, goes across the cube. */
+  const edgeHand = useRef<boolean | null>(null);
+  /** Spike x: a sideways grip on Mine's opened page turns the pages unless it is at the end they lead out of. */
+  function sideTurn(g: Grip | null): Grip | null {
+    if (axis !== 'x' || !spike('x')) return g;
+    if (g === 'stow' && at > 0) return 'turn';
+    if (g === 'across' && at < pages.length - 1) return 'turn';
+    if (g === 'turn') return null;
+    return g;
+  }
   /** Asks from the page a turn is bringing on, waiting for it to come on stage (at most ASK_WAIT). */
   const asks = useRef(new Map<string, Set<{ m: Said; to: Window; t: number }>>());
   const settleAsks = (id: string, how: 'answer' | 'LEFT'): void => {
@@ -460,7 +477,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       const z = i < at ? 12 : i === at ? 6 : 1;
       const lit = f && s < 1 ? { cast: rampOf(w, h, f.m, f.n), flap: rampOf(w, h, f.m, [-f.n[0], -f.n[1]]) } : null;
       // Up and down, every turn is a pose of the page at its place, the finger's drag included (turning.ts); sideways tabs slide.
-      const pose = axis === 'y' && !folds ? poseOf(played, i - at + drag / (h || 1), h, rest) : null;
+      const pose = axis === 'y' && !folds ? poseOf(played, i - at + drag / (h || 1), h, rest) : axis === 'x' && spike('x') && !still.current ? poseX(i - at + drag / (w || 1), w, rest) : null;
       return <Fragment key={p.id}>
         <iframe ref={(el) => { if (el) frames.current[p.id] = el; else { delete frames.current[p.id]; window.setTimeout(() => { if (!frames.current[p.id]) { settleAsks(p.id, 'LEFT'); delete srcs.current[p.id]; } }); } }} src={srcOf(p)} title={p.title}
           sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at && !covered ? 0 : -1} aria-hidden={i !== at || covered}
@@ -469,7 +486,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
           style={folds ? { zIndex: z, clipPath: f ? clipOf(f.visible) : undefined, background: p.color || undefined }
             : pose ? { transform: pose.transform, opacity: pose.opacity, visibility: pose.opacity ? undefined : 'hidden', zIndex: layerOf(i - at), pointerEvents: i === at ? undefined : 'none', background: p.color || undefined }
             : { transform: `translate${axis.toUpperCase()}(calc(${(i - at) * 100}% + ${drag}px))`, background: p.color || undefined }} />
-        {pose && played === 'cube' && <div className="dim" aria-hidden="true" style={{ transform: pose.transform, opacity: pose.dim, zIndex: layerOf(i - at) }} />}
+        {pose && (played === 'cube' || (axis === 'x' && spike('x'))) && <div className="dim" aria-hidden="true" style={{ transform: pose.transform, opacity: pose.dim, zIndex: layerOf(i - at) }} />}
         {f && lit && <>
           <div className="cast" aria-hidden="true" style={{ zIndex: z - 1, clipPath: clipOf(f.revealed), opacity: Math.sin(Math.PI * s) ** .6, background: `linear-gradient(${lit.cast.deg}deg, rgba(0,0,0,.45) ${lit.cast.from}px, rgba(0,0,0,0) ${lit.cast.from + 130}px)` }} />
           <div className="flap" aria-hidden="true" style={{ zIndex: z + 1, clipPath: clipOf(f.flap), background: `linear-gradient(${lit.flap.deg}deg, rgba(0,0,0,.34) ${lit.flap.from}px, rgba(0,0,0,0) ${lit.flap.from + 90}px), var(--leaf)` }} />

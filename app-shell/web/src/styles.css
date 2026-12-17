@@ -1052,3 +1052,12 @@ body[data-player-full] { overflow: hidden; }
 /* Until the page on stage has drawn its first frame, its own colour and picture stand there (ready.ts, #513); then they fade off. */
 .pages .wait { position: absolute; inset: 0; z-index: 30; pointer-events: none; background-size: cover; background-position: center; }
 .pages .wait[data-gone] { opacity: 0; visibility: hidden; transition: opacity .25s var(--ease), visibility 0s .25s; }
+/* Spike pill (spike.ts, 2026-12-17, never merged as is): awake, the rail is one thin see-through pill lying above the foot, at
+   the right, and the tabs' pill lets the page through; the middle of the page is left clear. Every hit stays 44. */
+:root[data-spike~='pill'] .header .tabs { background: rgba(20, 20, 21, .34); }
+:root[data-spike~='pill'] .rail { flex-direction: row; bottom: calc(var(--safe-bottom) + 52px); padding: 0 4px; border-radius: 22px; background: rgba(20, 20, 21, .34); -webkit-backdrop-filter: blur(16px) saturate(1.6); backdrop-filter: blur(16px) saturate(1.6); }
+:root[data-spike~='pill'] .rail button { width: 44px; height: 44px; }
+:root[data-spike~='pill'] .rail button[data-bare] { margin-bottom: 0; }
+:root[data-spike~='pill'] .rail span { margin-left: -8px; padding-right: 4px; }
+:root[data-spike~='pill'] .rail span:empty { display: none; }
+:root[data-spike~='pill'] .info { right: 4px; }

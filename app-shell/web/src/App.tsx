@@ -49,6 +49,7 @@ import { Info, Rail, Tiffins } from './Rail.js';
 import { autoOnce } from './once.js';
 import { crossTo, moveOf, shownOf, tiffinBeside, tiffinsOf, withPage, type Floor, type Move } from './reach.js';
 import { addressOf, lastAsk, madeCard, staysOn } from './stand.js';
+import { spike } from './spike.js';
 
 /** How long after the first page is in that the agent leans in, and how long it waits there before stepping back. */
 const LEAN_IN = 2800, LEAN_OUT = 1500;
@@ -138,6 +139,8 @@ export function App(): JSX.Element {
   type View = { all: PageInfo[]; at: number; channel: string | null; reading: Opening | null };
   const [held, setHeld] = useState<Partial<Record<Slot, View>>>({});
   const [reading, setReading] = useState<Opening | null>({ from: null });
+  // Spike cards (spike.ts): an app that opens on the Lounge opens on its cards.
+  useState(() => { if (spike('cards') && localStorage.getItem('tiffin.opens') === 'lounge') queueMicrotask(() => setReading(null)); });
   /** How many times a key has asked the opened page to fold back into its card. */
   const [leave, setLeave] = useState(0);
   /** Whether the page asked for by name is opened (a shared or a made page) or its tiffin's gallery is shown (a tiffin picked in the profile). */
@@ -193,7 +196,7 @@ export function App(): JSX.Element {
   useEffect(() => setBlank(false), [shown, tab]);
   const pages = useMemo(() => (shown ? all.filter((p) => p.tiffin === shown) : all), [all, shown]);
   /** Where Mine stands (reach.ts): on its page full screen, or on its gallery; the house page alone has no gallery. Left and Escape fold a page into the gallery. */
-  const floor: Floor | null = tab === 'mine' && hasGallery(pages) ? (reading ? 'page' : 'gallery') : null;
+  const floor: Floor | null = (tab === 'mine' || (tab === 'lounge' && spike('cards'))) && hasGallery(pages) ? (reading ? 'page' : 'gallery') : null;
   const onPage = floor === 'page';
   /** Along the line (reach.ts): across to the other tab, into the gallery (the page folds into its card), or out to the page (it comes out of its card). */
   const go = (to: NonNullable<Move>, vel?: number): void => {
@@ -1002,6 +1005,13 @@ export function App(): JSX.Element {
   useEffect(() => { if (!calm) settle(); return () => clearTimeout(idle.current); }, [quiet, calm, tab, settle]);
   // The friend speaks first (CLAUDE.md): when the agent leans in or answers, its marks come back so its dot is seen, then step back again.
   useEffect(() => { if (nudged || unread) { setCalm(false); settle(); } }, [nudged, unread, settle]);
+  // Spike calm (spike.ts): the first touch on the page itself (the bridge's drag or tap) sends the marks back at once.
+  useEffect(() => {
+    if (!spike('calm')) return;
+    const on = (e: MessageEvent): void => { const t = (e.data as { tiffin?: string } | null)?.tiffin; if ((t === 'drag' || t === 'tap' || t === 'grip') && quietNow.current) { clearTimeout(idle.current); setCalm(true); } };
+    addEventListener('message', on);
+    return () => removeEventListener('message', on);
+  }, []);
   useEffect(() => {
     const wake = (): void => { setCalm(false); settle(); };
     addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
@@ -1088,7 +1098,7 @@ export function App(): JSX.Element {
           const t: Tab = on ? tab : sl, sh = on ? shown : offShown, ps = on ? pages : offPages, pg = ps[v?.at ?? 0];
           const dest = lean && slotOf(tab) !== sl && 'tab' in (moveOf(tab, floor, lean.step) ?? {});
           // Mine's floor is the gallery of the tiffin's pages; a page plays over it only once opened (stow.ts). The house page alone has none.
-          const gallery = t === 'mine' && hasGallery(ps), rd = gallery ? v?.reading ?? null : null;
+          const gallery = (t === 'mine' || (t === 'lounge' && spike('cards'))) && hasGallery(ps), rd = gallery ? v?.reading ?? null : null;
           const lane: Lane | undefined = on ? { can: (st) => moveOf(tab, floor, st) !== null,
             cube: (st) => 'tab' in (moveOf(tab, floor, st) ?? {}),
             lean: (st, p) => { if (p === null) { setCubeTime(cubeMs(leanP.current, undefined, innerWidth)); setTurning(true); } else setRest(false); leanP.current = p ?? 0; setLean(p === null ? null : { step: st, p }); },

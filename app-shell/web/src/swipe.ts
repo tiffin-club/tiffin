@@ -1,3 +1,5 @@
+import { spike } from './spike.js';
+
 /**
  * How a tab turns its pages: the Lounge is swiped up and down, one page under the next; Mine too (owner 12-10,
  * the thumb's way), but its page turns over like a leaf of a book, and Mine opens on a page full screen (stow.ts), where a
@@ -6,7 +8,7 @@
 export type Axis = 'x' | 'y';
 export type Drag = { dx?: number; dy?: number; v?: number };
 
-export const axisOf = (tab: string): Axis => (tab === 'lounge' || tab === 'mine' ? 'y' : 'x');
+export const axisOf = (tab: string): Axis => ((tab === 'lounge' || tab === 'mine') && !spike('x') ? 'y' : 'x');
 
 const along = (axis: Axis, m: Drag): number | null => { const d = axis === 'y' ? m.dy : m.dx; return typeof d === 'number' ? d : null; };
 
