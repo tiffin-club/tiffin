@@ -140,6 +140,10 @@ describe.skipIf(!browser)('the zero-token oracle, in a real browser', { timeout:
     expect(stretched).toEqual([expect.objectContaining({ kind: 'CANVAS_SCALE', px: 'main canvas: 300×150 of buffer for 390×676 at dpr 2' })]);
     const flat = await found(main(fill + "var r=g.createLinearGradient(0,0,0,c.height);r.addColorStop(0,'#202a40');r.addColorStop(1,'#26304a');g.fillStyle=r;g.fillRect(0,0,c.width,c.height)"), { dpr: 2 });
     expect(kinds(flat)).toEqual(['CANVAS_FLAT']);
+    // The same soft canvas under the page's own tiles and words is their backdrop, not a scene left undrawn (staging 12-17).
+    const tiles = '<div style="position:fixed;left:65px;top:300px;width:260px;display:grid;grid-template-columns:repeat(5,1fr);gap:6px">' + '<i style="display:block;height:46px;background:#c8913b"></i>'.repeat(15) + '</div><h2 style="position:fixed;left:40px;top:220px;margin:0;font-size:40px">오늘의 다섯 칸</h2>';
+    const under = page(`body{background:linear-gradient(#123,#456)}canvas#scene{position:fixed;inset:0;width:100%;height:100%}`, `<canvas id="scene"></canvas>${tiles}<script>var c=document.getElementById('scene');${fill}var r=g.createLinearGradient(0,0,0,c.height);r.addColorStop(0,'#202a40');r.addColorStop(1,'#26304a');g.fillStyle=r;g.fillRect(0,0,c.width,c.height)</script>`);
+    expect(kinds(await found(under, { dpr: 2 }))).not.toContain('CANVAS_FLAT');
     // A see-through layer over the scene (dust, a HUD) is a layer, and a small canvas under-buffered is not the page's heart.
     expect(await found(page('canvas{position:fixed;inset:0;width:100%;height:100%}', `<canvas id="scene"></canvas><canvas id="dust" style="width:90%;height:90%"></canvas><canvas id="mini" width="60" height="60" style="position:absolute;left:20px;top:300px;width:120px;height:120px"></canvas><script>var c=document.getElementById('scene');${scene}var m=document.getElementById('mini').getContext('2d');m.fillStyle='#f80';m.fillRect(0,0,30,60);document.getElementById('dust').getContext('2d')</script>`), { dpr: 2 })).toEqual([]);
   });
