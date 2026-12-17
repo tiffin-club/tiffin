@@ -1,5 +1,5 @@
 import { personOf } from '../account/auth.js';
-import { loungePages, pagesOf as ownPages } from '../page/bundle.js';
+import { loungePages, pagesOf as ownPages, placeOf } from '../page/bundle.js';
 import { nest, takesOf } from '../page/takes.js';
 import { withBridge } from '../play/bridge.js';
 import { playHeaders } from '../play/serve.js';
@@ -15,7 +15,7 @@ import { base, cardPictures, readStore, storeUrl, type Fetch, type Seen, type St
  * makes it again. Lounge shows every store's tiffin; Mine shows the ones you made. The pages are drawn from what was
  * read each time they are asked for, so a better page design reaches every tiffin at once.
  */
-export interface StoreEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; /** A twin's own day's makes, from wrangler.toml's env vars (#597). Production never sets it. */ MAKES_PER_DAY?: string }
+export interface StoreEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; PLACE?: string; /** A twin's own day's makes, from wrangler.toml's env vars (#597). Production never sets it. */ MAKES_PER_DAY?: string }
 export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; /** What the feed adds: how many comments the page holds (src/marks/comments.ts). */ comments?: number; /** The card's picture. */ cover?: string }
 
 /** The day's makes: 12. A twin opens it in wrangler.toml's [env.staging]/[env.hermes] vars (MAKES_PER_DAY, #597); production keeps 12. */
@@ -158,9 +158,9 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     // Mine leads with the pages the curator made for this person, then the Lounge tiffins they made theirs, then the stores
     // they made into tiffins.
     const stores = mine ? await Promise.all(rows.map((r) => storeOf(env, r).catch(() => null))) : [];
-    const made = [...(p ? [...await ownPages(env.DB, p.id), ...await forkPagesOf(env, p.id)] : []), ...rows.flatMap((r, i) => pagesOf(r, stores[i]))];
+    const made = [...(p ? [...await ownPages(env.DB, p.id, placeOf(env)), ...await forkPagesOf(env, p.id)] : []), ...rows.flatMap((r, i) => pagesOf(r, stores[i]))];
     // The Lounge leads with what people sent to it from Mine, newest first, then the stores, then the house's.
-    const sent = mine ? [] : await loungePages(env.DB);
+    const sent = mine ? [] : await loungePages(env.DB, placeOf(env));
     let pages: (PageInfo & { takes?: PageInfo[] })[] = mine && made.length ? made : [...sent, ...made, ...house];
     // A subject is listed once, its other takes under it (src/page/takes.ts).
     const takes = await takesOf(env.DB, pages.map((x) => x.id));
