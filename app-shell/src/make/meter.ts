@@ -92,7 +92,7 @@ export function metered<E extends MeterEnv>(env: E, now: () => number = Date.now
 
 export interface MeterDay { day: string; perDay: number; used: number; by: Record<Use, number>; limited: string[] }
 
-/** The day's C-Side as /api/health shows it: seconds used, by use, and which counts would refuse the next call. */
+/** The day's C-Side as /admin shows it: seconds used, by use, and which counts would refuse the next call. */
 export async function meterOf(db: D1Database, perDay: number, t = Date.now()): Promise<MeterDay> {
   const d = day(t);
   const at = await counts(db, d, [METER_KEY, ...USES.map((u) => `cside:${u}`)]);
