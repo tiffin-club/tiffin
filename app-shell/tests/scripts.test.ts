@@ -77,23 +77,28 @@ describe('an error the page throws says where', () => {
   });
 });
 
-const fake = (outs: unknown[] | null, sent?: (b: { loads: { steps: unknown[]; viewport: { width: number } }[] }) => void): Fetcher => ({ fetch: async (_u: string, init: RequestInit) => {
+const fake = (outs: unknown[] | null, sent?: (b: { page?: string; loads: { html?: string; steps: unknown[]; viewport: { width: number } }[] }) => void): Fetcher => ({ fetch: async (_u: string, init: RequestInit) => {
   sent?.(JSON.parse(String(init.body)));
   return outs ? Response.json({ outs }) : new Response('down', { status: 503 });
 } }) as unknown as Fetcher;
 
 describe('the smoke: a page the look could not play is still played once', () => {
   it('one load on the first phone screen, a few frames, what it threw and only what is never kept', async () => {
-    let body: { loads: { steps: unknown[]; viewport: { width: number } }[] } | null = null;
+    let body: { page?: string; loads: { html?: string; steps: unknown[]; viewport: { width: number } }[] } | null = null;
     const blank = { kind: 'CANVAS_BLANK', selector: 'canvas#c', px: '390×844px of rgba(0,0,0,1)', css: '' };
     const soft = { kind: 'OCCLUDED', selector: 'h1', px: '8px', css: '' };
     const got = await smokeAt({ CSIDE: fake([{ ok: true, outputs: [4, [["TypeError: m is undefined", 'at ringAt (tiffin-L7.js:4:46)']], [blank, soft]] }], (b) => { body = b; }) }, 'b', page('x()'));
     expect(body!.loads).toHaveLength(1);
+    expect(body!.page).toContain('x()');
+    expect(body!.loads[0]!.html).toBeUndefined();
     expect(body!.loads[0]!.viewport.width).toBe(390);
     expect(body!.loads[0]!.steps).toContainEqual({ eval: ERRS });
     expect(got).toMatchObject({ smoke: true, errors: [expect.stringMatching(/at line 10/)], defects: [{ kind: 'CANVAS_BLANK' }] });
     expect(got!.defects).toHaveLength(1);
-    expect(await smokeAt({ CSIDE: fake(null) }, 'b', page('x()'))).toBeNull();
+    const logged: string[] = [], was = console.error;
+    console.error = (m: string) => { logged.push(m); };
+    try { expect(await smokeAt({ CSIDE: fake(null) }, 'b', page('x()'))).toBeNull(); } finally { console.error = was; }
+    expect(JSON.parse(logged[0]!)).toEqual({ level: 'warn', event: 'page.smoke.down', box: 'b', status: 503, why: 'down' });
   });
 
   it('plays at the phone\'s pixel ratio, and keeps a main canvas left at the 300 by 150 default as never kept', async () => {
