@@ -26,7 +26,7 @@ import { lensFor, lensPart } from '../make/lens.js';
 import { stackPart, stacksFor } from '../make/stacks.js';
 import { soundFor, soundPart, type SoundMaker } from '../make/sound.js';
 import { breaks, inspect } from '../make/inspect.js';
-import { specOf, withPictures } from '../make/order.js';
+import { refusing, specOf, withPictures } from '../make/order.js';
 import { patchOf } from '../make/mend.js';
 import { pageFaults, pageIn } from '../make/whole.js';
 import { references, referencesText } from '../make/refs.js';
@@ -425,7 +425,7 @@ async function builtToOrder(m: Making): Promise<Made | Said | null> {
       const t0 = Date.now();
       try {
         const p = await ask(rails, { tier: 'write', system: PATCH, maxTokens: 16_000, effort: 'low', json: true, user: [{ name: 'spec', text: JSON.stringify(spec) }, { name: 'page', text: h }, { name: 'faults', text: f.join('\n') }] }, tell, stop);
-        const r = patchOf(h, p.text), off = 'html' in r ? breaks(spec, r.html) : [];
+        const r = patchOf(h, p.text), off = 'html' in r ? refusing(spec, breaks(spec, r.html)) : [];
         Object.assign(log, { model: p.model, ms: Date.now() - t0, chars: p.text.length });
         if ('html' in r && !off.length) { console.log(JSON.stringify({ ...log, ok: true })); return r.html; }
         log.why = 'why' in r ? r.why : `the edited page is off its order: ${off.slice(0, 4).join('; ')}`;
@@ -434,7 +434,9 @@ async function builtToOrder(m: Making): Promise<Made | Said | null> {
         Object.assign(log, { ms: Date.now() - t0, why: `the fixer's call failed: ${e instanceof RailDown ? e.code : e instanceof Error ? e.message.slice(0, 200) : 'unknown'}` });
       }
     } else log.why = 'the page was not whole, so there was nothing to edit';
-    const again = await build(f, stop), g = pageIn(again.text), off = g ? breaks(spec, g) : [];
+    // A page whose only faults are ones it is never refused for keeps the page it had, not a whole build again.
+    if (h && !refusing(spec, f).length) { console.log(JSON.stringify({ ...log, kept: 'as it was', told: f.slice(0, 4) })); return h; }
+    const again = await build(f, stop), g = pageIn(again.text), off = g ? refusing(spec, breaks(spec, g)) : [];
     lastOff = !g ? pageFaults(again.text) : off;
     log.rebuilt = !g ? `not whole: ${pageFaults(again.text).join('; ')}` : off.length ? `off its order: ${off.slice(0, 4).join('; ')}` : 'ok';
     console.error(JSON.stringify({ ...log, level: 'warn', ok: false }));

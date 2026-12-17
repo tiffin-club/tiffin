@@ -3,7 +3,7 @@
  * not keep of it. The floor every page keeps, whatever order it was made to, is src/make/inspect.ts.
  */
 
-export interface Spec { title: string; theme: string; palette: string[]; kit: unknown; front: string; touch: string; back: { role: string; text: string; link: string | null }[]; pictures: string[]; copy: string[]; scene: Scene | null }
+export interface Spec { title: string; theme: string; palette: string[]; kit: unknown; front: string; touch: string; back: { role: string; text: string; link: string | null }[]; pictures: string[]; copy: string[]; scene: Scene | null; added?: string[] }
 type V3 = [number, number, number];
 /** The scene of a page the finger moves, in numbers (stage 1 of the three: numbers, references, a look at the screen). */
 export interface Scene {
@@ -78,10 +78,18 @@ function figuresHeld(line: string, page: string): boolean {
 /**
  * A work order that leaves out every picture tiffin captured for its subject is held to show the largest of them
  * (staging 12-11: pages went out with no photograph while photographs had been given). Which one, and where, stays the
- * order's call when it names any.
+ * order's call when it names any. The picture added here is `added`: the builder is told to show it, but a page is never
+ * refused for leaving it out (`refusing`); staging 12-17: a daily puzzle and a plain date card were refused, every time,
+ * for not showing a news photo their order had not chosen.
  */
 export function withPictures(spec: Spec | null, given: readonly string[]): Spec | null {
-  return spec && given.length && !spec.pictures.some((f) => given.includes(f)) ? { ...spec, pictures: [...spec.pictures, given[0]!] } : spec;
+  return spec && given.length && !spec.pictures.some((f) => given.includes(f)) ? { ...spec, pictures: [...spec.pictures, given[0]!], added: [given[0]!] } : spec;
+}
+
+/** The faults a page is refused for: all but a picture the order did not choose itself (`withPictures`). */
+export function refusing(spec: Spec, faults: readonly string[]): string[] {
+  const told = new Set((spec.added ?? []).map((f) => `the picture ${f} is shown`));
+  return faults.filter((f) => !told.has(f));
 }
 
 /** What the finished page does not keep of its work order: each is something a machine can see. Empty when it holds. */

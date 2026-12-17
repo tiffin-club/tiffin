@@ -5,7 +5,7 @@ import { briefOf } from '../src/model/craft.js';
 import { PATCH, PATCH_PLAIN, PLAYBOOK, SPEC, WRITE } from '../src/page/make.js';
 import { breaks } from '../src/make/inspect.js';
 import { patched, patchOf } from '../src/make/mend.js';
-import { specOf, withPictures } from '../src/make/order.js';
+import { refusing, specOf, withPictures } from '../src/make/order.js';
 import { pageFaults, pageIn } from '../src/make/whole.js';
 import { REFERENCES } from '../src/make/refs.js';
 import { PHONE } from '../src/make/critic.js';
@@ -792,6 +792,24 @@ describe('a page from what the person gives (an album page made elsewhere had no
     expect(v.steps).toContainEqual({ ...{ step: 'pictures', n: 2 }, at: expect.any(Number) });
   });
 
+  it('tells the builder to show a captured picture its order did not choose, and keeps the page that leaves it out', async () => {
+    // Staging 2026-12-17: a daily puzzle and a plain date card were refused, every time, for not showing a news photo the
+    // order had not chosen; withPictures had added it, and the fixer and a whole build again both left it out.
+    const CSIDE = { fetch: async () => Response.json({ outs: [{ ok: true, outputs: [[{ src: 'https://f1.example/a.jpg', alt: 'A car', w: 1600, h: 900, type: 'image/jpeg', b64: btoa('JPEGDATA') }]] }] }) } as unknown as Fetcher;
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
+    const calls = net((_n, body) => (body.model === 'claude-haiku-5-5'
+      ? streamed([search('f1 miami 2026 results'), found('https://f1.example/miami'), text('The F1 site.')])
+      : isOrder(body) ? streamed([text(JSON.stringify(ORDER('Miami, lap by lap')))])
+      : isPatch(body) ? streamed([text('{"edits":[]}')])
+      : streamed([text(page('Miami, lap by lap'))])));
+    const v = await made(s, { brief: 'F1 Miami fastest laps', into: 'F1', said: SAID });
+    expect(v).toMatchObject({ state: 'made', page: { title: 'Miami, lap by lap' } });
+    // The builder was told once, by the fixer; the page was not built whole again for it.
+    const fix = calls.find((c) => isPatch(c.body))!;
+    expect((fix.body as { messages: { content: string }[] }).messages[0]!.content).toContain('the picture assets/web-1.jpg is shown');
+    expect(calls.filter((c) => c.body.model === 'claude-sonnet-5-5' && !isPatch(c.body))).toHaveLength(1);
+  });
+
   // Stage 3 . Plumbing only: the browser here is a fake answering what the test wrote.
   it('on staging the built page is played in C-Side, its layout faults go back to the builder as JSON, and no model reads a picture', async () => {
     const looks: Record<string, any>[] = [];
@@ -1233,6 +1251,9 @@ describe('a work order shows a picture tiffin captured for its subject', () => {
     const held = withPictures(spec([]), ['assets/web-1.webp', 'assets/web-2.jpg'])!;
     expect(held.pictures).toEqual(['assets/web-1.webp']);
     expect(breaks({ ...held, palette: [], back: [], copy: [] }, '<html><title>' + held.title + '</title></html>')).toContain('the picture assets/web-1.webp is shown');
+    // It is told, never refused for: the order did not choose it. A picture the order named itself still refuses.
+    expect(refusing(held, ['the picture assets/web-1.webp is shown', 'theme-color is #2B3A55'])).toEqual(['theme-color is #2B3A55']);
+    expect(refusing(spec(['assets/web-2.jpg']), ['the picture assets/web-2.jpg is shown'])).toEqual(['the picture assets/web-2.jpg is shown']);
   });
   it('leaves an order that names one, or that was given none, as it is', () => {
     expect(withPictures(spec(['assets/web-2.jpg']), ['assets/web-1.webp', 'assets/web-2.jpg'])!.pictures).toEqual(['assets/web-2.jpg']);
