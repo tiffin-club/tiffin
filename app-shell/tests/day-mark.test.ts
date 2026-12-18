@@ -25,7 +25,23 @@ describe('the day a kept page last changed', () => {
 
   it('stands before the tiffin\'s name at the foot, with no words of its own but its label', () => {
     const rail = readFileSync(new URL('../web/src/Rail.tsx', import.meta.url), 'utf8');
-    expect(rail).toMatch(/<span className="from">\{mark && <i className="day" data-today=\{mark\.today \? '' : undefined\} role="img" aria-label=\{mark\.label\}>\{mark\.n\}<\/i>\}\{p\.tiffin\}/);
+    expect(rail).toMatch(/<span className="from">\{mark && <i className="day" data-today=\{mark\.today \? '' : undefined\} role="img" aria-label=\{mark\.label\}>\{mark\.n\}<\/i>\}<span className="name">\{p\.tiffin\}<\/span>/);
     expect(readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8')).toMatch(/@media \(prefers-reduced-motion: reduce\) \{ \.info \.from \.day\[data-today\] \{ animation: none; \} \}/);
+  });
+
+  it('stays at the foot when the app\'s marks step back: the names go, the day stays (owner 12-18, VC Lounge A3)', () => {
+    const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
+    const calm = css.match(/^\.app\[data-calm\] :is\(([^)]*)\) \{ opacity: 0; pointer-events: none; \}$/m)?.[1] ?? '';
+    expect(calm.split(',').map((s) => s.trim())).not.toContain('.info .line');
+    expect(css).toMatch(/^\.app\[data-calm\] :is\(\.info \.title, \.info \.from > :not\(\.day\)\) \{ opacity: 0; \}$/m);
+    expect(css).toMatch(/^\.app\[data-calm\] \.info \.from \{ text-overflow: clip; \}$/m); // no lone … where the name was
+  });
+});
+
+describe('the foot\'s line of names', () => {
+  it('is not the page\'s progress line: that rule holds only the stage\'s own line, so the foot\'s names and day are drawn', () => {
+    const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
+    expect(css).not.toMatch(/^\.line \{/m);
+    expect(css).toMatch(/^\.pages > \.line \{ position: absolute;/m);
   });
 });
