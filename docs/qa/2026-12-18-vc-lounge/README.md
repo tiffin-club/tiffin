@@ -40,3 +40,34 @@ The rehearsal's steps 7 to 11 (Make it mine, sign in, Artemis in Mine, Share, a 
 
 Event Horizon in software WebGL (SwiftShader, 390x844 at dpr 3): canvas at 3.7 s, 292 ms a frame mean, p95 333 ms.
 The link now holds the page's front (its cover) until the page has drawn (#668); on a real iPhone's GPU it is not measured here.
+
+## Stores and curators (D1–D6), locked link (E1–E2)
+
+Store tiffin (D2): Mejuri (`t-mejuri-com`), made by the connector's `make_tiffin` from `https://mejuri.com` (schema.org
+data, US prices, sizes 4–10), posted to the Lounge with three product pages. The four hero pages were re-posted above it
+(earlier `lounge_at` in `data-before.jsonl`). Lounge on staging: Event Horizon, Tonight's Moon, Artemis, Claude,
+Mejuri ×4, 구슬 그랑프리, Daylight in New York, YARN-A ×4 (11th), weather.
+
+`store.mjs <origin> <out>` (390x844, signed out, iOS UA; Google stood in by the test sign-in) on staging at a0ea771:
+`compare/store.jpg` (the store page with its curator's mark, a size picked, Make it mine, the fork in Mine).
+
+| Step (store.mjs, staging) | ms |
+|---|---|
+| Open the store tiffin the curator posted | 6967 |
+| Pick a size | 1021 |
+| Tap Buy (handoff kept, then mejuri.com) | 3045 |
+| Tap Make it mine | 990 |
+| Sign in (test sign-in stands in for Google) | 2878 |
+| Mine: the fork, with its curator (lands at 27 s) | 3091 |
+| Total (scripted) | 17992 |
+
+Handoffs (D4, `handoffs`): Buy from the Lounge keeps page, tiffin and publisher; Buy from a fork adds the fork and who
+forked it. A `to` off the store's own host answers 404 and keeps nothing.
+
+Found and fixed on the way: a store page's Make it mine signed out lost its way back (#676), and once back the app
+returned to the Lounge instead of the fork (#677).
+
+Locked link (E1): `compare/shut.jpg`, as-is and after for a private page and a missing one (staging, dark).
+Public stays public (E2): every Lounge page answers 200 signed out; the links that locked were Mine pages.
+
+The loop (D6): `loop.html`, `loop.png`.
