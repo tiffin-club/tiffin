@@ -6,6 +6,7 @@ import { footStep, pitchOf } from './foot.js';
 import { sweeper } from './swipe.js';
 import { forkLabel } from './fork.js';
 import { runOf } from './run.js';
+import { dayMark } from './day.js';
 
 /** Beside the page: like (its count only when there is one), share, the way over to the page's back, and More. Ported from Campsite's FeedRail. */
 export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onMore, said, onFork, onFocus, play = false, focused = false }: { page: PageInfo; liked: boolean; onLike: () => void; /** The person's own page in Mine: sent to the Lounge (on), and the tap that sends it or takes it back (owner 12-13). Sharing elsewhere is in More. */ publish?: { on: boolean; onTap: () => void }; /** Turns the page over: on the front itself, never only in More. Left out for a page with no back (the bridge's 'face'). */ onTurn?: () => void; /** The page shows its back. */ turned?: boolean; onMore: () => void; /** The Lounge's comments: how many, and the tap that opens them. */ said?: { count: number; onOpen: () => void }; /** A Lounge tiffin made the person's own (spec 12-11, Lounge Fork): fork.ts says where it is offered. */ onFork?: () => void; /** The page takes the whole screen (focus.ts); `play` is set where the page says it is played with the hands, and the button then shows it. */ onFocus: () => void; play?: boolean; /** In focus, with the marks up (up.ts): the button leads out of it. */ focused?: boolean }): JSX.Element {
@@ -40,6 +41,7 @@ export function Info({ pages, at, railed = false, onAt, onTurn, takes, onTake }:
     return () => ro.disconnect();
   }, []);
   const p = pages[at];
+  const mark = p ? dayMark(p.day) : null;
   if (!p) return null;
   const many = pages.length > 1, pitch = pitchOf(width, pages.length);
   const tap = (f: () => void) => (): void => { if (swept.current) { swept.current = false; return; } f(); };
@@ -50,7 +52,7 @@ export function Info({ pages, at, railed = false, onAt, onTurn, takes, onTake }:
     onPointerCancel={() => { foot.current?.removeAttribute('data-sweep'); sweep.current.cancel(); swept.current = false; }}>
     {many && <button type="button" className="tap arrow" aria-label="Previous page" onClick={tap(() => onTurn?.(-1))}><Back /></button>}
     {takes && takes.n > 1 && <span className="takes">{Array.from({ length: takes.n }, (_, i) => <button key={i} type="button" className="tap" aria-label={`Take ${i + 1} of ${takes.n}`} aria-current={i === takes.at ? 'true' : undefined} onClick={tap(() => { if (i !== takes.at) onTake?.(i); })}><i data-on={i === takes.at ? '' : undefined} /></button>)}</span>}
-    <span className="line"><span className="from">{p.tiffin}{p.uploaded && <span className="uploaded">Uploaded</span>}</span><span className="title">{p.title}</span></span>
+    <span className="line"><span className="from">{mark && <i className="day" data-today={mark.today ? '' : undefined} role="img" aria-label={mark.label}>{mark.n}</i>}{p.tiffin}{p.uploaded && <span className="uploaded">Uploaded</span>}</span><span className="title">{p.title}</span></span>
     {many && (pitch === null
       ? <span className="count">{at + 1} / {pages.length}</span>
       : <span className="dots" style={{ '--pitch': `${pitch}px` } as CSSProperties}>{pages.map((q, i) => <button key={q.id} type="button" className="tap" aria-label={`Page ${i + 1}: ${q.title}`} aria-current={i === at ? 'true' : undefined} onClick={tap(() => { if (i !== at) onAt?.(i); })}><i data-on={i === at ? '' : undefined} /></button>)}</span>)}

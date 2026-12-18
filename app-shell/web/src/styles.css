@@ -209,6 +209,10 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .info:not([data-many]) .line { grid-column: 1 / -1; grid-row: 1 / -1; padding-left: 12px; }
 .info .from { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; font-size: 13px; line-height: 20px; color: rgba(255, 255, 255, .8); }
 .info .from .uploaded { margin-left: 8px; opacity: .6; }
+.info .from .day { display: inline-grid; place-items: center; width: 17px; height: 18px; margin-right: 7px; padding-top: 3px; box-sizing: border-box; vertical-align: -3px; border: 1.25px solid currentColor; border-top-width: 4px; border-radius: 4px; font: 700 9px/1 var(--font); font-style: normal; opacity: .75; }
+.info .from .day[data-today] { color: var(--accent); opacity: 1; animation: day-in 900ms var(--ease) both; }
+@keyframes day-in { from { transform: rotateX(80deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .info .from .day[data-today] { animation: none; } }
 .info .title { flex: 0 1 auto; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
 .info .arrow { grid-row: 1 / -1; width: 40px; height: 44px; display: grid; place-items: center; color: inherit; cursor: pointer; }
 .info .arrow[data-next] { grid-column: 3; }
