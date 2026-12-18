@@ -13,10 +13,11 @@ import { base, cardPictures, readStore, type Fetch, type Store } from './read.js
  * pictures), with no model, and a page they kept stays even when the store stops selling it, as it was last read.
  * Page ids: f-{fork} for the cover, f-{fork}.{n} for the n-th product page.
  */
-export interface ForkEnv { DB?: D1Database; R2?: R2Bucket }
-interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; cover?: string }
+export interface ForkEnv { DB?: D1Database; R2?: R2Bucket; PLACE?: string }
+interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; cover?: string; kept?: true }
 
 const DAY = 24 * 3600_000, PER_TICK = 3;
+const PAGE = /^pg_[a-z0-9]{12,32}$/;
 const LOUNGE = /^t-([a-z0-9-]{1,48})(?:\.([1-9]\d?))?$/;
 const PLAY = /^\/play\/f-([a-z0-9]{12})(?:\.([1-9]\d?))?$/;
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
@@ -58,6 +59,7 @@ const pageIn = (id: string, pieces: string[], name: string | undefined): string 
  * fork page to read and failed at once). Asked again, the same copy.
  */
 export async function forkTiffin(env: ForkEnv, personId: string, page: unknown): Promise<[unknown, number]> {
+  if (typeof page === 'string' && PAGE.test(page)) return keepPage(env, personId, page);
   const m = typeof page === 'string' ? LOUNGE.exec(page) : null;
   const row = m ? await env.DB!.prepare('SELECT id, name, data FROM tiffins WHERE id = ?').bind(m[1]!).first<Row>() : null;
   const read = row ? await readOf(env, row.data).catch(() => null) : null;
@@ -70,6 +72,25 @@ export async function forkTiffin(env: ForkEnv, personId: string, page: unknown):
   await env.DB!.prepare('INSERT INTO forks (id, person_id, tiffin_id, name, data, made_at, kept_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (person_id, tiffin_id) DO NOTHING')
     .bind(id, personId, row.id, read.s.mark, await put(env, id, read.s, read.pieces), now, now).run();
   return [{ fork: { id, name: read.s.mark }, page: pageIn(id, read.pieces, name) }, 200];
+}
+
+/*
+ * A Lounge page made the person's own (owner 12-18, "Make it mine" on every Lounge page): it stands in their Mine as the
+ * Lounge page itself, not a copy, so a page kept up every day stays alive there. Only a page in the Lounge of this place.
+ */
+async function keepPage(env: ForkEnv, personId: string, id: string): Promise<[unknown, number]> {
+  const r = await env.DB!.prepare('SELECT t.subject FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ? AND p.place = ? AND p.lounge_at IS NOT NULL AND p.disabled_at IS NULL AND p.hidden_at IS NULL')
+    .bind(id, env.PLACE ?? '').first<{ subject: string }>();
+  if (!r) return [{ error: 'NOT_FOUND' }, 404];
+  await env.DB!.prepare('INSERT INTO kept_pages (person_id, page_id, at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(personId, id, Date.now()).run();
+  return [{ fork: { id, name: r.subject }, page: id }, 200];
+}
+
+/** The Lounge pages the person made theirs, newest first, while they are still in the Lounge. */
+export async function keptPagesOf(env: ForkEnv, personId: string): Promise<PageInfo[]> {
+  const rows = (await env.DB!.prepare('SELECT p.id, p.title, t.subject, p.color, p.cover FROM kept_pages k JOIN pages p ON p.id = k.page_id JOIN tracks t ON t.id = p.track_id WHERE k.person_id = ? AND p.place = ? AND p.lounge_at IS NOT NULL AND p.disabled_at IS NULL AND p.hidden_at IS NULL ORDER BY k.at DESC LIMIT 24')
+    .bind(personId, env.PLACE ?? '').all<{ id: string; title: string; subject: string; color: string; cover: string | null }>()).results;
+  return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), kept: true as const }));
 }
 
 /** The person's copies as Mine lists them: each one's cover, then its pages, the newest copy first. */

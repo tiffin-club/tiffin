@@ -414,7 +414,7 @@ describe('the owner sends a page from Mine to the Lounge', () => {
   it('the rail sends Mine\'s own pages; Share is in More, with its own mark', async () => {
     const { readFileSync } = await import('node:fs');
     const src = (f: string) => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
-    expect(src('App.tsx')).toMatch(/publish=\{t === 'mine' && on && pg\.id\.startsWith\('pg_'\) \?/);
+    expect(src('App.tsx')).toMatch(/publish=\{t === 'mine' && on && pg\.id\.startsWith\('pg_'\) && !pg\.kept \?/);
     expect(src('Rail.tsx')).not.toMatch(/aria-label="Share"/);
     expect(src('Rail.tsx')).toMatch(/aria-label=\{publish\.on \? 'In the Lounge' : 'Send to the Lounge'\} aria-pressed=\{publish\.on\}/);
     expect(src('More.tsx')).toMatch(/onClick=\{onShare\}><span className="row-mark"><Share \/><\/span>Share<\/button>/);

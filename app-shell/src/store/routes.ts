@@ -5,7 +5,7 @@ import { linkKey, type LinkEnv } from '../page/link.js';
 import { withBridge } from '../play/bridge.js';
 import { playHeaders } from '../play/serve.js';
 import { coverPage, pictureSites } from './pages.js';
-import { forkPagesOf, forks } from './fork.js';
+import { forkPagesOf, forks, keptPagesOf } from './fork.js';
 import { isTwin, TEST_DOMAIN } from '../gate.js';
 import { chosen, leadsOf, MAX_PAGES, pageChoices, piecePage, titleOf } from './piece.js';
 import { base, cardPictures, readStore, storeUrl, type Fetch, type Seen, type Store } from './read.js';
@@ -161,10 +161,10 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     const rows = mine
       ? (p ? (await env.DB.prepare('SELECT id, name, data, made_by FROM tiffins WHERE made_by = ? ORDER BY made_at DESC LIMIT 6').bind(p.id).all<Row>()).results : [])
       : (await env.DB.prepare(`SELECT id, name, data, made_by FROM tiffins ORDER BY made_at DESC LIMIT ${marked ? 200 : 12}`).all<Row>()).results;
-    // Mine leads with the pages the curator made for this person, then the Lounge tiffins they made theirs, then the stores
+    // Mine leads with the pages the curator made for this person, then the Lounge pages and tiffins they made theirs, then the stores
     // they made into tiffins.
     const stores = mine ? await Promise.all(rows.map((r) => storeOf(env, r).catch(() => null))) : [];
-    const made = [...(p ? [...await keyed(env, await ownPages(env.DB, p.id, placeOf(env))), ...await forkPagesOf(env, p.id)] : []), ...rows.flatMap((r, i) => pagesOf(r, stores[i]))];
+    const made = [...(p ? [...await keyed(env, await ownPages(env.DB, p.id, placeOf(env))), ...await keptPagesOf(env, p.id), ...await forkPagesOf(env, p.id)] : []), ...rows.flatMap((r, i) => pagesOf(r, stores[i]))];
     // The Lounge leads with what people sent to it from Mine, newest first, then the stores, then the house's.
     const sent = mine ? [] : await loungePages(env.DB, placeOf(env));
     let pages: (PageInfo & { takes?: PageInfo[] })[] = mine && made.length ? made : [...sent, ...made, ...house];

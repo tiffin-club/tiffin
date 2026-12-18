@@ -10,7 +10,10 @@ describe('making a Lounge tiffin yours, from the rail', () => {
   it('is offered on a store tiffin’s page in the Lounge only', () => {
     expect(forkable('lounge', 't-knit-example')).toBe(true);
     expect(forkable('lounge', 't-knit-example.2')).toBe(true);
-    for (const [tab, id] of [['lounge', 'weather'], ['lounge', 'first'], ['mine', 't-knit-example'], ['mine', 'f-abcdefghijkl'], ['like', 't-knit-example'], ['lounge', 'pg_abcdefghijkl']] as const) expect([tab, id, forkable(tab, id)]).toEqual([tab, id, false]);
+    // Owner 12-18: every Lounge page is brought into Mine, not only a store's.
+    expect(forkable('lounge', 'pg_abcdefghijkl')).toBe(true);
+    expect(forkable('mine', 'pg_abcdefghijkl')).toBe(false);
+    for (const [tab, id] of [['lounge', 'weather'], ['lounge', 'first'], ['mine', 't-knit-example'], ['mine', 'f-abcdefghijkl'], ['like', 't-knit-example']] as const) expect([tab, id, forkable(tab, id)]).toEqual([tab, id, false]);
   });
 
   it('is a bare tap on the rail, and the page made yours opens in Mine, in its own tiffin', () => {

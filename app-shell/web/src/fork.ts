@@ -1,5 +1,5 @@
-/** Whether the page can be made the person's own (spec 12-11, Lounge Fork): a store tiffin's page, in the Lounge. */
-export const forkable = (tab: string, id: string): boolean => tab === 'lounge' && /^t-[a-z0-9-]{1,48}(?:\.[1-9]\d?)?$/.test(id);
+/** Whether the page can be made the person's own (spec 12-11, Lounge Fork): a store tiffin's page, or (owner 12-18) any page, in the Lounge. */
+export const forkable = (tab: string, id: string): boolean => tab === 'lounge' && (/^t-[a-z0-9-]{1,48}(?:\.[1-9]\d?)?$/.test(id) || /^pg_[a-z0-9]{12,32}$/.test(id));
 
 /** What the twist asks to make: one page into the fork's tiffin, on the page of the fork the server reads (`from`). */
 export interface Twist { brief: string; into: string; from: string }
