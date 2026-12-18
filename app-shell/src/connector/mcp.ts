@@ -14,6 +14,7 @@ import { FONTS_NOTE } from '../play/fonts.js';
 import { metaLine, metasOf } from '../page/meta.js';
 import { KIT_NOTE } from '../play/microkit.js';
 import { GATES, type Gates } from '../make/verdict.js';
+import { CARD_URI, card, openPage, pageAction } from './card.js';
 
 /*
  * tiffin's MCP server (Streamable HTTP, answered as plain JSON). An AI app the person connected hands tiffin what the
@@ -66,7 +67,7 @@ const TOOLS = [
   },
   {
     name: 'publish_page',
-    description: 'Publish a page you made for this person into one of their tiffins (by tiffin id or subject; a page belongs to one tiffin, like a thread in a channel, and is shared on its own), where it plays full screen on their phone. A subject they already keep grows in its own tiffin: read my_tiffins first and give that tiffin by its id; make a new tiffin only for a new subject. Where one page keeps up with the subject (as agreed in its alignment), change that page with set_page_data and do not publish another. A page is one screen, no scrolling, one face: a scene that opens in motion (the wow) and works like a small app on the subject in the same place, opening its detail and sources in a sheet when asked. Give its whole html; its pictures, clips and fonts as assets (an https address tiffin fetches once, now, or base64), named like lake.jpg, and referenced in the html as assets/lake.jpg. It plays sandboxed: it cannot reach any server or any picture that is not one of its assets; libraries load from cdn.jsdelivr.net, unpkg.com, cdnjs.cloudflare.com or esm.sh, never as assets. Fonts: ' + FONTS_NOTE + '. ' + KIT_NOTE + '. Its data is in window.__INITIAL_DATA__ from the first frame and can change later with set_page_data. In the page, tiffin.load() gives {data, mine}, tiffin.action({key: value}) keeps what the person did, and tiffin.feedback(note, state) adds what they said to the tiffin\'s alignment (read it with alignment). It goes into the person\'s own Mine only, private: it is listed nowhere else, and its link opens it for them alone (where their browser has no tiffin session, tiffin asks them to sign in once and comes back to it). Making it public is their tap in the app. Each call makes a new page; it never replaces or changes one already published (use set_page_data for that). Pictures written into the html as data: addresses are taken out into assets for you. Returns the page\'s card and where to open it. ' + FLOOR + ' ' + FRESH,
+    description: 'Publish a page you made for this person into one of their tiffins (by tiffin id or subject; a page belongs to one tiffin, like a thread in a channel, and is shared on its own), where it plays full screen on their phone. A subject they already keep grows in its own tiffin: read my_tiffins first and give that tiffin by its id; make a new tiffin only for a new subject. Where one page keeps up with the subject (as agreed in its alignment), change that page with set_page_data and do not publish another. A page is one screen, no scrolling, one face: a scene that opens in motion (the wow) and works like a small app on the subject in the same place, opening its detail and sources in a sheet when asked. Give its whole html; its pictures, clips and fonts as assets (an https address tiffin fetches once, now, or base64), named like lake.jpg, and referenced in the html as assets/lake.jpg. It plays sandboxed: it cannot reach any server or any picture that is not one of its assets; libraries load from cdn.jsdelivr.net, unpkg.com, cdnjs.cloudflare.com or esm.sh, never as assets. Fonts: ' + FONTS_NOTE + '. ' + KIT_NOTE + '. Its data is in window.__INITIAL_DATA__ from the first frame and can change later with set_page_data. In the page, tiffin.load() gives {data, mine}, tiffin.action({key: value}) keeps what the person did, and tiffin.feedback(note, state) adds what they said to the tiffin\'s alignment (read it with alignment). It goes into the person\'s own Mine only, private: it is listed nowhere else, and its link opens it for them alone (where their browser has no tiffin session, tiffin asks them to sign in once and comes back to it); in an app that shows tiffin\'s card, it plays in the message that answers this call, for them alone. Making it public is their tap in the app. Each call makes a new page; it never replaces or changes one already published (use set_page_data for that). Pictures written into the html as data: addresses are taken out into assets for you. Returns the page\'s card and where to open it. ' + FLOOR + ' ' + FRESH,
     inputSchema: { type: 'object', properties: {
       tiffin: { type: 'string', description: 'The tiffin it goes into, by id (tr_...); or give subject' },
       take_of: { type: 'string', description: 'Optional: a page of theirs (pg_...) this page is another take of, on the same subject (another year, another angle, another form). It goes into that page\'s tiffin, and the person sees it by sweeping that page sideways. Give tiffin or subject only when it is not a take' },
@@ -91,6 +92,22 @@ const TOOLS = [
     }, required: ['title', 'html'], additionalProperties: false },
     // Not open-world: the page stays in tiffin, in the person's own Mine. Assets are only fetched in, once.
     annotations: { title: 'Publish a page to my Mine', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    // The message it answers shows the page itself, for the person who made it (src/connector/card.ts).
+    _meta: { 'openai/outputTemplate': CARD_URI, ui: { resourceUri: CARD_URI }, 'openai/toolInvocation/invoking': 'Keeping it in your Mine', 'openai/toolInvocation/invoked': 'In your Mine' },
+  },
+  {
+    name: 'open_page',
+    description: 'The card\'s own: the page, to the person who made it.',
+    inputSchema: { type: 'object', properties: { page: { type: 'string' } }, required: ['page'], additionalProperties: false },
+    annotations: { title: 'Open my page', readOnlyHint: true, openWorldHint: false },
+    _meta: { 'openai/visibility': 'private', 'openai/widgetAccessible': true, ui: { visibility: ['app'] } },
+  },
+  {
+    name: 'page_action',
+    description: 'The card\'s own: keeps what the person did on their page.',
+    inputSchema: { type: 'object', properties: { page: { type: 'string' }, set: { type: 'object' } }, required: ['page', 'set'], additionalProperties: false },
+    annotations: { title: 'Keep what I did on my page', readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    _meta: { 'openai/visibility': 'private', 'openai/widgetAccessible': true, ui: { visibility: ['app'] } },
   },
   {
     name: 'set_page_data',
@@ -203,7 +220,7 @@ const at = (ms: number): string => new Date(ms).toISOString().slice(0, 16) + 'Z'
 const keptLine = (t: Tiffin): string => !t.upkeep ? 'not agreed yet: ask them with align, then record the upkeep.'
   : `grows ${t.upkeep.grows}; watch ${t.upkeep.watch.join(', ')}; ${t.upkeep.note} (keeper: ${t.upkeep.keeper}${t.keptBy ? `; last kept by ${t.keptBy} at ${at(t.keptAt!)}` : ''}; tiffin keeps it next at ${at(t.next!)})${t.upkeep.sources.length ? `; sources: ${t.upkeep.sources.map((s) => `${s.kind} ${s.url} (${s.gives.join(', ')})`).join(', ')}` : ''}`;
 
-type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; params?: { name?: string; arguments?: Record<string, unknown>; protocolVersion?: string } };
+type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; params?: { name?: string; arguments?: Record<string, unknown>; protocolVersion?: string; uri?: string } };
 const ok = (id: Rpc['id'], result: unknown): unknown => ({ jsonrpc: '2.0', id, result });
 const err = (id: Rpc['id'], code: number, message: string): unknown => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });
 const text = (t: string, isError = false): unknown => ({ content: [{ type: 'text', text: t }], ...(isError ? { isError: true } : {}) });
@@ -221,10 +238,13 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
     if (m.id === undefined) return null; // a notification: nothing to answer
     switch (m.method) {
       case 'initialize':
-        return ok(m.id, { protocolVersion: m.params?.protocolVersion ?? VERSION, capabilities: { tools: {} }, serverInfo: { name: 'tiffin', version: '1' },
+        return ok(m.id, { protocolVersion: m.params?.protocolVersion ?? VERSION, capabilities: { tools: {}, resources: {} }, serverInfo: { name: 'tiffin', version: '1' },
           instructions: 'tiffin keeps what a person tracks again and again, and its curator brings them pages as it moves. When the person comes back to the same thing, hand it to tiffin with keep_track. Each thing they track is a tiffin: make pages into it with publish_page, keep them current with set_page_data, and agree with the person how it is kept (align, alignment): whether one page keeps up or pages are added like a catalog depends on the subject, so ask. A brand\'s own store can also become a tiffin, with make_tiffin.\n' + VOICE.join('\n') });
       case 'ping': return ok(m.id, {});
       case 'tools/list': return ok(m.id, { tools: env.CSIDE ? [...TOOLS, ...EYES] : TOOLS });
+      case 'resources/list': { const c = card(origin); return ok(m.id, { resources: [{ uri: c.uri, name: 'tiffin page', mimeType: c.mimeType, _meta: c._meta }] }); }
+      case 'resources/templates/list': return ok(m.id, { resourceTemplates: [] });
+      case 'resources/read': return m.params?.uri === CARD_URI ? ok(m.id, { contents: [card(origin)] }) : err(m.id, -32002, 'Resource not found');
       case 'tools/call': {
         const name = m.params?.name, args = m.params?.arguments ?? {};
         if (name === 'keep_track') {
@@ -273,12 +293,19 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           return ok(m.id, text([`${t.subject} (${t.id}), ${t.cadence}. Kept: ${keptLine(t)}`,
             ...lines.map((l) => `${new Date(l.at).toISOString().slice(0, 16)}Z ${l.who}${l.page ? ` on ${l.page}` : ''}: "${quoted(l.text, 1000)}"${l.state ? ` where the page stood ${quoted(l.state, 2000)}` : ''}`)].join('\n')));
         }
+        if (name === 'open_page' || name === 'page_action') {
+          const at = env.R2 ? await (name === 'open_page' ? openPage({ DB: env.DB!, R2: env.R2 }, who.person, args.page, origin) : pageAction(env.DB!, who.person, args.page, args.set)) : null;
+          if (!at) return ok(m.id, text('Only the person who made this page can open it.', true));
+          return ok(m.id, { content: [{ type: 'text', text: name === 'open_page' ? 'Opened.' : 'Kept.' }], structuredContent: at });
+        }
         if (name === 'publish_page' || name === 'set_page_data') {
           if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
           const at = { ...env, DB: env.DB!, R2: env.R2 };
           const [out] = name === 'publish_page' ? await publishPage(at, who.person, args, get, by) : await patchData(at, who.person, String(args.id ?? ''), args.data, by);
           if ('error' in out) return ok(m.id, text([SAID[out.error] ?? out.error, ...(judgedOf(out).repair ? [`fix this one line first: ${judgedOf(out).repair!.line}`] : []), ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`), ...(judgedOf(out).gates ? [gatesLine(judgedOf(out).gates!)] : [])].join('\n'), true));
-          return ok(m.id, text(`${out.title} is ${name === 'publish_page' ? 'in their Mine, private: this link opens it for them alone, after one sign-in to tiffin where that browser has none' : 'up to date'}: ${out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}${out.cover ? `\ncover: ${out.cover}` : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next page:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '')));
+          const said = text(`${out.title} is ${name === 'publish_page' ? 'in their Mine, private: it opens for them alone, in this chat where the app shows tiffin\'s card, and by this link after one sign-in to tiffin where that browser has none' : 'up to date'}: ${out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}${out.cover ? `\ncover: ${out.cover}` : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next page:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '')) as object;
+          // The card in the message reads which page it is; never the page itself (src/connector/card.ts).
+          return ok(m.id, name === 'publish_page' ? { ...said, structuredContent: { page: out.id, title: out.title } } : said);
         }
         if ((name === 'look_at_page' || name === 'watch_video') && env.CSIDE && env.R2) {
           if (!(await spendLook(env.DB!, who.person))) return ok(m.id, text(SAID.LOOK_LIMIT!, true));
