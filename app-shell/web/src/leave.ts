@@ -1,7 +1,7 @@
 /*
  * The way out of Focus by hand (owner 12-18): a pull from the left edge of the screen to the right. The page follows the finger,
  * grows a little smaller and rounder, and only a long pull lets it go back to the stage; anything shorter springs back to the
- * whole screen, so a hand that plays the page never leaves it by mistake. The button back (`.focus-exit`) does the same with a tap.
+ * whole screen, so a hand that plays the page never leaves it by mistake. The rail's Focus button, with the marks up (up.ts), does the same with a tap.
  */
 
 /** How far across the screen the pull must go before it leads out: half of it. */

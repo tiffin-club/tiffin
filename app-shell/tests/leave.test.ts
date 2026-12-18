@@ -19,8 +19,8 @@ describe('a long pull from the left edge leads out of Focus (owner 12-18)', () =
   });
   it('the app keeps a left edge over the page in Focus for it, and tells the page that edge is its own', () => {
     const pages = read('../web/src/Pages.tsx');
-    expect(pages).toMatch(/focus && !covered && onLeave && <Edge side="left"/);
-    expect(pages).toMatch(/if \(focusRef\.current\) \{ add\(app\.querySelector\('\.focus-exit'\)\); add\(app\.querySelector\('\.focus-band\[data-on\]'\)\); add\(stage\.current\?\.querySelector\('\.edge\[data-side="left"\]'\) \?\? null\); \}/);
+    expect(pages).toMatch(/focus && !up && !covered && onLeave && <Edge side="left"/);
+    expect(pages).toMatch(/if \(focusRef\.current\) \{ add\(app\.querySelector\('\.focus-exit'\)\); add\(stage\.current\?\.querySelector\('\.edge\[data-side="left"\]'\) \?\? null\); \}/);
   });
 });
 
