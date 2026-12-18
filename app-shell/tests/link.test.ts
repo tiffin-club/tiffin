@@ -50,8 +50,12 @@ describe('a page in Mine is its owner\'s; its link is not its key', () => {
     for (const who of [w.stranger, w.nobody]) {
       expect((await who.go(`/play/${w.id}`, { dest: 'iframe' })).status).toBe(404);
       expect((await who.go(`/play/${w.id}`, { dest: 'document' })).status).toBe(404);
-      expect((await who.go(`/api/pages/${w.id}`)).status).toBe(404);
+      // Owner 12-18: a link to it says why it does not open (it is not public), never that it is gone.
+      const r = await who.go(`/api/pages/${w.id}`);
+      expect(r.status).toBe(403);
+      expect(await r.json()).toEqual({ error: 'NOT_PUBLIC' });
     }
+    expect((await w.nobody.go('/api/pages/pg_000000000000000000')).status).toBe(404);
     expect((await w.stranger.go(`/api/pages/${w.id}/load`)).status).toBe(404);
   });
 

@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { arrive, namesPage } from '../web/src/arrive.js';
+
+/*
+ * Owner 12-18: a link to "Marble Grand Prix" opened, signed out in ChatGPT's in-app browser, on the weather page with
+ * "That page is gone". A link that names a page is answered before any feed: that page, or why it does not open.
+ */
+const look = { tiffin: 'Marbles', color: '#10161F', title: 'Marble Grand Prix' };
+const answer = (status: number, body: unknown) => async () => new Response(JSON.stringify(body), { status });
+
+describe('a link that names a page', () => {
+  it('is only a page id the app keeps', () => {
+    expect(namesPage('pg_2f416v716511605g1g')).toBe(true);
+    for (const v of [null, '', 'weather', 't-yarn-a-com', 'pg_x']) expect(namesPage(v)).toBe(false);
+  });
+
+  it('opens the page it names, in the Lounge for someone else, in Mine for its maker, with the key it came with', async () => {
+    expect(await arrive('pg_2f416v716511605g1g', null, answer(200, { look }))).toEqual({ page: { id: 'pg_2f416v716511605g1g', likes: 0, ...look }, own: false });
+    expect(await arrive('pg_2f416v716511605g1g', 'k.1', answer(200, { look, own: look }))).toEqual({ page: { id: 'pg_2f416v716511605g1g', likes: 0, key: 'k.1', ...look }, own: true });
+  });
+
+  it('says it is not public, or that no page is there: it never stands in for another page', async () => {
+    expect(await arrive('pg_2f416v716511605g1g', null, answer(403, { error: 'NOT_PUBLIC' }))).toEqual({ closed: 'private' });
+    expect(await arrive('pg_2f416v716511605g1g', null, answer(404, { error: 'NOT_FOUND' }))).toEqual({ closed: 'missing' });
+  });
+
+  it('with no answer (offline, a server fault) it leaves the app to open as it would', async () => {
+    expect(await arrive('pg_2f416v716511605g1g', null, async () => { throw new TypeError('offline'); })).toBeNull();
+    expect(await arrive('pg_2f416v716511605g1g', null, answer(500, {}))).toBeNull();
+  });
+});
+
+// The app waits for that answer before any feed, and a page that does not open shuts the stage rather than play the weather.
+describe('the app on a link that names a page', async () => {
+  const { readFileSync } = await import('node:fs');
+  const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+  it('asks for no feed until the link is answered', () => {
+    expect(app).toMatch(/const arriving = namesPage\(sharedPage\) \? arrive\(sharedPage, sharedKey\) : null;/);
+    expect(app.match(/if \(!landed\) return;/g)?.length).toBe(2);
+  });
+  it('mounts no page while the stage is shut, and keeps the address it came by', () => {
+    expect(app).toMatch(/framesOn\(on, rest\) && !closed && page\(\)/);
+    expect(app).toMatch(/if \(!opened\.current \|\| closed\) return;/);
+    expect(app).toMatch(/\{closed && <Shut why=\{closed\}/);
+  });
+});

@@ -492,7 +492,7 @@ describe('a page asked for by its link is shown to whoever holds the link', () =
     const w = await world(), go = await w.someone(), other = await w.someone();
     const m = await published(w, go);
     // A page of Mine is its owner's (src/page/link.ts): the Lounge opens it to anyone.
-    expect((await other(`/api/pages/${m.id}`)).status).toBe(404);
+    expect((await other(`/api/pages/${m.id}`)).status).toBe(403);
     w.raw.prepare('UPDATE pages SET lounge_at = 1').run();
     const look = { tiffin: 'Banff trip', title: 'Banff, this week' };
     expect(await (await other(`/api/pages/${m.id}`)).json()).toMatchObject({ id: m.id, look });

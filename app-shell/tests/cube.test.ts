@@ -178,7 +178,7 @@ describe('the face turned away loads no page while the cube rests', () => {
     expect(framesOn(false, true)).toBe(false);
   });
   it('the app mounts a face\'s pages only then', () => {
-    expect(app).toMatch(/ps\.length > 0 && framesOn\(on, rest\) && page\(\)/);
+    expect(app).toMatch(/ps\.length > 0 && framesOn\(on, rest\) && (!closed && )?page\(\)/);
     expect(app).toMatch(/rd && pg && framesOn\(on, rest\) &&/);
   });
 });

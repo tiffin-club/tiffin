@@ -512,7 +512,8 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const row = await rowOf(env.DB, id);
     if (!row) return json({ error: 'NOT_FOUND' }, 404);
     const viewer = await personOf(request, env.DB);
-    if (!(await canSee(env, row, viewer?.id ?? null, url.searchParams.get('k')))) return json({ error: 'NOT_FOUND' }, 404);
+    // A link to a page that is not public says so (owner 12-18): the app tells the person, and never plays another page in its place.
+    if (!(await canSee(env, row, viewer?.id ?? null, url.searchParams.get('k')))) return json({ error: 'NOT_PUBLIC' }, 403);
     // Its maker, opening it by its address, is told which tiffin holds it, so the app opens it there (a page older than Mine brings).
     // Whoever it plays for (its owner, a shared link's key, the Lounge) is told how it stands on the stage (`look`, owner 12-13:
     // a copied link opened by someone else landed on another page). Whose it is, `own`, is told its maker alone.
