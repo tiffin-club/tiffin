@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import { account } from '../src/account/auth.js';
+import { pages, publishPage } from '../src/page/bundle.js';
+import { copyIdOf } from '../src/page/copy.js';
+import { sharedShell } from '../src/page/share.js';
+import { stores } from '../src/store/routes.js';
+import { d1 } from './d1.js';
+
+/*
+ * Owner 12-18 (VC Lounge, S5): Share from Mine is one action. It sends a copy of the page to the Lounge, and the link
+ * that goes out opens that copy, with no key (production has no VAULT_SECRET, so keyed links never opened there).
+ */
+const ORIGIN = 'https://staging.tiffin.club';
+const HTML = '<!doctype html><html><head><title>t</title></head><body><h1>Banff</h1></body></html>';
+
+function r2() {
+  const kept = new Map<string, { v: string; type?: string }>();
+  const text = (v: unknown): string => (typeof v === 'string' ? v : v instanceof ArrayBuffer ? new TextDecoder().decode(v) : '');
+  return {
+    kept,
+    r2: {
+      put: async (k: string, v: unknown, o?: { httpMetadata?: { contentType?: string } }) => { kept.set(k, { v: text(v), type: o?.httpMetadata?.contentType }); return {}; },
+      get: async (k: string) => { const o = kept.get(k); return o ? { text: async () => o.v, arrayBuffer: async () => new TextEncoder().encode(o.v).buffer, body: o.v, size: o.v.length, httpMetadata: { contentType: o.type } } : null; },
+      head: async () => null,
+      list: async ({ prefix }: { prefix: string }) => ({ objects: [...kept.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key })), truncated: false }),
+      delete: async (ks: string | string[]) => { for (const k of [ks].flat()) kept.delete(k); },
+    } as unknown as R2Bucket,
+  };
+}
+
+async function world() {
+  const shared = d1(), bucket = r2(), env = { DB: shared.db, R2: bucket.r2, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' };
+  const visitor = () => {
+    const jar = new Map<string, string>();
+    const go = async (path: string, init: { method?: string; body?: unknown; dest?: string } = {}): Promise<Response> => {
+      const headers = new Headers({ cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') });
+      if (init.method && init.method !== 'GET') headers.set('x-tiffin', '1');
+      if (init.dest) headers.set('sec-fetch-dest', init.dest);
+      const req = new Request(ORIGIN + path, { method: init.method ?? 'GET', headers, ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}) });
+      const r = (await account(req, env as never)) ?? (await pages(req, env)) ?? (await stores(req, env, []))!;
+      for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const [k, v] = kv!.split('='); if (v) jar.set(k!, v); else jar.delete(k!); }
+      return r;
+    };
+    const join = async () => { await go('/api/me'); await go('/auth/test', { method: 'POST' }); await go('/api/age', { method: 'POST', body: { year: 1990 } }); await go('/api/join', { method: 'POST', body: {} }); };
+    return { go, join };
+  };
+  const owner = visitor(), stranger = visitor(), nobody = visitor();
+  await owner.join(); await stranger.join();
+  const person = (shared.raw.prepare('SELECT id FROM people ORDER BY rowid LIMIT 1').get() as { id: string }).id;
+  const [made] = await publishPage(env, person, { subject: 'Banff', title: 'Banff today', html: HTML });
+  return { env, bucket, owner, stranger, nobody, id: (made as { id: string }).id, raw: shared.raw, db: shared.db };
+}
+const feed = async (go: (p: string) => Promise<Response>, tab: string) => ((await (await go(`/api/feed?tab=${tab}`)).json()) as { pages: { id: string; copy?: string }[] }).pages;
+
+describe('Share from Mine sends a copy to the Lounge, and the link opens it with no key', () => {
+  it('names the copy in Mine before the tap, and the tap puts it in the Lounge, playable by anyone', async () => {
+    const w = await world();
+    const copy = await copyIdOf(w.id);
+    expect(copy).toMatch(/^pg_[a-z0-9]{20}$/);
+    expect(await copyIdOf(w.id)).toBe(copy);
+    expect((await feed(w.owner.go, 'mine')).find((p) => p.id === w.id)?.copy).toBe(copy);
+    // Before the tap, the copy is nowhere.
+    expect((await w.nobody.go(`/api/pages/${copy}`)).status).toBe(404);
+    expect((await w.stranger.go(`/api/pages/${w.id}/share`, { method: 'POST', body: {} })).status).toBe(403);
+    const r = await w.owner.go(`/api/pages/${w.id}/share`, { method: 'POST', body: {} });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ id: copy });
+    expect((await w.nobody.go(`/play/${copy}`, { dest: 'iframe' })).status).toBe(200);
+    expect(await (await w.nobody.go(`/play/${copy}`, { dest: 'iframe' })).text()).toContain('<h1>Banff</h1>');
+    expect((await feed(w.nobody.go, 'lounge')).map((p) => p.id)).toContain(copy);
+    // The original stays the owner's: still private, and Mine lists it once, not its copy.
+    expect((await w.nobody.go(`/api/pages/${w.id}`)).status).toBe(403);
+    expect((await feed(w.owner.go, 'mine')).map((p) => p.id)).toEqual([w.id]);
+    // Shared again: the same copy, not a second one.
+    await w.owner.go(`/api/pages/${w.id}/share`, { method: 'POST', body: {} });
+    expect((w.raw.prepare("SELECT COUNT(*) AS n FROM pages WHERE origin = 'share'").get() as { n: number }).n).toBe(1);
+  });
+
+  it('its link preview names the copy, with no key, and the copy goes when the page is deleted', async () => {
+    const w = await world();
+    const copy = await copyIdOf(w.id);
+    await w.owner.go(`/api/pages/${w.id}/share`, { method: 'POST', body: {} });
+    const shell = '<html><head><meta property="og:title" content="tiffin"></head><body></body></html>';
+    const tagged = await sharedShell(shell, w.db, copy, ORIGIN, '', async (row) => row.lounge_at !== null);
+    expect(tagged).toContain(`<meta property="og:url" content="${ORIGIN}/?p=${copy}">`);
+    expect(tagged).toContain('<meta property="og:title" content="Banff today">');
+    expect((await w.owner.go(`/api/pages/${w.id}`, { method: 'DELETE' })).status).toBe(200);
+    expect((await w.nobody.go(`/api/pages/${copy}`)).status).toBe(404);
+    expect([...w.bucket.kept.keys()].some((k) => k.startsWith(`pages/${copy}/`))).toBe(false);
+  });
+
+  it('the app shares the copy\'s address, and sends the copy beside the tap', async () => {
+    const { linkOf } = await import('../web/src/stand.js');
+    expect(linkOf('https://x', { id: 'pg_a', key: 'abc.def', copy: 'pg_b' })).toBe('https://x/?p=pg_b');
+    const { readFileSync } = await import('node:fs');
+    const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+    expect(app).toMatch(/const url = linkOf\(location\.origin, page\);[\s\S]{0,200}if \(page\.copy\) void api\.shareCopy\(page\.id\);[\s\S]{0,80}await shareLink\(navigator/);
+  });
+});
