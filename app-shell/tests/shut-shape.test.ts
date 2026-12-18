@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 const shut = readFileSync(new URL('../web/src/Shut.tsx', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
-const shown = (src: string): string[] => [...src.replace(/aria-label=\{?['"`][^'"`]*['"`]\}?/g, '').matchAll(/>([^<>{};\n]*[A-Za-z][^<>{};\n]*)</g)].map((m) => m[1].trim()).filter(Boolean);
+const shown = (src: string): string[] => [...src.replace(/aria-label=\{?['"`][^'"`]*['"`]\}?/g, '').matchAll(/>([^<>{};\n]*[A-Za-z][^<>{};\n]*)</g)].map((m) => (m[1] ?? '').trim()).filter(Boolean);
 
 describe('a link that does not open', () => {
   it('shows no sentence: the only word on screen is the sign-in\'s', () => {
