@@ -48,6 +48,7 @@ import { backCloses } from './opener.js';
 import { Comments } from './Comments.js';
 import { Info, Rail, Tiffins } from './Rail.js';
 import { autoOnce } from './once.js';
+import { Band } from './Band.js';
 import { crossTo, moveOf, shownOf, tiffinBeside, tiffinsOf, withPage, type Floor, type Move } from './reach.js';
 import { addressOf, lastAsk, linkOf, madeCard, staysOn } from './stand.js';
 import { arrive, namesPage, type Closed } from './arrive.js';
@@ -1159,6 +1160,7 @@ export function App(): JSX.Element {
       </div>{closed && <Shut why={closed} onLounge={() => { unshut(); setTab('lounge'); }} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}</div>
       <Header tab={tab} onTab={(t) => { if (closed) unshut(); setTab(t); }} onMark={onMark} waiting={umbrellaLit} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
       {calm && quiet && <div className="wake" aria-hidden="true" />}
+      {tab === 'mine' && tiffinsOf(all).length > 0 && <Band on={focus} onOut={() => setFocus(false)} onStep={(step) => { const next = tiffinBeside(tiffinsOf(all), shown, step); if (next) { setChannel(next); setAt(0); } }} />}
       <button className="focus-exit tap" type="button" aria-label="Exit focus" data-on={focus ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={() => setFocus(false)}><i><Focus out={false} /></i></button>
     </div>
     {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" data-sound="none" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
