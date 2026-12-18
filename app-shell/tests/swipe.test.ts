@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { axisOf, edgeOf, offsetOf, stepOf, keyStep, sweeper } from '../web/src/swipe.js';
 
-// Owner 12-09: the Lounge is swiped up and down; Mine keeps its sideways turn.
+// Owner 12-09: the Lounge is swiped up and down; Mine keeps its sideways turn. Owner 12-18 (VC Lounge A2): the Lounge
+// turns sideways, page after page, even on a page that claims the finger (Event Horizon's canvas); Mine stays up and down.
 describe('how a tab turns its pages', () => {
-  it('the Lounge and Mine turn on the vertical axis, every other tab on the horizontal', () => {
-    expect(axisOf('lounge')).toBe('y');
+  it('Mine turns on the vertical axis, the Lounge and every other tab on the horizontal', () => {
+    expect(axisOf('lounge')).toBe('x');
     expect(axisOf('mine')).toBe('y');
     expect(axisOf('like')).toBe('x');
     expect(axisOf('favorite')).toBe('x');
