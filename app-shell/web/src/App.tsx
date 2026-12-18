@@ -50,6 +50,8 @@ import { Info, Rail, Tiffins } from './Rail.js';
 import { autoOnce } from './once.js';
 import { crossTo, moveOf, shownOf, tiffinBeside, tiffinsOf, withPage, type Floor, type Move } from './reach.js';
 import { addressOf, lastAsk, linkOf, madeCard, staysOn } from './stand.js';
+import { arrive, namesPage, type Closed } from './arrive.js';
+import { Shut } from './Shut.js';
 
 /** How long after the first page is in that the agent leans in, and how long it waits there before stepping back. */
 const LEAN_IN = 2800, LEAN_OUT = 1500;
@@ -61,6 +63,8 @@ const query = new URLSearchParams(location.search);
 const sharedPage = query.get('p');
 /** The key a shared link carries (src/page/link.ts): a page in someone's Mine plays only by it. */
 const sharedKey = /^[0-9a-z]{1,12}\.[A-Za-z0-9_-]{43}$/.test(query.get('k') ?? '') ? query.get('k') : null;
+/** A link that names a page is asked about at once, before any feed: that page plays first, or the stage says why it does not (arrive.ts). */
+const arriving = namesPage(sharedPage) ? arrive(sharedPage, sharedKey) : null;
 const arrival = { join: query.get('join') === '1', ok: query.get('auth') === 'ok', error: query.get('auth_error'), young: query.get('age') === 'no', chatgpt: query.get('chatgpt'), google: query.get('google') };
 if (arrival.join || arrival.ok || arrival.error || arrival.young || arrival.chatgpt || arrival.google) history.replaceState(null, '', sharedPage ? addressOf(sharedPage, 'page', sharedKey) : '/');
 /** A Hermes's QR opened the app (src/hermes/gateway.ts): kept ten minutes, so it survives the sign-in on the way (Campsite #361). */
@@ -301,6 +305,22 @@ export function App(): JSX.Element {
 
   // The pages of the tab: Lounge is every store's tiffin; Mine is the ones you made. A shared page opens where it is.
   const [fresh, setFresh] = useState(0);
+  // A link that names a page: no feed is asked until it is answered, so no other page plays first (owner 12-18).
+  // Someone else's opens in the Lounge, the person's own in Mine; one that does not open shuts the stage and says why.
+  const [landed, setLanded] = useState(arriving === null);
+  const [closed, setClosed] = useState<Closed | null>(null);
+  useEffect(() => {
+    void arriving?.then((a) => {
+      if (a && 'page' in a) {
+        (a.own ? lone : guest).current = a.page; opening.current = a.page.id;
+        const t: Tab = a.own ? 'mine' : 'lounge';
+        setTabNow(t); setDrawn(t);
+      } else if (a) { setClosed(a.closed); sharedLeft.current = null; }
+      setLanded(true);
+    });
+  }, []);
+  /** Out of a shut stage: the address names no page any more. */
+  const unshut = (): void => { setClosed(null); history.replaceState(null, '', '/'); };
   const opened = useRef(false);
   /** Where the page stood on the face a turn brings back, so reloading its feed does not send it to the cover. */
   const stood = useRef<number | null>(null);
@@ -308,6 +328,7 @@ export function App(): JSX.Element {
   // Only the feed asked last is put on stage (stand.ts lastAsk, #633).
   const feeds = useRef(lastAsk());
   useEffect(() => {
+    if (!landed) return;
     const latest = feeds.current.ask();
     feed(tab).then((got) => {
       if (!latest()) return;
@@ -353,13 +374,14 @@ export function App(): JSX.Element {
       const back = stood.current; stood.current = null;
       setAt(i > 0 ? i : Math.min(back ?? 0, Math.max(0, shown.length - 1)));
     }, () => notify({ title: 'Pages did not load', line: 'Pull down to try again' }));
-  }, [tab, fresh, me?.person?.email]);
+  }, [tab, fresh, me?.person?.email, landed]);
 
   // The face turned away is loaded too, so the turn shows its pages.
   useEffect(() => {
+    if (!landed) return;
     const o: Slot = slotOf(live.current.tab) === 'lounge' ? 'mine' : 'lounge';
     feed(o).then((ps) => { if (slotOf(live.current.tab) !== o) setHeld((h) => ({ ...h, [o]: { all: ps, at: 0, channel: null, reading: o === 'mine' ? { from: null } : null } })); }, () => undefined);
-  }, [me?.person?.email]);
+  }, [me?.person?.email, landed]);
 
   const notify = useCallback((n: Omit<Note, 'id'>) => setNotes((q) => [...q, { ...n, id: Date.now() + Math.random() }]), []);
 
@@ -985,10 +1007,10 @@ export function App(): JSX.Element {
   stageId.current = page?.id;
   // The address says which page is on stage (/?p=…), so a reload opens it again. In Mine's gallery, with the page folded back, there is none.
   useEffect(() => {
-    if (!opened.current) return;
+    if (!opened.current || closed) return;
     const want = addressOf(page?.id, floor, page?.key);
     if (location.pathname + location.search !== want) history.replaceState(null, '', want);
-  }, [page?.id, floor, tab]);
+  }, [page?.id, floor, tab, closed]);
   // Another page or tab on stage, or anything laid over it (the talk, a sheet, the profile), ends focus.
   useEffect(() => { setFocus(false); }, [page?.id, tab]);
   useEffect(() => { if (curtain !== 'closed' || more || said || profile) setFocus(false); }, [curtain, more, said, profile]);
@@ -1120,13 +1142,13 @@ export function App(): JSX.Element {
           return <div key={sl} className="face" data-on={on ? '' : undefined} data-lean={dest ? '' : undefined} inert={!on} style={{ transform: faceTransform(rest && !lean, on, sl) }}>
             {gallery ? <>
               <Gallery pages={ps} at={v!.at} rail={lane} reading={rd !== null} onShown={first} onOpen={(i, from) => { setAt(i); setReading({ from }); }} />
-              {rd && pg && framesOn(on, rest) && <Opened from={rd.from} pageId={pg.id} leave={leave} onFold={setFolding} onGone={() => { setFolding(false); setReading(null); }}>{page}</Opened>}
-            </> : <>{ps.length > 0 && framesOn(on, rest) && page()}</>}
-            {t === 'mine' && v && (firstDue(v.all, Boolean(me?.person)) ? <First busy={firsting} onGo={makeFirst} ko={ko} /> : <Tiffins pages={v.all} on={sh} onPick={(c) => { setChannel(c); setAt(0); }} onNew={newTiffin} />)}
+              {rd && pg && framesOn(on, rest) && !closed && <Opened from={rd.from} pageId={pg.id} leave={leave} onFold={setFolding} onGone={() => { setFolding(false); setReading(null); }}>{page}</Opened>}
+            </> : <>{ps.length > 0 && framesOn(on, rest) && !closed && page()}</>}
+            {t === 'mine' && v && !closed && (firstDue(v.all, Boolean(me?.person)) ? <First busy={firsting} onGo={makeFirst} ko={ko} /> : <Tiffins pages={v.all} on={sh} onPick={(c) => { setChannel(c); setAt(0); }} onNew={newTiffin} />)}
           </div>;
         })}
-      </div></div>
-      <Header tab={tab} onTab={setTab} onMark={onMark} waiting={umbrellaLit} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
+      </div>{closed && <Shut why={closed} onLounge={() => { unshut(); setTab('lounge'); }} />}</div>
+      <Header tab={tab} onTab={(t) => { if (closed) unshut(); setTab(t); }} onMark={onMark} waiting={umbrellaLit} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
       {calm && quiet && <div className="wake" aria-hidden="true" />}
       <button className="focus-exit tap" type="button" aria-label="Exit focus" data-on={focus ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={() => setFocus(false)}><i><Focus out={false} /></i></button>
     </div>

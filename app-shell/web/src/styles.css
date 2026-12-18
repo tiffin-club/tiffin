@@ -1063,3 +1063,14 @@ body[data-player-full] { overflow: hidden; }
 /* Until the page on stage has drawn its first frame, its own colour and picture stand there (ready.ts, #513); then they fade off. */
 .pages .wait { position: absolute; inset: 0; z-index: 30; pointer-events: none; background-size: cover; background-position: center; }
 .pages .wait[data-gone] { opacity: 0; visibility: hidden; transition: opacity .25s var(--ease), visibility 0s .25s; }
+
+/* A link that names a page that does not open (Shut.tsx): the page's place, face down or empty, and the one way on. */
+.shut { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: var(--safe-top) 24px var(--safe-bottom); text-align: center; color: var(--t1); }
+.shut-card { width: min(34vw, 150px); aspect-ratio: 390 / 844; margin-bottom: 14px; border-radius: 16px; display: grid; place-items: center; color: var(--t2); box-shadow: inset 0 0 0 1px var(--line); animation: shut-in 420ms var(--ease) both; }
+.shut[data-why="private"] .shut-card { background: var(--raised); }
+.shut[data-why="missing"] .shut-card { box-shadow: none; outline: 1.5px dashed var(--line); outline-offset: -1.5px; }
+.shut-title { margin: 0; font-size: 20px; font-weight: 600; }
+.shut-line { margin: 0; font-size: 15px; color: var(--t2); }
+.shut .btn { margin-top: 14px; }
+@keyframes shut-in { from { opacity: 0; transform: translateY(10px) scale(.96); } }
+@media (prefers-reduced-motion: reduce) { .shut-card { animation: none; } }
