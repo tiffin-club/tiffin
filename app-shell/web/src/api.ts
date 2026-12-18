@@ -131,7 +131,8 @@ export const api = {
   /** Publishes a made tiffin: the product that leads, and how many product pages; each one published is counted. */
   publish: (id: string, lead: string, pages: number) => post<Published>('/api/publish', { id, lead, pages }).catch((): Published => ({ error: 'NOT_PUBLISHED' })),
   me: async (): Promise<Me> => (await fetch('/api/me', { credentials: 'same-origin' })).json() as Promise<Me>,
-  testIn: () => post<{ ok: boolean }>('/auth/test'),
+  /** The test sign-in (staging); `then`, a page's own address, is where joining sends the person (src/account/auth.ts). */
+  testIn: (then?: string) => post<{ ok: boolean }>('/auth/test' + (then ? '?then=' + encodeURIComponent(then) : '')),
   age: (born: { year: number; month?: number; day?: number }) => post<{ ok: boolean }>('/api/age', born),
   join: (personal: boolean) => post<{ ok?: boolean; error?: string; then?: string }>('/api/join', { personal }),
   about: (topics: string[]) => post<{ ok: boolean; topics: string[] }>('/api/about', { topics }),

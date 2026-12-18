@@ -51,7 +51,7 @@ import { autoOnce } from './once.js';
 import { crossTo, moveOf, shownOf, tiffinBeside, tiffinsOf, withPage, type Floor, type Move } from './reach.js';
 import { addressOf, lastAsk, linkOf, madeCard, staysOn } from './stand.js';
 import { arrive, namesPage, type Closed } from './arrive.js';
-import { Shut } from './Shut.js';
+import { Shut, type Way } from './Shut.js';
 
 /** How long after the first page is in that the agent leans in, and how long it waits there before stepping back. */
 const LEAN_IN = 2800, LEAN_OUT = 1500;
@@ -319,6 +319,13 @@ export function App(): JSX.Element {
       setLanded(true);
     });
   }, []);
+  /** Signed out on a private page's link: one sign-in, then joining or Google sends the person back to that page (src/account/auth.ts `then`). */
+  const wayBack = (m: { google: boolean; test: boolean }, id: string): Way | undefined => {
+    const then = addressOf(id, 'page');
+    if (m.google) return { href: '/auth/google/start?then=' + encodeURIComponent(then) };
+    if (m.test) return { onTap: () => { void api.testIn(then).then(async () => { setMe(await api.me()); setTurns([{ step: 'born' }]); setCurtain('open'); }); } };
+    return undefined;
+  };
   /** Out of a shut stage: the address names no page any more. */
   const unshut = (): void => { setClosed(null); history.replaceState(null, '', '/'); };
   const opened = useRef(false);
@@ -665,6 +672,8 @@ export function App(): JSX.Element {
     return () => lift.current?.cancel();
   }, []);
   const first = useCallback(() => lift.current?.now(), []);
+  // A shut stage has no page to wait for: the mark leaves as soon as it says why.
+  useEffect(() => { if (closed) lift.current?.now(); }, [closed]);
   useEffect(() => {
     if (!started) return;
     // Docked, until the person has opened the talk once, the lean-in stays and names itself in its pill (no way to
@@ -1147,7 +1156,7 @@ export function App(): JSX.Element {
             {t === 'mine' && v && !closed && (firstDue(v.all, Boolean(me?.person)) ? <First busy={firsting} onGo={makeFirst} ko={ko} /> : <Tiffins pages={v.all} on={sh} onPick={(c) => { setChannel(c); setAt(0); }} onNew={newTiffin} />)}
           </div>;
         })}
-      </div>{closed && <Shut why={closed} onLounge={() => { unshut(); setTab('lounge'); }} />}</div>
+      </div>{closed && <Shut why={closed} onLounge={() => { unshut(); setTab('lounge'); }} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}</div>
       <Header tab={tab} onTab={(t) => { if (closed) unshut(); setTab(t); }} onMark={onMark} waiting={umbrellaLit} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
       {calm && quiet && <div className="wake" aria-hidden="true" />}
       <button className="focus-exit tap" type="button" aria-label="Exit focus" data-on={focus ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={() => setFocus(false)}><i><Focus out={false} /></i></button>

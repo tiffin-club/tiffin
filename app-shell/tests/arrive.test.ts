@@ -44,3 +44,24 @@ describe('the app on a link that names a page', async () => {
     expect(app).toMatch(/\{closed && <Shut why=\{closed\}/);
   });
 });
+
+// Owner 12-18: a private page's link opened signed out offers one sign-in that comes back to that page.
+describe('a private page\'s link, signed out', async () => {
+  const { readFileSync } = await import('node:fs');
+  const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+  const shut = readFileSync(new URL('../web/src/Shut.tsx', import.meta.url), 'utf8');
+  it('offers a sign-in only to someone signed out, and it carries the page\'s own address', () => {
+    expect(app).toMatch(/signIn=\{closed === 'private' && me && !me\.person \? wayBack\(me, sharedPage!\) : undefined\}/);
+    expect(app).toMatch(/'\/auth\/google\/start\?then=' \+ encodeURIComponent\(then\)/);
+    expect(app).toMatch(/api\.testIn\(then\)/);
+    expect(shut).toMatch(/Sign in to open/);
+  });
+});
+
+describe('a shut stage', async () => {
+  const { readFileSync } = await import('node:fs');
+  const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+  it('lifts the opening mark at once: it has no page frame to wait for', () => {
+    expect(app).toMatch(/useEffect\(\(\) => \{ if \(closed\) lift\.current\?\.now\(\); \}, \[closed\]\);/);
+  });
+});
