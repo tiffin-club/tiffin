@@ -58,8 +58,9 @@ const thenOf = async (db: D1Database, device: string): Promise<string | null> =>
  * has no session, signs in once and lands on that page. Only /?p=<page id> is kept; who may see it is still the page's (link.ts).
  */
 const THEN_S = 900;
+const PAGE_THEN = /^\/\?p=pg_[a-z0-9]{12,32}$/;
 const holdThen = async (db: D1Database, device: string, then: string | null): Promise<void> => {
-  if (then && /^\/\?p=pg_[a-z0-9]{12,32}$/.test(then)) await hold(db, 'then:' + device, then, THEN_S);
+  if (then && PAGE_THEN.test(then)) await hold(db, 'then:' + device, then, THEN_S);
 };
 
 /** The person signed in on this request, if any. */
@@ -122,9 +123,15 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
   if (path === '/auth/google/callback' && request.method === 'GET') {
     if (!googleOn(env)) return json({ error: 'NOT_HERE' }, 404);
     const saved = await take<Pending>(db, 'oauth:' + (url.searchParams.get('state') ?? ''));
+    // A sign-in on the way to a page that does not finish comes back to that page, saying why (owner 12-18), never to the
+    // weather. The page's address is left held, for a second try.
+    const failed = async (query: string): Promise<Response> => {
+      const then = had ? await held<string>(db, 'then:' + had) : null;
+      return then && PAGE_THEN.test(then) ? new Response(null, { status: 302, headers: { location: `${env.APP_ORIGIN ?? ''}${then}&${query}`, 'cache-control': 'no-store' } }) : back(env, query);
+    };
     // Sign-in finishes only in the browser that started it: a callback link handed to someone else signs nobody in.
-    if (!saved || saved.device !== had) return back(env, 'auth_error=STATE_INVALID');
-    if (url.searchParams.get('error')) return back(env, 'auth_error=ACCESS_DENIED');
+    if (!saved || saved.device !== had) return failed('auth_error=STATE_INVALID');
+    if (url.searchParams.get('error')) return failed('auth_error=ACCESS_DENIED');
     try {
       const idToken = await exchangeCode({ clientId: env.GOOGLE_CLIENT_ID!, clientSecret: env.GOOGLE_CLIENT_SECRET!, redirectUri: redirectUri(env), code: url.searchParams.get('code') ?? '', verifier: saved.verifier });
       const claims = await verifyIdToken(idToken, env.GOOGLE_CLIENT_ID!, saved.nonce);
@@ -132,7 +139,7 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
     } catch (e) {
       const code = e instanceof AuthFailure ? e.code : 'INTERNAL';
       if (code === 'INTERNAL') console.error(JSON.stringify({ level: 'error', event: 'auth.google.failed', message: e instanceof Error ? e.message : 'unknown' }));
-      return back(env, 'auth_error=' + code);
+      return failed('auth_error=' + code);
     }
   }
 
