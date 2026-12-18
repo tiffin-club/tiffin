@@ -1,0 +1,20 @@
+import { chromium } from 'playwright';
+const [,, origin, out] = process.argv;
+const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1';
+const b = await chromium.launch({ proxy: process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY } : undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA, colorScheme: 'dark', ignoreHTTPSErrors: true });
+const p = await ctx.newPage(); const cdp = await ctx.newCDPSession(p);
+const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+const drag = async (x0, y0, x1, y1, hold = 0) => { await touch('touchStart', [{ x: x0, y: y0 }]); for (let i = 1; i <= 12; i++) { await touch('touchMove', [{ x: x0 + (x1 - x0) * i / 12, y: y0 + (y1 - y0) * i / 12 }]); await p.waitForTimeout(25); } if (hold) await p.waitForTimeout(hold); await touch('touchEnd', []); };
+const HERO = 'pg_1f655k1g006y3h4v6e';
+await p.goto(`${origin}/?p=${HERO}`); const f = await (await p.waitForSelector(`iframe[src*="${HERO}"]`, { timeout: 20000 })).contentFrame();
+await f.waitForSelector('canvas'); await p.waitForTimeout(4000);
+await p.waitForTimeout(4000);
+await touch('touchStart', [{ x: 195, y: 330 }]); for (let i = 1; i <= 6; i++) { await touch('touchMove', [{ x: 195, y: 330 + i * 20 }]); await p.waitForTimeout(25); }
+const h0 = await f.locator('#rn').textContent(); await p.waitForTimeout(2000); const h1 = await f.locator('#rn').textContent(); await touch('touchEnd', []);
+await p.waitForTimeout(2000); const h2 = await f.locator('#rn').textContent();
+await p.getByRole('button', { name: /focus/i }).first().evaluate((e) => e.click()); await p.waitForTimeout(1500);
+await drag(320, 450, 80, 450, 300); await p.waitForTimeout(400);
+await p.screenshot({ path: out + '-4-focus-turn.png' });
+console.log(JSON.stringify({ hold: [h0, h1], resumed: h2, inFocusStillOn: new URL(p.url()).searchParams.get('p') }));
+await b.close(); process.exit(0);
