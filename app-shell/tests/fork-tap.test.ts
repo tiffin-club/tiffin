@@ -22,7 +22,7 @@ describe('making a Lounge tiffin yours, from the rail', () => {
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
     expect(app).toMatch(/onFork=\{forkable\(t, pg\.id\) \? fork : undefined\}/);
     // Signed out, the tap brings the person to where signing in is; made, the page opens where it now is.
-    expect(app).toMatch(/const fork = \(\): void => \{[\s\S]*?if \(!me\?\.person\) \{ setMore\(false\); begin\('hello'\); return; \}[\s\S]*?openPage\(r\.page\)/);
+    expect(app).toMatch(/const fork = \(\): void => \{[\s\S]*?if \(!me\?\.person\) \{ setMore\(false\); setBring\([^;]*\); begin\('hello'\); return; \}[\s\S]*?openPage\(r\.page\)/);
     expect(readFileSync(new URL('../web/src/More.tsx', import.meta.url), 'utf8')).not.toMatch(/Make it mine|forkLabel/);
   });
 
@@ -39,4 +39,20 @@ describe('making a Lounge tiffin yours, from the rail', () => {
     expect(forkRefused('INTERNAL', 'en')).toBe('It was not kept. Tap it again.');
     expect(readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8')).toMatch(/notify\(\{ title: 'Not made yours', line: `\$\{was\.title\} · \$\{forkRefused\(r\.error\)\}`/);
   });
+
+  // Owner 12-18 (S3): signed out, the tap signs in once and comes back with the page made theirs.
+  it('signed out, signs in once and comes back to make that page theirs', async () => {
+    const { bringing, bringBack, googleStart } = await import('../web/src/fork.js');
+    expect(bringBack('pg_471e0h6h5o6b0u2k4v')).toBe('/?p=pg_471e0h6h5o6b0u2k4v&mine=1');
+    expect(bringing('?p=pg_471e0h6h5o6b0u2k4v&mine=1')).toBe('pg_471e0h6h5o6b0u2k4v');
+    for (const q of ['?p=pg_471e0h6h5o6b0u2k4v', '?p=t-yarn-a-com&mine=1', '?mine=1', '?p=pg_x&mine=1']) expect([q, bringing(q)]).toEqual([q, null]);
+    expect(googleStart(null)).toBe('/auth/google/start');
+    expect(googleStart('pg_471e0h6h5o6b0u2k4v')).toBe('/auth/google/start?then=%2F%3Fp%3Dpg_471e0h6h5o6b0u2k4v%26mine%3D1');
+    const { readFileSync } = await import('node:fs');
+    const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+    expect(app).toMatch(/if \(!me\?\.person\) \{ setMore\(false\); setBring\(page\.id\.startsWith\('pg_'\) \? page\.id : null\); begin\('hello'\); return; \}/);
+    expect(app).toMatch(/href: googleStart\(bring\)/);
+    expect(app).toMatch(/void api\.fork\(broughtIn\)\.then\(\(r\) => \{ if \(!\('error' in r\)\) openPage\(r\.page\); \}\)/);
+  });
 });
+

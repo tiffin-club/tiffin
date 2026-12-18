@@ -38,3 +38,18 @@ export function forkRefused(code: string, lang = typeof navigator === 'undefined
   if (code === 'NOT_FOUND') return ko ? '이 페이지는 이제 라운지에 없어요.' : 'This page is no longer in the Lounge.';
   return ko ? '담지 못했어요. 다시 눌러 주세요.' : 'It was not kept. Tap it again.';
 }
+
+/*
+ * "Make it mine" tapped signed out on a Lounge page (owner 12-18, S3): the sign-in carries the page's own address with
+ * `&mine=1` (src/account/auth.ts PAGE_THEN, the one way back #651 built), and the app makes the page theirs once it lands.
+ */
+const PG = /^pg_[a-z0-9]{12,32}$/;
+/** Where the sign-in sends the person back: the page, to be made theirs there. */
+export const bringBack = (id: string): string => `/?p=${id}&mine=1`;
+/** The page an address asks to make the person's own, or null. */
+export function bringing(search: string): string | null {
+  const q = new URLSearchParams(search), p = q.get('p');
+  return q.get('mine') === '1' && p && PG.test(p) ? p : null;
+}
+/** Google's start, going back to a page to make it theirs when one is asked for. */
+export const googleStart = (bring: string | null): string => '/auth/google/start' + (bring ? '?then=' + encodeURIComponent(bringBack(bring)) : '');
