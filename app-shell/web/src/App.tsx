@@ -1017,7 +1017,7 @@ export function App(): JSX.Element {
   // The address says which page is on stage (/?p=…), so a reload opens it again. In Mine's gallery, with the page folded back, there is none.
   useEffect(() => {
     if (!opened.current || closed) return;
-    const want = addressOf(page?.id, floor, page?.key);
+    const want = addressOf(page?.id, floor, page?.id === sharedPage ? sharedKey : null);
     if (location.pathname + location.search !== want) history.replaceState(null, '', want);
   }, [page?.id, floor, tab, closed]);
   // Another page or tab on stage, or anything laid over it (the talk, a sheet, the profile), ends focus.
