@@ -1078,3 +1078,10 @@ body[data-player-full] { overflow: hidden; }
 .shut a.btn { text-decoration: none; }
 @keyframes shut-in { from { opacity: 0; transform: translateY(10px) scale(.96); } }
 @media (prefers-reduced-motion: reduce) { .shut-card { animation: none; } }
+
+/* Mine, signed out (Locked.tsx): the gallery it would hold, blurred, under one Google button. */
+.locked { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; background: var(--page); overscroll-behavior: contain; touch-action: none; }
+.locked-grid { position: absolute; inset: calc(var(--safe-top) + 64px) 14px calc(var(--safe-bottom) + 14px); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-content: start; filter: blur(7px) saturate(1.1); opacity: .85; pointer-events: none; }
+.locked-grid span { aspect-ratio: 390 / 844; border-radius: 16px; background-size: cover; background-position: center; }
+.locked-in { position: relative; display: inline-flex; text-decoration: none; align-items: center; gap: 10px; min-height: 48px; padding: 0 22px; border-radius: 999px; font-weight: 600; box-shadow: 0 10px 40px rgba(0, 0, 0, .35); animation: shut-in 420ms var(--ease) both; }
+@media (prefers-reduced-motion: reduce) { .locked-in { animation: none; } }
