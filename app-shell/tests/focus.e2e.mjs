@@ -15,14 +15,16 @@ const fail = (m) => { throw new Error(m); };
 const { bridgeModule } = await import('../scripts/build-bridge.mjs');
 const BRIDGE = JSON.parse(bridgeModule().match(/= (".*");\n$/)[1]);
 // Made pages (pg_): Mine has its gallery under them, where an Escape that only meant to leave focus must not fold the page.
-const FIXTURES = { pg_steer: 'Steer the line', pg_first: 'Low tide, first light' };
+const FIXTURES = { pg_steer: 'Steer the line', pg_first: 'Low tide, first light', pg_tide: 'Tide tables' };
+// A second tiffin, so a sweep along the foot band in focus has one to go on to.
+const TIFFIN = { pg_tide: 'Tides' };
 const SANDBOX = "sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: " + BASE + "; connect-src blob: data:; frame-ancestors " + BASE;
 const fixtures = async (ctx) => {
-  await ctx.route(BASE + '/api/feed*', (r) => r.fulfill({ json: { pages: Object.entries(FIXTURES).map(([id, title]) => ({ id, title, tiffin: 'Fixtures', color: '#12202B', likes: 0 })) } }));
-  await ctx.route(new RegExp('^' + BASE + '/play/pg_(steer|first)(\\?.*)?$'), async (r) => {
+  await ctx.route(BASE + '/api/feed*', (r) => r.fulfill({ json: { pages: Object.entries(FIXTURES).map(([id, title]) => ({ id, title, tiffin: TIFFIN[id] ?? 'Fixtures', color: '#12202B', likes: 0 })) } }));
+  await ctx.route(new RegExp('^' + BASE + '/play/pg_(steer|first|tide)(\\?.*)?$'), async (r) => {
     const id = new URL(r.request().url()).pathname.slice('/play/pg_'.length);
     if (r.request().headers()['sec-fetch-dest'] === 'document') return r.fulfill({ status: 302, headers: { location: BASE + '/' } });
-    const html = readFileSync(new URL(`./fixtures/pages/${id}.html`, import.meta.url), 'utf8').replace('<head>', () => `<head><script>${BRIDGE}</script>`);
+    const html = readFileSync(new URL(`./fixtures/pages/${id === 'tide' ? 'first' : id}.html`, import.meta.url), 'utf8').replace('<head>', () => `<head><script>${BRIDGE}</script>`);
     return r.fulfill({ body: html, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': SANDBOX } });
   });
 };
@@ -69,7 +71,7 @@ try {
     const out = [], page = document.querySelector('.face[data-on] iframe[aria-hidden="false"]'), back = document.querySelector('.focus-exit');
     for (let y = 2; y < innerHeight; y += 22) for (let x = 2; x < innerWidth; x += 22) {
       const e = document.elementFromPoint(x, y);
-      if (e && e !== page && !back.contains(e) && !e.matches('.edge[data-side="left"]')) out.push(`${x},${y}:${e.tagName}.${e.className}`);
+      if (e && e !== page && !back.contains(e) && !e.matches('.edge[data-side="left"], .focus-band')) out.push(`${x},${y}:${e.tagName}.${e.className}`);
     }
     return out;
   });
@@ -79,7 +81,8 @@ try {
   // left) and the device's own insets, nothing more.
   const ex = await app.evaluate(() => { const e = document.querySelector('.focus-exit'), r = e.getBoundingClientRect(); return { left: e.offsetLeft, top: e.offsetTop, w: innerWidth, h: innerHeight }; });
   const [ft, fr, fb, fl] = safe.split(' ').map(parseFloat);
-  if (ft !== 0 || fr < ex.w - ex.left || fb !== 0 || fl !== 16) fail(`in focus the page is told ${safe}, the button back reaches ${ex.w - ex.left} in`);
+  const bandUp = await app.evaluate(() => { const b = document.querySelector('.focus-band[data-on]'); return b ? innerHeight - b.getBoundingClientRect().top : 0; });
+  if (ft !== 0 || fr < ex.w - ex.left || fb !== bandUp || fl !== 16) fail(`in focus the page is told ${safe}, the button back reaches ${ex.w - ex.left} in`);
   if (ex.top < ex.h * 2 / 3 - 44) fail(`the button back stands at ${ex.top}, above the thumb's third of ${ex.h}`);
   // The brake and the score are inside the safe box, and clear of the button back.
   const hud = await inside.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect().toJSON(); return { brake: r('#brake'), score: r('#hud') }; });
@@ -169,6 +172,21 @@ try {
       if (Math.round(f.page.width) !== f.w || Math.round(f.page.height) !== f.h) fail(`${at}: in focus the page is ${f.page.width}×${f.page.height}, not ${f.w}×${f.h}`);
       if (f.exit.right > f.w || f.exit.top < 0) fail(`${at}: the button back is off the screen`);
       if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/c-${name.replace(/\W+/g, '-')}-${scheme}-focus.png` });
+      // The foot band (Band.tsx): the page is told it, so the brake keeps above it; a sweep along it leads out of focus and the same
+      // finger goes on along the rail to the next tiffin.
+      const band = await p.evaluate(() => { const b = document.querySelector('.focus-band').getBoundingClientRect(), s = getComputedStyle(document.querySelector('.face[data-on] iframe[aria-hidden="false"]')); return { top: b.top, bottom: b.bottom, x: b.x + b.width / 2 }; });
+      const fr = await (await p.locator(ON + 'iframe[aria-hidden="false"]').elementHandle()).contentFrame();
+      const brake = await fr.evaluate(() => document.querySelector('#brake')?.getBoundingClientRect().bottom ?? 0);
+      if (brake > band.top) fail(`${at}: the brake (${brake}) reaches into the foot band (${band.top})`);
+      const was2 = await p.evaluate(() => document.querySelector('.face[data-on] .tiffins [aria-pressed="true"]')?.getAttribute('aria-label'));
+      const cdp2 = await c.newCDPSession(p), y2 = (band.top + band.bottom) / 2;
+      const t2 = (type, x) => cdp2.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: y2 }] });
+      await t2('touchStart', band.x); for (let i = 1; i <= 8; i++) { await t2('touchMove', band.x - 12 * i); await p.waitForTimeout(16); }
+      if (process.env.SHOTS && name === 'iPhone 14') await p.screenshot({ path: `${process.env.SHOTS}/c-${name.replace(/\W+/g, '-')}-${scheme}-band.png` });
+      await t2('touchEnd');
+      await p.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 2000 }).catch(() => fail(`${at}: a sweep along the foot band did not lead out of focus`));
+      await p.waitForFunction((w) => document.querySelector('.face[data-on] .tiffins [aria-pressed="true"]')?.getAttribute('aria-label') !== w, was2, { timeout: 2000 }).catch(() => fail(`${at}: the sweep along the foot band did not go on to the next tiffin (${was2})`));
+      if (process.env.SHOTS && name === 'iPhone 14') { await p.waitForTimeout(700); await p.screenshot({ path: `${process.env.SHOTS}/c-${name.replace(/\W+/g, '-')}-${scheme}-band-after.png` }); }
     }
     await c.close();
   }

@@ -248,7 +248,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       const r = e.getBoundingClientRect(), w = e.offsetWidth || r.width, h = e.offsetHeight || r.height;
       marks.push({ x: (e.offsetParent ? x : r.x) - at.x, y: (e.offsetParent ? y : r.y) - at.y, w, h, corner });
     };
-    if (focusRef.current) { add(app.querySelector('.focus-exit')); add(stage.current?.querySelector('.edge[data-side="left"]') ?? null); }
+    if (focusRef.current) { add(app.querySelector('.focus-exit')); add(app.querySelector('.focus-band[data-on]')); add(stage.current?.querySelector('.edge[data-side="left"]') ?? null); }
     // Stepped back (App.tsx `calm`) the marks are only faded, and still measured where they stand: the box does not change as they
     // go and come, so the page under them never moves (spec 12-16 §4.6).
     else { app.querySelectorAll('.header > *').forEach((e) => add(e)); add(face.querySelector('.rail')); add(face.querySelector('.info')); add(face.querySelector('.tiffins')); }
