@@ -21,6 +21,7 @@ Data changed on staging D1/R2 (reversible; earlier values in `data-before.jsonl`
   (the link preview's `og:image`).
 
 After, on staging at 5948b6b (390x844, headless Chromium, signed out): `compare/compare-{1,2,3}.jpg`, as-is above, after below.
+The rehearsal's steps 7 to 11 (Make it mine, sign in, Artemis in Mine, Share, a friend opening the link): `compare/rehearsal.jpg`.
 
 | Step (rehearse.mjs, staging) | ms |
 |---|---|
