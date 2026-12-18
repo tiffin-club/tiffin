@@ -89,7 +89,7 @@
 
   // Drag: a clearly sideways drag (the page turn) or vertical drag (the next tiffin) that scrolled nothing, on an element
   // the work does not claim, is the app's. Sideways drags carry dx, vertical ones dy.
-  var sy, sx, sc, claimed, gripped, axis, dy, dx, pts, lx = 0, ly = 0;
+  var sy, sx, sc, claimed, gripped, axis, dy, dx, pts, lx = 0, ly = 0, strayed = false, tapAt = null;
   // Which way the app turns this page's tab ({tiffin:'stage', turns}): up and down unless it says sideways.
   var turns = "y";
   addEventListener("message", function(e) {
@@ -199,6 +199,8 @@
     claimed = owns(e.target);
     gripped = owns(e.target, true);
     settling = glides(e.target, e.timeStamp);
+    strayed = false;
+    tapAt = e.target;
     say({ tiffin: "touch", kit: !!window.tiffinKit, claimed: claimed });
   }, { passive: true, capture: true });
   addEventListener("touchmove", function(e) {
@@ -207,6 +209,7 @@
     // kept, or the browser takes the drag as a pan and cancels the page's pointer mid-stroke.
     if (inside()) {
       var f = e.touches[0], fy = y(f) - sy, fx = x(f) - sx;
+      if (Math.abs(fy) > 10 || Math.abs(fx) > 10) strayed = true;
       if (claimed && e.cancelable && !(Math.abs(fy) >= Math.abs(fx) ? canScroll(e.target, -fy) : canScrollX(e.target, -fx))) e.preventDefault();
       return;
     }
@@ -250,6 +253,9 @@
       // A still tap on what the page claims is the way into Focus (State B, docs/INTERACTION_SPEC.md §1): the app goes in,
       // and the tap is the page's too.
       if (axis == null && gripped && !inside()) say({ tiffin: "grip" });
+      // In Focus, a still tap on what does nothing in the page brings the app's marks up over it (State B's up, owner 12-18);
+      // a tap the page takes (a control, what it plays with, a page listening on the whole window) stays the page's.
+      else if (focused && !strayed && !claimed && !gripped && idle(tapAt)) say({ tiffin: "up" });
       axis = null;
       return;
     }
@@ -713,7 +719,11 @@
   })();
   var LIVE = "a,button,input,select,textarea,label,summary,video,audio,canvas,iframe,[role=button],[role=link],[role=slider],[role=tab],[contenteditable],[tabindex],[onclick]";
   function inert(t) {
-    if (wide || window.tiffinKit || inside()) return false;
+    return !inside() && idle(t);
+  }
+  // Nothing in the work takes a tap on t: no tap listener on it or above it, no control, nothing that looks pressable.
+  function idle(t) {
+    if (wide || window.tiffinKit) return false;
     for (var e = t; e && e.nodeType === 1; e = e.parentElement) {
       if (e === document.body || e === document.documentElement) break;
       if (heard.has(e) || e.onclick || e.onpointerdown || e.onmousedown || e.ontouchstart) return false;

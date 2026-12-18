@@ -15,16 +15,14 @@ const fail = (m) => { throw new Error(m); };
 const { bridgeModule } = await import('../scripts/build-bridge.mjs');
 const BRIDGE = JSON.parse(bridgeModule().match(/= (".*");\n$/)[1]);
 // Made pages (pg_): Mine has its gallery under them, where an Escape that only meant to leave focus must not fold the page.
-const FIXTURES = { pg_steer: 'Steer the line', pg_first: 'Low tide, first light', pg_tide: 'Tide tables' };
-// A second tiffin, so a sweep along the foot band in focus has one to go on to.
-const TIFFIN = { pg_tide: 'Tides' };
+const FIXTURES = { pg_steer: 'Steer the line', pg_first: 'Low tide, first light' };
 const SANDBOX = "sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: " + BASE + "; connect-src blob: data:; frame-ancestors " + BASE;
 const fixtures = async (ctx) => {
-  await ctx.route(BASE + '/api/feed*', (r) => r.fulfill({ json: { pages: Object.entries(FIXTURES).map(([id, title]) => ({ id, title, tiffin: TIFFIN[id] ?? 'Fixtures', color: '#12202B', likes: 0 })) } }));
-  await ctx.route(new RegExp('^' + BASE + '/play/pg_(steer|first|tide)(\\?.*)?$'), async (r) => {
+  await ctx.route(BASE + '/api/feed*', (r) => r.fulfill({ json: { pages: Object.entries(FIXTURES).map(([id, title]) => ({ id, title, tiffin: 'Fixtures', color: '#12202B', likes: 0 })) } }));
+  await ctx.route(new RegExp('^' + BASE + '/play/pg_(steer|first)(\\?.*)?$'), async (r) => {
     const id = new URL(r.request().url()).pathname.slice('/play/pg_'.length);
     if (r.request().headers()['sec-fetch-dest'] === 'document') return r.fulfill({ status: 302, headers: { location: BASE + '/' } });
-    const html = readFileSync(new URL(`./fixtures/pages/${id === 'tide' ? 'first' : id}.html`, import.meta.url), 'utf8').replace('<head>', () => `<head><script>${BRIDGE}</script>`);
+    const html = readFileSync(new URL(`./fixtures/pages/${id}.html`, import.meta.url), 'utf8').replace('<head>', () => `<head><script>${BRIDGE}</script>`);
     return r.fulfill({ body: html, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': SANDBOX } });
   });
 };
@@ -71,7 +69,7 @@ try {
     const out = [], page = document.querySelector('.face[data-on] iframe[aria-hidden="false"]'), back = document.querySelector('.focus-exit');
     for (let y = 2; y < innerHeight; y += 22) for (let x = 2; x < innerWidth; x += 22) {
       const e = document.elementFromPoint(x, y);
-      if (e && e !== page && !back.contains(e) && !e.matches('.edge[data-side="left"], .focus-band')) out.push(`${x},${y}:${e.tagName}.${e.className}`);
+      if (e && e !== page && !back.contains(e) && !e.matches('.edge[data-side="left"]')) out.push(`${x},${y}:${e.tagName}.${e.className}`);
     }
     return out;
   });
@@ -81,8 +79,7 @@ try {
   // left) and the device's own insets, nothing more.
   const ex = await app.evaluate(() => { const e = document.querySelector('.focus-exit'), r = e.getBoundingClientRect(); return { left: e.offsetLeft, top: e.offsetTop, w: innerWidth, h: innerHeight }; });
   const [ft, fr, fb, fl] = safe.split(' ').map(parseFloat);
-  const bandUp = await app.evaluate(() => { const b = document.querySelector('.focus-band[data-on]'); return b ? innerHeight - b.getBoundingClientRect().top : 0; });
-  if (ft !== 0 || fr < ex.w - ex.left || fb !== bandUp || fl !== 16) fail(`in focus the page is told ${safe}, the button back reaches ${ex.w - ex.left} in`);
+  if (ft !== 0 || fr < ex.w - ex.left || fb !== 0 || fl !== 16) fail(`in focus the page is told ${safe}, the button back reaches ${ex.w - ex.left} in`);
   if (ex.top < ex.h * 2 / 3 - 44) fail(`the button back stands at ${ex.top}, above the thumb's third of ${ex.h}`);
   // The brake and the score are inside the safe box, and clear of the button back.
   const hud = await inside.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect().toJSON(); return { brake: r('#brake'), score: r('#hud') }; });
@@ -123,8 +120,19 @@ try {
   await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'));
   await app.waitForTimeout(400);
 
-  // 4. The one button back (and Escape, and the system's back) leads out. The page is told its edges again, and the same drag turns it.
+  // 3c. A game listens for taps on its whole window: a still tap on it is the game's, and brings nothing of the app up.
+  await touch('touchStart', mid[0], mid[1] - 100); await touch('touchEnd'); await app.waitForTimeout(500);
+  if (await app.evaluate(() => document.querySelector('.app').hasAttribute('data-up'))) fail('a tap the game takes brought the marks up');
+
+  // 4. The button brings the marks up and the page steps back clear of them; in them, Focus leads out. Escape and the system's
+  //    back lead out too. The page is told its edges again, and the same drag turns it.
   await app.locator('.focus-exit').click();
+  await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-up'), null, { timeout: 2000 }).catch(() => fail('the button did not bring the marks up'));
+  await app.waitForTimeout(600);
+  const clear = await app.evaluate(() => { const g = document.querySelector('.face[data-on] .pages').getBoundingClientRect(), r = document.querySelector('.face[data-on] .rail').getBoundingClientRect(), h = document.querySelector('.header .end').getBoundingClientRect(); return { page: g.toJSON(), rail: r.left, head: h.bottom }; });
+  if (clear.page.right > clear.rail || clear.page.top < clear.head) fail(`with the marks up the page lies under them: ${JSON.stringify(clear)}`);
+  if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/f4-up.png` });
+  await app.locator(ON + '.rail [aria-label="Focus"]').click();
   await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 2000 });
   await app.waitForTimeout(400);
   if (!(await stageBox())) fail('out of focus again the page is told ' + (await safeBox()));
@@ -145,6 +153,24 @@ try {
   await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 2000 }).catch(() => fail('Escape in the page did not lead out of focus'));
   await app.waitForTimeout(800);
   if (await app.evaluate(() => document.documentElement.hasAttribute('data-floor'))) fail('Escape in the page left focus and folded the page into the gallery');
+  // A page of words takes no tap: in focus a still tap on it brings the marks up; a sweep down on the page stepped back, or a tap
+  // on it, puts them away and it fills the screen again, still in focus.
+  const isUp = () => app.evaluate(() => document.querySelector(".app").hasAttribute("data-up"));
+  await app.locator(ON + '.rail [aria-label="Focus"]').click();
+  await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'));
+  await app.waitForTimeout(400);
+  const tap = async () => { await touch('touchStart', mid[0], mid[1] - 150); await touch('touchEnd'); await app.waitForTimeout(600); };
+  await tap();
+  if (!(await isUp())) fail('a tap on a page of words in focus did not bring the marks up');
+  await sweep([mid[0], mid[1] - 100], [mid[0], mid[1] + 60]);
+  await app.waitForTimeout(600);
+  if ((await isUp()) || !(await focused())) fail('a sweep down on the page stepped back did not bring it back to the whole screen');
+  await tap();
+  if (!(await isUp())) fail('a second tap did not bring the marks up again');
+  await tap();
+  if ((await isUp()) || !(await focused())) fail('a tap on the page stepped back did not bring it back to the whole screen');
+  if (await app.evaluate(() => getComputedStyle(document.querySelector('.face[data-on] .pages')).transform !== 'none')) fail('the page did not stand whole again');
+  await app.keyboard.press('Escape');
   // 5. The rail with its Focus button fits on the simulated iPhone classes, in light and dark, in Mine and in the Lounge (the tallest rail:
   //    comments and a fork too): below the header, above the foot, and in focus the page has the whole screen with one button back.
   for (const name of ['iPhone SE (3rd gen)', 'iPhone 14', 'iPhone 15 Pro Max']) for (const scheme of ['light', 'dark']) for (const tab of ['Mine', 'Lounge']) {
@@ -172,21 +198,6 @@ try {
       if (Math.round(f.page.width) !== f.w || Math.round(f.page.height) !== f.h) fail(`${at}: in focus the page is ${f.page.width}×${f.page.height}, not ${f.w}×${f.h}`);
       if (f.exit.right > f.w || f.exit.top < 0) fail(`${at}: the button back is off the screen`);
       if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/c-${name.replace(/\W+/g, '-')}-${scheme}-focus.png` });
-      // The foot band (Band.tsx): the page is told it, so the brake keeps above it; a sweep along it leads out of focus and the same
-      // finger goes on along the rail to the next tiffin.
-      const band = await p.evaluate(() => { const b = document.querySelector('.focus-band').getBoundingClientRect(), s = getComputedStyle(document.querySelector('.face[data-on] iframe[aria-hidden="false"]')); return { top: b.top, bottom: b.bottom, x: b.x + b.width / 2 }; });
-      const fr = await (await p.locator(ON + 'iframe[aria-hidden="false"]').elementHandle()).contentFrame();
-      const brake = await fr.evaluate(() => document.querySelector('#brake')?.getBoundingClientRect().bottom ?? 0);
-      if (brake > band.top) fail(`${at}: the brake (${brake}) reaches into the foot band (${band.top})`);
-      const was2 = await p.evaluate(() => document.querySelector('.face[data-on] .tiffins [aria-pressed="true"]')?.getAttribute('aria-label'));
-      const cdp2 = await c.newCDPSession(p), y2 = (band.top + band.bottom) / 2;
-      const t2 = (type, x) => cdp2.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: y2 }] });
-      await t2('touchStart', band.x); for (let i = 1; i <= 8; i++) { await t2('touchMove', band.x - 12 * i); await p.waitForTimeout(16); }
-      if (process.env.SHOTS && name === 'iPhone 14') await p.screenshot({ path: `${process.env.SHOTS}/c-${name.replace(/\W+/g, '-')}-${scheme}-band.png` });
-      await t2('touchEnd');
-      await p.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 2000 }).catch(() => fail(`${at}: a sweep along the foot band did not lead out of focus`));
-      await p.waitForFunction((w) => document.querySelector('.face[data-on] .tiffins [aria-pressed="true"]')?.getAttribute('aria-label') !== w, was2, { timeout: 2000 }).catch(() => fail(`${at}: the sweep along the foot band did not go on to the next tiffin (${was2})`));
-      if (process.env.SHOTS && name === 'iPhone 14') { await p.waitForTimeout(700); await p.screenshot({ path: `${process.env.SHOTS}/c-${name.replace(/\W+/g, '-')}-${scheme}-band-after.png` }); }
     }
     await c.close();
   }

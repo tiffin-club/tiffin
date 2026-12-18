@@ -86,7 +86,7 @@ try {
   const inFocus = await drag();
   await shot('4-focus-selection');
   if (inFocus) fail('in focus the words were selected: ' + inFocus.slice(0, 30));
-  await app.locator('.focus-exit').click();
+  await app.keyboard.press('Escape');
   await app.waitForTimeout(400);
   if (await words.evaluate(() => getSelection().toString())) fail('out of focus the selection stays');
   if (!(await words.evaluate(() => document.documentElement.hasAttribute('data-tf-stage')))) fail('out of focus the page is not on the stage again');

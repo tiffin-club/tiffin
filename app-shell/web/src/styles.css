@@ -111,7 +111,13 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .pages .edge[data-side='right'] { right: 0; }
 /* A pull out of Focus (leave.ts): the page follows the finger, and springs back whole when let go short. */
 .pages[data-pull] { overflow: hidden; }
-.pages[data-pull='back'] { transition: transform 300ms cubic-bezier(.32, .72, 0, 1), border-radius 300ms cubic-bezier(.32, .72, 0, 1); }
+.pages { transition: transform 360ms cubic-bezier(.32, .72, 0, 1); }
+.pages[data-pull=''] { transition: none; }
+.pages[data-pull='back'] { transition: transform 300ms cubic-bezier(.32, .72, 0, 1); }
+/* Focus with the marks up (up.ts): the page stands back, rounded, in the room the marks leave; a tap on it or a sweep down brings it back. */
+.pages[data-up] { overflow: hidden; border-radius: 20px; }
+.pages[data-up] iframe { pointer-events: none; }
+.pages .catch { position: absolute; inset: 0; z-index: 25; touch-action: none; }
 /* Paper: the page is turned from its bottom right corner (src/fold.ts): the page is clipped to what is
    still flat, the fold's back and the shadow it throws are shapes of their own. */
 .cast, .flap { position: absolute; inset: 0; pointer-events: none; }
@@ -183,10 +189,10 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .app[data-calm] .header > * { pointer-events: none; }
 .header, .rail, .rail > * { transition: opacity 160ms var(--ease); }
 .wake { position: absolute; z-index: 12; top: 0; left: 0; right: 0; height: calc(var(--safe-top) + 56px); touch-action: none; }
-.app[data-focus] :is(.header, .rail, .info, .tiffins) { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
-/* The foot band in Focus (Band.tsx): where the tiffins rail lies, over the page; it takes touches only in focus or while held. */
-.focus-band { position: absolute; z-index: 11; left: 12px; right: 12px; bottom: var(--safe-bottom); height: 44px; touch-action: none; pointer-events: none; }
-.focus-band[data-on] { pointer-events: auto; }
+.app[data-focus] :is(.header, .rail, .info, .tiffins) { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), translate 360ms cubic-bezier(.32, .72, 0, 1), visibility 0s linear 200ms; }
+.app[data-focus] .header { translate: 0 -12px; }
+.app[data-focus] :is(.rail, .info, .tiffins) { translate: 0 12px; }
+.app[data-focus][data-up] :is(.header, .rail, .info, .tiffins) { opacity: 1; visibility: visible; pointer-events: auto; translate: none; transition: opacity 280ms var(--ease), translate 360ms cubic-bezier(.32, .72, 0, 1), visibility 0s; }
 /* Where the rail's Focus button stood (owner 12-18): the way back is under the thumb that went in. */
 .focus-exit { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 182px); right: max(14px, calc(env(safe-area-inset-right) + 4px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; scale: .8; transition: opacity 200ms var(--ease), scale 300ms var(--ease), visibility 0s linear 200ms; }
 .focus-exit i { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; background: rgba(0, 0, 0, .3); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); color: rgba(255, 255, 255, .88); }
@@ -551,7 +557,7 @@ html[data-posture='medium'] .face:has(> .tiffins) .gallery, html[data-posture='e
   .curtain, .app, .scene, .curtain-body, .pf-group, .cube, .face { transition: none; }
   .brolly .turn, .brolly i { animation: none; }
   .rail button[data-play] { animation: none; }
-  .focus-exit, .pages[data-pull='back'] { transition: none; }
+  .focus-exit, .pages, .pages[data-pull='back'], .app[data-focus] :is(.header, .rail, .info, .tiffins) { transition: none; }
   .brolly { animation: writing 1200ms var(--ease) infinite both; }
 }
 

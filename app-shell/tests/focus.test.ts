@@ -54,7 +54,7 @@ describe('the bridge lets the page keep everything in focus', () => {
     expect(src).toMatch(/if \(inside\(\) && k !== "Escape"\) return;/);
     expect(src).toMatch(/e\.defaultPrevented \|\| inside\(\) \|\| e\.ctrlKey/);
     expect(src).toMatch(/!\(s\.d > 0\) \|\| inside\(\)|!\(T\.d > 0\) \|\| inside\(\)/);
-    expect(src).toMatch(/if \(wide \|\| window\.tiffinKit \|\| inside\(\)\) return false;/);
+    expect(src).toMatch(/function inert\(t\) \{\n    return !inside\(\) && idle\(t\);/);
   });
   it('says a page declared as played with the hands, and only that', () => {
     expect(src).toMatch(/meta\[name="tiffin-mode"\]/);
@@ -69,13 +69,13 @@ describe('the way in and the way out', () => {
   const app = read('../web/src/App.tsx'), css = read('../web/src/styles.css');
   it('the rail has the button, and it shows where a page says it is played with the hands, never entering for the person', () => {
     const rail = read('../web/src/Rail.tsx');
-    expect(rail).toMatch(/aria-label="Focus" onClick=\{onFocus\}/);
+    expect(rail).toMatch(/aria-label="Focus" aria-pressed=\{focused\} onClick=\{onFocus\}/);
     expect(rail).toMatch(/data-play=\{play \? '' : undefined\}/);
-    expect(app).toMatch(/onFocus=\{\(\) => setFocus\(true\)\} play=\{plays\.has\(pg\.id\)\}/);
+    expect(app).toMatch(/onFocus=\{\(\) => setFocus\(!focus\)\} focused=\{focus\} play=\{plays\.has\(pg\.id\)\}/);
     expect(app).not.toMatch(/onPlay=\{[^}]*setFocus\(true\)/);
   });
   it('one button back, Escape and the system\'s back lead out, and so does anything laid over the page or another page', () => {
-    expect(app).toMatch(/aria-label="Exit focus"/);
+    expect(app).toMatch(/aria-label="Show controls"/);
     expect(app).toMatch(/addEventListener\('keydown', esc, true\)/);
     expect(app).toMatch(/backCloses\(\(\) => setFocus\(false\)\)/);
     expect(app).toMatch(/useEffect\(\(\) => \{ setFocus\(false\); \}, \[page\?\.id, tab\]\)/);
