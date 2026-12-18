@@ -1,3 +1,4 @@
+import { goOf } from './go.js';
 import { personOf } from '../account/auth.js';
 import { dayOf } from '../page/bundle.js';
 import { withBridge } from '../play/bridge.js';
@@ -152,7 +153,7 @@ export async function forks(request: Request, env: ForkEnv): Promise<Response | 
   headers.set('vary', 'Sec-Fetch-Dest');
   if (!play[2]) return new Response(withBridge(coverPage(copy.s)), { headers });
   const it = copy.s.items.find((x) => x.name === copy.pieces[Number(play[2]) - 1]);
-  return it ? new Response(withBridge(piecePage(copy.s, it)), { headers }) : new Response('Not found', { status: 404 });
+  return it ? new Response(withBridge(piecePage(copy.s, it, (to) => goOf(url.origin, `f-${row!.id}.${play[2]}`, to))), { headers }) : new Response('Not found', { status: 404 });
 }
 
 /** How much of a product's own words a twist is made on. */
