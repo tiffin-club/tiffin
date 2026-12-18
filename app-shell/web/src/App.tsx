@@ -15,7 +15,7 @@ import { pressedOf } from './turn.js';
 import { backOf, hermesSilent, joined, limited, lineThread, threadOf, noModel, offered, paragraphs, restored, scopeAt, scopeMay, startOver, talksKorean, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
-import { forkAskNow, forkAsked, forkRefused, forkable } from './fork.js';
+import { bringBack, bringing, forkAskNow, forkAsked, forkRefused, forkable, googleStart } from './fork.js';
 import { Profile, type Opens } from './Profile.js';
 import { Agree, TOPICS, Topics } from './Join.js';
 import { bornSaid } from './onboard.js';
@@ -62,6 +62,8 @@ export const CALM_AFTER = 2500;
 /** A page shared as /?p={id} opens on that page. Back from Google, the address says how it went; it is read once. */
 const query = new URLSearchParams(location.search);
 const sharedPage = query.get('p');
+/** A Lounge page to make theirs, asked for before signing in (fork.ts bringing): done once they land signed in. */
+const broughtIn = bringing(location.search);
 /** The key a shared link carries (src/page/link.ts): a page in someone's Mine plays only by it. */
 const sharedKey = /^[0-9a-z]{1,12}\.[A-Za-z0-9_-]{43}$/.test(query.get('k') ?? '') ? query.get('k') : null;
 /** A link that names a page is asked about at once, before any feed: that page plays first, or the stage says why it does not (arrive.ts). */
@@ -250,6 +252,8 @@ export function App(): JSX.Element {
   // The talk's language: the person's last words, or the phone's before they said any (talked.ts).
   const ko = talksKorean(turns.findLast((x) => x.answer)?.answer ?? '', navigator.language);
   const [me, setMe] = useState<Me | null>(null);
+  /** A Lounge page whose "Make it mine" was tapped signed out: the sign-in goes back to it (fork.ts googleStart). */
+  const [bring, setBring] = useState<string | null>(null);
   // Signed in, the turn kept on the account is the one shown, on this device too (turning.ts keptTurning).
   useEffect(() => {
     // The house's default (/admin) is shown where neither the account nor this device chose one, and never kept as a choice.
@@ -417,7 +421,7 @@ export function App(): JSX.Element {
     const plan = rail?.chatgpt;
     const planChoice: Choice[] = !plan ? [] : !plan.connected ? [{ label: 'Use my ChatGPT', kind: 'quiet', href: '/auth/chatgpt/start' }]
       : plan.status === 'reconnect' ? [{ label: 'Reconnect ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }] : [];
-    const signIn: Choice[] = me?.google ? [{ label: 'Continue with Google', kind: 'solid', icon: 'google', href: '/auth/google/start' }]
+    const signIn: Choice[] = me?.google ? [{ label: 'Continue with Google', kind: 'solid', icon: 'google', href: googleStart(bring) }]
       : me?.test ? [{ label: 'Continue as a test person', kind: 'solid', go: 'test' }] : [];
     return {
       hello: { lines: ['Hi, I’m your tiffin agent.'], body: <Mini kind="acts" />, choices: [...signIn, { label: 'Just watch', kind: 'quiet', go: 'watch' }] },
@@ -471,7 +475,7 @@ export function App(): JSX.Element {
         ask: 'Reply...',
       },
     };
-  }, [me, rail, making, asking, curtain, turns]);
+  }, [me, rail, making, asking, curtain, turns, bring]);
   // What the agent runs on is asked once someone is signed in.
   useEffect(() => { if (me?.person) void api.rail().then(setRail); else setRail(null); }, [me?.person?.email]);
   /** The house's share reached (owner 12-11): what the agent says, with the tap on to the person's own ChatGPT where it can be of use. */
@@ -730,7 +734,7 @@ export function App(): JSX.Element {
     if (c.copy) { void navigator.clipboard?.writeText(c.copy).then(() => notify({ title: 'Copied' }), () => undefined); return; }
     if (c.go?.startsWith('uses-')) { const to = usesNext(c.go.slice(5) as Uses, rail?.chatgpt); advance(c.label, to === 'hermes' ? 'ready' : to); if (to === 'hermes') setProfile('hermes'); return; }
     if (c.href) { if (turns[turns.length - 1]?.step === 'plan') sessionStorage.setItem(FROM_PLAN, '1'); location.href = c.href; return; }
-    if (c.go === 'test') { advance(c.label, 'test'); void api.testIn().then(async () => { setMe(await api.me()); setTurns((t) => [...t.slice(0, -1), { step: 'born' }]); }); return; }
+    if (c.go === 'test') { advance(c.label, 'test'); void api.testIn(bring ? bringBack(bring) : undefined).then(async () => { setMe(await api.me()); setTurns((t) => [...t.slice(0, -1), { step: 'born' }]); }); return; }
     if (c.go === 'unplug') { advance(c.label, 'unplug'); void api.plan({ off: true }).then(() => api.rail()).then(setRail); return; }
     // The greeting's one page (spec 12-11): Start makes it as any page the talk names is made; Hide takes the card away.
     if (c.go === 'card-start' || c.go === 'card-hide') {
@@ -1090,7 +1094,7 @@ export function App(): JSX.Element {
   // A Lounge tiffin made the person's own (spec 12-11, Lounge Fork): kept 1:1 in Mine, and that page opens there, in its tiffin.
   const fork = (): void => {
     if (!page) return;
-    if (!me?.person) { setMore(false); begin('hello'); return; }
+    if (!me?.person) { setMore(false); setBring(page.id.startsWith('pg_') ? page.id : null); begin('hello'); return; }
     const was = page;
     void api.fork(was.id).then((r) => {
       if ('error' in r) { notify({ title: 'Not made yours', line: `${was.title} · ${forkRefused(r.error)}`, color: was.color }); return; }
@@ -1101,6 +1105,14 @@ export function App(): JSX.Element {
       setForked({ tiffin: was.tiffin, turn: forkAsked({ id: r.page, title: was.title, tiffin: was.tiffin }) });
     });
   };
+
+  // Back from signing in on the way to make a Lounge page theirs: it is made theirs now, and opens in Mine.
+  const brought = useRef(false);
+  useEffect(() => {
+    if (!broughtIn || brought.current || !me?.person) return;
+    brought.current = true;
+    void api.fork(broughtIn).then((r) => { if (!('error' in r)) openPage(r.page); });
+  }, [me?.person?.email]);
 
   const stage = stageOf(curtain, panel);
   /** A turn past the end of the tiffin on Mine goes on to the tiffin beside (reach.ts crossTo): its first page up, its last down. */
