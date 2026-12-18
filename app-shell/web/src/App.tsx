@@ -15,6 +15,7 @@ import { pressedOf } from './turn.js';
 import { backOf, hermesSilent, joined, limited, lineThread, threadOf, noModel, offered, paragraphs, restored, scopeAt, scopeMay, startOver, talksKorean, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
+import { Locked } from './Locked.js';
 import { bringBack, bringing, forkAskNow, forkAsked, forkRefused, forkable, googleStart } from './fork.js';
 import { Profile, type Opens } from './Profile.js';
 import { Agree, TOPICS, Topics } from './Join.js';
@@ -331,6 +332,9 @@ export function App(): JSX.Element {
     if (m.test) return { onTap: () => { void api.testIn(then).then(async () => { setMe(await api.me()); setTurns([{ step: 'born' }]); setCurtain('open'); }); } };
     return undefined;
   };
+  /** Mine signed out (Locked.tsx): Google at once, or the test sign-in where it is on; back on Mine either way. */
+  const signInWay = (m: { google: boolean; test: boolean }): Way | undefined =>
+    m.google ? { href: googleStart(null) } : m.test ? { onTap: () => { void api.testIn().then(async () => { setMe(await api.me()); setTurns([{ step: 'born' }]); setCurtain('open'); }); } } : undefined;
   /** Out of a shut stage: the address names no page any more. */
   const unshut = (): void => { setClosed(null); history.replaceState(null, '', '/'); };
   const opened = useRef(false);
@@ -1173,7 +1177,7 @@ export function App(): JSX.Element {
             {t === 'mine' && v && !closed && (firstDue(v.all, Boolean(me?.person)) ? <First busy={firsting} onGo={makeFirst} ko={ko} /> : <Tiffins pages={v.all} on={sh} onPick={(c) => { setChannel(c); setAt(0); }} onNew={newTiffin} />)}
           </div>;
         })}
-      </div>{closed && <Shut why={closed} onLounge={() => { unshut(); setTab('lounge'); }} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}</div>
+      </div>{tab === 'mine' && me && !me.person && !closed && <Locked pages={held.lounge?.all ?? []} way={signInWay(me)} />}{closed && <Shut why={closed} onLounge={() => { unshut(); setTab('lounge'); }} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}</div>
       <Header tab={tab} onTab={(t) => { if (closed) unshut(); setTab(t); }} onMark={onMark} waiting={umbrellaLit} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
       {calm && quiet && <div className="wake" aria-hidden="true" />}
       {tab === 'mine' && tiffinsOf(all).length > 0 && <Band on={focus} onOut={() => setFocus(false)} onStep={(step) => { const next = tiffinBeside(tiffinsOf(all), shown, step); if (next) { setChannel(next); setAt(0); } }} />}
