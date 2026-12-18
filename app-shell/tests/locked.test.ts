@@ -8,8 +8,10 @@ import { describe, expect, it } from 'vitest';
 const src = (f: string): string => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
 
 describe('Mine, signed out', () => {
-  it('lies over Mine whenever no one is signed in, and goes once they are', () => {
-    expect(src('App.tsx')).toMatch(/\{tab === 'mine' && me && !me\.person && !closed && <Locked pages=\{held\.lounge\?\.all \?\? \[\]\} way=\{signInWay\(me\)\} \/>\}/);
+  // The release's e2e (#661): the app opening on Mine signed out still plays the house page; Locked comes on the person's own turn to Mine.
+  it('lies over Mine when the person turns to it signed out, and goes once they are in', () => {
+    expect(src('App.tsx')).toMatch(/onTab=\{\(t\) => \{ if \(closed\) unshut\(\); if \(t === 'mine'\) setAskedMine\(true\); setTab\(t\); \}\}/);
+    expect(src('App.tsx')).toMatch(/\{tab === 'mine' && askedMine && me && !me\.person && !closed && <Locked pages=\{held\.lounge\?\.all \?\? \[\]\} way=\{signInWay\(me\)\} \/>\}/);
     expect(src('App.tsx')).toMatch(/m\.google \? \{ href: googleStart\(null\) \}/);
   });
 

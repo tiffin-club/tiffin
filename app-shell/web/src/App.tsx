@@ -254,6 +254,8 @@ export function App(): JSX.Element {
   const [me, setMe] = useState<Me | null>(null);
   /** A Lounge page whose "Make it mine" was tapped signed out: the sign-in goes back to it (fork.ts googleStart). */
   const [bring, setBring] = useState<string | null>(null);
+  /** Mine was turned to by the person's own tap (signed out it shows Locked.tsx); the app opening on Mine plays the house page as before. */
+  const [askedMine, setAskedMine] = useState(false);
   // Signed in, the turn kept on the account is the one shown, on this device too (turning.ts keptTurning).
   useEffect(() => {
     // The house's default (/admin) is shown where neither the account nor this device chose one, and never kept as a choice.
@@ -1179,8 +1181,8 @@ export function App(): JSX.Element {
             {t === 'mine' && v && !closed && (firstDue(v.all, Boolean(me?.person)) ? <First busy={firsting} onGo={makeFirst} ko={ko} /> : <Tiffins pages={v.all} on={sh} onPick={(c) => { setChannel(c); setAt(0); }} onNew={newTiffin} />)}
           </div>;
         })}
-      </div>{tab === 'mine' && me && !me.person && !closed && <Locked pages={held.lounge?.all ?? []} way={signInWay(me)} />}{closed && <Shut why={closed} onLounge={() => { unshut(); setTab('lounge'); }} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}</div>
-      <Header tab={tab} onTab={(t) => { if (closed) unshut(); setTab(t); }} onMark={onMark} waiting={umbrellaLit} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
+      </div>{tab === 'mine' && askedMine && me && !me.person && !closed && <Locked pages={held.lounge?.all ?? []} way={signInWay(me)} />}{closed && <Shut why={closed} onLounge={() => { unshut(); setTab('lounge'); }} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}</div>
+      <Header tab={tab} onTab={(t) => { if (closed) unshut(); if (t === 'mine') setAskedMine(true); setTab(t); }} onMark={onMark} waiting={umbrellaLit} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
       {calm && quiet && <div className="wake" aria-hidden="true" />}
       <button className="focus-exit tap" type="button" aria-label="Show controls" data-on={focus && !up ? '' : undefined} tabIndex={focus && !up ? 0 : -1} aria-hidden={!focus || up} onClick={() => setUp(true)}><i><Focus out={false} /></i></button>
     </div>
