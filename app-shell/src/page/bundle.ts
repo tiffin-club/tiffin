@@ -391,10 +391,20 @@ export async function pagesOf(db: D1Database, personId: string, place = ''): Pro
 }
 
 /** The pages people sent to the Lounge, newest sent first, as its feed lists them (a page hidden by its owner is not there). */
-export async function loungePages(db: D1Database, place = ''): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number; cover?: string; uploaded?: true }[]> {
-  const rows = (await db.prepare('SELECT p.id, p.title, t.subject, p.color, p.cover, p.origin FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.lounge_at IS NOT NULL AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.take_of IS NULL ORDER BY p.lounge_at DESC LIMIT ?').bind(place, LOUNGE_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null; origin: string }>()).results;
-  return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}) }));
+export async function loungePages(db: D1Database, place = ''): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number; cover?: string; uploaded?: true; day?: number }[]> {
+  const rows = (await db.prepare('SELECT p.id, p.title, t.subject, p.color, p.cover, p.origin, p.updated_at, t.upkeep FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.lounge_at IS NOT NULL AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.take_of IS NULL ORDER BY p.lounge_at DESC LIMIT ?').bind(place, LOUNGE_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null; origin: string; updated_at: number; upkeep: string | null }>()).results;
+  return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}), ...dayOf(r) }));
 }
+
+/**
+ * When a page its tiffin's keeper keeps up (tracks.upkeep, src/track/upkeep.ts) last changed: the app draws that day as a
+ * mark at the page's foot (owner 12-18, VC Lounge A3: a page alive every day is seen by its shape, not told). Only a kept
+ * tiffin's page carries it, and only its own change: a page the keeper never touches shows the day it was made.
+ */
+export const dayOf = (r: { updated_at: number; upkeep: string | null }): { day?: number } => {
+  if (!r.upkeep) return {};
+  try { return (JSON.parse(r.upkeep) as { keeper?: string }).keeper ? { day: r.updated_at } : {}; } catch { return {}; }
+};
 
 /** A page of the person's own that they have not opened yet, as the agent is offered it to look at while another is made. */
 export interface Unseen { id: string; title: string; subtitle: string | null; tiffin: string; color: string }

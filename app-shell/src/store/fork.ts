@@ -1,4 +1,5 @@
 import { personOf } from '../account/auth.js';
+import { dayOf } from '../page/bundle.js';
 import { withBridge } from '../play/bridge.js';
 import { playHeaders } from '../play/serve.js';
 import { coverPage, pictureSites } from './pages.js';
@@ -14,7 +15,7 @@ import { base, cardPictures, readStore, type Fetch, type Store } from './read.js
  * Page ids: f-{fork} for the cover, f-{fork}.{n} for the n-th product page.
  */
 export interface ForkEnv { DB?: D1Database; R2?: R2Bucket; PLACE?: string }
-interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; cover?: string; kept?: true }
+interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; cover?: string; kept?: true; day?: number }
 
 const DAY = 24 * 3600_000, PER_TICK = 3;
 const PAGE = /^pg_[a-z0-9]{12,32}$/;
@@ -88,9 +89,9 @@ async function keepPage(env: ForkEnv, personId: string, id: string): Promise<[un
 
 /** The Lounge pages the person made theirs, newest first, while they are still in the Lounge. */
 export async function keptPagesOf(env: ForkEnv, personId: string): Promise<PageInfo[]> {
-  const rows = (await env.DB!.prepare('SELECT p.id, p.title, t.subject, p.color, p.cover FROM kept_pages k JOIN pages p ON p.id = k.page_id JOIN tracks t ON t.id = p.track_id WHERE k.person_id = ? AND p.place = ? AND p.lounge_at IS NOT NULL AND p.disabled_at IS NULL AND p.hidden_at IS NULL ORDER BY k.at DESC LIMIT 24')
-    .bind(personId, env.PLACE ?? '').all<{ id: string; title: string; subject: string; color: string; cover: string | null }>()).results;
-  return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), kept: true as const }));
+  const rows = (await env.DB!.prepare('SELECT p.id, p.title, t.subject, p.color, p.cover, p.updated_at, t.upkeep FROM kept_pages k JOIN pages p ON p.id = k.page_id JOIN tracks t ON t.id = p.track_id WHERE k.person_id = ? AND p.place = ? AND p.lounge_at IS NOT NULL AND p.disabled_at IS NULL AND p.hidden_at IS NULL ORDER BY k.at DESC LIMIT 24')
+    .bind(personId, env.PLACE ?? '').all<{ id: string; title: string; subject: string; color: string; cover: string | null; updated_at: number; upkeep: string | null }>()).results;
+  return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), kept: true as const, ...dayOf(r) }));
 }
 
 /** The person's copies as Mine lists them: each one's cover, then its pages, the newest copy first. */
