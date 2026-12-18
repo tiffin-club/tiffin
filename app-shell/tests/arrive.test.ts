@@ -54,7 +54,7 @@ describe('a private page\'s link, signed out', async () => {
     expect(app).toMatch(/signIn=\{closed === 'private' && me && !me\.person \? wayBack\(me, sharedPage!\) : undefined\}/);
     expect(app).toMatch(/'\/auth\/google\/start\?then=' \+ encodeURIComponent\(then\)/);
     expect(app).toMatch(/api\.testIn\(then\)/);
-    expect(shut).toMatch(/Sign in to open/);
+    expect(shut).toMatch(/<GoogleG \/><span>Sign in<\/span>/);
   });
 });
 

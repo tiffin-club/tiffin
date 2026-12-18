@@ -14,7 +14,7 @@
 }
 /* Colour, as tokens. Light or dark is set on html (look.ts): the phone's own setting, or the person's switch in the profile. What sits
    over a page, a clip or a camera is made for dark whatever the phone says, so it keeps the dark set. */
-:root, .header, .notice, .pcurtain, .visual, .line, .att .x, .tiffins {
+:root, .header, .notice, .pcurtain, .visual, .line, .att .x, .tiffins, .shut {
   --deep: #0f0f10; --page: #141415; --card: #19191b; --raised: #232325;
   --t1: #ededed; --t2: #a1a1a6; --t3: #85858b; --ink: 237 237 237; --line: rgb(var(--ink) / .08);
   --on-t1: #141414; --on-accent: #141414; --knob: #ededed; --well: #0f0f10;
@@ -1078,14 +1078,14 @@ body[data-player-full] { overflow: hidden; }
 .pages .wait[data-gone] { opacity: 0; visibility: hidden; transition: opacity .25s var(--ease), visibility 0s .25s; }
 
 /* A link that names a page that does not open (Shut.tsx): the page's place, face down or empty, and the one way on. */
-.shut { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: var(--safe-top) 24px var(--safe-bottom); text-align: center; color: var(--t1); }
-.shut-card { width: min(34vw, 150px); aspect-ratio: 390 / 844; margin-bottom: 14px; border-radius: 16px; display: grid; place-items: center; color: var(--t2); box-shadow: inset 0 0 0 1px var(--line); animation: shut-in 420ms var(--ease) both; }
-.shut[data-why="private"] .shut-card { background: var(--raised); }
-.shut[data-why="missing"] .shut-card { box-shadow: none; outline: 1.5px dashed var(--line); outline-offset: -1.5px; }
-.shut-title { margin: 0; font-size: 20px; font-weight: 600; }
-.shut-line { margin: 0; font-size: 15px; color: var(--t2); }
-.shut .btn { margin-top: 14px; }
+.shut { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: var(--safe-top) 24px var(--safe-bottom); overflow: hidden; background: var(--deep); color: var(--t1); overscroll-behavior: contain; touch-action: none; }
+.shut-behind { position: absolute; inset: -48px; border: 0; padding: 0; background: var(--page) center / cover no-repeat; filter: blur(9px) brightness(.62) saturate(1.2); transform: scale(1.08); cursor: pointer; animation: shut-drift 18s var(--ease) infinite alternate; -webkit-tap-highlight-color: transparent; }
+.shut-card { position: relative; width: min(38vw, 160px); aspect-ratio: 390 / 844; border-radius: 18px; display: grid; place-items: center; color: rgb(var(--ink) / .7); background: rgb(var(--ink) / .08); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: inset 0 0 0 1px rgb(var(--ink) / .14), 0 24px 60px rgba(0, 0, 0, .35); pointer-events: none; animation: shut-in 420ms var(--ease) both; }
+.shut[data-why="missing"] .shut-card { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; outline: 1.5px dashed rgb(var(--ink) / .3); outline-offset: -1.5px; }
+/* A link to Google, a button to the eye. */
 .shut a.btn { text-decoration: none; }
+@keyframes shut-drift { to { transform: scale(1.16) translate(-2%, 1.5%); } }
+@media (prefers-reduced-motion: reduce) { .shut-behind { animation: none; } .shut-card { animation: none; } }
 @keyframes shut-in { from { opacity: 0; transform: translateY(10px) scale(.96); } }
 @media (prefers-reduced-motion: reduce) { .shut-card { animation: none; } }
 

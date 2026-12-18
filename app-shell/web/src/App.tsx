@@ -1183,7 +1183,7 @@ export function App(): JSX.Element {
             {t === 'mine' && v && !closed && (firstDue(v.all, Boolean(me?.person)) ? <First busy={firsting} onGo={makeFirst} ko={ko} /> : <Tiffins pages={v.all} on={sh} onPick={(c) => { setChannel(c); setAt(0); }} onNew={newTiffin} />)}
           </div>;
         })}
-      </div>{tab === 'mine' && askedMine && me && !me.person && !closed && <Locked pages={held.lounge?.all ?? []} way={signInWay(me)} />}{closed && <Shut why={closed} onLounge={() => { unshut(); setTab('lounge'); }} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}</div>
+      </div>{tab === 'mine' && askedMine && me && !me.person && !closed && <Locked pages={held.lounge?.all ?? []} way={signInWay(me)} />}{closed && <Shut why={closed} behind={held.lounge?.all.find((p) => p.id.startsWith('pg_') && p.cover)} onLounge={() => { unshut(); setTab('lounge'); }} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}</div>
       <Header tab={tab} onTab={(t) => { if (closed) unshut(); if (t === 'mine') setAskedMine(true); setTab(t); }} onMark={onMark} waiting={umbrellaLit} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
       {calm && quiet && <div className="wake" aria-hidden="true" />}
       <button className="focus-exit tap" type="button" aria-label="Show controls" data-on={focus && !up ? '' : undefined} tabIndex={focus && !up ? 0 : -1} aria-hidden={!focus || up} onClick={() => setUp(true)}><i><Focus out={false} /></i></button>
