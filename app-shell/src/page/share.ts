@@ -5,6 +5,7 @@
  * Owner 12-11: a link sent from the app showed nothing where it landed.
  */
 const PAGE = /^pg_[a-z0-9]{12,32}$/;
+const FILE = /^[\w.-]+$/;
 const SHELL_TAGS = /[ \t]*<meta (?:property="og:[a-z_:]+"|name="twitter:[a-z]+") content="[^"]*">\n?/g;
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -23,5 +24,11 @@ export async function sharedShell(html: string, db: D1Database | undefined, id: 
   ];
   const lines = tags.map(([k, v]) => `<meta property="${k}" content="${esc(v)}">`);
   lines.push(`<meta name="twitter:card" content="${r.cover ? 'summary_large_image' : 'summary'}">`);
+  // Owner 12-18 (VC Lounge A1): until the page has drawn, the screen holds its front, where the opening mark was (index.html).
+  if (r.cover && FILE.test(r.cover)) {
+    const front = `${origin}/play/${id}/assets/${r.cover}`;
+    lines.push(`<link rel="preload" as="image" href="${front}">`);
+    lines.push(`<style>html[data-arrive='page'] #opening { display: grid; background: #000 url("${front}") center / cover no-repeat; } html[data-arrive='page'] #opening img { display: none; }</style>`);
+  }
   return html.replace(SHELL_TAGS, '').replace('</head>', lines.join('\n') + '\n</head>');
 }

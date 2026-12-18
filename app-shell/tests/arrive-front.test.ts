@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { sharedShell } from '../src/page/share.js';
+
+/*
+ * Owner 12-18 (VC Lounge A1): a link to a page opens on that page, moving, with no mark and no wait before it. The app takes
+ * seconds to come up; until the page has drawn, the screen holds the page's own front (its cover), sent with the shell itself.
+ */
+const SHELL = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
+const ORIGIN = 'https://staging.tiffin.club';
+const row = (cover: string | null) => ({ id: 'pg_1f655k1g006y3h4v6e', made_by: 'p', lounge_at: 1, title: 'Event Horizon', subtitle: null, cover });
+const db = (r: ReturnType<typeof row>) => ({ prepare: () => ({ bind: () => ({ first: async () => r }) }) }) as unknown as D1Database;
+const seen = async () => true;
+
+describe('a link to a page holds its front until the page has drawn', () => {
+  it('the shell paints the cover where the opening mark was, and fetches it first', async () => {
+    const html = (await sharedShell(SHELL, db(row('front.jpg')), 'pg_1f655k1g006y3h4v6e', ORIGIN, '', seen))!;
+    const front = `${ORIGIN}/play/pg_1f655k1g006y3h4v6e/assets/front.jpg`;
+    expect(html).toContain(`<link rel="preload" as="image" href="${front}">`);
+    expect(html).toMatch(new RegExp(`html\\[data-arrive='page'\\] #opening \\{[^}]*display: grid;[^}]*url\\("${front.replace(/[./]/g, '\\$&')}"\\)`));
+    expect(html).toMatch(/html\[data-arrive='page'\] #opening img \{ display: none; \}/);
+  });
+
+  it('a page with no cover arrives as before, with nothing over it', async () => {
+    const html = (await sharedShell(SHELL, db(row(null)), 'pg_1f655k1g006y3h4v6e', ORIGIN, '', seen))!;
+    expect(html).not.toContain('rel="preload" as="image"');
+    expect(html).not.toMatch(/#opening \{[^}]*url\(/);
+  });
+
+  it('a cover name that is not a plain file name is not written into the style', async () => {
+    const html = (await sharedShell(SHELL, db(row('a.jpg") } body { x: url("y')), 'pg_1f655k1g006y3h4v6e', ORIGIN, '', seen))!;
+    expect(html).not.toContain('rel="preload" as="image"');
+  });
+
+  it('the app waits for the page, not for the mark\'s 2.5 s, while the front holds', () => {
+    const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+    expect(app).toMatch(/splash\([\s\S]{0,400}\}, fronted\(\) \? FRONT_MS : SPLASH_MS\)/);
+  });
+});

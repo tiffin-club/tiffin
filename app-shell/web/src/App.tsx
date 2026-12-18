@@ -9,7 +9,7 @@ import { doingOf, hasGoneQuiet, holdWorking, opensOnArrival } from './hermes.js'
 import { backFromPlan, talkFor, usesNext, WORDS, type Uses } from './who.js';
 import { shareLink } from './share.js';
 import { plain } from './markdown.js';
-import { splash } from './splash.js';
+import { FRONT_MS, SPLASH_MS, splash } from './splash.js';
 import { failedOf, htmlTooBig } from './makeWords.js';
 import { pressedOf } from './turn.js';
 import { backOf, hermesSilent, joined, limited, lineThread, threadOf, noModel, offered, paragraphs, restored, scopeAt, scopeMay, startOver, talksKorean, WIN } from './talked.js';
@@ -674,6 +674,8 @@ export function App(): JSX.Element {
 
   // The mark leaves once the first page is in, or 2.5 s after the shell is drawn (splash.ts, #487); then the agent leans in, once, with its first words.
   const lift = useRef<ReturnType<typeof splash> | null>(null);
+  // A link to a page came with that page's front where the mark is (src/page/share.ts): it holds until the page is in.
+  const fronted = (): boolean => { const o = document.getElementById('opening'); return Boolean(o && getComputedStyle(o).display !== 'none' && document.documentElement.dataset.arrive === 'page'); };
   useEffect(() => {
     lift.current = splash(() => {
       setStarted(true);
@@ -681,7 +683,7 @@ export function App(): JSX.Element {
       mark?.classList.add('gone');
       // Gone from the page, not left over the top edge as an opaque full-screen box at opacity 0.
       window.setTimeout(() => mark?.remove(), 400);
-    });
+    }, fronted() ? FRONT_MS : SPLASH_MS);
     return () => lift.current?.cancel();
   }, []);
   const first = useCallback(() => lift.current?.now(), []);
