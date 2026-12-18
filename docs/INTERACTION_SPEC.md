@@ -20,7 +20,7 @@ Sources, read 2026-12-16 (each line below names the one it rests on; a line with
 | State | Who owns the finger | Chrome (header, rail, foot) | In / out |
 | --- | --- | --- | --- |
 | **A · Browse** | **The app owns the turning axis** (up/down on Lounge and Mine, sideways on the others). A drag along it turns the page even on what the page claims (`owns()`: a canvas, a map, `touch-action: none`). Only a scroller in the page that can still move that way takes it first; at its end the next drag turns. The cross axis on a claimed element stays the page's (`keep`). | Stays as it is. A touch on the page never hides it (no `onTouched` → `calm`). | The default. |
-| **B · Focus `⛶`** | **The page owns every drag, pinch, key and tap** (`inside()` in the bridge). The app turns nothing. | Gone: the page is full-bleed. Only the exit `⛶` stays, inside `env(safe-area-inset-*)`, and the page is told the box it lies in (`--tf-safe-*`). | In: the rail's Focus button, or a still tap on what the page claims. Out: the exit, `Esc`, the system back. No exit gesture: in B every gesture is the page's. |
+| **B · Focus `⛶`** | **The page owns every drag, pinch, key and tap** (`inside()` in the bridge). The app turns nothing. | Gone: the page is full-bleed. Only the exit `⛶` stays, where the rail's Focus button stood, inside `env(safe-area-inset-*)`, and the page is told the box it lies in (`--tf-safe-*`). | In: the rail's Focus button, or a still tap on what the page claims. Out: the exit, `Esc`, the system back, or a long pull from the left edge (half the screen; a shorter one springs back). That 16 px edge is the one strip the app keeps in B; every other gesture is the page's. |
 
 - **Takes first** (owner 12-17; CONTEXT.md Take): on Lounge and Mine a sweep sideways on a page that has other takes of its
   subject steps the take, and only past the first or the last does it do what it does on any page (the tiffin beside, the
@@ -42,7 +42,7 @@ Sources, read 2026-12-16 (each line below names the one it rests on; a line with
 - **Hit area**: every control on a phone ≥ 44×44 px, whatever its drawn size; ≥ 24×24 px elsewhere (Vercel). Apple's
   floor is 28×28 pt and its default 44×44 pt; M3 asks 48×48 dp. Tiffin holds 44.
 - **Thumb zone**: the Stage's own controls (foot ‹/›, dots, rail, talk) sit in the lower third. Destructive actions
-  stand apart from them. The Focus exit is the one top control: B's lower third belongs to the page's own controls.
+  stand apart from them. The Focus exit stands where the rail's Focus button stood, so the thumb that went in comes out the same way (owner 12-18); the page is told that right edge in `--tf-safe-right`, and the pull's left edge in `--tf-safe-left`.
 - **Press feedback** (ours; no source names a number): the pressed look starts on `:active`, with no delay, and
   settles within 150 ms.
 - **Controls**: `touch-action: manipulation` (no double-tap zoom wait) (Vercel MUST); `-webkit-tap-highlight-color`

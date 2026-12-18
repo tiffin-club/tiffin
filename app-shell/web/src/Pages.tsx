@@ -12,6 +12,7 @@ import { gripOf, inPage, type Grip, type Hand } from './stow.js';
 import { heardFromPage, setMood } from './sound/air.js';
 import { layerOf, playedTurning, poseOf, wheeler, type Turning } from './turning.js';
 import { NUDGE_MS, drawn, waitStyle } from './ready.js';
+import { leaves, pullOf } from './leave.js';
 
 /** The device's own place, rounded to about a kilometre, once the person has asked for the weather where they are. */
 const HERE = 'tiffin.here';
@@ -59,7 +60,7 @@ export type Turner = { key: (s: 1 | -1) => void; to: (i: number) => void };
  * settles on the nearest page (swipe.ts). The page on stage and its two neighbours are loaded; the others wait. Only the page on stage is heard, and it
  * is held while something covers it.
  */
-export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext, turning = 'push', rail, stow, onTone, focus = false, onPlay, onFace, onSpin, onBeyond, hand, onGrip }: { /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** How the pages turn up and down, as the person chose (turning.ts); sideways tabs slide. */ turning?: Turning; /** A sweep along the screen of an up-and-down tab goes on (+1) or back (-1) along the line of tiffins and tabs; can says whether there is a place to go. */ rail?: Rail; /** Mine's page over its gallery (stow.ts): a sweep to the right folds it into its card, a sweep to the left goes along the rail; up turns to the next page. */ stow?: { drag: (m: Hand) => void; release: (m: Hand) => void }; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void; /** Focus (focus.ts): the page has the whole screen and every drag, key and tap on it is its own, none the app's. */ focus?: boolean; /** A page says it is played with the hands (the bridge's 'play'): its id. */ onPlay?: (id: string) => void; /** A page with a front and a back says which it shows (the bridge's 'face'). */ onFace?: (id: string, back: boolean) => void; /** A turn over starts (true) and has come round (false). */ onSpin?: (on: boolean) => void; /** A turn past the first or last page (Mine, reach.ts crossTo): true where it went on to the tiffin beside; false gives a little and comes back. */ onBeyond?: (step: 1 | -1) => boolean; /** The way the foot turns these pages (Rail.tsx Info): the same turn a key plays. */ hand?: { current: Turner | null }; /** A still tap on what the page claims (the bridge's 'grip'): go into Focus. */ onGrip?: () => void }): JSX.Element {
+export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext, turning = 'push', rail, stow, onTone, focus = false, onPlay, onFace, onSpin, onBeyond, hand, onGrip, onLeave }: { /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** How the pages turn up and down, as the person chose (turning.ts); sideways tabs slide. */ turning?: Turning; /** A sweep along the screen of an up-and-down tab goes on (+1) or back (-1) along the line of tiffins and tabs; can says whether there is a place to go. */ rail?: Rail; /** Mine's page over its gallery (stow.ts): a sweep to the right folds it into its card, a sweep to the left goes along the rail; up turns to the next page. */ stow?: { drag: (m: Hand) => void; release: (m: Hand) => void }; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void; /** Focus (focus.ts): the page has the whole screen and every drag, key and tap on it is its own, none the app's. */ focus?: boolean; /** A page says it is played with the hands (the bridge's 'play'): its id. */ onPlay?: (id: string) => void; /** A page with a front and a back says which it shows (the bridge's 'face'). */ onFace?: (id: string, back: boolean) => void; /** A turn over starts (true) and has come round (false). */ onSpin?: (on: boolean) => void; /** A turn past the first or last page (Mine, reach.ts crossTo): true where it went on to the tiffin beside; false gives a little and comes back. */ onBeyond?: (step: 1 | -1) => boolean; /** The way the foot turns these pages (Rail.tsx Info): the same turn a key plays. */ hand?: { current: Turner | null }; /** A still tap on what the page claims (the bridge's 'grip'): go into Focus. */ onGrip?: () => void; /** A long pull from the left edge in focus (leave.ts): go out of it. */ onLeave?: () => void }): JSX.Element {
   const frames = useRef<Record<string, HTMLIFrameElement | null>>({});
   const line = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState(0);
@@ -82,6 +83,9 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   /** The size of the stage itself: the pages lie below the status bar, so it is not the window's (the fold is drawn in the stage's own pixels). */
   const stage = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: innerWidth, h: innerHeight });
+  // A pull out of focus from the left edge (leave.ts): how far the finger is across, or the page going back whole.
+  const [pull, setPull] = useState<{ dx: number; back?: boolean } | null>(null);
+  useEffect(() => { if (!pull?.back) return; const t = window.setTimeout(() => setPull(null), 320); return () => clearTimeout(t); }, [pull]);
   const sizeRef = useRef(size); sizeRef.current = size;
   useLayoutEffect(() => {
     const el = stage.current;
@@ -244,7 +248,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       const r = e.getBoundingClientRect(), w = e.offsetWidth || r.width, h = e.offsetHeight || r.height;
       marks.push({ x: (e.offsetParent ? x : r.x) - at.x, y: (e.offsetParent ? y : r.y) - at.y, w, h, corner });
     };
-    if (focusRef.current) add(app.querySelector('.focus-exit'), true);
+    if (focusRef.current) { add(app.querySelector('.focus-exit')); add(stage.current?.querySelector('.edge[data-side="left"]') ?? null); }
     // Stepped back (App.tsx `calm`) the marks are only faded, and still measured where they stand: the box does not change as they
     // go and come, so the page under them never moves (spec 12-16 §4.6).
     else { app.querySelectorAll('.header > *').forEach((e) => add(e)); add(face.querySelector('.rail')); add(face.querySelector('.info')); add(face.querySelector('.tiffins')); }
@@ -461,8 +465,8 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
 
   const { w, h } = size;
   const folds = paper;
-  return <div className="pages" ref={stage} data-settle={settle ? '' : undefined} data-turn={axis === 'y' ? played : undefined}
-    style={axis === 'y' ? across.style : undefined}>
+  return <div className="pages" ref={stage} data-settle={settle ? '' : undefined} data-turn={axis === 'y' ? played : undefined} data-pull={pull ? (pull.back ? 'back' : '') : undefined}
+    style={pull ? pullStyle(pull.dx, size.w) : axis === 'y' ? across.style : undefined}>
     {safe && pages.map((p, i) => {
       if (i !== at && p.id !== pair) return null;
       const s = folds ? leaf[p.id] ?? (i < at ? 1 : 0) : 0;
@@ -487,6 +491,12 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       </Fragment>;
     })}
     {hard && !focus && !covered && (['left', 'right'] as const).map((side) => <Edge key={side} side={side} onHand={(m) => gestureRef.current(m)} />)}
+    {focus && !covered && onLeave && <Edge side="left" onHand={(m) => {
+      if (typeof m.dx !== 'number') return;
+      if (m.tiffin === 'drag') return setPull({ dx: m.dx });
+      setPull({ dx: 0, back: true });
+      if (!m.cancel && leaves(m.dx, size.w)) onLeave();
+    }} />}
     {safe && [pages[at - 1], pages[at + 1]].map((p) => p && p.id !== pair && <link key={p.id} rel="prefetch" href={`/play/${p.id}?tfsafe=${now}`} />)}
     {current && <div className="wait" aria-hidden="true" data-gone={drawn(drew, current.id, frames.current[current.id]) ? '' : undefined} style={waitStyle(current)} />}
     <div className="line" ref={line} />
@@ -504,4 +514,10 @@ function Edge({ side, onHand }: { side: 'left' | 'right'; onHand: (m: Said) => v
     onPointerMove={(e) => { const d = sweep.current.move(e.clientX, e.clientY, e.timeStamp); if (d) onHand({ tiffin: 'drag', ...d }); }}
     onPointerUp={(e) => { const d = sweep.current.end(e.timeStamp); if (d) onHand({ tiffin: 'release', ...d }); }}
     onPointerCancel={() => { const d = sweep.current.cancel(); if (d) onHand({ tiffin: 'release', ...d }); }} />;
+}
+
+/** The stage under a pull out of focus (leave.ts): it follows the finger, smaller and rounder. */
+function pullStyle(dx: number, width: number): CSSProperties {
+  const p = pullOf(dx, width);
+  return { transform: `translateX(${p.x}px) scale(${p.scale})`, borderRadius: `${p.radius}px` };
 }

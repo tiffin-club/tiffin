@@ -69,16 +69,18 @@ try {
     const out = [], page = document.querySelector('.face[data-on] iframe[aria-hidden="false"]'), back = document.querySelector('.focus-exit');
     for (let y = 2; y < innerHeight; y += 22) for (let x = 2; x < innerWidth; x += 22) {
       const e = document.elementFromPoint(x, y);
-      if (e && e !== page && !back.contains(e)) out.push(`${x},${y}:${e.tagName}.${e.className}`);
+      if (e && e !== page && !back.contains(e) && !e.matches('.edge[data-side="left"]')) out.push(`${x},${y}:${e.tagName}.${e.className}`);
     }
     return out;
   });
   if (covers.length) fail(`${covers.length} places on the page are covered in focus: ${covers.slice(0, 4)}`);
   const safe = await safeBox();
-  // In focus the box holds the one button back (both edges it touches) and the device's own insets, nothing more.
-  const ex = await app.evaluate(() => { const e = document.querySelector('.focus-exit'); return { left: e.offsetLeft, bottom: e.offsetTop + e.offsetHeight, w: innerWidth }; });
+  // In focus the box holds the one button back (at the foot, under the thumb: the right edge), the edge a pull out starts on (the
+  // left) and the device's own insets, nothing more.
+  const ex = await app.evaluate(() => { const e = document.querySelector('.focus-exit'), r = e.getBoundingClientRect(); return { left: e.offsetLeft, top: e.offsetTop, w: innerWidth, h: innerHeight }; });
   const [ft, fr, fb, fl] = safe.split(' ').map(parseFloat);
-  if (ft < ex.bottom || fr < ex.w - ex.left || fb !== 0 || fl !== 0) fail(`in focus the page is told ${safe}, the button back reaches ${ex.bottom} down and ${ex.w - ex.left} in`);
+  if (ft !== 0 || fr < ex.w - ex.left || fb !== 0 || fl !== 16) fail(`in focus the page is told ${safe}, the button back reaches ${ex.w - ex.left} in`);
+  if (ex.top < ex.h * 2 / 3 - 44) fail(`the button back stands at ${ex.top}, above the thumb's third of ${ex.h}`);
   // The brake and the score are inside the safe box, and clear of the button back.
   const hud = await inside.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect().toJSON(); return { brake: r('#brake'), score: r('#hud') }; });
   const exit = await app.locator('.focus-exit i').boundingBox();
@@ -100,6 +102,23 @@ try {
   if (!(await focused())) fail('focus ended on its own');
   await app.keyboard.press('ArrowDown'); await app.waitForTimeout(500);
   if ((await title()) !== was.title) fail('a key turned the page in focus: ' + (await title()) + ', focus ' + (await focused()));
+
+  // 3b. A pull from the left edge: a short one springs back and stays in focus; a long one leads out, and the page stands whole.
+  const pull = async (to) => { await sweep([6, mid[1]], [to, mid[1]]); await app.waitForTimeout(500); };
+  await pull(120);
+  if (!(await focused())) fail('a short pull from the edge led out of focus');
+  if (process.env.SHOTS) {
+    await touch('touchStart', 6, mid[1]); for (let i = 1; i <= 6; i++) { await touch('touchMove', 6 + 25 * i, mid[1]); await app.waitForTimeout(16); }
+    await app.waitForTimeout(100); await app.screenshot({ path: `${process.env.SHOTS}/f3-pulling.png` });
+    await touch('touchMove', 20, mid[1]); await touch('touchEnd'); await app.waitForTimeout(500);
+  }
+  await pull(300);
+  await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 2000 }).catch(() => fail('a long pull from the edge did not lead out of focus'));
+  await app.waitForTimeout(500);
+  if (await app.evaluate(() => getComputedStyle(document.querySelector('.face[data-on] .pages')).transform !== 'none')) fail('the page did not stand whole after the pull');
+  await app.locator(ON + '.rail [aria-label="Focus"]').click();
+  await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'));
+  await app.waitForTimeout(400);
 
   // 4. The one button back (and Escape, and the system's back) leads out. The page is told its edges again, and the same drag turns it.
   await app.locator('.focus-exit').click();

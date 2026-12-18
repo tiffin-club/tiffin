@@ -44,7 +44,7 @@ describe('the box the app tells a page', () => {
   });
   it('measures what the app draws in the mode it is in: all its marks (faded or not, so the page never moves), in focus the button back', () => {
     const pages = read('../web/src/Pages.tsx');
-    expect(pages).toMatch(/if \(focusRef\.current\) add\(app\.querySelector\('\.focus-exit'\), true\);/);
+    expect(pages).toMatch(/if \(focusRef\.current\) \{ add\(app\.querySelector\('\.focus-exit'\)\);/);
     expect(pages).not.toMatch(/calmRef/);
     expect(pages).toMatch(/return boxOf\(marks, at\.width, at\.height, insets\);/);
   });
