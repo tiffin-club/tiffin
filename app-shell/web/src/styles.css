@@ -109,6 +109,9 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .pages .edge { position: absolute; z-index: 20; top: 0; bottom: 0; width: 16px; touch-action: none; }
 .pages .edge[data-side='left'] { left: 0; }
 .pages .edge[data-side='right'] { right: 0; }
+/* A pull out of Focus (leave.ts): the page follows the finger, and springs back whole when let go short. */
+.pages[data-pull] { overflow: hidden; }
+.pages[data-pull='back'] { transition: transform 300ms cubic-bezier(.32, .72, 0, 1), border-radius 300ms cubic-bezier(.32, .72, 0, 1); }
 /* Paper: the page is turned from its bottom right corner (src/fold.ts): the page is clipped to what is
    still flat, the fold's back and the shadow it throws are shapes of their own. */
 .cast, .flap { position: absolute; inset: 0; pointer-events: none; }
@@ -181,7 +184,8 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .header, .rail, .rail > * { transition: opacity 160ms var(--ease); }
 .wake { position: absolute; z-index: 12; top: 0; left: 0; right: 0; height: calc(var(--safe-top) + 56px); touch-action: none; }
 .app[data-focus] :is(.header, .rail, .info, .tiffins) { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
-.focus-exit { position: absolute; z-index: 11; top: calc(var(--safe-top) + 4px); right: max(12px, calc(env(safe-area-inset-right) + 4px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; scale: .8; transition: opacity 200ms var(--ease), scale 300ms var(--ease), visibility 0s linear 200ms; }
+/* Where the rail's Focus button stood (owner 12-18): the way back is under the thumb that went in. */
+.focus-exit { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 182px); right: max(14px, calc(env(safe-area-inset-right) + 4px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; scale: .8; transition: opacity 200ms var(--ease), scale 300ms var(--ease), visibility 0s linear 200ms; }
 .focus-exit i { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; background: rgba(0, 0, 0, .3); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); color: rgba(255, 255, 255, .88); }
 .focus-exit i svg { width: 18px; height: 18px; }
 .focus-exit[data-on] { opacity: 1; visibility: visible; pointer-events: auto; scale: 1; transition-delay: 160ms, 160ms, 0s; }
@@ -528,6 +532,7 @@ html[data-posture='medium'] .app:not([data-focus]) .face:has(> .tiffins) .pages,
 html[data-posture='medium'] .face:has(> .tiffins) .gallery, html[data-posture='expanded'] .face:has(> .tiffins) .gallery { padding-left: calc(var(--rail-w) + 4px); }
 @media (min-width: 720px) {
   .rail { right: 24px; }
+  .focus-exit { right: max(26px, calc(env(safe-area-inset-right) + 4px)); }
   .info { left: 32px; bottom: 32px; }
   .info[data-railed] { bottom: 100px; }
   .tiffins { left: 24px; right: auto; max-width: calc(100% - 48px); bottom: 24px; }
@@ -543,7 +548,7 @@ html[data-posture='medium'] .face:has(> .tiffins) .gallery, html[data-posture='e
   .curtain, .app, .scene, .curtain-body, .pf-group, .cube, .face { transition: none; }
   .brolly .turn, .brolly i { animation: none; }
   .rail button[data-play] { animation: none; }
-  .focus-exit { transition: none; }
+  .focus-exit, .pages[data-pull='back'] { transition: none; }
   .brolly { animation: writing 1200ms var(--ease) infinite both; }
 }
 

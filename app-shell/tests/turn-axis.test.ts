@@ -97,7 +97,7 @@ describe('the app goes into Focus on a grip, and its way out keeps inside the sa
   });
   it('the exit sits inside the right inset too (a phone on its side)', () => {
     const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
-    expect(css).toMatch(/\.focus-exit \{[^}]*right: max\(12px, calc\(env\(safe-area-inset-right\) \+ 4px\)\)/);
+    expect(css).toMatch(/\.focus-exit \{[^}]*right: max\(14px, calc\(env\(safe-area-inset-right\) \+ 4px\)\)/);
   });
 });
 
