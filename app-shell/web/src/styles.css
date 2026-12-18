@@ -109,11 +109,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .pages .edge { position: absolute; z-index: 20; top: 0; bottom: 0; width: 16px; touch-action: none; }
 .pages .edge[data-side='left'] { left: 0; }
 .pages .edge[data-side='right'] { right: 0; }
-/* A pull out of Focus (leave.ts): the page follows the finger, and springs back whole when let go short. */
-.pages[data-pull] { overflow: hidden; }
 .pages { transition: transform 360ms cubic-bezier(.32, .72, 0, 1); }
-.pages[data-pull=''] { transition: none; }
-.pages[data-pull='back'] { transition: transform 300ms cubic-bezier(.32, .72, 0, 1); }
 /* Focus with the marks up (up.ts): the page stands back, rounded, in the room the marks leave; a tap on it or a sweep down brings it back. */
 .pages[data-up] { overflow: hidden; border-radius: 20px; }
 .pages[data-up] iframe { pointer-events: none; }
@@ -561,7 +557,7 @@ html[data-posture='medium'] .face:has(> .tiffins) .gallery, html[data-posture='e
   .curtain, .app, .scene, .curtain-body, .pf-group, .cube, .face { transition: none; }
   .brolly .turn, .brolly i { animation: none; }
   .rail button[data-play] { animation: none; }
-  .focus-exit, .pages, .pages[data-pull='back'], .app[data-focus] :is(.header, .rail, .info, .tiffins) { transition: none; }
+  .focus-exit, .pages, .app[data-focus] :is(.header, .rail, .info, .tiffins) { transition: none; }
   .brolly { animation: writing 1200ms var(--ease) infinite both; }
 }
 

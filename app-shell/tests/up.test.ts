@@ -21,17 +21,18 @@ describe('in Focus a tap brings the marks up and the page steps back clear of th
   });
   it('the bridge says up only for a still tap in focus on what the page does not take', () => {
     const bridge = read('../src/play/bridge.client.js');
-    expect(bridge).toMatch(/else if \(focused && !strayed && !claimed && !gripped && idle\(tapAt\)\) say\(\{ tiffin: "up" \}\);/);
+    expect(bridge).toMatch(/if \(focused && !strayed && !claimed && !gripped && idle\(tapAt\)\) say\(\{ tiffin: "up" \}\);/);
+    expect(bridge).not.toMatch(/tiffin: "grip"/);
     expect(bridge).toMatch(/if \(wide \|\| window\.tiffinKit\) return false;/);
   });
-  it('the app brings the marks in by motion alone, steps the page back by a transform, and a tap or a sweep down puts them away', () => {
+  it('the app brings the marks in by motion alone, steps the page back by a transform, and a tap on it, alone, puts them away', () => {
     const css = read('../web/src/styles.css'), pages = read('../web/src/Pages.tsx'), app = read('../web/src/App.tsx');
     expect(css).toMatch(/\.app\[data-focus\]\[data-up\] :is\(\.header, \.rail, \.info, \.tiffins\) \{ opacity: 1; visibility: visible; pointer-events: auto; translate: none;/);
     expect(css).toMatch(/\.pages \{ transition: transform 360ms/);
     expect(css).not.toMatch(/\.pages[^{]*\{[^}]*transition:[^;}]*border-radius/);
     expect(pages).toMatch(/if \(m\.tiffin === 'up'\) \{ if \(focusRef\.current && !coveredRef\.current\) upRef\.current\?\.\(true\); return; \}/);
     expect(pages).toMatch(/\{focus && up && !covered && <Catch onDown=\{\(\) => onUp\?\.\(false\)\} \/>\}/);
-    expect(pages).toMatch(/d\.dy > 40\)\) onDown\(\)/);
+    expect(pages).not.toMatch(/d\.dy > 40/);
     expect(app).toMatch(/onClick=\{\(\) => setUp\(true\)\}/);
     expect(app).toMatch(/onFocus=\{\(\) => setFocus\(!focus\)\}/);
   });

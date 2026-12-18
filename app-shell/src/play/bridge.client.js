@@ -105,7 +105,7 @@
     return s;
   }
   // strong: only what says it plays with the finger (touch-action, or a canvas or svg it listens to), not a listener for a moving
-  // finger alone (a parallax sky follows the finger without being played): the way into Focus asks for that (grip).
+  // finger alone (a parallax sky follows the finger without being played): a tap on it in Focus is the page's (no marks up).
   function owns(t, strong) {
     for (var e = t; e && e.nodeType === 1; e = e.parentElement) {
       var a = getComputedStyle(e).touchAction;
@@ -250,12 +250,10 @@
     sy = null;
     unlock();
     if (axis !== "y" && axis !== "x") {
-      // A still tap on what the page claims is the way into Focus (State B, docs/INTERACTION_SPEC.md §1): the app goes in,
-      // and the tap is the page's too.
-      if (axis == null && gripped && !inside()) say({ tiffin: "grip" });
-      // In Focus, a still tap on what does nothing in the page brings the app's marks up over it (State B's up, owner 12-18);
-      // a tap the page takes (a control, what it plays with, a page listening on the whole window) stays the page's.
-      else if (focused && !strayed && !claimed && !gripped && idle(tapAt)) say({ tiffin: "up" });
+      // A tap is the page's (HIG Gestures, docs/INTERACTION_SPEC.md §1): out of Focus the app hears none. In Focus, a still tap on
+      // what does nothing in the page brings the app's marks up over it (HIG Going full screen: hidden controls come back on a
+      // tap); a tap the page takes (a control, what it plays with, a page listening on the whole window) stays the page's.
+      if (focused && !strayed && !claimed && !gripped && idle(tapAt)) say({ tiffin: "up" });
       axis = null;
       return;
     }
