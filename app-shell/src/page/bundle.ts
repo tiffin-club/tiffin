@@ -325,6 +325,42 @@ export async function replaceHtml(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   return { ok: true };
 }
 
+/**
+ * A page as it plays: one three.js for every page, from the app's own files (src/play/three.ts), never scrolling
+ * sideways (src/make/safe.ts FLOOR_CSS), its typefaces, its data from the first frame and the bridge. Served to someone
+ * who looked before, what came in since is marked fresh for them (src/page/fresh.ts), with the tiffin's own kit in it,
+ * whatever the data says (src/make/briefkit.ts). Whoever calls this has already decided the viewer may see it.
+ */
+export async function playable(env: { DB: D1Database; R2: R2Bucket }, id: string, viewer: string | null, at: string): Promise<{ html: string; data: unknown } | null> {
+  const [html, kept] = await Promise.all([env.R2.get(key(id, 'index.html')), dataOf(env.R2, id)]);
+  if (!html) return null;
+  const kit = briefKitOf((await env.DB.prepare('SELECT t.kit FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ?').bind(id).first<{ kit: string | null }>())?.kit ?? null);
+  const data = withKit(viewer ? freshFor(kept, await seenOf(env.DB, id, viewer)) : kept, kit);
+  return { html: withBridge(withInitialData(withFonts(withFloor(pinnedThree(await html.text()))), data, at)), data };
+}
+
+/** What one person kept on a page (tiffin.action), {} when nothing. */
+export async function mineOf(db: D1Database, id: string, person: string): Promise<Record<string, unknown>> {
+  const s = await db.prepare('SELECT state FROM page_state WHERE page_id = ? AND person_id = ?').bind(id, person).first<{ state: string }>();
+  return s ? JSON.parse(s.state) as Record<string, unknown> : {};
+}
+
+/** Keeps those keys for this person on the page, between visits. */
+export async function keepMine(db: D1Database, id: string, person: string, set: unknown): Promise<{ mine: Record<string, unknown> } | { error: 'BAD_ACTION' | 'STATE_TOO_BIG' }> {
+  if (!plainObject(set)) return { error: 'BAD_ACTION' };
+  const next = JSON.stringify({ ...(await mineOf(db, id, person)), ...set });
+  if (next.length > MAX_STATE) return { error: 'STATE_TOO_BIG' };
+  await db.prepare('INSERT INTO page_state (page_id, person_id, state, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT (page_id, person_id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at')
+    .bind(id, person, next, Date.now()).run();
+  return { mine: JSON.parse(next) as Record<string, unknown> };
+}
+
+/** The page, if this person made it; null for a page that is someone else's, gone or never was, alike. */
+export async function ownRow(db: D1Database, id: string, person: string): Promise<{ id: string; title: string } | null> {
+  const row = /^pg_[a-z0-9]{12,32}$/.test(id) ? await rowOf(db, id) : null;
+  return row && row.made_by === person ? { id: row.id, title: row.title } : null;
+}
+
 async function dataOf(r2: R2Bucket, id: string): Promise<unknown> {
   const o = await r2.get(key(id, 'data.json'));
   return o ? JSON.parse(await o.text()) : null;
@@ -478,17 +514,12 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     if (!(await canSee(env, (await rowOf(env.DB, id))!, viewer?.id ?? null, k))) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
     // A page plays inside the app only: opened by itself, it is sent to the app, which opens this page (?p=).
     if (request.headers.get('sec-fetch-dest') === 'document') return new Response(null, { status: 302, headers: { location: `${url.origin}/?p=${id}${k ? `&k=${encodeURIComponent(k)}` : ''}`, vary: 'Sec-Fetch-Dest' } });
-    const [html, kept] = await Promise.all([env.R2.get(key(id, 'index.html')), dataOf(env.R2, id)]);
-    if (!html) return new Response('Not found', { status: 404 });
-    // Served to someone who looked before, what came in since is marked fresh for them (src/page/fresh.ts).
-    // and with the tiffin's own kit in it, whatever the data says (src/make/briefkit.ts).
-    const kit = briefKitOf((await env.DB.prepare('SELECT t.kit FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ?').bind(id).first<{ kit: string | null }>())?.kit ?? null);
-    const data = withKit(viewer ? freshFor(kept, await seenOf(env.DB, id, viewer.id)) : kept, kit);
+    const shown = await playable({ DB: env.DB, R2: env.R2 }, id, viewer?.id ?? null, `/play/${id}/`);
+    if (!shown) return new Response('Not found', { status: 404 });
     const headers = playHeaders(url.origin, { own: `${url.origin}/play/${id}/assets/` });
     headers.set('vary', 'Sec-Fetch-Dest, Cookie');
     headers.set('cache-control', 'no-cache, private');
-    // One three.js for every page, from the app's own files (src/play/three.ts), and it never scrolls sideways (src/make/safe.ts FLOOR_CSS).
-    return new Response(withBridge(withInitialData(withFonts(withFloor(pinnedThree(await html.text()))), data, `/play/${id}/`)), { headers });
+    return new Response(shown.html, { headers });
   }
 
   if (up) {
@@ -538,8 +569,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
 
   if (what === 'load' && method === 'GET') {
     if (!(await canSee(env, row, p.id, url.searchParams.get('k')))) return json({ error: 'NOT_FOUND' }, 404);
-    const s = await env.DB.prepare('SELECT state FROM page_state WHERE page_id = ? AND person_id = ?').bind(id, p.id).first<{ state: string }>();
-    return json({ data: freshFor(await dataOf(env.R2, id), await seenOf(env.DB, id, p.id)), mine: s ? JSON.parse(s.state) : {} });
+    return json({ data: freshFor(await dataOf(env.R2, id), await seenOf(env.DB, id, p.id)), mine: await mineOf(env.DB, id, p.id) });
   }
   // The app says the page came on stage: what it holds now is what this person has seen.
   if (what === 'meta' && method === 'GET') {
@@ -585,14 +615,8 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   }
   if (what === 'seen' && method === 'POST') { await looked(env.DB, id, p.id, await dataOf(env.R2, id)); return json({ ok: true }); }
   if (what === 'action' && method === 'POST') {
-    const set = plainObject(body) ? body.set : undefined;
-    if (!plainObject(set)) return json({ error: 'BAD_ACTION' }, 400);
-    const s = await env.DB.prepare('SELECT state FROM page_state WHERE page_id = ? AND person_id = ?').bind(id, p.id).first<{ state: string }>();
-    const next = JSON.stringify({ ...(s ? JSON.parse(s.state) as Record<string, unknown> : {}), ...set });
-    if (next.length > MAX_STATE) return json({ error: 'STATE_TOO_BIG' }, 413);
-    await env.DB.prepare('INSERT INTO page_state (page_id, person_id, state, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT (page_id, person_id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at')
-      .bind(id, p.id, next, Date.now()).run();
-    return json({ mine: JSON.parse(next) });
+    const out = await keepMine(env.DB, id, p.id, plainObject(body) ? body.set : undefined);
+    return json(out, 'error' in out ? (out.error === 'BAD_ACTION' ? 400 : 413) : 200);
   }
   if (what === 'feedback' && method === 'POST') {
     const b = plainObject(body) ? body : {};

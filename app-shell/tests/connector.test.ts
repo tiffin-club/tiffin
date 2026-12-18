@@ -85,7 +85,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
 
     const call = async (body: unknown) => (await app('/mcp', { json: body, token: t.access_token })).json() as Promise<{ result: { tools?: { name: string }[]; content?: { text: string }[]; isError?: boolean } }>;
     // What a person tracks comes first; a store's tiffin is an add-on.
-    expect((await call(rpc('tools/list'))).result.tools!.map((x) => x.name)).toEqual(['keep_track', 'my_tracks', 'make_tiffin', 'my_tiffins', 'publish_page', 'set_page_data', 'tiffin_pages', 'alignment', 'align']);
+    expect((await call(rpc('tools/list'))).result.tools!.map((x) => x.name)).toEqual(['keep_track', 'my_tracks', 'make_tiffin', 'my_tiffins', 'publish_page', 'open_page', 'page_action', 'set_page_data', 'tiffin_pages', 'alignment', 'align']);
     // Owner 12-15: a subject they already keep grows in its own tiffin, and a page that keeps up is updated, not made again.
     const listed = (await call(rpc('tools/list'))).result.tools as unknown as { name: string; description: string; inputSchema: { properties: Record<string, { description: string }> } }[];
     const pub = listed.find((x) => x.name === 'publish_page')!;
@@ -103,7 +103,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     expect(page.isError).toBeUndefined();
     const pg = page.content![0]!.text.match(/id: (pg_[a-z0-9]+)/)![1]!;
     // Owner 12-18: the link opens for its maker alone; where their browser has no tiffin session it asks for one sign-in and comes back.
-    expect(page.content![0]!.text).toContain(`Banff, this week is in their Mine, private: this link opens it for them alone, after one sign-in to tiffin where that browser has none: ${ORIGIN}/?p=${pg}`);
+    expect(page.content![0]!.text).toContain(`Banff, this week is in their Mine, private: it opens for them alone, in this chat where the app shows tiffin's card, and by this link after one sign-in to tiffin where that browser has none: ${ORIGIN}/?p=${pg}`);
     expect(page.content![0]!.text).not.toMatch(/share/i);
     expect((await call(rpc('tools/call', { name: 'set_page_data', arguments: { id: pg, data: { n: 2 } } }))).result.content![0]!.text).toContain('up to date');
     // What making a page took, as the app that made it says (kept apart from what tiffin measures for its own agent): kept with the page, read back by its person, and told to the agent that asks.
