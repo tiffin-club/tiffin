@@ -43,13 +43,14 @@ export function forkRefused(code: string, lang = typeof navigator === 'undefined
  * "Make it mine" tapped signed out on a Lounge page (owner 12-18, S3): the sign-in carries the page's own address with
  * `&mine=1` (src/account/auth.ts PAGE_THEN, the one way back #651 built), and the app makes the page theirs once it lands.
  */
-const PG = /^pg_[a-z0-9]{12,32}$/;
+/** A Lounge page that can come back theirs: a page, or a store tiffin's cover or product (the same ids as src/account/auth.ts PAGE_THEN). */
+export const bringable = (id: string): boolean => /^(?:pg_[a-z0-9]{12,32}|t-[a-z0-9-]{1,48}(?:\.[1-9]\d?)?)$/.test(id);
 /** Where the sign-in sends the person back: the page, to be made theirs there. */
 export const bringBack = (id: string): string => `/?p=${id}&mine=1`;
 /** The page an address asks to make the person's own, or null. */
 export function bringing(search: string): string | null {
   const q = new URLSearchParams(search), p = q.get('p');
-  return q.get('mine') === '1' && p && PG.test(p) ? p : null;
+  return q.get('mine') === '1' && p && bringable(p) ? p : null;
 }
 /** Google's start, going back to a page to make it theirs when one is asked for. */
 export const googleStart = (bring: string | null): string => '/auth/google/start' + (bring ? '?then=' + encodeURIComponent(bringBack(bring)) : '');

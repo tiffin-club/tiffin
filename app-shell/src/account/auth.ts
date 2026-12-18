@@ -48,7 +48,7 @@ export function deviceCookie(request: Request): { device: string; set: string[] 
  * Where someone goes once they are in, when they started signing in on the way somewhere (an AI app asking to connect,
  * src/connector/oauth.ts): held for their device, taken once. Only an address on this origin.
  */
-const THEN = /^\/oauth\/authorize\?ask=[A-Za-z0-9_-]+$|^\/\?p=pg_[a-z0-9]{12,32}(?:&mine=1)?$/;
+const THEN = { test: (t: string): boolean => /^\/oauth\/authorize\?ask=[A-Za-z0-9_-]+$/.test(t) || PAGE_THEN.test(t) };
 const thenOf = async (db: D1Database, device: string): Promise<string | null> => {
   const t = await take<string>(db, 'then:' + device);
   return t && THEN.test(t) ? t : null;
@@ -59,7 +59,7 @@ const thenOf = async (db: D1Database, device: string): Promise<string | null> =>
  * `&mine=1` (owner 12-18): a Lounge page's "Make it mine" tapped signed out; the app makes it theirs once they land (web/src/fork.ts bringing).
  */
 const THEN_S = 900;
-const PAGE_THEN = /^\/\?p=pg_[a-z0-9]{12,32}(?:&mine=1)?$/;
+const PAGE_THEN = /^\/\?p=(?:pg_[a-z0-9]{12,32}|t-[a-z0-9-]{1,48}(?:\.[1-9]\d?)?)(?:&mine=1)?$/;
 const holdThen = async (db: D1Database, device: string, then: string | null): Promise<void> => {
   if (then && PAGE_THEN.test(then)) await hold(db, 'then:' + device, then, THEN_S);
 };

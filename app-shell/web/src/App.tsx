@@ -16,7 +16,7 @@ import { backOf, hermesSilent, joined, limited, lineThread, threadOf, noModel, o
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
 import { Locked } from './Locked.js';
-import { bringBack, bringing, forkAskNow, forkAsked, forkRefused, forkable, googleStart } from './fork.js';
+import { bringable, bringBack, bringing, forkAskNow, forkAsked, forkRefused, forkable, googleStart } from './fork.js';
 import { Profile, type Opens } from './Profile.js';
 import { Agree, TOPICS, Topics } from './Join.js';
 import { bornSaid } from './onboard.js';
@@ -1106,7 +1106,7 @@ export function App(): JSX.Element {
   // A Lounge tiffin made the person's own (spec 12-11, Lounge Fork): kept 1:1 in Mine, and that page opens there, in its tiffin.
   const fork = (): void => {
     if (!page) return;
-    if (!me?.person) { setMore(false); setBring(page.id.startsWith('pg_') ? page.id : null); begin('hello'); return; }
+    if (!me?.person) { setMore(false); setBring(bringable(page.id) ? page.id : null); begin('hello'); return; }
     const was = page;
     void api.fork(was.id).then((r) => {
       if ('error' in r) { notify({ title: 'Not made yours', line: `${was.title} · ${forkRefused(r.error)}`, color: was.color }); return; }

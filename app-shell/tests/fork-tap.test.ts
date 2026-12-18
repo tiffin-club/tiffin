@@ -45,12 +45,16 @@ describe('making a Lounge tiffin yours, from the rail', () => {
     const { bringing, bringBack, googleStart } = await import('../web/src/fork.js');
     expect(bringBack('pg_471e0h6h5o6b0u2k4v')).toBe('/?p=pg_471e0h6h5o6b0u2k4v&mine=1');
     expect(bringing('?p=pg_471e0h6h5o6b0u2k4v&mine=1')).toBe('pg_471e0h6h5o6b0u2k4v');
-    for (const q of ['?p=pg_471e0h6h5o6b0u2k4v', '?p=t-yarn-a-com&mine=1', '?mine=1', '?p=pg_x&mine=1']) expect([q, bringing(q)]).toEqual([q, null]);
+    // A store tiffin's page comes back the same way (VC Lounge D1: bring the store page into Mine).
+    expect(bringing('?p=t-mejuri-com.1&mine=1')).toBe('t-mejuri-com.1');
+    expect(bringing('?p=t-mejuri-com&mine=1')).toBe('t-mejuri-com');
+    expect(googleStart('t-mejuri-com.1')).toBe('/auth/google/start?then=%2F%3Fp%3Dt-mejuri-com.1%26mine%3D1');
+    for (const q of ['?p=pg_471e0h6h5o6b0u2k4v', '?p=t-yarn-a-com', '?p=f-abc.1&mine=1', '?p=weather&mine=1', '?mine=1', '?p=pg_x&mine=1']) expect([q, bringing(q)]).toEqual([q, null]);
     expect(googleStart(null)).toBe('/auth/google/start');
     expect(googleStart('pg_471e0h6h5o6b0u2k4v')).toBe('/auth/google/start?then=%2F%3Fp%3Dpg_471e0h6h5o6b0u2k4v%26mine%3D1');
     const { readFileSync } = await import('node:fs');
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-    expect(app).toMatch(/if \(!me\?\.person\) \{ setMore\(false\); setBring\(page\.id\.startsWith\('pg_'\) \? page\.id : null\); begin\('hello'\); return; \}/);
+    expect(app).toMatch(/if \(!me\?\.person\) \{ setMore\(false\); setBring\(bringable\(page\.id\) \? page\.id : null\); begin\('hello'\); return; \}/);
     expect(app).toMatch(/href: googleStart\(bring\)/);
     expect(app).toMatch(/void api\.fork\(broughtIn\)\.then\(\(r\) => \{ if \(!\('error' in r\)\) openPage\(r\.page\); \}\)/);
   });
