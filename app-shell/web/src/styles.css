@@ -1072,5 +1072,6 @@ body[data-player-full] { overflow: hidden; }
 .shut-title { margin: 0; font-size: 20px; font-weight: 600; }
 .shut-line { margin: 0; font-size: 15px; color: var(--t2); }
 .shut .btn { margin-top: 14px; }
+.shut a.btn { text-decoration: none; }
 @keyframes shut-in { from { opacity: 0; transform: translateY(10px) scale(.96); } }
 @media (prefers-reduced-motion: reduce) { .shut-card { animation: none; } }
