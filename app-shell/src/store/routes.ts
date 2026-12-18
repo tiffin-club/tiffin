@@ -26,7 +26,7 @@ const json = (body: unknown, status = 200): Response => Response.json(body, { st
 export const tiffinId = (host: string): string => base(host).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
 const day = (): string => new Date().toISOString().slice(0, 10);
 
-interface Row { id: string; name: string; data: string; made_by: string | null }
+interface Row { id: string; name: string; data: string; made_at?: number; made_by: string | null }
 /** What D1 keeps of a store when R2 keeps the whole of it: enough to list it. */
 type Index = Pick<Store, 'host' | 'mark'> & { at: string; pieces?: string[]; /** The brand's own colour, when the store states one. */ color?: string };
 /**
@@ -152,6 +152,14 @@ async function copied<T extends { id: string }>(ps: T[]): Promise<(T & { copy: s
   return Promise.all(ps.map(async (p) => ({ ...p, copy: await copyIdOf(p.id) })));
 }
 
+/**
+ * The Lounge's order (owner 12-18, VC Lounge D2): newest post first, whether a page sent from Mine (by when it was sent)
+ * or a store's tiffin (by when it was made or made again), a store's cover and its product pages kept together.
+ */
+export function byPosted<T>(sent: { at: number; pages: T[] }[], stores: { at: number; pages: T[] }[]): T[] {
+  return [...sent, ...stores].sort((a, b) => b.at - a.at).flatMap((g) => g.pages);
+}
+
 export async function stores(request: Request, env: StoreEnv, house: PageInfo[], get: Fetch = fetch): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname;
   const forked = await forks(request, env);
@@ -165,14 +173,16 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     const p = mine || marked ? await personOf(request, env.DB) : null;
     const rows = mine
       ? (p ? (await env.DB.prepare('SELECT id, name, data, made_by FROM tiffins WHERE made_by = ? ORDER BY made_at DESC LIMIT 6').bind(p.id).all<Row>()).results : [])
-      : (await env.DB.prepare(`SELECT id, name, data, made_by FROM tiffins ORDER BY made_at DESC LIMIT ${marked ? 200 : 12}`).all<Row>()).results;
+      : (await env.DB.prepare(`SELECT id, name, data, made_by, made_at FROM tiffins ORDER BY made_at DESC LIMIT ${marked ? 200 : 12}`).all<Row>()).results;
     // Mine leads with the pages the curator made for this person, then the Lounge pages and tiffins they made theirs, then the stores
     // they made into tiffins.
     const stores = mine ? await Promise.all(rows.map((r) => storeOf(env, r).catch(() => null))) : [];
     const made = [...(p ? [...await keyed(env, await copied(await ownPages(env.DB, p.id, placeOf(env)))), ...await keptPagesOf(env, p.id), ...await forkPagesOf(env, p.id)] : []), ...rows.flatMap((r, i) => pagesOf(r, stores[i]))];
-    // The Lounge leads with what people sent to it from Mine, newest first, then the stores, then the house's.
+    // The Lounge leads with what was posted last, a page sent from Mine and a store's tiffin alike, then the house's.
     const sent = mine ? [] : await loungePages(env.DB, placeOf(env));
-    let pages: (PageInfo & { takes?: PageInfo[] })[] = mine && made.length ? made : [...sent, ...made, ...house];
+    let pages: (PageInfo & { takes?: PageInfo[] })[] = mine && made.length ? made
+      : marked ? [...sent.map(({ at: _, ...page }) => page), ...made, ...house]
+      : [...byPosted(sent.map(({ at, ...page }) => ({ at, pages: [page] })), rows.map((r) => ({ at: r.made_at ?? 0, pages: pagesOf(r) }))), ...house];
     // A subject is listed once, its other takes under it (src/page/takes.ts).
     // A take of the person's own carries its key too, so a take they share plays for whoever it is sent to.
     const takes = mine ? await keyed(env, await takesOf(env.DB, pages.map((x) => x.id))) : await takesOf(env.DB, pages.map((x) => x.id));
