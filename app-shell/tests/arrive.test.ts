@@ -65,3 +65,11 @@ describe('a shut stage', async () => {
     expect(app).toMatch(/useEffect\(\(\) => \{ if \(closed\) lift\.current\?\.now\(\); \}, \[closed\]\);/);
   });
 });
+
+describe('the shut stage\'s sign-in', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
+  it('is a button to the eye, though it is a link to Google: no underline', () => {
+    expect(css).toMatch(/\.shut a\.btn \{[^}]*text-decoration: none/);
+  });
+});
