@@ -1,4 +1,5 @@
 import { goOf, handoff } from './go.js';
+import { curatorOf, type By } from './curator.js';
 import { personOf } from '../account/auth.js';
 import { loungePages, pagesOf as ownPages, placeOf } from '../page/bundle.js';
 import { copyIdOf } from '../page/copy.js';
@@ -19,7 +20,7 @@ import { base, cardPictures, readStore, storeUrl, type Fetch, type Seen, type St
  * read each time they are asked for, so a better page design reaches every tiffin at once.
  */
 export interface StoreEnv extends LinkEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; PLACE?: string; /** A twin's own day's makes, from wrangler.toml's env vars (#597). Production never sets it. */ MAKES_PER_DAY?: string }
-export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; /** What the feed adds: how many comments the page holds (src/marks/comments.ts). */ comments?: number; /** The card's picture. */ cover?: string }
+export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; /** What the feed adds: how many comments the page holds (src/marks/comments.ts). */ comments?: number; /** The card's picture. */ cover?: string; /** The curator's mark (curator.ts). */ by?: By }
 
 /** The day's makes: 12. A twin opens it in wrangler.toml's [env.staging]/[env.hermes] vars (MAKES_PER_DAY, #597); production keeps 12. */
 const MAKES_PER_DAY = 12;
@@ -27,13 +28,15 @@ const json = (body: unknown, status = 200): Response => Response.json(body, { st
 export const tiffinId = (host: string): string => base(host).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
 const day = (): string => new Date().toISOString().slice(0, 10);
 
-interface Row { id: string; name: string; data: string; made_at?: number; made_by: string | null }
+interface Row { id: string; name: string; data: string; made_at?: number; made_by: string | null; /** The curator's first name and picture (curator.ts). */ by_name?: string | null; by_picture?: string | null }
 /** What D1 keeps of a store when R2 keeps the whole of it: enough to list it. */
 type Index = Pick<Store, 'host' | 'mark'> & { at: string; pieces?: string[]; /** The brand's own colour, when the store states one. */ color?: string };
 /**
  * A store tiffin is its cover, then a page per chosen product (pages people enjoy and buy from, bundled).
  * Page ids: t-{tiffin} for the cover, t-{tiffin}.{n} for the n-th product page.
  */
+/** The curator's name and picture beside a store tiffin's row (curator.ts). */
+const BY = 'c.name AS by_name, c.picture AS by_picture', BY_JOIN = 'LEFT JOIN people c ON c.id = t.made_by';
 const pagesOf = (r: Row, store?: Store | null): PageInfo[] => {
   const s = JSON.parse(r.data) as Index & { kit?: { color?: string } };
   const pieces = s.pieces ?? [];
@@ -42,8 +45,9 @@ const pagesOf = (r: Row, store?: Store | null): PageInfo[] => {
   // Mine's cards show the store's own photos (its gallery); the Lounge reads no store for its list.
   const pics = store ? cardPictures(store, pieces) : [];
   const cover = (i: number): { cover?: string } => (pics[i] ? { cover: pics[i] } : {});
-  return [{ id: `t-${r.id}`, title: base(s.host), tiffin: s.mark, color, likes: 0, ...cover(0) },
-    ...pieces.map((name, i) => ({ id: `t-${r.id}.${i + 1}`, title: titleOf(name), tiffin: s.mark, color, likes: 0, ...cover(i + 1) }))];
+  const by = curatorOf(r.by_name, r.by_picture);
+  return [{ id: `t-${r.id}`, title: base(s.host), tiffin: s.mark, color, likes: 0, ...cover(0), ...by },
+    ...pieces.map((name, i) => ({ id: `t-${r.id}.${i + 1}`, title: titleOf(name), tiffin: s.mark, color, likes: 0, ...cover(i + 1), ...by }))];
 };
 /*
  * What was read, whole. With R2 it is kept there, so its size (a brand's logo carried inline, every product and every
@@ -173,8 +177,8 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     const marked = tab === 'like' || tab === 'favorite' ? tab : null;
     const p = mine || marked ? await personOf(request, env.DB) : null;
     const rows = mine
-      ? (p ? (await env.DB.prepare('SELECT id, name, data, made_by FROM tiffins WHERE made_by = ? ORDER BY made_at DESC LIMIT 6').bind(p.id).all<Row>()).results : [])
-      : (await env.DB.prepare(`SELECT id, name, data, made_by, made_at FROM tiffins ORDER BY made_at DESC LIMIT ${marked ? 200 : 12}`).all<Row>()).results;
+      ? (p ? (await env.DB.prepare(`SELECT t.id, t.name, t.data, t.made_by, ${BY} FROM tiffins t ${BY_JOIN} WHERE t.made_by = ? ORDER BY t.made_at DESC LIMIT 6`).bind(p.id).all<Row>()).results : [])
+      : (await env.DB.prepare(`SELECT t.id, t.name, t.data, t.made_by, t.made_at, ${BY} FROM tiffins t ${BY_JOIN} ORDER BY t.made_at DESC LIMIT ${marked ? 200 : 12}`).all<Row>()).results;
     // Mine leads with the pages the curator made for this person, then the Lounge pages and tiffins they made theirs, then the stores
     // they made into tiffins.
     const stores = mine ? await Promise.all(rows.map((r) => storeOf(env, r).catch(() => null))) : [];
