@@ -1,5 +1,6 @@
 import { personOf } from '../account/auth.js';
 import { loungePages, pagesOf as ownPages, placeOf } from '../page/bundle.js';
+import { copyIdOf } from '../page/copy.js';
 import { nest, takesOf } from '../page/takes.js';
 import { linkKey, type LinkEnv } from '../page/link.js';
 import { withBridge } from '../play/bridge.js';
@@ -146,6 +147,10 @@ export async function openedStore(env: StoreEnv, id: unknown): Promise<string | 
 async function keyed<T extends { id: string }>(env: LinkEnv, ps: T[]): Promise<(T & { key?: string })[]> {
   return Promise.all(ps.map(async (p) => { const key = await linkKey(env, p.id); return key ? { ...p, key } : p; }));
 }
+/** The person's own pages, each with the id of its Lounge copy (src/page/copy.ts): Share names the copy, known before the tap. */
+async function copied<T extends { id: string }>(ps: T[]): Promise<(T & { copy: string })[]> {
+  return Promise.all(ps.map(async (p) => ({ ...p, copy: await copyIdOf(p.id) })));
+}
 
 export async function stores(request: Request, env: StoreEnv, house: PageInfo[], get: Fetch = fetch): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname;
@@ -164,7 +169,7 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     // Mine leads with the pages the curator made for this person, then the Lounge pages and tiffins they made theirs, then the stores
     // they made into tiffins.
     const stores = mine ? await Promise.all(rows.map((r) => storeOf(env, r).catch(() => null))) : [];
-    const made = [...(p ? [...await keyed(env, await ownPages(env.DB, p.id, placeOf(env))), ...await keptPagesOf(env, p.id), ...await forkPagesOf(env, p.id)] : []), ...rows.flatMap((r, i) => pagesOf(r, stores[i]))];
+    const made = [...(p ? [...await keyed(env, await copied(await ownPages(env.DB, p.id, placeOf(env)))), ...await keptPagesOf(env, p.id), ...await forkPagesOf(env, p.id)] : []), ...rows.flatMap((r, i) => pagesOf(r, stores[i]))];
     // The Lounge leads with what people sent to it from Mine, newest first, then the stores, then the house's.
     const sent = mine ? [] : await loungePages(env.DB, placeOf(env));
     let pages: (PageInfo & { takes?: PageInfo[] })[] = mine && made.length ? made : [...sent, ...made, ...house];

@@ -1,3 +1,4 @@
+import { SHARED, copyIdOf, shareCopy } from './copy.js';
 import { canSee, type LinkEnv } from './link.js';
 import { pinnedThree } from '../play/three.js';
 import { withFloor } from '../make/safe.js';
@@ -382,8 +383,8 @@ export async function pagesOf(db: D1Database, personId: string, place = ''): Pro
       SELECT p.id, p.title, t.subject, p.color, p.cover, p.lounge_at, p.made_at, p.rowid AS r, p.origin,
         ROW_NUMBER() OVER (PARTITION BY p.track_id ORDER BY p.made_at DESC, p.rowid DESC) AS k,
         DENSE_RANK() OVER (ORDER BY t.last DESC, t.id) AS n
-      FROM pages p JOIN (SELECT t.id, t.subject, MAX(q.made_at) AS last FROM tracks t JOIN pages q ON q.track_id = t.id WHERE t.person_id = ? AND q.made_by = ? AND q.place = ? AND q.hidden_at IS NULL AND q.disabled_at IS NULL GROUP BY t.id) t ON t.id = p.track_id
-      WHERE p.made_by = ? AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.take_of IS NULL)
+      FROM pages p JOIN (SELECT t.id, t.subject, MAX(q.made_at) AS last FROM tracks t JOIN pages q ON q.track_id = t.id WHERE t.person_id = ? AND q.made_by = ? AND q.place = ? AND q.hidden_at IS NULL AND q.disabled_at IS NULL AND q.origin != 'share' GROUP BY t.id) t ON t.id = p.track_id
+      WHERE p.made_by = ? AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.take_of IS NULL AND p.origin != 'share')
     WHERE k <= ? AND n <= ? ORDER BY k, made_at DESC LIMIT ?`).bind(personId, personId, place, personId, place, PAGES_A_TIFFIN, TIFFINS_SHOWN, PAGES_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null; lounge_at: number | null; made_at: number; r: number; origin: string }>()).results;
   // Its picture, where it has one, so its card in Mine shows the page (iPhone, 12-13).
   return rows.sort((a, b) => b.made_at - a.made_at || b.r - a.r).map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.lounge_at ? { lounge: true as const } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}) }));
@@ -403,7 +404,7 @@ export interface Unseen { id: string; title: string; subtitle: string | null; ti
  * (migrations/0037): a card from the other Worker on the same D1 would not open.
  */
 export async function unseenOf(db: D1Database, personId: string, place = ''): Promise<Unseen[]> {
-  const rows = (await db.prepare("SELECT p.id, p.title, p.subtitle, t.subject, p.color FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.made_by = ? AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.id NOT IN (SELECT page_id FROM page_seen WHERE person_id = ?) AND p.id NOT IN (SELECT page_id FROM marks WHERE person_id = ? AND kind = 'report') ORDER BY p.made_at DESC, p.rowid DESC LIMIT 8").bind(personId, place, personId, personId).all<{ id: string; title: string; subtitle: string | null; subject: string; color: string }>()).results;
+  const rows = (await db.prepare("SELECT p.id, p.title, p.subtitle, t.subject, p.color FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.made_by = ? AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.origin != 'share' AND p.id NOT IN (SELECT page_id FROM page_seen WHERE person_id = ?) AND p.id NOT IN (SELECT page_id FROM marks WHERE person_id = ? AND kind = 'report') ORDER BY p.made_at DESC, p.rowid DESC LIMIT 8").bind(personId, place, personId, personId).all<{ id: string; title: string; subtitle: string | null; subject: string; color: string }>()).results;
   return rows.map((r) => ({ id: r.id, title: r.title, subtitle: r.subtitle, tiffin: r.subject, color: r.color }));
 }
 
@@ -440,7 +441,7 @@ export async function openedPage(env: PageEnv, personId: string, id: unknown): P
 
 /** The pages of one of the person's tiffins, newest first: what the agent looks at before adding one or updating one. */
 export async function pagesIn(db: D1Database, personId: string, trackId: string, origin: string): Promise<Manifest[]> {
-  const rows = (await db.prepare('SELECT id, track_id, made_by, title, subtitle, cover, color, updated_at FROM pages WHERE track_id = ? AND made_by = ? AND disabled_at IS NULL ORDER BY made_at DESC, rowid DESC LIMIT 50').bind(trackId, personId).all<Row>()).results;
+  const rows = (await db.prepare('SELECT id, track_id, made_by, title, subtitle, cover, color, updated_at FROM pages WHERE track_id = ? AND made_by = ? AND disabled_at IS NULL AND origin != \'share\' ORDER BY made_at DESC, rowid DESC LIMIT 50').bind(trackId, personId).all<Row>()).results;
   return rows.map((r) => manifestOf(r, origin));
 }
 
@@ -478,7 +479,7 @@ export async function placeOfTrack(db: D1Database, trackId: string): Promise<str
 export async function pages(request: Request, env: PageEnv, get: Fetch = fetch): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname, method = request.method;
   const play = path.match(new RegExp(`^/play/(${ID})(?:/assets/([^/]+))?$`));
-  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|audit))?)?$`));
+  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|audit|share))?)?$`));
   const up = path.match(new RegExp(`^/api/pages/(${ID})/assets/([^/]+)$`));
   if (!play && !api && !up) return null;
   if (!env.DB || !env.R2) return play ? new Response('Not found', { status: 404 }) : json({ error: 'NOT_HERE' }, 404);
@@ -598,10 +599,22 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     await env.DB.prepare('UPDATE pages SET lounge_at = ? WHERE id = ?').bind(on ? Date.now() : null, id).run();
     return json({ ok: true, lounge: on });
   }
+  // Share from Mine (src/page/copy.ts): the page's copy goes to the Lounge, and the link names the copy.
+  if (what === 'share' && method === 'POST') {
+    if (row.made_by !== p.id) return json({ error: 'NOT_YOURS' }, 403);
+    const [out, status] = await shareCopy(store, p.id, id);
+    return json(out, status);
+  }
   // The owner deletes a page whole (the app has already given ten seconds to undo): its files, its marks and comments, its row.
+  // Its Lounge copy goes with it (src/page/copy.ts).
   if (!what && method === 'DELETE') {
     if (row.made_by !== p.id) return json({ error: 'NOT_YOURS' }, 403);
     await forgetFiles(env.R2, id);
+    const copy = await copyIdOf(id);
+    if (await env.DB.prepare('SELECT 1 FROM pages WHERE id = ? AND made_by = ? AND origin = ?').bind(copy, p.id, SHARED).first()) {
+      await forgetFiles(env.R2, copy);
+      await env.DB.prepare('DELETE FROM pages WHERE id = ?').bind(copy).run();
+    }
     await env.DB.batch([
       env.DB.prepare('DELETE FROM marks WHERE page_id = ?').bind(id),
       env.DB.prepare('DELETE FROM comments WHERE page_id = ?').bind(id),
