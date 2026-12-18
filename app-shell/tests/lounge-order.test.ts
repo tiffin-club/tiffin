@@ -16,6 +16,6 @@ describe('the Lounge\'s order', () => {
   it('is what the Lounge\'s feed is made of, with the house\'s page last; Mine and the marked rows keep their own order', () => {
     const src = readFileSync(new URL('../src/store/routes.ts', import.meta.url), 'utf8');
     expect(src).toMatch(/: \[\.\.\.byPosted\(sent\.map\(\(\{ at, \.\.\.page \}\) => \(\{ at, pages: \[page\] \}\)\), rows\.map\(\(r\) => \(\{ at: r\.made_at \?\? 0, pages: pagesOf\(r\) \}\)\)\), \.\.\.house\]/);
-    expect(src).toMatch(/SELECT id, name, data, made_by, made_at FROM tiffins ORDER BY made_at DESC/);
+    expect(src).toMatch(/SELECT t\.id, t\.name, t\.data, t\.made_by, t\.made_at, \$\{BY\} FROM tiffins t \$\{BY_JOIN\} ORDER BY t\.made_at DESC/);
   });
 });

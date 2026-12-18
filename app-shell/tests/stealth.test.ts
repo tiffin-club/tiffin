@@ -28,7 +28,7 @@ describe('the stage steps back', () => {
 
   it('only the foot\'s arrows, dots and day stay: the rail goes whole, Focus too, so no lone ⛶ floats on a page that already fills the screen', () => {
     expect(css).toMatch(/\.app\[data-calm\] :is\(\.header, \.tiffins, \.rail\) \{ opacity: 0; pointer-events: none; \}/);
-    expect(css).toMatch(/\.app\[data-calm\] :is\(\.info \.title, \.info \.from > :not\(\.day\)\) \{ opacity: 0; \}/);
+    expect(css).toMatch(/\.app\[data-calm\] :is\(\.info \.title, \.info \.from > :not\(\.day, \.by\)\) \{ opacity: 0; \}/);
     expect(css).not.toMatch(/data-calm\][^{]*aria-label='Focus'/);
   });
 
