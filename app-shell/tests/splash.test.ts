@@ -32,3 +32,23 @@ describe('splash', () => {
     expect(lift).not.toHaveBeenCalled();
   });
 });
+
+/* Owner 12-18 (VC Lounge A1): the link shared to a VC opens on its page, already moving; no wordmark stands before it. */
+describe('a link that names a page', () => {
+  it('opens with no mark before the page', async () => {
+    const { readFileSync } = await import('node:fs');
+    const look = readFileSync(new URL('../web/public/look.js', import.meta.url), 'utf8');
+    const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
+    expect(html.indexOf('/look.js')).toBeLessThan(html.indexOf('<div id="opening">'));
+    expect(html).toMatch(/html\[data-arrive='page'\] #opening \{ display: none; \}/);
+    const set = (search: string): string | undefined => {
+      const doc = { documentElement: { dataset: {} as Record<string, string> }, querySelector: () => ({ setAttribute: () => undefined }) };
+      new Function('document', 'location', 'localStorage', look)(doc, { search }, { getItem: () => null });
+      return doc.documentElement.dataset.arrive;
+    };
+    expect(set('?p=pg_1f655k1g006y3h4v6e')).toBe('page');
+    expect(set('?p=pg_1f655k1g006y3h4v6e&mine=1')).toBe('page');
+    for (const s of ['', '?p=weather', '?p=t-yarn-a-com', '?auth=ok']) expect([s, set(s)]).toEqual([s, undefined]);
+  });
+});
+
