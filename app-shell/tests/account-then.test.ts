@@ -1,0 +1,33 @@
+import { describe, expect, it, vi } from 'vitest';
+import { d1 } from './d1.js';
+
+// Google itself is stood in for: the code is exchanged and the token read as a known person's (src/account/google.ts).
+vi.mock('../src/account/google.js', async (real) => ({
+  ...(await real<typeof import('../src/account/google.js')>()),
+  exchangeCode: async () => 'id-token',
+  verifyIdToken: async () => ({ sub: 'owner1', email: 'owner@example.com', name: 'Owner', picture: '' }),
+}));
+const { account } = await import('../src/account/auth.js');
+
+/*
+ * Owner 12-18: the maker of a private page opens its link where tiffin has no session (ChatGPT's in-app browser on an
+ * iPhone), confirms who they are once with Google, and is brought back to that page, not to the weather or home.
+ */
+describe('a known person signing in on the way to their page', () => {
+  it('is sent back to the page the link named', async () => {
+    const { db, raw } = d1(), ORIGIN = 'https://staging.tiffin.club';
+    raw.prepare("INSERT INTO people (id, email, name, picture, created_at, agreed_at) VALUES ('g_owner1', 'owner@example.com', 'Owner', '', 0, 0)").run();
+    const env = { DB: db, APP_ORIGIN: ORIGIN, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' };
+    const jar = new Map<string, string>();
+    const go = async (path: string): Promise<Response> => {
+      const r = (await account(new Request(ORIGIN + path, { headers: { cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') } }), env as never))!;
+      for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const [k, v] = kv!.split('='); if (v) jar.set(k!, v); }
+      return r;
+    };
+    const google = new URL((await go('/auth/google/start?then=' + encodeURIComponent('/?p=pg_2f416v716511605g1g'))).headers.get('location')!);
+    const back = await go(`/auth/google/callback?state=${google.searchParams.get('state')}&code=c`);
+    expect(back.status).toBe(302);
+    expect(back.headers.get('location')).toBe(ORIGIN + '/?p=pg_2f416v716511605g1g');
+    expect(jar.get('tf_sess')).toBeTruthy();
+  });
+});

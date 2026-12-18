@@ -9,3 +9,4 @@ A link opened as someone with no session, on a 390x844 iPhone-sized Chromium wit
 - `onward.mjs <url> <out>`: from a shut stage, "Open the Lounge".
 
 The pages driven were test pages of a test person (`POST /auth/test`), never a person's own.
+- `back.mjs <page id> <out> owner|other`: local wrangler dev only. A private page's link signed out, "Sign in to open", the test sign-in, and where it lands. The test sign-in always makes a new person, so for `owner` the page is given to that person in the local D1 as joining answers.

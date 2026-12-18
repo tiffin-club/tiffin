@@ -124,3 +124,28 @@ describe('who is old enough', () => {
     expect(oldEnough({ year: 2011, month: 1, day: 1 }, 'DE', day)).toBe(false);
   });
 });
+
+// Owner 12-18: the maker of a private page, opening its link where tiffin has no session (ChatGPT's in-app browser),
+// confirms who they are once and lands on that page, not on the weather or home. Only a page's own address is kept.
+describe('signing in on the way to a page', () => {
+  const PAGE = '/?p=pg_2f416v716511605g1g';
+  it('comes back to the page the link named, after the test sign-in and after Google', async () => {
+    const { db } = d1(), b = browser(staging(db));
+    await b.go(`/auth/test?then=${encodeURIComponent(PAGE)}`, { method: 'POST' });
+    await b.go('/api/age', { method: 'POST', body: ADULT });
+    expect(await (await b.go('/api/join', { method: 'POST', body: {} })).json()).toEqual({ ok: true, then: PAGE });
+    // Google's way back (a known person is sent to what is held for the device) reads the same hold.
+    const other = d1(), g = browser({ ...staging(other.db), GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' });
+    const to = new URL((await g.go(`/auth/google/start?then=${encodeURIComponent(PAGE)}`)).headers.get('location')!);
+    expect(to.hostname).toBe('accounts.google.com');
+    expect(other.raw.prepare('SELECT value FROM held WHERE key = ?').get('then:' + g.jar.get('tf_dev'))).toEqual({ value: JSON.stringify(PAGE) });
+  });
+  it('keeps no other address: another site, another path, the house page', async () => {
+    for (const then of ['//evil.example/?p=pg_2f416v716511605g1g', 'https://evil.example', '/?p=weather', '/?p=pg_2f416v716511605g1g&k=x', '/play/pg_2f416v716511605g1g']) {
+      const { db } = d1(), b = browser(staging(db));
+      await b.go(`/auth/test?then=${encodeURIComponent(then)}`, { method: 'POST' });
+      await b.go('/api/age', { method: 'POST', body: ADULT });
+      expect(await (await b.go('/api/join', { method: 'POST', body: {} })).json()).toEqual({ ok: true });
+    }
+  });
+});

@@ -48,9 +48,18 @@ export function deviceCookie(request: Request): { device: string; set: string[] 
  * Where someone goes once they are in, when they started signing in on the way somewhere (an AI app asking to connect,
  * src/connector/oauth.ts): held for their device, taken once. Only an address on this origin.
  */
+const THEN = /^\/oauth\/authorize\?ask=[A-Za-z0-9_-]+$|^\/\?p=pg_[a-z0-9]{12,32}$/;
 const thenOf = async (db: D1Database, device: string): Promise<string | null> => {
   const t = await take<string>(db, 'then:' + device);
-  return t && /^\/oauth\/authorize\?ask=[A-Za-z0-9_-]+$/.test(t) ? t : null;
+  return t && THEN.test(t) ? t : null;
+};
+/**
+ * A page's own address asked for on the way in (owner 12-18): the maker of a private page, opening its link where tiffin
+ * has no session, signs in once and lands on that page. Only /?p=<page id> is kept; who may see it is still the page's (link.ts).
+ */
+const THEN_S = 900;
+const holdThen = async (db: D1Database, device: string, then: string | null): Promise<void> => {
+  if (then && /^\/\?p=pg_[a-z0-9]{12,32}$/.test(then)) await hold(db, 'then:' + device, then, THEN_S);
 };
 
 /** The person signed in on this request, if any. */
@@ -102,6 +111,7 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
   if (path === '/auth/google/start' && request.method === 'GET') {
     if (!googleOn(env)) return back(env, 'auth_error=GOOGLE_OFF', minted);
     if ((await ageOf(db, device)) === 'no') return back(env, 'age=no', minted);
+    await holdThen(db, device, url.searchParams.get('then'));
     const state = randomId(24), nonce = randomId(24), verifier = randomId(48);
     await hold(db, 'oauth:' + state, { verifier, nonce, device } satisfies Pending, OAUTH_S);
     const h = new Headers({ location: authorizeUrl({ clientId: env.GOOGLE_CLIENT_ID!, redirectUri: redirectUri(env), state, nonce, challenge: await challengeOf(verifier) }), 'cache-control': 'no-store' });
@@ -128,6 +138,7 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
 
   if (path === '/auth/test' && request.method === 'POST') {
     if (!testLoginOn(env, request.headers.get('x-test-key') ?? '')) return json({ error: 'NOT_HERE' }, 404);
+    await holdThen(db, device, url.searchParams.get('then'));
     const sub = 'test-' + randomId(6);
     await hold(db, 'join:' + device, { sub, email: `${sub}@${TEST_DOMAIN}`, name: 'Test Person', picture: '' } satisfies GoogleClaims, JOIN_S);
     return json({ ok: true }, 200, minted);
