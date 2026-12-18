@@ -7,6 +7,8 @@ import { forkText, keepForks } from '../src/store/fork.js';
 import { d1 } from './d1.js';
 
 const ORIGIN = 'https://staging.tiffin.club';
+/** A page as the person sees it: the same whatever page id its Buy names on the way through /go. */
+const same = (html: string): string => html.replace(/\/go\/[tf]-[a-z0-9-]+\.\d+\?/g, '/go/?');
 /** The products that may lead the knit store's tiffin: in stock first. */
 const LEADS = [{ name: 'Silk Mohair 20g', image: 'https://m.knit.example/web/product/big/1.jpg' }, { name: 'Hook "4/0" & co', image: 'https://yarna.cafe24.com/web/hook.jpg' }];
 const ld = (o: object): string => `<script type="application/ld+json">${JSON.stringify(o)}</script>`;
@@ -247,7 +249,8 @@ describe('a store becomes a tiffin', () => {
     expect(mohair).toContain('src="https://m.knit.example/web/product/big/1.jpg"');
     expect(mohair).toMatch(/data-o="0" aria-pressed="true">.*1 Cream<\/button>/);
     expect(mohair).toMatch(/data-o="1" aria-pressed="false" data-out>2 Ash<\/button>/);
-    expect(mohair).toContain('<a class="buy" href="https://knit.example/product/mohair/101/">Buy');
+    // Buy goes through /go (src/store/go.ts), which keeps the handoff on the way to the product's own page.
+    expect(mohair).toContain(`<a class="buy" href="https://staging.tiffin.club/go/t-knit-example.1?to=${encodeURIComponent('https://knit.example/product/mohair/101/')}">Buy`);
     // What is sold out says so and cannot be bought; what it read is shown as text, never run.
     const hook = await (await s.go('/play/t-knit-example.2')).text();
     expect(hook).toContain('Hook &quot;4/0&quot; &amp; co');
@@ -323,7 +326,7 @@ describe('a Lounge tiffin made yours', () => {
         [f, 'knit.example', 'KNIT-A', '#b5462f'], [f + '.1', 'Hook "4/0" & co', 'KNIT-A', '#b5462f'], [f + '.2', 'Silk Mohair 20g', 'KNIT-A', '#b5462f'],
       ]);
       // Front and back as the Lounge plays them.
-      for (const [t, mineId] of [['t-knit-example', f], ['t-knit-example.1', f + '.1'], ['t-knit-example.2', f + '.2']] as const) expect(await play(b, mineId)).toBe(await play(b, t));
+      for (const [t, mineId] of [['t-knit-example', f], ['t-knit-example.1', f + '.1'], ['t-knit-example.2', f + '.2']] as const) expect(same(await play(b, mineId))).toBe(same(await play(b, t)));
       // Made again, the same copy: no second one.
       expect(((await (await b.go('/api/fork', { method: 'POST', body: { id: 't-knit-example' } })).json()) as { fork: { id: string }; page: string })).toEqual({ fork: out.fork, page: f });
       expect(b.raw.prepare('SELECT COUNT(*) AS n FROM forks').get()).toEqual({ n: 1 });
@@ -331,7 +334,7 @@ describe('a Lounge tiffin made yours', () => {
       const before = await play(b, f + '.1');
       await a.go('/api/publish', { method: 'POST', body: { id: 'knit-example', lead: 'Silk Mohair 20g', pages: 1 } });
       expect((await play(b, 't-knit-example.1'))).not.toBe(before);
-      expect(await play(b, f + '.1')).toBe(before);
+      expect(same(await play(b, f + '.1'))).toBe(same(before));
       expect((await mine(b)).map((p) => p.title)).toEqual(['knit.example', 'Hook "4/0" & co', 'Silk Mohair 20g']);
     }
   });

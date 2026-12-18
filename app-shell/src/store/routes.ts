@@ -1,3 +1,4 @@
+import { goOf, handoff } from './go.js';
 import { personOf } from '../account/auth.js';
 import { loungePages, pagesOf as ownPages, placeOf } from '../page/bundle.js';
 import { copyIdOf } from '../page/copy.js';
@@ -154,7 +155,7 @@ async function copied<T extends { id: string }>(ps: T[]): Promise<(T & { copy: s
 
 export async function stores(request: Request, env: StoreEnv, house: PageInfo[], get: Fetch = fetch): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname;
-  const forked = await forks(request, env);
+  const forked = (await forks(request, env)) ?? (await handoff(request, env));
   if (forked) return forked;
 
   if (path === '/api/feed' && request.method === 'GET') {
@@ -209,7 +210,7 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     if (!play[2]) return new Response(withBridge(coverPage(s)), { headers });
     const name = piecesIn(row.data)[Number(play[2]) - 1];
     const it = s.items.find((x) => x.name === name);
-    return it ? new Response(withBridge(piecePage(s, it)), { headers }) : new Response('Not found', { status: 404 });
+    return it ? new Response(withBridge(piecePage(s, it, (to) => goOf(url.origin, `t-${row.id}.${play[2]}`, to))), { headers }) : new Response('Not found', { status: 404 });
   }
 
   if (path === '/api/publish' && request.method === 'POST') {

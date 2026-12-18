@@ -123,7 +123,8 @@ const CSS = `
 `;
 
 /** One product's page: its photographs on a stage, its name and price, its options, and Buy. */
-export function piecePage(s: Store, it: Item): string {
+/** `go` is where Buy goes for a product address (src/store/go.ts: the handoff is kept on the way); without it, straight to the store. */
+export function piecePage(s: Store, it: Item, go: (to: string) => string = (to) => to): string {
   const photos = photosOf(it);
   // Options show their own photograph only where the store gives them different ones (Cafe24 gives each the product's).
   const own = new Set(it.colours.map((c) => c.image).filter(Boolean)).size > 1;
@@ -160,7 +161,7 @@ export function piecePage(s: Store, it: Item): string {
   </div>
   <div class="price"><b class="serif tab">${esc(money(price, it.currency))}</b>${it.rating ? `<span class="tab">★ ${it.rating.value.toFixed(1)} · ${it.rating.count}</span>` : ''}</div>
   ${options.length > 1 ? `<div class="opts" role="group" aria-label="Options">${options.map((o, i) => `<button class="opt" type="button" data-o="${i}" aria-pressed="${i === picked}"${o.available ? '' : ' data-out'}>${o.src ? `<img src="${esc(o.src)}" alt="" loading="lazy">` : ''}${esc(o.name)}</button>`).join('')}</div>` : ''}
-  <a class="buy" href="${esc(it.url)}"${it.available ? '' : ' aria-disabled="true"'}>${it.available ? 'Buy' : 'Sold out'}<span>${esc(site(s))}</span></a>
+  <a class="buy" href="${esc(go(it.url))}"${it.available ? '' : ' aria-disabled="true"'}>${it.available ? 'Buy' : 'Sold out'}<span>${esc(site(s))}</span></a>
 </main>
 <script>
   var D = ${JSON.stringify(data)}, stated = ${JSON.stringify(stated)};
