@@ -379,6 +379,8 @@ export function App(): JSX.Element {
         other.current = true;
         const o: Tab = tab === 'mine' ? 'lounge' : 'mine';
         void feed(o).then(async (os) => {
+          // No longer wanted (a page brought in after sign-in opened in its place): this answer moves nothing.
+          if (sharedLeft.current !== want) return;
           if (os.some((p) => p.id === want)) { hop.current = o; opening.current = want; setTab(o); setFresh((f) => f + 1); return; }
           // In neither feed: a page of theirs older than Mine brings opens in its own tiffin; someone else's, shared by its link, in the Lounge.
           const found = await api.lone(want, want === sharedPage ? sharedKey : null);
@@ -1123,7 +1125,7 @@ export function App(): JSX.Element {
   useEffect(() => {
     if (!broughtIn || brought.current || !me?.person) return;
     brought.current = true;
-    void api.fork(broughtIn).then((r) => { if (!('error' in r)) openPage(r.page); });
+    void api.fork(broughtIn).then((r) => { if (!('error' in r)) { sharedLeft.current = null; openPage(r.page); } });
   }, [me?.person?.email]);
 
   const stage = stageOf(curtain, panel);
