@@ -102,7 +102,9 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     const page = (await call(rpc('tools/call', { name: 'publish_page', arguments: { subject: 'Banff trip', title: 'Banff, this week', html: floorPage('Banff'), assets: [{ name: 'dot.png', base64: 'iVBORw0KGgo=' }], cover: 'dot.png', data: { n: 1 } } }))).result;
     expect(page.isError).toBeUndefined();
     const pg = page.content![0]!.text.match(/id: (pg_[a-z0-9]+)/)![1]!;
-    expect(page.content![0]!.text).toContain(`Banff, this week is in their Mine, seen by no one else unless they share the link: ${ORIGIN}/?p=${pg}`);
+    // Owner 12-18: the link opens for its maker alone; where their browser has no tiffin session it asks for one sign-in and comes back.
+    expect(page.content![0]!.text).toContain(`Banff, this week is in their Mine, private: this link opens it for them alone, after one sign-in to tiffin where that browser has none: ${ORIGIN}/?p=${pg}`);
+    expect(page.content![0]!.text).not.toMatch(/share/i);
     expect((await call(rpc('tools/call', { name: 'set_page_data', arguments: { id: pg, data: { n: 2 } } }))).result.content![0]!.text).toContain('up to date');
     // What making a page took, as the app that made it says (kept apart from what tiffin measures for its own agent): kept with the page, read back by its person, and told to the agent that asks.
     const metered = (await call(rpc('tools/call', { name: 'publish_page', arguments: { subject: 'Banff trip', title: 'Banff, metered', html: floorPage('Banff'), meta: { model: 'claude-opus-5-5', turns: 4, tokens_in: 12000, tokens_out: 3000, ms: 41000, first_pass: true } } }))).result.content![0]!.text.match(/id: (pg_[a-z0-9]+)/)![1]!;
