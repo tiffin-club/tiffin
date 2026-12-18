@@ -50,6 +50,9 @@ try {
   // 1. The page says it is played with the hands: the rail's Focus button shows it. The app does not go in for the person.
   await app.waitForFunction(() => document.querySelector('.face[data-on] .rail [aria-label="Focus"]')?.hasAttribute('data-play'), null, { timeout: 5000 }).catch(() => fail('the rail does not show that the page is played with the hands'));
   if (await focused()) fail('the app went into focus on its own');
+  // A still tap on what the game plays with is the game's: it never takes the person into focus (HIG Gestures, spec §1).
+  await touch('touchStart', mid[0], mid[1]); await touch('touchEnd'); await app.waitForTimeout(500);
+  if (await focused()) fail('a tap on the page took the person into focus');
   // Out of focus the page runs under the whole screen and is told what the app draws over it (safe.ts boxOf, spec 12-16 ④).
   // Stepped back (data-calm) or not, the box is the header, the rail and the foot: the page does not move as they fade.
   const stageBox = async () => { const [t, r, bo, l] = (await safeBox()).split(' ').map(parseFloat); return t >= 56 && r >= 48 && bo >= 44 && l === 0; };
@@ -69,17 +72,16 @@ try {
     const out = [], page = document.querySelector('.face[data-on] iframe[aria-hidden="false"]'), back = document.querySelector('.focus-exit');
     for (let y = 2; y < innerHeight; y += 22) for (let x = 2; x < innerWidth; x += 22) {
       const e = document.elementFromPoint(x, y);
-      if (e && e !== page && !back.contains(e) && !e.matches('.edge[data-side="left"]')) out.push(`${x},${y}:${e.tagName}.${e.className}`);
+      if (e && e !== page && !back.contains(e)) out.push(`${x},${y}:${e.tagName}.${e.className}`);
     }
     return out;
   });
   if (covers.length) fail(`${covers.length} places on the page are covered in focus: ${covers.slice(0, 4)}`);
   const safe = await safeBox();
-  // In focus the box holds the one button back (at the foot, under the thumb: the right edge), the edge a pull out starts on (the
-  // left) and the device's own insets, nothing more.
+  // In focus the box holds the one button back (at the foot, under the thumb: the right edge) and the device's own insets, nothing more.
   const ex = await app.evaluate(() => { const e = document.querySelector('.focus-exit'), r = e.getBoundingClientRect(); return { left: e.offsetLeft, top: e.offsetTop, w: innerWidth, h: innerHeight }; });
   const [ft, fr, fb, fl] = safe.split(' ').map(parseFloat);
-  if (ft !== 0 || fr < ex.w - ex.left || fb !== 0 || fl !== 16) fail(`in focus the page is told ${safe}, the button back reaches ${ex.w - ex.left} in`);
+  if (ft !== 0 || fr < ex.w - ex.left || fb !== 0 || fl !== 0) fail(`in focus the page is told ${safe}, the button back reaches ${ex.w - ex.left} in`);
   if (ex.top < ex.h * 2 / 3 - 44) fail(`the button back stands at ${ex.top}, above the thumb's third of ${ex.h}`);
   // The brake and the score are inside the safe box, and clear of the button back.
   const hud = await inside.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect().toJSON(); return { brake: r('#brake'), score: r('#hud') }; });
@@ -102,23 +104,6 @@ try {
   if (!(await focused())) fail('focus ended on its own');
   await app.keyboard.press('ArrowDown'); await app.waitForTimeout(500);
   if ((await title()) !== was.title) fail('a key turned the page in focus: ' + (await title()) + ', focus ' + (await focused()));
-
-  // 3b. A pull from the left edge: a short one springs back and stays in focus; a long one leads out, and the page stands whole.
-  const pull = async (to) => { await sweep([6, mid[1]], [to, mid[1]]); await app.waitForTimeout(500); };
-  await pull(120);
-  if (!(await focused())) fail('a short pull from the edge led out of focus');
-  if (process.env.SHOTS) {
-    await touch('touchStart', 6, mid[1]); for (let i = 1; i <= 6; i++) { await touch('touchMove', 6 + 25 * i, mid[1]); await app.waitForTimeout(16); }
-    await app.waitForTimeout(100); await app.screenshot({ path: `${process.env.SHOTS}/f3-pulling.png` });
-    await touch('touchMove', 20, mid[1]); await touch('touchEnd'); await app.waitForTimeout(500);
-  }
-  await pull(300);
-  await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 2000 }).catch(() => fail('a long pull from the edge did not lead out of focus'));
-  await app.waitForTimeout(500);
-  if (await app.evaluate(() => getComputedStyle(document.querySelector('.face[data-on] .pages')).transform !== 'none')) fail('the page did not stand whole after the pull');
-  await app.locator(ON + '.rail [aria-label="Focus"]').click();
-  await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'));
-  await app.waitForTimeout(400);
 
   // 3c. A game listens for taps on its whole window: a still tap on it is the game's, and brings nothing of the app up.
   await touch('touchStart', mid[0], mid[1] - 100); await touch('touchEnd'); await app.waitForTimeout(500);
@@ -153,8 +138,8 @@ try {
   await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 2000 }).catch(() => fail('Escape in the page did not lead out of focus'));
   await app.waitForTimeout(800);
   if (await app.evaluate(() => document.documentElement.hasAttribute('data-floor'))) fail('Escape in the page left focus and folded the page into the gallery');
-  // A page of words takes no tap: in focus a still tap on it brings the marks up; a sweep down on the page stepped back, or a tap
-  // on it, puts them away and it fills the screen again, still in focus.
+  // A page of words takes no tap: in focus a still tap on it brings the marks up; a tap on the page stepped back
+  // puts them away and it fills the screen again, still in focus.
   const isUp = () => app.evaluate(() => document.querySelector(".app").hasAttribute("data-up"));
   await app.locator(ON + '.rail [aria-label="Focus"]').click();
   await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'));
@@ -162,11 +147,10 @@ try {
   const tap = async () => { await touch('touchStart', mid[0], mid[1] - 150); await touch('touchEnd'); await app.waitForTimeout(600); };
   await tap();
   if (!(await isUp())) fail('a tap on a page of words in focus did not bring the marks up');
+  // A drag on the page stepped back moves nothing and puts nothing away: only a tap does (spec §1, no swipe in B is the app's).
   await sweep([mid[0], mid[1] - 100], [mid[0], mid[1] + 60]);
   await app.waitForTimeout(600);
-  if ((await isUp()) || !(await focused())) fail('a sweep down on the page stepped back did not bring it back to the whole screen');
-  await tap();
-  if (!(await isUp())) fail('a second tap did not bring the marks up again');
+  if (!(await isUp()) || !(await focused())) fail('a drag on the page stepped back put the marks away');
   await tap();
   if ((await isUp()) || !(await focused())) fail('a tap on the page stepped back did not bring it back to the whole screen');
   if (await app.evaluate(() => getComputedStyle(document.querySelector('.face[data-on] .pages')).transform !== 'none')) fail('the page did not stand whole again');
@@ -178,7 +162,8 @@ try {
     await fixtures(c);
     const p = await c.newPage();
     await p.goto(BASE + '/');
-    await p.getByRole('tab', { name: tab }).click();
+    // The app opens on Mine playing the house page; a turn to Mine signed out is Locked.tsx (#664), so Mine is the one it opens on.
+    if (tab !== 'Mine') await p.getByRole('tab', { name: tab }).click();
     await p.locator(ON + '.rail [aria-label="Focus"]').waitFor();
     await p.waitForTimeout(900);
     const at = `${name} ${scheme} ${tab}`;

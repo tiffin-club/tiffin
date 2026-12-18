@@ -54,7 +54,7 @@ describe.skipIf(!chromium)('the turning axis on a page that claims the finger', 
   });
 });
 
-describe.skipIf(!chromium)('a still tap on what the page claims (State B in)', () => {
+describe.skipIf(!chromium)('a still tap on the page: the page\'s out of Focus, the marks up in it', () => {
   const tap = async (html: string, tell: object[], at: [number, number]) => {
     const browser = await chromium!.launch();
     try {
@@ -72,28 +72,25 @@ describe.skipIf(!chromium)('a still tap on what the page claims (State B in)', (
       return { got: (await page.evaluate('window.__got')) as string[], moves: (await page.evaluate('window.moves || 0')) as number };
     } finally { await browser.close(); }
   };
-  it('asks the app for Focus, and the tap still reaches the page', async () => {
+  // HIG Gestures: "people expect tap to activate or select an object" (docs/INTERACTION_SPEC.md §1): a tap is the page's, never a way into Focus.
+  it('asks the app for nothing on a tap out of Focus, even on what the page claims, and the tap reaches the page', async () => {
     const r = await tap(CANVAS, [], [195, 350]);
-    expect(r.got).toContain('grip');
+    expect(r.got).not.toContain('grip');
+    expect(r.got).not.toContain('up');
     expect(r.moves).toBeGreaterThan(0);
   });
-  it('asks nothing where the page only listens for a moving finger (a parallax sky): a tap there is no wish to play', async () => {
-    const sky = '<style>html,body{margin:0;overflow:hidden}</style><body><div id="sky" style="height:100vh"></div>'
-      + "<script>window.moves=0;document.getElementById('sky').addEventListener('pointermove',function(){moves++});</script>";
-    expect((await tap(sky, [], [195, 350])).got).not.toContain('grip');
-  });
-  it('asks nothing on a page that claims nothing, or once in Focus', async () => {
-    expect((await tap('<body style="margin:0;height:100vh"><p>words</p>', [], [195, 350])).got).not.toContain('grip');
-    expect((await tap(CANVAS, [{ tiffin: 'inside', on: true }], [195, 350])).got).not.toContain('grip');
+  it('in Focus, a still tap on what the page does not take asks for the marks up; on what it plays with, nothing', async () => {
+    expect((await tap('<body style="margin:0;height:100vh"><p>words</p>', [{ tiffin: 'inside', on: true }], [195, 350])).got).toContain('up');
+    expect((await tap(CANVAS, [{ tiffin: 'inside', on: true }], [195, 350])).got).not.toContain('up');
   });
 });
 
-describe('the app goes into Focus on a grip, and its way out keeps inside the safe area', () => {
-  it('a grip on the page on stage, never while something covers it', () => {
+describe('the app goes into Focus by its button alone, and its way back keeps inside the safe area', () => {
+  it('no tap on the page leads in', () => {
     const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-    expect(pages).toMatch(/if \(m\.tiffin === 'grip'\) \{ if \(!focusRef\.current && !coveredRef\.current\) gripRef\.current\?\.\(\); return; \}/);
-    expect(app).toMatch(/onGrip=\{on \? \(\) => setFocus\(true\) : undefined\}/);
+    expect(pages).not.toMatch(/'grip'/);
+    expect(app).not.toMatch(/onGrip/);
   });
   it('the exit sits inside the right inset too (a phone on its side)', () => {
     const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
