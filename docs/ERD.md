@@ -52,6 +52,7 @@ erDiagram
   people ||--o{ tiffins : "made from a store"
   tiffins ||--o{ published : "publishes"
   people ||--o{ forks : "made a Lounge tiffin theirs"
+  people ||--o{ kept_pages : "made a Lounge page theirs"
   apps ||--o{ app_tokens : holds
   people ||--o{ app_tokens : allowed
   people ||--o{ app_paused : "switched an app off"
@@ -89,6 +90,7 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `run_acts` | `run_id`, `n`, `what`, `page_id`, `code`, `at` | one change a keeping made while the person was away (patch, add, ask) or the checks refused (refused), in order |
 | `tiffins` | `id`, `origin`, `name`, `made_by`, `verified`, `data`, `made_at` | a store's tiffin |
 | `forks` | `id`, `person_id`, `tiffin_id`, `name`, `data`, `made_at`, `kept_at` | a Lounge store tiffin a person made their own: a 1:1 copy of what was read and the pages it was published with (in R2 at `forks/{id}.json`, or in `data` without R2), kept up from the store a day apart; it outlives the tiffin it came from |
+| `kept_pages` | `person_id`, `page_id`, `at` | a Lounge page a person made theirs ("Make it mine"): it stands in their Mine as the Lounge page itself, while it is in the Lounge |
 | `published` | `id`, `tiffin_id`, `person_id`, `pages`, `lead`, `at` | a publish of a store tiffin: the meter brands are billed from |
 | `beats` | `name`, `ok`, `code`, `release`, `at` | the system's last beat: each keeper tick reads the weather through the queue and writes it here; `/api/health` reads it |
 | `apps` | `id`, `name`, `redirects`, `made_at` | an AI app connected over MCP |

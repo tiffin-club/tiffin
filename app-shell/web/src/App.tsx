@@ -1095,6 +1095,8 @@ export function App(): JSX.Element {
     void api.fork(was.id).then((r) => {
       if ('error' in r) { notify({ title: 'Not made yours', line: `${was.title} · ${forkRefused(r.error)}`, color: was.color }); return; }
       openPage(r.page);
+      // A Lounge page stands in Mine as itself (src/store/fork.ts keepPage): there is no copy to twist, so nothing is asked.
+      if (r.page === was.id) return;
       // Asked once its tiffin is on screen (forkAskNow, below), not over whichever tiffin Mine opens on first.
       setForked({ tiffin: was.tiffin, turn: forkAsked({ id: r.page, title: was.title, tiffin: was.tiffin }) });
     });
@@ -1145,7 +1147,7 @@ export function App(): JSX.Element {
               onFace={(id, back) => setFaces((f) => (f.get(id) === back ? f : new Map(f).set(id, back)))}
               onSpin={on ? (going) => setSpun(going ? faces.get(ps[v!.at]?.id ?? '') === true : null) : undefined}
               rail={lane} stow={stow} onTone={on ? tone : undefined} onBeyond={on && t === 'mine' ? beyond : undefined} hand={hands.current[sl]} onGrip={on ? () => setFocus(true) : undefined} onLeave={() => setFocus(false)} />
-            {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} publish={t === 'mine' && on && pg.id.startsWith('pg_') ? { on: sent[pg.id] ?? pg.lounge === true, onTap: () => send(pg) } : undefined} onTurn={faces.has(pg.id) ? () => setFlip((f) => f + 1) : undefined} turned={pressedOf(faces.get(pg.id), spun)} onMore={() => setMore(true)} onFocus={() => setFocus(true)} play={plays.has(pg.id)}
+            {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} publish={t === 'mine' && on && pg.id.startsWith('pg_') && !pg.kept ? { on: sent[pg.id] ?? pg.lounge === true, onTap: () => send(pg) } : undefined} onTurn={faces.has(pg.id) ? () => setFlip((f) => f + 1) : undefined} turned={pressedOf(faces.get(pg.id), spun)} onMore={() => setMore(true)} onFocus={() => setFocus(true)} play={plays.has(pg.id)}
               said={t === 'lounge' && !pg.id.startsWith('pg_') ? { count: counts[pg.id] ?? pg.comments ?? 0, onOpen: () => setSaid(true) } : undefined} onFork={forkable(t, pg.id) ? fork : undefined} />}
             {v && <Info pages={ps} at={v.at} railed={t === 'mine' && v.all.length > 0} takes={on && takesIn(pg) > 1 ? { at: pg?.take ?? 0, n: takesIn(pg) } : undefined} onTake={on ? (i) => pg && setChosen((c) => new Map(c).set(pg.subject ?? pg.id, i)) : undefined} onAt={on ? (i) => hands.current[sl].current?.to(i) : undefined} onTurn={on ? (s) => hands.current[sl].current?.key(s) : undefined} />}
           </>;

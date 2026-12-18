@@ -36,7 +36,7 @@ describe('after making it yours, one question', () => {
 
   it('opens the curtain on it there; keep only closes, twist makes the one page', () => {
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-    expect(app).toMatch(/openPage\(r\.page\);[\s\S]{0,200}setForked\(\{ tiffin: was\.tiffin, turn: forkAsked\(/);
+    expect(app).toMatch(/openPage\(r\.page\);[\s\S]{0,400}setForked\(\{ tiffin: was\.tiffin, turn: forkAsked\(/);
     // Put after the talk's own effects for the tiffin moved into, so their start-over runs first and the question stays.
     const put = app.match(/if \(!forked \|\| !forkAskNow\(forked, tab, shown, heardIn === room\)\) return;[\s\S]{0,200}setTurns\(\(t\) => \(scopeMay\(t\) \? \[asked\] : \[\.\.\.t, asked\]\)\);\s*setCurtain\('open'\);/);
     expect(put).not.toBeNull();
