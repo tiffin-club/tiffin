@@ -136,10 +136,15 @@ try {
       await shot(app, 'one-0-open');
       const turns = () => app.locator(ON + '.rail [aria-label="Turn over"]').count();
       if (await turns()) fail('one: Turn over is offered on a page of one face'); else ok(`one: plays (headline whole ${lit} ms after the address, wrangler dev), no Turn over`);
+      // Out of focus a tap on the scene leads into focus and reaches nothing of it (spec §1, owner 12-19); in focus its taps are its own.
+      await f.locator('#dial').click();
+      await app.waitForTimeout(600);
+      const led = await app.evaluate(() => document.querySelector('.app').hasAttribute('data-focus'));
       await f.locator('#dial').click();
       await f.locator('#dial').click();
       const said = await f.locator('#dial').textContent();
-      if (said !== '2') fail(`one: two taps on the scene read "${said}", not 2`); else ok('one: two taps on the scene are the scene\'s own (dial at 2)');
+      if (!led || said !== '2') fail(`one: a tap led in ${led}, two taps in focus read "${said}", not 2`); else ok('one: a tap leads in, and two taps in focus are the scene\'s own (dial at 2)');
+      await app.keyboard.press('Escape');
       await app.waitForTimeout(8000);
       await shot(app, 'one-1-after');
       const still = await f.evaluate(() => ({ head: +document.getElementById('head').style.opacity, turned: document.body.classList.contains('turned') })).catch(() => null);

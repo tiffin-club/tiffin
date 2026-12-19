@@ -22,8 +22,9 @@ describe('the stage steps back', () => {
     expect(app).toMatch(/useEffect\(\(\) => \{ if \(nudged \|\| unread\) \{ setCalm\(false\); settle\(\); \} \}, \[nudged, unread, settle\]\);/);
   });
 
-  it('the page is not moved: no rule keeps it inside the header and the foot', () => {
-    expect(css).not.toMatch(/^\.app:not\(\[data-focus\]\) \.pages \{[^}]*(top|bottom):/m);
+  it('the page is not moved as the marks go and come: it stands below the header either way, and no rule keeps it above the foot', () => {
+    expect(css).not.toMatch(/^\.app:not\(\[data-focus\]\) \.pages \{[^}]*bottom:/m);
+    expect(css).not.toMatch(/data-calm\][^{]*\.pages \{/);
   });
 
   it('only the foot\'s arrows, dots and day stay: the rail goes whole, Focus too, so no lone ⛶ floats on a page that already fills the screen', () => {

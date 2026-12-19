@@ -26,17 +26,16 @@ Read again 2026-12-18 for §0 and §1, quoted where a line rests on them (from A
 
 One stream, on a phone held in one hand. Each step: what they see, what their finger does.
 
-1. **Open a tiffin.** The app opens on a page of it, playing, full-bleed under the header, the rail and the foot.
-2. **Browse.** A sweep along the turning axis brings the next page; the foot's arrows and dots do the same with a tap. A tap
-   on the page is the page's: a button presses, a link opens, a still area does nothing.
-3. **Go into a page.** When they want the page alone (a game, a long read), they tap the rail's Focus button (`⛶`). Nothing else
-   takes them there: not a tap on the page, not a pause, not the page asking.
-4. **Use it.** The header, rail and foot are gone; every drag, pinch, key and tap the page takes is the page's.
-5. **Look around without leaving.** A still tap on what the page does not take brings the marks back, and the page stands
-   back so none lies on it. A tap on the page puts them away again.
-6. **Leave.** With the marks up, the Focus button (pressed) takes them back to browsing. Escape and the system back do too.
-   Nothing ends it on its own.
-7. **Move on.** Back in browsing, the tiffins rail at the foot, a turn past the end of a tiffin, or the curtain's pill takes
+1. **Open a tiffin.** The app opens on a page of it, playing, as a card that starts below the header; the rail and the foot
+   float over its right edge and its foot.
+2. **Browse.** A sweep along the turning axis brings the next page; the foot's arrows and dots do the same with a tap. The
+   page is looked at here, not played: no press of it reaches it.
+3. **Go into a page.** A tap on the page (or a double tap) or the rail's Focus button (`⛶`): the card grows from its place to
+   the whole screen.
+4. **Use it.** The header, rail and foot are gone; every tap, drag, pinch and key is the page's. Only `✕` stays, at the top right.
+5. **Leave.** `✕`, a pull down from the page's top edge, Escape or the system back: the page goes back into its card. Nothing
+   ends it on its own.
+6. **Move on.** Back in browsing, the tiffins rail at the foot, a turn past the end of a tiffin, or the curtain's pill takes
    them to the next tiffin.
 
 ---
@@ -45,30 +44,21 @@ One stream, on a phone held in one hand. Each step: what they see, what their fi
 
 | State | Who owns the finger | Chrome (header, rail, foot) | In / out |
 | --- | --- | --- | --- |
-| **A · Browse** | **The app owns the turning axis** (up/down on Mine; sideways on the Lounge, owner 12-18, and on the others). A drag along it turns the page even on what the page claims (`owns()`: a canvas, a map, `touch-action: none`). Only a scroller in the page that can still move that way takes it first; at its end the next drag turns. The cross axis on a claimed element stays the page's (`keep`). **A tap is always the page's**: the app never reads it. | Stays as it is. A touch on the page never hides it (no `onTouched` → `calm`). | The default. |
-| **B · Focus `⛶`** | **The page owns every drag, pinch, key and tap it takes** (`inside()` in the bridge). The app turns nothing. A still tap on what the page does not take (no control, no tap listener, not a page listening on its whole window) toggles the marks **up** (`up.ts`). | Gone: the page is full-bleed, and only `⛶` stays where the rail's Focus button stood, for a page that takes every tap. **Up**: the header, rail and foot slide and fade in; the page stands back, whole and rounded, into the room they leave (a transform only: its `--tf-safe-*` does not change). A tap on it puts them away. | In: the rail's Focus button. Up: that still tap, or `⛶`. Out: the rail's Focus button while up, `Esc`, the system back. |
+| **A · Browse** | **The app owns the turning axis** (up/down on Mine; sideways on the Lounge, owner 12-18, and on the others). A drag along it turns the page even on what the page claims (`owns()`: a canvas, a map, `touch-action: none`). Only a scroller in the page that can still move that way takes it first; at its end the next drag turns. **No press of the page reaches it** (the bridge's `looked()`); its own scrolling stays. **A tap on it is the way into B** (`enter`). | Stays as it is; the page is a card below the header (`.app:not([data-focus]) .pages { top }`). A touch on the page never hides the chrome (no `onTouched` → `calm`). | The default. |
+| **B · Focus `⛶`** | **The page owns every tap, drag, pinch and key** (`inside()` in the bridge). The app turns nothing and reads nothing, but a pull down that begins in the page's top 48 px (`down`). | Gone: the page has the whole screen. Only `✕` stays, at the top right, inside the insets. | In: a tap or a double tap on the page, or the rail's Focus button; the card grows from its place (a transform). Out: `✕`, a pull down from the top edge, `Esc`, the system back; the page goes back into its card. |
 
-Where each B rule rests:
-- **In by a button only.** HIG Gestures: "people expect tap to activate or select an object. Avoid using a familiar gesture
-  like tap or swipe to perform an action that's unique to your app." A still tap on what the page claims belongs to the
-  page; taking it as "go full screen" was the full screen that seemed to come on by itself (owner 12-18). Retired: the grip (#613).
-- **Out only when they choose.** HIG Going full screen: "Let people choose when to exit full-screen mode. People generally
-  don't expect full-screen mode to end automatically."
-- **The marks come back on a tap.** HIG Going full screen: "Prioritize content by temporarily hiding toolbars and navigation
-  controls … let people restore the hidden elements with a familiar gesture or action like tapping." And: "a full-screen
-  media experience needs to make playback controls persistently available or easy to reveal." The same tap hides them again.
-- **The page stands back while they are up.** HIG Layout: a safe area is the area "that isn't covered on the edge by …
-  another view within the window, like a toolbar"; respecting it keeps "content and controls" from being obstructed. The
-  marks over the page in B up would lie on what the page drew for the whole screen, so the page makes room by a transform.
-- **No double tap.** No HIG page read names a double tap for iOS (the double-tap section is watchOS). Waiting to tell a
-  single tap from a double would hold every tap back, which §2 forbids (`touch-action: manipulation`, "no double-tap
-  zoom wait", Vercel MUST), and a page's own double taps would be taken. Asked for by the owner on 12-18, and not done, for
-  these reasons.
-- **No edge pull.** HIG Gestures: "avoid creating a unique gesture to perform a standard action", and custom gestures only
-  "when necessary". Leaving is a standard action with a button, a key and the system back. Retired: the left-edge pull (#649)
-  and its 16 px `--tf-safe-left`; the foot band (#656, retired in #663).
-- **Swipe down is not taken.** HIG names it as a restore gesture, but in B every drag is the page's (a game steers with it);
-  the tap alone reveals.
+Where each rule rests (owner 12-19, over the HIG reading of 12-18):
+- **A is looked at, B is played.** The owner's rule: browse is for choosing, a page is played inside Focus. So a tap in A is
+  the app's way in, and no press reaches the page there; HIG Gestures asks that a familiar gesture not do an app-only thing, and
+  the owner chose this over it (12-19), as a gallery opens a photo with a tap.
+- **A double tap leads in too.** The first tap already leads in; the second, within 450 ms of Focus beginning (bridge
+  `SECOND`), is kept from the page, so it never presses what the first tap opened. No tap waits to learn whether a second comes.
+- **Grows from its place.** The card grows to the screen and goes back into it, a transform only (§3, compositor only).
+- **Out only when they choose.** HIG Going full screen: "Let people choose when to exit full-screen mode." The ways out are a
+  button (`✕`, where a full-screen view keeps its close), a pull down (as a sheet is pulled down), a key and the system back.
+  The pull begins only at the top edge, so a page that steers with a drag down keeps it.
+- **Retired** (12-19): the marks up on a tap in B and the page stepped back (#663, `up.ts`), `⛶` at the foot (#649).
+- **Page below the header.** Nothing of the app lies over the page's top, so a page needs no rule to keep clear of it.
 
 - **Takes first** (owner 12-17; CONTEXT.md Take): on Mine a sweep sideways on a page that has other takes of its
   subject steps the take, and only past the first or the last does it do what it does on any page (the tiffin beside, the
@@ -91,7 +81,7 @@ Where each B rule rests:
 - **Hit area**: every control on a phone ≥ 44×44 px, whatever its drawn size; ≥ 24×24 px elsewhere (Vercel). Apple's
   floor is 28×28 pt and its default 44×44 pt; M3 asks 48×48 dp. Tiffin holds 44.
 - **Thumb zone**: the Stage's own controls (foot ‹/›, dots, rail, talk) sit in the lower third. Destructive actions
-  stand apart from them. In B, `⛶` stands where the rail's Focus button stood, so the thumb that went in finds the way back in the same place (owner 12-18); the page is told that right edge in `--tf-safe-right`.
+  stand apart from them. In B the way back is `✕` at the top right (owner 12-19); a pull down or the system back are under the thumb.
 - **Press feedback** (ours; no source names a number): the pressed look starts on `:active`, with no delay, and
   settles within 150 ms.
 - **Controls**: `touch-action: manipulation` (no double-tap zoom wait) (Vercel MUST); `-webkit-tap-highlight-color`

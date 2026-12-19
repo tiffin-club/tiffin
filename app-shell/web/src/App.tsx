@@ -44,7 +44,7 @@ import { hasGallery, inPage, type Box } from './stow.js';
 import type { Rail as Lane } from './across.js';
 import { Player } from './Player.js';
 import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js';
-import { Focus } from './icons.js';
+import { Close } from './icons.js';
 import { backCloses } from './opener.js';
 import { Comments } from './Comments.js';
 import { Info, Rail, Tiffins } from './Rail.js';
@@ -285,12 +285,9 @@ export function App(): JSX.Element {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [notes, setNotes] = useState<Note[]>([]);
   const [flip, setFlip] = useState(0);
-  // Focus: a page played with the hands (a game, a simulator) takes the whole screen, its header, rail and swipes
-  // put away, and every touch on it is its own. `plays` are the pages that said they are played so (the bridge's 'play').
+  // Focus (docs/INTERACTION_SPEC.md §1): a tap on the page, or the rail's button, and the page takes the whole screen, its header,
+  // rail and swipes put away, and every touch on it is its own. `plays` are the pages that said they are played so (the bridge's 'play').
   const [focus, setFocus] = useState(false);
-  // In focus, the app's marks brought up over the page stepped back (up.ts), as a video's controls.
-  const [up, setUp] = useState(false);
-  useEffect(() => { if (!focus) setUp(false); }, [focus]);
   const [plays, setPlays] = useState<ReadonlySet<string>>(() => new Set());
   // The pages that have a back, and whether each shows it (the bridge's 'face'): only they are offered Turn over.
   const [faces, setFaces] = useState<ReadonlyMap<string, boolean>>(() => new Map());
@@ -1152,7 +1149,7 @@ export function App(): JSX.Element {
   const offShown = useMemo(() => (offSlot === 'mine' && off ? shownOf(tiffinsOf(off.all), off.channel) : null), [off, offSlot]);
   const offPages = useMemo(() => (off ? (offShown ? off.all.filter((p) => p.tiffin === offShown) : off.all) : []), [off, offShown]);
   const pushed = stage === 'pushed' ? `translateY(calc(${bottom}px - var(--safe-top) + 8px))` : 'none';
-  return <div className="app" data-focus={focus ? '' : undefined} data-up={focus && up ? '' : undefined} data-calm={calm && quiet ? '' : undefined}>
+  return <div className="app" data-focus={focus ? '' : undefined} data-calm={calm && quiet ? '' : undefined}>
     <div className="scene" data-behind={stage === 'pushed' ? '' : undefined} data-beside={stage === 'beside' ? '' : undefined} inert={stage === 'pushed'} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '220ms' : curtain === 'peek' ? '720ms' : '280ms' }}>
       <div className="stage"><div className="cube" style={{ transform: cubeTransform(rest && !lean, lean ? leanAngle(tab, lean.step, lean.p) : cubeAngle(drawn)), transition: lean || !turning ? 'none' : `transform ${cubeTime}ms var(--ease)`, '--cube-ms': `${cubeTime}ms` } as CSSProperties}>
         {(['lounge', 'mine'] as Slot[]).map((sl) => {
@@ -1172,7 +1169,7 @@ export function App(): JSX.Element {
               onPlay={on ? (id) => setPlays((s) => (s.has(id) ? s : new Set(s).add(id))) : undefined}
               onFace={(id, back) => setFaces((f) => (f.get(id) === back ? f : new Map(f).set(id, back)))}
               onSpin={on ? (going) => setSpun(going ? faces.get(ps[v!.at]?.id ?? '') === true : null) : undefined}
-              rail={lane} stow={stow} onTone={on ? tone : undefined} onBeyond={on && t === 'mine' ? beyond : undefined} hand={hands.current[sl]} up={up} onUp={setUp} />
+              rail={lane} stow={stow} onTone={on ? tone : undefined} onBeyond={on && t === 'mine' ? beyond : undefined} hand={hands.current[sl]} onIn={on ? () => setFocus(true) : undefined} onOut={() => setFocus(false)} />
             {pg && <Rail page={pg} liked={on && has('like')} onLike={() => mark('like', !has('like'))} publish={t === 'mine' && on && pg.id.startsWith('pg_') && !pg.kept ? { on: sent[pg.id] ?? pg.lounge === true, onTap: () => send(pg) } : undefined} onTurn={faces.has(pg.id) ? () => setFlip((f) => f + 1) : undefined} turned={pressedOf(faces.get(pg.id), spun)} onMore={() => setMore(true)} onFocus={() => setFocus(!focus)} focused={focus} play={plays.has(pg.id)}
               said={t === 'lounge' && !pg.id.startsWith('pg_') ? { count: counts[pg.id] ?? pg.comments ?? 0, onOpen: () => setSaid(true) } : undefined} onFork={forkable(t, pg.id) ? fork : undefined} />}
             {v && <Info pages={ps} at={v.at} railed={t === 'mine' && v.all.length > 0} takes={on && takesIn(pg) > 1 ? { at: pg?.take ?? 0, n: takesIn(pg) } : undefined} onTake={on ? (i) => pg && setChosen((c) => new Map(c).set(pg.subject ?? pg.id, i)) : undefined} onAt={on ? (i) => hands.current[sl].current?.to(i) : undefined} onTurn={on ? (s) => hands.current[sl].current?.key(s) : undefined} />}
@@ -1187,8 +1184,8 @@ export function App(): JSX.Element {
         })}
       </div>{tab === 'mine' && askedMine && me && !me.person && !closed && <Locked pages={held.lounge?.all ?? []} way={signInWay(me)} />}{closed && <Shut why={closed} behind={held.lounge?.all.find((p) => p.id.startsWith('pg_') && p.cover)} onLounge={() => { unshut(); setTab('lounge'); }} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}</div>
       <Header tab={tab} onTab={(t) => { if (closed) unshut(); if (t === 'mine') setAskedMine(true); setTab(t); }} onMark={onMark} waiting={umbrellaLit} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
-      {calm && quiet && <div className="wake" aria-hidden="true" />}
-      <button className="focus-exit tap" type="button" aria-label="Show controls" data-on={focus && !up ? '' : undefined} tabIndex={focus && !up ? 0 : -1} aria-hidden={!focus || up} onClick={() => setUp(true)}><i><Focus out={false} /></i></button>
+      {calm && quiet && !focus && <div className="wake" aria-hidden="true" />}
+      <button className="focus-exit tap" type="button" aria-label="Close" data-on={focus ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={() => setFocus(false)}><i><Close /></i></button>
     </div>
     {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" data-sound="none" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
     <Curtain ko={ko} first={firstVisit} picked={me?.person && tab === 'mine' && !blank ? shown : null} tint={room ? (pages[at] ?? pages[0])?.color ?? null : null}

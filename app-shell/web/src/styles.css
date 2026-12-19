@@ -109,11 +109,9 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .pages .edge { position: absolute; z-index: 20; top: 0; bottom: 0; width: 16px; touch-action: none; }
 .pages .edge[data-side='left'] { left: 0; }
 .pages .edge[data-side='right'] { right: 0; }
-.pages { transition: transform 360ms cubic-bezier(.32, .72, 0, 1); }
-/* Focus with the marks up (up.ts): the page stands back, rounded, in the room the marks leave; a tap on it or a sweep down brings it back. */
-.pages[data-up] { overflow: hidden; border-radius: 20px; }
-.pages[data-up] iframe { pointer-events: none; }
-.pages .catch { position: absolute; inset: 0; z-index: 25; touch-action: none; }
+/* Out of Focus the page is a card that starts below the header (owner 12-19): nothing of the app lies over its top. In Focus it has
+   the whole screen; Pages.tsx plays the way between from where it stood. */
+.app:not([data-focus]) .pages { top: calc(var(--safe-top) + 56px); }
 /* Paper: the page is turned from its bottom right corner (src/fold.ts): the page is clipped to what is
    still flat, the fold's back and the shadow it throws are shapes of their own. */
 .cast, .flap { position: absolute; inset: 0; pointer-events: none; }
@@ -192,9 +190,8 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .app[data-focus] :is(.header, .rail, .info, .tiffins) { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), translate 360ms cubic-bezier(.32, .72, 0, 1), visibility 0s linear 200ms; }
 .app[data-focus] .header { translate: 0 -12px; }
 .app[data-focus] :is(.rail, .info, .tiffins) { translate: 0 12px; }
-.app[data-focus][data-up] :is(.header, .rail, .info, .tiffins) { opacity: 1; visibility: visible; pointer-events: auto; translate: none; transition: opacity 280ms var(--ease), translate 360ms cubic-bezier(.32, .72, 0, 1), visibility 0s; }
-/* Where the rail's Focus button stood (owner 12-18): the way back is under the thumb that went in. */
-.focus-exit { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 182px); right: max(14px, calc(env(safe-area-inset-right) + 4px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; scale: .8; transition: opacity 200ms var(--ease), scale 300ms var(--ease), visibility 0s linear 200ms; }
+/* The way back at the top right, where a full-screen view keeps its close (owner 12-19). */
+.focus-exit { position: absolute; z-index: 11; top: calc(var(--safe-top) + 4px); right: max(14px, calc(env(safe-area-inset-right) + 4px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; scale: .8; transition: opacity 200ms var(--ease), scale 300ms var(--ease), visibility 0s linear 200ms; }
 .focus-exit i { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; background: rgba(0, 0, 0, .3); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); color: rgba(255, 255, 255, .88); }
 .focus-exit i svg { width: 18px; height: 18px; }
 .focus-exit[data-on] { opacity: 1; visibility: visible; pointer-events: auto; scale: 1; transition-delay: 160ms, 160ms, 0s; }
@@ -563,7 +560,7 @@ html[data-posture='medium'] .face:has(> .tiffins) .gallery, html[data-posture='e
   .curtain, .app, .scene, .curtain-body, .pf-group, .cube, .face { transition: none; }
   .brolly .turn, .brolly i { animation: none; }
   .rail button[data-play] { animation: none; }
-  .focus-exit, .pages, .app[data-focus] :is(.header, .rail, .info, .tiffins) { transition: none; }
+  .focus-exit, .app[data-focus] :is(.header, .rail, .info, .tiffins) { transition: none; }
   .brolly { animation: writing 1200ms var(--ease) infinite both; }
 }
 

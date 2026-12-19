@@ -89,7 +89,7 @@
 
   // Drag: a clearly sideways drag (the page turn) or vertical drag (the next tiffin) that scrolled nothing, on an element
   // the work does not claim, is the app's. Sideways drags carry dx, vertical ones dy.
-  var sy, sx, sc, claimed, gripped, axis, dy, dx, pts, lx = 0, ly = 0, strayed = false, tapAt = null;
+  var sy, sx, sc, claimed, axis, dy, dx, pts, lx = 0, ly = 0, fromTop = false;
   // Which way the app turns this page's tab ({tiffin:'stage', turns}): up and down unless it says sideways.
   var turns = "y";
   addEventListener("message", function(e) {
@@ -104,9 +104,7 @@
     if (d) s.push([d, d.scrollTop]);
     return s;
   }
-  // strong: only what says it plays with the finger (touch-action, or a canvas or svg it listens to), not a listener for a moving
-  // finger alone (a parallax sky follows the finger without being played): a tap on it in Focus is the page's (no marks up).
-  function owns(t, strong) {
+  function owns(t) {
     for (var e = t; e && e.nodeType === 1; e = e.parentElement) {
       var a = getComputedStyle(e).touchAction;
       if (a === "none" || a.indexOf("pan-x") === 0 || a === "pinch-zoom") return true;
@@ -114,7 +112,7 @@
       // canvas or svg it listens to: the drag is the page's, without Focus. A listener on the window, document, html or body
       // claims nothing, or the person could never sweep on to the next page.
       if (e === document.documentElement || e === document.body) continue;
-      if ((!strong && (moving.has(e) || e.onpointermove || e.ontouchmove || e.onmousemove)) || ((heard.has(e) || moving.has(e)) && /^(CANVAS|svg)$/.test(e.tagName))) return true;
+      if (moving.has(e) || e.onpointermove || e.ontouchmove || e.onmousemove || ((heard.has(e) || moving.has(e)) && /^(CANVAS|svg)$/.test(e.tagName))) return true;
     }
     return false;
   }
@@ -145,6 +143,8 @@
   // Focus (the app's {tiffin:'inside', on}): the person plays the page with their hands and the app lets it keep every
   // drag, key, wheel and tap, as for a work that has entered itself (window.tiffinInside, which the page sets and the app never overwrites).
   var focused = false;
+  // How far down the page a pull out of Focus may begin, and how long after Focus begins a tap is still the way in (a double tap).
+  var TOP = 48, SECOND = 450;
   function inside() {
     return focused || !!window.tiffinInside;
   }
@@ -197,10 +197,8 @@
     pts = [[e.timeStamp, sy]];
     sc = scrolls(e.target);
     claimed = owns(e.target);
-    gripped = owns(e.target, true);
     settling = glides(e.target, e.timeStamp);
-    strayed = false;
-    tapAt = e.target;
+    fromTop = t.clientY < TOP;
     say({ tiffin: "touch", kit: !!window.tiffinKit, claimed: claimed });
   }, { passive: true, capture: true });
   addEventListener("touchmove", function(e) {
@@ -209,7 +207,8 @@
     // kept, or the browser takes the drag as a pan and cancels the page's pointer mid-stroke.
     if (inside()) {
       var f = e.touches[0], fy = y(f) - sy, fx = x(f) - sx;
-      if (Math.abs(fy) > 10 || Math.abs(fx) > 10) strayed = true;
+      lx = fx;
+      ly = fy;
       if (claimed && e.cancelable && !(Math.abs(fy) >= Math.abs(fx) ? canScroll(e.target, -fy) : canScrollX(e.target, -fx))) e.preventDefault();
       return;
     }
@@ -244,16 +243,15 @@
     while (pts.length > 2 && now - pts[0][0] > 100) pts.shift();
     if (axis === "y") { dy = ddy; say({ tiffin: "drag", dy, at: performance.timeOrigin + e.timeStamp }); }
     else { dx = ddx; say({ tiffin: "drag", dx, at: performance.timeOrigin + e.timeStamp }); }
-  }, { passive: false });
+  }, { passive: false, capture: true });
   function end(e) {
     if (sy == null) return;
     sy = null;
     unlock();
     if (axis !== "y" && axis !== "x") {
-      // A tap is the page's (HIG Gestures, docs/INTERACTION_SPEC.md §1): out of Focus the app hears none. In Focus, a still tap on
-      // what does nothing in the page brings the app's marks up over it (HIG Going full screen: hidden controls come back on a
-      // tap); a tap the page takes (a control, what it plays with, a page listening on the whole window) stays the page's.
-      if (focused && !strayed && !claimed && !gripped && idle(tapAt)) say({ tiffin: "up" });
+      // In Focus a pull down that begins at the page's top edge leads out (owner 12-19, as a sheet is pulled down); the page
+      // has had it all along, as every drag in Focus.
+      if (focused && fromTop && ly > innerHeight / 4 && ly > 1.5 * Math.abs(lx)) say({ tiffin: "down" });
       axis = null;
       return;
     }
@@ -274,8 +272,10 @@
     if (a === "x") say({ tiffin: "release", dx: 0, v: 0, cancel: true });
   }
   addEventListener("touchcancel", cancel, { passive: true, capture: true });
+  // In Focus no drag is the app's, and the browser taking a pull as a pan (a pointercancel) still ends in a touchend: a pull down
+  // from the top edge is heard to its end.
   addEventListener("pointercancel", function(e) {
-    if (e.pointerType === "touch") cancel();
+    if (e.pointerType === "touch" && !inside()) cancel();
   }, { passive: true, capture: true });
   addEventListener("blur", cancel);
   addEventListener("pagehide", cancel);
@@ -694,7 +694,7 @@
 
   // Taps on what does nothing in the work: the bridge notes every tap listener the work adds, so it knows.
   var keyed = [], faking = false;
-  var TAPS = { click: 1, pointerdown: 1, pointerup: 1, mousedown: 1, mouseup: 1, touchstart: 1, touchend: 1 }, heard = /* @__PURE__ */ new WeakSet(), wide = false, ADD = EventTarget.prototype.addEventListener;
+  var TAPS = { click: 1, pointerdown: 1, pointerup: 1, mousedown: 1, mouseup: 1, touchstart: 1, touchend: 1 }, heard = /* @__PURE__ */ new WeakSet(), ADD = EventTarget.prototype.addEventListener;
   // And every element that listens for a moving finger: a drag on it is the page's (owns).
   var MOVES = { pointermove: 1, touchmove: 1, mousemove: 1 }, moving = /* @__PURE__ */ new WeakSet();
   (function() {
@@ -705,38 +705,37 @@
         moving.add(this);
       } catch (_) {
       }
-      if (TAPS[t]) {
-        if (this === window || this === document || this === document.documentElement || this === document.body) wide = true;
-        else try {
-          heard.add(this);
-        } catch (_) {
-        }
+      if (TAPS[t] && this !== window && this !== document) try {
+        heard.add(this);
+      } catch (_) {
       }
       return add.call(this, t, f, o);
     };
   })();
-  var LIVE = "a,button,input,select,textarea,label,summary,video,audio,canvas,iframe,[role=button],[role=link],[role=slider],[role=tab],[contenteditable],[tabindex],[onclick]";
-  function inert(t) {
-    return !inside() && idle(t);
+  // State A is looked at, State B is played (docs/INTERACTION_SPEC.md §1, owner 12-19): out of Focus no press, tap or stroke
+  // reaches the page (its scrolling stays), and a tap on it (a 'click', which no drag or scroll makes) asks the app in. The second
+  // tap of a double tap is the way in too: for a moment after Focus begins no press reaches the page. A page that entered itself
+  // (window.tiffinInside) keeps its own. Registered after the bridge's own listeners and before the page's, so it stops only theirs.
+  var since = -1e9, was = false, px = 0, py = 0;
+  addEventListener("message", function(e) {
+    if (e.source !== parent || !e.data || e.data.tiffin !== "inside") return;
+    if (e.data.on === true && !was) since = performance.now();
+    was = e.data.on === true;
+  });
+  function looked(move) {
+    return focused ? !move && performance.now() - since < SECOND : !inside();
   }
-  // Nothing in the work takes a tap on t: no tap listener on it or above it, no control, nothing that looks pressable.
-  function idle(t) {
-    if (wide || window.tiffinKit) return false;
-    for (var e = t; e && e.nodeType === 1; e = e.parentElement) {
-      if (e === document.body || e === document.documentElement) break;
-      if (heard.has(e) || e.onclick || e.onpointerdown || e.onmousedown || e.ontouchstart) return false;
-      if (e.matches && e.matches(LIVE)) return false;
-      var c = getComputedStyle(e);
-      if (c.cursor === "pointer" || c.touchAction === "none") return false;
-    }
-    var b = document.body;
-    return !(b && (b.onclick || b.onpointerdown || b.ontouchstart || heard.has(b)));
-  }
-  ADD.call(window, "click", function(e) {
-    // A still tap on a 3D work not yet entered is the way in: the app answers 'enter'. A drag never clicks.
-    if (window.tiffinKit && !inside() && !e.button) return say({ tiffin: "knock" });
-    if (e.defaultPrevented || e.button || !e.isTrusted) return;
-    if (inert(e.target)) say({ tiffin: "tap" });
+  ["pointerdown", "pointerup", "pointermove", "mousedown", "mouseup", "mousemove", "touchstart", "touchmove", "touchend", "click", "dblclick", "auxclick"].forEach(function(k) {
+    var press = /click$/.test(k), move = /move$/.test(k);
+    ADD.call(window, k, function(e) {
+      if (k === "pointerdown") { px = e.clientX; py = e.clientY; }
+      if (!looked(move)) return;
+      e.stopImmediatePropagation();
+      if (!press) return;
+      e.preventDefault();
+      // A mouse pressed, dragged and let go clicks where the two ends meet: only a still press is a tap.
+      if (k === "click" && !focused && !e.button && Math.abs(e.clientX - px) <= 10 && Math.abs(e.clientY - py) <= 10) say({ tiffin: "enter" });
+    }, { capture: true, passive: !press });
   });
 
   // The page runtime (src/page/bundle.ts): a page keeps what the person did on it, and tells the curator what they

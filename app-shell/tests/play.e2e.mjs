@@ -92,19 +92,28 @@ try {
   await frame.locator('.face.back a').waitFor({ state: 'visible', timeout: 12000 });
   await app.waitForTimeout(700); // the turn's fade
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/2-back.png` });
-  //    It opens at once in the in-app browser, with no sheet before it (owner 12-16).
+  //    Out of focus a tap on the page is the way into it, and reaches nothing of the page (spec §1, owner 12-19): not the link.
+  const opened = ctx.waitForEvent('page', { timeout: 1200 }).then(() => true, () => false);
+  await frame.locator('.face.back a').click();
+  if (await opened) fail('a tap out of focus opened the link');
+  await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 2000 }).catch(() => fail('a tap on the page did not lead into focus'));
+  await app.waitForTimeout(600);
+  //    In focus it opens at once in the in-app browser, with no sheet before it (owner 12-16).
   const [popup] = await Promise.all([ctx.waitForEvent('page', { timeout: 5000 }), frame.locator('.face.back a').click()]);
   if (await app.locator('.out-link').count()) fail('a sheet stood before the in-app browser');
   if (!seen.some((m) => m.tiffin === 'open' && m.url === 'https://tidesandcurrents.noaa.gov/')) fail('the link did not go through the app');
   if (!(await inside.evaluate(() => location.pathname)).endsWith('/play/first')) fail('the page frame navigated');
   console.log('popup:', popup.url() || '(opening)');
+  const leave = async () => { await app.evaluate(() => dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))); await app.waitForTimeout(500); };
+  await leave();
 
-  // 3b. A tap on the page is the page's (owner 12-13): it turns nothing. Turn over turns it: on the back it comes to the
+  // 3b. A tap on the page leads into focus (owner 12-19) and turns nothing. Turn over turns it: on the back it comes to the
   //     front and plays again; on the front it turns to the back.
   const turned = () => inside.evaluate(() => document.body.classList.contains('turned'));
   await frame.locator('.face.back h2').tap();
   await app.waitForTimeout(400);
   if (!(await turned())) fail('a tap on the page turned it');
+  await leave();
   const over = app.locator('.face[data-on] .rail [aria-label="Turn over"]');
   await wake(app); await over.click();
   await app.waitForTimeout(400);
@@ -115,6 +124,7 @@ try {
   await frame.locator('.face.front h1').tap();
   await app.waitForTimeout(400);
   if (await turned()) fail('a tap on the front turned it');
+  await leave();
   await wake(app); await over.click();
   await app.waitForTimeout(400);
   if (!(await turned())) fail('Turn over on the front did not turn it to the back');

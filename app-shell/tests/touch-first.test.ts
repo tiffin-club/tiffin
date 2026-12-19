@@ -29,8 +29,6 @@ describe('a drag on what the page moves with the finger is the page\'s', () => {
     expect(owns).toMatch(/moving\.has\(e\)/);
     expect(owns).toMatch(/e\.onpointermove \|\| e\.ontouchmove \|\| e\.onmousemove/);
     expect(owns).toMatch(/\(heard\.has\(e\) \|\| moving\.has\(e\)\) && \/\^\(CANVAS\|svg\)\$\/\.test\(e\.tagName\)/);
-    // Only these, and touch-action, are the strong claim a tap into Focus asks for (tests/turn-axis.test.ts).
-    expect(owns).toMatch(/!strong && \(moving\.has\(e\)/);
   });
   it('keeps such a drag on the page where nothing in it would scroll, so no pan of the app cancels the stroke', () => {
     // Only the cross axis: the axis the pages turn along is the app's (State A, docs/INTERACTION_SPEC.md §1, tests/turn-axis.test.ts).

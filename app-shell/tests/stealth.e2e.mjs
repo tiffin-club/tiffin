@@ -51,9 +51,9 @@ try {
   await app.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
   await app.waitForTimeout(220);
 
-  // 1. The page runs under the whole screen.
+  // 1. The page is a card below the header to the foot of the screen (owner 12-19), the same as the marks fade.
   const stage = await app.evaluate(() => { const r = document.querySelector('.face[data-on] .pages iframe[aria-hidden="false"]').getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); });
-  if (stage.join() !== '0,0,390,844') fail('the page is drawn at ' + stage);
+  if (stage[0] !== 0 || stage[1] < 56 || stage[2] !== 390 || stage[1] + stage[3] !== 844) fail('the page is drawn at ' + stage);
   const awake = await chrome();
   await shot('stealth-1-awake');
 
@@ -63,7 +63,9 @@ try {
   await app.waitForTimeout(500);
   const before = await told();
   const cdp = await ctx.newCDPSession(app);
+  // A touch that moves off its point (a tap would lead into focus, owner 12-19).
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 420 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 200, y: 440 }] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   // State A (docs/INTERACTION_SPEC.md §1): a touch on the page never hides the chrome; only the quiet wait steps it back.
   await app.waitForTimeout(400);
