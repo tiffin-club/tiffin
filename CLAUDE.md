@@ -7,6 +7,10 @@ This repository is the Tiffin brand + edge surface + future app monorepo seed un
 
 ## Product goal
 
+**No other brand, ever:** no document, PR, commit message, UI string or agent guidance names another company's brand or product to compare or describe tiffin; write the kind instead (exceptions in `PRODUCT.md`).
+
+**What tiffin is and why: [`PRODUCT.md`](PRODUCT.md).** It wins over this file for the definition; lines marked (owner sign-off) there are proposals, so build nothing on them until the owner confirms.
+
 - **Audience and language:** Tiffin is for users in the United States. The default language is English, in the UI, the agent's greeting and its replies. The agent follows the user's language: when they write or speak another one it answers in that one, and never announces the switch. UI wording stays English.
 
 - **What tiffin is (2026-12-19, the upload pivot):** "Your agents publish everywhere. tiffin is where you keep and pass them." Any agent, any model, uploads a web app made as html through tiffin's MCP connector instead of deploying it, and one link plays it for anyone. tiffin runs no agent of its own for this. Terms: `CONTEXT.md` ("Upload and share"); the curator, tracks and upkeep are on hold.

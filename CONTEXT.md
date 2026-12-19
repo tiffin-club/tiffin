@@ -1,7 +1,7 @@
 # tiffin
 
-Your agents publish everywhere. tiffin is where you keep and pass them. Whatever agent or model made it (Claude, ChatGPT,
-Codex, Hermes), a web app made as html goes up to tiffin through its MCP connector instead of being deployed somewhere,
+Your agents publish everywhere. tiffin is where you keep and pass them. Whatever agent or model made it, a web
+app made as html goes up to tiffin through its MCP connector instead of being deployed somewhere,
 and one link plays it for anyone. tiffin runs no agent of its own for this: it keeps what agents make, and passes it on.
 
 Since 2026-12-19 (the upload pivot) the terms under "Upload and share" are the product. Track, Cadence, Curator, Upkeep,
@@ -91,7 +91,7 @@ work), which is that page's own file.
 _Avoid_: effect, beep, notification sound, jingle
 
 **Scout**:
-The curator's lookup before a page is made: on the cheapest current model family (the latest Haiku, src/model/family.ts),
+The curator's lookup before a page is made: on the cheapest current model family (src/model/family.ts),
 it searches the web for the page's subject and finds the pages that show it. It never writes the page.
 _Avoid_: crawler, researcher, scraper
 
@@ -107,14 +107,14 @@ has none and is drawn with type, CSS and SVG.
 _Avoid_: scrape, hotlink, stock photo
 
 **Watch**:
-What the curator does with a YouTube clip: it reads what the clip says by time, from its captions, and keeps stills of its
+What the curator does with a video clip from a video site: it reads what the clip says by time, from its captions, and keeps stills of its
 picture at the seconds it chooses, by playing the clip in C-Side (src/make/watch.ts). A still is a capture. No video is
 made or kept.
 _Avoid_: download, rip, transcribe
 
-**Hermes**:
-A person's own Hermes Agent, on their machine, talking with them through tiffin: connected by a QR its terminal
-shows, it hears what they say in the curtain and answers there; the pages it sends go in their Hermes tiffin. It has the
+**Agent by QR**:
+A person's own agent, on their machine (in code, `hermes`), talking with them through tiffin: connected by a QR its terminal
+shows, it hears what they say in the curtain and answers there; the pages it sends go in that agent's tiffin. It has the
 browser too (`tiffin_look`): the photographs C-Side keeps from a page it names are the files its pages carry (a Capture).
 It speaks in the curator's voice (`VOICE`, src/model/persona.ts), as does any connected app: said in its hint, its guide and the
 connector's instructions, and held on what it posts to the talk (no call-centre line, no emoji outside the house set).
@@ -197,7 +197,7 @@ dead tap, an ad that looks like a recommendation.
 _Avoid_: lint error, warning, validation
 
 **Gate**:
-The one check every page passes before it is kept, whoever made it: a person, Hermes, a connected app, or tiffin's own
+The one check every page passes before it is kept, whoever made it: a person, an agent by QR, a connected app, or tiffin's own
 maker and keeper, with no list of exceptions (src/make/inspect.ts `heldBy`, `playedBy`). The page is played once on phone
 screens in C-Side, where that is bound, and refused only for what never plays: it reaches a server, throws, shows nothing,
 or wears tiffin's own glass controls. What the static read finds (faces, arrival, calm, a source link, the stage's floor)
@@ -246,7 +246,7 @@ _Avoid_: On demand, my feed
 **Gallery**:
 Mine's floor for one tiffin, to the left of its page: its pages as cards, each in its page's colour with its title and in
 the stage's own proportions (`web/src/stow.ts`). It is one line, gallery, Mine's page full screen, Lounge. On the page a
-finger to the right (or down) folds it into its card, as a YouTube video minimises, growing small and round, and the gallery
+finger to the right (or down) folds it into its card, as a playing video shrinks into a corner, growing small and round, and the gallery
 is where it was; a finger to the left goes on to the Lounge; up turns to the next page. On the gallery a finger to the left
 (or a tap on a card) brings a page back out full screen. Another tiffin is picked at the foot.
 _Avoid_: grid, overview, album
@@ -274,7 +274,7 @@ report cannot.
 _Avoid_: reaction, flag, bookmark
 
 **Comment**:
-What a person says under a page in the Lounge, in YouTube's grammar: a comment, its replies folded under it, a thumb up
+What a person says under a page in the Lounge, in the usual grammar of comments under a video: a comment, its replies folded under it, a thumb up
 or down, a report, and for the maker of the page's tiffin a heart. It goes to everyone, unlike Feedback, which goes to
 the curator.
 _Avoid_: review, post, message

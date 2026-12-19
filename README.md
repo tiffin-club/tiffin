@@ -29,7 +29,7 @@ It does **not** share product UI, auth, data plane, or public messaging with Cam
 - `staging-shell/` → Worker `tiffin-staging`
 - `brand/` — wordmark
 - `docs/` — host topology, pivot notes, GitHub status
-- `.claude/` — Claude Code project env
+- `.claude/` — coding agent project env
 
 ## Deploy
 
@@ -46,9 +46,9 @@ cd ../staging-shell && wrangler deploy
 - Internal engineering may still *port* code or dual-run infrastructure later; that is **ops**, not public product identity.
 - Any remaining Campsite systems are a **separate product/stack**. Public Tiffin pages stand alone.
 
-## Claude Code
+## Coding agent
 
-Open this directory (or `~/projects/tiffin`) in Claude Code.
+Open this directory (or `~/projects/tiffin`) in the coding agent.
 
 - Rules: `CLAUDE.md`
 - Permissions: `.claude/settings.json` + `.claude/settings.local.json` (broad allow for development)
