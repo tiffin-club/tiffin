@@ -39,7 +39,7 @@ describe('what a person marks on a page', () => {
   });
   it('the app says "Reported" only once the report is kept', () => {
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-    expect(app).toMatch(/api\.mark\(id, kind, on\)\.then\(\(\) => \{ if \(kind === 'report'\) notify\(\{ title: 'Reported'/);
+    expect(app).toMatch(/api\.mark\(id, kind, yes\)\.then\(\(\) => \{ if \(kind === 'report'\) notify\(\{ title: 'Reported'/);
   });
   it('only a signed-in person marks, only pages tiffin can name, only the three kinds', async () => {
     const { db } = d1(), sid = await signedIn(db);

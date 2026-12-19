@@ -13,8 +13,6 @@ const PORT = 8799, BASE = `http://localhost:${PORT}`;
 execSync('npx wrangler d1 migrations apply DB --local', { cwd: new URL('..', import.meta.url).pathname, stdio: 'ignore' });
 const dev = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'STAGING_PASS:e2e', '--var', `APP_ORIGIN:${BASE}`], { cwd: new URL('..', import.meta.url).pathname, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
 const up = async () => { for (let i = 0; i < 120; i++) { try { if ((await fetch(BASE + '/manifest.webmanifest')).ok) return; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); } throw new Error('wrangler dev did not start'); };
-// The app's marks step back after 2.5 s (App.tsx CALM_AFTER): a touch on the app brings them back before a hidden button is pressed.
-const wake = async (app) => { await app.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await app.waitForTimeout(220); };
 const fail = (m) => { throw new Error(m); };
 // The bridge is checked on fixed pages (tests/fixtures/pages), handed to the app in place of its feed: the app's own
 // first page is the live weather, which a test cannot hold still.
@@ -23,7 +21,8 @@ const BRIDGE = JSON.parse(bridgeModule().match(/= (".*");\n$/)[1]);
 const FIXTURES = { first: 'Low tide, first light', ridge: 'Ridge line, last light', pour: 'The pour-over, slowly' };
 const SANDBOX = "sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: " + BASE + "; connect-src blob: data:; frame-ancestors " + BASE;
 const fixtures = async (ctx) => {
-  await ctx.route(BASE + '/api/feed*', (r) => r.fulfill({ json: { pages: Object.entries(FIXTURES).map(([id, title]) => ({ id, title, tiffin: 'Fixtures', color: '#36414F', likes: 0 })) } }));
+  // The fixtures stand on the Lounge's shelf; Mine is empty until a page is published (6).
+  await ctx.route(BASE + '/api/feed*', (r) => r.fulfill({ json: { pages: new URL(r.request().url()).searchParams.get('tab') === 'mine' ? [] : Object.entries(FIXTURES).map(([id, title]) => ({ id, title, tiffin: 'Fixtures', color: '#36414F', likes: 0 })) } }));
   await ctx.route(BASE + '/slow.png', async (r) => { await new Promise((ok) => setTimeout(ok, 3000)); await r.fulfill({ status: 404, body: '' }).catch(() => undefined); });
   await ctx.route(new RegExp('^' + BASE + '/play/(first|ridge|pour)(\\?.*)?$'), async (r) => {
     const id = new URL(r.request().url()).pathname.slice(6);
@@ -41,17 +40,23 @@ try {
   const app = await ctx.newPage();
   const seen = [];
   await app.exposeFunction('__seen', (m) => seen.push(m));
-  // What each page says, and whether it is said by a page that is not the one on stage (`away`): one on the face turned
-  // away, or a neighbour waiting beside the page on stage.
-  await app.addInitScript(() => addEventListener('message', (e) => { if (e.data && e.data.tiffin) window.__seen({ ...e.data, away: document.querySelector('.face[data-on] iframe[aria-hidden="false"]')?.contentWindow !== e.source }); }));
+  // What each page says, and whether it is said by a page that is not the one on stage (`away`).
+  await app.addInitScript(() => addEventListener('message', (e) => { if (e.data && e.data.tiffin) window.__seen({ ...e.data, away: document.querySelector('.player-stage iframe[aria-hidden="false"]')?.contentWindow !== e.source }); }));
   await app.goto(BASE + '/');
-  // Lounge and Mine are two faces of one cube, and each keeps its own pages: the page played is the one on the face in front.
-  const ON = '.face[data-on] ', OFF = '.face:not([data-on]) ';
+  // The home is one strip (owner 2026-12-19): Mine above, the Lounge's shelf below. Nothing on it plays.
+  const ON = '.player-stage ';
+  await app.locator('.shelf[data-shelf="lounge"] [data-page="first"]').waitFor();
+  if (await app.locator('iframe').count()) fail('a page plays on the strip');
+  if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/0-strip.png` });
+  // A card opens its page in Focus.
+  await app.locator('.shelf[data-shelf="lounge"] [data-page="first"]').click();
+  await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 3000 }).catch(() => fail('a card did not open its page in Focus'));
   const frame = app.frameLocator(ON + 'iframe[title="Low tide, first light"]');
   await frame.locator('h1').waitFor();
+  if (!new URL(app.url()).search.includes('p=first')) fail('the address does not name the page in Focus: ' + app.url());
 
   // 1. It plays: the bridge reports time, and the app draws it as a line.
-  await app.waitForFunction(() => /scaleX\(0\.[1-9]/.test(document.querySelector('.face[data-on] .line').style.transform), null, { timeout: 8000 });
+  await app.waitForFunction(() => /scaleX\(0\.[1-9]/.test(document.querySelector('.player-stage .line').style.transform), null, { timeout: 8000 });
   if (!seen.some((m) => !m.away && m.tiffin === 'time' && m.d === 8)) fail('no time from the bridge');
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/1-front.png` });
 
@@ -70,100 +75,57 @@ try {
 
   // 2a. The page hears its safe box (safe.ts): in its first frame from the address, then by message, and the page is not loaded again.
   const safeBox = () => inside.evaluate(() => ['top', 'right', 'bottom', 'left'].map((k) => getComputedStyle(document.documentElement).getPropertyValue('--tf-safe-' + k)).join(' '));
-  // Spec 12-16 ④: the page runs under the whole screen and is told what of the app lies over it (the header, the rail, the foot).
+  // In Focus the page runs under the whole screen and is told what of the app lies over it: ⋯ and ✕ at the top right.
   const told = (await safeBox()).split(' ').map(parseFloat);
-  if (!(told[0] >= 0 && told[1] >= 48 && told[2] >= 44 && told[3] === 0)) fail('the page was not told its safe box: ' + (await safeBox()));
+  if (!(told[0] >= 44 && told.every((n) => n >= 0))) fail('the page was not told its safe box: ' + (await safeBox()));
   await inside.evaluate(() => { window.__same = 1; });
-  await app.evaluate(() => document.querySelector('.face[data-on] iframe[aria-hidden="false"]').contentWindow.postMessage({ tiffin: 'safe', top: 10, right: 20, bottom: 30, left: 40 }, '*'));
+  await app.evaluate(() => document.querySelector('.player-stage iframe[aria-hidden="false"]').contentWindow.postMessage({ tiffin: 'safe', top: 10, right: 20, bottom: 30, left: 40 }, '*'));
   await app.waitForTimeout(100);
   if ((await safeBox()) !== '10px 20px 30px 40px') fail('the safe box did not change by message: ' + (await safeBox()));
   if (!(await inside.evaluate(() => window.__same === 1))) fail('telling the safe box loaded the page again');
-  await app.evaluate(() => document.querySelector('.face[data-on] iframe[aria-hidden="false"]').contentWindow.postMessage({ tiffin: 'safe', top: -5, right: 'x', bottom: 30, left: 40 }, '*'));
+  await app.evaluate(() => document.querySelector('.player-stage iframe[aria-hidden="false"]').contentWindow.postMessage({ tiffin: 'safe', top: -5, right: 'x', bottom: 30, left: 40 }, '*'));
   await app.waitForTimeout(100);
   if ((await safeBox()) !== '10px 20px 30px 40px') fail('a bad safe box was taken: ' + (await safeBox()));
 
-  // 2b. The face turned away loads no page while the cube rests (cube.ts framesOn): nothing plays or waits off screen.
-  //     Its pages come in when a turn begins (4b checks they then play). Nor does a neighbour on stage play.
-  if (await app.locator(OFF + 'iframe').count()) fail('the face turned away holds a page while the cube rests');
+  // 2b. Nothing but the page in Focus plays: no neighbour waits beside it.
   const behind = Math.max(0, ...seen.filter((m) => m.away && m.tiffin === 'time').map((m) => m.t));
   if (behind > .2) fail(`a page that is not on stage plays (${behind.toFixed(2)} s of it)`);
 
-  // 3. It turns to its back at the end, and its link leaves only through the app.
+  // 3. It turns to its back at the end, and its link leaves only through the app: in Focus it opens at once in the in-app
+  //    browser, with no sheet before it (owner 12-16).
   await frame.locator('.face.back a').waitFor({ state: 'visible', timeout: 12000 });
   await app.waitForTimeout(700); // the turn's fade
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/2-back.png` });
-  //    Out of focus a tap on the page is the way into it, and reaches nothing of the page (spec §1, owner 12-19): not the link.
-  const opened = ctx.waitForEvent('page', { timeout: 1200 }).then(() => true, () => false);
-  await frame.locator('.face.back a').click();
-  if (await opened) fail('a tap out of focus opened the link');
-  await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 2000 }).catch(() => fail('a tap on the page did not lead into focus'));
-  await app.waitForTimeout(600);
-  //    In focus it opens at once in the in-app browser, with no sheet before it (owner 12-16).
   const [popup] = await Promise.all([ctx.waitForEvent('page', { timeout: 5000 }), frame.locator('.face.back a').click()]);
   if (await app.locator('.out-link').count()) fail('a sheet stood before the in-app browser');
   if (!seen.some((m) => m.tiffin === 'open' && m.url === 'https://tidesandcurrents.noaa.gov/')) fail('the link did not go through the app');
   if (!(await inside.evaluate(() => location.pathname)).endsWith('/play/first')) fail('the page frame navigated');
   console.log('popup:', popup.url() || '(opening)');
-  const leave = async () => { await app.evaluate(() => dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))); await app.waitForTimeout(500); };
-  await leave();
 
-  // 3b. A tap on the page leads into focus (owner 12-19) and turns nothing. Turn over turns it: on the back it comes to the
+  // 3b. A tap on the page in Focus is the page's and turns nothing. Turn over, under ⋯, turns it: on the back it comes to the
   //     front and plays again; on the front it turns to the back.
   const turned = () => inside.evaluate(() => document.body.classList.contains('turned'));
+  const over = async () => { await app.getByRole('button', { name: 'More' }).click(); await app.locator('.more-menu').getByRole('button', { name: 'Turn over' }).click(); await app.waitForTimeout(400); };
   await frame.locator('.face.back h2').tap();
   await app.waitForTimeout(400);
   if (!(await turned())) fail('a tap on the page turned it');
-  await leave();
-  const over = app.locator('.face[data-on] .rail [aria-label="Turn over"]');
-  await wake(app); await over.click();
-  await app.waitForTimeout(400);
+  await over();
   if (await turned()) fail('Turn over on the back did not bring the front');
+  if (!(await app.evaluate(() => document.querySelector('.app').hasAttribute('data-focus')))) fail('⋯ led out of Focus');
   const t0 = seen.filter((m) => !m.away && m.tiffin === 'time').length;
   await app.waitForTimeout(800);
   if (seen.filter((m) => !m.away && m.tiffin === 'time').length <= t0 + 3) fail('the front came back held, not playing');
   await frame.locator('.face.front h1').tap();
   await app.waitForTimeout(400);
   if (await turned()) fail('a tap on the front turned it');
-  await leave();
-  await wake(app); await over.click();
-  await app.waitForTimeout(400);
+  await over();
   if (!(await turned())) fail('Turn over on the front did not turn it to the back');
 
-  // 4. The app opens on Mine, whose page turns over like a leaf (swipe.ts): an upward drag on the page turns it, and the
-  //    next page starts from its front. Its back showing (3b left it there), a drag up brings its front back first and the
-  //    page stays (one map of gestures, #470); the next drag up turns it.
-  const box = await app.locator(ON + 'iframe[title="Low tide, first light"]').boundingBox();
-  const cdp = await ctx.newCDPSession(app);
-  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
-  const sweep = async (from, to) => { await touch('touchStart', ...from); for (let i = 1; i <= 6; i++) { await touch('touchMove', from[0] + (to[0] - from[0]) * i / 6, from[1] + (to[1] - from[1]) * i / 6); await app.waitForTimeout(16); } await touch('touchEnd'); };
-  const titled = (t) => app.waitForFunction((t) => document.querySelector('.face[data-on] .info .title')?.textContent === t, t, { timeout: 4000 });
-  const mid = [box.x + box.width / 2, box.y + box.height / 2];
-  await sweep([mid[0], mid[1] + 200], [mid[0], mid[1] - 200]);
-  await app.waitForTimeout(700);
-  if (await turned()) fail('on its back, an upward drag did not bring the front back');
-  const stood = await app.locator(ON + 'iframe[title="Low tide, first light"]').evaluate((f) => getComputedStyle(f).transform);
-  if (!/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/.test(stood)) fail('on its back, an upward drag left the page moved: ' + stood);
-  if ((await app.locator(ON + '.info .title').textContent()) !== 'Low tide, first light') fail('on its back, an upward drag turned to the next page');
-  await sweep([mid[0], mid[1] + 200], [mid[0], mid[1] - 200]);
-  await titled('Ridge line, last light').catch(() => fail('an upward drag did not turn the page'));
-  await app.waitForTimeout(500);
-  const ridge = await (await app.locator(ON + 'iframe[title="Ridge line, last light"]').elementHandle()).contentFrame();
-  if (await ridge.evaluate(() => document.body.classList.contains('turned'))) fail('the next page came on stage already turned');
-  if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/3-turned.png` });
-
-  // 4b. A sweep along the screen to the left turns the cube to the Lounge (reach.ts; to the right it folds the page into Mine's
-  //     gallery, #470): the page its face held goes on from its start, and the page on the face now turned away holds.
-  const slot = () => app.evaluate(() => [...document.querySelectorAll('.face')].findIndex((f) => f.hasAttribute('data-on')));
-  const was = await slot();
-  await sweep([mid[0] + 120, mid[1]], [mid[0] - 120, mid[1]]);
-  await app.waitForFunction((was) => [...document.querySelectorAll('.face')].findIndex((f) => f.hasAttribute('data-on')) !== was, was, { timeout: 4000 }).catch(() => fail('a sweep along the screen did not turn the cube'));
-  await titled('Low tide, first light');
-  await app.waitForFunction(() => /scaleX\(0\.[1-9]/.test(document.querySelector('.face[data-on] .line').style.transform), null, { timeout: 8000 }).catch(() => fail('the page on the face that came to the front did not go on'));
-  const heldAt = () => Math.max(0, ...seen.filter((m) => m.away && m.tiffin === 'time').map((m) => m.t));
-  const h0 = heldAt();
-  await app.waitForTimeout(600);
-  if (heldAt() > h0 + .2) fail(`the page on the face turned away went on playing (${h0.toFixed(2)} s to ${heldAt().toFixed(2)} s)`);
-  if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/3b-lounge.png` });
+  // 4. ✕ leads back to the strip, where nothing plays, and the address is the strip's.
+  await app.getByRole('button', { name: 'Close' }).click();
+  await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus') && !document.querySelector('iframe'), null, { timeout: 3000 }).catch(() => fail('✕ did not lead back to the strip'));
+  await app.waitForTimeout(300);
+  if (new URL(app.url()).search) fail('the strip kept a page in its address: ' + app.url());
 
   // 5. Opened by itself, a page is sent to the app.
   const alone = await ctx.newPage();
@@ -196,10 +158,13 @@ try {
   await app.reload();
   await bundle.locator('#t').filter({ hasText: 'lakes 5' }).waitFor({ timeout: 8000 });
   if (!made.tiffin?.startsWith('tr_')) fail('the page is in no tiffin: ' + JSON.stringify(made));
+  // Out of Focus it stands on Mine's shelf, a big card.
+  await app.getByRole('button', { name: 'Close' }).click();
+  await app.locator(`.shelf[data-shelf="mine"] [data-page="${made.id}"]`).waitFor({ timeout: 3000 }).catch(() => fail('the published page is not on Mine\'s shelf'));
 
   // 5. The home-screen app on an iPhone drawn under the status bar (as in Campsite, IMG_1834/1873): iOS reports an 874 pt
-  //    screen as 812 and cuts position:fixed there. The shell is laid out at the screen's height, the rail sits on the real
-  //    bottom edge, and only a flat band in the colour of what is on top lies under the status bar.
+  //    screen as 812 and cuts position:fixed there. The shell is laid out at the screen's height, the strip reaches the
+  //    real bottom edge, and only a flat band in the colour of what is on top lies under the status bar.
   const SCREEN = 874, REPORTED = 812;
   const home = await browser.newContext({ viewport: { width: 402, height: REPORTED }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
   await fixtures(home);
@@ -210,20 +175,23 @@ try {
     addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '.vp-probe{height:62px!important}.status-strip{height:62px!important}'; document.head.append(s); });
   }, SCREEN);
   await ph.goto(BASE + '/');
-  await ph.locator(ON + '.rail').waitFor(); await ph.waitForTimeout(400);
+  await ph.locator('.shelf[data-shelf="lounge"] [data-page="first"]').waitFor(); await ph.waitForTimeout(400);
   const shell = await ph.evaluate(() => ({ mode: document.documentElement.dataset.shell, pos: [document.documentElement, document.body, document.querySelector('.app')].map((e) => getComputedStyle(e).position), h: document.querySelector('.app').getBoundingClientRect().height }));
   if (shell.mode !== 'screen' || shell.pos.includes('fixed')) fail('the home-screen shell is still fixed: ' + JSON.stringify(shell));
   if (Math.abs(shell.h - SCREEN) > 1) fail(`the shell is not the screen's height (${shell.h})`);
-  // The app opens on Mine, where the page info stands over the tiffins' rail (.info[data-railed]): the rail is what sits on the bottom edge.
-  const info = await ph.locator(ON + '.info').boundingBox(), foot = await ph.locator(ON + '.tiffins').boundingBox();
-  if (SCREEN - (foot.y + foot.height) > 40) fail(`an empty band under the tiffins' rail (${SCREEN - (foot.y + foot.height)} pt)`);
-  if (foot.y - (info.y + info.height) > 40) fail(`an empty band between the page info and the tiffins' rail (${foot.y - (info.y + info.height)} pt)`);
+  const strip = await ph.locator('.strip').boundingBox();
+  if (Math.abs(strip.y + strip.height - SCREEN) > 1) fail(`the strip stops short of the bottom edge (${SCREEN - (strip.y + strip.height)} pt)`);
   if (await ph.evaluate(() => window.scrollY) !== 0) fail('the home-screen page scrolled');
   const band = () => ph.evaluate(() => { const s = document.querySelector('.status-strip'), r = s.getBoundingClientRect(); return { h: r.height, w: r.width, bg: getComputedStyle(s).backgroundColor, page: getComputedStyle(document.body).backgroundColor }; });
-  // The page's own colour (the fixtures' #36414F), which the band takes from the page on the face in front.
+  // On the strip the band is the app's own ground; in Focus it takes the page's own colour (the fixtures' #36414F).
+  const b0 = await band();
+  if (b0.h !== 62 || b0.w !== 402 || b0.bg !== b0.page || b0.bg === 'rgb(54, 65, 79)') fail('on the strip the band is not the app\'s ground: ' + JSON.stringify(b0));
+  await ph.locator('.shelf[data-shelf="lounge"] [data-page="first"]').click();
+  await ph.frameLocator('.player-stage iframe[title="Low tide, first light"]').locator('h1').waitFor(); await ph.waitForTimeout(600);
   const b1 = await band();
-  if (b1.h !== 62 || b1.w !== 402 || b1.bg !== b1.page || b1.bg !== 'rgb(54, 65, 79)') fail('no flat band in the page colour under the status bar: ' + JSON.stringify(b1));
-  await wake(ph); await ph.getByRole('button', { name: 'Connect your agents' }).click(); await ph.waitForTimeout(600);
+  if (b1.bg !== b1.page || b1.bg !== 'rgb(54, 65, 79)') fail('in Focus the band is not the page colour: ' + JSON.stringify(b1));
+  await ph.getByRole('button', { name: 'Close' }).click(); await ph.waitForTimeout(400);
+  await ph.getByRole('button', { name: 'Connect your agents' }).click(); await ph.waitForTimeout(600);
   const b2 = await band();
   if (b2.bg !== 'rgb(25, 25, 27)') fail('under an open curtain the band is not the curtain colour: ' + JSON.stringify(b2));
   if (process.env.SHOTS) await ph.screenshot({ path: `${process.env.SHOTS}/5-home-screen.png` });

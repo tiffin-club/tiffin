@@ -20,7 +20,7 @@
 }
 /* Colour, as tokens. Light or dark is set on html (look.ts): the phone's own setting, or the person's switch in the profile. What sits
    over a page, a clip or a camera is made for dark whatever the phone says, so it keeps the dark set. */
-:root, .header, .notice, .pcurtain, .visual, .line, .att .x, .tiffins, .shut {
+:root, .header, .notice, .pcurtain, .visual, .line, .att .x, .shut {
   --deep: #0f0f10; --page: #141415; --card: #19191b; --raised: #232325;
   --t1: #ededed; --t2: #a1a1a6; --t3: #85858b; --ink: 237 237 237; --line: rgb(var(--ink) / .08);
   --on-t1: #141414; --on-accent: #141414; --knob: #ededed; --well: #0f0f10;
@@ -88,13 +88,12 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 /* The scene: everything but the curtain. A curtain pushes it down to its own bottom edge. */
 .scene { position: absolute; inset: 0; overflow: hidden; background: var(--deep); transform-origin: 50% 0; will-change: transform; transition: transform var(--umbrella) var(--ease), border-radius var(--umbrella) var(--ease), background-color 320ms var(--ease), right var(--umbrella) var(--ease); }
 .scene[data-behind]::after { content: ''; position: absolute; inset: 0; background: rgba(0, 0, 0, .44); pointer-events: none; animation: fade var(--umbrella) var(--ease); }
-.scene[data-behind] .header, .scene[data-behind] .rail, .scene[data-behind] .info { opacity: 0; pointer-events: none; }
+.scene[data-behind] .header { opacity: 0; pointer-events: none; }
 @keyframes fade { from { opacity: 0; } }
 
 /* Pages, side by side: a page turns sideways. */
 /* The cube (cube.ts): Lounge and Mine are two faces; the header sits outside it. The cube is pushed back half its width, so the face on the front lies flat at full size. */
 .stage { position: absolute; inset: 0; perspective: 1200px; container-type: inline-size; }
-.cube { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform 450ms var(--ease); }
 .face { position: absolute; inset: 0; backface-visibility: hidden; background: var(--deep); pointer-events: none; visibility: hidden; transition: visibility 0s var(--cube-ms, 450ms); }
 .face[data-on], .face[data-lean] { visibility: visible; transition-delay: 0s; }
 .face[data-on] { pointer-events: auto; }
@@ -126,16 +125,11 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 @keyframes rail-in-b { from { translate: var(--from) 0; opacity: .3; } }
 /* Mine's floor (stow.ts): a tiffin's pages as cards in the stage's own proportions, so a page folds back into its card without
    stretching, in the margins of a column. A page opens over it and goes back into its card. */
-.gallery { position: absolute; inset: 0; z-index: 1; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-auto-rows: max-content; gap: 12px; align-content: start; padding: var(--top) 16px calc(var(--safe-bottom) + 96px); scroll-padding: var(--top) 0 calc(var(--safe-bottom) + 96px); }
 /* The cards go under the header as they scroll: they fade out above it, so no title runs through the mark and the tabs. */
-.gallery { -webkit-mask-image: linear-gradient(to bottom, transparent calc(var(--top) - 20px), #000 calc(var(--top) + 4px)); mask-image: linear-gradient(to bottom, transparent calc(var(--top) - 20px), #000 calc(var(--top) + 4px)); }
-.gallery::-webkit-scrollbar { display: none; }
 /* From a tablet's width up a column is at least 240 px: on a wide, short stage the cards in its shape came eight across and too low for their titles. */
-@media (min-width: 720px) { .gallery { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; } }
 .slot { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .card { display: block; width: 100%; aspect-ratio: var(--ratio); border-radius: 20px; overflow: hidden; background: var(--tint); box-shadow: inset 0 0 0 1px var(--line); }
 .card-name { padding: 0 4px; font-size: 14px; line-height: 19px; font-weight: 600; color: var(--t1); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.opened { position: absolute; inset: 0; z-index: 5; overflow: hidden; transform-origin: 0 0; background: var(--tone, var(--deep)); will-change: transform; }
 /* Over the gallery the header sits on the app's own ground, not on a page: dark ink in the light look. */
 :root[data-floor][data-look='light'] .header .round { color: #1c1c1e; }
 :root[data-floor][data-look='light'] .header .mark img { filter: invert(1); }
@@ -187,90 +181,33 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 :root[data-light-page] .header .tabs button[aria-selected='true'] { color: #fff; }
 
 /* The rail beside a page, and what the page is, at its foot. */
-.rail { position: absolute; z-index: 5; right: 12px; bottom: calc(var(--safe-bottom) + 100px); display: flex; flex-direction: column; align-items: center; gap: 0; transition: opacity 200ms var(--ease); }
-.rail button { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; color: #fff; }
-.rail button svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45)); }
-.rail button[data-bare] { margin-bottom: 16px; }
-.rail span { height: 16px; margin: 0; font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
 /* Focus: a page played with the hands has the whole screen. The header, the rail, the page's name and the tiffins go
    (hidden, so no tap or focus reaches them), the one button that leads back comes, and the page's own touches stay its own (Pages). */
 /* The app's marks always stay on the home (owner 12-19): only Focus hides them. */
-.info .title, .info .from > * { transition: opacity 160ms var(--ease); }
-.header, .rail, .rail > * { transition: opacity 160ms var(--ease); }
-.app[data-focus] :is(.header, .rail, .info, .tiffins) { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), translate 360ms cubic-bezier(.32, .72, 0, 1), visibility 0s linear 200ms; }
+.header { transition: opacity 160ms var(--ease); }
+.app[data-focus] .header { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), translate 360ms cubic-bezier(.32, .72, 0, 1), visibility 0s linear 200ms; }
 .app[data-focus] .header { translate: 0 -12px; }
-.app[data-focus] :is(.rail, .info, .tiffins) { translate: 0 12px; }
 /* The way back at the top right, where a full-screen view keeps its close (owner 12-19). */
-.focus-exit { position: absolute; z-index: 11; top: calc(var(--safe-top) + 4px); right: max(14px, calc(env(safe-area-inset-right) + 4px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; scale: .8; transition: opacity 200ms var(--ease), scale 300ms var(--ease), visibility 0s linear 200ms; }
-.focus-exit i { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: rgba(255, 255, 255, .92); }
-.focus-exit i svg { width: 18px; height: 18px; }
-:root[data-light-page] .focus-exit i { color: #1c1c1e; }
-.focus-exit[data-on] { opacity: 1; visibility: visible; pointer-events: auto; scale: 1; transition-delay: 160ms, 160ms, 0s; }
-.rail button[data-play] { background: rgba(255, 255, 255, .18); animation: playing 1.4s var(--ease) 1; }
-:root[data-light-page] .rail button[data-play] { background: rgba(28, 28, 30, .1); }
+.focus-exit, .focus-more { position: absolute; z-index: 11; top: calc(var(--safe-top) + 4px); right: max(14px, calc(env(safe-area-inset-right) + 4px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; scale: .8; transition: opacity 200ms var(--ease), scale 300ms var(--ease), visibility 0s linear 200ms; }
+:is(.focus-exit, .focus-more) i { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: rgba(255, 255, 255, .92); }
+:is(.focus-exit, .focus-more) i svg { width: 18px; height: 18px; }
+:root[data-light-page] :is(.focus-exit, .focus-more) i { color: #1c1c1e; }
+:is(.focus-exit, .focus-more)[data-on] { opacity: 1; visibility: visible; pointer-events: auto; scale: 1; transition-delay: 160ms, 160ms, 0s; }
 @keyframes playing { 0% { scale: 1; } 35% { scale: 1.18; } 100% { scale: 1; } }
 /* The foot, one line of 44 over the page (spec 12-16 ④: the page runs under the whole screen; the app's marks float over it).
    The line of pages (#569): a sweep along it, the arrows at its ends and each dot turn the page the way a key does (Rail.tsx
    Info, foot.ts). Each dot's reach is --pitch wide and 44 tall, over the name above it; the dot itself stays 6 px. */
-.info { position: absolute; z-index: 5; left: 4px; right: 88px; bottom: calc(var(--safe-bottom) + 4px); height: 44px; display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; grid-template-rows: 26px 18px; align-items: center; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); transition: opacity 160ms var(--ease); touch-action: none; -webkit-user-select: none; user-select: none; }
-.info .line { grid-column: 2; grid-row: 1; display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; transition: opacity 160ms var(--ease); }
-.info:not([data-many]) .line { grid-column: 1 / -1; grid-row: 1 / -1; padding-left: 12px; }
-.info .from { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; font-size: 13px; line-height: 20px; color: rgba(255, 255, 255, .8); }
-.info .from .uploaded { margin-left: 8px; opacity: .6; }
-.info .from .day { display: inline-grid; place-items: center; width: 17px; height: 18px; margin-right: 7px; padding-top: 3px; box-sizing: border-box; vertical-align: -3px; border: 1.25px solid currentColor; border-top-width: 4px; border-radius: 4px; font: 700 9px/1 var(--font); font-style: normal; opacity: .75; }
 /* The curator's mark: the face of who published a store tiffin, on its pages and its forks' (owner 12-18, VC Lounge D5). */
-.info .from .by { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 7px; vertical-align: -4px; border-radius: 50%; background: rgb(var(--ink) / .16) center / cover no-repeat; box-shadow: 0 0 0 1.25px currentColor; font: 700 10px/1 var(--font); font-style: normal; text-transform: uppercase; }
-.info .from .day[data-today] { color: var(--accent); opacity: 1; animation: day-in 900ms var(--ease) both; }
 @keyframes day-in { from { transform: rotateX(80deg); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .info .from .day[data-today] { animation: none; } }
-.info .title { flex: 0 1 auto; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
-.info .arrow { grid-row: 1 / -1; width: 40px; height: 44px; display: grid; place-items: center; color: inherit; cursor: pointer; }
-.info .arrow[data-next] { grid-column: 3; }
-.info .arrow[data-next] svg { transform: scaleX(-1); }
-.info .dots, .info .count { grid-column: 2; grid-row: 2; display: flex; min-width: 0; align-self: stretch; }
-.info .dots button { flex: none; width: var(--pitch, 24px); height: 44px; margin-top: -26px; display: grid; justify-items: center; align-content: end; padding-bottom: 6px; cursor: pointer; }
 /* A subject's takes (takes.ts): flat marks at the head of the title's own line, the shown one long; each a 44 px way to its take.
    On the line, not a row of their own above it: two rows of marks over the foot read as two page counts (staging 12-19, Tonight's Moon). */
-.info .takes { flex: none; display: flex; align-self: center; margin: -12px 0 -12px -6px; }
-.info .takes button { flex: none; width: 24px; height: 44px; display: grid; place-items: center; cursor: pointer; }
-.info .takes i { width: 20px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .36); scale: .6 1; transition: scale 300ms var(--ease), background-color 300ms var(--ease); }
-.info .takes i[data-on] { scale: 1; background: #fff; }
-.info .count { font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; opacity: .8; }
-.info[data-sweep] :is(.dots, .arrow) { opacity: .6; }
-.info .dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .36); transition: width 300ms var(--ease), background-color 300ms var(--ease); }
-.info .dots i[data-on] { width: 16px; background: #fff; }
 /* On a light page the foot writes in graphite; nothing is laid over the page to make white readable. */
-:root[data-light-page] .info { color: #1c1c1e; text-shadow: none; }
-:root[data-light-page] .rail button { color: #1c1c1e; }
-:root[data-light-page] .rail button svg { filter: none; }
-:root[data-light-page] .rail span { color: #1c1c1e; text-shadow: none; }
-:root[data-light-page] .info .from { color: rgba(28, 28, 30, .72); }
-:root[data-light-page] .info .dots i { background: rgba(28, 28, 30, .52); }
-:root[data-light-page] .info .dots i[data-on] { background: #1c1c1e; }
-.info[data-railed] { bottom: calc(var(--safe-bottom) + 52px); }
 /* Mine's tiffins (Rail.tsx Tiffins): a see-through pill of disks at the foot (the solid one was heavy). The page shows behind it crisp, never blurred (12-09); the disks are a tint of the ink, only the picked one is solid. */
-.tiffins { position: absolute; z-index: 6; left: 12px; right: 12px; bottom: var(--safe-bottom); height: 44px; border-radius: 22px; background: color-mix(in srgb, var(--card) 76%, transparent); box-shadow: 0 1px 8px rgba(0, 0, 0, .1), inset 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: safe center; gap: 8px; padding: 0; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain; transition: opacity 160ms var(--ease); }
-.tiffins::-webkit-scrollbar, .tiffins .disks::-webkit-scrollbar { display: none; }
 /* The disks scroll in their own band, so the + after them stays at the rail's right end, never over a disk. */
-.tiffins .disks { flex: 1 1 auto; min-width: 0; align-self: stretch; display: flex; align-items: center; justify-content: safe center; gap: 8px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain; }
-.tiffins .disk { flex: none; height: 44px; max-width: 44px; border-radius: 22px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; background: rgb(var(--ink) / .12); color: var(--t1); font-size: 15px; font-weight: 600; transition: max-width 420ms var(--ease), background-color 200ms var(--ease), color 200ms var(--ease), transform 200ms var(--ease); }
-.tiffins .disk:not([aria-pressed='true']) { background: var(--tint); color: var(--ink-on); box-shadow: inset 0 0 0 1px var(--line); }
-.tiffins .disk b { flex: none; width: 44px; text-align: center; font-weight: 600; transition: width 420ms var(--ease), opacity 200ms var(--ease); }
-.tiffins .disk span { padding-right: 16px; font-weight: 500; opacity: 0; transition: opacity 240ms var(--ease); }
 /* The one picked opens from a disk into a band that holds its name. */
-.tiffins .disk[aria-pressed='true'] { max-width: min(220px, 100%); background: var(--t1); color: var(--on-t1); }
 /* The rail's last stop (owner 12-13): a new tiffin. Held at the right end while the disks scroll under it, so it is opaque. */
-.tiffins .new { flex: none; width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; background: rgb(var(--ink) / .12); color: var(--t1); box-shadow: inset 0 0 0 1px var(--line); transition: transform 200ms var(--ease); }
-.tiffins .new:active { transform: scale(.94); }
-.tiffins .disk[aria-pressed='true'] b { width: 18px; opacity: 0; }
-.tiffins .disk[aria-pressed='true'] span { min-width: 0; padding-right: 18px; overflow: hidden; text-overflow: ellipsis; opacity: 1; transition-delay: 140ms; }
-.tiffins .disk span i { display: inline-block; font-style: normal; }
 /* A name longer than the band moves inside it, back and forth, resting at each end (src/run.ts). */
-.tiffins .disk[data-runs] span { text-overflow: clip; }
-.tiffins .disk[data-runs] span i { animation: run var(--ms) linear 600ms infinite alternate; }
 @keyframes run { 0%, 15% { transform: none; } 85%, 100% { transform: translateX(var(--by)); } }
-.tiffins .disk:active { transform: scale(.94); }
-.scene[data-behind] .tiffins { opacity: 0; pointer-events: none; }
 
 /*
  * The curtain: an umbrella. Closed, it is folded narrow above the screen; it drops and spreads at once, its canopy
@@ -536,46 +473,25 @@ html[data-posture='medium'] .curtain:not([data-state='open']) .grip, html[data-p
  * column ate a seventh of the screen). Mine's tiffins float as a column of disks under the wordmark, upright, the way
  * the page turns: up and down are pages, left and right the neighbouring tiffin. Past what fits it scrolls inside itself, and never reaches the page's foot.
  */
-html[data-posture='medium'] .tiffins, html[data-posture='expanded'] .tiffins { left: 12px; right: auto; top: calc(var(--safe-top) + 64px); bottom: auto; width: fit-content; max-width: 44px; height: auto; max-height: calc(100% - var(--safe-top) - 200px); flex-direction: column; align-items: flex-start; justify-content: safe center; gap: 8px; padding: 0; overflow-x: hidden; overflow-y: auto; touch-action: pan-y; background: none; box-shadow: none; }
 /* Owner 12-13 ("왼쪽 레일이 너무 두껍지 않냐?"): no pill, only the disks, each lifted off the page by its own shadow. */
-html[data-posture='medium'] .tiffins .disk, html[data-posture='expanded'] .tiffins .disk { box-shadow: 0 2px 10px rgba(0, 0, 0, .4); }
 /* Upright on a wide window the disks and the + are one column that scrolls; the + is held at its foot. */
-html[data-posture='medium'] .tiffins .disks, html[data-posture='expanded'] .tiffins .disks { display: contents; }
-html[data-posture='medium'] .tiffins .new, html[data-posture='expanded'] .tiffins .new { position: sticky; bottom: 0; background: var(--card); box-shadow: 0 2px 10px rgba(0, 0, 0, .4); }
 /* The glass is dark whatever the look, so the picked disk is white on it. */
-html[data-posture='medium'] .tiffins .disk[aria-pressed='true'], html[data-posture='expanded'] .tiffins .disk[aria-pressed='true'] { background: #fff; color: #1c1c1e; }
 /* On every wide window the picked disk stays a disk (owner 12-13: the rail was too thick); badgesOf keeps each badge its own, the name is the disk's title. */
-html[data-posture='medium'] .tiffins .disk[aria-pressed='true'], html[data-posture='expanded'] .tiffins .disk[aria-pressed='true'] { max-width: 44px; }
-html[data-posture='medium'] .tiffins .disk[aria-pressed='true'] b, html[data-posture='expanded'] .tiffins .disk[aria-pressed='true'] b { width: 44px; opacity: 1; }
-html[data-posture='medium'] .tiffins .disk[aria-pressed='true'] span, html[data-posture='expanded'] .tiffins .disk[aria-pressed='true'] span { display: none; }
 /* Nor is there a caption under the rail (owner 12-13): the page says its own name; the dots that lead to a page stay. */
-html[data-posture='medium'] .info :is(.from, .title), html[data-posture='expanded'] .info :is(.from, .title) { display: none; }
-html[data-posture='medium'] .info[data-railed], html[data-posture='expanded'] .info[data-railed] { bottom: 32px; }
 /* The rail floats over the page, so the page and the gallery keep to the right of it: no title, card or first word of a page lies under it (QA 12-12: 189 px of a title were cut).
    It is the rail's own reach: left 12 + one disk 44 + 12 of air. The Lounge has no rail and keeps its width. */
-html[data-posture='medium'] .face:has(> .tiffins), html[data-posture='expanded'] .face:has(> .tiffins) { --rail-w: 68px; }
-html[data-posture='medium'] .app:not([data-focus]) .face:has(> .tiffins) .pages, html[data-posture='expanded'] .app:not([data-focus]) .face:has(> .tiffins) .pages { left: var(--rail-w); }
-html[data-posture='medium'] .face:has(> .tiffins) .gallery, html[data-posture='expanded'] .face:has(> .tiffins) .gallery { padding-left: calc(var(--rail-w) + 4px); }
 @media (min-width: 720px) {
   /* Over a page that may be light, the rail stands on the app's glass: its own material (CONTENT_BOUNDARY.md), never the page's. */
-  .rail { right: 16px; padding: 4px 0; border-radius: 28px; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
   .focus-exit { right: max(26px, calc(env(safe-area-inset-right) + 4px)); }
-  .info { left: 32px; bottom: 32px; }
-  .info[data-railed] { bottom: 100px; }
-  .tiffins { left: 24px; right: auto; max-width: calc(100% - 48px); bottom: 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { --umbrella: 1ms; }
   .say, .choices, .notice, .shown, .att, .adds, .tiles .tile svg { animation: none; }
   .compose .hear[data-on]::after, .compose .hear[data-shake] { animation: none; }
-  .tiffins .disk, .tiffins .disk b, .tiffins .disk span { transition: none; }
-  .tiffins .disk span i { animation: none; display: inline; }
-  .tiffins .disk[data-runs] span { text-overflow: ellipsis; }
   .curtain[data-state='peek'] .grip i, .grip .hint svg { animation: none; }
-  .curtain, .app, .scene, .curtain-body, .pf-group, .cube, .face { transition: none; }
+  .curtain, .app, .scene, .curtain-body, .pf-group, .face { transition: none; }
   .brolly .turn, .brolly i { animation: none; }
-  .rail button[data-play] { animation: none; }
-  .focus-exit, .app[data-focus] :is(.header, .rail, .info, .tiffins) { transition: none; }
+  .focus-exit, .focus-more, .app[data-focus] .header { transition: none; }
   .brolly { animation: writing 1200ms var(--ease) infinite both; }
 }
 
@@ -614,13 +530,6 @@ html[data-posture='medium'] .face:has(> .tiffins) .gallery, html[data-posture='e
 .face-me { width: 28px; height: 28px; border-radius: 14px; object-fit: cover; display: grid; place-items: center; background: var(--raised); font-size: 13px; font-weight: 500; color: var(--t1); }
 
 /* A store's photos, joining the talk as they are read (Curtain.tsx Loom). */
-.loom { display: grid; grid-template-columns: repeat(4, 64px); grid-auto-rows: 64px; gap: 4px; padding: 4px; border-radius: 16px; background: var(--raised); width: max-content; }
-.loom:not(.on) { position: absolute; visibility: hidden; }
-.loom.on { animation: rise 320ms var(--ease) both; }
-.loom img.wait { position: absolute; width: 1px; height: 1px; visibility: hidden; }
-.loom + .say { border-top-left-radius: 8px; }
-.loom img { width: 64px; height: 64px; object-fit: cover; border-radius: 12px; }
-.loom img.in { animation: lay 240ms var(--ease) both; }
 @keyframes lay { from { opacity: .24; transform: scale(.92); } }
 
 /* Connecting an AI app (Connect.tsx): a dial of the apps' marks in one ink, turning slowly; the lifted one is larger
@@ -957,9 +866,6 @@ body[data-player-full] { overflow: hidden; }
  * on the sheet. A tap swells it down, the same width, to three rows of a reel; it shrinks back the way it came.
  */
 .curtain-body { position: relative; }
-.island { position: absolute; z-index: 3; left: 50%; top: calc(var(--safe-top) + 2px); height: 36px; transform: translateX(-50%); transition: width 280ms var(--ease); }
-.island .scope { width: 100%; max-width: none; height: 36px; padding: 0 12px 0 6px; border: 0; border-radius: 999px; background: #000; color: #fff; font: inherit; font-size: 14px; }
-.island .scope b { background: rgba(255, 255, 255, .16); }
 .island-reel { position: absolute; left: 0; top: 0; width: 100%; border-radius: 22px; background: #000; color: #fff; overflow: hidden; perspective: 400px; box-shadow: 0 10px 28px rgba(0, 0, 0, .28); animation: island-swell 280ms cubic-bezier(.2, .9, .25, 1.12) both; }
 .island-reel[data-going] { animation: island-shrink 180ms cubic-bezier(.4, 0, .6, 1) both; }
 .island-reel::before { content: ''; position: absolute; left: 6px; right: 6px; top: 36px; height: 36px; border-radius: 12px; background: rgba(255, 255, 255, .14); pointer-events: none; }
@@ -1131,3 +1037,23 @@ code.agent-name { font: 400 13px ui-monospace, SFMono-Regular, Menlo, monospace;
 .agents li[data-state='on'] .agent-mark { color: var(--accent); }
 .agents li[data-state='off'] .agent-mark[data-copied], .agents li[data-state='fix'] .agent-mark[data-copied] { background: none; color: var(--accent); }
 .agents li[data-state='address'] .agent-mark[data-copied] { color: var(--accent); }
+
+/* The home is one strip (owner 2026-12-19, Strip.tsx): Mine's cards big, then the Lounge's shelf of small ones. The size of the
+   cards is the border between them; no heading names either. The strip scrolls under the header, faded where it passes it. */
+.strip { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; padding: calc(var(--safe-top) + 60px) max(16px, env(safe-area-inset-right)) calc(var(--safe-bottom) + 32px) max(16px, env(safe-area-inset-left)); -webkit-mask-image: linear-gradient(to bottom, transparent calc(var(--safe-top) + 40px), #000 calc(var(--safe-top) + 64px)); mask-image: linear-gradient(to bottom, transparent calc(var(--safe-top) + 40px), #000 calc(var(--safe-top) + 64px)); }
+.strip::-webkit-scrollbar { display: none; }
+.shelf { display: grid; align-content: start; scroll-margin-top: calc(var(--safe-top) + 60px); }
+.shelf[data-shelf='mine'] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 20px 16px; }
+.shelf[data-shelf='mine'] .card { aspect-ratio: 4 / 3; border-radius: 24px; }
+.shelf[data-shelf='lounge'] { margin-top: 36px; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 14px 10px; }
+.shelf[data-shelf='lounge'] .card { aspect-ratio: 3 / 4; border-radius: 14px; }
+.shelf[data-shelf='lounge'] .card-name { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--t2); }
+.shelf .slot { gap: 6px; }
+/* Played since the person last opened it: a ring, not a word (strip.ts isNews). */
+.card[data-news] { box-shadow: inset 0 0 0 1px var(--line), 0 0 0 2px var(--deep), 0 0 0 4px var(--accent); }
+.shelf .first { position: relative; left: auto; right: auto; bottom: auto; grid-column: 1 / -1; margin: 0; width: 100%; box-sizing: border-box; }
+/* Focus's stage, over the strip: the page with the whole screen. */
+.player-stage { position: absolute; inset: 0; z-index: 3; background: var(--tone, var(--deep)); animation: player-in 280ms var(--ease) both; }
+@keyframes player-in { from { opacity: 0; scale: .96; } }
+@media (prefers-reduced-motion: reduce) { .player-stage { animation: none; } }
+.focus-more { right: max(62px, calc(env(safe-area-inset-right) + 52px)); }

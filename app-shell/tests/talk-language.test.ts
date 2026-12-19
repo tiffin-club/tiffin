@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { firstWords } from '../web/src/first.js';
-import { badgeLabel } from '../web/src/hello.js';
 import { talksKorean } from '../web/src/talked.js';
 
 /*
@@ -21,10 +20,5 @@ describe('the app speaks the talk\'s language', () => {
     expect(firstWords(false)).toEqual({ ask: 'What your agents upload lands here', go: 'Connect' });
   });
 
-  it('names the greeting\'s sources in Korean while the greeting is Korean, keeping only the name Hermes', () => {
-    for (const k of ['calendar', 'drive', 'gmail', 'tiffins']) expect(badgeLabel(k, true)).not.toMatch(/[a-z]{2,}/i);
-    expect(badgeLabel('hermes', true)).toBe('Hermes');
-    expect(badgeLabel('calendar', false)).toBe('Today');
-  });
 });
 

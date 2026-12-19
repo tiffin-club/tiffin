@@ -56,7 +56,8 @@ describe('Make it mine on a Lounge page', () => {
     made(b.raw, 'pg_moon00000001', 'Moon', true);
     await b.go('/api/fork', { method: 'POST', body: { id: 'pg_moon00000001' } });
     b.raw.prepare("UPDATE pages SET lounge_at = NULL WHERE id = 'pg_moon00000001'").run();
-    expect(await mine(b)).toEqual([{ id: 'weather', title: 'House', tiffin: 'Weather', color: '#000', likes: 0, comments: 0 }]);
+    // Mine holds only what the person keeps (the strip, owner 2026-12-19): nothing left, it is empty.
+    expect(await mine(b)).toEqual([]);
   });
 
   // The upload pivot (D5): a page sent by its link is saved from the link too, and stays in Received while that link lives.
@@ -70,9 +71,9 @@ describe('Make it mine on a Lounge page', () => {
     const got = (await mine(b)) as { id: string; tiffin: string; kept?: true; key?: string }[];
     expect(got.map((p) => [p.id, p.tiffin, p.kept, p.key])).toEqual([['pg_sentlink00001', 'Received', true, k]]);
     b.raw.prepare("UPDATE pages SET link_gen = -1 WHERE id = 'pg_sentlink00001'").run();
-    expect((await mine(b)).map((p) => p.id)).toEqual(['weather']);
+    expect((await mine(b)).map((p) => p.id)).toEqual([]);
     // A new link does not bring it back: it was saved by the one that was stopped.
     b.raw.prepare("UPDATE pages SET link_gen = 2 WHERE id = 'pg_sentlink00001'").run();
-    expect((await mine(b)).map((p) => p.id)).toEqual(['weather']);
+    expect((await mine(b)).map((p) => p.id)).toEqual([]);
   });
 });

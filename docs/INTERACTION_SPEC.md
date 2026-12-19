@@ -24,50 +24,37 @@ Read again 2026-12-18 for §0 and §1, quoted where a line rests on them (from A
 
 ## 0. The person's way through (what §1 is drawn from)
 
-One stream, on a phone held in one hand. Each step: what they see, what their finger does.
+One strip, on a phone held in one hand (owner 2026-12-19). Each step: what they see, what their finger does.
 
-1. **Open a tiffin.** The app opens on a page of it, playing, as a card that starts below the header; the rail and the foot
-   float over its right edge and its foot.
-2. **Browse.** A sweep along the turning axis brings the next page; the foot's arrows and dots do the same with a tap. The
-   page is looked at here, not played: no press of it reaches it.
-3. **Go into a page.** A tap on the page (or a double tap) or the rail's Focus button (`⛶`): the card grows from its place to
-   the whole screen.
-4. **Use it.** The header, rail and foot are gone; every tap, drag, pinch and key is the page's. Only `✕` stays, at the top right.
-5. **Leave.** `✕`, a pull down from the page's top edge, Escape or the system back: the page goes back into its card. Nothing
+1. **Open tiffin.** The home is one strip, scrolled up and down. Mine stands above, its cards big (what they keep, and a
+   ring on a card someone played since they last opened it); the Lounge stands below, a shelf of small cards, newest first.
+   The cards' size is the border between them; no heading names either. Nothing on the strip plays.
+2. **Find their place.** The header's Mine/Lounge pill says which shelf is in view; a tap on either scrolls there.
+3. **Open a page.** A tap on a card: the page takes the whole screen, in Focus.
+4. **Use it.** The header is gone; every tap, drag, pinch and key is the page's. `⋯` and `✕` stay, at the top right.
+   `⋯` holds what the page's rail held: Like, Comments, Save, Send to the Lounge, Turn over, and More's rows (Details,
+   Export, Stop link, Hide, Delete).
+5. **Leave.** `✕`, a pull down from the page's top edge, Escape or the system back: back on the strip where they were. Nothing
    ends it on its own.
-6. **Move on.** Back in browsing, the tiffins rail at the foot, a turn past the end of a tiffin, or the curtain's pill takes
-   them to the next tiffin.
 
 ---
 
 ## 1. The Stage has two states (A ↔ B)
 
-| State | Who owns the finger | Chrome (header, rail, foot) | In / out |
+| State | Who owns the finger | Chrome | In / out |
 | --- | --- | --- | --- |
-| **A · Browse** | **The app owns the turning axis** (up/down on Mine; sideways on the Lounge, owner 12-18, and on the others). A drag along it turns the page even on what the page claims (`owns()`: a canvas, a map, `touch-action: none`). Only a scroller in the page that can still move that way takes it first; at its end the next drag turns. **No press of the page reaches it** (the bridge's `looked()`); its own scrolling stays. **A tap on it is the way into B** (`enter`). | Stays as it is; the page is a card below the header (`.app:not([data-focus]) .pages { top }`). Nothing hides the chrome out of Focus: no touch on the page, and no wait with no hand (owner 12-19; the 2.5 s step-back is gone). | The default. |
-| **B · Focus `⛶`** | **The page owns every tap, drag, pinch and key** (`inside()` in the bridge). The app turns nothing and reads nothing, but a pull down that begins in the page's top 48 px (`down`). | Gone: the page has the whole screen. Only `✕` stays, at the top right, inside the insets. | In: a tap or a double tap on the page, or the rail's Focus button; the card grows from its place (a transform). Out: `✕`, a pull down from the top edge, `Esc`, the system back; the page goes back into its card. |
+| **A · The strip** | **The app.** The strip scrolls up and down (`touch-action: pan-y`, `overscroll-behavior: contain`); a card is a button. No page is loaded on it. | The header (mark, the pill, the agents, the person) stays. Nothing hides it out of Focus (owner 12-19). | The default. |
+| **B · Focus** | **The page owns every tap, drag, pinch and key** (`inside()` in the bridge). The app turns nothing and reads nothing, but a pull down that begins in the page's top 48 px (`down`). | Gone: the page has the whole screen. Only `⋯` and `✕` stay, at the top right, inside the insets. | In: a tap on a card, or a link that names a page (`?p=`). Out: `✕`, a pull down from the top edge, `Esc`, the system back. |
 
 Where each rule rests (owner 12-19, over the HIG reading of 12-18):
-- **A is looked at, B is played.** The owner's rule: browse is for choosing, a page is played inside Focus. So a tap in A is
-  the app's way in, and no press reaches the page there; HIG Gestures asks that a familiar gesture not do an app-only thing, and
-  the owner chose this over it (12-19), as a gallery opens a photo with a tap.
-- **A double tap leads in too.** The first tap already leads in; the second, within 450 ms of Focus beginning (bridge
-  `SECOND`), is kept from the page, so it never presses what the first tap opened. No tap waits to learn whether a second comes.
-- **Grows from its place.** The card grows to the screen and goes back into it, a transform only (§3, compositor only).
+- **The strip is looked at, Focus is played.** The owner's rule: the home is for choosing, a page is played inside Focus.
+  So the strip plays nothing, and a tap on a card is the way in, as a gallery opens a photo with a tap.
 - **Out only when they choose.** HIG Going full screen: "Let people choose when to exit full-screen mode." The ways out are a
   button (`✕`, where a full-screen view keeps its close), a pull down (as a sheet is pulled down), a key and the system back.
   The pull begins only at the top edge, so a page that steers with a drag down keeps it.
-- **Retired** (12-19): the marks up on a tap in B and the page stepped back (#663, `up.ts`), `⛶` at the foot (#649).
-- **Page below the header.** Nothing of the app lies over the page's top, so a page needs no rule to keep clear of it.
-
-- **Takes first** (owner 12-17; CONTEXT.md Take): on Mine a sweep sideways on a page that has other takes of its
-  subject steps the take, and only past the first or the last does it do what it does on any page (the tiffin beside, the
-  Lounge, Mine's fold into the gallery: a finger to the right goes back a take before it folds). Which of the two a drag is,
-  is known when it locks, from where it is going, and kept to its end. Liked and Favorites turn sideways already: they
-  list the take that was marked, alone. The button is the marks at the head of the title's line (one per take, 44 px each), the key ← →.
-  On what the page claims, the cross axis stays the page's (`keep`): its takes are reached there by the marks and the keys.
-  On the Lounge (owner 12-18) the sideways sweep turns the page itself; a page's takes are reached by the marks and the keys.
-  In B there are no takes: the page has every gesture.
+- **Retired** (2026-12-19, the strip): the tabs as two faces of a cube, the page as a card below the header with its rail
+  and foot, Mine's gallery and tiffins rail, the takes' marks and sweeps; before them (12-19) the marks up on a tap in B
+  (#663, `up.ts`) and `⛶` at the foot (#649).
 - One gesture, one result: an axis belongs to one owner in each state. (Sourced by Vercel's "animations interruptible
   and input-driven" and M3's single-pointer alternatives; the one-meaning rule itself is ours.)
 - The bridge decides like `@use-gesture`'s `axis: 'lock'`: no owner until the finger has gone 10 px, then the axis is

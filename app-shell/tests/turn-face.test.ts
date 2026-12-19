@@ -43,20 +43,9 @@ describe.skipIf(!browser)('which pages turn over, in a real browser', { timeout:
   });
 });
 
-const { Rail } = (await import(/* @vite-ignore */ new URL('../web/src/Rail.tsx', import.meta.url).href)) as { Rail: (p: Record<string, unknown>) => null };
 const page = { id: 'p', title: 'Pit wall', tiffin: 'F1', color: '#123', likes: 0 } as never;
 const noop = (): void => undefined;
 
-describe('the rail offers the turn only where there is a back', () => {
-  it('no way to turn, no button', () => {
-    expect(renderToStaticMarkup(createElement(Rail, { page, liked: false, onLike: noop, onShare: noop, onMore: noop, onFocus: noop }))).not.toMatch(/Turn over/);
-  });
-  it('the app offers the turn only for a page that told its face', async () => {
-    const { readFileSync } = await import('node:fs');
-    const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-    expect(app).toMatch(/onTurn=\{faces\.has\(pg\.id\) \?/);
-  });
-});
 
 describe('a page that said its face before it came on stage still turns', () => {
   // Staging 12-13, after #437: the bridge says a face once, so a neighbour that said it before coming on stage was offered
