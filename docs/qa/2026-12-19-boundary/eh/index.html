@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="tiffin-mode" content="play">
+<title>Event Horizon</title>
+<style>
+:root{--t:calc(var(--tf-safe-top,0px) + 116px);--b:calc(var(--tf-safe-bottom,0px) + 96px);--r:72px;
+  --ink:#f3ece2;--ink2:rgba(243,236,226,.55);--ink3:rgba(243,236,226,.28)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#050403;overscroll-behavior:none;user-select:none;-webkit-user-select:none;
+  font:500 15px/1.3 "Pretendard",-apple-system,"Apple SD Gothic Neo",system-ui,sans-serif;color:var(--ink)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+#flip{position:fixed;inset:0;perspective:1600px}
+#card{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .8s cubic-bezier(.3,1.2,.4,1)}
+#card.flipped{transform:rotateY(180deg)}
+#hud,#clk,#bt,.ctl{animation:in .6s cubic-bezier(.2,1,.3,1) both}#rbar{animation:in .6s .06s cubic-bezier(.2,1,.3,1) both}#turn,#turnB{animation-delay:.12s}#bt{animation-delay:.07s}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+#info{left:68px}#info{animation-delay:.18s}
+#sheet{position:fixed;left:12px;right:84px;bottom:calc(var(--tf-safe-bottom,0px) + 96px);padding:18px 20px 20px;border-radius:22px;z-index:5;
+  background:#16120f;box-shadow:inset 0 0 0 1px rgba(243,236,226,.14);
+  transform:translateY(130%);opacity:0;transition:transform .55s cubic-bezier(.22,1,.36,1),opacity .4s cubic-bezier(.22,1,.36,1)}
+#sheet.on{transform:none;opacity:1}
+#sheet .grab{width:36px;height:4px;border-radius:2px;background:var(--ink3);margin:0 auto 14px}
+#sheet h2{font:400 22px/1.2 "Newsreader",serif;margin-bottom:8px}
+#sheet p{font-size:14px;line-height:1.45;color:var(--ink2);margin-bottom:10px}
+#sheet a{color:var(--ink);font-size:13px;text-underline-offset:3px}
+@media (min-width:900px){#sheet{left:auto;right:96px;width:420px}#hud,#clk{left:48px}.ctl{left:44px}#info{left:96px}#bt{left:48px;right:auto;width:520px}}
+@media (prefers-reduced-motion:reduce){#hud,#clk,#bt,.ctl,#rbar,.grain{animation:none}#card,#sheet{transition:none}}
+.face{position:absolute;inset:0;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:#050403}
+#back{transform:rotateY(180deg);pointer-events:none}
+#card.flipped #back{pointer-events:auto}#card.flipped #front{pointer-events:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.grain{position:absolute;inset:-160px;pointer-events:none;background-size:160px;mix-blend-mode:screen;opacity:.09;animation:gr 1s steps(5) infinite}
+@keyframes gr{0%{transform:translate(0,0)}20%{transform:translate(-50px,30px)}40%{transform:translate(40px,-60px)}60%{transform:translate(-80px,-20px)}80%{transform:translate(20px,70px)}100%{transform:translate(0,0)}}
+.vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(130% 95% at 50% 48%,transparent 58%,rgba(0,0,0,.55))}
+#stage{position:absolute;inset:0;touch-action:none}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+#hud{position:absolute;left:20px;top:calc(var(--t) + 16px);pointer-events:none;text-shadow:0 1px 10px rgba(0,0,0,.6)}
+#rn{font-size:30px;font-weight:300;letter-spacing:-.02em;line-height:1;transition:opacity .6s}
+#rn small,.u{font-size:13px;color:var(--ink2);margin-left:6px;letter-spacing:0}
+#rbar{margin-top:12px;width:120px;height:2px;background:var(--ink3);border-radius:1px;overflow:hidden}
+#rbar i{display:block;height:100%;width:0;background:var(--ink);transform-origin:left}
+.ctl{position:absolute;left:16px;bottom:calc(var(--b) + 12px);width:44px;height:44px;border-radius:22px;display:grid;place-items:center;
+  background:#1b1612;box-shadow:inset 0 0 0 1px rgba(243,236,226,.18)}
+.ctl svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ctl:active{transform:scale(.92)}
+#replay{position:absolute;inset:0;opacity:0;pointer-events:none}
+body.turned #replay{pointer-events:auto}
+
+#clk{position:absolute;left:20px;top:calc(var(--t) + 16px);text-shadow:0 1px 12px rgba(0,0,0,.7);cursor:pointer}
+.row{display:flex;align-items:baseline;gap:10px}
+.row .k{font-size:13px;color:var(--ink2);width:30px}
+#earth{font-size:30px;font-weight:300;letter-spacing:-.02em;line-height:1.1}
+#mine{font-size:16px;color:var(--ink2)}
+#rate{font-size:12px;color:var(--ink2);margin-left:40px;margin-top:6px;transition:opacity .3s}
+#bt{position:absolute;left:20px;right:calc(var(--r) + 14px);bottom:calc(var(--b) + 70px);text-shadow:0 1px 10px rgba(0,0,0,.7)}
+#bt .rd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;font-size:14px}
+#acc{color:var(--ink2);font-size:13px;display:flex;align-items:center;gap:6px}
+#acc svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round}
+#trk{position:relative;height:40px;touch-action:none;cursor:pointer}
+#trk svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
+#trk .ln{stroke:var(--ink3);stroke-width:1.5}
+#trk .fl{stroke:var(--ink);stroke-width:1.5}
+#trk .tk{stroke:var(--ink2);stroke-width:1}
+#trk .hz{fill:#000;stroke:var(--ink);stroke-width:1.4}
+#knob{position:absolute;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:var(--ink);
+  box-shadow:0 2px 14px rgba(0,0,0,.5);transition:transform .25s cubic-bezier(.2,1.6,.4,1)}
+#trk.drag #knob{transform:scale(1.25)}
+</style>
+</head>
+<body>
+<div id="flip"><div id="card">
+<section class="face front" id="front">
+  <div id="stage">
+    <canvas id="gf"></canvas><div class="vig"></div><div class="grain"></div>
+    <div id="hud"><div id="rn" class="mono"></div><div id="rbar"><i></i></div></div>
+    <button id="replay" aria-label="Fall again"></button>
+    <button class="ctl" id="info" aria-label="Details"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.01"/></svg></button>
+    <button class="ctl" id="turn" aria-label="Turn over"><svg viewBox="0 0 24 24"><path d="M4 9a8 8 0 0 1 14.5-3M20 4v4h-4M20 15a8 8 0 0 1-14.5 3M4 20v-4h4"/></svg></button>
+  </div>
+</section>
+<section class="face" id="back">
+  <canvas id="gb"></canvas><div class="vig"></div><div class="grain"></div>
+  <div id="clk" role="button" aria-label="Reset the clocks">
+    <div class="row"><span class="k">Earth</span><span id="earth" class="mono">0:00:00</span></div>
+    <div class="row"><span class="k">You</span><span id="mine" class="mono">0:00:00</span></div>
+    <div id="rate" class="mono"></div>
+  </div>
+  <div id="bt">
+    <div class="rd"><span id="br" class="mono"></span><span id="acc" class="mono"><svg viewBox="0 0 12 12"><path d="M6 10.5V2M2.8 5 6 1.8 9.2 5"/></svg><b id="accv" style="font-weight:500"></b></span></div>
+    <div id="trk"><svg id="trs"></svg><div id="knob"></div></div>
+  </div>
+  <button class="ctl" id="turnB" aria-label="Front"><svg viewBox="0 0 24 24"><path d="M4 9a8 8 0 0 1 14.5-3M20 4v4h-4M20 15a8 8 0 0 1-14.5 3M4 20v-4h4"/></svg></button>
+</section>
+</div></div>
+<div id="sheet" role="dialog" aria-label="Details"><div class="grab"></div>
+  <h2>Sagittarius A*</h2>
+  <p>The black hole at the centre of our galaxy, about 4.3 million times the Sun's mass. Its event horizon has a radius of about 12.7 million km.</p>
+  <p>The front falls in over 33 seconds. The disk and the starlight are bent by a ray trace of the Schwarzschild geometry. Turn the page over to hold your place above the horizon and watch your clock fall behind Earth's.</p>
+  <a href="https://eventhorizontelescope.org/blog/astronomers-reveal-first-image-black-hole-heart-our-galaxy" target="_blank" rel="noopener">Event Horizon Telescope, the first image of Sagittarius A*</a>
+</div>
+
+<script id="fs" type="x-shader/x-fragment">
+precision highp float;
+uniform vec2 uRes;
+uniform vec3 uRh,uF,uU,uR;
+uniform float uTan,uBeta,uU0,uSq,uTime,uExp;
+vec3 hash3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return fract((p.xxy+p.yzz)*p.zyx);}
+float vnz(vec3 p){vec3 i=floor(p),f=fract(p),u=f*f*(3.-2.*f);
+  float a=hash3(i).x,b=hash3(i+vec3(1.,0.,0.)).x,c=hash3(i+vec3(0.,1.,0.)).x,d=hash3(i+vec3(1.,1.,0.)).x;
+  float e=hash3(i+vec3(0.,0.,1.)).x,g=hash3(i+vec3(1.,0.,1.)).x,k=hash3(i+vec3(0.,1.,1.)).x,l=hash3(i+vec3(1.,1.,1.)).x;
+  return mix(mix(mix(a,b,u.x),mix(c,d,u.x),u.y),mix(mix(e,g,u.x),mix(k,l,u.x),u.y),u.z);}
+float fbm(vec3 p){return .55*vnz(p)+.3*vnz(p*2.03)+.15*vnz(p*4.1);}
+vec3 bb(float T){T=clamp(T,0.,6.);
+  vec3 c=mix(vec3(1.,.24,.05),vec3(1.,.58,.22),clamp(T,0.,1.));
+  c=mix(c,vec3(1.,.88,.7),clamp((T-1.)/.8,0.,1.));
+  return mix(c,vec3(.72,.84,1.),clamp((T-1.8)/1.5,0.,1.));}
+vec3 tint(float g){float m=clamp(abs(log(max(g,1e-6)))/2.,0.,1.);return mix(vec3(1.),g>1.?vec3(.75,.88,1.2):vec3(1.2,.75,.5),m);}
+vec3 stars(vec3 d,float S,float dens,float br){vec3 p=d*S,c=floor(p),h=hash3(c),sp=c+.2+.6*h;float di=length(p-sp);
+  float b=pow(clamp(1.-di/.42,0.,1.),3.)*step(h.z,dens)*br*(.3+h.y*h.y*h.y*3.);
+  return b*(h.x>.8?vec3(.7,.8,1.):vec3(1.,.88,.74));}
+vec3 sky(vec3 d,float g){vec3 o=stars(d,70.,.10,1.6)+stars(d,180.,.06,.9);
+  float bd=dot(d,normalize(vec3(.3,.85,.4)))/.22;
+  o+=exp(-bd*bd)*(.05+.09*fbm(d*5.))*vec3(.9,.7,.5);
+  float gi=min(g,3.);return o*gi*gi*gi*tint(g);}
+void main(){
+  vec2 x=gl_FragCoord.xy/uRes*2.-1.;x.x*=uRes.x/uRes.y;
+  vec3 L=normalize(uF+(x.x*uR+x.y*uU)*uTan);
+  vec3 rh=uRh,m=-rh;
+  float be=uBeta,c1=dot(L,m);
+  float cs=(c1-be)/(1.-be*c1);
+  vec3 p=L-c1*m;float pl=length(p);
+  p=pl>1e-6?p/pl:normalize(cross(m,vec3(0.,1.,.001)));
+  vec3 Ls=cs*m+sqrt(max(0.,1.-cs*cs))*p;
+  float Dobs=(1.+be*dot(Ls,m))/sqrt(1.-be*be);
+  float gs=Dobs/uSq;
+  float ca=dot(Ls,rh),sa=length(cross(Ls,rh));
+  vec3 col=vec3(0.);
+  if(sa<1e-5){
+    if(ca>0.)col=sky(rh,gs);
+  }else{
+    vec3 T=(Ls-ca*rh)/sa;
+    float u=uU0,vv=-uU0*uSq*ca/sa,ph=0.,tr=1.;
+    float uesc=min(.02,.5*uU0),Ry=rh.y,Ty=T.y;
+    bool done=false;
+    for(int i=0;i<240;i++){
+      float dph=min(.06,.06*max(u,1e-3)/(abs(vv)+1e-6));
+      float vh=vv+(-u+1.5*u*u)*dph*.5;
+      float un=u+vh*dph;
+      float vn=vh+(-un+1.5*un*un)*dph*.5;
+      float phn=ph+dph;
+      float h0=cos(ph)*Ry+sin(ph)*Ty,h1=cos(phn)*Ry+sin(phn)*Ty;
+      if(h0*h1<0.){
+        float s=h0/(h0-h1),pc=ph+s*dph,uc=u+s*(un-u),vc=vv+s*(vn-vv),re=1./uc;
+        if(re>3.&&re<16.){
+          vec3 n=cos(pc)*rh+sin(pc)*T,nd=-sin(pc)*rh+cos(pc)*T,Pe=n*re;
+          vec3 k=-normalize(nd*uc-n*vc);
+          vec3 e=normalize(vec3(Pe.z,0.,-Pe.x));
+          float bd=sqrt(.5/(re-1.)),gd=1./sqrt(1.-bd*bd);
+          float g=Dobs*sqrt(1.-1./re)/uSq/(gd*(1.-bd*dot(e,k)));
+          float Fx=pow(re,-3.)*(1.-sqrt(3./re))/.00227;
+          float ang=atan(Pe.z,Pe.x)-uTime*4.8*pow(re,-1.5);
+          float nz=fbm(vec3(cos(ang)*re*.9,sin(ang)*re*.9,re*1.05));
+          float band=.75+.25*sin(re*5.+nz*9.);
+          float dens=clamp((nz*1.6-.25)*band,0.,1.)*clamp((re-3.)/.5,0.,1.)*clamp((16.-re)/6.,0.,1.);
+          float gi=min(g,3.);
+          vec3 em=bb(pow(Fx,.25)*min(g,6.)*.95)*Fx*gi*gi*gi*gi*dens*1.4;
+          float al=clamp(dens*.92,0.,.95);
+          col+=tr*al*em;tr*=1.-al;
+        }
+      }
+      if(un>1.){done=true;break;}
+      if(un<uesc&&vn<0.){
+        vec3 n=cos(phn)*rh+sin(phn)*T,nd=-sin(phn)*rh+cos(phn)*T;
+        col+=tr*sky(normalize(nd*un-n*vn),gs);done=true;break;
+      }
+      u=un;vv=vn;ph=phn;
+      if(tr<.02){done=true;break;}
+    }
+    if(!done&&vv<0.){
+      vec3 n=cos(ph)*rh+sin(ph)*T,nd=-sin(ph)*rh+cos(ph)*T;
+      col+=tr*sky(normalize(nd*u-n*vv),gs);
+    }
+  }
+  vec3 c=col*uExp;
+  c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);
+  c=pow(clamp(c,0.,1.),vec3(1./2.2));
+  c=c*vec3(1.02,.99,.95)+vec3(.006,.004,.002);
+  gl_FragColor=vec4(c,1.);
+}
+</script>
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+const DEF = {name: 'Sagittarius A*', mass_suns: 4.3e6, rs_m: 1.27e10};
+const DATA = Object.assign({}, DEF, window.__INITIAL_DATA__ || {});
+const G0 = 299792458 ** 2 / (2 * DATA.rs_m) / 9.80665;
+
+const VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+function makeView(cv) {
+  const gl = cv.getContext('webgl', {antialias: false, alpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance'});
+  if (!gl) return null;
+  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; };
+  const pr = gl.createProgram();
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, $('#fs').textContent));
+  gl.linkProgram(pr); gl.useProgram(pr);
+  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const U = {}; ['uRes', 'uRh', 'uF', 'uU', 'uR', 'uTan', 'uBeta', 'uU0', 'uSq', 'uTime', 'uExp'].forEach(n => U[n] = gl.getUniformLocation(pr, n));
+  let q = .55;
+  const v = {
+    get q() { return q; }, set q(x) { q = x; },
+    draw(s) {
+      const dpr = Math.min(devicePixelRatio || 1, 3);
+      const w = Math.max(2, Math.round(cv.clientWidth * dpr * q)), h = Math.max(2, Math.round(cv.clientHeight * dpr * q));
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      gl.viewport(0, 0, w, h);
+      const ce = Math.cos(s.el), rh = [ce * Math.cos(s.az), Math.sin(s.el), ce * Math.sin(s.az)];
+      const n = Math.hypot(rh[2], rh[0]); const eT = [rh[2] / n, 0, -rh[0] / n];
+      const eN = [rh[1] * eT[2] - rh[2] * eT[1], rh[2] * eT[0] - rh[0] * eT[2], rh[0] * eT[1] - rh[1] * eT[0]];
+      const ct = Math.cos(s.th), st = Math.sin(s.th);
+      const F = [0, 1, 2].map(i => -ct * rh[i] + st * eN[i]);
+      const Up = [0, 1, 2].map(i => st * rh[i] + ct * eN[i]);
+      const R = [F[1] * Up[2] - F[2] * Up[1], F[2] * Up[0] - F[0] * Up[2], F[0] * Up[1] - F[1] * Up[0]];
+      const d = s.d;
+      gl.uniform2f(U.uRes, w, h);
+      gl.uniform3fv(U.uRh, rh); gl.uniform3fv(U.uF, F); gl.uniform3fv(U.uU, Up); gl.uniform3fv(U.uR, R);
+      gl.uniform1f(U.uTan, Math.tan(s.fov / 2)); gl.uniform1f(U.uBeta, Math.min(s.beta, .999));
+      gl.uniform1f(U.uU0, 1 / (1 + d)); gl.uniform1f(U.uSq, Math.sqrt(d / (1 + d)));
+      gl.uniform1f(U.uTime, s.time); gl.uniform1f(U.uExp, s.exp || .7);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+  };
+  return v;
+}
+const vf = makeView($('#gf')), vb = makeView($('#gb'));
+
+function tune(v, dt) {
+  if (!v) return;
+  v.ft = v.ft ? v.ft * .9 + dt * .1 : dt; v.n = (v.n || 0) + 1;
+  if (v.n % 20) return;
+  if (v.ft > 26 && v.q > .22) v.q = v.q * .85;
+  else if (v.ft < 15 && v.q < .9) v.q = Math.min(.9, v.q * 1.08);
+}
+
+(() => {
+  const c = document.createElement('canvas'); c.width = c.height = 160; const x = c.getContext('2d'), im = x.createImageData(160, 160);
+  for (let i = 0; i < im.data.length; i += 4) { const g = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = g; im.data[i + 3] = 255; }
+  x.putImageData(im, 0, 0); const u = c.toDataURL(); document.querySelectorAll('.grain').forEach(e => e.style.backgroundImage = `url(${u})`);
+})();
+
+const SUP = {'-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹'};
+const sup = n => String(n).split('').map(c => SUP[c]).join('');
+function fmtR(d) {
+  if (d >= .995) return (1 + d).toFixed(1);
+  if (d >= .00995) return (1 + d).toFixed(2);
+  return '1 + 10' + sup(Math.round(Math.log10(d)));
+}
+function sci(x) { const e = Math.floor(Math.log10(x)); const m = x / 10 ** e; return e < 4 ? Math.round(x).toLocaleString('en-US') : m.toFixed(1) + '×10' + sup(e); }
+const pad = n => String(Math.floor(n)).padStart(2, '0');
+function hms(s) { return Math.floor(s / 3600) + ':' + pad(s / 60 % 60) + ':' + pad(s % 60); }
+const YR = 365.25 * 86400;
+function span(s) {
+  if (s < 86400) return hms(s);
+  if (s < YR) return Math.floor(s / 86400) + 'd ' + pad(s / 3600 % 24) + 'h';
+  const y = s / YR;
+  if (y < 1e3) return Math.floor(y) + ' yr ' + Math.floor(s % YR / 86400) + 'd';
+  if (y < 1e6) return (y / 1e3).toFixed(y < 1e4 ? 2 : 1) + ' thousand yr';
+  if (y < 1e9) return (y / 1e6).toFixed(y < 1e7 ? 2 : 1) + ' million yr';
+  if (y < 1e12) return (y / 1e9).toFixed(y < 1e10 ? 2 : 1) + ' billion yr';
+  return (y / 1e12).toFixed(1) + ' trillion yr';
+}
+const betaAt = (r, r0 = 41) => Math.sqrt(Math.max(0, (1 / r - 1 / r0) / (1 - 1 / r0)));
+
+const DUR = 33, L40 = Math.log(39), L12 = Math.log(1.2), L05 = Math.log(.5), LE = Math.log(1e-12);
+let azOff = 0, elOff = 0, zoom = 1;
+const intro = t => { const k = clamp(t / 2.2, 0, 1), e = Math.sin(Math.PI * k); return [.16 * Math.sin(2 * Math.PI * k) * e, .09 * (1 - Math.cos(2 * Math.PI * k)) * e]; };
+function cam(s, t) {
+  const [ia, ie] = intro(t);
+  s.az += ia; s.el = clamp(s.el + elOff + ie, -1.2, 1.2); s.d = Math.max(DMIN, s.d * zoom); return s;
+}
+function fall(t) {
+  const s = {el: .15, az: .35 + t * .025 + azOff, th: 0, beta: 0, fov: 1.0, d: 39, time: t, exp: .7};
+  if (t < 2.5) { s.d = 39; }
+  else if (t < 20) {
+    const k = ease((t - 2.5) / 17.5); s.d = Math.exp(lerp(L40, L12, k)); s.el = lerp(.15, .05, k); s.fov = lerp(1.0, 1.25, k); s.beta = betaAt(1 + s.d);
+  } else if (t < 24) {
+    const k = (t - 20) / 4, e = ease(k); s.d = Math.exp(lerp(L12, L05, e)); s.el = .05; s.fov = 1.25;
+    s.th = Math.PI * ease(clamp(k * 1.15, 0, 1)); s.beta = betaAt(1 + s.d) * (1 - sstep(0, .8, k));
+  } else {
+    const k = clamp((t - 24) / 6.5, 0, 1); s.d = Math.exp(lerp(L05, LE, Math.pow(k, 1.1))); s.el = .05; s.fov = 1.25; s.th = Math.PI;
+    s.exp = .7 * (1 - sstep(.9, 1, k) * .9);
+  }
+  return s;
+}
+const rn = $('#rn'), rbi = $('#rbar i');
+let fT = 0, held = false, flipped = false, last = performance.now(), ended = false;
+function hudFront(s) {
+  rn.innerHTML = fmtR(s.d) + '<small>rₛ</small>';
+  rbi.style.width = (100 * clamp((L40 - Math.log(s.d)) / (L40 - LE), 0, 1)) + '%';
+}
+
+const stage = $('#stage'); let drag = null;
+let azV = 0, lx = 0, lt = 0;
+// The hand takes the camera: a finger turns it (in Focus every way; on the Lounge up and down, sideways is the app's turn),
+// two fingers bring it nearer or further; the fall waits while a finger is on it and goes on when it lets go.
+let elV = 0, ly = 0, inside = false; const pts = new Map(); let pinch = null;
+addEventListener('message', e => { if (e.source === parent && e.data?.tiffin === 'inside') inside = e.data.on === true; });
+const gap = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+stage.addEventListener('pointerdown', e => {
+  if (e.target.closest('button,a,#sheet')) return;
+  pts.set(e.pointerId, {x: e.clientX, y: e.clientY}); try { stage.setPointerCapture(e.pointerId); } catch (_) {}
+  if (pts.size === 2) { pinch = {g: gap(), z: zoom}; drag = null; return; }
+  drag = {x: e.clientX, y: e.clientY, a: azOff, b: elOff, h: null}; azV = 0; elV = 0; lx = e.clientX; ly = e.clientY; lt = performance.now();
+});
+stage.addEventListener('pointermove', e => {
+  if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, {x: e.clientX, y: e.clientY});
+  if (pinch && pts.size === 2) { zoom = clamp(pinch.z * pinch.g / Math.max(20, gap()), .35, 2.5); return; }
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (drag.h === null && Math.hypot(dx, dy) > 8) drag.h = inside ? 'both' : Math.abs(dy) > Math.abs(dx) ? 'y' : 'no';
+  if (!drag.h || drag.h === 'no') return;
+  const n = performance.now(), k = 1000 / Math.max(8, n - lt);
+  if (drag.h === 'both') { azOff = drag.a + dx * .006; azV = (e.clientX - lx) * .006 * k; }
+  elOff = clamp(drag.b + dy * .005, -1.3, 1.1); elV = (e.clientY - ly) * .005 * k;
+  lx = e.clientX; ly = e.clientY; lt = n;
+});
+const endDrag = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+stage.addEventListener('pointerup', endDrag); stage.addEventListener('pointercancel', endDrag);
+$('#replay').addEventListener('click', () => { fT = 0; ended = false; document.body.classList.remove('turned'); });
+
+const DMAX = 40, DMIN = 1e-12, LMX = Math.log(DMAX), LMN = Math.log(DMIN);
+let bd = 1, youS = 0, earthS = 0, kept = false;
+const xOf = d => (LMX - Math.log(d)) / (LMX - LMN);
+const dOf = x => Math.exp(lerp(LMX, LMN, clamp(x, 0, 1)));
+const trk = $('#trk'), trs = $('#trs'), knob = $('#knob');
+const SV = 'http://www.w3.org/2000/svg';
+const mk = (n, a) => { const e = document.createElementNS(SV, n); for (const k in a) e.setAttribute(k, a[k]); trs.appendChild(e); return e; };
+mk('line', {x1: '0%', x2: '100%', y1: 20, y2: 20, class: 'ln'});
+const fl = mk('line', {x1: '0%', x2: '0%', y1: 20, y2: 20, class: 'fl'});
+[[2, 5], [.5, 9], [1e-3, 4], [1e-6, 4], [1e-9, 4]].forEach(([d, h]) => mk('line', {x1: xOf(d) * 100 + '%', x2: xOf(d) * 100 + '%', y1: 20 - h, y2: 20 + h, class: 'tk'}));
+mk('circle', {cx: '100%', cy: 20, r: 5, class: 'hz'});
+const eE = $('#earth'), eM = $('#mine'), eR = $('#rate'), eB = $('#br'), eA = $('#accv');
+function setD(d, quiet) {
+  bd = clamp(d, DMIN, DMAX); const x = xOf(bd) * 100;
+  knob.style.left = x + '%'; fl.setAttribute('x2', x + '%');
+  const r = 1 + bd, f = Math.sqrt(bd / (1 + bd));
+  eB.innerHTML = fmtR(bd) + '<span class="u">rₛ</span>';
+  eA.textContent = sci(G0 / (r * r * f)) + ' g';
+  eR.textContent = '×' + (1 / f < 10 ? (1 / f).toFixed(2) : sci(1 / f));
+  if (!quiet) save();
+}
+let tdrag = false;
+const xAt = e => { const r = trk.getBoundingClientRect(); return (e.clientX - r.left) / r.width; };
+trk.addEventListener('pointerdown', e => { tdrag = true; trk.classList.add('drag'); trk.setPointerCapture(e.pointerId); setD(dOf(xAt(e))); });
+trk.addEventListener('pointermove', e => { if (tdrag) setD(dOf(xAt(e))); });
+const tUp = () => { tdrag = false; trk.classList.remove('drag'); };
+trk.addEventListener('pointerup', tUp); trk.addEventListener('pointercancel', tUp);
+$('#clk').addEventListener('click', () => { youS = 0; earthS = 0; });
+function hudBack() { eE.textContent = span(earthS); eM.textContent = hms(youS); }
+function backState(time) {
+  const L = Math.log(bd);
+  return {el: .07, az: .35 + time * .02, th: lerp(.2, Math.PI, sstep(Math.log(2), Math.log(.05), L)), beta: 0, fov: 1.2, d: bd, time, exp: .7};
+}
+
+const card = $('#card'); let firstBack = true, bT = 0;
+function flip(to) {
+  flipped = to; card.classList.toggle('flipped', to); last = performance.now();
+  if (to && firstBack) {
+    firstBack = false; youS = 0; earthS = 0;
+    if (kept) return;
+    const from = bd, to2 = 1e-3, t0 = performance.now();
+    const run = n => { if (tdrag) return; const p = Math.min(1, (n - t0) / 2200); setD(Math.exp(lerp(Math.log(from), Math.log(to2), ease(p))), true); if (p < 1) requestAnimationFrame(run); };
+    setTimeout(() => requestAnimationFrame(run), 500);
+  }
+}
+$('#turn').addEventListener('click', () => flip(true));
+const sheet = $('#sheet');
+$('#info').addEventListener('click', e => { e.stopPropagation(); sheet.classList.toggle('on'); });
+document.addEventListener('pointerdown', e => { if (sheet.classList.contains('on') && !e.target.closest('#sheet,#info')) sheet.classList.remove('on'); });
+$('#turnB').addEventListener('click', () => flip(false));
+
+function frame(now) {
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  if (!held && !document.hidden) {
+    if (!flipped) {
+      if (!ended && !pts.size) { fT += dt; if (fT >= DUR) { fT = DUR; ended = true; document.body.classList.add('turned'); } }
+      if (!drag && Math.abs(azV) > .001) { azOff += azV * dt; azV *= Math.pow(.04, dt); }
+      if (!drag && Math.abs(elV) > .001) { elOff = clamp(elOff + elV * dt, -1.3, 1.1); elV *= Math.pow(.04, dt); }
+      const s = cam(fall(fT), fT); hudFront(s);
+      if (vf) vf.draw(s);
+      tune(vf, dt * 1000);
+    } else {
+      bT += dt; const f = Math.sqrt(bd / (1 + bd));
+      youS += dt * 60; earthS += dt * 60 / f; hudBack();
+      if (vb) vb.draw(backState(bT));
+      tune(vb, dt * 1000);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+const hold = on => { held = on; if (!on) last = performance.now(); };
+addEventListener('tiffinhold', () => hold(true)); addEventListener('tiffinresume', () => hold(false));
+addEventListener('tiffinseek', e => { const v = e.detail?.t ?? e.detail; if (typeof v === 'number') { fT = clamp(v <= 1 ? v * DUR : v, 0, DUR); ended = fT >= DUR; document.body.classList.toggle('turned', ended); } });
+addEventListener('message', e => { const k = e.data?.type || e.data; if (k === 'tiffinhold') hold(true); if (k === 'tiffinresume') hold(false); });
+document.addEventListener('visibilitychange', () => { last = performance.now(); });
+
+let saveT;
+function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { window.tiffin?.action?.({delta: bd}); } catch (e) {} }, 900); }
+setD(bd, true); hudBack();
+try { Promise.resolve(window.tiffin?.load?.()).then(o => { const d = o?.mine?.delta; if (typeof d === 'number' && d > 0) { kept = true; setD(d, true); } }).catch(() => {}); } catch (e) {}
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) { fT = DUR; ended = true; document.body.classList.add('turned'); }
+const hash = location.hash.match(/t=([\d.]+)/); if (hash) fT = +hash[1];
+if (/back/.test(location.hash)) flip(true);
+requestAnimationFrame(frame);
+})();
+</script>
+</body></html>
