@@ -14,7 +14,7 @@ import { metaLine, metasOf } from '../page/meta.js';
 import { KIT_NOTE } from '../play/microkit.js';
 import { GATES, type Gates } from '../make/verdict.js';
 import { BOUNDARY } from '../make/boundary.js';
-import { CARD_URI, card, openPage, pageAction } from './card.js';
+import { APP_URI, CARD_URI, appCard, card, openPage, pageAction } from './card.js';
 
 /*
  * tiffin's MCP server (Streamable HTTP, answered as plain JSON). An AI app the person connected hands tiffin what the
@@ -103,7 +103,9 @@ const TOOLS = [
     // Not open-world: the page stays in tiffin, in the person's own Mine. Assets are only fetched in, once.
     annotations: { title: 'Publish a page to my Mine', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     // The message it answers shows the page itself, for the person who made it (src/connector/card.ts).
-    _meta: { 'openai/outputTemplate': CARD_URI, ui: { resourceUri: CARD_URI }, 'openai/toolInvocation/invoking': 'Keeping it in your Mine', 'openai/toolInvocation/invoked': 'In your Mine' },
+    // ChatGPT shows the skybridge card (openai/outputTemplate); MCP Apps hosts such as Claude render ui.resourceUri,
+    // which must be the text/html;profile=mcp-app view (src/connector/card.ts).
+    _meta: { 'openai/outputTemplate': CARD_URI, ui: { resourceUri: APP_URI }, 'openai/toolInvocation/invoking': 'Keeping it in your Mine', 'openai/toolInvocation/invoked': 'In your Mine' },
   },
   {
     name: 'open_page',
@@ -252,9 +254,9 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           instructions: INSTRUCTIONS });
       case 'ping': return ok(m.id, {});
       case 'tools/list': { const listed = TOOLS.filter((t) => !ON_HOLD.has(t.name)); return ok(m.id, { tools: env.CSIDE ? [...listed, ...EYES] : listed }); }
-      case 'resources/list': { const c = card(origin); return ok(m.id, { resources: [{ uri: c.uri, name: 'tiffin page', mimeType: c.mimeType, _meta: c._meta }] }); }
+      case 'resources/list': { const c = card(origin), a = appCard(origin); return ok(m.id, { resources: [{ uri: c.uri, name: 'tiffin page', mimeType: c.mimeType, _meta: c._meta }, { uri: a.uri, name: 'tiffin page', description: 'The page itself, playing in the message for the person who made it.', mimeType: a.mimeType, _meta: a._meta }] }); }
       case 'resources/templates/list': return ok(m.id, { resourceTemplates: [] });
-      case 'resources/read': return m.params?.uri === CARD_URI ? ok(m.id, { contents: [card(origin)] }) : err(m.id, -32002, 'Resource not found');
+      case 'resources/read': return m.params?.uri === CARD_URI ? ok(m.id, { contents: [card(origin)] }) : m.params?.uri === APP_URI ? ok(m.id, { contents: [appCard(origin)] }) : err(m.id, -32002, 'Resource not found');
       case 'tools/call': {
         const name = m.params?.name, args = m.params?.arguments ?? {};
         if (name === 'keep_track') {
