@@ -80,7 +80,8 @@ describe('the way in and the way out', () => {
     expect(app).toMatch(/aria-label="Close" data-on=\{focus \? '' : undefined\} tabIndex=\{focus \? 0 : -1\} aria-hidden=\{!focus\} onClick=\{\(\) => setFocus\(false\)\}/);
     expect(app).toMatch(/addEventListener\('keydown', esc, true\)/);
     expect(app).toMatch(/backCloses\(\(\) => setFocus\(false\)\)/);
-    expect(app).toMatch(/useEffect\(\(\) => \{ setFocus\(false\); \}, \[page\?\.id, tab\]\)/);
+    // Another page or tab ends it; only the page a link names comes on stage in it, once (D3, tests/focus-arrive.test.ts).
+    expect(app).toMatch(/if \(first\) linkedIn\.current = false; setFocus\(first\); \}, \[page\?\.id, tab\]\)/);
     expect(app).toMatch(/curtain !== 'closed' \|\| more \|\| said \|\| profile\) setFocus\(false\)/);
   });
   it('puts the header, rail, name and tiffins away, so nothing of them can be touched, and brings the button', () => {

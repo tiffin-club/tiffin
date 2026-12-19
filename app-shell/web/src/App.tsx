@@ -1043,8 +1043,10 @@ export function App(): JSX.Element {
     const t = setTimeout(() => { if (!document.hidden) void api.view(id, key); }, VIEWED_AFTER);
     return () => clearTimeout(t);
   }, [page?.id, floor]);
-  // Another page or tab on stage, or anything laid over it (the talk, a sheet, the profile), ends focus.
-  useEffect(() => { setFocus(false); }, [page?.id, tab]);
+  // An upload opens in Focus (D3, CONTENT_BOUNDARY.md): the page its link names comes on stage once with the whole screen,
+  // its own controls clear of the app's. Another page or tab on stage, or anything laid over it (the talk, a sheet, the profile), ends focus.
+  const linkedIn = useRef(Boolean(sharedPage && sharedKey));
+  useEffect(() => { const first = linkedIn.current && page?.id === sharedPage; if (first) linkedIn.current = false; setFocus(first); }, [page?.id, tab]);
   useEffect(() => { if (curtain !== 'closed' || more || said || profile) setFocus(false); }, [curtain, more, said, profile]);
   // Escape (the page's own, which the bridge hands up, or the keyboard's) and the system's back lead out of it.
   useEffect(() => {
