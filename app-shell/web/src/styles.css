@@ -759,6 +759,11 @@ body[data-player-full] { overflow: hidden; }
 .sheet-grip { align-self: center; width: 36px; height: 4px; border-radius: 2px; background: var(--track); }
 .more-menu .made-by { padding: 10px 16px; color: var(--t3); font-size: 12px; box-shadow: inset 0 -1px 0 var(--line); }
 .more-menu .made-by span { white-space: nowrap; }
+/* Details (More.tsx DetailsView): a page's numbers as figures in a row, aligned by their digits. */
+.more-menu .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); padding: 12px 8px; box-shadow: inset 0 -1px 0 var(--line); }
+.more-menu .fact { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; }
+.more-menu .fact b { color: var(--t1); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.more-menu .fact span { color: var(--t3); font-size: 12px; }
 .more-menu .row[data-danger] .row-mark { color: inherit; }
 .more-menu .row[data-copied] .row-mark { color: var(--ok); animation: copied 320ms var(--ease) both; }
 @keyframes copied { 0% { scale: .4; opacity: 0; } 60% { scale: 1.15; opacity: 1; } 100% { scale: 1; } }

@@ -1,0 +1,53 @@
+/*
+ * Views and a page's Details (the upload pivot, D6). A view is the page played for two seconds or more (the app tells
+ * it, VIEWED_AFTER), counted once a person a day and never its owner's own. Someone signed out is a visitor cookie.
+ * Its owner alone sees views and people; saves, likes, comments, who uploaded it and its files are anyone's to see.
+ */
+import { linkKey, linkOpens, type LinkEnv } from './link.js';
+import { metaOf } from './meta.js';
+
+/** How long a page plays before the app counts it seen. */
+export const VIEWED_AFTER = 2000;
+const DAY = 86_400_000;
+/** The cookie that makes someone signed out one viewer, a year long. */
+export const VISITOR = 'tf_v';
+
+type Page = { id: string; made_by: string; lounge_at: number | null; link_gen: number };
+
+/** Counts one view: by whom (a person's id, or 'v:' and the visitor's cookie), and whether it came by the link or the Lounge. */
+export async function view(env: LinkEnv & { DB: D1Database }, page: Page, viewer: string, key: string | null, now = Date.now()): Promise<void> {
+  if (viewer === page.made_by) return;
+  const via = page.lounge_at !== null && !(key && await linkOpens(env, page, key, now)) ? 'lounge' : 'link';
+  await env.DB.prepare('INSERT INTO page_views (page_id, viewer, day, via, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(page.id, viewer, Math.floor(now / DAY), via, now).run();
+}
+
+export interface Details {
+  saved: number; likes: number; comments: number;
+  files: { n: number; bytes: number };
+  /** Who uploaded it: the app or agent that sent it, and the models it said it used (src/page/meta.ts). */
+  by: { source: string; models: string[] } | null;
+  /** Its owner's alone. */
+  views?: number; people?: number; byLink?: number; byLounge?: number;
+  link?: { on: boolean; key: string | null };
+}
+
+/** A page's Details, as the asker may see them. */
+export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket }, page: Page, asker: string | null): Promise<Details> {
+  const n = async (sql: string): Promise<number> => (await env.DB.prepare(sql).bind(page.id).first<{ n: number }>())?.n ?? 0;
+  const [saved, likes, comments, meta] = await Promise.all([
+    n("SELECT COUNT(*) AS n FROM kept_pages k JOIN pages p ON p.id = k.page_id WHERE k.page_id = ? AND (p.lounge_at IS NOT NULL OR (k.gen = p.link_gen AND p.link_gen > 0))"),
+    n("SELECT COUNT(*) AS n FROM marks WHERE page_id = ? AND kind = 'like'"),
+    n('SELECT COUNT(*) AS n FROM comments WHERE page_id = ?'),
+    metaOf(env.DB, page.made_by, page.id),
+  ]);
+  let count = 0, bytes = 0;
+  for (let cursor: string | undefined, more = true; more;) {
+    const l = await env.R2.list({ prefix: `pages/${page.id}/`, ...(cursor ? { cursor } : {}) });
+    for (const o of l.objects) if (o.key === `pages/${page.id}/index.html` || o.key.startsWith(`pages/${page.id}/assets/`)) { count++; bytes += o.size ?? 0; }
+    more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
+  }
+  const out: Details = { saved, likes, comments, files: { n: count, bytes }, by: meta ? { source: meta.source, models: meta.reported ? meta.models : [] } : null };
+  if (asker !== page.made_by) return out;
+  const v = await env.DB.prepare("SELECT COUNT(*) AS views, COUNT(DISTINCT viewer) AS people, SUM(via = 'link') AS byLink, SUM(via = 'lounge') AS byLounge FROM page_views WHERE page_id = ?").bind(page.id).first<{ views: number; people: number; byLink: number | null; byLounge: number | null }>();
+  return { ...out, views: v?.views ?? 0, people: v?.people ?? 0, byLink: v?.byLink ?? 0, byLounge: v?.byLounge ?? 0, link: { on: page.link_gen > 0, key: await linkKey(env, page.id, page.link_gen) } };
+}

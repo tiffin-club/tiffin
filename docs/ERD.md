@@ -37,6 +37,7 @@ erDiagram
   tracks ||--o{ alignment : "agreed with its person"
   pages ||--o{ page_state : "per person"
   pages ||--o{ page_seen : "per person"
+  pages ||--o{ page_views : "views, once a viewer a day"
   pages ||--o{ page_revisions : "data versions"
   pages |o--o{ pages : "takes of a subject"
   pages ||--o| page_meta : "what it cost and how fast"
@@ -79,6 +80,7 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `tracks` | `id`, `person_id`, `key`, `subject`, `field`, `cadence`, `asked`, `made_at`, `asked_at`, `upkeep`, `kept_by`, `kept_at`, `kit`, `seen`, `stance` | a tiffin: one subject a person keeps coming back to, the expert it is kept as (stance, one line), how it is kept (upkeep: character and sources), what the keeper last saw of each source, and its brand kit |
 | `pages` | `id`, `track_id`, `made_by`, `title`, `subtitle`, `cover`, `color`, `made_at`, `updated_at`, `hidden_at`, `lounge_at`, `disabled_at`, `origin`, `take_of`, `place`, `link_gen` | a page, a bundle in R2; `hidden_at`: its owner hid it out of Mine (deleting it removes the row and its files); `lounge_at`: its owner sent it to the Lounge; `disabled_at`: the house took it down, so it plays, lists and shares nowhere; `origin`: who made it, `tiffin`, `hermes`, `app` or `person` (uploaded as it is, said at its foot); `take_of`: the subject's first page this page is another take of (CONTEXT.md Take), same tiffin and maker, never a take of a take | `place`: the Worker it was made on where two share one D1 ('' the D1's own host, 'hermes' hermes.tiffin.club); it plays and lists only there. `link_gen`: the number its shared link's key is signed with (src/page/link.ts): it lives until its owner stops it (negative: stopped), and New link counts it on.
 | `page_state` | `page_id`, `person_id`, `state`, `updated_at` | what one person did on one page |
+| `page_views` | `page_id`, `viewer`, `day`, `via`, `at` | a view (src/page/views.ts): the page played two seconds or more, once a viewer a day, never its owner's; `viewer`: a person's id, or `v:` and a signed-out visitor's cookie; `via`: `link` or `lounge`; its owner alone sees them (Details) |
 | `page_seen` | `page_id`, `person_id`, `items`, `at` | what one person last saw of one page: its items then, so what came in since is fresh |
 | `page_revisions` | `id`, `page_id`, `sha`, `by`, `at` | one version of a page's data, by content hash |
 | `alignment` | `id`, `track_id`, `who`, `text`, `page_id`, `state`, `made_at` | a line between the curator and the person about one tiffin |

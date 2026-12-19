@@ -1,9 +1,12 @@
 import { SHARED, copyIdOf, shareCopy } from './copy.js';
 import { canSee, linkKey, type LinkEnv } from './link.js';
+import { detailsOf, view, VISITOR } from './views.js';
+
+const newVisitor = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 import { pinnedThree } from '../play/three.js';
 import { withFloor } from '../make/safe.js';
 import { freshFor, looked, seenOf, withoutFresh } from './fresh.js';
-import { personOf } from '../account/auth.js';
+import { bake, cookieOf, personOf } from '../account/auth.js';
 import { withBridge } from '../play/bridge.js';
 import { withFonts } from '../play/fonts.js';
 import { playHeaders, privateHost } from '../play/serve.js';
@@ -494,7 +497,7 @@ export async function placeOfTrack(db: D1Database, trackId: string): Promise<str
 export async function pages(request: Request, env: PageEnv, get: Fetch = fetch): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname, method = request.method;
   const play = path.match(new RegExp(`^/play/(${ID})(?:/assets/([^/]+))?$`));
-  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|audit|share|link))?)?$`));
+  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|audit|share|link|view|details))?)?$`));
   const up = path.match(new RegExp(`^/api/pages/(${ID})/assets/([^/]+)$`));
   if (!play && !api && !up) return null;
   if (!env.DB || !env.R2) return play ? new Response('Not found', { status: 404 }) : json({ error: 'NOT_HERE' }, 404);
@@ -567,6 +570,20 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const track = await env.DB.prepare('SELECT subject FROM tracks WHERE id = ?').bind(row.track_id).first<{ subject: string }>();
     const look = { tiffin: track?.subject ?? row.title, color: row.color, title: row.title, ...(row.origin === 'person' ? { uploaded: true as const } : {}) };
     return json({ ...manifestOf(row, env.APP_ORIGIN ?? url.origin), look, ...(viewer?.id === row.made_by ? { own: look } : {}) });
+  }
+  // A view, and a page's Details, are for whoever it plays for, signed in or not (src/page/views.ts).
+  if (id && ((what === 'view' && method === 'POST') || (what === 'details' && method === 'GET'))) {
+    if (method === 'POST' && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
+    const row = await rowOf(env.DB, id);
+    const viewer = await personOf(request, env.DB);
+    const k = url.searchParams.get('k');
+    if (!row || !(await canSee(env, row, viewer?.id ?? null, k))) return json({ error: 'NOT_FOUND' }, 404);
+    if (what === 'details') return json(await detailsOf(store, row, viewer?.id ?? null));
+    const visitor = viewer ? null : cookieOf(request, VISITOR) ?? newVisitor();
+    await view(store, row, viewer?.id ?? 'v:' + visitor, k);
+    const r = json({ ok: true });
+    if (visitor && !cookieOf(request, VISITOR)) r.headers.append('set-cookie', bake(VISITOR, visitor, 365 * 86_400));
+    return r;
   }
   const writes = method !== 'GET';
   if (writes && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
@@ -641,6 +658,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     await env.DB.batch([
       env.DB.prepare('DELETE FROM marks WHERE page_id = ?').bind(id),
       env.DB.prepare('DELETE FROM comments WHERE page_id = ?').bind(id),
+      env.DB.prepare('DELETE FROM page_views WHERE page_id = ?').bind(id),
       env.DB.prepare("DELETE FROM hermes_lines WHERE page_id = ? AND text = ''").bind(id),
       env.DB.prepare('DELETE FROM pages WHERE id = ?').bind(id),
       // A subject's first page gone, its next take stands first and the rest are takes of it (src/page/takes.ts).
