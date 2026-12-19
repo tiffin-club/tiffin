@@ -1061,8 +1061,11 @@ export function App(): JSX.Element {
   useEffect(() => { if (nudged || unread) { setCalm(false); settle(); } }, [nudged, unread, settle]);
   useEffect(() => {
     const wake = (): void => { setCalm(false); settle(); };
-    addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
-    return () => { removeEventListener('pointerdown', wake, true); removeEventListener('keydown', wake, true); };
+    // On a computer the hand is a mouse, seldom pressed: moving it brings them back, over the app or over the page (whose bridge says 'stir').
+    const stir = (e: PointerEvent): void => { if (e.pointerType === 'mouse') wake(); };
+    const heard = (e: MessageEvent): void => { if (e.data?.tiffin === 'stir') wake(); };
+    addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true); addEventListener('pointermove', stir, true); addEventListener('message', heard);
+    return () => { removeEventListener('pointerdown', wake, true); removeEventListener('keydown', wake, true); removeEventListener('pointermove', stir, true); removeEventListener('message', heard); };
   }, [settle]);
   // A face turned to the front gives the band its page's colour (the one turned away does not speak, Pages.tsx).
   useEffect(() => { if (page?.color) tone(page.color); }, [slotOf(tab)]);
