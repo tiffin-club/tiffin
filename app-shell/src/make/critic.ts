@@ -366,7 +366,7 @@ export interface Shots { front?: string; back?: string }
 export type Refined = ({ html: string; rounds: number; looked: boolean; smoked?: boolean; left?: string[] } | { failed: string[]; rounds: number }) & { repair?: Repair; before?: Shots; after?: Shots };
 
 /** What the machine measured that is never kept: a page that throws, an empty canvas or box, a broken picture. */
-const NEVER_KEPT = ['IMG_BROKEN', 'CANVAS_BLANK', 'CANVAS_FLAT'];
+const NEVER_KEPT = ['IMG_BROKEN', 'CANVAS_BLANK', 'CANVAS_FLAT', 'CHROME'];
 /** A defect never kept, whatever its size; a canvas under-buffered is fatal only where it is the face's main canvas. */
 export const fatal = (d: Pick<Defect, 'kind' | 'px'>): boolean => NEVER_KEPT.includes(d.kind) || (d.kind === 'CANVAS_SCALE' && d.px.startsWith('main canvas: '));
 export const unkeepable = (look: Look): boolean => look.errors.length > 0 || (look.voids?.length ?? 0) > 0 || (look.defects ?? []).some(fatal);
@@ -384,6 +384,7 @@ const FIX_SAYS: Record<string, string> = {
   CANVAS_SCALE: 'call renderer.setSize(w, h, false) and renderer.setPixelRatio(Math.min(devicePixelRatio, 2)) once, before the first frame (a 2D canvas: width and height = its box times min(devicePixelRatio, 2))',
   CANVAS_FLAT: 'the scene is not drawn: light it, put the camera where the subject is, and draw it in the first frame',
   CANVAS_BLANK: 'nothing reaches the canvas: start the loop that draws it, and check the first frame does not throw',
+  CHROME: 'take it out: the app alone draws its header, its ✕, the page dots, the arrows that turn pages and its blurred glass controls; the page draws only its subject, its own controls in its own look',
   IMG_BROKEN: 'the picture does not load: use one of the files given, by its name, or draw it',
   TEXT_OVERLAP: 'set the title and the readout side by side in one flex row with a gap; never position the readout on its own where the title is',
   OFF_SCREEN: 'keep it inside the screen: min-width: 0 on the flex or grid child that holds it, and nothing placed past the side',

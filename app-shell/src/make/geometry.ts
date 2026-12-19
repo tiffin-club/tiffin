@@ -31,9 +31,13 @@
  * - EMPTY_SCREEN: the words and pictures on the face cover under 3% of the screen.
  * - IMG_CROPPED: a picture cut by cover so that under half of it shows (a wide photograph on a tall screen), unless the same
  *   picture is shown whole beside it.
+ * - CHROME: a piece of the app's own chrome drawn by the page (src/make/boundary.ts): a bar fixed across the top, a close
+ *   mark at the top right, a row of dots, arrows at both sides, a small blurred glass control. Never kept.
  * - LOW_CONTRAST: words over a picture (allowed) with under 3:1 against what the picture is behind them, where no
  *   layer of its own (a scrim, a card) sits between them and the picture and the words have no shadow or outline.
  */
+
+import { CHROME } from './boundary.js';
 
 /** What the geometry found wrong on one screen. */
 export interface Defect { kind: string; selector: string; px: string; css: string; at: string }
@@ -137,6 +141,7 @@ export const GEOMETRY = (face: 'front' | 'back'): string => `(async function(fac
           if(q<=6&&!backdrop(e,b))add('CANVAS_FLAT',e,'','the centre is one tone (std '+Math.round(q*10)/10+') over '+Math.round(b.width)+'×'+Math.round(b.height)+'px','')}}}
     if(e.tagName==='IMG'&&e.naturalWidth)crop(e,e.naturalWidth,e.naturalHeight,b,v,getComputedStyle(e),e.currentSrc||e.src);
     media+=area(v)});
+${CHROME}
   var shown=[];document.body.querySelectorAll('*').forEach(function(e){var s=getComputedStyle(e),u=(s.backgroundImage.match(/url\\("?([^")]+)"?\\)/)||[])[1];if(u&&s.backgroundSize==='cover'&&shown.length<6&&live(e))shown.push([e,u,s])});
   for(var i=0;i<shown.length;i++){var im=new Image();im.src=shown[i][1];try{await im.decode()}catch(x){continue}
     var bb=shown[i][0].getBoundingClientRect();crop(shown[i][0],im.naturalWidth,im.naturalHeight,bb,inter(bb,VIEW),shown[i][2],shown[i][1],'background-size')}

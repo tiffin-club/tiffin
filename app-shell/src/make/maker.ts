@@ -14,6 +14,7 @@ import { capture, type CSideEnv } from './capture.js';
 import { REFERENCE } from './reference.js';
 import { STAGE } from './stage.js';
 import { PLAY, ROW } from './safe.js';
+import { BOUNDARY } from './boundary.js';
 import { FRAME, SCRIM } from './frame.js';
 import { dataSoFar, itemsOf } from './early.js';
 import { briefPage } from './brief.js';
@@ -49,6 +50,7 @@ export const MAKE = [
   'Keep side margins; only backgrounds run edge to edge. Nothing scrolls: html and body hide overflow.',
   ROW,
   PLAY,
+  BOUNDARY,
   FRAME,
   SCRIM,
   STAGE,
