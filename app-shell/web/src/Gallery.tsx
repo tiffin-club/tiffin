@@ -58,10 +58,11 @@ export function Gallery({ pages, at, rail, onOpen, onShown, reading }: {
     onTouchMove={(e) => { const t = e.touches[0], d = t && sweep.current.move(t.clientX, t.clientY, e.timeStamp); if (d && typeof d.dx === 'number') across.drag(d.dx); }}
     onTouchEnd={(e) => { const d = sweep.current.end(e.timeStamp); if (d && typeof d.dx === 'number') across.release({ dx: d.dx, v: d.v }); }}
     onTouchCancel={() => { const d = sweep.current.cancel(); if (d && typeof d.dx === 'number') across.release({ dx: d.dx, v: d.v }); }}>
-    {pages.map((p, i) => <button key={p.id} className="card tap" type="button" data-page={p.id}
-      style={cardLook(p)}
-      onClick={(e) => { const stage = root.current?.parentElement; if (stage) onOpen(i, boxOf(e.currentTarget, stage)); }}>
-      <span>{p.title}</span>
-    </button>)}
+    {/* The card is the page's shape and holds only its picture (or tint), so the page folds back into it; its name stands under it. */}
+    {pages.map((p, i) => <div key={p.id} className="slot">
+      <button className="card tap" type="button" data-page={p.id} aria-label={p.title} style={cardLook(p)}
+        onClick={(e) => { const stage = root.current?.parentElement; if (stage) onOpen(i, boxOf(e.currentTarget, stage)); }} />
+      <span className="card-name">{p.title}</span>
+    </div>)}
   </div>;
 }
