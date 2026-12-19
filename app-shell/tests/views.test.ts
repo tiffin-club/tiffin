@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { account } from '../src/account/auth.js';
-import { pages, publishPage } from '../src/page/bundle.js';
+import { forgetPages, pages, publishPage } from '../src/page/bundle.js';
 import { linkKey } from '../src/page/link.js';
 import { stores } from '../src/store/routes.js';
 import { d1 } from './d1.js';
@@ -72,6 +72,22 @@ describe('views are counted once a person a day, and only its owner sees them', 
     await w.stranger.go(`/api/pages/${w.id}/view`, { method: 'POST', body: {} });
     expect(await details(w.owner.go, `/api/pages/${w.id}/details`)).toMatchObject({ views: 1, byLink: 0, byLounge: 1 });
     await w.owner.go(`/api/pages/${w.id}`, { method: 'DELETE' });
+    expect((w.raw.prepare('SELECT COUNT(*) AS n FROM page_views').get() as { n: number }).n).toBe(0);
+  });
+});
+
+describe('views go when a person leaves', () => {
+  it('a person who deletes their account takes the views of their pages, and the views they made, with them', async () => {
+    const w = await world();
+    const k = (await linkKey(w.env, w.id))!;
+    await w.stranger.go(`/api/pages/${w.id}/view?k=${k}`, { method: 'POST', body: {} });
+    const stranger = (w.raw.prepare("SELECT viewer FROM page_views").get() as { viewer: string }).viewer;
+    const owner = (w.raw.prepare('SELECT made_by FROM pages').get() as { made_by: string }).made_by;
+    const [other] = await publishPage(w.env, owner, { subject: 'Moon', title: 'Moon', html: HTML });
+    w.raw.prepare("INSERT INTO page_views (page_id, viewer, day, via, at) VALUES (?, 'v:someone', 1, 'link', 1)").run((other as { id: string }).id);
+    await forgetPages(w.env, stranger);
+    expect((w.raw.prepare('SELECT COUNT(*) AS n FROM page_views').get() as { n: number }).n).toBe(1);
+    await forgetPages(w.env, owner);
     expect((w.raw.prepare('SELECT COUNT(*) AS n FROM page_views').get() as { n: number }).n).toBe(0);
   });
 });

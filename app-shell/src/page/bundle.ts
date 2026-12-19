@@ -483,7 +483,11 @@ async function forgetFiles(r2: R2Bucket, id: string): Promise<void> {
 export async function forgetPages(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, personId: string): Promise<number> {
   const ids = (await env.DB.prepare('SELECT id FROM pages WHERE made_by = ?').bind(personId).all<{ id: string }>()).results.map((r) => r.id);
   for (const id of ids) await forgetFiles(env.R2, id);
-  await env.DB.prepare('DELETE FROM pages WHERE made_by = ?').bind(personId).run();
+  // Who played their pages goes with the pages (src/page/views.ts), and so does every view they made of anyone's.
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM page_views WHERE page_id IN (SELECT id FROM pages WHERE made_by = ?) OR viewer = ?').bind(personId, personId),
+    env.DB.prepare('DELETE FROM pages WHERE made_by = ?').bind(personId),
+  ]);
   return ids.length;
 }
 
