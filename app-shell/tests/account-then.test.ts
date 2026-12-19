@@ -50,7 +50,7 @@ describe('a known person signing in on the way to their page', () => {
     const { db, raw } = d1(), ORIGIN = 'https://staging.tiffin.club';
     raw.prepare("INSERT INTO people (id, email, name, picture, created_at, agreed_at) VALUES ('g_owner1', 'owner@example.com', 'Owner', '', 0, 0)").run();
     const env = { DB: db, APP_ORIGIN: ORIGIN, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' };
-    for (const [then, kept] of [['/?p=pg_471e0h6h5o6b0u2k4v&mine=1', true], ['/?p=pg_471e0h6h5o6b0u2k4v&mine=2', false], ['/?p=pg_471e0h6h5o6b0u2k4v&mine=1&x=1', false], ['/?p=t-mejuri-com.1&mine=1', true], ['/?p=t-mejuri-com&mine=1', true], ['/?p=t-mejuri-com.1&mine=1&x=1', false], ['/?p=f-abc.1&mine=1', false]] as const) {
+    for (const [then, kept] of [['/?p=pg_471e0h6h5o6b0u2k4v&mine=1', true], ['/?p=pg_471e0h6h5o6b0u2k4v&mine=2', false], ['/?p=pg_471e0h6h5o6b0u2k4v&mine=1&x=1', false], ['/?p=t-mejuri-com.1&mine=1', true], ['/?p=t-mejuri-com&mine=1', true], ['/?p=t-mejuri-com.1&mine=1&x=1', false], ['/?p=f-abc.1&mine=1', false], ['/?p=pg_471e0h6h5o6b0u2k4v&mine=1&k=g1.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', true], ['/?p=pg_471e0h6h5o6b0u2k4v&mine=1&k=g1.short', false]] as const) {
       const jar = new Map<string, string>();
       const go = async (path: string): Promise<Response> => {
         const r = (await account(new Request(ORIGIN + path, { headers: { cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') } }), env as never))!;

@@ -56,10 +56,11 @@ const thenOf = async (db: D1Database, device: string): Promise<string | null> =>
 /**
  * A page's own address asked for on the way in (owner 12-18): the maker of a private page, opening its link where tiffin
  * has no session, signs in once and lands on that page. Only /?p=<page id> is kept; who may see it is still the page's (link.ts).
- * `&mine=1` (owner 12-18): a Lounge page's "Make it mine" tapped signed out; the app makes it theirs once they land (web/src/fork.ts bringing).
+ * `&mine=1` (owner 12-18): Save tapped signed out; the app saves it once they land (web/src/fork.ts bringing). `&k=`: the key of
+ * the link it was opened by (src/page/link.ts), so a page sent by its link is saved by that link.
  */
 const THEN_S = 900;
-const PAGE_THEN = /^\/\?p=(?:pg_[a-z0-9]{12,32}|t-[a-z0-9-]{1,48}(?:\.[1-9]\d?)?)(?:&mine=1)?$/;
+const PAGE_THEN = /^\/\?p=(?:pg_[a-z0-9]{12,32}|t-[a-z0-9-]{1,48}(?:\.[1-9]\d?)?)(?:&mine=1)?(?:&k=[0-9a-z]{1,12}\.[A-Za-z0-9_-]{43})?$/;
 const holdThen = async (db: D1Database, device: string, then: string | null): Promise<void> => {
   if (then && PAGE_THEN.test(then)) await hold(db, 'then:' + device, then, THEN_S);
 };
