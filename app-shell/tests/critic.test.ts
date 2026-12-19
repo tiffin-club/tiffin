@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
 import { SPEC } from '../src/page/make.js';
-import { BACK_USE, CSIDE_MS, MEASURE, PHONE, REPAIR_MS, SPREAD, VIEWPORTS, VOIDS, WIDE, forLook, lookAt, machineFaults, oneLine, refine, type Look } from '../src/make/critic.js';
+import { BACK_USE, CSIDE_MS, LOOK_BUDGET_MS, MEASURE, PHONE, REPAIR_MS, SPREAD, VIEWPORTS, VOIDS, WIDE, forLook, lookAt, machineFaults, oneLine, refine, type Look } from '../src/make/critic.js';
 import { GEOMETRY } from '../src/make/geometry.js';
 
 /*
@@ -47,8 +48,12 @@ describe('the look', () => {
     expect(got).toMatchObject({ frameMs: 6.2, errors: ['boom'], still: false, dead: false, voids: [], floor: [], wide: null, defects: [] });
     expect(got?.ms).toBeGreaterThanOrEqual(0);
   });
-  it('gives the browser 40 seconds, room for a box that starts cold, and a look that runs over is no look', async () => {
-    expect(CSIDE_MS).toBe(40_000);
+  it('gives the browser time for a 3D page on a box that starts cold, and a look that runs over is no look', async () => {
+    // Measured 2026-12-19 with the box's own server and the phone look: the heaviest 3D page took 92 s at 0.5 vCPU
+    // (standard-1) and 35 s at 2 vCPU. The box may wait up to 30 s to start (cside/src/index.ts), inside the same clock.
+    expect(fs.readFileSync(new URL('../../cside/wrangler.toml', import.meta.url), 'utf8')).toMatch(/^instance_type = "standard-3"$/m);
+    expect(CSIDE_MS).toBeGreaterThanOrEqual(35_000 + 30_000);
+    expect(LOOK_BUDGET_MS).toBeGreaterThanOrEqual(2 * CSIDE_MS);
     let signal: AbortSignal | undefined;
     const CSIDE = { fetch: async (_u: string, init: RequestInit) => { signal = init.signal ?? undefined; throw new DOMException('timed out', 'TimeoutError'); } } as unknown as Fetcher;
     expect(await lookAt({ CSIDE }, 'b', '<html></html>')).toBeNull();
