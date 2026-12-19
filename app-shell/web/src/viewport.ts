@@ -67,11 +67,11 @@ export function useViewportHeal(): void {
 
 /** Puts the window's posture on <html> (`data-posture`, `--panel`) for styles.css, keeps it as the window changes, and returns the panel's width (0: the talk is the curtain). */
 export function usePosture(): number {
-  const [panel, setPanel] = useState(() => postureOf(innerWidth).panel);
+  const [panel, setPanel] = useState(() => postureOf(innerWidth, innerHeight).panel);
   useEffect(() => {
     const root = document.documentElement;
     const set = (): void => {
-      const p = postureOf(innerWidth);
+      const p = postureOf(innerWidth, innerHeight);
       root.dataset.posture = p.posture;
       root.style.setProperty('--panel', p.panel + 'px');
       setPanel(p.panel);
