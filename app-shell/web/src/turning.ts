@@ -70,3 +70,14 @@ export function wheeler(reach = 40, quiet = 400): (dy: number, t: number) => 1 |
     return sum > 0 ? 1 : -1;
   };
 }
+
+/**
+ * Focus's turn to the next work (owner 2026-12-19): the line stands as the faces of a cube seen from outside, each turned
+ * about the edge it shares with the face on stage. `x` is a face's place, the finger's drag included: 0 on stage, 1 the
+ * next, -1 the one before. Less motion asked: nothing turns, only the work on stage shows.
+ */
+export function sideOf(x: number, w: number, still = false): { transform: string; origin: string; hidden: boolean } {
+  if (still) return { transform: 'none', origin: 'center', hidden: x !== 0 };
+  const k = clamp(x, -1, 1);
+  return { transform: `translate3d(${r2(k * w)}px, 0, 0) rotateY(${r2(k * 90)}deg)`, origin: k < 0 ? 'right center' : 'left center', hidden: Math.abs(x) >= 1 };
+}

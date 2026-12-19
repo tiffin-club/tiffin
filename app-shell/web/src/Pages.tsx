@@ -10,7 +10,7 @@ import { clipOf, foldOf, rampOf, REACH, settleMs } from './fold.js';
 import { useAcross, type Rail } from './across.js';
 import { gripOf, inPage, type Grip, type Hand } from './stow.js';
 import { heardFromPage, setMood } from './sound/air.js';
-import { layerOf, playedTurning, poseOf, wheeler, type Turning } from './turning.js';
+import { layerOf, playedTurning, poseOf, sideOf, wheeler, type Turning } from './turning.js';
 import { NUDGE_MS, drawn, waitStyle } from './ready.js';
 
 /** The device's own place, rounded to about a kilometre, once the person has asked for the weather where they are. */
@@ -324,8 +324,8 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   useEffect(() => { if (current?.color) onTone?.(current.color); }, [current?.id]);
 
   /** A drag or a release, from the page's bridge: the leaf follows the finger, the stage goes sideways with it, or the page slides. */
-  const gesture = (said: Said): void => {
-    if (focusRef.current) return;
+  const gesture = (said: Said, edge = false): void => {
+    if (focusRef.current && !edge) return;
     // A cancelled drag is put back, however far it went or how fast: it never turns (#570).
     let m: Said = said.cancel ? { ...said, v: 0, ...(typeof said.dx === 'number' ? { dx: 0 } : {}), ...(typeof said.dy === 'number' ? { dy: 0 } : {}) } : said;
     // The page a drag along the turn reaches for is loaded the moment it locks, so it is there under the finger.
@@ -475,7 +475,9 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
 
   const { w, h } = size;
   const folds = paper;
-  return <div className="pages" ref={stage} data-settle={settle ? '' : undefined} data-turn={axis === 'y' ? played : undefined} 
+  /** Focus goes along the line as a cube, turned by a sweep from the screen's edge (turning.ts sideOf). */
+  const cube = axis === 'x' && focus;
+  return <div className="pages" ref={stage} data-settle={settle ? '' : undefined} data-turn={axis === 'y' ? played : undefined} data-cube={cube ? '' : undefined}
     style={axis === 'y' ? across.style : undefined}>
     {safe && pages.map((p, i) => {
       if (i !== at && p.id !== pair) return null;
@@ -485,6 +487,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       const lit = f && s < 1 ? { cast: rampOf(w, h, f.m, f.n), flap: rampOf(w, h, f.m, [-f.n[0], -f.n[1]]) } : null;
       // Up and down, every turn is a pose of the page at its place, the finger's drag included (turning.ts); sideways tabs slide.
       const pose = axis === 'y' && !folds ? poseOf(played, i - at + drag / (h || 1), h, rest) : null;
+      const side = cube ? sideOf(still.current ? i - at : i - at + drag / (w || 1), w, still.current) : null;
       return <Fragment key={p.id}>
         <iframe ref={(el) => { if (el) frames.current[p.id] = el; else { delete frames.current[p.id]; window.setTimeout(() => { if (!frames.current[p.id]) { settleAsks(p.id, 'LEFT'); delete srcs.current[p.id]; } }); } }} src={srcOf(p)} title={p.title}
           sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at && !covered ? 0 : -1} aria-hidden={i !== at || covered}
@@ -492,6 +495,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
           onLoad={(e) => { tellSafe(e.currentTarget.contentWindow); e.currentTarget.contentWindow?.postMessage({ tiffin: 'stage', on: p.id === current?.id, turns: axis }, '*'); if (focusRef.current && p.id === current?.id) e.currentTarget.contentWindow?.postMessage({ tiffin: 'inside', on: true }, '*'); if (p.id === current?.id) onFirst(); const el = e.currentTarget; window.setTimeout(() => drewIn(p.id, el), 1500); if (p.id !== current?.id || coveredRef.current) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
           style={folds ? { zIndex: z, clipPath: f ? clipOf(f.visible) : undefined, background: p.color || undefined }
             : pose ? { transform: pose.transform, opacity: pose.opacity, visibility: pose.opacity ? undefined : 'hidden', zIndex: layerOf(i - at), pointerEvents: i === at ? undefined : 'none', background: p.color || undefined }
+            : side ? { transform: side.transform, transformOrigin: side.origin, visibility: side.hidden ? 'hidden' : undefined, pointerEvents: i === at ? undefined : 'none', background: p.color || undefined }
             : { transform: `translate${axis.toUpperCase()}(calc(${(i - at) * 100}% + ${drag}px))`, background: p.color || undefined }} />
         {pose && played === 'cube' && <div className="dim" aria-hidden="true" style={{ transform: pose.transform, opacity: pose.dim, zIndex: layerOf(i - at) }} />}
         {f && lit && <>
@@ -500,7 +504,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
         </>}
       </Fragment>;
     })}
-    {hard && !focus && !covered && (['left', 'right'] as const).map((side) => <Edge key={side} side={side} onHand={(m) => gestureRef.current(m)} />)}
+    {(focus ? cube && pages.length > 1 : hard) && !covered && (['left', 'right'] as const).map((side) => <Edge key={side} side={side} onHand={(m) => gestureRef.current(m, true)} />)}
     {safe && [pages[at - 1], pages[at + 1]].map((p) => p && p.id !== pair && <link key={p.id} rel="prefetch" href={`/play/${p.id}?tfsafe=${now}`} />)}
     {current && <div className="wait" aria-hidden="true" data-gone={drawn(drew, current.id, frames.current[current.id]) ? '' : undefined} style={waitStyle(current)} />}
     <div className="line" ref={line} />
@@ -509,7 +513,8 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
 
 /**
  * A thin edge of the stage the app keeps over a page that claims its drags (#569): the same drag and release the bridge
- * would tell, from the same lock (swipe.ts sweeper), into the same turn. Never in focus, where the page has every touch.
+ * would tell, from the same lock (swipe.ts sweeper), into the same turn. In Focus they are the only way the app turns: a
+ * sweep from the screen's edge to the next or previous work (owner 2026-12-19); the page keeps every other touch.
  */
 function Edge({ side, onHand }: { side: 'left' | 'right'; onHand: (m: Said) => void }): JSX.Element {
   const sweep = useRef(sweeper());

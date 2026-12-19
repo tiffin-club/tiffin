@@ -28,8 +28,9 @@ describe('what a page in focus is told', () => {
 
 describe('the app lets go of the page in focus', () => {
   const pages = read('../web/src/Pages.tsx');
-  it('turns nothing on a drag, a release or a tap, and no page on a key, and plays no next one', () => {
-    expect(pages).toMatch(/const gesture = \(said: Said\): void => \{\n    if \(focusRef\.current\) return;/);
+  it('turns nothing on the page\'s drag, release or tap, and no page on a key, and plays no next one', () => {
+    // Only the app's own edges turn in Focus, to the next work (focus-cube.test.ts).
+    expect(pages).toMatch(/const gesture = \(said: Said, edge = false\): void => \{\n    if \(focusRef\.current && !edge\) return;/);
     // A tap is the page's in and out of focus (owner 12-13): the app does nothing with it at all.
     expect(pages).toMatch(/focusRef\.current && \(m\.tiffin === 'drag' \|\| m\.tiffin === 'release'\)/);
     expect(pages).toMatch(/const s = focusRef\.current \|\| m\.across \? 0 : keyStep/);

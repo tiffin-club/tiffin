@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { usePosture, useViewportHeal } from './viewport.js';
-import { inTalk, keyDoes, stageOf, writing } from './posture.js';
+import { across, inTalk, keyDoes, stageOf, writing } from './posture.js';
 import { isLight, isSolid, paintTop, tintsTop } from './top.js';
 import { talkFor, WORDS } from './who.js';
 import { shareLink } from './share.js';
@@ -21,9 +21,9 @@ import { Agents } from './Agents.js';
 import { Curtain, type Choice, type CurtainState, type Step, type Turn as Talk } from './Curtain.js';
 import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
-import { Pages } from './Pages.js';
+import { Pages, type Turner } from './Pages.js';
 import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js';
-import { Bubble, Close, Fork, Heart, More as Dots, Publish, Turn } from './icons.js';
+import { Back, Bubble, Close, Fork, Heart, More as Dots, Publish, Turn } from './icons.js';
 import { backCloses } from './opener.js';
 import { Comments } from './Comments.js';
 import { addressOf, linkOf } from './stand.js';
@@ -289,8 +289,8 @@ export function App(): JSX.Element {
   useEffect(() => { if (open) localStorage.setItem(TALKED, '1'); }, [open]);
   useEffect(() => {
     const on = (e: KeyboardEvent): void => {
-      // In Focus the keys are the page's, and Escape only leads out of it (the focus listener below).
-      if (focusNow.current) return;
+      // In Focus the keys are the page's: Escape only leads out of it (the focus listener below), and Ctrl or Cmd with ← → turns to the next work.
+      if (focusNow.current) { if (across(e) && !writing(e.target)) { const s = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (s) { e.preventDefault(); turner.current?.key(s); } } return; }
       const did = keyDoes({ key: e.key, mod: e.ctrlKey || e.metaKey || e.altKey, editing: writing(e.target), talk: inTalk(e.target), line: false }, curtain, panel, matchMedia('(hover: hover) and (pointer: fine)').matches);
       if (did === 'fold') setCurtain('closed');
       else if (did === 'open') { e.preventDefault(); setCurtain('open'); }
@@ -322,6 +322,8 @@ export function App(): JSX.Element {
   // The line Focus goes along, and the page on stage. A page gone from it (hidden, deleted) leads out of Focus.
   const pages = focused ? (focused.line === 'strip' ? line : focused.line) : [];
   const at = focused ? pages.findIndex((p) => p.id === focused.id) : -1;
+  /** Focus's turn to the next or previous work, for its key and its buttons (the edge sweep's own turn, Pages.tsx). */
+  const turner = useRef<Turner | null>(null);
   const page = at >= 0 ? pages[at] : undefined;
   useEffect(() => { if (focused && at < 0) setFocused(null); }, [focused, at]);
   const focusNow = useRef(false); focusNow.current = focus;
@@ -422,7 +424,7 @@ export function App(): JSX.Element {
           <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={stage === 'pushed' || more || said || Boolean(profile)} onFirst={first} flip={flip} autoNext={autoNext} turning={pageTurn} focus
             onFace={(id, b) => setFaces((f) => (f.get(id) === b ? f : new Map(f).set(id, b)))}
             onSpin={(going) => setSpun(going ? faces.get(page.id) === true : null)}
-            onTone={tone} onOut={() => setFocused(null)} />
+            onTone={tone} onOut={() => setFocused(null)} hand={turner} />
         </div>}
         {closed && <Shut why={closed} behind={lounge.find((p) => p.id.startsWith('pg_') && p.cover)} onLounge={() => { unshut(); toShelf('lounge'); }} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}
       </div>
@@ -440,6 +442,8 @@ export function App(): JSX.Element {
         {commentable && <button className="row tap" type="button" onClick={() => { setMore(false); setSaid(true); }}><span className="row-mark"><Bubble size={20} /></span>Comments</button>}
         {on === 'lounge' && forkable('lounge', page.id) && <button className="row tap" type="button" onClick={fork}><span className="row-mark"><Fork size={20} /></span>{forkLabel()}</button>}
         {own && <button className="row tap" type="button" aria-pressed={inLounge} onClick={() => send(page)}><span className="row-mark"><Publish on={inLounge} size={20} /></span>{inLounge ? 'In the Lounge' : 'Send to the Lounge'}</button>}
+        {at > 0 && <button className="row tap" type="button" onClick={() => { setMore(false); turner.current?.key(-1); }}><span className="row-mark"><Back /></span>Previous</button>}
+        {at < pages.length - 1 && <button className="row tap" type="button" onClick={() => { setMore(false); turner.current?.key(1); }}><span className="row-mark" style={{ transform: 'scaleX(-1)' }}><Back /></span>Next</button>}
         {faces.has(page.id) && <button className="row tap" type="button" data-sound="flip" aria-pressed={pressedOf(faces.get(page.id), spun)} onClick={() => { setMore(false); setFlip((f) => f + 1); }}><span className="row-mark"><Turn /></span>Turn over</button>}
       </div>}
       onKey={(key) => { const id = page.id; setMine((a) => a.map((x) => (x.id === id ? { ...x, key: key ?? undefined } : x))); }}

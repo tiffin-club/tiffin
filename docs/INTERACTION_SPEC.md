@@ -44,7 +44,7 @@ One strip, on a phone held in one hand (owner 2026-12-19). Each step: what they 
 | State | Who owns the finger | Chrome | In / out |
 | --- | --- | --- | --- |
 | **A · The strip** | **The app.** The strip scrolls up and down (`touch-action: pan-y`, `overscroll-behavior: contain`); a card is a button. No page is loaded on it. | The header (mark, the pill, the agents, the person) stays. Nothing hides it out of Focus (owner 12-19). | The default. |
-| **B · Focus** | **The page owns every tap, drag, pinch and key** (`inside()` in the bridge). The app turns nothing and reads nothing, but a pull down that begins in the page's top 48 px (`down`). | Gone: the page has the whole screen. Only `⋯` and `✕` stay, at the top right, inside the insets. | In: a tap on a card, or a link that names a page (`?p=`). Out: `✕`, a pull down from the top edge, `Esc`, the system back. |
+| **B · Focus** | **The page owns every tap, drag, pinch and key** (`inside()` in the bridge). The app reads nothing but a pull down that begins in the page's top 48 px (`down`), and turns only by a sweep that begins on the screen's left or right 16 px (`.edge`): the next or the previous work, as a cube (owner 12-19). Ctrl or Cmd with ← → and Previous / Next under `⋯` do the same. Nothing turns up and down. | Gone: the page has the whole screen. Only `⋯` and `✕` stay, at the top right, inside the insets. | In: a tap on a card, or a link that names a page (`?p=`). Out: `✕`, a pull down from the top edge, `Esc`, the system back. |
 
 Where each rule rests (owner 12-19, over the HIG reading of 12-18):
 - **The strip is looked at, Focus is played.** The owner's rule: the home is for choosing, a page is played inside Focus.
