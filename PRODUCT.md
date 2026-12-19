@@ -62,11 +62,11 @@ recommendation feed or tiffin's curation.**
 
 | Tension | We take | We give up |
 |---|---|---|
-| Neutrality vs community | Community around the work: who it was made for, what came back, who reused it. Reuse forms a family tree of works; that tree is the community. | A feed. Discovery stays where people already talk (the messaging and social apps they already use); tiffin is the destination, not the venue. Growth is slower. |
+| Neutrality vs community | Community around the work: who it was made for, what came back, who reused it. Reuse forms a family tree of works; that tree is the community. | A ranked feed. The Lounge stays in sight every day, below Mine on the same strip, so the network does not drop behind a door; but its order is a published rule, never a ranking. Growth is slower than a ranked feed's. |
 | Private by default vs network effect | Private stays the default; the stories above are private. The network effect we aim for is **local**: tiffin is worth more to me when the people I make things for already have it (they save, reply, reuse), as with messaging, not video. | A public catalog that grows on its own. |
 | No agent of our own vs transformative utility | tiffin makes nothing. "Make your own" hands the shell to the recipient's own AI, with any provider offered on equal terms. | One-tap creation inside tiffin, and the recipients who have no AI set up. That loss is the biggest risk to the cycle. |
 | Who pays: subsidy sides vs money sides | Makers and recipients are both subsidy sides: AI companies give sharing away, so a fee on makers dries up supply, and a sign-in or a price on recipients closes the door links come through. The money sides are sellers (a fee on orders a page leads to) and advertisers (on public surfaces). | Revenue from the two groups tiffin exists for. tiffin carries the cost of every upload check itself, so uploads are rate-limited per person (`PAGE_LIMIT`). |
-| Ads vs the mission | Ads are allowed: neutrality means no supplier is favoured, not no ads. They sit in the app's chrome only, never in a page (`CONTENT_BOUNDARY.md`); never targeted from what anyone did in a page; never change the order of the Lounge. **(owner sign-off)** No ads on private links: only on the Lounge and public pages. | Most traffic: the mission is things made for one person, so most plays are private, and ad inventory stays small. Ads are a secondary income until public plays grow. |
+| Ads vs the mission | Ads are allowed: neutrality means no supplier is favoured, not no ads. They sit in the app's chrome only, never in a page (`CONTENT_BOUNDARY.md`); never targeted from what anyone did in a page; never change the order of the Lounge. Ads sit only in the Lounge part of the strip; Mine and a page opened by its link carry none (owner, 2026-12-19). | Most traffic: the mission is things made for one person, so most plays are private, and ad inventory stays small. Ads are a secondary income until public plays grow. |
 | Transactions vs neutrality | The main income: when a page leads to a booking or a purchase (the travel app books, the gift app buys), the seller pays a fee on the matched order, through the app's checkout handoff (`CONTEXT.md` Checkout handoff, Matched order). One published rate for every seller; tiffin never ranks or favours a seller. This is Agent-actionable turned into income. | Pages with nothing to buy earn nothing; and a seller or maker can route around the handoff. |
 | Revenue share vs margin | Makers earn from day one: a published share of the ad and transaction income their public and reuse-allowed works bring, split with the source along the reuse lineage. That is the reason to make a work public or reusable, so it is the fuel of the network effect, and it is principle ③ in practice. | tiffin's margin on every unit of income, from the first. |
 | Reuse vs ownership and impersonation | Reuse copies the shell, never the data or the maker's name. The credit to the source is permanent and shown. A maker can stop future reuse, not undo past reuse. The gate still refuses any page that imitates tiffin or anyone else. | The maker's control over what others make from a granted shell. |
@@ -102,8 +102,27 @@ recommendation feed or tiffin's curation.**
 | A happy maker learns their work was used | Mine opens on what changed since the last visit: received pages, and the maker's pages that someone played or answered, marked by shape, not by number | `page_status` returns plays, saves and notes to the maker's agent **(owner sign-off)** | none new (views, marks) | "Numbers live only in Details": kept, the mark is a shape |
 | The response comes back from a person, not a crowd | On a page opened by link: a quiet reply to its maker, beside Save | Notes in `page_status` | `page_notes`: page, from, text, at; read by the owner alone **(owner sign-off)** | Comments are public and Lounge-only today; notes are private and for links |
 | A recipient can become a maker | Make your own, shown only where the maker allowed reuse; opens the person's own AI with the shell and the manifest | Agent-readable manifest; reuse by grant **(owner sign-off)** | `pages.reuse_of`, a reuse grant per page **(owner sign-off)** | D9 (no agent): consistent, tiffin generates nothing |
-| A community of happy users | A maker's page (opt-in) listing their reuse-allowed works and what grew from them | none | lineage from `reuse_of` | D7: the Lounge becomes, at most, the shelf of reuse-allowed works, newest first, a published rule **(owner sign-off)** |
+| A community of happy users | A maker's page (opt-in) listing their reuse-allowed works and what grew from them | none | lineage from `reuse_of` | D7: the Lounge is the lower part of one strip under Mine, ordered by a published rule (owner, 2026-12-19); which pages it holds is open |
 | The work lives on | Versions under one link; the page tells its maker when it stopped playing | Device verdicts on upload and on recheck | last-checked date per page **(owner sign-off)** | none |
+
+## Navigation (owner, 2026-12-19)
+
+**One screen, one strip, up and down.** There are no Mine and Lounge tabs to switch between. Mine is the top of the
+strip: what was received, and news that someone used the person's work. Scrolling on, the Lounge's shelf follows on the
+same strip.
+
+- **Why:** moving between two tabs went one way easily and back with difficulty; and a Lounge behind a door is seen
+  less, so reuse and the ad inventory drop with it. On one strip, someone who comes to open a gift passes the Lounge
+  every day.
+- **One meaning per direction:** up and down move through the app; left and right belong to the page, its own scenes
+  and takes.
+- **Shown by shape, not words:** Mine's items are large and near; the Lounge's sit small, side by side, as a shelf. No
+  label marks the border.
+- **Neutral and quiet:** the Lounge part follows a published order (`POLICY_CHANGELOG.md`), and only it carries ad
+  places. Mine stays a personal space with no ads.
+
+Code still has the two tabs (`app-shell/web/src/Header.tsx`, `app-shell/web/src/swipe.ts`); this changes them in a
+later PR, with `docs/INTERACTION_SPEC.md`.
 
 ## Users
 
@@ -240,9 +259,9 @@ Targets and kill lines are proposals for the owner to set; each is read at 90 da
 | 1 | Remove tiffin's own agent from the product? | **Decided: yes.** The curtain shows each agent's connection and keeps one-tap connect | A copilot in a neutral place competes with the agents it serves |
 | 2 | "Make your own" as a hand-off to the person's own AI, every provider on equal terms? | Yes; remember their last choice, else list alphabetically | Keeps the cycle without tiffin generating anything |
 | 3 | Private notes from recipient to maker on link pages? | Yes, sign-in required | The stories are one-to-one; public comments do not fit a gift |
-| 4 | Lounge? | Keep only as the shelf of reuse-allowed works, newest first, rule published | A feed would be curation; an empty Lounge loses the VC link demo |
+| 4 | Lounge? | **Decided: one strip, Mine above, the Lounge below, a published order.** Open: which pages it holds; recommended: public and reuse-allowed works, newest first | A feed would be curation; hidden behind a door, the network drops |
 | 5 | One reuse licence (credit kept, remix belongs to the remixer, grant stoppable for the future)? | Yes, one | Several licences make every reuse a legal question |
-| 6 | Ads? | **Decided: yes, in the app's chrome only.** Open: none on private links, only on the Lounge and public pages (recommended) | An ad on a gift for one person costs the mission more than it earns |
+| 6 | Ads? | **Decided: yes, in the app's chrome, in the Lounge part of the strip only;** none in Mine or on a page opened by its link | An ad on a gift for one person costs the mission more than it earns |
 | 7 | Who pays? | **Decided: makers never pay, and earn a published share from day one.** Open: the share's ratio, the seller fee, the split between a source and its reuse | Publish them before the first income; a share that changes later breaks ② |
 | 8 | Adopt the kill lines above? | Yes, as a starting point, reviewed at 90 days | A mission with no way to be wrong cannot steer |
 
