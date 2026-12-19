@@ -107,22 +107,26 @@ recommendation feed or tiffin's curation.**
 
 ## Navigation (owner, 2026-12-19)
 
-**One screen, one strip, up and down.** There are no Mine and Lounge tabs to switch between. Mine is the top of the
+**One screen, one strip, up and down.** Mine and the Lounge are no longer tabs to switch between. Mine is the top of the
 strip: what was received, and news that someone used the person's work. Scrolling on, the Lounge's shelf follows on the
 same strip.
 
 - **Why:** moving between two tabs went one way easily and back with difficulty; and a Lounge behind a door is seen
   less, so reuse and the ad inventory drop with it. On one strip, someone who comes to open a gift passes the Lounge
   every day.
-- **One meaning per direction:** up and down move through the app; left and right belong to the page, its own scenes
-  and takes.
+- **One direction per mode:** on the home strip, up and down move through the app. In Focus, the side-to-side cube
+  turn means one thing, the next or previous work, and it starts only from a swipe at the screen's edge, so it never
+  takes a gesture the page uses inside itself (owner, 2026-12-19).
+- **The two-button pill stays, as a place marker:** at the top, Mine and Lounge show where on the strip the person is.
+  The light moves from Mine to Lounge as they scroll, and a tap jumps straight to that part, so the way back is one tap
+  (owner, 2026-12-19).
 - **Shown by shape, not words:** Mine's items are large and near; the Lounge's sit small, side by side, as a shelf. No
   label marks the border.
 - **Neutral and quiet:** the Lounge part follows a published order (`POLICY_CHANGELOG.md`), and only it carries ad
   places. Mine stays a personal space with no ads.
 
-Code still has the two tabs (`app-shell/web/src/Header.tsx`, `app-shell/web/src/swipe.ts`); this changes them in a
-later PR, with `docs/INTERACTION_SPEC.md`.
+Code still treats the pill as two tabs (`app-shell/web/src/Header.tsx`, `app-shell/web/src/swipe.ts`); this changes
+them in a later PR, with `docs/INTERACTION_SPEC.md`.
 
 ## Users
 
@@ -259,7 +263,7 @@ Targets and kill lines are proposals for the owner to set; each is read at 90 da
 | 1 | Remove tiffin's own agent from the product? | **Decided: yes.** The curtain shows each agent's connection and keeps one-tap connect | A copilot in a neutral place competes with the agents it serves |
 | 2 | "Make your own" as a hand-off to the person's own AI, every provider on equal terms? | Yes; remember their last choice, else list alphabetically | Keeps the cycle without tiffin generating anything |
 | 3 | Private notes from recipient to maker on link pages? | Yes, sign-in required | The stories are one-to-one; public comments do not fit a gift |
-| 4 | Lounge? | **Decided: one strip, Mine above, the Lounge below, a published order.** Open: which pages it holds; recommended: public and reuse-allowed works, newest first | A feed would be curation; hidden behind a door, the network drops |
+| 4 | Lounge? | **Decided: one strip, Mine above, the Lounge below, a published order; the top pill marks the place and jumps; in Focus the edge-swipe cube turns to the next work.** Open: which pages it holds; recommended: public and reuse-allowed works, newest first | A feed would be curation; hidden behind a door, the network drops |
 | 5 | One reuse licence (credit kept, remix belongs to the remixer, grant stoppable for the future)? | Yes, one | Several licences make every reuse a legal question |
 | 6 | Ads? | **Decided: yes, in the app's chrome, in the Lounge part of the strip only;** none in Mine or on a page opened by its link | An ad on a gift for one person costs the mission more than it earns |
 | 7 | Who pays? | **Decided: makers never pay, and earn a published share from day one.** Open: the share's ratio, the seller fee, the split between a source and its reuse | Publish them before the first income; a share that changes later breaks ② |
