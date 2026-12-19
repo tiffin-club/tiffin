@@ -90,8 +90,14 @@ _Avoid_: magazine, camp, feed, mini app, lunch box, bento, 도시락
 One playable unit, enjoyed on one screen without scrolling. Its standard is one face, a living scene: it opens in
 motion and answers the hand on the same screen, and opens its detail and its source (a link, https) in a sheet, drawer
 or popover only when asked. Some have two faces: a front that plays and a back that stays; those still pass the gate. It is never a slide in a sequence that someone flips through to read. The curator makes it as a bundle: its
-own html, its own files brought home when it is made, and its data, kept apart so it can change.
+own html, its own files brought home when it is made, and its data, kept apart so it can change. It draws nothing of the
+Chrome.
 _Avoid_: vista, post, slide, card, mini app
+
+**Chrome**:
+What the app draws around a Page and never inside it: the header, the rail, the curtain, Focus's ✕, the page dots and
+arrows of the foot, the takes marks, and the app's glass. A Page that draws a piece of it is not kept (`CONTENT_BOUNDARY.md`).
+_Avoid_: UI, frame, shell
 
 **Take**:
 Another page on the same subject as a page before it: the Sagrada Família in 1926, today, complete, in plaster. Each is

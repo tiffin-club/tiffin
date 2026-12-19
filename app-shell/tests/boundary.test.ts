@@ -53,6 +53,15 @@ describe.skipIf(!browser)('the look names the app\'s chrome a page draws, on 390
     expect(await chrome('<button style="position:absolute;left:8px;top:400px">‹</button><button style="position:absolute;right:8px;top:400px">›</button>')).toEqual(['arrows at the left and right sides, as the app turns pages']);
     // Event Horizon (staging 12-19): its turn and details buttons were the app's glass.
     expect(await chrome('<button style="position:absolute;left:24px;top:600px;width:44px;height:44px;border-radius:22px;backdrop-filter:blur(10px);background:rgba(255,255,255,.1)">↻</button>')).toEqual(["a small blurred glass control, the app's own material"]);
+    expect(await chrome('<div class="tk-glass" style="position:absolute;left:24px;top:600px;padding:8px;backdrop-filter:blur(14px)"><button>Save</button></div>')).toEqual(["a small blurred glass control, the app's own material"]);
+  });
+  it('the rest of the app\'s work (the reference review of 12-19): a bar at the foot, Back and Next with a count, words on how to use the app', async () => {
+    expect(await chrome('<footer style="position:fixed;bottom:0;left:0;right:0;height:60px;background:#222">Weather · Washington</footer>')).toEqual(['a bar fixed across the bottom, as the app has its foot']);
+    expect(await chrome('<div style="position:absolute;left:24px;right:24px;top:760px;display:flex;justify-content:space-between"><button>Back</button><span>1 / 12</span><button>Next →</button></div>')).toEqual(['Back and Next, as the app turns pages', 'a page count, as the app counts pages']);
+    expect(await chrome('<p style="position:absolute;left:24px;top:120px;margin:0">How to read: swipe or tap Next</p>')).toEqual(['words that tell the person how to use the app']);
+  });
+  it('and leaves alone a score of 3 / 5 with no turning, one Next in a quiz, and a game\'s own swipe to steer', async () => {
+    expect(await chrome('<b style="position:absolute;left:24px;top:120px">3 / 5</b><button style="position:absolute;left:24px;top:700px">Next</button><p style="position:absolute;left:24px;top:300px;margin:0">Swipe to steer the boat.</p>')).toEqual([]);
   });
   it('leaves the page its own: a timeline of spaced marks, a title row with no bar, one back arrow, a ✕ inside words, a glass pane', async () => {
     // Artemis: II III IV V along a line, 70 px apart.
