@@ -29,7 +29,7 @@ function world() {
 }
 const send = (db: D1Database, body: unknown, cookie?: string, ip = '203.0.113.7') => reports(new Request(ORIGIN + '/api/report', {
   method: 'POST', headers: { 'x-tiffin': '1', 'cf-connecting-ip': ip, ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body),
-}), { DB: db, APP_ORIGIN: ORIGIN });
+}), { DB: db });
 
 describe('a report, with a reason, by whoever the page plays for', () => {
   it('signed out: kept by a visitor cookie, once a page; a reason is required', async () => {
