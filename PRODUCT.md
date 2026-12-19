@@ -9,6 +9,78 @@ every change to the gate or to sharing; `CONTEXT.md` holds the words.
 Lines marked **(owner sign-off)** are proposals. Until the owner confirms one, build nothing that depends on it and
 leave the code it would change as it is.
 
+## Mission
+
+**Make a user happy; make a community with such happy users.**
+
+People do not use AI to store web apps. They use it to make an idea real, solve a problem, or give someone a new
+experience. So tiffin's business is not file management: it is to let what a person made with AI live on in real life,
+reach other people, and build up as their own over time. Keeping, checking, playing and sharing are the functions that
+serve this mission.
+
+### Four layers of utility
+
+| Layer | What the user gets |
+|---|---|
+| Functional | Whatever AI made it, it is easy to keep and play. |
+| Emotional | My idea became something that works, and it stays. |
+| Social | What I made helps or delights someone else. |
+| Transformative | I make, use and grow what I could not make before. |
+
+### What people want, and what tiffin gives
+
+| They want to | Today | tiffin |
+|---|---|---|
+| Own it | It is buried in an AI chat | A digital work of their own, in their Library |
+| Express | Ideas passed as talk and code | Passed as an experience that works |
+| Be recognised | Seen alone, then gone | Used by others, and their response comes back |
+| Contribute | It took a developer | Anyone makes a useful tool and hands it on |
+| Grow | Every time from scratch | Past work is the base of the next |
+| Be free | Tied to one AI company | Their own choice of AI and of where it runs |
+
+### Who it is for: three stories
+
+- A travel plan app made for a spouse, which the spouse actually uses on the trip.
+- A health tool made for parents. What a parent enters stays on their own use of the page and is never shown to the
+  maker or to tiffin (a person's state on a page is read only by that person, `app-shell/src/page/bundle.ts`); a page
+  reaches no server, so nothing leaves the device by the page itself. The maker sees only that it was opened.
+- A work simulator made for a colleague, who uses it and tells the maker what to change.
+
+In each, productivity becomes something more: a relationship and a sense of achievement.
+
+### The cycle that makes a community
+
+Creation (a person makes their idea real) → Sharing (they pass the experience on) → Consumption (the recipient gets
+real use from it) → Feedback (the maker learns what it was worth and what to improve) → New creation (a better version,
+and a new maker: the recipient sees they could make one too).
+
+Makers and recipients change places. **The community comes from sharing, feedback and permitted reuse, never from a
+recommendation feed or tiffin's curation.** That is how a community and neutrality hold together.
+
+### Five elements that keep neutrality
+
+- **Personal Library:** where what a person made builds up (Mine: Shared and Received).
+- **Living Artifact:** a work kept and improved over time, not used once (versions under one link, `set_page_data`).
+- **Meaningful Sharing:** a tool or an experience given to a particular person (the link).
+- **Feedback:** whether it is really used, and what people say of their own accord (views for the owner, likes,
+  comments, saves).
+- **Remix:** another person grows a work for their own need, only where its maker allowed it (the reuse grant below).
+  Private by default; the maker owns it.
+
+### Six dimensions of value
+
+| Dimension | Value |
+|---|---|
+| Efficiency | With less effort |
+| Responsiveness | At the moment they want |
+| Autonomy | With the AI and the place they choose |
+| Creativity | Making more than before |
+| Connection | Passing value to other people |
+| Fulfillment | Feeling their own achievement |
+
+What tiffin sells in the end is not storage or compute. It is the experience of a person's AI-widened possibility
+lasting as value in real life, instead of vanishing with one chat.
+
 ## Platform
 
 adaptive
@@ -31,7 +103,7 @@ The first market is makers who already use several agents (a micromarket). Recip
 tiffin is a neutral distribution layer for web apps that agents make: it keeps, plays and shares them, whichever agent
 made them and whichever device opens them.
 
-It starts from the customer's utility, and judges that utility three ways:
+Under the mission above, it starts from the customer's functional utility, and judges it three ways:
 
 - **Efficiency:** less time and cost to put up, check and manage the same thing again and again.
 - **Responsiveness:** any agent, any device, shared at once, played at once, and its errors sent back at once.
@@ -111,7 +183,9 @@ Constraints that hold:
    version) and keeps the judgement and the fix with the maker's own agent.
 4. **The maker owns it.** Export and delete at any time. Links live until the maker stops them. tiffin takes only the
    rights to store, play and share.
-5. **Rules change in the open.** Every change to the gate or to sharing is written in `POLICY_CHANGELOG.md`, with its
+5. **Community from people, not from a feed.** Users find each other through what they share, the feedback they give
+   and the reuse they allow. tiffin ranks and recommends nothing.
+6. **Rules change in the open.** Every change to the gate or to sharing is written in `POLICY_CHANGELOG.md`, with its
    date and reason, and never applied to what is already up.
 
 ## Accessibility & Inclusion
@@ -198,6 +272,7 @@ it puts tiffin's own judgement into a space whose promise is that tiffin judges 
 | Hypothesis | Why it is open | Test | Signal that it holds |
 |---|---|---|---|
 | Makers will pay to keep pages working | No price has been asked yet | Offer monitoring and version history to 20 multi-agent makers; ask for a price after two weeks of use | 5 or more say yes at a stated price |
+| Sharing leads to real use, and use to new creation | The cycle in the Mission is a hypothesis | Follow each shared page: opened, played two seconds or more, saved, played again by the same recipient, and a recipient who later uploads their own | Share-to-play rate; repeat plays per recipient; recipient-to-maker conversion within 30 days; maker re-uploads after feedback |
 | Use adds value for other users (network effect) | Sharing alone is a tool, not a network | Ship reuse allowed; count reuses per page and makers who first came as recipients | Recipients who later upload; reuses per kept page rising week on week |
 | Play facts become a moat | Learning from more plays is a learning effect until it changes what others get | Show device verdicts drawn from all plays to every maker; see if agents fix before re-upload | Fewer refused re-uploads per page over time |
 | A provider will not cover this itself | Envelopment risk | Track whether ChatGPT, Claude or Gemini ship cross-provider hosting with device checks | None does within the test period |
