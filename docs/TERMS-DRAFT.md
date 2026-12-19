@@ -1,0 +1,52 @@
+# Terms of Service: draft for the upload pivot
+
+Status: draft, 2026-12-19. Not yet on tiffin.club/terms. The owner signs it off before it replaces the live terms
+(holding/src/worker.js `/terms`, last updated 2026-12-09). Each line below is kept in code; the place is named beside it.
+
+## What you upload is yours
+
+The person who uploads a page owns it. tiffin takes only the rights it needs to store the page, play it, and pass it to
+the people you share its link with. It takes no other right to it.
+
+(Kept: a page's owner is `pages.made_by`; only its owner may change, hide, export or delete it, `app-shell/src/page/bundle.ts`.)
+
+## Your link lives until you stop it
+
+A link to your page has no end date. You can stop it, or make a new one, at any time. A person who saved your page keeps
+it only while the link they saved it by lives.
+
+(Kept: `app-shell/src/page/link.ts`; Received follows the link, `app-shell/src/store/fork.ts`.)
+
+## You can take it out, and delete it, at any time
+
+You can export a page as you sent it: its html and every file, in one zip. You can delete it; its files, its numbers and
+the views of it go with it.
+
+(Kept: `app-shell/src/page/export.ts`; delete in `app-shell/src/page/bundle.ts`.)
+
+## Your numbers are yours
+
+Views and who played your page are shown to you alone, in the page's Details. Saves, likes and comments are shown to
+anyone the page plays for.
+
+(Kept: `app-shell/src/page/views.ts`.)
+
+## The same rules for every page
+
+Every page passes the same check before it is kept, tiffin's own pages included, with no list of exceptions. When the
+check changes, the date, the reason and what it affects are written in POLICY_CHANGELOG.md, and the change does not
+apply to pages already up.
+
+(Kept: `app-shell/src/make/inspect.ts`, `POLICY_CHANGELOG.md`.)
+
+## Money
+
+If tiffin ever takes a share of a sale made through a link on a page, the share and who receives it are shown in that
+page's Details.
+
+(Not yet in code: tiffin takes no share today.)
+
+## Use
+
+Use the service lawfully. Do not upload a page that passes for someone else, collects passwords or payments under false
+pretenses, or harms the people who open it.
