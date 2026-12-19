@@ -2,7 +2,7 @@
 export interface MadeBy { source: string; models: string[]; costUsd: number | null; listUsd: number | null; ms: number | null; reported: boolean; at: number }
 
 const NAMES: Record<string, string> = { app: 'tiffin', chatgpt: 'ChatGPT', claude: 'Claude', hermes: 'Hermes', person: 'you' };
-const nameOf = (source: string): string => NAMES[source.toLowerCase()] ?? source.charAt(0).toUpperCase() + source.slice(1);
+export const nameOf = (source: string): string => NAMES[source.toLowerCase()] ?? source.charAt(0).toUpperCase() + source.slice(1);
 
 export function madeByLine(m: MadeBy): string {
   const who = nameOf(m.source);

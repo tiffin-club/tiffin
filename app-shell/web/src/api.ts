@@ -2,6 +2,8 @@ import { ownerView, type MadeBy } from './madeby.js';
 import { linkedOf } from './reach.js';
 /** What the app asks the worker for. */
 import { WIN, type Heard } from './talked.js';
+/** src/page/views.ts Details. */
+export interface Details { saved: number; likes: number; comments: number; files: { n: number; bytes: number }; by: { source: string; models: string[] } | null; views?: number; people?: number; byLink?: number; byLounge?: number; link?: { on: boolean; key: string | null } }
 export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; comments?: number; /** Its picture, where it has one (its card shows it). */ cover?: string; /** Mine: its owner sent it to the Lounge. */ lounge?: true; /** The person uploaded it as it is: no curator made it (pages.origin). */ uploaded?: true; /** When its keeper last changed it (src/page/bundle.ts dayOf); drawn as a day mark (day.ts). */ day?: number; /** Mine: a Lounge page the person made theirs (src/store/fork.ts keepPage), not their own. */ kept?: true; /** The key its shared link carries (src/page/link.ts): in its owner's Mine, or the link it was opened by. */ key?: string; /** A store tiffin's curator, on its pages and its forks' (src/store/curator.ts): first name and picture. */ by?: { name: string; picture: string }; /** A subject's other takes, oldest first (takes.ts). */ takes?: PageInfo[]; /** Shown as a take: the subject's first page, and which take it is. */ subject?: string; take?: number }
 /** One comment under a Lounge page, with the replies folded under it. */
 export interface Remark { id: string; name: string; picture: string; text: string; at: number; mine: boolean; likes: number; liked: boolean; disliked: boolean; maker: boolean; hearted: boolean; reported: boolean }
@@ -153,6 +155,15 @@ export const api = {
   mark: (page: string, kind: keyof Marks, on: boolean) => post<{ ok: boolean }>('/api/mark', { page, kind, on }),
   /** Share from Mine: the page's copy is sent to the Lounge (src/page/copy.ts); its id is already in the feed. */
   /** A Lounge tiffin made the person's own (src/store/fork.ts): the page of theirs that stands where it stood. */
+  /** The page played two seconds on stage (src/page/views.ts): one view, counted by the server once a person a day. */
+  view: (page: string, key: string | null = null): Promise<unknown> => post(`/api/pages/${page}/view${key ? '?k=' + encodeURIComponent(key) : ''}`, {}).catch(() => undefined),
+  /** A page's Details: what anyone it plays for sees, and its owner's numbers and link. */
+  details: async (page: string, key: string | null = null): Promise<Details | null> => {
+    const r = await fetch(`/api/pages/${page}/details${key ? '?k=' + encodeURIComponent(key) : ''}`, { credentials: 'same-origin' }).catch(() => null);
+    return r?.ok ? ((await r.json()) as Details) : null;
+  },
+  /** Its owner stops the page's link, or gives a new one: the key of the live link, or null once stopped. */
+  link: (page: string, stop: boolean): Promise<{ key: string | null } | null> => post<{ key: string | null }>(`/api/pages/${page}/link`, stop ? { stop: true } : {}).catch(() => null),
   fork: (page: string, key: string | null = null) => post<{ page: string } | { error: string }>('/api/fork', { id: page, ...(key ? { k: key } : {}) }).catch(() => ({ error: 'OFFLINE' })),
   comments: async (page: string): Promise<Thread> => { const r = await fetch('/api/comments?page=' + encodeURIComponent(page), { credentials: 'same-origin' }); if (!r.ok) throw new Error('comments ' + r.status); return r.json() as Promise<Thread>; },
   comment: (page: string, text: string, replyTo?: string) => post<Thread>('/api/comment', { page, text, ...(replyTo ? { replyTo } : {}) }),

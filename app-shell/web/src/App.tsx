@@ -58,6 +58,8 @@ import { Shut, type Way } from './Shut.js';
 const LEAN_IN = 2800, LEAN_OUT = 1500;
 /** How long the app waits with no hand on it before its marks step back (spec 12-16 ④). */
 export const CALM_AFTER = 2500;
+/** How long a page plays on stage before it is one view (the server's src/page/views.ts VIEWED_AFTER). */
+export const VIEWED_AFTER = 2000;
 
 /** A page shared as /?p={id} opens on that page. Back from Google, the address says how it went; it is read once. */
 const query = new URLSearchParams(location.search);
@@ -1034,6 +1036,13 @@ export function App(): JSX.Element {
     const want = addressOf(page?.id, floor, page?.id === sharedPage ? sharedKey : null);
     if (location.pathname + location.search !== want) history.replaceState(null, '', want);
   }, [page?.id, floor, tab, closed]);
+  // A page on stage two seconds is one view (src/page/views.ts, D6); the server counts it once a person a day, never its owner's.
+  useEffect(() => {
+    if (!page?.id.startsWith('pg_') || floor === 'gallery') return;
+    const id = page.id, key = page.key ?? (id === sharedPage ? sharedKey : null);
+    const t = setTimeout(() => { if (!document.hidden) void api.view(id, key); }, VIEWED_AFTER);
+    return () => clearTimeout(t);
+  }, [page?.id, floor]);
   // Another page or tab on stage, or anything laid over it (the talk, a sheet, the profile), ends focus.
   useEffect(() => { setFocus(false); }, [page?.id, tab]);
   useEffect(() => { if (curtain !== 'closed' || more || said || profile) setFocus(false); }, [curtain, more, said, profile]);
@@ -1194,7 +1203,8 @@ export function App(): JSX.Element {
       onApps={() => { if (turns[turns.length - 1]?.step !== 'apps') advance(undefined, 'apps'); }} onOpen={openPage} onStop={(run) => void api.stop(run)} onAgain={again}
       onRefuse={(why) => notify(typeof why === 'object' ? htmlTooBig(why.html, ko) : { title: 'That one can’t go along', line: 'Photos, or PDFs up to 3 MB, three at a time' })} />
     {said && page && <Comments page={page} me={me?.person ? { name: me.person.name, picture: me.person.picture } : null} onClose={() => setSaid(false)} onCount={(n) => setCounts((c) => ({ ...c, [page.id]: n }))} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}
-    {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => setMore(false)}
+    {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => setMore(false)} viaKey={page.id === sharedPage ? sharedKey : null}
+      onKey={(key) => { const id = page.id; setAll((a) => a.map((x) => (x.id === id ? { ...x, key: key ?? undefined } : x))); }}
       onFavorite={() => mark('favorite', !has('favorite'))} onShare={() => { setMore(false); void share(); }} onReport={() => mark('report', true)}
       onCopy={() => { const url = linkOf(location.origin, page);
         return (navigator.clipboard?.writeText(url) ?? Promise.reject()).then(() => true, () => false).then((ok) => { if (!ok) { setMore(false); notify({ title: 'Link not copied', line: url, color: page.color }); } return ok; }); }}

@@ -39,6 +39,8 @@ export const GoogleG = (): JSX.Element =>
 const I = ({ size = 20, children }: { size?: number; children: JSX.Element | JSX.Element[] }): JSX.Element =>
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}>{children}</svg>;
 export const Copy = (): JSX.Element => <I><rect x="8" y="8" width="12" height="12" rx="3" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></I>;
+/** Details: a page's numbers, a card with lines of three lengths. */
+export const Info = (): JSX.Element => <I><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M8 9h8M8 12.5h6M8 16h3" /></I>;
 export const Check = (): JSX.Element => <I><path d="M5 12.5l4.5 4.5L19 7.5" /></I>;
 export const Plus = (): JSX.Element => <I><path d="M12 5v14M5 12h14" /></I>;
 export const Mic = (): JSX.Element => <I><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></I>;
