@@ -220,9 +220,9 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .info .arrow[data-next] svg { transform: scaleX(-1); }
 .info .dots, .info .count { grid-column: 2; grid-row: 2; display: flex; min-width: 0; align-self: stretch; }
 .info .dots button { flex: none; width: var(--pitch, 24px); height: 44px; margin-top: -26px; display: grid; justify-items: center; align-content: end; padding-bottom: 6px; cursor: pointer; }
-/* A subject's takes (takes.ts): flat marks on the line above the title, the shown one long; each a 44 px way to its take. */
-.info .takes { position: absolute; left: 40px; bottom: 100%; display: flex; margin-bottom: -14px; }
-.info:not([data-many]) .takes { left: 4px; }
+/* A subject's takes (takes.ts): flat marks at the head of the title's own line, the shown one long; each a 44 px way to its take.
+   On the line, not a row of their own above it: two rows of marks over the foot read as two page counts (staging 12-19, Tonight's Moon). */
+.info .takes { flex: none; display: flex; align-self: center; margin: -12px 0 -12px -6px; }
 .info .takes button { flex: none; width: 24px; height: 44px; display: grid; place-items: center; cursor: pointer; }
 .info .takes i { width: 20px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .36); scale: .6 1; transition: scale 300ms var(--ease), background-color 300ms var(--ease); }
 .info .takes i[data-on] { scale: 1; background: #fff; }

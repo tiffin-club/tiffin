@@ -48,11 +48,12 @@ describe('a sweep sideways goes through the takes first', () => {
     expect(pages.match(/sideKey\(/g)!.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('marks above the title say how many takes and which, each a 44 px way to its take; a page with none shows none', () => {
+  it('marks at the head of the title\'s line say how many takes and which, each a 44 px way to its take; a page with none shows none', () => {
     const at = (takes?: { at: number; n: number }) => renderToStaticMarkup(createElement(Info, { pages: [subject], at: 0, ...(takes ? { takes, onTake: () => undefined } : {}) }));
     const html = at({ at: 1, n: 3 });
     expect(html.match(/<button[^>]*class="tap"[^>]*aria-label="Take \d of 3"/g)!.length).toBe(3);
     expect(html).toMatch(/aria-label="Take 2 of 3" aria-current="true"/);
+    expect(html).toMatch(/<span class="line"><span class="takes">/);
     expect(at({ at: 0, n: 1 })).not.toContain('class="takes"');
     expect(at()).not.toContain('class="takes"');
     const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
