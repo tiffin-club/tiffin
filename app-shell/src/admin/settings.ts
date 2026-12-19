@@ -16,6 +16,7 @@ export const KNOBS: readonly Knob[] = [
   { key: 'model_top', env: 'HOUSE_MODEL_TOP', group: 'model', label: 'House model · making a page', kind: 'choice', choices: MODELS, dflt: LATEST.opus },
   { key: 'model_write', env: 'HOUSE_MODEL_WRITE', group: 'model', label: 'House model · writing', kind: 'choice', choices: MODELS, dflt: LATEST.sonnet },
   { key: 'model_data', env: 'HOUSE_MODEL_DATA', group: 'model', label: 'House model · quick answers', kind: 'choice', choices: MODELS, dflt: LATEST.haiku },
+  { key: 'sight', env: 'HOUSE_SIGHT', group: 'model', label: 'The builder sees its own page before it is kept', kind: 'choice', choices: ['off', 'on'], dflt: 'off' },
   { key: 'turn_default', env: 'HOUSE_TURN', group: 'motion', label: 'Page turn for someone who never chose one', kind: 'choice', choices: ['push', 'paper', 'cube', 'fade'], dflt: 'push' },
   { key: 'makes_per_day', env: 'MAKES_PER_DAY', group: 'limits', label: 'Makes a person a day', kind: 'int', min: 1, max: 1000, dflt: 12, twin: true },
   { key: 'pages_per_day', env: 'PAGES_PER_DAY', group: 'limits', label: 'Pages a person a day', kind: 'int', min: 1, max: 1000, dflt: 40, twin: true },

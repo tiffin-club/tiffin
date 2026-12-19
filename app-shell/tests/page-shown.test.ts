@@ -17,7 +17,7 @@ function world(play: Making['play']) {
   const published: string[] = [], reads: (readonly string[])[] = [];
   const m: Making = {
     c: { env: { DB: shared.db } as never, run: { id: 'run_1', person_id: 'p1', started_at: 0 } as never, rails: { house: rail }, tell: () => undefined },
-    a: {} as never, material: [], deciding: { user: [{ name: 'brief', text: 'x' }] }, shots: [],
+    a: {} as never, material: [], deciding: { user: [{ name: 'brief', text: 'x' }] }, shots: [], lookFiles: [],
     outgoing: (h) => ({ html: h, files: [] }),
     publish: async (h, read) => { published.push(h); reads.push(read); return { page: 'pg_one' }; },
     play,

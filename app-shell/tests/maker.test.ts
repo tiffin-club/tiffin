@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { consume, handle } from '../src/worker.js';
 import { briefOf } from '../src/model/craft.js';
-import { PATCH, PATCH_PLAIN, PLAYBOOK, SPEC, WRITE } from '../src/page/make.js';
+import { PATCH, PATCH_PLAIN, PLAYBOOK, SIGHT, SPEC, WRITE } from '../src/page/make.js';
 import { breaks } from '../src/make/inspect.js';
 import { patched, patchOf } from '../src/make/mend.js';
 import { refusing, specOf, withPictures } from '../src/make/order.js';
@@ -1259,5 +1259,63 @@ describe('a work order shows a picture tiffin captured for its subject', () => {
     expect(withPictures(spec(['assets/web-2.jpg']), ['assets/web-1.webp', 'assets/web-2.jpg'])!.pictures).toEqual(['assets/web-2.jpg']);
     expect(withPictures(spec([]), [])!.pictures).toEqual([]);
     expect(withPictures(null, ['assets/web-1.webp'])).toBeNull();
+  });
+});
+
+/*
+ * The builder sees its own page (2026-12-19): the pages a person's own Hermes Agent made were far better than tiffin's on
+ * the same asks, and Hermes played its page and looked at it before it sent it; tiffin's builder never saw a pixel of
+ * what it built. Where the owner turns `sight` on (/admin), the page kept by the look is shot on a phone (the front at
+ * 1.5 s and 6 s, the back) and the builder is shown those pictures beside the person's words and its work order, and
+ * mends what they show by edits. A mend that throws or blanks the page is not kept. Plumbing only: a fake model and box.
+ */
+describe('the builder sees its own page, where sight is on', () => {
+  const J = (s: string) => Buffer.from([0xff, 0xd8, 0xff, 0xe0, ...Buffer.from(s)]).toString('base64');
+  /** C-Side: the sight's load (six steps: three seeks, three shots) answers three pictures; every other load is the look. */
+  const box = (sights: number[], smoke: unknown[] = []) => ({ fetch: async (_u: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body)), steps = body.loads?.[0]?.steps ?? [];
+    if (!body.page) return Response.json({ outs: [] });
+    if (steps.length === 6) { sights.push(1); return Response.json({ outs: [{ ok: true, outputs: [1, J('a'), 1, J('b'), 1, J('c')] }] }); }
+    if (steps.length === 3) return Response.json({ outs: [{ ok: true, outputs: [4, smoke, []] }] });
+    return Response.json({ outs: [looked()] });
+  } }) as unknown as Fetcher;
+  const isSight = (body: Record<string, unknown>): boolean => String(body.system).startsWith(SIGHT.split('\n')[0]!);
+  const model = (edits: string) => net((_n, body) => (body.model === 'claude-haiku-5-5' ? streamed([text('none')])
+    : isSight(body) ? streamed([text(edits)])
+    : streamed([text(isOrder(body) ? JSON.stringify(ORDER('Knitting, this winter')) : page('Knitting, this winter'))])));
+  const MEND = '{"edits":[{"find":"<h1>Knitting, this winter</h1>","replace":"<h1 class=\\"big\\">Knitting, this winter</h1>"}]}';
+
+  it('shows the builder three pictures of its page with the person\'s words, and keeps the page it mended', async () => {
+    const sights: number[] = [];
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE: box(sights), HOUSE_SIGHT: 'on' });
+    const calls = model(MEND);
+    const v = await made(s);
+    expect(v).toMatchObject({ state: 'made' });
+    const seen = calls.filter((c) => isSight(c.body));
+    expect(seen.length).toBeGreaterThan(0);
+    const content = (seen[0]!.body as { model: string; messages: { content: { type: string; text?: string }[] }[] });
+    expect(content.model).toBe('claude-sonnet-5-5');
+    expect(content.messages[0]!.content.filter((b) => b.type === 'image')).toHaveLength(3);
+    const words = content.messages[0]!.content.find((b) => b.type === 'text')!.text!;
+    expect(words).toContain('Them: What people abroad do');
+    expect(words).toContain('"spec"'.slice(1, 5));
+    expect(s.kept.get(`pages/${v.page!.id}/index.html`)).toContain('<h1 class="big">Knitting, this winter</h1>');
+  });
+
+  it('keeps the page it had where the mend throws', async () => {
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE: box([], [['x is not defined', '']]), HOUSE_SIGHT: 'on' });
+    model(MEND);
+    const v = await made(s);
+    expect(v).toMatchObject({ state: 'made' });
+    expect(s.kept.get(`pages/${v.page!.id}/index.html`)).not.toContain('class="big"');
+  });
+
+  it('sends no picture of the page where sight is off, as before', async () => {
+    const sights: number[] = [];
+    const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE: box(sights) });
+    const calls = model(MEND);
+    expect(await made(s)).toMatchObject({ state: 'made' });
+    expect(sights).toEqual([]);
+    expect(calls.filter((c) => isSight(c.body))).toEqual([]);
   });
 });
