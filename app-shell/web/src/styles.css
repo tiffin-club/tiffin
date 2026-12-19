@@ -1075,6 +1075,8 @@ body[data-player-full] { overflow: hidden; }
 .hc-wait { display: flex; align-items: center; gap: 12px; }
 /* Until the page on stage has drawn its first frame, its own colour and picture stand there (ready.ts, #513); then they fade off. */
 .pages .wait { position: absolute; inset: 0; z-index: 30; pointer-events: none; background-size: cover; background-position: center; }
+/* The picture is a phone's shot of the page: on a wide stage it stands at its own shape in the middle, on the page's colour, never blown up and cropped to the width. */
+@media (min-width: 720px) { .pages .wait { background-size: contain; background-repeat: no-repeat; } }
 .pages .wait[data-gone] { opacity: 0; visibility: hidden; transition: opacity .25s var(--ease), visibility 0s .25s; }
 
 /* A link that names a page that does not open (Shut.tsx): the page's place, face down or empty, and the one way on. */
