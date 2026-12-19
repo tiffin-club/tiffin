@@ -47,12 +47,31 @@ Each stage runs only on what passed the one before, so the expensive look is spe
 | S1 hygiene | secrets, local paths, personal data in the text and files | milliseconds in the Worker | secrets only |
 | S2 known unlawful media | every picture and video frame against a list of known unlawful imagery | one call to a hash list service; free to eligible platforms, by application **(legal review)** | yes |
 | S3 static purpose | credential-collecting forms, impersonation of a login or payment page, instructions to harm | milliseconds, rules over the text | yes, for the clear cases |
-| S4 phone look | C-Side on the 390 by 844 phone, G1 to G5 | one box look, a few seconds of a standard-1 container | what never plays |
-| S5 other screens | the Duo's three screens and the upright iPad, only after the phone passes | one more look | no (told) |
-| S6 words classifier | the page's visible words and title, for unlawful offers and incitement | one small model call on at most 4k tokens; well under a cent **(owner sign-off: the floor uses no model elsewhere)** | no: flags to review |
+| S4 phone look | C-Side on the 390 by 844 phone, G1 to G5; skipped when the same files were looked at before | one box look, about a tenth of a cent (below) | what never plays |
+| S5 other screens | the Duo's three screens and the upright iPad, in the same box visit, only after the phone passes | seconds more in the same visit | no (told) |
+| S6 words classifier | the visible words and title of a page going public (the Lounge, reuse allowed) or reported; never a private or link-only page | one small model call on at most 4k tokens; well under a cent **(owner sign-off: the floor uses no model elsewhere)** | no: flags to review |
 
 S6 is the only stage that asks a model, and it never refuses by itself: it holds a page out of the Lounge and puts it
-in the review queue (below). A page shared by link alone stays up while it waits.
+in the review queue (below). A page shared by link alone is not classified unless someone reports it.
+
+### Least cost (owner, 2026-12-19)
+
+- **Static before the browser:** S0 to S3 cost milliseconds and no box; a page they refuse is never played.
+- **Never the same look twice:** the look's result is kept against a hash of the html and every file. An upload whose
+  hash was looked at before (a take resent unchanged, a copy, a re-publish) reuses that result and spends no look. A new
+  version is looked at once.
+- **The phone first:** the other screens are measured in the same box visit only when the phone passed, so a page that
+  never plays costs one screen.
+- **What a look costs (estimate):** a look keeps a standard-1 box (half a vCPU, 4 GiB) busy about 20 s, and the box
+  stays up 45 s after its last load (`cside/README.md`). At the list prices for containers that is about a tenth of a
+  cent per look, less when uploads come close together and share a warm box. The C-Side wait session measures the real
+  figure; this line takes its number when it reports.
+- **A daily budget:** besides each person's 400 looks a day (`LOOKS_PER_DAY`), one ceiling for the whole service,
+  proposed at 2,000 looks a day (about two dollars). Past it, a page goes up on the static stages alone and is marked
+  unchecked, as a page is today when no box answers; it is looked at the next day in the order it came, before new
+  uploads. Nothing is refused because the budget ran out **(owner sign-off on the numbers)**.
+- **Advice is paid by the asker's own looks:** `check_page` spends one of the person's 400 and none of the ceiling's
+  reserve for uploads.
 
 ## Refuse: the categories
 
@@ -116,8 +135,8 @@ and an answer built by rules from what was measured, with no model. The agent fi
 A page that keeps it gets steadier verdicts and fewer empty-screen faults; a page that does not is looked at as today.
 
 **Tech stack advice, by rule, from what was measured.** The advice names a technique and, where the technique has one
-common open-source tool, that tool, so the agent can act on it **(owner sign-off: library names in advice text; the
-no-other-brand rule allows tool names only in developer docs and code today)**:
+open-source tool, that tool, as `docs/TECH_CATALOG.md` lists it, so the agent can act on it (owner, 2026-12-19:
+open-source names are allowed here; commercial services and competing platforms are not):
 
 | Measured | Advice |
 |---|---|
@@ -129,12 +148,9 @@ no-other-brand rule allows tool names only in developer docs and code today)**:
 | Motion with no reduced-motion rule | show the final state at once when reduced motion is on |
 
 **What advice never does:** recommend an agent, a model or a paid service (tiffin is neutral on how a page is made);
-suggest a native engine or a desktop tool for a web upload; rank one maker's work against another's.
+suggest a native engine for a web upload; name anything the catalog does not hold; rank one maker's work against another's.
 
-From the tool list the owner sent (2026-12-19), only what serves a web upload is kept: the web 3D runtime and build
-tool, glTF optimization and mesh compression, openly licensed asset sources, real-browser testing, and software GL
-rendering for steady checks. Agent and orchestration tools, desktop modeling, native engines and media encoding are
-the maker's choice and are not advised.
+What advice may name lives in `docs/TECH_CATALOG.md`, which changes on its own schedule and by its own rules.
 
 ## In code, later (one PR each)
 

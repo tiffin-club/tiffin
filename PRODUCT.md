@@ -8,7 +8,9 @@ What tiffin is and why.
 repository names no other company's brand, product or service to compare, position or describe tiffin. Write the kind
 instead: "a content feed of mini apps", "a hosting service", "an AI company". Two exceptions (owner, 2026-12-19): the
 names of agents a person picks from to connect their own, on the connection screen; and the agent that uploaded a
-page, in its Details, as a fact about where it came from. **(owner sign-off)** A third: in developer docs and code
+page, in its Details, as a fact about where it came from. A third (owner, 2026-12-19): the names of open-source
+libraries and tools, in advice to an uploader and in [`docs/TECH_CATALOG.md`](docs/TECH_CATALOG.md); commercial
+services and competing platforms stay unnamed there too. **(owner sign-off)** A fourth: in developer docs and code
 only, the names of tools and services the code runs on where a step cannot be done without them. A code path, file
 name or identifier that holds a name stays as it is. Where this file and other docs disagree, it wins for the definition; `CONTENT_BOUNDARY.md`
 wins for what the app and a page each draw; `POLICY_CHANGELOG.md` records every change to the gate or to sharing;
@@ -238,8 +240,11 @@ the page breaks; and, when asked, helped to make it better. The full procedure, 
 - **Advise, on request:** one more look, answered by rule from what was measured, with no model: measured facts, the
   page's own claims and a checklist kept apart; three passes (default, reduced motion, narrowest screen); stack advice
   that names a technique, never an agent or a paid service.
-- **Cheap first:** static checks before the browser; the phone before the other screens. Only the words classifier asks
-  a model, and it only flags.
+- **Least cost (owner, 2026-12-19):** static checks first; the browser only for what passed them, and never twice for
+  the same files; the phone before the other screens; a daily budget, past which pages go up on the static checks and
+  are marked unchecked. Only the words classifier asks a model, only for public pages and reports, and it only flags.
+- **The tech catalog evolves like a protocol:** one versioned file, reviewed on a schedule, each entry with its licence,
+  upkeep and what it measurably did for uploads; anyone may propose a change ([`docs/TECH_CATALOG.md`](docs/TECH_CATALOG.md)).
 
 ## Business
 
@@ -285,7 +290,7 @@ Targets and kill lines are proposals for the owner to set; each is read at 90 da
 | 6 | Ads? | **Decided: yes, in the app's chrome, in the Lounge part of the strip only;** none in Mine or on a page opened by its link | An ad on a gift for one person costs the mission more than it earns |
 | 7 | Who pays? | **Decided: makers never pay, and earn a published share from day one.** Open: the share's ratio, the seller fee, the split between a source and its reuse | Publish them before the first income; a share that changes later breaks ② |
 | 8 | Adopt the kill lines above? | Yes, as a starting point, reviewed at 90 days | A mission with no way to be wrong cannot steer |
-| 9 | Upload check: four open lines | Recommended: a small model for the words classifier, flag only; refuse government ID numbers; three upheld decisions in a year end uploading; allow library names in advice text | Each is marked (owner sign-off) in `docs/UPLOAD_CHECK.md`; the legal duties are settled with counsel before launch |
+| 9 | Upload check | **Decided: open-source names allowed in advice and the tech catalog; the check costs as little as it can (owner, 2026-12-19).** Open, recommended: a small model for the words classifier, flag only, public pages and reports only; refuse government ID numbers; three upheld decisions in a year end uploading; the daily budget numbers | Each is marked (owner sign-off) in `docs/UPLOAD_CHECK.md`; the legal duties are settled with counsel before launch |
 
 ## Against the pivot spec of 2026-12-19
 
