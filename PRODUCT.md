@@ -57,7 +57,10 @@ recommendation feed or tiffin's curation.**
 | Neutrality vs community | Community around the work: who it was made for, what came back, who reused it. Reuse forms a family tree of works; that tree is the community. | A feed. Discovery stays where people already talk (Messages, Slack, X); tiffin is the destination, not the venue. Growth is slower. |
 | Private by default vs network effect | Private stays the default; the stories above are private. The network effect we aim for is **local**: tiffin is worth more to me when the people I make things for already have it (they save, reply, reuse), as with messaging, not video. | A public catalog that grows on its own. |
 | No agent of our own vs transformative utility | tiffin makes nothing. "Make your own" hands the shell to the recipient's own AI, with any provider offered on equal terms. | One-tap creation inside tiffin, and the recipients who have no AI set up. That loss is the biggest risk to the cycle. |
-| Free recipients vs run cost | Plays are static files from R2 (no egress fee) and cost little; the cost is the C-Side check on each upload, which sits with makers, the paying side. No ads, ever. | Earning from popular pages' audiences. |
+| Who pays: subsidy sides vs money sides | Makers and recipients are both subsidy sides: AI companies give sharing away, so a fee on makers dries up supply, and a sign-in or a price on recipients closes the door links come through. The money sides are sellers (a fee on orders a page leads to) and advertisers (on public surfaces). | Revenue from the two groups tiffin exists for. tiffin carries the cost of every upload check itself, so uploads are rate-limited per person (`PAGE_LIMIT`). |
+| Ads vs the mission | Ads are allowed: neutrality means no supplier is favoured, not no ads. They sit in the app's chrome only, never in a page (`CONTENT_BOUNDARY.md`); never targeted from what anyone did in a page; never change the order of the Lounge. **(owner sign-off)** No ads on private links: only on the Lounge and public pages. | Most traffic: the mission is things made for one person, so most plays are private, and ad inventory stays small. Ads are a secondary income until public plays grow. |
+| Transactions vs neutrality | The main income: when a page leads to a booking or a purchase (the travel app books, the gift app buys), the seller pays a fee on the matched order, through the app's checkout handoff (`CONTEXT.md` Checkout handoff, Matched order). One published rate for every seller; tiffin never ranks or favours a seller. This is Agent-actionable turned into income. | Pages with nothing to buy earn nothing; and a seller or maker can route around the handoff. |
+| Revenue share vs margin | Makers earn from day one: a published share of the ad and transaction income their public and reuse-allowed works bring, split with the source along the reuse lineage. That is the reason to make a work public or reusable, so it is the fuel of the network effect, and it is principle ③ in practice. | tiffin's margin on every unit of income, from the first. |
 | Reuse vs ownership and impersonation | Reuse copies the shell, never the data or the maker's name. The credit to the source is permanent and shown. A maker can stop future reuse, not undo past reuse. The gate still refuses any page that imitates tiffin or anyone else. | The maker's control over what others make from a granted shell. |
 
 ## If this mission is wrong
@@ -73,14 +76,14 @@ recommendation feed or tiffin's curation.**
 3. **Recipients do not become makers.** Likely for most: making needs an AI with tiffin connected. The community does
    not need most to convert, but it needs some. *Wrong if* under 1% of recipients upload their own page within 30 days
    of first playing one, with the Make-your-own hand-off in place. Then tiffin is a tool for makers (Single-Side for
-   good), and its price has to stand alone.
+   good), the revenue share has little to fuel, and income rests on transactions and, later, teams.
 
 ## Positions we did not take
 
 | Position | Why not |
 |---|---|
 | Content feed of mini apps (Tapit's lane) | A feed needs ranking, and ranking is curation; it rewards attention over the person a thing was made for; and it competes with those who own production. |
-| App store | Approval power, ranking and a take rate: principles ② and ③ below, broken by design. |
+| App store | Approval power, ranking, and a cut taken from creators: principles ② and ③ below, broken by design. tiffin pays makers instead, and charges sellers one published rate. |
 | Hosting SaaS (Vercel, Netlify, Pages) | A commodity sold to developers on price, with no recipient experience and nothing coming back to the maker. |
 | A copilot inside tiffin (the old curator) | It competes with the agents tiffin serves, and puts tiffin's judgement into the one place that promises to judge nothing. |
 
@@ -138,7 +141,7 @@ Holds: a page reaches no server when it plays; no camera, microphone or location
 ## Brand Commitments
 
 tiffin, lower case, no lunch box in any word or picture (`CONTEXT.md`). Pitch: **Hello people. Upload your things to
-share with the others via MCP.** **(owner sign-off)** "tiffin has no agent. It works with yours." Clear glass on the
+share with the others via MCP.** "tiffin has no agent. It works with yours." Clear glass on the
 app's chrome only (`CONTENT_BOUNDARY.md`).
 
 ## Evidence on Hand
@@ -168,7 +171,7 @@ page's own accessibility is advice to its maker.
 |---|---|---|
 | ① Create value for consumers, continuously | Free play on any device (`app-shell/src/play/serve.ts`, `app-shell/src/page/link.ts`) | A page that stops playing after upload is not yet found and told |
 | ② Never change the rules in your own favour | One gate, no exceptions (`app-shell/src/make/inspect.ts`); changes logged, never retroactive (`POLICY_CHANGELOG.md`) | Any order tiffin shows (the Lounge) must be a published rule, logged like the gate |
-| ③ Take no more than a fair share | The maker owns it; tiffin takes the rights to store, play and share (`docs/TERMS-DRAFT.md`); no ads | The fair share has no price yet; write it before the first charge |
+| ③ Take no more than a fair share | The maker owns it; tiffin takes the rights to store, play and share (`docs/TERMS-DRAFT.md`); makers earn a share from day one | The share's ratio, the seller fee and the split along a lineage have no numbers yet; publish them in `POLICY_CHANGELOG.md` before the first income |
 
 **The MCP's role.** Floor, for every upload: refuse only what is unsafe or does not play, naming each fault and its
 fix; and tell the uploader, and no one else, where the page breaks on phone, tablet and desktop. Upper layer, only when
@@ -179,9 +182,12 @@ owner, reuse grant, last good check) **(owner sign-off)**. *Composable:* an app 
 another agent puts its own data in the shell, and the credit stays. *Actionable:* the owner's agent uploads, updates,
 versions, stops or renews links and reads `page_status`; nothing it was not asked for happens without the owner.
 
-**No agent of our own (owner sign-off).** Remove the "Ask me" curtain and the Hermes talk screen
-(`app-shell/web/src/Header.tsx`, `app-shell/web/src/Curtain.tsx`). The in-app maker (`app-shell/src/page/make.ts`)
-and Hermes (`app-shell/src/hermes/gateway.ts`) remain only as ordinary uploaders on their own account. Until then,
+**No agent of our own (owner, 2026-12-19).** The "Ask me" talk and the Hermes talk screen go
+(`app-shell/web/src/Header.tsx`, `app-shell/web/src/Curtain.tsx`). The curtain becomes the connection screen: each
+agent (Claude, ChatGPT, Codex, Hermes and others) with whether it is connected, and one-tap connect for those that are
+not. Connecting is how a person starts using tiffin, so it is the curtain's one job. The in-app maker
+(`app-shell/src/page/make.ts`) and Hermes (`app-shell/src/hermes/gateway.ts`) remain only as ordinary uploaders on
+their own account. Until that change lands,
 `CLAUDE.md`'s opening line and the curtain row in `CONTENT_BOUNDARY.md` describe code that still runs; they change in
 the PR that removes the curtain.
 
@@ -189,9 +195,18 @@ the PR that removes the curtain.
 
 ## Business
 
-Recipients free. Makers and companies pay for their pages *staying* good: long-term keeping, version history, checks on
-every device, notice when a page stops playing. Launch Single-Side (a maker gets value alone; recipients follow the
-links). Not Big-Bang: growth before checks are reliable raises cost and lowers the quality that is the product.
+| Side | Role | Pays or earns |
+|---|---|---|
+| Makers | Subsidy side; supply | Free, and **earn** a published share from day one (owner, 2026-12-19) |
+| Recipients | Subsidy side; the door links come through | Free, no sign-in to play |
+| Sellers | Money side, main | A fee on matched orders a page leads to, one published rate |
+| Advertisers | Money side, secondary | Ads in the app's chrome on public surfaces |
+| Teams and companies | Later | Sharing inside a company, permissions, retention |
+
+The weak point: ads need attention in volume, and most of tiffin's plays are private and one-to-one. So transactions,
+which happen inside private gifts too, lead; ads follow public plays. Launch Single-Side (a maker gets value alone;
+recipients follow the links). Not Big-Bang: growth before checks are reliable raises cost and lowers the quality that
+is the product.
 
 ## Hypotheses and kill criteria
 
@@ -205,24 +220,26 @@ Targets and kill lines are proposals for the owner to set; each is read at 90 da
 | Feedback leads to new creation | Pages with a note that get a new version within 7 days | 20% | 5% |
 | Recipients become makers | Recipients who upload their own page within 30 days | 3% | 1% |
 | Cross-provider is the reason | Active makers uploading from 2 or more agents | 30% | 15% |
-| Makers pay | Makers with 5 or more kept pages who accept a stated monthly price | 25% | 10% |
-| Free play is affordable | Cost per upload check, and per 1,000 plays, from `run_cost` and the C-Side meter | under a tenth of what a paying maker brings | over a third |
+| Sellers pay through pages | Matched orders per 1,000 plays of pages that offer something to buy or book | 5 | 1 |
+| Public plays carry ads | Share of all plays that are on public surfaces (the ad inventory) | 30% | 10%: ads stay a side income |
+| Revenue share moves makers to publish | Share of makers who make at least one work public or reusable after the share is announced, against before | doubles | under +25% |
+| Free play is affordable | Cost per upload check, and per 1,000 plays, from `run_cost` and the C-Side meter | under a tenth of income per 1,000 plays | over a third |
 
 ## Owner's decisions
 
 | # | Question | Recommendation | Why |
 |---|---|---|---|
-| 1 | Remove tiffin's own agent from the product? | Yes | A copilot in a neutral place competes with the agents it serves |
+| 1 | Remove tiffin's own agent from the product? | **Decided: yes.** The curtain shows each agent's connection and keeps one-tap connect | A copilot in a neutral place competes with the agents it serves |
 | 2 | "Make your own" as a hand-off to the person's own AI, every provider on equal terms? | Yes; remember their last choice, else list alphabetically | Keeps the cycle without tiffin generating anything |
 | 3 | Private notes from recipient to maker on link pages? | Yes, sign-in required | The stories are one-to-one; public comments do not fit a gift |
 | 4 | Lounge? | Keep only as the shelf of reuse-allowed works, newest first, rule published | A feed would be curation; an empty Lounge loses the VC link demo |
 | 5 | One reuse licence (credit kept, remix belongs to the remixer, grant stoppable for the future)? | Yes, one | Several licences make every reuse a legal question |
-| 6 | No ads, ever? | Yes | Ads make tiffin favour attention, against ② and the health-tool story |
-| 7 | When does a maker start paying? | Free for the first 90 days; set the free tier from the measured cost per check | No cost data exists yet |
+| 6 | Ads? | **Decided: yes, in the app's chrome only.** Open: none on private links, only on the Lounge and public pages (recommended) | An ad on a gift for one person costs the mission more than it earns |
+| 7 | Who pays? | **Decided: makers never pay, and earn a published share from day one.** Open: the share's ratio, the seller fee, the split between a source and its reuse | Publish them before the first income; a share that changes later breaks ② |
 | 8 | Adopt the kill lines above? | Yes, as a starting point, reviewed at 90 days | A mission with no way to be wrong cannot steer |
 
 ## Against the pivot spec of 2026-12-19
 
-D3 (page's own chrome) and D6 (views owner-only) are done and unchanged. D2 is done and extended by per-device
+Decided on 2026-12-19 by the owner: no agent of our own (curtain becomes the connection screen), ads in the chrome, makers never pay and earn a share from day one. D3 (page's own chrome) and D6 (views owner-only) are done and unchanged. D2 is done and extended by per-device
 feedback to the uploader alone. D7 (Lounge) and D9 (curtain and Hermes) change as above (decisions 1 and 4). New:
 manifest, reuse grant and lineage, private notes, `page_status`.
