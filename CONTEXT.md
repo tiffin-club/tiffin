@@ -1,12 +1,57 @@
 # tiffin
 
-tiffin is the concierge curator for what a person tracks. When, using their agents, someone keeps coming back to the
-same thing, tiffin keeps it: the curator's board brings them pages on it, again and again. A brand's own store is an
-add-on: it can become a tiffin, and joins what people track in its field.
+Your agents publish everywhere. tiffin is where you keep and pass them. Whatever agent or model made it (Claude, ChatGPT,
+Codex, Hermes), a web app made as html goes up to tiffin through its MCP connector instead of being deployed somewhere,
+and one link plays it for anyone. tiffin runs no agent of its own for this: it keeps what agents make, and passes it on.
+
+Since 2026-12-19 (the upload pivot) the terms under "Upload and share" are the product. Track, Cadence, Curator, Upkeep,
+Keeper, Front face and Back face are on hold: their code stays and still runs where it ran, but the product does not lead
+with them, and new work does not build on them.
+
+How the platform behaves, whoever made the page:
+- **Honest**: the agent and model that made a page stay on it, in its Details.
+- **No harm**: every page plays sandboxed, reaches no server, and is refused if it imitates tiffin or anyone else. The
+  same floor holds every maker, tiffin's own included (src/make/inspect.ts).
+- **Autonomy and privacy**: a page is private until its owner shares it; its owner can stop a link at any time.
+- **Fair**: every agent and every provider is held to the same rules.
 
 ## Language
 
-### What people see
+### Upload and share
+
+**Upload**:
+A page an agent puts on tiffin for its person through the MCP connector, in one call: its html and its own files (pictures,
+scripts, styles, models). It goes into the person's Mine, private, and the call answers with its link. Uploading it again
+under the same page gives it a new version under the same link.
+_Avoid_: deploy, publish (for this act), post
+
+**Link**:
+The address that plays a page for anyone who holds it, with no sign-in. It lives until its owner stops it; its owner can
+also make a new one, which stops the old.
+_Avoid_: share URL, invite
+
+**Save**:
+What someone who opened a page by its link does to keep it: the first Save asks them to sign in once, and the page goes
+into their Mine, under Received. It does not copy the page; it keeps their way back to it.
+_Avoid_: fork, make it mine, bookmark
+
+**Received**:
+The pages in Mine that other people shared and this person saved. Beside it, **Shared** holds the pages the person put
+up themself.
+_Avoid_: inbox, saved items
+
+**Views**:
+How many times a page was played for two seconds or more, counted once a day for each person (or each signed-out
+browser), never its owner's own plays. Only its owner sees them, in Details.
+_Avoid_: plays, impressions, hits
+
+**Details**:
+The sheet that holds a page's numbers and its facts: views (its owner alone), people, saves, likes and comments, who
+uploaded it with which agent, its files, and its link (stop it, make a new one, export the page, delete it). Numbers
+live here and nowhere on the page.
+_Avoid_: stats, analytics, insights
+
+### What people see (on hold since the upload pivot unless named above)
 
 **Track**:
 Something a person keeps coming back to, such as a team, a product line, a price or a story. Their agents see the
@@ -87,11 +132,10 @@ tiffin is, which is answered with what it does (src/model/persona.ts).
 _Avoid_: magazine, camp, feed, mini app, lunch box, bento, 도시락
 
 **Page**:
-One playable unit, enjoyed on one screen without scrolling. Its standard is one face, a living scene: it opens in
-motion and answers the hand on the same screen, and opens its detail and its source (a link, https) in a sheet, drawer
-or popover only when asked. Some have two faces: a front that plays and a back that stays; those still pass the gate. It is never a slide in a sequence that someone flips through to read. The curator makes it as a bundle: its
-own html, its own files brought home when it is made, and its data, kept apart so it can change. It draws nothing of the
-Chrome.
+One web app an agent made, played on one screen: its html, its own files and its data, kept apart so the data can
+change. It may be anything a page can be (a game, a tool, a story, a 3D scene); tiffin asks for no front or back, no
+motion and no source link, and gives that only as advice. It plays sandboxed, reaching no server, and draws nothing of
+the Chrome but its own controls in its own look.
 _Avoid_: vista, post, slide, card, mini app
 
 **Chrome**:
@@ -190,14 +234,13 @@ the page to it, and a check reads the finished page against it (`breaks`); a pag
 _Avoid_: spec, brief (a brief is what the talk says a page will hold)
 
 **Lounge**:
-The tab that holds everyone's tiffins. Its pages are swiped up and down, one under the next; every other tab turns
-its pages sideways (`web/src/swipe.ts`).
+The shelf of pages their owners chose to post there, open to anyone. Posting is a choice on the page's Share sheet;
+nothing goes there by default.
 _Avoid_: Discover, explore
 
 **Mine**:
-The tab that holds the tiffins of what a person tracks, and those they made. It sits left of the Lounge and opens first,
-on the active page playing full screen: that is what tiffin is. The gallery of the tiffin picked at the foot lies to the
-left of the page (the house page alone has none).
+The tab of the pages that are this person's: **Shared** (what they put up) and **Received** (what others shared and
+they saved). A tiffin there is a folder of pages on one subject, never a new unit.
 _Avoid_: On demand, my feed
 
 **Gallery**:
