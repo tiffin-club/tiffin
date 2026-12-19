@@ -1,0 +1,75 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Claude</title>
+<style>
+:root{--bg:#f4f1ea;--ink:#191714;--dim:rgba(25,23,20,.55);--clay:#d97757;--e:cubic-bezier(0.22,1,0.36,1)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);overflow:hidden;font-family:Pretendard,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#stage{position:fixed;inset:0;overflow:hidden}
+.glow{position:absolute;width:140vw;height:140vw;left:-20vw;top:-30vw;border-radius:50%;background:radial-gradient(circle,rgba(217,119,87,.22),rgba(217,119,87,0) 62%);animation:glide 7s cubic-bezier(.45,0,.55,1) infinite alternate}
+@keyframes glide{to{transform:translate3d(18vw,46vh,0) scale(.8)}}
+header{position:absolute;left:24px;right:84px;top:calc(var(--tf-safe-top,0px) + 128px)}
+.kick{font:500 12px/1 "IBM Plex Mono",monospace;letter-spacing:.14em;color:var(--dim)}
+.kick b{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--clay);margin-right:8px;vertical-align:1px;animation:beat 1.4s cubic-bezier(0.22,1,0.36,1) infinite}
+@keyframes beat{0%{transform:scale(1);opacity:1}60%{transform:scale(1.9);opacity:.35}100%{transform:scale(1);opacity:1}}
+h1{font:400 48px/1 Newsreader,serif;letter-spacing:-.015em;margin-top:12px}
+.in{opacity:0;transform:translateY(14px);filter:blur(6px);animation:rise .9s var(--e) forwards}
+@keyframes rise{to{opacity:1;transform:none;filter:blur(0)}}
+#deck{position:absolute;left:20px;right:84px;top:calc(var(--tf-safe-top,0px) + 228px);bottom:calc(var(--tf-safe-bottom,0px) + 112px);touch-action:none}
+.card{position:absolute;inset:0;background:#fffdf8;border-radius:22px;box-shadow:0 1px 0 rgba(0,0,0,.04),0 18px 40px -18px rgba(60,40,20,.28);overflow:hidden;display:flex;flex-direction:column;will-change:transform;transition:transform .6s var(--e),opacity .6s var(--e)}
+.card figure{flex:1 1 auto;min-height:0;background:#ece7dc center/cover no-repeat}
+.card .tx{padding:20px 22px 22px;transition:opacity .4s var(--e)}
+.card.back .tx,.card.back figure{opacity:0}
+.card .d{font:500 12px/1 "IBM Plex Mono",monospace;letter-spacing:.08em;color:var(--clay)}
+.card h2{font:400 26px/1.12 Newsreader,serif;margin-top:10px}
+.card p{font-size:15px;line-height:1.45;color:var(--dim);margin-top:8px}
+.card.word figure{display:none}
+.card.word{justify-content:flex-end;background:#fffdf8}
+.card.word .tx{padding:26px}
+.card.word h2{font-size:36px}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:70%;background:#fffdf8;border-radius:20px 20px 0 0;box-shadow:0 -12px 40px -20px rgba(0,0,0,.3);padding:26px 24px calc(var(--tf-safe-bottom,0px) + 28px);transform:translateY(105%);transition:transform .55s var(--e);overflow:auto}
+.sheet.open{transform:none}
+.sheet .d{font:500 12px/1 "IBM Plex Mono",monospace;color:var(--clay)}
+.sheet h3{font:400 28px/1.15 Newsreader,serif;margin-top:10px}
+.sheet p{font-size:16px;line-height:1.5;margin-top:12px}
+.sheet a{display:inline-block;margin-top:18px;color:var(--ink);font-size:15px}
+.scrim{position:fixed;inset:0;background:rgba(25,23,20,.25);opacity:0;pointer-events:none;transition:opacity .4s}
+.scrim.open{opacity:1;pointer-events:auto}
+@media (min-width:900px){header{left:8vw;right:auto;width:34vw;top:auto;bottom:38vh}h1{font-size:88px}#deck{left:48vw;right:12vw;top:12vh;bottom:14vh}.card h2{font-size:34px}.card.word h2{font-size:48px}.sheet{left:48vw;right:12vw;border-radius:20px 20px 0 0}}
+@media (prefers-reduced-motion:reduce){.glow,.kick b,.in{animation:none;opacity:1;transform:none;filter:none}.card,.sheet{transition:none}}
+</style></head><body>
+<main id="stage">
+<div class="glow"></div>
+<header><div class="kick in" style="animation-delay:.1s"><b></b>CLAUDE · WHAT SHIPPED</div><h1 class="in" style="animation-delay:.17s" id="h"></h1></header>
+<div id="deck"></div>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet"><div class="d" id="sd"></div><h3 id="st"></h3><p id="sp"></p><a id="sa" href="https://claude.com/changelog" target="_blank" rel="noopener">Source: Claude changelog</a></div>
+</main>
+<script>
+(()=>{
+const D=window.__INITIAL_DATA__||{},N=D.items||[],$=id=>document.getElementById(id);
+$('h').textContent=D.headline||'This week';
+const deck=$('deck');let cur=0;const cards=[];
+N.forEach((it,i)=>{const c=document.createElement('article');c.className='card'+(it.img?'':' word');
+ c.innerHTML=(it.img?'<figure style="background-image:url(assets/'+it.img+')"></figure>':'')+'<div class="tx"><div class="d"></div><h2></h2><p></p></div>';
+ c.querySelector('.d').textContent=it.date;c.querySelector('h2').textContent=it.title;c.querySelector('p').textContent=it.line;
+ deck.appendChild(c);cards.push(c)});
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function lay(first){cards.forEach((c,i)=>{const k=(i-cur+N.length)%N.length;c.style.zIndex=100-k;c.classList.toggle('back',k>0);
+ const t='translate3d(0,'+(k*-10)+'px,0) scale('+(1-k*.045)+')';c.style.opacity=k>2?0:1;
+ if(first&&!RM){c.style.transition='none';c.style.transform='translate3d(0,60px,0) scale(.9)';c.style.opacity=0;
+  setTimeout(()=>{c.style.transition='';c.style.transform=t;c.style.opacity=k>2?0:1},310+k*70)}else c.style.transform=t});}
+lay(true);
+let down=false,sx=0,sy=0,dx=0,dy=0,t0=0;
+deck.addEventListener('pointerdown',e=>{if(!N.length)return;down=true;sx=e.clientX;sy=e.clientY;dx=dy=0;t0=performance.now();cards[cur].style.transition='none';cards[(cur+1)%N.length].classList.remove('back');deck.setPointerCapture(e.pointerId)});
+deck.addEventListener('pointermove',e=>{if(!down)return;dx=e.clientX-sx;dy=e.clientY-sy;cards[cur].style.transform='translate3d('+dx+'px,'+dy+'px,0) rotate('+dx/18+'deg)'});
+function end(){if(!down)return;down=false;const c=cards[cur],dt=Math.max(1,performance.now()-t0),v=Math.hypot(dx,dy)/dt;c.style.transition='';
+ if(Math.hypot(dx,dy)<6){openS();lay();return}
+ if(Math.hypot(dx,dy)>110||v>.6){const s=1.8;c.style.transform='translate3d('+dx*s+'px,'+(dy*s-80)+'px,0) rotate('+dx/9+'deg)';c.style.opacity=0;
+  cur=(cur+1)%N.length;window.tiffin?.action?.({seen:N[cur].title});setTimeout(()=>lay(),220)}else lay()}
+deck.addEventListener('pointerup',end);deck.addEventListener('pointercancel',end);
+function openS(){const it=N[cur];$('sd').textContent=it.date;$('st').textContent=it.title;$('sp').textContent=(it.more||it.line)+(it.why?' '+it.why:'');
+ const a=$('sa');if(it.source){a.href=it.source;a.textContent='Source: '+(it.source_name||'Anthropic');a.style.display=''}else a.style.display='none';
+ $('sheet').classList.add('open');$('scrim').classList.add('open')}
+$('scrim').onclick=()=>{$('sheet').classList.remove('open');$('scrim').classList.remove('open')};
+})();
+</script></body></html>

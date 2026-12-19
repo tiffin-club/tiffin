@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Call tonight's Moon</title>
+<style>
+:root{--ink:#eef0f5;--dim:rgba(238,240,245,.46);--gold:#f3e6c4;--ease:cubic-bezier(0.22,1,0.36,1)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#05060a;color:var(--ink);overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body{font-family:Pretendard,system-ui,sans-serif;background:linear-gradient(#05060a,#111727)}
+.in{opacity:0;transform:translateY(16px) scale(.96);filter:blur(5px);transition:opacity .8s var(--ease),transform .8s var(--ease),filter .8s var(--ease)}
+body.on .in{opacity:1;transform:none;filter:none}
+#stage{position:fixed;left:50%;top:40%;width:min(58vw,34vh);aspect-ratio:1;transform:translate(-50%,-50%)}
+#stage canvas{width:100%;height:100%;display:block}
+#ask{position:fixed;left:0;right:0;top:calc(var(--tf-safe-top,0px) + 84px);text-align:center;font-family:Newsreader,Georgia,serif;font-size:30px;font-weight:300;letter-spacing:-.01em}
+#ring{position:fixed;left:16px;right:84px;bottom:calc(var(--tf-safe-bottom,0px) + 110px);display:grid;grid-template-columns:repeat(4,1fr);gap:10px 6px;justify-items:center}
+.ph{width:56px;height:56px;border-radius:50%;border:0;background:transparent;cursor:pointer;transition:transform .5s var(--ease),opacity .5s var(--ease)}
+.ph canvas{width:100%;height:100%;display:block;pointer-events:none}
+.ph.dim{opacity:.22}.ph.pick{transform:scale(1.18)}.ph.true{transform:scale(1.18)}
+#week{position:fixed;left:0;right:0;top:calc(var(--tf-safe-top,0px) + 130px);display:flex;gap:9px;justify-content:center}
+#week i{width:8px;height:8px;border-radius:50%;border:1.5px solid rgba(238,240,245,.35);display:block}
+#week i.hit{background:var(--gold);border-color:var(--gold)}#week i.miss{border-color:rgba(238,240,245,.7)}
+#week i.today{transform:scale(1.4)}
+#sheet{position:fixed;left:0;right:0;bottom:0;padding:22px 24px calc(var(--tf-safe-bottom,0px) + 28px);background:rgba(14,17,27,.95);border-radius:22px 22px 0 0;transform:translateY(105%);transition:transform .55s var(--ease);z-index:5;font-size:14px;line-height:1.55;color:var(--dim)}
+#sheet.open{transform:none}#sheet .grip{width:36px;height:4px;border-radius:2px;background:rgba(255,255,255,.22);margin:0 auto 16px}
+#sheet figure{margin:0 0 16px}#sheet figure img{display:block;width:100%;height:160px;object-fit:cover;object-position:50% 30%;border-radius:14px}#sheet figcaption{margin-top:6px;font:11px "IBM Plex Mono",monospace;color:var(--dim)}
+#sheet b{color:var(--ink);font-weight:500}
+#sheet a{display:inline-block;margin-top:14px;color:var(--gold);text-decoration:none;border-bottom:1px solid rgba(243,230,196,.4);padding-bottom:2px}
+#veil{position:fixed;inset:0;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .4s var(--ease);z-index:4}#veil.open{opacity:1;pointer-events:auto}
+#moonHit{position:absolute;inset:0;border-radius:50%;border:0;background:transparent;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.in{opacity:1;transform:none;filter:none}}
+</style>
+</head>
+<body>
+<div id="ask" class="in" style="transition-delay:.1s">Tonight?</div>
+<div id="week" class="in" style="transition-delay:.17s" aria-label="Your last seven nights"></div>
+<div id="stage" class="in" style="transition-delay:.24s"><canvas id="big"></canvas><button id="moonHit" aria-label="How to read the phase"></button></div>
+<div id="ring" aria-label="Pick a phase"></div>
+<div id="veil"></div>
+<section id="sheet" aria-label="Details">
+  <div class="grip"></div>
+  <figure><img src="assets/cap_0mxsg5c37lku6o1d8uhjd.jpg" alt="Crescent Moon with Earth rising behind it"><figcaption>NASA · Earth over a crescent Moon</figcaption></figure>
+  <p><b>Read it from the lit side.</b> Lit on the right and growing: waxing, from new to full. Lit on the left and shrinking: waning, back to new. One full turn takes about 29.5 days.</p>
+  <p id="truth" style="margin-top:10px"></p>
+  <a href="https://science.nasa.gov/moon/moon-phases/" target="_blank" rel="noopener">NASA · Moon phases</a>
+</section>
+<script>
+(function(){
+const D=window.__INITIAL_DATA__||{};const P=D.cycle_days||29.530588853;const REF=Date.parse(D.ref_new_moon||'2000-01-06T18:14:00Z');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const now=Date.now(),ageAt=ms=>(((ms-REF)/864e5)%P+P)%P,litOf=a=>(1-Math.cos(2*Math.PI*a/P))/2;
+const eighth=a=>{const q=P/4,near=(x)=>Math.abs(a-x)<1;if(a<1||a>P-1)return 0;if(near(q))return 2;if(near(2*q))return 4;if(near(3*q))return 6;return a<q?1:a<2*q?3:a<3*q?5:7;};
+const NAMES=['New moon','Waxing crescent','First quarter','Waxing gibbous','Full moon','Waning gibbous','Last quarter','Waning crescent'];
+const dayKey=ms=>new Date(ms).toISOString().slice(0,10);
+const today=dayKey(now),truthIdx=eighth(ageAt(now));
+function draw(cv,age,opts){
+  const dpr=Math.min(2,devicePixelRatio||1),s=cv.getBoundingClientRect().width||56;cv.width=cv.height=Math.round(s*dpr);
+  const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);const r=s/2-1,c=s/2;x.clearRect(0,0,s,s);
+  if(opts&&opts.outline){x.setLineDash([3,5]);x.strokeStyle='rgba(238,240,245,.35)';x.lineWidth=1.2;x.beginPath();x.arc(c,c,r,0,7);x.stroke();return;}
+  const gr=x.createRadialGradient(c*.85,c*.8,r*.1,c,c,r);gr.addColorStop(0,'#f4efe2');gr.addColorStop(1,'#b3ac9a');
+  x.fillStyle=gr;x.beginPath();x.arc(c,c,r,0,7);x.fill();
+  const ph=age/P,k=Math.cos(ph*2*Math.PI);x.fillStyle='rgba(8,10,16,.92)';x.beginPath();
+  if(ph<.5){x.arc(c,c,r,Math.PI/2,Math.PI*1.5);x.ellipse(c,c,Math.abs(k)*r,r,0,-Math.PI/2,Math.PI/2,k<0);}
+  else{x.arc(c,c,r,-Math.PI/2,Math.PI/2);x.ellipse(c,c,Math.abs(k)*r,r,0,Math.PI/2,Math.PI*1.5,k<0);}
+  x.closePath();x.fill();
+  x.strokeStyle='rgba(238,240,245,.18)';x.lineWidth=1;x.beginPath();x.arc(c,c,r,0,7);x.stroke();
+}
+const big=document.getElementById('big'),ring=document.getElementById('ring'),week=document.getElementById('week');
+let mine={},played=null;
+const btns=NAMES.map((n,i)=>{const b=document.createElement('button');b.className='ph in';b.style.transitionDelay=(.31+i*.06).toFixed(2)+'s';b.setAttribute('aria-label',n);const cv=document.createElement('canvas');b.appendChild(cv);ring.appendChild(b);b.addEventListener('click',()=>call(i));return{b,cv};});
+function paintAll(){btns.forEach((o,i)=>draw(o.cv,i*P/8));}
+function paintBig(t){if(t<=0){draw(big,0,{outline:true});return;}draw(big,ageAt(now));}
+function paintWeek(){week.innerHTML='';for(let d=6;d>=0;d--){const k=dayKey(now-d*864e5),i=document.createElement('i');const v=mine.calls&&mine.calls[k];if(v)i.className=v.hit?'hit':'miss';if(d===0)i.classList.add('today');week.appendChild(i);}}
+function show(pick){
+  played=pick;btns.forEach((o,i)=>{o.b.classList.toggle('dim',i!==pick&&i!==truthIdx);o.b.classList.toggle('pick',i===pick);o.b.classList.toggle('true',i===truthIdx);});
+  const hit=pick===truthIdx;document.getElementById('ask').textContent=hit?'Called it.':NAMES[truthIdx];
+  big.style.transition=reduce?'none':'opacity .9s cubic-bezier(0.22,1,0.36,1)';big.style.opacity='0';
+  requestAnimationFrame(()=>{paintBig(1);requestAnimationFrame(()=>{big.style.opacity='1';});});
+  document.getElementById('truth').innerHTML='Tonight: <b>'+NAMES[truthIdx]+'</b>, '+Math.round(litOf(ageAt(now))*100)+'% lit.';
+  paintWeek();
+}
+function call(i){
+  if(played!==null){openSheet();return;}
+  const hit=i===truthIdx;mine.calls=Object.assign({},mine.calls,{[today]:{pick:i,hit}});
+  try{window.tiffin&&tiffin.action&&tiffin.action({calls:mine.calls});}catch(e){}
+  show(i);
+}
+const sheet=document.getElementById('sheet'),veil=document.getElementById('veil');
+function openSheet(){sheet.classList.add('open');veil.classList.add('open');}
+function closeSheet(){sheet.classList.remove('open');veil.classList.remove('open');}
+document.getElementById('moonHit').addEventListener('click',openSheet);
+veil.addEventListener('click',closeSheet);sheet.addEventListener('click',e=>{if(e.target.tagName!=='A')closeSheet();});
+function start(){paintAll();paintBig(0);paintWeek();const t=mine.calls&&mine.calls[today];if(t)show(t.pick);
+  requestAnimationFrame(()=>document.body.classList.add('on'));}
+Promise.resolve(window.tiffin&&tiffin.load?tiffin.load():null).then(r=>{if(r&&r.mine)mine=r.mine||{};}).catch(()=>{}).then(start);
+addEventListener('resize',()=>{paintAll();played===null?paintBig(0):paintBig(1);});
+})();
+</script>
+</body>
+</html>
