@@ -252,7 +252,7 @@ export function App(): JSX.Element {
   // The talk's language: the person's last words, or the phone's before they said any (talked.ts).
   const ko = talksKorean(turns.findLast((x) => x.answer)?.answer ?? '', navigator.language);
   const [me, setMe] = useState<Me | null>(null);
-  /** A Lounge page whose "Make it mine" was tapped signed out: the sign-in goes back to it (fork.ts googleStart). */
+  /** A page whose Save was tapped signed out (a Lounge page, or one opened by its link): the sign-in goes back to it (fork.ts googleStart). */
   const [bring, setBring] = useState<string | null>(null);
   /** Mine was turned to by the person's own tap (signed out it shows Locked.tsx); the app opening on Mine plays the house page as before. */
   const [askedMine, setAskedMine] = useState(false);
@@ -428,7 +428,7 @@ export function App(): JSX.Element {
     const plan = rail?.chatgpt;
     const planChoice: Choice[] = !plan ? [] : !plan.connected ? [{ label: 'Use my ChatGPT', kind: 'quiet', href: '/auth/chatgpt/start' }]
       : plan.status === 'reconnect' ? [{ label: 'Reconnect ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }] : [];
-    const signIn: Choice[] = me?.google ? [{ label: 'Continue with Google', kind: 'solid', icon: 'google', href: googleStart(bring) }]
+    const signIn: Choice[] = me?.google ? [{ label: 'Continue with Google', kind: 'solid', icon: 'google', href: googleStart(bring, bring === sharedPage ? sharedKey : null) }]
       : me?.test ? [{ label: 'Continue as a test person', kind: 'solid', go: 'test' }] : [];
     return {
       hello: { lines: ['Hi, I’m your tiffin agent.'], body: <Mini kind="acts" />, choices: [...signIn, { label: 'Just watch', kind: 'quiet', go: 'watch' }] },
@@ -743,7 +743,7 @@ export function App(): JSX.Element {
     if (c.copy) { void navigator.clipboard?.writeText(c.copy).then(() => notify({ title: 'Copied' }), () => undefined); return; }
     if (c.go?.startsWith('uses-')) { const to = usesNext(c.go.slice(5) as Uses, rail?.chatgpt); advance(c.label, to === 'hermes' ? 'ready' : to); if (to === 'hermes') setProfile('hermes'); return; }
     if (c.href) { if (turns[turns.length - 1]?.step === 'plan') sessionStorage.setItem(FROM_PLAN, '1'); location.href = c.href; return; }
-    if (c.go === 'test') { advance(c.label, 'test'); void api.testIn(bring ? bringBack(bring) : undefined).then(async () => { setMe(await api.me()); setTurns((t) => [...t.slice(0, -1), { step: 'born' }]); }); return; }
+    if (c.go === 'test') { advance(c.label, 'test'); void api.testIn(bring ? bringBack(bring, bring === sharedPage ? sharedKey : null) : undefined).then(async () => { setMe(await api.me()); setTurns((t) => [...t.slice(0, -1), { step: 'born' }]); }); return; }
     if (c.go === 'unplug') { advance(c.label, 'unplug'); void api.plan({ off: true }).then(() => api.rail()).then(setRail); return; }
     // The greeting's one page (spec 12-11): Start makes it as any page the talk names is made; Hide takes the card away.
     if (c.go === 'card-start' || c.go === 'card-hide') {
@@ -1108,8 +1108,8 @@ export function App(): JSX.Element {
     if (!page) return;
     if (!me?.person) { setMore(false); setBring(bringable(page.id) ? page.id : null); begin('hello'); return; }
     const was = page;
-    void api.fork(was.id).then((r) => {
-      if ('error' in r) { notify({ title: 'Not made yours', line: `${was.title} · ${forkRefused(r.error)}`, color: was.color }); return; }
+    void api.fork(was.id, was.key ?? (was.id === sharedPage ? sharedKey : null)).then((r) => {
+      if ('error' in r) { notify({ title: 'Not saved', line: `${was.title} · ${forkRefused(r.error)}`, color: was.color }); return; }
       openPage(r.page);
       // A Lounge page stands in Mine as itself (src/store/fork.ts keepPage): there is no copy to twist, so nothing is asked.
       if (r.page === was.id) return;
@@ -1123,7 +1123,7 @@ export function App(): JSX.Element {
   useEffect(() => {
     if (!broughtIn || brought.current || !me?.person) return;
     brought.current = true;
-    void api.fork(broughtIn).then((r) => { if (!('error' in r)) { sharedLeft.current = null; openPage(r.page); } });
+    void api.fork(broughtIn, broughtIn === sharedPage ? sharedKey : null).then((r) => { if (!('error' in r)) { sharedLeft.current = null; openPage(r.page); } });
   }, [me?.person?.email]);
 
   const stage = stageOf(curtain, panel);

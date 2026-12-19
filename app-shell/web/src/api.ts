@@ -153,7 +153,7 @@ export const api = {
   mark: (page: string, kind: keyof Marks, on: boolean) => post<{ ok: boolean }>('/api/mark', { page, kind, on }),
   /** Share from Mine: the page's copy is sent to the Lounge (src/page/copy.ts); its id is already in the feed. */
   /** A Lounge tiffin made the person's own (src/store/fork.ts): the page of theirs that stands where it stood. */
-  fork: (page: string) => post<{ page: string } | { error: string }>('/api/fork', { id: page }).catch(() => ({ error: 'OFFLINE' })),
+  fork: (page: string, key: string | null = null) => post<{ page: string } | { error: string }>('/api/fork', { id: page, ...(key ? { k: key } : {}) }).catch(() => ({ error: 'OFFLINE' })),
   comments: async (page: string): Promise<Thread> => { const r = await fetch('/api/comments?page=' + encodeURIComponent(page), { credentials: 'same-origin' }); if (!r.ok) throw new Error('comments ' + r.status); return r.json() as Promise<Thread>; },
   comment: (page: string, text: string, replyTo?: string) => post<Thread>('/api/comment', { page, text, ...(replyTo ? { replyTo } : {}) }),
   heartComment: (id: string, on: boolean) => post<Thread>('/api/comment/heart', { id, on }),

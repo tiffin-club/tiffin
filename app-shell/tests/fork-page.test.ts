@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { account } from '../src/account/auth.js';
 import { stores } from '../src/store/routes.js';
+import { linkKey } from '../src/page/link.js';
 import { d1 } from './d1.js';
 
 /*
  * Owner 12-18 (VC Lounge, S2): every Lounge page (pg_) can be brought into Mine with one tap. It stands there as the
  * Lounge page itself, so a page kept up every day stays alive in Mine.
  */
-const ORIGIN = 'https://app.test';
+const ORIGIN = 'https://app.test', SECRET = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)));
 
 async function person(shared = d1(), place?: string) {
-  const env = { DB: shared.db, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase', ...(place ? { PLACE: place } : {}) };
+  const env = { DB: shared.db, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase', VAULT_SECRET: SECRET, ...(place ? { PLACE: place } : {}) };
   const jar = new Map<string, string>();
   const go = async (path: string, init: { method?: string; body?: unknown } = {}): Promise<Response> => {
     const headers = new Headers({ cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') });
@@ -37,14 +38,14 @@ function made(raw: ReturnType<typeof d1>['raw'], id: string, subject: string, lo
 const mine = async (p: { go: (path: string) => Promise<Response> }) => ((await (await p.go('/api/feed?tab=mine')).json()) as { pages: { id: string; tiffin: string; kept?: true }[] }).pages;
 
 describe('Make it mine on a Lounge page', () => {
-  it('puts the Lounge page itself in Mine, in its own tiffin, once however often it is tapped', async () => {
+  it('puts the Lounge page itself in Mine, under Received, once however often it is tapped', async () => {
     const b = await person();
     made(b.raw, 'pg_artemis000001', 'Artemis', true);
     const r = await b.go('/api/fork', { method: 'POST', body: { id: 'pg_artemis000001' } });
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ fork: { id: 'pg_artemis000001', name: 'Artemis' }, page: 'pg_artemis000001' });
     await b.go('/api/fork', { method: 'POST', body: { id: 'pg_artemis000001' } });
-    expect((await mine(b)).map((p) => [p.id, p.tiffin, p.kept])).toEqual([['pg_artemis000001', 'Artemis', true]]);
+    expect((await mine(b)).map((p) => [p.id, p.tiffin, p.kept])).toEqual([['pg_artemis000001', 'Received', true]]);
   });
 
   it('takes only a page that is in the Lounge here, and leaves Mine when the page leaves the Lounge', async () => {
@@ -56,5 +57,22 @@ describe('Make it mine on a Lounge page', () => {
     await b.go('/api/fork', { method: 'POST', body: { id: 'pg_moon00000001' } });
     b.raw.prepare("UPDATE pages SET lounge_at = NULL WHERE id = 'pg_moon00000001'").run();
     expect(await mine(b)).toEqual([{ id: 'weather', title: 'House', tiffin: 'Weather', color: '#000', likes: 0, comments: 0 }]);
+  });
+
+  // The upload pivot (D5): a page sent by its link is saved from the link too, and stays in Received while that link lives.
+  it('saves a page by the link it was sent with, plays it by that key, and lets it go when its owner stops the link', async () => {
+    const b = await person();
+    made(b.raw, 'pg_sentlink00001', 'Beep Bars', false);
+    const k = (await linkKey({ VAULT_SECRET: SECRET }, 'pg_sentlink00001'))!;
+    expect((await b.go('/api/fork', { method: 'POST', body: { id: 'pg_sentlink00001' } })).status).toBe(404);
+    expect((await b.go('/api/fork', { method: 'POST', body: { id: 'pg_sentlink00001', k: k.slice(0, -1) + (k.endsWith('A') ? 'B' : 'A') } })).status).toBe(404);
+    expect((await b.go('/api/fork', { method: 'POST', body: { id: 'pg_sentlink00001', k } })).status).toBe(200);
+    const got = (await mine(b)) as { id: string; tiffin: string; kept?: true; key?: string }[];
+    expect(got.map((p) => [p.id, p.tiffin, p.kept, p.key])).toEqual([['pg_sentlink00001', 'Received', true, k]]);
+    b.raw.prepare("UPDATE pages SET link_gen = -1 WHERE id = 'pg_sentlink00001'").run();
+    expect((await mine(b)).map((p) => p.id)).toEqual(['weather']);
+    // A new link does not bring it back: it was saved by the one that was stopped.
+    b.raw.prepare("UPDATE pages SET link_gen = 2 WHERE id = 'pg_sentlink00001'").run();
+    expect((await mine(b)).map((p) => p.id)).toEqual(['weather']);
   });
 });

@@ -29,13 +29,13 @@ export const forkAskNow = (waiting: { tiffin: string } | null, tab: string, show
   Boolean(waiting) && tab === 'mine' && shown === waiting!.tiffin && heard;
 
 /** The fork tap's name: 내 티핀에 담기 on a Korean phone, Make it mine otherwise. */
-export const forkLabel = (lang = typeof navigator === 'undefined' ? 'en' : navigator.language): string => (/^ko/i.test(lang) ? '내 티핀에 담기' : 'Make it mine');
+export const forkLabel = (lang = typeof navigator === 'undefined' ? 'en' : navigator.language): string => (/^ko/i.test(lang) ? '내 티핀에 담기' : 'Save');
 
 /** Why a fork was refused, in one line under its title, and the way on: the same tap again (#566). */
 export function forkRefused(code: string, lang = typeof navigator === 'undefined' ? 'en' : navigator.language): string {
   const ko = /^ko/i.test(lang);
   if (code === 'OFFLINE') return ko ? '연결이 끊겼어요. 다시 눌러 주세요.' : 'No connection. Tap it again.';
-  if (code === 'NOT_FOUND') return ko ? '이 페이지는 이제 라운지에 없어요.' : 'This page is no longer in the Lounge.';
+  if (code === 'NOT_FOUND') return ko ? '이 페이지는 이제 공유되지 않아요.' : 'This page is no longer shared.';
   return ko ? '담지 못했어요. 다시 눌러 주세요.' : 'It was not kept. Tap it again.';
 }
 
@@ -46,11 +46,11 @@ export function forkRefused(code: string, lang = typeof navigator === 'undefined
 /** A Lounge page that can come back theirs: a page, or a store tiffin's cover or product (the same ids as src/account/auth.ts PAGE_THEN). */
 export const bringable = (id: string): boolean => /^(?:pg_[a-z0-9]{12,32}|t-[a-z0-9-]{1,48}(?:\.[1-9]\d?)?)$/.test(id);
 /** Where the sign-in sends the person back: the page, to be made theirs there. */
-export const bringBack = (id: string): string => `/?p=${id}&mine=1`;
+export const bringBack = (id: string, key: string | null = null): string => `/?p=${id}&mine=1${key ? `&k=${encodeURIComponent(key)}` : ''}`;
 /** The page an address asks to make the person's own, or null. */
 export function bringing(search: string): string | null {
   const q = new URLSearchParams(search), p = q.get('p');
   return q.get('mine') === '1' && p && bringable(p) ? p : null;
 }
 /** Google's start, going back to a page to make it theirs when one is asked for. */
-export const googleStart = (bring: string | null): string => '/auth/google/start' + (bring ? '?then=' + encodeURIComponent(bringBack(bring)) : '');
+export const googleStart = (bring: string | null, key: string | null = null): string => '/auth/google/start' + (bring ? '?then=' + encodeURIComponent(bringBack(bring, key)) : '');

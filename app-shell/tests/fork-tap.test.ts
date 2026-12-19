@@ -30,14 +30,14 @@ describe('making a Lounge tiffin yours, from the rail', () => {
   it('is named in the person’s language: 내 티핀에 담기 on a Korean phone', () => {
     expect(forkLabel('ko-KR')).toBe('내 티핀에 담기');
     expect(forkLabel('ko')).toBe('내 티핀에 담기');
-    expect(forkLabel('en-US')).toBe('Make it mine');
+    expect(forkLabel('en-US')).toBe('Save');
   });
 
   it('a refused fork says why under its title, and the way on is the same tap (#566)', () => {
     expect(forkRefused('OFFLINE', 'en')).toBe('No connection. Tap it again.');
-    expect(forkRefused('NOT_FOUND', 'ko-KR')).toBe('이 페이지는 이제 라운지에 없어요.');
+    expect(forkRefused('NOT_FOUND', 'ko-KR')).toBe('이 페이지는 이제 공유되지 않아요.');
     expect(forkRefused('INTERNAL', 'en')).toBe('It was not kept. Tap it again.');
-    expect(readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8')).toMatch(/notify\(\{ title: 'Not made yours', line: `\$\{was\.title\} · \$\{forkRefused\(r\.error\)\}`/);
+    expect(readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8')).toMatch(/notify\(\{ title: 'Not saved', line: `\$\{was\.title\} · \$\{forkRefused\(r\.error\)\}`/);
   });
 
   // Owner 12-18 (S3): signed out, the tap signs in once and comes back with the page made theirs.
@@ -55,12 +55,14 @@ describe('making a Lounge tiffin yours, from the rail', () => {
     const { readFileSync } = await import('node:fs');
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
     expect(app).toMatch(/if \(!me\?\.person\) \{ setMore\(false\); setBring\(bringable\(page\.id\) \? page\.id : null\); begin\('hello'\); return; \}/);
-    expect(app).toMatch(/href: googleStart\(bring\)/);
+    // A page opened by its link comes back with its key, so it is saved by that link (the upload pivot, D5).
+    expect(bringBack('pg_471e0h6h5o6b0u2k4v', 'g1.abc')).toBe('/?p=pg_471e0h6h5o6b0u2k4v&mine=1&k=g1.abc');
+    expect(app).toMatch(/href: googleStart\(bring, bring === sharedPage \? sharedKey : null\)/);
     // A store page comes back as a fork, under another id: the link's own page is no longer wanted, or the next load
     // would take them back to it in the Lounge (VC Lounge D1, found on staging).
     // The other tab's answer to the link's page, asked before the fork came back, moves nothing once it is not wanted.
     expect(app).toMatch(/void feed\(o\)\.then\(async \(os\) => \{\s*\/\/[^\n]*\n\s*if \(sharedLeft\.current !== want\) return;/);
-    expect(app).toMatch(/void api\.fork\(broughtIn\)\.then\(\(r\) => \{ if \(!\('error' in r\)\) \{ sharedLeft\.current = null; openPage\(r\.page\); \} \}\)/);
+    expect(app).toMatch(/void api\.fork\(broughtIn, broughtIn === sharedPage \? sharedKey : null\)\.then\(\(r\) => \{ if \(!\('error' in r\)\) \{ sharedLeft\.current = null; openPage\(r\.page\); \} \}\)/);
   });
 });
 
