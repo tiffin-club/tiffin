@@ -5,7 +5,7 @@ import { GUIDE } from '../src/hermes/gateway.js';
 import { MAKE } from '../src/make/maker.js';
 import { PLAYBOOK } from '../src/page/make.js';
 import { BRIDGE_CLIENT } from '../src/play/bridge.gen.js';
-import { HEAD, WIDE_FROM, boxOf, safeQuery } from '../web/src/safe.js';
+import { HEAD, boxOf, safeQuery } from '../web/src/safe.js';
 
 /*
  * The safe box: games and simulators put sliders, HUDs and steering under the rail. The app now tells each page
@@ -34,7 +34,9 @@ describe('the box the app tells a page', () => {
   it('out of Focus the page is a card that starts below the header (owner 12-19); the rail and the foot still float over it', () => {
     const css = read('../web/src/styles.css');
     expect(css).toContain('.app:not([data-focus]) .pages { top: calc(var(--safe-top) + 56px); }');
-    expect(css).toContain(`@media (min-width: ${WIDE_FROM}px) { .app:not([data-focus]) .pages { right: 72px; } }`);
+    // No column of the rail's own on any width (review 12-19): it stood as an empty band when the rail stepped back. The rail floats, on glass.
+    expect(css).not.toMatch(/\.pages \{ right: 72px; \}/);
+    expect(css).toMatch(/@media \(min-width: 720px\) \{\n.*\n  \.rail \{ right: 16px;[^}]*backdrop-filter: blur\(20px\)/);
     expect(read('../web/src/stage.ts')).toContain('safe + HEAD');
     expect(HEAD).toBe(56);
     // Beside the panel the left rail's room is kept out of focus only: in focus the page has the whole width too.

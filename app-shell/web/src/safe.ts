@@ -8,9 +8,6 @@ export type Safe = { top: number; right: number; bottom: number; left: number };
 /** The header's room under the status bar (4 + 44 + 8, stage.ts headerBottom). */
 export const HEAD = 56;
 
-/** From this width the rail keeps its own column; under it (a phone) the page keeps the whole width and the rail floats over its right edge (owner 12-13). */
-export const WIDE_FROM = 720;
-
 /** A mark the app draws over the page, as the screen has it; `corner` keeps the page clear of it on both edges it touches (Focus's ⛶). */
 export type Mark = { x: number; y: number; w: number; h: number; corner?: boolean };
 
