@@ -8,7 +8,7 @@ import { sharedShell } from '../src/page/share.js';
  */
 const SHELL = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
 const ORIGIN = 'https://staging.tiffin.club';
-const row = (cover: string | null) => ({ id: 'pg_1f655k1g006y3h4v6e', made_by: 'p', lounge_at: 1, title: 'Event Horizon', subtitle: null, cover });
+const row = (cover: string | null, color: string | null = '#050403') => ({ id: 'pg_1f655k1g006y3h4v6e', made_by: 'p', lounge_at: 1, title: 'Event Horizon', subtitle: null, cover, color });
 const db = (r: ReturnType<typeof row>) => ({ prepare: () => ({ bind: () => ({ first: async () => r }) }) }) as unknown as D1Database;
 const seen = async () => true;
 
@@ -19,6 +19,17 @@ describe('a link to a page holds its front until the page has drawn', () => {
     expect(html).toContain(`<link rel="preload" as="image" href="${front}">`);
     expect(html).toMatch(new RegExp(`html\\[data-arrive='page'\\] #opening \\{[^}]*display: grid;[^}]*url\\("${front.replace(/[./]/g, '\\$&')}"\\)`));
     expect(html).toMatch(/html\[data-arrive='page'\] #opening img \{ display: none; \}/);
+  });
+
+  it('on a wide screen the front stands at its own shape in the middle, on the page\'s colour, not blown up to the width', async () => {
+    const html = (await sharedShell(SHELL, db(row('front.jpg')), 'pg_1f655k1g006y3h4v6e', ORIGIN, '', seen))!;
+    expect(html).toMatch(/html\[data-arrive='page'\] #opening \{ display: grid; background: #050403 url\("[^"]+"\) center \/ cover no-repeat; \}/);
+    expect(html).toMatch(/@media \(min-width: 720px\) \{ html\[data-arrive='page'\] #opening \{ background-size: contain; \} \}/);
+  });
+
+  it('a colour that is not a plain hex is not written into the style', async () => {
+    const html = (await sharedShell(SHELL, db(row('front.jpg', 'red; } body { x: y')), 'pg_1f655k1g006y3h4v6e', ORIGIN, '', seen))!;
+    expect(html).toMatch(/#opening \{ display: grid; background: #000 url\(/);
   });
 
   it('a page with no cover arrives as before, with nothing over it', async () => {
