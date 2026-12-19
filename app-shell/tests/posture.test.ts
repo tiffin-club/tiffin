@@ -40,6 +40,12 @@ describe('the window decides where the talk lives, not the device', () => {
   });
 });
 
+describe('in Focus the page has the whole screen', () => {
+  it('the folded panel\'s lip steps back with the header and the rail; a lean-in still shows', () => {
+    expect(css).toMatch(/html\[data-posture='medium'\] \.app\[data-focus\] \.curtain\[data-state='closed'\], html\[data-posture='expanded'\] \.app\[data-focus\] \.curtain\[data-state='closed'\] \{ opacity: 0; visibility: hidden; pointer-events: none;/);
+  });
+});
+
 describe('an open talk moves the stage: down in the curtain, aside in the panel', () => {
   it('the curtain pushes the stage down and covers it; a docked panel leaves it beside, alive', () => {
     expect(stageOf('open', 0)).toBe('pushed');
