@@ -17,6 +17,8 @@ import { say, tiffinFor } from '../track/align.js';
 import { dataFaults, htmlFaults, shapeFaults, type Fault } from '../track/character.js';
 import { heldBy, inspect, played, playedBy } from '../make/inspect.js';
 import { hygiene } from '../make/hygiene.js';
+import { purpose } from '../make/purpose.js';
+import { appealed } from './appeal.js';
 import type { Gates } from '../make/verdict.js';
 import { kept, storedUpkeep } from '../track/upkeep.js';
 import { take } from '../make/held.js';
@@ -245,6 +247,14 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // And in its own text files (scripts, styles, data), still before the look.
   const filesClean = hygiene('', assets);
   if (filesClean.refuse.length) return [{ error: 'CHECK_FAILED', faults: filesClean.refuse }, 422];
+  // S3 static purpose (src/make/purpose.ts): a page built to take a sign-in or a card is refused before the look, unless
+  // a person upheld its appeal; an appeal sent with it is kept for a person to read (src/page/appeal.ts).
+  const scripts = assets.filter((a) => /\.m?js$/i.test(a.name)).map((a) => new TextDecoder().decode(a.bytes));
+  const meant = purpose(html, scripts);
+  if (meant.length) {
+    const said = await appealed(env.DB, personId, meant[0]!, html + '\n' + scripts.join('\n'), b.appeal);
+    if (said !== 'allowed') return [{ error: 'CHECK_FAILED', faults: said === 'sent' || said === 'waiting' ? meant.map((f) => ({ ...f, says: said === 'sent' ? 'appeal received: a person looks at this page before it can go up; send it again unchanged later to see the answer' : 'the appeal is still waiting for a person; send it again unchanged later to see the answer' })) : said === 'upheld' ? meant.map((f) => ({ ...f, says: f.says.replace(/; if this is wrong.*$/, '; a person read the appeal and kept this refusal, which is final') })) : meant }, 422];
+  }
   // Played on the phone screens as the house's own pages are, with the files it names; what is never kept is sent back.
   let advice = [...(hold === 'advise' ? gate.map((f) => f.says) : []), ...clean.tell, ...filesClean.tell];
   let unchecked = false, deferred = false, judged: Gates | null = null;
