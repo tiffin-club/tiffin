@@ -21,15 +21,6 @@ describe('a tiffin turned to may speak first', () => {
   });
 });
 
-describe('the curtain’s top', () => {
-  it('always shows the tiffin picked on Mine, talk or no talk (the proposal alone waits for a talk at rest)', async () => {
-    const { readFileSync } = await import('node:fs');
-    const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-    // Save over a talk opened on a new tiffin (the rail's +, the island's last row, owner 12-13): that talk has no tiffin yet.
-    expect(app).toMatch(/<Curtain ko=\{ko\} first=\{firstVisit\} picked=\{me\?\.person && tab === 'mine' && !blank \? shown : null\}/);
-    expect(readFileSync(new URL('../web/src/Curtain.tsx', import.meta.url), 'utf8')).toMatch(/\(picked \?\? last\?\.scope\) \? <span className="scope"/);
-  });
-});
 
 /*
  * Staging 12-11, a test person with a real model: after any talk at all, turning to a tiffin brought no taps, because the
@@ -61,9 +52,5 @@ describe('where a tiffin turned to speaks', () => {
     expect(scopeAt([{ step: 'talk', answer: 'Hi' }, { step: 'talk', lines: ['Which one?'], choices: [{ label: 'A' }] }], 'F1 2026')).toBeNull();
     expect(scopeAt([{ step: 'talk', answer: 'Hi' }, { step: 'talk', scope: 'F1 2026', lines: ['Abu Dhabi is next.'] }], 'F1 2026')).toBeNull();
     expect(scopeAt([{ step: 'home', answer: 'x' }, { step: 'born' }], 'F1 2026')).toBeNull();
-  });
-  it('is what the app asks', () => {
-    // A tiffin turned to is asked about by name: the rail's swipe (after its wait) and the island's pick (at once, owner 12-14).
-    expect(readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8')).toMatch(/const at = scopeAt\(turnsNow\.current, name\)/);
   });
 });

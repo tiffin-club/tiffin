@@ -251,10 +251,6 @@ describe('the curtain is the whole chat', () => {
     expect(b).not.toMatch(/168px/);
     expect(b).toMatch(/max-height: 100dvh/);
   });
-  it('keeps its input while it is open, whether the person has answered or the agent is still writing', () => {
-    expect(curtain).toMatch(/state === 'open' && now\?\.ask && <Composer/);
-    expect(curtain).not.toMatch(/!last\?\.answer && <Composer/);
-  });
 });
 
 /*

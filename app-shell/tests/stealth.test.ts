@@ -18,9 +18,6 @@ describe('the stage steps back', () => {
     expect(app).toMatch(/const quiet = started && curtain === 'closed'/);
   });
 
-  it('comes back when the agent leans in or answers: the friend speaks first', () => {
-    expect(app).toMatch(/useEffect\(\(\) => \{ if \(nudged \|\| unread\) \{ setCalm\(false\); settle\(\); \} \}, \[nudged, unread, settle\]\);/);
-  });
 
   it('the page is not moved as the marks go and come: it stands below the header either way, and no rule keeps it above the foot', () => {
     expect(css).not.toMatch(/^\.app:not\(\[data-focus\]\) \.pages \{[^}]*bottom:/m);

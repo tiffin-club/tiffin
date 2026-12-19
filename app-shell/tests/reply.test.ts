@@ -7,7 +7,4 @@ describe('the message field says Reply..., and only asks for more where a step n
   it('has no chatty placeholders left', () => {
     for (const s of ['How may I help?', 'Anything else?', 'Ask me anything', 'Say something']) expect(app).not.toContain(`ask: '${s}'`);
   });
-  it('keeps Reply... in the steps the talk goes on in', () => {
-    expect(app.match(/ask: 'Reply\.\.\.'/g)?.length).toBeGreaterThanOrEqual(4);
-  });
 });

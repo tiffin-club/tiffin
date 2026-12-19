@@ -28,7 +28,7 @@ import { Tones } from './Tones.js';
 import { currentLook } from './look.js';
 import { CONNECTED } from './Connect.js';
 import { Linkup } from './Linkup.js';
-import { Mini } from './Mini.js';
+import { Agents } from './Agents.js';
 import { HermesMark } from './HermesMark.js';
 import { lit } from './lit.js';
 import { Curtain, linesOf, type Choice, type CurtainState, type Making, type Step, type Turn } from './Curtain.js';
@@ -54,8 +54,6 @@ import { addressOf, lastAsk, linkOf, madeCard, staysOn } from './stand.js';
 import { arrive, namesPage, type Closed } from './arrive.js';
 import { Shut, type Way } from './Shut.js';
 
-/** How long after the first page is in that the agent leans in, and how long it waits there before stepping back. */
-const LEAN_IN = 2800, LEAN_OUT = 1500;
 /** How long the app waits with no hand on it before its marks step back (spec 12-16 ④). */
 export const CALM_AFTER = 2500;
 /** How long a page plays on stage before it is one view (the server's src/page/views.ts VIEWED_AFTER). */
@@ -99,40 +97,12 @@ const CHATGPT: Record<string, { title: string; line?: string }> = {
   NO_PLAN: { title: 'No ChatGPT plan to share', line: 'Your agent stays on tiffin' },
   OFF: { title: 'ChatGPT can’t be connected here yet' },
 };
-/** When the agent cannot answer, it says why in its own voice: never a code, never a stand-in reply. */
-const STUMBLE: Record<string, string> = {
-  HOUSE_LIMIT: 'We’ve reached today’s free chat limit.',
-  HOUSE_MAKE_LIMIT: 'Today’s free page-making limit is reached.',
-  HOUSE_FULL: 'I’m talked out for now. Try me again a little later.',
-  MODEL_BUSY: 'Too many voices at once. Say that again in a moment.',
-  MODEL_OFF: 'Pardon me, I have no model to speak with yet.',
-  MODEL_REFUSED: 'That one I’ll leave alone.',
-  SIGN_IN: 'Sign in and we can talk.',
-  OFFLINE: 'You seem to be offline. Say it again once you’re back.',
-  FILE_REFUSED: 'I can take photos, PDFs and html pages, up to three at a time.',
-  BAD_URL: 'That address doesn’t look like a store.',
-  STORE_UNREACHABLE: 'That store didn’t answer. Is the address right?',
-  NO_PRODUCTS: 'I couldn’t find products there. Try the store’s front page.',
-  MAKE_LIMIT: 'That’s all the tiffins I can make today.',
-  NOT_PUBLISHED: 'That one didn’t go out. Pick again?',
-  PAGE_FAILED: 'That page didn’t come together.',
-  NOT_FAILED: 'That one is already on its way.',
-  STOPPED: 'Stopped.',
-  STALE: 'That one stopped partway.',
-  MAKING: 'I’m still making the last one.',
-  NO_SOURCES: 'I couldn’t find sources I can keep that from. Say it another way?',
-  NO_PLACE: 'I couldn’t find that place on the map. Which city is it?',
-  CHECK_FAILED: 'The first page didn’t hold up, so I kept it back. Ask me again later.',
-};
 /** A few names as a sentence says them: a, b and c. */
 const firstName = (name: string): string => name.split(/\s+/)[0] || 'there';
 const TALKED = 'tiffin.talked', OPENS = 'tiffin.opens', NEXT = 'tiffin.next', SEEN = 'tiffin.runs.seen';
 
-/** The opening line varies, so it is never the same sentence every time (English by default; the person's own language follows once they speak). */
-const OPENINGS = ['What should I keep first?', 'What are you keeping an eye on?', 'Where should I start?', 'What do you keep coming back to?'];
 
 export function App(): JSX.Element {
-  const [GREETING] = useState(() => OPENINGS[Math.floor(Math.random() * OPENINGS.length)]!);
   // Every page of the tab, and the tiffin picked on Mine's rail. A tiffin is its pages, 1, 2, 3 …: Mine shows one at a time
   // (the first until another is picked), and only its pages turn (12-10).
   const [all, setAll] = useState<PageInfo[]>([]);
@@ -270,11 +240,6 @@ export function App(): JSX.Element {
     localStorage.setItem(TURNING_KEY, t); setPageTurn(t);
     if (me?.person) void api.turn(t).then(() => setMe((m) => (m?.person ? { ...m, person: { ...m.person, turn: t } } : m)), () => undefined);
   };
-  const [waiting, setWaiting] = useState(true);
-  // What Hermes wrote while the talk was closed: the umbrella stays lit until the talk is opened on it.
-  const [unread, setUnread] = useState(false);
-  /** A lean-in on a phone (peek.ts): nothing moves, the umbrella's dot lights, silently, until the talk is opened. */
-  const [nudged, setNudged] = useState(false);
   /** Never talked on this device before this visit: the open curtain shows its hint by its grip (first.ts chromeWords). */
   const [firstVisit] = useState(() => !localStorage.getItem(TALKED));
   /** The newest page made for the person that has not been on stage yet: the mark opens it (logo.ts). */
@@ -303,14 +268,6 @@ export function App(): JSX.Element {
   // The person's own Hermes (src/hermes/gateway.ts): its seats, and a QR waiting for their yes.
   const [hermes, setHermes] = useState<HermesView | null>(null);
   const [linking, setLinking] = useState<{ link: string; host: string; code: string } | null>(null);
-  const heard = useRef<number | null>(null);
-  // The curator's question waiting on one of the person's tiffins (how it is kept, what to watch): it is what the
-  // agent leans in with, and what the person answers, into that tiffin's alignment (src/track/align.ts).
-  const [asking, setAsking] = useState<TiffinView | null>(null);
-  // A tiffin just made and not yet published: which product leads it, then how many pages it carries.
-  // Where Open goes once a tiffin is made: Mine, or the Lounge for a store someone else holds.
-  const [openIn, setOpenIn] = useState<Tab>('mine');
-  const [making, setMaking] = useState<{ id: string; name: string; leads: Lead[]; pages: number[]; lead?: string } | null>(null);
 
   // The pages of the tab: Lounge is every store's tiffin; Mine is the ones you made. A shared page opens where it is.
   const [fresh, setFresh] = useState(0);
@@ -408,8 +365,8 @@ export function App(): JSX.Element {
 
   // Where the talk goes forward: the answer shown (if any), then the next step.
   const advance = (answer: string | undefined, go: string): void => setTurns((t) => [...t.map((x, i) => (i === t.length - 1 ? { ...x, answer } : x)), { step: go }]);
-  const begin = (step: string, open = true): void => { setTurns((t) => startOver(t, { step })); if (step === 'home') resume.current(); if (open) setCurtain('open'); };
-  /** A new tiffin (the rail's +, the island's last row): the talk opens on Home with no tiffin over it, until the curtain closes. */
+  const begin = (step: string, open = true): void => { setTurns((t) => startOver(t, { step })); if (open) setCurtain('open'); };
+  /** A new tiffin (the rail's +): an agent makes it, so the curtain opens on the agents to connect. */
   const newTiffin = (): void => { setBlank(true); begin('home'); };
   useEffect(() => { if (curtain === 'closed') setBlank(false); }, [curtain]);
   // Signed out (or never in), the talk does not stay on a step for a person: it goes back to the start, where Google is.
@@ -420,21 +377,16 @@ export function App(): JSX.Element {
   }, [me?.person, turns]);
 
   /*
-   * The talk. Before signing in, the agent says who it is and what it keeps, never a question about the person.
-   * After Google: the birth date (theirs to skip), then the agreement, then what they would like more of; each answer is a tap or a
-   * roll, never a form to fill. Every step has the way back at the curtain's top left.
+   * The curtain is the connection screen (owner 2026-12-19, PRODUCT.md "No agent of our own"): signed in, it is every agent the
+   * person can connect, each with whether it is (Agents.tsx). Before that it holds only what an account needs: Google (or the
+   * test sign-in), the birth date (theirs to skip), the agreement, and in the dark look its tone. Each answer is a tap or a
+   * roll, never a form to fill; every step has the way back at the curtain's top left.
    */
   const steps = useMemo<Record<string, Step>>(() => {
-    const name = firstName(me?.person?.name ?? me?.joining?.name ?? '');
-    // A plan that can be connected, or one OpenAI signed out, is one tap away; a working one needs nothing.
-    const plan = rail?.chatgpt;
-    const planChoice: Choice[] = !plan ? [] : !plan.connected ? [{ label: 'Use my ChatGPT', kind: 'quiet', href: '/auth/chatgpt/start' }]
-      : plan.status === 'reconnect' ? [{ label: 'Reconnect ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }] : [];
     const signIn: Choice[] = me?.google ? [{ label: 'Continue with Google', kind: 'solid', icon: 'google', href: googleStart(bring, bring === sharedPage ? sharedKey : null) }]
       : me?.test ? [{ label: 'Continue as a test person', kind: 'solid', go: 'test' }] : [];
     return {
-      hello: { lines: ['Hi, I’m your tiffin agent.'], body: <Mini kind="acts" />, choices: [...signIn, { label: 'Just watch', kind: 'quiet', go: 'watch' }] },
-      watch: { lines: ['Enjoy the pages. Pull me down whenever you want a tiffin of your own.'], foldAfter: 1600 },
+      hello: { lines: [], choices: signIn, body: <Agents /> },
       test: { lines: ['One moment.'] },
       born: {
         lines: [WORDS.born],
@@ -443,61 +395,15 @@ export function App(): JSX.Element {
       young: { lines: ['Accounts open at a later age where you are.', 'The pages are still yours to watch.'], choices: [{ label: 'Keep watching', kind: 'quiet', fold: true }] },
       agree: {
         lines: [],
-        body: <Agree onAgree={async () => { const r = await api.join(false); if (!r.ok) { begin('hello'); return; } if (r.then) { location.assign(r.then); return; } setMe(await api.me()); advance('Agreed', currentLook() === 'dark' ? 'tone' : 'about'); }} />,
+        body: <Agree onAgree={async () => { const r = await api.join(false); if (!r.ok) { begin('hello'); return; } if (r.then) { location.assign(r.then); return; } setMe(await api.me()); advance('Agreed', currentLook() === 'dark' ? 'tone' : 'home'); }} />,
       },
       // Its tone, chosen right after the yes: the curtain the person stands in changes as they tap. The light look has none to choose.
-      tone: { lines: ['Which tone for your tiffin?'], body: <Tones />, choices: [{ label: 'Keep this', kind: 'solid', go: 'about' }] },
-      about: {
-        lines: [WORDS.about],
-        body: <Topics start={me?.person?.topics ?? []} onDone={async (t) => { await api.about(t); setMe(await api.me()); advance(t.length ? TOPICS.filter(([k]) => t.includes(k)).map(([, l]) => l).join(', ') : 'Rather not say', 'model'); }} />,
-      },
-      // The interview that connects the AI they use: asked, then each answer leads to its own connection.
-      model: { lines: ['Which AI do you talk to most?'], choices: [
-        { label: 'ChatGPT', kind: 'quiet', go: 'uses-chatgpt' }, { label: 'Claude', kind: 'quiet', go: 'uses-claude' },
-        { label: 'Hermes', kind: 'quiet', go: 'uses-hermes' }, { label: 'None yet', kind: 'quiet', go: 'ready' }] },
-      app: { lines: ['Add me to it, and it makes tiffins with you.'], body: <Linkup want={turns.find((t) => t.step === 'model')?.answer?.toLowerCase()} />, choices: [{ label: 'Done', kind: 'solid', go: 'ready' }] },
-
-      plan: { lines: [plan?.connected ? 'OpenAI signed me out of your ChatGPT.' : 'Shall I run on your ChatGPT?'], choices: [{ label: plan?.connected ? 'Reconnect ChatGPT' : 'Use my ChatGPT', kind: 'solid', href: '/auth/chatgpt/start' }, { label: 'Not now', kind: 'quiet', go: 'ready' }] },
-      ready: { lines: [me?.person?.topics.length ? 'I’ll start from those.' : 'I’ll start from what you watch.'], body: <Mini kind="fork" />, foldAfter: 3400 },
-      home: { lines: [GREETING], choices: [...planChoice], ask: 'Reply...' },
-      unplug: { lines: ['ChatGPT is disconnected. I’ll run on tiffin.'], foldAfter: 1800 },
-      unlinked: { lines: ['Not connected.'], foldAfter: 1600 },
-      talk: { lines: [], ask: 'Reply...' },
-      align: { lines: asking?.waiting ? [`${asking.subject} — ${asking.waiting}`] : [], ask: 'Answer' },
-      aligned: { lines: ['I’ll keep it that way.'], foldAfter: 1800 },
-      made: { lines: [], choices: [{ label: 'Open', kind: 'solid', go: 'open-made' }], ask: 'Reply...' },
-      lead: {
-        lines: ['Which one leads?'],
-        body: <Leads leads={making?.leads ?? []} onPick={(lead) => { setMaking((m) => (m ? { ...m, lead } : m)); advance(lead, 'count'); }} />,
-      },
-      // The counts the store can fill, as the server offers them.
-      count: {
-        lines: ['How many pages?'],
-        choices: (making?.pages ?? [1]).map((n) => ({ label: n === 1 ? '1 page' : `${n} pages`, kind: 'quiet', go: `pages-${n}` })),
-      },
-      // Connected apps, from the talk's + menu and from You: the AI apps that make tiffins through tiffin's MCP
-      // address (Connect.tsx), and the ChatGPT plan the agent can run on.
-      apps: {
-        lines: ['Connect your AI app and it makes tiffins for you.'],
-        body: <Linkup />,
-        choices: [...planChoice, ...(plan?.connected ? [{ label: 'Disconnect ChatGPT', kind: 'quiet', go: 'unplug' } satisfies Choice] : [])],
-        ask: 'Reply...',
-      },
+      tone: { lines: ['Which tone for your tiffin?'], body: <Tones />, choices: [{ label: 'Keep this', kind: 'solid', go: 'home' }] },
+      home: { lines: [], body: <Agents /> },
     };
-  }, [me, rail, making, asking, curtain, turns, bring]);
+  }, [me, bring]);
   // What the agent runs on is asked once someone is signed in.
   useEffect(() => { if (me?.person) void api.rail().then(setRail); else setRail(null); }, [me?.person?.email]);
-  /** The house's share reached (owner 12-11): what the agent says, with the tap on to the person's own ChatGPT where it can be of use. */
-  const limit = (share: 'talk' | 'make'): { lines: string[]; choices: Choice[] } => {
-    const plan = rail?.chatgpt;
-    return limited(share, !plan?.connected ? 'connect' : plan.status === 'reconnect' ? 'reconnect' : 'none', Date.now());
-  };
-  /** Why a page was not made, for its card: the share reached carries its tap along. */
-  const failure = (code: string): Pick<Making, 'failed' | 'help'> => {
-    if (code !== 'HOUSE_LIMIT' && code !== 'HOUSE_MAKE_LIMIT') return { failed: failedOf(code, ko) };
-    const h = limit(code === 'HOUSE_MAKE_LIMIT' ? 'make' : 'talk'), tap = h.choices[0];
-    return { failed: h.lines[0]!, ...(tap?.href ? { help: { label: tap.label, href: tap.href } } : {}) };
-  };
   useEffect(() => { if (me?.person) void api.hermes().then(setHermes); else setHermes(null); }, [me?.person?.email, curtain]);
   // A QR waiting for a yes is asked first, once someone is signed in.
   useEffect(() => {
@@ -506,151 +412,6 @@ export function App(): JSX.Element {
     sessionStorage.removeItem(LINK);
     void api.hermesLink(link).then((r) => { if (r) { setLinking({ link, ...r }); setProfile('hermes'); } else notify({ title: 'That QR has expired' }); });
   }, [me?.person?.email]);
-  /*
-   * The talk with the person's Hermes: its answers arrive whenever it writes them (it lives on their machine and
-   * asks tiffin for their words), so the talk listens while a Hermes is connected, often with the curtain open.
-   * An answer fills the turn waiting for it, or comes as a turn of its own; a page it sent stands as its card.
-   */
-  useEffect(() => {
-    if (!me?.person || !hermes?.seats.length) return;
-    let on = true, looking = false;
-    const look = async (): Promise<void> => {
-      // One look at a time: a slow answer must not be overtaken by the next tick or a return, which would send the cursor back.
-      if (looking) return;
-      looking = true;
-      const r = await api.hermesLines(heard.current ?? 0).catch(() => null).finally(() => { looking = false; });
-      if (!on || !r) return;
-      if (heard.current === null) { heard.current = r.cursor; return; }
-      heard.current = r.cursor;
-      if (r.working) quietAt.current = Date.now();
-      // While it works, the waiting turn says what it is doing (hermes.ts doingOf).
-      const doing = r.working ? doingOf(r.step) : null;
-      setTurns((t) => { const end = t.at(-1); return end?.waiting && end.doing !== (doing ?? undefined) ? [...t.slice(0, -1), (({ doing: _, ...rest }) => (doing ? { ...rest, doing } : rest))(end)] : t; });
-      // What the person said to Hermes in another window shows here too, as their answer.
-      const said = r.lines.filter((x) => x.who === 'me' && x.win !== WIN);
-      for (const l of r.lines.filter((x) => x.who === 'hermes' || said.includes(x))) {
-        // A line said in another tiffin stays in that tiffin's talk; it comes as a notice, and a tap goes there.
-        if (lineThread(l) !== roomNow.current) {
-          if (l.who === 'hermes') notify(l.page ? { title: l.page.title, line: l.room ?? 'Hermes', color: l.page.color, onTap: () => openPage(l.page!.id) } : { title: l.room ?? 'Home', line: l.text.slice(0, 80) });
-          continue;
-        }
-        if (l.who === 'me') { setTurns((t) => joined(t, [{ n: l.n, win: l.win, who: 'me', text: l.text }])); continue; }
-        if (l.who === 'hermes') quietAt.current = 0;
-        const asked = l.page ? opensOnArrival(askedHermes.current) : false;
-        const turn: Turn = l.page
-          ? { step: 'talk', lines: [], making: { id: l.n, from: l.at, steps: [], tiffin: { name: l.page.tiffin, fresh: false }, made: { ...l.page, took: 0 } } }
-          : { step: 'talk', lines: paragraphs(l.text), ...(l.visual ? { visual: l.visual } : {}), ...(l.next?.length ? { choices: l.next.map((label) => ({ label, kind: 'quiet' as const, say: true })) } : {}) };
-        // A page that follows Hermes's words joins them as their card, so the taps under them stay.
-        setTurns((t) => {
-          const end = t.at(-1);
-          if (end?.waiting) return [...t.slice(0, -1), turn];
-          if (turn.making && end?.step === 'talk' && end.lines?.length && !end.making && !end.answer) return [...t.slice(0, -1), { ...end, making: turn.making }];
-          return [...t, turn];
-        });
-        // A page the person is waiting for opens in Mine on its own; its card stays in the talk behind it.
-        if (l.page && asked) { askedHermes.current = 0; openPage(l.page.id); continue; }
-        if (curtainNow.current !== 'open') { setUnread(true); notify(l.page ? { title: l.page.title, line: 'Hermes', color: l.page.color, onTap: () => openPage(l.page!.id) } : { title: l.seat ?? 'Hermes', line: l.text.slice(0, 80), onTap: () => setCurtain('open') }); }
-      }
-      // Hermes still works after it has spoken (no umbrella while it answered): the umbrella waits under its
-      // words until it is done, or until its next words take its place.
-      setTurns((t) => holdWorking(t, Boolean(r.working), opensOnArrival(askedHermes.current), doing));
-      // No sign of it for 90 s after the person spoke: the umbrella under no words comes down, with the line to say again.
-      if (hasGoneQuiet(quietAt.current, Boolean(r.working))) {
-        quietAt.current = 0;
-        setTurns((t) => { const end = t.at(-1); return end?.waiting && end.step === 'talk' && !end.lines?.length ? [...t.slice(0, -1), { step: 'talk', ...hermesSilent(saidToHermes.current) }] : t; });
-      }
-    };
-    void look();
-    const t = setInterval(() => void look(), curtain === 'open' ? 2500 : 15000);
-    // Back in the window (a tab shown again, a page restored, the network back) it asks at once, as the talk's listening does,
-    // so a timer a phone held still is not waited out (owner 12-11 marathon: the umbrella kept turning after Hermes had answered).
-    const back = (): void => { if (!document.hidden) void look(); };
-    document.addEventListener('visibilitychange', back);
-    addEventListener('pageshow', back);
-    addEventListener('online', back);
-    return () => { on = false; clearInterval(t); document.removeEventListener('visibilitychange', back); removeEventListener('pageshow', back); removeEventListener('online', back); };
-  }, [me?.person?.email, hermes?.seats.length, curtain]);
-  /*
-   * One talk in every window: the talk is kept on the server as it is said (src/model/lines.ts), and
-   * each window reads what came after its cursor, the lines it said itself aside. Opened, it gets the talk so far back
-   *, under the greeting.
-   * It listens closely while the talk is open, now and then while it is folded, and at once when the window is back.
-   */
-  const [forked, setForked] = useState<{ tiffin: string; turn: Turn } | null>(null);
-  // The thread whose kept talk was last read back whole (the effect below): a fork's question waits for its tiffin's.
-  const [heardIn, setHeardIn] = useState<string | null>(null);
-  const talkHeard = useRef<number | null>(null);
-  const roomNow = useRef('');
-  const talkLooking = useRef(false);
-  // Each page is a thread of its tiffin (src/model/lines.ts, owner spec 2026-12-13): the talk stands in the page on screen in Mine, else at Home.
-  const room = threadOf(tab, shown, pages[at]?.id);
-  roomNow.current = room;
-  const roomPage = useRef<string | undefined>(undefined); roomPage.current = room ? pages[at]?.id : undefined;
-  const roomWas = useRef<string | null>(null);
-  // Where the talk is brought back to home, the kept talk is read again and stands there, not a greeting.
-  const resume = useRef<() => void>(() => undefined);
-  useEffect(() => {
-    if (!me?.person) { talkHeard.current = null; roomWas.current = null; return; }
-    let on = true;
-    // Into another thread: its own talk comes back in place of the one left, a clean curtain where it has none (a page
-    // being made keeps its card). Nothing is carried in, from Home or another page.
-    const moved = roomWas.current !== null && roomWas.current !== room;
-    if (moved) { talkHeard.current = null; setTurns((t) => startOver(t, { step: 'home' })); }
-    roomWas.current = room;
-    let quiet = moved;
-    const look = async (): Promise<void> => {
-      if (document.hidden || talkLooking.current) return;
-      talkLooking.current = true;
-      const opened = talkHeard.current === null;
-      const r = await api.talkLines(talkHeard.current, roomPage.current).finally(() => { talkLooking.current = false; });
-      if (!on || !r) return;
-      talkHeard.current = r.cursor;
-      // A talk kept goes on where it stopped; the agent speaks first only into a talk with nothing in it, when the app
-      // opens (a tiffin moved into with no talk of its own is the tiffin's to open: its proposal, below).
-      if (opened) { if (r.lines.length) setTurns((t) => restored(quiet ? startOver(t, { step: 'home' }) : t, r.lines)); else if (!quiet) greet(); quiet = false; setHeardIn(room); return; }
-      const theirs = r.lines.filter((l) => l.win !== WIN);
-      if (theirs.length) setTurns((t) => joined(t, theirs));
-    };
-    void look();
-    resume.current = () => { talkHeard.current = null; void look(); };
-    const t = setInterval(() => void look(), curtain === 'open' ? 2500 : 15000);
-    const back = (): void => { if (!document.hidden) void look(); };
-    document.addEventListener('visibilitychange', back);
-    return () => { on = false; clearInterval(t); document.removeEventListener('visibilitychange', back); };
-  }, [me?.person?.email, curtain, room]);
-  // A fork's question (fork.ts), put after the effect above so a talk started over for the tiffin moved into keeps it.
-  useEffect(() => {
-    if (!forked || !forkAskNow(forked, tab, shown, heardIn === room)) return;
-    const asked = forked.turn;
-    setForked(null);
-    // Over a talk at rest it is the talk; over one the person is in, or a page being made, it comes last.
-    setTurns((t) => (scopeMay(t) ? [asked] : [...t, asked]));
-    setCurtain('open');
-  }, [forked, tab, shown, heardIn, room]);
-  // A question the curator left waiting comes first when the talk is at rest: the lean-in shows it.
-  useEffect(() => {
-    if (!me?.person || curtain === 'open') return;
-    void api.tiffins().then((ts) => {
-      const w = ts.find((t) => t.waiting) ?? null;
-      setAsking(w);
-    });
-  }, [me?.person?.email, curtain]);
-  // The talk at rest (home) turns to the question, whichever of the two came first.
-  useEffect(() => {
-    if (asking && turns.length === 1 && turns[0]!.step === 'home') setTurns([{ step: 'align' }]);
-    if (!asking && turns.length === 1 && turns[0]!.step === 'align') setTurns([{ step: 'home' }]);
-  }, [asking, turns]);
-  // A new question leans in once, the way the first words do, once the pages are in.
-  const leaned = useRef<string | null>(null);
-  const askKey = asking ? asking.id + asking.waiting : null;
-  useEffect(() => {
-    if (!started || !askKey || leaned.current === askKey || curtain !== 'closed' || focusNow.current) return;
-    leaned.current = askKey;
-    if (!autoOnce()) return;
-    return leanNow(LEAN_OUT);
-    // By the question's key, not the object: the list is read again whenever the curtain moves, and a new object for
-    // the same question cleared this timer, leaving the lip down.
-  }, [askKey, started]);
   useEffect(() => { if (me?.person) void api.marks().then(setMarks, () => undefined); else setMarks({ like: [], favorite: [], report: [] }); }, [me?.person?.email]);
 
   useEffect(() => {
@@ -659,17 +420,11 @@ export function App(): JSX.Element {
       if (arrival.young || m.age === 'no' && m.joining === null && arrival.join) { begin('young'); return; }
       if ((arrival.join || m.joining) && !m.person) { begin(m.age === 'ok' ? 'agree' : 'born'); return; }
       if (arrival.error) { notify({ title: 'Google sign-in did not finish' }); begin('hello', false); return; }
-      const fromPlan = sessionStorage.getItem(FROM_PLAN) === '1';
       sessionStorage.removeItem(FROM_PLAN);
-      const resume = m.person ? backFromPlan(arrival.chatgpt, fromPlan) : null;
-      const woke = Boolean(m.person && (arrival.chatgpt === 'first' || arrival.chatgpt === 'ok'));
-      if (resume && woke) wake('plan', true);
-      else if (resume) begin(resume);
-      else if (m.person) begin('home', false);
-      if (woke && !resume) wake('plan');
+      if (m.person) begin('home', false);
       if (arrival.ok && m.person) notify({ title: 'Signed in', line: m.person.email });
       if (arrival.chatgpt && m.person) notify(CHATGPT[arrival.chatgpt] ?? { title: 'ChatGPT did not connect' });
-      if (arrival.google && m.person) { notify(GOOGLE[arrival.google] ?? { title: 'Google did not connect' }); begin('apps'); }
+      if (arrival.google && m.person) { notify(GOOGLE[arrival.google] ?? { title: 'Google did not connect' }); begin('home'); }
     }).catch(() => undefined);
   }, []);
 
@@ -690,28 +445,8 @@ export function App(): JSX.Element {
   const first = useCallback(() => lift.current?.now(), []);
   // A shut stage has no page to wait for: the mark leaves as soon as it says why.
   useEffect(() => { if (closed) lift.current?.now(); }, [closed]);
-  useEffect(() => {
-    if (!started) return;
-    // Docked, until the person has opened the talk once, the lean-in stays and names itself in its pill (no way to
-    // tell there is a chat); after that it steps back. On a phone nothing moves: the umbrella's dot lights (peek.ts).
-    let back: (() => void) | undefined;
-    const a = setTimeout(() => { back = leanNow(localStorage.getItem(TALKED) ? LEAN_OUT : undefined); }, LEAN_IN);
-    return () => { clearTimeout(a); back?.(); };
-  }, [started]);
-
-  /**
-   * The talk leans in by itself (peek.ts leanIn): docked, the pill comes down, and goes back after `ms` (none: it stays);
-   * on a phone the app never moves and the umbrella's dot lights instead. Gives back what undoes a pending step back.
-   */
-  const leanNow = (ms?: number): (() => void) | undefined => {
-    if (leanIn(panel) === 'dot') { setNudged(true); return undefined; }
-    setCurtain((c) => (c === 'closed' && !focusNow.current ? 'peek' : c));
-    if (!ms) return undefined;
-    const t = window.setTimeout(() => setCurtain((c) => (c === 'peek' ? 'closed' : c)), ms);
-    return () => clearTimeout(t);
-  };
   const open = curtain === 'open';
-  useEffect(() => { if (open) { setWaiting(false); setUnread(false); setNudged(false); localStorage.setItem(TALKED, '1'); } }, [open]);
+  useEffect(() => { if (open) localStorage.setItem(TALKED, '1'); }, [open]);
   useEffect(() => {
     const on = (e: KeyboardEvent): void => {
       // In focus the keys are the page's, and Escape only leads out of it (the focus listener below): the page's Escape, handed up
@@ -731,293 +466,17 @@ export function App(): JSX.Element {
     return () => removeEventListener('keydown', on);
   }, [curtain, panel, tab, all, shown, floor, at]);
 
-  const answer = (c: Choice | string, files: Attachment[] = []): void => {
-    if (typeof c === 'string' && turns[turns.length - 1]?.step === 'align' && asking) {
-      const to = asking;
-      advance(c, 'aligned');
-      void api.align(to.id, c).then(() => setAsking(null));
-      return;
-    }
-    if (typeof c === 'string') { talk(c, files); return; }
-    if (c.say) { talk(c.label, [], true); return; }
-    if (c.retry) { talk(c.retry, [], true); return; }
-    if (c.make) { makeStore(c.label, c.make); return; }
+  /** A tap on the curtain: an address to open, the test sign-in, or a step to go to. */
+  const answer = (c: Choice | string): void => {
+    if (typeof c === 'string') return;
     if (c.copy) { void navigator.clipboard?.writeText(c.copy).then(() => notify({ title: 'Copied' }), () => undefined); return; }
-    if (c.go?.startsWith('uses-')) { const to = usesNext(c.go.slice(5) as Uses, rail?.chatgpt); advance(c.label, to === 'hermes' ? 'ready' : to); if (to === 'hermes') setProfile('hermes'); return; }
-    if (c.href) { if (turns[turns.length - 1]?.step === 'plan') sessionStorage.setItem(FROM_PLAN, '1'); location.href = c.href; return; }
+    if (c.href) { location.href = c.href; return; }
     if (c.go === 'test') { advance(c.label, 'test'); void api.testIn(bring ? bringBack(bring, bring === sharedPage ? sharedKey : null) : undefined).then(async () => { setMe(await api.me()); setTurns((t) => [...t.slice(0, -1), { step: 'born' }]); }); return; }
-    if (c.go === 'unplug') { advance(c.label, 'unplug'); void api.plan({ off: true }).then(() => api.rail()).then(setRail); return; }
-    // The greeting's one page (spec 12-11): Start makes it as any page the talk names is made; Hide takes the card away.
-    if (c.go === 'card-start' || c.go === 'card-hide') {
-      const last = turns[turns.length - 1], make = last?.card;
-      setTurns((t) => t.map((x, i) => (i === t.length - 1 ? (({ card: _, ...rest }) => rest)(x) : x)));
-      if (c.go === 'card-start' && make) {
-        const id = Date.now() + Math.random();
-        setTurns((t) => [...t, { step: 'talk', lines: [], making: { id, from: Date.now(), steps: [] } }]);
-        makePage(id, make, linesOf(last, steps).map((l) => ({ who: 'agent' as const, text: l })));
-      }
-      return;
-    }
-    // After a Lounge Fork (spec 12-11): keep only closes the curtain; twist makes the one page, on the original the server reads.
-    if (c.go === 'fork-keep' || c.go === 'fork-twist') {
-      const tw = turns[turns.length - 1]?.twist;
-      setTurns((t) => t.map((x, i) => (i === t.length - 1 ? (({ twist: _, ...rest }) => ({ ...rest, answer: c.label, tapped: true }))(x) : x)));
-      if (c.go === 'fork-keep') { setCurtain('closed'); return; }
-      if (c.go === 'fork-twist' && tw) {
-        const id = Date.now() + Math.random();
-        setTurns((t) => [...t, { step: 'talk', lines: [], making: { id, from: Date.now(), steps: [] } }]);
-        makePage(id, tw, []);
-      }
-      return;
-    }
-    if (c.go === 'open-made') { setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, answer: c.label } : x))); setTab(openIn); setFresh((f) => f + 1); setCurtain('closed'); return; }
-    if (c.go?.startsWith('pages-')) {
-      const m = making;
-      if (!m) return;
-      setTurns((t) => [...t.map((x, i) => (i === t.length - 1 ? { ...x, answer: c.label } : x)), { step: 'talk', lines: [], waiting: true }]);
-      void api.publish(m.id, m.lead ?? m.leads[0]?.name ?? '', Number(c.go.slice(6))).then((r) => setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting
-        ? (r.tiffin ? { step: 'made', lines: [`${r.tiffin.name} is ready, ${r.pages === 1 ? 'one product page' : `${r.pages} product pages`} after its cover.`] } : { step: 'count', lines: [STUMBLE[r.error] ?? 'I lost that one. Pick again?'] })
-        : x))));
-      return;
-    }
     if (c.go) advance(c.label, c.go);
     else setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, answer: c.label } : x)));
     if (c.fold) setCurtain('closed');
   };
-  // Typed or spoken talk: the person's line and what they attached show at once, the agent's comes when it is
-  // written, a paragraph to a bubble. What was said goes along; earlier attachments only as a count.
-  const talk = (text: string, files: Attachment[], tapped = false): void => {
-    const shown = files.map(({ url, type, name }) => ({ url, type, name }));
-    const now: Turn[] = turns.map((x, i) => (i === turns.length - 1 ? { ...x, ...(text ? { answer: text } : {}), ...(shown.length ? { shown } : {}), ...(tapped ? { tapped } : {}) } : x));
-    const said: Said[] = now.flatMap((x) => [
-      ...linesOf(x, steps).map((l) => ({ who: 'agent' as const, text: l })),
-      ...(x.answer || x.shown?.length ? [{ who: 'me' as const, text: x.answer ?? '', ...(x.shown?.length ? { att: x.shown.length } : {}), ...(x.tapped ? { tap: true } : {}) }] : []),
-    ]);
-    setTurns([...now, { step: 'talk', lines: [], waiting: true }]);
-    // What a page would be made from, if the talk names one: the last things the person attached.
-    if (files.length) gave.current = files;
-    // With their own Hermes connected, the person talks to it: its answer comes when it writes it (the listening above).
-    // Only a Hermes that is there now takes the talk; a seat that never came, or went, leaves it to the agent.
-    if (hermes?.seats.some((x) => x.live) && text) { quietAt.current = Date.now(); saidToHermes.current = text; askedHermes.current = Date.now(); void api.hermesSay(text, pages[at]?.id).then((ok) => { if (!ok) setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines: ['That did not reach Hermes. Say it again?'] } : x))); }); return; }
-    // The reply shows as it is written, its paragraphs as lines; the whole answer, read, takes their place.
-    // A visual is drawn as it is written, beside them.
-    const hear = (shown: string, drawn: string): void => {
-      const lines = paragraphs(shown);
-      setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { ...x, lines, streamed: true, visual: drawn || undefined } : x)));
-    };
-    void api.talk(said, files, hear, pages[at]?.id).then((r) => {
-      const off = r.error === 'MODEL_OFF' ? noModel(Boolean(hermes?.seats.length) && !hermes?.seats.some((x) => x.live), text) : null;
-      const held = r.error === 'HOUSE_LIMIT' ? limit('talk') : null;
-      const lines = off ? off.lines : r.text !== undefined ? paragraphs(r.text) : held ? held.lines : [STUMBLE[r.error] ?? 'I lost that one. Say it again?'];
-      // A store's link is talked about as its field first; its own tiffin stays one tap away (owner 2026-12-09).
-      const choices: Choice[] = off ? off.choices : held ? held.choices : offered(r);
-      // The talk named a page: it is made now, from the talk as it stands, and its card joins the agent's reply.
-      const making: Making | undefined = r.make ? { id: Date.now() + Math.random(), from: Date.now(), steps: [], ...(r.meanwhile ? { meanwhile: r.meanwhile } : {}) } : undefined;
-      // A reply that asks whether to go holds its page as a card: theirs to start (talk.ts asksBack).
-      setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines, ...(x.streamed ? { streamed: true } : {}), ...(choices.length && !r.card ? { choices } : {}), ...(making ? { making } : {}), ...(r.card ? { card: r.card } : {}), ...(r.visual ? { visual: r.visual } : {}) } : x)));
-      if (r.error === 'HOUSE_LIMIT' || r.error === 'MODEL_OFF') void api.rail().then(setRail);
-      if (r.make && making) makePage(making.id, r.make, [...said, ...lines.map((l) => ({ who: 'agent' as const, text: l }))]);
-    });
-  };
-  /*
-   * An AI has just been connected (ChatGPT's plan, or an app such as Claude): the agent speaks first, from what the person
-   * likes, and the server hands it which one came (talk.ts). `fresh` starts the talk over, for the way back from OpenAI.
-   * A reply that does not come leaves nothing behind: the connection stands, and nothing is said in place of it.
-   */
-  const wake = useCallback((kind: 'plan' | 'app', fresh = false): void => {
-    const waiting: Turn = { step: 'talk', lines: [], waiting: true };
-    setTurns((t) => (fresh ? [waiting] : [...t, waiting]));
-    if (fresh) setCurtain('open');
-    const hear = (shown: string, drawn: string): void => {
-      setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { ...x, lines: paragraphs(shown), streamed: true, visual: drawn || undefined } : x)));
-    };
-    void api.talk([], [], hear, undefined, kind).then((r) => {
-      if (r.text === undefined) { setTurns((t) => t.filter((x) => !x.waiting)); return; }
-      const lines = paragraphs(r.text), choices: Choice[] = offered(r);
-      setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines, ...(x.streamed ? { streamed: true } : {}), ...(choices.length ? { choices } : {}), ...(r.visual ? { visual: r.visual } : {}) } : x)));
-      if (curtainNow.current !== 'open') notify({ title: 'tiffin', line: plain(lines[0] ?? '').slice(0, 80) });
-    });
-  }, []);
-  /*
-   * The first talk, signed in (spec 12-11, baseline 1): into a talk with nothing kept the agent speaks first from what it read. Its sources
-   * are named by the server and drawn as badges; the page it would make now is a card to start or hide. The greeting is kept as the
-   * talk's first line, so it is not asked again. Nothing comes back: the home stays as it was, nothing stands in.
-   */
-  const greet = useCallback((): void => {
-    const home = (x: Turn[]): boolean => x.length === 1 && x[0]!.step === 'home' && !x[0]!.answer;
-    void api.talk([], [], undefined, undefined, 'home').then((r) => {
-      if (r.text === undefined) return;
-      const card = r.card && 'brief' in r.card ? r.card : undefined;
-      const choices: Choice[] = card ? [] : offered({ ...r, unsure: undefined }).slice(0, 3);
-      setTurns((x) => (home(x) ? [{ step: 'talk', lines: greetingOf(r.text), ...(r.sources?.length ? { sources: r.sources } : {}), ...(card ? { card } : {}), ...(choices.length ? { choices } : {}) }] : x));
-    });
-  }, []);
-  /*
-   * An empty Mine's one button (spec 12-11, baseline 4): the agent reads what it can (the same wake as the greeting) and
-   * names the page; that page is made at once, its card in the talk. Naming none, its words stand as they are.
-   */
-  const [firsting, setFirsting] = useState(false);
-  const makeFirst = (): void => {
-    setFirsting(true);
-    setTurns([{ step: 'talk', lines: [], waiting: true }]);
-    setCurtain('open');
-    void api.talk([], [], undefined, undefined, 'home').then((r) => {
-      setFirsting(false);
-      if (r.text === undefined) { const held = r.error === 'HOUSE_LIMIT' ? limit('talk') : null; setTurns([{ step: 'talk', lines: held ? held.lines : [STUMBLE[r.error] ?? 'I lost that one. Say it again?'], ...(held?.choices.length ? { choices: held.choices } : {}) }]); return; }
-      const lines = greetingOf(r.text), make = r.card && 'brief' in r.card ? r.card : undefined;
-      const said: Turn = { step: 'talk', lines, ...(r.sources?.length ? { sources: r.sources } : {}), ...(make ? {} : { choices: offered({ ...r, unsure: undefined }).slice(0, 3) }) };
-      if (!make) { setTurns([said]); return; }
-      const id = Date.now() + Math.random();
-      setTurns([said, { step: 'talk', lines: [], making: { id, from: Date.now(), steps: [] } }]);
-      makePage(id, make, lines.map((l) => ({ who: 'agent' as const, text: l })));
-    }, () => setFirsting(false));
-  };
-  useEffect(() => {
-    const on = (): void => wake('app');
-    addEventListener(CONNECTED, on);
-    return () => removeEventListener(CONNECTED, on);
-  }, [wake]);
-  /*
-   * Turning to another tiffin on Mine turns the talk to it (spec 12-11, baseline 2): over a talk at rest (scopeMay), the
-   * curtain's top takes the tiffin's capsule and the agent speaks first about it, from its open page, with three taps.
-   * A swipe along the rail is not a call per disk (it waits 1.2 s); each tiffin's proposal is kept for the session.
-   */
-  const turnsNow = useRef(turns); turnsNow.current = turns;
-  const scopes = useRef(new Map<string, Turn>());
-  const scopedOn = useRef<string | null | undefined>(undefined);
-  /**
-   * The talk turned to a tiffin: over a talk at rest the agent speaks first about it, from the page open on it. A pick in
-   * the capsule's reel calls this at once (owner 12-14: the agent went on about the tiffin before); a swipe along the rail
-   * waits, since every disk it passes is not a call.
-   */
-  const scopeTo = (name: string): void => {
-    const at = scopeAt(turnsNow.current, name);
-    if (!at) return;
-    // Over an empty talk it takes the whole talk; after a finished one it comes under it; another tiffin's proposal it replaces.
-    const put = (x: Turn[], turn: Turn): Turn[] => (at === 'over' ? [turn] : at === 'swap' ? [...x.slice(0, -1), turn] : [...x, turn]);
-    const kept = scopes.current.get(name);
-    if (kept) { setTurns((x) => put(x, kept)); return; }
-    const inIt = live.current.all.filter((p) => p.tiffin === name), open = (inIt[live.current.at] ?? inIt[0])?.id;
-    if (!open) return;
-    const before = turnsNow.current;
-    const here = (x: Turn[]): boolean => x.at(-1)?.scope === name && Boolean(x.at(-1)?.waiting);
-    setTurns((x) => put(x, { step: 'talk', scope: name, lines: [], waiting: true }));
-    void api.talk([], [], undefined, open, 'tiffin').then((r) => {
-      if (r.text === undefined) { setTurns((x) => (here(x) ? (at === 'over' ? [{ step: 'home' }] : before.at(-1)?.waiting ? before.slice(0, -1) : before) : x)); if (at === 'over') resume.current(); return; }
-      // Three taps at most (spec 12-11): the agent's three, without the way out a reply in the talk carries.
-      const turn: Turn = { step: 'talk', scope: name, lines: paragraphs(r.text), choices: offered({ ...r, unsure: undefined }).slice(0, 3) };
-      scopes.current.set(name, turn);
-      setTurns((x) => (here(x) ? [...x.slice(0, -1), turn] : x));
-      if (curtainNow.current === 'closed' && !focusNow.current && autoOnce()) leanNow(LEAN_IN);
-    });
-  };
-  useEffect(() => {
-    if (!me?.person || tab !== 'mine' || !shown) return;
-    const was = scopedOn.current; scopedOn.current = shown;
-    if (was === undefined || was === shown) return;
-    const t = setTimeout(() => scopeTo(shown), 1200);
-    return () => clearTimeout(t);
-  }, [shown, tab, me?.person?.email]);
-  /*
-   * A page being made: each step the maker tells joins its card in the talk, the card ticks the time it has taken,
-   * and when the page is in, the card becomes its link (as Pickle shows a mini app being made). The page
-   * is already in Mine, in its tiffin; with the curtain folded it also drops in as a notice. A tap opens it there.
-   */
-  const curtainNow = useRef(curtain);
-  curtainNow.current = curtain;
-  // When the person last spoke to Hermes: a page that comes after is the one they asked for (hermes.ts opensOnArrival).
-  const askedHermes = useRef(0);
-  /** When Hermes last showed a sign (the person's line, or it at work) with nothing since; and the line it was asked. */
-  const quietAt = useRef(0), saidToHermes = useRef('');
   const openPage = useCallback((id: string) => { opening.current = id; setTab('mine'); setFresh((f) => f + 1); setCurtain('closed'); }, []);
-  const makePage = (id: number, make: MakeAsk, said: Said[]): void => {
-    const on = (f: (m: Making) => Making): void => setTurns((t) => t.map((x) => (x.making?.id === id ? { ...x, making: f(x.making) } : x)));
-    const files = gave.current;
-    gave.current = [];
-    // Asked over a page of a tiffin, it is made on that tiffin's talk (its working screen), not another's.
-    const over = roomPage.current;
-    void api.page('brief' in make && over ? { ...make, open: over } : make, said, files).then(async (r) => {
-      // Another page is still being made: this card folds at once, rather than standing at 0:00.
-      if ('error' in r && r.error === 'MAKING') { setTurns((t) => t.map((x) => (x.making?.id === id ? (({ making: _m, ...rest }) => rest)(x) : x))); return; }
-      if ('error' in r) { on((m) => ({ ...m, ...failure(r.error) })); return; }
-      // The run is made on the server: the card follows it, and a closed app finds it again (runs, below).
-      const v = await api.watch(r.id, (v) => { on((m) => ({ ...m, run: v.id, from: v.startedAt, steps: v.steps, ...(v.tiffin ? { tiffin: v.tiffin } : {}), ...cardShownOf(v, m) })); shownNotice(v); });
-      ended(v, (made) => on((m) => cardEndedOf(m, made)));
-    });
-  };
-  /** A run that did not make its page, asked again as it was asked: its card turns back into a making one, in place. */
-  const again = (m: Making): void => {
-    if (!m.run) return;
-    const on = (f: (m: Making) => Making): void => setTurns((t) => t.map((x) => (x.making?.id === m.id ? { ...x, making: f(x.making) } : x)));
-    on(({ failed: _failed, help: _help, ...rest }) => ({ ...rest, from: Date.now(), steps: [] }));
-    void api.again(m.run).then(async (r) => {
-      if ('error' in r) { on((x) => ({ ...x, ...failure(r.error) })); return; }
-      const v = await api.watch(r.id, (w) => on((x) => ({ ...x, run: w.id, from: w.startedAt, steps: w.steps, ...(w.tiffin ? { tiffin: w.tiffin } : {}) })));
-      ended(v, (made) => on((x) => ({ ...x, ...made })));
-    });
-  };
-  /** Runs whose page was shown while they still worked on it: their notice dropped in then, not again at their end. */
-  const shownRuns = useRef(new Set<string>());
-  const shownNotice = (v: RunView): void => {
-    if (v.state !== 'making' || !v.page || shownRuns.current.has(v.id)) return;
-    shownRuns.current.add(v.id);
-    const p = v.page;
-    setUnseen(p.id);
-    if (curtainNow.current !== 'open') notify({ title: p.title, line: p.tiffin, color: p.color, onTap: () => openPage(p.id) });
-  };
-  /** A run that ended: its card becomes the page's link, or says why not; with the curtain folded it also drops in as a notice. */
-  const ended = (v: RunView, card?: (m: Partial<Making>) => void): void => {
-    if (v.state === 'made' && v.page && v.link) {
-      card?.({ made: { id: v.page.id, title: v.page.title, color: v.page.color, link: v.link, took: (v.endedAt ?? Date.now()) - v.startedAt, cover: v.page.cover ?? null, cost: v.costUsd ?? null } });
-      const p = v.page;
-      if (!shownRuns.current.has(v.id)) setUnseen(p.id);
-      if ((curtainNow.current !== 'open' || !card) && !shownRuns.current.has(v.id)) notify({ title: p.title, line: p.tiffin, color: p.color, onTap: () => openPage(p.id) });
-    } else { const why = failure(v.code); card?.(why); if (curtainNow.current !== 'open' || !card) notify({ title: 'Page not made', line: why.failed, onTap: () => setCurtain('open') }); }
-  };
-  /** A run made before the app opened again: its card is back in the talk, as it ended (the link, the page's title, how long it took). */
-  const restore = (v: RunView): void => {
-    const card = madeCard(v, Date.now() + Math.random());
-    if (card) setTurns((t) => (t.some((x) => x.making?.run === v.id) ? t : [...t, { step: 'talk', lines: [], making: card }]));
-  };
-  /** A run still making when the app opened again: its card comes back in the talk, ticking, with its stop, to its end. */
-  const follow = (v: RunView): void => {
-    const id = Date.now() + Math.random();
-    const on = (f: (m: Making) => Making): void => setTurns((t) => t.map((x) => (x.making?.id === id ? { ...x, making: f(x.making) } : x)));
-    setTurns((t) => [...t, { step: 'talk', lines: [], making: { id, run: v.id, from: v.startedAt, steps: v.steps, ...(v.tiffin ? { tiffin: v.tiffin } : {}) } }]);
-    void api.watch(v.id, (w) => { on((m) => ({ ...m, steps: w.steps, ...(w.tiffin ? { tiffin: w.tiffin } : {}), ...cardShownOf(w, m) })); shownNotice(w); }).then((e) => ended(e, (made) => on((m) => cardEndedOf(m, made))));
-  };
-  // Opened again: runs still making come back as their cards, and a page made while the app was closed drops in once.
-  useEffect(() => {
-    if (!me?.person) return;
-    const since = Number(localStorage.getItem(SEEN) ?? 0);
-    localStorage.setItem(SEEN, String(Date.now()));
-    void api.runs().then((runs) => {
-      // The server gives the runs of the last hour, newest first; the talk keeps them in the order they were made.
-      for (const v of [...runs].reverse()) {
-        if (v.state === 'making') follow(v);
-        else {
-          // A page made before the reload keeps its card (title, tiffin, link, time taken) where the talk was, not only its notice.
-          restore(v);
-          if ((v.endedAt ?? 0) > since) ended(v);
-        }
-      }
-    });
-  }, [me?.person?.email]);
-  // A store's tiffin, asked for: each product's photo joins the talk as it is read, so it is seen being made, row by row.
-  const makeStore = (label: string, store: string): void => {
-    setTurns((t) => [...t.map((x, i) => (i === t.length - 1 ? { ...x, answer: label } : x)), { step: 'talk', lines: [], waiting: true }]);
-    const pics: string[] = [];
-    const onLast = (f: (x: Turn) => Turn): void => setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? f(x) : x)));
-    void api.make(store, (image) => { pics.push(image); onLast((x) => ({ ...x, pics: [...pics] })); }).then((r) => {
-      if (!r.tiffin) { onLast(() => ({ step: 'talk', lines: [STUMBLE[r.error] ?? 'I lost that one. Say it again?'] })); return; }
-      // Someone else holds this store's tiffin: it is there to open, not to publish again.
-      setOpenIn(r.yours ? 'mine' : 'lounge');
-      if (!r.yours) { onLast(() => ({ step: 'made', pics, lines: [`${r.tiffin.name} is already in tiffin.`] })); return; }
-      // Read: the person picks the product that leads (unless there is only one), then how many pages.
-      setMaking({ id: r.tiffin.id, name: r.tiffin.name, leads: r.leads, pages: r.pages, ...(r.leads.length === 1 ? { lead: r.leads[0]!.name } : {}) });
-      onLast(() => ({ step: r.leads.length > 1 ? 'lead' : 'count', pics, lines: [`${r.tiffin.name} is read.`, r.leads.length > 1 ? 'Which one leads?' : 'How many pages?'] }));
-    });
-  };
   const back = (): void => {
     if (backOf(turns) === 'fold') { setCurtain('closed'); return; }
     setTurns((t) => t.slice(0, -1).map((x, i, a) => (i === a.length - 1 ? { step: x.step, ...(x.lines ? { lines: x.lines } : {}), ...(x.making ? { making: x.making } : {}) } : x)));
@@ -1025,7 +484,7 @@ export function App(): JSX.Element {
   // Folding after the talk ended starts it over next time it opens.
   useEffect(() => {
     const now = turns[turns.length - 1]?.step ?? '';
-    if (curtain === 'closed' && (steps[now]?.foldAfter || now === 'young')) { setTurns((t) => startOver(t, { step: me?.person ? 'home' : 'hello' })); if (me?.person) resume.current(); }
+    if (curtain === 'closed' && (steps[now]?.foldAfter || now === 'young')) setTurns((t) => startOver(t, { step: me?.person ? 'home' : 'hello' }));
   }, [curtain]);
 
   const page = pages[at];
@@ -1069,7 +528,6 @@ export function App(): JSX.Element {
   useEffect(() => { if (!quiet) setCalm(false); }, [quiet]);
   useEffect(() => { if (!calm) settle(); return () => clearTimeout(idle.current); }, [quiet, calm, tab, settle]);
   // The friend speaks first (CLAUDE.md): when the agent leans in or answers, its marks come back so its dot is seen, then step back again.
-  useEffect(() => { if (nudged || unread) { setCalm(false); settle(); } }, [nudged, unread, settle]);
   useEffect(() => {
     const wake = (): void => { setCalm(false); settle(); };
     // On a computer the hand is a mouse, seldom pressed: moving it brings them back, over the app or over the page (whose bridge says 'stir').
@@ -1125,7 +583,6 @@ export function App(): JSX.Element {
       // A Lounge page stands in Mine as itself (src/store/fork.ts keepPage): there is no copy to twist, so nothing is asked.
       if (r.page === was.id) return;
       // Asked once its tiffin is on screen (forkAskNow, below), not over whichever tiffin Mine opens on first.
-      setForked({ tiffin: was.tiffin, turn: forkAsked({ id: r.page, title: was.title, tiffin: was.tiffin }) });
     });
   };
 
@@ -1147,10 +604,9 @@ export function App(): JSX.Element {
   };
   useEffect(() => { if (pages[at]?.id === unseen) setUnseen(null); }, [pages, at, unseen]);
   /** The umbrella is lit: something waits in the talk (lit.ts). */
-  const umbrellaLit = lit({ signedIn: Boolean(me?.person), opened: !waiting, asking: asking !== null, unread: unread || nudged }) && curtain === 'closed';
   /** The mark (logo.ts): the page not seen yet, else the talk that waits, else home, else from home the Lounge. */
   const onMark = (): void => {
-    const to = logoGoes({ unseen, waiting: umbrellaLit, home: atHome({ tab, shown, first: tiffinsOf(all)[0] ?? null, at, gallery: floor === 'gallery' }) });
+    const to = logoGoes({ unseen, waiting: false, home: atHome({ tab, shown, first: tiffinsOf(all)[0] ?? null, at, gallery: floor === 'gallery' }) });
     if (typeof to === 'object') openPage(to.open);
     else if (to === 'talk') setCurtain('open');
     else if (to === 'lounge') setTab('lounge');
@@ -1191,19 +647,16 @@ export function App(): JSX.Element {
               <Gallery pages={ps} at={v!.at} rail={lane} reading={rd !== null} onShown={first} onOpen={(i, from) => { setAt(i); setReading({ from }); }} />
               {rd && pg && framesOn(on, rest) && !closed && <Opened from={rd.from} pageId={pg.id} leave={leave} onFold={setFolding} onGone={() => { setFolding(false); setReading(null); }}>{page}</Opened>}
             </> : <>{ps.length > 0 && framesOn(on, rest) && !closed && page()}</>}
-            {t === 'mine' && v && !closed && (firstDue(v.all, Boolean(me?.person)) ? <First busy={firsting} onGo={makeFirst} ko={ko} /> : <Tiffins pages={v.all} on={sh} onPick={(c) => { setChannel(c); setAt(0); }} onNew={newTiffin} />)}
+            {t === 'mine' && v && !closed && (firstDue(v.all, Boolean(me?.person)) ? <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} /> : <Tiffins pages={v.all} on={sh} onPick={(c) => { setChannel(c); setAt(0); }} onNew={newTiffin} />)}
           </div>;
         })}
       </div>{tab === 'mine' && askedMine && me && !me.person && !closed && <Locked pages={held.lounge?.all ?? []} way={signInWay(me)} />}{closed && <Shut why={closed} behind={held.lounge?.all.find((p) => p.id.startsWith('pg_') && p.cover)} onLounge={() => { unshut(); setTab('lounge'); }} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}</div>
-      <Header tab={tab} onTab={(t) => { if (closed) unshut(); if (t === 'mine') setAskedMine(true); setTab(t); }} onMark={onMark} waiting={umbrellaLit} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
+      <Header tab={tab} onTab={(t) => { if (closed) unshut(); if (t === 'mine') setAskedMine(true); setTab(t); }} onMark={onMark} me={me} onAgents={() => setCurtain('open')} onPerson={() => setProfile(true)} />
       {calm && quiet && !focus && <div className="wake" aria-hidden="true" />}
       <button className="focus-exit tap" type="button" aria-label="Close" data-on={focus ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={() => setFocus(false)}><i><Close /></i></button>
     </div>
     {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" data-sound="none" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
-    <Curtain ko={ko} first={firstVisit} picked={me?.person && tab === 'mine' && !blank ? shown : null} tint={room ? (pages[at] ?? pages[0])?.color ?? null : null}
-      onSwipe={(step) => { const next = tiffinBeside(tiffinsOf(all), shown, step); if (next) { setChannel(next); setAt(0); } }} tiffins={tiffinsOf(all)} onPick={(c) => { setChannel(c); setAt(0); scopedOn.current = c; scopeTo(c); }} onFresh={newTiffin} docked={panel > 0} focus={panel > 0 && matchMedia('(hover: hover) and (pointer: fine)').matches} state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom}
-      onApps={() => { if (turns[turns.length - 1]?.step !== 'apps') advance(undefined, 'apps'); }} onOpen={openPage} onStop={(run) => void api.stop(run)} onAgain={again}
-      onRefuse={(why) => notify(typeof why === 'object' ? htmlTooBig(why.html, ko) : { title: 'That one can’t go along', line: 'Photos, or PDFs up to 3 MB, three at a time' })} />
+    <Curtain ko={ko} first={firstVisit} docked={panel > 0} state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom} />
     {said && page && <Comments page={page} me={me?.person ? { name: me.person.name, picture: me.person.picture } : null} onClose={() => setSaid(false)} onCount={(n) => setCounts((c) => ({ ...c, [page.id]: n }))} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}
     {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => setMore(false)} viaKey={page.id === sharedPage ? sharedKey : null}
       onKey={(key) => { const id = page.id; setAll((a) => a.map((x) => (x.id === id ? { ...x, key: key ?? undefined } : x))); }}
