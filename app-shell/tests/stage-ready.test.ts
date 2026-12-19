@@ -51,6 +51,10 @@ describe('what stands on the stage until the page has drawn', () => {
     expect(waitStyle({ color: '#24343A' })).toEqual({ backgroundColor: '#24343A' });
     expect(waitStyle({ color: '' })).toEqual({});
   });
+  it('on a wide stage stands the picture at its own shape in the middle, on the page\'s colour, never blown up to the width', () => {
+    const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/@media \(min-width: 720px\) \{ \.pages \.wait \{ background-size: contain; background-repeat: no-repeat; \} \}/);
+  });
   it('nudges a frame that has not drawn well within a second', () => {
     expect(NUDGE_MS).toBeLessThan(1000);
   });
