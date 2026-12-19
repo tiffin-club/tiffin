@@ -43,7 +43,7 @@ describe('the box the app tells a page', () => {
     expect(css).toContain(".app:not([data-focus]) .face:has(> .tiffins) .pages { left: var(--rail-w); }");
     expect(css).not.toMatch(/\] \.face:has\(> \.tiffins\) \.pages/);
   });
-  it('measures what the app draws in the mode it is in: all its marks (faded or not, so the page never moves), in focus the button back', () => {
+  it('measures what the app draws in the mode it is in: all its marks, in focus the button back', () => {
     const pages = read('../web/src/Pages.tsx');
     expect(pages).toMatch(/if \(focusRef\.current\) add\(app\.querySelector\('\.focus-exit'\)\);/);
     expect(pages).not.toMatch(/calmRef/);

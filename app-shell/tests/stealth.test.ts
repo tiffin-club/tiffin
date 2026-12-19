@@ -1,5 +1,5 @@
-// The stage stepped back (spec 12-16 ④): the page runs under the whole screen, the app's marks go after 2.5 s with no hand
-// (a touch on the page never hides them, docs/INTERACTION_SPEC.md §1), and a touch on the app brings them back. The real browser holds it in tests/stealth.e2e.mjs.
+// The home keeps its chrome (owner 12-19): the header and the rail never step back after a while with no hand on the app.
+// Only Focus hides them (docs/INTERACTION_SPEC.md §1, State B). The real browser holds it in tests/stealth.e2e.mjs.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -7,34 +7,31 @@ const read = (p: string): string => readFileSync(new URL(p, import.meta.url), 'u
 const app = read('../web/src/App.tsx');
 const css = read('../web/src/styles.css');
 const pages = read('../web/src/Pages.tsx');
+const bridge = read('../src/play/bridge.client.js');
 
-describe('the stage steps back', () => {
-  it('after 2.5 s with no hand on the app, and never because the page was touched (State A, docs/INTERACTION_SPEC.md §1)', () => {
-    expect(app).toMatch(/export const CALM_AFTER = 2500;/);
-    expect(app).toMatch(/window\.setTimeout\(\(\) => setCalm\(true\), CALM_AFTER\)/);
+describe('the home keeps its chrome', () => {
+  it('has no timer that steps the marks back, and no touch hides them (State A, docs/INTERACTION_SPEC.md §1)', () => {
+    expect(app).not.toMatch(/CALM_AFTER|setCalm|data-calm/);
     expect(app).not.toMatch(/onTouched/);
     expect(pages).not.toMatch(/onTouched/);
-    // Not while the opening mark is still up: the person sees the header once the app is there.
-    expect(app).toMatch(/const quiet = started && curtain === 'closed'/);
   });
 
+  it('has no style that fades the header, the rail or the names out of Focus, and no band laid over the header to wake it', () => {
+    expect(css).not.toMatch(/data-calm/);
+    expect(css).not.toMatch(/^\.wake \{/m);
+    expect(app).not.toMatch(/className="wake"/);
+  });
 
-  it('the page is not moved as the marks go and come: it stands below the header either way, and no rule keeps it above the foot', () => {
+  it('only Focus hides them', () => {
+    expect(css).toMatch(/\.app\[data-focus\] :is\(\.header, \.rail, \.info, \.tiffins\) \{ opacity: 0; visibility: hidden; pointer-events: none;/);
+  });
+
+  it('the page is not told a mouse stirred: nothing waits to be woken', () => {
+    expect(bridge).not.toMatch(/tiffin: "stir"/);
+    expect(app).not.toMatch(/'stir'/);
+  });
+
+  it('the page stands below the header, with no rule keeping it above the foot', () => {
     expect(css).not.toMatch(/^\.app:not\(\[data-focus\]\) \.pages \{[^}]*bottom:/m);
-    expect(css).not.toMatch(/data-calm\][^{]*\.pages \{/);
-  });
-
-  it('only the foot\'s arrows, dots and day stay: the rail goes whole, Focus too, so no lone ⛶ floats on a page that already fills the screen', () => {
-    expect(css).toMatch(/\.app\[data-calm\] :is\(\.header, \.tiffins, \.rail\) \{ opacity: 0; pointer-events: none; \}/);
-    expect(css).toMatch(/\.app\[data-calm\] :is\(\.info \.title, \.info \.from > :not\(\.day, \.by\)\) \{ opacity: 0; \}/);
-    expect(css).not.toMatch(/data-calm\][^{]*aria-label='Focus'/);
-  });
-
-  it('comes back within 200 ms of a touch on the app, without drawing the app again mid-key', () => {
-    expect(css).toMatch(/\.header, \.rail, \.rail > \* \{ transition: opacity 160ms/);
-    expect(app).toMatch(/addEventListener\('pointerdown', wake, true\); addEventListener\('keydown', wake, true\)/);
-    expect(app).not.toMatch(/setStirred/);
-    // A touch where the header stood wakes it: the band the page is told is not its own (Pages \`measure\`).
-    expect(css).toMatch(/\.wake \{[^}]*height: calc\(var\(--safe-top\) \+ 56px\)/);
   });
 });
