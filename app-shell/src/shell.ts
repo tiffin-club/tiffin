@@ -5,6 +5,11 @@
  * host besides its own: ElevenLabs' realtime speech-to-text, with a single-use token (src/hear/hear.ts).
  * Inline styles stay allowed for the positions React sets on elements.
  */
+/**
+ * Scripts come from the app's own bundle (/assets/, built by Vite) and /look.js, never from anywhere else on its origin:
+ * a page's uploaded scripts live on this origin too (/play/<id>/assets/), and must never run as the app (2026-12-19).
+ */
+export const shellCsp = (origin: string): string => SHELL_CSP.replace("script-src 'self';", `script-src ${origin}/assets/ ${origin}/look.js;`);
 export const SHELL_CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-src 'self' https://www.youtube-nocookie.com https://open.spotify.com https://embed.music.apple.com https://w.soundcloud.com; img-src 'self' data: blob: https:; connect-src 'self' wss://api.elevenlabs.io; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 /** The app itself may hear the person, for talking to the agent, and ask where they are, for the weather (src/weather/weather.ts); the pages it plays may do neither, and nothing may use the camera (a photo is taken by the system's own camera, through the file picker). */
 export const SHELL_PERMISSIONS = 'camera=(self), microphone=(self), geolocation=(self), payment=()';

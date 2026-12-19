@@ -74,8 +74,9 @@ export function playHeaders(appOrigin: string, model: boolean | readonly string[
     'content-security-policy': [
       'sandbox allow-scripts allow-pointer-lock',
       "default-src 'none'",
-      `script-src 'unsafe-inline' 'unsafe-eval' blob: ${CDNS} ${appOrigin}${KIT_JS_PATH} ${appOrigin}${THREE_DIR}`,
-      `style-src 'unsafe-inline' ${CDNS} https://fonts.googleapis.com ${appOrigin}${FONT_DIR} ${appOrigin}${KIT_CSS_PATH}`,
+      // A bundle's own script chunks and stylesheets (a built web app, 2026-12-19) load from its own files, and no one else's.
+      `script-src 'unsafe-inline' 'unsafe-eval' blob: ${CDNS} ${appOrigin}${KIT_JS_PATH} ${appOrigin}${THREE_DIR}${own ? ' ' + own : ''}`,
+      `style-src 'unsafe-inline' ${CDNS} https://fonts.googleapis.com ${appOrigin}${FONT_DIR} ${appOrigin}${KIT_CSS_PATH}${own ? ' ' + own : ''}`,
       `font-src data: ${CDNS} https://fonts.gstatic.com ${appOrigin}${FONT_DIR}${own ? ' ' + own : ''}`,
       // A page may unpack its own embedded files and show images or video; it still cannot call any server.
       // A bundle may also fetch its own files (a model loader reads assets/knot.glb), and nothing else.

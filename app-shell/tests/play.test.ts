@@ -62,7 +62,9 @@ describe('the app serves it', () => {
     const app = await get('/', 'document');
     const csp = app.headers.get('content-security-policy')!;
     expect(csp).toContain("frame-src 'self' https://www.youtube-nocookie.com https://open.spotify.com https://embed.music.apple.com https://w.soundcloud.com;");
-    expect(csp).toContain("script-src 'self';");
+    // Its own bundle and look.js only: a page's uploaded script under /play/ is on the same origin and never runs as the app.
+    expect(csp).toMatch(/script-src https?:\/\/[^ ]+\/assets\/ https?:\/\/[^ ]+\/look\.js;/);
+    expect(csp).not.toMatch(/script-src[^;]*'self'/);
     expect(app.headers.get('content-type')).toContain('text/html');
     expect(await app.text()).toContain('id="root"');
   });
