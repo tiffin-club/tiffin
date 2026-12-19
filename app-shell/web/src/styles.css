@@ -93,11 +93,11 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .face[data-on], .face[data-lean] { visibility: visible; transition-delay: 0s; }
 .face[data-on] { pointer-events: auto; }
 .pages { position: absolute; inset: 0; }
-/* Out of focus the stage is drawn in the box the header, the rail and the foot leave (safe.ts HEAD, RAIL, FOOT): none of them lies over a page. In focus it has the whole screen. */
+/* Out of focus the stage starts below the header; the rail and the foot float over it at every width. In focus it has the whole screen. */
 /* On a phone the stage keeps the whole width and only the rail floats over its right edge (owner 12-13: the page grew too narrow). */
 /* The box clips what is posed outside it (push neighbours, a sideways slide), so no page shows under the foot or the rail. */
 .app:not([data-focus]) .pages { overflow: hidden; }
-@media (min-width: 720px) { .app:not([data-focus]) .pages { right: 72px; } }
+/* From a tablet's width up the rail floats over the page as on a phone: no column of its own, which stood empty as a band when the rail stepped back (review 12-19). */
 .face[data-on] { background: var(--tone, var(--deep)); }
 .pages iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--deep); }
 .pages[data-settle] iframe, .pages[data-settle] .dim { transition: transform 360ms var(--ease), opacity 360ms var(--ease), visibility 360ms; }
@@ -543,7 +543,8 @@ html[data-posture='medium'] .face:has(> .tiffins), html[data-posture='expanded']
 html[data-posture='medium'] .app:not([data-focus]) .face:has(> .tiffins) .pages, html[data-posture='expanded'] .app:not([data-focus]) .face:has(> .tiffins) .pages { left: var(--rail-w); }
 html[data-posture='medium'] .face:has(> .tiffins) .gallery, html[data-posture='expanded'] .face:has(> .tiffins) .gallery { padding-left: calc(var(--rail-w) + 4px); }
 @media (min-width: 720px) {
-  .rail { right: 24px; }
+  /* Over a page that may be light, the rail stands on the app's glass: its own material (CONTENT_BOUNDARY.md), never the page's. */
+  .rail { right: 16px; padding: 4px 0; border-radius: 28px; background: rgba(20, 20, 21, .5); -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8); }
   .focus-exit { right: max(26px, calc(env(safe-area-inset-right) + 4px)); }
   .info { left: 32px; bottom: 32px; }
   .info[data-railed] { bottom: 100px; }
