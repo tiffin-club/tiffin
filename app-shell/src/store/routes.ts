@@ -185,7 +185,8 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     const made = [...(p ? [...await keyed(env as LinkEnv & { DB: D1Database }, await ownPages(env.DB, p.id, placeOf(env))), ...await keptPagesOf(env, p.id), ...await forkPagesOf(env, p.id)] : []), ...rows.flatMap((r, i) => pagesOf(r, stores[i]))];
     // The Lounge leads with what was posted last, a page sent from Mine and a store's tiffin alike, then the house's.
     const sent = mine ? [] : await loungePages(env.DB, placeOf(env));
-    let pages: (PageInfo & { takes?: PageInfo[] })[] = mine && made.length ? made
+    // Mine is only what the person keeps (owner 2026-12-19, the strip): nothing of theirs, it is empty, and the home says so by its shape.
+    let pages: (PageInfo & { takes?: PageInfo[] })[] = mine ? made
       : marked ? [...sent.map(({ at: _, ...page }) => page), ...made, ...house]
       : [...byPosted(sent.map(({ at, ...page }) => ({ at, pages: [page] })), rows.map((r) => ({ at: r.made_at ?? 0, pages: pagesOf(r) }))), ...house];
     // A subject is listed once, its other takes under it (src/page/takes.ts).
@@ -206,7 +207,11 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     const said = (await Promise.all(pieces.map(async (part) => (await env.DB!.prepare(`SELECT page_id, COUNT(*) AS n FROM comments WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
       .bind(...part).all<{ page_id: string; n: number }>()).results))).flat();
     const counted = <T extends PageInfo>(x: T): T => ({ ...x, likes: counts.find((c) => c.page_id === x.id)?.n ?? 0, comments: said.find((c) => c.page_id === x.id)?.n ?? 0 });
-    return json({ pages: pages.map((x) => ({ ...counted(x), ...(x.takes ? { takes: x.takes.map(counted) } : {}) })) });
+    // Mine says when someone else last played each of the person's own pages (src/page/views.ts never counts the owner's), so its card lights.
+    const own = mine ? pages.filter((x) => x.id.startsWith('pg_') && !(x as { kept?: true }).kept).map((x) => x.id) : [];
+    const used = new Map((await Promise.all(Array.from({ length: Math.ceil(own.length / 90) }, (_, i) => own.slice(i * 90, i * 90 + 90)).map(async (part) => (await env.DB!.prepare(`SELECT page_id, MAX(at) AS at FROM page_views WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
+      .bind(...part).all<{ page_id: string; at: number }>()).results))).flat().map((r) => [r.page_id, r.at]));
+    return json({ pages: pages.map((x) => ({ ...counted(x), ...(used.has(x.id) ? { used: used.get(x.id) } : {}), ...(x.takes ? { takes: x.takes.map(counted) } : {}) })) });
   }
 
   const play = path.match(/^\/play\/t-([a-z0-9-]{1,48})(?:\.([1-9]\d?))?$/);

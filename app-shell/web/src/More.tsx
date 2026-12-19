@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type JSX } from 'react';
+import { Fragment, useEffect, useState, type JSX, type ReactNode } from 'react';
 import { api, type Details, type PageInfo } from './api.js';
 import { Check, Copy, Down, Flag, Hide, Info, Share, Star, Trash } from './icons.js';
 import { madeByLine, nameOf, type MadeBy } from './madeby.js';
@@ -43,7 +43,8 @@ export function DetailsView({ d, onLink, exportFrom }: { d: Details; onLink?: (s
   </>;
 }
 
-export function More({ page, favorite, reported, onFavorite, onShare, onCopy, onReport, onClose, onHide, onDelete, viaKey = null, onKey }: {
+export function More({ page, favorite, reported, onFavorite, onShare, onCopy, onReport, onClose, onHide, onDelete, viaKey = null, onKey, head }: {
+  /** What the rail held beside the page (Like, Comments, Save, Send to the Lounge, Turn over), first in the menu. */ head?: ReactNode;
   page: PageInfo; favorite: boolean; reported: boolean; onFavorite: () => void; /** Out of the app: the system's share sheet with its link (the rail's tray sends it to the Lounge). */ onShare: () => void; /** The page's address, to the clipboard: whether it went. */ onCopy: () => Promise<boolean>; onReport: () => void; onClose: () => void;
   /** Its owner's alone: hide it out of Mine, or delete it (both with ten seconds to undo). */ onHide?: () => void; onDelete?: () => void;
   /** The key it was opened by, for its Details; its owner's new key, or none once the link is stopped. */ viaKey?: string | null; onKey?: (key: string | null) => void;
@@ -73,6 +74,7 @@ export function More({ page, favorite, reported, onFavorite, onShare, onCopy, on
     <div className="more-menu" role="dialog" aria-label={details ? `${page.title}, details` : page.title}>
       {details ? <DetailsView d={details} onLink={own ? relink : undefined} exportFrom={own ? `/api/pages/${page.id}/export` : undefined} /> : <>
       {own?.made && <small className="made-by">{madeByLine(own.made).split(' · ').map((w, i) => <Fragment key={i}>{i ? ' · ' : ''}<span>{w}</span></Fragment>)}</small>}
+      {head}
       <div className="rows">
         <button className="row tap" type="button" aria-pressed={favorite} onClick={onFavorite}><span className="row-mark"><Star on={favorite} /></span>{favorite ? 'Favorited' : 'Favorite'}</button>
         <button className="row tap" type="button" onClick={onShare}><span className="row-mark"><Share /></span>Share</button>

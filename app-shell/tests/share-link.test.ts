@@ -15,15 +15,14 @@ describe('a page a link names, that no feed brought', () => {
     expect(linkedOf('pg_a', { error: 'NOT_FOUND' })).toBeNull();
   });
   it('someone else\'s opens in the Lounge, never in the opener\'s Mine; their own in Mine', () => {
-    expect(app).toMatch(/if \(found\.own\) \{ lone\.current = found\.page;/);
-    expect(app).toMatch(/else \{ guest\.current = found\.page;[^}]*hop\.current = 'lounge'; setTab\('lounge'\)/);
-    expect(app).toMatch(/tab === 'lounge' && guest\.current \? withPage\(got, guest\.current\)/);
+    expect(app).toMatch(/if \(a && 'page' in a\) named\.current = \{ page: a\.page, own: a\.own \};/);
+    expect(app).toMatch(/setMine\(stand\(m \?\? \[\], true\)\); setLounge\(stand\(l \?\? \[\], false\)\);/);
   });
   it('a person\'s page in the Lounge has no comments (they take store pages only)', () => {
-    expect(app).toMatch(/said=\{t === 'lounge' && !pg\.id\.startsWith\('pg_'\)/);
+    expect(app).toMatch(/const commentable = page && on === 'lounge' && !page\.id\.startsWith\('pg_'\);/);
   });
   it('a link to a page that is gone says so, instead of landing on another page without a word', () => {
-    expect(app).toMatch(/if \(!found\) \{ sharedLeft\.current = null; notify\(\{ title: 'That page is gone' \}\); return; \}/);
+    expect(app).toMatch(/else \{ notify\(\{ title: 'That page is gone' \}\); lift\.current\?\.now\(\); \}/);
   });
 });
 
@@ -36,7 +35,7 @@ describe('a shared link carries the page\'s key', () => {
     expect(addressOf('pg_a', 'page', 'abc.def')).toBe('/?p=pg_a&k=abc.def');
     expect(linkedOf('pg_a', { look: { tiffin: 'Sea', color: '#123', title: 'Tide' } }, 'abc.def')?.page.key).toBe('abc.def');
     expect(app).toMatch(/const url = linkOf\(location\.origin, page\);[\s\S]*const url = linkOf\(location\.origin, page\);/);
-    expect(app).toMatch(/api\.lone\(want, want === sharedPage \? sharedKey : null\)/);
+    expect(app).toMatch(/arrive\(sharedPage, sharedKey\)/);
     expect(readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8')).toMatch(/\$\{p\.key \? `&k=\$\{encodeURIComponent\(p\.key\)\}` : ''\}/);
   });
 });

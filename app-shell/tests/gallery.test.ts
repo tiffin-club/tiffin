@@ -116,35 +116,3 @@ describe('it folds back into its card, not toward the middle', () => {
 
 /* What the code is held to, read from its source: the pieces are tested above, these hold that they are wired. */
 const web = (f: string): string => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
-describe('the floors are wired', () => {
-  const app = web('App.tsx'), pages = web('Pages.tsx');
-
-  it('Mine shows the gallery as its floor, and the page plays over it only where it has been opened', () => {
-    expect(app).toContain('<Gallery');
-    expect(app).toContain('<Opened');
-    expect(app).toContain('hasGallery(');
-  });
-
-  it('Mine opens on its page full screen, playing at once; the gallery is under it, not the first thing shown', () => {
-    expect(app).toMatch(/useState<Opening \| null>\(\{ from: null \}\)/);
-    // the gallery tells the app it is the first thing shown only where no page covers it
-    expect(web('Gallery.tsx')).toMatch(/if \(!reading\) onShown\(\)/);
-  });
-
-  it('a page opened over the gallery takes its sweeps by their grip: folds back, the line, or a turn', () => {
-    expect(pages).toContain('inPage({ drag: hand })');
-    expect(pages).toContain("g === 'across'");
-    expect(app).toMatch(/stow=\{/);
-  });
-
-  it('left folds an opened page back, and the line goes on from there by moveOf', () => {
-    expect(app).toContain("inPage({ key: e.key })");
-    expect(app).toMatch(/moveOf\(tab, floor/);
-  });
-
-  it('the tabs read Mine, then Lounge', () => {
-    const h = web('Header.tsx');
-    expect(h.indexOf(">Mine</button>")).toBeGreaterThan(-1);
-    expect(h.indexOf(">Mine</button>")).toBeLessThan(h.indexOf(">Lounge</button>"));
-  });
-});

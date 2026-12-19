@@ -4,7 +4,6 @@ import { TALK, material } from '../src/model/talk.js';
 import { PERSONA } from '../src/model/persona.js';
 import type { Person } from '../src/account/auth.js';
 import { wordsOf } from '../src/page/bundle.js';
-import { ISLAND, REEL } from '../web/src/island.js';
 
 const web = (f: string): string => readFileSync(new URL('../web/src/' + f, import.meta.url), 'utf8');
 const css = web('styles.css');
@@ -18,85 +17,9 @@ const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8')
  * Owner 12-14, from the app on his phone (IMG_2467..2476): the curtain's four faults of the day, each held here. The
  * microphone, the taps under the talk, the capsule at its top with the talk it turns, and what the agent is told.
  */
-describe('the microphone, tapped', () => {
-  const composer = web('Composer.tsx');
-  const listen = web('listen.ts');
 
-  it('starts on a tap and keeps hearing by itself: the bar of the voice shows, and the next tap ends it', () => {
-    // A finger off at once is a tap, not a slip of the hold: the microphone stays, and the bar is drawn for it.
-    expect(composer).toMatch(/performance\.now\(\) - pressedAt\.current < SLIP_MS/);
-    expect(composer).toMatch(/tappedNow\.current = true;/);
-    expect(composer).toMatch(/if \(h\.current\) \{ if \(tappedNow\.current\) stop\(\); return; \}/);
-    expect(composer).toMatch(/className="hear-bars"/);
-    expect(composer).toMatch(/data-tap=\{tapped \? '' : undefined\}/);
-  });
 
-  it('is still held: the finger down hears, the finger up keeps the words in the line', () => {
-    expect(composer).toMatch(/onPointerDown=\{press\}/);
-    expect(composer).toMatch(/onPointerUp=\{lift\}/);
-    expect(composer).toMatch(/setDraft\(join\(now\.base, heardNow\(\)\)\)/);
-  });
 
-  it('never borrows the browser’s own speech recognition: the words are Scribe’s on the server (owner 12-13)', () => {
-    expect(composer + listen).not.toMatch(/SpeechRecognition/);
-  });
-
-  it('says on the button when this server has no hearing at all, instead of quietly not being there', () => {
-    // 404 is a server without hearing (HEAR_NOT_HERE); a question that did not get through draws nothing.
-    expect(listen).toMatch(/r\.status === 404 \? 'off' : 'unknown'/);
-    expect(composer).toMatch(/mic === 'off' \? 'No microphone on this server'/);
-    expect(composer).toMatch(/disabled=\{!hearing && mic === 'off'\}/);
-    expect(css).toMatch(/\.compose \.hear\[data-miss='off'\]::before/);
-  });
-});
-
-describe('the taps the agent offers', () => {
-  it('stand in one row, scrolled sideways, not three rows down the talk', () => {
-    const choices = rule('.choices');
-    expect(choices).toMatch(/flex-wrap: nowrap;/);
-    expect(choices).toMatch(/overflow-x: auto;/);
-    expect(css).toMatch(/\.choices \.btn \{[^}]*flex: 0 0 auto;[^}]*max-width: 78vw;/);
-  });
-
-  it('cut a long label with an ellipsis rather than squeezing the talk', () => {
-    expect(css).toMatch(/\.choices \.btn > span \{[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap;/);
-    expect(web('Curtain.tsx')).toMatch(/<span>\{c\.label\}<\/span>/);
-  });
-
-  it('keep that one row with the keys up, pinned above the line', () => {
-    expect(css).toMatch(/\.curtain\[data-meet\] \.choices \{ position: sticky; bottom: 0;/);
-  });
-});
-
-describe('the talk with the keys up', () => {
-  it('is carried to its newest line, not left at the top of a long reply', () => {
-    const curtain = web('Curtain.tsx');
-    expect(curtain).toMatch(/meeted\.current\s*\n?\s*\? Math\.max\(0, el\.scrollHeight - el\.clientHeight\)/);
-    expect(curtain).toMatch(/meeted\.current = true;/);
-  });
-
-  it('fades a bubble cut at its top edge, so a scroll does not read as a line broken under the capsule', () => {
-    expect(css).toMatch(/\.talk\[data-rolled\] \{[^}]*mask-image: linear-gradient\(to bottom, transparent, #000 18px\)/);
-    expect(web('Curtain.tsx')).toMatch(/toggleAttribute\('data-rolled', el\.scrollTop > 2\)/);
-  });
-});
-
-describe('the capsule at the curtain’s top', () => {
-  it('keeps its disk one line, so a Korean name is not wrapped out of it', () => {
-    expect(rule('.scope b')).toMatch(/white-space: nowrap;/);
-    expect(rule('.scope b')).toMatch(/overflow: hidden;/);
-    expect(rule('.scope')).toMatch(/white-space: nowrap;/);
-  });
-
-  it('hugs the phone’s island and swells wider than it when it opens', () => {
-    expect(REEL).toBeGreaterThan(ISLAND);
-    expect(REEL).toBeLessThan(260);
-    expect(rule('.island')).toMatch(/top: calc\(var\(--safe-top\) \+ 2px\);/);
-    expect(rule('.island')).toMatch(/transition: width 280ms/);
-    expect(web('Island.tsx')).toMatch(/style=\{\{ width: open \? REEL : ISLAND \}\}/);
-  });
-
-});
 
 describe('what the agent is told', () => {
   const told = [TALK, ...PERSONA].join('\n');

@@ -4,6 +4,22 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-19: the Lounge is one shelf, newest first; Mine is only what the person keeps (the strip)
+
+**Why.** The home becomes one strip (owner 2026-12-19): Mine above, the Lounge below. The Lounge's order is a public rule,
+so it is written here.
+
+**What changes.**
+- The Lounge is listed newest post first: a page by when its owner sent it, a store's tiffin by when it was made, a
+  store's pages kept together (`byPosted`, `app-shell/src/store/routes.ts`; `app-shell/tests/lounge-order.test.ts`).
+  tiffin's own house pages carry no post date and stand after every post.
+- Mine holds only what the person keeps (Shared and Received). Someone with nothing there is shown an empty Mine that
+  leads to connecting their agents, never the Lounge's pages in its place.
+- Mine tells its owner, by a ring on the card, that someone else played their page since they last opened it here. Who
+  played it, and how often, stays in that page's Details.
+
+**Effect.** No page is refused or let through by this; it changes only where pages stand on the home.
+
 ## 2026-12-19: the floor is one, and it is advice beyond what never plays (decisions D2, D3)
 
 **Why.** tiffin turns from a curator that makes pages into the place where any agent's web app is uploaded and shared.

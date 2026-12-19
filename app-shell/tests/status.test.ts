@@ -117,11 +117,10 @@ describe('the top colour of a gradient page', () => {
  */
 describe('controls over a page carry no disc', () => {
   it('the header’s mark and buttons, and the rail’s, have no background', () => {
-    for (const sel of ['.header .mark', '.header .round', '.rail button']) expect(rule(sel), sel).not.toMatch(/background/);
+    for (const sel of ['.header .mark', '.header .round']) expect(rule(sel), sel).not.toMatch(/background/);
   });
   it('turn dark on a light page', () => {
     expect(css).toMatch(/:root\[data-light-page\] \.header \.round \{ color: #1c1c1e; \}/);
-    expect(css).toMatch(/:root\[data-light-page\] \.rail button \{ color: #1c1c1e; \}/);
     expect(css).toMatch(/:root\[data-light-page\] \.header \.mark img \{ filter: invert\(1\); \}/);
   });
 });

@@ -34,13 +34,9 @@ describe('motion', () => {
     const rules = [...css.matchAll(/([^{}\n]+)\{[^}]*transition:([^;}]*)/g)].filter((m) => LAYOUT.test(m[2]!)).map((m) => m[1]!.trim());
     expect(rules).toEqual([
       '.scene',
-      '.info .dots i',
-      '.tiffins .disk',
-      '.tiffins .disk b',
       "html[data-posture='compact'] .curtain-body",
       '.visual',
       '.sc-view i',
-      '.island',
       '.mini-acts b',
     ]);
   });

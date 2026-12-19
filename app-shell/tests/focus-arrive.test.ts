@@ -9,10 +9,10 @@ import { describe, expect, it } from 'vitest';
 const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
 
 describe('a page opened by its link opens in Focus', () => {
-  it('goes into Focus when the linked page first comes on stage, and only then', () => {
-    expect(app).toMatch(/const linkedIn = useRef\(Boolean\(sharedPage && sharedKey\)\);/);
-    expect(app).toMatch(/useEffect\(\(\) => \{ const first = linkedIn\.current && page\?\.id === sharedPage; if \(first\) linkedIn\.current = false; setFocus\(first\); \}, \[page\?\.id, tab\]\);/);
-    // Anything laid over it still ends Focus.
-    expect(app).toMatch(/if \(curtain !== 'closed' \|\| more \|\| said \|\| profile\) setFocus\(false\);/);
+  it('goes into Focus once the strip has the page the address names, and only then (the strip, owner 2026-12-19)', () => {
+    expect(app).toMatch(/const wanted = useRef<string \| null>\(sharedPage\);/);
+    expect(app).toMatch(/if \(want\) \{ wanted\.current = null; if \(line\.some\(\(p\) => p\.id === want\)\) setFocused\(\{ line: 'strip', id: want \}\);/);
+    // The curtain or the profile laid over it ends Focus; More and the comments are the page's own and keep it.
+    expect(app).toMatch(/if \(curtain !== 'closed' \|\| profile\) setFocused\(null\);/);
   });
 });

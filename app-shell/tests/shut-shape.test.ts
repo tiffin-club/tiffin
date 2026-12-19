@@ -19,7 +19,7 @@ describe('a link that does not open', () => {
 
   it('has the Lounge behind it, a tap on which goes there, named for a screen reader', () => {
     expect(shut).toMatch(/<button type="button" className="shut-behind" aria-label="Open the Lounge" onClick=\{onLounge\}/);
-    expect(app).toMatch(/<Shut why=\{closed\} behind=\{held\.lounge\?\.all\.find\(\(p\) => p\.id\.startsWith\('pg_'\) && p\.cover\)\}/);
+    expect(app).toMatch(/<Shut why=\{closed\} behind=\{lounge\.find\(\(p\) => p\.id\.startsWith\('pg_'\) && p\.cover\)\}/);
     expect(css).toMatch(/\.shut-behind \{[^}]*filter: blur\(/);
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{ \.shut-behind \{ animation: none; \}/);
   });

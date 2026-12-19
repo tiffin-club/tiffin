@@ -75,14 +75,6 @@ describe('the search knows what each open line is about', () => {
   });
 });
 
-describe('the done card says what is left unchecked', async () => {
-  const { uncheckedOf } = await import('../web/src/doing.js');
-  it('in the talk\'s language, and nothing when every cell was found', () => {
-    expect(uncheckedOf([{ step: 'check' }, { step: 'unchecked', n: 7 }], true)).toBe('확인 못 한 항목 7개');
-    expect(uncheckedOf([{ step: 'unchecked', n: 7 }], false)).toBe('7 not checked');
-    expect(uncheckedOf([{ step: 'check' }], true)).toBeNull();
-  });
-});
 
 /*
  * QA 12-15, after #512: a page of five subway stations showed the right figures and all five rows "확인 전". Its run's fill

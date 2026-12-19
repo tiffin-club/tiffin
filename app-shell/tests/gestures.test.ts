@@ -36,11 +36,6 @@ describe('the pages follow the map', () => {
   it('an opened page turns both ways: down is no longer the gallery\'s', () => {
     expect(pages).not.toMatch(/dy: Math\.min\(0, m\.dy \?\? 0\)/);
   });
-  it('at a tiffin\'s edge a turn asks to go beyond, and only gives a little where there is nowhere to go', () => {
-    expect(pages).toMatch(/onBeyond\?\.\(/);
-    expect(app).toMatch(/onBeyond=\{on && t === 'mine' \? beyond : undefined\}/);
-    expect(app).toMatch(/const to = crossTo\(tiffinsOf\(all\), \(x\) => all\.filter\(\(p\) => p\.tiffin === x\)\.length, shown, step\);/);
-  });
   it('with its back showing, up and down turn the page to its front, and turn no page', () => {
     // The release stays on the page it is on (go(at): back where it stands, no page turned), and turns it to its front.
     expect(pages).toMatch(/if \(backNow\.current\) \{ if \(m\.tiffin === 'release'\) \{ go\(at\); if \(stepOf\(axis, m, innerHeight\)\) turnOver\(\); \} return; \}/);

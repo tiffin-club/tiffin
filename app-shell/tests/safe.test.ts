@@ -31,33 +31,16 @@ describe('the box the app tells a page', () => {
   it('keeps a corner mark (Focus\'s button back) clear on both edges it touches', () => {
     expect(boxOf([{ x: 334, y: 12, w: 44, h: 44, corner: true }], 390, 844, NONE)).toEqual({ top: 56, right: 56, bottom: 0, left: 0 });
   });
-  it('out of Focus the page is a card that starts below the header (owner 12-19); the rail and the foot still float over it', () => {
-    const css = read('../web/src/styles.css');
-    expect(css).toContain('.app:not([data-focus]) .pages { top: calc(var(--safe-top) + 56px); }');
-    // No column of the rail's own on any width (review 12-19): it stood as an empty band when the rail stepped back. The rail floats, on glass.
-    expect(css).not.toMatch(/\.pages \{ right: 72px; \}/);
-    expect(css).toMatch(/@media \(min-width: 720px\) \{\n.*\n  \.rail \{ right: 16px;[^}]*backdrop-filter: var\(--glass-filter\)/);
-    expect(read('../web/src/stage.ts')).toContain('safe + HEAD');
-    expect(HEAD).toBe(56);
-    // Beside the panel the left rail's room is kept out of focus only: in focus the page has the whole width too.
-    expect(css).toContain(".app:not([data-focus]) .face:has(> .tiffins) .pages { left: var(--rail-w); }");
-    expect(css).not.toMatch(/\] \.face:has\(> \.tiffins\) \.pages/);
-  });
   it('measures what the app draws in the mode it is in: all its marks, in focus the button back', () => {
     const pages = read('../web/src/Pages.tsx');
-    expect(pages).toMatch(/if \(focusRef\.current\) add\(app\.querySelector\('\.focus-exit'\)\);/);
+    expect(pages).toMatch(/if \(focusRef\.current\) \{ add\(app\.querySelector\('\.focus-exit'\)\); add\(app\.querySelector\('\.focus-more'\)\); \}/);
     expect(pages).not.toMatch(/calmRef/);
     expect(pages).toMatch(/return boxOf\(marks, at\.width, at\.height, focusRef\.current \? insets : \{ \.\.\.insets, top: 0 \}\);/);
   });
   // Staging 30 (local 12-13): a page's name on two lines lifted the caption over the box's foot. One line keeps it inside.
-  it('keeps the caption under the page to one line, so it stays inside the foot', () => {
-    expect(read('../web/src/styles.css')).toMatch(/\.info \.title \{[^}]*white-space: nowrap|\.info \.line \{[^}]*white-space: nowrap/);
-    expect(read('../web/src/styles.css')).toMatch(/^\.info \{[^}]*height: 44px;/m);
-  });
   it('shows the page\'s own colour round the box, not black', () => {
-    expect(read('../web/src/styles.css')).toMatch(/\.opened \{[^}]*background: var\(--tone, var\(--deep\)\)/);
-    // The tab's own stage too (the weather on Mine's front): the room round its box was black (local 12-13).
-    expect(read('../web/src/styles.css')).toContain('.face[data-on] { background: var(--tone, var(--deep)); }');
+    // Focus's stage (the strip, owner 2026-12-19): the room round its box was black (local 12-13).
+    expect(read('../web/src/styles.css')).toMatch(/\.player-stage \{[^}]*background: var\(--tone, var\(--deep\)\)/);
   });
   it('goes into the address as top,right,bottom,left', () => {
     expect(safeQuery({ top: 64, right: 72, bottom: 150, left: 0 })).toBe('64,72,150,0');
