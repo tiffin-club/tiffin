@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { inspect, heldBy } from '../src/make/inspect.js';
+import { inspect, heldBy, playedBy } from '../src/make/inspect.js';
 import { patchData, publishPage } from '../src/page/bundle.js';
 import { PHONE } from '../src/make/critic.js';
 import { d1 } from './d1.js';
@@ -38,12 +38,13 @@ describe('the one gate', () => {
   });
 });
 
-describe('how an outside agent is held to it where its page is published', () => {
-  it('Hermes and a connected app are sent back; the house and the person\'s own page are not held here', () => {
-    expect(heldBy('hermes')).toBe('block');
-    expect(heldBy('app:Claude')).toBe('block');
-    expect(heldBy('tiffin')).toBeNull();
-    expect(heldBy('person')).toBeNull();
+describe('one gate, every maker: where a page is published (POLICY_CHANGELOG.md, 2026-12-19)', () => {
+  const MAKERS = ['person', 'hermes', 'app:Claude', 'tiffin'];
+  it('holds every maker alike, tiffin\'s own included: the static floor advises, the played floor refuses', () => {
+    for (const by of MAKERS) {
+      expect(heldBy(by)).toBe('advise');
+      expect(playedBy(by)).toBe('block');
+    }
   });
 
   async function world() {
@@ -56,25 +57,13 @@ describe('how an outside agent is held to it where its page is published', () =>
   const page = (html: string) => ({ subject: 'Banff', title: 'Banff', html });
   const FLAT = '<html><body><p>still</p></body></html>';
 
-  it('Hermes\'s page that breaks the floor is sent back with its faults, and one that holds is kept', async () => {
+  it('a still page with no source link is kept for every maker, and its maker is told what the floor found (decision D2)', async () => {
     const { env } = await world();
-    const [bad, status] = await publishPage(env, 'g_1', page(FLAT), fetch, 'hermes');
-    expect(status).toBe(422);
-    expect(bad).toMatchObject({ error: 'CHECK_FAILED', faults: expect.arrayContaining([expect.objectContaining({ code: 'STILL' }), expect.objectContaining({ code: 'UNSOURCED' })]) });
-    expect((await publishPage(env, 'g_1', page(GOOD), fetch, 'hermes'))[1]).toBe(200);
-  });
-
-  it('a connected app\'s text-only page is sent back with its faults, each with how to fix it, and one that holds is kept', async () => {
-    const { env } = await world();
-    const [out, status] = await publishPage(env, 'g_1', page(FLAT), fetch, 'app:Claude');
-    expect(status).toBe(422);
-    expect(out).toMatchObject({ error: 'CHECK_FAILED', faults: expect.arrayContaining([expect.objectContaining({ code: 'STILL', says: expect.any(String) })]) });
-    expect(await publishPage(env, 'g_1', page(GOOD), fetch, 'app:Claude')).toEqual([expect.not.objectContaining({ advice: expect.anything() }), 200]);
-  });
-
-  it('the house\'s own page is held before it is kept, so publishing does not hold it again', async () => {
-    const { env } = await world();
-    expect((await publishPage(env, 'g_1', page(FLAT), fetch, 'tiffin'))[1]).toBe(200);
+    for (const by of MAKERS) {
+      const [out, status] = await publishPage(env, 'g_1', page(FLAT), fetch, by);
+      expect(status, by).toBe(200);
+      expect(out, by).toMatchObject({ advice: expect.arrayContaining([expect.stringMatching(/source/)]) });
+    }
   });
 
   /** C-Side as `lookAt` reads it: the first load answers with these outputs and errors. */
@@ -133,12 +122,17 @@ describe('how an outside agent is held to it where its page is published', () =>
     expect(own).toMatchObject({ gates: { g2: 'pass', g3: 'pass' } });
   });
 
-  it('with no eyes, or for the house\'s own page (already played), the page is not played again', async () => {
+  it('a page that throws is refused for every maker, tiffin\'s own page too: there is no list of exceptions', async () => {
     const { env } = await world();
-    const e = eyes(SAME, ['boom']);
-    expect((await publishPage({ ...env, CSIDE: e.CSIDE }, 'g_1', page(GOOD), fetch, 'tiffin'))[1]).toBe(200);
-    expect(e.asked).toBe(0);
-    expect((await publishPage(env, 'g_1', page(GOOD), fetch, 'hermes'))[1]).toBe(200);
+    for (const by of MAKERS) {
+      const e = eyes(SAME, ['boom']);
+      const [out, status] = await publishPage({ ...env, CSIDE: e.CSIDE }, 'g_1', page(GOOD), fetch, by);
+      expect(status, by).toBe(422);
+      expect(out, by).toMatchObject({ error: 'CHECK_FAILED', gates: { g2: 'fail' } });
+      expect(e.asked, by).toBe(1);
+    }
+    // With no eyes bound, every maker's page is kept on the static gate alone, and marked unchecked.
+    for (const by of MAKERS) expect((await publishPage(env, 'g_1', page(GOOD), fetch, by))[1], by).toBe(200);
   });
 });
 

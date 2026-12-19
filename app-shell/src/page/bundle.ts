@@ -18,7 +18,6 @@ import { take } from '../make/held.js';
 import { briefKitOf, withKit, withoutKit } from '../make/briefkit.js';
 import { metaOf, recordGate, recordReported, reportedOf } from './meta.js';
 import { audit } from './audit.js';
-import { pictureFault } from './supply.js';
 import { spendUpload } from '../track/quota.js';
 import { isTwin } from '../gate.js';
 
@@ -209,14 +208,11 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (data.length > MAX_DATA) return [{ error: 'BAD_DATA' }, 400];
   // Held to its tiffin's character, whichever agent made it (src/track/character.ts): what fails goes back to fix.
   const character = tiffin.upkeep?.character ?? null;
-  // A page an outside agent wrote is held to the one gate too (src/make/inspect.ts): sent back to be fixed with its faults, or kept and told them.
-  const hold = heldBy(by), gate = hold ? inspect(html) : [];
-  const faults = [...htmlFaults(html, character), ...(character ? dataFaults(character, b.data ?? null, tiffin.upkeep!.sources) : []), ...(hold === 'block' ? gate : [])]
+  // The static floor is advice to every maker alike (src/make/inspect.ts `heldBy`, decision D2): told, never refused.
+  const hold = heldBy(by), gate = inspect(html);
+  const faults = [...htmlFaults(html, character), ...(character ? dataFaults(character, b.data ?? null, tiffin.upkeep!.sources) : [])]
     .filter((f, i, all) => all.findIndex((g) => g.code === f.code && g.at === f.at && g.says === f.says) === i);
   if (faults.length) return [{ error: 'CHECK_FAILED', faults }, 422];
-  // A page from Hermes or a connected app that shows no photograph is sent back with those its sources show (src/page/supply.ts).
-  const pictured = await pictureFault(env, personId, by, html, b.data ?? null, names as string[]);
-  if (pictured) return [{ error: 'CHECK_FAILED', faults: [pictured] }, 422];
 
   const got = await Promise.all(list.map((a) => bring(a, get)));
   const bad = got.find((g): g is { error: string } => 'error' in g);
@@ -229,7 +225,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const look = playedBy(by);
   if (look) {
     const files = assets.map((a) => ({ name: a.name, type: a.type, base64: btoa(Array.from(a.bytes, (c) => String.fromCharCode(c)).join('')) }));
-    const { faults: seen, looked, gates } = await played(env, personId, html, files, by === 'person');
+    const { faults: seen, looked, gates } = await played(env, personId, html, files);
     if (seen.length && look === 'block') return [{ error: 'CHECK_FAILED', faults: seen, gates, ...(gates.repair ? { repair: { line: gates.repair.line } } : {}) }, 422];
     advice = [...advice, ...seen.map((f) => f.says)];
     unchecked = !looked;
@@ -272,17 +268,10 @@ async function revise(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, id: string, dat
 const MARKUP = /<(?:script|iframe|img|svg|object|embed|style|link)\b|<\/[a-z][a-z0-9]*\s*>|<[a-z][a-z0-9]*\s[^>]*=[^>]*>|\bjavascript:/i;
 const stringsOf = (v: unknown): string[] => typeof v === 'string' ? [v] : Array.isArray(v) ? v.flatMap(stringsOf) : plainObject(v) ? Object.values(v).flatMap(stringsOf) : [];
 /**
- * New data from Hermes or a connected app, inspected as the page will play it: the one gate on the page with the data in
- * it, and no markup in the data. The house's keeper and the person's own data are not held here.
- * Only what the new data brings is held against it, so a page kept before the gate stood is not frozen by it.
+ * New data from Hermes or a connected app holds no markup: the page draws its data as text. The static floor is not run on
+ * it: that floor is advice (src/make/inspect.ts `heldBy`), and new data is the way a page is kept up (decision D8).
  */
-async function renderFaults(r2: R2Bucket, id: string, was: unknown, data: unknown): Promise<Fault[]> {
-  const out: Fault[] = stringsOf(data).some((t) => MARKUP.test(t)) ? [{ code: 'SHALLOW', at: 'data', says: 'page data is text and numbers: no tags, handlers or script links in its strings; the page draws them' }] : [];
-  const html = await (await r2.get(key(id, 'index.html')))?.text();
-  if (html === undefined) return out;
-  const before = new Set(inspect(withInitialData(html, was)).map((f) => `${f.code}|${f.at}|${f.says}`));
-  return [...out, ...inspect(withInitialData(html, data)).filter((f) => !before.has(`${f.code}|${f.at}|${f.says}`))];
-}
+const markupFaults = (data: unknown): Fault[] => stringsOf(data).some((t) => MARKUP.test(t)) ? [{ code: 'SHALLOW', at: 'data', says: 'page data is text and numbers: no tags, handlers or script links in its strings; the page draws them' }] : [];
 
 /** Gives a page new data without making it again. Only its maker may. */
 export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, data: unknown, by = 'person'): Promise<[Manifest | { error: string; faults?: Fault[] }, number]> {
@@ -295,7 +284,7 @@ export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
   // New data keeps the shape the page was made for, and its tiffin's character (src/track/character.ts).
   const upkeep = storedUpkeep((await env.DB.prepare('SELECT upkeep FROM tracks WHERE id = ?').bind(row.track_id).first<{ upkeep: string | null }>())?.upkeep ?? null);
   const was = await dataOf(env.R2, id);
-  const faults = [...shapeFaults(was, data ?? null), ...(upkeep?.character ? dataFaults(upkeep.character, data ?? null, upkeep.sources) : []), ...(heldBy(by) ? await renderFaults(env.R2, id, was, data) : [])];
+  const faults = [...shapeFaults(was, data ?? null), ...(upkeep?.character ? dataFaults(upkeep.character, data ?? null, upkeep.sources) : []), ...(by === 'hermes' || by.startsWith('app:') ? markupFaults(data) : [])];
   if (faults.length) return [{ error: 'CHECK_FAILED', faults }, 422];
   await env.R2.put(key(id, 'data.json'), json, { httpMetadata: { contentType: 'application/json' } });
   const now = Math.max(Date.now(), row.updated_at);

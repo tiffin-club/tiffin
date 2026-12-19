@@ -154,8 +154,10 @@ describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a firs
     const pick = m.sent.find((q) => q.system.startsWith(PICK.split('\n')[0]!))!;
     expect(pick.user).toContain('[2]');
     // The event's own article was opened, the publisher's address and not the aggregator's redirect; no photographs.
-    expect(asked.map((x) => x.url)).toEqual(['https://semi.example/hbm4']);
-    expect(asked.every((x) => x.steps.every((st) => !('pictures' in st)))).toBe(true);
+    // (The publish gate plays the house's own page too, one gate for every maker: that look is not an article read.)
+    const read = asked.filter((x) => typeof x.url === 'string' && x.url.startsWith('https://'));
+    expect(read.map((x) => x.url)).toEqual(['https://semi.example/hbm4']);
+    expect(read.every((x) => x.steps.every((st) => !('pictures' in st)))).toBe(true);
     const make = m.sent.find((q) => q.system.startsWith(BRIEF.split('\n')[0]!))!.user;
     expect(make).toContain('1. HBM4 orders for 2027 double (weight 3)');
     expect(make).toContain('HBM4 orders for 2027 have doubled');

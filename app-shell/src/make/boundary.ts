@@ -3,7 +3,10 @@
  * alone draws its chrome: the header, the rail, the curtain, Focus's ✕, the page dots, the arrows that turn pages, and its
  * one material (a blurred glass control). A page draws only its subject, inside the card it is given. A page that
  * draws a piece of the app's chrome puts two of it on the screen (staging 12-19: Tonight's Moon's own dots sat as a
- * second row over the app's), so the look names it (CHROME, never kept: src/make/critic.ts) and the builder takes it out.
+ * second row over the app's), so the look names it (CHROME) and the builder is told to take it out. Only the app's own
+ * material, its small blurred glass control, is never kept (GLASS, src/make/critic.ts): a page that wears it passes for
+ * tiffin. A page's own bar, ✕, dots or arrows are advice (decision D3, 2026-12-19): an upload opens in Focus, where the
+ * app's chrome steps back, and a game or a tool has its own bar and arrows.
  * The rule is told once, in BOUNDARY, to every call that makes a page; the docs are CONTENT_BOUNDARY.md at the root.
  */
 
@@ -28,7 +31,7 @@ export const CHROME = `
     if(/^[‹›<>←→❮❯〈〉⟨⟩«»]$/.test(t)||/^(prev|previous|next|back|forward)/i.test(a))arrows.push({e:e,c:c,t:t||a});
     var s=getComputedStyle(e),f=s.backdropFilter||s.webkitBackdropFilter||'';
     if(/^(BUTTON|A)$/.test(e.tagName)||e.getAttribute('role')==='button'){var r=parseFloat(s.borderTopLeftRadius),round=/%$/.test(s.borderTopLeftRadius)?r>=40:r>=.4*Math.min(b.width,b.height);
-      if(b.width<=64&&b.height<=64&&round&&/blur/.test(f)||e.closest('.tk-glass')&&b.width*b.height<.1*W*H)add('CHROME',e,t||a,"a small blurred glass control, the app's own material",st(e,['backdrop-filter','border-radius']))}
+      if(b.width<=64&&b.height<=64&&round&&/blur/.test(f)||e.closest('.tk-glass')&&b.width*b.height<.1*W*H)add('GLASS',e,t||a,"a small blurred glass control, the app's own material",st(e,['backdrop-filter','border-radius']))}
     if(/^(BUTTON|A)$/.test(e.tagName)||e.getAttribute('role')==='button'){var w=t.replace(/[‹›<>←→❮❯]/g,'').trim();if(/^(back|prev|previous)$/i.test(w))nav.back=e;if(/^next$/i.test(w))nav.next=e}});
   if(nav.back&&nav.next)add('CHROME',nav.next,'Next','Back and Next, as the app turns pages',st(nav.next,['position','bottom']));
   arrows.forEach(function(p){if(p.c.x>=.25*W)return;var q=arrows.filter(function(o){return o.c.x>.75*W&&Math.abs(o.c.y-p.c.y)<48})[0];if(q)add('CHROME',q.e,q.t,'arrows at the left and right sides, as the app turns pages',st(q.e,['position','left','right']))});

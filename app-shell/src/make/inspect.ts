@@ -32,35 +32,32 @@ export function inspect(html: string, order: Spec | null = null): Fault[] {
 export const breaks = (spec: Spec, html: string): string[] => inspect(html, spec).map((f) => f.says).slice(0, 12);
 
 /**
- * How a page is held to the gate where it is published. The house's own pages are held before they are kept
- * (src/page/make.ts) and a person's own page is theirs as it is: no hold. A page from Hermes or a connected app is sent
- * back with its faults ('block'), each in the words the builder fixes it by (owner spec 12-13: a text-only or frozen
- * page from an app was being kept with advice nobody read). 'advise' stays for a hold that keeps and tells.
+ * One gate, every maker (the upload pivot, owner 2026-12-19, POLICY_CHANGELOG.md): a page is refused only for what never
+ * plays, and that floor is the same whoever made it: a person, Hermes, a connected app, or tiffin's own maker and keeper.
+ * There is no list of makers held to more or to less. What `inspect` reads (faces, arrival, calm, a source link, the
+ * stage's floor) is advice to whoever sends the page, never a refusal (decision D2). The house's maker still mends its
+ * own pages before it sends them (src/make/critic.ts `refine`): that is its own craft, not a gate the others skip.
  */
 export type Hold = 'block' | 'advise';
-export const heldBy = (by: string): Hold | null => (by === 'hermes' || by.startsWith('app:') ? 'block' : null);
-
-/**
- * How the played look (the five gates, src/make/verdict.ts) holds a page where it is published. A person's own page is
- * played too (owner 12-16: an upload that drew nothing or threw was kept as done): it is held to what the phone measured,
- * never to the house's static floor above, which is the agents' (`heldBy`). The house's own pages are played in their make.
- */
-export const playedBy = (by: string): Hold | null => (by === 'person' ? 'block' : heldBy(by));
+/** How the static floor (`inspect`) holds a page, by its maker: advice, for every maker alike. */
+export const heldBy = (_by: string): Hold => 'advise';
+/** How the played look holds a page, by its maker: what never plays refuses it, for every maker alike. */
+export const playedBy = (_by: string): Hold => 'block';
 
 /**
  * The page played on four phone screens in C-Side, as the house's own are (no model is asked), and judged by the five
  * gates (src/make/verdict.ts): a page a gate fails is told everything the look found, so the agent fixes it in one round. `looked` is false when no eyes are bound, none answered, or the day's looks are spent: the
  * page is then let through on the static gate alone, and its maker marks it unchecked rather than passed.
  */
-export async function played(env: CSideEnv & { DB?: D1Database }, person: string, html: string, files: readonly { name: string; base64: string; type?: string }[], own = false): Promise<{ faults: Fault[]; looked: boolean; gates: Gates }> {
+export async function played(env: CSideEnv & { DB?: D1Database }, person: string, html: string, files: readonly { name: string; base64: string; type?: string }[], strict = false): Promise<{ faults: Fault[]; looked: boolean; gates: Gates }> {
   if (!env.CSIDE || (env.DB && !(await spendLook(env.DB, person)))) return { faults: [], looked: false, gates: verdictOf({ html, look: null }) };
   // Where the whole look did not answer, the smoke plays it once for what is never kept (src/make/critic.ts smokeAt).
   const look: Look | null = await lookAt(env, 'publish-' + person, html, files) ?? await smokeAt(env, 'publish-' + person, html, files);
   const gates = verdictOf({ html, look });
   if (!look) return { faults: [], looked: false, gates };
   // The gates decide; the agent is told what each gate said and everything else the look found, so it fixes it in one round.
-  // A person's own page is held only to what is never kept (verdict.ts ownKeepable); every other page to all five gates.
-  if (own ? ownKeepable(gates, look) : keepable(gates)) return { faults: [], looked: !look.smoke, gates };
+  // Every page is held to what never plays (verdict.ts ownKeepable), whoever made it; `strict` asks for all five gates.
+  if (strict ? keepable(gates) : ownKeepable(gates, look)) return { faults: [], looked: !look.smoke, gates };
   const found = machineFaults(look), told = [...gates.says.filter((x) => !found.includes(x)), ...found];
   // The one line to fix first, as the house's own repair is given it (src/make/critic.ts oneLine): the agent fixes it and sends again.
   const line = oneLine(look) ?? gates.says[0];

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { pages } from '../src/page/bundle.js';
 import { PHONE } from '../src/make/critic.js';
-import { playedBy } from '../src/make/inspect.js';
+import { heldBy, playedBy } from '../src/make/inspect.js';
 import { d1 } from './d1.js';
 
 /*
@@ -31,11 +31,11 @@ function world(outputs: Record<string, unknown> | null, errors: string[] = []) {
 }
 
 describe("a person's own page goes through the five gates", () => {
-  it('is played and judged, as an app\'s page is, and is never held to the house\'s static floor', () => {
-    expect(playedBy('person')).toBe('block');
-    expect(playedBy('hermes')).toBe('block');
-    expect(playedBy('app:Claude')).toBe('block');
-    expect(playedBy('tiffin')).toBeNull();
+  it('is played and judged as every maker\'s page is, tiffin\'s own included, and the static floor is advice to all', () => {
+    for (const by of ['person', 'hermes', 'app:Claude', 'tiffin']) {
+      expect(playedBy(by)).toBe('block');
+      expect(heldBy(by)).toBe('advise');
+    }
   });
 
   it('a canvas that draws nothing fails G3 and is not kept', async () => {

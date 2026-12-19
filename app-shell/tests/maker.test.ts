@@ -841,8 +841,10 @@ describe('a page from what the person gives (an album page made elsewhere had no
     // Words under the app on the 390 by 844 screen fail G5: the one repair is given that one line, with the way out.
     expect(fix).toContain('layout defect {"kind":"OFF_SCREEN","selector":"h1 \\"Knitting\\"","px":"40px past the side","css":"position:absolute; left:360px"}; keep it inside the screen');
     expect(fix).toContain('<h1>Knitting, this winter</h1>');
-    expect(looks).toHaveLength(2);
+    // The third look is the publish gate's, which plays every maker's page alike, the house's own too (POLICY_CHANGELOG.md).
+    expect(looks).toHaveLength(3);
     expect(looks[1]!.html).toContain('margin-top:96px');
+    expect(looks[2]!.html).toContain('margin-top:96px');
     expect(looks[0]!.viewport).toMatchObject({ width: 390, height: 844 });
     // A page a gate fails is not shown before its repair; the repaired page is the one kept.
     expect(shownAtFix).toEqual([null]);

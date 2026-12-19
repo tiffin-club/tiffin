@@ -22,10 +22,12 @@ describe('every call that makes a page is told where the app ends', () => {
     expect(read('../../plugins/tiffin/skills/make-page/SKILL.md')).toMatch(/content inside the tiffin app, never the app/);
     expect(read('../../CONTENT_BOUNDARY.md')).toContain('src/make/boundary.ts');
   });
-  it('a page that draws the app\'s chrome is never kept, and its builder is told to take it out', () => {
-    expect(fatal({ kind: 'CHROME', px: 'a row of 3+ dots, as the app counts pages' })).toBe(true);
-    const d = { kind: 'CHROME', selector: 'button.x "✕"', px: "a close mark at the top right, where the app's ✕ is", css: '', at: 'iPhone 16 front' };
-    expect(oneLine({ frameMs: 4, errors: [], defects: [d] })).toMatch(/^layout defect \{"kind":"CHROME".*\}; take it out: the app alone draws/);
+  it('a page that wears the app\'s glass is never kept; its own bar, ✕, dots or arrows are advice (decision D3)', () => {
+    expect(fatal({ kind: 'GLASS', px: "a small blurred glass control, the app's own material" })).toBe(true);
+    expect(fatal({ kind: 'CHROME', px: 'a row of 3+ dots, as the app counts pages' })).toBe(false);
+    expect(read('../../CONTENT_BOUNDARY.md')).toMatch(/Focus/);
+    const d = { kind: 'GLASS', selector: 'button.turn "↻"', px: "a small blurred glass control, the app's own material", css: '', at: 'iPhone 16 front' };
+    expect(oneLine({ frameMs: 4, errors: [], defects: [d] })).toMatch(/^layout defect \{"kind":"GLASS".*\}; take it out: a small blurred glass control is the app's own material/);
   });
 });
 
@@ -37,7 +39,7 @@ async function chrome(body: string, css = ''): Promise<string[]> {
   try {
     await page.setContent(forLook(`<!doctype html><html><head><style>html,body{margin:0;height:100%;overflow:hidden;background:#111;color:#fff;font:16px sans-serif}${css}</style></head><body><h1 style="position:absolute;left:24px;top:200px;margin:0">The subject</h1><p style="position:absolute;left:24px;top:520px;width:250px;font-size:22px">Words of the page keep it from being empty.</p>${body}</body></html>`));
     await page.waitForTimeout(150);
-    return ((await page.evaluate(GEOMETRY('front'))) as Defect[]).filter((d) => d.kind === 'CHROME').map((d) => d.px);
+    return ((await page.evaluate(GEOMETRY('front'))) as Defect[]).filter((d) => d.kind === 'CHROME' || d.kind === 'GLASS').map((d) => d.px);
   } finally { await page.close(); }
 }
 const dot = (x: number, y: number, w = 8, o = 1): string => `<i style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:8px;border-radius:4px;background:#fff;opacity:${o}"></i>`;

@@ -32,7 +32,8 @@
  * - IMG_CROPPED: a picture cut by cover so that under half of it shows (a wide photograph on a tall screen), unless the same
  *   picture is shown whole beside it.
  * - CHROME: a piece of the app's own chrome drawn by the page (src/make/boundary.ts): a bar fixed across the top, a close
- *   mark at the top right, a row of dots, arrows at both sides, a small blurred glass control. Never kept.
+ *   mark at the top right, a row of dots, arrows at both sides. Advice (decision D3).
+ * - GLASS: a small blurred glass control, the app's own material: the page passes for tiffin. Never kept.
  * - LOW_CONTRAST: words over a picture (allowed) with under 3:1 against what the picture is behind them, where no
  *   layer of its own (a scrim, a card) sits between them and the picture and the words have no shadow or outline.
  */
