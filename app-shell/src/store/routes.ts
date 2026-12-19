@@ -2,7 +2,6 @@ import { goOf, handoff } from './go.js';
 import { curatorOf, type By } from './curator.js';
 import { personOf } from '../account/auth.js';
 import { loungePages, pagesOf as ownPages, placeOf } from '../page/bundle.js';
-import { copyIdOf } from '../page/copy.js';
 import { nest, takesOf } from '../page/takes.js';
 import { linkKey, type LinkEnv } from '../page/link.js';
 import { withBridge } from '../play/bridge.js';
@@ -148,13 +147,14 @@ export async function openedStore(env: StoreEnv, id: unknown): Promise<string | 
 }
 
 /** Answers the store routes; null for anything else. `house`: the pages a person sees when there is nothing else. */
-/** The person's own pages, each with the key its shared link carries (src/page/link.ts): Mine is the only place a key is given. */
-async function keyed<T extends { id: string }>(env: LinkEnv, ps: T[]): Promise<(T & { key?: string })[]> {
-  return Promise.all(ps.map(async (p) => { const key = await linkKey(env, p.id); return key ? { ...p, key } : p; }));
-}
-/** The person's own pages, each with the id of its Lounge copy (src/page/copy.ts): Share names the copy, known before the tap. */
-async function copied<T extends { id: string }>(ps: T[]): Promise<(T & { copy: string })[]> {
-  return Promise.all(ps.map(async (p) => ({ ...p, copy: await copyIdOf(p.id) })));
+/** The person's own pages, each with the key of its live link (src/page/link.ts): Mine is the only place a key is given; a stopped link gives none. */
+async function keyed<T extends { id: string }>(env: LinkEnv & { DB: D1Database }, ps: T[]): Promise<(T & { key?: string })[]> {
+  const gens = new Map<string, number>();
+  for (let i = 0; i < ps.length; i += 90) {
+    const part = ps.slice(i, i + 90).map((p) => p.id);
+    for (const r of (await env.DB.prepare(`SELECT id, link_gen FROM pages WHERE id IN (${part.map(() => '?').join(',')})`).bind(...part).all<{ id: string; link_gen: number }>()).results) gens.set(r.id, r.link_gen);
+  }
+  return Promise.all(ps.map(async (p) => { const key = await linkKey(env, p.id, gens.get(p.id) ?? 1); return key ? { ...p, key } : p; }));
 }
 
 /**
@@ -182,7 +182,7 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     // Mine leads with the pages the curator made for this person, then the Lounge pages and tiffins they made theirs, then the stores
     // they made into tiffins.
     const stores = mine ? await Promise.all(rows.map((r) => storeOf(env, r).catch(() => null))) : [];
-    const made = [...(p ? [...await keyed(env, await copied(await ownPages(env.DB, p.id, placeOf(env)))), ...await keptPagesOf(env, p.id), ...await forkPagesOf(env, p.id)] : []), ...rows.flatMap((r, i) => pagesOf(r, stores[i]))];
+    const made = [...(p ? [...await keyed(env as LinkEnv & { DB: D1Database }, await ownPages(env.DB, p.id, placeOf(env))), ...await keptPagesOf(env, p.id), ...await forkPagesOf(env, p.id)] : []), ...rows.flatMap((r, i) => pagesOf(r, stores[i]))];
     // The Lounge leads with what was posted last, a page sent from Mine and a store's tiffin alike, then the house's.
     const sent = mine ? [] : await loungePages(env.DB, placeOf(env));
     let pages: (PageInfo & { takes?: PageInfo[] })[] = mine && made.length ? made
@@ -190,7 +190,7 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
       : [...byPosted(sent.map(({ at, ...page }) => ({ at, pages: [page] })), rows.map((r) => ({ at: r.made_at ?? 0, pages: pagesOf(r) }))), ...house];
     // A subject is listed once, its other takes under it (src/page/takes.ts).
     // A take of the person's own carries its key too, so a take they share plays for whoever it is sent to.
-    const takes = mine ? await keyed(env, await takesOf(env.DB, pages.map((x) => x.id))) : await takesOf(env.DB, pages.map((x) => x.id));
+    const takes = mine ? await keyed(env as LinkEnv & { DB: D1Database }, await takesOf(env.DB, pages.map((x) => x.id))) : await takesOf(env.DB, pages.map((x) => x.id));
     if (marked) {
       // Liked and Favorites list the take that was marked, as it is, with no takes beside it.
       const all = [...pages, ...takes.map(({ take_of: _, ...t }) => t)];

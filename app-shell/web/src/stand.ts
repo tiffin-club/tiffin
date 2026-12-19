@@ -7,10 +7,10 @@
 export const addressOf = (page: string | undefined, floor: 'page' | 'gallery' | null, key?: string | null): string => (page && floor !== 'gallery' ? `/?p=${page}${key ? `&k=${encodeURIComponent(key)}` : ''}` : '/');
 
 /**
- * A page's link to send. The person's own page names its Lounge copy (owner 12-18: Share is one action, src/page/copy.ts),
- * which plays for anyone with no key; any other page names itself, with the key it was opened by, if any.
+ * A page's link to send: the page itself, with the key of its owner's live link (Mine) or the key it was opened by. It is
+ * not put in the Lounge by sharing (the upload pivot, D7: the Lounge is the owner's own choice).
  */
-export const linkOf = (origin: string, page: { id: string; key?: string; copy?: string }): string => origin + (page.copy ? addressOf(page.copy, 'page') : addressOf(page.id, 'page', page.key));
+export const linkOf = (origin: string, page: { id: string; key?: string }): string => origin + addressOf(page.id, 'page', page.key);
 
 /**
  * Where a list asked for again keeps the stage: on the page that was there, unless a page is named (that one opens) or the

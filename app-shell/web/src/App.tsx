@@ -1082,8 +1082,6 @@ export function App(): JSX.Element {
   const share = async (): Promise<void> => {
     if (!page) return;
     const url = linkOf(location.origin, page);
-    // The copy goes to the Lounge beside the tap, not before it: the share sheet opens on the tap itself, as iOS asks.
-    if (page.copy) void api.shareCopy(page.id);
     const done = await shareLink(navigator, { title: page.title, url });
     if (done === 'copied') notify({ title: 'Link copied', line: page.title, color: page.color });
     else if (done === 'failed') notify({ title: 'Link not copied', line: url, color: page.color });
@@ -1199,7 +1197,6 @@ export function App(): JSX.Element {
     {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => setMore(false)}
       onFavorite={() => mark('favorite', !has('favorite'))} onShare={() => { setMore(false); void share(); }} onReport={() => mark('report', true)}
       onCopy={() => { const url = linkOf(location.origin, page);
-        if (page.copy) void api.shareCopy(page.id);
         return (navigator.clipboard?.writeText(url) ?? Promise.reject()).then(() => true, () => false).then((ok) => { if (!ok) { setMore(false); notify({ title: 'Link not copied', line: url, color: page.color }); } return ok; }); }}
       onHide={() => { const id = page.id; setMore(false); setAll((a) => a.filter((x) => x.id !== id)); void api.hidePage(id, true);
         notify({ title: 'Hidden from Mine', line: 'Tap to undo', ms: 10_000, onTap: () => void api.hidePage(id, false).then(() => setFresh((f) => f + 1)) }); }}

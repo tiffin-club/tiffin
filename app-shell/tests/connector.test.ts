@@ -94,7 +94,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     // The upload pivot (2026-12-19): an app is told plainly what tiffin does, uploading and sharing, in no curator's voice.
     const hello = (await call(rpc('initialize', { protocolVersion: '2025-06-18' }))).result as unknown as { instructions: string };
     expect(hello.instructions).toMatch(/upload it with publish_page/);
-    expect(hello.instructions).toMatch(/private/);
+    expect(hello.instructions).toMatch(/listed nowhere else[^.]*link[^.]*until the person stops/);
     expect(hello.instructions).not.toMatch(/concierge|curator|keep_track/i);
     // The curator's pages: an app publishes one into the person's tiffin, then keeps its data current.
     const page = (await call(rpc('tools/call', { name: 'publish_page', arguments: { subject: 'Banff trip', title: 'Banff, this week', html: floorPage('Banff'), assets: [{ name: 'dot.png', base64: 'iVBORw0KGgo=' }], cover: 'dot.png', data: { n: 1 } } }))).result;

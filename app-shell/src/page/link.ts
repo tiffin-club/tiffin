@@ -1,12 +1,16 @@
 /*
  * A page's link is no longer its key (owner 12-17). A page in Mine plays for its owner, signed in; for anyone else only
- * through a link its owner shared, which carries a key signed for that page: /?p=<id>&k=<key>. The key holds the day it
- * ends (LINK_DAYS after it was given) and an HMAC-SHA256 of the page and that day, under a key derived with HKDF from the
- * Worker secret VAULT_SECRET. A page sent to the Lounge plays for anyone, and so do its takes, listed under it there. Without the secret, no key is given or opens.
+ * through a link its owner shared, which carries a key signed for that page: /?p=<id>&k=<key>. The key is `g<n>.<sig>`:
+ * the link's number n (pages.link_gen) and an HMAC-SHA256 of the page and n, under a key derived with HKDF from the
+ * Worker secret VAULT_SECRET. It never ends by itself (the upload pivot, D4: a link lives until its owner stops it):
+ * Stop link makes n negative and nothing opens; New link counts n on, so the old link stays shut and a new one opens.
+ * A key of before (`<until>.<sig>`, LINK_DAYS long) still opens until its day, while the page is on its first link.
+ * A page sent to the Lounge plays for anyone, and so do its takes, listed under it there. Without the secret, no key is given or opens.
  * The page's files (/play/<id>/assets/<name>) stay open by their names: a page plays with no origin and sends no cookie.
  */
 export interface LinkEnv { VAULT_SECRET?: string }
 
+/** How long a key of before (`<until>.<sig>`) was given for; no key is given so any more. */
 export const LINK_DAYS = 30;
 const DAY = 86_400_000;
 const enc = new TextEncoder();
@@ -20,29 +24,33 @@ async function hmacOf(env: LinkEnv): Promise<CryptoKey | null> {
   return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode('tiffin-page-link-v1'), info: enc.encode('page-link') }, ikm, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign']);
 }
 
-/** The key a shared link carries: good until LINK_DAYS days on, the same all day (so a link copied twice is one link). Null without the secret. */
-export async function linkKey(env: LinkEnv, id: string, now = Date.now()): Promise<string | null> {
-  const h = await hmacOf(env);
+/** The key a shared link carries: the page's link number n, the same every time (so a link copied twice is one link). Null without the secret, or once the link is stopped. */
+export async function linkKey(env: LinkEnv, id: string, gen = 1): Promise<string | null> {
+  const h = gen >= 1 ? await hmacOf(env) : null;
   if (!h) return null;
-  const until = (Math.floor(now / DAY) + LINK_DAYS) * DAY;
-  return `${until.toString(36)}.${b64url(await crypto.subtle.sign('HMAC', h, enc.encode(`${id}.${until}`)))}`;
+  return `g${gen.toString(36)}.${b64url(await crypto.subtle.sign('HMAC', h, enc.encode(`${id}.g${gen}`)))}`;
 }
 
-/** Whether a link's key opens this page now. */
-export async function linkOpens(env: LinkEnv, id: string, key: string | null, now = Date.now()): Promise<boolean> {
+const same = (a: string, b: string): boolean => {
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+};
+
+/** Whether a link's key opens this page now: its live link's key, or a key of before on its first link, until that key's day. */
+export async function linkOpens(env: LinkEnv, page: { id: string; link_gen: number }, key: string | null, now = Date.now()): Promise<boolean> {
+  const g = key?.match(/^g([0-9a-z]{1,6})\.([A-Za-z0-9_-]{43})$/);
+  if (g) return parseInt(g[1]!, 36) === page.link_gen && page.link_gen >= 1 && same(g[2]!, (await linkKey(env, page.id, page.link_gen))?.slice(g[1]!.length + 2) ?? '');
   const m = key?.match(/^([0-9a-z]{1,12})\.([A-Za-z0-9_-]{43})$/);
-  if (!m) return false;
+  if (!m || page.link_gen !== 1) return false;
   const until = parseInt(m[1]!, 36);
   if (!(until > now) || until > now + (LINK_DAYS + 1) * DAY) return false;
   const h = await hmacOf(env);
   if (!h) return false;
-  const want = b64url(await crypto.subtle.sign('HMAC', h, enc.encode(`${id}.${until}`)));
-  let diff = 0;
-  for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ m[2]!.charCodeAt(i);
-  return diff === 0;
+  return same(m[2]!, b64url(await crypto.subtle.sign('HMAC', h, enc.encode(`${page.id}.${until}`))));
 }
 
-/** Who may see a page: anyone once it is in the Lounge; its owner; anyone holding a key its owner shared. */
-export async function canSee(env: LinkEnv, row: { id: string; made_by: string; lounge_at: number | null }, viewer: string | null, key: string | null, now = Date.now()): Promise<boolean> {
-  return row.lounge_at !== null || (viewer !== null && viewer === row.made_by) || linkOpens(env, row.id, key, now);
+/** Who may see a page: anyone once it is in the Lounge; its owner; anyone holding the key of the link its owner has not stopped. */
+export async function canSee(env: LinkEnv, row: { id: string; made_by: string; lounge_at: number | null; link_gen: number }, viewer: string | null, key: string | null, now = Date.now()): Promise<boolean> {
+  return row.lounge_at !== null || (viewer !== null && viewer === row.made_by) || linkOpens(env, row, key, now);
 }

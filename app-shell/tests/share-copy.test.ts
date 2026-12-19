@@ -52,13 +52,14 @@ async function world() {
 }
 const feed = async (go: (p: string) => Promise<Response>, tab: string) => ((await (await go(`/api/feed?tab=${tab}`)).json()) as { pages: { id: string; copy?: string }[] }).pages;
 
-describe('Share from Mine sends a copy to the Lounge, and the link opens it with no key', () => {
+describe('a Lounge copy (made by Share before the upload pivot) still plays, lists and goes with its page', () => {
   it('names the copy in Mine before the tap, and the tap puts it in the Lounge, playable by anyone', async () => {
     const w = await world();
     const copy = await copyIdOf(w.id);
     expect(copy).toMatch(/^pg_[a-z0-9]{20}$/);
     expect(await copyIdOf(w.id)).toBe(copy);
-    expect((await feed(w.owner.go, 'mine')).find((p) => p.id === w.id)?.copy).toBe(copy);
+    // Since the upload pivot (D7) Mine no longer names the copy: Share sends the page's own link, and the Lounge is the owner's choice.
+    expect((await feed(w.owner.go, 'mine')).find((p) => p.id === w.id)?.copy).toBeUndefined();
     // Before the tap, the copy is nowhere.
     expect((await w.nobody.go(`/api/pages/${copy}`)).status).toBe(404);
     expect((await w.stranger.go(`/api/pages/${w.id}/share`, { method: 'POST', body: {} })).status).toBe(403);
@@ -89,11 +90,11 @@ describe('Share from Mine sends a copy to the Lounge, and the link opens it with
     expect([...w.bucket.kept.keys()].some((k) => k.startsWith(`pages/${copy}/`))).toBe(false);
   });
 
-  it('the app shares the copy\'s address, and sends the copy beside the tap', async () => {
+  it('the app shares the page\'s own keyed link, and sends no copy to the Lounge (D7)', async () => {
     const { linkOf } = await import('../web/src/stand.js');
-    expect(linkOf('https://x', { id: 'pg_a', key: 'abc.def', copy: 'pg_b' })).toBe('https://x/?p=pg_b');
+    expect(linkOf('https://x', { id: 'pg_a', key: 'g1.def' })).toBe('https://x/?p=pg_a&k=g1.def');
     const { readFileSync } = await import('node:fs');
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-    expect(app).toMatch(/const url = linkOf\(location\.origin, page\);[\s\S]{0,200}if \(page\.copy\) void api\.shareCopy\(page\.id\);[\s\S]{0,80}await shareLink\(navigator/);
+    expect(app).not.toMatch(/shareCopy/);
   });
 });
