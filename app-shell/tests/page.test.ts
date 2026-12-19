@@ -192,6 +192,24 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect(js.headers.get('content-security-policy')).toBe("sandbox; default-src 'none'");
   });
 
+  // The platform's promise: an upload can be taken out as it was sent, whole, at any time (src/page/export.ts).
+  it('exports a page to its owner as it was sent, html and every file, as a zip; to nobody else', async () => {
+    const w = await world(), go = await w.someone(), other = await w.someone();
+    const html = '<!doctype html><html><head><script type="module" src="/assets/app.js"></script></head><body><canvas></canvas></body></html>';
+    const m = (await (await go('/api/pages', { method: 'POST', body: { subject: 'Beep Bars', title: 'Beep Bars!', html, assets: [{ name: 'app.js', base64: btoa('console.log(1)') }], data: { n: 1 } } })).json()) as Manifest;
+    expect((await other(`/api/pages/${m.id}/export`)).status).toBe(403);
+    const r = await go(`/api/pages/${m.id}/export`);
+    expect(r.status).toBe(200);
+    expect(r.headers.get('content-type')).toBe('application/zip');
+    expect(r.headers.get('content-disposition')).toBe('attachment; filename="beep-bars.zip"');
+    const { mkdtempSync, writeFileSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path'), { execFileSync } = await import('node:child_process');
+    const f = join(mkdtempSync(join(tmpdir(), 'export-')), 'p.zip');
+    writeFileSync(f, new Uint8Array(await r.arrayBuffer()));
+    const read = JSON.parse(execFileSync('python3', ['-c', 'import sys,zipfile,json; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; print(json.dumps({n: z.read(n).decode() for n in z.namelist()}))', f]).toString()) as Record<string, string>;
+    // As sent: its /assets/ path as the maker wrote it, not as tiffin rewrote it to play.
+    expect(read).toEqual({ 'index.html': html, 'assets/app.js': 'console.log(1)', 'data.json': '{"n":1}' });
+  });
+
   it('refuses what a page must not carry, and keeps nothing of it', async () => {
     const w = await world(), go = await w.someone();
     const bad = async (body: unknown) => { const r = await go('/api/pages', { method: 'POST', body }); return [r.status, ((await r.json()) as { error: string }).error]; };

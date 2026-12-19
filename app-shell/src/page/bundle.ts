@@ -1,6 +1,7 @@
 import { SHARED, copyIdOf, shareCopy } from './copy.js';
 import { canSee, linkKey, type LinkEnv } from './link.js';
 import { detailsOf, view, VISITOR } from './views.js';
+import { sentFiles, zip, zipName } from './export.js';
 
 const newVisitor = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 import { pinnedThree } from '../play/three.js';
@@ -257,6 +258,8 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     ...assets.map((a) => env.R2.put(key(id, 'assets/' + a.name), a.bytes, { httpMetadata: { contentType: a.type } })),
     env.R2.put(key(id, 'data.json'), data, { httpMetadata: { contentType: 'application/json' } }),
   ]);
+  // As the maker sent it, where tiffin changed it on the way in, so it is exported as sent (src/page/export.ts).
+  if (html !== b.html) await env.R2.put(key(id, 'sent.html'), b.html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
   // The html goes last: a page is playable only once everything it names is there.
   await env.R2.put(key(id, 'index.html'), html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
   await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, origin, take_of, place) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
@@ -329,6 +332,7 @@ export async function replaceHtml(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const bad = got.find((g): g is { error: string } => 'error' in g);
   if (bad) return bad;
   await Promise.all((got as Asset[]).map((a) => env.R2.put(key(id, 'assets/' + a.name), a.bytes, { httpMetadata: { contentType: a.type } })));
+  await env.R2.delete(key(id, 'sent.html'));
   await env.R2.put(key(id, 'index.html'), html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
   await env.DB.prepare('UPDATE pages SET updated_at = ? WHERE id = ?').bind(Math.max(Date.now(), row.updated_at), id).run();
   return { ok: true };
@@ -497,7 +501,7 @@ export async function placeOfTrack(db: D1Database, trackId: string): Promise<str
 export async function pages(request: Request, env: PageEnv, get: Fetch = fetch): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname, method = request.method;
   const play = path.match(new RegExp(`^/play/(${ID})(?:/assets/([^/]+))?$`));
-  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|audit|share|link|view|details))?)?$`));
+  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|audit|share|link|view|details|export))?)?$`));
   const up = path.match(new RegExp(`^/api/pages/(${ID})/assets/([^/]+)$`));
   if (!play && !api && !up) return null;
   if (!env.DB || !env.R2) return play ? new Response('Not found', { status: 404 }) : json({ error: 'NOT_HERE' }, 404);
@@ -630,6 +634,13 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const on = !(plainObject(body) && body.on === false);
     await env.DB.prepare('UPDATE pages SET lounge_at = ? WHERE id = ?').bind(on ? Date.now() : null, id).run();
     return json({ ok: true, lounge: on });
+  }
+  // The owner takes the page out as it was sent, whole (src/page/export.ts); nobody else may.
+  if (what === 'export' && method === 'GET') {
+    if (row.made_by !== p.id) return json({ error: 'NOT_YOURS' }, 403);
+    const files = await sentFiles(env.R2, id);
+    if (!files) return json({ error: 'NOT_FOUND' }, 404);
+    return new Response(zip(files), { headers: { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="${zipName(row.title)}"`, 'cache-control': 'no-store' } });
   }
   // The owner stops the page's link, or gives a new one in its place (D4, src/page/link.ts); nobody else may.
   if (what === 'link' && method === 'POST') {

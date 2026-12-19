@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState, type JSX } from 'react';
 import { api, type Details, type PageInfo } from './api.js';
-import { Check, Copy, Flag, Hide, Info, Share, Star, Trash } from './icons.js';
+import { Check, Copy, Down, Flag, Hide, Info, Share, Star, Trash } from './icons.js';
 import { madeByLine, nameOf, type MadeBy } from './madeby.js';
 import { ARMED_FOR, reportTap } from './report.js';
 
@@ -25,7 +25,7 @@ const sizeOf = (b: number): string => (b < 1024 ? `${b} B` : b < 1048576 ? `${Ma
  * A page's Details (the upload pivot, D6), in the menu's own place: its numbers in a row of figures, who uploaded it and
  * its files; its owner alone sees views and people, and stops or renews its link (a stop takes two taps, as a report does).
  */
-export function DetailsView({ d, onLink }: { d: Details; onLink?: (stop: boolean) => void }): JSX.Element {
+export function DetailsView({ d, onLink, exportFrom }: { d: Details; onLink?: (stop: boolean) => void; /** Its owner's: where the page is taken out as it was sent (src/page/export.ts). */ exportFrom?: string }): JSX.Element {
   const [armed, setArmed] = useState(false);
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), ARMED_FOR); return () => clearTimeout(t); }, [armed]);
   const facts: [string, number][] = [...(d.views !== undefined ? [['Views', d.views], ['People', d.people ?? 0]] as [string, number][] : []), ['Saved', d.saved], ['Likes', d.likes], ['Comments', d.comments]];
@@ -39,6 +39,7 @@ export function DetailsView({ d, onLink }: { d: Details; onLink?: (stop: boolean
         : <span className="row" data-done="">Link stopped</span>}
       <button className="row tap" type="button" onClick={() => onLink(false)}><span className="row-mark"><Copy /></span>New link</button>
     </div>}
+    {exportFrom && <div className="rows"><a className="row tap" href={exportFrom} download><span className="row-mark"><Down /></span>Export as sent</a></div>}
   </>;
 }
 
@@ -70,7 +71,7 @@ export function More({ page, favorite, reported, onFavorite, onShare, onCopy, on
   return <>
     <button className="veil more-veil tap" type="button" aria-label="Close" onClick={onClose} />
     <div className="more-menu" role="dialog" aria-label={details ? `${page.title}, details` : page.title}>
-      {details ? <DetailsView d={details} onLink={own ? relink : undefined} /> : <>
+      {details ? <DetailsView d={details} onLink={own ? relink : undefined} exportFrom={own ? `/api/pages/${page.id}/export` : undefined} /> : <>
       {own?.made && <small className="made-by">{madeByLine(own.made).split(' · ').map((w, i) => <Fragment key={i}>{i ? ' · ' : ''}<span>{w}</span></Fragment>)}</small>}
       <div className="rows">
         <button className="row tap" type="button" aria-pressed={favorite} onClick={onFavorite}><span className="row-mark"><Star on={favorite} /></span>{favorite ? 'Favorited' : 'Favorite'}</button>
