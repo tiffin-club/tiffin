@@ -51,5 +51,3 @@ plays sandboxed, so it is built to stand alone.
      it, tiffin's own included, is refused only for what never plays: it reaches a server, throws, shows nothing, or wears
      tiffin's own glass controls. A page refused comes back with its faults: fix them and send it again. Anything else the
      check finds comes back as advice for the next upload.
-
-When the subject is something they keep coming back to, also hand it over with `keep_track`.

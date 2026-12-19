@@ -37,6 +37,11 @@ const FLOOR = 'It is played once on phone screens before it is kept, and it is r
  * sharing. tiffin runs no curator voice through someone else's agent.
  */
 const INSTRUCTIONS = 'tiffin keeps the web apps a person\'s agents make, and passes them on. When the person asks to put something on tiffin, upload it with publish_page: its whole html and its own files. It goes into their Mine, listed nowhere else, and the answer gives its link: whoever has the link plays it, signed in or not, until the person stops the link in tiffin. To change what a page shows later, give it new data with set_page_data. Every page plays sandboxed: it reaches no server, only its own files and the libraries publish_page names.';
+/*
+ * On hold since the upload pivot (2026-12-19, CONTEXT.md): the curator's tracks, its alignment and a store's tiffin. Not
+ * listed, so an agent is offered upload and share alone; an app that already calls them is still answered.
+ */
+const ON_HOLD = new Set(['keep_track', 'my_tracks', 'make_tiffin', 'alignment', 'align']);
 const TOOLS = [
   {
     name: 'keep_track',
@@ -246,7 +251,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         return ok(m.id, { protocolVersion: m.params?.protocolVersion ?? VERSION, capabilities: { tools: {}, resources: {} }, serverInfo: { name: 'tiffin', version: '1' },
           instructions: INSTRUCTIONS });
       case 'ping': return ok(m.id, {});
-      case 'tools/list': return ok(m.id, { tools: env.CSIDE ? [...TOOLS, ...EYES] : TOOLS });
+      case 'tools/list': { const listed = TOOLS.filter((t) => !ON_HOLD.has(t.name)); return ok(m.id, { tools: env.CSIDE ? [...listed, ...EYES] : listed }); }
       case 'resources/list': { const c = card(origin); return ok(m.id, { resources: [{ uri: c.uri, name: 'tiffin page', mimeType: c.mimeType, _meta: c._meta }] }); }
       case 'resources/templates/list': return ok(m.id, { resourceTemplates: [] });
       case 'resources/read': return m.params?.uri === CARD_URI ? ok(m.id, { contents: [card(origin)] }) : err(m.id, -32002, 'Resource not found');

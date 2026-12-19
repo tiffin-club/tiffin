@@ -83,8 +83,8 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     expect((await app('/oauth/token', { form: swap })).status).toBe(400);
 
     const call = async (body: unknown) => (await app('/mcp', { json: body, token: t.access_token })).json() as Promise<{ result: { tools?: { name: string }[]; content?: { text: string }[]; isError?: boolean } }>;
-    // What a person tracks comes first; a store's tiffin is an add-on.
-    expect((await call(rpc('tools/list'))).result.tools!.map((x) => x.name)).toEqual(['keep_track', 'my_tracks', 'make_tiffin', 'my_tiffins', 'publish_page', 'open_page', 'page_action', 'set_page_data', 'tiffin_pages', 'alignment', 'align']);
+    // The upload pivot: an agent is offered upload and share alone; the curator's tracks, alignment and a store's tiffin are on hold, not listed.
+    expect((await call(rpc('tools/list'))).result.tools!.map((x) => x.name)).toEqual(['my_tiffins', 'publish_page', 'open_page', 'page_action', 'set_page_data', 'tiffin_pages']);
     // Owner 12-15: a subject they already keep grows in its own tiffin, and a page that keeps up is updated, not made again.
     const listed = (await call(rpc('tools/list'))).result.tools as unknown as { name: string; description: string; inputSchema: { properties: Record<string, { description: string }> } }[];
     const pub = listed.find((x) => x.name === 'publish_page')!;
@@ -148,7 +148,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     // A tiffin's name says what it is about, never who made it: the app is told before it names one, and told why when it is refused.
     const tools = (await call(rpc('tools/list'))).result.tools as unknown as { inputSchema: { properties: Record<string, { description?: string }> } }[];
     const named = tools.flatMap((t) => t.inputSchema.properties.subject?.description ?? []);
-    expect(named.length).toBe(2);
+    expect(named.length).toBe(1);
     for (const d of named) expect(d).toContain('never who made it');
     // The typefaces the app hosts are named to the agent that publishes, so it never sends a font (src/play/fonts.ts).
     expect(JSON.stringify(tools)).toContain('Pretendard (Korean and Latin sans), Newsreader (serif) and IBM Plex Mono are already hosted');
