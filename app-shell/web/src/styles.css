@@ -155,7 +155,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .round .dot { position: absolute; top: 10px; right: 10px; width: 8px; height: 8px; border-radius: 4px; background: var(--accent); box-shadow: 0 0 0 2px rgba(15, 15, 16, .6); }
 .tabs { position: relative; display: flex; padding: 4px; border-radius: 22px; background: rgba(20, 20, 21, .56); box-shadow: inset 0 0 0 1px var(--line); }
 .tabs button { position: relative; z-index: 1; width: 88px; height: 36px; border-radius: 18px; font-size: 15px; font-weight: 500; color: var(--t2); transition: color 300ms var(--ease); }
-.tabs button[aria-selected='true'] { color: var(--on-t1); }
+.tabs button[aria-current] { color: var(--on-t1); }
 /* Drawn 36 px tall in a 44 px pill: hit across the pill's padding too, 44 px (docs/INTERACTION_SPEC.md §2). */
 .tabs button::after { content: ''; position: absolute; inset: -4px 0; }
 .tabs .thumb { position: absolute; left: 4px; top: 4px; width: 88px; height: 36px; border-radius: 18px; background: var(--t1); transition: transform 300ms var(--ease); }
@@ -165,7 +165,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
    no more of the stage than the pill did. Where a browser cannot blur, the pill is solid. */
 .header .tabs { background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
 .header .tabs button { color: var(--t1); }
-.header .tabs button[aria-selected='true'] { color: var(--on-t1); }
+.header .tabs button[aria-current] { color: var(--on-t1); }
 /* A screen narrower than any iPhone class (a folded cover): the tabs narrow so the mark, the tabs and the buttons stay apart. */
 @media (max-width: 359px) { .header .mark { padding: 0 6px; } .header .tabs button, .header .tabs .thumb { width: 68px; } .header .tabs[data-tab='lounge'] .thumb { transform: translateX(68px); } }
 @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) { .header .tabs { background: #141415; } :root[data-light-page] .header .tabs { background: #f4f2ee; } }
@@ -178,7 +178,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 }
 :root[data-light-page] .header .tabs button { color: #1c1c1e; }
 :root[data-light-page] .header .tabs .thumb { background: #1c1c1e; }
-:root[data-light-page] .header .tabs button[aria-selected='true'] { color: #fff; }
+:root[data-light-page] .header .tabs button[aria-current] { color: #fff; }
 
 /* The rail beside a page, and what the page is, at its foot. */
 /* Focus: a page played with the hands has the whole screen. The header, the rail, the page's name and the tiffins go
@@ -1045,7 +1045,7 @@ code.agent-name { font: 400 13px ui-monospace, SFMono-Regular, Menlo, monospace;
 .shelf { display: grid; align-content: start; scroll-margin-top: calc(var(--safe-top) + 60px); }
 .shelf[data-shelf='mine'] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 20px 16px; }
 .shelf[data-shelf='mine'] .card { aspect-ratio: 4 / 3; border-radius: 24px; }
-.shelf[data-shelf='lounge'] { margin-top: 36px; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 14px 10px; }
+.shelf[data-shelf='lounge'] { margin-top: 36px; min-height: 100%; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 14px 10px; }
 .shelf[data-shelf='lounge'] .card { aspect-ratio: 3 / 4; border-radius: 14px; }
 .shelf[data-shelf='lounge'] .card-name { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--t2); }
 .shelf .slot { gap: 6px; }

@@ -1,6 +1,7 @@
-import { forwardRef, type JSX, type ReactNode } from 'react';
+import { forwardRef, useEffect, useRef, type JSX, type MutableRefObject, type ReactNode } from 'react';
 import type { PageInfo } from './api.js';
 import { cardLook } from './badge.js';
+import { shelfAt, type Shelf } from './strip.js';
 
 /**
  * The home (owner 2026-12-19): one strip, scrolled up and down. Mine above, its cards big; the Lounge below, a shelf of
@@ -14,7 +15,26 @@ export const Strip = forwardRef<HTMLDivElement, {
   /** What Mine shows while it holds nothing of the person's (First.tsx). */
   empty?: ReactNode;
   onOpen: (id: string) => void;
-}>(function Strip({ mine, lounge, news, empty, onOpen }, ref): JSX.Element {
+  /** The shelf in view as the strip scrolls (shelfAt), for the pill. */
+  onShelf: (s: Shelf) => void;
+}>(function Strip({ mine, lounge, news, empty, onOpen, onShelf }, ref): JSX.Element {
+  const own = useRef<HTMLDivElement | null>(null);
+  const told = useRef(onShelf);
+  told.current = onShelf;
+  useEffect(() => {
+    const el = own.current;
+    if (!el) return;
+    let frame = 0;
+    const read = (): void => {
+      frame = 0;
+      const top = el.querySelector('#lounge')?.getBoundingClientRect().top ?? Infinity;
+      told.current(shelfAt(el.scrollTop, top - el.getBoundingClientRect().top, el.clientHeight));
+    };
+    const onScroll = (): void => { if (!frame) frame = requestAnimationFrame(read); };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    read();
+    return () => { el.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame); };
+  }, []);
   const card = (p: PageInfo): JSX.Element => {
     const lit = news(p);
     return <div key={p.id} className="slot">
@@ -22,7 +42,7 @@ export const Strip = forwardRef<HTMLDivElement, {
       <span className="card-name">{p.title}</span>
     </div>;
   };
-  return <div className="strip" ref={ref}>
+  return <div className="strip" ref={(el) => { own.current = el; if (typeof ref === 'function') ref(el); else if (ref) (ref as MutableRefObject<HTMLDivElement | null>).current = el; }}>
     <section className="shelf" id="mine" aria-label="Mine" data-shelf="mine">{mine.length ? mine.map(card) : empty}</section>
     <section className="shelf" id="lounge" aria-label="Lounge" data-shelf="lounge">{lounge.map(card)}</section>
   </div>;
