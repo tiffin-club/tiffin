@@ -6,6 +6,7 @@ import { publishPage } from '../page/bundle.js';
 import { inspect } from '../make/inspect.js';
 import { STAGE } from '../make/stage.js';
 import { PLAY, ROW } from '../make/safe.js';
+import { BOUNDARY } from '../make/boundary.js';
 import { SCENE } from '../make/scene.js';
 import { FRAME, SCRIM } from '../make/frame.js';
 import { capture, openable, type CSideEnv } from '../make/capture.js';
@@ -153,6 +154,7 @@ export const GUIDE = [
   'Keep side margins; only backgrounds run edge to edge.',
   ROW,
   PLAY,
+  BOUNDARY,
   SCENE,
   FRAME,
   SCRIM,

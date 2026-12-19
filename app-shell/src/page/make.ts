@@ -16,6 +16,7 @@ import { keyOf, subjectOf } from '../track/track.js';
 import { CHARACTERS, type Character } from '../track/character.js';
 import { STAGE } from '../make/stage.js';
 import { PLAY, ROW } from '../make/safe.js';
+import { BOUNDARY } from '../make/boundary.js';
 import { FRAME, SCRIM } from '../make/frame.js';
 import { MAKE, makeTiffin } from '../make/maker.js';
 import { REFERENCE } from '../make/reference.js';
@@ -75,6 +76,7 @@ export const PLAYBOOK = [
   'Keep side margins; only backgrounds run edge to edge. Nothing scrolls: html and body hide overflow.',
   ROW,
   PLAY,
+  BOUNDARY,
   FRAME,
   SCRIM,
   'When the material has "pictures" (photographs captured from the pages your subject was found on: each file, what it shows, and where it came from) or "photos" (the person\'s own), they are this page\'s own files. Show them by those names (such as assets/web-1.jpg), large, as the page\'s main material, where they serve it and say what the picture shows. They are the only pictures a page may show: never link, draw or invent a photograph you were not given. Their documents, also sent, are material like the rest.',

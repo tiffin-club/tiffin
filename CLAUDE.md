@@ -11,6 +11,7 @@ This repository is the Tiffin brand + edge surface + future app monorepo seed un
 
 - **User-facing noun:** Tiffin (the curator's board for one track: pages that keep coming, shared one page at a time). Terms: `CONTEXT.md`.
 - **Page:** what Vista was (one consumable unit inside a Tiffin).
+- **Platform and content never mix:** tiffin.club draws its chrome (header, rail, curtain, ✕, page dots, turn arrows, its glass controls); a page draws only its subject, inside its card. Told, measured and refused in code: `CONTENT_BOUNDARY.md`.
 - **Tagline:** The concierge curator. Curated for you. Published continuously. Made to be shared.
 - **Public hosts on `*.tiffin.club` are a third-party-facing Tiffin surface**, fully independent of Campsite in product identity and visitor messaging.
 - **Do not break** unrelated Campsite production (`campsite.ing`) if you touch shared CF account tooling — but never present Tiffin pages as Campsite.
