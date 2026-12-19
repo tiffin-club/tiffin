@@ -197,12 +197,12 @@ dead tap, an ad that looks like a recommendation.
 _Avoid_: lint error, warning, validation
 
 **Gate**:
-The one check every page passes before it is kept, whoever wrote it: the house's maker, a person's ChatGPT plan, Hermes or a
-connected app (src/make/inspect.ts). It reads a page with no model: its link to a source (on the back, where a page has two faces), its arrival and its calm, the stage's floor
-and the taps that do nothing; a page made to a work order is held to the order for what the order decides. The house fixes
-what it finds itself (the look and its edits, src/make/critic.ts). A page an outside agent wrote is held where it is
-published and played on the phone screens in C-Side where that is bound: Hermes's is sent back with its faults to be fixed
-and sent again; a connected app's is kept and told them, until its guide states the floor (src/make/inspect.ts `heldBy`).
+The one check every page passes before it is kept, whoever made it: a person, Hermes, a connected app, or tiffin's own
+maker and keeper, with no list of exceptions (src/make/inspect.ts `heldBy`, `playedBy`). The page is played once on phone
+screens in C-Side, where that is bound, and refused only for what never plays: it reaches a server, throws, shows nothing,
+or wears tiffin's own glass controls. What the static read finds (faces, arrival, calm, a source link, the stage's floor)
+goes back to its maker as advice. Every change to it is written in POLICY_CHANGELOG.md and never applied to what is
+already up.
 _Avoid_: lint, validator, review
 
 **Keeper**:

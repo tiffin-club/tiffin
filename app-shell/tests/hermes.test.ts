@@ -316,19 +316,19 @@ describe('the thread between the person and their Hermes', () => {
     expect((await look(w, token, 'https://x.example/')).status).toBe(429);
   });
   // Owner 12-10: a page must not just appear, like a static document. The guide says how one arrives; this is the floor.
-  it('refuses a page that just appears, and a motion that cannot be calmed, saying what to add', async () => {
+  // The upload pivot (D2, 2026-12-19): that floor is advice now, to every maker alike; what never plays is refused where the page is played.
+  it('keeps a page that just appears, a motion that cannot be calmed and a linear one: the floor is advice', async () => {
     const w = await world();
     const { token } = await paired(w);
     const bare = `<!doctype html><html><head><meta name="tiffin" content="F1 2026"><title>Still</title></head><body>${FACES}<h1>Still</h1></body></html>`;
     const r = await w.send('/api/channel', { method: 'POST', bearer: token, html: bare });
-    expect(r.status).toBe(422);
-    expect(await r.json()).toMatchObject({ error: 'CHECK_FAILED', faults: [{ code: 'STILL' }] });
+    expect(r.status).toBe(201);
     const loud = `<!doctype html><html><head><meta name="tiffin" content="F1 2026"><title>Loud</title><style>@keyframes a{from{opacity:0}}h1{animation:a 1s}</style></head><body>${FACES}<h1>Loud</h1></body></html>`;
-    expect(await json(w.send('/api/channel', { method: 'POST', bearer: token, html: loud }))).toMatchObject({ error: 'CHECK_FAILED', faults: expect.arrayContaining([expect.objectContaining({ code: 'NO_CALM' })]) });
+    expect(await json(w.send('/api/channel', { method: 'POST', bearer: token, html: loud }))).toMatchObject({ ok: true });
     // The front stage: the linear timing function and an entrance that comes all together are sent back too.
     const flat = `<!doctype html><html><head><meta name="tiffin" content="F1 2026"><title>Flat</title>${ARRIVES.replace(/cubic-bezier\(\.22,1,\.36,1\)/g, 'linear')}</head><body>${FACES}<h1>Flat</h1></body></html>`;
-    expect(await json(w.send('/api/channel', { method: 'POST', bearer: token, html: flat }))).toMatchObject({ error: 'CHECK_FAILED', faults: [{ code: 'LINEAR' }] });
-    expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
+    expect(await json(w.send('/api/channel', { method: 'POST', bearer: token, html: flat }))).toMatchObject({ ok: true });
+    expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 3 });
     const tell = await json(w.send('/api/channel/guide', { bearer: token, app: false }));
     expect(tell.text).toMatch(/Nothing just appears/);
     expect(tell.text).toMatch(/50 to 80 ms apart/);
@@ -337,15 +337,14 @@ describe('the thread between the person and their Hermes', () => {
   });
   // Owner 12-10 (real phone): "F1 2026 Top 4 Drivers" came with a front and nothing to open. Owner 12-15: one living scene is
   // the standard, with its source in a sheet it opens; two faces are still taken, and their back holds the link.
-  it('keeps a page of one face with its source, refuses one with no way to a source or a back with no link, and the guide says one face', async () => {
+  it('keeps a page with no way to a source, a back with no link, and one with its source; the guide says one face', async () => {
     const w = await world();
     const { token } = await paired(w);
     const send = (body: string) => json(w.send('/api/channel', { method: 'POST', bearer: token, html: `<!doctype html><html><head><meta name="tiffin" content="F1 2026"><title>One</title>${ARRIVES}</head><body>${body}</body></html>` }));
-    expect(await send('<main class="scene">x</main>')).toMatchObject({ error: 'CHECK_FAILED', faults: [{ code: 'UNSOURCED', at: 'page' }] });
-    expect(await send('<section class="face front">x</section><section class="face back">detail</section>')).toMatchObject({ error: 'CHECK_FAILED', faults: [{ code: 'ONE_FACED', at: 'back' }] });
-    expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
+    expect(await send('<main class="scene">x</main>')).toMatchObject({ ok: true });
+    expect(await send('<section class="face front">x</section><section class="face back">detail</section>')).toMatchObject({ ok: true });
     expect(await send('<main class="scene">x<details><summary>Sources</summary><a href="https://a.co/x">s</a></details></main>')).toMatchObject({ ok: true });
-    expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 1 });
+    expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 3 });
     expect((await json(w.send('/api/channel/guide', { bearer: token, app: false }))).text).toMatch(/one face.*sheet.*Two faces.*still taken/s);
   });
   // Owner 12-15: a page Hermes sends is held to the same gate as publish_page, and what fails comes back as what to fix,
@@ -353,10 +352,6 @@ describe('the thread between the person and their Hermes', () => {
   it('sends a refused page back with ok false and the fixes, every one, in the words the builder fixes it by', async () => {
     const w = await world();
     const { token } = await paired(w);
-    const out = await json(w.send('/api/channel', { method: 'POST', bearer: token, html: '<!doctype html><html><head><meta name="tiffin" content="F1 2026"><title>One</title></head><body><p>still</p></body></html>' }));
-    expect(out).toMatchObject({ ok: false, error: 'CHECK_FAILED' });
-    expect(out.fix.length).toBeGreaterThan(1);
-    expect(out.fix).toEqual(out.faults.map((f: { says: string }) => f.says));
     const named = await json(w.send('/api/channel', { method: 'POST', bearer: token, html: '<!doctype html><html><head><title>One</title></head><body>x</body></html>' }));
     expect(named).toMatchObject({ ok: false, error: 'CHECK_FAILED' });
     expect(named.fix[0]).toMatch(/name the tiffin/);
