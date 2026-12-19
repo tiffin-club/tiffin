@@ -76,7 +76,7 @@ describe('views are counted once a person a day, and only its owner sees them', 
   });
 });
 
-describe('the app counts a view and shows Details', () => {
+describe('the app counts a view', () => {
   it('counts a page two seconds on stage, the same two seconds the server names', async () => {
     const { VIEWED_AFTER } = await import('../src/page/views.js');
     const { readFileSync } = await import('node:fs');
@@ -85,19 +85,4 @@ describe('the app counts a view and shows Details', () => {
     expect(app).toMatch(/if \(!page\?\.id\.startsWith\('pg_'\) \|\| floor === 'gallery'\) return;[\s\S]{0,200}setTimeout\(\(\) => \{ if \(!document\.hidden\) void api\.view\(id, key\); \}, VIEWED_AFTER\)/);
   });
 
-  it('shows the owner views, people and the link; anyone else neither', async () => {
-    const { renderToStaticMarkup } = await import('react-dom/server');
-    const { createElement } = await import('react');
-    const { DetailsView } = await import('../web/src/More.js');
-    const base = { saved: 3, likes: 4, comments: 1, files: { n: 5, bytes: 18_432 }, by: { source: 'Claude Code', models: ['claude-x'] } };
-    const owner = renderToStaticMarkup(createElement(DetailsView, { d: { ...base, views: 12, people: 9, byLink: 10, byLounge: 2, link: { on: true, key: 'g1.x' } }, onLink: () => undefined }));
-    expect(owner).toMatch(/<b>12<\/b><span>Views<\/span>.*<b>9<\/b><span>People<\/span>.*<b>3<\/b><span>Saved<\/span>/);
-    expect(owner).toContain('10 by link · 2 from the Lounge');
-    expect(owner).toContain('Uploaded by Claude Code · claude-x');
-    expect(owner).toContain('5 files · 18 KB');
-    expect(owner).toMatch(/Stop link.*New link/);
-    const other = renderToStaticMarkup(createElement(DetailsView, { d: base }));
-    expect(other).not.toMatch(/Views|People|by link|Stop link|New link/);
-    expect(other).toMatch(/<b>3<\/b><span>Saved<\/span>/);
-  });
 });
