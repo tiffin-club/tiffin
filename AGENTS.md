@@ -1,6 +1,6 @@
 # Agents
 
-Primary rules: `CLAUDE.md`.
+Primary rules: `CLAUDE.md`. What tiffin is and why: `PRODUCT.md`.
 
 **Platform and content stay apart:** the app draws its chrome; a page draws only its subject. Read `CONTENT_BOUNDARY.md` before touching the app's chrome or anything that makes a page.
 
