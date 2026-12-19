@@ -4,6 +4,31 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-20: anyone can report a page with a reason; people review reports and take pages down; owners appeal once
+
+**Why.** A page could be reported only by someone signed in, with no reason, and nothing read the reports. Taking a page
+down was a database command, and its owner was never told why (docs/UPLOAD_CHECK.md, Reports, review, appeal; owner,
+2026-12-19).
+
+**What changes.**
+- Anyone a page plays for reports it from its More menu, signed in or not, choosing one reason: a fake sign-in or
+  payment, harmful or dangerous, illegal goods or services, hate or harassment, sexual content, puts a child at risk,
+  uses my work, something else. Once a page per reporter; ten a day per reporter and thirty per network
+  (`app-shell/src/page/report.ts`, migration 0045).
+- Reports wait in one queue in /admin, a child's safety first. Until a person decides, a page with three open reports, or
+  one report that a child is at risk, is held out of the Lounge and plays by its link alone.
+- A person keeps the page, or takes it down with the reason it broke. Its owner's agent reads the decision and appeals
+  once (`page_status`); another person reads the appeal where /admin has more than one, and restores the page or upholds
+  the take-down, which is final.
+- Appeals of uploads refused by the static purpose check are answered in the same queue.
+
+**Not decided here (legal review).** What the law requires when a report says a child is at risk (preserving and
+reporting to the body the law names), the notice and counter-notice steps for copyright, and whether repeat take-downs
+close an account. Until counsel settles them, such a report is first in the queue and held from the Lounge, and nothing
+is sent anywhere.
+
+**Effect.** No page is refused or taken down by this alone; a person decides each take-down.
+
 ## 2026-12-20: a page built to take a sign-in or a card is refused, and the refusal can be appealed
 
 **Why.** A page plays for anyone with its link. It cannot submit a form or reach a server, but it can still teach a

@@ -1,0 +1,168 @@
+import { bake, cookieOf, personOf } from '../account/auth.js';
+import { canSee, type LinkEnv } from './link.js';
+import { VISITOR } from './views.js';
+
+/*
+ * Reporting a page, the review queue and the appeal (docs/UPLOAD_CHECK.md, Reports, review, appeal). Anyone a page plays
+ * for reports it with a reason, signed in or not, once a page, a few a day. Reports land in one queue in /admin, worked
+ * by people: keep the page, or take it down (pages.disabled_at) with a reason. Until someone decides, a page with three
+ * open reports, or any report that a child is endangered, is held out of the Lounge and plays by its link alone. Its
+ * owner reads the decision and appeals once, through their agent (page_status); another person reads the appeal where
+ * /admin has one. A change to what is refused or taken down is written in POLICY_CHANGELOG.md.
+ */
+export const REASONS = ['phishing', 'harm', 'illegal', 'hate', 'sexual', 'child', 'copyright', 'other'] as const;
+export type Reason = (typeof REASONS)[number];
+/** What each reason means, as the report sheet and the owner's agent read it. */
+export const RULE: Record<Reason, string> = {
+  phishing: 'a fake sign-in or payment screen',
+  harm: 'harmful or dangerous content',
+  illegal: 'illegal goods or services',
+  hate: 'hate or harassment',
+  sexual: 'sexual content',
+  child: 'content that endangers a child',
+  copyright: 'someone else\'s work used without permission',
+  other: 'something else against the terms',
+};
+/** A reporter's reports a day, and one network's: enough for a person, too few to bury a page. */
+export const REPORTS_A_DAY = 10, REPORTS_A_NETWORK = 30;
+/** Open reports that hold a page out of the Lounge until a person decides. */
+export const HELD_AT = 3;
+const NOTE_MAX = 300;
+/** House pages anyone can report (src/marks/marks.ts), and uploads (pg_…). */
+const PAGE = /^(?:weather|[tf]-[a-z0-9-]{1,48}(?:\.[1-9]\d?)?|pg_[a-z0-9]{12,32})$/;
+
+/** Reports a decision has not answered yet: those after the page's last decision. */
+const OPEN = 'r.at > COALESCE((SELECT MAX(d.at) FROM page_decisions d WHERE d.page_id = r.page_id), 0)';
+/** SQL for `p.id NOT IN (...)`: pages held out of the Lounge while their reports wait for a person. */
+export const HELD = `SELECT r.page_id FROM page_reports r WHERE ${OPEN} GROUP BY r.page_id HAVING COUNT(*) >= ${HELD_AT} OR SUM(r.reason = 'child') > 0`;
+
+const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
+const day = (): string => new Date().toISOString().slice(0, 10);
+const newVisitor = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+const hash = async (s: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))).slice(0, 12), (b) => b.toString(16).padStart(2, '0')).join('');
+const count = async (db: D1Database, key: string): Promise<number> =>
+  (await db.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind(key, day()).first<{ n: number }>())?.n ?? 0;
+const clean = (v: unknown, max: number): string => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max) : '');
+
+export interface ReportEnv extends LinkEnv { DB?: D1Database }
+
+/** POST /api/report {page, reason, note?, k?}: one report, by whoever the page plays for. */
+export async function reports(request: Request, env: ReportEnv): Promise<Response | null> {
+  if (new URL(request.url).pathname !== '/api/report') return null;
+  if (!env.DB) return json({ error: 'NOT_HERE' }, 404);
+  if (request.method !== 'POST') return json({ error: 'METHOD' }, 405);
+  if (request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
+  const db = env.DB;
+  const b = (await request.json().catch(() => ({}))) as { page?: unknown; reason?: unknown; note?: unknown; k?: unknown };
+  const page = String(b.page ?? ''), reason = String(b.reason ?? '') as Reason;
+  if (!PAGE.test(page) || !REASONS.includes(reason)) return json({ error: 'BAD_REPORT' }, 400);
+  const person = await personOf(request, db);
+  // An upload is reported only where it plays for the reporter, and never by its owner.
+  if (page.startsWith('pg_')) {
+    const row = await db.prepare('SELECT id, made_by, lounge_at, link_gen FROM pages WHERE id = ? AND disabled_at IS NULL').bind(page).first<{ id: string; made_by: string; lounge_at: number | null; link_gen: number }>();
+    if (!row || !(await canSee(env, row, person?.id ?? null, typeof b.k === 'string' ? b.k : null))) return json({ error: 'NOT_FOUND' }, 404);
+    if (row.made_by === person?.id) return json({ error: 'BAD_REPORT' }, 400);
+  }
+  const visitor = person ? null : cookieOf(request, VISITOR) ?? newVisitor();
+  const reporter = person ? person.id : 'v:' + visitor;
+  const ip = request.headers.get('cf-connecting-ip');
+  if ((await count(db, 'report:' + reporter)) > REPORTS_A_DAY || (ip && (await count(db, 'reportnet:' + (await hash(ip)))) > REPORTS_A_NETWORK)) return json({ error: 'REPORT_LIMIT' }, 429);
+  const note = clean(b.note, NOTE_MAX) || null;
+  await db.prepare('INSERT INTO page_reports (page_id, reporter, reason, note, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(page, reporter, reason, note, Date.now()).run();
+  // A signed-in person's report is also their mark, so the menu shows it sent wherever they open the page (src/marks/marks.ts).
+  if (person) await db.prepare("INSERT INTO marks (page_id, person_id, kind, at) VALUES (?, ?, 'report', ?) ON CONFLICT DO NOTHING").bind(page, person.id, Date.now()).run();
+  const r = json({ ok: true });
+  if (visitor && !cookieOf(request, VISITOR)) r.headers.append('set-cookie', bake(VISITOR, visitor, 365 * 86_400));
+  return r;
+}
+
+export interface Queued { page: string; title: string | null; owner: string | null; up: boolean; reports: number; reasons: Partial<Record<Reason, number>>; notes: string[]; last: number; held: boolean }
+/** The review queue: pages with reports no decision has answered, a child's safety first, then the most reported. */
+export async function queueOf(db: D1Database): Promise<Queued[]> {
+  const rows = (await db.prepare(`SELECT r.page_id, r.reason, r.note, r.at, p.title, p.made_by, p.disabled_at FROM page_reports r LEFT JOIN pages p ON p.id = r.page_id WHERE ${OPEN} ORDER BY r.at DESC LIMIT 500`)
+    .all<{ page_id: string; reason: Reason; note: string | null; at: number; title: string | null; made_by: string | null; disabled_at: number | null }>()).results;
+  const by = new Map<string, Queued>();
+  for (const r of rows) {
+    const q = by.get(r.page_id) ?? { page: r.page_id, title: r.title, owner: r.made_by, up: r.disabled_at === null, reports: 0, reasons: {}, notes: [], last: r.at, held: false };
+    q.reports++; q.reasons[r.reason] = (q.reasons[r.reason] ?? 0) + 1;
+    if (r.note && q.notes.length < 5) q.notes.push(r.note);
+    by.set(r.page_id, q);
+  }
+  const all = [...by.values()].map((q) => ({ ...q, held: q.reports >= HELD_AT || !!q.reasons.child }));
+  return all.sort((a, b) => Number(!!b.reasons.child) - Number(!!a.reasons.child) || b.reports - a.reports || a.last - b.last);
+}
+
+/** Keep a reported page, or take it down, with the reason it broke; it answers every report before it. */
+export async function decide(db: D1Database, page: unknown, decision: unknown, reason: unknown, by: string, now = Date.now()): Promise<{ ok: true } | { error: string }> {
+  const id = String(page ?? ''), why = String(reason ?? '') as Reason;
+  if (!PAGE.test(id) || (decision !== 'keep' && decision !== 'disable')) return { error: 'BAD_DECISION' };
+  if (decision === 'disable' && !REASONS.includes(why)) return { error: 'BAD_REASON' };
+  // Only an upload can be taken down here; a house page is mended in code.
+  if (decision === 'disable' && !id.startsWith('pg_')) return { error: 'NOT_AN_UPLOAD' };
+  if (decision === 'disable' && !(await db.prepare('SELECT 1 FROM pages WHERE id = ?').bind(id).first())) return { error: 'NOT_FOUND' };
+  await db.prepare('INSERT INTO page_decisions (page_id, at, decision, reason, by) VALUES (?, ?, ?, ?, ?)').bind(id, now, decision, decision === 'keep' ? 'kept' : why, by).run();
+  if (decision === 'disable') await db.prepare('UPDATE pages SET disabled_at = ? WHERE id = ? AND disabled_at IS NULL').bind(now, id).run();
+  return { ok: true };
+}
+
+type Decision = { page_id: string; at: number; decision: 'keep' | 'disable'; reason: string; by: string; appeal_note: string | null; appeal_at: number | null; appeal_state: 'waiting' | 'restored' | 'upheld' | null };
+const lastOf = (db: D1Database, id: string): Promise<Decision | null> => db.prepare('SELECT page_id, at, decision, reason, by, appeal_note, appeal_at, appeal_state FROM page_decisions WHERE page_id = ? ORDER BY at DESC LIMIT 1').bind(id).first<Decision>();
+
+/** How one of the owner's pages stands, for their agent: up, or taken down with the rule it broke and its appeal. */
+export async function statusOf(db: D1Database, person: string, id: string): Promise<{ error: string } | { up: true } | { up: false; reason: string; rule: string; at: number; appeal: 'none' | 'waiting' | 'restored' | 'upheld' }> {
+  const row = await db.prepare('SELECT disabled_at FROM pages WHERE id = ? AND made_by = ?').bind(id, person).first<{ disabled_at: number | null }>();
+  if (!row) return { error: 'NOT_FOUND' };
+  if (row.disabled_at === null) return { up: true };
+  const d = await lastOf(db, id);
+  const reason = d?.decision === 'disable' ? d.reason : 'other';
+  return { up: false, reason, rule: RULE[reason as Reason] ?? RULE.other, at: row.disabled_at, appeal: d?.appeal_state ?? 'none' };
+}
+
+/** The owner's one appeal of a take-down, with one line on why it should come back. */
+export async function appealDecision(db: D1Database, person: string, id: string, note: unknown, now = Date.now()): Promise<{ ok: true } | { error: string }> {
+  const line = clean(note, 500);
+  if (!line) return { error: 'BAD_APPEAL' };
+  const s = await statusOf(db, person, id);
+  if ('error' in s) return s;
+  if (s.up) return { error: 'NOT_TAKEN_DOWN' };
+  const d = await lastOf(db, id);
+  if (!d || d.decision !== 'disable') return { error: 'NO_DECISION' };
+  if (d.appeal_state) return { error: 'APPEALED' };
+  await db.prepare("UPDATE page_decisions SET appeal_note = ?, appeal_at = ?, appeal_state = 'waiting' WHERE page_id = ? AND at = ?").bind(line, now, id, d.at).run();
+  return { ok: true };
+}
+
+/** Appeals waiting for a person, oldest first. */
+export async function appealsOf(db: D1Database): Promise<{ page: string; title: string | null; reason: string; by: string; note: string; at: number }[]> {
+  return (await db.prepare("SELECT d.page_id AS page, p.title, d.reason, d.by, d.appeal_note AS note, d.appeal_at AS at FROM page_decisions d LEFT JOIN pages p ON p.id = d.page_id WHERE d.appeal_state = 'waiting' ORDER BY d.appeal_at LIMIT 100")
+    .all<{ page: string; title: string | null; reason: string; by: string; note: string; at: number }>()).results;
+}
+
+/**
+ * A person's answer to an appeal: restore the page, or uphold the take-down, which is final. Read by someone other than
+ * who took it down whenever /admin has more than one person (`admins`); with one, that person reads it and it is recorded.
+ */
+export async function answerAppeal(db: D1Database, page: unknown, outcome: unknown, by: string, admins: number, now = Date.now()): Promise<{ ok: true } | { error: string }> {
+  const id = String(page ?? '');
+  if (outcome !== 'restore' && outcome !== 'uphold') return { error: 'BAD_OUTCOME' };
+  const d = await lastOf(db, id);
+  if (!d || d.appeal_state !== 'waiting') return { error: 'NO_APPEAL' };
+  if (admins > 1 && d.by === by) return { error: 'SAME_REVIEWER' };
+  await db.prepare('UPDATE page_decisions SET appeal_state = ?, appeal_by = ?, appeal_decided_at = ? WHERE page_id = ? AND at = ?').bind(outcome === 'restore' ? 'restored' : 'upheld', by, now, id, d.at).run();
+  if (outcome === 'restore') await db.prepare('UPDATE pages SET disabled_at = NULL WHERE id = ?').bind(id).run();
+  return { ok: true };
+}
+
+/** Appeals of refused uploads waiting for a person (src/page/appeal.ts), oldest first. */
+export async function uploadAppealsOf(db: D1Database): Promise<{ sha: string; person: string; code: string; says: string; note: string; at: number }[]> {
+  return (await db.prepare("SELECT sha, person_id AS person, code, says, note, at FROM upload_appeals WHERE state = 'waiting' ORDER BY at LIMIT 100")
+    .all<{ sha: string; person: string; code: string; says: string; note: string; at: number }>()).results;
+}
+
+/** Allow that exact upload, or uphold its refusal (final). */
+export async function answerUploadAppeal(db: D1Database, sha: unknown, person: unknown, outcome: unknown, by: string, now = Date.now()): Promise<{ ok: true } | { error: string }> {
+  if (outcome !== 'allow' && outcome !== 'uphold') return { error: 'BAD_OUTCOME' };
+  const done = await db.prepare("UPDATE upload_appeals SET state = ?, decided_by = ?, decided_at = ? WHERE sha = ? AND person_id = ? AND state = 'waiting' RETURNING sha")
+    .bind(outcome === 'allow' ? 'allowed' : 'upheld', by, now, String(sha ?? ''), String(person ?? '')).first();
+  return done ? { ok: true } : { error: 'NO_APPEAL' };
+}

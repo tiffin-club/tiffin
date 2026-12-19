@@ -84,7 +84,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
 
     const call = async (body: unknown) => (await app('/mcp', { json: body, token: t.access_token })).json() as Promise<{ result: { tools?: { name: string }[]; content?: { text: string }[]; isError?: boolean } }>;
     // The upload pivot: an agent is offered upload and share alone; the curator's tracks, alignment and a store's tiffin are on hold, not listed.
-    expect((await call(rpc('tools/list'))).result.tools!.map((x) => x.name)).toEqual(['my_tiffins', 'publish_page', 'open_page', 'page_action', 'set_page_data', 'tiffin_pages']);
+    expect((await call(rpc('tools/list'))).result.tools!.map((x) => x.name)).toEqual(['my_tiffins', 'publish_page', 'open_page', 'page_action', 'set_page_data', 'tiffin_pages', 'page_status']);
     // Owner 12-15: a subject they already keep grows in its own tiffin, and a page that keeps up is updated, not made again.
     const listed = (await call(rpc('tools/list'))).result.tools as unknown as { name: string; description: string; inputSchema: { properties: Record<string, { description: string }> } }[];
     const pub = listed.find((x) => x.name === 'publish_page')!;
