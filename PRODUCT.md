@@ -6,10 +6,11 @@ What tiffin is and why.
 
 **No other brand, ever.** This file, every other document, PR, commit message, UI string and agent guidance in this
 repository names no other company's brand, product or service to compare, position or describe tiffin. Write the kind
-instead: "a content feed of mini apps", "a hosting service", "an AI company". **(owner sign-off)** Two exceptions: the
-names of agents a person picks from to connect their own (on the connection screen only); and, in developer docs and
-code only, the names of tools and services the code runs on where a step cannot be done without them. A code path or
-identifier that holds a name stays as it is. Where this file and other docs disagree, it wins for the definition; `CONTENT_BOUNDARY.md`
+instead: "a content feed of mini apps", "a hosting service", "an AI company". Two exceptions (owner, 2026-12-19): the
+names of agents a person picks from to connect their own, on the connection screen; and the agent that uploaded a
+page, in its Details, as a fact about where it came from. **(owner sign-off)** A third: in developer docs and code
+only, the names of tools and services the code runs on where a step cannot be done without them. A code path, file
+name or identifier that holds a name stays as it is. Where this file and other docs disagree, it wins for the definition; `CONTENT_BOUNDARY.md`
 wins for what the app and a page each draw; `POLICY_CHANGELOG.md` records every change to the gate or to sharing;
 `CONTEXT.md` holds the words. Lines marked **(owner sign-off)** are proposals: build nothing on them until the owner
 confirms, and leave the code they would change as it is.
