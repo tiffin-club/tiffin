@@ -5,7 +5,7 @@ import { BOX_DAY_S, dayOf, Guard, POOL, poolOf, ranToday, verdict } from './pool
  * C-Side, the browser tiffin brought from Campsite ("C-Side라는 브라우저가 있고 그것을 쓴다. 렌더링 쓰지 않는다";
  * Campsite next/worker/csideObject.ts and next/services/cside @ 0cf5056). Cloudflare Containers, standard-1, at most
  * three (src/pool.ts): the app names a box by its make, and the name lands on one of the three, so every page one make
- * reads goes to the same box. A box is killed 20 s after its last load, and at once when a load fails or hangs with
+ * reads goes to the same box. A box is killed 10 s after its last load, and at once when a load fails or hangs with
  * nothing else on it (issue #546). It is reached only through the app's service binding: no route, no workers.dev address.
  *
  * It reads what a site shows once drawn, for making (acquisition). Keeping never browses (app-shell/src/track/sources.ts).
@@ -14,7 +14,13 @@ import { BOX_DAY_S, dayOf, Guard, POOL, poolOf, ranToday, verdict } from './pool
  */
 export class CSide extends Container {
   override defaultPort = 8080;
-  override sleepAfter = '20s';
+  /**
+   * 10 s, not 20 (2026-12-19, "대기 줄이기"): a single look is about 35 s of work, so 20 s of waiting was a third of what a
+   * look kept the box up and paid for. The loads that come back to back (a look and its smoke, the covers' loop, a make's
+   * second batch of pictures, an agent's next look a few seconds on) still find the box warm; a make's next look after the
+   * model rewrites its page comes well past 20 s anyway, so it started cold before too.
+   */
+  override sleepAfter = '10s';
   override enableInternet = true;
   override envVars = {};
 
@@ -59,8 +65,15 @@ export class CSide extends Container {
   /** A box that failed or hung is killed, SIGKILL, so it cannot keep the object's alarm going (the library's own stop only asks). */
   private readonly guard = new Guard(() => this.destroy());
 
-  /** Idle for sleepAfter: killed, not asked to stop, for the same reason. */
-  override async onActivityExpired(): Promise<void> { await this.destroy().catch(() => undefined); }
+  /**
+   * Idle for sleepAfter: killed, not asked to stop, for the same reason. Not while one of its requests is still under way:
+   * the library counts a request only once the box answers, so a cold start longer than sleepAfter would be killed
+   * while the request waits on it. The library looks again after another sleepAfter; a hung one is the Guard's.
+   */
+  override async onActivityExpired(): Promise<void> {
+    if (this.guard.busy > 0) return;
+    await this.destroy().catch(() => undefined);
+  }
 }
 
 interface Env { CSIDE: DurableObjectNamespace<CSide> }
