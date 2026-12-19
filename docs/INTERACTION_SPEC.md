@@ -64,7 +64,7 @@ Where each rule rests (owner 12-19, over the HIG reading of 12-18):
   subject steps the take, and only past the first or the last does it do what it does on any page (the tiffin beside, the
   Lounge, Mine's fold into the gallery: a finger to the right goes back a take before it folds). Which of the two a drag is,
   is known when it locks, from where it is going, and kept to its end. Liked and Favorites turn sideways already: they
-  list the take that was marked, alone. The button is the marks above the title (one per take, 44 px each), the key ← →.
+  list the take that was marked, alone. The button is the marks at the head of the title's line (one per take, 44 px each), the key ← →.
   On what the page claims, the cross axis stays the page's (`keep`): its takes are reached there by the marks and the keys.
   On the Lounge (owner 12-18) the sideways sweep turns the page itself; a page's takes are reached by the marks and the keys.
   In B there are no takes: the page has every gesture.
