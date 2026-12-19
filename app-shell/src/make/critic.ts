@@ -18,10 +18,11 @@ import { withFloor } from './safe.js';
  */
 export const CRITIC_ROUNDS = 2;
 /** How long the browser has for one look, a box that starts cold included: past it, the page is kept as it is. The
- * heaviest 3D look took 35 s on the box (2 vCPU), and a box may wait 30 s to start (2026-12-19). */
-export const CSIDE_MS = 75_000;
+ * heaviest 3D look took 65 s on the box's size (2 vCPU), and a box may wait 30 s to start (2026-12-19: at 75 s the
+ * look of a 3D page still ran over on staging). */
+export const CSIDE_MS = 120_000;
 /** How long the whole loop may run once the page is built: past it, the page it has is kept. Two looks and a fix. */
-export const LOOK_BUDGET_MS = 210_000;
+export const LOOK_BUDGET_MS = 300_000;
 /** What a fix may run past the budget it started inside. */
 export const FIX_GRACE_MS = 15_000;
 export const SHOT = { width: 390, height: 844 } as const;
