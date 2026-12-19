@@ -13,7 +13,7 @@ const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/"/g, '&quot
 /** The shell with the tags of the page its link names, or null when it names none that is kept. */
 export async function sharedShell(html: string, db: D1Database | undefined, id: string | null, origin: string, place = '', sees: (row: { id: string; made_by: string; lounge_at: number | null }) => Promise<boolean> = async () => false, key: string | null = null): Promise<string | null> {
   if (!db || !id || !PAGE.test(id) || !html.includes('</head>')) return null;
-  const r = await db.prepare('SELECT id, made_by, COALESCE(lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = pages.take_of)) AS lounge_at, title, subtitle, cover FROM pages WHERE id = ? AND place = ? AND disabled_at IS NULL').bind(id, place).first<{ id: string; made_by: string; lounge_at: number | null; title: string; subtitle: string | null; cover: string | null }>();
+  const r = await db.prepare('SELECT id, made_by, COALESCE(lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = pages.take_of)) AS lounge_at, title, subtitle, cover, color FROM pages WHERE id = ? AND place = ? AND disabled_at IS NULL').bind(id, place).first<{ id: string; made_by: string; lounge_at: number | null; title: string; subtitle: string | null; cover: string | null; color?: string | null }>();
   // Named only to whom the page plays for (src/page/link.ts): the Lounge, its owner, a shared link's key.
   if (!r || !(await sees(r))) return null;
   const tags: [string, string][] = [
@@ -28,7 +28,9 @@ export async function sharedShell(html: string, db: D1Database | undefined, id: 
   if (r.cover && FILE.test(r.cover)) {
     const front = `${origin}/play/${id}/assets/${r.cover}`;
     lines.push(`<link rel="preload" as="image" href="${front}">`);
-    lines.push(`<style>html[data-arrive='page'] #opening { display: grid; background: #000 url("${front}") center / cover no-repeat; } html[data-arrive='page'] #opening img { display: none; }</style>`);
+    // The front is a phone's shot: on a wide screen it stands at its own shape in the middle, on the page's colour, not blown up to the width.
+    const ground = r.color && /^#[0-9a-f]{3,8}$/i.test(r.color) ? r.color : '#000';
+    lines.push(`<style>html[data-arrive='page'] #opening { display: grid; background: ${ground} url("${front}") center / cover no-repeat; } @media (min-width: 720px) { html[data-arrive='page'] #opening { background-size: contain; } } html[data-arrive='page'] #opening img { display: none; }</style>`);
   }
   return html.replace(SHELL_TAGS, '').replace('</head>', lines.join('\n') + '\n</head>');
 }
