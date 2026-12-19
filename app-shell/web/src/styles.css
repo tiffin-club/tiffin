@@ -114,6 +114,8 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .pages .edge { position: absolute; z-index: 20; top: 0; bottom: 0; width: 16px; touch-action: none; }
 .pages .edge[data-side='left'] { left: 0; }
 .pages .edge[data-side='right'] { right: 0; }
+/* Focus's line as a cube (turning.ts sideOf): its faces turn in depth about their shared edge. */
+.pages[data-cube] { perspective: 1600px; }
 /* Out of Focus the page is a card that starts below the header (owner 12-19): nothing of the app lies over its top. In Focus it has
    the whole screen; Pages.tsx plays the way between from where it stood. */
 .app:not([data-focus]) .pages { top: calc(var(--safe-top) + 56px); }

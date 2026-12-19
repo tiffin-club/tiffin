@@ -121,6 +121,23 @@ try {
   await over();
   if (!(await turned())) fail('Turn over on the front did not turn it to the back');
 
+  // 3c. In Focus one sideways turn goes to the next work, as a cube (owner 2026-12-19): only a sweep from the screen's edge
+  //     turns it; Ctrl with → and Previous under ⋯ do the same.
+  const named = (id) => app.waitForFunction((id) => new URL(location.href).searchParams.get('p') === id, id, { timeout: 4000 });
+  if ((await app.locator(ON + '.edge').count()) !== 2) fail('Focus has no edges to sweep from');
+  const sweep = async (x0, x1) => { await app.mouse.move(x0, 420); await app.mouse.down(); for (let i = 1; i <= 8; i++) await app.mouse.move(x0 + ((x1 - x0) * i) / 8, 420); await app.mouse.up(); };
+  await sweep(386, 120);
+  await named('ridge').catch(() => fail('a sweep from the right edge did not go to the next work: ' + app.url()));
+  await app.waitForTimeout(500);
+  if (!(await app.evaluate(() => document.querySelector('.app').hasAttribute('data-focus')))) fail('the turn led out of Focus');
+  await app.keyboard.press('Control+ArrowRight');
+  await named('pour').catch(() => fail('Ctrl+→ did not go to the next work: ' + app.url()));
+  await app.waitForTimeout(500);
+  await app.getByRole('button', { name: 'More' }).click(); await app.locator('.more-menu').getByRole('button', { name: 'Previous' }).click();
+  await named('ridge').catch(() => fail('Previous under ⋯ did not go back: ' + app.url()));
+  await app.waitForTimeout(500);
+  if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/3c-next.png` });
+
   // 4. ✕ leads back to the strip, where nothing plays, and the address is the strip's.
   await app.getByRole('button', { name: 'Close' }).click();
   await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus') && !document.querySelector('iframe'), null, { timeout: 3000 }).catch(() => fail('✕ did not lead back to the strip'));
