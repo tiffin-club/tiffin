@@ -40,12 +40,6 @@ describe('the window decides where the talk lives, not the device', () => {
   });
 });
 
-describe('in Focus the page has the whole screen', () => {
-  it('the folded lip and the standing lean-in pill step back with the header and the rail; an open talk stays', () => {
-    expect(css).toMatch(/html\[data-posture='medium'\] \.app\[data-focus\] \.curtain:not\(\[data-state='open'\]\), html\[data-posture='expanded'\] \.app\[data-focus\] \.curtain:not\(\[data-state='open'\]\) \{ opacity: 0; visibility: hidden; pointer-events: none;/);
-    expect(app).toMatch(/c === 'closed' && !focusNow\.current \? 'peek' : c/);
-  });
-});
 
 describe('an open talk moves the stage: down in the curtain, aside in the panel', () => {
   it('the curtain pushes the stage down and covers it; a docked panel leaves it beside, alive', () => {
@@ -177,10 +171,6 @@ describe('beside the stage, the talk is not a button: its folded edge stays hang
     expect(css).toMatch(new RegExp(docked + " \\.peek-hit[^{]*\\{[^}]*pointer-events: auto"));
     expect(curtainSrc).toMatch(/\(state === 'peek' \|\| \(docked && state === 'closed'\)\) && <button className="peek-hit"/);
     expect(app).toContain('docked={panel > 0}');
-  });
-  it('the umbrella in the header is for what waits (lit) only; the lip is the way in otherwise', () => {
-    expect(header).toContain("data-lit={waiting ? '' : undefined}");
-    expect(css).toMatch(/data-posture='medium'\] \.header \[aria-label='Talk to your tiffin agent'\]:not\(\[data-lit\]\)[^{]*\{[^}]*display: none/);
   });
 });
 

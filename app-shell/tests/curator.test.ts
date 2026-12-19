@@ -27,11 +27,11 @@ describe('the curator\'s mark', () => {
     expect(fork).toMatch(/\.\.\.cover\(0\), \.\.\.by \}/);
   });
 
-  it('is a face at the foot, named for a screen reader, that stays when the names step back', () => {
+  it('is a face at the foot, named for a screen reader, that stays with the names (nothing steps them back, owner 12-19)', () => {
     const rail = readFileSync(new URL('../web/src/Rail.tsx', import.meta.url), 'utf8');
     const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
     expect(rail).toMatch(/\{p\.by && <i className="by" role="img" aria-label=\{`Curated by \$\{p\.by\.name\}`\}/);
     expect(css).toMatch(/\.info \.from \.by \{[^}]*border-radius: 50%/);
-    expect(css).toMatch(/:not\(\.day, \.by\)\) \{ opacity: 0; \}/);
+    expect(css).not.toMatch(/data-calm/);
   });
 });

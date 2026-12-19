@@ -7,8 +7,8 @@ export const firstDue = (pages: { id: string; tiffin?: string }[], signedIn: boo
 
 /** The first ask's words, in the talk's language (axis 4, 12-13): never English while the talk is Korean. */
 export const firstWords = (ko: boolean): { ask: string; go: string } =>
-  ko ? { ask: '무엇부터 챙겨 드릴까요?', go: '보여 주세요' } : { ask: 'What should I keep first?', go: 'Show me' };
+  ko ? { ask: '에이전트가 올린 것이 여기 모여요', go: '연결' } : { ask: 'What your agents upload lands here', go: 'Connect' };
 
 /** The curtain's own words, in the talk's language: its hint, its call when docked, its reply box. */
 export const chromeWords = (ko: boolean): { hint: string; ask: string; reply: string } =>
-  ko ? { hint: '무엇을 챙길까요', ask: '물어보기', reply: '답하기...' } : { hint: 'Tell me what to keep', ask: 'Ask me', reply: 'Reply...' };
+  ko ? { hint: '에이전트 연결', ask: '에이전트', reply: '답하기...' } : { hint: 'Connect your agents', ask: 'Agents', reply: 'Reply...' };

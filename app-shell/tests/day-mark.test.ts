@@ -29,12 +29,9 @@ describe('the day a kept page last changed', () => {
     expect(readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8')).toMatch(/@media \(prefers-reduced-motion: reduce\) \{ \.info \.from \.day\[data-today\] \{ animation: none; \} \}/);
   });
 
-  it('stays at the foot when the app\'s marks step back: the names go, the day stays (owner 12-18, VC Lounge A3)', () => {
+  it('stays at the foot with the names: nothing steps the marks back on the home (owner 12-19)', () => {
     const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
-    const calm = css.match(/^\.app\[data-calm\] :is\(([^)]*)\) \{ opacity: 0; pointer-events: none; \}$/m)?.[1] ?? '';
-    expect(calm.split(',').map((s) => s.trim())).not.toContain('.info .line');
-    expect(css).toMatch(/^\.app\[data-calm\] :is\(\.info \.title, \.info \.from > :not\(\.day, \.by\)\) \{ opacity: 0; \}$/m);
-    expect(css).toMatch(/^\.app\[data-calm\] \.info \.from \{ text-overflow: clip; \}$/m); // no lone … where the name was
+    expect(css).not.toMatch(/data-calm/);
   });
 });
 

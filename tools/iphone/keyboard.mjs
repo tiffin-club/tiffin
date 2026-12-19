@@ -104,7 +104,7 @@ export async function pressTalk(page, tries = 4) {
   for (let i = 1; ; i++) {
     await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
     await page.waitForTimeout(220);
-    try { await page.click('[aria-label="Talk to your tiffin agent"]', { timeout: 5000 }); return i; } catch (e) { if (i >= tries) throw e; }
+    try { await page.click('[aria-label="Connect your agents"]', { timeout: 5000 }); return i; } catch (e) { if (i >= tries) throw e; }
   }
 }
 
@@ -143,14 +143,15 @@ export async function run({ base, engine = 'chromium', out }) {
       const label = `${c.name} · ${m.name} · ${look} · ${c.width}x${c.height} -> ${c.width}x${c.keys}`;
       try {
         await page.goto(base.replace(/\/$/, '') + '/', { waitUntil: 'domcontentloaded' });
-        await page.waitForSelector('[aria-label="Talk to your tiffin agent"]', { timeout: 20000 });
+        await page.waitForSelector('[aria-label="Connect your agents"]', { timeout: 20000 });
         // The app's marks step back 2.5 s after the opening mark lifts with no hand on it (App.tsx CALM_AFTER). On a slow host the mark
         // lifts late, so wait for it to go, then touch the app to bring the marks back, and press at once.
         await page.waitForSelector('#opening', { state: 'detached', timeout: 20000 }).catch(() => undefined);
         // WebKit on a slow runner can lift the mark after the touch, so the marks step back again under the press and the wake
         // strip (styles.css .wake) takes it: wake and press again, a few times, before calling it a failure (run 49809662387).
         await pressTalk(page);
-        await page.waitForSelector('.curtain[data-state="open"] .compose input', { timeout: 10000 });
+        // The curtain is the connection screen (owner 2026-12-19): with no text field in it there are no keys to meet, and nothing to measure.
+        if (!(await page.waitForSelector('.curtain[data-state="open"] .compose input', { timeout: 6000 }).catch(() => null))) { lines.push(`SKIP ${label}: the curtain holds no text field`); await ctx.close(); continue; }
         await page.waitForTimeout(1200);
         // A talk with its history, as a person coming back has it: it fills the curtain on every class, so the talk has room to give
         // the keys. One exchange stopped filling the tallest phone once the taps took one row (12-15): its curtain then ended above

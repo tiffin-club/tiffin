@@ -18,7 +18,7 @@ describe('the app speaks the talk\'s language', () => {
   it('asks for the first page in Korean while the talk is Korean', () => {
     const ko = firstWords(true);
     expect(`${ko.ask} ${ko.go}`).not.toMatch(/[a-z]{2,}/i);
-    expect(firstWords(false)).toEqual({ ask: 'What should I keep first?', go: 'Show me' });
+    expect(firstWords(false)).toEqual({ ask: 'What your agents upload lands here', go: 'Connect' });
   });
 
   it('names the greeting\'s sources in Korean while the greeting is Korean, keeping only the name Hermes', () => {
@@ -28,12 +28,3 @@ describe('the app speaks the talk\'s language', () => {
   });
 });
 
-describe('the curtain speaks the talk\'s language too (iPhone, 12-13: "Tell me what to keep" over a Korean talk)', () => {
-  it('names its hint, its docked call and its reply box in Korean while the talk is Korean', async () => {
-    const { chromeWords } = await import('../web/src/first.js');
-    for (const w of Object.values(chromeWords(true))) expect(w).not.toMatch(/[a-z]{2,}/i);
-    expect(chromeWords(false)).toEqual({ hint: 'Tell me what to keep', ask: 'Ask me', reply: 'Reply...' });
-    const curtain = (await import('node:fs')).readFileSync(new URL('../web/src/Curtain.tsx', import.meta.url), 'utf8');
-    expect(curtain).not.toMatch(/'Tell me what to keep'|'Ask me'/);
-  });
-});

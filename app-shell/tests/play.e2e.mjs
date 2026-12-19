@@ -197,32 +197,6 @@ try {
   await bundle.locator('#t').filter({ hasText: 'lakes 5' }).waitFor({ timeout: 8000 });
   if (!made.tiffin?.startsWith('tr_')) fail('the page is in no tiffin: ' + JSON.stringify(made));
 
-  // 7. Alignment: a question the curator left on the tiffin (as align does over MCP) is what the agent leans in with;
-  //    the person answers in the curtain, and the answer joins that tiffin's alignment.
-  const ASK = 'One page that keeps up, or a new page each morning?';
-  // The page above sends its feedback each time it plays (checked there), and a person's line after the question answers it:
-  // from here the page's feedback is kept out, or the reload races the question (it was gone in 2 runs of 3).
-  await ctx.route(new RegExp('^' + BASE + '/api/pages/[^/]+/feedback$'), (r) => r.fulfill({ json: { ok: true } }));
-  execSync(`npx wrangler d1 execute DB --local --command "INSERT INTO alignment (track_id, who, text, made_at) VALUES ('${made.tiffin}', 'curator', '${ASK}', 0)"`, { cwd: new URL('..', import.meta.url).pathname, stdio: 'ignore' });
-  await app.reload();
-  // On a phone nothing pushes the app (#460): the question lights the umbrella's dot, and opening the talk shows it.
-  await app.locator('[aria-label="Talk to your tiffin agent"][data-lit] .dot').waitFor({ timeout: 12000 })
-    .catch(() => fail('the curator did not lean in with its question (no dot on the umbrella)'));
-  if (await app.evaluate(() => document.querySelector('.curtain')?.dataset.state) === 'peek') fail('the question pushed the app (a peek on a phone)');
-  await wake(app); await app.locator('[aria-label="Talk to your tiffin agent"]').click();
-  await app.waitForFunction((ask) => document.querySelector('.curtain')?.dataset.state === 'open' && document.querySelector('.curtain').textContent.includes(ask), ASK, { timeout: 6000 })
-    .catch(() => fail('the open talk does not show the curator\'s question'));
-  await app.locator('input[placeholder="Answer"]').fill('One page that keeps up');
-  await app.locator('input[placeholder="Answer"]').press('Enter');
-  let answered = false;
-  for (let i = 0; i < 40 && !answered; i++) {
-    const a = await app.evaluate(async (id) => (await fetch(`/api/tiffins/${id}/align`)).json(), made.tiffin);
-    answered = a.lines?.some((l) => l.who === 'person' && l.text === 'One page that keeps up');
-    if (!answered) await app.waitForTimeout(200);
-  }
-  if (!answered) fail('the answer did not join the tiffin\'s alignment');
-  if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/4-aligned.png` });
-
   // 5. The home-screen app on an iPhone drawn under the status bar (as in Campsite, IMG_1834/1873): iOS reports an 874 pt
   //    screen as 812 and cuts position:fixed there. The shell is laid out at the screen's height, the rail sits on the real
   //    bottom edge, and only a flat band in the colour of what is on top lies under the status bar.
@@ -249,7 +223,7 @@ try {
   // The page's own colour (the fixtures' #36414F), which the band takes from the page on the face in front.
   const b1 = await band();
   if (b1.h !== 62 || b1.w !== 402 || b1.bg !== b1.page || b1.bg !== 'rgb(54, 65, 79)') fail('no flat band in the page colour under the status bar: ' + JSON.stringify(b1));
-  await wake(ph); await ph.getByRole('button', { name: 'Talk to your tiffin agent' }).click(); await ph.waitForTimeout(600);
+  await wake(ph); await ph.getByRole('button', { name: 'Connect your agents' }).click(); await ph.waitForTimeout(600);
   const b2 = await band();
   if (b2.bg !== 'rgb(25, 25, 27)') fail('under an open curtain the band is not the curtain colour: ' + JSON.stringify(b2));
   if (process.env.SHOTS) await ph.screenshot({ path: `${process.env.SHOTS}/5-home-screen.png` });

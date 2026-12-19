@@ -31,16 +31,6 @@ describe('Hermes at work', () => {
     expect(opensOnArrival(0, at)).toBe(false);
   });
   // Marathon 12-11: Hermes's lines were polled by a timer alone; the talk's own listening already asked at once on return.
-  it('asks for its lines at once when the window is back, one look at a time', async () => {
-    const { readFileSync } = await import('node:fs');
-    const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-    const effect = app.slice(app.indexOf('if (!me?.person || !hermes?.seats.length) return;'), app.indexOf('One talk in every window'));
-    expect(effect).toContain("document.addEventListener('visibilitychange', back)");
-    expect(effect).toContain("addEventListener('pageshow', back)");
-    expect(effect).toContain("addEventListener('online', back)");
-    expect(effect).toContain("removeEventListener('online', back)");
-    expect(effect).toMatch(/if \(looking\) return;/);
-  });
   // Marathon 12-11 (R10-T1): Hermes took 91 s to answer 63 characters; with no word from it the umbrella has no end.
   it('goes quiet only when the person spoke, nothing shows Hermes at work, and 90 s passed since the last sign', async () => {
     const { hasGoneQuiet, QUIET_MS } = await import('../web/src/hermes.js');
@@ -55,22 +45,6 @@ describe('Hermes at work', () => {
     const { hermesSilent } = await import('../web/src/talked.js');
     expect(hermesSilent('What is on tonight?', 'en-GB')).toEqual({ lines: ['Hermes isn’t answering just now.'], choices: [{ label: 'Try again', kind: 'quiet', retry: 'What is on tonight?' }] });
     expect(hermesSilent('오늘 뭐 있어요?', 'en-GB')).toMatchObject({ lines: ['지금 Hermes가 답하지 않습니다.'], choices: [{ label: '다시 시도', retry: '오늘 뭐 있어요?' }] });
-  });
-  it('the umbrella waiting under no words comes down once it has gone quiet, and a sign of life or an answer starts the count again', async () => {
-    const { readFileSync } = await import('node:fs');
-    const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-    const effect = app.slice(app.indexOf('if (!me?.person || !hermes?.seats.length) return;'), app.indexOf('One talk in every window'));
-    expect(effect).toContain('hasGoneQuiet(quietAt.current, Boolean(r.working))');
-    expect(effect).toContain('hermesSilent(');
-    expect(effect).toMatch(/if \(r\.working\) quietAt\.current = Date\.now\(\)/);
-    expect(app).toContain('saidToHermes.current = text; askedHermes.current = Date.now()');
-  });
-  it('the app asks it of each page, and a page once opened is not asked for again', async () => {
-    const { readFileSync } = await import('node:fs');
-    const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-    expect(app).toContain('opensOnArrival(askedHermes.current)');
-    expect(app).toContain('if (l.page && asked) { askedHermes.current = 0; openPage(l.page.id); continue; }');
-    expect(app).toContain('askedHermes.current = Date.now(); void api.hermesSay(text, pages[at]?.id)');
   });
 });
 

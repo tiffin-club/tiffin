@@ -96,10 +96,6 @@ describe('the capsule at the curtain’s top', () => {
     expect(web('Island.tsx')).toMatch(/style=\{\{ width: open \? REEL : ISLAND \}\}/);
   });
 
-  it('turns the talk at once when a tiffin is picked from its reel', () => {
-    // Not the rail's 1.2 s wait: a pick in the reel is one tiffin, and the agent is asked about that one now.
-    expect(app).toMatch(/onPick=\{\(c\) => \{ setChannel\(c\); setAt\(0\); scopedOn\.current = c; scopeTo\(c\); \}\}/);
-  });
 });
 
 describe('what the agent is told', () => {

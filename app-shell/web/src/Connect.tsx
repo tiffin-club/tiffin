@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
 import { MARKS } from '../../src/connector/marks.js';
 import { arrived } from './arrived.js';
+import { AGENT_LINKS, type AgentLink } from './agents.js';
 
 /*
  * Connecting an AI app to tiffin (Campsite Studio's address and turning dial, "MCP 연결 누르면 나오면 좋겠어"),
@@ -20,20 +21,11 @@ const COPY = <svg {...I}><rect x="8" y="8" width="12" height="12" rx="2" /><path
 const DONE = <svg {...I} strokeWidth={1.8}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
 const mark = (d: string): JSX.Element => <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" fillRule="evenodd" aria-hidden="true"><path d={d} /></svg>;
 
-/*
- * The apps, as Campsite checked them against each one's documentation: only Claude takes the address from a link (its
- * add-connector form opens filled in, on the phone too); ChatGPT adds custom servers on the web only; Gemini in its web
- * app's settings; Grok at grok.com/connectors. For those the address is copied on the way.
- */
-export type Agent = { id: string; name: string; face: JSX.Element; seen: RegExp; add: (u: string) => string; chat: string; copy?: boolean };
+/** The apps that take tiffin's address, with their marks (agents.ts holds where each adds a connector). */
+export type Agent = AgentLink & { face: JSX.Element };
 export const ASK = 'Make a tiffin from this store: ';
-export const AGENTS: Agent[] = [
-  { id: 'claude', name: 'Claude', face: mark(MARKS.claude), seen: /claude/i, chat: 'https://claude.ai/new?q=' + encodeURIComponent(ASK),
-    add: (u) => 'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=tiffin&connectorUrl=' + encodeURIComponent(u) },
-  { id: 'chatgpt', name: 'ChatGPT', face: mark(MARKS.openai), seen: /chatgpt|openai/i, chat: 'https://chatgpt.com/', add: () => 'https://chatgpt.com/plugins?no_universal_links=1', copy: true },
-  { id: 'gemini', name: 'Gemini', face: mark(MARKS.gemini), seen: /gemini|google/i, chat: 'https://gemini.google.com/app', add: () => 'https://gemini.google.com/app', copy: true },
-  { id: 'grok', name: 'Grok', face: mark(MARKS.grok), seen: /grok|xai/i, chat: 'https://grok.com/', add: () => 'https://grok.com/connectors', copy: true },
-];
+const FACE: Record<string, string> = { claude: MARKS.claude, chatgpt: MARKS.openai, gemini: MARKS.gemini, grok: MARKS.grok };
+export const AGENTS: Agent[] = AGENT_LINKS.map((a) => ({ ...a, face: mark(FACE[a.id]!) }));
 
 /** Fired on the window when an app has just been connected; the talk answers it (App.tsx). */
 export const CONNECTED = 'tiffin:connected';

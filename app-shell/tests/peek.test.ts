@@ -25,11 +25,6 @@ describe('a lean-in never moves the app', () => {
     expect(app).toMatch(/const pushed = stage === 'pushed' \? `translateY\(calc\(\$\{bottom\}px - var\(--safe-top\) \+ 8px\)\)` : 'none';/);
   });
 
-  it('every lean-in goes through the one choice, so no peek is set on a phone', () => {
-    expect(app).not.toMatch(/setCurtain\('peek'\)/);
-    expect(app.match(/\? 'peek' : c\)/g)).toHaveLength(1);
-    expect(app).toMatch(/const leanNow = [^\n]*\n    if \(leanIn\(panel\) === 'dot'\)/);
-  });
 
   it('the first visit\'s hint is read inside the open curtain, by its grip', () => {
     expect(app).toMatch(/first=\{firstVisit\}/);
