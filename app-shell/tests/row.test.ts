@@ -16,7 +16,7 @@ import { MAKE } from '../src/make/maker.js';
 describe('the top row and the floor', () => {
   it('every hand that writes a page is told the top row: the playbook, the keeper\'s maker and Hermes\'s guide', () => {
     expect(ROW).toMatch(/one flex row with a gap, the title's box with min-width: 0/);
-    expect(ROW).toMatch(/below var\(--tf-safe-top, 0px\) and ends before var\(--tf-safe-right, 0px\)/);
+    expect(ROW).not.toMatch(/--tf-safe-/);
     expect(ROW).toMatch(/never positioned on its own \(fixed or absolute\) where the title is/);
     for (const told of [PLAYBOOK, GUIDE, String(MAKE)]) expect(told).toContain(ROW);
   });
@@ -44,17 +44,18 @@ async function found(html: string): Promise<{ d: Defect[]; scrollX: number /* 0:
 }
 const SHELL = (css: string, top: string): string => `<!doctype html><html><head><style>html,body{margin:0;height:100%;background:#111;color:#fff;font:16px sans-serif}h1{font-size:40px;margin:0;line-height:1}#pct{font-size:44px;color:#FF4D2E;line-height:1}${css}</style></head><body><section class="face front">${top}<p style="position:absolute;left:24px;top:520px;width:250px;font-size:22px">Tap anywhere to strike.</p></section></body></html>`;
 
-describe.skipIf(!browser)('on the 390 by 844 screen, with the app\'s safe box', () => {
+describe.skipIf(!browser)('on the 390 by 844 screen, the way a page is made now', () => {
   it('Block Down as it was made: the readout on its own at the top right lies over the title', async () => {
-    const was = SHELL('header{position:absolute;left:24px;top:calc(24px + var(--tf-safe-top,0px))}#hud{position:fixed;right:calc(24px + var(--tf-safe-right,0px));top:calc(24px + var(--tf-safe-top,0px));text-align:right}',
+    // As it was made: the readout pushed in from the right by the rail the app then kept (72 px), onto the title.
+    const was = SHELL('header{position:absolute;left:24px;top:24px}#hud{position:fixed;right:96px;top:24px;text-align:right}',
       '<header><h1>Block Down</h1></header><div id="hud"><div id="pct">13%</div><small>destroyed</small></div>');
     expect((await found(was)).d.map((x) => x.kind)).toContain('TEXT_OVERLAP');
   });
-  it('the top row: title and readout side by side, inside the safe box, nothing over the title and no sideways scroll', async () => {
-    const row = SHELL('.top{position:absolute;left:24px;right:calc(24px + var(--tf-safe-right,0px));top:calc(24px + var(--tf-safe-top,0px));display:flex;gap:12px;align-items:flex-start}.top h1{min-width:0;flex:1}.hud{flex:none;text-align:right}',
+  it('the top row: title and readout side by side, nothing over the title and no sideways scroll', async () => {
+    const row = SHELL('.top{position:absolute;left:24px;right:24px;top:24px;display:flex;gap:12px;align-items:flex-start}.top h1{min-width:0;flex:1}.hud{flex:none;text-align:right}',
       '<div class="top"><h1>Block Down</h1><div class="hud"><div id="pct">13%</div><small>destroyed</small></div></div>');
     const { d, scrollX } = await found(row);
-    expect(d.map((x) => x.kind).filter((k) => ['TEXT_OVERLAP', 'OCCLUDED', 'OFF_SCREEN', 'H_OVERFLOW'].includes(k))).toEqual([]);
+    expect(d.map((x) => x.kind).filter((k) => ['TEXT_OVERLAP', 'OFF_SCREEN', 'H_OVERFLOW'].includes(k))).toEqual([]);
     expect(scrollX).toBe(0);
   });
   it('a page 21 pixels off the left does not scroll sideways once served with the floor', async () => {

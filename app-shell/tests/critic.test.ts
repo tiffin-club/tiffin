@@ -10,7 +10,7 @@ import { GEOMETRY } from '../src/make/geometry.js';
  * of a real page, which tests/geometry.test.ts measures in a real browser.
  */
 const look = (over: Partial<Look> = {}): Look => ({ frameMs: 4, errors: [], ...over });
-const defect = { kind: 'OCCLUDED', selector: 'div#k "FORMULA 1"', px: "8px under the app's top (96px)", css: 'position:static; top:auto', at: 'iPhone 16 front' };
+const defect = { kind: 'OFF_SCREEN', selector: 'div#k "FORMULA 1"', px: '8px past the side', css: 'position:static; left:auto', at: 'iPhone 16 front' };
 /** What the first screen's steps answer, by step name: the rest are null. */
 const phone = (o: Record<string, unknown> = {}): unknown[] => PHONE.names.map((n) => o[n] ?? null);
 const same = { p1: 'S1', p2: 'S2', drag: true, p3: 'S3', p4: 'B', frames: 4 };
@@ -114,7 +114,7 @@ describe('what a machine sees is said by the machine', () => {
   it('a layout defect goes back as the kind, where it is, by how much, and the CSS that makes it so', () => {
     const [said] = machineFaults(look({ defects: [defect] }));
     expect(said).toMatch(/^layout defect /);
-    expect(JSON.parse(said!.slice('layout defect '.length))).toEqual({ kind: 'OCCLUDED', selector: 'div#k "FORMULA 1"', px: "8px under the app's top (96px)", css: 'position:static; top:auto', at: 'iPhone 16 front' });
+    expect(JSON.parse(said!.slice('layout defect '.length))).toEqual({ kind: 'OFF_SCREEN', selector: 'div#k "FORMULA 1"', px: '8px past the side', css: 'position:static; left:auto', at: 'iPhone 16 front' });
   });
   it('a script error, and a frame\'s own work over the budget', () => {
     expect(machineFaults(look())).toEqual([]);
@@ -139,7 +139,7 @@ describe('the loop: look, fix what the look found, until nothing is left', () =>
       build: async (f) => { told.push(f); return '<p>2</p>'; },
     });
     expect(told).toHaveLength(1);
-    expect(told[0]![0]).toMatch(/^layout defect \{"kind":"OCCLUDED"/);
+    expect(told[0]![0]).toMatch(/^layout defect \{"kind":"OFF_SCREEN"/);
     expect(looked).toEqual(['<p>1</p>', '<p>2</p>']);
     expect(r).toMatchObject({ html: '<p>2</p>', rounds: 1, looked: true });
   });
@@ -287,7 +287,7 @@ describe('the iPhone Duo screens', () => {
     }
   });
   it('a defect found on several screens is told once, with the screens', async () => {
-    const d = { kind: 'OCCLUDED', selector: 'b#wb "3400 mm"', px: "48px under the app's right (72px)", css: 'position:static' };
+    const d = { kind: 'OFF_SCREEN', selector: 'b#wb "3400 mm"', px: '48px past the side', css: 'position:static' };
     const got = await lookAt({ CSIDE: fake([
       { ok: true, outputs: phone({ ...same, front: [d] }) },
       { ok: true, outputs: [null, [d], null, []] },
@@ -438,7 +438,7 @@ describe('one line back to the builder, one repair, and the screen before and af
     expect(thrown.length).toBeLessThanOrEqual(240);
     expect(thrown).not.toMatch(/\n/);
     expect(oneLine(look({ defects: [defect, blank] }))).toMatch(/^layout defect \{"kind":"CANVAS_BLANK".*nothing reaches the canvas/);
-    expect(oneLine(look({ defects: [defect] }))).toMatch(/^layout defect \{"kind":"OCCLUDED".*\}; keep it inside var\(--tf-safe-top\)/);
+    expect(oneLine(look({ defects: [defect] }))).toMatch(/^layout defect \{"kind":"OFF_SCREEN".*\}; keep it inside the screen/);
     expect(oneLine(look({ frameMs: 40 }))).toBeNull();
   });
   it('a gate that fails gets exactly one line, one build, and one look after it: passing, it is kept', async () => {

@@ -105,8 +105,9 @@ Where each rule rests (owner 12-19, over the HIG reading of 12-18):
 
 ## 4. Safe area, layout, access
 
-- **Safe area**: full-bleed (`100dvh`) honours `env(safe-area-inset-*)` and the measured chrome box `--tf-safe-*`, so
-  nothing of a page lies under the notch, the home bar or the app's marks.
+- **Safe area**: the app's own marks honour `env(safe-area-inset-*)`. A page is not told to keep out of a box (owner 12-19):
+  out of Focus it is a card below the header, looked at; in Focus it has the whole screen. `--tf-safe-*` is still told, for
+  pages made before.
 - **No stray scrollbars**: containers `overflow-x: hidden`, flex children `min-width: 0`, empty strings and lists draw.
 - **Semantics**: actions are `<button>`, places are `<a>`, icon-only buttons have `aria-label`, focus shows with
   `:focus-visible` (never `outline: none` without a replacement), async changes speak through `aria-live="polite"`

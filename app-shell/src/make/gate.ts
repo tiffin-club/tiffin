@@ -10,9 +10,7 @@ import { granted, SCRIPT_HOSTS } from '../play/serve.js';
  * not spent on a page that publishing would refuse (a link that runs script, a form that posts), or whose kit is not
  * read. What publishing refuses is the same code (src/track/character.ts htmlFaults); the kit is the same reader
  * (src/page/kit.ts). The title, the theme color, the faces and the stage's floor are held where they already were
- * (src/page/make.ts pageFaults, breaks; src/track/character.ts stageFaults). The app's safe box is not read from the
- * page's words: the look measures what lies under the header, the rail and the foot, in pixels, on four screens
- * (src/make/geometry.ts), and a page that writes no safe variable but keeps clear passes it rightly.
+ * (src/page/make.ts pageFaults, breaks; src/track/character.ts stageFaults).
  */
 const KIT_BLOCK = /<script\s+type=["']application\/json["']\s+id=["']tiffin-kit["']/i;
 

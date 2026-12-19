@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { bridgeModule } from '../scripts/build-bridge.mjs';
 import { GUIDE } from '../src/hermes/gateway.js';
 import { MAKE } from '../src/make/maker.js';
-import { SAFE } from '../src/make/safe.js';
 import { PLAYBOOK } from '../src/page/make.js';
 import { BRIDGE_CLIENT } from '../src/play/bridge.gen.js';
 import { HEAD, WIDE_FROM, boxOf, safeQuery } from '../web/src/safe.js';
@@ -88,16 +87,13 @@ describe('the bridge sets it', () => {
   });
 });
 
-describe('every call that makes a page is told to keep its controls in the box', () => {
-  it('says the four variables, each falling back to 0: in the app nothing lies over the page but in focus', () => {
-    for (const v of ['--tf-safe-top', '--tf-safe-right', '--tf-safe-bottom', '--tf-safe-left']) expect(SAFE).toContain(`var(${v}, 0px)`);
-    expect(SAFE).not.toMatch(/72px|150px|96px/);
-    expect(SAFE).toMatch(/Every control the person touches/);
-  });
-  it('is in the in-app playbook, the keeper\'s maker and Hermes\'s guide, once each', () => {
-    for (const text of [PLAYBOOK, MAKE, GUIDE]) expect(text.split(SAFE).length - 1).toBe(1);
-  });
-  it('is in the connector\'s make-page skill too', () => {
-    expect(read('../../plugins/tiffin/skills/make-page/SKILL.md')).toMatch(/var\(--tf-safe-top, 0px\)[\s\S]*var\(--tf-safe-bottom, 0px\)/);
+// Owner 12-19: no call that makes a page is told to keep out of the app's marks; the page is a card below the header out of
+// Focus, and has the whole screen in it (docs/INTERACTION_SPEC.md §1, §4).
+describe('no call that makes a page is told to keep its words or controls in a box', () => {
+  it('not the in-app playbook, the keeper\'s maker, Hermes\'s guide, nor the connector\'s make-page skill', () => {
+    for (const text of [PLAYBOOK, MAKE, GUIDE, read('../../plugins/tiffin/skills/make-page/SKILL.md')]) {
+      expect(text).not.toMatch(/--tf-safe-|safe box|--tf-top/);
+      expect(text).not.toMatch(/header, rail and foot leave|floats? over the page/);
+    }
   });
 });

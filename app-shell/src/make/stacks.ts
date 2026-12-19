@@ -27,7 +27,7 @@ export const STACK_GUIDE: Readonly<Record<Stack, string>> = {
     'Stack: a chart. The heart of the page is numbers drawn on axes.',
     'Draw it as inline SVG you write yourself, up to about 60 points a series: lines, bars and areas are <path> and <rect> made from the numbers, so every value is a function of t and the chart can be held and scrubbed (stroke-dasharray with stroke-dashoffset for a line that draws itself, bar heights from t). Where a library saves work, use Chart.js from https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js with animation: false, and update it from t yourself.',
     'The page has no network. The numbers are a literal array in the page, each with where it came from; never fetch them. A number that was not found is not drawn and not filled in: a gap is drawn as a gap.',
-    'What a chart breaks on: a box with no height (give it a CSS height; Chart.js in a zero-height box draws nothing); labels cut at an edge or under the safe box (type of 12 px or more, margin on every side of the plot, a tick every few values and not every one); more than five series (the palette, one accent on the series that matters, the rest in the ink colour); bars on an axis that starts above zero; no unit on the axis or on the first label.',
+    'What a chart breaks on: a box with no height (give it a CSS height; Chart.js in a zero-height box draws nothing); labels cut at an edge (type of 12 px or more, margin on every side of the plot, a tick every few values and not every one); more than five series (the palette, one accent on the series that matters, the rest in the ink colour); bars on an axis that starts above zero; no unit on the axis or on the first label.',
     'Say the one reading of the chart in a headline above it, and draw the line or bar that shows it in the accent colour. The finger moves a value: drag a cursor along the series, or tap a bar for its number. The readout answers within 100 ms.',
     'Before it is done: draw once at t = 0 with the axes in place, so the box is never empty.',
   ].join('\n'),
@@ -39,7 +39,7 @@ export const STACK_GUIDE: Readonly<Record<Stack, string>> = {
     'A toy the finger plays (a drop, a spring, a pile) steps its physics at a fixed 1/120 s with the frame time capped at 1/30 s, so a slow frame never throws it. It stops drawing when its energy is below a small epsilon, and the next touch wakes it.',
     'Budget: 11 ms a frame. About 800 particles or 200 sprites at most; draw many alike in one path and not one fill each; make a gradient or texture once on an offscreen canvas and draw that, never a new gradient every frame.',
     'Pointer events on the canvas with touch-action: none; the answer starts within 100 ms.',
-    'Before it is done: draw frame 0 before the first animation frame, so the canvas never starts empty. A control drawn on the canvas sits inside the safe box.',
+    'Before it is done: draw frame 0 before the first animation frame, so the canvas never starts empty.',
   ].join('\n'),
 
   editorial: [
@@ -57,7 +57,7 @@ export const STACK_GUIDE: Readonly<Record<Stack, string>> = {
     'Everything about the product (name, price, currency, stock, options, links) comes from the material and nowhere else; what is not there is not on the page. Write a price with Intl.NumberFormat and the currency the material gives. An option out of stock shows as out of stock, and its button is off.',
     'The page takes no payment and asks for no card, address or login: it has no form that collects them. The buy button opens the store\'s own product page, a full https address from the material, in a new tab (target="_blank" rel="noopener sponsored"), and says where it goes. Anything to buy or book says "sponsored": true or false in the data.',
     'Photographs only from "pictures", large, the main material; the product is shown whole. Pick the lead photograph first. A tap on an option swaps the photograph and the price within 100 ms (tk.flip turns a card to its other side; a spring slides a thumbnail strip).',
-    'The front plays the product in about eight seconds from t (tk.scrub): the photograph, then the name, then the price, one after the other 60 ms apart. The back answers touch: the options, the photograph strip and the buy button, inside the safe box and never under the foot.',
+    'The front plays the product in about eight seconds from t (tk.scrub): the photograph, then the name, then the price, one after the other 60 ms apart. The back answers touch: the options, the photograph strip and the buy button.',
     'Before it is done: every price on the page is one the material gives, the buy link is the store\'s, and no picture is one you were not given.',
   ].join('\n'),
 };

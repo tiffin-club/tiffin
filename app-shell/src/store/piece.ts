@@ -10,7 +10,7 @@ import type { Item, Store } from './read.js';
  *
  * It plays, too: when it comes on stage it goes through its photographs by itself, slowly, and stops on the first.
  * A touch stops it at once. The app holds, seeks and reads its time like any page (src/play/bridge.ts).
- * Every figure is the store's own (src/store/read.ts). Words keep clear of the app's header, rail and the page's name.
+ * Every figure is the store's own (src/store/read.ts). Words keep clear of the app's rail and the page's name.
  */
 
 

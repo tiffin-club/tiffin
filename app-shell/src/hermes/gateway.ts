@@ -5,7 +5,7 @@ import { drop, held, hold, take } from '../account/held.js';
 import { publishPage } from '../page/bundle.js';
 import { inspect } from '../make/inspect.js';
 import { STAGE } from '../make/stage.js';
-import { PLAY, ROW, SAFE } from '../make/safe.js';
+import { PLAY, ROW } from '../make/safe.js';
 import { SCENE } from '../make/scene.js';
 import { FRAME, SCRIM } from '../make/frame.js';
 import { capture, openable, type CSideEnv } from '../make/capture.js';
@@ -151,7 +151,6 @@ export const GUIDE = [
   'A page is one face: one living scene that opens like a film (about eight seconds, the first three are the hook) and answers touch, drag and tap on the same screen at once. The detail, a comparison or table of the figures, and at least one link (https) to a source or the next thing to open sit in a sheet, drawer or popover the person opens only when they want it. A page with no link (https) is refused (CHECK_FAILED, UNSOURCED). The page keeps its own time t of d for its opening, calls window.tiffinTime(t, d) as it moves, and obeys the events tiffinhold, tiffinresume and tiffinseek (detail.t). Two faces (<section class="face front"> and <section class="face back">, body class "turned" at d) are still taken; their back holds the link (ONE_FACED).',
   STAGE,
   'Keep side margins; only backgrounds run edge to edge.',
-  SAFE,
   ROW,
   PLAY,
   SCENE,
