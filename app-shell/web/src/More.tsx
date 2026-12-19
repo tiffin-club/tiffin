@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState, type JSX, type ReactNode } from 'react';
 import { api, type Details, type PageInfo } from './api.js';
 import { Check, Copy, Down, Flag, Hide, Info, Share, Star, Trash } from './icons.js';
 import { madeByLine, nameOf, type MadeBy } from './madeby.js';
-import { ARMED_FOR, reportTap } from './report.js';
+import { ARMED_FOR, REASONS, reportTap, type ReportReason } from './report.js';
 
 /*
  * The page's More (it did nothing; Campsite's opened Description, Favorite, Report). A small menu grown out of the ⋯, as iOS
@@ -45,7 +45,7 @@ export function DetailsView({ d, onLink, exportFrom }: { d: Details; onLink?: (s
 
 export function More({ page, favorite, reported, onFavorite, onShare, onCopy, onReport, onClose, onHide, onDelete, viaKey = null, onKey, head }: {
   /** What the rail held beside the page (Like, Comments, Save, Send to the Lounge, Turn over), first in the menu. */ head?: ReactNode;
-  page: PageInfo; favorite: boolean; reported: boolean; onFavorite: () => void; /** Out of the app: the system's share sheet with its link (the rail's tray sends it to the Lounge). */ onShare: () => void; /** The page's address, to the clipboard: whether it went. */ onCopy: () => Promise<boolean>; onReport: () => void; onClose: () => void;
+  page: PageInfo; favorite: boolean; reported: boolean; onFavorite: () => void; /** Out of the app: the system's share sheet with its link (the rail's tray sends it to the Lounge). */ onShare: () => void; /** The page's address, to the clipboard: whether it went. */ onCopy: () => Promise<boolean>; /** Sent with the reason picked; the menu closes. */ onReport: (reason: ReportReason) => void; onClose: () => void;
   /** Its owner's alone: hide it out of Mine, or delete it (both with ten seconds to undo). */ onHide?: () => void; onDelete?: () => void;
   /** The key it was opened by, for its Details; its owner's new key, or none once the link is stopped. */ viaKey?: string | null; onKey?: (key: string | null) => void;
 }): JSX.Element {
@@ -53,7 +53,6 @@ export function More({ page, favorite, reported, onFavorite, onShare, onCopy, on
   const [details, setDetails] = useState<Details | null>(null);
   const showDetails = (): void => { void api.details(page.id, page.key ?? viaKey).then((d) => { if (d) setDetails(d); }); };
   const relink = (stop: boolean): void => { void api.link(page.id, stop).then((r) => { if (!r) return; onKey?.(r.key); setDetails((d) => (d ? { ...d, link: { on: r.key !== null, key: r.key } } : d)); }); };
-  const [armed, setArmed] = useState(false);
   // Copy link answers in its own row, by shape: a check, then the menu goes (owner 12-13: no banner across the top).
   const [copied, setCopied] = useState(false);
   const copy = async (): Promise<void> => { if (copied) return; if (await onCopy()) { setCopied(true); setTimeout(onClose, COPIED_FOR); } };
@@ -61,8 +60,9 @@ export function More({ page, favorite, reported, onFavorite, onShare, onCopy, on
   // report for anyone else's, wait for that answer, so neither shows and then goes. The server refuses hide and delete to anyone else.
   const [own, setOwn] = useState<{ made: MadeBy | null } | null | undefined>(undefined);
   useEffect(() => { let on = true; void api.ownPage(page.id).then((o) => { if (on) setOwn(o); }); return () => { on = false; }; }, [page.id]);
-  useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), ARMED_FOR); return () => clearTimeout(t); }, [armed]);
-  const report = (): void => { if (reportTap(armed) === 'arm') setArmed(true); else { setArmed(false); onReport(); } };
+  // Report opens the reasons in the menu's place; a reason sends it (report.ts REASONS). The list itself sends nothing.
+  const [reasons, setReasons] = useState(false);
+  const report = (): void => setReasons(true);
   // Escape closes the menu before the app hears it, so the talk under it does not fold too (outside review 12-11).
   useEffect(() => {
     const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
@@ -71,8 +71,13 @@ export function More({ page, favorite, reported, onFavorite, onShare, onCopy, on
   }, [onClose]);
   return <>
     <button className="veil more-veil tap" type="button" aria-label="Close" onClick={onClose} />
-    <div className="more-menu" role="dialog" aria-label={details ? `${page.title}, details` : page.title}>
-      {details ? <DetailsView d={details} onLink={own ? relink : undefined} exportFrom={own ? `/api/pages/${page.id}/export` : undefined} /> : <>
+    <div className="more-menu" role="dialog" aria-label={reasons ? `Report ${page.title}` : details ? `${page.title}, details` : page.title}>
+      {reasons ? <>
+        <small className="made-by">Report</small>
+        <div className="rows reasons">
+          {REASONS.map(([k, label]) => <button key={k} className="row tap" type="button" onClick={() => { onReport(k); onClose(); }}>{label}</button>)}
+        </div>
+      </> : details ? <DetailsView d={details} onLink={own ? relink : undefined} exportFrom={own ? `/api/pages/${page.id}/export` : undefined} /> : <>
       {own?.made && <small className="made-by">{madeByLine(own.made).split(' · ').map((w, i) => <Fragment key={i}>{i ? ' · ' : ''}<span>{w}</span></Fragment>)}</small>}
       {head}
       <div className="rows">
@@ -81,7 +86,7 @@ export function More({ page, favorite, reported, onFavorite, onShare, onCopy, on
         <button className="row tap" type="button" data-copied={copied || undefined} onClick={() => void copy()}><span className="row-mark">{copied ? <Check /> : <Copy />}</span>{copied ? 'Copied' : 'Copy link'}</button>
         {page.id.startsWith('pg_') && <button className="row tap" type="button" onClick={showDetails}><span className="row-mark"><Info /></span>Details</button>}
       </div>
-      {own === null && <div className="rows"><ReportRow armed={armed} reported={reported} onTap={report} /></div>}
+      {own === null && <div className="rows"><ReportRow armed={false} reported={reported} onTap={report} /></div>}
       {own && (onHide || onDelete) && <div className="rows">
         {onHide && <button className="row tap" type="button" onClick={onHide}><span className="row-mark"><Hide /></span>Hide from Mine</button>}
         {onDelete && <button className="row tap" type="button" data-danger="" onClick={onDelete}><span className="row-mark"><Trash /></span>Delete</button>}

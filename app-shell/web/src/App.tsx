@@ -1,3 +1,4 @@
+import type { ReportReason } from './report.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { usePosture, useViewportHeal } from './viewport.js';
 import { across, inTalk, keyDoes, stageOf, writing } from './posture.js';
@@ -389,6 +390,14 @@ export function App(): JSX.Element {
     // Said once it is kept, never before: a refused mark goes back and says nothing (outside review 12-11).
     void api.mark(id, kind, yes).then(() => { if (kind === 'report') notify({ title: 'Reported', line: page.title }); }, () => put(!yes));
   };
+  // A report goes with its reason, signed in or not (src/page/report.ts); said once it is kept, as a mark is.
+  const report = (reason: ReportReason): void => {
+    if (!page) return;
+    const id = page.id, title = page.title;
+    void api.report(id, reason, id === sharedPage ? sharedKey : page.key).then(
+      () => { setMarks((m) => ({ ...m, report: [...m.report.filter((x) => x !== id), id] })); notify({ title: 'Reported', line: title }); },
+      () => notify({ title: 'Report not sent', line: title }));
+  };
   const has = (kind: keyof Marks): boolean => Boolean(page && marks[kind].includes(page.id));
   // A Lounge page made the person's own (spec 12-11, Lounge Fork): kept 1:1 in Mine; Focus stays on it, now on Mine's shelf.
   const fork = (): void => {
@@ -447,7 +456,7 @@ export function App(): JSX.Element {
         {faces.has(page.id) && <button className="row tap" type="button" data-sound="flip" aria-pressed={pressedOf(faces.get(page.id), spun)} onClick={() => { setMore(false); setFlip((f) => f + 1); }}><span className="row-mark"><Turn /></span>Turn over</button>}
       </div>}
       onKey={(key) => { const id = page.id; setMine((a) => a.map((x) => (x.id === id ? { ...x, key: key ?? undefined } : x))); }}
-      onFavorite={() => mark('favorite', !has('favorite'))} onShare={() => { setMore(false); void share(); }} onReport={() => mark('report', true)}
+      onFavorite={() => mark('favorite', !has('favorite'))} onShare={() => { setMore(false); void share(); }} onReport={report}
       onCopy={() => { const url = linkOf(location.origin, page);
         return (navigator.clipboard?.writeText(url) ?? Promise.reject()).then(() => true, () => false).then((ok) => { if (!ok) { setMore(false); notify({ title: 'Link not copied', line: url, color: page.color }); } return ok; }); }}
       onHide={on === 'mine' ? () => { const id = page.id; setMore(false); setMine((a) => a.filter((x) => x.id !== id)); void api.hidePage(id, true);

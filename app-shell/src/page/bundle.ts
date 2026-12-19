@@ -19,6 +19,7 @@ import { heldBy, inspect, played, playedBy } from '../make/inspect.js';
 import { hygiene } from '../make/hygiene.js';
 import { purpose } from '../make/purpose.js';
 import { appealed } from './appeal.js';
+import { HELD } from './report.js';
 import type { Gates } from '../make/verdict.js';
 import { kept, storedUpkeep } from '../track/upkeep.js';
 import { take } from '../make/held.js';
@@ -423,7 +424,7 @@ export async function pagesOf(db: D1Database, personId: string, place = ''): Pro
 
 /** The pages people sent to the Lounge, newest sent first, as its feed lists them (a page hidden by its owner is not there). */
 export async function loungePages(db: D1Database, place = ''): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number; cover?: string; uploaded?: true; day?: number; /** When it was sent to the Lounge. */ at: number }[]> {
-  const rows = (await db.prepare('SELECT p.id, p.title, t.subject, p.color, p.cover, p.origin, p.updated_at, p.lounge_at, t.upkeep FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.lounge_at IS NOT NULL AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.take_of IS NULL ORDER BY p.lounge_at DESC LIMIT ?').bind(place, LOUNGE_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null; origin: string; updated_at: number; lounge_at: number; upkeep: string | null }>()).results;
+  const rows = (await db.prepare(`SELECT p.id, p.title, t.subject, p.color, p.cover, p.origin, p.updated_at, p.lounge_at, t.upkeep FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.lounge_at IS NOT NULL AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.take_of IS NULL AND p.id NOT IN (${HELD}) ORDER BY p.lounge_at DESC LIMIT ?`).bind(place, LOUNGE_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null; origin: string; updated_at: number; lounge_at: number; upkeep: string | null }>()).results;
   return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}), ...dayOf(r), at: r.lounge_at }));
 }
 

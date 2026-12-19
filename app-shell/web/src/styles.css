@@ -1059,3 +1059,5 @@ code.agent-name { font: 400 13px ui-monospace, SFMono-Regular, Menlo, monospace;
 @keyframes player-in { from { opacity: 0; scale: .96; } }
 @media (prefers-reduced-motion: reduce) { .player-stage { animation: none; } }
 .focus-more { right: max(62px, calc(env(safe-area-inset-right) + 52px)); }
+/* The reasons a page is reported, in the menu's place (More.tsx): the list scrolls on a short screen and never the page under it. */
+.more-menu .reasons { max-height: calc(100dvh - var(--safe-bottom, 0px) - 220px); overflow-y: auto; overscroll-behavior: contain; }
