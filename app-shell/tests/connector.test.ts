@@ -5,7 +5,6 @@ import { connector } from '../src/connector/routes.js';
 import { handle } from '../src/worker.js';
 import { ASSETS } from './assets.js';
 import { d1 } from './d1.js';
-import { BANNED } from '../src/model/persona.js';
 import { floorPage } from './floor.js';
 
 const ORIGIN = 'https://staging.tiffin.club';
@@ -92,12 +91,11 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     expect(pub.description).toMatch(/already keep.*my_tiffins.*its id.*new tiffin only for a new subject/s);
     expect(pub.description).toMatch(/one page keeps up.*set_page_data.*not publish another/s);
     expect(pub.inputSchema.properties.subject!.description).toMatch(/only for a subject they do not keep yet/);
-    // Owner 12-10: a connected app (ChatGPT, Claude) speaks in tiffin's voice too. Its instructions carry the voice, the
-    // one place tiffin can say it to an app (plumbing check: the app's own manner is judged on its real answers).
+    // The upload pivot (2026-12-19): an app is told plainly what tiffin does, uploading and sharing, in no curator's voice.
     const hello = (await call(rpc('initialize', { protocolVersion: '2025-06-18' }))).result as unknown as { instructions: string };
-    expect(hello.instructions).toMatch(/concierge/i);
-    expect(hello.instructions).toMatch(/one line from them gets one or two sentences/i);
-    for (const phrase of BANNED) expect(hello.instructions, phrase).toContain(phrase);
+    expect(hello.instructions).toMatch(/upload it with publish_page/);
+    expect(hello.instructions).toMatch(/private/);
+    expect(hello.instructions).not.toMatch(/concierge|curator|keep_track/i);
     // The curator's pages: an app publishes one into the person's tiffin, then keeps its data current.
     const page = (await call(rpc('tools/call', { name: 'publish_page', arguments: { subject: 'Banff trip', title: 'Banff, this week', html: floorPage('Banff'), assets: [{ name: 'dot.png', base64: 'iVBORw0KGgo=' }], cover: 'dot.png', data: { n: 1 } } }))).result;
     expect(page.isError).toBeUndefined();

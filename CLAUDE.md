@@ -9,10 +9,11 @@ This repository is the Tiffin brand + edge surface + future app monorepo seed un
 
 - **Audience and language:** Tiffin is for users in the United States. The default language is English, in the UI, the agent's greeting and its replies. The agent follows the user's language: when they write or speak another one it answers in that one, and never announces the switch. UI wording stays English.
 
-- **User-facing noun:** Tiffin (the curator's board for one track: pages that keep coming, shared one page at a time). Terms: `CONTEXT.md`.
-- **Page:** what Vista was (one consumable unit inside a Tiffin).
+- **What tiffin is (2026-12-19, the upload pivot):** "Your agents publish everywhere. tiffin is where you keep and pass them." Any agent, any model, uploads a web app made as html through tiffin's MCP connector instead of deploying it, and one link plays it for anyone. tiffin runs no agent of its own for this. Terms: `CONTEXT.md` ("Upload and share"); the curator, tracks and upkeep are on hold.
+- **Page:** one uploaded web app. No front and back, motion or source link is required of it (advice only). **Mine** is Shared and Received; numbers live only in a page's Details.
+- **Platform promises, kept in code:** a link lives until its owner stops it, and an upload can be exported as it was sent and deleted at any time; tiffin's own pages pass the same gate as every upload, with no list of exceptions, and a change to the gate is written in `POLICY_CHANGELOG.md` and never applied to what is already up; the person who uploads owns it, and tiffin takes only what storing, playing and sharing it need.
 - **Platform and content never mix:** tiffin.club draws its chrome (header, rail, curtain, ✕, page dots, turn arrows, its glass controls); a page draws only its subject, inside its card. Told, measured and refused in code: `CONTENT_BOUNDARY.md`.
-- **Tagline:** The concierge curator. Curated for you. Published continuously. Made to be shared.
+- **Tagline:** Hello people. Upload your things to share with the others via MCP.
 - **Public hosts on `*.tiffin.club` are a third-party-facing Tiffin surface**, fully independent of Campsite in product identity and visitor messaging.
 - **Do not break** unrelated Campsite production (`campsite.ing`) if you touch shared CF account tooling — but never present Tiffin pages as Campsite.
 - **This repo today:** public brand holding, host topology, Claude/dev harness, then Tiffin app twin.

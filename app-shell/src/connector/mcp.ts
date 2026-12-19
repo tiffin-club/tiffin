@@ -9,7 +9,6 @@ import { quoted } from '../safety/outside.js';
 import { capture, type CSideEnv } from '../make/capture.js';
 import { watch } from '../make/watch.js';
 import { hold, spendLook } from '../make/held.js';
-import { VOICE } from '../model/persona.js';
 import { FONTS_NOTE } from '../play/fonts.js';
 import { metaLine, metasOf } from '../page/meta.js';
 import { KIT_NOTE } from '../play/microkit.js';
@@ -33,6 +32,11 @@ const gatesLine = (g: Gates): string => `gates (played on a 390 by 844 screen): 
 /** What publishing said of the gates, where it said anything. */
 const judgedOf = (o: object): { gates?: Gates; repair?: { line: string } } => o as { gates?: Gates; repair?: { line: string } };
 const FLOOR = 'A page from you is checked before it is kept, and one that fails comes back with its faults, each with how to fix it: one face, a living scene that plays and answers the hand on the same screen, with its detail and a link (https) to a source in a sheet, drawer or popover it opens when asked (two faces, <section class="face front"> and <section class="face back"> with the link, are still taken); parts that arrive within two seconds, one after another 50 to 80 ms apart, moving opacity with transform, clip-path or blur, never a fade alone; no linear timing (cubic-bezier(0.22, 1, 0.36, 1) or a spring); a prefers-reduced-motion rule that shows the final state at once; and every tap does something.';
+/**
+ * What an app is told tiffin is, once, when it connects (the upload pivot, 2026-12-19): a plain account of uploading and
+ * sharing. tiffin runs no curator voice through someone else's agent.
+ */
+const INSTRUCTIONS = 'tiffin keeps the web apps a person\'s agents make, and passes them on. When the person asks to put something on tiffin, upload it with publish_page: its whole html and its own files. It goes into their Mine, private, and the answer says where it opens. To change what a page shows later, give it new data with set_page_data. Every page plays sandboxed: it reaches no server, only its own files and the libraries publish_page names.';
 const TOOLS = [
   {
     name: 'keep_track',
@@ -240,7 +244,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
     switch (m.method) {
       case 'initialize':
         return ok(m.id, { protocolVersion: m.params?.protocolVersion ?? VERSION, capabilities: { tools: {}, resources: {} }, serverInfo: { name: 'tiffin', version: '1' },
-          instructions: 'tiffin keeps what a person tracks again and again, and its curator brings them pages as it moves. When the person comes back to the same thing, hand it to tiffin with keep_track. Each thing they track is a tiffin: make pages into it with publish_page, keep them current with set_page_data, and agree with the person how it is kept (align, alignment): whether one page keeps up or pages are added like a catalog depends on the subject, so ask. A brand\'s own store can also become a tiffin, with make_tiffin.\n' + VOICE.join('\n') });
+          instructions: INSTRUCTIONS });
       case 'ping': return ok(m.id, {});
       case 'tools/list': return ok(m.id, { tools: env.CSIDE ? [...TOOLS, ...EYES] : TOOLS });
       case 'resources/list': { const c = card(origin); return ok(m.id, { resources: [{ uri: c.uri, name: 'tiffin page', mimeType: c.mimeType, _meta: c._meta }] }); }
