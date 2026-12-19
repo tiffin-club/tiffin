@@ -126,8 +126,9 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .gallery::-webkit-scrollbar { display: none; }
 /* From a tablet's width up a column is at least 240 px: on a wide, short stage the cards in its shape came eight across and too low for their titles. */
 @media (min-width: 720px) { .gallery { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; } }
-.card { aspect-ratio: var(--ratio); border-radius: 20px; overflow: hidden; background: var(--tint); color: var(--ink-on); display: flex; align-items: flex-end; padding: 14px; text-align: left; box-shadow: inset 0 0 0 1px var(--line); }
-.card span { font-size: 15px; line-height: 20px; font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.slot { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.card { display: block; width: 100%; aspect-ratio: var(--ratio); border-radius: 20px; overflow: hidden; background: var(--tint); box-shadow: inset 0 0 0 1px var(--line); }
+.card-name { padding: 0 4px; font-size: 14px; line-height: 19px; font-weight: 600; color: var(--t1); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .opened { position: absolute; inset: 0; z-index: 5; overflow: hidden; transform-origin: 0 0; background: var(--tone, var(--deep)); will-change: transform; }
 /* Over the gallery the header sits on the app's own ground, not on a page: dark ink in the light look. */
 :root[data-floor][data-look='light'] .header .round { color: #1c1c1e; }
