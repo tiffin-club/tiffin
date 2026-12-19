@@ -246,8 +246,6 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       marks.push({ x: (e.offsetParent ? x : r.x) - at.x, y: (e.offsetParent ? y : r.y) - at.y, w, h, corner });
     };
     if (focusRef.current) add(app.querySelector('.focus-exit'));
-    // Stepped back (App.tsx `calm`) the marks are only faded, and still measured where they stand: the box does not change as they
-    // go and come, so the page under them never moves (spec 12-16 §4.6).
     else { app.querySelectorAll('.header > *').forEach((e) => add(e)); add(face.querySelector('.rail')); add(face.querySelector('.info')); add(face.querySelector('.tiffins')); }
     // Out of Focus the page stands below the header, clear of the device's top; in it the page has the whole screen.
     return boxOf(marks, at.width, at.height, focusRef.current ? insets : { ...insets, top: 0 });
