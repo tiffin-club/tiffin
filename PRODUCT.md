@@ -2,7 +2,14 @@
 
 <!-- impeccable:product-schema 1 -->
 
-What tiffin is and why. Where this file and other docs disagree, it wins for the definition; `CONTENT_BOUNDARY.md`
+What tiffin is and why.
+
+**No other brand, ever.** This file, every other document, PR, commit message, UI string and agent guidance in this
+repository names no other company's brand, product or service to compare, position or describe tiffin. Write the kind
+instead: "a content feed of mini apps", "a hosting service", "an AI company". **(owner sign-off)** Two exceptions: the
+names of agents a person picks from to connect their own (on the connection screen only); and, in developer docs and
+code only, the names of tools and services the code runs on where a step cannot be done without them. A code path or
+identifier that holds a name stays as it is. Where this file and other docs disagree, it wins for the definition; `CONTENT_BOUNDARY.md`
 wins for what the app and a page each draw; `POLICY_CHANGELOG.md` records every change to the gate or to sharing;
 `CONTEXT.md` holds the words. Lines marked **(owner sign-off)** are proposals: build nothing on them until the owner
 confirms, and leave the code they would change as it is.
@@ -54,7 +61,7 @@ recommendation feed or tiffin's curation.**
 
 | Tension | We take | We give up |
 |---|---|---|
-| Neutrality vs community | Community around the work: who it was made for, what came back, who reused it. Reuse forms a family tree of works; that tree is the community. | A feed. Discovery stays where people already talk (Messages, Slack, X); tiffin is the destination, not the venue. Growth is slower. |
+| Neutrality vs community | Community around the work: who it was made for, what came back, who reused it. Reuse forms a family tree of works; that tree is the community. | A feed. Discovery stays where people already talk (the messaging and social apps they already use); tiffin is the destination, not the venue. Growth is slower. |
 | Private by default vs network effect | Private stays the default; the stories above are private. The network effect we aim for is **local**: tiffin is worth more to me when the people I make things for already have it (they save, reply, reuse), as with messaging, not video. | A public catalog that grows on its own. |
 | No agent of our own vs transformative utility | tiffin makes nothing. "Make your own" hands the shell to the recipient's own AI, with any provider offered on equal terms. | One-tap creation inside tiffin, and the recipients who have no AI set up. That loss is the biggest risk to the cycle. |
 | Who pays: subsidy sides vs money sides | Makers and recipients are both subsidy sides: AI companies give sharing away, so a fee on makers dries up supply, and a sign-in or a price on recipients closes the door links come through. The money sides are sellers (a fee on orders a page leads to) and advertisers (on public surfaces). | Revenue from the two groups tiffin exists for. tiffin carries the cost of every upload check itself, so uploads are rate-limited per person (`PAGE_LIMIT`). |
@@ -82,9 +89,9 @@ recommendation feed or tiffin's curation.**
 
 | Position | Why not |
 |---|---|
-| Content feed of mini apps (Tapit's lane) | A feed needs ranking, and ranking is curation; it rewards attention over the person a thing was made for; and it competes with those who own production. |
-| App store | Approval power, ranking, and a cut taken from creators: principles ② and ③ below, broken by design. tiffin pays makers instead, and charges sellers one published rate. |
-| Hosting SaaS (Vercel, Netlify, Pages) | A commodity sold to developers on price, with no recipient experience and nothing coming back to the maker. |
+| A content feed of mini apps | A feed needs ranking, and ranking is curation; it rewards attention over the person a thing was made for; and it competes with those who own production. |
+| An app store | Approval power, ranking, and a cut taken from creators: principles ② and ③ below, broken by design. tiffin pays makers instead, and charges sellers one published rate. |
+| A hosting service | A commodity sold to developers on price, with no recipient experience and nothing coming back to the maker. |
 | A copilot inside tiffin (the old curator) | It competes with the agents tiffin serves, and puts tiffin's judgement into the one place that promises to judge nothing. |
 
 ## What the mission changes in the product
@@ -182,11 +189,11 @@ owner, reuse grant, last good check) **(owner sign-off)**. *Composable:* an app 
 another agent puts its own data in the shell, and the credit stays. *Actionable:* the owner's agent uploads, updates,
 versions, stops or renews links and reads `page_status`; nothing it was not asked for happens without the owner.
 
-**No agent of our own (owner, 2026-12-19).** The "Ask me" talk and the Hermes talk screen go
+**No agent of our own (owner, 2026-12-19).** The "Ask me" talk and the talk screen of a connected agent go
 (`app-shell/web/src/Header.tsx`, `app-shell/web/src/Curtain.tsx`). The curtain becomes the connection screen: each
-agent (Claude, ChatGPT, Codex, Hermes and others) with whether it is connected, and one-tap connect for those that are
+agent the person can connect, with whether it is connected, and one-tap connect for those that are
 not. Connecting is how a person starts using tiffin, so it is the curtain's one job. The in-app maker
-(`app-shell/src/page/make.ts`) and Hermes (`app-shell/src/hermes/gateway.ts`) remain only as ordinary uploaders on
+(`app-shell/src/page/make.ts`) and the agent gateway (`app-shell/src/hermes/gateway.ts`) remain only as ordinary uploaders on
 their own account. Until that change lands,
 `CLAUDE.md`'s opening line and the curtain row in `CONTENT_BOUNDARY.md` describe code that still runs; they change in
 the PR that removes the curtain.
@@ -241,5 +248,5 @@ Targets and kill lines are proposals for the owner to set; each is read at 90 da
 ## Against the pivot spec of 2026-12-19
 
 Decided on 2026-12-19 by the owner: no agent of our own (curtain becomes the connection screen), ads in the chrome, makers never pay and earn a share from day one. D3 (page's own chrome) and D6 (views owner-only) are done and unchanged. D2 is done and extended by per-device
-feedback to the uploader alone. D7 (Lounge) and D9 (curtain and Hermes) change as above (decisions 1 and 4). New:
+feedback to the uploader alone. D7 (Lounge) and D9 (curtain and the agent talk) change as above (decisions 1 and 4). New:
 manifest, reuse grant and lineage, private notes, `page_status`.

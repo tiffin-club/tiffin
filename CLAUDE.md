@@ -7,6 +7,8 @@ This repository is the Tiffin brand + edge surface + future app monorepo seed un
 
 ## Product goal
 
+**No other brand, ever:** no document, PR, commit message, UI string or agent guidance names another company's brand or product to compare or describe tiffin; write the kind instead (exceptions in `PRODUCT.md`).
+
 **What tiffin is and why: [`PRODUCT.md`](PRODUCT.md).** It wins over this file for the definition; lines marked (owner sign-off) there are proposals, so build nothing on them until the owner confirms.
 
 - **Audience and language:** Tiffin is for users in the United States. The default language is English, in the UI, the agent's greeting and its replies. The agent follows the user's language: when they write or speak another one it answers in that one, and never announces the switch. UI wording stays English.
