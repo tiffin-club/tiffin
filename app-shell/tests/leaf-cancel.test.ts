@@ -12,7 +12,7 @@ const bridge = readFileSync(new URL('../src/play/bridge.client.js', import.meta.
 describe('the bridge lets a drag go on every way a finger is taken away', () => {
   it('touch or pointer cancelled, the window blurred, the page hidden or left: one release, marked cancel', () => {
     expect(bridge).toMatch(/addEventListener\("touchcancel", cancel/);
-    expect(bridge).toMatch(/addEventListener\("pointercancel", function\(e\) \{\s*if \(e\.pointerType === "touch"\) cancel\(\);/);
+    expect(bridge).toMatch(/addEventListener\("pointercancel", function\(e\) \{\s*if \(e\.pointerType === "touch" && !inside\(\)\) cancel\(\);/);
     expect(bridge).toMatch(/addEventListener\("blur", cancel\)/);
     expect(bridge).toMatch(/addEventListener\("pagehide", cancel\)/);
     expect(bridge).toMatch(/if \(document\.hidden\) cancel\(\);/);

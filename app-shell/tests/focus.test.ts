@@ -54,7 +54,9 @@ describe('the bridge lets the page keep everything in focus', () => {
     expect(src).toMatch(/if \(inside\(\) && k !== "Escape"\) return;/);
     expect(src).toMatch(/e\.defaultPrevented \|\| inside\(\) \|\| e\.ctrlKey/);
     expect(src).toMatch(/!\(s\.d > 0\) \|\| inside\(\)|!\(T\.d > 0\) \|\| inside\(\)/);
-    expect(src).toMatch(/function inert\(t\) \{\n    return !inside\(\) && idle\(t\);/);
+    // Out of Focus no press of the page reaches it; a tap asks the app in (State A is looked at, owner 12-19).
+    expect(src).toMatch(/return focused \? !move && performance\.now\(\) - since < SECOND : !inside\(\);/);
+    expect(src).toMatch(/if \(k === "click" && !focused && !e\.button && Math\.abs\(e\.clientX - px\) <= 10 && Math\.abs\(e\.clientY - py\) <= 10\) say\(\{ tiffin: "enter" \}\);/);
   });
   it('says a page declared as played with the hands, and only that', () => {
     expect(src).toMatch(/meta\[name="tiffin-mode"\]/);
@@ -75,7 +77,7 @@ describe('the way in and the way out', () => {
     expect(app).not.toMatch(/onPlay=\{[^}]*setFocus\(true\)/);
   });
   it('one button back, Escape and the system\'s back lead out, and so does anything laid over the page or another page', () => {
-    expect(app).toMatch(/aria-label="Show controls"/);
+    expect(app).toMatch(/aria-label="Close" data-on=\{focus \? '' : undefined\} tabIndex=\{focus \? 0 : -1\} aria-hidden=\{!focus\} onClick=\{\(\) => setFocus\(false\)\}/);
     expect(app).toMatch(/addEventListener\('keydown', esc, true\)/);
     expect(app).toMatch(/backCloses\(\(\) => setFocus\(false\)\)/);
     expect(app).toMatch(/useEffect\(\(\) => \{ setFocus\(false\); \}, \[page\?\.id, tab\]\)/);

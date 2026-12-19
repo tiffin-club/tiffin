@@ -32,9 +32,9 @@ describe('the box the app tells a page', () => {
   it('keeps a corner mark (Focus\'s button back) clear on both edges it touches', () => {
     expect(boxOf([{ x: 334, y: 12, w: 44, h: 44, corner: true }], 390, 844, NONE)).toEqual({ top: 56, right: 56, bottom: 0, left: 0 });
   });
-  it('is the whole screen\'s stage: the page is not drawn inside the marks any more, but under them', () => {
+  it('out of Focus the page is a card that starts below the header (owner 12-19); the rail and the foot still float over it', () => {
     const css = read('../web/src/styles.css');
-    expect(css).not.toMatch(/\.app:not\(\[data-focus\]\) \.pages \{ top:/);
+    expect(css).toContain('.app:not([data-focus]) .pages { top: calc(var(--safe-top) + 56px); }');
     expect(css).toContain(`@media (min-width: ${WIDE_FROM}px) { .app:not([data-focus]) .pages { right: 72px; } }`);
     expect(read('../web/src/stage.ts')).toContain('safe + HEAD');
     expect(HEAD).toBe(56);
@@ -46,7 +46,7 @@ describe('the box the app tells a page', () => {
     const pages = read('../web/src/Pages.tsx');
     expect(pages).toMatch(/if \(focusRef\.current\) add\(app\.querySelector\('\.focus-exit'\)\);/);
     expect(pages).not.toMatch(/calmRef/);
-    expect(pages).toMatch(/return boxOf\(marks, at\.width, at\.height, insets\);/);
+    expect(pages).toMatch(/return boxOf\(marks, at\.width, at\.height, focusRef\.current \? insets : \{ \.\.\.insets, top: 0 \}\);/);
   });
   // Staging 30 (local 12-13): a page's name on two lines lifted the caption over the box's foot. One line keeps it inside.
   it('keeps the caption under the page to one line, so it stays inside the foot', () => {

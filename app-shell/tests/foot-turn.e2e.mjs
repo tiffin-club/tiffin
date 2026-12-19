@@ -76,14 +76,14 @@ try {
   await to('Draw on the tide', 'the first dot');
   await app.waitForTimeout(700);
 
-  // 4. The canvas keeps its sideways drags (State A, docs/INTERACTION_SPEC.md §1: the up-and-down axis is the app's); once it
-  // has claimed a touch, an edge of the stage turns the page too.
+  // 4. Out of focus the canvas is looked at, not drawn on (State A, docs/INTERACTION_SPEC.md §1, owner 12-19): a sideways drag
+  // reaches nothing of it and turns no page; once it has claimed a touch, an edge of the stage turns the page too.
   const s0 = await (await (await app.locator(ON + 'iframe[title="Draw on the tide"]').elementHandle()).contentFrame()).evaluate(() => window.__strokes);
   await sweep([80, 500], [320, 510]);
   await app.waitForTimeout(500);
   if ((await title()) !== 'Draw on the tide') fail('a sideways drag on the canvas turned the page');
   const s1 = await (await (await app.locator(ON + 'iframe[title="Draw on the tide"]').elementHandle()).contentFrame()).evaluate(() => window.__strokes);
-  if (s1 - s0 < 4) fail(`the canvas got ${s1 - s0} moves of the drag`);
+  if (s1 - s0 !== 0) fail(`out of focus the canvas got ${s1 - s0} moves of the drag`);
   if ((await app.locator(ON + '.pages .edge').count()) !== 2) fail('no edges after the page claimed a touch');
   await sweep([6, 560], [6, 260]);
   await shot('4-edge-swipe-canvas');

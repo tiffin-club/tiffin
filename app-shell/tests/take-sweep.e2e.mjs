@@ -46,12 +46,13 @@ try {
   if (R.start.take !== 'Take 1 of 3') fail('no marks for three takes: ' + JSON.stringify(R.start));
   // 2. A sweep to the left steps the take.
   await sweep([330, 460], [60, 470]); await expectOn('Toy', 'a sweep left did not step the take'); await wake(); R.swept = await on(); await shot('takes-2-swept');
-  // 3. On what the page claims (the Toy's canvas) the sweep sideways stays the page's: its takes are reached by keys and marks.
+  // 3. On what the page claims (the Toy's canvas) the sweep sideways is neither the app's nor, out of focus, the page's (State A is
+  //    looked at, owner 12-19): it steps no take and draws nothing; its takes are reached by keys and marks.
   const frame = await (await app.locator(ON + 'iframe[title="Toy"]').elementHandle()).contentFrame();
   const m0 = await frame.evaluate(() => window.M);
   await sweep([80, 450], [320, 460]); const m1 = await frame.evaluate(() => window.M);
   R.keep = { moves: m1 - m0, ...(await on()) };
-  if (R.keep.title !== 'Toy' || R.keep.moves < 5) fail('the canvas did not keep the sideways drag: ' + JSON.stringify(R.keep));
+  if (R.keep.title !== 'Toy' || R.keep.take !== R.swept.take || R.keep.moves !== 0) fail('the sideways drag on the canvas did something out of focus: ' + JSON.stringify(R.keep));
   // 4. The key → steps the take; ← goes back; → again.
   await app.keyboard.press('ArrowRight'); await expectOn('Today', '→ did not step the take');
   await app.keyboard.press('ArrowLeft'); await expectOn('Toy', '← did not step back');

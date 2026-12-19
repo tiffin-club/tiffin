@@ -25,7 +25,8 @@ describe.skipIf(!chromium)('a stroke in Focus', () => {
       const page = await ctx.newPage();
       await page.setContent(`<!doctype html><html><head><meta name="viewport" content="width=device-width"><script>${BRIDGE}</script>${html}`);
       if (focus) await page.evaluate("postMessage({ tiffin: 'inside', on: true }, '*')");
-      await page.waitForTimeout(50);
+      // Past the moment after Focus begins, when a press is still the second tap of the double tap that led in (bridge SECOND).
+      await page.waitForTimeout(focus ? 500 : 50);
       const cdp = await ctx.newCDPSession(page);
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from[0], y: from[1] }] });
       for (let i = 1; i <= 12; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from[0] + ((to[0] - from[0]) * i) / 12, y: from[1] + ((to[1] - from[1]) * i) / 12 }] });

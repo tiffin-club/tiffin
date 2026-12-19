@@ -19,9 +19,9 @@ import { BRIDGE_CLIENT } from './bridge.gen.js';
  *                      The page's words cannot be selected or called out, on the stage or in focus; fields can.
  *   'touch'            the person touched the page; 'mouse' a mouse moved over it (at most twice a second).
  *                      A touch carries `claimed`: it began on what the page claims, so the app keeps a thin edge of the stage to turn it.
- *   'tap'              a tap on a part of the page that does nothing with it (no link, button, field, media, tap
- *                      listener or pointer cursor there). The app does nothing with it: a tap on a page is the page's.
- *   'knock'            a still tap on a 3D page (window.tiffinKit) not yet entered.
+ *   'enter'            a tap on the page out of Focus: the way in. Out of Focus no press, tap or stroke reaches the page (its
+ *                      own scrolling stays), and for a moment after Focus begins no press does (the second tap of a double tap).
+ *   'down'             in Focus, a pull down that began at the page's top edge: the way out. The page has had it too.
  *   'key', key / 'wheel', dy / 'escape'
  *                      keys, wheel and Esc the page did not use.
  *   'time', t, d       where the page is in its own timeline, in seconds: a playing <video>/<audio>, a finite
