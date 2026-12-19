@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 import { forLook } from '../src/make/critic.js';
-import { GEOMETRY, ZONES, type Defect } from '../src/make/geometry.js';
+import { GEOMETRY, type Defect } from '../src/make/geometry.js';
 
 /*
  * The zero-token oracle, run for real in Chromium where it is installed: one small page that breaks each
@@ -31,15 +31,15 @@ const NAVY = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSnc
 const NAVY_TALL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABIAAAAnCAIAAACNG48eAAAAIUlEQVR4nGPgkrIhAzGMahvVNqptVNuotlFto9pGteFEAJ93B1DECHmiAAAAAElFTkSuQmCC';
 const BLUE_TALL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABIAAAAnCAIAAACNG48eAAAAIUlEQVR4nGOQMIgiAzGMahvVNqptVNuotlFto9pGteFEANm/vEwSM74EAAAAAElFTkSuQmCC';
 const NAVY_WIDE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAASCAIAAAC1qksFAAAAH0lEQVR4nGPgkrKhKWIYtWDUglELRi0YtWDUAnpYAABZctgBCIrKDwAAAABJRU5ErkJggg==';
-/** A test page; unless it is `bare`, a few lines of words low in the safe box keep it from being an empty screen. */
+/** A test page; unless it is `bare`, a few lines of words low on the screen keep it from being an empty screen. */
 const FILL = '<div style="position:absolute;left:24px;top:520px;width:250px;font-size:22px;line-height:26px">Filler words keep this page from being empty on any screen.</div>';
 const page = (css: string, body: string, head = '', bare = false): string => `<!doctype html><html><head><meta charset="utf-8">${head}<style>html,body{margin:0;height:100%;overflow:hidden;background:#111;color:#fff;font:16px sans-serif}${css}</style></head><body>${body}${bare ? '' : FILL}</body></html>`;
-/** Words in the safe box, over a picture with a scrim: the page the oracle must leave alone. */
+/** Words over a picture with a scrim: the page the oracle must leave alone. */
 const CLEAN = page('img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.scrim{position:absolute;inset:0;background:linear-gradient(transparent,rgba(0,0,0,.7))}h1{position:absolute;left:24px;top:140px;right:90px;margin:0;font-size:40px;line-height:1.1}p{position:absolute;left:24px;top:300px;right:90px}',
   `<img alt="" src="${NAVY_TALL}"><div class="scrim"></div><h1>The car got smaller</h1><p>Wheelbase down by two hundred millimetres, width by one hundred.</p>`);
 
 describe.skipIf(!browser)('the zero-token oracle, in a real browser', { timeout: 30_000 }, () => {
-  it('leaves a page alone that keeps to the safe box, with its words over a picture', async () => {
+  it('leaves a page alone with its words over a picture', async () => {
     expect(await found(CLEAN)).toEqual([]);
   });
 
@@ -50,18 +50,9 @@ describe.skipIf(!browser)('the zero-token oracle, in a real browser', { timeout:
     expect(await found(page('', '<div style="position:absolute;left:24px;top:200px;font-size:40px;line-height:.8"><div>Tight</div><div>leading</div></div>'))).toEqual([]);
   });
 
-  it('OCCLUDED: words or a control under the app\'s header, rail or foot are named; backgrounds, and the whole screen of a play page, are free', async () => {
-    // The header reaches the device's own top edge plus 56 (web/src/stage.ts headerBottom): 62 + 56 on the tallest island.
-    expect(ZONES).toEqual({ top: 118, right: 72, bottom: 150 });
+  it('names nothing for sitting where the app\'s header, rail or foot once were: the page has the whole screen', async () => {
     const body = '<div style="position:absolute;left:24px;top:20px">FORMULA 1 · 2026</div><div style="position:absolute;right:10px;top:300px">WHEELBASE</div><button style="position:absolute;left:24px;bottom:40px">Book</button><div style="position:absolute;inset:0;background:#335"></div>';
-    const d = await found(page('', body));
-    expect(d.map((x) => [x.kind, x.px.replace(/^\d+px/, 'Npx')])).toEqual([
-      ['OCCLUDED', "Npx under the app's top (118px)"], ['OCCLUDED', "Npx under the app's right (72px)"], ['OCCLUDED', "Npx under the app's bottom (150px)"],
-    ]);
-    expect(d[2]!.selector).toBe('button "Book"');
-    // A piece the person plays with their hands is given the whole screen.
-    expect(await found(page('', body, '<meta name="tiffin-mode" content="play">'))).toEqual([]);
-    // Backgrounds, canvases and pictures may run to every edge.
+    expect(await found(page('', body))).toEqual([]);
     expect(await found(page('', `<img alt="" src="${NAVY}" style="position:absolute;inset:0;width:100%;height:100%"><p style="position:absolute;left:24px;top:200px">x marks it</p>`))).toEqual([]);
   });
 
@@ -99,12 +90,6 @@ describe.skipIf(!browser)('the zero-token oracle, in a real browser', { timeout:
     // One screen, nothing past it: free. A piece parked wholly below a page that hides overflow: free. A column that scrolls itself: free.
     expect(await found(page('', '<div style="position:absolute;left:24px;top:1200px">parked</div>'))).toEqual([]);
     expect(await found(page('', `<div style="position:absolute;top:140px;bottom:160px;left:24px;right:90px;overflow-y:auto">${tall}</div>`))).toEqual([]);
-  });
-
-  it('tells the page the safe box of the tallest phone: words kept to --tf-safe-top are free, words set at a fixed 96 px are under the header', async () => {
-    expect(await found(page('h1{position:absolute;left:24px;right:90px;margin:0;font-size:28px;top:var(--tf-safe-top, 96px)}', '<h1>Kept to the box</h1>'))).toEqual([]);
-    const d = await found(page('h1{position:absolute;left:24px;right:90px;margin:0;font-size:28px;top:96px}', '<h1>Set at 96</h1>'));
-    expect(d.map((x) => [x.kind, x.px])).toEqual([['OCCLUDED', "22px under the app's top (118px)"]]);
   });
 
   it('IMG_BROKEN: a picture that did not load is named', async () => {
@@ -184,7 +169,7 @@ describe.skipIf(!browser)('the zero-token oracle, in a real browser', { timeout:
   it('measures the face it is asked for: a face that does not show is the floor\'s to name, not this\'s', async () => {
     const faces = (front: string): string => page('.face{position:absolute;inset:0}.back{opacity:0}', `<section class="face front">${front}</section><section class="face back"><p style="margin:200px 24px">back</p></section>`);
     expect(await found(faces('<p style="margin:200px 24px">front</p>'), { face: 'back' })).toEqual([]);
-    expect(kinds(await found(faces('<p style="margin:10px 24px">top</p>')))).toEqual(['OCCLUDED']);
+    expect(kinds(await found(faces('<h1 style="position:absolute;left:200px;top:300px;font-size:60px;white-space:nowrap;margin:0">Espresso extraction</h1>')))).toEqual(['OFF_SCREEN']);
   });
 
   it('names at most a dozen, each once', async () => {

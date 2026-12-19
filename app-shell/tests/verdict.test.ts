@@ -89,13 +89,13 @@ describe('the five gates are judged in one place', () => {
   });
 
   it('G5 fails what the 390 by 844 screen shows wrong on either face, and leaves taste and the other screens to advice', () => {
-    for (const k of ['OCCLUDED', 'OFF_SCREEN', 'EMPTY_SCREEN', 'TEXT_CLIPPED', 'H_OVERFLOW', 'V_OVERFLOW'])
+    for (const k of ['OFF_SCREEN', 'EMPTY_SCREEN', 'TEXT_CLIPPED', 'H_OVERFLOW', 'V_OVERFLOW'])
       expect(verdictOf({ html: HTML, look: look({ defects: [{ ...d(k, '8px'), selector: 'h1' }] }) }).g5, k).toBe('fail');
-    expect(verdictOf({ html: HTML, look: look({ defects: [{ ...d('OCCLUDED', '8px'), at: 'Duo folded front, iPhone 16 back' }] }) }).g5).toBe('fail');
+    expect(verdictOf({ html: HTML, look: look({ defects: [{ ...d('OFF_SCREEN', '8px'), at: 'Duo folded front, iPhone 16 back' }] }) }).g5).toBe('fail');
     const title = verdictOf({ html: HTML, look: look({ defects: [d('TEXT_OVERLAP', 'a heading crossed: 80×30px over "Block Down"')] }) });
     expect(title).toMatchObject({ g5: 'fail', says: [expect.stringMatching(/a heading crossed/)] });
-    for (const x of [d('TEXT_OVERLAP', '80×30px over "caption"'), d('IMG_CROPPED', '40% of the picture'), d('LOW_CONTRAST', '2.1:1'), d('OCCLUDED', '8px', 'Duo folded front')])
+    for (const x of [d('TEXT_OVERLAP', '80×30px over "caption"'), d('IMG_CROPPED', '40% of the picture'), d('LOW_CONTRAST', '2.1:1'), d('OFF_SCREEN', '8px', 'Duo folded front')])
       expect(verdictOf({ html: HTML, look: look({ defects: [x] }) }).g5, x.kind + ' ' + x.at).toBe('pass');
-    expect(verdictOf({ html: HTML, look: look({ smoke: true, defects: [d('OCCLUDED', '8px')] }) }).g5).toBe('unchecked');
+    expect(verdictOf({ html: HTML, look: look({ smoke: true, defects: [d('OFF_SCREEN', '8px')] }) }).g5).toBe('unchecked');
   });
 });

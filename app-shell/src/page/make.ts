@@ -15,7 +15,7 @@ import { spendMake } from '../store/routes.js';
 import { keyOf, subjectOf } from '../track/track.js';
 import { CHARACTERS, type Character } from '../track/character.js';
 import { STAGE } from '../make/stage.js';
-import { PLAY, ROW, SAFE } from '../make/safe.js';
+import { PLAY, ROW } from '../make/safe.js';
 import { FRAME, SCRIM } from '../make/frame.js';
 import { MAKE, makeTiffin } from '../make/maker.js';
 import { REFERENCE } from '../make/reference.js';
@@ -73,7 +73,6 @@ export const PLAYBOOK = [
   'Under prefers-reduced-motion: reduce the page starts with its motion finished (t at d) and nothing moves by itself, and touch still answers.',
   'A page is HTML in motion and never a video file: no mp4, webm or gif is made or shown, and nothing is recorded; every movement is drawn by the page itself.',
   'Keep side margins; only backgrounds run edge to edge. Nothing scrolls: html and body hide overflow.',
-  SAFE,
   ROW,
   PLAY,
   FRAME,
@@ -81,7 +80,7 @@ export const PLAYBOOK = [
   'When the material has "pictures" (photographs captured from the pages your subject was found on: each file, what it shows, and where it came from) or "photos" (the person\'s own), they are this page\'s own files. Show them by those names (such as assets/web-1.jpg), large, as the page\'s main material, where they serve it and say what the picture shows. They are the only pictures a page may show: never link, draw or invent a photograph you were not given. Their documents, also sent, are material like the rest.',
   `The back face takes the form the subject asks for, the same forms the talk draws its working screens in. ${VISUAL_WAYS.slice(1, -1).join(' ')}`,
   'When the material has "lens", you are the expert it names. The brief says what the page holds; the lens says what that expert judges first and leaves out. Build the page on that one judgement and drop what the lens leaves out. Show a checked fact only where it was found; where it was not found, say nothing of it. Choose the form that expert would show it in (a map, a chart, a timeline, a poster), not a template. Where the lens has a "Spec", it says in build terms what to make: build to it. Where it has a "Strategy", the page opens on that hook; where it has "Front" and "Back app", the front is built as that and the back works as that small app.',
-  'When the material has "stack" (one guide, or two: the front\'s first), it is the tested way to build this page\'s heart: its libraries, the kit\'s calls and what to check before it is done. Build with it; the stage, the safe box and the rules above still hold.',
+  'When the material has "stack" (one guide, or two: the front\'s first), it is the tested way to build this page\'s heart: its libraries, the kit\'s calls and what to check before it is done. Build with it; the stage and the rules above still hold.',
   'When the material has "readings", tiffin read them just now, exactly: they are facts and their numbers are right. Build the page on them and show them as read; never add a number of the same kind that they do not give.',
   'When the material has "visual", it is a working screen the curator drew in the talk. Build the page on it: keep what it works out and how it answers touch, and give it this page\'s brand kit, pictures and depth.',
   REFERENCE,

@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { SAFE } from '../src/make/safe.js';
 
 const read = (p: string): string => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -21,14 +20,12 @@ describe('the stage runs to the top edge and content starts below the header', (
   });
   // Owner 12-10 (staging, Hermes): a page's top-left and top-right marks sat under the Lounge / Mine capsule. Spec 12-16 ④: the page
   // runs under the whole screen and the app's marks float over it, so a maker is told the box (never a fixed 96 px floor).
-  it('every maker is told the app\'s marks float over the page and the box says where, and no maker keeps a 96 px floor', () => {
+  it('no maker keeps a 96 px floor, nor is told where the app\'s marks lie (owner 12-19: the page starts below the header)', () => {
     for (const f of ['../src/page/make.ts', '../src/make/maker.ts', '../src/hermes/gateway.ts']) {
       const text = read(f);
       expect(text, f).not.toMatch(/max\(96px/);
       expect(text, f).not.toMatch(/lays its header over/);
     }
-    expect(SAFE).toMatch(/runs under the whole screen/);
-    expect(SAFE).toMatch(/its rail of buttons floats over the page\'s right edge/);
-    expect(SAFE).toContain('var(--tf-safe-top, 0px)');
+    expect(read('../src/make/safe.ts')).not.toMatch(/export const SAFE/);
   });
 });

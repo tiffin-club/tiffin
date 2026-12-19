@@ -11,8 +11,6 @@
  * - TEXT_OVERLAP: two lines of words from different elements cross by 40% of the smaller. Echoes (the same words twice)
  *   and anything under a third of its opacity are not counted. Where one is a heading (h1, h2), 'px' starts
  *   "a heading crossed: ".
- * - OCCLUDED: words or a control (6 px or more, a fifth of it or more) under the app's header, rail or foot (ZONES).
- *   A page that says it is played with the hands (tiffin-mode play) is given the whole screen, so it has no zones.
  * - OFF_SCREEN: words or a control part on and part off the screen's side, not inside a box that clips or scrolls it.
  * - TEXT_CLIPPED: a line of words a box of its own (overflow hidden) cuts part off, or ends in an ellipsis or a line
  *   clamp, or a number that was broken over two lines. A piece in motion is left alone.
@@ -37,20 +35,12 @@
  *   layer of its own (a scrim, a card) sits between them and the picture and the words have no shadow or outline.
  */
 
-/**
- * What the app lays over a page, in pixels, on the phone where it lays the most: its header down to the device's own top
- * edge plus 56 (web/src/stage.ts headerBottom; 62 on the tallest island), its rail over the right, the page's name over
- * the bottom (web/src/safe.ts RAIL, FOOT). The look tells the page the same box (critic.ts forLook), as the app does.
- */
-export const ZONES = { top: 62 + 56, right: 72, bottom: 150 } as const;
-
 /** What the geometry found wrong on one screen. */
 export interface Defect { kind: string; selector: string; px: string; css: string; at: string }
 
 /** The script to run in the page for one face: answers an array of { kind, selector, px, css }. */
-export const GEOMETRY = (face: 'front' | 'back'): string => `(async function(face,Z){
+export const GEOMETRY = (face: 'front' | 'back'): string => `(async function(face){
   var W=innerWidth,H=innerHeight,out=[],keys={};
-  if(document.querySelector('meta[name="tiffin-mode"][content="play"]'))Z={top:0,right:0,bottom:0};
   var fr=document.querySelector('.face.front'),bk=document.querySelector('.face.back'),other=face==='back'?fr:bk,mine=face==='back'?bk:fr;
   try{await Promise.race([Promise.all(document.getAnimations().filter(function(a){var t=a.effect&&a.effect.getComputedTiming();return t&&isFinite(t.endTime)&&t.endTime<3000}).map(function(a){return a.finished.catch(function(){})})),new Promise(function(r){setTimeout(r,1500)})])}catch(x){}
   function st(e,ks){var s=getComputedStyle(e);return ks.map(function(k){return k+':'+s.getPropertyValue(k)}).join('; ').slice(0,200)}
@@ -72,8 +62,6 @@ export const GEOMETRY = (face: 'front' | 'back'): string => `(async function(fac
       if(ok.test(s.overflowX)){r.left=Math.max(r.left,c.left);r.right=Math.min(r.right,c.right)}
       if(ok.test(s.overflowY)){r.top=Math.max(r.top,c.top);r.bottom=Math.min(r.bottom,c.bottom)}}
     r.width=r.right-r.left;r.height=r.bottom-r.top;return r.width>0&&r.height>0?r:null}
-  function zone(v){if(!v)return '';var a=area(v),z=[['top',{left:0,top:0,right:W,bottom:Z.top}],['right',{left:W-Z.right,top:0,right:W,bottom:H}],['bottom',{left:0,top:H-Z.bottom,right:W,bottom:H}]];
-    for(var i=0;i<z.length;i++){var o=inter(v,z[i][1]);if(!o)continue;var depth=z[i][0]==='right'?o.width:o.height;if(depth>=6&&area(o)>=.2*a)return Math.round(depth)+'px under the app\\'s '+z[i][0]+' ('+Z[z[i][0]]+'px)'}return ''}
   var POS=['position','top','right','bottom','left','width','transform'];
   var texts=[],tw=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),n;
   while((n=tw.nextNode())&&texts.length<400){var t=n.textContent.replace(/\\s+/g,' ').trim(),el=n.parentElement;
@@ -86,13 +74,13 @@ export const GEOMETRY = (face: 'front' | 'back'): string => `(async function(fac
     else if(cs.textOverflow==='ellipsis'&&el.scrollWidth>el.clientWidth+1&&!moving(el))add('TEXT_CLIPPED',el,t,(el.scrollWidth-el.clientWidth)+'px cut at the end',st(el,['overflow','text-overflow','white-space','width']));
     else if(cs.webkitLineClamp&&cs.webkitLineClamp!=='none'&&el.scrollHeight>el.clientHeight+1&&!moving(el))add('TEXT_CLIPPED',el,t,(el.scrollHeight-el.clientHeight)+'px cut at the end',st(el,['overflow','-webkit-line-clamp','height','max-height']));
   }
-  /* each line of words against the screen's sides, the boxes that clip it, and the app's zones */
+  /* each line of words against the screen's sides and the boxes that clip it */
   texts.forEach(function(x){var b=x.b,el=x.el;
     var hard=clipTo(el,b,true,true),f=hard?area(hard)/area(b):0;
     if(f>.02&&f<.9&&!moving(el)){add('TEXT_CLIPPED',el,x.t,Math.round(b.width-hard.width)+'×'+Math.round(b.height-hard.height)+'px hidden',st(el,['overflow','white-space','width','height','line-height']));return}
     var soft=clipTo(el,b,false,true);
     if((b.left<-2||b.right>W+2)&&soft&&soft.left<=b.left+2&&soft.right>=b.right-2&&!moving(el)){add('OFF_SCREEN',el,x.t,Math.round(Math.max(-b.left,b.right-W))+'px past the side',st(el,POS.concat(['white-space'])));return}
-    var z=zone(x.seen);if(z)add('OCCLUDED',el,x.t,z,st(el,POS))});
+  });
   /* controls: a button or a field that cannot be reached */
   document.querySelectorAll('button,a[href],input,select,textarea,summary,[role=button],[role=tab],[role=switch],[onclick]').forEach(function(e){
     var b=e.getBoundingClientRect();if(b.width<8||b.height<8||area(b)>.35*W*H||!live(e))return;
@@ -100,7 +88,7 @@ export const GEOMETRY = (face: 'front' | 'back'): string => `(async function(fac
     var soft=clipTo(e,b,false),seen=soft&&inter(soft,VIEW);if(!seen)return;
     var label=(e.innerText||e.value||e.getAttribute('aria-label')||'').trim();
     if((b.left<-2||b.right>W+2)&&soft.left<=b.left+2&&soft.right>=b.right-2&&!moving(e)){add('OFF_SCREEN',e,label,Math.round(Math.max(-b.left,b.right-W))+'px past the side',st(e,POS));return}
-    var z=zone(seen);if(z)add('OCCLUDED',e,label,z,st(e,POS))});
+  });
   /* words crossing words */
   for(var i=0;i<texts.length;i++)for(var j=i+1;j<texts.length;j++){var p=texts[i],q=texts[j];
     if(p.el===q.el||p.el.contains(q.el)||q.el.contains(p.el)||p.t===q.t)continue;
@@ -173,4 +161,4 @@ export const GEOMETRY = (face: 'front' | 'back'): string => `(async function(fac
     var L=0;for(var k=0;k<d.length;k+=4)L+=lum(d[k],d[k+1],d[k+2]);L/=d.length/4;
     var T=lum(c[0],c[1],c[2]),ratio=(Math.max(L,T)+.05)/(Math.min(L,T)+.05);
     if(ratio<3)add('LOW_CONTRAST',el,x.t,ratio.toFixed(1)+':1 against the picture behind it',st(el,['color','font-size','text-shadow'])+'; img '+st(img,['object-fit','object-position']))});
-  return out})(${JSON.stringify(face)},${JSON.stringify(ZONES)})`;
+  return out})(${JSON.stringify(face)})`;

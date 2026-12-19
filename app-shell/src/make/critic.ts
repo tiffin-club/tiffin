@@ -1,5 +1,5 @@
 import type { CSideEnv } from './capture.js';
-import { GEOMETRY, ZONES, type Defect } from './geometry.js';
+import { GEOMETRY, type Defect } from './geometry.js';
 import { withKitInline } from '../play/microkit.js';
 import { located, namedScripts } from './scripts.js';
 import { LOOKED, pinnedThree } from '../play/three.js';
@@ -180,9 +180,7 @@ export function forLook(html: string, files: readonly { name: string; base64: st
     h = h.split('assets/' + f.name).join(`data:${type};base64,${f.base64}`);
   }
   const head = h.match(/<head[^>]*>/i);
-  // The page hears the safe box as the app's bridge tells it (web/src/safe.ts), on the phone where the app lays the most.
-  const box = `<script>(function(s){s.setProperty('--tf-safe-top','${ZONES.top}px');s.setProperty('--tf-safe-right','${ZONES.right}px');s.setProperty('--tf-safe-bottom','${ZONES.bottom}px');s.setProperty('--tf-safe-left','0px');s.setProperty('--tf-top','${ZONES.top}px')})(document.documentElement.style)</script>`;
-  return head?.index !== undefined ? h.slice(0, head.index + head[0].length) + METER + box + h.slice(head.index + head[0].length) : METER + box + h;
+  return head?.index !== undefined ? h.slice(0, head.index + head[0].length) + METER + h.slice(head.index + head[0].length) : METER + h;
 }
 
 /** The first screen's whole look, in order, each step by its name (so an answer is found by name, not by place). */
@@ -374,10 +372,10 @@ export const fatal = (d: Pick<Defect, 'kind' | 'px'>): boolean => NEVER_KEPT.inc
 export const unkeepable = (look: Look): boolean => look.errors.length > 0 || (look.voids?.length ?? 0) > 0 || (look.defects ?? []).some(fatal);
 
 /**
- * What the 390 by 844 screen never keeps (G5): words or a control under the app or off the side, words cut, a page that
+ * What the 390 by 844 screen never keeps (G5): words or a control off the side, words cut, a page that
  * scrolls, a face that shows nothing, and words over a heading. Measured on the first phone, front or back.
  */
-const SCREEN = ['OCCLUDED', 'OFF_SCREEN', 'EMPTY_SCREEN', 'TEXT_CLIPPED', 'H_OVERFLOW', 'V_OVERFLOW'];
+const SCREEN = ['OFF_SCREEN', 'EMPTY_SCREEN', 'TEXT_CLIPPED', 'H_OVERFLOW', 'V_OVERFLOW'];
 export const onPhone = (d: Pick<Defect, 'at'>): boolean => d.at.split(', ').some((a) => a.startsWith(`${VIEWPORTS[0].name} `));
 export const screenFault = (d: Defect): boolean => onPhone(d) && (SCREEN.includes(d.kind) || (d.kind === 'TEXT_OVERLAP' && d.px.startsWith('a heading crossed: ')));
 
@@ -388,7 +386,6 @@ const FIX_SAYS: Record<string, string> = {
   CANVAS_BLANK: 'nothing reaches the canvas: start the loop that draws it, and check the first frame does not throw',
   IMG_BROKEN: 'the picture does not load: use one of the files given, by its name, or draw it',
   TEXT_OVERLAP: 'set the title and the readout side by side in one flex row with a gap; never position the readout on its own where the title is',
-  OCCLUDED: 'keep it inside var(--tf-safe-top), var(--tf-safe-right) and var(--tf-safe-bottom)',
   OFF_SCREEN: 'keep it inside the screen: min-width: 0 on the flex or grid child that holds it, and nothing placed past the side',
   H_OVERFLOW: 'nothing is wider than the screen: min-width: 0 on flex and grid children, and nothing placed past the left or right edge',
   V_OVERFLOW: 'a page is one screen: fit it to 100dvh, or let one box scroll its own column',

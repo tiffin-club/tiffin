@@ -8,7 +8,7 @@
  * in once, after the opening, and holds; nothing on it is ornament. The back is the reader, one screen and never a
  * column to scroll (owner 12-13): today in brief first, then every event on a screen of its own, turned sideways, with
  * what was reported, the numbers, what it may mean (marked where it is tiffin's reading and not the outlet's), and its
- * own source one tap away. It keeps clear of the app's header, rail and name. State is said by place, weight and type,
+ * own source one tap away. It keeps clear of the app's rail and name (the header stands above the page, owner 12-19). State is said by place, weight and type,
  * never by a sentence about it.
  */
 import { MOTION_CSS, MOTION_JS } from './motion.js';
@@ -30,7 +30,7 @@ export function briefPage(subject: string, lang = 'en'): string {
 <html lang="${L === LABELS.ko ? 'ko' : 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(subject)}</title>
 <style>${MOTION_CSS}  :root { --paper: #F3F0E9; --ink: #16140F; --soft: #3B372F; --mute: #7A7365; --rule: #DAD3C4; --mark: #A3341D;
-    --top: 96px; --right: 72px; --bottom: 150px; --side: max(22px, 6vw);
+    --top: 24px; --right: 72px; --bottom: 150px; --side: max(22px, 6vw);
     --sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Noto Sans CJK KR", "Segoe UI", Roboto, sans-serif;
     --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Noto Serif KR", "Noto Serif CJK KR", serif; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); color: var(--ink); font-family: var(--sans);

@@ -818,7 +818,7 @@ describe('a page from what the person gives (an album page made elsewhere had no
       const body = JSON.parse(String(init.body));
       if (!body.page) return Response.json({ outs: [] });
       looks.push({ ...body.loads[0], html: body.page });
-      return Response.json({ outs: [looked({ front: n++ ? [] : [{ kind: 'OCCLUDED', selector: 'h1 "Knitting"', px: "40px under the app's top (96px)", css: 'position:absolute; top:20px' }], frames: 3.1 })] });
+      return Response.json({ outs: [looked({ front: n++ ? [] : [{ kind: 'OFF_SCREEN', selector: 'h1 "Knitting"', px: '40px past the side', css: 'position:absolute; left:360px' }], frames: 3.1 })] });
     } } as unknown as Fetcher;
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
     const shownAtFix: unknown[] = [];
@@ -839,7 +839,7 @@ describe('a page from what the person gives (an album page made elsewhere had no
     expect(builds.map((c) => isPatch(c.body))).toEqual([false, true]);
     const fix = (builds[1]!.body as { messages: { content: string }[] }).messages[0]!.content;
     // Words under the app on the 390 by 844 screen fail G5: the one repair is given that one line, with the way out.
-    expect(fix).toContain('layout defect {"kind":"OCCLUDED","selector":"h1 \\"Knitting\\"","px":"40px under the app\'s top (96px)","css":"position:absolute; top:20px"}; keep it inside var(--tf-safe-top)');
+    expect(fix).toContain('layout defect {"kind":"OFF_SCREEN","selector":"h1 \\"Knitting\\"","px":"40px past the side","css":"position:absolute; left:360px"}; keep it inside the screen');
     expect(fix).toContain('<h1>Knitting, this winter</h1>');
     expect(looks).toHaveLength(2);
     expect(looks[1]!.html).toContain('margin-top:96px');
