@@ -8,7 +8,8 @@ import { d1 } from './d1.js';
 
 /*
  * Owner 12-17: a page's id is not its key. A page in Mine plays for its owner, signed in, and for anyone else only by
- * the link its owner shared (/?p=<id>&k=<key>, signed, LINK_DAYS days). A page sent to the Lounge plays for anyone.
+ * the link its owner shared (/?p=<id>&k=<key>, signed). Since the upload pivot (D4) the link lives until its owner stops it:
+ * Stop link shuts it, New link opens a new one in its place. A page sent to the Lounge plays for anyone.
  */
 const ORIGIN = 'https://staging.tiffin.club', SECRET = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)));
 const HTML = '<!doctype html><html><head><title>t</title></head><body><h1>Banff</h1></body></html>';
@@ -59,25 +60,73 @@ describe('a page in Mine is its owner\'s; its link is not its key', () => {
     expect((await w.stranger.go(`/api/pages/${w.id}/load`)).status).toBe(404);
   });
 
-  it('the owner\'s Mine carries each page\'s key, and the link with it plays for anyone until it ends', async () => {
+  it('the owner\'s Mine carries each page\'s key, and the link with it plays for anyone, with no day it ends', async () => {
     const w = await world();
     const mine = ((await (await w.owner.go('/api/feed?tab=mine')).json()) as { pages: { id: string; key?: string }[] }).pages;
     const key = mine.find((p) => p.id === w.id)!.key!;
-    expect(key).toMatch(/^[0-9a-z]+\.[A-Za-z0-9_-]{43}$/);
+    expect(key).toMatch(/^g1\.[A-Za-z0-9_-]{43}$/);
     for (const who of [w.stranger, w.nobody]) {
       expect((await who.go(`/play/${w.id}?k=${key}`, { dest: 'iframe' })).status).toBe(200);
       expect((await who.go(`/api/pages/${w.id}?k=${key}`)).status).toBe(200);
     }
     // Opened by itself with its key, it is sent to the app with the key.
     expect((await w.nobody.go(`/play/${w.id}?k=${key}`, { dest: 'document' })).headers.get('location')).toBe(`${ORIGIN}/?p=${w.id}&k=${key}`);
-    // A key for one page opens no other; a key past its days, or signed with another secret, opens nothing.
-    expect(await linkOpens(w.env, 'pg_other00000000', key)).toBe(false);
-    expect(await linkOpens(w.env, w.id, key, Date.now() + (LINK_DAYS + 1) * 86_400_000)).toBe(false);
-    expect(await linkOpens({ VAULT_SECRET: btoa(String.fromCharCode(...new Uint8Array(32).fill(8))) }, w.id, key)).toBe(false);
-    expect(await linkOpens(w.env, w.id, key.slice(0, -1) + (key.endsWith('A') ? 'B' : 'A'))).toBe(false);
+    const page = { id: w.id, link_gen: 1 };
+    // Years on, it still opens: a link ends only when its owner stops it.
+    expect(await linkOpens(w.env, page, key, Date.now() + 3 * 365 * 86_400_000)).toBe(true);
+    // A key for one page opens no other; one signed with another secret, or changed, opens nothing.
+    expect(await linkOpens(w.env, { id: 'pg_other00000000', link_gen: 1 }, key)).toBe(false);
+    expect(await linkOpens({ VAULT_SECRET: btoa(String.fromCharCode(...new Uint8Array(32).fill(8))) }, page, key)).toBe(false);
+    expect(await linkOpens(w.env, page, key.slice(0, -1) + (key.endsWith('A') ? 'B' : 'A'))).toBe(false);
     // Without the secret, no key is given and none opens.
     expect(await linkKey({}, w.id)).toBeNull();
-    expect(await linkOpens({}, w.id, key)).toBe(false);
+    expect(await linkOpens({}, page, key)).toBe(false);
+  });
+
+  it('its owner stops the link and nothing opens by it; a new link opens, and the old one stays shut', async () => {
+    const w = await world();
+    const key = (await linkKey(w.env, w.id))!;
+    expect((await w.stranger.go(`/api/pages/${w.id}/link`, { method: 'POST', body: { stop: true } })).status).toBe(403);
+    const stopped = await w.owner.go(`/api/pages/${w.id}/link`, { method: 'POST', body: { stop: true } });
+    expect(await stopped.json()).toEqual({ ok: true, key: null });
+    expect((await w.nobody.go(`/play/${w.id}?k=${key}`, { dest: 'iframe' })).status).toBe(404);
+    expect((await w.nobody.go(`/api/pages/${w.id}?k=${key}`)).status).toBe(403);
+    // Mine gives no key for a stopped link, and the owner still plays it.
+    const mine = ((await (await w.owner.go('/api/feed?tab=mine')).json()) as { pages: { id: string; key?: string }[] }).pages;
+    expect(mine.find((p) => p.id === w.id)!.key).toBeUndefined();
+    expect((await w.owner.go(`/play/${w.id}`, { dest: 'iframe' })).status).toBe(200);
+    const fresh = ((await (await w.owner.go(`/api/pages/${w.id}/link`, { method: 'POST', body: {} })).json()) as { key: string }).key;
+    expect(fresh).toMatch(/^g2\./);
+    expect((await w.nobody.go(`/play/${w.id}?k=${fresh}`, { dest: 'iframe' })).status).toBe(200);
+    expect((await w.nobody.go(`/play/${w.id}?k=${key}`, { dest: 'iframe' })).status).toBe(404);
+  });
+
+  it('a key given before (30 days) opens until its day, and only while the page is on its first link', async () => {
+    const w = await world();
+    // As linkKey made them before the upload pivot: `<until in base36>.<HMAC of "<id>.<until>">`.
+    const old = async (until: number): Promise<string> => {
+      const raw = Uint8Array.from(atob(SECRET), (c) => c.charCodeAt(0));
+      const ikm = await crypto.subtle.importKey('raw', raw, 'HKDF', false, ['deriveKey']);
+      const h = await crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new TextEncoder().encode('tiffin-page-link-v1'), info: new TextEncoder().encode('page-link') }, ikm, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign']);
+      const sig = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC', h, new TextEncoder().encode(`${w.id}.${until}`))))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      return `${until.toString(36)}.${sig}`;
+    };
+    const until = (Math.floor(Date.now() / 86_400_000) + LINK_DAYS) * 86_400_000, key = await old(until);
+    expect(await linkOpens(w.env, { id: w.id, link_gen: 1 }, key)).toBe(true);
+    expect(await linkOpens(w.env, { id: w.id, link_gen: 1 }, key, until + 1)).toBe(false);
+    expect(await linkOpens(w.env, { id: w.id, link_gen: -1 }, key)).toBe(false);
+    expect(await linkOpens(w.env, { id: w.id, link_gen: 2 }, key)).toBe(false);
+    expect((await w.nobody.go(`/play/${w.id}?k=${key}`, { dest: 'iframe' })).status).toBe(200);
+  });
+
+  it('an upload answers with its link, which plays for anyone signed out', async () => {
+    const w = await world();
+    const person = (w.raw.prepare('SELECT made_by FROM pages').get() as { made_by: string }).made_by;
+    const [made] = await publishPage(w.env, person, { subject: 'Banff', title: 'Sent on', html: HTML });
+    const link = (made as { id: string; link: string }).link;
+    expect(link).toMatch(new RegExp(`^${ORIGIN}/\\?p=pg_[a-z0-9]+&k=g1\\.`));
+    const u = new URL(link);
+    expect((await w.nobody.go(`/play/${u.searchParams.get('p')}?k=${u.searchParams.get('k')}`, { dest: 'iframe' })).status).toBe(200);
   });
 
   it('a page in the Lounge plays for anyone; taken back to Mine, it is its owner\'s again', async () => {
@@ -93,7 +142,7 @@ describe('a page in Mine is its owner\'s; its link is not its key', () => {
     const w = await world();
     const shell = '<html><head></head><body></body></html>';
     const key = (await linkKey(w.env, w.id))!;
-    const see = (k: string | null) => (row: { id: string; made_by: string; lounge_at: number | null }) => canSee(w.env, row, null, k);
+    const see = (k: string | null) => (row: { id: string; made_by: string; lounge_at: number | null; link_gen: number }) => canSee(w.env, row, null, k);
     expect(await sharedShell(shell, w.db, w.id, ORIGIN, '', see(null))).toBeNull();
     expect(await sharedShell(shell, w.db, w.id, ORIGIN, '', see(key))).toContain('Mine only');
   });
