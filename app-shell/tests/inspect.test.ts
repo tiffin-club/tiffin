@@ -81,8 +81,8 @@ describe('how an outside agent is held to it where its page is published', () =>
   const eyes = (o: Record<string, unknown>, errors: string[] = [], reached?: string[]): { CSIDE: Fetcher; asked: number } => {
     const seen = { CSIDE: null as unknown as Fetcher, asked: 0 };
     const out = { ok: true, outputs: PHONE.names.map((n) => o[n] ?? null), errors, ...(reached ? { asked: reached } : {}) };
-    // One look is five loads (four phones and the wide screen); anything else C-Side is asked is not counted.
-    seen.CSIDE = { fetch: async (_u: string, init: { body: string }) => { if ((JSON.parse(init.body) as { loads: unknown[] }).loads.length === 5) seen.asked++; return Response.json({ outs: [out, { ok: false }, { ok: false }, { ok: false }, { ok: false }] }); } } as unknown as Fetcher;
+    // One look is six loads (four phones, the upright iPad and the wide screen); anything else C-Side is asked is not counted.
+    seen.CSIDE = { fetch: async (_u: string, init: { body: string }) => { if ((JSON.parse(init.body) as { loads: unknown[] }).loads.length === 6) seen.asked++; return Response.json({ outs: [out, { ok: false }, { ok: false }, { ok: false }, { ok: false }, { ok: false }] }); } } as unknown as Fetcher;
     return seen;
   };
   const SAME = { p1: 'A', p2: 'B', p3: 'C', p4: 'D', frames: 5 };
