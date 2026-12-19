@@ -1,0 +1,39 @@
+import type { Fault } from '../track/character.js';
+import type { Gates } from './verdict.js';
+
+/*
+ * Never the same look twice (docs/UPLOAD_CHECK.md, least cost): what a look found is kept against a hash of the html,
+ * every file (name and bytes) and the gate's version, and an upload with that hash reuses it and spends no look. A take
+ * resent unchanged, a copy and a re-publish cost nothing; a new version is looked at once. Only a look that played
+ * (not the smoke, not a box that did not answer) is kept. A refusal is kept a day, so a page refused by a box that was
+ * slow that once is played again tomorrow; a kept page's look, 30 days. Bump LOOK_VERSION whenever what the look
+ * measures or what the gates decide changes, so no result kept under the old rule is reused.
+ */
+export const LOOK_VERSION = 'look-2026-12-19';
+export const KEPT_MS = 30 * 24 * 3600_000, REFUSED_MS = 24 * 3600_000;
+
+export interface Looked { faults: Fault[]; looked: boolean; gates: Gates }
+
+const hex = (b: ArrayBuffer): string => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('');
+
+/** The upload's hash: the version, the html and each file by name and bytes, in name order. */
+export async function lookKey(html: string, files: readonly { name: string; base64: string }[], strict = false): Promise<string> {
+  const parts = [LOOK_VERSION, strict ? 'strict' : 'own', html, ...[...files].sort((a, b) => a.name.localeCompare(b.name)).flatMap((f) => [f.name, f.base64])];
+  return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(parts.join('\u0000'))));
+}
+
+/** What a look found for this hash, while it is still fresh; null when none is kept or it is stale or unreadable. */
+export async function cachedLook(db: D1Database | undefined, hash: string, now = Date.now()): Promise<Looked | null> {
+  if (!db) return null;
+  const row = await db.prepare('SELECT result, ok, at FROM looks WHERE hash = ?').bind(hash).first<{ result: string; ok: number; at: number }>().catch(() => null);
+  if (!row || now - row.at > (row.ok ? KEPT_MS : REFUSED_MS)) return null;
+  try { const r = JSON.parse(row.result) as Looked; return r && Array.isArray(r.faults) && r.gates ? r : null; } catch { return null; }
+}
+
+/** Keeps what one look found (its shots left out: they are the page's, kept with it). Never throws. */
+export async function keepLook(db: D1Database | undefined, hash: string, r: Looked, now = Date.now()): Promise<void> {
+  if (!db) return;
+  const { shots: _shots, ...gates } = r.gates;
+  await db.prepare('INSERT INTO looks (hash, result, ok, at) VALUES (?, ?, ?, ?) ON CONFLICT(hash) DO UPDATE SET result = excluded.result, ok = excluded.ok, at = excluded.at')
+    .bind(hash, JSON.stringify({ ...r, gates }), r.faults.length ? 0 : 1, now).run().catch(() => undefined);
+}

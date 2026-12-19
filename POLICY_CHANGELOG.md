@@ -4,6 +4,29 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-19: a secret in an upload refuses it; the look is spent once, and put off past the day's budget
+
+**Why.** A page is played for anyone with its link, so a private key or an access token left in it is read by
+whoever opens it. And the look in C-Side is the one costly step of the upload check: the same upload was played again
+each time it was sent, a page refused by its own text was played anyway, and every screen was played even when the
+phone showed the page never plays (docs/UPLOAD_CHECK.md, least cost; owner 2026-12-19).
+
+**What changes.**
+- New refusal (S1): an upload whose html or text files (scripts, styles, data, drawings) hold a private key block, an
+  access token in the shape a service issues it, or an `.env` line that sets a secret is refused with code `SECRET`,
+  naming the file and the line, never the secret (`app-shell/src/make/hygiene.ts`). A path on the maker's machine is told,
+  never refused.
+- Not a new refusal, an earlier one: an import from a host a page may not reach (G1) or a script that does not parse (G2)
+  refuses the page before it is played, where it was refused after (`app-shell/src/make/inspect.ts` `played`).
+- The same html and files are looked at once: an upload sent again reuses that look's verdict, a refusal for a day and a
+  kept page for 30 days (`app-shell/src/make/looks.ts`).
+- The phone is played first; the other screens only when it plays.
+- Past the day's C-Side budget nothing is refused for the budget: the page goes up on the static stages, marked
+  unchecked, and is played the next UTC day, oldest first; its gates are kept on its meta, and the page is not taken
+  down for what that late look finds (`app-shell/src/page/due.ts`).
+
+**Effect.** Pages already up are not scanned again. An upload that holds a secret, refused from now on, was kept before.
+
 ## 2026-12-19: the Lounge is one shelf, newest first; Mine is only what the person keeps (the strip)
 
 **Why.** The home becomes one strip (owner 2026-12-19): Mine above, the Lounge below. The Lounge's order is a public rule,

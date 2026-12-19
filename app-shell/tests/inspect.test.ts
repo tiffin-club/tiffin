@@ -70,8 +70,13 @@ describe('one gate, every maker: where a page is published (POLICY_CHANGELOG.md,
   const eyes = (o: Record<string, unknown>, errors: string[] = [], reached?: string[]): { CSIDE: Fetcher; asked: number } => {
     const seen = { CSIDE: null as unknown as Fetcher, asked: 0 };
     const out = { ok: true, outputs: PHONE.names.map((n) => o[n] ?? null), errors, ...(reached ? { asked: reached } : {}) };
-    // One look is six loads (four phones, the upright iPad and the wide screen); anything else C-Side is asked is not counted.
-    seen.CSIDE = { fetch: async (_u: string, init: { body: string }) => { if ((JSON.parse(init.body) as { loads: unknown[] }).loads.length === 6) seen.asked++; return Response.json({ outs: [out, { ok: false }, { ok: false }, { ok: false }, { ok: false }, { ok: false }] }); } } as unknown as Fetcher;
+    // A look opens with the phone's load (the other screens follow in a call of their own once it plays); anything else C-Side is asked is not counted.
+    seen.CSIDE = { fetch: async (_u: string, init: { body: string }) => {
+      const loads = (JSON.parse(init.body) as { loads: { viewport: { width: number }; steps: unknown[] }[] }).loads;
+      if (loads[0]!.viewport.width !== 390) return Response.json({ outs: loads.map(() => ({ ok: false })) });
+      if (loads[0]!.steps.length === PHONE.steps.length) seen.asked++;
+      return Response.json({ outs: [out, ...loads.slice(1).map(() => ({ ok: false }))] });
+    } } as unknown as Fetcher;
     return seen;
   };
   const SAME = { p1: 'A', p2: 'B', p3: 'C', p4: 'D', frames: 5 };
@@ -87,8 +92,9 @@ describe('one gate, every maker: where a page is published (POLICY_CHANGELOG.md,
     const [told, no] = await publishPage({ ...env, CSIDE: broken.CSIDE }, 'g_1', page(GOOD), fetch, 'app:Claude');
     expect(no).toBe(422);
     expect(told).toMatchObject({ error: 'CHECK_FAILED', faults: [expect.objectContaining({ says: expect.stringContaining('three is not defined') })] });
+    // Another page (the same page again would reuse its look, src/make/looks.ts).
     const clean = eyes(SAME);
-    expect((await publishPage({ ...env, CSIDE: clean.CSIDE }, 'g_1', page(GOOD), fetch, 'hermes'))[1]).toBe(200);
+    expect((await publishPage({ ...env, CSIDE: clean.CSIDE }, 'g_1', page(GOOD.replace('</body>', '<!-- fixed --></body>')), fetch, 'hermes'))[1]).toBe(200);
     expect(clean.asked).toBe(1);
   });
 
@@ -126,7 +132,7 @@ describe('one gate, every maker: where a page is published (POLICY_CHANGELOG.md,
     const { env } = await world();
     for (const by of MAKERS) {
       const e = eyes(SAME, ['boom']);
-      const [out, status] = await publishPage({ ...env, CSIDE: e.CSIDE }, 'g_1', page(GOOD), fetch, by);
+      const [out, status] = await publishPage({ ...env, CSIDE: e.CSIDE }, 'g_1', page(GOOD.replace('</body>', `<!-- ${by} --></body>`)), fetch, by);
       expect(status, by).toBe(422);
       expect(out, by).toMatchObject({ error: 'CHECK_FAILED', gates: { g2: 'fail' } });
       expect(e.asked, by).toBe(1);

@@ -4,6 +4,8 @@ import { lookAt, machineFaults, oneLine, smokeAt, type Look } from './critic.js'
 import { keepable, ownKeepable, verdictOf, type Gates } from './verdict.js';
 import { orderFaults, type Spec } from './order.js';
 import { spendLook } from './held.js';
+import { cachedLook, keepLook, lookKey } from './looks.js';
+import { roomFor, type MeterEnv } from './meter.js';
 import type { CSideEnv } from './capture.js';
 
 /*
@@ -44,22 +46,48 @@ export const heldBy = (_by: string): Hold => 'advise';
 /** How the played look holds a page, by its maker: what never plays refuses it, for every maker alike. */
 export const playedBy = (_by: string): Hold => 'block';
 
+/** What `played` found, and how: `deferred` when the day's C-Side budget was spent, `reused` when the same upload was looked at before. */
+export interface Played { faults: Fault[]; looked: boolean; gates: Gates; deferred?: boolean; reused?: boolean }
+
 /**
- * The page played on four phone screens in C-Side, as the house's own are (no model is asked), and judged by the five
- * gates (src/make/verdict.ts): a page a gate fails is told everything the look found, so the agent fixes it in one round. `looked` is false when no eyes are bound, none answered, or the day's looks are spent: the
- * page is then let through on the static gate alone, and its maker marks it unchecked rather than passed.
+ * The page played on the phone screens in C-Side, as the house's own are (no model is asked), and judged by the five
+ * gates (src/make/verdict.ts): a page a gate fails is told everything the look found, so the agent fixes it in one round.
+ * `looked` is false when no eyes are bound, none answered, or the day's looks are spent: the page is then let through on
+ * the static gate alone, and its maker marks it unchecked rather than passed.
+ *
+ * Cheap first (docs/UPLOAD_CHECK.md, least cost), each step only on what passed the one before:
+ * 1. the gates a page's text decides (G1 an import from a host it may not reach, G2 a script that does not parse)
+ *    refuse it before a box is woken, wherever a box would be;
+ * 2. an upload looked at before (the same html and files, src/make/looks.ts) reuses that look and spends none;
+ * 3. past the day's C-Side budget (src/make/meter.ts roomFor) the page is let through `deferred`, looked at the next
+ *    day (src/page/due.ts), and nothing is refused for the budget;
+ * 4. the phone is played first, alone, and the other screens only when it plays (src/make/critic.ts LookAsk).
  */
-export async function played(env: CSideEnv & { DB?: D1Database }, person: string, html: string, files: readonly { name: string; base64: string; type?: string }[], strict = false): Promise<{ faults: Fault[]; looked: boolean; gates: Gates }> {
-  if (!env.CSIDE || (env.DB && !(await spendLook(env.DB, person)))) return { faults: [], looked: false, gates: verdictOf({ html, look: null }) };
+export async function played(env: CSideEnv & MeterEnv, person: string, html: string, files: readonly { name: string; base64: string; type?: string }[], strict = false, box = 'publish-' + person): Promise<Played> {
+  const unlooked = verdictOf({ html, look: null });
+  if (!env.CSIDE) return { faults: [], looked: false, gates: unlooked };
+  if (unlooked.g1 === 'fail' || unlooked.g2 === 'fail') return { faults: unlooked.says.map((says): Fault => ({ code: 'LOOK', at: 'phone', says })), looked: false, gates: unlooked };
+  const hash = await lookKey(html, files, strict);
+  const before = await cachedLook(env.DB, hash);
+  if (before) return { ...before, reused: true };
+  if (!(await roomFor(env, box))) return { faults: [], looked: false, gates: unlooked, deferred: true };
+  if (env.DB && !(await spendLook(env.DB, person))) return { faults: [], looked: false, gates: unlooked };
+  const holds = (g: Gates, look: Look | null): boolean => (strict ? keepable(g) : ownKeepable(g, look));
   // Where the whole look did not answer, the smoke plays it once for what is never kept (src/make/critic.ts smokeAt).
-  const look: Look | null = await lookAt(env, 'publish-' + person, html, files) ?? await smokeAt(env, 'publish-' + person, html, files);
+  const look: Look | null = await lookAt(env, box, html, files, { rest: (phone) => holds(verdictOf({ html, look: phone }), phone) }) ?? await smokeAt(env, box, html, files);
   const gates = verdictOf({ html, look });
   if (!look) return { faults: [], looked: false, gates };
   // The gates decide; the agent is told what each gate said and everything else the look found, so it fixes it in one round.
   // Every page is held to what never plays (verdict.ts ownKeepable), whoever made it; `strict` asks for all five gates.
-  if (strict ? keepable(gates) : ownKeepable(gates, look)) return { faults: [], looked: !look.smoke, gates };
-  const found = machineFaults(look), told = [...gates.says.filter((x) => !found.includes(x)), ...found];
-  // The one line to fix first, as the house's own repair is given it (src/make/critic.ts oneLine): the agent fixes it and sends again.
-  const line = oneLine(look) ?? gates.says[0];
-  return { faults: told.map((says): Fault => ({ code: 'LOOK', at: 'phone', says })), looked: !look.smoke, gates: line ? { ...gates, repair: { line, tried: false, changed: null } } : gates };
+  let out: Played;
+  if (holds(gates, look)) out = { faults: [], looked: !look.smoke, gates };
+  else {
+    const found = machineFaults(look), told = [...gates.says.filter((x) => !found.includes(x)), ...found];
+    // The one line to fix first, as the house's own repair is given it (src/make/critic.ts oneLine): the agent fixes it and sends again.
+    const line = oneLine(look) ?? gates.says[0];
+    out = { faults: told.map((says): Fault => ({ code: 'LOOK', at: 'phone', says })), looked: !look.smoke, gates: line ? { ...gates, repair: { line, tried: false, changed: null } } : gates };
+  }
+  // A look that played is kept for the next upload of the same files; not the smoke, nor a pass seen on the phone alone.
+  if (!look.smoke && !(look.screens === 1 && !out.faults.length)) await keepLook(env.DB, hash, out);
+  return out;
 }

@@ -1,3 +1,4 @@
+import { lookDue } from './page/due.js';
 import { THREE_DIR } from './play/three.js';
 import { once } from './run/lease.js';
 import { begun, closeDead, closeRetried, settle } from './run/retry.js';
@@ -167,6 +168,8 @@ export default {
     if (db) ctx.waitUntil(once(db, 'forks', () => keepForks(env)).then((kept) => { if (kept?.length) console.log(JSON.stringify({ event: 'forks_kept', kept })); }));
     // A kept page with no picture for its card is shot as the look shoots a front (src/page/covers.ts); C-Side only.
     if (db && env.CSIDE) ctx.waitUntil(once(db, 'covers', () => coverMissing(env)).then((c) => { if (c && (c.shot.length || c.failed.length || c.down)) console.log(JSON.stringify({ event: 'covers', shot: c.shot.length, failed: c.failed, left: c.left, ...(c.down ? { down: c.down } : {}) })); }));
+    // Uploads whose look was put off by the day's C-Side budget are played the next UTC day, oldest first (src/page/due.ts).
+    if (db && env.CSIDE && env.R2) ctx.waitUntil(once(db, 'looks-due', () => lookDue(env)).then((d) => { if (d && (d.looked.length || d.deferred)) console.log(JSON.stringify({ event: 'looks_due', looked: d.looked, left: d.left, deferred: d.deferred })); }));
     if (db && env.RUNS) ctx.waitUntil(once(db, 'keep', () => queueDue(env)).then((sent) => { if (sent?.length) console.log(JSON.stringify({ event: 'keep_queued', runs: sent })); }));
     else if (db) ctx.waitUntil(once(db, 'keep', () => keepDue(env)).then((kept) => { if (kept?.length) console.log(JSON.stringify({ event: 'kept', kept })); }));
   },

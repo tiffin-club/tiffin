@@ -37,7 +37,7 @@ const b64 = (bytes: Uint8Array): string => {
 };
 
 /** The page's own files, as the look inlines them; pictures the look made are not the page's. */
-async function filesOf(r2: R2Bucket, id: string): Promise<{ name: string; base64: string; type?: string }[]> {
+export async function filesOf(r2: R2Bucket, id: string): Promise<{ name: string; base64: string; type?: string }[]> {
   const listed = (await r2.list({ prefix: `pages/${id}/assets/` })).objects.filter((o) => !/^look-/.test(o.key.split('/').pop()!));
   const out: { name: string; base64: string; type?: string }[] = [];
   let bytes = 0;

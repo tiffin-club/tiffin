@@ -25,6 +25,18 @@ describe('C-Side box time is counted and capped a day for the house (CSIDE_DAY_S
     expect(w.spent()).toBe(2 * (30 + SLEEP_S));
   });
 
+  it('a call to the same box inside its sleep is charged no second sleep: only the gap between them (an upload\'s phone, then its other screens)', async () => {
+    const w = world('7200');
+    const asBox = { method: 'POST', headers: { 'x-box': 'publish-g_1' } };
+    await w.env.CSIDE!.fetch('https://cside/load', asBox);
+    await w.env.CSIDE!.fetch('https://cside/load', asBox);
+    expect(w.spent()).toBe(2 * 30 + SLEEP_S);
+    // Past its sleep the box slept and woke: the sleep is charged again.
+    w.at(T + 10 * 60_000);
+    await w.env.CSIDE!.fetch('https://cside/load', asBox);
+    expect(w.spent()).toBe(3 * 30 + 2 * SLEEP_S);
+  });
+
   it('refuses without reaching the box once the day cannot hold one more call, and a new day starts again', async () => {
     // Each call holds BOX_HOLD_S (150 s) before it starts and gives back what it did not use: 50 s a call here.
     const w = world('260');
