@@ -88,10 +88,10 @@ export function App(): JSX.Element {
   const [autoNext, setAutoNext] = useState(() => localStorage.getItem(NEXT) === '1');
   // How a tiffin's pages turn (turning.ts): what this device kept, the push by default.
   const [pageTurn, setPageTurn] = useState<Turning>(() => turningOf(localStorage.getItem(TURNING_KEY)));
-  /** The shelf the pill names (Header.tsx): where the app opens, then the one its tap scrolled to. */
+  /** The shelf the pill lights (Header.tsx): the one in view as the strip scrolls (Strip.tsx). */
   const [shelf, setShelf] = useState<Shelf>(opensOn);
   const strip = useRef<HTMLDivElement>(null);
-  const toShelf = (s: Shelf, smooth = true): void => { setShelf(s); strip.current?.querySelector(`#${s}`)?.scrollIntoView({ block: 'start', behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' }); };
+  const toShelf = (s: Shelf, smooth = true): void => { strip.current?.querySelector(`#${s}`)?.scrollIntoView({ block: 'start', behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' }); };
   // Focus (docs/INTERACTION_SPEC.md §1): a card's page with the whole screen, every touch on it its own; ✕, Escape and the system's back lead out to the strip.
   const [focused, setFocused] = useState<Focused | null>(null);
   const focus = focused !== null;
@@ -416,7 +416,7 @@ export function App(): JSX.Element {
   return <div className="app" data-focus={focus ? '' : undefined}>
     <div className="scene" data-behind={stage === 'pushed' ? '' : undefined} data-beside={stage === 'beside' ? '' : undefined} inert={stage === 'pushed'} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '220ms' : curtain === 'peek' ? '720ms' : '280ms' }}>
       <div className="stage">
-        <Strip ref={strip} mine={mine} lounge={lounge} news={(p) => isNews(p, seen)} onOpen={(id) => setFocused({ line: 'strip', id })}
+        <Strip ref={strip} onShelf={setShelf} mine={mine} lounge={lounge} news={(p) => isNews(p, seen)} onOpen={(id) => setFocused({ line: 'strip', id })}
           empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
         {page && !closed && <div className="player-stage">
           <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={stage === 'pushed' || more || said || Boolean(profile)} onFirst={first} flip={flip} autoNext={autoNext} turning={pageTurn} focus
