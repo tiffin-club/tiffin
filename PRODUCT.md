@@ -218,11 +218,28 @@ versions, stops or renews links and reads `page_status`; nothing it was not aske
 agent the person can connect, with whether it is connected, and one-tap connect for those that are
 not. Connecting is how a person starts using tiffin, so it is the curtain's one job. The in-app maker
 (`app-shell/src/page/make.ts`) and the agent gateway (`app-shell/src/hermes/gateway.ts`) remain only as ordinary uploaders on
-their own account. Until that change lands,
-`CLAUDE.md`'s opening line and the curtain row in `CONTENT_BOUNDARY.md` describe code that still runs; they change in
-the PR that removes the curtain.
+their own account. Landed in #717.
 
 **Who sees a page (owner sign-off):** private (default) → link → reuse allowed.
+
+## Upload check (owner, 2026-12-19)
+
+A responsible platform: what is unlawful or harms the people who open a page does not go up; the uploader is told where
+the page breaks; and, when asked, helped to make it better. The full procedure, its order and its costs:
+[`docs/UPLOAD_CHECK.md`](docs/UPLOAD_CHECK.md).
+
+- **Refuse, for every maker alike:** sexual imagery of children (matched against a list of known imagery; preserved and
+  reported as the law requires **(legal review)**), other unlawful content, impersonation and credential collection,
+  malicious code, secrets left in the page, the app's own chrome. Each refusal names its reason, and every decision but
+  the first can be appealed once.
+- **Report and review:** anyone a page plays for can report it; people review; a flagged page stays out of the Lounge
+  until they decide. Counts by reason are published with the policy log; no one is named.
+- **Tell:** where it breaks on phone, tablet and desktop, and a slow or heavy first screen. The uploader only.
+- **Advise, on request:** one more look, answered by rule from what was measured, with no model: measured facts, the
+  page's own claims and a checklist kept apart; three passes (default, reduced motion, narrowest screen); stack advice
+  that names a technique, never an agent or a paid service.
+- **Cheap first:** static checks before the browser; the phone before the other screens. Only the words classifier asks
+  a model, and it only flags.
 
 ## Business
 
@@ -268,6 +285,7 @@ Targets and kill lines are proposals for the owner to set; each is read at 90 da
 | 6 | Ads? | **Decided: yes, in the app's chrome, in the Lounge part of the strip only;** none in Mine or on a page opened by its link | An ad on a gift for one person costs the mission more than it earns |
 | 7 | Who pays? | **Decided: makers never pay, and earn a published share from day one.** Open: the share's ratio, the seller fee, the split between a source and its reuse | Publish them before the first income; a share that changes later breaks ② |
 | 8 | Adopt the kill lines above? | Yes, as a starting point, reviewed at 90 days | A mission with no way to be wrong cannot steer |
+| 9 | Upload check: four open lines | Recommended: a small model for the words classifier, flag only; refuse government ID numbers; three upheld decisions in a year end uploading; allow library names in advice text | Each is marked (owner sign-off) in `docs/UPLOAD_CHECK.md`; the legal duties are settled with counsel before launch |
 
 ## Against the pivot spec of 2026-12-19
 
