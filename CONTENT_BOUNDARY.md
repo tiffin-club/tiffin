@@ -4,7 +4,7 @@ tiffin.club is the platform. A page is content inside it. They never take each o
 
 | Layer | Who draws it | Where |
 |---|---|---|
-| Header, rail, curtain | the app | `app-shell/web/src/` |
+| Header, rail, curtain (the connection screen: the person's agents and whether each is connected) | the app | `app-shell/web/src/` |
 | Focus's ✕, the page dots, the arrows that turn pages, the takes marks | the app | `app-shell/web/src/` |
 | The app's material: small clear glass controls (a thin fill, a blur that keeps the colour under it, a bright rim) that take the light of the page under them: white icons on a dark page, graphite on a light one, its system font | the app | `app-shell/web/src/styles.css` |
 | The subject: its scene, words, pictures and its own controls in its own look | the page | a sandboxed iframe, inside the card in browse and the whole screen in Focus |

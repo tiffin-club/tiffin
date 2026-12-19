@@ -24,16 +24,3 @@ describe('the thread the curtain stands in', () => {
   });
 });
 
-describe('the app keys the curtain\'s talk on the thread', () => {
-  it('reads the talk again whenever the thread changes', () => {
-    expect(app).toMatch(/const room = threadOf\(tab, shown, pages\[at\]\?\.id\);/);
-    expect(app).toMatch(/\}, \[me\?\.person\?\.email, curtain, room\]\);/);
-  });
-  it('starts over on every move: no talk is carried from Home or another page into a thread', () => {
-    expect(app).not.toMatch(/fromHome/);
-    expect(app).toMatch(/if \(moved\) \{ talkHeard\.current = null; setTurns\(\(t\) => startOver\(t, \{ step: 'home' \}\)\); \}/);
-  });
-  it('compares a Hermes line by its thread, not by its tiffin\'s name', () => {
-    expect(app).toMatch(/if \(lineThread\(l\) !== roomNow\.current\)/);
-  });
-});

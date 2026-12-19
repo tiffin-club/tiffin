@@ -68,10 +68,6 @@ describe('the tones', () => {
 });
 
 describe('where a person chooses', () => {
-  it('right after the yes that starts their tiffin, before what they want more of', () => {
-    expect(app).toMatch(/advance\('Agreed', currentLook\(\) === 'dark' \? 'tone' : 'about'\)/);
-    expect(app).toMatch(/tone: \{[^\n]*body: <Tones \/>[^\n]*go: 'about'/);
-  });
   it('and again in their profile, behind Look & Tone, while the look is dark (the light look has none to choose)', () => {
     expect(profile).toMatch(/\{page === 'appearance' && <>[\s\S]*?\{look === 'dark' && <section[^\n]*\n\s*<Tones \/>/);
   });

@@ -22,11 +22,4 @@ describe('the + at the end of the tiffins rail', () => {
     expect(css).toMatch(/\.tiffins \.new \{ flex: none;/);
     expect(css).toMatch(/html\[data-posture='medium'\] \.tiffins \.new, html\[data-posture='expanded'\] \.tiffins \.new \{[^}]*position: sticky; bottom: 0;/);
   });
-  it('opens the talk on a new tiffin: Home, with no tiffin picked over it', () => {
-    expect(app).toMatch(/const newTiffin = \(\): void => \{ setBlank\(true\); begin\('home'\); \};/);
-    expect(app).toMatch(/<Tiffins [^\n]*onNew=\{newTiffin\} \/>/);
-    // The island's last row is the same new tiffin.
-    expect(app).toMatch(/<Curtain [^]*onFresh=\{newTiffin\}/);
-    expect(app).toMatch(/picked=\{me\?\.person && tab === 'mine' && !blank \? shown : null\}/);
-  });
 });

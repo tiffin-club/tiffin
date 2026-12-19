@@ -34,8 +34,4 @@ describe('the mark is wired to it', () => {
     expect(header).toMatch(/className="mark tap"[^>]*onClick=\{onMark\}/);
     expect(app).toMatch(/onMark=\{onMark\}/);
   });
-  it('a page made while the person was elsewhere is the one it opens, until it has been on stage', () => {
-    expect(app).toMatch(/setUnseen\(p\.id\)/);
-    expect(app).toMatch(/if \(pages\[at\]\?\.id === unseen\) setUnseen\(null\)/);
-  });
 });

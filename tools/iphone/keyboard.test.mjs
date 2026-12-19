@@ -85,7 +85,7 @@ test('the release runs it on staging and on hermes, in WebKit, as a job of its o
 test('waits for the opening mark to lift, then wakes the app, before it presses the talk', () => {
   const src = readFileSync(new URL('./keyboard.mjs', import.meta.url), 'utf8');
   const lifted = src.indexOf("waitForSelector('#opening', { state: 'detached'"), press = src.indexOf('await pressTalk(page)');
-  const woke = src.indexOf("new PointerEvent('pointerdown'"), pressed = src.indexOf(`page.click('[aria-label="Talk to your tiffin agent"]'`);
+  const woke = src.indexOf("new PointerEvent('pointerdown'"), pressed = src.indexOf(`page.click('[aria-label="Connect your agents"]'`);
   assert.ok(lifted > 0 && lifted < press && woke > 0 && woke < pressed);
 });
 

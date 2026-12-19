@@ -13,8 +13,4 @@ describe('a reply that asks whether to go', () => {
     expect(asksBack('What do you like?\n\nRamen it is.')).toBe(false);
     expect(asksBack('Ramen it is.')).toBe(false);
   });
-  it('holds its page as a card in the talk, under the sketch, for them to start', () => {
-    expect(app).toMatch(/\.\.\.\(r\.card \? \{ card: r\.card \} : \{\}\)/);
-    expect(curtain).toMatch(/t\.card && end && !telling \? <>\{t\.visual && <Visual/);
-  });
 });
