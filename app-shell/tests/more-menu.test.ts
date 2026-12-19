@@ -45,7 +45,10 @@ describe('what More offers depends on whose page it is', () => {
 describe('how the owner\'s page was made reads whole', () => {
   it('each part of the line keeps together, so "48 s" never breaks in two', () => {
     expect(src).toMatch(/madeByLine\(own\.made\)\.split\(' · '\)\.map/);
-    expect(css).toMatch(/\.more-menu \.made-by span \{ white-space: nowrap; \}/);
+    expect(css).toMatch(/\.more-menu \.made-by span \{ display: inline-block; max-width: 100%; overflow-wrap: anywhere; \}/);
+  });
+  it('a part longer than the menu wraps inside it, never cut at the edge ("Uploaded by Claude Code (session chec")', () => {
+    expect(css).not.toMatch(/\.more-menu \.made-by span \{[^}]*white-space: nowrap/);
   });
 });
 
