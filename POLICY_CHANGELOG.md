@@ -4,6 +4,26 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-20: a page built to take a sign-in or a card is refused, and the refusal can be appealed
+
+**Why.** A page plays for anyone with its link. It cannot submit a form or reach a server, but it can still teach a
+person to type a password into a look-alike sign-in screen, and what is typed can leave through the bridge to the
+uploader. Stage S3 of the upload check (docs/UPLOAD_CHECK.md) was spec only (owner, 2026-12-19).
+
+**What changes.**
+- New refusal (S3), code `PHISHING`: an upload whose html or scripts hold a field for a password or for a card number
+  or security code, together with either the words a fake sign-in or billing screen uses to rush a person (verify your
+  account, your account is locked, re-enter your password, update your payment details) or a script that reads what
+  was typed and passes it on (the bridge, postMessage, a beacon, a request) (`app-shell/src/make/purpose.ts`).
+- A login or checkout screen drawn as a design, with neither sign, is not refused.
+- The refusal says how to appeal: send the same page again with one line on what it is for. A person reads it and
+  allows that exact upload or upholds the refusal, which is final; the uploader's agent reads the answer by sending the
+  page again (`app-shell/src/page/appeal.ts`, migration 0044).
+- Instructions to harm are not refused by rules: words alone cannot tell a lesson from a manual without many wrong
+  refusals. They are caught by reports and the review queue.
+
+**Effect.** Pages already up are not scanned again. An upload that would be refused now was kept before.
+
 ## 2026-12-19: a secret in an upload refuses it; the look is spent once, and put off past the day's budget
 
 **Why.** A page is played for anyone with its link, so a private key or an access token left in it is read by

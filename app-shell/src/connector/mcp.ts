@@ -89,6 +89,7 @@ const TOOLS = [
         description: 'Its own files (js mjs css svg jpg png webp gif avif mp4 webm mp3 m4a ogg woff woff2 json, and for 3D glb gltf bin ktx2 hdr wasm), flat, no folders, 16 MB each, 24 MB together; a larger file goes up on its own with PUT /api/pages/<id>/assets/<name>, up to 64 MB' },
       data: { description: 'Its data, any JSON: what the page shows that will change' },
       cover: { type: 'string', description: 'The asset its card shows, by name' },
+      appeal: { type: 'string', description: 'Only when a page was refused with PHISHING and the refusal is wrong: one line on what the page is for, at most 500 characters. A person reads it before the page can go up; send the same page again later to see the answer' },
       color: { type: 'string', description: 'Its ground colour while it loads, as #rrggbb' },
       meta: { type: 'object', description: 'Optional: what making this page took, as you measured it. It is kept with the page as your own word, beside what tiffin measures for its own agent, so the two can be compared. Leave out what you do not know.', properties: {
         model: { type: 'string', description: 'The model that wrote it, by the name its provider gives it' },
