@@ -16,6 +16,7 @@ import type { Fetch } from '../store/read.js';
 import { say, tiffinFor } from '../track/align.js';
 import { dataFaults, htmlFaults, shapeFaults, type Fault } from '../track/character.js';
 import { heldBy, inspect, played, playedBy } from '../make/inspect.js';
+import { hygiene } from '../make/hygiene.js';
 import type { Gates } from '../make/verdict.js';
 import { kept, storedUpkeep } from '../track/upkeep.js';
 import { take } from '../make/held.js';
@@ -232,23 +233,30 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const faults = [...htmlFaults(html, character), ...(character ? dataFaults(character, b.data ?? null, tiffin.upkeep!.sources) : [])]
     .filter((f, i, all) => all.findIndex((g) => g.code === f.code && g.at === f.at && g.says === f.says) === i);
   if (faults.length) return [{ error: 'CHECK_FAILED', faults }, 422];
+  // S1 hygiene, in the html, before any file is fetched or a box is woken (src/make/hygiene.ts): a secret refuses.
+  const clean = hygiene(html);
+  if (clean.refuse.length) return [{ error: 'CHECK_FAILED', faults: clean.refuse }, 422];
 
   const got = await Promise.all(list.map((a) => bring(a, get)));
   const bad = got.find((g): g is { error: string } => 'error' in g);
   if (bad) return [bad, 400];
   const assets = got as Asset[];
   if (html.length + assets.reduce((n, a) => n + a.bytes.length, 0) > PAGE_ALL_MAX) return [{ error: 'ASSET_TOO_BIG' }, 400];
+  // And in its own text files (scripts, styles, data), still before the look.
+  const filesClean = hygiene('', assets);
+  if (filesClean.refuse.length) return [{ error: 'CHECK_FAILED', faults: filesClean.refuse }, 422];
   // Played on the phone screens as the house's own pages are, with the files it names; what is never kept is sent back.
-  let advice = hold === 'advise' ? gate.map((f) => f.says) : [];
-  let unchecked = false, judged: Gates | null = null;
+  let advice = [...(hold === 'advise' ? gate.map((f) => f.says) : []), ...clean.tell, ...filesClean.tell];
+  let unchecked = false, deferred = false, judged: Gates | null = null;
   const look = playedBy(by);
   if (look) {
     const files = assets.map((a) => ({ name: a.name, type: a.type, base64: btoa(Array.from(a.bytes, (c) => String.fromCharCode(c)).join('')) }));
-    const { faults: seen, looked, gates } = await played(env, personId, html, files);
-    if (seen.length && look === 'block') return [{ error: 'CHECK_FAILED', faults: seen, gates, ...(gates.repair ? { repair: { line: gates.repair.line } } : {}) }, 422];
-    advice = [...advice, ...seen.map((f) => f.says)];
-    unchecked = !looked;
-    judged = gates;
+    const seen = await played(env, personId, html, files);
+    if (seen.faults.length && look === 'block') return [{ error: 'CHECK_FAILED', faults: seen.faults, gates: seen.gates, ...(seen.gates.repair ? { repair: { line: seen.gates.repair.line } } : {}) }, 422];
+    advice = [...advice, ...seen.faults.map((f) => f.says)];
+    unchecked = !seen.looked;
+    deferred = !!seen.deferred;
+    judged = seen.gates;
   }
   if (by === 'person' && !(await spendUpload(env, personId))) return [{ error: 'UPLOAD_LIMIT' }, 429];
   if (!(await spendPage(env, personId))) return [{ error: 'PAGE_LIMIT' }, 429];
@@ -269,7 +277,8 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // A connected app's word on its own work is kept with the page; the app's own agent is measured from its run (src/page/meta.ts).
   if (by !== 'tiffin') await recordReported(env.DB, id, by, reportedOf(b.meta), now).catch(() => undefined);
   // Kept on the static gate alone (no eyes, or the day's looks spent): said so on its meta, never passed as played.
-  if (unchecked) await env.DB.prepare('UPDATE page_meta SET unchecked = 1 WHERE page_id = ?').bind(id).run().catch(() => undefined);
+  // Past the day's C-Side budget, also when: the keeper's tick plays it the next UTC day (src/page/due.ts).
+  if (unchecked) await env.DB.prepare('UPDATE page_meta SET unchecked = 1, look_due = ? WHERE page_id = ?').bind(deferred ? now : null, id).run().catch(() => undefined);
   // The gates it was kept under, as measured: on its meta, and to the agent that sent it.
   if (judged) await recordGate(env.DB, id, judged).catch(() => undefined);
   const k = await linkKey(env, id);

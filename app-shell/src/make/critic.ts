@@ -50,7 +50,7 @@ export const VIEWPORTS = [
 ] as const;
 export interface Floor { code: string; at: string }
 /** still: the front was the same at 1.5 s and at 6 s; dead: a drag left the screen as it was; voids: where nothing shows that should (VOIDS); wide: the front's spread on a wide screen (SPREAD), null when not measured; defects: GEOMETRY on every screen; ms: how long the browser took. */
-export interface Look { /** Every address the page reached for as it played, let through or not (C-Side's log): G1. Absent where the box keeps no log. */ asked?: string[]; /** Only the smoke played it (smokeAt): what it says is what is never kept, nothing else was measured. */ smoke?: boolean; /** The front at 6 s as the phone shot it (JPEG, base64): the page's picture where it has none. */ front?: string; /** The back as the phone shot it once turned (p4): the other half of the before and after. */ back?: string; frameMs: number | null; errors: string[]; still?: boolean; dead?: boolean; voids?: string[]; floor?: Floor[]; wide?: Spread | null; defects?: Defect[]; ms?: number }
+export interface Look { /** Every address the page reached for as it played, let through or not (C-Side's log): G1. Absent where the box keeps no log. */ asked?: string[]; /** Only the smoke played it (smokeAt): what it says is what is never kept, nothing else was measured. */ smoke?: boolean; /** The front at 6 s as the phone shot it (JPEG, base64): the page's picture where it has none. */ front?: string; /** The back as the phone shot it once turned (p4): the other half of the before and after. */ back?: string; frameMs: number | null; errors: string[]; still?: boolean; dead?: boolean; voids?: string[]; floor?: Floor[]; wide?: Spread | null; defects?: Defect[]; ms?: number; /** 1 when only the phone was played (an upload whose phone failed, LookAsk.rest); absent when every screen was. */ screens?: 1 }
 /** How much of the wide screen's width what the front shows spans, and from where to where (px). */
 export interface Spread { span: number; from: number; to: number }
 
@@ -202,56 +202,94 @@ export const PHONE = (() => {
 /** What each Duo screen gets: the front at 6 s and the back at the end, measured by layout (src/make/geometry.ts). */
 const DUO = [{ eval: seek(6) }, { eval: GEOMETRY('front') }, { eval: `(${seek(999)}).then(function(){return new Promise(function(r){setTimeout(r,700)})})` }, { eval: GEOMETRY('back') }];
 
+/** The phone's load: the first screen's whole look, at the phone's pixels. */
+const phoneLoad = (): Record<string, unknown> => ({ net: 'work', settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: PHONE_DPR, isMobile: true, hasTouch: true }, steps: PHONE.steps });
+/** The other screens' loads, in order: the Duo's three and the upright iPad, then the front on a wide screen. */
+const otherLoads = (): Record<string, unknown>[] => [
+  ...VIEWPORTS.slice(1).map((v) => ({ net: 'work', settleMs: 4000, viewport: { width: v.width, height: v.height, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: DUO })),
+  // The same front on a wide screen, beside the phones' look (C-Side plays the loads at once).
+  { net: 'work', settleMs: 4000, viewport: { ...WIDE, deviceScaleFactor: 1 }, steps: [{ eval: seek(6) }, { eval: SPREAD }] },
+];
+type Out = { ok?: boolean; outputs?: unknown[]; errors?: unknown[]; asked?: unknown };
+
+/** How a look is asked for. `rest`: the phone is played first, alone, and the other screens only when it says yes. */
+export interface LookAsk { rest?: (phone: Look) => boolean }
+
 /**
  * Plays the page in C-Side on the screens of VIEWPORTS and measures it, with no model: the first screen gets the whole look
  * (the front early and late, a drag, the back, the void finder, the floor, the back's use, each face's geometry), the Duo's
  * screens and the upright iPad the geometry of each face, and a wide screen the spread of the front. The pictures C-Side takes are only
  * compared with each other (the front moving, a drag changing anything); nothing reads them.
+ *
+ * With `ask.rest` (an upload, src/make/inspect.ts played): the phone is played first, alone, in the same box, and the other
+ * screens only when `rest` passes what the phone saw, so a page that never plays costs one screen (docs/UPLOAD_CHECK.md,
+ * least cost). Such a look says `screens: 1` when the others were not played.
  */
-export async function lookAt(env: CSideEnv, box: string, html: string, files: readonly { name: string; base64: string; type?: string }[] = []): Promise<Look | null> {
+export async function lookAt(env: CSideEnv, box: string, html: string, files: readonly { name: string; base64: string; type?: string }[] = [], ask: LookAsk = {}): Promise<Look | null> {
   if (!env.CSIDE) return null;
-  const { names, steps } = PHONE;
-  const t0 = Date.now();
-  try {
-    const r = await env.CSIDE.fetch('https://cside/load', {
+  const t0 = Date.now(), page = forLook(html, files);
+  const call = async (loads: Record<string, unknown>[]): Promise<Out[] | null | 'down'> => {
+    const r = await env.CSIDE!.fetch('https://cside/load', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
       // The page, its photos inlined, goes once and the box plays it on every screen: five copies of a page with a few
       // photos passed the box's body limit, and the look was refused unseen (C-Side 413, 2026-12-17).
-      body: JSON.stringify({ page: forLook(html, files), loads: [
-        { net: 'work', settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: PHONE_DPR, isMobile: true, hasTouch: true }, steps },
-        ...VIEWPORTS.slice(1).map((v) => ({ net: 'work', settleMs: 4000, viewport: { width: v.width, height: v.height, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: DUO })),
-        // The same front on a wide screen, beside the phones' look (C-Side plays the loads at once).
-        { net: 'work', settleMs: 4000, viewport: { ...WIDE, deviceScaleFactor: 1 }, steps: [{ eval: seek(6) }, { eval: SPREAD }] },
-      ] }),
+      body: JSON.stringify({ page, loads }),
       signal: AbortSignal.timeout(CSIDE_MS),
     });
-    if (!r.ok) return await down('page.look.down', box, r);
-    const outs = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[]; errors?: unknown[]; asked?: unknown }[] }).outs, o = outs?.[0];
-    if (!o?.ok || !Array.isArray(o.outputs)) return null;
-    const out = (n: string): unknown => o.outputs![names.indexOf(n)];
-    const same = (a: unknown, b: unknown): boolean => typeof a === 'string' && a !== '' && a === b;
-    const pics = ['p1', 'p2', 'p3', 'p4'].map(out);
-    if (!pics.some((b) => typeof b === 'string' && b)) return null;
-    const ms = out('frames');
-    // What each screen's geometry said, where it answered: the same defect on two screens is told once, with the screens.
-    const seen = new Map<string, Defect>();
-    const read = (at: string, answer: unknown): void => {
-      for (const d of Array.isArray(answer) ? answer : []) {
-        const x = d as Partial<Defect> | null;
-        if (!x || typeof x.kind !== 'string' || typeof x.selector !== 'string') continue;
-        const key = `${x.kind}|${x.selector}`, was = seen.get(key);
-        if (was) { if (!was.at.includes(at)) was.at += `, ${at}`; continue; }
-        seen.set(key, { kind: x.kind.slice(0, 20), selector: x.selector.slice(0, 80), px: String(x.px ?? '').slice(0, 80), css: String(x.css ?? '').slice(0, 200), at });
-      }
-    };
-    read(`${VIEWPORTS[0].name} front`, out('front')); read(`${VIEWPORTS[0].name} back`, out('geoback'));
-    VIEWPORTS.slice(1).forEach((v, i) => { const d = outs?.[i + 1]; if (d?.ok && Array.isArray(d.outputs)) { read(`${v.name} front`, d.outputs[1]); read(`${v.name} back`, d.outputs[3]); } });
-    const wo = outs?.[VIEWPORTS.length];
-    const jpeg = (n: string): string | undefined => (typeof out(n) === 'string' && (out(n) as string).startsWith('/9j/') ? out(n) as string : undefined);
-    const front = jpeg('p2'), back = jpeg('p4');
-    return { ...(front ? { front } : {}), ...(back ? { back } : {}), ...askedOf(o.asked), frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: heard(html, out('errs'), o.errors), still: same(out('p1'), out('p2')), dead: out('drag') === true && same(out('p2'), out('p3')), voids: Array.isArray(out('voids')) ? (out('voids') as unknown[]).filter((v): v is string => typeof v === 'string').slice(0, 6) : [], floor: floorOf(out('mback'), out('mfront'), out('use'), out('idle')), wide: spreadOf(wo?.ok ? wo.outputs?.[1] : null), defects: [...seen.values()].slice(0, 12), ms: Date.now() - t0 };
+    if (!r.ok) { await down('page.look.down', box, r); return 'down'; }
+    return ((await r.json()) as { outs?: Out[] }).outs ?? null;
+  };
+  try {
+    const first = await call(ask.rest ? [phoneLoad()] : [phoneLoad(), ...otherLoads()]);
+    if (first === 'down') return null;
+    const look = phoneOf(html, first?.[0]);
+    if (!look) return null;
+    let others = ask.rest ? null : first!.slice(1);
+    if (ask.rest) {
+      if (!ask.rest(look)) return { ...look, screens: 1, ms: Date.now() - t0 };
+      // A box that does not answer for the other screens leaves the phone's look as it is: measured, on one screen.
+      const second = await call(otherLoads()).catch((e: unknown) => down('page.look.down', box, e));
+      if (!Array.isArray(second)) return { ...look, screens: 1, ms: Date.now() - t0 };
+      others = second;
+    }
+    return { ...withOthers(look, others ?? []), ms: Date.now() - t0 };
   } catch (e) { return await down('page.look.down', box, e); }
+}
+
+/** The phone's own look, read from its load's outputs by name; null when it took no picture. */
+function phoneOf(html: string, o: Out | undefined): Look | null {
+  if (!o?.ok || !Array.isArray(o.outputs)) return null;
+  const { names } = PHONE;
+  const out = (n: string): unknown => o.outputs![names.indexOf(n)];
+  const same = (a: unknown, b: unknown): boolean => typeof a === 'string' && a !== '' && a === b;
+  const pics = ['p1', 'p2', 'p3', 'p4'].map(out);
+  if (!pics.some((b) => typeof b === 'string' && b)) return null;
+  const ms = out('frames');
+  const defects = new Map<string, Defect>();
+  readDefects(defects, `${VIEWPORTS[0].name} front`, out('front')); readDefects(defects, `${VIEWPORTS[0].name} back`, out('geoback'));
+  const jpeg = (n: string): string | undefined => (typeof out(n) === 'string' && (out(n) as string).startsWith('/9j/') ? out(n) as string : undefined);
+  const front = jpeg('p2'), back = jpeg('p4');
+  return { ...(front ? { front } : {}), ...(back ? { back } : {}), ...askedOf(o.asked), frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: heard(html, out('errs'), o.errors), still: same(out('p1'), out('p2')), dead: out('drag') === true && same(out('p2'), out('p3')), voids: Array.isArray(out('voids')) ? (out('voids') as unknown[]).filter((v): v is string => typeof v === 'string').slice(0, 6) : [], floor: floorOf(out('mback'), out('mfront'), out('use'), out('idle')), wide: null, defects: [...defects.values()].slice(0, 12) };
+}
+
+/** The phone's look with what the other screens said: the Duo's and the iPad's geometry, the wide screen's spread. */
+function withOthers(look: Look, outs: readonly (Out | undefined)[]): Look {
+  // What each screen's geometry said, where it answered: the same defect on two screens is told once, with the screens.
+  const seen = new Map<string, Defect>((look.defects ?? []).map((d) => [`${d.kind}|${d.selector}`, { ...d }]));
+  VIEWPORTS.slice(1).forEach((v, i) => { const d = outs[i]; if (d?.ok && Array.isArray(d.outputs)) { readDefects(seen, `${v.name} front`, d.outputs[1]); readDefects(seen, `${v.name} back`, d.outputs[3]); } });
+  const wo = outs[VIEWPORTS.length - 1];
+  return { ...look, wide: spreadOf(wo?.ok ? wo.outputs?.[1] : null), defects: [...seen.values()].slice(0, 12) };
+}
+
+function readDefects(seen: Map<string, Defect>, at: string, answer: unknown): void {
+  for (const d of Array.isArray(answer) ? answer : []) {
+    const x = d as Partial<Defect> | null;
+    if (!x || typeof x.kind !== 'string' || typeof x.selector !== 'string') continue;
+    const key = `${x.kind}|${x.selector}`, was = seen.get(key);
+    if (was) { if (!was.at.includes(at)) was.at += `, ${at}`; continue; }
+    seen.set(key, { kind: x.kind.slice(0, 20), selector: x.selector.slice(0, 80), px: String(x.px ?? '').slice(0, 80), css: String(x.css ?? '').slice(0, 200), at });
+  }
 }
 
 /**

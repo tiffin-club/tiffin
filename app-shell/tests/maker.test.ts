@@ -817,7 +817,8 @@ describe('a page from what the person gives (an album page made elsewhere had no
     const CSIDE = { fetch: async (_u: string, init: RequestInit) => {
       const body = JSON.parse(String(init.body));
       if (!body.page) return Response.json({ outs: [] });
-      looks.push({ ...body.loads[0], html: body.page });
+      // The phone's own load: a look's other screens come in a second call once the phone plays (src/make/critic.ts LookAsk).
+      if (body.loads[0].viewport.width === 390) looks.push({ ...body.loads[0], html: body.page });
       return Response.json({ outs: [looked({ front: n++ ? [] : [{ kind: 'OFF_SCREEN', selector: 'h1 "Knitting"', px: '40px past the side', css: 'position:absolute; left:360px' }], frames: 3.1 })] });
     } } as unknown as Fetcher;
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });

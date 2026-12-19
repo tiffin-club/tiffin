@@ -14,7 +14,8 @@
  *               { clips: [{ id, lang, lines: [[seconds, text]] }] }, a clip without captions or refused gives no lines
  *   GET  /stats { aliveMs, cpuMs, peakMb }  what this box used since it started, for the run's ledger line
  *   GET  /health
- * Settling: no fixed sleep. A work settles when it says it has drawn (window.__campsiteDrawn) or its frames go quiet; a web
+ * Settling: no fixed sleep. A work settles when it says it has drawn (window.__campsiteDrawn, or window.__frameReady = true)
+ * or its frames go quiet; a web
  * page when its network has been idle for a moment and its words have stopped changing, or (settle 'words', an article
  * read for its words) once its words have stopped changing (settle.mjs). Both are capped (settleMs), and the time it took
  * is returned. A site that does not open in openMs (3–15 s, default 15) is given up.
@@ -67,7 +68,8 @@ async function settle(page, kind, cap, inflight, words = false) {
   if (kind === 'work') {
     let calls = -1;
     while (performance.now() < end) {
-      const s = await page.evaluate('({ d: !!window.__campsiteDrawn, c: window.__campsiteTimeCalls || 0 })').catch(() => ({ d: false, c: 0 }));
+      // A page may say it has drawn its first full frame (docs/UPLOAD_CHECK.md, the frame contract, optional): either name.
+      const s = await page.evaluate('({ d: !!(window.__campsiteDrawn || window.__frameReady === true), c: window.__campsiteTimeCalls || 0 })').catch(() => ({ d: false, c: 0 }));
       if (s.d) return { by: 'drawn', ms: Math.round(performance.now() - t) };
       // A work that reports its clock and has run a few frames is playing; that is enough to measure it.
       if (s.c > 0 && s.c === calls) return { by: 'clock', ms: Math.round(performance.now() - t) };
