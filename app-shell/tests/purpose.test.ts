@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { purpose, APPEAL } from '../src/make/purpose.js';
-import { appealed } from '../src/page/appeal.js';
+import { appealed, appealKey } from '../src/page/appeal.js';
 import { publishPage } from '../src/page/bundle.js';
 import { d1 } from './d1.js';
 
@@ -66,6 +66,9 @@ describe('an appeal is kept once and read when the same upload comes again', () 
     expect((first as { faults: { code: string }[] }).faults[0]!.code).toBe('PHISHING');
     const [second] = await up({ appeal: 'A lesson that shows students what a fake sign-in looks like.' });
     expect((second as { faults: { says: string }[] }).faults[0]!.says).toMatch(/^appeal received/);
+    expect(raw.prepare('SELECT note, state FROM upload_appeals').get()).toMatchObject({ note: 'A lesson that shows students what a fake sign-in looks like.', state: 'waiting' });
+    const sha = (raw.prepare('SELECT sha FROM upload_appeals').get() as { sha: string }).sha;
+    expect(await (await R2.get(appealKey(sha)))!.text()).toContain('Verify your account');
     const [third] = await up();
     expect((third as { faults: { says: string }[] }).faults[0]!.says).toMatch(/still waiting/);
     raw.prepare("UPDATE upload_appeals SET state = 'upheld'").run();
@@ -73,12 +76,13 @@ describe('an appeal is kept once and read when the same upload comes again', () 
     expect((fourth as { faults: { says: string }[] }).faults[0]!.says).toMatch(/kept this refusal, which is final$/);
   });
   it('an empty appeal line is no appeal, and an allowed upload is let past S3', async () => {
-    const { db, raw } = world();
+    const { db, raw, R2 } = world();
+    const env = { DB: db, R2 };
     const f = { code: 'PHISHING' as const, at: 'the html', says: 's' };
-    expect(await appealed(db, 'g_1', f, 'x', '   ')).toBe('none');
-    expect(await appealed(db, 'g_1', f, 'x', 'why')).toBe('sent');
+    expect(await appealed(env, 'g_1', f, 'x', '   ')).toBe('none');
+    expect(await appealed(env, 'g_1', f, 'x', 'why')).toBe('sent');
     raw.prepare("UPDATE upload_appeals SET state = 'allowed'").run();
-    expect(await appealed(db, 'g_1', f, 'x', undefined)).toBe('allowed');
-    expect(await appealed(db, 'g_2', f, 'x', undefined)).toBe('none');
+    expect(await appealed(env, 'g_1', f, 'x', undefined)).toBe('allowed');
+    expect(await appealed(env, 'g_2', f, 'x', undefined)).toBe('none');
   });
 });
