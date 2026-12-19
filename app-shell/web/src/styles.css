@@ -194,18 +194,9 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .rail span { height: 16px; margin: 0; font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
 /* Focus: a page played with the hands has the whole screen. The header, the rail, the page's name and the tiffins go
    (hidden, so no tap or focus reaches them), the one button that leads back comes, and the page's own touches stay its own (Pages). */
-/* Stepped back (spec 12-16 ④, App.tsx `calm`): after 2.5 s with no hand on the app (never on a touch on the page, docs/INTERACTION_SPEC.md §1), the header, the
-   rail (Focus too: a lone ⛶ floating on a page that already fills the screen read as clutter, owner 12-17), the tiffins and the
-   page's name go; the foot's arrows and dots stay, the way on. A tap on what the page plays with still goes into Focus (#613).
-   A touch on the app (the foot, the header's band) brings them back within 160 ms. The page under them does not move. */
-.app[data-calm] :is(.header, .tiffins, .rail) { opacity: 0; pointer-events: none; }
-/* The day a kept page last changed stays at the foot when the names step back (owner 12-18, VC Lounge A3). */
-.app[data-calm] :is(.info .title, .info .from > :not(.day, .by)) { opacity: 0; }
-.app[data-calm] .info .from { text-overflow: clip; }
+/* The app's marks always stay on the home (owner 12-19): only Focus hides them. */
 .info .title, .info .from > * { transition: opacity 160ms var(--ease); }
-.app[data-calm] .header > * { pointer-events: none; }
 .header, .rail, .rail > * { transition: opacity 160ms var(--ease); }
-.wake { position: absolute; z-index: 12; top: 0; left: 0; right: 0; height: calc(var(--safe-top) + 56px); touch-action: none; }
 .app[data-focus] :is(.header, .rail, .info, .tiffins) { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), translate 360ms cubic-bezier(.32, .72, 0, 1), visibility 0s linear 200ms; }
 .app[data-focus] .header { translate: 0 -12px; }
 .app[data-focus] :is(.rail, .info, .tiffins) { translate: 0 12px; }

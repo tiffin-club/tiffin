@@ -716,7 +716,7 @@
   // reaches the page (its scrolling stays), and a tap on it (a 'click', which no drag or scroll makes) asks the app in. The second
   // tap of a double tap is the way in too: for a moment after Focus begins no press reaches the page. A page that entered itself
   // (window.tiffinInside) keeps its own. Registered after the bridge's own listeners and before the page's, so it stops only theirs.
-  var since = -1e9, was = false, px = 0, py = 0, stirred = -1e9, STIR = 400;
+  var since = -1e9, was = false, px = 0, py = 0;
   addEventListener("message", function(e) {
     if (e.source !== parent || !e.data || e.data.tiffin !== "inside") return;
     if (e.data.on === true && !was) since = performance.now();
@@ -729,8 +729,6 @@
     var press = /click$/.test(k), move = /move$/.test(k);
     ADD.call(window, k, function(e) {
       if (k === "pointerdown") { px = e.clientX; py = e.clientY; }
-      // A mouse moving over the page out of Focus tells the app, whose header and rail come back to it (App.tsx calm); at most every STIR ms.
-      if (k === "pointermove" && e.pointerType === "mouse" && !focused && performance.now() - stirred > STIR) { stirred = performance.now(); say({ tiffin: "stir" }); }
       if (!looked(move)) return;
       e.stopImmediatePropagation();
       if (!press) return;
