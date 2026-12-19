@@ -21,13 +21,13 @@ import { FRAME, SCRIM } from '../make/frame.js';
 import { MAKE, makeTiffin } from '../make/maker.js';
 import { REFERENCE } from '../make/reference.js';
 import { capture, PAGES_AT_MOST, type CSideEnv, type Picture } from '../make/capture.js';
-import { CRITIC_ROUNDS, LOOK_BUDGET_MS, lookAt, machineFaults, refine, smokeAt, type Look, type Shots } from '../make/critic.js';
+import { CRITIC_ROUNDS, LOOK_BUDGET_MS, lookAt, machineFaults, refine, sightOf, smokeAt, unkeepable, type Look, type Shots } from '../make/critic.js';
 import { failed, keepable, verdictOf, type Gates } from '../make/verdict.js';
 import { lensFor, lensPart } from '../make/lens.js';
 import { stackPart, stacksFor } from '../make/stacks.js';
 import { soundFor, soundPart, type SoundMaker } from '../make/sound.js';
 import { breaks, inspect } from '../make/inspect.js';
-import { refusing, specOf, withPictures } from '../make/order.js';
+import { refusing, specOf, withPictures, type Spec } from '../make/order.js';
 import { patchOf } from '../make/mend.js';
 import { pageFaults, pageIn } from '../make/whole.js';
 import { references, referencesText } from '../make/refs.js';
@@ -54,7 +54,7 @@ import { recordGate, recordRun } from './meta.js';
  * how much is written, the check, then the page's link, with the time it has taken. Closing the app loses nothing.
  */
 /** `sound`: the maker of a page's sound, where the environment binds one (src/make/sound.ts); none is bound today. */
-export interface MakeEnv extends TalkEnv, PageEnv, KeepEnv, RunsEnv, CSideEnv { sound?: SoundMaker }
+export interface MakeEnv extends TalkEnv, PageEnv, KeepEnv, RunsEnv, CSideEnv { sound?: SoundMaker; /** 'on': the builder is shown pictures of its own page before it is kept (/admin, src/admin/settings.ts). */ HOUSE_SIGHT?: string }
 
 /** How every page is made: a constant of this repository, the same for every person, tiffin and market. */
 export const PLAYBOOK = [
@@ -313,6 +313,21 @@ export const PATCH = [
   'Answer with JSON only: {"edits":[{"find":"...","replace":"..."}]}. Each "find" is copied exactly from the page as the edits before it leave it, and occurs in it exactly once: as short as that allows. "replace" is what goes in its place. Edits apply in order.',
 ].join('\n');
 
+/**
+ * What the builder is told when it is shown its own page (sight on): the pictures are what it looks at, the person's words
+ * and the work order what it looks for, and the answer is edits, as the fixer's. A constant of this repository.
+ */
+export const SIGHT = [
+  'You built this page, and now you see it. The pictures are the page on a phone 390 by 844: its front at 1.5 s, its front at 6 s, and its back once turned.',
+  'The material holds the talk ("talk", their lines start with "Them:"), the page\'s brief ("brief"), its work order ("spec") and the page whole ("page").',
+  'Look at the pictures against what they asked for and against the work order. Where a picture shows a part of it missing, blank, broken, cut off, hidden under something else, or plainer than the order says, change the page so the next pictures show it. Keep what already shows as asked.',
+  'When the pictures already show all of it, answer {"edits":[]}.',
+  ...PATCH.split('\n').slice(1),
+].join('\n');
+
+/** How many times the builder looks at its page and mends it (sight on), each look a C-Side load and each mend a write call. */
+export const SIGHT_ROUNDS = 2;
+
 /** The same fixer for a page made with no work order (one call): it has nothing to hold the page to but itself. */
 export const PATCH_PLAIN = PATCH.replace('The material holds its work order ("spec"), the page whole ("page")', 'The material holds the page whole ("page")');
 
@@ -346,6 +361,8 @@ export interface Making {
   /** The page as it goes out, and the files it carries. */
   outgoing(h: string, read: readonly string[]): { html: string; files: { name: string; base64: string }[] };
   publish(h: string, read: readonly string[]): Promise<{ page: string } | { code: string }>;
+  /** The files a look of the page plays it with: the person's photos, the captured pictures and the sound. */
+  lookFiles: readonly { name: string; base64: string; type?: string }[];
   play(html: string, fix: (h: string, f: string[], round: number, stop?: AbortSignal) => Promise<string | null>, more?: Partial<Parameters<typeof refine>[1]>): ReturnType<typeof playAndMend>;
   /** The look's callback that shows the first page that holds, once, whichever hand wrote it: `page.shown`, and the run's page. */
   show(read: readonly string[]): (html: string) => Promise<void>;
@@ -379,6 +396,39 @@ export function shower(m: Making, read: readonly string[]): (html: string) => Pr
     await showing(env.DB!, run.id, p.page);
     console.log(JSON.stringify({ level: 'info', event: 'page.shown', run: run.id, page: p.page }));
   };
+}
+
+/**
+ * The builder looks at its own page (sight on): shot on a phone, shown to it with the person's words and its order, and
+ * mended by edits, SIGHT_ROUNDS times at most. A mend that does not fit, leaves the page off its order, or that the smoke
+ * finds throwing or blank is not kept, and the page it had stands. Each round is logged as `page.sight`.
+ */
+async function sighted(m: Making, spec: Spec, html: string): Promise<string> {
+  const { c, a, lookFiles } = m, { env, run, rails, tell } = c;
+  let h = html;
+  for (let round = 1; round <= SIGHT_ROUNDS; round++) {
+    const t0 = Date.now(), log: Record<string, unknown> = { level: 'info', event: 'page.sight', run: run.id, round };
+    const pics = await sightOf(env, `look-${run.id}`, h, lookFiles);
+    if (!pics.length) { console.log(JSON.stringify({ ...log, why: 'no pictures' })); break; }
+    tell({ step: 'stage', stage: 'look', round, of: SIGHT_ROUNDS, found: ['sight'] });
+    try {
+      const p = await ask(rails, { tier: 'write', system: SIGHT, maxTokens: 16_000, effort: 'medium', json: true, own: ['talk', 'brief'], files: pics.map((data) => ({ type: 'image/jpeg', data })), user: [{ name: 'talk', text: a.talk || 'none' }, { name: 'brief', text: a.brief }, { name: 'spec', text: JSON.stringify(spec) }, { name: 'page', text: h }] }, tell);
+      const r = patchOf(h, p.text);
+      if (!('html' in r)) { console.log(JSON.stringify({ ...log, ms: Date.now() - t0, why: r.why })); break; }
+      if (r.html === h) { console.log(JSON.stringify({ ...log, ms: Date.now() - t0, kept: 'as it was' })); break; }
+      const off = refusing(spec, breaks(spec, r.html));
+      if (off.length) { console.log(JSON.stringify({ ...log, ms: Date.now() - t0, why: `off its order: ${off.slice(0, 4).join('; ')}` })); break; }
+      const smoke = await smokeAt(env, `look-${run.id}`, r.html, lookFiles);
+      if (smoke && unkeepable(smoke)) { console.log(JSON.stringify({ ...log, ms: Date.now() - t0, why: `the mend broke the page: ${machineFaults(smoke).slice(0, 2).join('; ')}` })); break; }
+      h = r.html;
+      console.log(JSON.stringify({ ...log, ms: Date.now() - t0, ok: true, chars: p.text.length }));
+    } catch (e) {
+      if (e instanceof Stopped) throw e;
+      console.error(JSON.stringify({ ...log, level: 'warn', ms: Date.now() - t0, why: e instanceof RailDown ? e.code : e instanceof Error ? e.message.slice(0, 200) : 'unknown' }));
+      break;
+    }
+  }
+  return h;
 }
 
 /** The page the model made on the house's key: the largest model orders it, the middle one builds to the order, a machine holds it to the order. */
@@ -464,6 +514,7 @@ async function builtToOrder(m: Making): Promise<Made | Said | null> {
     ...(spec.scene ? { frameMs: spec.scene.budget.frameMs } : {}),
   });
   console.log(JSON.stringify({ level: 'info', event: 'page.looked', run: run.id, ...('failed' in seen ? { failed: seen.failed.slice(0, 6) } : { looked: seen.looked, ...(seen.left ? { kept_with: seen.left.slice(0, 6) } : {}) }), rounds: seen.rounds }));
+  if (!('failed' in seen) && env.HOUSE_SIGHT === 'on') seen.html = await sighted(m, spec, seen.html);
   const kept_ = await keepShown(m, seen, read);
   if (kept_) return kept_;
   if ('failed' in seen) return { code: 'PAGE_FAILED', faults: seen.failed.slice(0, 6), at: 'look' };
@@ -586,7 +637,7 @@ export async function makePage(env: MakeEnv, run: Row, rails: Rails, tell: (s: S
   };
   const lookFiles = [...photos, ...shots.map((p) => ({ name: p.name, base64: p.base64, type: p.type })), ...(sound ? [{ name: sound.name, base64: sound.base64, type: sound.type }] : [])];
   const playing: Playing = { env, run, rails, tell };
-  const m: Making = { c: playing, a, material, deciding, shots, outgoing, publish, play: (html, fix, more) => playAndMend(playing, lookFiles, html, fix, more), show: (read) => shower(m, read), st };
+  const m: Making = { c: playing, a, material, deciding, shots, outgoing, publish, lookFiles, play: (html, fix, more) => playAndMend(playing, lookFiles, html, fix, more), show: (read) => shower(m, read), st };
 
   let said: Made | Said;
   try {

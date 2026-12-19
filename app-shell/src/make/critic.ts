@@ -312,6 +312,27 @@ export async function frontOf(env: CSideEnv, box: string, html: string, files: r
 }
 
 /**
+ * The page as the builder is shown it, where the owner turns sight on (src/page/make.ts): one phone screen, 390 by 844,
+ * the front at 1.5 s and at 6 s and the back once turned, as JPEG (base64). The few that came back; none where the box
+ * did not answer. Nothing is measured here: the pictures are for a model to look at.
+ */
+export async function sightOf(env: CSideEnv, box: string, html: string, files: readonly { name: string; base64: string; type?: string }[] = []): Promise<string[]> {
+  if (!env.CSIDE) return [];
+  const back = `(${seek(999)}).then(function(){return new Promise(function(r){setTimeout(r,700)})})`;
+  try {
+    const r = await env.CSIDE.fetch('https://cside/load', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
+      body: JSON.stringify({ page: forLook(html, files), loads: [{ net: 'work', settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: [{ eval: seek(1.5) }, SHOOT, { eval: seek(6) }, SHOOT, { eval: back }, SHOOT] }] }),
+      signal: AbortSignal.timeout(CSIDE_MS),
+    });
+    if (!r.ok) { await down('page.look.down', box, r); return []; }
+    const o = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[] }[] }).outs?.[0];
+    return o?.ok && Array.isArray(o.outputs) ? [1, 3, 5].map((i) => o.outputs![i]).filter((x): x is string => typeof x === 'string' && x.startsWith('/9j/')) : [];
+  } catch (e) { await down('page.look.down', box, e); return []; }
+}
+
+/**
  * What the page threw, each said where on the page and what that line reads where its stack names a script
  * (src/make/scripts.ts), then whatever else the browser heard that those do not already say; five at most.
  */
