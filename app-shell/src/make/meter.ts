@@ -3,7 +3,7 @@ import type { CSideEnv } from './capture.js';
 /*
  * C-Side's box time, counted and capped (issue #546: the boxes ran 200 hours on 12-14, nearly all of that month's bill).
  * Every call to the box goes through here. Before it reaches the box, a call holds the longest it may run (the box's
- * LOAD_MS, cside/src/pool.ts) and the box's 20 s sleep after it (cside/src/index.ts), on two of the day's `spend` rows:
+ * LOAD_MS, cside/src/pool.ts) and the box's 10 s sleep after it (cside/src/index.ts), on two of the day's `spend` rows:
  * its use's (`cside:make`, `cside:keep`, `cside:covers`, `cside:eyes`) and the house's (`cside:all`). A hold that would
  * take either past its cap is refused, and the call throws without reaching the box; every caller already makes do
  * without the box (no pictures, no look, no cover this tick). When the call ends, what it did not use is given back.
@@ -17,7 +17,7 @@ export interface MeterEnv extends CSideEnv { DB?: D1Database; CSIDE_DAY_SECONDS?
 
 export const METER_KEY = 'cside:all';
 /** The box stays up this long after its last load (cside/src/index.ts sleepAfter), and that is paid for too. */
-export const SLEEP_S = 20;
+export const SLEEP_S = 10;
 /** The longest the box lets one request run (cside/src/pool.ts LOAD_MS), and its sleep: what a call holds before it starts. */
 export const BOX_HOLD_S = 130 + SLEEP_S;
 

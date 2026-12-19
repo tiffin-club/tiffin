@@ -59,7 +59,7 @@ export class Guard {
  */
 /** No box runs longer than this in one go, whatever it is doing; a make's loads start a fresh one. */
 export const MAX_LIFE_MS = 15 * 60_000;
-/** A running box with no load for this long is killed by the watchdog (its own sleep should have taken it at 20 s). */
+/** A running box with no load for this long is killed by the watchdog (its own sleep should have taken it at 10 s). */
 export const IDLE_KILL_MS = 2 * 60_000;
 /** The seconds one box may run in a UTC day; the pool's three run at most three hours. */
 export const BOX_DAY_S = 3600;

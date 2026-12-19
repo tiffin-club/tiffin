@@ -149,11 +149,19 @@ describe('C-Side boxes cannot run away (issue #546: 82 requests kept the boxes u
     expect(killed).toBe(1);
   });
 
-  it('sleeps 20 s after its last load, and an idle or failed box is killed, not asked to stop', () => {
+  it('sleeps 10 s after its last load, and an idle or failed box is killed, not asked to stop', async () => {
     const src = at('src/index.ts');
-    expect(src).toContain("override sleepAfter = '20s';");
+    expect(src).toContain("override sleepAfter = '10s';");
     expect(src).toMatch(/new Guard\(\(\) => this\.destroy\(\)\)/);
     expect(src).toMatch(/override async onActivityExpired\(\)[^}]*this\.destroy\(\)/);
+    // The meter holds and counts the same sleep the box keeps.
+    const { SLEEP_S } = await import('../src/make/meter.js');
+    expect(`${SLEEP_S}s`).toBe(/override sleepAfter = '(\d+s)';/.exec(src)![1]);
+  });
+
+  it('a box still starting for a request is not killed by its sleep (a cold start can outlast sleepAfter)', () => {
+    const body = /override async onActivityExpired\(\)[^{]*\{([\s\S]*?)\n  \}/.exec(at('src/index.ts'))?.[1] ?? '';
+    expect(body).toMatch(/if \(this\.guard\.busy > 0\) return;[\s\S]*this\.destroy\(\)/);
   });
 
   it('a box told to stop exits, whether or not its browser ever started', () => {
