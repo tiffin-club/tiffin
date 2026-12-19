@@ -6,7 +6,7 @@ tiffin.club is the platform. A page is content inside it. They never take each o
 |---|---|---|
 | Header, rail, curtain | the app | `app-shell/web/src/` |
 | Focus's ✕, the page dots, the arrows that turn pages, the takes marks | the app | `app-shell/web/src/` |
-| The app's material: small blurred glass controls, white icons, its system font | the app | `app-shell/web/src/styles.css` |
+| The app's material: small blurred glass controls that take the light of the page under them (dark glass and white icons on a dark page, white frost and graphite icons on a light one), its system font | the app | `app-shell/web/src/styles.css` |
 | The subject: its scene, words, pictures and its own controls in its own look | the page | a sandboxed iframe, inside the card in browse and the whole screen in Focus |
 
 ## The rule, in code
