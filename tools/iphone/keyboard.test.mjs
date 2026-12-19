@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CLASSES, judge } from './keyboard.mjs';
+import { CLASSES, CURTAIN, judge } from './keyboard.mjs';
 
 const chip = (top, over = {}) => ({ top, bottom: top + 44, height: 44, seen: true, ...over });
 const calm = { vh: 844, body: { height: 700 }, talk: { height: 556 }, compose: { height: 60 }, chips: [chip(500), chip(552), chip(552)] };
@@ -85,7 +85,7 @@ test('the release runs it on staging and on hermes, in WebKit, as a job of its o
 test('waits for the opening mark to lift, then wakes the app, before it presses the talk', () => {
   const src = readFileSync(new URL('./keyboard.mjs', import.meta.url), 'utf8');
   const lifted = src.indexOf("waitForSelector('#opening', { state: 'detached'"), press = src.indexOf('await pressTalk(page)');
-  const woke = src.indexOf("new PointerEvent('pointerdown'"), pressed = src.indexOf(`page.click('[aria-label="Talk to your tiffin agent"]'`);
+  const woke = src.indexOf("new PointerEvent('pointerdown'"), pressed = src.indexOf('page.click(CURTAIN');
   assert.ok(lifted > 0 && lifted < press && woke > 0 && woke < pressed);
 });
 
@@ -101,4 +101,8 @@ test('the talk is pressed again when the marks stepped back under the first pres
   assert.equal(woken, 3);
   clicks = -10;
   await assert.rejects(() => pressTalk(page, 2), /Timeout/);
+});
+
+test('opens the curtain by the header\'s connect button too (owner 12-19: the curtain is the connection screen)', () => {
+  assert.match(CURTAIN, /aria-label="Connect an agent"/);
 });

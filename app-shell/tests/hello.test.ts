@@ -19,13 +19,3 @@ describe('the greeting from what was read', () => {
  * Owner 12-11: a talk kept is never covered by a greeting. The app speaks first only into a talk with nothing kept, and every
  * way back to the home reads the kept talk again; no daily greeting, no home line that lists tiffins.
  */
-describe('the app and the talk kept', () => {
-  const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-  it('greets only where nothing is kept, and the home reads the kept talk again', () => {
-    // Moved into a tiffin with no talk of its own, the app does not greet: that tiffin's proposal opens it.
-    expect(app).toMatch(/if \(r\.lines\.length\) setTurns\(\(t\) => restored\(quiet \? startOver\(t, \{ step: 'home' \}\) : t, r\.lines\)\); else if \(!quiet\) greet\(\)/);
-    expect(app).not.toMatch(/helloDue|helloMark/);
-    expect(app).toMatch(/if \(step === 'home'\) resume\.current\(\)/);
-    expect(app).not.toMatch(/I’m keeping/);
-  });
-});

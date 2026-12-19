@@ -10,12 +10,6 @@ const read = (f: string): string => readFileSync(new URL(`../web/src/${f}`, impo
 describe('onboarding shows, in one small moving screen', () => {
   // Spec 12-11, three acts: what you keep gathers into one cover (1), the cover turns over to its back (2), and a page
   // from the Lounge is kept as yours (3), after which the talk's own first card (real data) takes over.
-  it('opens with one line, then acts one and two: sources gather into a cover, and the cover turns over', () => {
-    expect(read('App.tsx')).toMatch(/hello: \{ lines: \['[^']+'\], body: <Mini kind="acts" \/>/);
-    const mini = read('Mini.tsx');
-    expect(mini).toMatch(/className="mini-gather"/);
-    expect(read('styles.css')).toMatch(/\.curtain\[data-state='open'\] \.mini\[data-kind='acts'\] \.mini-card \{ animation: mini-cover /);
-  });
 
   it('sees a person off with act three: a Lounge page kept into Mine, not a sentence about it', () => {
     expect(read('App.tsx')).toMatch(/ready: \{ lines: \[[^\]]+\], body: <Mini kind="fork" \/>/);

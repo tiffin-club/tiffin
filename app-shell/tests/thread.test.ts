@@ -33,7 +33,4 @@ describe('the app keys the curtain\'s talk on the thread', () => {
     expect(app).not.toMatch(/fromHome/);
     expect(app).toMatch(/if \(moved\) \{ talkHeard\.current = null; setTurns\(\(t\) => startOver\(t, \{ step: 'home' \}\)\); \}/);
   });
-  it('compares a Hermes line by its thread, not by its tiffin\'s name', () => {
-    expect(app).toMatch(/if \(lineThread\(l\) !== roomNow\.current\)/);
-  });
 });

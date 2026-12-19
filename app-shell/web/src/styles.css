@@ -337,12 +337,11 @@ html[data-posture='medium'] .curtain:not([data-state='open']) .peek-hit, html[da
    step back with the header and the rail, and come back with them. No lean-in starts in Focus (focusNow); an open talk stays. */
 html[data-posture='medium'] .app[data-focus] .curtain:not([data-state='open']), html[data-posture='expanded'] .app[data-focus] .curtain:not([data-state='open']) { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
 /* The lit umbrella in the header stands where the lip would; while it is the way in, the lip steps aside. */
-html[data-posture='medium'] .app:has(.header [data-lit]) .curtain:not([data-state='open']), html[data-posture='expanded'] .app:has(.header [data-lit]) .curtain:not([data-state='open']) { visibility: hidden; }
 html[data-posture='medium'] .curtain[data-state='closed'] .talk, html[data-posture='expanded'] .curtain[data-state='closed'] .talk,
 html[data-posture='medium'] .curtain[data-state='closed'] .curtain-top, html[data-posture='expanded'] .curtain[data-state='closed'] .curtain-top { visibility: hidden; }
 html[data-posture='medium'] .curtain[data-state='closed'] .grip i, html[data-posture='expanded'] .curtain[data-state='closed'] .grip i { background: var(--accent); animation: breathe 2.4s ease-in-out infinite; }
 html[data-posture='medium'] .curtain[data-state='closed'] .peek-hit, html[data-posture='expanded'] .curtain[data-state='closed'] .peek-hit { pointer-events: auto; }
-html[data-posture='medium'] .header [aria-label='Talk to your tiffin agent']:not([data-lit]), html[data-posture='expanded'] .header [aria-label='Talk to your tiffin agent']:not([data-lit]) { display: none; }
+html[data-posture='medium'] .header [aria-label='Connect an agent'], html[data-posture='expanded'] .header [aria-label='Connect an agent'] { display: none; }
 .scene[data-beside] { right: var(--panel); }
 .canopy { display: block; width: 100%; height: 28px; transform-origin: 50% 0; transition: transform var(--umbrella) var(--ease); }
 .canopy path { fill: var(--card); }
@@ -1116,3 +1115,19 @@ body[data-player-full] { overflow: hidden; }
 .locked-grid span { aspect-ratio: 390 / 844; border-radius: 16px; background-size: cover; background-position: center; }
 .locked-in { position: relative; display: inline-flex; text-decoration: none; align-items: center; gap: 10px; min-height: 48px; padding: 0 22px; border-radius: 999px; font-weight: 600; box-shadow: 0 10px 40px rgba(0, 0, 0, .35); animation: shut-in 420ms var(--ease) both; }
 @media (prefers-reduced-motion: reduce) { .locked-in { animation: none; } }
+/* The connection screen (Plugs.tsx, owner 12-19): a column of rows, each an agent; its state is the shape at its end. */
+.plugs { display: flex; flex-direction: column; gap: 12px; width: min(100%, 360px); margin: 4px auto 8px; min-width: 0; }
+.plugs ul { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.plug { display: flex; align-items: center; gap: 14px; width: 100%; height: 60px; padding: 0 14px 0 16px; border: 0; border-radius: 18px; background: var(--raised); color: var(--t1); font: inherit; font-size: 17px; text-align: left; touch-action: manipulation; transition: transform 120ms var(--ease); }
+.plug:active { transform: scale(.98); }
+.plug:focus-visible { outline: 2px solid var(--t1); outline-offset: 2px; }
+.plug-face { display: grid; place-items: center; width: 28px; height: 28px; color: var(--t2); }
+.plug-name { flex: 1; min-width: 0; }
+.plug-state { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 16px; color: var(--t2); box-shadow: inset 0 0 0 1.5px rgb(var(--ink) / .22); transition: transform 160ms var(--ease), opacity 160ms var(--ease); }
+.plug[data-plug='on'] .plug-face { color: var(--t1); }
+.plug[data-plug='on'] .plug-state, .plug[data-copied] .plug-state { color: var(--on-accent); background: var(--accent); box-shadow: none; }
+.plug[data-plug='fix'] .plug-state { color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.plug-url { align-self: center; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--t3); font: inherit; touch-action: manipulation; }
+.plug-url code { font: 400 13px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.plug-url[data-copied] { color: var(--t1); }
+@media (prefers-reduced-motion: reduce) { .plug, .plug-state { transition: none; } }

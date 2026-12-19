@@ -4,15 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { usePosture, useViewportHeal } from './viewport.js';
 import { across, inTalk, keyDoes, stageOf, writing } from './posture.js';
 import { isLight, isSolid, paintTop, tintsTop } from './top.js';
-import { leanIn } from './peek.js';
-import { doingOf, hasGoneQuiet, holdWorking, opensOnArrival } from './hermes.js';
 import { backFromPlan, talkFor, usesNext, WORDS, type Uses } from './who.js';
 import { shareLink } from './share.js';
-import { plain } from './markdown.js';
 import { FRONT_MS, SPLASH_MS, splash } from './splash.js';
 import { failedOf, htmlTooBig } from './makeWords.js';
 import { pressedOf } from './turn.js';
-import { backOf, hermesSilent, joined, limited, lineThread, threadOf, noModel, offered, paragraphs, restored, scopeAt, scopeMay, startOver, talksKorean, WIN } from './talked.js';
+import { backOf, joined, limited, threadOf, noModel, offered, paragraphs, restored, scopeMay, startOver, talksKorean, WIN } from './talked.js';
 import { api, type HermesView, feed, type Attachment, type Lead, type Marks, type Me, type TiffinView, type PageInfo, type Rail as Rails, type MakeAsk, type RunView, type Said } from './api.js';
 import { More } from './More.js';
 import { Locked } from './Locked.js';
@@ -26,11 +23,10 @@ import { First } from './First.js';
 import { Wheels } from './Wheels.js';
 import { Tones } from './Tones.js';
 import { currentLook } from './look.js';
-import { CONNECTED } from './Connect.js';
 import { Linkup } from './Linkup.js';
+import { Plugs } from './Plugs.js';
+import { curtainTurns } from './plugs.js';
 import { Mini } from './Mini.js';
-import { HermesMark } from './HermesMark.js';
-import { lit } from './lit.js';
 import { Curtain, linesOf, type Choice, type CurtainState, type Making, type Step, type Turn } from './Curtain.js';
 import { cardEndedOf, cardShownOf } from './doing.js';
 import { Header, type Tab } from './Header.js';
@@ -48,14 +44,11 @@ import { Close } from './icons.js';
 import { backCloses } from './opener.js';
 import { Comments } from './Comments.js';
 import { Info, Rail, Tiffins } from './Rail.js';
-import { autoOnce } from './once.js';
 import { crossTo, moveOf, shownOf, tiffinBeside, tiffinsOf, withPage, type Floor, type Move } from './reach.js';
 import { addressOf, lastAsk, linkOf, madeCard, staysOn } from './stand.js';
 import { arrive, namesPage, type Closed } from './arrive.js';
 import { Shut, type Way } from './Shut.js';
 
-/** How long after the first page is in that the agent leans in, and how long it waits there before stepping back. */
-const LEAN_IN = 2800, LEAN_OUT = 1500;
 /** How long a page plays on stage before it is one view (the server's src/page/views.ts VIEWED_AFTER). */
 export const VIEWED_AFTER = 2000;
 
@@ -123,7 +116,6 @@ const STUMBLE: Record<string, string> = {
   CHECK_FAILED: 'The first page didn’t hold up, so I kept it back. Ask me again later.',
 };
 /** A few names as a sentence says them: a, b and c. */
-const firstName = (name: string): string => name.split(/\s+/)[0] || 'there';
 const TALKED = 'tiffin.talked', OPENS = 'tiffin.opens', NEXT = 'tiffin.next', SEEN = 'tiffin.runs.seen';
 
 /** The opening line varies, so it is never the same sentence every time (English by default; the person's own language follows once they speak). */
@@ -198,9 +190,6 @@ export function App(): JSX.Element {
     setTabNow(t);
   }, []);
   const shown = tab === 'mine' ? shownOf(tiffinsOf(all), channel) : null;
-  /** The talk was opened on a new tiffin (newTiffin): no tiffin is picked over it until another is picked, or the tab turns. */
-  const [blank, setBlank] = useState(false);
-  useEffect(() => setBlank(false), [shown, tab]);
   /** Which take of each subject is shown (takes.ts): its own page, id and likes, everywhere the page on stage is used. */
   const [chosen, setChosen] = useState<Chosen>(new Map());
   const pages = useMemo(() => (shown ? all.filter((p) => p.tiffin === shown) : all).map((p) => shownTake(p, chosen.get(p.id) ?? 0)), [all, shown, chosen]);
@@ -268,11 +257,6 @@ export function App(): JSX.Element {
     localStorage.setItem(TURNING_KEY, t); setPageTurn(t);
     if (me?.person) void api.turn(t).then(() => setMe((m) => (m?.person ? { ...m, person: { ...m.person, turn: t } } : m)), () => undefined);
   };
-  const [waiting, setWaiting] = useState(true);
-  // What Hermes wrote while the talk was closed: the umbrella stays lit until the talk is opened on it.
-  const [unread, setUnread] = useState(false);
-  /** A lean-in on a phone (peek.ts): nothing moves, the umbrella's dot lights, silently, until the talk is opened. */
-  const [nudged, setNudged] = useState(false);
   /** Never talked on this device before this visit: the open curtain shows its hint by its grip (first.ts chromeWords). */
   const [firstVisit] = useState(() => !localStorage.getItem(TALKED));
   /** The newest page made for the person that has not been on stage yet: the mark opens it (logo.ts). */
@@ -296,12 +280,10 @@ export function App(): JSX.Element {
   const focusNow = useRef(false); focusNow.current = focus;
   /** Each face's pages, as the foot turns them (Pages `hand`, Rail.tsx Info). */
   const hands = useRef<Record<Slot, { current: Turner | null }>>({ lounge: { current: null }, mine: { current: null } });
-  const [started, setStarted] = useState(false);
   const [rail, setRail] = useState<Rails | null>(null);
   // The person's own Hermes (src/hermes/gateway.ts): its seats, and a QR waiting for their yes.
   const [hermes, setHermes] = useState<HermesView | null>(null);
   const [linking, setLinking] = useState<{ link: string; host: string; code: string } | null>(null);
-  const heard = useRef<number | null>(null);
   // The curator's question waiting on one of the person's tiffins (how it is kept, what to watch): it is what the
   // agent leans in with, and what the person answers, into that tiffin's alignment (src/track/align.ts).
   const [asking, setAsking] = useState<TiffinView | null>(null);
@@ -406,10 +388,9 @@ export function App(): JSX.Element {
 
   // Where the talk goes forward: the answer shown (if any), then the next step.
   const advance = (answer: string | undefined, go: string): void => setTurns((t) => [...t.map((x, i) => (i === t.length - 1 ? { ...x, answer } : x)), { step: go }]);
-  const begin = (step: string, open = true): void => { setTurns((t) => startOver(t, { step })); if (step === 'home') resume.current(); if (open) setCurtain('open'); };
+  const begin = (step: string, open = true): void => { setTurns((t) => startOver(t, { step })); if (step === 'connect') resume.current(); if (open) setCurtain('open'); };
   /** A new tiffin (the rail's +, the island's last row): the talk opens on Home with no tiffin over it, until the curtain closes. */
-  const newTiffin = (): void => { setBlank(true); begin('home'); };
-  useEffect(() => { if (curtain === 'closed') setBlank(false); }, [curtain]);
+  const newTiffin = (): void => begin('connect');
   // Signed out (or never in), the talk does not stay on a step for a person: it goes back to the start, where Google is.
   useEffect(() => {
     if (!me) return;
@@ -423,7 +404,6 @@ export function App(): JSX.Element {
    * roll, never a form to fill. Every step has the way back at the curtain's top left.
    */
   const steps = useMemo<Record<string, Step>>(() => {
-    const name = firstName(me?.person?.name ?? me?.joining?.name ?? '');
     // A plan that can be connected, or one OpenAI signed out, is one tap away; a working one needs nothing.
     const plan = rail?.chatgpt;
     const planChoice: Choice[] = !plan ? [] : !plan.connected ? [{ label: 'Use my ChatGPT', kind: 'quiet', href: '/auth/chatgpt/start' }]
@@ -431,7 +411,9 @@ export function App(): JSX.Element {
     const signIn: Choice[] = me?.google ? [{ label: 'Continue with Google', kind: 'solid', icon: 'google', href: googleStart(bring, bring === sharedPage ? sharedKey : null) }]
       : me?.test ? [{ label: 'Continue as a test person', kind: 'solid', go: 'test' }] : [];
     return {
-      hello: { lines: ['Hi, I’m your tiffin agent.'], body: <Mini kind="acts" />, choices: [...signIn, { label: 'Just watch', kind: 'quiet', go: 'watch' }] },
+      // The curtain is the connection screen (owner 12-19, PRODUCT.md): signed out it shows the agents too, with the way to sign in.
+      hello: { lines: [], body: <Plugs />, choices: [...signIn] },
+      connect: { lines: [], body: <Plugs /> },
       watch: { lines: ['Enjoy the pages. Pull me down whenever you want a tiffin of your own.'], foldAfter: 1600 },
       test: { lines: ['One moment.'] },
       born: {
@@ -447,7 +429,7 @@ export function App(): JSX.Element {
       tone: { lines: ['Which tone for your tiffin?'], body: <Tones />, choices: [{ label: 'Keep this', kind: 'solid', go: 'about' }] },
       about: {
         lines: [WORDS.about],
-        body: <Topics start={me?.person?.topics ?? []} onDone={async (t) => { await api.about(t); setMe(await api.me()); advance(t.length ? TOPICS.filter(([k]) => t.includes(k)).map(([, l]) => l).join(', ') : 'Rather not say', 'model'); }} />,
+        body: <Topics start={me?.person?.topics ?? []} onDone={async (t) => { await api.about(t); setMe(await api.me()); advance(t.length ? TOPICS.filter(([k]) => t.includes(k)).map(([, l]) => l).join(', ') : 'Rather not say', 'connect'); }} />,
       },
       // The interview that connects the AI they use: asked, then each answer leads to its own connection.
       model: { lines: ['Which AI do you talk to most?'], choices: [
@@ -504,70 +486,7 @@ export function App(): JSX.Element {
     sessionStorage.removeItem(LINK);
     void api.hermesLink(link).then((r) => { if (r) { setLinking({ link, ...r }); setProfile('hermes'); } else notify({ title: 'That QR has expired' }); });
   }, [me?.person?.email]);
-  /*
-   * The talk with the person's Hermes: its answers arrive whenever it writes them (it lives on their machine and
-   * asks tiffin for their words), so the talk listens while a Hermes is connected, often with the curtain open.
-   * An answer fills the turn waiting for it, or comes as a turn of its own; a page it sent stands as its card.
-   */
-  useEffect(() => {
-    if (!me?.person || !hermes?.seats.length) return;
-    let on = true, looking = false;
-    const look = async (): Promise<void> => {
-      // One look at a time: a slow answer must not be overtaken by the next tick or a return, which would send the cursor back.
-      if (looking) return;
-      looking = true;
-      const r = await api.hermesLines(heard.current ?? 0).catch(() => null).finally(() => { looking = false; });
-      if (!on || !r) return;
-      if (heard.current === null) { heard.current = r.cursor; return; }
-      heard.current = r.cursor;
-      if (r.working) quietAt.current = Date.now();
-      // While it works, the waiting turn says what it is doing (hermes.ts doingOf).
-      const doing = r.working ? doingOf(r.step) : null;
-      setTurns((t) => { const end = t.at(-1); return end?.waiting && end.doing !== (doing ?? undefined) ? [...t.slice(0, -1), (({ doing: _, ...rest }) => (doing ? { ...rest, doing } : rest))(end)] : t; });
-      // What the person said to Hermes in another window shows here too, as their answer.
-      const said = r.lines.filter((x) => x.who === 'me' && x.win !== WIN);
-      for (const l of r.lines.filter((x) => x.who === 'hermes' || said.includes(x))) {
-        // A line said in another tiffin stays in that tiffin's talk; it comes as a notice, and a tap goes there.
-        if (lineThread(l) !== roomNow.current) {
-          if (l.who === 'hermes') notify(l.page ? { title: l.page.title, line: l.room ?? 'Hermes', color: l.page.color, onTap: () => openPage(l.page!.id) } : { title: l.room ?? 'Home', line: l.text.slice(0, 80) });
-          continue;
-        }
-        if (l.who === 'me') { setTurns((t) => joined(t, [{ n: l.n, win: l.win, who: 'me', text: l.text }])); continue; }
-        if (l.who === 'hermes') quietAt.current = 0;
-        const asked = l.page ? opensOnArrival(askedHermes.current) : false;
-        const turn: Turn = l.page
-          ? { step: 'talk', lines: [], making: { id: l.n, from: l.at, steps: [], tiffin: { name: l.page.tiffin, fresh: false }, made: { ...l.page, took: 0 } } }
-          : { step: 'talk', lines: paragraphs(l.text), ...(l.visual ? { visual: l.visual } : {}), ...(l.next?.length ? { choices: l.next.map((label) => ({ label, kind: 'quiet' as const, say: true })) } : {}) };
-        // A page that follows Hermes's words joins them as their card, so the taps under them stay.
-        setTurns((t) => {
-          const end = t.at(-1);
-          if (end?.waiting) return [...t.slice(0, -1), turn];
-          if (turn.making && end?.step === 'talk' && end.lines?.length && !end.making && !end.answer) return [...t.slice(0, -1), { ...end, making: turn.making }];
-          return [...t, turn];
-        });
-        // A page the person is waiting for opens in Mine on its own; its card stays in the talk behind it.
-        if (l.page && asked) { askedHermes.current = 0; openPage(l.page.id); continue; }
-        if (curtainNow.current !== 'open') { setUnread(true); notify(l.page ? { title: l.page.title, line: 'Hermes', color: l.page.color, onTap: () => openPage(l.page!.id) } : { title: l.seat ?? 'Hermes', line: l.text.slice(0, 80), onTap: () => setCurtain('open') }); }
-      }
-      // Hermes still works after it has spoken (no umbrella while it answered): the umbrella waits under its
-      // words until it is done, or until its next words take its place.
-      setTurns((t) => holdWorking(t, Boolean(r.working), opensOnArrival(askedHermes.current), doing));
-      // No sign of it for 90 s after the person spoke: the umbrella under no words comes down, with the line to say again.
-      if (hasGoneQuiet(quietAt.current, Boolean(r.working))) {
-        quietAt.current = 0;
-        setTurns((t) => { const end = t.at(-1); return end?.waiting && end.step === 'talk' && !end.lines?.length ? [...t.slice(0, -1), { step: 'talk', ...hermesSilent(saidToHermes.current) }] : t; });
-      }
-    };
-    void look();
-    const t = setInterval(() => void look(), curtain === 'open' ? 2500 : 15000);
-    // Back in the window (a tab shown again, a page restored, the network back) it asks at once, as the talk's listening does,
-    // so a timer a phone held still is not waited out (owner 12-11 marathon: the umbrella kept turning after Hermes had answered).
-    const back = (): void => { if (!document.hidden) void look(); };
-    document.addEventListener('visibilitychange', back);
-    addEventListener('pageshow', back);
-    addEventListener('online', back);
-    return () => { on = false; clearInterval(t); document.removeEventListener('visibilitychange', back); removeEventListener('pageshow', back); removeEventListener('online', back); };
-  }, [me?.person?.email, hermes?.seats.length, curtain]);
+  // The talk with a connected Hermes has no screen any more (owner 12-19): its backend stays, the app no longer listens for its lines.
   /*
    * One talk in every window: the talk is kept on the server as it is said (src/model/lines.ts), and
    * each window reads what came after its cursor, the lines it said itself aside. Opened, it gets the talk so far back
@@ -638,17 +557,6 @@ export function App(): JSX.Element {
     if (asking && turns.length === 1 && turns[0]!.step === 'home') setTurns([{ step: 'align' }]);
     if (!asking && turns.length === 1 && turns[0]!.step === 'align') setTurns([{ step: 'home' }]);
   }, [asking, turns]);
-  // A new question leans in once, the way the first words do, once the pages are in.
-  const leaned = useRef<string | null>(null);
-  const askKey = asking ? asking.id + asking.waiting : null;
-  useEffect(() => {
-    if (!started || !askKey || leaned.current === askKey || curtain !== 'closed' || focusNow.current) return;
-    leaned.current = askKey;
-    if (!autoOnce()) return;
-    return leanNow(LEAN_OUT);
-    // By the question's key, not the object: the list is read again whenever the curtain moves, and a new object for
-    // the same question cleared this timer, leaving the lip down.
-  }, [askKey, started]);
   useEffect(() => { if (me?.person) void api.marks().then(setMarks, () => undefined); else setMarks({ like: [], favorite: [], report: [] }); }, [me?.person?.email]);
 
   useEffect(() => {
@@ -660,11 +568,8 @@ export function App(): JSX.Element {
       const fromPlan = sessionStorage.getItem(FROM_PLAN) === '1';
       sessionStorage.removeItem(FROM_PLAN);
       const resume = m.person ? backFromPlan(arrival.chatgpt, fromPlan) : null;
-      const woke = Boolean(m.person && (arrival.chatgpt === 'first' || arrival.chatgpt === 'ok'));
-      if (resume && woke) wake('plan', true);
-      else if (resume) begin(resume);
-      else if (m.person) begin('home', false);
-      if (woke && !resume) wake('plan');
+      if (resume) begin(resume);
+      else if (m.person) begin('connect', false);
       if (arrival.ok && m.person) notify({ title: 'Signed in', line: m.person.email });
       if (arrival.chatgpt && m.person) notify(CHATGPT[arrival.chatgpt] ?? { title: 'ChatGPT did not connect' });
       if (arrival.google && m.person) { notify(GOOGLE[arrival.google] ?? { title: 'Google did not connect' }); begin('apps'); }
@@ -677,7 +582,6 @@ export function App(): JSX.Element {
   const fronted = (): boolean => { const o = document.getElementById('opening'); return Boolean(o && getComputedStyle(o).display !== 'none' && document.documentElement.dataset.arrive === 'page'); };
   useEffect(() => {
     lift.current = splash(() => {
-      setStarted(true);
       const mark = document.getElementById('opening');
       mark?.classList.add('gone');
       // Gone from the page, not left over the top edge as an opaque full-screen box at opacity 0.
@@ -688,28 +592,9 @@ export function App(): JSX.Element {
   const first = useCallback(() => lift.current?.now(), []);
   // A shut stage has no page to wait for: the mark leaves as soon as it says why.
   useEffect(() => { if (closed) lift.current?.now(); }, [closed]);
-  useEffect(() => {
-    if (!started) return;
-    // Docked, until the person has opened the talk once, the lean-in stays and names itself in its pill (no way to
-    // tell there is a chat); after that it steps back. On a phone nothing moves: the umbrella's dot lights (peek.ts).
-    let back: (() => void) | undefined;
-    const a = setTimeout(() => { back = leanNow(localStorage.getItem(TALKED) ? LEAN_OUT : undefined); }, LEAN_IN);
-    return () => { clearTimeout(a); back?.(); };
-  }, [started]);
 
-  /**
-   * The talk leans in by itself (peek.ts leanIn): docked, the pill comes down, and goes back after `ms` (none: it stays);
-   * on a phone the app never moves and the umbrella's dot lights instead. Gives back what undoes a pending step back.
-   */
-  const leanNow = (ms?: number): (() => void) | undefined => {
-    if (leanIn(panel) === 'dot') { setNudged(true); return undefined; }
-    setCurtain((c) => (c === 'closed' && !focusNow.current ? 'peek' : c));
-    if (!ms) return undefined;
-    const t = window.setTimeout(() => setCurtain((c) => (c === 'peek' ? 'closed' : c)), ms);
-    return () => clearTimeout(t);
-  };
   const open = curtain === 'open';
-  useEffect(() => { if (open) { setWaiting(false); setUnread(false); setNudged(false); localStorage.setItem(TALKED, '1'); } }, [open]);
+  useEffect(() => { if (open) localStorage.setItem(TALKED, '1'); }, [open]);
   useEffect(() => {
     const on = (e: KeyboardEvent): void => {
       // In focus the keys are the page's, and Escape only leads out of it (the focus listener below): the page's Escape, handed up
@@ -818,25 +703,6 @@ export function App(): JSX.Element {
     });
   };
   /*
-   * An AI has just been connected (ChatGPT's plan, or an app such as Claude): the agent speaks first, from what the person
-   * likes, and the server hands it which one came (talk.ts). `fresh` starts the talk over, for the way back from OpenAI.
-   * A reply that does not come leaves nothing behind: the connection stands, and nothing is said in place of it.
-   */
-  const wake = useCallback((kind: 'plan' | 'app', fresh = false): void => {
-    const waiting: Turn = { step: 'talk', lines: [], waiting: true };
-    setTurns((t) => (fresh ? [waiting] : [...t, waiting]));
-    if (fresh) setCurtain('open');
-    const hear = (shown: string, drawn: string): void => {
-      setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { ...x, lines: paragraphs(shown), streamed: true, visual: drawn || undefined } : x)));
-    };
-    void api.talk([], [], hear, undefined, kind).then((r) => {
-      if (r.text === undefined) { setTurns((t) => t.filter((x) => !x.waiting)); return; }
-      const lines = paragraphs(r.text), choices: Choice[] = offered(r);
-      setTurns((t) => t.map((x, i) => (i === t.length - 1 && x.waiting ? { step: 'talk', lines, ...(x.streamed ? { streamed: true } : {}), ...(choices.length ? { choices } : {}), ...(r.visual ? { visual: r.visual } : {}) } : x)));
-      if (curtainNow.current !== 'open') notify({ title: 'tiffin', line: plain(lines[0] ?? '').slice(0, 80) });
-    });
-  }, []);
-  /*
    * The first talk, signed in (spec 12-11, baseline 1): into a talk with nothing kept the agent speaks first from what it read. Its sources
    * are named by the server and drawn as badges; the page it would make now is a card to start or hide. The greeting is kept as the
    * talk's first line, so it is not asked again. Nothing comes back: the home stays as it was, nothing stands in.
@@ -870,52 +736,7 @@ export function App(): JSX.Element {
       makePage(id, make, lines.map((l) => ({ who: 'agent' as const, text: l })));
     }, () => setFirsting(false));
   };
-  useEffect(() => {
-    const on = (): void => wake('app');
-    addEventListener(CONNECTED, on);
-    return () => removeEventListener(CONNECTED, on);
-  }, [wake]);
-  /*
-   * Turning to another tiffin on Mine turns the talk to it (spec 12-11, baseline 2): over a talk at rest (scopeMay), the
-   * curtain's top takes the tiffin's capsule and the agent speaks first about it, from its open page, with three taps.
-   * A swipe along the rail is not a call per disk (it waits 1.2 s); each tiffin's proposal is kept for the session.
-   */
   const turnsNow = useRef(turns); turnsNow.current = turns;
-  const scopes = useRef(new Map<string, Turn>());
-  const scopedOn = useRef<string | null | undefined>(undefined);
-  /**
-   * The talk turned to a tiffin: over a talk at rest the agent speaks first about it, from the page open on it. A pick in
-   * the capsule's reel calls this at once (owner 12-14: the agent went on about the tiffin before); a swipe along the rail
-   * waits, since every disk it passes is not a call.
-   */
-  const scopeTo = (name: string): void => {
-    const at = scopeAt(turnsNow.current, name);
-    if (!at) return;
-    // Over an empty talk it takes the whole talk; after a finished one it comes under it; another tiffin's proposal it replaces.
-    const put = (x: Turn[], turn: Turn): Turn[] => (at === 'over' ? [turn] : at === 'swap' ? [...x.slice(0, -1), turn] : [...x, turn]);
-    const kept = scopes.current.get(name);
-    if (kept) { setTurns((x) => put(x, kept)); return; }
-    const inIt = live.current.all.filter((p) => p.tiffin === name), open = (inIt[live.current.at] ?? inIt[0])?.id;
-    if (!open) return;
-    const before = turnsNow.current;
-    const here = (x: Turn[]): boolean => x.at(-1)?.scope === name && Boolean(x.at(-1)?.waiting);
-    setTurns((x) => put(x, { step: 'talk', scope: name, lines: [], waiting: true }));
-    void api.talk([], [], undefined, open, 'tiffin').then((r) => {
-      if (r.text === undefined) { setTurns((x) => (here(x) ? (at === 'over' ? [{ step: 'home' }] : before.at(-1)?.waiting ? before.slice(0, -1) : before) : x)); if (at === 'over') resume.current(); return; }
-      // Three taps at most (spec 12-11): the agent's three, without the way out a reply in the talk carries.
-      const turn: Turn = { step: 'talk', scope: name, lines: paragraphs(r.text), choices: offered({ ...r, unsure: undefined }).slice(0, 3) };
-      scopes.current.set(name, turn);
-      setTurns((x) => (here(x) ? [...x.slice(0, -1), turn] : x));
-      if (curtainNow.current === 'closed' && !focusNow.current && autoOnce()) leanNow(LEAN_IN);
-    });
-  };
-  useEffect(() => {
-    if (!me?.person || tab !== 'mine' || !shown) return;
-    const was = scopedOn.current; scopedOn.current = shown;
-    if (was === undefined || was === shown) return;
-    const t = setTimeout(() => scopeTo(shown), 1200);
-    return () => clearTimeout(t);
-  }, [shown, tab, me?.person?.email]);
   /*
    * A page being made: each step the maker tells joins its card in the talk, the card ticks the time it has taken,
    * and when the page is in, the card becomes its link (as Pickle shows a mini app being made). The page
@@ -1123,11 +944,9 @@ export function App(): JSX.Element {
     return true;
   };
   useEffect(() => { if (pages[at]?.id === unseen) setUnseen(null); }, [pages, at, unseen]);
-  /** The umbrella is lit: something waits in the talk (lit.ts). */
-  const umbrellaLit = lit({ signedIn: Boolean(me?.person), opened: !waiting, asking: asking !== null, unread: unread || nudged }) && curtain === 'closed';
   /** The mark (logo.ts): the page not seen yet, else the talk that waits, else home, else from home the Lounge. */
   const onMark = (): void => {
-    const to = logoGoes({ unseen, waiting: umbrellaLit, home: atHome({ tab, shown, first: tiffinsOf(all)[0] ?? null, at, gallery: floor === 'gallery' }) });
+    const to = logoGoes({ unseen, waiting: false, home: atHome({ tab, shown, first: tiffinsOf(all)[0] ?? null, at, gallery: floor === 'gallery' }) });
     if (typeof to === 'object') openPage(to.open);
     else if (to === 'talk') setCurtain('open');
     else if (to === 'lounge') setTab('lounge');
@@ -1172,12 +991,12 @@ export function App(): JSX.Element {
           </div>;
         })}
       </div>{tab === 'mine' && askedMine && me && !me.person && !closed && <Locked pages={held.lounge?.all ?? []} way={signInWay(me)} />}{closed && <Shut why={closed} behind={held.lounge?.all.find((p) => p.id.startsWith('pg_') && p.cover)} onLounge={() => { unshut(); setTab('lounge'); }} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}</div>
-      <Header tab={tab} onTab={(t) => { if (closed) unshut(); if (t === 'mine') setAskedMine(true); setTab(t); }} onMark={onMark} waiting={umbrellaLit} me={me} onAgent={() => setCurtain('open')} onPerson={() => setProfile(true)} />
+      <Header tab={tab} onTab={(t) => { if (closed) unshut(); if (t === 'mine') setAskedMine(true); setTab(t); }} onMark={onMark} me={me} onConnect={() => (me?.person ? begin('connect') : begin('hello'))} onPerson={() => setProfile(true)} />
       <button className="focus-exit tap" type="button" aria-label="Close" data-on={focus ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={() => setFocus(false)}><i><Close /></i></button>
     </div>
     {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" data-sound="none" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
-    <Curtain ko={ko} first={firstVisit} picked={me?.person && tab === 'mine' && !blank ? shown : null} tint={room ? (pages[at] ?? pages[0])?.color ?? null : null}
-      onSwipe={(step) => { const next = tiffinBeside(tiffinsOf(all), shown, step); if (next) { setChannel(next); setAt(0); } }} tiffins={tiffinsOf(all)} onPick={(c) => { setChannel(c); setAt(0); scopedOn.current = c; scopeTo(c); }} onFresh={newTiffin} docked={panel > 0} focus={panel > 0 && matchMedia('(hover: hover) and (pointer: fine)').matches} state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom}
+    <Curtain ko={ko} first={firstVisit} picked={null} tint={room ? (pages[at] ?? pages[0])?.color ?? null : null}
+      onSwipe={(step) => { const next = tiffinBeside(tiffinsOf(all), shown, step); if (next) { setChannel(next); setAt(0); } }} tiffins={tiffinsOf(all)} onPick={(c) => { setChannel(c); setAt(0); }} onFresh={newTiffin} docked={panel > 0} focus={panel > 0 && matchMedia('(hover: hover) and (pointer: fine)').matches} state={curtain} steps={steps} turns={curtainTurns(turns)} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom}
       onApps={() => { if (turns[turns.length - 1]?.step !== 'apps') advance(undefined, 'apps'); }} onOpen={openPage} onStop={(run) => void api.stop(run)} onAgain={again}
       onRefuse={(why) => notify(typeof why === 'object' ? htmlTooBig(why.html, ko) : { title: 'That one can’t go along', line: 'Photos, or PDFs up to 3 MB, three at a time' })} />
     {said && page && <Comments page={page} me={me?.person ? { name: me.person.name, picture: me.person.picture } : null} onClose={() => setSaid(false)} onCount={(n) => setCounts((c) => ({ ...c, [page.id]: n }))} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}
@@ -1201,7 +1020,7 @@ export function App(): JSX.Element {
       turning={pageTurn} onTurning={pickTurn} ko={talksKorean(turns.findLast((x) => x.answer)?.answer ?? '', navigator.language)}
       onBack={() => setProfile(false)} onOpen={(t) => { setProfile(false); setTab(t); setFresh((f) => f + 1); }}
       onTiffin={(id) => { opening.current = `t-${id}`; toPage.current = false; setProfile(false); setTab('mine'); setFresh((f) => f + 1); }}
-      onNewTiffin={() => { setProfile(false); begin('home'); }} onAbout={() => { setProfile(false); begin('about'); }}
+      onNewTiffin={() => { setProfile(false); begin('connect'); }} onAbout={() => { setProfile(false); begin('about'); }}
       onChanged={async () => setMe(await api.me())} onPlan={async (b) => { await api.plan(b); setRail(await api.rail()); }}
       onLogout={() => { setProfile(false); void api.out().then(async () => { setMe(await api.me()); notify({ title: 'Signed out' }); }); }}
       onDelete={() => { setProfile(false); void api.wipe().then(async () => { setMe(await api.me()); notify({ title: 'Your data is deleted' }); }, () => notify({ title: 'That did not go through' })); }}

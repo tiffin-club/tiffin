@@ -21,11 +21,6 @@ describe('the lean-in leaves the playing page alone', () => {
   });
 });
 
-describe('the lean-in is brief', () => {
-  it('presses the app for a quarter of the old six seconds', () => {
-    expect(app).toMatch(/LEAN_OUT = 1500;/);
-  });
-});
 
 /*
  * The curtain's first lean-in stays, but its lip painted the status bar's band dark and the header sat just
@@ -45,13 +40,6 @@ describe('the lip never paints the status bar band', () => {
  * A question's lean-in closes itself after LEAN_OUT, but the list is read again whenever the curtain moves, and a new
  * object for the same question cleared that timer and left the lip down.
  */
-describe('the question\u2019s lean-in always closes', () => {
-  it('is keyed by the question, not by the object the list gives back', () => {
-    expect(app).toMatch(/const askKey = asking \? asking\.id \+ asking\.waiting : null;/);
-    expect(app).toMatch(/\}, \[askKey, started\]\);/);
-    expect(app).not.toMatch(/\}, \[asking, started\]\);/);
-  });
-});
 
 /*
  * Owner 12-10 (real phone): leaning in showed a 36×4 bar and nothing said a chat was there. The lip names itself, and until the
@@ -59,16 +47,11 @@ describe('the question\u2019s lean-in always closes', () => {
  */
 const curtainSrc = readFileSync(new URL('../web/src/Curtain.tsx', import.meta.url), 'utf8');
 describe('the lip says there is a chat', () => {
-  it('carries the agent\u2019s mark and what to tell it, shown leaning in and in the docked pill only', () => {
-    expect(curtainSrc).toMatch(/<span className="hint"><Canopy size=\{16\} \/>\{docked \? chromeWords\(ko\)\.ask : chromeWords\(ko\)\.hint\}<\/span>/);
+  it('docked, carries the connect mark and no words (owner 12-19: the curtain is the connection screen)', () => {
+    expect(curtainSrc).toMatch(/\{docked && <span className="hint"><McpLogo size=\{16\} \/><\/span>\}/);
     expect(css).toMatch(/^\.grip \.hint \{ display: none;/m);
     expect(css).toMatch(/\.curtain\[data-state='peek'\] \.grip \.hint, [^{]*\.curtain\[data-state='closed'\] \.grip \.hint \{ display: flex; \}/);
   });
   // Owner 12-11: on a phone the lip that stayed was a band under the status bar over the page's picture. Owner 12-13: on a
   // phone nothing leans in at all, the umbrella's dot says the talk waits (peek.ts); docked, the pill stays until talked once.
-  it('stays down until the talk has been opened once, docked only', () => {
-    expect(app).toMatch(/back = leanNow\(localStorage\.getItem\(TALKED\) \? LEAN_OUT : undefined\)/);
-    expect(app).toMatch(/if \(leanIn\(panel\) === 'dot'\) \{ setNudged\(true\); return undefined; \}/);
-    expect(app).toMatch(/if \(open\) \{[^}]*localStorage\.setItem\(TALKED, '1'\);/);
-  });
 });

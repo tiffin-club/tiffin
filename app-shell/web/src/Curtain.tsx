@@ -1,16 +1,15 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { Attachment, MakeAsk, MakingStep, Meanwhile } from './api.js';
 import { Brolly } from './Brolly.js';
-import { Composer } from './Composer.js';
-import { Back, Canopy, Clip, GoogleG } from './icons.js';
+import { Back, Clip, GoogleG } from './icons.js';
 import { Island } from './Island.js';
+import { McpLogo } from './Connect.js';
 import { Markdown } from './Words.js';
 import { costLine, doingOf, gateOf, uncheckedOf } from './doing.js';
 import { cardWords } from './makeWords.js';
 import { backOf } from './talked.js';
 import { badgeOf, inkOn } from './badge.js';
 import { BADGES, badgeLabel } from './hello.js';
-import { chromeWords } from './first.js';
 import { LET_GO, SETTLE, meet, snapFor } from './keyboard.js';
 import { followTo, outgrown } from './reach.js';
 import { heldOf, restOf } from './grip.js';
@@ -201,7 +200,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
 
   return <div className="curtain" ref={whole} data-state={state} data-full={full ? '' : undefined} data-first={first ? '' : undefined} data-held={pull ? '' : undefined} aria-hidden={state === 'closed' && !docked}
     style={pull ? { '--lift': `${pull.lift}px`, '--grow': `${pull.grow}px` } as CSSProperties : undefined}>
-    <div className="curtain-body" ref={body} role="dialog" aria-label="Your tiffin agent" data-tint={tint ? '' : undefined} style={tint ? { '--sheet': tint, '--ink-on': inkOn(tint) } as CSSProperties : undefined}
+    <div className="curtain-body" ref={body} role="dialog" aria-label="Connect an agent" data-tint={tint ? '' : undefined} style={tint ? { '--sheet': tint, '--ink-on': inkOn(tint) } as CSSProperties : undefined}
       onPointerDown={(e) => { across.current = (e.target as Element).closest('.visual, .leads, input, textarea, .grip, .choices, .island') ? null : [e.clientX, e.clientY]; }}
       onPointerUp={(e) => {
         // Across, not down: a clear sideways swipe on the open sheet moves to the tiffin beside, page and talk together.
@@ -232,7 +231,6 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
         </div>}
         {state !== 'peek' && !telling && !last?.answer && now?.body}
       </div></div>
-      {state === 'open' && now?.ask && <Composer focus={focus} placeholder={now.ask === 'Reply...' ? chromeWords(ko).reply : now.ask} busy={Boolean(last?.waiting)} onSend={(text, files) => onAnswer(text, files)} onApps={onApps} onRefuse={onRefuse} hint={said.join(' ')} />}
       <button className="grip" type="button" data-sound="none" aria-label="Fold" tabIndex={state === 'open' ? 0 : -1} aria-hidden={state !== 'open'}
         onPointerDown={(e) => { drag.current = e.clientY; hand.current = { y: e.clientY, t: e.timeStamp, v: 0, h: body.current?.offsetHeight ?? innerHeight }; e.currentTarget.setPointerCapture?.(e.pointerId); }}
         onPointerMove={(e) => { const from = drag.current, k = hand.current; if (from === null || !k) return;
@@ -246,7 +244,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
           const rest = restOf(dy, e.timeStamp - (k?.t ?? 0) > 100 ? 0 : k?.v ?? 0, k?.h ?? innerHeight, full);
           if (rest === 'closed') onState('closed'); else { setFull(rest === 'full'); onBottom(body.current?.offsetHeight ?? 0); } }}
         onPointerCancel={() => { drag.current = null; hand.current = null; setHeld(null); onBottom(body.current?.offsetHeight ?? 0); }}
-        onClick={(e) => { if (e.detail === 0) onState('closed'); }}><i /><span className="hint"><Canopy size={16} />{docked ? chromeWords(ko).ask : chromeWords(ko).hint}</span></button>
+        onClick={(e) => { if (e.detail === 0) onState('closed'); }}><i />{docked && <span className="hint"><McpLogo size={16} /></span>}</button>
     </div>
     <svg className="canopy" viewBox="0 0 390 28" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H390V4C390 18 300 28 195 28C90 28 0 18 0 4Z" /></svg>
     {(state === 'peek' || (docked && state === 'closed')) && <button className="peek-hit" type="button" data-sound="none" aria-label="Open" onClick={() => onState('open')} />}
