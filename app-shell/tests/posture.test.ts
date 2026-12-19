@@ -6,29 +6,37 @@ const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf
 const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
 const curtainSrc = readFileSync(new URL('../web/src/Curtain.tsx', import.meta.url), 'utf8');
 const header = readFileSync(new URL('../web/src/Header.tsx', import.meta.url), 'utf8');
+const viewport = readFileSync(new URL('../web/src/viewport.ts', import.meta.url), 'utf8');
 const composer = readFileSync(new URL('../web/src/Composer.tsx', import.meta.url), 'utf8');
 
 describe('the window decides where the talk lives, not the device', () => {
   it('the talk docks at the side only where the stage keeps a phone’s width beside it', () => {
-    expect(postureOf(STAGE + PANEL.medium - 1)).toEqual({ posture: 'compact', panel: 0 });
-    expect(postureOf(STAGE + PANEL.medium)).toEqual({ posture: 'medium', panel: PANEL.medium });
+    expect(postureOf(STAGE + PANEL.medium - 1, 600)).toEqual({ posture: 'compact', panel: 0 });
+    expect(postureOf(STAGE + PANEL.medium, 600)).toEqual({ posture: 'medium', panel: PANEL.medium });
   });
   it('an iPhone, a folded phone and an iPad in a third of a split view keep the curtain from the top', () => {
-    for (const w of [320, 393, 440, 507, 678]) expect(postureOf(w)).toEqual({ posture: 'compact', panel: 0 });
+    for (const w of [320, 393, 440, 507, 678]) expect(postureOf(w, 900)).toEqual({ posture: 'compact', panel: 0 });
   });
-  it('an iPad mini upright (744 pt) docks a panel and leaves the stage a phone’s width or more', () => {
-    const { posture, panel } = postureOf(744);
-    expect(posture).toBe('medium');
-    expect(744 - panel).toBeGreaterThanOrEqual(STAGE);
+  it('a tablet held upright keeps the curtain, as a phone does: an iPad mini, an iPad Air, the Duo opened upright', () => {
+    for (const [w, h] of [[744, 1133], [820, 1180], [834, 1194], [669, 951]] as const) expect(postureOf(w, h), `${w}x${h}`).toEqual({ posture: 'compact', panel: 0 });
   });
-  it('an iPad mini on its side, a bigger iPad and a browser window get the wider panel', () => {
-    for (const w of [EXPANDED_FROM, 1133, 1440, 2560]) expect(postureOf(w)).toEqual({ posture: 'expanded', panel: PANEL.expanded });
+  it('the same tablet on its side docks the talk beside the page', () => {
+    expect(postureOf(951, 669)).toEqual({ posture: 'medium', panel: PANEL.medium });
+    for (const [w, h] of [[1133, 744], [1180, 820]] as const) expect(postureOf(w, h)).toEqual({ posture: 'expanded', panel: PANEL.expanded });
   });
-  it('a width just under the wide step stays medium', () => {
-    expect(postureOf(EXPANDED_FROM - 1)).toEqual({ posture: 'medium', panel: PANEL.medium });
+  it('an iPad mini on its side, a bigger iPad and a browser window get the wider panel, upright or not', () => {
+    for (const w of [EXPANDED_FROM, 1133, 1440, 2560]) expect(postureOf(w, 800)).toEqual({ posture: 'expanded', panel: PANEL.expanded });
+    expect(postureOf(1024, 1366)).toEqual({ posture: 'expanded', panel: PANEL.expanded });
+  });
+  it('a width just under the wide step stays medium on its side', () => {
+    expect(postureOf(EXPANDED_FROM - 1, 700)).toEqual({ posture: 'medium', panel: PANEL.medium });
   });
   it('the stage never gets narrower than a phone when a panel is docked', () => {
-    for (let w = 300; w <= 3000; w += 7) { const p = postureOf(w); if (p.panel) expect(w - p.panel).toBeGreaterThanOrEqual(STAGE); }
+    for (let w = 300; w <= 3000; w += 7) for (const h of [500, 1200]) { const p = postureOf(w, h); if (p.panel) expect(w - p.panel).toBeGreaterThanOrEqual(STAGE); }
+  });
+  it('the app asks again when the window turns or is resized', () => {
+    expect(viewport).toMatch(/postureOf\(innerWidth, innerHeight\)/);
+    expect(viewport).toMatch(/addEventListener\('resize', set\)/);
   });
 });
 
