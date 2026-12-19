@@ -161,11 +161,43 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect(out).toContain('\\u2028');
   });
 
+  // The upload pivot (2026-12-19): a web app built by a bundler goes up whole, and plays from its own files only.
+  it('takes a built web app whole, its script chunks, styles and SVG, and plays it from its own files', async () => {
+    const w = await world(), go = await w.someone();
+    const b64 = (t: string): string => btoa(t);
+    // Vite's default build writes /assets/... into its html: on a played page that would be the app's files.
+    const html = '<!doctype html><html><head><script type="module" crossorigin src="/assets/index-Ds9f.js"></script><link rel="stylesheet" href="./assets/index.CKt.css"></head><body><img src="/assets/note.svg" alt=""><canvas></canvas></body></html>';
+    const r = await go('/api/pages', { method: 'POST', body: { subject: 'Beep Bars', title: 'Beep Bars', html, assets: [
+      { name: 'index-Ds9f.js', base64: b64("import { notes } from './notes-a1.js'; console.log(notes);") },
+      { name: 'notes-a1.js', base64: b64('export const notes = [440];') },
+      { name: 'index.CKt.css', base64: b64('body{margin:0}') },
+      { name: 'note.svg', base64: b64('<svg xmlns="http://www.w3.org/2000/svg"></svg>') },
+    ] } });
+    expect(r.status).toBe(200);
+    const m = (await r.json()) as Manifest;
+    const played = await go(`/play/${m.id}`, { dest: 'iframe' });
+    const page = await played.text();
+    expect(page).toContain('src="assets/index-Ds9f.js"');
+    expect(page).toContain('href="assets/index.CKt.css"');
+    expect(page).toContain('src="assets/note.svg"');
+    // Its own files, and no one else's: the CSP names this page's assets for scripts and styles.
+    const csp = played.headers.get('content-security-policy')!;
+    const own = `${ORIGIN}/play/${m.id}/assets/`;
+    expect(csp).toMatch(new RegExp(`script-src [^;]*${own.replace(/[/.]/g, '\\$&')}`));
+    expect(csp).toMatch(new RegExp(`style-src [^;]*${own.replace(/[/.]/g, '\\$&')}`));
+    expect(csp).toContain("connect-src blob: data: " + own);
+    // Served by itself, a script runs nothing: sandboxed, and typed as what it is.
+    const js = await go(`/play/${m.id}/assets/notes-a1.js`, { dest: 'script' });
+    expect(js.headers.get('content-type')).toBe('text/javascript');
+    expect(js.headers.get('content-security-policy')).toBe("sandbox; default-src 'none'");
+  });
+
   it('refuses what a page must not carry, and keeps nothing of it', async () => {
     const w = await world(), go = await w.someone();
     const bad = async (body: unknown) => { const r = await go('/api/pages', { method: 'POST', body }); return [r.status, ((await r.json()) as { error: string }).error]; };
-    // Libraries come from the CDNs every page may use, never as a page's own files (a 590 KB engine per page is slow to check).
-    expect(await bad({ ...BANFF, assets: [{ name: 'three.js', url: 'https://img.example/lake.jpg' }], cover: 'three.js' })).toEqual([400, 'BAD_ASSET']);
+    // A script is a page's own file since the upload pivot, but an address that answers with a picture is not one.
+    expect(await bad({ ...BANFF, assets: [{ name: 'three.js', url: 'https://img.example/lake.jpg' }], cover: 'three.js' })).toEqual([400, 'ASSET_UNREADABLE']);
+    expect(await bad({ ...BANFF, assets: [{ name: 'a..js', base64: btoa('1') }] })).toEqual([400, 'BAD_ASSET']);
     expect(await bad({ ...BANFF, assets: [{ name: '../x.jpg', url: 'https://img.example/lake.jpg' }], cover: '../x.jpg' })).toEqual([400, 'BAD_ASSET']);
     expect(await bad({ ...BANFF, assets: [{ name: 'a.jpg', url: 'http://img.example/lake.jpg' }], cover: 'a.jpg' })).toEqual([400, 'BAD_ASSET']);
     expect(await bad({ ...BANFF, assets: [{ name: 'a.jpg', url: 'https://10.0.0.1/lake.jpg' }], cover: 'a.jpg' })).toEqual([400, 'BAD_ASSET']);

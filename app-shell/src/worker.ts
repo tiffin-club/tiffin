@@ -14,7 +14,7 @@ import { FONT_DIR } from './play/fonts.js';
 import { KIT_CSS_PATH, KIT_JS_PATH } from './play/microkit.js';
 import { playHeaders } from './play/serve.js';
 import { visualFrame } from './model/visual.js';
-import { SHELL_CSP, SHELL_PERMISSIONS } from './shell.js';
+import { shellCsp, SHELL_PERMISSIONS } from './shell.js';
 import { sharedShell } from './page/share.js';
 import { canSee } from './page/link.js';
 import { twin, type GateEnv } from './gate.js';
@@ -120,7 +120,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   if (url.pathname.startsWith('/hermes/')) return hermesFiles(env.APP_ORIGIN ?? url.origin, url.pathname) ?? new Response('Not found', { status: 404 });
   if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/sounds/') || MARKS.has(url.pathname)) return asset(request, env, url.pathname);
   if (url.pathname !== '/') return Response.redirect(url.origin + '/', 302);
-  const shell = await asset(request, env, '/', { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': SHELL_CSP, 'referrer-policy': 'no-referrer', 'permissions-policy': SHELL_PERMISSIONS });
+  const shell = await asset(request, env, '/', { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': shellCsp(new URL(request.url).origin), 'referrer-policy': 'no-referrer', 'permissions-policy': SHELL_PERMISSIONS });
   // A link to one page names that page where it is sent (src/page/share.ts); its body is no longer the file's, nor its tag.
   if (!url.searchParams.has('p') || !shell.ok) return shell;
   const named = await sharedShell(await shell.clone().text(), env.DB, url.searchParams.get('p'), env.APP_ORIGIN ?? url.origin, env.PLACE ?? '',

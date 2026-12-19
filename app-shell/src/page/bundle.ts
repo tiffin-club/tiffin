@@ -56,8 +56,14 @@ const MAX_NOTE = 1000;
 /** The day's pages: 40. A twin opens it in wrangler.toml's [env.staging]/[env.hermes] vars (PAGES_PER_DAY, #597); production keeps 40. */
 const PAGES_PER_DAY = 40;
 
-/** What a page may carry as its own files, by extension. Scripts and SVG are not among them: both can run. */
+/**
+ * What a page may carry as its own files, by extension. Since the upload pivot (2026-12-19) a built web app comes whole:
+ * its script chunks, its styles and its SVG too. None of them runs where it is served (the asset route answers every
+ * file sandboxed, default-src 'none'); a page loads them only inside its own sandbox, whose CSP names its own files
+ * (src/play/serve.ts), and the app's own page loads scripts only from its own bundle (src/shell.ts).
+ */
 const KINDS: Readonly<Record<string, string>> = {
+  js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', svg: 'image/svg+xml',
   jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif',
   mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg',
   woff2: 'font/woff2', woff: 'font/woff', json: 'application/json',
@@ -65,7 +71,8 @@ const KINDS: Readonly<Record<string, string>> = {
   // None runs when opened by itself (the asset route serves every file sandboxed, default-src 'none').
   glb: 'model/gltf-binary', gltf: 'model/gltf+json', bin: 'application/octet-stream', ktx2: 'image/ktx2', hdr: 'image/vnd.radiance', wasm: 'application/wasm',
 };
-const NAME = /^[a-z0-9][a-z0-9_-]{0,55}\.([a-z0-9]{2,5})$/i;
+/** A file's own name: no folder, at most 60 characters; a built chunk's dots (vendor.abc.js) are allowed, never two in a row. */
+const NAME = /^(?!.*\.\.)[a-z0-9][a-z0-9_.-]{0,55}\.([a-z0-9]{2,5})$/i;
 const ID = 'pg_[a-z0-9]{12,32}';
 
 /** The type an asset name is served with, or null when a page may not carry it. */
@@ -76,6 +83,14 @@ export function kindOf(name: unknown): string | null {
 }
 
 const key = (id: string, file: string): string => `pages/${id}/${file}`;
+
+/**
+ * A build's root paths made the page's own: a bundler's default (Vite: base '/') writes /assets/x.js into its html and
+ * url(/assets/font.woff2) into its styles, which on a played page would mean the app's files, not the page's. In the
+ * html they become assets/x.js (the page plays under <base href="/play/<id>/">). Paths inside a script or a stylesheet are
+ * the build's own: publish_page asks for a relative build (Vite: base './').
+ */
+export const rooted = (html: string): string => html.replace(/(\s(?:src|href)\s*=\s*["'])\.?\/assets\//gi, '$1assets/');
 const newId = (): string => 'pg_' + Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => b.toString(36).padStart(2, '0')).join('');
 const text = (v: unknown, max: number): string | null => {
   if (typeof v !== 'string') return null;
@@ -136,7 +151,7 @@ async function bring(a: unknown, get: Fetch): Promise<Got> {
   try { r = await get(url.href, { headers: { accept: type + ',*/*;q=0.5' } }); } catch { return { error: 'ASSET_UNREADABLE' }; }
   const got = (r.headers.get('content-type') ?? '').toLowerCase();
   const major = type.split('/')[0]!;
-  if (!r.ok || got.startsWith('text/html') || (['image', 'video', 'audio'].includes(major) && !got.startsWith(major + '/'))) return { error: 'ASSET_UNREADABLE' };
+  if (!r.ok || got.startsWith('text/html') || (['image', 'video', 'audio'].includes(major) && !got.startsWith(major + '/')) || (major === 'text' && /^(image|video|audio)\//.test(got))) return { error: 'ASSET_UNREADABLE' };
   if (Number(r.headers.get('content-length') ?? 0) > MAX_ASSET) return { error: 'ASSET_TOO_BIG' };
   const bytes = new Uint8Array(await r.arrayBuffer());
   return bytes.length > MAX_ASSET ? { error: 'ASSET_TOO_BIG' } : { name, type, bytes };
@@ -183,7 +198,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const subtitle = b.subtitle === undefined || b.subtitle === null ? null : text(b.subtitle, 120);
   if (b.subtitle !== undefined && b.subtitle !== null && !subtitle) return [{ error: 'BAD_SUBTITLE' }, 400];
   if (typeof b.html !== 'string' || b.html.length > PAGE_ALL_MAX * 1.4) return [{ error: 'BAD_HTML' }, 400];
-  const lifted = liftInline(b.html), html = lifted.html;
+  const lifted = liftInline(rooted(b.html)), html = lifted.html;
   if (!html.trim() || html.length > MAX_HTML) return [{ error: 'BAD_HTML' }, 400];
   const given = b.assets === undefined ? [] : b.assets;
   if (!Array.isArray(given)) return [{ error: 'BAD_ASSET' }, 400];

@@ -69,9 +69,9 @@ describe('a heavy interactive page goes in whole', () => {
     expect(kindOf('basis.ktx2')).toBe('image/ktx2');
     expect(kindOf('draco.wasm')).toBe('application/wasm');
     expect(kindOf('room.hdr')).toBe('image/vnd.radiance');
-    // Still none that could run when opened by itself.
-    expect(kindOf('x.js')).toBeNull();
-    expect(kindOf('x.svg')).toBeNull();
+    // A built app's scripts and styles are its own files (served sandboxed by themselves); an html never is.
+    expect(kindOf('x.js')).toBe('text/javascript');
+    expect(kindOf('x.svg')).toBe('image/svg+xml');
     expect(kindOf('x.html')).toBeNull();
   });
   it('a model of 12 MB goes in with the page', async () => {
@@ -87,7 +87,7 @@ describe('a heavy interactive page goes in whole', () => {
     expect(r.status).toBe(200);
     expect(w.kept.get(`pages/${m.id}/assets/city.glb`)?.bytes.length).toBe(40 * MB);
     expect(w.kept.get(`pages/${m.id}/assets/city.glb`)?.type).toBe('model/gltf-binary');
-    expect((await w.go(`/api/pages/${m.id}/assets/x.js`, { method: 'PUT', body: 'x', headers: { 'content-length': '1' } })).status).toBe(400);
+    expect((await w.go(`/api/pages/${m.id}/assets/x.html`, { method: 'PUT', body: 'x', headers: { 'content-length': '1' } })).status).toBe(400);
     const other = await world();
     expect((await other.go(`/api/pages/${m.id}/assets/b.glb`, { method: 'PUT', body: 'x', headers: { 'content-length': '1' } })).status).toBe(404);
   });

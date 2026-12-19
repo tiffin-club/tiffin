@@ -240,9 +240,9 @@ export function stageFaults(html: string): Fault[] {
   return out;
 }
 
-/** A script source a playing page can load: a library host's, or the app's own kit. */
+/** A script source a playing page can load: a library host's, the app's own kit, or the page's own file (its CSP names `assets/`, src/play/serve.ts). */
 function scriptAllowed(src: string): boolean {
-  if (src === KIT_JS_PATH) return true;
+  if (src === KIT_JS_PATH || /^(?:\.\/)?assets\/[a-z0-9][a-z0-9_.-]*\.m?js$/i.test(src) && !src.includes('..')) return true;
   try {
     const u = new URL(src);
     return u.protocol === 'https:' && ((SCRIPT_HOSTS as readonly string[]).includes(u.hostname) || (u.pathname === KIT_JS_PATH && /(^|\.)tiffin\.club$/.test(u.hostname)));
@@ -260,7 +260,7 @@ export function htmlFaults(html: string, character: Character | null): Fault[] {
   // A script from anywhere else never loads when the page plays (src/play/serve.ts): refused here, with where it pointed.
   for (const m of html.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"']*)["']/gi)) {
     const src = m[1]!.trim();
-    if (!scriptAllowed(src)) out.push(fault('NOT_GRANTED', `script[src="${src.slice(0, 60)}"]`, `a page loads scripts only from ${SCRIPT_HOSTS.join(', ')} or the kit (${KIT_JS_PATH}); put this one inline`));
+    if (!scriptAllowed(src)) out.push(fault('NOT_GRANTED', `script[src="${src.slice(0, 60)}"]`, `a page loads scripts only from its own files (assets/), ${SCRIPT_HOSTS.join(', ')} or the kit (${KIT_JS_PATH}); upload this one with the page`));
   }
   const scripts = (html.match(/<script\b[^>]*>[\s\S]*?<\/script>/gi) ?? []).join('\n');
   for (const m of html.matchAll(/\son(?:click|pointerdown|pointerup|touchstart|change|input)\s*=\s*["']\s*([A-Za-z_$][\w$]*)\s*\(/gi)) {

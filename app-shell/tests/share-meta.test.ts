@@ -37,7 +37,7 @@ describe('a shared link names its page to whoever it is sent to (a link sent to 
       expect(meta(html, 'og:site_name')).toBe('tiffin');
       expect(meta(html, 'og:title')).toBe('tiffin');
       expect(html).not.toMatch(/og:image|<script>"/);
-      expect(r.headers.get('content-security-policy')).toMatch(/script-src 'self'/);
+      expect(r.headers.get('content-security-policy')).toMatch(/script-src [^;]*\/assets\/ [^;]*\/look\.js;/);
     }
   });
   it('a named page is not answered from the plain shell\'s tag', async () => {
