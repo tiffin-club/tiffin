@@ -17,7 +17,7 @@ button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 #hud,#clk,#bt,.ctl{animation:in .6s cubic-bezier(.2,1,.3,1) both}#rbar{animation:in .6s .06s cubic-bezier(.2,1,.3,1) both}#turn,#turnB{animation-delay:.12s}#bt{animation-delay:.07s}
 @keyframes in{from{opacity:0;transform:translateY(8px)}}
 #info{left:68px}#info{animation-delay:.18s}
-#sheet{position:fixed;left:12px;right:84px;bottom:calc(var(--tf-safe-bottom,0px) + 96px);padding:18px 20px 20px;border-radius:22px;z-index:5;
+#sheet{position:fixed;left:12px;right:84px;bottom:calc(var(--tf-safe-bottom,0px) + 68px);padding:18px 20px 20px;border-radius:22px;z-index:5;
   background:#16120f;box-shadow:inset 0 0 0 1px rgba(243,236,226,.14);
   transform:translateY(130%);opacity:0;transition:transform .55s cubic-bezier(.22,1,.36,1),opacity .4s cubic-bezier(.22,1,.36,1)}
 #sheet.on{transform:none;opacity:1}
@@ -41,7 +41,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #rn small,.u{font-size:13px;color:var(--ink2);margin-left:6px;letter-spacing:0}
 #rbar{margin-top:12px;width:120px;height:2px;background:var(--ink3);border-radius:1px;overflow:hidden}
 #rbar i{display:block;height:100%;width:0;background:var(--ink);transform-origin:left}
-.ctl{position:absolute;left:16px;bottom:calc(var(--b) + 12px);width:44px;height:44px;border-radius:22px;display:grid;place-items:center;
+.ctl{position:absolute;left:16px;bottom:calc(var(--tf-safe-bottom,0px) + 12px);width:44px;height:44px;border-radius:22px;display:grid;place-items:center;
   background:#1b1612;box-shadow:inset 0 0 0 1px rgba(243,236,226,.18)}
 .ctl svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .ctl:active{transform:scale(.92)}
