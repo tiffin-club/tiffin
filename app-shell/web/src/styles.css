@@ -4,6 +4,12 @@
  */
 :root {
   --ease: cubic-bezier(.22, 1, .36, 1);
+  /* The app's glass (owner 12-19: "세라믹같냐", glassy as iOS's): a thin fill the page shows through, its colour kept and lifted
+     by the blur and saturation, a bright rim along the top fading down its sides, and a wide, faint shadow. On a dark page the
+     blur also deepens what is under it, so white words hold. The light page swaps the fill and the depth (data-light-page). */
+  --glass-fill: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .04));
+  --glass-filter: blur(14px) saturate(1.9) brightness(.72);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, .32), inset 0 0 0 .5px rgba(255, 255, 255, .16), inset 0 -1px 1px rgba(255, 255, 255, .06), 0 10px 30px rgba(0, 0, 0, .18);
   /* The back of a turned page: paper, a step off the dark ground, a warm white in the light look. */
   --leaf: #cfcabd;
   --leaf: #d9d5cb;
@@ -163,15 +169,19 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 /* The header's middle is glass: what is under it is blurred and deepened, so its words hold 4.5:1 on a white, black or
    photographed stage. Only the pill is glass (the header stays zero tall, and the mark and buttons stay bare), so it covers
    no more of the stage than the pill did. Where a browser cannot blur, the pill is solid. */
-.header .tabs { background: rgba(20, 20, 21, .72); -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8); }
+.header .tabs { background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
 .header .tabs button { color: var(--t1); }
 .header .tabs button[aria-selected='true'] { color: var(--on-t1); }
 /* A screen narrower than any iPhone class (a folded cover): the tabs narrow so the mark, the tabs and the buttons stay apart. */
 @media (max-width: 359px) { .header .mark { padding: 0 6px; } .header .tabs button, .header .tabs .thumb { width: 68px; } .header .tabs[data-tab='lounge'] .thumb { transform: translateX(68px); } }
-@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) { .header .tabs { background: #141415; } }
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) { .header .tabs { background: #141415; } :root[data-light-page] .header .tabs { background: #f4f2ee; } }
 /* The glass takes the light of the page under it (owner 12-19: dark glass over a light page read as grey fog). On a light page
-   (data-light-page) it is a white frost with graphite words and a graphite thumb; on a dark one it stays the dark glass above. */
-:root[data-light-page] .header .tabs { background: rgba(255, 255, 255, .62); box-shadow: inset 0 0 0 1px rgba(28, 28, 30, .08); }
+   (data-light-page) it is a clear glass, ringed by a bright rim and a hairline, with graphite words and a graphite thumb. */
+:root[data-light-page] {
+  --glass-fill: linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .02));
+  --glass-filter: blur(10px) saturate(1.7);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 -1px 0 rgba(255, 255, 255, .45), inset 0 0 0 .5px rgba(28, 28, 30, .1), inset 0 0 14px rgba(255, 255, 255, .4), 0 6px 24px rgba(28, 28, 30, .12), 0 1px 2px rgba(28, 28, 30, .08);
+}
 :root[data-light-page] .header .tabs button { color: #1c1c1e; }
 :root[data-light-page] .header .tabs .thumb { background: #1c1c1e; }
 :root[data-light-page] .header .tabs button[aria-selected='true'] { color: #fff; }
@@ -201,9 +211,9 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .app[data-focus] :is(.rail, .info, .tiffins) { translate: 0 12px; }
 /* The way back at the top right, where a full-screen view keeps its close (owner 12-19). */
 .focus-exit { position: absolute; z-index: 11; top: calc(var(--safe-top) + 4px); right: max(14px, calc(env(safe-area-inset-right) + 4px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; scale: .8; transition: opacity 200ms var(--ease), scale 300ms var(--ease), visibility 0s linear 200ms; }
-.focus-exit i { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; background: rgba(0, 0, 0, .3); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); color: rgba(255, 255, 255, .88); }
+.focus-exit i { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: rgba(255, 255, 255, .92); }
 .focus-exit i svg { width: 18px; height: 18px; }
-:root[data-light-page] .focus-exit i { background: rgba(255, 255, 255, .62); box-shadow: inset 0 0 0 1px rgba(28, 28, 30, .08); color: #1c1c1e; }
+:root[data-light-page] .focus-exit i { color: #1c1c1e; }
 .focus-exit[data-on] { opacity: 1; visibility: visible; pointer-events: auto; scale: 1; transition-delay: 160ms, 160ms, 0s; }
 .rail button[data-play] { background: rgba(255, 255, 255, .18); animation: playing 1.4s var(--ease) 1; }
 :root[data-light-page] .rail button[data-play] { background: rgba(28, 28, 30, .1); }
@@ -557,8 +567,7 @@ html[data-posture='medium'] .app:not([data-focus]) .face:has(> .tiffins) .pages,
 html[data-posture='medium'] .face:has(> .tiffins) .gallery, html[data-posture='expanded'] .face:has(> .tiffins) .gallery { padding-left: calc(var(--rail-w) + 4px); }
 @media (min-width: 720px) {
   /* Over a page that may be light, the rail stands on the app's glass: its own material (CONTENT_BOUNDARY.md), never the page's. */
-  .rail { right: 16px; padding: 4px 0; border-radius: 28px; background: rgba(20, 20, 21, .5); -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8); }
-  :root[data-light-page] .rail { background: rgba(255, 255, 255, .62); box-shadow: inset 0 0 0 1px rgba(28, 28, 30, .08); }
+  .rail { right: 16px; padding: 4px 0; border-radius: 28px; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
   .focus-exit { right: max(26px, calc(env(safe-area-inset-right) + 4px)); }
   .info { left: 32px; bottom: 32px; }
   .info[data-railed] { bottom: 100px; }
