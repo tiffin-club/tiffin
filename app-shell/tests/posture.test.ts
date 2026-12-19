@@ -41,8 +41,9 @@ describe('the window decides where the talk lives, not the device', () => {
 });
 
 describe('in Focus the page has the whole screen', () => {
-  it('the folded panel\'s lip steps back with the header and the rail; a lean-in still shows', () => {
-    expect(css).toMatch(/html\[data-posture='medium'\] \.app\[data-focus\] \.curtain\[data-state='closed'\], html\[data-posture='expanded'\] \.app\[data-focus\] \.curtain\[data-state='closed'\] \{ opacity: 0; visibility: hidden; pointer-events: none;/);
+  it('the folded lip and the standing lean-in pill step back with the header and the rail; an open talk stays', () => {
+    expect(css).toMatch(/html\[data-posture='medium'\] \.app\[data-focus\] \.curtain:not\(\[data-state='open'\]\), html\[data-posture='expanded'\] \.app\[data-focus\] \.curtain:not\(\[data-state='open'\]\) \{ opacity: 0; visibility: hidden; pointer-events: none;/);
+    expect(app).toMatch(/c === 'closed' && !focusNow\.current \? 'peek' : c/);
   });
 });
 

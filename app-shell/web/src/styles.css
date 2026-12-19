@@ -324,8 +324,9 @@ html[data-posture='medium'] .curtain[data-state='peek'], html[data-posture='expa
 /* The lip is a small rounded handle on the header's row, 4px short of the profile (12 + 44 from the edge), not the panel's whole width: only it takes a touch. */
 html[data-posture='medium'] .curtain:not([data-state='open']), html[data-posture='expanded'] .curtain:not([data-state='open']) { clip-path: inset(calc(100% - 44px) 60px 0 calc(100% - 180px) round 22px); }
 html[data-posture='medium'] .curtain:not([data-state='open']) .peek-hit, html[data-posture='expanded'] .curtain:not([data-state='open']) .peek-hit { left: calc(100% - 180px); right: 60px; height: 44px; }
-/* In Focus the page has the whole screen: the folded lip steps back with the header and the rail (a lean-in, 'peek', still shows). */
-html[data-posture='medium'] .app[data-focus] .curtain[data-state='closed'], html[data-posture='expanded'] .app[data-focus] .curtain[data-state='closed'] { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
+/* In Focus the page has the whole screen: the folded lip, and the pill that leans in until the talk is first opened (App.tsx leanNow),
+   step back with the header and the rail, and come back with them. No lean-in starts in Focus (focusNow); an open talk stays. */
+html[data-posture='medium'] .app[data-focus] .curtain:not([data-state='open']), html[data-posture='expanded'] .app[data-focus] .curtain:not([data-state='open']) { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
 /* The lit umbrella in the header stands where the lip would; while it is the way in, the lip steps aside. */
 html[data-posture='medium'] .app:has(.header [data-lit]) .curtain:not([data-state='open']), html[data-posture='expanded'] .app:has(.header [data-lit]) .curtain:not([data-state='open']) { visibility: hidden; }
 html[data-posture='medium'] .curtain[data-state='closed'] .talk, html[data-posture='expanded'] .curtain[data-state='closed'] .talk,
