@@ -27,4 +27,13 @@ describe('the foot of a page', () => {
     expect(isLight('rgb(20, 30, 60)')).toBe(false);
     expect(isLight('nonsense')).toBe(false);
   });
+  it('shows its page dots at 3:1 or more against the page, light or dark (WCAG 1.4.11)', () => {
+    const lum = (c: number[]): number => { const [r, g, b] = c.map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!; };
+    const over = (fg: number[], a: number, bg: number[]): number[] => fg.map((v, i) => v * a + bg[i]! * (1 - a));
+    const ratio = (a: number[], b: number[]): number => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x! + 0.05) / (y! + 0.05); };
+    const light = /\[data-light-page\] \.info \.dots i \{ background: rgba\(28, 28, 30, ([\d.]+)\)/.exec(css), dark = /^\.info \.dots i \{[^}]*background: rgba\(255, 255, 255, ([\d.]+)\)/m.exec(css);
+    const cream = [243, 240, 235], white = [255, 255, 255], night = [20, 20, 21];
+    for (const bg of [cream, white]) expect(ratio(over([28, 28, 30], Number(light![1]), bg), bg)).toBeGreaterThanOrEqual(3);
+    expect(ratio(over([255, 255, 255], Number(dark![1]), night), night)).toBeGreaterThanOrEqual(3);
+  });
 });

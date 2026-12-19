@@ -234,7 +234,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 :root[data-light-page] .rail button svg { filter: none; }
 :root[data-light-page] .rail span { color: #1c1c1e; text-shadow: none; }
 :root[data-light-page] .info .from { color: rgba(28, 28, 30, .72); }
-:root[data-light-page] .info .dots i { background: rgba(28, 28, 30, .26); }
+:root[data-light-page] .info .dots i { background: rgba(28, 28, 30, .52); }
 :root[data-light-page] .info .dots i[data-on] { background: #1c1c1e; }
 .info[data-railed] { bottom: calc(var(--safe-bottom) + 52px); }
 /* Mine's tiffins (Rail.tsx Tiffins): a see-through pill of disks at the foot (the solid one was heavy). The page shows behind it crisp, never blurred (12-09); the disks are a tint of the ink, only the picked one is solid. */
