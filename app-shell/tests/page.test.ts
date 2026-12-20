@@ -461,12 +461,13 @@ describe('the owner sends a page from Mine to the Lounge', () => {
     expect((await feedOf(other, 'lounge')).map((p) => p.id)).not.toContain(m.id);
     expect((await feedOf(go, 'mine')).find((p) => p.id === m.id)?.lounge).toBeUndefined();
   });
-  it('Focus\'s ⋯ sends Mine\'s own pages, and Share has its own mark', async () => {
+  it('Focus\'s rail sends Mine\'s own pages, and Share has its own mark', async () => {
     const { readFileSync } = await import('node:fs');
     const src = (f: string) => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
     expect(src('App.tsx')).toMatch(/const own = page && on === 'mine' && page\.id\.startsWith\('pg_'\) && !page\.kept;/);
-    expect(src('App.tsx')).toMatch(/aria-pressed=\{inLounge\} onClick=\{\(\) => send\(page\)\}>[^\n]*\{inLounge \? 'In the Lounge' : 'Send to the Lounge'\}/);
-    expect(src('More.tsx')).toMatch(/onClick=\{onShare\}><span className="row-mark"><Share \/><\/span>Share<\/button>/);
+    expect(src('App.tsx')).toMatch(/publish=\{own \? \{ on: inLounge, onTap: \(\) => send\(page\) \} : undefined\}/);
+    expect(src('Rail.tsx')).toMatch(/\{publish\.on \? 'In the Lounge' : 'Send to the Lounge'\}/);
+    expect(src('Rail.tsx')).toMatch(/aria-label="Share" onClick=\{onShare\}><Share size=\{26\} \/><\/button>/);
   });
 });
 

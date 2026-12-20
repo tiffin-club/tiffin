@@ -190,11 +190,11 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .app[data-focus] .header { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), translate 360ms cubic-bezier(.32, .72, 0, 1), visibility 0s linear 200ms; }
 .app[data-focus] .header { translate: 0 -12px; }
 /* The way back at the top right, where a full-screen view keeps its close (owner 12-19). */
-.focus-exit, .focus-more { position: absolute; z-index: 11; top: calc(var(--safe-top) + 4px); right: max(14px, calc(env(safe-area-inset-right) + 4px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; scale: .8; transition: opacity 200ms var(--ease), scale 300ms var(--ease), visibility 0s linear 200ms; }
-:is(.focus-exit, .focus-more) i { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: rgba(255, 255, 255, .92); }
-:is(.focus-exit, .focus-more) i svg { width: 18px; height: 18px; }
-:root[data-light-page] :is(.focus-exit, .focus-more) i { color: #1c1c1e; }
-:is(.focus-exit, .focus-more)[data-on] { opacity: 1; visibility: visible; pointer-events: auto; scale: 1; transition-delay: 160ms, 160ms, 0s; }
+.focus-exit { position: absolute; z-index: 11; top: calc(var(--safe-top) + 4px); right: max(14px, calc(env(safe-area-inset-right) + 4px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; scale: .8; transition: opacity 200ms var(--ease), scale 300ms var(--ease), visibility 0s linear 200ms; }
+.focus-exit i { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: rgba(255, 255, 255, .92); }
+.focus-exit i svg { width: 18px; height: 18px; }
+:root[data-light-page] .focus-exit i { color: #1c1c1e; }
+.focus-exit[data-on] { opacity: 1; visibility: visible; pointer-events: auto; scale: 1; transition-delay: 160ms, 160ms, 0s; }
 @keyframes playing { 0% { scale: 1; } 35% { scale: 1.18; } 100% { scale: 1; } }
 /* The foot, one line of 44 over the page (spec 12-16 ④: the page runs under the whole screen; the app's marks float over it).
    The line of pages (#569): a sweep along it, the arrows at its ends and each dot turn the page the way a key does (Rail.tsx
@@ -493,7 +493,7 @@ html[data-posture='medium'] .curtain:not([data-state='open']) .grip, html[data-p
   .curtain[data-state='peek'] .grip i, .grip .hint svg { animation: none; }
   .curtain, .app, .scene, .curtain-body, .pf-group, .face { transition: none; }
   .brolly .turn, .brolly i { animation: none; }
-  .focus-exit, .focus-more, .app[data-focus] .header { transition: none; }
+  .focus-exit, .app[data-focus] .header { transition: none; }
   .brolly { animation: writing 1200ms var(--ease) infinite both; }
 }
 
@@ -671,7 +671,7 @@ body[data-player-full] { overflow: hidden; }
 .more-veil { background: transparent; animation: none; }
 /* More: a menu grown out of the ⋯, the rail's last button (48px, 16px under it, the rail 12px in and 76px up), as iOS opens a
    button's menu (owner 12-13): it stands just over the ⋯, at the rail's own edge, and grows up out of it. Groups of rows, apart. */
-.more-menu { position: fixed; z-index: 41; right: 12px; bottom: calc(var(--safe-bottom) + 76px + 16px + 48px + 4px); width: 248px; max-width: calc(100% - 24px); display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; background: var(--raised); box-shadow: 0 8px 32px rgba(0, 0, 0, .32); transform-origin: calc(100% - 24px) 100%; animation: menu-in 260ms var(--ease) both; }
+.more-menu { position: fixed; z-index: 41; right: 12px; bottom: calc(var(--safe-bottom) + 24px + 48px + 8px); width: 248px; max-width: calc(100% - 24px); display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; background: var(--raised); box-shadow: 0 8px 32px rgba(0, 0, 0, .32); transform-origin: calc(100% - 24px) 100%; animation: menu-in 260ms var(--ease) both; }
 .more-menu .rows { max-width: none; border-radius: 0; }
 .more-menu .rows + .rows { box-shadow: inset 0 1px 0 var(--line); }
 @keyframes menu-in { from { transform: scale(.4); opacity: 0; } }
@@ -1043,6 +1043,19 @@ body[data-player-full] { overflow: hidden; }
 .player-stage { position: absolute; inset: 0; z-index: 3; background: var(--tone, var(--deep)); animation: player-in 280ms var(--ease) both; }
 @keyframes player-in { from { opacity: 0; scale: .96; } }
 @media (prefers-reduced-motion: reduce) { .player-stage { animation: none; } }
-.focus-more { right: max(62px, calc(env(safe-area-inset-right) + 52px)); }
 /* The reasons a page is reported, in the menu's place (More.tsx): the list scrolls on a short screen and never the page under it. */
 .more-menu .reasons { max-height: calc(100dvh - var(--safe-bottom, 0px) - 220px); overflow-y: auto; overscroll-behavior: contain; }
+/* The rail beside the page in Focus (Rail.tsx, owner 2026-12-20: the icon rail back, not an eleven-row menu): bare icons on the
+   page's own light, white on a dark page and graphite on a light one; from a tablet's width up it stands on the app's glass. */
+.rail { position: absolute; z-index: 11; right: max(12px, calc(env(safe-area-inset-right) + 4px)); bottom: calc(var(--safe-bottom) + 24px); display: flex; flex-direction: column; align-items: center; gap: 0; animation: rail-in 240ms var(--ease) both; }
+.rail button { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; color: #fff; touch-action: manipulation; }
+.rail button svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45)); }
+.rail button[data-bare] { margin-bottom: 16px; }
+.rail button:last-child { margin-bottom: 0; }
+.rail button:active { scale: .9; }
+.rail span { height: 16px; margin: 0; font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
+:root[data-light-page] .rail button, :root[data-light-page] .rail span { color: #1c1c1e; text-shadow: none; }
+:root[data-light-page] .rail button svg { filter: none; }
+@keyframes rail-in { from { opacity: 0; translate: 0 12px; } }
+@media (min-width: 720px) { .rail { right: 16px; padding: 4px 0; border-radius: 28px; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); } .rail button[data-bare] { margin-bottom: 4px; } }
+@media (prefers-reduced-motion: reduce) { .rail { animation: none; } .rail button:active { scale: 1; } }

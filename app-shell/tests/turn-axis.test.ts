@@ -130,7 +130,7 @@ describe('the app goes into Focus by a tap on the page or its button, and its wa
   });
   it('the way back sits at the top right, inside the insets', () => {
     const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
-    expect(css).toMatch(/\.focus-exit, \.focus-more \{[^}]*top: calc\(var\(--safe-top\) \+ 4px\);[^}]*right: max\(14px, calc\(env\(safe-area-inset-right\) \+ 4px\)\)/);
+    expect(css).toMatch(/\.focus-exit \{[^}]*top: calc\(var\(--safe-top\) \+ 4px\);[^}]*right: max\(14px, calc\(env\(safe-area-inset-right\) \+ 4px\)\)/);
   });
 });
 

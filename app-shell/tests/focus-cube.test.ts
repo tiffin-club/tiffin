@@ -31,12 +31,12 @@ describe('Focus turns to the next work as a cube', () => {
     expect(read('styles.css')).toMatch(/\.pages\[data-cube\] \{ perspective: /);
   });
 
-  it('has a key and a button for the same turn', () => {
+  // Owner 2026-12-20: Previous and Next left the menu (the sweep and the keys turn); the key stays (INTERACTION_SPEC §5: a button or a key).
+  it('has a key for the same turn', () => {
     const app = read('App.tsx');
     expect(app).toMatch(/if \(across\(e\) && !writing\(e\.target\)\) \{ const s = e\.key === 'ArrowRight' \? 1 : e\.key === 'ArrowLeft' \? -1 : 0; if \(s\) \{ e\.preventDefault\(\); turner\.current\?\.key\(s\); \} \}/);
     expect(app).toMatch(/hand=\{turner\}/);
-    expect(app).toMatch(/>Previous<\/button>/);
-    expect(app).toMatch(/>Next<\/button>/);
+    expect(app).not.toMatch(/>Previous<\/button>|>Next<\/button>/);
     // The bridge hands Ctrl or Cmd with ← → up in Focus too, before it keeps every other key for the page.
     const bridge = readFileSync(new URL('../src/play/bridge.client.js', import.meta.url), 'utf8');
     expect(bridge.indexOf('say({ tiffin: "key", key: k, across: true })')).toBeLessThan(bridge.indexOf('if (inside() && k !== "Escape") return;'));

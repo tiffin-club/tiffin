@@ -16,9 +16,9 @@ describe('making a Lounge tiffin yours, from the rail', () => {
     for (const [tab, id] of [['lounge', 'weather'], ['lounge', 'first'], ['mine', 't-knit-example'], ['mine', 'f-abcdefghijkl'], ['like', 't-knit-example']] as const) expect([tab, id, forkable(tab, id)]).toEqual([tab, id, false]);
   });
 
-  it('is a row under Focus\'s ⋯ for a Lounge page, and the page made yours stays in Focus, now on Mine\'s shelf', () => {
+  it('is on the rail beside a Lounge page in Focus, and the page made yours stays in Focus, now on Mine\'s shelf', () => {
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-    expect(app).toMatch(/\{on === 'lounge' && forkable\('lounge', page\.id\) && <button className="row tap" type="button" onClick=\{fork\}>[^\n]*\{forkLabel\(\)\}<\/button>\}/);
+    expect(app).toMatch(/onFork=\{on === 'lounge' && forkable\('lounge', page\.id\) \? fork : undefined\}/);
     // Signed out, the tap brings the person to where signing in is; made, Focus stays on it once the strip has it again.
     expect(app).toMatch(/const fork = \(\): void => \{[\s\S]*?if \(!me\?\.person\) \{ setMore\(false\); setBring\([^;]*\); begin\('hello'\); return; \}[\s\S]*?wanted\.current = r\.page; setLoaded\(false\); setFresh/);
     expect(readFileSync(new URL('../web/src/More.tsx', import.meta.url), 'utf8')).not.toMatch(/Make it mine|forkLabel/);

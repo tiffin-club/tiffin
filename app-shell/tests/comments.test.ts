@@ -144,10 +144,10 @@ describe('comments on a Lounge page', () => {
     expect(pages[0]!.comments).toBe(2);
   });
 
-  it('the worker hears it, and Focus\'s ⋯ holds the comments of a store page in the Lounge', () => {
+  it('the worker hears it, and Focus\'s rail holds the comments of a store page in the Lounge', () => {
     expect(readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8')).toMatch(/await comments\(request, env\)/);
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-    expect(app).toMatch(/\{commentable && <button className="row tap" type="button" onClick=\{\(\) => \{ setMore\(false\); setSaid\(true\); \}\}>/);
+    expect(app).toMatch(/said=\{commentable \? \{ count: counts\[page\.id\] \?\? page\.comments \?\? 0, onOpen: \(\) => setSaid\(true\) \} : undefined\}/);
   });
 });
 
