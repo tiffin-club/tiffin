@@ -233,9 +233,9 @@ export function App(): JSX.Element {
   // what they saved from the Lounge, and what they have read.
   const featured = useMemo(() => featuredOf(lounge, readThen.current), [lounge]);
   const shelves = useMemo<Bay[]>(() => [{ id: 'lounge', pages: lounge }], [lounge]);
-  const mineShelves = useMemo<Bay[]>(() => [{ id: 'uploads', label: 'Uploads', pages: mine.filter((p) => !p.kept) }, { id: 'saved', label: 'Saved', pages: mine.filter((p) => p.kept) }, { id: 'read', label: 'Read', pages: archiveOf(line, read) }], [mine, line, read]);
+  const mineShelves = useMemo<Bay[]>(() => [{ id: 'uploads', label: 'Uploads', pages: mine.filter((p) => !p.kept) }, { id: 'saved', label: 'Saved', pages: mine.filter((p) => p.kept && !p.key) }, { id: 'shared', label: 'Shared with you', pages: mine.filter((p) => p.kept && p.key) }, { id: 'read', label: 'Read', pages: archiveOf(line, read) }], [mine, line, read]);
   /** The shelf a page stands on, for Focus to go along. */
-  const bayOf = (id: string): Bay['id'] => (lounge.some((p) => p.id === id) ? 'lounge' : mine.some((p) => p.id === id && p.kept) ? 'saved' : 'uploads');
+  const bayOf = (id: string): Bay['id'] => (lounge.some((p) => p.id === id) ? 'lounge' : mine.some((p) => p.id === id && p.kept) ? (mine.some((p) => p.id === id && p.key) ? 'shared' : 'saved') : 'uploads');
   // The page a link or a reload names opens in Focus once the strip has it; where the app opens on the Lounge, the strip starts there.
   useEffect(() => {
     if (!loaded) return;

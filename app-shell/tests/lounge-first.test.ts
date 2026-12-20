@@ -37,7 +37,7 @@ describe('the Lounge, first', () => {
 
 describe('the Profile', () => {
   it('holds the person\'s uploads, what they saved, and what they read, the latest first', () => {
-    expect(read('App.tsx')).toMatch(/\[\{ id: 'uploads', label: 'Uploads', pages: mine\.filter\(\(p\) => !p\.kept\) \}, \{ id: 'saved', label: 'Saved', pages: mine\.filter\(\(p\) => p\.kept\) \}, \{ id: 'read', label: 'Read', pages: archiveOf\(line, read\) \}\]/);
+    expect(read('App.tsx')).toMatch(/\[\{ id: 'uploads', label: 'Uploads', pages: mine\.filter\(\(p\) => !p\.kept\) \}, \{ id: 'saved', label: 'Saved', pages: mine\.filter\(\(p\) => p\.kept && !p\.key\) \}, \{ id: 'shared', label: 'Shared with you', pages: mine\.filter\(\(p\) => p\.kept && p\.key\) \}, \{ id: 'read', label: 'Read', pages: archiveOf\(line, read\) \}\]/);
     expect(archiveOf([{ id: 'a' }, { id: 'b' }, { id: 'c' }], { a: 1, c: 3 }).map((p) => p.id)).toEqual(['c', 'a']);
   });
   it('counts a page read once it has been in Focus as long as a view, and keeps it on this device', () => {
@@ -80,5 +80,12 @@ describe('the cube between them', () => {
     expect(css).toMatch(/\.strip\[data-pager\] \{[^}]*scroll-snap-type: x mandatory;[^}]*touch-action: pan-x;/);
     expect(css).toMatch(/\.strip\[data-pager\] \.slot \{[^}]*flex: 0 0 100%;[^}]*scroll-snap-stop: always;/);
     expect(read('Header.tsx')).toMatch(/onTab\('mine'\)\}>Mine<\/button>/);
+  });
+  it("shows each of the person's own pages' views and remixes in Mine, its Lounge copy's counted in", () => {
+    const routes = readFileSync(new URL('../src/store/routes.ts', import.meta.url), 'utf8');
+    expect(routes).toMatch(/copyIdOf\(id\)/);
+    expect(routes).toMatch(/tally\('page_views'\), tally\('kept_pages'\)/);
+    expect(routes).toMatch(/owned\.has\(x\.id\) \? \{ views: views\.get\(x\.id\) \?\? 0, remixes: remixes\.get\(x\.id\) \?\? 0 \}/);
+    expect(read('Strip.tsx')).toMatch(/p\.views !== undefined && <span className="card-count"/);
   });
 });
