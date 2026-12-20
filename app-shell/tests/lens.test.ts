@@ -47,7 +47,7 @@ describe('the lens: the expert a page needs, chosen by the model and read as mat
     expect(lensIn(JSON.stringify({ expert: 'e', judge: 'j', spec: '  \u200b ' }))).not.toHaveProperty('spec');
   });
   it('cuts a spec at 500 characters and reads a whole answer with every field filled', () => {
-    const full = { expert: 'a pace coach', check: [1, 2, 3, 4].map((n) => ({ fact: 'fact ' + n, found: 'x'.repeat(300) })), tools: [{ tool: 'weather', place: 'Busan' }], judge: 'j'.repeat(300), drop: 'd'.repeat(200), stack: 'chart', spec: 's'.repeat(900) };
+    const full = { expert: 'a pace coach', check: [1, 2, 3, 4].map((n) => ({ fact: 'fact ' + n, found: 'x'.repeat(300) })), tools: [{ tool: 'weather', q: 'Busan' }], judge: 'j'.repeat(300), drop: 'd'.repeat(200), stack: 'chart', spec: 's'.repeat(900) };
     const l = lensIn(JSON.stringify(full))!;
     expect(l.spec).toHaveLength(500);
     expect(l.stack).toEqual(['chart']);

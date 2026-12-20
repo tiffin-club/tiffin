@@ -7,9 +7,12 @@
  * leaves only through the app (src/play/bridge.ts), which is where tiffin keeps the one way out to a store.
  */
 
+import { privateHost } from '../safety/hosts.js';
 import { FONT_DIR } from './fonts.js';
 import { KIT_CSS_PATH, KIT_JS_PATH } from './microkit.js';
 import { THREE_DIR } from './three.js';
+
+export { privateHost } from '../safety/hosts.js';
 
 /** Where a page may load scripts, styles and fonts from. Agent-made HTML often uses these. */
 export const SCRIPT_HOSTS = ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'unpkg.com', 'cdn.tailwindcss.com', 'esm.sh'] as const;
@@ -26,13 +29,6 @@ export const granted = (u: string): boolean => { try { const x = new URL(u); ret
 export const MODEL_PAGE = '<meta name="tiffin-page" content="model">';
 const MARK = /<meta name="tiffin-page" content="model"(?: data-pictures="([^"]*)")?>/gi;
 export const modelPage = (html: string): boolean => /<meta name="tiffin-page" content="model"/i.test(html);
-
-/** Hosts a fetch must not reach: loopback, private and link-local ranges, and any IP literal of IPv6. */
-export function privateHost(host: string): boolean {
-  const h = host.toLowerCase();
-  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.internal') || h.startsWith('[')) return true;
-  return /^(0\.|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(h);
-}
 
 /** The sites whose pictures a model's page may show: those of photos the server read for it. Twelve at most, https, public. */
 export function pictureHosts(urls: readonly unknown[]): string[] {

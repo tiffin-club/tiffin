@@ -37,15 +37,24 @@ describe('the weather a person sees first', () => {
     expect(await cityOf(placeOf('KR'), osm({ city: 'x' }))).toBeNull();
     expect(seen).toEqual([]);
   });
-  it('is read from Open-Meteo for that place, in its unit, today and the next twelve hours', async () => {
+  it('is read from MET Norway for that place, in its unit, today and the next twelve hours', async () => {
     asked.length = 0;
     const w = (await readWeather(placeOf('US'), meteo))!;
-    expect(asked[0]).toMatch(/^https:\/\/api\.open-meteo\.com\/v1\/forecast\?/);
-    expect(asked[0]).toContain('latitude=38.9');
-    expect(asked[0]).toContain('temperature_unit=fahrenheit');
-    expect(w).toMatchObject({ now: 2, feels: -2, kind: 'cloud', day: true, hi: 6, lo: -3, wind: 11, uv: 2, sunrise: '07:33', sunset: '17:14' });
+    expect(asked[0]).toMatch(/^https:\/\/api\.met\.no\/weatherapi\/locationforecast\/2\.0\/complete\?/);
+    expect(asked[0]).toContain('lat=38.9');
+    expect(asked[0]).not.toContain('temperature_unit');
+    // MET answers in Celsius and m/s: the page's unit is applied here (Washington in December at 19:00 local: night).
+    expect(w).toMatchObject({ now: 35, feels: 28, kind: 'cloud', day: false, hi: 44, lo: 26, wind: 7, uv: 1 });
+    expect(w.sunrise).toMatch(/^\d\d:\d\d$/);
+    expect(w.sunset).toMatch(/^\d\d:\d\d$/);
     expect(w.hours).toHaveLength(12);
     expect(w.hours[6]).toMatchObject({ kind: 'rain', rain: 48 });
+    // The capital in its own unit: Seoul, 09:00 local, °C and km/h.
+    const seoul = (await readWeather(placeOf('KR'), meteo))!;
+    expect(seoul).toMatchObject({ now: 2, feels: -2, kind: 'cloud', day: true, hi: 6, lo: -3, wind: 11, uv: 2 });
+    expect(seoul.sunrise).toMatch(/^07:3\d$/);
+    expect(seoul.sunset).toMatch(/^17:1\d$/);
+    expect(seoul.hours[6]).toMatchObject({ feels: 1, wind: 15, uv: 1.4, mm: 0.4, humidity: 78 });
     // Kept ten minutes at the edge, by place, but only where it answered; the heartbeat asks the source itself.
     const inits: (RequestInit | undefined)[] = [];
     const spy = async (_u: RequestInfo | URL, init?: RequestInit): Promise<Response> => { inits.push(init); return Response.json(METEO); };
@@ -75,9 +84,12 @@ describe('the weather a person sees first', () => {
   });
   it('plays a front as long as any tiffin page\'s: the sky alone goes on to the hour that matters, no graph, no H and L', async () => {
     const w = (await readWeather(placeOf('KR'), meteo)) as Weather;
-    // Rain at even odds or more: the first hour it is most likely. Otherwise the hour furthest from now in temperature.
+    // Rain at even odds or more: the first hour it is most likely. Without a probability, the wettest hour; a dry day,
+    // the hour furthest from now in temperature.
     expect(momentOf(w)).toBe(11);
-    const dry = { ...w, hours: w.hours.map((h, i) => ({ ...h, rain: 0, temp: i === 4 ? -6 : 2 })) };
+    const wet = { ...w, hours: w.hours.map((h, i) => ({ ...h, rain: 0, mm: i === 7 ? 1.2 : 0 })) };
+    expect(momentOf(wet)).toBe(7);
+    const dry = { ...w, hours: w.hours.map((h, i) => ({ ...h, rain: 0, mm: 0, temp: i === 4 ? -6 : 2 })) };
     expect(momentOf(dry)).toBe(4);
     const html = weatherPage(placeOf('KR', '37.5,127'), w);
     const d = Number(html.match(/var d = (\d+)/)?.[1]);
@@ -119,7 +131,7 @@ describe('the weather a person sees first', () => {
     expect(prevented).toBe(1);
   });
   it('its sky follows the hour the mark is on, as the sky would look then: day, night, or the glow at either edge', async () => {
-    // Sunrise 07:33, sunset 17:14 (the fixture): within an hour of either is the glow, between them day, else night.
+    // Sunrise 07:33, sunset 17:14: within an hour of either is the glow, between them day, else night.
     expect(['07:00', '08:00', '09:00', '16:00', '17:00', '18:00', '23:00', '03:00'].map((at) => phaseOf(at, '07:33', '17:14')))
       .toEqual(['glow', 'glow', 'day', 'day', 'glow', 'glow', 'night', 'night']);
     const w = (await readWeather(placeOf('KR', '37.5,127'), meteo)) as Weather;
@@ -168,7 +180,7 @@ describe('the weather a person sees first', () => {
   });
   it('its back can be touched: an hour tapped stays on the back, is lit, and the facts below turn to that hour\'s', async () => {
     const w = (await readWeather(placeOf('KR', '37.5,127'), meteo)) as Weather;
-    // The hour's own detail is read from Open-Meteo with its sky: feels-like, wind, UV, rain in mm, humidity.
+    // The hour's own detail is read from MET Norway with its sky: feels-like, wind, UV, rain in mm, humidity.
     expect(w.hours[6]).toMatchObject({ feels: 1, wind: 15, uv: 1.4, mm: 0.4, humidity: 78 });
     for (const where of [placeOf('KR', '37.5,127'), placeOf('KR')]) {
       const page = weatherPage(where, w);
@@ -201,16 +213,17 @@ describe('the weather a person sees first', () => {
     hours[0]!.on.click!();
     expect([feels.dataset.t, wind.textContent]).toEqual([String(w.feels), `${w.wind} km/h`]);
   });
-  it('finds a place the person asks about by name, from Open-Meteo\'s geocoder, in the unit its country reads', async () => {
+  it('finds a place the person asks about by name, from OpenStreetMap\'s Nominatim, in the unit its country reads', async () => {
     const seen: string[] = [];
-    const geo = (results?: unknown[]) => async (u: RequestInfo | URL): Promise<Response> => { seen.push(String(u)); return Response.json(results ? { results } : {}); };
-    expect(await placeFound('Boston', geo([{ name: 'Boston', latitude: 42.358, longitude: -71.0598, country_code: 'US' }]))).toEqual({ name: 'Boston', lat: 42.36, lon: -71.06, unit: 'F', here: false });
-    expect(seen[0]).toMatch(/^https:\/\/geocoding-api\.open-meteo\.com\/v1\/search\?/);
-    expect(seen[0]).toContain('name=Boston');
-    expect(seen[0]).toContain('language=en');
-    // Asked in Korean, it is asked in Korean: the geocoder finds "부산" only then.
-    expect(await placeFound('부산', geo([{ name: '부산', latitude: 35.1, longitude: 129.04, country_code: 'KR' }]))).toMatchObject({ name: '부산', unit: 'C' });
-    expect(seen[1]).toContain('language=ko');
+    const geo = (hits?: unknown[]) => async (u: RequestInfo | URL): Promise<Response> => { seen.push(String(u)); return Response.json(hits ?? []); };
+    expect(await placeFound('Boston', geo([{ name: 'Boston', lat: '42.358', lon: '-71.0598', address: { country_code: 'us' } }]))).toEqual({ name: 'Boston', lat: 42.36, lon: -71.06, unit: 'F', here: false, country: 'US' });
+    expect(seen[0]).toMatch(/^https:\/\/nominatim\.openstreetmap\.org\/search\?/);
+    expect(new URL(seen[0]!).searchParams.get('q')).toBe('Boston');
+    expect(new URL(seen[0]!).searchParams.get('accept-language')).toBe('en');
+    expect(new URL(seen[0]!).searchParams.get('limit')).toBe('1');
+    // Asked in Korean, it is asked in Korean.
+    expect(await placeFound('부산', geo([{ name: '부산', lat: '35.1', lon: '129.04', address: { country_code: 'kr' } }]))).toMatchObject({ name: '부산', unit: 'C', country: 'KR' });
+    expect(new URL(seen[1]!).searchParams.get('accept-language')).toBe('ko');
     // Nothing found, nothing asked, no answer: no place, never a guess.
     expect(await placeFound('zzzzqq', geo())).toBeNull();
     seen.length = 0;
@@ -285,7 +298,7 @@ describe('the app serves it first', () => {
     const r = await get('/play/weather?at=35.1,129.04');
     expect(r.status).toBe(200);
     expect(r.headers.get('content-security-policy')).toContain('sandbox allow-scripts');
-    expect(asked[0]).toContain('latitude=35.1');
+    expect(asked.find((u) => u.includes('api.met.no'))).toContain('lat=35.1');
     // Where the person is, by its city's name.
     const named = await (async () => { vi.stubGlobal('fetch', async (u: RequestInfo | URL) => (String(u).includes('nominatim') ? Response.json({ address: { city: 'Busan' } }) : meteo(u))); return (await get('/play/weather?at=35.1,129.04')).text(); })();
     expect(named).toContain('<div class="place">Busan</div>');
@@ -294,15 +307,15 @@ describe('the app serves it first', () => {
     expect((await get('/play/weather')).status).toBe(503);
   });
   it('plays the weather of a place asked for by name, and when there is no such place, the weather it had, turned to the back', async () => {
-    const find = (hit: boolean) => async (u: RequestInfo | URL): Promise<Response> => (String(u).includes('geocoding-api') ? Response.json(hit ? { results: [{ name: 'Boston', latitude: 42.36, longitude: -71.06, country_code: 'US' }] } : {}) : meteo(u));
+    const find = (hit: boolean) => async (u: RequestInfo | URL): Promise<Response> => (String(u).includes('nominatim.openstreetmap.org/search') ? Response.json(hit ? [{ name: 'Boston', lat: '42.36', lon: '-71.06', address: { country_code: 'us' } }] : []) : meteo(u));
     vi.stubGlobal('fetch', find(true));
     asked.length = 0;
     const found = await get('/play/weather?q=Boston');
     const html = await found.text();
     expect(found.status).toBe(200);
     expect(html).toContain('<div class="place">Boston</div>');
-    expect(asked.find((u) => u.includes('open-meteo.com/v1/forecast'))).toContain('latitude=42.36');
-    expect(asked.find((u) => u.includes('forecast'))).toContain('temperature_unit=fahrenheit');
+    expect(asked.find((u) => u.includes('api.met.no/weatherapi/locationforecast'))).toContain('lat=42.36');
+    expect(html).toContain('Weather data from MET Norway');
     expect(html).toMatch(/var d = 14, t = 0,/);
     vi.stubGlobal('fetch', find(false));
     const miss = await (await get('/play/weather?q=zzzzqq')).text();
