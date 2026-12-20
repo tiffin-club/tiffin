@@ -1096,6 +1096,13 @@ body[data-player-full] { overflow: hidden; }
 .slot[data-hero] { position: relative; gap: 0; }
 .slot[data-hero] .card { height: 100dvh; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
 .slot[data-hero] .card-name { position: absolute; left: max(20px, env(safe-area-inset-left)); right: 88px; bottom: calc(var(--safe-bottom) + 28px); padding: 0; font-size: 22px; line-height: 28px; font-weight: 700; color: #fff; text-shadow: 0 1px 12px rgba(0, 0, 0, .55); pointer-events: none; }
+/* The Lounge as a pager (owner 2026-12-20, final spec): one work full screen at a time, a sideways swipe to the next; it never turns the cube. */
+.strip[data-pager] { display: flex; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; touch-action: pan-x; padding: 0; -webkit-mask-image: none; mask-image: none; }
+.strip[data-pager] .shelf { display: contents; }
+.strip[data-pager] .shelf-name { display: none; }
+.strip[data-pager] .slot { flex: 0 0 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+.strip[data-pager] .card { touch-action: pan-x; }
+.strip[data-pager] > .first { flex: 0 0 100%; align-self: center; }
 .slot[data-hero]::after { content: ''; position: absolute; inset: auto 0 0 0; height: 45%; background: linear-gradient(transparent, rgba(0, 0, 0, .72)); pointer-events: none; }
 /* A light featured page keeps the header readable: a short shade under the wordmark and the pill. */
 .slot[data-hero]::before { content: ''; position: absolute; inset: 0 0 auto 0; height: calc(var(--safe-top) + 120px); background: linear-gradient(rgba(0, 0, 0, .5), transparent); pointer-events: none; z-index: 1; }
