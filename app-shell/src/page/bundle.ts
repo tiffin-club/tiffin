@@ -200,7 +200,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     takeOf = of.take_of ?? of.id; takeTrack = of.track_id;
   }
   // Every page is published into one of the person's tiffins: by its id, or by its subject (found or made).
-  const tiffin = await tiffinFor(env.DB, personId, takeTrack ? { id: takeTrack } : b.tiffin !== undefined ? { id: b.tiffin } : { subject: b.subject, field: b.field });
+  const tiffin = await tiffinFor(env.DB, personId, takeTrack ? { id: takeTrack } : b.tiffin !== undefined ? { id: b.tiffin } : { subject: b.subject, field: b.field }, env);
   if ('error' in tiffin) return tiffin.error === 'TIFFIN_LIMIT' ? [tiffin, 429] : [tiffin.error === 'NOT_FOUND' ? { error: 'NO_TIFFIN' } : { error: 'BAD_TIFFIN' }, 400];
   const title = text(b.title, 80);
   if (!title) return [{ error: 'BAD_TITLE' }, 400];

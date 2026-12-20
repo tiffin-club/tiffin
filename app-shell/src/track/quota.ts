@@ -7,12 +7,18 @@ import { isTwin } from '../gate.js';
 /** The day's own pages: 20. A twin opens it in wrangler.toml's [env.staging]/[env.hermes] vars (UPLOADS_PER_DAY, as #597 did for makes); production keeps 20. */
 export const UPLOADS_PER_DAY = 20, TIFFINS_PER_DAY = 10;
 
-export interface QuotaEnv { APP_ORIGIN?: string; /** A twin's own day's uploads, from wrangler.toml's env vars. Production never sets it. */ UPLOADS_PER_DAY?: string }
+export interface QuotaEnv { APP_ORIGIN?: string; /** A twin's own day's uploads, from wrangler.toml's env vars. Production never sets it. */ UPLOADS_PER_DAY?: string; /** A twin's own day's new tiffins, the same way (12-20). */ TIFFINS_PER_DAY?: string }
 
 /** The most pages a person uploads themself in a day: the constant, or a twin's own count (1 to 1000); never production's. */
 export const uploadsADay = (env: QuotaEnv): number => {
   const n = Number(env.UPLOADS_PER_DAY);
   return isTwin(env) && Number.isInteger(n) && n >= 1 && n <= 1000 ? n : UPLOADS_PER_DAY;
+};
+
+/** The most new tiffins a person starts in a day: the constant, or a twin's own count (1 to 1000); never production's. */
+export const tiffinsADay = (env: QuotaEnv): number => {
+  const n = Number(env.TIFFINS_PER_DAY);
+  return isTwin(env) && Number.isInteger(n) && n >= 1 && n <= 1000 ? n : TIFFINS_PER_DAY;
 };
 
 const count = async (db: D1Database, key: string): Promise<number> =>
@@ -23,7 +29,7 @@ export const spendUpload = async (env: { DB: D1Database } & QuotaEnv, personId: 
   (await count(env.DB, 'upload:' + personId)) <= uploadsADay(env);
 
 /** Whether the person may have a tiffin of this key: one already kept always; a new one counts against the day. */
-export async function roomForTiffin(db: D1Database, personId: string, key: string): Promise<boolean> {
+export async function roomForTiffin(db: D1Database, personId: string, key: string, env: QuotaEnv = {}): Promise<boolean> {
   if (await db.prepare('SELECT 1 FROM tracks WHERE person_id = ? AND key = ?').bind(personId, key).first()) return true;
-  return (await count(db, 'tiffin:' + personId)) <= TIFFINS_PER_DAY;
+  return (await count(db, 'tiffin:' + personId)) <= tiffinsADay(env);
 }
