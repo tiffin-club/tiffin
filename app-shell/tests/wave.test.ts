@@ -1,56 +1,81 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { FEELS } from '../web/src/feeling.js';
-import { WAVE_EASE, WAVE_MS, arriveMs, reachAt, reachOf, waveAt } from '../web/src/wave.js';
+import { CRESTS, LAMBDA, SHIFT, SPEED, WAVE_MAX, WAVE_MIN, arriveMs, crestsLeave, durationOf, envelopeOf, fallOf, lambdaAt, reachOf, shiftAt } from '../web/src/wave.js';
 
 /*
- * The quick tap's impact, felt far from the finger (owner 2026-12-20, from his screen recording: a small soft glow that fades
- * in place; "클릭한 곳에서 멀리까지 임팩트가 느껴지도록"; then "진행" to a pressure wave, the whole work giving, and the rail and
- * the beats arriving in the wave's order).
+ * The quick tap's ripple (owner 2026-12-20: the earlier wave was "너무 방사형이고 빠르다"; "멀리 갈 수록 좀 안보이게 느낌만 나게
+ * 해야 진짜 같을 것 같아 사인파 물결을 분석을 해주세요"): a packet of about three sine crests at one steady speed, about 700 px/s,
+ * living 1.1 to 1.4 s, its wavelength widening a little, its height about a third at half way and a twentieth at the edge,
+ * no rim and no shade, the picture bent by the slope.
  */
 const read = (f: string): string => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
 const css = read('styles.css');
 
-describe('the wave\'s way', () => {
-  it('runs from the finger to the far corner, fast at first and heavy at the edge', () => {
+describe('the ripple\'s numbers', () => {
+  it('runs at one speed, about 700 px a second, to the far corner, and lives 1.1 to 1.4 s', () => {
+    expect(SPEED).toBe(700);
     expect(reachOf(10, 10, 390, 844)).toBeCloseTo(Math.hypot(380, 834), 5);
-    expect(reachOf(195, 422, 390, 844)).toBeCloseTo(Math.hypot(195, 422), 5);
-    expect(waveAt(0)).toBe(0); expect(waveAt(1)).toBe(1);
-    expect(waveAt(.25)).toBeGreaterThan(.5);
-    for (const d of [0, .2, .5, .9, 1]) expect(waveAt(reachAt(d))).toBeCloseTo(d, 6);
-    expect(WAVE_EASE).toBe('cubic-bezier(.33, 1, .68, 1)');
+    expect(WAVE_MIN).toBe(1100); expect(WAVE_MAX).toBe(1400);
+    expect(durationOf(300)).toBe(1100);
+    expect(durationOf(900)).toBe(1400);
+    expect(durationOf(600)).toBeGreaterThan(1100);
   });
-  it('reaches the rail\'s icons in order of their distance from the finger, never after the wave ends', () => {
+  it('carries about three crests, a beat apart as they leave the finger, its wavelength widening by half toward the edge', () => {
+    expect(CRESTS).toBe(3);
+    expect(crestsLeave()).toEqual([0, 220, 440]);
+    expect(lambdaAt(0)).toBe(LAMBDA); expect(lambdaAt(1)).toBeCloseTo(LAMBDA * 1.5, 6);
+    // Crests above a tenth of the packet's peak, at its middle: three, not one ring and not a train.
+    const t = 900, mid = (SPEED * t) / 1000 - 1.5 * LAMBDA;
+    let crests = 0;
+    for (let r = 0; r < 1200; r += 2) { const e = envelopeOf(r, t), c = Math.cos((2 * Math.PI * (r - (SPEED * t) / 1000)) / LAMBDA); if (e > 0.1 && c > 0.999) crests++; }
+    expect(crests).toBeGreaterThanOrEqual(2); expect(crests).toBeLessThanOrEqual(4);
+    expect(envelopeOf(mid, t)).toBeCloseTo(1, 1);
+  });
+  it('is nothing ahead of its front', () => {
+    expect(envelopeOf((SPEED * 500) / 1000 + 5, 500)).toBe(0);
+  });
+  it('falls to about a third at half way and about a twentieth at the edge: far away, felt more than seen', () => {
+    expect(fallOf(0)).toBe(1);
+    expect(fallOf(0.5)).toBeGreaterThan(0.25); expect(fallOf(0.5)).toBeLessThan(0.35);
+    expect(fallOf(1)).toBeGreaterThan(0.04); expect(fallOf(1)).toBeLessThan(0.06);
+    const reach = 900, life = durationOf(reach);
+    const peak = (r: number): number => { let m = 0; for (let t = 0; t < life; t += 4) m = Math.max(m, Math.abs(shiftAt(r, t, reach, life))); return m; };
+    expect(peak(60)).toBeLessThanOrEqual(SHIFT);
+    expect(peak(reach * 0.95)).toBeLessThan(SHIFT * 0.08);
+    expect(peak(reach * 0.5)).toBeLessThan(peak(60) * 0.45);
+  });
+  it('fades out wherever it is at its end, and grows from nothing at the finger', () => {
+    expect(shiftAt(400, 2000, 900)).toBe(0);
+    expect(Math.abs(shiftAt(0, 100, 900))).toBe(0);
+  });
+  it('reaches the rail\'s icons by distance at its one speed', () => {
     const tap = { x: 100, y: 400, reach: 900 };
-    const near = arriveMs(tap, 360, 420), far = arriveMs(tap, 360, 820);
-    expect(near).toBeLessThan(far);
     expect(arriveMs(tap, 100, 400)).toBe(0);
-    expect(arriveMs(tap, 5000, 5000)).toBe(WAVE_MS);
-  });
-  it('lands the last beat as the wave reaches the edge', () => {
-    expect(FEELS.rail.at[FEELS.rail.at.length - 1]).toBe(WAVE_MS);
+    expect(arriveMs(tap, 100 + 350, 400)).toBe(500);
+    expect(arriveMs(tap, 5000, 5000)).toBe(durationOf(900));
   });
 });
 
 describe('how it is drawn', () => {
-  it('bends the work\'s own picture in a band that runs out, with a shade on its edge, over the wave\'s time and easing', () => {
-    expect(css).toMatch(/@property --wr \{ syntax: '<length>'; inherits: false; initial-value: 0px; \}/);
-    expect(css).toMatch(/\.card \.wave \{ background: inherit; transform-origin: var\(--wx\) var\(--wy\); scale: 1\.05;/);
-    expect(css).toMatch(/\.card \.wave, \.card \.wave-edge \{[^}]*animation: wave-run 640ms cubic-bezier\(\.33, 1, \.68, 1\) both;/);
-    expect(css).toMatch(/@keyframes wave-run \{ from \{ --wr: 0px;[^}]*\}[^}]*\} to \{ --wr: calc\(var\(--reach, 900px\) \+ var\(--band\)\);/);
+  it('bends the work\'s own picture by the slope in one WebGL shader with wave.ts\'s numbers, a little irregular, no rim or shade', () => {
+    const m = read('membrane.ts');
+    expect(m).toMatch(/getContext\('webgl'/);
+    expect(m).toMatch(/const float SPEED = \$\{SPEED\.toFixed\(1\)\}; const float LAMBDA = \$\{LAMBDA\.toFixed\(1\)\}/);
+    expect(m).toMatch(/float r = r0 \* \(1\.0 \+ 0\.035 \* wob\(a\)\);/);
+    expect(m).toMatch(/vec2 s = px - dir \* sh;/);
+    expect(css).not.toMatch(/\.card \.wave|wave-edge|@property --wr/);
   });
-  it('gives the whole work to about 98% as the wave passes, and brings it back', () => {
-    expect(css).toMatch(/@keyframes card-thud \{ 0% \{ scale: 1; \} 32% \{ scale: \.98; \} 100% \{ scale: 1; \} \}/);
+  it('gives the whole work a little as the crests leave, and brings it back', () => {
+    expect(css).toMatch(/@keyframes card-thud \{ 0% \{ scale: 1; \} 30% \{ scale: \.985; \} 100% \{ scale: 1; \} \}/);
     expect(read('Strip.tsx')).toMatch(/if \(did === 'menu'\) onMenu\(q\.id, q\.shelf, wave\(q\.el, e\.clientX, e\.clientY\)\);/);
+    expect(read('Strip.tsx')).toMatch(/ripple\(el, x, y, reach\);/);
   });
-  it('raises each rail icon as the wave reaches it, set before the first paint', () => {
+  it('raises each rail icon as the first crest reaches it, set before the first paint', () => {
     const rail = read('Rail.tsx');
-    expect(rail).toMatch(/useLayoutEffect\(\(\) => \{\n    const el = ref\.current; if \(!el \|\| !arrive\) return;/);
     expect(rail).toMatch(/c\.style\.animationDelay = `\$\{Math\.max\(0, arriveMs\(arrive, b\.left \+ b\.width \/ 2, b\.top \+ b\.height \/ 2\) - gone\)\}ms`;/);
     expect(css).toMatch(/\.rail\[data-arrive\] > \* \{ animation: rail-rise /);
-    expect(read('App.tsx')).toMatch(/onMore=\{\(\) => setMore\(true\)\} arrive=\{tap\} \/>\}/);
   });
   it('none of it where less motion is asked', () => {
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{ \.card \.wave, \.card \.wave-edge \{ display: none; \}/);
+    expect(css).toMatch(/\.membrane \{ display: none; \}/);
   });
 });

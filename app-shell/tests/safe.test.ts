@@ -28,12 +28,15 @@ describe('the box the app tells a page', () => {
     // Never less than the device's own: the home bar under the tiffins.
     expect(boxOf([tiffins], 390, 844, { top: 59, right: 0, bottom: 34, left: 0 })).toEqual({ top: 59, right: 0, bottom: 44, left: 0 });
   });
-  it('keeps a corner mark (Focus\'s button back) clear on both edges it touches', () => {
+  it('pushes in only the edge a mark names: Focus\'s ✕ at the foot on the left keeps the page\'s width', () => {
+    expect(boxOf([{ x: 12, y: 844 - 34 - 20 - 44, w: 44, h: 44, edge: 'bottom' }], 390, 844, { top: 59, right: 0, bottom: 34, left: 0 })).toEqual({ top: 59, right: 0, bottom: 98, left: 0 });
+  });
+  it('keeps a corner mark clear on both edges it touches', () => {
     expect(boxOf([{ x: 334, y: 12, w: 44, h: 44, corner: true }], 390, 844, NONE)).toEqual({ top: 56, right: 56, bottom: 0, left: 0 });
   });
   it('measures what the app draws in the mode it is in: all its marks, in focus the button back and the rail', () => {
     const pages = read('../web/src/Pages.tsx');
-    expect(pages).toMatch(/if \(focusRef\.current\) \{ add\(app\.querySelector\('\.focus-exit'\)\); add\(app\.querySelector\('\.rail'\)\); \}/);
+    expect(pages).toMatch(/if \(focusRef\.current\) \{ add\(app\.querySelector\('\.focus-exit'\), 'bottom'\); add\(app\.querySelector\('\.rail'\)\); \}/);
     expect(pages).not.toMatch(/calmRef/);
     expect(pages).toMatch(/return boxOf\(marks, at\.width, at\.height, focusRef\.current \? insets : \{ \.\.\.insets, top: 0 \}\);/);
   });

@@ -8,8 +8,9 @@ export type Safe = { top: number; right: number; bottom: number; left: number };
 /** The header's room under the status bar (4 + 44 + 8, stage.ts headerBottom). */
 export const HEAD = 56;
 
-/** A mark the app draws over the page, as the screen has it; `corner` keeps the page clear of it on both edges it touches (Focus's ⛶). */
-export type Mark = { x: number; y: number; w: number; h: number; corner?: boolean };
+/** A mark the app draws over the page, as the screen has it; `corner` keeps the page clear of it on both edges it touches; `edge`
+ * names the one edge it pushes in (Focus's ✕ at the foot: the page keeps its width, its foot clears the button). */
+export type Mark = { x: number; y: number; w: number; h: number; corner?: boolean; edge?: keyof Safe };
 
 /**
  * The safe box from what the app draws over the page now (#spec 12-16 ④): the page runs under the whole screen (styles.css `.pages`,
@@ -22,6 +23,7 @@ export function boxOf(marks: readonly Mark[], width: number, height: number, dev
   for (const m of marks) {
     if (m.w <= 0 || m.h <= 0) continue;
     const need = { top: m.y + m.h, right: width - m.x, bottom: height - m.y, left: m.x + m.w };
+    if (m.edge) { box[m.edge] = Math.max(box[m.edge], need[m.edge]); continue; }
     if (m.corner) {
       const v = need.top <= need.bottom ? 'top' : 'bottom', h = need.left <= need.right ? 'left' : 'right';
       box[v] = Math.max(box[v], need[v]); box[h] = Math.max(box[h], need[h]);

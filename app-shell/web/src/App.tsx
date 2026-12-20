@@ -87,7 +87,8 @@ const TALKED = 'tiffin.talked', NEXT = 'tiffin.next';
 
 
 /** What Focus plays: a shelf of the Lounge's or the Profile's faces, or one of the settings' (Liked, Favorites); and which page. */
-type Focused = { line: Bay['id'] | PageInfo[]; id: string };
+/** The line Focus goes along and the page on stage; `torn`, it came up from behind the shield's torn membrane (membrane.ts). */
+type Focused = { line: Bay['id'] | PageInfo[]; id: string; torn?: boolean };
 
 export function App(): JSX.Element {
   // The home (owner 2026-12-20, final): the Lounge first, every time, its featured page full screen then big cards; the person's
@@ -555,16 +556,16 @@ export function App(): JSX.Element {
         <div className="cube" style={{ transform: cubeTransform(rest, cubeAngle(drawn)), transition: turning ? `transform ${CUBE_MS}ms var(--ease)` : 'none', '--cube-ms': `${CUBE_MS}ms` } as CSSProperties}>
           {/* The Lounge, first: its featured page full screen, then every page in big cards. A slow press on one breaks through into Focus. */}
           <div className="face" data-face="lounge" data-on={tab === 'lounge' ? '' : undefined} inert={tab !== 'lounge'} style={{ transform: faceTransform(rest, tab === 'lounge', 'lounge') }}>
-            <Strip pager turn={pageTurn} way={way} onTurn={() => setRailUp(false)} since={since} onMaker={setMaker} featured={featured} shelves={shelves} news={(p) => isNews(p, seen)} onOpen={(id, b) => setFocused({ line: b, id })} onMenu={tapped}
+            <Strip pager turn={pageTurn} way={way} onTurn={() => setRailUp(false)} since={since} onMaker={setMaker} featured={featured} shelves={shelves} news={(p) => isNews(p, seen)} onOpen={(id, b, torn) => setFocused({ line: b, id, torn })} onMenu={tapped}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
           {/* Mine: the person's own, reached only by the pill. */}
           <div className="face" data-face="profile" data-on={tab === 'mine' ? '' : undefined} inert={tab !== 'mine'} style={{ transform: faceTransform(rest, tab === 'mine', 'mine') }}>
-            <Strip shelves={mineShelves} onForget={forget} news={(p) => isNews(p, seen)} onOpen={(id, b) => setFocused({ line: b, id })} onMenu={tapped}
+            <Strip shelves={mineShelves} onForget={forget} news={(p) => isNews(p, seen)} onOpen={(id, b, torn) => setFocused({ line: b, id, torn })} onMenu={tapped}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
         </div>
-        {focused && page && !closed && <div className="player-stage">
+        {focused && page && !closed && <div className="player-stage" data-torn={focused.torn ? '' : undefined}>
           <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={stage === 'pushed' || more || said || Boolean(profile)} onFirst={first} flip={flip} autoNext={autoNext} turning={pageTurn} focus
             onFace={(id, b) => setFaces((f) => (f.get(id) === b ? f : new Map(f).set(id, b)))}
             onSpin={(going) => setSpun(going ? faces.get(page.id) === true : null)}

@@ -39,7 +39,7 @@ describe('the app on a link that names a page', async () => {
     expect(app.match(/if \(!landed\) return;/g)?.length).toBe(1);
   });
   it('mounts no page while the stage is shut, and keeps the address it came by', () => {
-    expect(app).toMatch(/\{focused && page && !closed && <div className="player-stage">/);
+    expect(app).toMatch(/\{focused && page && !closed && <div className="player-stage" data-torn=/);
     expect(app).toMatch(/if \(!loaded \|\| closed\) return;/);
     expect(app).toMatch(/\{closed && <Shut why=\{closed\}/);
   });

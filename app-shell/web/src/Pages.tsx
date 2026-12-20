@@ -238,15 +238,16 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     if (!el) return null;
     const at = el.getBoundingClientRect(), face = el.closest('.face') ?? document, app = el.closest('.app') ?? document;
     const marks: Mark[] = [];
-    const add = (e: Element | null, corner = false): void => {
+    const add = (e: Element | null, edge?: keyof Safe): void => {
       if (!(e instanceof HTMLElement) || getComputedStyle(e).display === 'none') return;
       // Offsets, not the box on screen: a mark fading in or out (Focus's ⛶ grows from .8) is measured where it will stand.
       let x = 0, y = 0;
       for (let o: HTMLElement | null = e; o; o = o.offsetParent as HTMLElement | null) { x += o.offsetLeft; y += o.offsetTop; }
       const r = e.getBoundingClientRect(), w = e.offsetWidth || r.width, h = e.offsetHeight || r.height;
-      marks.push({ x: (e.offsetParent ? x : r.x) - at.x, y: (e.offsetParent ? y : r.y) - at.y, w, h, corner });
+      marks.push({ x: (e.offsetParent ? x : r.x) - at.x, y: (e.offsetParent ? y : r.y) - at.y, w, h, ...(edge ? { edge } : {}) });
     };
-    if (focusRef.current) { add(app.querySelector('.focus-exit')); add(app.querySelector('.rail')); }
+    // In Focus the ✕ stands at the foot on the left (owner 12-20): it pushes in the foot only, so the page keeps its width.
+    if (focusRef.current) { add(app.querySelector('.focus-exit'), 'bottom'); add(app.querySelector('.rail')); }
     else { app.querySelectorAll('.header > *').forEach((e) => add(e)); add(app.querySelector('.rail')); add(face.querySelector('.info')); add(face.querySelector('.tiffins')); }
     // Out of Focus the page stands below the header, clear of the device's top; in it the page has the whole screen.
     return boxOf(marks, at.width, at.height, focusRef.current ? insets : { ...insets, top: 0 });

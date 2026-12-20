@@ -71,7 +71,7 @@ describe('the bridge lets the page keep everything in focus', () => {
 describe('the way in and the way out', () => {
   const app = read('../web/src/App.tsx'), css = read('../web/src/styles.css');
   it('a slow press on a card, in the Lounge or the Profile, is the way in: the page comes on stage in Focus, never entering for the person', () => {
-    expect(app).toMatch(/onOpen=\{\(id, b\) => setFocused\(\{ line: b, id \}\)\}/);
+    expect(app).toMatch(/onOpen=\{\(id, b, torn\) => setFocused\(\{ line: b, id, torn \}\)\}/);
     expect(app).not.toMatch(/onPlay=/);
   });
   it('one button back, Escape and the system\'s back lead out, and so does the curtain or the profile laid over it', () => {

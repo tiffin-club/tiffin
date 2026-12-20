@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BACK_MS, HOLD_MS, SLOP, depthOf, pressOf } from '../web/src/shield.js';
+import { BACK_MS, HOLD_MS, SLOP, TEAR_FROM, TEAR_MS, depthOf, holeAt, pressOf, pullOf } from '../web/src/shield.js';
 
 /*
  * The shield over a Lounge card (owner 2026-12-19/20: a slow press breaks through into Focus, a quick tap opens the card menu;
@@ -36,15 +36,31 @@ describe('how it looks and answers', () => {
     expect(css).toMatch(/\.shelf \.card\[data-held\] \{ transform: scale\(calc\(\.97 - \.025 \* var\(--p, 0\)\)\); transition: transform 90ms/);
     expect(css).toMatch(/\.shelf \.card \{[^}]*transition: transform 240ms cubic-bezier\(\.22, 1, \.36, 1\)/);
   });
-  it('gathers tight at the fingertip and grows only with the press: no ring spreads by itself', () => {
-    const field = css.match(/\.shelf \.card\[data-held\]::after \{[\s\S]*?\}\n/)?.[0] ?? '';
-    expect(field).toMatch(/circle at var\(--sx, 50%\) var\(--sy, 50%\)/);
-    expect(field).toMatch(/mask-image: radial-gradient/);
-    expect(field).not.toMatch(/animation/);
+  it('near the end the membrane is drawn in toward the finger, so the picture bends into it, not only brightens', () => {
+    expect(pullOf(depthOf(HOLD_MS / 3))).toBe(0);
+    expect(pullOf(1)).toBe(1);
+    expect(pullOf(depthOf(HOLD_MS * 0.8))).toBeGreaterThan(0.3);
+    expect(css).not.toMatch(/\.shelf \.card\[data-held\]::after \{ content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; mix-blend-mode: screen;/);
+    expect(read('membrane.ts')).toMatch(/s \+= d \* \(0\.42 \* uPull \* exp/);
+  });
+  it('tears a ragged hole at the fingertip that opens past the screen\'s corners in about 450 ms, its pieces thrown outward', () => {
+    expect(TEAR_MS).toBe(450);
+    expect(holeAt(0, 900)).toBe(TEAR_FROM);
+    expect(holeAt(TEAR_MS, 900)).toBeGreaterThan(900);
+    expect(holeAt(TEAR_MS / 3, 900)).toBeGreaterThan(450);
+    const m = read('membrane.ts');
+    expect(m).toMatch(/float edge = uHole \* \(1\.0 \+ 0\.16 \* wob/);
+    expect(m).toMatch(/s -= dir \* near \* \(10\.0 \+ 30\.0 \* uOpen\);/);
+  });
+  it('Focus is under the hole at once and comes up from behind it, a little larger and soft, settling sharp', () => {
+    expect(read('Strip.tsx')).toMatch(/onOpen\(id, shelf, !still\.current\);/);
+    expect(read('App.tsx')).toMatch(/<div className="player-stage" data-torn=\{focused\.torn \? '' : undefined\}>/);
+    expect(css).toMatch(/@keyframes player-torn \{ from \{ scale: 1\.04; filter: blur\(10px\); \} to \{ scale: 1; filter: none; \} \}/);
+    expect(css).toMatch(/\.membrane\[data-screen\] \{ position: fixed; z-index: 60;/);
   });
   it('writes the depth every frame and the press is the card\'s own, with no selection or callout', () => {
     const strip = read('Strip.tsx');
-    expect(strip).toMatch(/el\.style\.setProperty\('--p', String\(depthOf\(ms\)\)\)/);
+    expect(strip).toMatch(/const p = depthOf\(ms\);\n      el\.style\.setProperty\('--p', String\(p\)\); skin\.depth\(p\);/);
     expect(strip).toMatch(/onContextMenu=\{\(e\) => e\.preventDefault\(\)\}/);
     expect(css).toMatch(/\.shelf \.card \{ -webkit-touch-callout: none; user-select: none;/);
   });
@@ -52,10 +68,10 @@ describe('how it looks and answers', () => {
     expect(read('Strip.tsx')).toMatch(/onClick=\{\(e\) => \{ if \(e\.detail === 0\) onMenu\(p\.id, s\); \}\}/);
     expect(read('App.tsx')).toMatch(/onOpen=\{\(\) => \{ const q = pick; setRailUp\(false\); setFocused\(\{ line: q\.shelf, id: q\.id \}\); \}\}/);
   });
-  it('honours reduced motion: no sink, no breach, a plain veil that deepens', () => {
+  it('honours reduced motion: no sink, no tear, a plain veil that deepens', () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\n  \.shelf \.card, \.shelf \.card\[data-held\] \{ transform: none; transition: none; \}/);
   });
   it('names no film or brand in the code', () => {
-    expect(read('shield.ts') + read('Strip.tsx')).not.toMatch(/dune|arrakis|atreides/i);
+    expect(read('shield.ts') + read('Strip.tsx') + read('membrane.ts')).not.toMatch(/dune|arrakis|atreides/i);
   });
 });
