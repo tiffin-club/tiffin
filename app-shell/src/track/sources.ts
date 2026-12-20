@@ -303,3 +303,14 @@ export function storedSeen(json: string | null): Seen {
   if (!json) return {};
   try { const v = JSON.parse(json) as unknown; return v && typeof v === 'object' && !Array.isArray(v) ? (v as Seen) : {}; } catch { return {}; }
 }
+
+/**
+ * A pipe declared in the page itself, for an agent whose app lists no keep: a JSON block in its head,
+ * <script type="application/json" id="tiffin-keep">{"url", "gives", "pick", "into"}</script>, which nothing runs. The same
+ * shape as publish_page's keep, checked the same way when it is agreed (sourceOf). Null where there is none or it is not JSON.
+ */
+export function keepOfHtml(html: string): Record<string, unknown> | null {
+  const block = html.match(/<script\s+type=["']application\/json["']\s+id=["']tiffin-keep["']\s*>([\s\S]*?)<\/script>/i)?.[1];
+  if (!block) return null;
+  try { const k = JSON.parse(block) as unknown; return k && typeof k === 'object' && !Array.isArray(k) ? k as Record<string, unknown> : null; } catch { return null; }
+}
