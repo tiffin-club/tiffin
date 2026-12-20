@@ -1112,6 +1112,10 @@ body[data-player-full] { overflow: hidden; }
 /* The Lounge's living works (owner 2026-12-20): a work whose data changed since the person last looked breathes, one slow 5 s cycle,
    and the rest stay still (looked.ts). Its maker's name under it opens their page (Maker.tsx). */
 .slot[data-breath] .card { animation: card-breath 5s ease-in-out infinite; }
+/* Mine's remembered works: a card dragged sideways follows the finger and fades; let go past the line, it leaves and is forgotten. */
+.shelf[data-shelf="remembered"] .slot { transform: translateX(var(--dx, 0px)); opacity: var(--fade, 1); transition: transform 240ms cubic-bezier(.2,.7,.2,1), opacity 240ms ease; touch-action: pan-y; }
+.shelf[data-shelf="remembered"] .slot[data-drag] { transition: none; }
+@media (prefers-reduced-motion: reduce) { .shelf[data-shelf="remembered"] .slot { transition: none; } }
 @keyframes card-breath { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.1) saturate(1.06); } }
 @media (prefers-reduced-motion: reduce) { .slot[data-breath] .card { animation: none; } }
 .slot[data-hero] .card-maker { z-index: 2; position: absolute; left: max(20px, env(safe-area-inset-left)); bottom: calc(var(--safe-bottom) + 8px); padding: 2px 0; font-size: 14px; line-height: 18px; font-weight: 500; color: rgba(255, 255, 255, .78); text-shadow: 0 1px 10px rgba(0, 0, 0, .5); }

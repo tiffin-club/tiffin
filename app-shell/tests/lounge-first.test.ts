@@ -37,7 +37,7 @@ describe('the Lounge, first', () => {
 
 describe('the Profile', () => {
   it('holds the person\'s uploads, what they saved, and what they read, the latest first', () => {
-    expect(read('App.tsx')).toMatch(/\[\{ id: 'uploads', label: 'Uploads', pages: mine\.filter\(\(p\) => !p\.kept\) \}, \{ id: 'saved', label: 'Saved', pages: mine\.filter\(\(p\) => p\.kept && !p\.key\) \}, \{ id: 'shared', label: 'Shared with you', pages: mine\.filter\(\(p\) => p\.kept && p\.key\) \}, \{ id: 'read', label: 'Read', pages: archiveOf\(line, read\) \}\]/);
+    expect(read('App.tsx')).toMatch(/\[\{ id: 'uploads', label: 'Uploads', pages: mine\.filter\(\(p\) => !p\.kept\) \}, \{ id: 'saved', label: 'Saved', pages: mine\.filter\(\(p\) => p\.kept && !p\.key\) \}, \{ id: 'shared', label: 'Shared with you', pages: mine\.filter\(\(p\) => p\.kept && p\.key\) \}, \{ id: 'read', label: 'Read', pages: archiveOf\(line, read\) \}, \{ id: 'remembered'/);
     expect(archiveOf([{ id: 'a' }, { id: 'b' }, { id: 'c' }], { a: 1, c: 3 }).map((p) => p.id)).toEqual(['c', 'a']);
   });
   it('counts a page read once it has been in Focus as long as a view, and keeps it on this device', () => {

@@ -4,8 +4,11 @@ import { cardLook } from './badge.js';
 import { Eye, Fork } from './icons.js';
 import { BREACH_MS, depthOf, pressOf } from './shield.js';
 
+/** How far a remembered card is dragged sideways before it is forgotten, in CSS pixels. */
+export const AWAY = 96;
+
 /** A shelf of the Lounge: its pages and the name it is filed under (none for the Lounge's own). */
-export type Shelf = { id: 'lounge' | 'uploads' | 'saved' | 'shared' | 'read'; label?: string; pages: PageInfo[] };
+export type Shelf = { id: 'lounge' | 'uploads' | 'saved' | 'shared' | 'read' | 'remembered'; label?: string; pages: PageInfo[] };
 
 /**
  * A face of the home, every card big (the earlier Mine's). The Lounge (owner 2026-12-20, final): one work full screen at a
@@ -32,7 +35,11 @@ export const Strip = forwardRef<HTMLDivElement, {
   since?: number;
   /** A tap on a work's maker: their page (Maker.tsx). */
   onMaker?: (id: string) => void;
-}>(function Strip({ shelves, featured, news, empty, onOpen, onMenu, pager = false, since, onMaker }, ref): JSX.Element {
+  /** Mine's remembered works (rank.ts): a card dragged sideways off its shelf is forgotten, its signal wiped. */
+  onForget?: (id: string) => void;
+}>(function Strip({ shelves, featured, news, empty, onOpen, onMenu, pager = false, since, onMaker, onForget }, ref): JSX.Element {
+  // A remembered card being dragged away: it follows the finger sideways, and past AWAY it goes.
+  const drag = useRef<{ el: HTMLElement; id: string; x: number; dx: number } | null>(null);
   // The press under way: one card at a time. Its depth is written straight onto the card (--p), every frame, so nothing waits on React.
   const press = useRef<{ el: HTMLElement; id: string; shelf: Shelf['id']; t0: number; x: number; y: number; moved: number; frame: number; done: boolean } | null>(null);
   const still = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -66,11 +73,28 @@ export const Strip = forwardRef<HTMLDivElement, {
     q.frame = requestAnimationFrame(tick);
   };
   const move = (e: Press<HTMLButtonElement>): void => {
+    const g = drag.current;
+    if (g) { g.dx = e.clientX - g.x; g.el.style.setProperty('--dx', `${g.dx}px`); g.el.style.setProperty('--fade', String(Math.max(0.2, 1 - Math.abs(g.dx) / (AWAY * 2.2)))); return; }
     const q = press.current; if (!q) return;
+    if (onForget && q.shelf === 'remembered' && Math.abs(e.clientX - q.x) > 12 && Math.abs(e.clientX - q.x) > Math.abs(e.clientY - q.y)) {
+      const slot = q.el.parentElement as HTMLElement; end();
+      drag.current = { el: slot, id: q.id, x: q.x, dx: e.clientX - q.x }; slot.setAttribute('data-drag', '');
+      try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* the pointer is gone */ }
+      return;
+    }
     q.moved = Math.max(q.moved, Math.hypot(e.clientX - q.x, e.clientY - q.y));
     if (pressOf(0, q.moved, false) === 'none') end();
   };
+  const letGo = (): void => {
+    const g = drag.current; if (!g) return;
+    drag.current = null; g.el.removeAttribute('data-drag');
+    if (Math.abs(g.dx) >= AWAY && onForget) {
+      g.el.style.setProperty('--dx', `${Math.sign(g.dx) * 120}vw`); g.el.style.setProperty('--fade', '0'); g.el.setAttribute('data-gone', '');
+      window.setTimeout(() => onForget(g.id), still.current ? 0 : 240);
+    } else { g.el.style.setProperty('--dx', '0px'); g.el.style.setProperty('--fade', '1'); }
+  };
   const up = (e: Press<HTMLButtonElement>): void => {
+    if (drag.current) { letGo(); return; }
     const q = press.current; if (!q) return;
     const did = pressOf(e.timeStamp - q.t0, q.moved, true);
     end();
@@ -82,7 +106,7 @@ export const Strip = forwardRef<HTMLDivElement, {
     const breath = since !== undefined && (p.changed ?? 0) > since;
     return <div key={p.id} className="slot" data-hero={hero ? '' : undefined} data-breath={breath ? '' : undefined}>
       <button className="card tap" type="button" data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} aria-haspopup="menu" style={cardLook(p)}
-        onPointerDown={(e) => down(e, p.id, s)} onPointerMove={move} onPointerUp={up} onPointerCancel={() => end()} onPointerLeave={() => end()}
+        onPointerDown={(e) => down(e, p.id, s)} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { letGo(); end(); }} onPointerLeave={() => { if (!drag.current) end(); }}
         onContextMenu={(e) => e.preventDefault()}
         // The keyboard's way in: Enter or Space opens the menu, whose first row opens the page (a press has no key of its own).
         onClick={(e) => { if (e.detail === 0) onMenu(p.id, s); }} />

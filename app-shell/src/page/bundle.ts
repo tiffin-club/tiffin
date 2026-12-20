@@ -1,3 +1,4 @@
+import { featOf, featRead, type Feat } from './feat.js';
 import { SHARED, copyIdOf, shareCopy } from './copy.js';
 import { canSee, linkKey, type LinkEnv } from './link.js';
 import { detailsOf, view, VISITOR } from './views.js';
@@ -281,8 +282,9 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (html !== b.html) await env.R2.put(key(id, 'sent.html'), b.html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
   // The html goes last: a page is playable only once everything it names is there.
   await env.R2.put(key(id, 'index.html'), html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
-  await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, origin, take_of, place) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, tiffin.id, personId, title, subtitle, cover, color, now, now, originOf(by), takeOf, placeOf(env)).run();
+  // What it is like, read once now from its own html (src/page/feat.ts): the person's device orders the Lounge by it.
+  await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, origin, take_of, place, feat) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, tiffin.id, personId, title, subtitle, cover, color, now, now, originOf(by), takeOf, placeOf(env), JSON.stringify(featOf(html, color))).run();
   await revise(env, id, data, by, now);
   await kept(env.DB, tiffin.id, by, now);
   // A connected app's word on its own work is kept with the page; the app's own agent is measured from its run (src/page/meta.ts).
@@ -360,7 +362,7 @@ export async function replaceHtml(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   await Promise.all((got as Asset[]).map((a) => env.R2.put(key(id, 'assets/' + a.name), a.bytes, { httpMetadata: { contentType: a.type } })));
   await env.R2.delete(key(id, 'sent.html'));
   await env.R2.put(key(id, 'index.html'), html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
-  await env.DB.prepare('UPDATE pages SET updated_at = ? WHERE id = ?').bind(Math.max(Date.now(), row.updated_at), id).run();
+  await env.DB.prepare('UPDATE pages SET updated_at = ?, feat = ? WHERE id = ?').bind(Math.max(Date.now(), row.updated_at), JSON.stringify(featOf(html, row.color ?? '')), id).run();
   return { ok: true };
 }
 
@@ -429,10 +431,10 @@ export async function pagesOf(db: D1Database, personId: string, place = ''): Pro
 }
 
 /** The pages people sent to the Lounge, newest sent first, as its feed lists them (a page hidden by its owner is not there). */
-export async function loungePages(db: D1Database, place = '', since = 0): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number; cover?: string; uploaded?: true; day?: number; /** When its data or page last changed: the app breathes a card changed since the person last looked. */ changed?: number; /** Who sent it, by the name they go by: a tap opens their page (maker.ts). */ maker?: { name: string; picture: string }; /** When it was sent to the Lounge. */ at: number }[]> {
+export async function loungePages(db: D1Database, place = '', since = 0): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number; cover?: string; uploaded?: true; day?: number; /** When its data or page last changed: the app breathes a card changed since the person last looked. */ changed?: number; /** Who sent it, by the name they go by: a tap opens their page (maker.ts). */ maker?: { name: string; picture: string }; /** What it is like (feat.ts). */ feat?: Feat; /** When it was sent to the Lounge. */ at: number }[]> {
   // since: a twin's Lounge starts over from this time (LOUNGE_SINCE, wrangler.toml); the pages before it are kept, only not listed.
-  const rows = (await db.prepare(`SELECT p.id, p.title, t.subject, p.color, p.cover, p.origin, p.updated_at, p.lounge_at, t.upkeep, c.name AS maker_name, c.picture AS maker_picture FROM pages p JOIN tracks t ON t.id = p.track_id LEFT JOIN people c ON c.id = p.made_by WHERE p.lounge_at IS NOT NULL AND p.lounge_at >= ? AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.take_of IS NULL AND p.id NOT IN (${HELD}) ORDER BY p.lounge_at DESC LIMIT ?`).bind(since, place, LOUNGE_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null; origin: string; updated_at: number; lounge_at: number; upkeep: string | null; maker_name: string | null; maker_picture: string | null }>()).results;
-  return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}), ...dayOf(r), changed: r.updated_at, ...(r.maker_name ? { maker: { name: r.maker_name, picture: r.maker_picture ?? '' } } : {}), at: r.lounge_at }));
+  const rows = (await db.prepare(`SELECT p.id, p.title, t.subject, p.color, p.cover, p.origin, p.updated_at, p.lounge_at, p.feat, t.upkeep, c.name AS maker_name, c.picture AS maker_picture FROM pages p JOIN tracks t ON t.id = p.track_id LEFT JOIN people c ON c.id = p.made_by WHERE p.lounge_at IS NOT NULL AND p.lounge_at >= ? AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.take_of IS NULL AND p.id NOT IN (${HELD}) ORDER BY p.lounge_at DESC LIMIT ?`).bind(since, place, LOUNGE_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null; origin: string; updated_at: number; lounge_at: number; upkeep: string | null; feat: string | null; maker_name: string | null; maker_picture: string | null }>()).results;
+  return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}), ...dayOf(r), changed: r.updated_at, ...(r.maker_name ? { maker: { name: r.maker_name, picture: r.maker_picture ?? '' } } : {}), ...(featRead(r.feat) ? { feat: featRead(r.feat)! } : {}), at: r.lounge_at }));
 }
 
 /** A twin's Lounge start (LOUNGE_SINCE, ms): 0 everywhere else, so production lists every page it ever had. */
