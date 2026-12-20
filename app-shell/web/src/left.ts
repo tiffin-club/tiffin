@@ -14,3 +14,13 @@ export function backAgain(log: Map<string, number[]>, id: string, now: number): 
   log.set(id, recent);
   return ok;
 }
+
+/**
+ * Whether a 'left' naming a page is that page's own: sent from its frame, or from a window that is none of the app's frames
+ * now (the browser gives a frame a new window when it goes to another site, 12-20 measured). A neighbour's frame, still one
+ * of them, cannot send another page away.
+ */
+export function leftFrom(source: unknown, own: { contentWindow: unknown } | undefined, all: ReadonlyArray<{ contentWindow: unknown }>): boolean {
+  if (!own) return false;
+  return own.contentWindow === source || !all.some((f) => f.contentWindow === source);
+}
