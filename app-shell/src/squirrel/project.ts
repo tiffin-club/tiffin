@@ -38,7 +38,10 @@ export async function issueData(db: D1Database, r2: R2Bucket | undefined, row: I
     const at = seoulIso(r.captured_at), hm = at.slice(11, 16), refs = (JSON.parse(r.source_refs ?? '[]') as SourceRef[]).map((x) => ({ kind: x.kind, itemId: x.itemId, number: x.number, label: x.label, at: x.at, quote: x.quote ?? null, ts: x.ts ?? null, line: x.line ?? null }));
     let thumb: string | undefined;
     // A picture small enough goes in as data: (the shortcut sends them made small); a larger one is drawn as its words.
-    if (r2 && r.kind === 'photo' && r.media_key && r.media_type && THUMB.test(r.media_type) && (r.media_bytes ?? Infinity) <= THUMB_MAX) {
+    // Its card's copy where one was made (the journal page sends one), else the picture itself when it is that small.
+    const small = r2 && r.kind === 'photo' ? await r2.get(`squirrel/${r.media_key?.split('/')[1]}/items/${r.id}/thumb.jpg`) : null;
+    if (small) { const b = new Uint8Array(await small.arrayBuffer()); let s = ''; for (const x of b) s += String.fromCharCode(x); thumb = `data:image/jpeg;base64,${btoa(s)}`; }
+    else if (r2 && r.kind === 'photo' && r.media_key && r.media_type && THUMB.test(r.media_type) && (r.media_bytes ?? Infinity) <= THUMB_MAX) {
       const o = await r2.get(r.media_key);
       if (o) { const b = new Uint8Array(await o.arrayBuffer()); let s = ''; for (const x of b) s += String.fromCharCode(x); thumb = `data:${r.media_type};base64,${btoa(s)}`; }
     }

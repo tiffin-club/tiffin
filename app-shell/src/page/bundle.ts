@@ -664,6 +664,8 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     await env.DB.prepare('UPDATE pages SET hidden_at = ? WHERE id = ?').bind(hidden ? Date.now() : null, id).run();
     return json({ ok: true, hidden });
   }
+  // A journal page is the person's alone (src/squirrel/page.ts): never sent to the Lounge, linked or shared.
+  if ((what === 'lounge' || what === 'share' || (what === 'link' && !(plainObject(body) && body.stop === true))) && method === 'POST' && row.origin === 'journal') return json({ error: 'SQUIRREL_PRIVATE' }, 409);
   // The owner sends a page to the Lounge, or takes it back; nobody else may (owner 12-13: what is published gathers there).
   if (what === 'lounge' && method === 'POST') {
     if (row.made_by !== p.id) return json({ error: 'NOT_YOURS' }, 403);

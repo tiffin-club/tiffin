@@ -744,6 +744,8 @@
   //   tiffin.load()                 -> {data, mine}: its data as it is now, and what this person kept on it
   //   tiffin.action({key: value})   -> {mine}: keeps those keys for this person, between visits
   //   tiffin.feedback(note, state)  -> {ok}: hands the curator what the person said, and where the page stood
+  //   tiffin.command(op, body)      -> the journal's issue after a command (the journal's own page only)
+  //   tiffin.listen(op, body)       -> the app plays, pauses, seeks or sets the rate of the journal's voice
   var asked = {}, n = 0;
   function ask(op, body) {
     return new Promise(function(done, fail) {
@@ -900,7 +902,12 @@
     },
     load: function() { return ask("load"); },
     action: function(set) { return ask("action", { set: set }); },
-    feedback: function(note, state) { return ask("feedback", { note: note, state: state }); }
+    feedback: function(note, state) { return ask("feedback", { note: note, state: state }); },
+    // The journal's page (src/squirrel/): a command on its issue, checked by tiffin as the person's own (src/squirrel/commands.ts),
+    // and the app's player for its voice, which plays in the app and not in the page; the app tells the page where it is
+    // as {tiffin:'listen', op:'state', t, d, playing, rate}.
+    command: function(op, body) { return ask("command", { op: op, body: body }); },
+    listen: function(op, body) { if (typeof op === "string") say({ tiffin: "listen", op: op.slice(0, 16), body: body || {} }); }
   };
 
 })();

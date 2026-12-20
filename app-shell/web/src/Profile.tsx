@@ -16,8 +16,8 @@ import { GoogleG, Heart, Star } from './icons.js';
  * Signed out, it is the same page with what needs a person left out, and the way in on top: You is a door either way. Every row is real. State is carried by shape (a switch, a filled pill, a dimmed row), not by sentences; every change
  * is saved as it is made, the screen first.
  */
-type Page = 'main' | 'apps' | 'plan' | 'hermes' | 'appearance' | 'tiffins' | 'turn';
-const TITLE: Record<Page, string> = { main: 'Profile', apps: 'AI apps', plan: 'ChatGPT', hermes: 'Hermes', appearance: 'Look & Tone', tiffins: 'Mine', turn: 'Page turn' };
+type Page = 'main' | 'apps' | 'plan' | 'hermes' | 'appearance' | 'tiffins' | 'turn' | 'journal';
+const TITLE: Record<Page, string> = { main: 'Profile', apps: 'AI apps', plan: 'ChatGPT', hermes: 'Hermes', appearance: 'Look & Tone', tiffins: 'Mine', turn: 'Page turn', journal: 'Journal tokens' };
 export type Shelf = 'like' | 'favorite' | 'mine';
 
 const I = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
@@ -96,6 +96,14 @@ export function Profile(p: ProfileProps): JSX.Element {
           </div>
         </section>}
 
+        {person && <section className="pf-sec settings-journal">
+          <h2>Journal</h2>
+          <div className="pf-group">
+            <Row label="Open journal" onClick={() => void api.journal().then((j) => { if (j.tiffin) p.onTiffin(j.tiffin); }, () => p.onSay('That did not go through'))} />
+            <Row label="Tokens" onClick={() => setPage('journal')} />
+          </div>
+        </section>}
+
         <section className="pf-sec settings-tiffins">
           <h2>My Tiffins</h2>
           {person && <>
@@ -146,6 +154,7 @@ export function Profile(p: ProfileProps): JSX.Element {
           <Tones />
         </section>}
       </>}
+      {page === 'journal' && <Tokens onSay={p.onSay} />}
       {page === 'turn' && <section className="pf-sec settings-turn" aria-label={turnWord(p.ko)}>
         <TurnPicker on={p.turning} ko={p.ko} onPick={p.onTurning} />
       </section>}
@@ -235,4 +244,38 @@ function Account({ me, onChanged, onSay }: { me: NonNullable<Me['person']>; onCh
         <button className="tap" type="submit" aria-label="Save name">{CHECK}</button>
       </form>}
   </div>;
+}
+
+/**
+ * The tokens a shortcut, a vault script or an agent drops things into the journal with (src/squirrel/tokens.ts): each
+ * shown once when made, with a copy; stopped for good with Stop. Five at most.
+ */
+function Tokens({ onSay }: { onSay: (title: string) => void }): JSX.Element {
+  const [list, setList] = useState<{ id: string; name: string; lastSeenAt: number | null }[] | null>(null);
+  const [made, setMade] = useState<{ name: string; token: string } | null>(null);
+  const [name, setName] = useState('');
+  const load = (): void => { void api.ingestTokens().then(setList, () => setList([])); };
+  useEffect(load, []);
+  const mint = async (): Promise<void> => {
+    const r = await api.mintToken(name.trim() || 'Shortcut').catch(() => ({ error: 'OFFLINE' }));
+    if ('error' in r) { onSay(r.error === 'TOKEN_LIMIT' ? 'Five tokens is the most' : 'That did not go through'); return; }
+    setMade({ name: r.name, token: r.token }); setName(''); load();
+  };
+  return <>
+    {made && <div className="pf-group pf-token" aria-live="polite">
+      <div className="pf-row"><span className="pf-label">{made.name}</span></div>
+      <code className="pf-code">{made.token}</code>
+      <button className="tap pf-row" type="button" onClick={() => void navigator.clipboard?.writeText(made.token).then(() => onSay('Copied'), () => undefined)}>{COPY}<span className="pf-label">Copy</span></button>
+    </div>}
+    <div className="pf-group">
+      {(list ?? []).map((t) => <div key={t.id} className="pf-row"><span className="pf-label">{t.name || 'Token'}</span>
+        <span className="pf-val">{t.lastSeenAt ? new Date(t.lastSeenAt).toLocaleDateString() : ''}</span>
+        <button className="tap pf-off" type="button" onClick={() => void api.stopToken(t.id).then(load)}>Stop</button></div>)}
+      {(list?.length ?? 0) < 5 && <form className="pf-row" onSubmit={(e) => { e.preventDefault(); void mint(); }}>
+        <span className="pf-disc pf-plus">{PLUS}</span>
+        <input className="pf-input" aria-label="Token name" placeholder="New token" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+        <button className="tap" type="submit" aria-label="Make token">{CHECK}</button>
+      </form>}
+    </div>
+  </>;
 }
