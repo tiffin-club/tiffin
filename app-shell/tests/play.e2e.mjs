@@ -43,21 +43,20 @@ try {
   // What each page says, and whether it is said by a page that is not the one on stage (`away`).
   await app.addInitScript(() => addEventListener('message', (e) => { if (e.data && e.data.tiffin) window.__seen({ ...e.data, away: document.querySelector('.player-stage iframe[aria-hidden="false"]')?.contentWindow !== e.source }); }));
   await app.goto(BASE + '/');
-  // The home (owner 2026-12-20): Today first, one page full screen (the Lounge's, where Mine is empty); the pill, and only
-  // the pill, turns the cube to the Lounge, whose big cards play nothing.
+  // The home (owner 2026-12-20, final): the Lounge first, every time; its featured page (the newest not yet read) full screen
+  // at its top, then big cards; nothing plays. The pill, and only the pill, turns the cube to the Profile.
   const ON = '.player-stage ';
-  const toLounge = async (pg) => {
-    await pg.locator('.header').getByRole('button', { name: 'Lounge' }).click();
-    await pg.waitForFunction(() => document.querySelector('.face[data-face="lounge"]')?.hasAttribute('data-on') && !document.querySelector('iframe'), null, { timeout: 4000 }).catch(() => fail('the pill did not turn to the Lounge, or a page still plays there'));
+  const toFace = async (pg, name, face) => {
+    await pg.locator('.header').getByRole('button', { name }).click();
+    await pg.waitForFunction((f) => document.querySelector(`.face[data-face="${f}"]`)?.hasAttribute('data-on'), face, { timeout: 4000 }).catch(() => fail(`the pill did not turn to ${name}`));
   };
-  await app.locator('.face[data-face="today"] iframe[title="Low tide, first light"]').waitFor({ timeout: 8000 }).catch(() => fail('Today does not open on a page'));
-  if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/0-today.png` });
-  await toLounge(app);
-  await app.locator('.shelf[data-shelf="lounge"] [data-page="first"]').waitFor();
+  await app.locator('.face[data-face="lounge"][data-on] .shelf[data-shelf="featured"] [data-page="first"]').waitFor({ timeout: 8000 }).catch(() => fail('the Lounge does not open on its featured page'));
+  await app.locator('.shelf[data-shelf="lounge"] [data-page="ridge"]').waitFor();
+  if (await app.locator('iframe').count()) fail('a page plays in the Lounge');
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/0-lounge.png` });
   // The shield (shield.ts): a 120 ms tap gives under the finger and opens the card's menu; a 700 ms hold breaks through to Focus.
   const press = async (pg, sel, ms) => { const b = await pg.locator(sel).boundingBox(); await pg.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await pg.mouse.down(); await pg.waitForTimeout(ms); await pg.mouse.up(); };
-  const FIRST = '.shelf[data-shelf="lounge"] [data-page="first"]';
+  const FIRST = '.shelf[data-shelf="featured"] [data-page="first"]';
   {
     const b = await app.locator(FIRST).boundingBox(); await app.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await app.mouse.down();
     await app.waitForTimeout(100);
@@ -189,7 +188,6 @@ try {
   if (!made?.id) fail('publish: ' + JSON.stringify(made));
   await ctx.unroute(BASE + '/api/feed*'); // the real feed from here: the published page is in it
   await app.goto(BASE + '/?p=' + made.id);
-  // A link opens its page in Focus within Today (the page loads once, in Today's own stage).
   const bundle = app.frameLocator(`iframe[src^="/play/${made.id}?"]`);
   await bundle.locator('#s').filter({ hasText: 'mine' }).waitFor({ timeout: 15000 });
   if ((await bundle.locator('#t').textContent()) !== 'lakes 3') fail('initial data not in the page');
@@ -199,10 +197,10 @@ try {
   await app.reload();
   await bundle.locator('#t').filter({ hasText: 'lakes 5' }).waitFor({ timeout: 8000 });
   if (!made.tiffin?.startsWith('tr_')) fail('the page is in no tiffin: ' + JSON.stringify(made));
-  // Out of Focus it is Today's page; in the Lounge it stands under Yours, a big card.
+  // Out of Focus, the Profile holds it under Uploads, a big card.
   await app.getByRole('button', { name: 'Close' }).click();
-  await toLounge(app);
-  await app.locator(`.shelf[data-shelf="yours"] [data-page="${made.id}"]`).waitFor({ timeout: 3000 }).catch(() => fail('the published page is not under Yours in the Lounge'));
+  await toFace(app, 'Profile', 'profile');
+  await app.locator(`.shelf[data-shelf="uploads"] [data-page="${made.id}"]`).waitFor({ timeout: 3000 }).catch(() => fail('the published page is not under Uploads in the Profile'));
 
   // 5. The home-screen app on an iPhone drawn under the status bar (as in Campsite, IMG_1834/1873): iOS reports an 874 pt
   //    screen as 812 and cuts position:fixed there. The shell is laid out at the screen's height, the strip reaches the
@@ -217,20 +215,18 @@ try {
     addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '.vp-probe{height:62px!important}.status-strip{height:62px!important}'; document.head.append(s); });
   }, SCREEN);
   await ph.goto(BASE + '/');
-  await ph.locator('.face[data-face="today"] iframe').waitFor({ timeout: 8000 });
-  await toLounge(ph);
-  await ph.locator('.shelf[data-shelf="lounge"] [data-page="first"]').waitFor(); await ph.waitForTimeout(400);
+  await ph.locator(FIRST).waitFor(); await ph.waitForTimeout(400);
   const shell = await ph.evaluate(() => ({ mode: document.documentElement.dataset.shell, pos: [document.documentElement, document.body, document.querySelector('.app')].map((e) => getComputedStyle(e).position), h: document.querySelector('.app').getBoundingClientRect().height }));
   if (shell.mode !== 'screen' || shell.pos.includes('fixed')) fail('the home-screen shell is still fixed: ' + JSON.stringify(shell));
   if (Math.abs(shell.h - SCREEN) > 1) fail(`the shell is not the screen's height (${shell.h})`);
-  const strip = await ph.locator('.strip').boundingBox();
+  const strip = await ph.locator('.face[data-face="lounge"] .strip').boundingBox();
   if (Math.abs(strip.y + strip.height - SCREEN) > 1) fail(`the strip stops short of the bottom edge (${SCREEN - (strip.y + strip.height)} pt)`);
   if (await ph.evaluate(() => window.scrollY) !== 0) fail('the home-screen page scrolled');
   const band = () => ph.evaluate(() => { const s = document.querySelector('.status-strip'), r = s.getBoundingClientRect(); return { h: r.height, w: r.width, bg: getComputedStyle(s).backgroundColor, page: getComputedStyle(document.body).backgroundColor }; });
   // In the Lounge the band is the app's own ground; in Focus it takes the page's own colour (the fixtures' #36414F).
   const b0 = await band();
   if (b0.h !== 62 || b0.w !== 402 || b0.bg !== b0.page || b0.bg === 'rgb(54, 65, 79)') fail('on the strip the band is not the app\'s ground: ' + JSON.stringify(b0));
-  await press(ph, '.shelf[data-shelf="lounge"] [data-page="first"]', 700);
+  await press(ph, FIRST, 700);
   await ph.frameLocator('.player-stage iframe[title="Low tide, first light"]').locator('h1').waitFor(); await ph.waitForTimeout(600);
   const b1 = await band();
   if (b1.bg !== b1.page || b1.bg !== 'rgb(54, 65, 79)') fail('in Focus the band is not the page colour: ' + JSON.stringify(b1));

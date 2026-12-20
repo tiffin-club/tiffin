@@ -16,7 +16,7 @@ const html = (signedIn: boolean): string => renderToStaticMarkup(createElement(P
   me: { person: signedIn ? person : null, joining: null, age: null, google: true, test: false },
   marks: { like: ['a'], favorite: ['b'], report: [] }, plan: { connected: true, email: 'm@x.co', status: 'ok', active: true },
   hermes: { seats: [{ name: 'MacBook', live: true, working: false }] }, onHermesOff: later, onHermesOn: none,
-  opensOn: 'lounge', onOpensOn: none, autoNext: false, onAutoNext: none,
+  autoNext: false, onAutoNext: none,
   onBack: none, onAbout: none, onOpen: none, onTiffin: none, onNewTiffin: none, onChanged: later, onPlan: later,
   onLogout: none, onDelete: none, onSay: none, onTest: none,
 } as never));
@@ -33,7 +33,7 @@ describe('settings, in four groups', () => {
     const bounds = ['Agent &amp; Gateway', 'My Tiffins', 'Appearance', 'Account &amp; Legal'].map((g) => at(out, `<h2>${g}</h2>`)).concat(out.length);
     const rows: [number, string[]][] = [
       [0, ['Hermes', 'ChatGPT', 'AI apps']],
-      [1, ['Mine', 'Favorites', 'Liked', 'Opens on', 'Play the next one']],
+      [1, ['Mine', 'Favorites', 'Liked', 'Play the next one']],
       [2, ['Look &amp; Tone']],
       [3, ['About you', 'Forget what I told', 'Privacy', 'Terms', 'Remove photo', 'Log out', 'Delete my data']],
     ];
@@ -56,7 +56,7 @@ describe('settings, in four groups', () => {
   });
   it('signed out, keeps what needs no one in its group, and nothing of a person', () => {
     const out = html(false);
-    for (const l of ['My Tiffins', 'Opens on', 'Play the next one', 'Look &amp; Tone', 'Privacy', 'Terms']) at(out, l);
+    for (const l of ['My Tiffins', 'Play the next one', 'Look &amp; Tone', 'Privacy', 'Terms']) at(out, l);
     for (const l of ['Agent &amp; Gateway', 'Hermes', 'Favorites', 'Log out']) expect(out).not.toContain(l);
   });
 });

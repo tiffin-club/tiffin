@@ -1,0 +1,69 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { archiveOf, featuredOf, readOf } from '../web/src/read.js';
+import { afterTab, cubeAngle, cubeTransform, faceAngle, faceTransform } from '../web/src/cube.js';
+
+/*
+ * Owner 2026-12-20, the final structure: "라운지를 먼저 첫 경험으로 들어오고, 이 앱에 들어오면 무조건 라운지 먼저 보고, 내가 올린 거 다
+ * 봐야 돼 하면은 자기 프로필로 들어가가지고 보게끔". The app opens on the Lounge, every time: its featured page full screen, then
+ * every page in big cards. The person's own lives in the Profile, the cube's other face, which only the pill turns to
+ * ("큐브전환은 위에 버튼 누를때만"; it kept turning by itself on a sweep).
+ */
+const read = (f: string): string => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
+
+describe('the Lounge, first', () => {
+  it('is where the app opens, every time: no setting picks another face', () => {
+    const app = read('App.tsx');
+    expect(app).toMatch(/const \[tab, setTab\] = useState<Slot>\('lounge'\);/);
+    expect(app).not.toMatch(/opensOn|tiffin\.opens/);
+    expect(read('Profile.tsx')).not.toMatch(/Opens on/);
+  });
+  it('features its newest page not yet read, full screen at its top, and then every page in big cards', () => {
+    const lounge = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    expect(featuredOf(lounge, {})?.id).toBe('a');
+    expect(featuredOf(lounge, { a: 1 })?.id).toBe('b');
+    expect(featuredOf(lounge, { a: 1, b: 2, c: 3 })?.id).toBe('a');
+    expect(featuredOf([], {})).toBeUndefined();
+    const css = read('styles.css');
+    expect(css).toMatch(/\.slot\[data-hero\] \.card \{ height: 100dvh; aspect-ratio: auto; border-radius: 0;/);
+    expect(css).toMatch(/\.shelf \{ grid-template-columns: repeat\(auto-fill, minmax\(min\(100%, 280px\), 1fr\)\); gap: 20px 16px; \}/);
+    expect(css).not.toMatch(/minmax\(100px, 1fr\)/);
+    expect(read('Strip.tsx')).toMatch(/\{featured && <section className="shelf" aria-label="Featured" data-shelf="featured">\{card\(featured, 'lounge', true\)\}<\/section>\}/);
+  });
+  it('names each page under its card, never over the picture, but for the featured one at its foot', () => {
+    expect(read('Strip.tsx')).toMatch(/className="card tap"[\s\S]{0,1400}?\/>\s*<span className="card-name">\{p\.title\}<\/span>/);
+  });
+});
+
+describe('the Profile', () => {
+  it('holds the person\'s uploads, what they saved, and what they read, the latest first', () => {
+    expect(read('App.tsx')).toMatch(/\[\{ id: 'uploads', label: 'Uploads', pages: mine\.filter\(\(p\) => !p\.kept\) \}, \{ id: 'saved', label: 'Saved', pages: mine\.filter\(\(p\) => p\.kept\) \}, \{ id: 'read', label: 'Read', pages: archiveOf\(line, read\) \}\]/);
+    expect(archiveOf([{ id: 'a' }, { id: 'b' }, { id: 'c' }], { a: 1, c: 3 }).map((p) => p.id)).toEqual(['c', 'a']);
+  });
+  it('counts a page read once it has been in Focus as long as a view, and keeps it on this device', () => {
+    expect(read('App.tsx')).toMatch(/setRead\(\(r\) => \(r\[id\] \? r : \{ \.\.\.r, \[id\]: Date\.now\(\) \}\)\); \}, VIEWED_AFTER\);/);
+    expect(readOf('{"a":5}')).toEqual({ a: 5 });
+    expect(readOf('{')).toEqual({});
+  });
+});
+
+describe('the cube between them', () => {
+  it('has the Lounge in front and the Profile to its right, as the pill reads', () => {
+    expect(faceAngle('lounge')).toBe(0);
+    expect(faceAngle('mine')).toBe(90);
+    expect(cubeAngle('lounge')).toBe(0);
+    expect(cubeAngle('mine')).toBe(-90);
+    expect(cubeTransform(true, -90)).toBe('none');
+    expect(faceTransform(true, true, 'mine')).toBe('none');
+    expect(afterTab({ tab: 'mine', drawn: 'lounge', turning: false, leaning: false })).toBe('turn');
+    const header = read('Header.tsx');
+    expect(header.indexOf(">Lounge</button>")).toBeLessThan(header.indexOf(">Profile</button>"));
+    expect(read('styles.css')).toMatch(/\.tabs\[data-tab='mine'\] \.thumb \{ transform: translateX\(88px\); \}/);
+  });
+  it('turns only from the pill: no sweep, overscroll or edge reaches it', () => {
+    const app = read('App.tsx');
+    expect(app).toMatch(/onTab=\{\(t\) => \{ if \(closed\) unshut\(\); setFocused\(null\); setTab\(t === 'lounge' \? 'lounge' : 'mine'\); \}\}/);
+    expect(read('Strip.tsx')).not.toMatch(/onTouch|addEventListener|setTab/);
+    expect(app.match(/setTab\(/g)?.length).toBeLessThanOrEqual(5);
+  });
+});

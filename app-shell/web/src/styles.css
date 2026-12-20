@@ -161,7 +161,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 /* Drawn 36 px tall in a 44 px pill: hit across the pill's padding too, 44 px (docs/INTERACTION_SPEC.md §2). */
 .tabs button::after { content: ''; position: absolute; inset: -4px 0; }
 .tabs .thumb { position: absolute; left: 4px; top: 4px; width: 88px; height: 36px; border-radius: 18px; background: var(--t1); transition: transform 300ms var(--ease); }
-.tabs[data-tab='lounge'] .thumb { transform: translateX(88px); }
+.tabs[data-tab='mine'] .thumb { transform: translateX(88px); }
 /* The header's middle is glass: what is under it is blurred and deepened, so its words hold 4.5:1 on a white, black or
    photographed stage. Only the pill is glass (the header stays zero tall, and the mark and buttons stay bare), so it covers
    no more of the stage than the pill did. Where a browser cannot blur, the pill is solid. */
@@ -169,7 +169,7 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .header .tabs button { color: var(--t1); }
 .header .tabs button[aria-current] { color: var(--on-t1); }
 /* A screen narrower than any iPhone class (a folded cover): the tabs narrow so the mark, the tabs and the buttons stay apart. */
-@media (max-width: 359px) { .header .mark { padding: 0 6px; } .header .tabs button, .header .tabs .thumb { width: 68px; } .header .tabs[data-tab='lounge'] .thumb { transform: translateX(68px); } }
+@media (max-width: 359px) { .header .mark { padding: 0 6px; } .header .tabs button, .header .tabs .thumb { width: 68px; } .header .tabs[data-tab='mine'] .thumb { transform: translateX(68px); } }
 @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) { .header .tabs { background: #141415; } :root[data-light-page] .header .tabs { background: #f4f2ee; } }
 /* The glass takes the light of the page under it (owner 12-19: dark glass over a light page read as grey fog). On a light page
    (data-light-page) it is a clear glass, ringed by a bright rim and a hairline, with graphite words and a graphite thumb. */
@@ -976,8 +976,6 @@ body[data-player-full] { overflow: hidden; }
 
 /* Settings (Profile.tsx): four groups. How the app opens sits in its row as a small segment; Look & Tone shows the ground it
    leads to as a swatch of the current look and tone, and opens its own page. */
-.settings-opens .pf-seg { flex: none; padding: 2px; border-radius: 20px; background: rgb(var(--ink) / .08); }
-.settings-opens .pf-seg button { flex: none; height: 36px; padding: 0 12px; border-radius: 18px; font-size: 15px; }
 .settings-swatch { flex: none; width: 22px; height: 22px; border-radius: 7px; background: linear-gradient(135deg, var(--deep) 50%, var(--raised) 50%); box-shadow: 0 0 0 1px rgb(var(--ink) / .24); }
 .settings-tone .tones { justify-content: space-between; gap: 8px; }
 .settings-tone .tones button { flex: 0 1 68px; width: auto; min-width: 0; }
@@ -1058,38 +1056,13 @@ body[data-player-full] { overflow: hidden; }
 @keyframes rail-in { from { opacity: 0; translate: 0 12px; } }
 @media (min-width: 720px) { .rail { right: 16px; padding: 4px 0; border-radius: 28px; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); } .rail button[data-bare] { margin-bottom: 4px; } }
 @media (prefers-reduced-motion: reduce) { .rail { animation: none; } .rail button:active { scale: 1; } }
-/* Today and the Lounge are two faces of a cube (cube.ts, restored from before #723); only the pill turns it. At rest the cube
+/* The Lounge and the Profile are two faces of a cube (cube.ts, restored from before #723); only the pill turns it. At rest the cube
    and the face shown lie flat, since WebKit paints no page in a face turned in 3D. */
 .cube { position: absolute; inset: 0; transform-style: preserve-3d; }
 .face { position: absolute; inset: 0; backface-visibility: hidden; background: var(--deep); pointer-events: none; visibility: hidden; transition: visibility 0s var(--cube-ms, 450ms); }
 .face[data-on] { visibility: visible; pointer-events: auto; transition-delay: 0s; }
-.face[data-face='today'][data-on] { background: var(--tone, var(--deep)); }
 @media (prefers-reduced-motion: reduce) { .cube, .face { transition: none !important; } }
-/* Today's foot (Rail.tsx Info, restored): the page's name and where it sits in Today; a sweep along it, its arrows and dots turn the page. */
-.info { position: absolute; z-index: 5; left: 4px; right: 88px; bottom: calc(var(--safe-bottom) + 4px); height: 44px; display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; grid-template-rows: 26px 18px; align-items: center; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); touch-action: none; user-select: none; -webkit-user-select: none; }
-.info .line { grid-column: 2; grid-row: 1; display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; }
-.info:not([data-many]) .line { grid-column: 1 / -1; grid-row: 1 / -1; padding-left: 12px; }
-.info .from { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; font-size: 13px; line-height: 20px; color: rgba(255, 255, 255, .8); }
-.info .from .uploaded { margin-left: 8px; opacity: .6; }
-.info .from .day { display: inline-grid; place-items: center; width: 17px; height: 18px; margin-right: 7px; padding-top: 3px; box-sizing: border-box; vertical-align: -3px; border: 1.25px solid currentColor; border-top-width: 4px; border-radius: 4px; font: 700 9px/1 var(--font); font-style: normal; opacity: .75; }
-.info .from .day[data-today] { color: var(--accent); opacity: 1; }
-.info .from .by { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 7px; vertical-align: -4px; border-radius: 50%; background: rgb(var(--ink) / .16) center / cover no-repeat; box-shadow: 0 0 0 1.25px currentColor; font: 700 10px/1 var(--font); font-style: normal; text-transform: uppercase; }
-.info .title { flex: 0 1 auto; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
-.info .arrow { grid-row: 1 / -1; width: 40px; height: 44px; display: grid; place-items: center; color: inherit; cursor: pointer; }
-.info .arrow[data-next] { grid-column: 3; }
-.info .arrow[data-next] svg { transform: scaleX(-1); }
-.info .dots, .info .count { grid-column: 2; grid-row: 2; display: flex; min-width: 0; align-self: stretch; }
-.info .dots button { flex: none; width: var(--pitch, 24px); height: 44px; margin-top: -26px; display: grid; justify-items: center; align-content: end; padding-bottom: 6px; cursor: pointer; }
-.info .count { font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; opacity: .8; }
-.info[data-sweep] :is(.dots, .arrow) { opacity: .6; }
-.info .dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .36); transition: background-color 300ms var(--ease); }
-.info .dots i[data-on] { width: 16px; background: #fff; }
-:root[data-light-page] .info { color: #1c1c1e; text-shadow: none; }
-:root[data-light-page] .info .from { color: rgba(28, 28, 30, .72); }
-:root[data-light-page] .info .dots i { background: rgba(28, 28, 30, .52); }
-:root[data-light-page] .info .dots i[data-on] { background: #1c1c1e; }
-@media (min-width: 720px) { .info { left: 32px; bottom: 32px; } }
-.scene[data-behind] :is(.rail, .info) { opacity: 0; pointer-events: none; }
+.scene[data-behind] .rail { opacity: 0; pointer-events: none; }
 /* The shield over a Lounge card (shield.ts; owner 2026-12-20: taut and weighty, never a thin ripple). The card gives at once
    under the finger and sinks as one body while held, its shadow deepening; the field gathers tight at the fingertip, dense and
    fine-grained, and grows only as far as the press has gone. At about 600 ms it breaks through and the page opens in Focus.
@@ -1115,3 +1088,12 @@ body[data-player-full] { overflow: hidden; }
 /* The card menu stands at the foot, under the thumb, when it comes from a card rather than the rail's ⋯. */
 .more-menu[data-from='card'] { left: 50%; right: auto; translate: -50% 0; bottom: calc(var(--safe-bottom) + 24px); transform-origin: 50% 100%; }
 .rail button { transition: scale 120ms cubic-bezier(.22, 1, .36, 1); }
+/* The Lounge's featured page (owner 2026-12-20, final: "라운지를 먼저 첫 경험으로"): full screen at the top, under the header,
+   edge to edge; its name at its foot on the picture's own shade. The shelves begin below it. The shield is the same. */
+.strip[data-featured] { padding-top: 0; -webkit-mask-image: none; mask-image: none; }
+.shelf[data-shelf='featured'] { margin: 0 calc(-1 * max(16px, env(safe-area-inset-right))) 0 calc(-1 * max(16px, env(safe-area-inset-left))); display: block; }
+.shelf[data-shelf='featured'] + .shelf { margin-top: 20px; }
+.slot[data-hero] { position: relative; gap: 0; }
+.slot[data-hero] .card { height: 100dvh; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+.slot[data-hero] .card-name { position: absolute; left: max(20px, env(safe-area-inset-left)); right: 88px; bottom: calc(var(--safe-bottom) + 28px); padding: 0; font-size: 22px; line-height: 28px; font-weight: 700; color: #fff; text-shadow: 0 1px 12px rgba(0, 0, 0, .55); pointer-events: none; }
+.slot[data-hero]::after { content: ''; position: absolute; inset: auto 0 0 0; height: 40%; background: linear-gradient(transparent, rgba(0, 0, 0, .55)); pointer-events: none; }

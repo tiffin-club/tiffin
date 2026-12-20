@@ -18,7 +18,6 @@ import { GoogleG, Heart, Star } from './icons.js';
  */
 type Page = 'main' | 'apps' | 'plan' | 'hermes' | 'appearance' | 'tiffins' | 'turn';
 const TITLE: Record<Page, string> = { main: 'Profile', apps: 'AI apps', plan: 'ChatGPT', hermes: 'Hermes', appearance: 'Look & Tone', tiffins: 'Mine', turn: 'Page turn' };
-export type Opens = 'lounge' | 'mine';
 export type Shelf = 'like' | 'favorite' | 'mine';
 
 const I = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
@@ -43,7 +42,6 @@ export interface ProfileProps {
   me: Me; marks: Marks; plan: PlanView | null; hermes: HermesView | null; onHermesOff: (name: string) => Promise<void>;
   /** Opened on Profile → Hermes (a QR the phone's camera opened, or "Hermes" answered in the first talk), with that QR's link. */
   start?: 'hermes'; link?: { link: string; host: string; code: string } | null; onSeated: () => void;
-  opensOn: Opens; onOpensOn: (t: Opens) => void;
   autoNext: boolean; onAutoNext: (on: boolean) => void;
   /** How the pages turn up and down (turning.ts), and the talk's language for the row's one word. */
   turning: Turning; onTurning: (t: Turning) => void; ko: boolean;
@@ -108,11 +106,6 @@ export function Profile(p: ProfileProps): JSX.Element {
           </div>
           </>}
           <div className="pf-group">
-            <div className="pf-row settings-opens"><span className="pf-label" id="pf-opens">Opens on</span>
-              <div className="pf-seg" role="radiogroup" aria-labelledby="pf-opens">
-                {([['mine', 'Today'], ['lounge', 'Lounge']] as const).map(([id, label]) =>
-                  <button key={id} className="tap" type="button" role="radio" aria-checked={p.opensOn === id} onClick={() => p.onOpensOn(id)}>{label}</button>)}
-              </div></div>
             <button className="tap pf-row" type="button" role="switch" aria-checked={p.autoNext} onClick={() => p.onAutoNext(!p.autoNext)}>
               <span className="pf-label">Play the next one</span><span className="pf-switch" aria-hidden="true"><i /></span></button>
             {/* The turn has its own page, as Look & Tone does: its name here, the four to try there. */}

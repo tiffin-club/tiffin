@@ -24,14 +24,13 @@ Read again 2026-12-18 for §0 and §1, quoted where a line rests on them (from A
 
 ## 0. The person's way through (what §1 is drawn from)
 
-Today and the Lounge, on a phone held in one hand (owner 2026-12-20). Each step: what they see, what their finger does.
+The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each step: what they see, what their finger does.
 
-1. **Open tiffin.** Today: one page at a time, the whole screen under the header, what they have not read first (their own
-   and the Lounge's in turn; the Lounge's alone where they have nothing yet). Up and down turns the page; the rail stands
-   beside it and the foot names it.
-2. **Go to the Lounge.** Only the header's Today/Lounge pill turns the cube between the two; no sweep or overscroll does.
-   The Lounge is big cards: what is shared, then what Today read, then their own. Nothing there plays.
-3. **Open a page.** A tap on Today's page, or a slow press on a card in the Lounge that breaks through its shield (about 600 ms; a quick tap opens the card's menu instead): the page takes the whole screen, in Focus.
+1. **Open tiffin.** Always the Lounge: its featured page (the newest they have not read) fills the screen under the header,
+   then every page in big cards as they scroll. Nothing there plays.
+2. **Go to their own.** Only the header's Lounge/Profile pill turns the cube to the Profile (their uploads, what they saved,
+   what they read); no sweep or overscroll does.
+3. **Open a page.** A slow press on a card, in the Lounge or the Profile, that breaks through its shield (about 600 ms; a quick tap opens the card's menu instead): the page takes the whole screen, in Focus.
 4. **Use it.** The header is gone; every tap, drag, pinch and key is the page's. `✕` stays at the top right, and the rail
    beside the page (owner 2026-12-20): Like, Comments, Save or Send to the Lounge, Share, Turn over, and `⋯`, which keeps
    Favorite, Details (Export, Stop link), Hide, Delete, or Report on someone else's page.
