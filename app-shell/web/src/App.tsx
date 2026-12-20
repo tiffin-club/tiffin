@@ -38,6 +38,7 @@ import { Maker } from './Maker.js';
 import { LOOKED, lookedOf } from './looked.js';
 import { Player } from './Player.js';
 import { isNews, lineOf, sawUsed, SEEN, seenOf, shelfOf, type Shelf } from './strip.js';
+import { foldSigs, readOfSigs, seenOfSigs, SIGS, sigsOf, sigsOfDevice, unsent, type Sigs } from './signals.js';
 
 /** How long a page plays on stage before it is one view (the server's src/page/views.ts VIEWED_AFTER). */
 export const VIEWED_AFTER = 2000;
@@ -126,6 +127,11 @@ export function App(): JSX.Element {
   // What this device saw of the person's pages' plays (strip.ts): a card played since is lit.
   const [seen, setSeen] = useState(() => seenOf(localStorage.getItem(SEEN)));
   useEffect(() => { localStorage.setItem(SEEN, JSON.stringify(seen)); }, [seen]);
+  // Read and seen marks follow the person (signals.ts): the device keeps a copy, the server the record, each told what the other has.
+  const [sigs, setSigs] = useState<Sigs>(() => sigsOf(localStorage.getItem(SIGS)));
+  const served = useRef<Sigs | null>(null);
+  useEffect(() => { localStorage.setItem(SIGS, JSON.stringify(sigs)); }, [sigs]);
+  useEffect(() => { setSigs((g) => foldSigs(g, Object.values(sigsOfDevice(read, seen)))); }, [read, seen]);
   // Open, and on which page: 'hermes' is Profile → Hermes, where a Hermes is connected.
   const [profile, setProfile] = useState<boolean | 'hermes'>(false);
   const [curtain, setCurtain] = useState<CurtainState>('closed');
@@ -222,12 +228,27 @@ export function App(): JSX.Element {
   const unshut = (): void => { setClosed(null); history.replaceState(null, '', '/'); };
   // Both shelves, asked again when who is signed in changes or something moved (a save, a send to the Lounge, an undo).
   const [fresh, setFresh] = useState(0);
+  useEffect(() => {
+    const was = served.current;
+    if (!was || !me?.person) return;
+    const list = unsent(sigs, was);
+    if (!list.length) return;
+    const t = setTimeout(() => { void api.sendSignals(list).then((ok) => { if (ok && served.current) served.current = foldSigs(served.current, list.slice(0, 50)); }); }, 1200);
+    return () => clearTimeout(t);
+  }, [sigs, me?.person?.email]);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     if (!landed) return;
     let on = true;
-    void Promise.all([feed('mine').catch(() => null), feed('lounge').catch(() => null)]).then(([m, l]) => {
+    void Promise.all([feed('mine').catch(() => null), feed('lounge').catch(() => null), me?.person ? api.signals() : Promise.resolve(null)]).then(([m, l, g]) => {
       if (!on) return;
+      if (g) {
+        // What another device read or saw is read and seen here too, before the Lounge picks what it shows first.
+        const all = foldSigs(foldSigs(sigsOfDevice(readOf(localStorage.getItem(READ)), seenOf(localStorage.getItem(SEEN))), Object.values(sigsOf(localStorage.getItem(SIGS)))), g);
+        localStorage.setItem(READ, JSON.stringify(readOfSigs(readOf(localStorage.getItem(READ)), all)));
+        setRead((r) => readOfSigs(r, all)); setSeen((x) => seenOfSigs(x, all)); setSigs(all);
+        served.current = foldSigs({}, g);
+      } else served.current = null;
       if (!m || !l) notify({ title: 'Pages did not load', line: 'Pull down to try again' });
       const n = named.current, stand = (ps: PageInfo[], own: boolean): PageInfo[] => (n && n.own === own && !ps.some((p) => p.id === n.page.id) ? [n.page, ...ps] : ps);
       readThen.current = readOf(localStorage.getItem(READ));
