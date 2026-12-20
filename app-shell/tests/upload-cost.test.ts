@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { publishPage } from '../src/page/bundle.js';
 import { PHONE } from '../src/make/critic.js';
 import { hygiene } from '../src/make/hygiene.js';
@@ -119,8 +119,11 @@ describe('the phone first, and never the same look twice', () => {
 });
 
 describe('a day\'s budget: past it the page goes up unchecked, and is looked at the next day', () => {
+  // The upload stamps its due day with Date.now(): the test's clock is the system's too, or the test turns on the calendar (it broke on 2026-12-20).
+  afterEach(() => { vi.restoreAllMocks(); });
   it('puts the look off instead of trying it, refuses nothing for the budget, and plays it the next UTC day, oldest first', async () => {
     const w = world(), clock = { t: Date.UTC(2026, 11, 19, 20) }, b = box([], clock);
+    vi.spyOn(Date, 'now').mockImplementation(() => clock.t);
     // A day of 100 box seconds: the eyes' share is under one hold, so no look fits today.
     const env = (perDay: number) => metered({ DB: w.db, R2: w.R2, CSIDE: b.CSIDE, CSIDE_DAY_SECONDS: String(perDay) } as never, () => clock.t) as never;
     const [m, status] = await publishPage(env(100), 'g_1', up(GOOD), fetch, 'person');
@@ -141,6 +144,7 @@ describe('a day\'s budget: past it the page goes up unchecked, and is looked at 
   });
   it('a page still past the budget the next day keeps its place', async () => {
     const w = world(), clock = { t: Date.UTC(2026, 11, 19, 20) }, b = box([], clock);
+    vi.spyOn(Date, 'now').mockImplementation(() => clock.t);
     const env = metered({ DB: w.db, R2: w.R2, CSIDE: b.CSIDE, CSIDE_DAY_SECONDS: '100' } as never, () => clock.t) as never;
     const [m] = await publishPage(env, 'g_1', up(GOOD), fetch, 'person');
     const due = (w.raw.prepare('SELECT look_due FROM page_meta WHERE page_id = ?').get((m as { id: string }).id) as { look_due: number }).look_due;
