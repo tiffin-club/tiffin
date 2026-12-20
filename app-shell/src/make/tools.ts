@@ -97,12 +97,14 @@ export async function guardedGet(
   const init = {
     method: 'GET',
     headers: { accept: opts.accept ?? 'application/json', 'user-agent': UA },
-    redirect: 'error', signal,
+    // workerd accepts only 'follow' or 'manual' (it throws on 'error'): ask for 'manual' and refuse any 3xx right below, so a redirect is never followed.
+    redirect: 'manual', signal,
     cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': ttl, '400-599': 0 } },
   } as RequestInit;
   const get = ctx.get ?? fetch;
   let res: Response;
   try { res = await get(u, init); } catch { return null; }
+  if (res.status >= 300 && res.status < 400) { await res.body?.cancel().catch(() => undefined); return null; }
   if (!res.ok) { await res.body?.cancel().catch(() => undefined); return null; }
   const ct = (res.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
   const accept = (opts.accept ?? 'application/json').split(',').map((s) => s.trim().toLowerCase());

@@ -73,7 +73,9 @@ export async function cityOf(p: Place, get: Fetch = fetch): Promise<string | nul
   if (!p.here) return null;
   const q = new URLSearchParams({ format: 'jsonv2', lat: String(p.lat), lon: String(p.lon), zoom: '10', 'accept-language': 'en' });
   try {
-    const res = await get(`${OSM}/reverse?` + q.toString(), { headers: { accept: 'application/json', 'user-agent': WEATHER_UA }, redirect: 'error', signal: AbortSignal.timeout(6000), cf: { cacheTtl: 7 * 86400, cacheEverything: true } } as RequestInit);
+    const res = await get(`${OSM}/reverse?` + q.toString(), { headers: { accept: 'application/json', 'user-agent': WEATHER_UA }, redirect: 'manual', signal: AbortSignal.timeout(6000), cf: { cacheTtl: 7 * 86400, cacheEverything: true } } as RequestInit);
+    // workerd accepts only 'follow' or 'manual' (it throws on 'error'): under 'manual' a 3xx comes back as the answer and is refused here, never followed.
+    if (res.status >= 300 && res.status < 400) return null;
     if (!res.ok) return null;
     const a = ((await res.json()) as { address?: Record<string, string> }).address ?? {};
     const name = a.city ?? a.town ?? a.village ?? a.municipality ?? a.county ?? null;
@@ -94,7 +96,9 @@ export async function placeFound(q: string, get: Fetch = fetch): Promise<Place |
   const language = /[\u3131-\uD7A3]/.test(name) ? 'ko' : 'en';
   const params = new URLSearchParams({ format: 'jsonv2', q: name, limit: '1', addressdetails: '1', 'accept-language': language });
   try {
-    const res = await get(`${OSM}/search?${params}`, { headers: { accept: 'application/json', 'user-agent': WEATHER_UA }, redirect: 'error', signal: AbortSignal.timeout(6000), cf: { cacheTtl: 86400, cacheEverything: true } } as RequestInit);
+    const res = await get(`${OSM}/search?${params}`, { headers: { accept: 'application/json', 'user-agent': WEATHER_UA }, redirect: 'manual', signal: AbortSignal.timeout(6000), cf: { cacheTtl: 86400, cacheEverything: true } } as RequestInit);
+    // A redirect is never followed: a 3xx is no answer.
+    if (res.status >= 300 && res.status < 400) return null;
     if (!res.ok) return null;
     const hits = (await res.json()) as { name?: string; display_name?: string; lat?: string; lon?: string; address?: { country_code?: string } }[];
     const hit = Array.isArray(hits) ? hits[0] : undefined;
@@ -184,9 +188,11 @@ export async function readWeather(p: Place, get: Fetch = fetch, fresh = false): 
   const q = new URLSearchParams({ lat: String(p.lat), lon: String(p.lon) });
   try {
     const res = await get(`${FORECAST}?${q}`, {
-      headers: { accept: 'application/json', 'user-agent': WEATHER_UA }, redirect: 'error', signal: AbortSignal.timeout(6000),
+      headers: { accept: 'application/json', 'user-agent': WEATHER_UA }, redirect: 'manual', signal: AbortSignal.timeout(6000),
       ...(fresh ? {} : { cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': 600, '400-599': 0 } } }),
     } as RequestInit);
+    // A redirect is never followed: a 3xx is no answer.
+    if (res.status >= 300 && res.status < 400) return null;
     if (!res.ok) return null;
     const a = (await res.json()) as { properties?: { timeseries?: MetPoint[] } };
     const series = a.properties?.timeseries;
