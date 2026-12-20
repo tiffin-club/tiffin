@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BEAT_MS, FEELS, patternOf } from '../web/src/feel.js';
+import { BEAT_MS, FEELS, patternOf } from '../web/src/feeling.js';
 
 /*
  * The card's quick tap (owner 2026-12-20, from his iPhone): not the dark list but the see-through rail beside the page, as in
