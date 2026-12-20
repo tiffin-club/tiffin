@@ -70,10 +70,12 @@ describe('how it is played', () => {
     expect(leaves).toMatch(/className="leaf-shade"/);
     expect(read('Pages.tsx')).toMatch(/<div className="lift" aria-hidden="true"/);
   });
-  it('the way is a setting kept on this device, across unless chosen', () => {
+  it('has no way setting: each axis has a meaning now, up and down between tiffins, across along a tiffin\'s chapters (owner 12-20)', () => {
     const app = read('App.tsx');
-    expect(app).toMatch(/useState<TurnWay>\(\(\) => wayOf\(localStorage\.getItem\(WAY_KEY\)\)\)/);
-    expect(app).toMatch(/localStorage\.setItem\(WAY_KEY, v\); setWay\(v\);/);
+    expect(app).not.toMatch(/WAY_KEY|setWay/);
+    const strip = read('Strip.tsx');
+    expect(strip).toMatch(/<Leaves turn=\{turn\} way="down" axisOnly onMove=\{onTurn\}/);
+    expect(strip).toMatch(/<Leaves turn=\{turn\} way="across" axisOnly onMove=\{onTurn\} start=\{m\.at\}/);
   });
   it('the pager fills the face as the strip does: nothing sets its own position, so the leaves have the whole screen', () => {
     const rule = css.match(/\.strip\[data-pager\] \{[^}]*\}/)?.[0] ?? '';

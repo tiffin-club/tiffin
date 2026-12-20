@@ -11,14 +11,14 @@ const read = (f: string): string => readFileSync(new URL(`../web/src/${f}`, impo
 const css = read('styles.css');
 
 describe('the shield\'s timing', () => {
-  it('commits at about 600 ms, just past a phone\'s 0.5 s long press', () => {
-    expect(HOLD_MS).toBe(600);
-    expect(pressOf(599, 0, false)).toBe('hold');
-    expect(pressOf(600, 0, false)).toBe('focus');
+  it('commits at about 400 ms (owner 12-20: 600 was a long wait; the tear\'s opening fills the rest)', () => {
+    expect(HOLD_MS).toBe(400);
+    expect(pressOf(399, 0, false)).toBe('hold');
+    expect(pressOf(400, 0, false)).toBe('focus');
   });
   it('a release before that is the card menu, even a 120 ms tap; a finger that travels is a scroll', () => {
     expect(pressOf(120, 2, true)).toBe('menu');
-    expect(pressOf(480, 4, true)).toBe('menu');
+    expect(pressOf(380, 4, true)).toBe('menu');
     expect(pressOf(300, SLOP + 1, false)).toBe('none');
     expect(pressOf(700, SLOP + 1, true)).toBe('none');
   });
@@ -65,7 +65,7 @@ describe('how it looks and answers', () => {
     expect(css).toMatch(/\.shelf \.card \{ -webkit-touch-callout: none; user-select: none;/);
   });
   it('has a key: Enter or Space brings up the card\'s rail, and the rail\'s Open opens the page', () => {
-    expect(read('Strip.tsx')).toMatch(/onClick=\{\(e\) => \{ if \(e\.detail === 0\) onMenu\(p\.id, s\); \}\}/);
+    expect(read('Strip.tsx')).toMatch(/onClick=\{\(e\) => \{ if \(e\.detail === 0\) \{ if \(tapOpens\) onOpen\(p\.id, s\); else onMenu\(p\.id, s\); \} \}\}/);
     expect(read('App.tsx')).toMatch(/onOpen=\{\(\) => \{ const q = pick; setRailUp\(false\); setFocused\(\{ line: q\.shelf, id: q\.id \}\); \}\}/);
   });
   it('honours reduced motion: no sink, no tear, a plain veil that deepens', () => {

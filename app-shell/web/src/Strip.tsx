@@ -6,8 +6,9 @@ import { feel } from './feel.js';
 import { durationOf, reachOf, type Tap } from './wave.js';
 import { depthOf, pressOf } from './shield.js';
 import { hold, ripple, type Hold } from './membrane.js';
-import { Leaves } from './Leaves.js';
-import type { Turning, Way } from './turning.js';
+import { Leaves, type Leaf } from './Leaves.js';
+import type { Magazine } from './magazine.js';
+import type { Turning } from './turning.js';
 
 /** How far a remembered card is dragged sideways before it is forgotten, in CSS pixels. */
 export const AWAY = 96;
@@ -42,11 +43,15 @@ export const Strip = forwardRef<HTMLDivElement, {
   onMaker?: (id: string) => void;
   /** Mine's remembered works (rank.ts): a card dragged sideways off its shelf is forgotten, its signal wiped. */
   onForget?: (id: string) => void;
-  /** The pager's turn and its way, as the person chose (turning.ts; owner 2026-12-20: paper and across by default). */
-  turn?: Turning; way?: Way;
+  /** The pager's turn, as the person chose (turning.ts; owner 2026-12-20: paper by default). */
+  turn?: Turning;
+  /** The Lounge's magazines, in the person's order and without an end (magazine.ts). */
+  magazines?: Magazine<PageInfo>[];
+  /** Mine (owner 2026-12-20): a tap opens the work in Focus at once, with no shield to break. */
+  tapOpens?: boolean;
   /** The pager began to turn: what stands over a card goes. */
   onTurn?: () => void;
-}>(function Strip({ shelves, featured, news, empty, onOpen, onMenu, pager = false, since, onMaker, onForget, turn = 'paper', way = 'across', onTurn }, ref): JSX.Element {
+}>(function Strip({ shelves, featured, news, empty, onOpen, onMenu, pager = false, since, onMaker, onForget, turn = 'paper', magazines, onTurn, tapOpens = false }, ref): JSX.Element {
   // A remembered card being dragged away: it follows the finger sideways, and past AWAY it goes.
   const drag = useRef<{ el: HTMLElement; id: string; x: number; dx: number } | null>(null);
   // The press under way: one card at a time. Its depth is written straight onto the card (--p), every frame, so nothing waits on React.
@@ -64,7 +69,7 @@ export const Strip = forwardRef<HTMLDivElement, {
     const el = e.currentTarget, r = el.getBoundingClientRect();
     el.style.setProperty('--sx', `${e.clientX - r.left}px`); el.style.setProperty('--sy', `${e.clientY - r.top}px`); el.style.setProperty('--p', '0');
     el.setAttribute('data-held', '');
-    const skin = still.current ? { depth: () => undefined, tear: () => undefined, drop: () => undefined } : hold(el, e.clientX - r.left, e.clientY - r.top);
+    const skin = still.current || tapOpens ? { depth: () => undefined, tear: () => undefined, drop: () => undefined } : hold(el, e.clientX - r.left, e.clientY - r.top);
     const q = { el, id, shelf, t0: e.timeStamp, x: e.clientX, y: e.clientY, moved: 0, frame: 0, done: false, skin };
     press.current = q;
     const t0 = performance.now();
@@ -121,7 +126,8 @@ export const Strip = forwardRef<HTMLDivElement, {
     const q = press.current; if (!q) return;
     const did = pressOf(e.timeStamp - q.t0, q.moved, true);
     end();
-    if (did === 'menu') onMenu(q.id, q.shelf, wave(q.el, e.clientX, e.clientY));
+    if (did === 'menu' && tapOpens) onOpen(q.id, q.shelf);
+    else if (did === 'menu') onMenu(q.id, q.shelf, wave(q.el, e.clientX, e.clientY));
     else if (did === 'focus' && !q.done) onOpen(q.id, q.shelf);
   };
   const card = (p: PageInfo, s: Shelf['id'], hero = false): JSX.Element => {
@@ -132,18 +138,24 @@ export const Strip = forwardRef<HTMLDivElement, {
         onPointerDown={(e) => down(e, p.id, s)} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { letGo(); end(); }} onPointerLeave={() => { if (!drag.current) end(); }}
         onContextMenu={(e) => e.preventDefault()}
         // The keyboard's way in: Enter or Space brings up the rail, whose Open opens the page (a press has no key of its own).
-        onClick={(e) => { if (e.detail === 0) onMenu(p.id, s); }} />
+        onClick={(e) => { if (e.detail === 0) { if (tapOpens) onOpen(p.id, s); else onMenu(p.id, s); } }} />
       <span className="card-name">{p.title}</span>
       {pager && p.maker && onMaker && <button className="card-maker tap" type="button" onClick={() => onMaker(p.id)}>@{p.maker.name}</button>}
       {p.views !== undefined && <span className="card-count" aria-label={`${p.views} views, ${p.remixes ?? 0} remixes`}><Eye />{p.views}<Fork size={14} />{p.remixes ?? 0}</span>}
     </div>;
   };
   const shown = shelves.filter((s) => s.pages.length);
-  // The Lounge as a pager: its featured work first, then the rest, one full screen at a time, turned as the person chose (Leaves.tsx).
+  // The Lounge as magazines (magazine.ts; owner 2026-12-20): up and down from one tiffin to the next, across along a
+  // tiffin's chapters, one full screen at a time, turned as the person chose (Leaves.tsx). It never ends (magazine.ts endless).
   if (pager) {
-    const line = [...(featured ? [{ p: featured, s: 'lounge' as const }] : []), ...shown.flatMap((b) => b.pages.filter((p) => p !== featured).map((p) => ({ p, s: b.id })))];
+    const mags = magazines ?? [];
+    const chapter = (m: Magazine<PageInfo>, p: PageInfo, j: number, first: boolean): Leaf => ({ id: p.id, look: cardLook(p), node: <section className="shelf" aria-label={first && p.id === featured?.id ? 'Featured' : 'Lounge'} data-shelf={first && p.id === featured?.id ? 'featured' : 'lounge'}>
+      {card(p, 'lounge', true)}
+      {m.chapters.length > 1 && <span className="chapter-dots" aria-label={`Chapter ${j + 1} of ${m.chapters.length}`}>{m.chapters.map((c, k) => <i key={c.id} data-on={k === j ? '' : undefined} />)}</span>}
+    </section> });
     return <div className="strip" ref={ref} data-featured={featured ? '' : undefined} data-pager="">
-      {line.length ? <Leaves turn={turn} way={way} onMove={onTurn} leaves={line.map(({ p, s }, i) => ({ id: p.id, look: cardLook(p), node: <section className="shelf" aria-label={i === 0 && featured ? 'Featured' : 'Lounge'} data-shelf={i === 0 && featured ? 'featured' : s}>{card(p, s, true)}</section> }))} />
+      {mags.length ? <Leaves turn={turn} way="down" axisOnly onMove={onTurn} leaves={mags.map((m, i) => ({ id: m.key, look: cardLook(m.chapters[m.at] ?? m.chapters[0]!),
+        node: <Leaves turn={turn} way="across" axisOnly onMove={onTurn} start={m.at} leaves={m.chapters.map((p, j) => chapter(m, p, j, i === 0))} /> }))} />
         : empty}
     </div>;
   }

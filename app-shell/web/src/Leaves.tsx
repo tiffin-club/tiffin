@@ -28,8 +28,11 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
 /** The paper settles, gathering and losing speed (as fold.ts asks); a push or fade glides out and comes to rest. */
 const easeOf = (kind: Turning) => (t: number): number => (kind === 'paper' ? t * t * (3 - 2 * t) : 1 - (1 - t) ** 4);
 
-export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0 }: {
+export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnly = false }: {
   leaves: Leaf[]; turn: Turning; way: Way;
+  /** One axis of two (the Lounge's magazines, magazine.ts): it takes only its own way's keys and wheel; the other's keys go
+   * on to the turn standing in its work (its chapters across, inside a tiffin that turns up and down). */
+  axisOnly?: boolean;
   /** Changed, it plays one turn by itself, on or back: the settings' sample shows a pick this way. */
   play?: number;
   /** A turn has begun under the finger, or the wheel or a key turned: what stands over a card goes (App.tsx, the card's rail). */
@@ -122,6 +125,7 @@ export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0 }: {
   useEffect(() => { if (play === played0.current) return; played0.current = play; go(atRef.current < n - 1 ? 1 : -1); }, [play]);
   const wheel = useRef(wheeler());
   const onWheel = (e: WheelEvent<HTMLDivElement>): void => {
+    if (axisOnly && (way === 'across') !== (Math.abs(e.deltaX) > Math.abs(e.deltaY))) return;
     const d = way === 'across' && Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
     const st = wheel.current(d, e.timeStamp);
     if (st) go(st);
@@ -130,6 +134,13 @@ export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0 }: {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp' ? -1 : 0;
     if (!d) return;
+    if (axisOnly && (way === 'across') !== (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+      // The other way's key: the turn inside the work on stage takes it, once (it marks it taken, so it does not come back here).
+      if (e.nativeEvent.defaultPrevented) return;
+      const inner = box.current?.querySelector<HTMLElement>(':scope > .leaf[data-rel="0"] .leaves');
+      if (inner && inner !== e.target) inner.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, bubbles: true, cancelable: true }));
+      return;
+    }
     e.preventDefault(); go(d);
   };
   const { w, h } = size;

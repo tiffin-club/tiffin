@@ -1,7 +1,7 @@
 /*
  * The shield over a card in the Lounge (owner 2026-12-19/20; feel standard from the home research, 2026-12-20). A quick tap is
  * never dead: the card gives under the finger within 100 ms, springs back and opens the card menu. A slow press deepens the
- * give and breaks through at about 600 ms (just past a phone's 0.5 s long press, so it reads as deliberate) into Focus.
+ * give and breaks through at about 400 ms into Focus (owner 12-20: 600 was too long a wait; the torn hole's opening fills the rest).
  * The weight is dense: the whole card sinks as one body, and near the end the membrane is drawn in toward the finger, so the
  * picture bends into it (owner 2026-12-20: "뚫고 들어간다는 감흥"). At the commit a ragged hole tears at the fingertip with one
  * heavy beat; over TEAR_MS it opens past the screen's edges, the pieces of the membrane thrown outward and gone, and the work
@@ -9,7 +9,7 @@
  */
 
 /** Held this long, the press breaks through. */
-export const HOLD_MS = 600;
+export const HOLD_MS = 400;
 /** A finger that moves farther than this is scrolling, not pressing (INTERACTION_SPEC's tap rule). */
 export const SLOP = 10;
 /** The give after a release. */

@@ -202,7 +202,7 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     // Mine is only what the person keeps (owner 2026-12-19, the strip): nothing of theirs, it is empty, and the home says so by its shape.
     let pages: (PageInfo & { takes?: PageInfo[] })[] = mine ? made
       : marked ? [...sent.map(({ at: _, ...page }) => page), ...made, ...house]
-      : [...byPosted(sent.map(({ at, ...page }) => ({ at, pages: [page] })), rows.filter((r) => (r.made_at ?? 0) >= since).map((r) => ({ at: r.made_at ?? 0, pages: pagesOf(r) }))), ...(since ? [] : house)];
+      : [...byPosted<PageInfo>(sent.map(({ at, ...page }) => ({ at, pages: [page] })), rows.filter((r) => (r.made_at ?? 0) >= since).map((r) => ({ at: r.made_at ?? 0, pages: pagesOf(r) }))), ...(since ? [] : house)];
     // A subject is listed once, its other takes under it (src/page/takes.ts).
     // A take of the person's own carries its key too, so a take they share plays for whoever it is sent to.
     const takes = mine ? await keyed(env as LinkEnv & { DB: D1Database }, await takesOf(env.DB, pages.map((x) => x.id))) : await takesOf(env.DB, pages.map((x) => x.id));

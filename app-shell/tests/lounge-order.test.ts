@@ -15,7 +15,7 @@ describe('the Lounge\'s order', () => {
 
   it('is what the Lounge\'s feed is made of, with the house\'s page last; Mine and the marked rows keep their own order', () => {
     const src = readFileSync(new URL('../src/store/routes.ts', import.meta.url), 'utf8');
-    expect(src).toMatch(/: \[\.\.\.byPosted\(sent\.map\(\(\{ at, \.\.\.page \}\) => \(\{ at, pages: \[page\] \}\)\), rows\.filter\(\(r\) => \(r\.made_at \?\? 0\) >= since\)\.map\(\(r\) => \(\{ at: r\.made_at \?\? 0, pages: pagesOf\(r\) \}\)\)\), \.\.\.\(since \? \[\] : house\)\]/);
+    expect(src).toMatch(/: \[\.\.\.byPosted<PageInfo>\(sent\.map\(\(\{ at, \.\.\.page \}\) => \(\{ at, pages: \[page\] \}\)\), rows\.filter\(\(r\) => \(r\.made_at \?\? 0\) >= since\)\.map\(\(r\) => \(\{ at: r\.made_at \?\? 0, pages: pagesOf\(r\) \}\)\)\), \.\.\.\(since \? \[\] : house\)\]/);
     expect(src).toMatch(/SELECT t\.id, t\.name, t\.data, t\.made_by, t\.made_at, \$\{BY\} FROM tiffins t \$\{BY_JOIN\} ORDER BY t\.made_at DESC/);
   });
 });
