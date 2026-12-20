@@ -219,11 +219,15 @@ try {
   await app.reload();
   await bundle.locator('#t').filter({ hasText: 'lakes 5' }).waitFor({ timeout: 8000 });
   if (!made.tiffin?.startsWith('tr_')) fail('the page is in no tiffin: ' + JSON.stringify(made));
-  // Out of Focus, Mine holds it under Uploads, a big card.
+  // Out of Focus, Mine holds its tiffin as a cover (MineCovers.tsx); the cover opens its chapters side by side, the page among them.
   await app.getByRole('button', { name: 'Close' }).click();
   await toFace(app, 'Mine', 'profile');
-  await app.locator(`.shelf[data-shelf="uploads"] [data-page="${made.id}"]`).waitFor({ timeout: 3000 }).catch(() => fail('the published page is not under Uploads in Mine'));
-  await app.locator(`.shelf[data-shelf="uploads"] .slot:has([data-page="${made.id}"]) .card-count`).waitFor({ timeout: 3000 }).catch(() => fail('Mine does not show the page\'s views and remixes'));
+  const cover = app.locator('.face[data-face="profile"] .covers .cover', { hasText: 'Banff trip' });
+  await cover.waitFor({ timeout: 4000 }).catch(() => fail('the published page\'s tiffin is not a cover in Mine'));
+  await cover.click();
+  await app.locator('.chapters .chapter').first().waitFor({ timeout: 4000 }).catch(() => fail('the cover did not open its chapters'));
+  if ((await app.locator('.chapters .chapter-title').first().textContent()) !== 'Banff, this week') fail('the cover\'s chapters do not hold the published page');
+  await app.locator('.chapters-exit').click();
 
   // 5. The home-screen app on an iPhone drawn under the status bar (as in Campsite, IMG_1834/1873): iOS reports an 874 pt
   //    screen as 812 and cuts position:fixed there. The shell is laid out at the screen's height, the strip reaches the

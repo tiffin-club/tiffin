@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type JSX } from 'react';
 import type { PageInfo } from './api.js';
-import { Bubble, Focus, Fork, Heart, More, Publish, Share, Turn } from './icons.js';
+import { Bubble, Chapters, Focus, Fork, Heart, More, Publish, Share, Turn } from './icons.js';
 import { forkLabel } from './fork.js';
 import { arriveMs, type Tap } from './wave.js';
 
@@ -9,7 +9,7 @@ import { arriveMs, type Tap } from './wave.js';
  * Lounge (or making a Lounge page theirs), share, turning it over, and More. Restored from the rail #723 took away (owner
  * 2026-12-20: "이전의 직관적인 레일"), ported from Campsite's FeedRail; Share now stands where Focus's own button stood.
  */
-export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onShare, onMore, said, onFork, onOpen, arrive }: {
+export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onShare, onMore, said, onFork, onOpen, onChapters, arrive }: {
   page: PageInfo; liked: boolean; onLike: () => void;
   /** The person's own page: sent to the Lounge (on), and the tap that sends it or takes it back (owner 12-13). */ publish?: { on: boolean; onTap: () => void };
   /** Turns the page over: on the rail itself, never only in More. Left out for a page with no back (the bridge's 'face'). */ onTurn?: () => void;
@@ -19,6 +19,7 @@ export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onS
   /** The Lounge's comments: how many, and the tap that opens them. */ said?: { count: number; onOpen: () => void };
   /** A Lounge page made the person's own (fork.ts says where it is offered). */ onFork?: () => void;
   /** A card's rail, outside Focus (a quick tap, owner 2026-12-20): opens its page in Focus, where Turn over would stand. */ onOpen?: () => void;
+  /** Focus: the tiffin's chapters, all of them side by side (ChapterSheet.tsx; owner 12-20, plan item 3). */ onChapters?: () => void;
   /** The tap whose wave brings the rail up: each icon rises as the wave reaches it (wave.ts). */ arrive?: Tap | null;
 }): JSX.Element {
   const likes = page.likes + (liked ? 1 : 0);
@@ -40,6 +41,7 @@ export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onS
     {onFork && <button className="tap" type="button" data-bare aria-label={forkLabel()} title={forkLabel()} onClick={onFork}><Fork /></button>}
     {publish && <button className="tap" type="button" data-bare data-on={publish.on ? '' : undefined} aria-label={publish.on ? 'In the Lounge' : 'Send to the Lounge'} aria-pressed={publish.on} onClick={publish.onTap}><Publish on={publish.on} /></button>}
     {onShare && <button className="tap" type="button" data-bare aria-label="Share" onClick={onShare}><Share size={26} /></button>}
+    {onChapters && <button className="tap" type="button" data-bare aria-label="Chapters" onClick={onChapters}><Chapters /></button>}
     {onOpen && <button className="tap" type="button" data-bare aria-label="Open" onClick={onOpen}><Focus /></button>}
     {onTurn && <button className="tap" type="button" data-bare data-sound="flip" aria-label="Turn over" aria-pressed={turned} onClick={onTurn}><Turn /></button>}
     <button className="tap" type="button" data-bare aria-label="More" onClick={onMore}><More /></button>

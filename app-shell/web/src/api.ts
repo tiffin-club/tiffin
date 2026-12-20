@@ -243,3 +243,19 @@ export const api = {
     return { error: 'MODEL_FAILED' };
   },
 };
+
+/** A tiffin as a magazine (src/page/chapters.ts): its chapters first to latest, and whether it is the person's own or saved. */
+export interface Sheet { tiffin: { id: string; subject: string; own: boolean; saved: boolean }; chapters: PageInfo[] }
+/** A tiffin's cover in Mine. */
+export interface Cover { tr: string; subject: string; own: boolean; count: number; latest: number; cover?: string; color: string; title: string }
+export async function chaptersOf(tr: string): Promise<Sheet | null> {
+  const r = await fetch(`/api/tiffins/${encodeURIComponent(tr)}/chapters`, { credentials: 'same-origin' }).catch(() => null);
+  return r?.ok ? (await r.json()) as Sheet : null;
+}
+export async function mineTiffins(): Promise<Cover[]> {
+  const r = await fetch('/api/mine/tiffins', { credentials: 'same-origin' }).catch(() => null);
+  return r?.ok ? ((await r.json()) as { tiffins: Cover[] }).tiffins : [];
+}
+export async function saveTiffin(tr: string, on: boolean): Promise<boolean> {
+  return (await fetch(`/api/tiffins/${encodeURIComponent(tr)}/save`, { method: on ? 'POST' : 'DELETE', credentials: 'same-origin', headers: { 'x-tiffin': '1' } }).catch(() => null))?.ok ?? false;
+}

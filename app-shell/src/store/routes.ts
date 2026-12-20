@@ -1,4 +1,5 @@
 import { fillFeats } from '../page/feat.js';
+import { chaptersOf, mineTiffins, saveTiffin } from '../page/chapters.js';
 import { goOf, handoff } from './go.js';
 import { curatorOf, type By } from './curator.js';
 import { personOf } from '../account/auth.js';
@@ -181,6 +182,24 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     return m ? json(m) : json({ error: 'NOT_FOUND' }, 404);
   }
 
+  // A tiffin as a magazine (src/page/chapters.ts): its chapters for the sheet Focus and Mine open on it; Mine's covers; saving one.
+  const tiffinAt = /^\/api\/tiffins\/(tr_[A-Za-z0-9]+)\/(chapters|save)$/.exec(path);
+  if (tiffinAt && env.DB) {
+    const p = await personOf(request, env.DB), tr = tiffinAt[1]!;
+    if (tiffinAt[2] === 'chapters' && request.method === 'GET') {
+      const c = await chaptersOf(env.DB, tr, p?.id ?? null, placeOf(env));
+      return c ? json(c) : json({ error: 'NOT_FOUND' }, 404);
+    }
+    if (tiffinAt[2] === 'save' && (request.method === 'POST' || request.method === 'DELETE')) {
+      if (request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
+      if (!p) return json({ error: 'SIGN_IN' }, 401);
+      return (await saveTiffin(env.DB, p.id, tr, request.method === 'POST')) ? json({ ok: true }) : json({ error: 'NOT_FOUND' }, 404);
+    }
+  }
+  if (path === '/api/mine/tiffins' && request.method === 'GET' && env.DB) {
+    const p = await personOf(request, env.DB);
+    return json({ tiffins: p ? await mineTiffins(env.DB, p.id, placeOf(env)) : [] });
+  }
   if (path === '/api/feed' && request.method === 'GET') {
     if (!env.DB) return json({ pages: house });
     const tab = url.searchParams.get('tab'), mine = tab === 'mine';

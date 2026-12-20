@@ -64,3 +64,7 @@ export const Flag = (): JSX.Element => <I><path d="M5 21V4m0 0h11l-2 4 2 4H5" />
 /** A topic's mark: its shapes from marks.ts, in the same set. */
 export const TopicMark = ({ topic }: { topic: Topic }): JSX.Element =>
   <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" {...P} dangerouslySetInnerHTML={{ __html: TOPIC_MARKS[topic] }} />;
+/** A tiffin's chapters: pages stacked, the next one showing behind. */
+export const Chapters = (): JSX.Element => <I><rect x="4" y="7" width="12" height="14" rx="2.5" /><path d="M8 3.5h9.5A2.5 2.5 0 0 1 20 6v11" /></I>;
+/** Saving a tiffin to Mine: a ribbon, filled once saved. */
+export const Ribbon = ({ on }: { on?: boolean }): JSX.Element => <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" {...P} fill={on ? 'currentColor' : 'none'}><path d="M6.5 3.5h11v17L12 16.5l-5.5 4z" /></svg>;

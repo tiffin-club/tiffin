@@ -54,6 +54,7 @@ erDiagram
   tiffins ||--o{ published : "publishes"
   people ||--o{ forks : "made a Lounge tiffin theirs"
   people ||--o{ kept_pages : "saved a page (Received)"
+  people ||--o{ saved_tiffins : "saved a tiffin (Mine)"
   tiffins ||--o{ handoffs : "sent a person to its store"
   forks ||--o{ handoffs : "the tap came through"
   apps ||--o{ app_tokens : holds
@@ -105,6 +106,7 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `tiffins` | `id`, `origin`, `name`, `made_by`, `verified`, `data`, `made_at` | a store's tiffin |
 | `forks` | `id`, `person_id`, `tiffin_id`, `name`, `data`, `made_at`, `kept_at` | a Lounge store tiffin a person made their own: a 1:1 copy of what was read and the pages it was published with (in R2 at `forks/{id}.json`, or in `data` without R2), kept up from the store a day apart; it outlives the tiffin it came from |
 | `kept_pages` | `person_id`, `page_id`, `at`, `gen` | a page a person saved (Save, once "Make it mine"), from the Lounge or by a shared link: it stands in their Mine under Received as the page itself, while it is in the Lounge or, saved by a link, while that link lives; `gen`: the link number it was saved by (`pages.link_gen`), NULL when saved from the Lounge |
+| `saved_tiffins` | `person_id`, `track_id`, `at` | a tiffin a person saved from the Lounge: its cover stands in their Mine beside their own tiffins and opens on all its Lounge chapters; it copies nothing |
 | `handoffs` | `id`, `page_id`, `tiffin_id`, `publisher_id`, `fork_id`, `fork_by`, `person_id`, `url`, `at` | a checkout handoff: a tap on Buy that sent a person to the store's own site (`/go`), kept with the store tiffin, its curator, the fork it came through and whose it is; matched orders are attributed from it, nothing is paid from it |
 | `published` | `id`, `tiffin_id`, `person_id`, `pages`, `lead`, `at` | a publish of a store tiffin: the meter brands are billed from |
 | `beats` | `name`, `ok`, `code`, `release`, `at` | the system's last beat: each keeper tick reads the weather through the queue and writes it here; `/api/health` reads it |

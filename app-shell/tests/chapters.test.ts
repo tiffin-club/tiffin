@@ -1,0 +1,105 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { account } from '../src/account/auth.js';
+import { marks } from '../src/marks/marks.js';
+import { pages, publishPage } from '../src/page/bundle.js';
+import { stores } from '../src/store/routes.js';
+import { d1 } from './d1.js';
+
+/*
+ * A tiffin as a magazine (owner 2026-12-20, plan items 3 and 5): its chapters first to latest, for the sheet Focus and Mine
+ * open on it (its maker sees them all, anyone else the ones in the Lounge); Mine's covers, the person's own tiffins and the
+ * ones they saved; saving one keeps the way back and copies nothing.
+ */
+const ORIGIN = 'https://staging.tiffin.club';
+const HTML = (h: string) => `<!doctype html><html><head><title>t</title></head><body><h1>${h}</h1></body></html>`;
+
+function r2() {
+  const kept = new Map<string, string>();
+  return { put: async (k: string, v: unknown) => { kept.set(k, typeof v === 'string' ? v : ''); return {}; }, get: async (k: string) => (kept.has(k) ? { text: async () => kept.get(k)!, body: kept.get(k) } : null), head: async () => null, list: async () => ({ objects: [], truncated: false }), delete: async () => undefined } as unknown as R2Bucket;
+}
+
+async function world() {
+  const shared = d1(), env = { DB: shared.db, R2: r2(), APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' };
+  const jar = new Map<string, string>();
+  const go = async (path: string, init: { method?: string; body?: unknown } = {}): Promise<Response> => {
+    const headers = new Headers({ cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') });
+    if (init.method && init.method !== 'GET') headers.set('x-tiffin', '1');
+    const req = new Request(ORIGIN + path, { method: init.method ?? 'GET', headers, ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}) });
+    const r = (await account(req, env as never)) ?? (await pages(req, env)) ?? (await marks(req, env as never)) ?? (await stores(req, env, []))!;
+    for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const [k, v] = kv!.split('='); if (v) jar.set(k!, v); else jar.delete(k!); }
+    return r;
+  };
+  const join = async () => { jar.clear(); await go('/api/me'); await go('/auth/test', { method: 'POST' }); await go('/api/age', { method: 'POST', body: { year: 1990 } }); await go('/api/join', { method: 'POST', body: {} }); };
+  await join();
+  const person = (shared.raw.prepare('SELECT id FROM people').get() as { id: string }).id;
+  return { go, join, env, raw: shared.raw, person };
+}
+const publish = async (w: Awaited<ReturnType<typeof world>>, b: Record<string, unknown>) => {
+  const [out] = await publishPage(w.env, w.person, { html: HTML(String(b.title)), ...b }, fetch, 'tiffin');
+  return out as { id: string; tiffin: string };
+};
+type Sheet = { tiffin: { subject: string; own: boolean; saved: boolean }; chapters: { id: string; title: string; tr: string }[] };
+
+describe('a tiffin\'s chapters', () => {
+  it('are first to latest; its maker sees them all, anyone else only those in the Lounge', async () => {
+    const w = await world();
+    const one = await publish(w, { subject: 'F1 2026', title: 'Chapter one' });
+    const two = await publish(w, { tiffin: one.tiffin, title: 'Chapter two' });
+    await publish(w, { tiffin: one.tiffin, title: 'Chapter three' });
+    w.raw.prepare('UPDATE pages SET made_at = made_at + rowid').run();
+    const mine = (await (await w.go(`/api/tiffins/${one.tiffin}/chapters`)).json()) as Sheet;
+    expect(mine.tiffin).toMatchObject({ subject: 'F1 2026', own: true });
+    expect(mine.chapters.map((c) => c.title)).toEqual(['Chapter one', 'Chapter two', 'Chapter three']);
+    for (const id of [one.id, two.id]) await w.go(`/api/pages/${id}/lounge`, { method: 'POST', body: { on: true } });
+    await w.join();
+    const theirs = (await (await w.go(`/api/tiffins/${one.tiffin}/chapters`)).json()) as Sheet;
+    expect(theirs.tiffin.own).toBe(false);
+    expect(theirs.chapters.map((c) => c.title)).toEqual(['Chapter one', 'Chapter two']);
+  });
+  it('a tiffin with nothing in the Lounge is not shown to anyone else', async () => {
+    const w = await world();
+    const one = await publish(w, { subject: 'Private notes', title: 'Mine alone' });
+    await w.join();
+    expect((await w.go(`/api/tiffins/${one.tiffin}/chapters`)).status).toBe(404);
+  });
+});
+
+describe('Mine\'s tiffins', () => {
+  it('are the person\'s own tiffins, then the ones they saved, as covers; saving asks for the app\'s own header', async () => {
+    const w = await world();
+    const f1 = await publish(w, { subject: 'F1 2026', title: 'Chapter one' });
+    await w.go(`/api/pages/${f1.id}/lounge`, { method: 'POST', body: { on: true } });
+    await w.join();
+    const me = (w.raw.prepare('SELECT id FROM people ORDER BY rowid DESC').get() as { id: string }).id;
+    w.person = me;
+    await publish(w, { subject: 'Seoul benefits', title: 'December' });
+    expect((await w.go(`/api/tiffins/${f1.tiffin}/save`, { method: 'POST' })).status).toBe(200);
+    const list = ((await (await w.go('/api/mine/tiffins')).json()) as { tiffins: { subject: string; own: boolean; count: number }[] }).tiffins;
+    expect(list.map((t) => [t.subject, t.own, t.count])).toEqual([['Seoul benefits', true, 1], ['F1 2026', false, 1]]);
+    expect(((await (await w.go(`/api/tiffins/${f1.tiffin}/chapters`)).json()) as Sheet).tiffin.saved).toBe(true);
+    await w.go(`/api/tiffins/${f1.tiffin}/save`, { method: 'DELETE' });
+    expect(((await (await w.go('/api/mine/tiffins')).json()) as { tiffins: unknown[] }).tiffins).toHaveLength(1);
+    const forged = await stores(new Request(`https://staging.tiffin.club/api/tiffins/${f1.tiffin}/save`, { method: 'POST' }), w.env, []);
+    expect(forged!.status).toBe(403);
+  });
+});
+
+describe('on the screen', () => {
+  const read = (f: string): string => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
+  it('Mine is the person\'s tiffins as covers on one screen, a tap opening its chapters side by side', () => {
+    const app = read('App.tsx');
+    expect(app).toMatch(/<MineCovers covers=\{covers\} received=\{mine\.filter\(\(p\) => p\.kept && p\.key\)\} onOpen=\{\(chapters, id\) => setFocused\(\{ line: chapters, id \}\)\}/);
+    expect(read('MineCovers.tsx')).toMatch(/\{open && <ChapterSheet tr=\{open\.tr\}/);
+  });
+  it('Focus\'s rail opens the tiffin\'s chapters, the one on stage marked, and a chapter opens along the tiffin', () => {
+    const app = read('App.tsx');
+    expect(app).toMatch(/onChapters=\{page\.tr \? \(\) => setSheetOf\(\{ tr: page\.tr!, on: page\.id \}\) : undefined\}/);
+    expect(app).toMatch(/onOpen=\{\(chapters, id\) => \{ setSheetOf\(null\); setFocused\(\{ line: chapters, id \}\); \}\}/);
+    expect(read('Rail.tsx')).toMatch(/aria-label="Chapters" onClick=\{onChapters\}/);
+    expect(read('ChapterSheet.tsx')).toMatch(/data-on=\{c\.id === on \? '' : undefined\}/);
+  });
+  it('someone else\'s tiffin can be saved to Mine from its chapters; the ribbon fills once it is', () => {
+    expect(read('ChapterSheet.tsx')).toMatch(/\{sheet && !sheet\.tiffin\.own && !given && <button className="tap" type="button" aria-label=\{saved \? 'Saved to Mine' : 'Save to Mine'\}/);
+  });
+});
