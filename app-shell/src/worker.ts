@@ -29,6 +29,7 @@ import { connector } from './connector/routes.js';
 import { youtube } from './out/youtube.js';
 import { marks } from './marks/marks.js';
 import { signals } from './marks/signals.js';
+import { squirrel, type SquirrelEnv } from './squirrel/routes.js';
 import { reports } from './page/report.js';
 import { comments } from './marks/comments.js';
 import { profile } from './account/profile.js';
@@ -58,7 +59,7 @@ const HSTS = { 'strict-transport-security': 'max-age=31536000; includeSubDomains
 const PUBLIC = { ...HSTS, 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()' };
 
 /** What the worker is given. Production sets none of the staging names. */
-export interface Env extends GateEnv, AccountEnv, TalkEnv, RunsEnv, MeterEnv, HearEnv { APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string; /** A twin's day's makes, pages and uploads (wrangler.toml's env vars, #597 and the uploads); production sets none. */ MAKES_PER_DAY?: string; PAGES_PER_DAY?: string; UPLOADS_PER_DAY?: string; /** Who may open /admin (src/admin/settings.ts), set on the Worker by hand. */ ADMIN_EMAILS?: string; /** Which Worker on a shared D1 this is: 'hermes' on hermes.tiffin.club (src/page/bundle.ts placeOf). */ PLACE?: string }
+export interface Env extends GateEnv, AccountEnv, TalkEnv, RunsEnv, MeterEnv, HearEnv, SquirrelEnv { APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string; /** A twin's day's makes, pages and uploads (wrangler.toml's env vars, #597 and the uploads); production sets none. */ MAKES_PER_DAY?: string; PAGES_PER_DAY?: string; UPLOADS_PER_DAY?: string; /** Who may open /admin (src/admin/settings.ts), set on the Worker by hand. */ ADMIN_EMAILS?: string; /** Which Worker on a shared D1 this is: 'hermes' on hermes.tiffin.club (src/page/bundle.ts placeOf). */ PLACE?: string }
 
 /** A static file of the app with the public hardening; the hashed build files are kept for a year. */
 async function asset(request: Request, env: Env, path: string, extra: Record<string, string> = {}): Promise<Response> {
@@ -84,7 +85,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     return Response.json({ ok: beat ? beat.ok : true, release: env.RELEASE ?? null }, { headers: { 'cache-control': 'no-store', ...PUBLIC } });
   }
   if (url.pathname === '/manifest.webmanifest') return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=300', ...PUBLIC } });
-  const answered = (await admin(request, env as never)) ?? (await account(request, env)) ?? (await rails(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await making(request, env)) ?? (await marks(request, env)) ?? (await signals(request, env)) ?? (await reports(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await gateway(request, env)) ?? (await hear(request, env)) ?? (await youtube(request));
+  const answered = (await admin(request, env as never)) ?? (await account(request, env)) ?? (await rails(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await making(request, env)) ?? (await marks(request, env)) ?? (await signals(request, env)) ?? (await squirrel(request, env)) ?? (await reports(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await gateway(request, env)) ?? (await hear(request, env)) ?? (await youtube(request));
   if (answered) {
     for (const [k, v] of Object.entries(PUBLIC)) answered.headers.set(k, v);
     return answered;

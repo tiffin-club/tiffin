@@ -282,6 +282,13 @@ saw, how much it drew them (a weight that fades), the hour, and where they left 
 browser, and orders only their own Lounge; Mine shows it, and a drag there forgets it.
 _Avoid_: tracking, history, profile
 
+**Squirrel**:
+A person's private daily journal on tiffin. A shortcut, a vault script or their own agent drops in photos, voice memos and
+notes with an ingest token of theirs; one issue a day numbers them in the order taken, once; their agent decides each and
+drafts the essay, every claim naming the item it rests on; the person approves, and only then is it spoken. It never goes
+to the Lounge or a link.
+_Avoid_: diary app, feed, inbox (for the whole)
+
 **Comment**:
 What a person says under a page in the Lounge, in YouTube's grammar: a comment, its replies folded under it, a thumb up
 or down, a report, and for the maker of the page's tiffin a heart. It goes to everyone, unlike Feedback, which goes to
