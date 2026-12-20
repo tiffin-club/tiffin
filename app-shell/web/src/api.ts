@@ -197,6 +197,14 @@ export const api = {
   hermesLines: async (after: number): Promise<{ lines: HermesLine[]; working: boolean; step: string | null; cursor: number }> => (await fetch(`/api/hermes/lines?after=${after}`, { credentials: 'same-origin' })).json() as Promise<{ lines: HermesLine[]; working: boolean; step: string | null; cursor: number }>,
   hermesSay: (text: string, open?: string): Promise<boolean> => post<{ n?: number }>('/api/hermes/say', { text, ...(open ? { open } : {}) }).then((r) => Boolean(r.n), () => false),
   hermesOff: (name: string) => post<{ ok: boolean }>('/api/hermes/off', { name }),
+  /** The journal (src/squirrel/): its page, made the first time; the tokens a shortcut or a script drops things in with. */
+  journal: () => post<{ page: string | null; tiffin: string | null }>('/api/squirrel/journal'),
+  ingestTokens: async (): Promise<{ id: string; name: string; createdAt: number; lastSeenAt: number | null }[]> => {
+    const r = await fetch('/api/ingest/tokens', { credentials: 'same-origin' });
+    return r.ok ? ((await r.json()) as { tokens: { id: string; name: string; createdAt: number; lastSeenAt: number | null }[] }).tokens : [];
+  },
+  mintToken: (name: string) => post<{ id: string; name: string; token: string } | { error: string }>('/api/ingest/tokens', { name }),
+  stopToken: async (id: string): Promise<void> => { await fetch('/api/ingest/tokens', { method: 'DELETE', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body: JSON.stringify({ id }) }); },
   /** A Hermes's QR: the machine and the four letters its terminal shows, or null once it is gone. */
   hermesLink: async (link: string): Promise<{ host: string; code: string } | null> => { const r = await fetch(`/api/hermes/link/${link}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<{ host: string; code: string }> : null; },
   /** The four letters a Hermes terminal shows, said in the talk: the approval, as a scan of its QR would be. */

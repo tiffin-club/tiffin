@@ -1,13 +1,14 @@
 import { account } from '../src/account/auth.js';
 import { profile } from '../src/account/profile.js';
 import { squirrel } from '../src/squirrel/routes.js';
+import { pages } from '../src/page/bundle.js';
 import { d1 } from './d1.js';
 
 /** A signed-in person with a session jar, an in-memory D1 and R2, and the squirrel's routes (tests/squirrel-*.test.ts). */
 export const ORIGIN = 'https://staging.tiffin.club';
 export function r2() {
   const kept = new Map<string, { bytes: number; type?: string; data: Uint8Array }>();
-  const obj = (o: { data: Uint8Array }, range?: { offset: number; length: number }) => { const d = range ? o.data.slice(range.offset, range.offset + range.length) : o.data; return { body: d, size: o.data.length, arrayBuffer: async () => d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) }; };
+  const obj = (o: { data: Uint8Array }, range?: { offset: number; length: number }) => { const d = range ? o.data.slice(range.offset, range.offset + range.length) : o.data; return { body: d, size: o.data.length, text: async () => new TextDecoder().decode(d), httpMetadata: {}, arrayBuffer: async () => d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) }; };
   return {
     kept,
     r2: {
@@ -28,7 +29,7 @@ export async function world(extra: Record<string, string> = {}) {
     if (method !== 'GET' && !('x-tiffin' in headers)) h.set('x-tiffin', '1');
     const req = new Request(ORIGIN + path, { method, headers: h, ...(body === undefined ? {} : { body: typeof body === 'string' || body instanceof FormData ? body : JSON.stringify(body) }) });
     if (body instanceof FormData) h.delete('content-type');
-    const r = (await account(req, env as never)) ?? (await squirrel(req, env)) ?? (await profile(req, env as never))!;
+    const r = (await account(req, env as never)) ?? (await squirrel(req, env)) ?? (await profile(req, env as never)) ?? (await pages(req, env as never))!;
     for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const [k, v] = kv!.split('='); if (v) jar.set(k!, v); else jar.delete(k!); }
     return r;
   };

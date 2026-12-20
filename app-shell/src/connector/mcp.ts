@@ -22,6 +22,7 @@ import { keepItem } from '../squirrel/ingest.js';
 import { compileDay, inboxOf, itemsIn, itemsOfDay, submitDraft } from '../squirrel/issues.js';
 import { mostOf, type SquirrelEnv } from '../squirrel/routes.js';
 import { eventsAfter } from '../squirrel/events.js';
+import { showNewest } from '../squirrel/page.js';
 
 /*
  * tiffin's MCP server (Streamable HTTP, answered as plain JSON). An AI app the person connected hands tiffin what the
@@ -412,12 +413,14 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           }
           if (name === 'squirrel_inbox') {
             const c = args.number === true ? await compileDay(env.DB!, who.person, day, mostOf(env)) : null;
+            if (c) await showNewest({ ...env, DB: env.DB! }, who.person);
             const row = await env.DB!.prepare('SELECT id, number, state, revision FROM squirrel_issues WHERE person_id = ? AND day = ?').bind(who.person, day).first<{ id: string; number: number; state: string; revision: number }>();
             const items = [...(row ? await itemsIn(env.DB!, row.id) : []), ...(await itemsOfDay(env.DB!, who.person, day)).filter((r) => !r.issue_id)].slice(0, 60).map(inboxOf);
             const head = row ? `Issue ${row.number} (${row.id}) for ${day}: ${row.state}, revision ${row.revision}${c ? `; ${c.numbered} numbered now` : ''}.` : `Nothing kept for ${day} yet.`;
             return ok(m.id, text([head, ...items.map((i) => `${i.number ? '#' + String(i.number).padStart(2, '0') : 'unnumbered'} ${i.id} ${i.kind} at ${i.capturedAt} [${i.status}${i.error ? ', ' + i.error : ''}]${i.caption ? ` caption "${quoted(i.caption, 500)}"` : ''}${i.path ? ` path ${quoted(i.path, 200)}` : ''}${i.text ? ` says "${quoted(i.text, 1200)}"` : ''}`)].join('\n')));
           }
           const d = await submitDraft(env.DB!, who.person, day, args, 'agent', mostOf(env));
+          if (!('error' in d)) await showNewest({ ...env, DB: env.DB! }, who.person);
           if ('error' in d) return ok(m.id, text([`Not kept: ${d.error}${d.rev !== undefined ? ` (the issue is at revision ${d.rev})` : ''}.`, ...(d.faults ?? []).map((f) => `${f.code}: ${f.says}`)].join('\n'), true));
           return ok(m.id, text(d.unchanged ? `Issue ${d.issueId} already has this draft (revision ${d.rev}).` : `Drafted ${d.issueId}, revision ${d.rev}: waiting for the person to approve it in tiffin.`));
         }

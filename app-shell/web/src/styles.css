@@ -1133,3 +1133,7 @@ body[data-player-full] { overflow: hidden; }
 .maker-works { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 20px 16px; }
 .maker-works .card { aspect-ratio: 4 / 3; border-radius: 24px; }
 .maker-none { margin: 30vh 0 0; text-align: center; color: var(--t3); }
+
+/* Journal tokens (Profile.tsx Tokens): the new token shown once, in full, to copy. */
+.pf-token .pf-code { display: block; padding: 4px 16px 12px; font: 13px/1.5 'IBM Plex Mono', ui-monospace, monospace; word-break: break-all; user-select: all; -webkit-user-select: all; }
+.pf-input { flex: 1; min-width: 0; background: transparent; border: 0; color: inherit; font: inherit; font-size: 16px; padding: 0; outline: none; }

@@ -1,3 +1,4 @@
+import { listen } from './listen.js';
 import { turnsPage } from './posture.js';
 import { BACK, FRONT, keptBack, keptFront, standFront, turnBack } from './face.js';
 import { inTurn, turnOver as turnFrame } from './turn.js';
@@ -28,7 +29,7 @@ export const MOUNT_WAIT = 150;
 export type Said = { tiffin: string; /** A release the bridge (or the app's watch) gives up on: it puts the drag back, never turns. */ cancel?: boolean; /** A touch on what the page claims (the bridge's 'touch'). */ claimed?: boolean; c?: string; t?: number; d?: number; dx?: number; dy?: number; v?: number; url?: string; key?: string; /** A key held with Ctrl or Cmd, for the line (the bridge's `across`). */ across?: boolean; n?: number; op?: string; body?: unknown; /** The face a page that turns shows (the bridge's 'face'). */ back?: boolean };
 
 /** What a page may ask the app for (the bridge's tiffin.load / action / feedback), and how the app asks tiffin. */
-const ASKS: Readonly<Record<string, 'GET' | 'POST'>> = { load: 'GET', action: 'POST', feedback: 'POST' };
+const ASKS: Readonly<Record<string, 'GET' | 'POST'>> = { load: 'GET', action: 'POST', feedback: 'POST', command: 'POST' };
 
 /** How long an ask from the page a turn is bringing on waits for it to come on stage before it is answered OFF_STAGE (#570 ③). */
 export const ASK_WAIT = 3000;
@@ -280,6 +281,15 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   /** The page on stage claimed a touch (the bridge's 'touch', claimed): it keeps its drags, so the app keeps a thin edge on each side to turn it (#569). */
   const [hard, setHard] = useState(false);
   useEffect(() => { setHard(false); }, [current?.id, focus]);
+  // The journal's voice (listen.ts) plays while its page is in Focus and uncovered; it pauses otherwise, and stops when
+  // another page comes on stage. The page on stage hears where it is.
+  const listenOf = useRef<string | null>(null);
+  useEffect(() => { if (!focus || covered) listen.pause(); }, [focus, covered]);
+  useEffect(() => { if (listenOf.current && listenOf.current !== current?.id) { listen.stop(); listenOf.current = null; } }, [current?.id]);
+  useEffect(() => listen.subscribe(() => {
+    const s = listen.current(), w = listenOf.current && listenOf.current === current?.id ? win() : null;
+    w?.postMessage({ tiffin: 'listen', op: 'state', t: s.t, d: s.d, playing: s.playing, rate: s.rate, state: s.state }, '*');
+  }), [current?.id]);
   // In focus the page keeps every drag, key, wheel and tap (the bridge's `inside`); the app's own listening for them is shut here too.
   useEffect(() => { tell({ tiffin: 'inside', on: focus }); }, [focus, at]);
   // Once the person moves on from a page, or leaves the app, what it held is what they saw: the next time, what came in
@@ -399,6 +409,18 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       if (m.tiffin === 'ready') {
         const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source);
         if (id) { drewIn(id, frames.current[id]); if (e.source === win()) onFirst(); if (waiting.current?.id === id) waiting.current.run(); }
+        return;
+      }
+      // The journal's page asks the app to play its voice: only the page on stage, in Focus, and only its own audio route.
+      if (m.tiffin === 'listen') {
+        if (e.source !== win() || !focusRef.current || coveredRef.current || !current) return;
+        const b = (m.body && typeof m.body === 'object' ? m.body : {}) as { url?: unknown; title?: unknown; album?: unknown; artwork?: unknown; t?: unknown; rate?: unknown };
+        if (m.op === 'load' && typeof b.url === 'string' && listen.load(b.url, { title: String(b.title ?? '').slice(0, 80), album: String(b.album ?? '').slice(0, 80), artwork: typeof b.artwork === 'string' ? b.artwork : undefined })) listenOf.current = current.id;
+        if (listenOf.current !== current.id) return;
+        if (m.op === 'play') void listen.play();
+        else if (m.op === 'pause') listen.pause();
+        else if (m.op === 'seek' && typeof b.t === 'number') listen.seek(b.t);
+        else if (m.op === 'rate') listen.setRate(typeof b.rate === 'number' ? b.rate : listen.nextRate());
         return;
       }
       if (m.tiffin === 'play') { const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source); if (id) onPlay?.(id); return; }

@@ -25,8 +25,9 @@ export async function issueOf(db: D1Database, person: string, day: string, now =
   const had = await db.prepare('SELECT id, person_id, day, number, state, revision, title, subtitle, essay_draft, essay_lang FROM squirrel_issues WHERE person_id = ? AND day = ?').bind(person, day).first<IssueRow>();
   if (had) return had;
   const n = ((await db.prepare('SELECT MAX(number) AS n FROM squirrel_issues WHERE person_id = ?').bind(person).first<{ n: number | null }>())?.n ?? 0) + 1;
-  await db.prepare(`INSERT INTO squirrel_issues (id, person_id, day, number, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (person_id, day) DO NOTHING`)
-    .bind(idOf('sqi_'), person, day, n, now, now).run();
+  // A new issue shows on the person's journal page, where they have one (src/squirrel/page.ts).
+  await db.prepare(`INSERT INTO squirrel_issues (id, person_id, page_id, day, number, created_at, updated_at) VALUES (?, ?, (SELECT id FROM pages WHERE made_by = ? AND origin = 'journal' AND disabled_at IS NULL ORDER BY made_at DESC LIMIT 1), ?, ?, ?, ?) ON CONFLICT (person_id, day) DO NOTHING`)
+    .bind(idOf('sqi_'), person, person, day, n, now, now).run();
   return (await db.prepare('SELECT id, person_id, day, number, state, revision, title, subtitle, essay_draft, essay_lang FROM squirrel_issues WHERE person_id = ? AND day = ?').bind(person, day).first<IssueRow>())!;
 }
 

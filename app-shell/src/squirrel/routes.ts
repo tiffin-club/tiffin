@@ -7,6 +7,9 @@ import { issueAudio } from './audio.js';
 import { command, type CommandEnv } from './commands.js';
 import { eventsAfter } from './events.js';
 import { issueData, issueRow } from './project.js';
+import { journalPage, showNewest } from './page.js';
+import { keepItem } from './ingest.js';
+import { capturedOf } from './day.js';
 
 /*
  * The squirrel's routes, before the page routes (src/worker.ts). A shortcut or a script carries an ingest token (Bearer);
@@ -45,9 +48,18 @@ export async function squirrel(request: Request, env: SquirrelEnv): Promise<Resp
   const issue = path.match(/^\/api\/issues\/(today|\d{4}-\d{2}-\d{2}|sqi_[a-z0-9]{16})\/(items|draft)$/);
   const own = path.match(/^\/api\/issues\/(sqi_[a-z0-9]{16})(?:\/(command|audio|events))?$/);
   const paged = path.match(/^\/api\/pages\/(pg_[a-z0-9]{12,32})\/command$/);
-  if (!ingest && !issue && !own && !paged) return null;
+  const journal = path === '/api/squirrel/journal';
+  if (!ingest && !issue && !own && !paged && !journal) return null;
   if (!env.DB) return json({ error: 'NOT_HERE' }, 404);
   const db = env.DB;
+  if (journal) {
+    // The person's journal page: where it is, or made now (from Profile, the app).
+    const p = await personOf(request, db);
+    if (!p) return json({ error: 'SIGN_IN' }, 401);
+    if (request.method === 'POST' && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
+    const j = await journalPage({ ...env, DB: db }, p.id, request.method === 'POST');
+    return json(j ?? { page: null, tiffin: null });
+  }
   if (own?.[2] === 'audio') return issueAudio(request, { DB: db, R2: env.R2 }, own[1]!);
   if (own?.[2] === 'events') {
     const person = await whoOf(request, db, false);
@@ -72,6 +84,7 @@ export async function squirrel(request: Request, env: SquirrelEnv): Promise<Resp
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
     if (!body) return json({ ok: false, error: 'BAD_JSON' }, 400);
     let issueId = own?.[1] ?? '';
+    if (paged && (body.body as { op?: unknown } | undefined)?.op === 'item.add') return json(...(await addItem(env, p.id, paged[1]!, body.body as Record<string, unknown>)));
     if (paged) {
       // A page's command goes to the issue it shows: the one named, if it is that page's, or the page's newest.
       const named = typeof body.issueId === 'string' ? body.issueId : null;
@@ -107,11 +120,43 @@ export async function squirrel(request: Request, env: SquirrelEnv): Promise<Resp
   if (body === undefined) return json({ error: 'BAD_JSON' }, 400);
   if (body && typeof body === 'object' && (body as { compile?: unknown }).compile === true) {
     const c = await compileDay(db, person, day, mostOf(env));
+    await showNewest({ ...env, DB: db }, person);
     return json({ ok: true, issueId: c.issue.id, state: c.issue.state, numbered: c.numbered });
   }
   const d = await submitDraft(db, person, day, body, request.headers.get('authorization') ? 'agent' : 'person', mostOf(env));
+  if (!('error' in d)) await showNewest({ ...env, DB: db }, person);
   return 'error' in d ? json({ error: d.error, ...(d.faults ? { faults: d.faults } : {}), ...(d.rev !== undefined ? { rev: d.rev } : {}) }, d.status) : json(d);
 }
+
+const PIC = /^[A-Za-z0-9+/]+={0,2}$/;
+/**
+ * The person adds to today from the journal page itself (source 'manual'): a line, or a photo the page made small with a
+ * smaller copy for its card. It is numbered into today's issue at once, and the page shows today.
+ */
+async function addItem(env: SquirrelEnv, person: string, page: string, b: Record<string, unknown>): Promise<[unknown, number]> {
+  const db = env.DB!;
+  if (!(await db.prepare(`SELECT 1 FROM pages WHERE id = ? AND made_by = ? AND origin = 'journal' AND lounge_at IS NULL`).bind(page, person).first())) return [{ ok: false, error: 'NOT_OWNER' }, 403];
+  const at = capturedOf(b.capturedAt ?? Date.now()) ?? Date.now(), idem = typeof b.cid === 'string' ? b.cid.slice(0, 64) : null;
+  let kept;
+  if (b.kind === 'note') {
+    const text = typeof b.text === 'string' ? b.text.trim() : '';
+    if (!text || [...text].length > 4000) return [{ ok: false, error: 'BAD_TEXT' }, 422];
+    kept = await keepItem(env, person, { kind: 'note', source: 'manual', captured: at, text, idem });
+  } else if (b.kind === 'photo') {
+    const ph = b.photo as { base64?: unknown } | undefined, th = b.thumb as { base64?: unknown } | undefined;
+    const raw = typeof ph?.base64 === 'string' && PIC.test(ph.base64) ? Uint8Array.from(atob(ph.base64), (c) => c.charCodeAt(0)) : null;
+    const small = typeof th?.base64 === 'string' && PIC.test(th.base64) && th.base64.length <= 40_000 ? Uint8Array.from(atob(th.base64), (c) => c.charCodeAt(0)) : null;
+    if (!raw || raw.length > 10 * 1024 * 1024 || !(raw[0] === 0xff && raw[1] === 0xd8 && raw[2] === 0xff)) return [{ ok: false, error: 'UNSUPPORTED_MEDIA' }, 415];
+    kept = await keepItem(env, person, { kind: 'photo', source: 'manual', captured: at, bytes: raw, type: 'image/jpeg', ext: 'jpg', idem });
+    if (!('error' in kept) && !kept.replay && small && small[0] === 0xff && small[1] === 0xd8 && env.R2) await env.R2.put(`squirrel/${person}/items/${kept.itemId}/thumb.jpg`, small, { httpMetadata: { contentType: 'image/jpeg' } });
+  } else return [{ ok: false, error: 'BAD_COMMAND' }, 400];
+  if ('error' in kept) return [{ ok: false, error: kept.error }, kept.status];
+  const c = await compileDay(db, person, seoulDayOf(at), mostOf(env));
+  await journalPage({ ...env, DB: db }, person, false);
+  const row = await issueRow(db, c.issue.id);
+  return [{ ok: true, rev: row!.revision, issue: await issueData(db, env.R2, row!) }, 200];
+}
+const seoulDayOf = (ms: number): string => seoulDay(ms);
 
 /** What a person dropped in goes with their account (src/account/profile.ts): every file under squirrel/{person}/ and every row. */
 export async function forgetSquirrel(env: { DB: D1Database; R2?: R2Bucket }, person: string): Promise<void> {
