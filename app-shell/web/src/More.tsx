@@ -74,7 +74,8 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
       </> : details ? <DetailsView d={details} onLink={own ? relink : undefined} exportFrom={own ? `/api/pages/${page.id}/export` : undefined} /> : <>
       {own?.made && <small className="made-by">{madeByLine(own.made).split(' · ').map((w, i) => <Fragment key={i}>{i ? ' · ' : ''}<span>{w}</span></Fragment>)}</small>}
       {head}
-      <div className="rows">
+      {/* From a card the menu is the card's four rows alone; Favorite, Details, Hide and Delete stay behind the rail's ⋯ in Focus. */}
+      {from !== 'card' && <><div className="rows">
         <button className="row tap" type="button" aria-pressed={favorite} onClick={onFavorite}><span className="row-mark"><Star on={favorite} /></span>{favorite ? 'Favorited' : 'Favorite'}</button>
         {page.id.startsWith('pg_') && <button className="row tap" type="button" onClick={showDetails}><span className="row-mark"><Info /></span>Details</button>}
       </div>
@@ -83,6 +84,7 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
         {onHide && <button className="row tap" type="button" onClick={onHide}><span className="row-mark"><Hide /></span>Hide from Mine</button>}
         {onDelete && <button className="row tap" type="button" data-danger="" onClick={onDelete}><span className="row-mark"><Trash /></span>Delete</button>}
       </div>}
+      </>}
       </>}
     </div>
   </>;
