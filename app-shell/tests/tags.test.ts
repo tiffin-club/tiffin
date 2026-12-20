@@ -61,3 +61,9 @@ describe('the magazine, as the agent that uploads is told it (owner 2026-12-20)'
     expect(readFileSync(new URL('../src/page/copy.ts', import.meta.url), 'utf8')).toMatch(/feat = excluded\.feat[\s\S]*SHARED, env\.PLACE \?\? '', r\.feat\)/);
   });
 });
+
+describe('tags sent as text', () => {
+  it('reads a JSON list or words between commas, as an app that knew the old tools sends them', () => {
+    expect(aboutOf({ category: 'science', tags: '["upload test","Tags"]', audience: 'tiffin makers, curious readers' }, 'x')).toEqual({ cat: 'science', tags: ['upload test', 'tags'], aud: ['tiffin makers', 'curious readers'] });
+  });
+});

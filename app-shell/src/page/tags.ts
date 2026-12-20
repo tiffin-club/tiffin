@@ -43,7 +43,17 @@ const tidy = (v: unknown): string | null => {
   const s = v.normalize('NFKC').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, TAG_LEN);
   return s || null;
 };
-const list = (v: unknown, max: number): string[] => (Array.isArray(v) ? [...new Set(v.map(tidy).filter((s): s is string => Boolean(s)))].slice(0, max) : []);
+/**
+ * An app that read publish_page's tools before tags were asked for sends them as text (staging 12-20, measured: a list
+ * came as its JSON, and was lost): a JSON list or words between commas are read as the list.
+ */
+const asList = (v: unknown): unknown[] => {
+  if (Array.isArray(v)) return v;
+  if (typeof v !== 'string' || !v.trim()) return [];
+  try { const j: unknown = JSON.parse(v); if (Array.isArray(j)) return j; } catch { /* words, not JSON */ }
+  return v.split(',');
+};
+const list = (v: unknown, max: number): string[] => [...new Set(asList(v).map(tidy).filter((s): s is string => Boolean(s)))].slice(0, max);
 
 /** What an upload says about itself: its category (given, or read from its words), its tags and who it is for. */
 export type About = { cat: Category; tags?: string[]; aud?: string[] };
