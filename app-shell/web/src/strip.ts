@@ -33,9 +33,3 @@ export const isNews = (p: Played, seen: Seen): boolean => (p.used ?? 0) > Math.m
 
 /** Opened: what was played until now is seen. */
 export const sawUsed = (seen: Seen, p: Played): Seen => (p.used ? { ...seen, [p.id]: p.used } : seen);
-
-/**
- * The shelf the pill lights (owner 2026-12-19: it says where you are, it does not switch): Mine at the top, the Lounge once
- * its first row has come up past a third of the strip's height. `top` is the Lounge's top from the strip's top.
- */
-export const shelfAt = (scrolled: number, top: number, height: number): Shelf => (scrolled > 0 && top < height / 3 ? 'lounge' : 'mine');

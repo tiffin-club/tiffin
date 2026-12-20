@@ -43,11 +43,18 @@ try {
   // What each page says, and whether it is said by a page that is not the one on stage (`away`).
   await app.addInitScript(() => addEventListener('message', (e) => { if (e.data && e.data.tiffin) window.__seen({ ...e.data, away: document.querySelector('.player-stage iframe[aria-hidden="false"]')?.contentWindow !== e.source }); }));
   await app.goto(BASE + '/');
-  // The home is one strip (owner 2026-12-19): Mine above, the Lounge's shelf below. Nothing on it plays.
+  // The home (owner 2026-12-20): Today first, one page full screen (the Lounge's, where Mine is empty); the pill, and only
+  // the pill, turns the cube to the Lounge, whose big cards play nothing.
   const ON = '.player-stage ';
+  const toLounge = async (pg) => {
+    await pg.locator('.header').getByRole('button', { name: 'Lounge' }).click();
+    await pg.waitForFunction(() => document.querySelector('.face[data-face="lounge"]')?.hasAttribute('data-on') && !document.querySelector('iframe'), null, { timeout: 4000 }).catch(() => fail('the pill did not turn to the Lounge, or a page still plays there'));
+  };
+  await app.locator('.face[data-face="today"] iframe[title="Low tide, first light"]').waitFor({ timeout: 8000 }).catch(() => fail('Today does not open on a page'));
+  if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/0-today.png` });
+  await toLounge(app);
   await app.locator('.shelf[data-shelf="lounge"] [data-page="first"]').waitFor();
-  if (await app.locator('iframe').count()) fail('a page plays on the strip');
-  if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/0-strip.png` });
+  if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/0-lounge.png` });
   // A card opens its page in Focus.
   await app.locator('.shelf[data-shelf="lounge"] [data-page="first"]').click();
   await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 3000 }).catch(() => fail('a card did not open its page in Focus'));
@@ -142,9 +149,9 @@ try {
   await app.waitForTimeout(500);
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/3c-next.png` });
 
-  // 4. ✕ leads back to the strip, where nothing plays, and the address is the strip's.
+  // 4. ✕ leads back to the Lounge, where nothing plays, and the address is the home's.
   await app.getByRole('button', { name: 'Close' }).click();
-  await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus') && !document.querySelector('iframe'), null, { timeout: 3000 }).catch(() => fail('✕ did not lead back to the strip'));
+  await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus') && !document.querySelector('iframe'), null, { timeout: 3000 }).catch(() => fail('✕ did not lead back to the Lounge'));
   await app.waitForTimeout(300);
   if (new URL(app.url()).search) fail('the strip kept a page in its address: ' + app.url());
 
@@ -170,7 +177,8 @@ try {
   if (!made?.id) fail('publish: ' + JSON.stringify(made));
   await ctx.unroute(BASE + '/api/feed*'); // the real feed from here: the published page is in it
   await app.goto(BASE + '/?p=' + made.id);
-  const bundle = app.frameLocator(ON + `iframe[src^="/play/${made.id}?"]`);
+  // A link opens its page in Focus within Today (the page loads once, in Today's own stage).
+  const bundle = app.frameLocator(`iframe[src^="/play/${made.id}?"]`);
   await bundle.locator('#s').filter({ hasText: 'mine' }).waitFor({ timeout: 15000 });
   if ((await bundle.locator('#t').textContent()) !== 'lakes 3') fail('initial data not in the page');
   const ran = JSON.parse(await bundle.locator('#s').textContent());
@@ -179,9 +187,10 @@ try {
   await app.reload();
   await bundle.locator('#t').filter({ hasText: 'lakes 5' }).waitFor({ timeout: 8000 });
   if (!made.tiffin?.startsWith('tr_')) fail('the page is in no tiffin: ' + JSON.stringify(made));
-  // Out of Focus it stands on Mine's shelf, a big card.
+  // Out of Focus it is Today's page; in the Lounge it stands under Yours, a big card.
   await app.getByRole('button', { name: 'Close' }).click();
-  await app.locator(`.shelf[data-shelf="mine"] [data-page="${made.id}"]`).waitFor({ timeout: 3000 }).catch(() => fail('the published page is not on Mine\'s shelf'));
+  await toLounge(app);
+  await app.locator(`.shelf[data-shelf="yours"] [data-page="${made.id}"]`).waitFor({ timeout: 3000 }).catch(() => fail('the published page is not under Yours in the Lounge'));
 
   // 5. The home-screen app on an iPhone drawn under the status bar (as in Campsite, IMG_1834/1873): iOS reports an 874 pt
   //    screen as 812 and cuts position:fixed there. The shell is laid out at the screen's height, the strip reaches the
@@ -196,6 +205,8 @@ try {
     addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '.vp-probe{height:62px!important}.status-strip{height:62px!important}'; document.head.append(s); });
   }, SCREEN);
   await ph.goto(BASE + '/');
+  await ph.locator('.face[data-face="today"] iframe').waitFor({ timeout: 8000 });
+  await toLounge(ph);
   await ph.locator('.shelf[data-shelf="lounge"] [data-page="first"]').waitFor(); await ph.waitForTimeout(400);
   const shell = await ph.evaluate(() => ({ mode: document.documentElement.dataset.shell, pos: [document.documentElement, document.body, document.querySelector('.app')].map((e) => getComputedStyle(e).position), h: document.querySelector('.app').getBoundingClientRect().height }));
   if (shell.mode !== 'screen' || shell.pos.includes('fixed')) fail('the home-screen shell is still fixed: ' + JSON.stringify(shell));
@@ -204,7 +215,7 @@ try {
   if (Math.abs(strip.y + strip.height - SCREEN) > 1) fail(`the strip stops short of the bottom edge (${SCREEN - (strip.y + strip.height)} pt)`);
   if (await ph.evaluate(() => window.scrollY) !== 0) fail('the home-screen page scrolled');
   const band = () => ph.evaluate(() => { const s = document.querySelector('.status-strip'), r = s.getBoundingClientRect(); return { h: r.height, w: r.width, bg: getComputedStyle(s).backgroundColor, page: getComputedStyle(document.body).backgroundColor }; });
-  // On the strip the band is the app's own ground; in Focus it takes the page's own colour (the fixtures' #36414F).
+  // In the Lounge the band is the app's own ground; in Focus it takes the page's own colour (the fixtures' #36414F).
   const b0 = await band();
   if (b0.h !== 62 || b0.w !== 402 || b0.bg !== b0.page || b0.bg === 'rgb(54, 65, 79)') fail('on the strip the band is not the app\'s ground: ' + JSON.stringify(b0));
   await ph.locator('.shelf[data-shelf="lounge"] [data-page="first"]').click();

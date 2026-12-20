@@ -1025,16 +1025,15 @@ body[data-player-full] { overflow: hidden; }
 .locked-in { position: relative; display: inline-flex; text-decoration: none; align-items: center; gap: 10px; min-height: 48px; padding: 0 22px; border-radius: 999px; font-weight: 600; box-shadow: 0 10px 40px rgba(0, 0, 0, .35); animation: shut-in 420ms var(--ease) both; }
 @media (prefers-reduced-motion: reduce) { .locked-in { animation: none; } }
 
-/* The home is one strip (owner 2026-12-19, Strip.tsx): Mine's cards big, then the Lounge's shelf of small ones. The size of the
-   cards is the border between them; no heading names either. The strip scrolls under the header, faded where it passes it. */
+/* The Lounge (owner 2026-12-20, Strip.tsx): the earlier Mine's big cards, one to a phone's width; what is shared, then the
+   archive of what Today read, then the person's own, each after a quiet name. It scrolls under the header, faded where it passes it. */
 .strip { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; padding: calc(var(--safe-top) + 60px) max(16px, env(safe-area-inset-right)) calc(var(--safe-bottom) + 32px) max(16px, env(safe-area-inset-left)); -webkit-mask-image: linear-gradient(to bottom, transparent calc(var(--safe-top) + 40px), #000 calc(var(--safe-top) + 64px)); mask-image: linear-gradient(to bottom, transparent calc(var(--safe-top) + 40px), #000 calc(var(--safe-top) + 64px)); }
 .strip::-webkit-scrollbar { display: none; }
 .shelf { display: grid; align-content: start; scroll-margin-top: calc(var(--safe-top) + 60px); }
-.shelf[data-shelf='mine'] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 20px 16px; }
-.shelf[data-shelf='mine'] .card { aspect-ratio: 4 / 3; border-radius: 24px; }
-.shelf[data-shelf='lounge'] { margin-top: 36px; min-height: 100%; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 14px 10px; }
-.shelf[data-shelf='lounge'] .card { aspect-ratio: 3 / 4; border-radius: 14px; }
-.shelf[data-shelf='lounge'] .card-name { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--t2); }
+.shelf { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 20px 16px; }
+.shelf + .shelf { margin-top: 36px; }
+.shelf .card { aspect-ratio: 4 / 3; border-radius: 24px; }
+.shelf-name { grid-column: 1 / -1; margin: 0 0 -8px; padding: 0 4px; font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: .02em; color: var(--t3); }
 .shelf .slot { gap: 6px; }
 /* Played since the person last opened it: a ring, not a word (strip.ts isNews). */
 .card[data-news] { box-shadow: inset 0 0 0 1px var(--line), 0 0 0 2px var(--deep), 0 0 0 4px var(--accent); }
@@ -1059,3 +1058,35 @@ body[data-player-full] { overflow: hidden; }
 @keyframes rail-in { from { opacity: 0; translate: 0 12px; } }
 @media (min-width: 720px) { .rail { right: 16px; padding: 4px 0; border-radius: 28px; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); } .rail button[data-bare] { margin-bottom: 4px; } }
 @media (prefers-reduced-motion: reduce) { .rail { animation: none; } .rail button:active { scale: 1; } }
+/* Today and the Lounge are two faces of a cube (cube.ts, restored from before #723); only the pill turns it. At rest the cube
+   and the face shown lie flat, since WebKit paints no page in a face turned in 3D. */
+.cube { position: absolute; inset: 0; transform-style: preserve-3d; }
+.face { position: absolute; inset: 0; backface-visibility: hidden; background: var(--deep); pointer-events: none; visibility: hidden; transition: visibility 0s var(--cube-ms, 450ms); }
+.face[data-on] { visibility: visible; pointer-events: auto; transition-delay: 0s; }
+.face[data-face='today'][data-on] { background: var(--tone, var(--deep)); }
+@media (prefers-reduced-motion: reduce) { .cube, .face { transition: none !important; } }
+/* Today's foot (Rail.tsx Info, restored): the page's name and where it sits in Today; a sweep along it, its arrows and dots turn the page. */
+.info { position: absolute; z-index: 5; left: 4px; right: 88px; bottom: calc(var(--safe-bottom) + 4px); height: 44px; display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; grid-template-rows: 26px 18px; align-items: center; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); touch-action: none; user-select: none; -webkit-user-select: none; }
+.info .line { grid-column: 2; grid-row: 1; display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; }
+.info:not([data-many]) .line { grid-column: 1 / -1; grid-row: 1 / -1; padding-left: 12px; }
+.info .from { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; font-size: 13px; line-height: 20px; color: rgba(255, 255, 255, .8); }
+.info .from .uploaded { margin-left: 8px; opacity: .6; }
+.info .from .day { display: inline-grid; place-items: center; width: 17px; height: 18px; margin-right: 7px; padding-top: 3px; box-sizing: border-box; vertical-align: -3px; border: 1.25px solid currentColor; border-top-width: 4px; border-radius: 4px; font: 700 9px/1 var(--font); font-style: normal; opacity: .75; }
+.info .from .day[data-today] { color: var(--accent); opacity: 1; }
+.info .from .by { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 7px; vertical-align: -4px; border-radius: 50%; background: rgb(var(--ink) / .16) center / cover no-repeat; box-shadow: 0 0 0 1.25px currentColor; font: 700 10px/1 var(--font); font-style: normal; text-transform: uppercase; }
+.info .title { flex: 0 1 auto; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+.info .arrow { grid-row: 1 / -1; width: 40px; height: 44px; display: grid; place-items: center; color: inherit; cursor: pointer; }
+.info .arrow[data-next] { grid-column: 3; }
+.info .arrow[data-next] svg { transform: scaleX(-1); }
+.info .dots, .info .count { grid-column: 2; grid-row: 2; display: flex; min-width: 0; align-self: stretch; }
+.info .dots button { flex: none; width: var(--pitch, 24px); height: 44px; margin-top: -26px; display: grid; justify-items: center; align-content: end; padding-bottom: 6px; cursor: pointer; }
+.info .count { font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; opacity: .8; }
+.info[data-sweep] :is(.dots, .arrow) { opacity: .6; }
+.info .dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .36); transition: background-color 300ms var(--ease); }
+.info .dots i[data-on] { width: 16px; background: #fff; }
+:root[data-light-page] .info { color: #1c1c1e; text-shadow: none; }
+:root[data-light-page] .info .from { color: rgba(28, 28, 30, .72); }
+:root[data-light-page] .info .dots i { background: rgba(28, 28, 30, .52); }
+:root[data-light-page] .info .dots i[data-on] { background: #1c1c1e; }
+@media (min-width: 720px) { .info { left: 32px; bottom: 32px; } }
+.scene[data-behind] :is(.rail, .info) { opacity: 0; pointer-events: none; }

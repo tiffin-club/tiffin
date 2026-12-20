@@ -246,7 +246,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       marks.push({ x: (e.offsetParent ? x : r.x) - at.x, y: (e.offsetParent ? y : r.y) - at.y, w, h, corner });
     };
     if (focusRef.current) { add(app.querySelector('.focus-exit')); add(app.querySelector('.rail')); }
-    else { app.querySelectorAll('.header > *').forEach((e) => add(e)); add(face.querySelector('.rail')); add(face.querySelector('.info')); add(face.querySelector('.tiffins')); }
+    else { app.querySelectorAll('.header > *').forEach((e) => add(e)); add(app.querySelector('.rail')); add(face.querySelector('.info')); add(face.querySelector('.tiffins')); }
     // Out of Focus the page stands below the header, clear of the device's top; in it the page has the whole screen.
     return boxOf(marks, at.width, at.height, focusRef.current ? insets : { ...insets, top: 0 });
   };

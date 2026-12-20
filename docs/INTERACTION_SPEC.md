@@ -24,13 +24,14 @@ Read again 2026-12-18 for §0 and §1, quoted where a line rests on them (from A
 
 ## 0. The person's way through (what §1 is drawn from)
 
-One strip, on a phone held in one hand (owner 2026-12-19). Each step: what they see, what their finger does.
+Today and the Lounge, on a phone held in one hand (owner 2026-12-20). Each step: what they see, what their finger does.
 
-1. **Open tiffin.** The home is one strip, scrolled up and down. Mine stands above, its cards big (what they keep, and a
-   ring on a card someone played since they last opened it); the Lounge stands below, a shelf of small cards, newest first.
-   The cards' size is the border between them; no heading names either. Nothing on the strip plays.
-2. **Find their place.** The header's Mine/Lounge pill says which shelf is in view; a tap on either scrolls there.
-3. **Open a page.** A tap on a card: the page takes the whole screen, in Focus.
+1. **Open tiffin.** Today: one page at a time, the whole screen under the header, what they have not read first (their own
+   and the Lounge's in turn; the Lounge's alone where they have nothing yet). Up and down turns the page; the rail stands
+   beside it and the foot names it.
+2. **Go to the Lounge.** Only the header's Today/Lounge pill turns the cube between the two; no sweep or overscroll does.
+   The Lounge is big cards: what is shared, then what Today read, then their own. Nothing there plays.
+3. **Open a page.** A tap on Today's page, or on a card in the Lounge: the page takes the whole screen, in Focus.
 4. **Use it.** The header is gone; every tap, drag, pinch and key is the page's. `✕` stays at the top right, and the rail
    beside the page (owner 2026-12-20): Like, Comments, Save or Send to the Lounge, Share, Turn over, and `⋯`, which keeps
    Favorite, Details (Export, Stop link), Hide, Delete, or Report on someone else's page.
