@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
+import { createPortal } from 'react-dom';
 import { chaptersOf, saveTiffin, type PageInfo, type Sheet } from './api.js';
 import { cardLook } from './badge.js';
 import { Close, Ribbon } from './icons.js';
@@ -32,7 +33,8 @@ export function ChapterSheet({ tr, on, onOpen, onClose, given }: {
     addEventListener('keydown', key, true); return () => removeEventListener('keydown', key, true);
   }, []);
   const save = async (): Promise<void> => { const to = !saved; setSaved(to); if (!(await saveTiffin(tr, to))) setSaved(!to); };
-  return <div className="chapters" role="dialog" aria-label={sheet?.tiffin.subject ?? 'Chapters'}>
+  // On the body, so it covers the top bar too: inside Mine's face it sat under the bar, the title behind the Lounge/Mine pill.
+  return createPortal(<div className="chapters" role="dialog" aria-label={sheet?.tiffin.subject ?? 'Chapters'}>
     <div className="chapters-head">
       <h2>{sheet?.tiffin.subject ?? ''}</h2>
       {sheet && !sheet.tiffin.own && !given && <button className="tap" type="button" aria-label={saved ? 'Saved to Mine' : 'Save to Mine'} aria-pressed={saved} onClick={() => void save()}><Ribbon on={saved} /></button>}
@@ -45,5 +47,5 @@ export function ChapterSheet({ tr, on, onOpen, onClose, given }: {
       </button>)}
     </div>
     <button className="chapters-exit tap" type="button" aria-label="Close" onClick={onClose}><i><Close /></i></button>
-  </div>;
+  </div>, document.body);
 }

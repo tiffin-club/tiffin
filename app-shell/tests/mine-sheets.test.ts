@@ -20,4 +20,7 @@ describe('Mine on one screen (plan item 5)', () => {
     expect(css).not.toMatch(/\.cover \{[^}]*aspect-ratio/);
     expect(read('MineCovers.tsx')).toMatch(/sheetsOf\(all\)\.map/);
   });
+  it('puts the chapter sheet on the body, above the top bar it sat under in Mine', () => {
+    expect(read('ChapterSheet.tsx')).toMatch(/return createPortal\(<div className="chapters"[\s\S]*<\/div>, document\.body\);/);
+  });
 });
