@@ -45,7 +45,7 @@ import { isTwin } from '../gate.js';
  * - Libraries come from the CDNs every page may use (src/play/serve.ts), never as a page's own files: Pickle's maker
  *   spent minutes checking a 590 KB engine uploaded with one page (owner's screenshots, 12-09).
  */
-export interface PageEnv extends LinkEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; /** Which Worker on a shared D1 this is (wrangler.toml): 'hermes' on hermes.tiffin.club; none elsewhere. */ PLACE?: string; CSIDE?: Fetcher; /** A twin's own day's pages, from wrangler.toml's env vars (#597). Production never sets it. */ PAGES_PER_DAY?: string; /** A twin's own day's uploads (UPLOADS_PER_DAY, src/track/quota.ts). Production never sets it. */ UPLOADS_PER_DAY?: string }
+export interface PageEnv extends LinkEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; /** Which Worker on a shared D1 this is (wrangler.toml): 'hermes' on hermes.tiffin.club; none elsewhere. */ PLACE?: string; /** A twin's Lounge start, ms (loungeSince). */ LOUNGE_SINCE?: string; CSIDE?: Fetcher; /** A twin's own day's pages, from wrangler.toml's env vars (#597). Production never sets it. */ PAGES_PER_DAY?: string; /** A twin's own day's uploads (UPLOADS_PER_DAY, src/track/quota.ts). Production never sets it. */ UPLOADS_PER_DAY?: string }
 
 /** The card a feed shows before the page is opened. */
 /** `advice`: what the gate found in a page it kept all the same (a connected app's), for its agent to fix on the next page. */
@@ -331,6 +331,12 @@ export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
   await env.R2.put(key(id, 'data.json'), json, { httpMetadata: { contentType: 'application/json' } });
   const now = Math.max(Date.now(), row.updated_at);
   await env.DB.prepare('UPDATE pages SET updated_at = ? WHERE id = ?').bind(now, id).run();
+  // Its copy in the Lounge (copy.ts) is the same work: it takes the new data too, so the Lounge shows the page alive, not as it was shared.
+  const copy = await copyIdOf(id);
+  if (await env.DB.prepare("SELECT 1 FROM pages WHERE id = ? AND origin = ? AND made_by = ?").bind(copy, SHARED, personId).first()) {
+    await env.R2.put(key(copy, 'data.json'), json, { httpMetadata: { contentType: 'application/json' } });
+    await env.DB.prepare('UPDATE pages SET updated_at = ? WHERE id = ?').bind(now, copy).run();
+  }
   await revise(env, id, json, by, now);
   await kept(env.DB, row.track_id, by, now);
   return [manifestOf({ ...row, updated_at: now }, env.APP_ORIGIN ?? ''), 200];
@@ -423,10 +429,14 @@ export async function pagesOf(db: D1Database, personId: string, place = ''): Pro
 }
 
 /** The pages people sent to the Lounge, newest sent first, as its feed lists them (a page hidden by its owner is not there). */
-export async function loungePages(db: D1Database, place = ''): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number; cover?: string; uploaded?: true; day?: number; /** When it was sent to the Lounge. */ at: number }[]> {
-  const rows = (await db.prepare(`SELECT p.id, p.title, t.subject, p.color, p.cover, p.origin, p.updated_at, p.lounge_at, t.upkeep FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.lounge_at IS NOT NULL AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.take_of IS NULL AND p.id NOT IN (${HELD}) ORDER BY p.lounge_at DESC LIMIT ?`).bind(place, LOUNGE_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null; origin: string; updated_at: number; lounge_at: number; upkeep: string | null }>()).results;
-  return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}), ...dayOf(r), at: r.lounge_at }));
+export async function loungePages(db: D1Database, place = '', since = 0): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number; cover?: string; uploaded?: true; day?: number; /** When its data or page last changed: the app breathes a card changed since the person last looked. */ changed?: number; /** Who sent it, by the name they go by: a tap opens their page (maker.ts). */ maker?: { name: string; picture: string }; /** When it was sent to the Lounge. */ at: number }[]> {
+  // since: a twin's Lounge starts over from this time (LOUNGE_SINCE, wrangler.toml); the pages before it are kept, only not listed.
+  const rows = (await db.prepare(`SELECT p.id, p.title, t.subject, p.color, p.cover, p.origin, p.updated_at, p.lounge_at, t.upkeep, c.name AS maker_name, c.picture AS maker_picture FROM pages p JOIN tracks t ON t.id = p.track_id LEFT JOIN people c ON c.id = p.made_by WHERE p.lounge_at IS NOT NULL AND p.lounge_at >= ? AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.take_of IS NULL AND p.id NOT IN (${HELD}) ORDER BY p.lounge_at DESC LIMIT ?`).bind(since, place, LOUNGE_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null; origin: string; updated_at: number; lounge_at: number; upkeep: string | null; maker_name: string | null; maker_picture: string | null }>()).results;
+  return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}), ...dayOf(r), changed: r.updated_at, ...(r.maker_name ? { maker: { name: r.maker_name, picture: r.maker_picture ?? '' } } : {}), at: r.lounge_at }));
 }
+
+/** A twin's Lounge start (LOUNGE_SINCE, ms): 0 everywhere else, so production lists every page it ever had. */
+export const loungeSince = (env: { LOUNGE_SINCE?: string }): number => { const n = Number(env.LOUNGE_SINCE ?? 0); return Number.isFinite(n) && n > 0 ? n : 0; };
 
 /**
  * When a page its tiffin's keeper keeps up (tracks.upkeep, src/track/upkeep.ts) last changed: the app draws that day as a

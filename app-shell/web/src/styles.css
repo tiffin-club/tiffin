@@ -1108,3 +1108,24 @@ body[data-player-full] { overflow: hidden; }
 .slot[data-hero]::after { content: ''; position: absolute; inset: auto 0 0 0; height: 45%; background: linear-gradient(transparent, rgba(0, 0, 0, .72)); pointer-events: none; }
 /* A light featured page keeps the header readable: a short shade under the wordmark and the pill. */
 .slot[data-hero]::before { content: ''; position: absolute; inset: 0 0 auto 0; height: calc(var(--safe-top) + 120px); background: linear-gradient(rgba(0, 0, 0, .5), transparent); pointer-events: none; z-index: 1; }
+
+/* The Lounge's living works (owner 2026-12-20): a work whose data changed since the person last looked breathes, one slow 5 s cycle,
+   and the rest stay still (looked.ts). Its maker's name under it opens their page (Maker.tsx). */
+.slot[data-breath] .card { animation: card-breath 5s ease-in-out infinite; }
+@keyframes card-breath { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.1) saturate(1.06); } }
+@media (prefers-reduced-motion: reduce) { .slot[data-breath] .card { animation: none; } }
+.slot[data-hero] .card-maker { z-index: 2; position: absolute; left: max(20px, env(safe-area-inset-left)); bottom: calc(var(--safe-bottom) + 8px); padding: 2px 0; font-size: 14px; line-height: 18px; font-weight: 500; color: rgba(255, 255, 255, .78); text-shadow: 0 1px 10px rgba(0, 0, 0, .5); }
+.card-maker::after { content: ''; position: absolute; inset: -12px -8px; }
+.maker { position: fixed; inset: 0; z-index: 40; overflow-y: auto; overscroll-behavior: contain; background: var(--deep); padding: calc(var(--safe-top) + 56px) max(16px, env(safe-area-inset-right)) calc(var(--safe-bottom) + 32px) max(16px, env(safe-area-inset-left)); animation: maker-in 240ms cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes maker-in { from { opacity: 0; transform: translateY(16px); } }
+@media (prefers-reduced-motion: reduce) { .maker { animation: none; } }
+.maker-close { position: fixed; top: calc(var(--safe-top) + 8px); right: max(12px, env(safe-area-inset-right)); width: 44px; height: 44px; display: grid; place-items: center; border-radius: 22px; color: var(--t1); background: rgba(20, 20, 21, .56); box-shadow: inset 0 0 0 1px var(--line); }
+.maker-head { display: grid; justify-items: center; gap: 8px; margin: 8px 0 28px; text-align: center; }
+.maker-face { width: 72px; height: 72px; border-radius: 36px; object-fit: cover; display: grid; place-items: center; font-size: 28px; font-weight: 600; color: var(--t1); background: var(--line); }
+.maker-head h2 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; color: var(--t1); }
+.maker-count { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 15px; color: var(--t3); font-variant-numeric: tabular-nums; }
+.maker-count b { font-weight: 600; color: var(--t2); }
+.maker-count svg { margin-left: 10px; }
+.maker-works { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 20px 16px; }
+.maker-works .card { aspect-ratio: 4 / 3; border-radius: 24px; }
+.maker-none { margin: 30vh 0 0; text-align: center; color: var(--t3); }

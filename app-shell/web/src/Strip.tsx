@@ -28,7 +28,11 @@ export const Strip = forwardRef<HTMLDivElement, {
   onMenu: (id: string, shelf: Shelf['id']) => void;
   /** The Lounge (owner 2026-12-20, final spec): one work full screen at a time, the next one a sideways swipe away, as the earlier Mine. */
   pager?: boolean;
-}>(function Strip({ shelves, featured, news, empty, onOpen, onMenu, pager = false }, ref): JSX.Element {
+  /** The Lounge: a work changed since the person last looked breathes once in a while (living pages design: one slow cycle). */
+  since?: number;
+  /** A tap on a work's maker: their page (Maker.tsx). */
+  onMaker?: (id: string) => void;
+}>(function Strip({ shelves, featured, news, empty, onOpen, onMenu, pager = false, since, onMaker }, ref): JSX.Element {
   // The press under way: one card at a time. Its depth is written straight onto the card (--p), every frame, so nothing waits on React.
   const press = useRef<{ el: HTMLElement; id: string; shelf: Shelf['id']; t0: number; x: number; y: number; moved: number; frame: number; done: boolean } | null>(null);
   const still = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -75,13 +79,15 @@ export const Strip = forwardRef<HTMLDivElement, {
   };
   const card = (p: PageInfo, s: Shelf['id'], hero = false): JSX.Element => {
     const lit = news(p);
-    return <div key={p.id} className="slot" data-hero={hero ? '' : undefined}>
+    const breath = since !== undefined && (p.changed ?? 0) > since;
+    return <div key={p.id} className="slot" data-hero={hero ? '' : undefined} data-breath={breath ? '' : undefined}>
       <button className="card tap" type="button" data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} aria-haspopup="menu" style={cardLook(p)}
         onPointerDown={(e) => down(e, p.id, s)} onPointerMove={move} onPointerUp={up} onPointerCancel={() => end()} onPointerLeave={() => end()}
         onContextMenu={(e) => e.preventDefault()}
         // The keyboard's way in: Enter or Space opens the menu, whose first row opens the page (a press has no key of its own).
         onClick={(e) => { if (e.detail === 0) onMenu(p.id, s); }} />
       <span className="card-name">{p.title}</span>
+      {pager && p.maker && onMaker && <button className="card-maker tap" type="button" onClick={() => onMaker(p.id)}>@{p.maker.name}</button>}
       {p.views !== undefined && <span className="card-count" aria-label={`${p.views} views, ${p.remixes ?? 0} remixes`}><Eye />{p.views}<Fork size={14} />{p.remixes ?? 0}</span>}
     </div>;
   };
