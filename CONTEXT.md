@@ -7,6 +7,9 @@ and one link plays it for anyone. tiffin runs no agent of its own for this: it k
 Since 2026-12-19 (the upload pivot) the terms under "Upload and share" are the product. Track, Cadence, Curator, Upkeep,
 Keeper, Front face and Back face are on hold: their code stays and still runs where it ran, but the product does not lead
 with them, and new work does not build on them.
+One exception, by the owner on 2026-12-20: the Keeper's **Pipe** is in use again. A page whose data comes from a public
+JSON API with no key is kept by copying the API's picked values straight into its data, with no model (src/track/sources.ts
+pipeInto); `publish_page` agrees it with `keep`. A model keeps only what has to be read and written again.
 
 How the platform behaves, whoever made the page:
 - **Honest**: the agent and model that made a page stay on it, in its Details.
