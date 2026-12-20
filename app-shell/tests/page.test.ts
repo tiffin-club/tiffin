@@ -28,9 +28,11 @@ function bucket() {
 /** The web as a page's maker found it: a photo, a page that is not a photo, and a photo too big to keep. */
 function web() {
   const asked: string[] = [];
-  const get = async (input: string): Promise<Response> => {
+  const get = async (input: string, init?: RequestInit): Promise<Response> => {
     const u = input;
     asked.push(u);
+    // An open picture archive answers only a client that names itself (12-20: the largest free one refused tiffin with 403).
+    if (u === 'https://archive.example/peak.jpg') return new Headers(init?.headers).get('user-agent')?.includes('tiffin') ? new Response(JPEG, { headers: { 'content-type': 'image/jpeg' } }) : new Response('Please set a user-agent', { status: 403, headers: { 'content-type': 'text/plain' } });
     if (u === 'https://img.example/lake.jpg') return new Response(JPEG, { headers: { 'content-type': 'image/jpeg' } });
     if (u === 'https://img.example/page.html') return new Response('<html>', { headers: { 'content-type': 'text/html' } });
     if (u === 'https://img.example/huge.jpg') return new Response(new Uint8Array(17 * 1024 * 1024), { headers: { 'content-type': 'image/jpeg' } });
@@ -208,6 +210,12 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     const read = JSON.parse(execFileSync('python3', ['-c', 'import sys,zipfile,json; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; print(json.dumps({n: z.read(n).decode() for n in z.namelist()}))', f]).toString()) as Record<string, string>;
     // As sent: its /assets/ path as the maker wrote it, not as tiffin rewrote it to play.
     expect(read).toEqual({ 'index.html': html, 'assets/app.js': 'console.log(1)', 'data.json': '{"n":1}' });
+  });
+
+  it('names itself when it brings a file, so an archive that answers only named clients gives the picture', async () => {
+    const w = await world(), go = await w.someone();
+    const r = await go('/api/pages', { method: 'POST', body: { ...BANFF, assets: [{ name: 'peak.jpg', url: 'https://archive.example/peak.jpg' }], cover: 'peak.jpg' } });
+    expect(r.status).toBe(200);
   });
 
   it('refuses what a page must not carry, and keeps nothing of it', async () => {

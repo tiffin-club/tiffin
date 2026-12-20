@@ -142,6 +142,9 @@ export function withInitialData(html: string, data: unknown, at = ''): string {
 type Asset = { name: string; type: string; bytes: Uint8Array };
 type Got = Asset | { error: string };
 
+/** Who tiffin is when it reads a page's file from the web: a name and where to reach the house. */
+const FETCHER = 'tiffin.club-asset-fetch/1.0 (+https://tiffin.club)';
+
 /** One of the page's files, read from where the maker found it, or taken as given. */
 async function bring(a: unknown, get: Fetch): Promise<Got> {
   const o = (a && typeof a === 'object' ? a : {}) as { name?: unknown; url?: unknown; base64?: unknown };
@@ -157,7 +160,8 @@ async function bring(a: unknown, get: Fetch): Promise<Got> {
   try { url = new URL(String(o.url)); } catch { return { error: 'BAD_ASSET' }; }
   if (url.protocol !== 'https:' || url.username || url.password || privateHost(url.hostname)) return { error: 'BAD_ASSET' };
   let r: Response;
-  try { r = await get(url.href, { headers: { accept: type + ',*/*;q=0.5' } }); } catch { return { error: 'ASSET_UNREADABLE' }; }
+  // It names itself: an open picture archive refuses a client with no user-agent (403), as the largest free one did on 12-20.
+  try { r = await get(url.href, { headers: { accept: type + ',*/*;q=0.5', 'user-agent': FETCHER } }); } catch { return { error: 'ASSET_UNREADABLE' }; }
   const got = (r.headers.get('content-type') ?? '').toLowerCase();
   const major = type.split('/')[0]!;
   if (!r.ok || got.startsWith('text/html') || (['image', 'video', 'audio'].includes(major) && !got.startsWith(major + '/')) || (major === 'text' && /^(image|video|audio)\//.test(got))) return { error: 'ASSET_UNREADABLE' };
