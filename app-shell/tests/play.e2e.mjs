@@ -65,7 +65,7 @@ try {
     await app.locator(LS).evaluate((s) => s.scrollTo({ left: 0 })); await app.waitForTimeout(200);
   }
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/0-lounge.png` });
-  // The shield (shield.ts): a 120 ms tap gives under the finger and opens the card's menu; a 700 ms hold breaks through to Focus.
+  // The shield (shield.ts): a 120 ms tap gives under the finger and brings up the card's rail; a 700 ms hold breaks through to Focus.
   const press = async (pg, sel, ms) => { const b = await pg.locator(sel).boundingBox(); await pg.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await pg.mouse.down(); await pg.waitForTimeout(ms); await pg.mouse.up(); };
   const FIRST = '.shelf[data-shelf="featured"] [data-page="first"]';
   {
@@ -75,9 +75,12 @@ try {
     await app.waitForTimeout(20); await app.mouse.up();
     if (!gave) fail('a quick tap showed no give within 100 ms');
   }
-  await app.locator('.more-menu[data-from="card"]').getByRole('button', { name: 'Open' }).waitFor({ timeout: 2000 }).catch(() => fail('a quick tap did not open the card menu'));
+  // The quick tap brings up the card's see-through rail beside it (owner 2026-12-20), not a list; Escape puts it away.
+  await app.locator('.rail').getByRole('button', { name: 'Open' }).waitFor({ timeout: 2000 }).catch(() => fail('a quick tap did not bring up the card\'s rail'));
+  if (await app.locator('.more-menu').count()) fail('a quick tap opened a list');
   if (await app.evaluate(() => document.querySelector('.app').hasAttribute('data-focus'))) fail('a quick tap went into Focus');
   await app.keyboard.press('Escape');
+  await app.locator('.rail').waitFor({ state: 'detached', timeout: 2000 }).catch(() => fail('Escape did not put the card\'s rail away'));
   await press(app, FIRST, 700);
   await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 3000 }).catch(() => fail('a slow press did not break through to Focus'));
   const frame = app.frameLocator(ON + 'iframe[title="Low tide, first light"]');
