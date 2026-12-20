@@ -22,9 +22,11 @@ const out = (r: Row): Signal => ({ page: r.page_id, read_at: r.read_at, used: r.
 export function signalOf(b: Record<string, unknown>, now = Date.now()): Omit<Signal, 'done'> & { done: boolean | null } | null {
   const page = String(b.page ?? '');
   if (!PAGE.test(page)) return null;
-  const w = typeof b.w === 'number' && Number.isFinite(b.w) ? Math.max(-50, Math.min(50, Math.round(b.w * 1000) / 1000)) : null;
+  // A weight counts only with the time it was given; a device's copy with no weight yet sends w 0 and no w_at, and says nothing of it.
+  const given = b.w_at !== null && b.w_at !== undefined;
+  const w = given && typeof b.w === 'number' && Number.isFinite(b.w) ? Math.max(-50, Math.min(50, Math.round(b.w * 1000) / 1000)) : null;
   const s = { page, read_at: at(b.read_at, now), used: int(b.used, 0, 1e9), w: w ?? 0, w_at: w === null ? null : at(b.w_at, now), h: int(b.h, 0, 23), left_at: at(b.left_at, now), done: typeof b.done === 'boolean' ? b.done : null };
-  if (w !== null && s.w_at === null) return null;
+  if (given && s.w_at === null) return null;
   return s.read_at === null && s.used === null && w === null && s.left_at === null && s.done === null ? null : s;
 }
 
