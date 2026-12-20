@@ -13,6 +13,7 @@ import { gripOf, inPage, type Grip, type Hand } from './stow.js';
 import { heardFromPage, setMood } from './sound/air.js';
 import { layerOf, playedTurning, poseOf, sideOf, wheeler, type Turning } from './turning.js';
 import { NUDGE_MS, drawn, waitStyle } from './ready.js';
+import { backAgain } from './left.js';
 
 /** The device's own place, rounded to about a kilometre, once the person has asked for the weather where they are. */
 const HERE = 'tiffin.here';
@@ -397,6 +398,8 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     lost.current = window.setTimeout(() => { lost.current = 0; gestureRef.current({ tiffin: 'release', [along.current]: 0, v: 0, cancel: true }); }, LOST_MS);
   };
   useEffect(() => () => clearTimeout(lost.current), []);
+  /** When each page last sent its own frame away and was put back (left.ts). */
+  const leftLog = useRef(new Map<string, number[]>());
   /** Where each page last said it was: one that holds and says the same time again is not told twice. */
   const said = useRef(new WeakMap<MessageEventSource, number | undefined>());
   const moved = (who: MessageEventSource, t?: number): boolean => { const was = said.current.get(who), first = !said.current.has(who); said.current.set(who, t); return first || was !== t; };
@@ -407,6 +410,13 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       // A page of these that tells its time while it should hold (a neighbour, or the page on stage while covered) has not
       // heard the hold: it was told before the page was there, or at `load`, which waits for its pictures while it plays.
       if (m.tiffin === 'time' && (e.source !== win() || coveredRef.current) && moved(e.source, m.t)) (e.source as Window).postMessage({ tiffin: 'pause', on: true }, '*');
+      // A page that sent its own frame away (location.href) is put back on its own page (left.ts).
+      if (m.tiffin === 'left') {
+        const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source);
+        const f = id ? frames.current[id] : undefined;
+        if (id && f && srcs.current[id] && backAgain(leftLog.current, id, Date.now())) f.src = srcs.current[id]!;
+        return;
+      }
       if (m.tiffin === 'ready') {
         const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source);
         if (id) { drewIn(id, frames.current[id]); if (e.source === win()) onFirst(); if (waiting.current?.id === id) waiting.current.run(); }
