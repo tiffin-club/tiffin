@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SHELL_CSP } from '../src/shell.js';
+import { pagesOf } from '../src/page/bundle.js';
 import { BRIDGE_CLIENT } from '../src/play/bridge.gen.js';
 import { AUDIO } from '../web/src/listened.js';
 import { JPEG, seoulAt, world } from './squirrel-world.js';
@@ -26,7 +27,7 @@ describe('the journal page', () => {
     }
     expect((await w.go(`/api/pages/${a.page}/link`, 'POST', { stop: true })).status).toBe(200);
     // Mine marks it, so the rail and the menu offer no Lounge or Share for it.
-    const mine = ((await (await w.go('/api/feed?tab=mine')).json()) as { pages: { id: string; journal?: true }[] }).pages;
+    const mine = (await pagesOf(w.db, w.person)) as { id: string; journal?: true }[];
     expect(mine.find((x) => x.id === a.page)).toMatchObject({ journal: true });
     // The first line on an empty journal carries no revision: there is no issue yet.
     const first = await w.go(`/api/pages/${a.page}/command`, 'POST', { op: 'item.add', body: { op: 'item.add', kind: 'note', text: 'First line.', cid: 'f1' } });

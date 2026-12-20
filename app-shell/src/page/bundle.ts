@@ -418,7 +418,7 @@ const PAGES_SHOWN = 120, TIFFINS_SHOWN = 60, LOUNGE_SHOWN = 60;
  * tiffin's name. Each tiffin's newest page is taken before any tiffin's second, so the rail (built from these) has a disk
  * for every tiffin, even one whose pages are older than another's latest dozen.
  */
-export async function pagesOf(db: D1Database, personId: string, place = ''): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number; cover?: string; lounge?: true; uploaded?: true }[]> {
+export async function pagesOf(db: D1Database, personId: string, place = ''): Promise<{ id: string; title: string; tiffin: string; color: string; likes: number; cover?: string; lounge?: true; uploaded?: true; journal?: true }[]> {
   const rows = (await db.prepare(`SELECT id, title, subject, color, cover, lounge_at, made_at, r, origin FROM (
       SELECT p.id, p.title, t.subject, p.color, p.cover, p.lounge_at, p.made_at, p.rowid AS r, p.origin,
         ROW_NUMBER() OVER (PARTITION BY p.track_id ORDER BY p.made_at DESC, p.rowid DESC) AS k,
