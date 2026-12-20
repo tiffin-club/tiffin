@@ -85,7 +85,7 @@ const text = (t: string): Block => ({ type: 'text', text: t });
 const search = (query: string): Block => ({ type: 'server_tool_use', id: 'srv_1', name: 'web_search', input: { query } });
 const found = (...urls: string[]): Block => ({ type: 'web_search_tool_result', tool_use_id: 'srv_1', content: urls.map((url) => ({ type: 'web_search_result', url, title: 'Popular on ' + new URL(url).hostname, encrypted_content: 'x', page_age: null })) });
 
-const LENSED = JSON.stringify({ expert: 'a knitting-trade analyst', check: [{ fact: 'what Nordic yarn shops stock this winter', found: 'Lopi sold out at two shops' }, { fact: 'a pattern release date', found: null }], tools: [{ tool: 'weather', place: 'Reykjavik' }], judge: 'Start with the Lopi sweater: it is the one thing that sells out.', drop: 'general history of knitting' });
+const LENSED = JSON.stringify({ expert: 'a knitting-trade analyst', check: [{ fact: 'what Nordic yarn shops stock this winter', found: 'Lopi sold out at two shops' }, { fact: 'a pattern release date', found: null }], tools: [{ tool: 'weather', q: 'Reykjavik' }], judge: 'Start with the Lopi sweater: it is the one thing that sells out.', drop: 'general history of knitting' });
 /** The model's calls: `calls` are the page's and the scout's; the lens's own calls, answered with a lens, are kept apart in `calls.lens`, and what tiffin's own code fetched in `calls.world`. */
 function net(answer: (n: number, body: Record<string, unknown>) => Response, lens: () => Response = () => streamed([text(LENSED)])) {
   const calls: { url: string; body: Record<string, unknown> }[] = [], lenses: { url: string; body: Record<string, unknown> }[] = [], world: string[] = [];
@@ -95,7 +95,7 @@ function net(answer: (n: number, body: Record<string, unknown>) => Response, len
     // What tiffin's own code reads for the lens: the geocoder and the forecast, nothing else.
     if (!seen.url.includes('/v1/messages')) {
       world.push(seen.url);
-      return seen.url.startsWith('https://geocoding-api.open-meteo.com/') ? Response.json({ results: [{ name: 'Reykjavik', latitude: 64.14, longitude: -21.9, country_code: 'IS' }] }) : Response.json(METEO);
+      return seen.url.startsWith('https://nominatim.openstreetmap.org/search?') ? Response.json([{ name: 'Reykjavik', lat: '64.14', lon: '-21.9', address: { country_code: 'is' } }]) : Response.json(METEO);
     }
     if (typeof body.system === 'string' && body.system.startsWith(LENS)) { lenses.push(seen); return lens(); }
     calls.push(seen);
@@ -1065,12 +1065,12 @@ describe('a page from what the person gives (an album page made elsewhere had no
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     const calls = net(() => streamed([text(page('Knitting, this winter'))]));
     expect(await made(s)).toMatchObject({ state: 'made' });
-    // Only the two fixed hosts, with the place the lens named.
+    // Only the two fixed hosts, with the place the lens named: OpenStreetMap Nominatim, then MET Norway.
     expect(calls.world).toHaveLength(2);
-    expect(calls.world[0]).toMatch(/^https:\/\/geocoding-api\.open-meteo\.com\/v1\/search\?.*name=Reykjavik/);
-    expect(calls.world[1]).toMatch(/^https:\/\/api\.open-meteo\.com\/v1\/forecast\?.*latitude=64\.14/);
+    expect(calls.world[0]).toMatch(/^https:\/\/nominatim\.openstreetmap\.org\/search\?.*q=Reykjavik/);
+    expect(calls.world[1]).toMatch(/^https:\/\/api\.met\.no\/weatherapi\/locationforecast\/2\.0\/complete\?.*lat=64\.14/);
     const page_ = calls[0]!.body as { system: string; messages: { content: string }[] };
-    expect(page_.messages[0]!.content).toContain('weather (read just now from open-meteo.com): Reykjavik, IS:');
+    expect(page_.messages[0]!.content).toContain('weather (read just now from api.met.no): Reykjavik, IS:');
     expect(page_.system).not.toContain('Reykjavik');
     expect(PLAYBOOK).toMatch(/When the material has "readings", tiffin read them just now/);
   });

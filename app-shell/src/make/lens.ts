@@ -2,7 +2,7 @@ import { ask, Stopped, type Rails } from '../model/ask.js';
 import type { Part } from '../safety/outside.js';
 import { quoted } from '../safety/outside.js';
 import type { Step } from '../run/runs.js';
-import { callsIn, TOOLS, MAX_CALLS, type Call } from './tools.js';
+import { buildToolsPrompt, callsIn, MAX_CALLS, type Call } from './tools.js';
 
 /*
  * The lens (CONTEXT.md): before a page is made, a cheap call names the expert that subject needs, finds what that
@@ -41,9 +41,9 @@ export const LENS = [
   '1. Name the expert this subject needs, in a few words, as you would introduce them (a pace coach, an industry analyst, a mobility planner). Invent the expert that fits; there is no list to choose from. Where the tiffin already has an expert ("tiffin" says "Its expert"), that is the expert: name it as given.',
   '2. Name up to four facts that expert must check before judging, the ones that decide the matter and change with time (weather, travel time, a price, a schedule, an official announcement). Search the web for each now.',
   '3. From what you found, write the one judgement this person most needs now, in one sentence, and in one line what that expert would leave out.',
-  `4. tiffin itself can read these for you, exact and live: ${Object.entries(TOOLS).map(([name, t]) => `${name} (${t.about})`).join('; ')}. For each that decides the matter, name it with the place, as its usual name in English; at most ${MAX_CALLS}, none where none matters.`,
+  `4. tiffin itself can read these for you, exact and live: ${buildToolsPrompt()}. For each that decides the matter, name it with what it is about (a place, title, word, or id) as its usual name in English; at most ${MAX_CALLS}, none where none matters.`,
   '5. Plan the page as a marketer who also builds would. "strategy": the hook and the concept that would deliver this subject most attractively, in one or two sentences. "scenario": {"frontMotion": one of threejs (a real 3D object the finger turns or throws), canvas2d (a 2D scene, particles or a physics toy drawn by script), editorial (type, photographs and timing); "audio": {"use": true or false, "kind": "tts" (a spoken line) or "sfx" (a short sound), "script": the words to say or the sound to make}, "backApp": what the back works like as a small app and what a tap there changes}. Use a sound only where it adds something, and never where the page is not whole in silence. "stack": up to two of these, the techniques the scenario needs built beyond its front (tiffin adds the front\'s own): chart (numbers drawn on axes as series), commerce (products to buy from a store), canvas, threejs, editorial; leave it out where none is needed. "spec": two or three plain sentences that turn what the person asked into what to build: what is on the screen, what the finger does and what answers. Strategy, scenario and spec hold no fact you did not read.',
-  '6. Answer with JSON only, in the language of the talk: {"expert": "…", "check": [{"fact": "…", "found": "what you read, or null"}], "tools": [{"tool": "…", "place": "…"}], "judge": "…", "drop": "…", "strategy": "…", "scenario": {"frontMotion": "…", "audio": {"use": false}, "backApp": "…"}, "stack": ["…"], "spec": "…"}. Fill "found" only from what you read; where you found nothing it is null. Never make up a fact, figure, name or source.',
+  '6. Answer with JSON only, in the language of the talk: {"expert": "…", "check": [{"fact": "…", "found": "what you read, or null"}], "tools": [{"tool": "…", "q": "…"}], "judge": "…", "drop": "…", "strategy": "…", "scenario": {"frontMotion": "…", "audio": {"use": false}, "backApp": "…"}, "stack": ["…"], "spec": "…"}. Fill "found" only from what you read; where you found nothing it is null. Never make up a fact, figure, name or source.',
 ].join('\n');
 
 const line = (v: unknown, n: number): string => quoted(v, n);

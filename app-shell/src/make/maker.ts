@@ -9,6 +9,7 @@ import type { Step } from '../run/runs.js';
 import { align } from '../track/align.js';
 import { CHARACTERS, CONTRACTS, FRESH, dataFaults, type Character, type Fault } from '../track/character.js';
 import { readSource, sourcesOf, type Fetch, type Source } from '../track/sources.js';
+import { WEATHER_UA } from '../weather/weather.js';
 import { keepTrack } from '../track/track.js';
 import { capture, type CSideEnv } from './capture.js';
 import { REFERENCE } from './reference.js';
@@ -89,13 +90,16 @@ export const FIND = [
   'Answer with JSON only: {"sources":[{"kind":"feed"|"api"|"page","url":"https://…","gives":["what it gives"]}]}.',
 ].join('\n');
 
-/** A place, as Open-Meteo's geocoder finds it (no key). */
+/** A place, as OpenStreetMap's Nominatim finds it (no key, ODbL — the same geocoder the weather page uses). */
 export async function placeNamed(name: string, get: Fetch, lang = 'en'): Promise<{ name: string; lat: number; lon: number; country: string } | null> {
   // The language the person talks in: the geocoder finds "리스본" only when asked in Korean.
   const language = lang.toLowerCase().slice(0, 2).replace(/[^a-z]/g, '') || 'en';
-  const r = await get(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1&language=${language}&format=json`, { headers: { accept: 'application/json' } }).catch(() => null);
-  const hit = r?.ok ? ((await r.json().catch(() => null)) as { results?: { name: string; latitude: number; longitude: number; country?: string }[] } | null)?.results?.[0] : null;
-  return hit ? { name: hit.name, lat: hit.latitude, lon: hit.longitude, country: hit.country ?? '' } : null;
+  const params = new URLSearchParams({ format: 'jsonv2', q: name, limit: '1', addressdetails: '1', 'accept-language': language });
+  const r = await get(`https://nominatim.openstreetmap.org/search?${params}`, { headers: { accept: 'application/json', 'user-agent': WEATHER_UA }, redirect: 'error' }).catch(() => null);
+  const hit = r?.ok ? ((await r.json().catch(() => null)) as { name?: string; display_name?: string; lat?: string; lon?: string; address?: { country?: string; country_code?: string } }[] | null)?.[0] : null;
+  const lat = Number(hit?.lat), lon = Number(hit?.lon);
+  if (!hit || !Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  return { name: hit.name || String(hit.display_name ?? '').split(',')[0] || name, lat, lon, country: hit.address?.country ?? hit.address?.country_code ?? '' };
 }
 
 /**
@@ -105,7 +109,16 @@ export async function placeNamed(name: string, get: Fetch, lang = 'en'): Promise
 export function knownSources(character: Character, subject: string, at: { lat: number; lon: number } | null, lang = 'en'): Source[] {
   if (character === 'travel') {
     if (!at) return [];
-    return [{ kind: 'api', url: `https://api.open-meteo.com/v1/forecast?latitude=${at.lat.toFixed(2)}&longitude=${at.lon.toFixed(2)}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7`, gives: ['the week\'s forecast'], pick: ['daily.time', 'daily.weather_code', 'daily.temperature_2m_max', 'daily.temperature_2m_min', 'daily.precipitation_probability_max'] }];
+    // MET Norway Locationforecast 2.0 (CC BY 4.0 / NLOD): the place now, its next six hours' high and low, and the next days.
+    return [{
+      kind: 'api', url: `https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=${at.lat.toFixed(2)}&lon=${at.lon.toFixed(2)}`, gives: ['the week\'s forecast'],
+      pick: [
+        'properties.timeseries.0.time', 'properties.timeseries.0.data.instant.details.air_temperature',
+        'properties.timeseries.0.data.next_6_hours.summary.symbol_code', 'properties.timeseries.0.data.next_6_hours.details.air_temperature_max', 'properties.timeseries.0.data.next_6_hours.details.air_temperature_min',
+        'properties.timeseries.12.data.instant.details.air_temperature', 'properties.timeseries.24.data.instant.details.air_temperature',
+        'properties.timeseries.36.data.instant.details.air_temperature', 'properties.timeseries.48.data.instant.details.air_temperature', 'properties.timeseries.72.data.instant.details.air_temperature',
+      ],
+    }];
   }
   const q = encodeURIComponent(subject), gives = ['news on ' + subject.slice(0, 40)];
   return [
