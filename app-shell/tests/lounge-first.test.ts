@@ -72,6 +72,7 @@ describe('the cube between them', () => {
     const css = read('styles.css');
     expect(css).toMatch(/\.slot\[data-hero\]::before \{[^}]*linear-gradient\(rgba\(0, 0, 0, \.5\), transparent\)/);
     expect(css).toMatch(/\.slot\[data-hero\]::after \{[^}]*rgba\(0, 0, 0, \.72\)/);
+    expect(css).toMatch(/\.slot\[data-hero\] \.card-name \{ z-index: 2;/);
   });
   it('shows the Lounge one work at a time, a sideways swipe to the next, and names the other face Mine', () => {
     expect(read('App.tsx')).toMatch(/<Strip pager featured=\{featured\}/);

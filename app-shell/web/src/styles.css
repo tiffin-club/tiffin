@@ -1097,7 +1097,7 @@ body[data-player-full] { overflow: hidden; }
 .shelf[data-shelf='featured'] + .shelf { margin-top: 20px; }
 .slot[data-hero] { position: relative; gap: 0; }
 .slot[data-hero] .card { height: 100dvh; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
-.slot[data-hero] .card-name { position: absolute; left: max(20px, env(safe-area-inset-left)); right: 88px; bottom: calc(var(--safe-bottom) + 28px); padding: 0; font-size: 22px; line-height: 28px; font-weight: 700; color: #fff; text-shadow: 0 1px 12px rgba(0, 0, 0, .55); pointer-events: none; }
+.slot[data-hero] .card-name { z-index: 2; position: absolute; left: max(20px, env(safe-area-inset-left)); right: 88px; bottom: calc(var(--safe-bottom) + 28px); padding: 0; font-size: 22px; line-height: 28px; font-weight: 700; color: #fff; text-shadow: 0 1px 12px rgba(0, 0, 0, .55); pointer-events: none; }
 /* The Lounge as a pager (owner 2026-12-20, final spec): one work full screen at a time, a sideways swipe to the next; it never turns the cube. */
 .strip[data-pager] { display: flex; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; touch-action: pan-x; padding: 0; -webkit-mask-image: none; mask-image: none; }
 .strip[data-pager] .shelf { display: contents; }
