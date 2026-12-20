@@ -276,6 +276,12 @@ What a signed-in person leaves on a page: a like, a favorite, or a report. A lik
 report cannot.
 _Avoid_: reaction, flag, bookmark
 
+**Signal**:
+What a person's own use of a page leaves, kept for that person alone: that they read it, the plays of their own page they
+saw, how much it drew them (a weight that fades), the hour, and where they left off. It follows the person, not the
+browser, and orders only their own Lounge; Mine shows it, and a drag there forgets it.
+_Avoid_: tracking, history, profile
+
 **Comment**:
 What a person says under a page in the Lounge, in YouTube's grammar: a comment, its replies folded under it, a thumb up
 or down, a report, and for the maker of the page's tiffin a heart. It goes to everyone, unlike Feedback, which goes to

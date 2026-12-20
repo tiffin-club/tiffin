@@ -86,6 +86,7 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `page_revisions` | `id`, `page_id`, `sha`, `by`, `at` | one version of a page's data, by content hash |
 | `alignment` | `id`, `track_id`, `who`, `text`, `page_id`, `state`, `made_at` | a line between the curator and the person about one tiffin |
 | `marks` | `page_id`, `person_id`, `kind`, `at` | a like, favorite or report |
+| `signals` | `person_id`, `page_id`, `read_at`, `used`, `w`, `w_at`, `h`, `left_at`, `done` | a person's own signals on a page (src/marks/signals.ts), one row a person a page, so read and seen follow the person and not the browser: first read, plays of their own page seen, a signed weight as of `w_at` that the device fades, the hour it was last given, when they last left it and whether they stayed to the end; the device works the numbers out, a drag in Mine forgets the weight |
 | `comments` | `id`, `page_id`, `person_id`, `parent_id`, `text`, `at`, `hearted` | what a person says under a Lounge page; a reply has its comment's id in `parent_id`, and goes with it; `hearted` is the tiffin maker's heart |
 | `comment_reports` | `comment_id`, `person_id`, `at` | a report of a comment; it stays |
 | `page_reports` | `page_id`, `reporter`, `reason`, `note`, `at` | a report of a page with its reason (src/page/report.ts), once a reporter a page; `reporter`: a person's id, or `v:` and a signed-out visitor's cookie; reports after a page's last decision are open, and three open, or one that a child is at risk, hold it out of the Lounge |
