@@ -6,7 +6,7 @@ import { keepTrack } from '../track/track.js';
 import { bearer } from './oauth.js';
 import { pagesIn, patchData, publishPage } from '../page/bundle.js';
 import { align, alignmentOf, tiffinFor, tiffinsOf, type Tiffin } from '../track/align.js';
-import { keepOfHtml, sourceOf } from '../track/sources.js';
+import { keepOfHtml, pipeInto, readSource, sourceOf } from '../track/sources.js';
 import { quoted } from '../safety/outside.js';
 import { capture, type CSideEnv } from '../make/capture.js';
 import { watch } from '../make/watch.js';
@@ -44,7 +44,8 @@ const INSTRUCTIONS = 'tiffin keeps the web apps a person\'s agents make, and pas
  * listed, so an agent is offered upload and share alone; an app that already calls them is still answered.
  */
 /** Agrees a pipe for a page just published: its tiffin is kept from the API daily, the picked values copied into the page, no model. */
-async function pipeFor(db: D1Database, person: string, page: string, tiffin: string, title: string, k: Record<string, unknown>): Promise<string> {
+export async function pipeFor(env: Parameters<typeof patchData>[0], person: string, page: string, tiffin: string, title: string, k: Record<string, unknown>, get: Fetch = fetch): Promise<string> {
+  const db = env.DB;
   const src = sourceOf({ kind: 'api', url: k.url, gives: k.gives, pick: k.pick, into: k.into, page });
   if (!src) return '\nNot kept from its API: keep needs a public https url with no key, one to three gives, the picked paths, and into mapping page data paths to picked paths.';
   const t = await tiffinFor(db, person, { id: tiffin });
@@ -52,7 +53,12 @@ async function pipeFor(db: D1Database, person: string, page: string, tiffin: str
   const was = t.upkeep;
   const upkeep = was ? { ...was, sources: [...was.sources.filter((s) => s.page !== page && s.url !== src.url), src].slice(-5) } : { grows: 'one', watch: [title.slice(0, 80)], note: 'Kept by a pipe: tiffin copies the picked values of its API into the page, no model.', sources: [src] };
   const r = await align(db, person, { tiffin, upkeep, cadence: t.cadence ?? 'daily' });
-  return 'error' in r ? `\nNot kept from its API: ${r.error}.` : '\nKept from its API daily, with no model: the picked values go straight into its data.';
+  if ('error' in r) return `\nNot kept from its API: ${r.error}.`;
+  // The first values land now, so the page opens on what the API says today and not on the data it was sent with.
+  const read = await readSource(src, {}, get).catch(() => null);
+  const next = read?.text ? pipeInto(JSON.parse((await (await env.R2.get(`pages/${page}/data.json`))?.text()) ?? 'null') as unknown, read.text, src.into!) : null;
+  const filled = next !== null && !('error' in (await patchData(env, person, page, next, 'pipe'))[0]);
+  return `\nKept from its API daily, with no model: the picked values go straight into its data${filled ? ', and its data was filled from the API now' : ''}.`;
 }
 
 const ON_HOLD = new Set(['keep_track', 'my_tracks', 'make_tiffin', 'alignment', 'align']);
@@ -365,7 +371,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           let piped = '';
           // The keep comes as publish_page's own argument, or, where the agent's app lists none, declared in the page's head (keepOfHtml).
           const keep = name === 'publish_page' ? (args.keep && typeof args.keep === 'object' ? args.keep as Record<string, unknown> : typeof args.html === 'string' ? keepOfHtml(args.html) : null) : null;
-          if (keep && !('error' in out)) piped = await pipeFor(env.DB!, who.person, out.id, out.tiffin, out.title, keep);
+          if (keep && !('error' in out)) piped = await pipeFor(at, who.person, out.id, out.tiffin, out.title, keep, get);
           if ('error' in out) return ok(m.id, text([SAID[out.error] ?? out.error, ...(judgedOf(out).repair ? [`fix this one line first: ${judgedOf(out).repair!.line}`] : []), ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`), ...(judgedOf(out).gates ? [gatesLine(judgedOf(out).gates!)] : [])].join('\n'), true));
           const said = text(`${out.title} is ${name === 'publish_page' ? (out.link ? `in their Mine, listed nowhere else. Its link, for whoever they send it to (it plays signed in or not, until they stop it in tiffin): ${out.link}\nIn tiffin` : 'in their Mine, private: it opens for them alone, in this chat where the app shows tiffin\'s card, and by this link after one sign-in to tiffin where that browser has none') : 'up to date'}: ${out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}${out.cover ? `\ncover: ${out.cover}` : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next page:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + piped) as object;
           // The card in the message reads which page it is; never the page itself (src/connector/card.ts).
