@@ -84,7 +84,7 @@ describe('a pipe keeps a page from its API with no model', () => {
     expect(keepOfHtml('<script type="application/json" id="tiffin-keep">{nope</script>')).toBeNull();
     expect(keepOfHtml('<body>no keep</body>')).toBeNull();
     const mcp = readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8');
-    expect(mcp).toMatch(/typeof args\.html === 'string' \? keepOfHtml\(args\.html\)/);
+    expect(mcp).toMatch(/typeof given\.html === 'string' \? keepOfHtml\(given\.html\)/);
     expect(mcp).toMatch(/id=\\?"tiffin-keep\\?"/);
   });
   it('fills the page from its API the moment the pipe is agreed, still with no model', async () => {

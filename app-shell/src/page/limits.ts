@@ -5,3 +5,5 @@
  */
 export const PAGE_HTML_MAX = 10_000_000;
 export const PAGE_ALL_MAX = 30_000_000;
+/** One of a page's files sent with it (bundle.ts), and one file sent in chunks (src/connector/uploads.ts). */
+export const PAGE_ASSET_MAX = 16 * 1024 * 1024;

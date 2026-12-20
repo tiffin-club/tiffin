@@ -14,7 +14,7 @@ import { bake, cookieOf, personOf } from '../account/auth.js';
 import { withBridge } from '../play/bridge.js';
 import { withFonts } from '../play/fonts.js';
 import { playHeaders, privateHost } from '../play/serve.js';
-import { PAGE_ALL_MAX, PAGE_HTML_MAX } from './limits.js';
+import { PAGE_ALL_MAX, PAGE_ASSET_MAX, PAGE_HTML_MAX } from './limits.js';
 import type { Fetch } from '../store/read.js';
 import { say, tiffinFor } from '../track/align.js';
 import { dataFaults, htmlFaults, shapeFaults, type Fault } from '../track/character.js';
@@ -58,7 +58,7 @@ export interface Manifest { /** What it is about, as kept at upload (tags.ts). *
 const MAX_HTML = PAGE_HTML_MAX;
 /** A page's data, apart from its html. */
 const MAX_DATA = 6 * 1024 * 1024;
-const MAX_ASSET = 16 * 1024 * 1024;
+const MAX_ASSET = PAGE_ASSET_MAX;
 /** A file sent on its own (PUT .../assets/<name>), streamed to R2 without being held in memory: a city model, a long clip. */
 const MAX_STREAM = 64 * 1024 * 1024;
 const MAX_ASSETS = 40;
