@@ -7,6 +7,7 @@ import { durationOf, reachOf, type Tap } from './wave.js';
 import { depthOf, pressOf } from './shield.js';
 import { hold, ripple, type Hold } from './membrane.js';
 import { Leaves } from './Leaves.js';
+import { categoryName } from './category.js';
 import type { Turning, Way } from './turning.js';
 
 /** How far a remembered card is dragged sideways before it is forgotten, in CSS pixels. */
@@ -133,7 +134,7 @@ export const Strip = forwardRef<HTMLDivElement, {
         onContextMenu={(e) => e.preventDefault()}
         // The keyboard's way in: Enter or Space brings up the rail, whose Open opens the page (a press has no key of its own).
         onClick={(e) => { if (e.detail === 0) onMenu(p.id, s); }} />
-      <span className="card-name">{p.title}</span>
+      <span className="card-name">{hero && categoryName(p.feat?.cat) && <small className="card-cat">{categoryName(p.feat?.cat)}</small>}{p.title}</span>
       {pager && p.maker && onMaker && <button className="card-maker tap" type="button" onClick={() => onMaker(p.id)}>@{p.maker.name}</button>}
       {p.views !== undefined && <span className="card-count" aria-label={`${p.views} views, ${p.remixes ?? 0} remixes`}><Eye />{p.views}<Fork size={14} />{p.remixes ?? 0}</span>}
     </div>;

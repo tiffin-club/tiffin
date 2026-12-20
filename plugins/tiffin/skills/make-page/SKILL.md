@@ -30,8 +30,9 @@ plays sandboxed, so it is built to stand alone.
    `tiffin.feedback(note, state)`; it joins the tiffin's alignment.
 6. Call `publish_page` with the tiffin: a subject they already keep goes by its `tiffin` id (from `my_tiffins` or
    `my_tracks`); `subject` only for a new one. Give `title`, `subtitle`, `html`,
-   `assets`, `data` and the `cover` asset. A page belongs to one tiffin, like a thread in a channel, and is shared on
-   its own. Give them the link it returns, in one line.
+   `assets`, `data` and the `cover` asset, and say what it is about: one `category` (the closest of the twelve), a few
+   `tags` of your own and the `audience` it serves best. A tiffin is one subject's magazine and each page is its next
+   chapter, in the order you publish them. A page is shared on its own. Give them the link it returns, in one line.
 
 7. Keeping a tiffin: read `alignment` and `tiffin_pages` first. Whether one page keeps up or a page is added each time
    depends on the subject and on the person: when it is not agreed, ask with `align` (`ask`), and once it is, write it

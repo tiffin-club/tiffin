@@ -7,7 +7,9 @@ import type { Sig, Sigs } from './signals.js';
  * hour it was given carries it to that time of day. One slot in four stays newest-first, so nothing new is buried. Only
  * the public Lounge is reordered; Mine keeps its own order.
  */
-export interface Feat { kind: 'scene' | 'canvas' | 'svg' | 'text'; hue: number; dark: boolean; motion: 0 | 1 | 2 }
+export interface Feat { kind: 'scene' | 'canvas' | 'svg' | 'text'; hue: number; dark: boolean; motion: 0 | 1 | 2;
+  /** What it is about, as its upload said (src/page/tags.ts): its one shown category, its own tags and who it serves. */
+  cat?: string; tags?: string[]; aud?: string[] }
 type Ranked = { id: string; feat?: Feat };
 
 const DAY = 864e5;
@@ -28,8 +30,12 @@ export const SAVE = 3, LIKE = 2;
 export const bandOf = (h: number): number => (h >= 5 && h < 11 ? 1 : h >= 11 && h < 17 ? 2 : h >= 17 && h < 22 ? 3 : 0);
 
 /** A work's features as the words a taste is kept in; two hues next to each other count a little alike. */
-function words(f: Feat): [string, number][] {
+export function words(f: Feat): [string, number][] {
   const out: [string, number][] = [['k:' + f.kind, 1], ['m:' + f.motion, 0.7], ['d:' + (f.dark ? 1 : 0), 0.4]];
+  // What it is about weighs more than how it looks: its category, its tags, who it serves (owner 12-20: tags at upload).
+  if (f.cat) out.push(['c:' + f.cat, 1.4]);
+  for (const t of f.tags ?? []) out.push(['t:' + t, 0.8]);
+  for (const a of f.aud ?? []) out.push(['a:' + a, 0.8]);
   if (f.hue < 0) out.push(['h:grey', 0.6]);
   else out.push(['h:' + f.hue, 0.6], ['h:' + ((f.hue + 1) % 12), 0.25], ['h:' + ((f.hue + 11) % 12), 0.25]);
   return out;

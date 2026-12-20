@@ -136,7 +136,7 @@ describe('a kept page with no picture is shot as the look shoots its front', () 
 
   it('a box is given the time a cold start takes', () => {
     expect(COVER_MS).toBeGreaterThanOrEqual(90_000);
-    expect(readFileSync(new URL('../src/page/covers.ts', import.meta.url), 'utf8')).toMatch(/frontOf\(env, 'covers', html, await filesOf\(r2, id\), COVER_MS\)/);
+    expect(readFileSync(new URL('../src/page/covers.ts', import.meta.url), 'utf8')).toMatch(/frontOf\(env, 'covers', inFocusBox\(html\), await filesOf\(r2, id\), COVER_MS\)/);
   });
 
   it('a page whose shot fails is skipped and counted, not tried again for a week', async () => {

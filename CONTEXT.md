@@ -28,6 +28,17 @@ scripts, styles, models). It goes into the person's Mine, private, and the call 
 under the same page gives it a new version under the same link.
 _Avoid_: deploy, publish (for this act), post
 
+**Chapter**:
+One page of a tiffin, in the order its pages were uploaded: a tiffin is one subject's magazine, and its pages are its
+chapters, which keep coming. In the Lounge, across turns a tiffin's chapters and up and down turns to the next tiffin.
+_Avoid_: issue, episode, post
+
+**Category**:
+The one word a page is shown under, from twelve (src/page/tags.ts), given by the agent that uploads it, or read from its
+title where none was given. Beside it the agent gives **tags** of its own on what the page is about and who it serves;
+the person's device recommends by them, by plain code.
+_Avoid_: genre, label, topic
+
 **Link**:
 The address that plays a page for anyone who holds it, with no sign-in. It lives until its owner stops it; its owner can
 also make a new one, which stops the old.

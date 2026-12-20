@@ -31,7 +31,7 @@ describe('the Lounge, first', () => {
     expect(read('Strip.tsx')).toMatch(/\{featured && <section className="shelf" aria-label="Featured" data-shelf="featured">\{card\(featured, 'lounge', true\)\}<\/section>\}/);
   });
   it('names each page under its card, never over the picture, but for the featured one at its foot', () => {
-    expect(read('Strip.tsx')).toMatch(/className="card tap"[\s\S]{0,1400}?\/>\s*<span className="card-name">\{p\.title\}<\/span>/);
+    expect(read('Strip.tsx')).toMatch(/className="card tap"[\s\S]{0,1400}?\/>\s*<span className="card-name">[^\n]*\{p\.title\}<\/span>/);
   });
 });
 

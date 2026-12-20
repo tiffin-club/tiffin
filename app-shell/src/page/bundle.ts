@@ -1,4 +1,6 @@
 import { featOf, featRead, type Feat } from './feat.js';
+import { aboutOf } from './tags.js';
+import { coverNow } from './covers.js';
 import { SHARED, copyIdOf, shareCopy } from './copy.js';
 import { canSee, linkKey, type LinkEnv } from './link.js';
 import { detailsOf, view, VISITOR } from './views.js';
@@ -288,9 +290,12 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   await env.R2.put(key(id, 'index.html'), html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
   // What it is like, read once now from its own html (src/page/feat.ts): the person's device orders the Lounge by it.
   await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, origin, take_of, place, feat) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, tiffin.id, personId, title, subtitle, cover, color, now, now, originOf(by), takeOf, placeOf(env), JSON.stringify(featOf(html, color))).run();
+    .bind(id, tiffin.id, personId, title, subtitle, cover, color, now, now, originOf(by), takeOf, placeOf(env), JSON.stringify(featOf(html, color, aboutOf(b, title, tiffin.subject ?? (typeof b.subject === 'string' ? b.subject : null))))).run();
   await revise(env, id, data, by, now);
   await kept(env.DB, tiffin.id, by, now);
+  // A page with no picture of its own gets its first screen as its card's picture now, after the answer (covers.ts).
+  const wait = (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT;
+  if (!cover && wait && env.CSIDE) wait(coverNow(env as Parameters<typeof coverNow>[0], id).catch(() => false));
   // A connected app's word on its own work is kept with the page; the app's own agent is measured from its run (src/page/meta.ts).
   if (by !== 'tiffin') await recordReported(env.DB, id, by, reportedOf(b.meta), now).catch(() => undefined);
   // Kept on the static gate alone (no eyes, or the day's looks spent): said so on its meta, never passed as played.
@@ -366,7 +371,10 @@ export async function replaceHtml(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   await Promise.all((got as Asset[]).map((a) => env.R2.put(key(id, 'assets/' + a.name), a.bytes, { httpMetadata: { contentType: a.type } })));
   await env.R2.delete(key(id, 'sent.html'));
   await env.R2.put(key(id, 'index.html'), html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
-  await env.DB.prepare('UPDATE pages SET updated_at = ?, feat = ? WHERE id = ?').bind(Math.max(Date.now(), row.updated_at), JSON.stringify(featOf(html, row.color ?? '')), id).run();
+  // What it is about stays as its upload said (tags.ts): only what the html is like is read again.
+  const was = featRead((await env.DB.prepare('SELECT feat FROM pages WHERE id = ?').bind(id).first<{ feat: string | null }>())?.feat ?? null);
+  const about = was?.cat ? { cat: was.cat, ...(was.tags ? { tags: was.tags } : {}), ...(was.aud ? { aud: was.aud } : {}) } : undefined;
+  await env.DB.prepare('UPDATE pages SET updated_at = ?, feat = ? WHERE id = ?').bind(Math.max(Date.now(), row.updated_at), JSON.stringify(featOf(html, row.color ?? '', about)), id).run();
   return { ok: true };
 }
 
