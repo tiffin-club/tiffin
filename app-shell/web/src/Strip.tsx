@@ -4,15 +4,18 @@ import { cardLook } from './badge.js';
 import { BREACH_MS, depthOf, pressOf } from './shield.js';
 
 /** A shelf of the Lounge: its pages and the name it is filed under (none for the Lounge's own). */
-export type Shelf = { id: 'lounge' | 'read' | 'yours'; label?: string; pages: PageInfo[] };
+export type Shelf = { id: 'lounge' | 'uploads' | 'saved' | 'read'; label?: string; pages: PageInfo[] };
 
 /**
- * The Lounge (owner 2026-12-20): the strip's layout, every card big (the earlier Mine's), scrolled up and down. First what is
- * shared there, then what Today read (its archive), then the person's own uploads. Nothing here plays: a card is a page's
+ * A face of the home, scrolled up and down, every card big (the earlier Mine's). The Lounge (owner 2026-12-20, final): its
+ * featured page full screen first, then every page. The Profile: the person's uploads, what they saved, what they read.
+ * Nothing here plays: a card is a page's
  * picture (or its colour) and its name. A quick tap opens the card's menu; a slow press breaks through the shield into Focus (shield.ts).
  */
 export const Strip = forwardRef<HTMLDivElement, {
   shelves: Shelf[];
+  /** The Lounge's featured page: the first not yet read, full screen at the top, under the header. */
+  featured?: PageInfo;
   /** Someone else played this page of the person's since they last opened it (strip.ts isNews): its card is lit. */
   news: (p: PageInfo) => boolean;
   /** What the Lounge shows while it holds nothing (First.tsx). */
@@ -21,7 +24,7 @@ export const Strip = forwardRef<HTMLDivElement, {
   onOpen: (id: string, shelf: Shelf['id']) => void;
   /** A quick tap (or Enter): the card's menu. */
   onMenu: (id: string, shelf: Shelf['id']) => void;
-}>(function Strip({ shelves, news, empty, onOpen, onMenu }, ref): JSX.Element {
+}>(function Strip({ shelves, featured, news, empty, onOpen, onMenu }, ref): JSX.Element {
   // The press under way: one card at a time. Its depth is written straight onto the card (--p), every frame, so nothing waits on React.
   const press = useRef<{ el: HTMLElement; id: string; shelf: Shelf['id']; t0: number; x: number; y: number; moved: number; frame: number; done: boolean } | null>(null);
   const still = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -66,9 +69,9 @@ export const Strip = forwardRef<HTMLDivElement, {
     if (did === 'menu') onMenu(q.id, q.shelf);
     else if (did === 'focus' && !q.done) onOpen(q.id, q.shelf);
   };
-  const card = (p: PageInfo, s: Shelf['id']): JSX.Element => {
+  const card = (p: PageInfo, s: Shelf['id'], hero = false): JSX.Element => {
     const lit = news(p);
-    return <div key={p.id} className="slot">
+    return <div key={p.id} className="slot" data-hero={hero ? '' : undefined}>
       <button className="card tap" type="button" data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} aria-haspopup="menu" style={cardLook(p)}
         onPointerDown={(e) => down(e, p.id, s)} onPointerMove={move} onPointerUp={up} onPointerCancel={() => end()} onPointerLeave={() => end()}
         onContextMenu={(e) => e.preventDefault()}
@@ -78,10 +81,11 @@ export const Strip = forwardRef<HTMLDivElement, {
     </div>;
   };
   const shown = shelves.filter((s) => s.pages.length);
-  return <div className="strip" ref={ref}>
+  return <div className="strip" ref={ref} data-featured={featured ? '' : undefined}>
+    {featured && <section className="shelf" aria-label="Featured" data-shelf="featured">{card(featured, 'lounge', true)}</section>}
     {shown.length ? shown.map((s) => <section key={s.id} className="shelf" id={s.id} aria-label={s.label ?? 'Lounge'} data-shelf={s.id}>
       {s.label && <h2 className="shelf-name">{s.label}</h2>}
-      {s.pages.map((p) => card(p, s.id))}
+      {s.pages.filter((p) => p !== featured).map((p) => card(p, s.id))}
     </section>) : empty}
   </div>;
 });
