@@ -84,7 +84,7 @@ describe('the way in and the way out', () => {
   it('puts the header away, so nothing of it can be touched, and brings ✕ and the rail', () => {
     expect(css).toMatch(/\.app\[data-focus\] \.header \{ opacity: 0; visibility: hidden; pointer-events: none;/);
     expect(css).toMatch(/\.focus-exit\[data-on\] \{ opacity: 1; visibility: visible; pointer-events: auto;/);
-    expect(app).toMatch(/\{page && !closed && <Rail page=\{page\}/);
+    expect(app).toMatch(/\{page && !closed && \(focus \|\| !pick\) && <Rail page=\{page\}/);
   });
 });
 
