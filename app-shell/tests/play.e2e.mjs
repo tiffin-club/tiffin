@@ -51,7 +51,7 @@ try {
     await pg.waitForFunction((f) => document.querySelector(`.face[data-face="${f}"]`)?.hasAttribute('data-on'), face, { timeout: 4000 }).catch(() => fail(`the pill did not turn to ${name}`));
   };
   await app.locator('.face[data-face="lounge"][data-on] .shelf[data-shelf="featured"] [data-page="first"]').waitFor({ timeout: 8000 }).catch(() => fail('the Lounge does not open on its featured page'));
-  await app.locator('.shelf[data-shelf="lounge"] [data-page="ridge"]').waitFor({ state: 'attached' });
+  await app.locator('.shelf[data-shelf="lounge"] [data-page="ridge"]').first().waitFor({ state: 'attached' });
   if (await app.locator('iframe').count()) fail('a page plays in the Lounge');
   // The Lounge as magazines (magazine.ts): a turn across (the wheel, as a swipe) moves one chapter along the tiffin, by paper
   // unless chosen otherwise, and never turns the cube to Mine; a turn down goes on to the next tiffin, and the Lounge has no end.
