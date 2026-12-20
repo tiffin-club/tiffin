@@ -39,7 +39,7 @@ import { LOOKED, lookedOf } from './looked.js';
 import { Player } from './Player.js';
 import { isNews, lineOf, sawUsed, SEEN, seenOf, shelfOf, type Shelf } from './strip.js';
 import { foldSigs, readOfSigs, seenOfSigs, SIGS, sigsOf, sigsOfDevice, unsent, type Sigs } from './signals.js';
-import { FINISH, LIKE, orderLounge, rememberedOf, SAVE, signalAfter, stayOf } from './rank.js';
+import { arrivalOf, FINISH, LIKE, QUICK, orderLounge, rememberedOf, SAVE, signalAfter, stayOf } from './rank.js';
 
 /** How long a page plays on stage before it is one view (the server's src/page/views.ts VIEWED_AFTER). */
 export const VIEWED_AFTER = 2000;
@@ -131,6 +131,8 @@ export function App(): JSX.Element {
   // Read and seen marks follow the person (signals.ts): the device keeps a copy, the server the record, each told what the other has.
   const [sigs, setSigs] = useState<Sigs>(() => sigsOf(localStorage.getItem(SIGS)));
   const served = useRef<Sigs | null>(null);
+  /** The signals as they stood when the Lounge was last loaded: its order and first work are worked out from these, once. */
+  const sigsThen = useRef<Sigs>({});
   useEffect(() => { localStorage.setItem(SIGS, JSON.stringify(sigs)); }, [sigs]);
   useEffect(() => { setSigs((g) => foldSigs(g, Object.values(sigsOfDevice(read, seen)))); }, [read, seen]);
   // Open, and on which page: 'hermes' is Profile → Hermes, where a Hermes is connected.
@@ -256,6 +258,7 @@ export function App(): JSX.Element {
       readThen.current = readOf(localStorage.getItem(READ));
       // The Lounge in this person's own order, worked out here once a load (rank.ts), so it never reshuffles under them.
       const now = Date.now(), ordered = orderLounge(l ?? [], mine_, readThen.current, new Date(now).getHours(), now);
+      sigsThen.current = mine_;
       setMine(stand(m ?? [], true)); setLounge(stand(ordered, false)); setLoaded(true);
     });
     return () => { on = false; };
@@ -263,7 +266,8 @@ export function App(): JSX.Element {
   const line = useMemo(() => lineOf(mine, lounge), [mine, lounge]);
   // The Lounge: its featured page (the first not yet read), then all of it in big cards. The Profile: what the person uploaded,
   // what they saved from the Lounge, and what they have read.
-  const featured = useMemo(() => featuredOf(lounge, readThen.current), [lounge]);
+  // The first work, prepared for them (rank.ts arrivalOf): the one they left unfinished within 45 minutes, else their best fit now.
+  const featured = useMemo(() => arrivalOf(lounge, sigsThen.current, readThen.current, Date.now())?.page ?? featuredOf(lounge, readThen.current), [lounge]);
   const shelves = useMemo<Bay[]>(() => [{ id: 'lounge', pages: lounge }], [lounge]);
   const mineShelves = useMemo<Bay[]>(() => [{ id: 'uploads', label: 'Uploads', pages: mine.filter((p) => !p.kept) }, { id: 'saved', label: 'Saved', pages: mine.filter((p) => p.kept && !p.key) }, { id: 'shared', label: 'Shared with you', pages: mine.filter((p) => p.kept && p.key) }, { id: 'read', label: 'Read', pages: archiveOf(line, read) }, { id: 'remembered', label: 'Remembered', pages: rememberedOf(line, sigs, Date.now()) }], [mine, line, read, sigs]);
   /** The shelf a page stands on, for Focus to go along. */
@@ -428,7 +432,7 @@ export function App(): JSX.Element {
     const id = shown.id, t0 = Date.now();
     return () => {
       const now = Date.now(), ms = now - t0;
-      setSigs((g) => ({ ...g, [id]: signalAfter(g[id], id, stayOf(ms), now, new Date(now).getHours(), { done: ms >= FINISH }) }));
+      setSigs((g) => ({ ...g, [id]: signalAfter(g[id], id, stayOf(ms), now, new Date(now).getHours(), { done: ms >= FINISH || ms < QUICK }) }));
     };
   }, [shown?.id]);
   /** A like or a save adds to the page's signal. */

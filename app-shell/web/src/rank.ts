@@ -55,9 +55,11 @@ export function scoreOf(p: Ranked, sig: Sig | undefined, taste: Taste, hour: num
   const own = sig ? faded(sig, now) : 0;
   if (!p.feat) return own;
   const b = taste.band[bandOf(hour)]!;
+  // Before the person has said anything for this part of the day, the night leans to a dark ground, which is easy on eyes in the dark.
+  const night = bandOf(hour) === 0 && !Object.keys(b).length ? (p.feat.dark ? 0.4 : -0.4) : 0;
   let like = 0;
   for (const [k, x] of words(p.feat)) like += x * ((taste.all[k] ?? 0) + 0.6 * (b[k] ?? 0));
-  return own + 0.25 * like;
+  return own + 0.25 * like + night;
 }
 
 /**
@@ -67,7 +69,7 @@ export function scoreOf(p: Ranked, sig: Sig | undefined, taste: Taste, hour: num
 export function orderLounge<P extends Ranked>(pages: P[], sigs: Sigs, read: Record<string, number>, hour: number, now: number): P[] {
   const feats = Object.fromEntries(pages.map((p) => [p.id, p.feat]));
   const taste = tasteOf(sigs, feats, now);
-  if (!Object.keys(taste.all).length && !pages.some((p) => sigs[p.id] && faded(sigs[p.id]!, now))) return [...pages.filter((p) => !read[p.id]), ...pages.filter((p) => read[p.id])];
+  if (!Object.keys(taste.all).length && !pages.some((p) => sigs[p.id] && faded(sigs[p.id]!, now)) && bandOf(hour) !== 0) return [...pages.filter((p) => !read[p.id]), ...pages.filter((p) => read[p.id])];
   const score = new Map(pages.map((p) => [p.id, scoreOf(p, sigs[p.id], taste, hour, now)]));
   const fit = (xs: P[]): P[] => xs.map((p, i) => [p, i] as const).sort((a, b) => score.get(b[0].id)! - score.get(a[0].id)! || a[1] - b[1]).map(([p]) => p);
   const newest = [...pages.filter((p) => !read[p.id]), ...pages.filter((p) => read[p.id])];
@@ -91,4 +93,18 @@ export function rememberedOf<P extends { id: string }>(pages: P[], sigs: Sigs, n
 export function signalAfter(s: Sig | undefined, page: string, add: number, now: number, hour: number, left?: { done: boolean }): Sig {
   const base: Sig = s ?? { page, read_at: null, used: null, w: 0, w_at: null, h: null, left_at: null, done: false };
   return { ...base, w: Math.round((faded(base, now) + add) * 1000) / 1000, w_at: now, h: hour, ...(left ? { left_at: now, done: left.done } : {}) };
+}
+
+/** Where the person left off counts for this long: back within it, the work they left unfinished is waiting for them. */
+export const RESUME = 45 * 60_000;
+export type Arrival<P> = { page: P; why: 'resume' | 'fit' } | null;
+/**
+ * The first work the Lounge shows (Phase 3 item 12, the concierge note's prepared arrival): the one they left unfinished
+ * less than 45 minutes ago, else the best fit for them at this hour that they have not read (the order above), else the first.
+ */
+export function arrivalOf<P extends { id: string }>(ordered: P[], sigs: Sigs, read: Record<string, number>, now: number): Arrival<P> {
+  const left = Object.values(sigs).filter((s) => s.left_at !== null && now - s.left_at <= RESUME && now >= s.left_at && !s.done).sort((a, b) => b.left_at! - a.left_at!);
+  for (const s of left) { const p = ordered.find((x) => x.id === s.page); if (p) return { page: p, why: 'resume' }; }
+  const p = ordered.find((x) => !read[x.id]) ?? ordered[0];
+  return p ? { page: p, why: 'fit' } : null;
 }
