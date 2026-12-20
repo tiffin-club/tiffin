@@ -15,7 +15,12 @@ export interface VoiceEnv { DB?: D1Database; R2?: R2Bucket; ELEVENLABS_API_KEY?:
 export type Tier = 'full' | 'trim' | 'brief' | 'off';
 export interface VoiceWant { text: string; voiceId: string; model: typeof TTS_MODEL; lang?: 'en' | 'ko' }
 export type VoiceError = 'VOICE_QUOTA' | 'VOICE_AUTH' | 'VOICE_DOWN' | 'VOICE_BAD_INPUT';
-export type VoiceMaker = (want: VoiceWant, stop?: AbortSignal) => Promise<{ mp3: Uint8Array } | { error: VoiceError }>;
+export type VoiceMaker = (want: VoiceWant, stop?: AbortSignal) => Promise<{ mp3: Uint8Array } | { error: VoiceError; why?: string }>;
+
+/** The provider's own short reason, as it names it (detail.status, such as missing_permissions): lower-case words only, or nothing. */
+export function whyOf(said: string): string | undefined {
+  try { const s = (JSON.parse(said) as { detail?: { status?: unknown } }).detail?.status; return typeof s === 'string' && /^[a-z_]{3,40}$/.test(s) ? s : undefined; } catch { return undefined; }
+}
 
 const int = (v: string | undefined, d: number): number => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.floor(n) : d; };
 export const microsPerChar = (env: VoiceEnv): number => int(env.TTS_MICROS_PER_CHAR, 11);
@@ -64,11 +69,11 @@ export function voiceMakerOf(env: VoiceEnv, get: typeof fetch = fetch): VoiceMak
       signal: stop ?? AbortSignal.timeout(20_000),
     }).catch(() => null);
     if (!r) return { error: 'VOICE_DOWN' };
-    if (r.status === 401 || r.status === 403) return { error: 'VOICE_AUTH' };
+    if (r.status === 401 || r.status === 403) { const why = whyOf(await r.text().catch(() => '')); return { error: why === 'quota_exceeded' ? 'VOICE_QUOTA' : 'VOICE_AUTH', ...(why ? { why } : {}) }; }
     if (r.status === 429) return { error: 'VOICE_QUOTA' };
     if (r.status === 400 || r.status === 422) {
-      const said = await r.text().catch(() => '');
-      return { error: /quota_exceeded/.test(said) ? 'VOICE_QUOTA' : 'VOICE_BAD_INPUT' };
+      const said = await r.text().catch(() => ''), why = whyOf(said);
+      return { error: /quota_exceeded/.test(said) ? 'VOICE_QUOTA' : 'VOICE_BAD_INPUT', ...(why ? { why } : {}) };
     }
     if (!r.ok) return { error: 'VOICE_DOWN' };
     const mp3 = new Uint8Array(await r.arrayBuffer());

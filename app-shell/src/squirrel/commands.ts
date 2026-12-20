@@ -156,8 +156,10 @@ export async function makeVoice(env: CommandEnv, issueId: string, sha: string, g
   const said = maker ? await maker({ text, voiceId: row.voice_id, model: TTS_MODEL, lang: row.essay_lang }) : { error: 'VOICE_AUTH' as const };
   const ms = Date.now() - started, ev = (op: string, payload: Record<string, unknown>) => db.prepare(`INSERT INTO squirrel_events (issue_id, person_id, op, actor, payload, at) VALUES (?, ?, ?, 'worker', ?, ?)`).bind(issueId, row.person_id, op, JSON.stringify(payload), Date.now());
   if ('error' in said) {
-    await db.batch([db.prepare(`UPDATE squirrel_issues SET state = 'failed', error = ?, updated_at = ? WHERE id = ? AND audio_sha = ? AND state = 'generating'`).bind(said.error, Date.now(), issueId, sha), ev('tts.failed', { sha16: sha.slice(0, 16), error: said.error, ms })]);
-    console.error(JSON.stringify({ level: 'warn', event: 'squirrel.tts_failed', issue: issueId, error: said.error, ms }));
+    // The provider's own reason rides beside the code (VOICE_AUTH · missing_permissions), so the owner knows what to change on the key.
+    const why = 'why' in said && said.why ? said.why : null, shown = why ? `${said.error} · ${why}` : said.error;
+    await db.batch([db.prepare(`UPDATE squirrel_issues SET state = 'failed', error = ?, updated_at = ? WHERE id = ? AND audio_sha = ? AND state = 'generating'`).bind(shown, Date.now(), issueId, sha), ev('tts.failed', { sha16: sha.slice(0, 16), error: said.error, ...(why ? { why } : {}), ms })]);
+    console.error(JSON.stringify({ level: 'warn', event: 'squirrel.tts_failed', issue: issueId, error: said.error, why, ms }));
   } else {
     const key = audioKey(row.person_id, issueId, sha), cost = estimateMicros(text, microsPerChar(env));
     // 128 kbps mp3: its length in ms from its bytes.
