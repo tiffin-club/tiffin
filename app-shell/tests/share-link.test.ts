@@ -16,7 +16,7 @@ describe('a page a link names, that no feed brought', () => {
   });
   it('someone else\'s opens in the Lounge, never in the opener\'s Mine; their own in Mine', () => {
     expect(app).toMatch(/if \(a && 'page' in a\) named\.current = \{ page: a\.page, own: a\.own \};/);
-    expect(app).toMatch(/setMine\(stand\(m \?\? \[\], true\)\); setLounge\(stand\(l \?\? \[\], false\)\);/);
+    expect(app).toMatch(/setMine\(stand\(m \?\? \[\], true\)\); setLounge\(stand\(ordered, false\)\);/);
   });
   it('a person\'s page in the Lounge has no comments (they take store pages only)', () => {
     expect(app).toMatch(/const commentable = page && on === 'lounge' && !page\.id\.startsWith\('pg_'\);/);
