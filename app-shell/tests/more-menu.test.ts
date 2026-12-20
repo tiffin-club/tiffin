@@ -15,17 +15,18 @@ const noop = (): void => undefined;
  * menu left a wide gap at the right. More opens a small menu at the ⋯, as iOS opens a button's menu, in groups of rows.
  */
 describe('More is a menu at its button, not a sheet over the foot', () => {
-  const html = renderToStaticMarkup(createElement(More, { page, favorite: false, reported: false, onFavorite: noop, onCopy: noop, onReport: noop, onClose: noop, onHide: noop, onDelete: noop }));
+  const html = renderToStaticMarkup(createElement(More, { page, favorite: false, reported: false, onFavorite: noop, onReport: noop, onClose: noop, onHide: noop, onDelete: noop }));
   it('carries only its rows: no grip, no second title', () => {
     expect(html).toMatch(/class="more-menu"/);
     expect(html).not.toMatch(/sheet-grip|sheet-head|Low tide, first light<\/b>/);
     expect(html).toMatch(/Favorite/);
-    expect(html).toMatch(/Copy link/);
+    // Like, the Lounge, Share and Turn over are the rail's (owner 2026-12-20); the menu keeps the rest.
+    expect(html).not.toMatch(/Copy link|>Share<|>Like<|Previous|Next/);
   });
   it('stands over the ⋯ at the rail\'s own edge, and grows out of it', () => {
     const rule = css.match(/\.more-menu \{[^}]*\}/)?.[0] ?? '';
     expect(rule).toMatch(/right: 12px;/);
-    expect(rule).toMatch(/bottom: calc\(var\(--safe-bottom\) \+ 76px \+ 16px \+ 48px/);
+    expect(rule).toMatch(/bottom: calc\(var\(--safe-bottom\) \+ 24px \+ 48px \+ 8px\)/);
     expect(rule).toMatch(/transform-origin: calc\(100% - 24px\) 100%/);
     expect(css).not.toMatch(/\.more-veil \{[^}]*background: rgba/);
   });
@@ -33,7 +34,7 @@ describe('More is a menu at its button, not a sheet over the foot', () => {
 
 describe('what More offers depends on whose page it is', () => {
   it('while the server is asked, neither the owner\'s rows nor a report show (nothing shows and then goes)', () => {
-    const html = renderToStaticMarkup(createElement(More, { page, favorite: false, reported: false, onFavorite: noop, onCopy: noop, onReport: noop, onClose: noop, onHide: noop, onDelete: noop }));
+    const html = renderToStaticMarkup(createElement(More, { page, favorite: false, reported: false, onFavorite: noop, onReport: noop, onClose: noop, onHide: noop, onDelete: noop }));
     expect(html).not.toMatch(/Report|Hide from Mine|Delete/);
   });
   it('a report is for someone else\'s page; hide and delete for one\'s own only, never both', () => {
@@ -52,7 +53,7 @@ describe('how the owner\'s page was made reads whole', () => {
   });
 });
 
-describe('the groups meet on the same hairline as the rows (owner 12-13: no black band under Copy link)', () => {
+describe('the groups meet on the same hairline as the rows (owner 12-13: no black band under a group)', () => {
   it('a group after a group is parted by one line, not a band', () => {
     expect(css).toMatch(/\.more-menu \.rows \+ \.rows \{ box-shadow: inset 0 1px 0 var\(--line\); \}/);
     expect(css).not.toMatch(/\.more-menu \.rows \+ \.rows \{[^}]*border-top: 8px/);

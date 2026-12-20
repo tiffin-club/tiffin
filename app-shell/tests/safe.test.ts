@@ -31,9 +31,9 @@ describe('the box the app tells a page', () => {
   it('keeps a corner mark (Focus\'s button back) clear on both edges it touches', () => {
     expect(boxOf([{ x: 334, y: 12, w: 44, h: 44, corner: true }], 390, 844, NONE)).toEqual({ top: 56, right: 56, bottom: 0, left: 0 });
   });
-  it('measures what the app draws in the mode it is in: all its marks, in focus the button back', () => {
+  it('measures what the app draws in the mode it is in: all its marks, in focus the button back and the rail', () => {
     const pages = read('../web/src/Pages.tsx');
-    expect(pages).toMatch(/if \(focusRef\.current\) \{ add\(app\.querySelector\('\.focus-exit'\)\); add\(app\.querySelector\('\.focus-more'\)\); \}/);
+    expect(pages).toMatch(/if \(focusRef\.current\) \{ add\(app\.querySelector\('\.focus-exit'\)\); add\(app\.querySelector\('\.rail'\)\); \}/);
     expect(pages).not.toMatch(/calmRef/);
     expect(pages).toMatch(/return boxOf\(marks, at\.width, at\.height, focusRef\.current \? insets : \{ \.\.\.insets, top: 0 \}\);/);
   });

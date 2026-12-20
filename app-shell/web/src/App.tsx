@@ -24,7 +24,8 @@ import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
 import { Pages, type Turner } from './Pages.js';
 import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js';
-import { Back, Bubble, Close, Fork, Heart, More as Dots, Publish, Turn } from './icons.js';
+import { Close } from './icons.js';
+import { Rail } from './Rail.js';
 import { backCloses } from './opener.js';
 import { Comments } from './Comments.js';
 import { addressOf, linkOf } from './stand.js';
@@ -438,27 +439,21 @@ export function App(): JSX.Element {
         {closed && <Shut why={closed} behind={lounge.find((p) => p.id.startsWith('pg_') && p.cover)} onLounge={() => { unshut(); toShelf('lounge'); }} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}
       </div>
       <Header tab={shelf as Tab} onTab={(t) => { if (closed) unshut(); toShelf(t === 'lounge' ? 'lounge' : 'mine'); }} onMark={onMark} me={me} onAgents={() => setCurtain('open')} onPerson={() => setProfile(true)} />
-      <button className="focus-more tap" type="button" aria-label="More" data-on={focus ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={() => setMore(true)}><i><Dots /></i></button>
+      {/* Beside the page in Focus, always (owner 2026-12-20: the icon rail, not a long menu): Like, the Lounge, Share, Turn over, ⋯. */}
+      {focus && page && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))}
+        said={commentable ? { count: counts[page.id] ?? page.comments ?? 0, onOpen: () => setSaid(true) } : undefined}
+        onFork={on === 'lounge' && forkable('lounge', page.id) ? fork : undefined}
+        publish={own ? { on: inLounge, onTap: () => send(page) } : undefined}
+        onShare={() => void share()} onTurn={faces.has(page.id) ? () => setFlip((f) => f + 1) : undefined} turned={pressedOf(faces.get(page.id), spun)}
+        onMore={() => setMore(true)} />}
       <button className="focus-exit tap" type="button" aria-label="Close" data-on={focus ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={() => setFocused(null)}><i><Close /></i></button>
     </div>
     {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" data-sound="none" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
     <Curtain ko={ko} first={firstVisit} docked={panel > 0} state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom} />
     {said && page && <Comments page={page} me={me?.person ? { name: me.person.name, picture: me.person.picture } : null} onClose={() => setSaid(false)} onCount={(n) => setCounts((c) => ({ ...c, [page.id]: n }))} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}
     {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => setMore(false)} viaKey={page.id === sharedPage ? sharedKey : null}
-      head={<div className="rows">
-        {/* What the rail held beside the page (owner 12-19: in Focus the page has the screen, so they are here, under its ⋯). */}
-        <button className="row tap" type="button" aria-pressed={has('like')} onClick={() => mark('like', !has('like'))}><span className="row-mark"><Heart on={has('like')} size={20} /></span>{has('like') ? 'Liked' : 'Like'}</button>
-        {commentable && <button className="row tap" type="button" onClick={() => { setMore(false); setSaid(true); }}><span className="row-mark"><Bubble size={20} /></span>Comments</button>}
-        {on === 'lounge' && forkable('lounge', page.id) && <button className="row tap" type="button" onClick={fork}><span className="row-mark"><Fork size={20} /></span>{forkLabel()}</button>}
-        {own && <button className="row tap" type="button" aria-pressed={inLounge} onClick={() => send(page)}><span className="row-mark"><Publish on={inLounge} size={20} /></span>{inLounge ? 'In the Lounge' : 'Send to the Lounge'}</button>}
-        {at > 0 && <button className="row tap" type="button" onClick={() => { setMore(false); turner.current?.key(-1); }}><span className="row-mark"><Back /></span>Previous</button>}
-        {at < pages.length - 1 && <button className="row tap" type="button" onClick={() => { setMore(false); turner.current?.key(1); }}><span className="row-mark" style={{ transform: 'scaleX(-1)' }}><Back /></span>Next</button>}
-        {faces.has(page.id) && <button className="row tap" type="button" data-sound="flip" aria-pressed={pressedOf(faces.get(page.id), spun)} onClick={() => { setMore(false); setFlip((f) => f + 1); }}><span className="row-mark"><Turn /></span>Turn over</button>}
-      </div>}
       onKey={(key) => { const id = page.id; setMine((a) => a.map((x) => (x.id === id ? { ...x, key: key ?? undefined } : x))); }}
-      onFavorite={() => mark('favorite', !has('favorite'))} onShare={() => { setMore(false); void share(); }} onReport={report}
-      onCopy={() => { const url = linkOf(location.origin, page);
-        return (navigator.clipboard?.writeText(url) ?? Promise.reject()).then(() => true, () => false).then((ok) => { if (!ok) { setMore(false); notify({ title: 'Link not copied', line: url, color: page.color }); } return ok; }); }}
+      onFavorite={() => mark('favorite', !has('favorite'))} onReport={report}
       onHide={on === 'mine' ? () => { const id = page.id; setMore(false); setMine((a) => a.filter((x) => x.id !== id)); void api.hidePage(id, true);
         notify({ title: 'Hidden from Mine', line: 'Tap to undo', ms: 10_000, onTap: () => void api.hidePage(id, false).then(() => setFresh((f) => f + 1)) }); } : undefined}
       onDelete={on === 'mine' ? () => {

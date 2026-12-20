@@ -34,7 +34,7 @@ describe('a shared link carries the page\'s key', () => {
     expect(linkOf('https://x', { id: 'pg_a' })).toBe('https://x/?p=pg_a');
     expect(addressOf('pg_a', 'page', 'abc.def')).toBe('/?p=pg_a&k=abc.def');
     expect(linkedOf('pg_a', { look: { tiffin: 'Sea', color: '#123', title: 'Tide' } }, 'abc.def')?.page.key).toBe('abc.def');
-    expect(app).toMatch(/const url = linkOf\(location\.origin, page\);[\s\S]*const url = linkOf\(location\.origin, page\);/);
+    expect(app).toMatch(/const url = linkOf\(location\.origin, page\);/);
     expect(app).toMatch(/arrive\(sharedPage, sharedKey\)/);
     expect(readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8')).toMatch(/\$\{p\.key \? `&k=\$\{encodeURIComponent\(p\.key\)\}` : ''\}/);
   });
