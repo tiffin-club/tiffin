@@ -4,6 +4,7 @@ import { personOf } from '../account/auth.js';
 import { loungePages, pagesOf as ownPages, placeOf } from '../page/bundle.js';
 import { nest, takesOf } from '../page/takes.js';
 import { linkKey, type LinkEnv } from '../page/link.js';
+import { copyIdOf } from '../page/copy.js';
 import { withBridge } from '../play/bridge.js';
 import { playHeaders } from '../play/serve.js';
 import { coverPage, pictureSites } from './pages.js';
@@ -211,7 +212,15 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     const own = mine ? pages.filter((x) => x.id.startsWith('pg_') && !(x as { kept?: true }).kept).map((x) => x.id) : [];
     const used = new Map((await Promise.all(Array.from({ length: Math.ceil(own.length / 90) }, (_, i) => own.slice(i * 90, i * 90 + 90)).map(async (part) => (await env.DB!.prepare(`SELECT page_id, MAX(at) AS at FROM page_views WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
       .bind(...part).all<{ page_id: string; at: number }>()).results))).flat().map((r) => [r.page_id, r.at]));
-    return json({ pages: pages.map((x) => ({ ...counted(x), ...(used.has(x.id) ? { used: used.get(x.id) } : {}), ...(x.takes ? { takes: x.takes.map(counted) } : {}) })) });
+    // Mine shows each of the person's own pages' views and remixes (owner 2026-12-20): the page's and its Lounge copy's (copy.ts) counted together.
+    // A remix is someone making it theirs (kept_pages); views are src/page/views.ts's, which never counts the owner.
+    const copies = new Map(await Promise.all(own.map(async (id) => [await copyIdOf(id), id] as const)));
+    const both = [...own, ...copies.keys()], parts = Array.from({ length: Math.ceil(both.length / 90) }, (_, i) => both.slice(i * 90, i * 90 + 90));
+    const tally = async (table: 'page_views' | 'kept_pages'): Promise<Map<string, number>> => (await Promise.all(parts.map(async (part) => (await env.DB!.prepare(`SELECT page_id, COUNT(*) AS n FROM ${table} WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
+      .bind(...part).all<{ page_id: string; n: number }>()).results))).flat().reduce((m, r) => { const id = copies.get(r.page_id) ?? r.page_id; return m.set(id, (m.get(id) ?? 0) + r.n); }, new Map<string, number>());
+    const [views, remixes] = own.length ? await Promise.all([tally('page_views'), tally('kept_pages')]) : [new Map<string, number>(), new Map<string, number>()];
+    const owned = new Set(own);
+    return json({ pages: pages.map((x) => ({ ...counted(x), ...(used.has(x.id) ? { used: used.get(x.id) } : {}), ...(owned.has(x.id) ? { views: views.get(x.id) ?? 0, remixes: remixes.get(x.id) ?? 0 } : {}), ...(x.takes ? { takes: x.takes.map(counted) } : {}) })) });
   }
 
   const play = path.match(/^\/play\/t-([a-z0-9-]{1,48})(?:\.([1-9]\d?))?$/);

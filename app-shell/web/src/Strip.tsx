@@ -1,10 +1,11 @@
 import { forwardRef, useEffect, useRef, type JSX, type KeyboardEvent as Key, type PointerEvent as Press, type ReactNode } from 'react';
 import type { PageInfo } from './api.js';
 import { cardLook } from './badge.js';
+import { Eye, Fork } from './icons.js';
 import { BREACH_MS, depthOf, pressOf } from './shield.js';
 
 /** A shelf of the Lounge: its pages and the name it is filed under (none for the Lounge's own). */
-export type Shelf = { id: 'lounge' | 'uploads' | 'saved' | 'read'; label?: string; pages: PageInfo[] };
+export type Shelf = { id: 'lounge' | 'uploads' | 'saved' | 'shared' | 'read'; label?: string; pages: PageInfo[] };
 
 /**
  * A face of the home, every card big (the earlier Mine's). The Lounge (owner 2026-12-20, final): one work full screen at a
@@ -81,6 +82,7 @@ export const Strip = forwardRef<HTMLDivElement, {
         // The keyboard's way in: Enter or Space opens the menu, whose first row opens the page (a press has no key of its own).
         onClick={(e) => { if (e.detail === 0) onMenu(p.id, s); }} />
       <span className="card-name">{p.title}</span>
+      {p.views !== undefined && <span className="card-count" aria-label={`${p.views} views, ${p.remixes ?? 0} remixes`}><Eye />{p.views}<Fork size={14} />{p.remixes ?? 0}</span>}
     </div>;
   };
   const shown = shelves.filter((s) => s.pages.length);

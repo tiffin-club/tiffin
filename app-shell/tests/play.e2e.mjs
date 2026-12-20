@@ -212,6 +212,7 @@ try {
   await app.getByRole('button', { name: 'Close' }).click();
   await toFace(app, 'Mine', 'profile');
   await app.locator(`.shelf[data-shelf="uploads"] [data-page="${made.id}"]`).waitFor({ timeout: 3000 }).catch(() => fail('the published page is not under Uploads in Mine'));
+  await app.locator(`.shelf[data-shelf="uploads"] .slot:has([data-page="${made.id}"]) .card-count`).waitFor({ timeout: 3000 }).catch(() => fail('Mine does not show the page\'s views and remixes'));
 
   // 5. The home-screen app on an iPhone drawn under the status bar (as in Campsite, IMG_1834/1873): iOS reports an 874 pt
   //    screen as 812 and cuts position:fixed there. The shell is laid out at the screen's height, the strip reaches the
