@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PREMADE_VOICE, costLoadOf, spokenOf, trimEssay, voiceIdOf } from '../src/squirrel/voice.js';
+import { PREMADE_VOICE, costLoadOf, spokenOf, trimEssay, voiceIdOf, voiceMakerOf, whyOf } from '../src/squirrel/voice.js';
 import { JPEG, photo, seoulAt, world } from './squirrel-world.js';
 
 /*
@@ -124,7 +124,7 @@ describe('approving is guarded', () => {
     eleven(() => new Response('{"detail":{"status":"quota_exceeded"}}', { status: 401 }));
     const { w, cmd, id } = await drafted();
     await cmd('issue.approve');
-    expect(((await (await w.go(`/api/issues/${id}`)).json()) as { state: string; audio: { state: string; error: string } }).audio).toMatchObject({ state: 'failed', error: 'VOICE_AUTH' });
+    expect(((await (await w.go(`/api/issues/${id}`)).json()) as { state: string; audio: { state: string; error: string } }).audio).toMatchObject({ state: 'failed', error: 'VOICE_QUOTA · quota_exceeded' });
     eleven(() => new Response('{"detail":{"status":"quota_exceeded"}}', { status: 429 }));
     await cmd('issue.approve');
     expect(((await (await w.go(`/api/issues/${id}`)).json()) as { audio: { error: string } }).audio.error).toBe('VOICE_QUOTA');
@@ -159,6 +159,15 @@ describe('the voice it speaks with', () => {
     expect(await voiceIdOf({ ELEVENLABS_API_KEY: 'k' }, no)).toBe(PREMADE_VOICE);
     expect(await voiceIdOf({ ELEVENLABS_API_KEY: 'k', TTS_VOICE_ID: 'v_mine' }, no)).toBe('v_mine');
     expect(await voiceIdOf({}, no)).toBeNull();
+  });
+  // Staging, 2026-12-20: the provider refused the speech with 401; its own reason says what to change on the key.
+  it('keeps the provider\'s own short reason beside a refusal, and nothing it did not name', async () => {
+    const say = (status: number, body: string) => (async () => new Response(body, { status })) as unknown as typeof fetch;
+    const make = (g: typeof fetch) => voiceMakerOf({ ELEVENLABS_API_KEY: 'k' }, g)!({ text: 'hi', voiceId: 'v', model: 'eleven_flash_v2_5' });
+    expect(await make(say(401, JSON.stringify({ detail: { status: 'missing_permissions', message: 'The API key you used is missing the permission text_to_speech' } })))).toEqual({ error: 'VOICE_AUTH', why: 'missing_permissions' });
+    expect(await make(say(401, JSON.stringify({ detail: { status: 'quota_exceeded' } })))).toEqual({ error: 'VOICE_QUOTA', why: 'quota_exceeded' });
+    expect(await make(say(403, 'nope'))).toEqual({ error: 'VOICE_AUTH' });
+    expect(whyOf(JSON.stringify({ detail: { status: '<b>x</b>' } }))).toBeUndefined();
   });
   it('the journal shows why an ask was refused, beside the estimate, and draws the page again', () => {
     const page = readFileSync(new URL('../src/squirrel/page.ts', import.meta.url), 'utf8');
