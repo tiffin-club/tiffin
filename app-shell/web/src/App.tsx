@@ -39,6 +39,7 @@ import { LOOKED, lookedOf } from './looked.js';
 import { Player } from './Player.js';
 import { isNews, lineOf, sawUsed, SEEN, seenOf, shelfOf, type Shelf } from './strip.js';
 import { foldSigs, readOfSigs, seenOfSigs, SIGS, sigsOf, sigsOfDevice, unsent, type Sigs } from './signals.js';
+import { FINISH, LIKE, orderLounge, rememberedOf, SAVE, signalAfter, stayOf } from './rank.js';
 
 /** How long a page plays on stage before it is one view (the server's src/page/views.ts VIEWED_AFTER). */
 export const VIEWED_AFTER = 2000;
@@ -242,17 +243,20 @@ export function App(): JSX.Element {
     let on = true;
     void Promise.all([feed('mine').catch(() => null), feed('lounge').catch(() => null), me?.person ? api.signals() : Promise.resolve(null)]).then(([m, l, g]) => {
       if (!on) return;
+      let mine_ = sigsOf(localStorage.getItem(SIGS));
       if (g) {
         // What another device read or saw is read and seen here too, before the Lounge picks what it shows first.
         const all = foldSigs(foldSigs(sigsOfDevice(readOf(localStorage.getItem(READ)), seenOf(localStorage.getItem(SEEN))), Object.values(sigsOf(localStorage.getItem(SIGS)))), g);
         localStorage.setItem(READ, JSON.stringify(readOfSigs(readOf(localStorage.getItem(READ)), all)));
-        setRead((r) => readOfSigs(r, all)); setSeen((x) => seenOfSigs(x, all)); setSigs(all);
+        setRead((r) => readOfSigs(r, all)); setSeen((x) => seenOfSigs(x, all)); setSigs(all); mine_ = all;
         served.current = foldSigs({}, g);
       } else served.current = null;
       if (!m || !l) notify({ title: 'Pages did not load', line: 'Pull down to try again' });
       const n = named.current, stand = (ps: PageInfo[], own: boolean): PageInfo[] => (n && n.own === own && !ps.some((p) => p.id === n.page.id) ? [n.page, ...ps] : ps);
       readThen.current = readOf(localStorage.getItem(READ));
-      setMine(stand(m ?? [], true)); setLounge(stand(l ?? [], false)); setLoaded(true);
+      // The Lounge in this person's own order, worked out here once a load (rank.ts), so it never reshuffles under them.
+      const now = Date.now(), ordered = orderLounge(l ?? [], mine_, readThen.current, new Date(now).getHours(), now);
+      setMine(stand(m ?? [], true)); setLounge(stand(ordered, false)); setLoaded(true);
     });
     return () => { on = false; };
   }, [landed, fresh, me?.person?.email]);
@@ -261,7 +265,7 @@ export function App(): JSX.Element {
   // what they saved from the Lounge, and what they have read.
   const featured = useMemo(() => featuredOf(lounge, readThen.current), [lounge]);
   const shelves = useMemo<Bay[]>(() => [{ id: 'lounge', pages: lounge }], [lounge]);
-  const mineShelves = useMemo<Bay[]>(() => [{ id: 'uploads', label: 'Uploads', pages: mine.filter((p) => !p.kept) }, { id: 'saved', label: 'Saved', pages: mine.filter((p) => p.kept && !p.key) }, { id: 'shared', label: 'Shared with you', pages: mine.filter((p) => p.kept && p.key) }, { id: 'read', label: 'Read', pages: archiveOf(line, read) }], [mine, line, read]);
+  const mineShelves = useMemo<Bay[]>(() => [{ id: 'uploads', label: 'Uploads', pages: mine.filter((p) => !p.kept) }, { id: 'saved', label: 'Saved', pages: mine.filter((p) => p.kept && !p.key) }, { id: 'shared', label: 'Shared with you', pages: mine.filter((p) => p.kept && p.key) }, { id: 'read', label: 'Read', pages: archiveOf(line, read) }, { id: 'remembered', label: 'Remembered', pages: rememberedOf(line, sigs, Date.now()) }], [mine, line, read, sigs]);
   /** The shelf a page stands on, for Focus to go along. */
   const bayOf = (id: string): Bay['id'] => (lounge.some((p) => p.id === id) ? 'lounge' : mine.some((p) => p.id === id && p.kept) ? (mine.some((p) => p.id === id && p.key) ? 'shared' : 'saved') : 'uploads');
   // The page a link or a reload names opens in Focus once the strip has it; where the app opens on the Lounge, the strip starts there.
@@ -418,6 +422,19 @@ export function App(): JSX.Element {
     const t = setTimeout(() => { if (!document.hidden) setRead((r) => (r[id] ? r : { ...r, [id]: Date.now() })); }, VIEWED_AFTER);
     return () => clearTimeout(t);
   }, [shown?.id]);
+  // A stay in Focus is a signal (rank.ts): how long it lasted, the hour, and where the person left off.
+  useEffect(() => {
+    if (!shown) return;
+    const id = shown.id, t0 = Date.now();
+    return () => {
+      const now = Date.now(), ms = now - t0;
+      setSigs((g) => ({ ...g, [id]: signalAfter(g[id], id, stayOf(ms), now, new Date(now).getHours(), { done: ms >= FINISH }) }));
+    };
+  }, [shown?.id]);
+  /** A like or a save adds to the page's signal. */
+  const signal = (id: string, add: number): void => { const now = Date.now(); setSigs((g) => ({ ...g, [id]: signalAfter(g[id], id, add, now, new Date(now).getHours()) })); };
+  /** Dragged off Mine's remembered shelf: the page's signal is forgotten here and on the server. */
+  const forget = (id: string): void => { setSigs((g) => (g[id] ? { ...g, [id]: { ...g[id]!, w: 0, w_at: null, h: null } } : g)); if (me?.person) void api.forgetSignal(id); };
   // Opened, the person's page has its plays seen: its card is no longer lit.
   useEffect(() => { if (page?.used) setSeen((s) => sawUsed(s, page)); }, [page?.id]);
   // The curtain or the profile laid over Focus ends it; More and the comments are the page's own and keep it.
@@ -462,6 +479,7 @@ export function App(): JSX.Element {
     if (!me?.person) { setMore(false); begin('hello'); return; }
     const id = page.id, put = (y: boolean) => setMarks((m) => ({ ...m, [kind]: y ? [...m[kind].filter((x) => x !== id), id] : m[kind].filter((x) => x !== id) }));
     put(yes);
+    if (kind === 'like' && yes) signal(id, LIKE);
     // Said once it is kept, never before: a refused mark goes back and says nothing (outside review 12-11).
     void api.mark(id, kind, yes).then(() => { if (kind === 'report') notify({ title: 'Reported', line: page.title }); }, () => put(!yes));
   };
@@ -481,7 +499,7 @@ export function App(): JSX.Element {
     const was = page;
     void api.fork(was.id, was.key ?? (was.id === sharedPage ? sharedKey : null)).then((r) => {
       if ('error' in r) { notify({ title: 'Not saved', line: `${was.title} · ${forkRefused(r.error)}`, color: was.color }); return; }
-      setMore(false); wanted.current = r.page; setLoaded(false); setFresh((f) => f + 1);
+      signal(was.id, SAVE); setMore(false); wanted.current = r.page; setLoaded(false); setFresh((f) => f + 1);
     });
   };
   // Back from signing in on the way to make a Lounge page theirs: it is made theirs now, and opens in Focus.
@@ -510,7 +528,7 @@ export function App(): JSX.Element {
           </div>
           {/* Mine: the person's own, reached only by the pill. */}
           <div className="face" data-face="profile" data-on={tab === 'mine' ? '' : undefined} inert={tab !== 'mine'} style={{ transform: faceTransform(rest, tab === 'mine', 'mine') }}>
-            <Strip shelves={mineShelves} news={(p) => isNews(p, seen)} onOpen={(id, b) => setFocused({ line: b, id })} onMenu={(id, b) => { setPick({ id, shelf: b }); setMore(true); }}
+            <Strip shelves={mineShelves} onForget={forget} news={(p) => isNews(p, seen)} onOpen={(id, b) => setFocused({ line: b, id })} onMenu={(id, b) => { setPick({ id, shelf: b }); setMore(true); }}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
         </div>

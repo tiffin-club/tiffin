@@ -1,3 +1,4 @@
+import { fillFeats } from '../page/feat.js';
 import { goOf, handoff } from './go.js';
 import { curatorOf, type By } from './curator.js';
 import { personOf } from '../account/auth.js';
@@ -196,6 +197,8 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     // The Lounge leads with what was posted last, a page sent from Mine and a store's tiffin alike, then the house's.
     const since = loungeSince(env);
     const sent = mine ? [] : await loungePages(env.DB, placeOf(env), since);
+    // A Lounge page from before features were kept is read once now (src/page/feat.ts), a few a time.
+    if (!mine) await fillFeats(env as { DB: D1Database; R2?: R2Bucket }, sent).catch(() => undefined);
     // Mine is only what the person keeps (owner 2026-12-19, the strip): nothing of theirs, it is empty, and the home says so by its shape.
     let pages: (PageInfo & { takes?: PageInfo[] })[] = mine ? made
       : marked ? [...sent.map(({ at: _, ...page }) => page), ...made, ...house]
