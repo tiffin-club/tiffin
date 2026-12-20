@@ -102,16 +102,16 @@ try {
   if (!(await inside.evaluate(() => location.pathname)).endsWith('/play/first')) fail('the page frame navigated');
   console.log('popup:', popup.url() || '(opening)');
 
-  // 3b. A tap on the page in Focus is the page's and turns nothing. Turn over, under ⋯, turns it: on the back it comes to the
+  // 3b. A tap on the page in Focus is the page's and turns nothing. Turn over, on the rail beside it (owner 2026-12-20), turns it: on the back it comes to the
   //     front and plays again; on the front it turns to the back.
   const turned = () => inside.evaluate(() => document.body.classList.contains('turned'));
-  const over = async () => { await app.getByRole('button', { name: 'More' }).click(); await app.locator('.more-menu').getByRole('button', { name: 'Turn over' }).click(); await app.waitForTimeout(400); };
+  const over = async () => { await app.locator('.rail').getByRole('button', { name: 'Turn over' }).click(); await app.waitForTimeout(400); };
   await frame.locator('.face.back h2').tap();
   await app.waitForTimeout(400);
   if (!(await turned())) fail('a tap on the page turned it');
   await over();
   if (await turned()) fail('Turn over on the back did not bring the front');
-  if (!(await app.evaluate(() => document.querySelector('.app').hasAttribute('data-focus')))) fail('⋯ led out of Focus');
+  if (!(await app.evaluate(() => document.querySelector('.app').hasAttribute('data-focus')))) fail('Turn over led out of Focus');
   const t0 = seen.filter((m) => !m.away && m.tiffin === 'time').length;
   await app.waitForTimeout(800);
   if (seen.filter((m) => !m.away && m.tiffin === 'time').length <= t0 + 3) fail('the front came back held, not playing');
@@ -122,7 +122,7 @@ try {
   if (!(await turned())) fail('Turn over on the front did not turn it to the back');
 
   // 3c. In Focus one sideways turn goes to the next work, as a cube (owner 2026-12-19): only a sweep from the screen's edge
-  //     turns it; Ctrl with → and Previous under ⋯ do the same.
+  //     turns it; Ctrl with → and ← do the same (Previous and Next left ⋯, owner 2026-12-20).
   const named = (id) => app.waitForFunction((id) => new URL(location.href).searchParams.get('p') === id, id, { timeout: 4000 });
   if ((await app.locator(ON + '.edge').count()) !== 2) fail('Focus has no edges to sweep from');
   const sweep = async (x0, x1) => { await app.mouse.move(x0, 420); await app.mouse.down(); for (let i = 1; i <= 8; i++) await app.mouse.move(x0 + ((x1 - x0) * i) / 8, 420); await app.mouse.up(); };
@@ -133,8 +133,12 @@ try {
   await app.keyboard.press('Control+ArrowRight');
   await named('pour').catch(() => fail('Ctrl+→ did not go to the next work: ' + app.url()));
   await app.waitForTimeout(500);
-  await app.getByRole('button', { name: 'More' }).click(); await app.locator('.more-menu').getByRole('button', { name: 'Previous' }).click();
-  await named('ridge').catch(() => fail('Previous under ⋯ did not go back: ' + app.url()));
+  await app.keyboard.press('Control+ArrowLeft');
+  await named('ridge').catch(() => fail('Ctrl+← did not go back: ' + app.url()));
+  // ⋯ on the rail opens the short menu: Favorite and Details, none of the rail's own.
+  await app.locator('.rail').getByRole('button', { name: 'More' }).click();
+  if (await app.locator('.more-menu').getByRole('button', { name: /^(Previous|Next|Copy link|Like)$/ }).count()) fail('⋯ still holds what the rail holds');
+  await app.keyboard.press('Escape');
   await app.waitForTimeout(500);
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/3c-next.png` });
 
