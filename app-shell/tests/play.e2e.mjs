@@ -55,9 +55,21 @@ try {
   await toLounge(app);
   await app.locator('.shelf[data-shelf="lounge"] [data-page="first"]').waitFor();
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/0-lounge.png` });
-  // A card opens its page in Focus.
-  await app.locator('.shelf[data-shelf="lounge"] [data-page="first"]').click();
-  await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 3000 }).catch(() => fail('a card did not open its page in Focus'));
+  // The shield (shield.ts): a 120 ms tap gives under the finger and opens the card's menu; a 700 ms hold breaks through to Focus.
+  const press = async (pg, sel, ms) => { const b = await pg.locator(sel).boundingBox(); await pg.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await pg.mouse.down(); await pg.waitForTimeout(ms); await pg.mouse.up(); };
+  const FIRST = '.shelf[data-shelf="lounge"] [data-page="first"]';
+  {
+    const b = await app.locator(FIRST).boundingBox(); await app.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await app.mouse.down();
+    await app.waitForTimeout(100);
+    const gave = await app.evaluate((sel) => { const c = document.querySelector(sel); return c.hasAttribute('data-held') && getComputedStyle(c).transform !== 'none'; }, FIRST);
+    await app.waitForTimeout(20); await app.mouse.up();
+    if (!gave) fail('a quick tap showed no give within 100 ms');
+  }
+  await app.locator('.more-menu[data-from="card"]').getByRole('button', { name: 'Open' }).waitFor({ timeout: 2000 }).catch(() => fail('a quick tap did not open the card menu'));
+  if (await app.evaluate(() => document.querySelector('.app').hasAttribute('data-focus'))) fail('a quick tap went into Focus');
+  await app.keyboard.press('Escape');
+  await press(app, FIRST, 700);
+  await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 3000 }).catch(() => fail('a slow press did not break through to Focus'));
   const frame = app.frameLocator(ON + 'iframe[title="Low tide, first light"]');
   await frame.locator('h1').waitFor();
   if (!new URL(app.url()).search.includes('p=first')) fail('the address does not name the page in Focus: ' + app.url());
@@ -218,7 +230,7 @@ try {
   // In the Lounge the band is the app's own ground; in Focus it takes the page's own colour (the fixtures' #36414F).
   const b0 = await band();
   if (b0.h !== 62 || b0.w !== 402 || b0.bg !== b0.page || b0.bg === 'rgb(54, 65, 79)') fail('on the strip the band is not the app\'s ground: ' + JSON.stringify(b0));
-  await ph.locator('.shelf[data-shelf="lounge"] [data-page="first"]').click();
+  await press(ph, '.shelf[data-shelf="lounge"] [data-page="first"]', 700);
   await ph.frameLocator('.player-stage iframe[title="Low tide, first light"]').locator('h1').waitFor(); await ph.waitForTimeout(600);
   const b1 = await band();
   if (b1.bg !== b1.page || b1.bg !== 'rgb(54, 65, 79)') fail('in Focus the band is not the page colour: ' + JSON.stringify(b1));

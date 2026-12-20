@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type JSX } from 'react';
+import { Fragment, useEffect, useState, type JSX, type ReactNode } from 'react';
 import { api, type Details, type PageInfo } from './api.js';
 import { Copy, Down, Flag, Hide, Info, Star, Trash } from './icons.js';
 import { madeByLine, nameOf, type MadeBy } from './madeby.js';
@@ -40,7 +40,8 @@ export function DetailsView({ d, onLink, exportFrom }: { d: Details; onLink?: (s
   </>;
 }
 
-export function More({ page, favorite, reported, onFavorite, onReport, onClose, onHide, onDelete, viaKey = null, onKey }: {
+export function More({ page, favorite, reported, onFavorite, onReport, onClose, onHide, onDelete, viaKey = null, onKey, head, from }: {
+  /** From a card in the Lounge (a quick tap through the shield): the card's own rows first (Open, Like, Keep or Send to the Lounge, Share), and the menu stands at the foot, not at a rail. */ head?: ReactNode; from?: 'card';
   page: PageInfo; favorite: boolean; reported: boolean; onFavorite: () => void; /** Sent with the reason picked; the menu closes. */ onReport: (reason: ReportReason) => void; onClose: () => void;
   /** Its owner's alone: hide it out of Mine, or delete it (both with ten seconds to undo). */ onHide?: () => void; onDelete?: () => void;
   /** The key it was opened by, for its Details; its owner's new key, or none once the link is stopped. */ viaKey?: string | null; onKey?: (key: string | null) => void;
@@ -64,7 +65,7 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
   }, [onClose]);
   return <>
     <button className="veil more-veil tap" type="button" aria-label="Close" onClick={onClose} />
-    <div className="more-menu" role="dialog" aria-label={reasons ? `Report ${page.title}` : details ? `${page.title}, details` : page.title}>
+    <div className="more-menu" data-from={from} role="dialog" aria-label={reasons ? `Report ${page.title}` : details ? `${page.title}, details` : page.title}>
       {reasons ? <>
         <small className="made-by">Report</small>
         <div className="rows reasons">
@@ -72,6 +73,7 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
         </div>
       </> : details ? <DetailsView d={details} onLink={own ? relink : undefined} exportFrom={own ? `/api/pages/${page.id}/export` : undefined} /> : <>
       {own?.made && <small className="made-by">{madeByLine(own.made).split(' · ').map((w, i) => <Fragment key={i}>{i ? ' · ' : ''}<span>{w}</span></Fragment>)}</small>}
+      {head}
       <div className="rows">
         <button className="row tap" type="button" aria-pressed={favorite} onClick={onFavorite}><span className="row-mark"><Star on={favorite} /></span>{favorite ? 'Favorited' : 'Favorite'}</button>
         {page.id.startsWith('pg_') && <button className="row tap" type="button" onClick={showDetails}><span className="row-mark"><Info /></span>Details</button>}

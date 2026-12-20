@@ -31,7 +31,7 @@ Today and the Lounge, on a phone held in one hand (owner 2026-12-20). Each step:
    beside it and the foot names it.
 2. **Go to the Lounge.** Only the header's Today/Lounge pill turns the cube between the two; no sweep or overscroll does.
    The Lounge is big cards: what is shared, then what Today read, then their own. Nothing there plays.
-3. **Open a page.** A tap on Today's page, or on a card in the Lounge: the page takes the whole screen, in Focus.
+3. **Open a page.** A tap on Today's page, or a slow press on a card in the Lounge that breaks through its shield (about 600 ms; a quick tap opens the card's menu instead): the page takes the whole screen, in Focus.
 4. **Use it.** The header is gone; every tap, drag, pinch and key is the page's. `✕` stays at the top right, and the rail
    beside the page (owner 2026-12-20): Like, Comments, Save or Send to the Lounge, Share, Turn over, and `⋯`, which keeps
    Favorite, Details (Export, Stop link), Hide, Delete, or Report on someone else's page.

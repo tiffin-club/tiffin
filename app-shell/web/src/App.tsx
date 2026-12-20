@@ -26,7 +26,7 @@ import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
 import { Pages, type Turner } from './Pages.js';
 import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js';
-import { Close } from './icons.js';
+import { Close, Fork, Focus as FocusMark, Heart, Publish, Share } from './icons.js';
 import { Info, Rail } from './Rail.js';
 import { backCloses } from './opener.js';
 import { Comments } from './Comments.js';
@@ -173,6 +173,9 @@ export function App(): JSX.Element {
   // What the person marked, kept on the server (src/marks/marks.ts); the screen moves first, a refusal puts it back.
   const [marks, setMarks] = useState<Marks>({ like: [], favorite: [], report: [] });
   const [more, setMore] = useState(false);
+  /** A card tapped quickly in the Lounge (shield.ts): its menu is up, and the rows act on its page. */
+  const [pick, setPick] = useState<{ id: string; shelf: Bay['id'] } | null>(null);
+  useEffect(() => { if (!more) setPick(null); }, [more]);
   // The Lounge's comments: whether the sheet is up, and each page's count as the person has left it (the feed's count is older).
   const [said, setSaid] = useState(false);
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -360,7 +363,7 @@ export function App(): JSX.Element {
   /** Focus's turn to the next or previous work, for its key and its buttons (the edge sweep's own turn, Pages.tsx). */
   const turner = useRef<Turner | null>(null);
   /** The page the rail, the menu and the marks act on: Focus's, else the one Today shows. */
-  const page = focused ? (at >= 0 ? pages[at] : undefined) : tab === 'mine' ? todayPage : undefined;
+  const page = focused ? (at >= 0 ? pages[at] : undefined) : pick ? line.find((p) => p.id === pick.id) : tab === 'mine' ? todayPage : undefined;
   // Today follows Focus that began in it.
   useEffect(() => { if (todayFocus && focused) setTodayId(focused.id); }, [todayFocus, focused?.id]);
   useEffect(() => { if (focused && at < 0) setFocused(null); }, [focused, at]);
@@ -487,7 +490,7 @@ export function App(): JSX.Element {
           </div>
           {/* The Lounge: every page in big cards; what Today read and the person's own after it. */}
           <div className="face" data-face="lounge" data-on={tab === 'lounge' ? '' : undefined} inert={tab !== 'lounge'} style={{ transform: faceTransform(rest, tab === 'lounge', 'lounge') }}>
-            <Strip shelves={shelves} news={(p) => isNews(p, seen)} onOpen={(id, b) => setFocused({ line: b, id })}
+            <Strip shelves={shelves} news={(p) => isNews(p, seen)} onOpen={(id, b) => setFocused({ line: b, id })} onMenu={(id, b) => { setPick({ id, shelf: b }); setMore(true); }}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
         </div>
@@ -501,7 +504,7 @@ export function App(): JSX.Element {
       </div>
       <Header tab={tab as Tab} onTab={(t) => { if (closed) unshut(); setFocused(null); setTab(t === 'lounge' ? 'lounge' : 'mine'); }} onMark={onMark} me={me} onAgents={() => setCurtain('open')} onPerson={() => setProfile(true)} />
       {/* Beside the page, always, in Today and in Focus (owner 2026-12-20: the icon rail, not a long menu): Like, the Lounge, Share, Turn over, ⋯. */}
-      {page && !closed && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))}
+      {page && !closed && (focus || !pick) && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))}
         said={commentable ? { count: counts[page.id] ?? page.comments ?? 0, onOpen: () => setSaid(true) } : undefined}
         onFork={on === 'lounge' && forkable('lounge', page.id) ? fork : undefined}
         publish={own ? { on: inLounge, onTap: () => send(page) } : undefined}
@@ -512,7 +515,15 @@ export function App(): JSX.Element {
     {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" data-sound="none" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
     <Curtain ko={ko} first={firstVisit} docked={panel > 0} state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom} />
     {said && page && <Comments page={page} me={me?.person ? { name: me.person.name, picture: me.person.picture } : null} onClose={() => setSaid(false)} onCount={(n) => setCounts((c) => ({ ...c, [page.id]: n }))} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}
-    {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => setMore(false)} viaKey={page.id === sharedPage ? sharedKey : null}
+    {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => { setMore(false); setPick(null); }} viaKey={page.id === sharedPage ? sharedKey : null}
+      from={pick && !focus ? 'card' : undefined}
+      head={pick && !focus ? <div className="rows">
+        <button className="row tap" type="button" onClick={() => { const q = pick; setMore(false); setPick(null); setFocused({ line: q.shelf, id: q.id }); }}><span className="row-mark"><FocusMark /></span>Open</button>
+        <button className="row tap" type="button" aria-pressed={has('like')} onClick={() => mark('like', !has('like'))}><span className="row-mark"><Heart on={has('like')} size={20} /></span>{has('like') ? 'Liked' : 'Like'}</button>
+        {on === 'lounge' && forkable('lounge', page.id) && <button className="row tap" type="button" onClick={fork}><span className="row-mark"><Fork size={20} /></span>{forkLabel()}</button>}
+        {own && <button className="row tap" type="button" aria-pressed={inLounge} onClick={() => send(page)}><span className="row-mark"><Publish on={inLounge} size={20} /></span>{inLounge ? 'In the Lounge' : 'Send to the Lounge'}</button>}
+        <button className="row tap" type="button" onClick={() => { setMore(false); setPick(null); void share(); }}><span className="row-mark"><Share /></span>Share</button>
+      </div> : undefined}
       onKey={(key) => { const id = page.id; setMine((a) => a.map((x) => (x.id === id ? { ...x, key: key ?? undefined } : x))); }}
       onFavorite={() => mark('favorite', !has('favorite'))} onReport={report}
       onHide={on === 'mine' ? () => { const id = page.id; setMore(false); setMine((a) => a.filter((x) => x.id !== id)); void api.hidePage(id, true);

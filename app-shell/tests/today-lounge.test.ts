@@ -43,7 +43,7 @@ describe('the Lounge', () => {
     expect(css).not.toMatch(/minmax\(100px, 1fr\)/);
   });
   it('names each page under its card, never over the picture', () => {
-    expect(read('Strip.tsx')).toMatch(/className="card tap"[\s\S]{0,400}?\/>\s*<span className="card-name">\{p\.title\}<\/span>/);
+    expect(read('Strip.tsx')).toMatch(/className="card tap"[\s\S]{0,1400}?\/>\s*<span className="card-name">\{p\.title\}<\/span>/);
   });
 });
 
@@ -63,7 +63,7 @@ describe('the cube between them', () => {
     const todayPages = app.match(/<Pages axis=\{todayFocus \? 'x' : 'y'\}[\s\S]*?\/>/)?.[0] ?? '';
     expect(todayPages).not.toMatch(/\brail=|onBeyond=|stow=/);
     expect(app.match(/setTab\(/g)?.length).toBeLessThanOrEqual(6);
-    expect(read('Strip.tsx')).not.toMatch(/onTouch|onPointer|addEventListener/);
+    expect(read('Strip.tsx')).not.toMatch(/onTouch|addEventListener|setTab/);
   });
   it('the pill names Today and the Lounge, and marks where you are', () => {
     const header = read('Header.tsx');
