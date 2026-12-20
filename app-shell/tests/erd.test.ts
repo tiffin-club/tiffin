@@ -13,7 +13,7 @@ describe('the canonical ERD', () => {
       .map(({ name }) => [name, (raw.prepare(`PRAGMA table_info(${name})`).all() as { name: string }[]).map((c) => c.name)]));
     const doc = readFileSync(new URL('../../docs/ERD.md', import.meta.url), 'utf8');
     const tables = doc.slice(doc.indexOf('## Tables'), doc.indexOf('\n## ', doc.indexOf('## Tables') + 1));
-    const listed = Object.fromEntries([...tables.matchAll(/^\| `([a-z_]+)` \| ((?:`[a-z_]+`(?:, )?)+) \|/gm)].map((m) => [m[1]!, [...m[2]!.matchAll(/`([a-z_]+)`/g)].map((c) => c[1]!)]));
+    const listed = Object.fromEntries([...tables.matchAll(/^\| `([a-z_]+)` \| ((?:`[a-z0-9_]+`(?:, )?)+) \|/gm)].map((m) => [m[1]!, [...m[2]!.matchAll(/`([a-z0-9_]+)`/g)].map((c) => c[1]!)]));
     expect(listed).toEqual(real);
   });
 });
