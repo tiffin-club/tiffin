@@ -6,7 +6,7 @@ import { HermesConnect } from './HermesConnect.js';
 import { Linkup } from './Linkup.js';
 import { Tones } from './Tones.js';
 import { TurnPicker, turnName, turnWord } from './Turnings.js';
-import type { Turning } from './turning.js';
+import type { Turning, Way } from './turning.js';
 import { GoogleG, Heart, Star } from './icons.js';
 
 /*
@@ -45,6 +45,8 @@ export interface ProfileProps {
   autoNext: boolean; onAutoNext: (on: boolean) => void;
   /** How the pages turn up and down (turning.ts), and the talk's language for the row's one word. */
   turning: Turning; onTurning: (t: Turning) => void; ko: boolean;
+  /** Which way the works turn: across or up and down (owner 2026-12-20). */
+  way: Way; onWay: (w: Way) => void;
   onBack: () => void; onAbout: () => void; onOpen: (s: Shelf) => void; onTiffin: (id: string) => void; onNewTiffin: () => void;
   /** The journal's page, made the first time (src/squirrel/page.ts): opened in Focus once the strip has it. */
   onJournal: (page: string) => void;
@@ -158,7 +160,7 @@ export function Profile(p: ProfileProps): JSX.Element {
       </>}
       {page === 'journal' && <Tokens onSay={p.onSay} />}
       {page === 'turn' && <section className="pf-sec settings-turn" aria-label={turnWord(p.ko)}>
-        <TurnPicker on={p.turning} ko={p.ko} onPick={p.onTurning} />
+        <TurnPicker on={p.turning} ko={p.ko} onPick={p.onTurning} way={p.way} onWay={p.onWay} />
       </section>}
       {page === 'tiffins' && <>
         {Boolean(mine?.length) && <div className="pf-group"><Row icon={MINE} label="All pages" onClick={() => p.onOpen('mine')} /></div>}

@@ -97,9 +97,11 @@ describe('the house model and the default turn reach where they are read', () =>
     expect(readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8').match(/env = metered\(await tuned\(env\)\);/g)).toHaveLength(3);
   });
   it('the default turn shows where neither the account nor the device chose', () => {
-    expect(keptTurning(null, null, 'cube')).toBe('cube');
-    expect(keptTurning(null, 'fade', 'cube')).toBe('fade');
-    expect(keptTurning('paper', 'fade', 'cube')).toBe('paper');
-    expect(keptTurning(null, null, undefined)).toBe('push');
+    expect(keptTurning(null, null, 'push')).toBe('push');
+    expect(keptTurning(null, 'fade', 'push')).toBe('fade');
+    expect(keptTurning('paper', 'fade', 'push')).toBe('paper');
+    // A cube is the pill's alone now (owner 2026-12-20): kept or set as the house's, it reads as paper, the default.
+    expect(keptTurning(null, null, 'cube')).toBe('paper');
+    expect(keptTurning(null, null, undefined)).toBe('paper');
   });
 });

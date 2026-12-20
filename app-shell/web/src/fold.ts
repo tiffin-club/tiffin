@@ -56,6 +56,25 @@ export function foldOf(w: number, h: number, s: number): Fold {
   return { visible, revealed, flap, m, n };
 }
 
+/**
+ * The fold for a turn along a way: across, the corner goes right to left (foldOf); up and down, the same fold with the page's
+ * sides swapped, so the bottom corner rises to the top, as a calendar's leaf goes over.
+ */
+export function foldAlong(w: number, h: number, s: number, way: 'across' | 'down'): Fold {
+  if (way === 'across') return foldOf(w, h, s);
+  const f = foldOf(h, w, s), t = (p: Pt): Pt => [p[1], p[0]];
+  return { visible: f.visible.map(t), revealed: f.revealed.map(t), flap: f.flap.map(t), m: t(f.m), n: t(f.n) };
+}
+
+/**
+ * The fold as a CSS matrix: the mirror over the fold line. A copy of the leaf drawn through it, cut to what the fold
+ * revealed, lies exactly on the flap: the paper's own print seen from behind.
+ */
+export function mirrorOf(f: Pick<Fold, 'm' | 'n'>): string {
+  const [nx, ny] = f.n, k = 2 * (f.m[0] * nx + f.m[1] * ny), r = (v: number): string => (Math.round(v * 1e4) / 1e4).toString();
+  return `matrix(${r(1 - 2 * nx * nx)}, ${r(-2 * nx * ny)}, ${r(-2 * nx * ny)}, ${r(1 - 2 * ny * ny)}, ${r(k * nx)}, ${r(k * ny)})`;
+}
+
 /** A polygon cut to the page. */
 function clipToPage(poly: Pt[], w: number, h: number): Pt[] {
   return cut(cut(cut(cut(poly, (p) => -p[0]), (p) => p[0] - w), (p) => -p[1]), (p) => p[1] - h);

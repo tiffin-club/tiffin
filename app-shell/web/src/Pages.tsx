@@ -104,8 +104,8 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   useEffect(() => () => clearTimeout(parting.current), []);
   const frame = useRef(0);
   const still = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches);
-  /** The turn played (less motion asked: the fade), and whether it is Mine's folding leaf. */
-  const played = playedTurning(turning, still.current), paper = axis === 'y' && played === 'paper';
+  /** The turn played (less motion asked: the fade), and whether it is the folding leaf: Mine's, and Focus's from one work to the next (owner 2026-12-20: paper, not the cube). */
+  const played = playedTurning(turning, still.current), paper = played === 'paper' && (axis === 'y' || focus);
   /** Nothing moving: no finger, no settling. The cube's page on stage then lies flat (turning.ts poseOf). */
   const [rest, setRest] = useState(true);
   const resting = useRef(0);
@@ -362,14 +362,14 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       across.drag(m.dx);
     } else if (axis === 'y' && m.tiffin === 'release' && typeof m.dx === 'number') {
       across.release({ dx: m.dx, v: m.v });
-    } else if (paper && m.tiffin === 'drag' && typeof m.dy === 'number') {
-      // The corner follows the finger: up takes the page on stage over, down brings the one behind back (not on an opened page: stow.ts). At the last page the corner only lifts.
-      const raw = Math.min(1, Math.abs(m.dy) / (sizeRef.current.h * REACH)), up = m.dy < 0;
+    } else if (paper && m.tiffin === 'drag' && typeof (axis === 'y' ? m.dy : m.dx) === 'number') {
+      // The corner follows the finger: up (or, in Focus, to the left) takes the page on stage over, down brings the one behind back (not on an opened page: stow.ts). At the last page the corner only lifts.
+      const d = (axis === 'y' ? m.dy : m.dx)!, raw = Math.min(1, Math.abs(d) / ((axis === 'y' ? sizeRef.current.h : sizeRef.current.w) * REACH)), up = d < 0;
       const stage = pages[at], back = pages[at - 1];
       settling.current.clear();
       setLeaf({ ...(stage ? { [stage.id]: up ? (at === pages.length - 1 ? Math.min(raw, .1) : raw) : 0 } : {}), ...(back ? { [back.id]: up ? 1 : 1 - raw } : {}) });
-    } else if (paper && m.tiffin === 'release' && typeof m.dy === 'number') {
-      turn(stepOf(axis, m, innerHeight) ?? 0, m.v);
+    } else if (paper && m.tiffin === 'release' && typeof (axis === 'y' ? m.dy : m.dx) === 'number') {
+      turn(stepOf(axis, m, axis === 'y' ? innerHeight : sizeRef.current.w) ?? 0, m.v);
     } else if (m.tiffin === 'drag') {
       const o = offsetOf(axis, m, at, pages.length);
       if (o !== null) { stir(); setSettle(false); setDrag(o); }
@@ -497,9 +497,11 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
 
   const { w, h } = size;
   const folds = paper;
-  /** Focus goes along the line as a cube, turned by a sweep from the screen's edge (turning.ts sideOf). */
-  const cube = axis === 'x' && focus;
-  return <div className="pages" ref={stage} data-settle={settle ? '' : undefined} data-turn={axis === 'y' ? played : undefined} data-cube={cube ? '' : undefined}
+  /** Focus goes along the line by the turn the person chose, from a sweep at the screen's edge; the cube only for a cube kept from before (turning.ts). */
+  const cube = axis === 'x' && focus && played === 'cube';
+  /** Focus's fade, posed as up and down are. */
+  const posed = axis === 'y' || (focus && played === 'fade'), ext = axis === 'y' ? h : w;
+  return <div className="pages" ref={stage} data-settle={settle ? '' : undefined} data-turn={axis === 'y' || focus ? played : undefined} data-cube={cube ? '' : undefined}
     style={axis === 'y' ? across.style : undefined}>
     {safe && pages.map((p, i) => {
       if (i !== at && p.id !== pair) return null;
@@ -508,7 +510,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       const z = i < at ? 12 : i === at ? 6 : 1;
       const lit = f && s < 1 ? { cast: rampOf(w, h, f.m, f.n), flap: rampOf(w, h, f.m, [-f.n[0], -f.n[1]]) } : null;
       // Up and down, every turn is a pose of the page at its place, the finger's drag included (turning.ts); sideways tabs slide.
-      const pose = axis === 'y' && !folds ? poseOf(played, i - at + drag / (h || 1), h, rest) : null;
+      const pose = posed && !folds ? poseOf(played, i - at + drag / (ext || 1), h, rest) : null;
       const side = cube ? sideOf(still.current ? i - at : i - at + drag / (w || 1), w, still.current) : null;
       return <Fragment key={p.id}>
         <iframe ref={(el) => { if (el) frames.current[p.id] = el; else { delete frames.current[p.id]; window.setTimeout(() => { if (!frames.current[p.id]) { settleAsks(p.id, 'LEFT'); delete srcs.current[p.id]; } }); } }} src={srcOf(p)} title={p.title}
@@ -521,12 +523,15 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
             : { transform: `translate${axis.toUpperCase()}(calc(${(i - at) * 100}% + ${drag}px))`, background: p.color || undefined }} />
         {pose && played === 'cube' && <div className="dim" aria-hidden="true" style={{ transform: pose.transform, opacity: pose.dim, zIndex: layerOf(i - at) }} />}
         {f && lit && <>
-          <div className="cast" aria-hidden="true" style={{ zIndex: z - 1, clipPath: clipOf(f.revealed), opacity: Math.sin(Math.PI * s) ** .6, background: `linear-gradient(${lit.cast.deg}deg, rgba(0,0,0,.45) ${lit.cast.from}px, rgba(0,0,0,0) ${lit.cast.from + 130}px)` }} />
-          <div className="flap" aria-hidden="true" style={{ zIndex: z + 1, clipPath: clipOf(f.flap), background: `linear-gradient(${lit.flap.deg}deg, rgba(0,0,0,.34) ${lit.flap.from}px, rgba(0,0,0,0) ${lit.flap.from + 90}px), var(--leaf)` }} />
+          <div className="cast" aria-hidden="true" style={{ zIndex: z - 1, clipPath: clipOf(f.revealed), opacity: Math.sin(Math.PI * s) ** .6, background: `linear-gradient(${lit.cast.deg}deg, rgba(0,0,0,.6) ${lit.cast.from}px, rgba(0,0,0,.22) ${lit.cast.from + 60}px, rgba(0,0,0,0) ${lit.cast.from + 220}px)` }} />
+          {/* The folded part lifts off the page with its own soft shadow; its back is the page's own colour, dimmed, with a light crease. */}
+          <div className="lift" aria-hidden="true" style={{ zIndex: z + 1 }}>
+            <div className="flap" style={{ clipPath: clipOf(f.flap), background: `linear-gradient(${lit.flap.deg}deg, rgba(255,250,240,.2) ${lit.flap.from}px, rgba(14,12,10,.5) ${lit.flap.from + 3}px, rgba(14,12,10,.74) ${lit.flap.from + 140}px, rgba(14,12,10,.6) ${lit.flap.from + 420}px), ${p.color || 'var(--leaf)'}` }} />
+          </div>
         </>}
       </Fragment>;
     })}
-    {(focus ? cube && pages.length > 1 : hard) && !covered && (['left', 'right'] as const).map((side) => <Edge key={side} side={side} onHand={(m) => gestureRef.current(m, true)} />)}
+    {(focus ? pages.length > 1 : hard) && !covered && (['left', 'right'] as const).map((side) => <Edge key={side} side={side} onHand={(m) => gestureRef.current(m, true)} />)}
     {safe && [pages[at - 1], pages[at + 1]].map((p) => p && p.id !== pair && <link key={p.id} rel="prefetch" href={`/play/${p.id}?tfsafe=${now}`} />)}
     {current && <div className="wait" aria-hidden="true" data-gone={drawn(drew, current.id, frames.current[current.id]) ? '' : undefined} style={waitStyle(current)} />}
     <div className="line" ref={line} />
