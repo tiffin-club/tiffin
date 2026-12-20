@@ -14,11 +14,11 @@ export async function copyIdOf(id: string): Promise<string> {
 }
 
 interface CopyEnv { DB: D1Database; R2: R2Bucket; PLACE?: string }
-type Row = { id: string; track_id: string; title: string; subtitle: string | null; cover: string | null; color: string };
+type Row = { id: string; track_id: string; title: string; subtitle: string | null; cover: string | null; color: string; feat: string | null };
 
 /** Sends (or brings up to date) the owner's page's copy to the Lounge. 404 for a page that is not theirs here, or is a copy. */
 export async function shareCopy(env: CopyEnv, personId: string, id: string, now = Date.now()): Promise<[{ id: string } | { error: string }, number]> {
-  const r = await env.DB.prepare("SELECT id, track_id, title, subtitle, cover, color FROM pages WHERE id = ? AND made_by = ? AND place = ? AND disabled_at IS NULL AND origin != ?")
+  const r = await env.DB.prepare("SELECT id, track_id, title, subtitle, cover, color, feat FROM pages WHERE id = ? AND made_by = ? AND place = ? AND disabled_at IS NULL AND origin != ?")
     .bind(id, personId, env.PLACE ?? '', SHARED).first<Row>();
   if (!r) return [{ error: 'NOT_FOUND' }, 404];
   const to = await copyIdOf(id);
@@ -30,8 +30,8 @@ export async function shareCopy(env: CopyEnv, personId: string, id: string, now 
     }
     more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
   }
-  await env.DB.prepare(`INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, lounge_at, origin, take_of, place) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
-    ON CONFLICT (id) DO UPDATE SET title = excluded.title, subtitle = excluded.subtitle, cover = excluded.cover, color = excluded.color, updated_at = excluded.updated_at, hidden_at = NULL, lounge_at = COALESCE(pages.lounge_at, excluded.lounge_at)`)
-    .bind(to, r.track_id, personId, r.title, r.subtitle, r.cover, r.color, now, now, now, SHARED, env.PLACE ?? '').run();
+  await env.DB.prepare(`INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, lounge_at, origin, take_of, place, feat) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)
+    ON CONFLICT (id) DO UPDATE SET title = excluded.title, subtitle = excluded.subtitle, cover = excluded.cover, color = excluded.color, feat = excluded.feat, updated_at = excluded.updated_at, hidden_at = NULL, lounge_at = COALESCE(pages.lounge_at, excluded.lounge_at)`)
+    .bind(to, r.track_id, personId, r.title, r.subtitle, r.cover, r.color, now, now, now, SHARED, env.PLACE ?? '', r.feat).run();
   return [{ id: to }, 200];
 }

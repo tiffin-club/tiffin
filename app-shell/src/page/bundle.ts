@@ -1,4 +1,5 @@
 import { featOf, featRead, type Feat } from './feat.js';
+import { aboutOf, type About } from './tags.js';
 import { coverNow } from './covers.js';
 import { SHARED, copyIdOf, shareCopy } from './copy.js';
 import { canSee, linkKey, type LinkEnv } from './link.js';
@@ -51,7 +52,7 @@ export interface PageEnv extends LinkEnv { DB?: D1Database; R2?: R2Bucket; APP_O
 
 /** The card a feed shows before the page is opened. */
 /** `advice`: what the gate found in a page it kept all the same (a connected app's), for its agent to fix on the next page. */
-export interface Manifest { id: string; tiffin: string; title: string; subtitle: string | null; cover: string | null; appUrl: string; updatedAt: number; advice?: string[]; /** Its shared link, for whoever it is sent to (src/page/link.ts); none without the secret. */ link?: string }
+export interface Manifest { /** What it is about, as kept at upload (tags.ts). */ about?: About; id: string; tiffin: string; title: string; subtitle: string | null; cover: string | null; appUrl: string; updatedAt: number; advice?: string[]; /** Its shared link, for whoever it is sent to (src/page/link.ts); none without the secret. */ link?: string }
 
 // A single rich scene (three.js, shaders, an inline field of data) runs to several megabytes (QA #514 item 6: 2.6 MB refused at 2).
 const MAX_HTML = PAGE_HTML_MAX;
@@ -287,9 +288,11 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (html !== b.html) await env.R2.put(key(id, 'sent.html'), b.html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
   // The html goes last: a page is playable only once everything it names is there.
   await env.R2.put(key(id, 'index.html'), html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
-  // What it is like, read once now from its own html (src/page/feat.ts): the person's device orders the Lounge by it.
+  // What it is like, read once now from its own html (src/page/feat.ts), and what it is about, as its upload said (tags.ts):
+  // the person's device orders the Lounge by them.
+  const about = aboutOf(b, title, tiffin.subject ?? (typeof b.subject === 'string' ? b.subject : null));
   await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, origin, take_of, place, feat) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, tiffin.id, personId, title, subtitle, cover, color, now, now, originOf(by), takeOf, placeOf(env), JSON.stringify(featOf(html, color))).run();
+    .bind(id, tiffin.id, personId, title, subtitle, cover, color, now, now, originOf(by), takeOf, placeOf(env), JSON.stringify(featOf(html, color, about))).run();
   await revise(env, id, data, by, now);
   await kept(env.DB, tiffin.id, by, now);
   // A page with no picture of its own gets its first screen as its card's picture now, after the answer (covers.ts).
@@ -303,7 +306,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // The gates it was kept under, as measured: on its meta, and to the agent that sent it.
   if (judged) await recordGate(env.DB, id, judged).catch(() => undefined);
   const k = await linkKey(env, id);
-  return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover, color, updated_at: now, lounge_at: null }, env.APP_ORIGIN ?? ''), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}), ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}) }, 200];
+  return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover, color, updated_at: now, lounge_at: null }, env.APP_ORIGIN ?? ''), about, ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}), ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}) }, 200];
 }
 
 /**
@@ -370,7 +373,10 @@ export async function replaceHtml(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   await Promise.all((got as Asset[]).map((a) => env.R2.put(key(id, 'assets/' + a.name), a.bytes, { httpMetadata: { contentType: a.type } })));
   await env.R2.delete(key(id, 'sent.html'));
   await env.R2.put(key(id, 'index.html'), html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
-  await env.DB.prepare('UPDATE pages SET updated_at = ?, feat = ? WHERE id = ?').bind(Math.max(Date.now(), row.updated_at), JSON.stringify(featOf(html, row.color ?? '')), id).run();
+  // What it is about stays as its upload said (tags.ts): only what the html is like is read again.
+  const was = featRead((await env.DB.prepare('SELECT feat FROM pages WHERE id = ?').bind(id).first<{ feat: string | null }>())?.feat ?? null);
+  const about = was?.cat ? { cat: was.cat, ...(was.tags ? { tags: was.tags } : {}), ...(was.aud ? { aud: was.aud } : {}) } : undefined;
+  await env.DB.prepare('UPDATE pages SET updated_at = ?, feat = ? WHERE id = ?').bind(Math.max(Date.now(), row.updated_at), JSON.stringify(featOf(html, row.color ?? '', about)), id).run();
   return { ok: true };
 }
 
@@ -504,8 +510,8 @@ export async function openedPage(env: PageEnv, personId: string, id: unknown): P
 
 /** The pages of one of the person's tiffins, newest first: what the agent looks at before adding one or updating one. */
 export async function pagesIn(db: D1Database, personId: string, trackId: string, origin: string): Promise<Manifest[]> {
-  const rows = (await db.prepare('SELECT id, track_id, made_by, title, subtitle, cover, color, updated_at FROM pages WHERE track_id = ? AND made_by = ? AND disabled_at IS NULL AND origin != \'share\' ORDER BY made_at DESC, rowid DESC LIMIT 50').bind(trackId, personId).all<Row>()).results;
-  return rows.map((r) => manifestOf(r, origin));
+  const rows = (await db.prepare('SELECT id, track_id, made_by, title, subtitle, cover, color, updated_at, feat FROM pages WHERE track_id = ? AND made_by = ? AND disabled_at IS NULL AND origin != \'share\' ORDER BY made_at DESC, rowid DESC LIMIT 50').bind(trackId, personId).all<Row & { feat: string | null }>()).results;
+  return rows.map((r) => { const f = featRead(r.feat); return { ...manifestOf(r, origin), ...(f?.cat ? { about: { cat: f.cat, ...(f.tags ? { tags: f.tags } : {}), ...(f.aud ? { aud: f.aud } : {}) } } : {}) }; });
 }
 
 /**

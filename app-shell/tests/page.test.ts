@@ -86,7 +86,7 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     // Besides each version of its data, kept by its hash (tests/runs.test.ts).
     expect([...w.kept.keys()].filter((k) => !k.includes('/data/')).sort()).toEqual([`pages/${m.id}/assets/lake.jpg`, `pages/${m.id}/data.json`, `pages/${m.id}/index.html`]);
     // The card the feed shows; the gates it was judged by are said to the one who published it (tests/upload-gates.test.ts).
-    const { gates: _gates, advice: _advice, ...card } = m as Manifest & { gates?: unknown; advice?: unknown };
+    const { gates: _gates, advice: _advice, about: _about, ...card } = m as Manifest & { gates?: unknown; advice?: unknown; about?: unknown };
     expect((await (await go(`/api/pages/${m.id}`)).json())).toMatchObject(card);
   });
 
