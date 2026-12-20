@@ -51,18 +51,19 @@ try {
     await pg.waitForFunction((f) => document.querySelector(`.face[data-face="${f}"]`)?.hasAttribute('data-on'), face, { timeout: 4000 }).catch(() => fail(`the pill did not turn to ${name}`));
   };
   await app.locator('.face[data-face="lounge"][data-on] .shelf[data-shelf="featured"] [data-page="first"]').waitFor({ timeout: 8000 }).catch(() => fail('the Lounge does not open on its featured page'));
-  await app.locator('.shelf[data-shelf="lounge"] [data-page="ridge"]').waitFor();
+  await app.locator('.shelf[data-shelf="lounge"] [data-page="ridge"]').waitFor({ state: 'attached' });
   if (await app.locator('iframe').count()) fail('a page plays in the Lounge');
-  // A sideways swipe moves one work along the Lounge, and never turns the cube to Mine.
+  // A turn across (the wheel, as a swipe) moves one work along the Lounge, by paper unless chosen otherwise, and never turns the cube to Mine.
   {
-    const LS = '.face[data-face="lounge"] .strip[data-pager]';
-    const w = await app.locator(LS).evaluate((s) => s.clientWidth).catch(() => fail('the Lounge is not a pager'));
+    const LS = '.face[data-face="lounge"] .strip[data-pager] .leaves';
+    const at = () => app.locator(LS).evaluate((s) => Number(s.dataset.at)).catch(() => fail('the Lounge is not a pager'));
+    if ((await app.locator(LS).getAttribute('data-turn')) !== 'paper') fail('the Lounge does not turn by paper by default');
     const b = await app.locator(LS).boundingBox(); await app.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
-    await app.mouse.wheel(w, 0); await app.waitForTimeout(600);
-    const went = await app.locator(LS).evaluate((s) => Math.round(s.scrollLeft / s.clientWidth));
-    if (went !== 1) fail(`a sideways swipe did not move one work along the Lounge (${went})`);
-    if (!(await app.evaluate(() => document.querySelector('.face[data-face="lounge"]').hasAttribute('data-on')))) fail('a sideways swipe turned the cube');
-    await app.locator(LS).evaluate((s) => s.scrollTo({ left: 0 })); await app.waitForTimeout(200);
+    await app.mouse.wheel(b.width, 0); await app.waitForTimeout(1200);
+    if ((await at()) !== 1) fail(`a turn across did not move one work along the Lounge (${await at()})`);
+    if (!(await app.evaluate(() => document.querySelector('.face[data-face="lounge"]').hasAttribute('data-on')))) fail('a turn across turned the cube');
+    await app.waitForTimeout(500); await app.mouse.wheel(-b.width, 0); await app.waitForTimeout(1200);
+    if ((await at()) !== 0) fail(`a turn back did not come back to the first work (${await at()})`);
   }
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/0-lounge.png` });
   // The shield (shield.ts): a 120 ms tap gives under the finger and brings up the card's rail; a 700 ms hold breaks through to Focus.
@@ -153,7 +154,7 @@ try {
   await over();
   if (!(await turned())) fail('Turn over on the front did not turn it to the back');
 
-  // 3c. In Focus one sideways turn goes to the next work, as a cube (owner 2026-12-19): only a sweep from the screen's edge
+  // 3c. In Focus one sideways turn goes to the next work, by paper unless chosen otherwise (owner 2026-12-20): only a sweep from the screen's edge
   //     turns it; Ctrl with → and ← do the same (Previous and Next left ⋯, owner 2026-12-20).
   const named = (id) => app.waitForFunction((id) => new URL(location.href).searchParams.get('p') === id, id, { timeout: 4000 });
   if ((await app.locator(ON + '.edge').count()) !== 2) fail('Focus has no edges to sweep from');

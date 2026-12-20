@@ -1,9 +1,11 @@
-import { forwardRef, useEffect, useRef, type JSX, type KeyboardEvent as Key, type PointerEvent as Press, type ReactNode } from 'react';
+import { forwardRef, useEffect, useRef, type JSX, type PointerEvent as Press, type ReactNode } from 'react';
 import type { PageInfo } from './api.js';
 import { cardLook } from './badge.js';
 import { Eye, Fork } from './icons.js';
 import { feel } from './feel.js';
 import { BREACH_MS, depthOf, pressOf } from './shield.js';
+import { Leaves } from './Leaves.js';
+import type { Turning, Way } from './turning.js';
 
 /** How far a remembered card is dragged sideways before it is forgotten, in CSS pixels. */
 export const AWAY = 96;
@@ -38,7 +40,11 @@ export const Strip = forwardRef<HTMLDivElement, {
   onMaker?: (id: string) => void;
   /** Mine's remembered works (rank.ts): a card dragged sideways off its shelf is forgotten, its signal wiped. */
   onForget?: (id: string) => void;
-}>(function Strip({ shelves, featured, news, empty, onOpen, onMenu, pager = false, since, onMaker, onForget }, ref): JSX.Element {
+  /** The pager's turn and its way, as the person chose (turning.ts; owner 2026-12-20: paper and across by default). */
+  turn?: Turning; way?: Way;
+  /** The pager began to turn: what stands over a card goes. */
+  onTurn?: () => void;
+}>(function Strip({ shelves, featured, news, empty, onOpen, onMenu, pager = false, since, onMaker, onForget, turn = 'paper', way = 'across', onTurn }, ref): JSX.Element {
   // A remembered card being dragged away: it follows the finger sideways, and past AWAY it goes.
   const drag = useRef<{ el: HTMLElement; id: string; x: number; dx: number } | null>(null);
   // The press under way: one card at a time. Its depth is written straight onto the card (--p), every frame, so nothing waits on React.
@@ -117,17 +123,19 @@ export const Strip = forwardRef<HTMLDivElement, {
     </div>;
   };
   const shown = shelves.filter((s) => s.pages.length);
-  // Left and right step one work along the pager, as a swipe does (the keyboard's way along it).
-  const step = (e: Key<HTMLDivElement>): void => {
-    if (!pager || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') || e.ctrlKey || e.metaKey || e.altKey) return;
-    const el = e.currentTarget; e.preventDefault();
-    el.scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * el.clientWidth, behavior: still.current ? 'auto' : 'smooth' });
-  };
-  return <div className="strip" ref={ref} data-featured={featured ? '' : undefined} data-pager={pager ? '' : undefined} onKeyDown={step}>
+  // The Lounge as a pager: its featured work first, then the rest, one full screen at a time, turned as the person chose (Leaves.tsx).
+  if (pager) {
+    const line = [...(featured ? [{ p: featured, s: 'lounge' as const }] : []), ...shown.flatMap((b) => b.pages.filter((p) => p !== featured).map((p) => ({ p, s: b.id })))];
+    return <div className="strip" ref={ref} data-featured={featured ? '' : undefined} data-pager="">
+      {line.length ? <Leaves turn={turn} way={way} onMove={onTurn} leaves={line.map(({ p, s }, i) => ({ id: p.id, look: cardLook(p), node: <section className="shelf" aria-label={i === 0 && featured ? 'Featured' : 'Lounge'} data-shelf={i === 0 && featured ? 'featured' : s}>{card(p, s, true)}</section> }))} />
+        : empty}
+    </div>;
+  }
+  return <div className="strip" ref={ref} data-featured={featured ? '' : undefined}>
     {featured && <section className="shelf" aria-label="Featured" data-shelf="featured">{card(featured, 'lounge', true)}</section>}
     {shown.length ? shown.map((s) => <section key={s.id} className="shelf" id={s.id} aria-label={s.label ?? 'Lounge'} data-shelf={s.id}>
       {s.label && <h2 className="shelf-name">{s.label}</h2>}
-      {s.pages.filter((p) => p !== featured).map((p) => card(p, s.id, pager))}
+      {s.pages.filter((p) => p !== featured).map((p) => card(p, s.id))}
     </section>) : empty}
   </div>;
 });

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { TURNS, layerOf, playedTurning, poseOf, turningOf, wheeler } from '../web/src/turning.js';
+import { CHOICES, TURNS, layerOf, playedTurning, poseOf, turningOf, wayOf, wheeler } from '../web/src/turning.js';
 import { turnFrames } from '../web/src/turn.js';
 
 /*
@@ -12,13 +12,18 @@ const ty = (t: string): number => Number(/translate3d\(0, (-?[\d.]+)px/.exec(t)?
 const rx = (t: string): number => Number(/rotateX\((-?[\d.]+)deg\)/.exec(t)?.[1] ?? NaN);
 
 describe('the four turns', () => {
-  it('are four, and anything else kept names the push: a cover or a cut kept before too', () => {
+  it('are paper, push and fade to pick from, and anything else kept names paper: a cube, a cover or a cut kept before too', () => {
     expect([...TURNS]).toEqual(['push', 'paper', 'cube', 'fade']);
-    expect(turningOf('cover')).toBe('push');
-    expect(turningOf('cut')).toBe('push');
-    expect(turningOf('cube')).toBe('cube');
-    expect(turningOf(null)).toBe('push');
-    expect(turningOf('spin')).toBe('push');
+    expect([...CHOICES]).toEqual(['paper', 'push', 'fade']);
+    expect(turningOf('cover')).toBe('paper');
+    expect(turningOf('cut')).toBe('paper');
+    expect(turningOf('cube')).toBe('paper');
+    expect(turningOf(null)).toBe('paper');
+    expect(turningOf('spin')).toBe('paper');
+    expect(turningOf('push')).toBe('push');
+    expect(wayOf(null)).toBe('across');
+    expect(wayOf('down')).toBe('down');
+    expect(wayOf('sideways')).toBe('across');
   });
 
   it('a person who asked for less motion gets the fade, whatever they chose', () => {
@@ -79,7 +84,7 @@ describe('a wheel turns one page per gesture', () => {
 describe('the wiring', () => {
   const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
   it('the pages pose every page by the turn played, and hear the wheel the page did not use', () => {
-    expect(pages).toMatch(/poseOf\(played, i - at \+ drag \/ \(h \|\| 1\), h, rest\)/);
+    expect(pages).toMatch(/poseOf\(played, i - at \+ drag \/ \(ext \|\| 1\), h, rest\)/);
     expect(pages).toMatch(/m\.tiffin === 'wheel'/);
     expect(pages).toMatch(/playedTurning\(turning, still\.current\)/);
   });

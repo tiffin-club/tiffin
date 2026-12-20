@@ -1,0 +1,81 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { foldAlong, foldOf, mirrorOf, reflectOf, type Pt } from '../web/src/fold.js';
+import { leafPose } from '../web/src/leaf.js';
+
+/*
+ * The Lounge's turn from one work to the next (owner 2026-12-20: "위아래 양옆 선택권은 줘 기본효과 동의하는데 지금
+ * 페이지넘김은 좀 싸구려틱함"): paper by default, across by default; the turn follows the finger and settles with weight.
+ */
+const read = (f: string): string => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
+const W = 390, H = 844;
+const apply = (m: string, [x, y]: Pt): Pt => {
+  const [a, b, c, d, e, f] = /matrix\(([^)]+)\)/.exec(m)![1]!.split(',').map(Number) as [number, number, number, number, number, number];
+  return [a * x + c * y + e, b * x + d * y + f];
+};
+
+describe('paper, across and up and down', () => {
+  it('across, the corner goes right to left; up and down, the same fold with the sides swapped', () => {
+    expect(foldAlong(W, H, .4, 'across')).toEqual(foldOf(W, H, .4));
+    const down = foldAlong(W, H, .4, 'down'), side = foldOf(H, W, .4);
+    expect(down.visible).toEqual(side.visible.map(([x, y]) => [y, x]));
+    expect(down.m).toEqual([side.m[1], side.m[0]]);
+  });
+  it('the leaf\'s back is its own print mirrored over the fold: the matrix is the fold\'s mirror', () => {
+    for (const way of ['across', 'down'] as const) {
+      const f = foldAlong(W, H, .35, way);
+      for (const p of [[0, 0], [W, H], [120, 300]] as Pt[]) {
+        const [x, y] = apply(mirrorOf(f), p), [rx, ry] = reflectOf(f, p);
+        expect(x).toBeCloseTo(rx, 1); expect(y).toBeCloseTo(ry, 1);
+      }
+    }
+  });
+});
+
+describe('where each work stands in a turn', () => {
+  it('paper: on, the work on stage folds over the next, which lies under it in shade; back, the one behind folds back over', () => {
+    expect(leafPose('paper', 1, 0, 'across', W, H)).toBeNull();
+    const on = leafPose('paper', 0, .3, 'across', W, H)!;
+    expect(on.fold?.visible.length).toBeGreaterThan(2);
+    expect(leafPose('paper', 1, .3, 'across', W, H)).toMatchObject({ under: true });
+    const back = leafPose('paper', -1, -.3, 'across', W, H)!;
+    expect(back.fold).toEqual(foldAlong(W, H, .7, 'across'));
+    expect(leafPose('paper', 0, -.3, 'across', W, H)).toMatchObject({ under: true });
+  });
+  it('push: edge to edge along the way chosen', () => {
+    expect(leafPose('push', 1, .25, 'across', W, H)!.style.transform).toBe('translateX(292.5px)');
+    expect(leafPose('push', 0, .25, 'down', W, H)!.style.transform).toBe('translateY(-211px)');
+    expect(leafPose('push', 1, 0, 'down', W, H)).toBeNull();
+  });
+  it('fade: the next shows as much as it has come, over the one on stage', () => {
+    expect(leafPose('fade', 1, .4, 'across', W, H)!.style.opacity).toBe(.4);
+    expect(leafPose('fade', -1, -.6, 'across', W, H)!.style.opacity).toBe(.6);
+    expect(leafPose('fade', 1, 0, 'across', W, H)).toBeNull();
+  });
+});
+
+describe('how it is played', () => {
+  const leaves = read('Leaves.tsx'), css = read('styles.css');
+  it('follows the finger along the way only, past the slop; a drag across it is the card\'s own', () => {
+    expect(leaves).toMatch(/if \(Math\.hypot\(dx, dy\) < SLOP\) return;\n      q\.lock = Math\.abs\(along\) > Math\.abs\(cross\);/);
+  });
+  it('settles at the paper\'s own pace, slow where its way is long; a push or a fade glides and comes to rest, never a flat snap', () => {
+    expect(leaves).toMatch(/played === 'paper' \? settleMs\(dist, v, ext\) : Math\.max\(220, PLAIN_MS \* dist\)/);
+    expect(leaves).toMatch(/kind === 'paper' \? t \* t \* \(3 - 2 \* t\) : 1 - \(1 - t\) \*\* 4/);
+    expect(css).not.toMatch(/\.strip\[data-pager\][^{]*\{[^}]*scroll-snap/);
+  });
+  it('the folded part lifts off with its own shadow, the fold casts one on the work beneath, which waits in shade', () => {
+    expect(css).toMatch(/\.leaf-lift \{ filter: drop-shadow\(/);
+    expect(leaves).toMatch(/className="leaf-back" style=\{\{ \.\.\.leaf\.look, transform: mirrorOf\(open\), clipPath: clipOf\(open\.revealed\) \}\}/);
+    expect(leaves).toMatch(/className="leaf-shade"/);
+    expect(read('Pages.tsx')).toMatch(/<div className="lift" aria-hidden="true"/);
+  });
+  it('the way is a setting kept on this device, across unless chosen', () => {
+    const app = read('App.tsx');
+    expect(app).toMatch(/useState<TurnWay>\(\(\) => wayOf\(localStorage\.getItem\(WAY_KEY\)\)\)/);
+    expect(app).toMatch(/localStorage\.setItem\(WAY_KEY, v\); setWay\(v\);/);
+  });
+  it('a neighbour is kept, unseen, so its picture is there when the turn begins', () => {
+    expect(leaves).toMatch(/style=\{\{ zIndex: 0, visibility: 'hidden' \}\}/);
+  });
+});

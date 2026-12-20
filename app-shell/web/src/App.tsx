@@ -25,7 +25,7 @@ import { Curtain, type Choice, type CurtainState, type Step, type Turn as Talk }
 import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
 import { Pages, type Turner } from './Pages.js';
-import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js';
+import { TURNING_KEY, WAY_KEY, keptTurning, turningOf, wayOf, type Turning, type Way as TurnWay } from './turning.js';
 import { Close } from './icons.js';
 import { feel } from './feel.js';
 import { Rail } from './Rail.js';
@@ -95,8 +95,11 @@ export function App(): JSX.Element {
   const [lounge, setLounge] = useState<PageInfo[]>([]);
   // Settings kept on this device (Profile.tsx): where the app opens, and whether a page that ended goes on to the next.
   const [autoNext, setAutoNext] = useState(() => localStorage.getItem(NEXT) === '1');
-  // How a tiffin's pages turn (turning.ts): what this device kept, the push by default.
+  // How a tiffin's pages turn (turning.ts): what this device kept, paper by default.
   const [pageTurn, setPageTurn] = useState<Turning>(() => turningOf(localStorage.getItem(TURNING_KEY)));
+  // Which way the works turn (owner 2026-12-20): across by default, or up and down; kept on this device.
+  const [way, setWay] = useState<TurnWay>(() => wayOf(localStorage.getItem(WAY_KEY)));
+  const pickWay = (v: TurnWay): void => { localStorage.setItem(WAY_KEY, v); setWay(v); };
   /*
    * The face the cube shows: 'lounge' the Lounge, 'mine' the Profile. The app always opens on the Lounge ("이 앱에 들어오면
    * 무조건 라운지 먼저"). Only the pill turns it (owner 2026-12-20: "위에 버튼 누를때만";
@@ -549,7 +552,7 @@ export function App(): JSX.Element {
         <div className="cube" style={{ transform: cubeTransform(rest, cubeAngle(drawn)), transition: turning ? `transform ${CUBE_MS}ms var(--ease)` : 'none', '--cube-ms': `${CUBE_MS}ms` } as CSSProperties}>
           {/* The Lounge, first: its featured page full screen, then every page in big cards. A slow press on one breaks through into Focus. */}
           <div className="face" data-face="lounge" data-on={tab === 'lounge' ? '' : undefined} inert={tab !== 'lounge'} style={{ transform: faceTransform(rest, tab === 'lounge', 'lounge') }}>
-            <Strip pager since={since} onMaker={setMaker} featured={featured} shelves={shelves} news={(p) => isNews(p, seen)} onOpen={(id, b) => setFocused({ line: b, id })} onMenu={tapped}
+            <Strip pager turn={pageTurn} way={way} onTurn={() => setRailUp(false)} since={since} onMaker={setMaker} featured={featured} shelves={shelves} news={(p) => isNews(p, seen)} onOpen={(id, b) => setFocused({ line: b, id })} onMenu={tapped}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
           {/* Mine: the person's own, reached only by the pill. */}
@@ -601,7 +604,7 @@ export function App(): JSX.Element {
     {profile && me && <Profile me={me} marks={marks} plan={rail?.chatgpt ?? null} hermes={hermes} onHermesOff={async (name) => { await api.hermesOff(name); setHermes(await api.hermes()); }} start={profile === 'hermes' ? 'hermes' : undefined}
       link={linking} onSeated={async () => { setLinking(null); setHermes(await api.hermes()); }}
       autoNext={autoNext} onAutoNext={(yes) => { localStorage.setItem(NEXT, yes ? '1' : '0'); setAutoNext(yes); }}
-      turning={pageTurn} onTurning={pickTurn} ko={ko}
+      turning={pageTurn} onTurning={pickTurn} way={way} onWay={pickWay} ko={ko}
       onBack={() => setProfile(false)}
       onOpen={(s) => { setProfile(false); if (s === 'mine') { setTab('mine'); return; } void feed(s).then((ps) => { if (ps[0]) setFocused({ line: ps, id: ps[0].id }); }, () => undefined); }}
       onTiffin={(id) => { setProfile(false); setFocused({ line: 'uploads', id: `t-${id}` }); }}

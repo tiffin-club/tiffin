@@ -26,8 +26,10 @@ describe('Focus turns to the next work as a cube', () => {
   it('takes the sweep only from the screen\'s two edges in Focus, and gives the rest of the page every drag', () => {
     const pages = read('Pages.tsx');
     expect(pages).toMatch(/const gesture = \(said: Said, edge = false\): void => \{\n    if \(focusRef\.current && !edge\) return;/);
-    expect(pages).toMatch(/\{\(focus \? cube && pages\.length > 1 : hard\) && !covered && \(\['left', 'right'\] as const\)\.map\(\(side\) => <Edge key=\{side\} side=\{side\} onHand=\{\(m\) => gestureRef\.current\(m, true\)\} \/>\)\}/);
-    expect(pages).toMatch(/const cube = axis === 'x' && focus;/);
+    expect(pages).toMatch(/\{\(focus \? pages\.length > 1 : hard\) && !covered && \(\['left', 'right'\] as const\)\.map\(\(side\) => <Edge key=\{side\} side=\{side\} onHand=\{\(m\) => gestureRef\.current\(m, true\)\} \/>\)\}/);
+    // Owner 2026-12-20: the cube is the pill's alone; Focus turns by the person's turn, paper by default (turning.ts), the cube only for one kept from before.
+    expect(pages).toMatch(/const cube = axis === 'x' && focus && played === 'cube';/);
+    expect(pages).toMatch(/paper = played === 'paper' && \(axis === 'y' \|\| focus\)/);
     expect(read('styles.css')).toMatch(/\.pages\[data-cube\] \{ perspective: /);
   });
 
