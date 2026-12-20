@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { backAgain } from '../web/src/left';
+import { backAgain, leftFrom } from '../web/src/left';
 
 /*
  * 12-20, measured on staging (Chromium, 390x844, the link probe's B2): a page that sends itself away with
@@ -22,13 +22,30 @@ describe('a page that sent its own frame away', () => {
     expect(backAgain(log, 'pg_a', 62_000)).toBe(true);
   });
 
-  it('is told by the bridge on pagehide', () => {
-    const src = readFileSync(new URL('../src/play/bridge.client.js', import.meta.url), 'utf8');
-    expect(src).toMatch(/addEventListener\("pagehide", function\(\) \{\s*say\(\{ tiffin: "left" \}\);/);
+  /*
+   * 12-20, measured on staging after #766: the 'left' message arrived, but from a window that was no longer the frame's
+   * contentWindow (the browser swaps it when the frame goes to another site), so the app matched no frame and did nothing.
+   * The bridge names its page; the app takes it from that page's frame, or from a window that is none of its frames now.
+   */
+  it('is known by the page it names, from its own frame or a window gone from every frame', () => {
+    const own = { contentWindow: 'w-own' }, other = { contentWindow: 'w-other' };
+    expect(leftFrom('w-own', own, [own, other])).toBe(true);
+    expect(leftFrom('w-gone', own, [own, other])).toBe(true);
+    // A neighbour cannot send another page away.
+    expect(leftFrom('w-other', own, [own, other])).toBe(false);
+    expect(leftFrom('w-gone', undefined, [own, other])).toBe(false);
   });
 
-  it('is put back on its own page by the app', () => {
+  it('is told by the bridge on pagehide, with its page', () => {
+    const src = readFileSync(new URL('../src/play/bridge.client.js', import.meta.url), 'utf8');
+    expect(src).toMatch(/addEventListener\("pagehide", function\(\) \{\s*say\(\{ tiffin: "left", page: /);
+  });
+
+  it('is put back on its own page by the app, before the check that the sender is one of its frames', () => {
     const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
-    expect(pages).toMatch(/m\.tiffin === 'left'[\s\S]{0,400}backAgain\([\s\S]{0,200}\.src = /);
+    const left = pages.indexOf("tiffin === 'left'"), ours = pages.indexOf('!Object.values(frames.current).some((f) => f?.contentWindow === e.source)) return;');
+    expect(left).toBeGreaterThan(-1);
+    expect(left).toBeLessThan(ours);
+    expect(pages.slice(left, left + 600)).toMatch(/leftFrom\([\s\S]*backAgain\([\s\S]*\.src = /);
   });
 });

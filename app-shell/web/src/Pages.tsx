@@ -13,7 +13,7 @@ import { gripOf, inPage, type Grip, type Hand } from './stow.js';
 import { heardFromPage, setMood } from './sound/air.js';
 import { layerOf, playedTurning, poseOf, sideOf, wheeler, type Turning } from './turning.js';
 import { NUDGE_MS, drawn, waitStyle } from './ready.js';
-import { backAgain } from './left.js';
+import { backAgain, leftFrom } from './left.js';
 
 /** The device's own place, rounded to about a kilometre, once the person has asked for the weather where they are. */
 const HERE = 'tiffin.here';
@@ -27,7 +27,7 @@ export const LOST_MS = 450;
 export const MOUNT_WAIT = 150;
 
 /** What a played page's bridge says (src/play/bridge.ts), and 'locate' from the weather page (src/weather/weather.ts). */
-export type Said = { tiffin: string; /** A release the bridge (or the app's watch) gives up on: it puts the drag back, never turns. */ cancel?: boolean; /** A touch on what the page claims (the bridge's 'touch'). */ claimed?: boolean; c?: string; t?: number; d?: number; dx?: number; dy?: number; v?: number; url?: string; key?: string; /** A key held with Ctrl or Cmd, for the line (the bridge's `across`). */ across?: boolean; n?: number; op?: string; body?: unknown; /** The face a page that turns shows (the bridge's 'face'). */ back?: boolean };
+export type Said = { tiffin: string; /** A release the bridge (or the app's watch) gives up on: it puts the drag back, never turns. */ cancel?: boolean; /** A touch on what the page claims (the bridge's 'touch'). */ claimed?: boolean; c?: string; t?: number; d?: number; dx?: number; dy?: number; v?: number; url?: string; key?: string; /** A key held with Ctrl or Cmd, for the line (the bridge's `across`). */ across?: boolean; n?: number; op?: string; body?: unknown; /** The face a page that turns shows (the bridge's 'face'). */ back?: boolean; /** The page that sent its frame away (the bridge's 'left'). */ page?: string };
 
 /** What a page may ask the app for (the bridge's tiffin.load / action / feedback), and how the app asks tiffin. */
 const ASKS: Readonly<Record<string, 'GET' | 'POST'>> = { load: 'GET', action: 'POST', feedback: 'POST', command: 'POST' };
@@ -406,17 +406,17 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   useEffect(() => {
     const on = (e: MessageEvent): void => {
       const m = e.data as Said;
+      // A page that sent its own frame away (location.href) is put back on its own page (left.ts). Its message comes from
+      // the window the frame had, which may no longer be the frame's: it is known by the page it names.
+      if (m?.tiffin === 'left' && typeof m.page === 'string') {
+        const f = Object.hasOwn(frames.current, m.page) ? frames.current[m.page] : undefined;
+        if (f && srcs.current[m.page] && leftFrom(e.source, f, [...document.querySelectorAll('iframe')]) && backAgain(leftLog.current, m.page, Date.now())) f.src = srcs.current[m.page]!;
+        return;
+      }
       if (!m || typeof m.tiffin !== 'string' || !e.source || !Object.values(frames.current).some((f) => f?.contentWindow === e.source)) return;
       // A page of these that tells its time while it should hold (a neighbour, or the page on stage while covered) has not
       // heard the hold: it was told before the page was there, or at `load`, which waits for its pictures while it plays.
       if (m.tiffin === 'time' && (e.source !== win() || coveredRef.current) && moved(e.source, m.t)) (e.source as Window).postMessage({ tiffin: 'pause', on: true }, '*');
-      // A page that sent its own frame away (location.href) is put back on its own page (left.ts).
-      if (m.tiffin === 'left') {
-        const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source);
-        const f = id ? frames.current[id] : undefined;
-        if (id && f && srcs.current[id] && backAgain(leftLog.current, id, Date.now())) f.src = srcs.current[id]!;
-        return;
-      }
       if (m.tiffin === 'ready') {
         const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source);
         if (id) { drewIn(id, frames.current[id]); if (e.source === win()) onFirst(); if (waiting.current?.id === id) waiting.current.run(); }

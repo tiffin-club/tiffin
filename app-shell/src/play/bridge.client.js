@@ -281,7 +281,7 @@
   addEventListener("pagehide", cancel);
   // A page that sends itself away (location.href) is gone from its card: the app puts it back (web/src/left.ts).
   addEventListener("pagehide", function() {
-    say({ tiffin: "left" });
+    say({ tiffin: "left", page: (location.pathname.match(/^\/play\/([\w-]+)/) || [])[1] });
   });
   document.addEventListener("visibilitychange", function() {
     if (document.hidden) cancel();
