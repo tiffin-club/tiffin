@@ -21,8 +21,8 @@ describe('Focus\'s rail, and the short menu behind its ⋯', () => {
   });
   it('no longer puts Previous, Next, Like or Copy link in the menu', () => {
     expect(app).not.toMatch(/>Previous<|>Next</);
-    // Only a card's menu in the Lounge carries rows of its own (the shield's quick tap); Focus's ⋯ carries none.
-    expect(app).toMatch(/head=\{pick && !focus \? <div className="rows">/);
+    // Neither ⋯ carries rows of its own: a card's quick tap brings up the rail itself (owner 2026-12-20, feel.test.ts).
+    expect(app).not.toMatch(/head=\{/);
     expect(more).not.toMatch(/Copy link|onCopy|>Share</);
   });
   it('Escape closes the menu, and only the menu', () => {
