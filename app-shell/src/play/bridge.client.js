@@ -356,6 +356,30 @@
     say({ tiffin: "open", url: h });
   });
 
+  // window.open has nowhere to go from a frame without popups, so it did nothing (12-20, measured): it leaves through the
+  // app as a tapped link does. A page never gets a window back.
+  window.open = function(u) {
+    try {
+      var h = new URL(String(u), location.href).href;
+      if (/^https:/.test(h)) say({ tiffin: "open", url: h });
+    } catch (_) {
+    }
+    return null;
+  };
+  // A page that sends itself away (location.href = ...) left its frame blank and the work gone (12-20, measured). Where the
+  // browser shows a page its own navigation, it is held, and an https address leaves through the app instead.
+  try {
+    if (window.navigation) navigation.addEventListener("navigate", function(e) {
+      var d = e.destination;
+      if (!e.cancelable || !d || d.sameDocument || e.hashChange || e.downloadRequest) return;
+      var here = location.href.split(/[?#]/)[0], h = String(d.url || "");
+      if (h.split(/[?#]/)[0] === here) return;
+      e.preventDefault();
+      if (/^https:/.test(h)) say({ tiffin: "open", url: h });
+    });
+  } catch (_) {
+  }
+
   // Can anything under t scroll further in the direction of delta?
   function canScroll(t, delta) {
     for (var e = t; e && e.nodeType === 1; e = e.parentElement) {
