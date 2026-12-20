@@ -35,7 +35,7 @@ describe('a quick tap on a card brings up its rail', () => {
   const app = read('App.tsx');
   it('the tap sets the rail up with its beats, and the same tap again puts it away', () => {
     expect(app).toMatch(/if \(railUp && pick\?\.id === id\) \{ setRailUp\(false\); return; \}\n    setPick\(\{ id, shelf \}\); setTap\(at \?\? null\); setRailUp\(true\); feel\(.rail.\);/);
-    expect(app.match(/onMenu=\{tapped\}/g)).toHaveLength(2);
+    expect(app.match(/onMenu=\{tapped\}/g)).toHaveLength(1);
   });
   it('it is the Focus rail itself, with Open where Turn over stands, and no dark list of rows', () => {
     expect(app).toMatch(/\{!focus && railUp && pick && page && !closed && <Rail page=\{page\}/);

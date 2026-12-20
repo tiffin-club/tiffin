@@ -10,7 +10,7 @@ import { shareLink } from './share.js';
 import { FRONT_MS, SPLASH_MS, splash } from './splash.js';
 import { pressedOf } from './turn.js';
 import { backOf, startOver, talksKorean } from './talked.js';
-import { api, type HermesView, feed, type Marks, type Me, type PageInfo, type Rail as Rails } from './api.js';
+import { api, type Cover, type HermesView, feed, mineTiffins, type Marks, type Me, type PageInfo, type Rail as Rails } from './api.js';
 import { More } from './More.js';
 import { bringable, bringBack, bringing, forkLabel, forkRefused, forkable, googleStart } from './fork.js';
 import { Profile } from './Profile.js';
@@ -27,6 +27,8 @@ import { Notice, type Note } from './Notice.js';
 import { Pages, type Turner } from './Pages.js';
 import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js';
 import { endless, lineOfMagazines, magazinesOf } from './magazine.js';
+import { MineCovers } from './MineCovers.js';
+import { ChapterSheet } from './ChapterSheet.js';
 import { Close } from './icons.js';
 import { feel } from './feel.js';
 import type { Tap } from './wave.js';
@@ -96,6 +98,10 @@ export function App(): JSX.Element {
   // own in their Profile, the cube's other face (cube.ts). Both feeds loaded at once.
   const [mine, setMine] = useState<PageInfo[]>([]);
   const [lounge, setLounge] = useState<PageInfo[]>([]);
+  // Mine's tiffins, as covers (src/page/chapters.ts): the person's own and the ones they saved.
+  const [covers, setCovers] = useState<Cover[]>([]);
+  // A tiffin's chapters side by side, opened from Focus's rail (ChapterSheet.tsx).
+  const [sheetOf, setSheetOf] = useState<{ tr: string; on: string } | null>(null);
   // Settings kept on this device (Profile.tsx): where the app opens, and whether a page that ended goes on to the next.
   const [autoNext, setAutoNext] = useState(() => localStorage.getItem(NEXT) === '1');
   // How a tiffin's pages turn (turning.ts): what this device kept, paper by default.
@@ -290,6 +296,9 @@ export function App(): JSX.Element {
     });
     return () => { on = false; };
   }, [landed, fresh, me?.person?.email]);
+  useEffect(() => { if (!focus) setSheetOf(null); }, [focus]);
+  // Mine's covers come again each time Mine is turned to, and once the pages have loaded (a save from the sheet shows there).
+  useEffect(() => { if (!loaded) return; let on = true; void mineTiffins().then((c) => { if (on) setCovers(c); }); return () => { on = false; }; }, [loaded, tab, sheetOf, me?.person?.email]);
   const line = useMemo(() => lineOf(mine, lounge), [mine, lounge]);
   // The Lounge: its featured page (the first not yet read), then all of it in big cards. The Profile: what the person uploaded,
   // what they saved from the Lounge, and what they have read.
@@ -563,7 +572,7 @@ export function App(): JSX.Element {
           </div>
           {/* Mine: the person's own, reached only by the pill. */}
           <div className="face" data-face="profile" data-on={tab === 'mine' ? '' : undefined} inert={tab !== 'mine'} style={{ transform: faceTransform(rest, tab === 'mine', 'mine') }}>
-            <Strip shelves={mineShelves} tapOpens onForget={forget} news={(p) => isNews(p, seen)} onOpen={(id, b, torn) => setFocused({ line: b, id, torn })} onMenu={tapped}
+            <MineCovers covers={covers} received={mine.filter((p) => p.kept && p.key)} onOpen={(chapters, id) => setFocused({ line: chapters, id })}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
         </div>
@@ -582,7 +591,9 @@ export function App(): JSX.Element {
         onFork={on === 'lounge' && forkable('lounge', page.id) ? fork : undefined}
         publish={own && !page.journal ? { on: inLounge, onTap: () => send(page) } : undefined}
         onShare={page.journal ? undefined : () => void share()} onTurn={faces.has(page.id) ? () => setFlip((f) => f + 1) : undefined} turned={pressedOf(faces.get(page.id), spun)}
+        onChapters={page.tr ? () => setSheetOf({ tr: page.tr!, on: page.id }) : undefined}
         onMore={() => setMore(true)} />}
+      {focus && sheetOf && <ChapterSheet tr={sheetOf.tr} on={sheetOf.on} onClose={() => setSheetOf(null)} onOpen={(chapters, id) => { setSheetOf(null); setFocused({ line: chapters, id }); }} />}
       {/* A card's rail, outside Focus (owner 2026-12-20: "오른쪽에 투명도 있게 ... 4개"): the same see-through rail, with Open where Turn over stands. */}
       {!focus && railUp && pick && page && !closed && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))}
         onFork={on === 'lounge' && forkable('lounge', page.id) ? fork : undefined}

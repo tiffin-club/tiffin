@@ -1156,3 +1156,30 @@ body[data-player-full] { overflow: hidden; }
 /* Journal tokens (Profile.tsx Tokens): the new token shown once, in full, to copy. */
 .pf-token .pf-code { display: block; padding: 4px 16px 12px; font: 13px/1.5 'IBM Plex Mono', ui-monospace, monospace; word-break: break-all; user-select: all; -webkit-user-select: all; }
 .pf-input { flex: 1; min-width: 0; background: transparent; border: 0; color: inherit; font: inherit; font-size: 16px; padding: 0; outline: none; }
+
+/* Mine as covers (MineCovers.tsx; owner 12-20: "너무 중구난방 … 계속 스크롤"): the tiffins the person keeps, gathered on one
+   screen, each its latest chapter's picture and its name. */
+.covers { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding: calc(var(--safe-top) + 64px) 12px calc(var(--safe-bottom) + 24px); }
+.covers-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 720px) { .covers-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; } }
+.cover { position: relative; display: block; aspect-ratio: 4 / 5; border-radius: 18px; overflow: hidden; background: var(--deep); text-align: left; }
+.cover-face { position: absolute; inset: 0; background-size: cover; background-position: center top; }
+.cover::after { content: ''; position: absolute; inset: auto 0 0 0; height: 55%; background: linear-gradient(transparent, rgba(0, 0, 0, .7)); pointer-events: none; }
+.cover-name { position: absolute; z-index: 1; left: 12px; right: 12px; bottom: 12px; font-size: 15px; line-height: 19px; font-weight: 700; color: #fff; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cover-n { position: absolute; z-index: 1; top: 10px; right: 12px; font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, .86); text-shadow: 0 1px 8px rgba(0, 0, 0, .5); font-variant-numeric: tabular-nums; }
+/* A tiffin's chapters side by side (ChapterSheet.tsx): from Focus's rail and from a cover in Mine, the one on stage marked. */
+.chapters { position: fixed; inset: 0; z-index: 40; display: grid; grid-template-rows: auto 1fr; background: rgba(8, 8, 10, .96); animation: chapters-in 240ms var(--ease) both; }
+@keyframes chapters-in { from { opacity: 0; } }
+.chapters-head { display: flex; align-items: center; gap: 8px; padding: calc(var(--safe-top) + 14px) 16px 0 20px; }
+.chapters-head h2 { flex: 1; margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; color: #fff; }
+.chapters-head button { width: 44px; height: 44px; display: grid; place-items: center; color: #fff; }
+.chapters-strip { display: flex; align-items: center; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 19vw calc(var(--safe-bottom) + 72px); scrollbar-width: none; overscroll-behavior-x: contain; }
+.chapters-strip::-webkit-scrollbar { display: none; }
+.chapter { position: relative; flex: 0 0 auto; width: min(62vw, 320px); scroll-snap-align: center; display: grid; gap: 8px; text-align: left; color: #fff; }
+.chapter-face { display: block; aspect-ratio: 390 / 844; max-height: 62dvh; border-radius: 16px; background-color: var(--deep); background-size: cover; background-position: center top; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
+.chapter[data-on] .chapter-face { box-shadow: 0 0 0 2px #fff; }
+.chapter-n { position: absolute; top: 10px; left: 12px; font-size: 12px; font-weight: 700; color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, .6); font-variant-numeric: tabular-nums; }
+.chapter-title { font-size: 14px; line-height: 18px; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.chapters-exit { position: absolute; bottom: calc(var(--safe-bottom) + 20px); left: max(12px, calc(env(safe-area-inset-left) + 4px)); width: 44px; height: 44px; display: grid; place-items: center; }
+.chapters-exit i { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: rgba(255, 255, 255, .92); }
+@media (prefers-reduced-motion: reduce) { .chapters { animation: none; } }
