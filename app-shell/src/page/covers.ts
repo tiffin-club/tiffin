@@ -26,7 +26,21 @@ const FILES_BYTES = 5_000_000;
 /** A page whose shot failed this many times, a day or a week apart, is not tried again by the clock. */
 export const GIVE_UP_AFTER = 2;
 const FOREVER_S = 100 * 365 * 24 * 3600;
-export const COVER_NAME = 'look-front.jpg';
+/** The cover's name: shot in the box Focus tells a page (FOCUS_BOX), so its card and its first frame in Focus match (12-20). */
+export const COVER_NAME = 'front-focus.jpg';
+/** The name covers had when they were shot with no box: shot again, a few a tick, in the box. */
+export const OLD_COVER = 'look-front.jpg';
+/**
+ * The box Focus tells a page on a phone (web/src/Pages.tsx measure): the island at the top, the rail on the right, the
+ * way out at the foot on the left (owner 12-20: "왜 화면이 전채에서 작아지는가": the card and Focus must be the same work).
+ */
+export const FOCUS_BOX = { top: 59, right: 56, bottom: 98, left: 0 } as const;
+/** A page's html, told the Focus box from its first frame, as the bridge tells it in the app. */
+export function inFocusBox(html: string): string {
+  const b = FOCUS_BOX, css = `<style data-tiffin="box">:root{--tf-safe-top:${b.top}px;--tf-safe-right:${b.right}px;--tf-safe-bottom:${b.bottom}px;--tf-safe-left:${b.left}px;--tf-top:${b.top}px}</style>`;
+  const head = html.match(/<head[^>]*>/i);
+  return head?.index !== undefined ? html.slice(0, head.index + head[0].length) + css + html.slice(head.index + head[0].length) : css + html;
+}
 /** A box asleep wakes in up to a minute (cside/src/index.ts), then plays the page for about fifteen seconds. */
 export const COVER_MS = 90_000;
 
@@ -62,14 +76,14 @@ export async function coverMissing(env: CoversEnv, n = COVERS_PER_TICK, now = Da
   if (!env.CSIDE || !env.DB || !env.R2) return done;
   const db = env.DB, r2 = env.R2;
   let stop = false;
-  const rows = (await db.prepare('SELECT id FROM pages WHERE cover IS NULL AND hidden_at IS NULL AND disabled_at IS NULL AND made_at <= ? ORDER BY made_at DESC').bind(now - SETTLED_MS).all<{ id: string }>()).results;
+  const rows = (await db.prepare('SELECT id FROM pages WHERE (cover IS NULL OR cover = ?) AND hidden_at IS NULL AND disabled_at IS NULL AND made_at <= ? ORDER BY cover IS NOT NULL, made_at DESC').bind(OLD_COVER, now - SETTLED_MS).all<{ id: string }>()).results;
   for (const { id } of rows) {
     if (await held(db, 'cover:' + id, now)) continue;
     if (stop || done.shot.length + done.failed.length >= n) { done.left++; continue; }
     const html = await (await r2.get(`pages/${id}/index.html`))?.text();
     let front: string | null = null;
     // A box that did not answer (asleep, starting, busy) is no fault of the page: nothing is held, the tick stops and says why.
-    try { front = html ? await frontOf(env, 'covers', html, await filesOf(r2, id), COVER_MS) : null; } catch (e) {
+    try { front = html ? await frontOf(env, 'covers', inFocusBox(html), await filesOf(r2, id), COVER_MS) : null; } catch (e) {
       done.down = (e as Error).message; stop = true;
       if (/timeout/i.test(done.down)) { done.failed.push(id); await failed(db, id, SLOW_S, now); } else done.left++;
       continue;
@@ -80,8 +94,20 @@ export async function coverMissing(env: CoversEnv, n = COVERS_PER_TICK, now = Da
       stop = true; continue;
     }
     await r2.put(`pages/${id}/assets/${COVER_NAME}`, Uint8Array.from(atob(front), (c) => c.charCodeAt(0)), { httpMetadata: { contentType: 'image/jpeg' } });
-    await db.prepare('UPDATE pages SET cover = ? WHERE id = ? AND cover IS NULL').bind(COVER_NAME, id).run();
+    await db.prepare('UPDATE pages SET cover = ? WHERE id = ? AND (cover IS NULL OR cover = ?)').bind(COVER_NAME, id, OLD_COVER).run();
     done.shot.push(id);
   }
   return done;
+}
+
+/** A page just uploaded with no picture of its own: its first screen is shot now, in the Focus box, not on the next tick. */
+export async function coverNow(env: CoversEnv, id: string): Promise<boolean> {
+  if (!env.CSIDE || !env.DB || !env.R2) return false;
+  const html = await (await env.R2.get(`pages/${id}/index.html`))?.text();
+  if (!html) return false;
+  const front = await frontOf(env, 'covers', inFocusBox(html), await filesOf(env.R2, id), COVER_MS).catch(() => null);
+  if (!front) return false;
+  await env.R2.put(`pages/${id}/assets/${COVER_NAME}`, Uint8Array.from(atob(front), (c) => c.charCodeAt(0)), { httpMetadata: { contentType: 'image/jpeg' } });
+  await env.DB.prepare('UPDATE pages SET cover = ? WHERE id = ? AND cover IS NULL').bind(COVER_NAME, id).run();
+  return true;
 }

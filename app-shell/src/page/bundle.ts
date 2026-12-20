@@ -1,4 +1,5 @@
 import { featOf, featRead, type Feat } from './feat.js';
+import { coverNow } from './covers.js';
 import { SHARED, copyIdOf, shareCopy } from './copy.js';
 import { canSee, linkKey, type LinkEnv } from './link.js';
 import { detailsOf, view, VISITOR } from './views.js';
@@ -291,6 +292,9 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     .bind(id, tiffin.id, personId, title, subtitle, cover, color, now, now, originOf(by), takeOf, placeOf(env), JSON.stringify(featOf(html, color))).run();
   await revise(env, id, data, by, now);
   await kept(env.DB, tiffin.id, by, now);
+  // A page with no picture of its own gets its first screen as its card's picture now, after the answer (covers.ts).
+  const wait = (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT;
+  if (!cover && wait && env.CSIDE) wait(coverNow(env as Parameters<typeof coverNow>[0], id).catch(() => false));
   // A connected app's word on its own work is kept with the page; the app's own agent is measured from its run (src/page/meta.ts).
   if (by !== 'tiffin') await recordReported(env.DB, id, by, reportedOf(b.meta), now).catch(() => undefined);
   // Kept on the static gate alone (no eyes, or the day's looks spent): said so on its meta, never passed as played.
