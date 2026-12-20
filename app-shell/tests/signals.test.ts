@@ -38,6 +38,9 @@ describe('signals follow the person', () => {
     expect(signalOf({ page: 'not a page', read_at: T })).toBeNull();
     expect(signalOf({ page: 'pg_abcdefghijkl' })).toBeNull();
     expect(signalOf({ page: 'pg_abcdefghijkl', w: 1 })).toBeNull();
+    expect(signalOf({ page: 'pg_abcdefghijkl', w: 1, w_at: 'x' })).toBeNull();
+    // The device's copy of a page only read: w 0 and no w_at, as web/src/signals.ts sends it (the first staging sync was refused for this).
+    expect(signalOf({ page: 'pg_abcdefghijkl', read_at: T, used: null, w: 0, w_at: null, h: null, left_at: null, done: false })).toMatchObject({ read_at: T, w: 0, w_at: null });
     expect(signalOf({ page: 'pg_abcdefghijkl', read_at: Date.now() + 864e5 })).toBeNull();
     const { db } = d1();
     const r = await signals(new Request(ORIGIN + '/api/signals'), { DB: db });
