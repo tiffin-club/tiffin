@@ -25,6 +25,7 @@ import { compileDay, inboxOf, itemsIn, itemsOfDay, submitDraft } from '../squirr
 import { mostOf, type SquirrelEnv } from '../squirrel/routes.js';
 import { eventsAfter } from '../squirrel/events.js';
 import { showNewest } from '../squirrel/page.js';
+import { CHUNK_MAX, PARTS_MAX, appendChunk, dropUploads, fromUploads, startUpload } from './uploads.js';
 
 /*
  * tiffin's MCP server (Streamable HTTP, answered as plain JSON). An AI app the person connected hands tiffin what the
@@ -46,7 +47,7 @@ const FLOOR = 'It is played once on phone screens before it is kept, and it is r
  * What an app is told tiffin is, once, when it connects (the upload pivot, 2026-12-19): a plain account of uploading and
  * sharing. tiffin runs no curator voice through someone else's agent.
  */
-const INSTRUCTIONS = 'tiffin keeps the web apps a person\'s agents make, and passes them on. When the person asks to put something on tiffin, upload it with publish_page: its whole html and its own files. A tiffin is one subject\'s magazine and each page is its next chapter, full-bleed at a magazine\'s ratio, alive to the touch, with its category, tags and audience. It goes into their Mine, listed nowhere else, and the answer gives its link: whoever has the link plays it, signed in or not, until the person stops the link in tiffin. To change what a page shows later, give it new data with set_page_data. Every page plays sandboxed: it reaches no server, only its own files and the libraries publish_page names. When the person keeps a daily journal on tiffin, read the day\'s items with squirrel_inbox, decide each and write the draft with squirrel_draft; the person approves it in tiffin.';
+const INSTRUCTIONS = 'tiffin keeps the web apps a person\'s agents make, and passes them on. When the person asks to put something on tiffin, upload it with publish_page: its whole html and its own files. Where one tool call can carry only about 64 KB (claude.ai), send a larger html or file in pieces: start_page_upload, then append_page_chunk with chunks of 40 to 50 KB, then publish_page with the upload_id in place of html (or in place of an asset\'s url or base64). A tiffin is one subject\'s magazine and each page is its next chapter, full-bleed at a magazine\'s ratio, alive to the touch, with its category, tags and audience. It goes into their Mine, listed nowhere else, and the answer gives its link: whoever has the link plays it, signed in or not, until the person stops the link in tiffin. To change what a page shows later, give it new data with set_page_data. Every page plays sandboxed: it reaches no server, only its own files and the libraries publish_page names. When the person keeps a daily journal on tiffin, read the day\'s items with squirrel_inbox, decide each and write the draft with squirrel_draft; the person approves it in tiffin.';
 /*
  * On hold since the upload pivot (2026-12-19, CONTEXT.md): the curator's tracks, its alignment and a store's tiffin. Not
  * listed, so an agent is offered upload and share alone; an app that already calls them is still answered.
@@ -105,15 +106,16 @@ const TOOLS = [
   },
   {
     name: 'publish_page',
-    description: 'Put a web app on tiffin for this person: when they say "put this on tiffin" (or upload it, keep it, share it), call this once with its whole html and its own files. It goes into their Mine, private, and the answer says where it opens. File it by subject, a few words on what it is; a subject they already keep has its tiffin, so read my_tiffins first and give that tiffin by its id, and make a new tiffin only for a new subject. Where one page keeps up with something that moves, change that page with set_page_data and do not publish another. A page whose data comes from a public JSON API with no key stays alive with no model: give keep, or declare it in the page\'s head as <script type="application/json" id="tiffin-keep">{"url", "gives" (one to three), "pick" (the paths read), "into" (page data path: picked path)}</script>, and tiffin copies the picked values into its data daily. Any web app is welcome: a game, a tool, a story, a 3D scene, with or without motion. Give its html whole; its files (scripts, styles, pictures, clips, fonts, models) as assets, an https address tiffin fetches once, now, or base64, named like lake.jpg, and referenced in the html as assets/lake.jpg. A built app goes up as built: its index.html as html and the files of its assets folder as assets, built with relative paths (Vite base: \'./\'). It plays sandboxed: it cannot reach any server or any file that is not one of its assets; libraries load from cdn.jsdelivr.net, unpkg.com, cdnjs.cloudflare.com or esm.sh. Fonts: ' + FONTS_NOTE + '. ' + KIT_NOTE + '. Its data is in window.__INITIAL_DATA__ from the first frame and can change later with set_page_data. In the page, tiffin.load() gives {data, mine} and tiffin.action({key: value}) keeps what the person did. The answer gives its link: give it to the person to keep or send on; whoever opens it plays the page, signed in or not, until the person stops the link in tiffin. It is listed nowhere (not in the Lounge) unless they post it there. In an app that shows tiffin\'s card, it plays in the message that answers this call. Each call makes a new page. Pictures written into the html as data: addresses are taken out into assets for you. Returns the page\'s card and where to open it. ' + CHAPTER + ' ' + FLOOR + ' ' + FRESH + ' ' + BOUNDARY,
+    description: 'Put a web app on tiffin for this person: when they say "put this on tiffin" (or upload it, keep it, share it), call this once with its whole html and its own files. It goes into their Mine, private, and the answer says where it opens. File it by subject, a few words on what it is; a subject they already keep has its tiffin, so read my_tiffins first and give that tiffin by its id, and make a new tiffin only for a new subject. Where one page keeps up with something that moves, change that page with set_page_data and do not publish another. A page whose data comes from a public JSON API with no key stays alive with no model: give keep, or declare it in the page\'s head as <script type="application/json" id="tiffin-keep">{"url", "gives" (one to three), "pick" (the paths read), "into" (page data path: picked path)}</script>, and tiffin copies the picked values into its data daily. Any web app is welcome: a game, a tool, a story, a 3D scene, with or without motion. Give its html whole; its files (scripts, styles, pictures, clips, fonts, models) as assets, an https address tiffin fetches once, now, or base64, named like lake.jpg, and referenced in the html as assets/lake.jpg. A built app goes up as built: its index.html as html and the files of its assets folder as assets, built with relative paths (Vite base: \'./\'). It plays sandboxed: it cannot reach any server or any file that is not one of its assets; libraries load from cdn.jsdelivr.net, unpkg.com, cdnjs.cloudflare.com or esm.sh. Fonts: ' + FONTS_NOTE + '. ' + KIT_NOTE + '. Where one tool call can carry only about 64 KB (claude.ai), send a larger html or file in pieces: start_page_upload, then append_page_chunk with chunks of 40 to 50 KB, then this call with upload_id in place of html, or an asset with upload_id in place of url or base64. Its data is in window.__INITIAL_DATA__ from the first frame and can change later with set_page_data. In the page, tiffin.load() gives {data, mine} and tiffin.action({key: value}) keeps what the person did. The answer gives its link: give it to the person to keep or send on; whoever opens it plays the page, signed in or not, until the person stops the link in tiffin. It is listed nowhere (not in the Lounge) unless they post it there. In an app that shows tiffin\'s card, it plays in the message that answers this call. Each call makes a new page. Pictures written into the html as data: addresses are taken out into assets for you. Returns the page\'s card and where to open it. ' + CHAPTER + ' ' + FLOOR + ' ' + FRESH + ' ' + BOUNDARY,
     inputSchema: { type: 'object', properties: {
       tiffin: { type: 'string', description: 'The tiffin it goes into, by id (tr_...); or give subject' },
       take_of: { type: 'string', description: 'Optional: a page of theirs (pg_...) this page is another take of, on the same subject (another year, another angle, another form). It goes into that page\'s tiffin, and the person sees it by sweeping that page sideways. Give tiffin or subject only when it is not a take' },
       subject: { type: 'string', description: 'The tiffin it goes into, by subject (found, or made); such as "Banff trip". Use it only for a subject they do not keep yet; a tiffin they keep goes by its id. ' + NAMED },
       title: { type: 'string', description: 'The page\'s title, at most 80 characters' },
       subtitle: { type: 'string', description: 'One line under it, at most 120 characters' },
-      html: { type: 'string', description: 'The whole page, one html document, at most 6 MB once any data: pictures in it are taken out into assets' },
-      assets: { type: 'array', maxItems: 40, items: { type: 'object', properties: { name: { type: 'string' }, url: { type: 'string' }, capture: { type: 'string', description: 'An id (cap_...) from look_at_page or watch_video, held for an hour; instead of url or base64' }, base64: { type: 'string' } }, required: ['name'], additionalProperties: false },
+      html: { type: 'string', description: 'The whole page, one html document, at most 10 MB once any data: pictures in it are taken out into assets; or give upload_id' },
+      upload_id: { type: 'string', description: 'Instead of html: an upload (up_...) from start_page_upload, its chunks sent with append_page_chunk; let go of once the page is up' },
+      assets: { type: 'array', maxItems: 40, items: { type: 'object', properties: { name: { type: 'string' }, url: { type: 'string' }, capture: { type: 'string', description: 'An id (cap_...) from look_at_page or watch_video, held for an hour; instead of url or base64' }, upload_id: { type: 'string', description: 'An upload (up_...) of kind asset from start_page_upload, its base64 sent in chunks; instead of url or base64' }, base64: { type: 'string' } }, required: ['name'], additionalProperties: false },
         description: 'Its own files (js mjs css svg jpg png webp gif avif mp4 webm mp3 m4a ogg woff woff2 json, and for 3D glb gltf bin ktx2 hdr wasm), flat, no folders, 16 MB each, 24 MB together; a larger file goes up on its own with PUT /api/pages/<id>/assets/<name>, up to 64 MB' },
       data: { description: 'Its data, any JSON: what the page shows that will change' },
       cover: { type: 'string', description: 'The asset its card shows, by name' },
@@ -138,13 +140,32 @@ const TOOLS = [
           pick: { type: 'array', minItems: 1, maxItems: 10, items: { type: 'string' }, description: 'The JSON dot paths to read from its answer, such as "features.0.properties.mag"' },
           into: { type: 'object', description: 'Where each picked value goes in the page\'s data: {"page data dot path": "picked path"}, at most ten', additionalProperties: { type: 'string' } },
         }, required: ['url', 'gives', 'pick', 'into'], additionalProperties: false },
-    }, required: ['title', 'html'], additionalProperties: false },
+    }, required: ['title'], additionalProperties: false },
     // Not open-world: the page stays in tiffin, in the person's own Mine. Assets are only fetched in, once.
     annotations: { title: 'Publish a page to my Mine', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     // The message it answers shows the page itself, for the person who made it (src/connector/card.ts).
     // ChatGPT shows the skybridge card (openai/outputTemplate); MCP Apps hosts such as Claude render ui.resourceUri,
     // which must be the text/html;profile=mcp-app view (src/connector/card.ts).
     _meta: { 'openai/outputTemplate': CARD_URI, ui: { resourceUri: APP_URI }, 'openai/toolInvocation/invoking': 'Keeping it in your Mine', 'openai/toolInvocation/invoked': 'In your Mine' },
+  },
+  {
+    name: 'start_page_upload',
+    description: 'Start sending a page\'s html, or one of its files, in pieces, where one tool call can carry only about 64 KB (claude.ai). Returns an upload_id (up_...). Send the pieces with append_page_chunk, then give the id to publish_page: as upload_id for the html, or as an asset\'s upload_id for a file. An upload is held for a day, for this person alone.',
+    inputSchema: { type: 'object', properties: {
+      kind: { type: 'string', enum: ['html', 'asset'], description: 'html: the page itself, sent as text; asset: one of its files, sent as base64' },
+      name: { type: 'string', description: 'For an asset: its file name, such as lake.jpg' },
+    }, required: ['kind'], additionalProperties: false },
+    annotations: { title: 'Start an upload in pieces', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
+    name: 'append_page_chunk',
+    description: `Send one piece of an upload from start_page_upload: index 0 first, then 1, 2 and on, 40 to 50 KB each (at most ${CHUNK_MAX} characters). Html goes as its own text, cut between characters; a file goes as its base64, cut anywhere. The same index sent again replaces that piece. At most ${PARTS_MAX} pieces, 10 MB of html or 16 MB of a file. When every piece is sent, call publish_page with the upload_id.`,
+    inputSchema: { type: 'object', properties: {
+      upload_id: { type: 'string', description: 'The upload, up_...' },
+      index: { type: 'integer', minimum: 0, maximum: PARTS_MAX - 1, description: 'Where this piece goes, from 0' },
+      chunk: { type: 'string', description: 'The piece: html text, or base64 for an asset' },
+    }, required: ['upload_id', 'index', 'chunk'], additionalProperties: false },
+    annotations: { title: 'Send a piece of an upload', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
     name: 'open_page',
@@ -313,6 +334,15 @@ const SAID: Record<string, string> = {
   CAPTURE_GONE: 'A capture id is not held any more (they are held for an hour, for the person who captured them). Capture it again.',
   BAD_LOOK: 'Give a public https address of a page, or of a YouTube clip.',
   LOOK_LIMIT: 'Enough pages and clips looked at for today. Try again tomorrow.',
+  NO_UPLOAD: 'There is no upload of this person\'s by that id (an upload is held for a day, for the person who started it). Start it again with start_page_upload.',
+  BAD_UPLOAD: 'Give kind, html or asset, and for an asset a plain file name.',
+  BAD_CHUNK: `A chunk is a string of 1 to ${CHUNK_MAX} characters at an integer index from 0 to ${PARTS_MAX - 1}; an asset's chunk is base64.`,
+  UPLOAD_TOO_BIG: 'This chunk takes the upload past 10 MB of html, or 16 MB of one file. It was not kept.',
+  UPLOAD_EMPTY: 'The upload has no chunks. Send them with append_page_chunk, from index 0.',
+  UPLOAD_MISSING: 'The upload is not whole; nothing was put together. Send the missing chunks with append_page_chunk, by index:',
+  UPLOAD_NOT_HTML: 'That upload is a file (kind asset), not a page\'s html: give it as an asset\'s upload_id.',
+  UPLOAD_NOT_ASSET: 'That upload is a page\'s html (kind html), not a file: give it as publish_page\'s upload_id.',
+  UPLOAD_AND_HTML: 'Give html or upload_id, not both.',
 };
 
 /** What a refused appeal means. */
@@ -444,14 +474,25 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           if (!at) return ok(m.id, text('Only the person who made this page can open it.', true));
           return ok(m.id, { content: [{ type: 'text', text: name === 'open_page' ? 'Opened.' : 'Kept.' }], structuredContent: at });
         }
+        if (name === 'start_page_upload' || name === 'append_page_chunk') {
+          if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
+          const r = name === 'start_page_upload' ? await startUpload(env.R2, who.person, args) : await appendChunk(env.R2, who.person, args);
+          if ('error' in r) return ok(m.id, text(SAID[r.error]!, true));
+          return ok(m.id, text('id' in r ? `upload_id: ${r.id}\nSend its pieces with append_page_chunk from index 0, then give it to publish_page.` : `Kept piece ${String(args.index)}: ${r.parts} piece${r.parts === 1 ? '' : 's'}, ${r.bytes} bytes so far.`));
+        }
         if (name === 'publish_page' || name === 'set_page_data') {
           if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
           const at = { ...env, DB: env.DB!, R2: env.R2 };
-          const [out] = name === 'publish_page' ? await publishPage(at, who.person, args, get, by) : await patchData(at, who.person, String(args.id ?? ''), args.data, by);
+          // A page sent in pieces is put together first, then goes through the same door as one sent whole.
+          const up = name === 'publish_page' ? await fromUploads(env.R2, who.person, args) : { args, used: [] };
+          if ('error' in up) return ok(m.id, text(up.missing ? `${SAID[up.error]} ${up.missing.join(', ')}.` : SAID[up.error]!, true));
+          const given = up.args;
+          const [out] = name === 'publish_page' ? await publishPage(at, who.person, given, get, by) : await patchData(at, who.person, String(args.id ?? ''), args.data, by);
+          if (!('error' in out)) await dropUploads(env.R2, who.person, up.used);
           // A pipe (src/track/sources.ts): the page is kept from its API with no model, its tiffin read daily.
           let piped = '';
           // The keep comes as publish_page's own argument, or, where the agent's app lists none, declared in the page's head (keepOfHtml).
-          const keep = name === 'publish_page' ? (args.keep && typeof args.keep === 'object' ? args.keep as Record<string, unknown> : typeof args.html === 'string' ? keepOfHtml(args.html) : null) : null;
+          const keep = name === 'publish_page' ? (given.keep && typeof given.keep === 'object' ? given.keep as Record<string, unknown> : typeof given.html === 'string' ? keepOfHtml(given.html) : null) : null;
           if (keep && !('error' in out)) piped = await pipeFor(at, who.person, out.id, out.tiffin, out.title, keep, get);
           if ('error' in out) return ok(m.id, text([SAID[out.error] ?? out.error, ...(judgedOf(out).repair ? [`fix this one line first: ${judgedOf(out).repair!.line}`] : []), ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`), ...(judgedOf(out).gates ? [gatesLine(judgedOf(out).gates!)] : [])].join('\n'), true));
           const said = text(`${out.title} is ${name === 'publish_page' ? (out.link ? `in their Mine, listed nowhere else. Its link, for whoever they send it to (it plays signed in or not, until they stop it in tiffin): ${out.link}\nIn tiffin` : 'in their Mine, private: it opens for them alone, in this chat where the app shows tiffin\'s card, and by this link after one sign-in to tiffin where that browser has none') : 'up to date'}: ${out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}${out.cover ? `\ncover: ${out.cover}` : ''}${'about' in out && out.about ? `\n${aboutLine(out.about)}` : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next page:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + piped) as object;
