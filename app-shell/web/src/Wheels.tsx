@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
+import { feel } from './feel.js';
 import { LAPS, START_YEAR, detent, lapRow, recentre, startRow, ticks, valueOf, yearsBack } from './wheel.js';
 
 /*
@@ -18,21 +19,8 @@ const ORDER: Part[] = (() => {
 })();
 const MONTHS = Array.from({ length: 12 }, (_, i) => new Intl.DateTimeFormat('en-US', { month: 'short' }).format(new Date(2000, i, 1)));
 
-/**
- * The ratchet's click is felt, not heard: a short buzz where the phone can, the vibration API, or on iOS (Safari 18+,
- * which has none) the tick a switch gives when its label is pressed.
- */
-let tap: HTMLLabelElement | null = null;
-const buzz = (): void => {
-  if (navigator.vibrate) { navigator.vibrate(4); return; }
-  if (!tap) {
-    tap = document.createElement('label'); tap.ariaHidden = 'true'; tap.style.display = 'none';
-    const s = document.createElement('input'); s.type = 'checkbox'; s.setAttribute('switch', ''); s.tabIndex = -1;
-    tap.append(s); document.body.append(tap);
-  }
-  tap.click();
-};
-const click = buzz;
+/** The ratchet's click is felt, not heard: one short tick a row where the phone can (feel.ts). */
+const click = (): void => feel('tick');
 
 /**
  * One rolling column. A pick is the row it comes to rest on; `hand` says whether the person rolled it there. The
