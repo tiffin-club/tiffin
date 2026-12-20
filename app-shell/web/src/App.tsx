@@ -34,6 +34,8 @@ import { addressOf, linkOf } from './stand.js';
 import { arrive, namesPage, type Closed } from './arrive.js';
 import { Shut, type Way } from './Shut.js';
 import { Strip, type Shelf as Bay } from './Strip.js';
+import { Maker } from './Maker.js';
+import { LOOKED, lookedOf } from './looked.js';
 import { Player } from './Player.js';
 import { isNews, lineOf, sawUsed, SEEN, seenOf, shelfOf, type Shelf } from './strip.js';
 
@@ -171,6 +173,11 @@ export function App(): JSX.Element {
   // What the person marked, kept on the server (src/marks/marks.ts); the screen moves first, a refusal puts it back.
   const [marks, setMarks] = useState<Marks>({ like: [], favorite: [], report: [] });
   const [more, setMore] = useState(false);
+  // A maker's page (Maker.tsx), asked by the work whose name was tapped.
+  const [maker, setMaker] = useState<string | null>(null);
+  // When the person last looked at the Lounge, on this device: a work changed since breathes (looked.ts). Read once, then moved on.
+  const [since] = useState(() => lookedOf(localStorage.getItem(LOOKED)));
+  useEffect(() => { localStorage.setItem(LOOKED, String(Date.now())); }, []);
   /** A card tapped quickly in the Lounge (shield.ts): its menu is up, and the rows act on its page. */
   const [pick, setPick] = useState<{ id: string; shelf: Bay['id'] } | null>(null);
   useEffect(() => { if (!more) setPick(null); }, [more]);
@@ -475,7 +482,7 @@ export function App(): JSX.Element {
         <div className="cube" style={{ transform: cubeTransform(rest, cubeAngle(drawn)), transition: turning ? `transform ${CUBE_MS}ms var(--ease)` : 'none', '--cube-ms': `${CUBE_MS}ms` } as CSSProperties}>
           {/* The Lounge, first: its featured page full screen, then every page in big cards. A slow press on one breaks through into Focus. */}
           <div className="face" data-face="lounge" data-on={tab === 'lounge' ? '' : undefined} inert={tab !== 'lounge'} style={{ transform: faceTransform(rest, tab === 'lounge', 'lounge') }}>
-            <Strip pager featured={featured} shelves={shelves} news={(p) => isNews(p, seen)} onOpen={(id, b) => setFocused({ line: b, id })} onMenu={(id, b) => { setPick({ id, shelf: b }); setMore(true); }}
+            <Strip pager since={since} onMaker={setMaker} featured={featured} shelves={shelves} news={(p) => isNews(p, seen)} onOpen={(id, b) => setFocused({ line: b, id })} onMenu={(id, b) => { setPick({ id, shelf: b }); setMore(true); }}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
           {/* Mine: the person's own, reached only by the pill. */}
@@ -505,6 +512,7 @@ export function App(): JSX.Element {
     {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" data-sound="none" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
     <Curtain ko={ko} first={firstVisit} docked={panel > 0} state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom} />
     {said && page && <Comments page={page} me={me?.person ? { name: me.person.name, picture: me.person.picture } : null} onClose={() => setSaid(false)} onCount={(n) => setCounts((c) => ({ ...c, [page.id]: n }))} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}
+    {maker && <Maker page={maker} onClose={() => setMaker(null)} onOpen={(line, id) => { setMaker(null); setFocused({ line, id }); }} />}
     {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => { setMore(false); setPick(null); }} viaKey={page.id === sharedPage ? sharedKey : null}
       from={pick && !focus ? 'card' : undefined}
       head={pick && !focus ? <div className="rows">

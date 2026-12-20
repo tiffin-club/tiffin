@@ -1,7 +1,8 @@
 import { goOf, handoff } from './go.js';
 import { curatorOf, type By } from './curator.js';
 import { personOf } from '../account/auth.js';
-import { loungePages, pagesOf as ownPages, placeOf } from '../page/bundle.js';
+import { makerOf } from '../page/maker.js';
+import { loungePages, loungeSince, pagesOf as ownPages, placeOf } from '../page/bundle.js';
 import { nest, takesOf } from '../page/takes.js';
 import { linkKey, type LinkEnv } from '../page/link.js';
 import { copyIdOf } from '../page/copy.js';
@@ -19,7 +20,7 @@ import { base, cardPictures, readStore, storeUrl, type Fetch, type Seen, type St
  * makes it again. Lounge shows every store's tiffin; Mine shows the ones you made. The pages are drawn from what was
  * read each time they are asked for, so a better page design reaches every tiffin at once.
  */
-export interface StoreEnv extends LinkEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; PLACE?: string; /** A twin's own day's makes, from wrangler.toml's env vars (#597). Production never sets it. */ MAKES_PER_DAY?: string }
+export interface StoreEnv extends LinkEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; PLACE?: string; LOUNGE_SINCE?: string; /** A twin's own day's makes, from wrangler.toml's env vars (#597). Production never sets it. */ MAKES_PER_DAY?: string }
 export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; /** What the feed adds: how many comments the page holds (src/marks/comments.ts). */ comments?: number; /** The card's picture. */ cover?: string; /** The curator's mark (curator.ts). */ by?: By }
 
 /** The day's makes: 12. A twin opens it in wrangler.toml's [env.staging]/[env.hermes] vars (MAKES_PER_DAY, #597); production keeps 12. */
@@ -171,6 +172,14 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
   const forked = (await forks(request, env)) ?? (await handoff(request, env));
   if (forked) return forked;
 
+  // A maker's public page, asked by one of their Lounge works (src/page/maker.ts).
+  if (path === '/api/maker' && request.method === 'GET') {
+    const id = url.searchParams.get('page') ?? '';
+    if (!env.DB || !/^(pg_[a-z0-9]{1,40}|t-[a-z0-9-]{1,48}(\.\d{1,2})?)$/.test(id)) return json({ error: 'NOT_FOUND' }, 404);
+    const m = await makerOf(env.DB, id, placeOf(env), loungeSince(env));
+    return m ? json(m) : json({ error: 'NOT_FOUND' }, 404);
+  }
+
   if (path === '/api/feed' && request.method === 'GET') {
     if (!env.DB) return json({ pages: house });
     const tab = url.searchParams.get('tab'), mine = tab === 'mine';
@@ -185,11 +194,12 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     const stores = mine ? await Promise.all(rows.map((r) => storeOf(env, r).catch(() => null))) : [];
     const made = [...(p ? [...await keyed(env as LinkEnv & { DB: D1Database }, await ownPages(env.DB, p.id, placeOf(env))), ...await keptPagesOf(env, p.id), ...await forkPagesOf(env, p.id)] : []), ...rows.flatMap((r, i) => pagesOf(r, stores[i]))];
     // The Lounge leads with what was posted last, a page sent from Mine and a store's tiffin alike, then the house's.
-    const sent = mine ? [] : await loungePages(env.DB, placeOf(env));
+    const since = loungeSince(env);
+    const sent = mine ? [] : await loungePages(env.DB, placeOf(env), since);
     // Mine is only what the person keeps (owner 2026-12-19, the strip): nothing of theirs, it is empty, and the home says so by its shape.
     let pages: (PageInfo & { takes?: PageInfo[] })[] = mine ? made
       : marked ? [...sent.map(({ at: _, ...page }) => page), ...made, ...house]
-      : [...byPosted(sent.map(({ at, ...page }) => ({ at, pages: [page] })), rows.map((r) => ({ at: r.made_at ?? 0, pages: pagesOf(r) }))), ...house];
+      : [...byPosted(sent.map(({ at, ...page }) => ({ at, pages: [page] })), rows.filter((r) => (r.made_at ?? 0) >= since).map((r) => ({ at: r.made_at ?? 0, pages: pagesOf(r) }))), ...(since ? [] : house)];
     // A subject is listed once, its other takes under it (src/page/takes.ts).
     // A take of the person's own carries its key too, so a take they share plays for whoever it is sent to.
     const takes = mine ? await keyed(env as LinkEnv & { DB: D1Database }, await takesOf(env.DB, pages.map((x) => x.id))) : await takesOf(env.DB, pages.map((x) => x.id));
