@@ -6,11 +6,14 @@ import { d1 } from './d1.js';
 /** A signed-in person with a session jar, an in-memory D1 and R2, and the squirrel's routes (tests/squirrel-*.test.ts). */
 export const ORIGIN = 'https://staging.tiffin.club';
 export function r2() {
-  const kept = new Map<string, { bytes: number; type?: string }>();
+  const kept = new Map<string, { bytes: number; type?: string; data: Uint8Array }>();
+  const obj = (o: { data: Uint8Array }, range?: { offset: number; length: number }) => { const d = range ? o.data.slice(range.offset, range.offset + range.length) : o.data; return { body: d, size: o.data.length, arrayBuffer: async () => d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) }; };
   return {
     kept,
     r2: {
-      put: async (k: string, v: Uint8Array, o?: { httpMetadata?: { contentType?: string } }) => { kept.set(k, { bytes: v.length, type: o?.httpMetadata?.contentType }); return {}; },
+      put: async (k: string, v: Uint8Array | string, o?: { httpMetadata?: { contentType?: string } }) => { const data = typeof v === 'string' ? new TextEncoder().encode(v) : v; kept.set(k, { bytes: data.length, type: o?.httpMetadata?.contentType, data }); return {}; },
+      head: async (k: string) => { const o = kept.get(k); return o ? { size: o.data.length } : null; },
+      get: async (k: string, opt?: { range?: { offset: number; length: number } }) => { const o = kept.get(k); return o ? obj(o, opt?.range) : null; },
       list: async ({ prefix }: { prefix: string }) => ({ objects: [...kept.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key })), truncated: false }),
       delete: async (ks: string | string[]) => { for (const k of [ks].flat()) kept.delete(k); },
     } as unknown as R2Bucket,

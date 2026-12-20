@@ -21,6 +21,9 @@ export const KNOBS: readonly Knob[] = [
   { key: 'makes_per_day', env: 'MAKES_PER_DAY', group: 'limits', label: 'Makes a person a day', kind: 'int', min: 1, max: 1000, dflt: 12, twin: true },
   { key: 'pages_per_day', env: 'PAGES_PER_DAY', group: 'limits', label: 'Pages a person a day', kind: 'int', min: 1, max: 1000, dflt: 40, twin: true },
   { key: 'uploads_per_day', env: 'UPLOADS_PER_DAY', group: 'limits', label: 'Own uploads a person a day', kind: 'int', min: 1, max: 1000, dflt: 20, twin: true },
+  { key: 'tts_micros_per_char', env: 'TTS_MICROS_PER_CHAR', group: 'limits', label: 'Journal voice · micro dollars a character', kind: 'int', min: 1, max: 10_000, dflt: 11 },
+  { key: 'tts_month_micros', env: 'TTS_MONTH_MICROS', group: 'limits', label: 'Journal voice · micro dollars a person a month', kind: 'int', min: 0, max: 1_000_000_000, dflt: 5_000_000 },
+  { key: 'squirrel_items_max', env: 'SQUIRREL_ITEMS_MAX', group: 'limits', label: 'Journal · items in one issue', kind: 'int', min: 1, max: 60, dflt: 24 },
   { key: 'cside_day_seconds', env: 'CSIDE_DAY_SECONDS', group: 'limits', label: 'C-Side box seconds a day, the house', kind: 'int', min: 60, max: 86_400, dflt: 0 },
 ];
 

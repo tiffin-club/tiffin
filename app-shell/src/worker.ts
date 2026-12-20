@@ -151,8 +151,10 @@ export async function consume(env: Env, msg: RunMsg): Promise<void> {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     env = metered(await tuned(env));
+    // What goes on after the answer, such as making an approved essay's voice (src/squirrel/commands.ts).
+    if (ctx) env = { ...env, WAIT: (p: Promise<unknown>) => ctx.waitUntil(p) };
     return twin(await handle(request, env), env);
   },
   /**
