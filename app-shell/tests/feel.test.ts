@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BEAT_MS, FEELS, patternOf } from '../web/src/feeling.js';
-import { WAVE_MS } from '../web/src/wave.js';
+import { crestsLeave } from '../web/src/wave.js';
 
 /*
  * The card's quick tap (owner 2026-12-20, from his iPhone): not the dark list but the see-through rail beside the page, as in
@@ -10,16 +10,17 @@ import { WAVE_MS } from '../web/src/wave.js';
 const read = (f: string): string => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
 
 describe('what the hand feels', () => {
-  it('the rail lands three beats on its wave (tap, half way, the edge); the breach three a little heavier, never a rattle', () => {
-    expect(FEELS.rail.at).toEqual([0, 300, WAVE_MS]);
-    expect(FEELS.breach.at).toEqual([0, BEAT_MS, BEAT_MS * 2]);
+  it('the rail lands three beats as the ripple\'s three crests leave the finger; the tear one heavy beat, never a rattle', () => {
+    expect(FEELS.rail.at).toEqual(crestsLeave());
+    expect(FEELS.rail.at).toEqual([0, BEAT_MS, BEAT_MS * 2]);
+    expect(FEELS.breach.at).toEqual([0]);
     expect(BEAT_MS).toBeGreaterThanOrEqual(200);
     for (const f of [FEELS.rail, FEELS.breach]) expect(f.ms).toBeGreaterThanOrEqual(60);
     expect(FEELS.breach.ms).toBeGreaterThan(FEELS.rail.ms);
   });
   it('where a phone holds a pulse, each lasts as asked and the gaps keep the beat', () => {
-    expect(patternOf(FEELS.rail)).toEqual([70, 230, 70, 270, 70]);
-    expect(patternOf(FEELS.breach)).toEqual([90, 130, 90, 130, 90]);
+    expect(patternOf(FEELS.rail)).toEqual([70, 150, 70, 150, 70]);
+    expect(patternOf(FEELS.breach)).toEqual([140]);
     expect(patternOf(FEELS.tick)).toEqual([4]);
   });
   it('on iPhone a beat is the system switch tick, one per beat, and less motion asked for means none', () => {
@@ -46,7 +47,7 @@ describe('a quick tap on a card brings up its rail', () => {
     expect(app).toMatch(/useEffect\(\(\) => \{ if \(focused \|\| more\) setRailUp\(false\); \}/);
     expect(app).toMatch(/useEffect\(\(\) => \{ setRailUp\(false\); \}, \[tab\]\);/);
   });
-  it('the shield gives way with its own heavier beats', () => {
-    expect(read('Strip.tsx')).toMatch(/el\.setAttribute\('data-broke', ''\); feel\('breach'\);/);
+  it('the shield tears with its own heavy beat, as the hole opens', () => {
+    expect(read('Strip.tsx')).toMatch(/feel\('breach'\); skin\.tear\(\);/);
   });
 });

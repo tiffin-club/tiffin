@@ -128,9 +128,9 @@ describe('the app goes into Focus by a tap on the page or its button, and its wa
     expect(pages).toMatch(/m\.tiffin === 'down'/);
     expect(pages).not.toMatch(/'grip'|'up'/);
   });
-  it('the way back sits at the top right, inside the insets', () => {
+  it('the way back sits at the bottom left, inside the insets, clear of the rail (owner 12-20)', () => {
     const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
-    expect(css).toMatch(/\.focus-exit \{[^}]*top: calc\(var\(--safe-top\) \+ 4px\);[^}]*right: max\(14px, calc\(env\(safe-area-inset-right\) \+ 4px\)\)/);
+    expect(css).toMatch(/\.focus-exit \{[^}]*bottom: calc\(var\(--safe-bottom\) \+ 20px\);[^}]*left: max\(12px, calc\(env\(safe-area-inset-left\) \+ 4px\)\);[^}]*width: 44px; height: 44px;/);
   });
 });
 

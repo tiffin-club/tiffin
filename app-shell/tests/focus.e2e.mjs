@@ -90,12 +90,12 @@ try {
   });
   if (covers.length) fail(`${covers.length} places on the page are covered in focus: ${covers.slice(0, 4)}`);
   const safe = await safeBox();
-  // In focus the box holds the one button back (the close, at the top right) and the device's own insets, nothing more.
-  const ex = await app.evaluate(() => { const e = document.querySelector('.focus-exit'), r = e.getBoundingClientRect(); return { left: e.offsetLeft, top: e.offsetTop, w: innerWidth, h: innerHeight }; });
-  const [ft, fr, fb, fl] = safe.split(' ').map(parseFloat);
-  // The close is kept clear on the edge it lies nearest (safe.ts boxOf): the right on a phone with an island, the top on a plain screen.
-  if ((ft < ex.top + 40 && fr < ex.w - ex.left - 4) || fb !== 0 || fl !== 0) fail(`in focus the page is told ${safe}, the button back reaches ${ex.w - ex.left} in`);
-  if (ex.top > 120 || ex.left < ex.w - 80) fail(`the close stands at ${ex.left},${ex.top}, not at the top right`);
+  // In focus the box holds the one button back (the close, at the foot on the left, owner 12-20) and the device's own insets:
+  // the close pushes in the foot only, so the page keeps its width.
+  const ex = await app.evaluate(() => { const e = document.querySelector('.focus-exit'); return { left: e.offsetLeft, top: e.offsetTop, w: innerWidth, h: innerHeight }; });
+  const [, , fb, fl] = safe.split(' ').map(parseFloat);
+  if (fb < ex.h - ex.top || fl !== 0) fail(`in focus the page is told ${safe}, the button back stands ${ex.h - ex.top} from the foot`);
+  if (ex.top < ex.h - 120 || ex.left > 40) fail(`the close stands at ${ex.left},${ex.top}, not at the bottom left`);
   // The brake and the score are inside the safe box, and clear of the button back.
   const hud = await inside.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect().toJSON(); return { brake: r('#brake'), score: r('#hud') }; });
   const exit = await app.locator('.focus-exit i').boundingBox();

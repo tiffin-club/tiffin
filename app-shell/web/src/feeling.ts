@@ -15,12 +15,12 @@ export type Feel = { at: readonly number[]; ms: number };
 export const BEAT_MS = 220;
 
 /**
- * The card's rail coming up on a quick tap: three heavy beats on its pressure wave (wave.ts): the tap, the wave half way
- * out, the wave at the edge (owner 2026-12-20). The shield giving way on a slow press: three beats, a little heavier.
+ * The card's rail coming up on a quick tap: three beats as the ripple's three crests leave the finger (wave.ts: LAMBDA at SPEED
+ * is one beat). The shield torn on a slow press: one heavy beat at the fingertip, as the hole opens (owner 2026-12-20).
  */
 export const FEELS = {
-  rail: { at: [0, 300, 640], ms: 70 },
-  breach: { at: [0, BEAT_MS, BEAT_MS * 2], ms: 90 },
+  rail: { at: [0, BEAT_MS, BEAT_MS * 2], ms: 70 },
+  breach: { at: [0], ms: 140 },
   /** The wheel's ratchet: one short click a row. */
   tick: { at: [0], ms: 4 },
 } as const satisfies Record<string, Feel>;

@@ -193,7 +193,8 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .app[data-focus] .header { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), translate 360ms cubic-bezier(.32, .72, 0, 1), visibility 0s linear 200ms; }
 .app[data-focus] .header { translate: 0 -12px; }
 /* The way back at the top right, where a full-screen view keeps its close (owner 12-19). */
-.focus-exit { position: absolute; z-index: 11; top: calc(var(--safe-top) + 4px); right: max(14px, calc(env(safe-area-inset-right) + 4px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; scale: .8; transition: opacity 200ms var(--ease), scale 300ms var(--ease), visibility 0s linear 200ms; }
+/* Out of Focus, bottom left (owner 12-20: "왼쪽 하단으로"): under the thumb, clear of the rail on the right and of the home bar. */
+.focus-exit { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: max(12px, calc(env(safe-area-inset-left) + 4px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; scale: .8; transition: opacity 200ms var(--ease), scale 300ms var(--ease), visibility 0s linear 200ms; }
 .focus-exit i { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: rgba(255, 255, 255, .92); }
 .focus-exit i svg { width: 18px; height: 18px; }
 :root[data-light-page] .focus-exit i { color: #1c1c1e; }
@@ -487,7 +488,7 @@ html[data-posture='medium'] .curtain:not([data-state='open']) .grip, html[data-p
    It is the rail's own reach: left 12 + one disk 44 + 12 of air. The Lounge has no rail and keeps its width. */
 @media (min-width: 720px) {
   /* Over a page that may be light, the rail stands on the app's glass: its own material (CONTENT_BOUNDARY.md), never the page's. */
-  .focus-exit { right: max(26px, calc(env(safe-area-inset-right) + 4px)); }
+  .focus-exit { left: max(26px, calc(env(safe-area-inset-left) + 4px)); }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { --umbrella: 1ms; }
@@ -1040,9 +1041,13 @@ body[data-player-full] { overflow: hidden; }
 .card[data-news] { box-shadow: inset 0 0 0 1px var(--line), 0 0 0 2px var(--deep), 0 0 0 4px var(--accent); }
 .shelf .first { position: relative; left: auto; right: auto; bottom: auto; grid-column: 1 / -1; margin: 0; width: 100%; box-sizing: border-box; }
 /* Focus's stage, over the strip: the page with the whole screen. */
+/* It never comes in smaller than it stays (owner 12-20: "왜 화면이 전채에서 작아지는가"): it fades in at its own size; through the
+   torn shield (membrane.ts) it comes up from behind, a little larger and soft, and settles sharp as the hole opens (shield.ts TEAR_MS). */
 .player-stage { position: absolute; inset: 0; z-index: 3; background: var(--tone, var(--deep)); animation: player-in 280ms var(--ease) both; }
-@keyframes player-in { from { opacity: 0; scale: .96; } }
-@media (prefers-reduced-motion: reduce) { .player-stage { animation: none; } }
+@keyframes player-in { from { opacity: 0; } }
+.player-stage[data-torn] { animation: player-torn 450ms cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes player-torn { from { scale: 1.04; filter: blur(10px); } to { scale: 1; filter: none; } }
+@media (prefers-reduced-motion: reduce) { .player-stage, .player-stage[data-torn] { animation: none; } }
 /* The reasons a page is reported, in the menu's place (More.tsx): the list scrolls on a short screen and never the page under it. */
 .more-menu .reasons { max-height: calc(100dvh - var(--safe-bottom, 0px) - 220px); overflow-y: auto; overscroll-behavior: contain; }
 /* The rail beside the page in Focus (Rail.tsx, owner 2026-12-20: the icon rail back, not an eleven-row menu): bare icons on the
@@ -1066,49 +1071,32 @@ body[data-player-full] { overflow: hidden; }
 .face[data-on] { visibility: visible; pointer-events: auto; transition-delay: 0s; }
 @media (prefers-reduced-motion: reduce) { .cube, .face { transition: none !important; } }
 .scene[data-behind] .rail { opacity: 0; pointer-events: none; }
-/* The shield over a Lounge card (shield.ts; owner 2026-12-20: taut and weighty, never a thin ripple). The card gives at once
-   under the finger and sinks as one body while held, its shadow deepening; the field gathers tight at the fingertip, dense and
-   fine-grained, and grows only as far as the press has gone. At about 600 ms it breaks through and the page opens in Focus.
-   --p is the press's depth (0 to 1), --sx/--sy where the finger is; both are written every frame by Strip.tsx. */
+/* The shield over a Lounge card (shield.ts; owner 2026-12-20: taut and weighty; "뚫고 들어간다는 감흥"). The card gives at once
+   under the finger and sinks as one body while held, its shadow deepening; near the end membrane.ts draws the membrane in
+   toward the finger, so the picture bends into it. At about 600 ms a ragged hole tears there and opens past the screen.
+   --p is the press's depth (0 to 1), written every frame by Strip.tsx. */
 .shelf .card { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: pan-y; transition: transform 240ms cubic-bezier(.22, 1, .36, 1), box-shadow 240ms cubic-bezier(.22, 1, .36, 1); }
 .shelf .card[data-held] { transform: scale(calc(.97 - .025 * var(--p, 0))); transition: transform 90ms cubic-bezier(.22, 1, .36, 1), box-shadow 90ms linear;
-  box-shadow: inset 0 0 0 1px rgba(196, 220, 255, calc(.22 + .38 * var(--p, 0))), inset 0 0 calc(18px + 36px * var(--p, 0)) rgba(96, 140, 220, calc(.16 + .3 * var(--p, 0))), 0 calc(2px + 14px * var(--p, 0)) calc(10px + 30px * var(--p, 0)) rgba(0, 0, 0, calc(.3 + .35 * var(--p, 0))); }
-.shelf .card[data-held]::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; mix-blend-mode: screen;
-  background:
-    radial-gradient(circle at var(--sx, 50%) var(--sy, 50%), rgba(232, 242, 255, calc(.28 + .5 * var(--p, 0))) 0, rgba(150, 190, 255, calc(.16 + .3 * var(--p, 0))) calc(6px + 16px * var(--p, 0)), transparent calc(16px + 34px * var(--p, 0))),
-    repeating-radial-gradient(circle at var(--sx, 50%) var(--sy, 50%), rgba(170, 205, 255, 0) 0 1.5px, rgba(170, 205, 255, calc(.06 + .22 * var(--p, 0))) 1.5px 2.5px),
-    linear-gradient(rgba(110, 150, 230, calc(.06 + .1 * var(--p, 0))), rgba(110, 150, 230, calc(.06 + .1 * var(--p, 0))));
-  -webkit-mask-image: radial-gradient(circle at var(--sx, 50%) var(--sy, 50%), #000 calc(14px + 46px * var(--p, 0)), rgba(0, 0, 0, .35) calc(30px + 80px * var(--p, 0)), rgba(0, 0, 0, .35) 100%);
-  mask-image: radial-gradient(circle at var(--sx, 50%) var(--sy, 50%), #000 calc(14px + 46px * var(--p, 0)), rgba(0, 0, 0, .35) calc(30px + 80px * var(--p, 0)), rgba(0, 0, 0, .35) 100%); }
-/* Broken through: the field collapses into the fingertip and is gone, and the page opens. */
-.shelf .card[data-broke]::after { animation: shield-breach 140ms cubic-bezier(.22, 1, .36, 1) both; transform-origin: var(--sx, 50%) var(--sy, 50%); }
-@keyframes shield-breach { to { opacity: 0; transform: scale(.6); } }
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, calc(.06 + .08 * var(--p, 0))), 0 calc(2px + 14px * var(--p, 0)) calc(10px + 30px * var(--p, 0)) rgba(0, 0, 0, calc(.3 + .35 * var(--p, 0))); }
+/* The surface membrane.ts draws: over the card while the ripple or the pull runs; over the whole screen while the hole opens. */
+.membrane { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; z-index: 1; }
+.membrane[data-screen] { position: fixed; z-index: 60; border-radius: 0; }
 @media (prefers-reduced-motion: reduce) {
   .shelf .card, .shelf .card[data-held] { transform: none; transition: none; }
-  .shelf .card[data-held]::after { background: rgba(110, 150, 230, calc(.08 + .2 * var(--p, 0))); -webkit-mask-image: none; mask-image: none; }
-  .shelf .card[data-broke]::after { animation: none; }
+  .shelf .card[data-held]::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: rgba(110, 150, 230, calc(.08 + .2 * var(--p, 0))); }
+  .membrane { display: none; }
 }
 /* The card menu stands at the foot, under the thumb, when it comes from a card rather than the rail's ⋯. */
 .more-menu[data-from='card'] { left: 50%; right: auto; translate: -50% 0; bottom: calc(var(--safe-bottom) + 24px); transform-origin: 50% 100%; }
 .rail button { transition: scale 120ms cubic-bezier(.22, 1, .36, 1); }
-/* The quick tap's pressure wave (wave.ts; owner 2026-12-20: the impact felt far from the finger). A copy of the card's own
-   picture, a little larger about the finger, shows only in a band running out to the far corner, so the picture bends as it
-   passes; a shade rides the band's edge; the whole card gives to about 98% and comes back. Its time and easing are WAVE_MS and
-   WAVE_EASE. */
-@property --wr { syntax: '<length>'; inherits: false; initial-value: 0px; }
-.card .wave, .card .wave-edge { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; --band: 84px; animation: wave-run 640ms cubic-bezier(.33, 1, .68, 1) both; }
-.card .wave { background: inherit; transform-origin: var(--wx) var(--wy); scale: 1.05; filter: brightness(1.14) contrast(1.08);
-  -webkit-mask-image: radial-gradient(circle at var(--wx) var(--wy), transparent calc(var(--wr) - var(--band)), #000 calc(var(--wr) - var(--band) * .4), #000 calc(var(--wr) - 8px), transparent var(--wr));
-  mask-image: radial-gradient(circle at var(--wx) var(--wy), transparent calc(var(--wr) - var(--band)), #000 calc(var(--wr) - var(--band) * .4), #000 calc(var(--wr) - 8px), transparent var(--wr)); }
-.card .wave-edge { background: radial-gradient(circle at var(--wx) var(--wy), transparent calc(var(--wr) - var(--band) - 40px), rgba(0, 0, 0, .32) calc(var(--wr) - var(--band)), rgba(0, 0, 0, 0) calc(var(--wr) - var(--band) * .5), rgba(255, 244, 226, .2) calc(var(--wr) - 3px), transparent var(--wr)); }
-@keyframes wave-run { from { --wr: 0px; opacity: 1; } 78% { opacity: 1; } to { --wr: calc(var(--reach, 900px) + var(--band)); opacity: 0; } }
-.shelf .card[data-thud] { animation: card-thud 640ms cubic-bezier(.33, 1, .68, 1); }
-@keyframes card-thud { 0% { scale: 1; } 32% { scale: .98; } 100% { scale: 1; } }
-/* The rail rises in the wave's order: each icon as the wave reaches it (Rail.tsx sets its delay). */
-.rail[data-arrive] { animation: none; }
+/* The quick tap's ripple (wave.ts; owner 2026-12-20: "너무 방사형이고 빠르다", far from the finger felt more than seen): drawn by
+   membrane.ts as the work's own picture bent along the water's slope, no rim and no shade; the whole card gives a little
+   as the crests leave and comes back; the rail's icons rise as the first crest reaches each (Rail.tsx). */
+.shelf .card[data-thud] { animation: card-thud 520ms cubic-bezier(.33, 1, .68, 1); }
+@keyframes card-thud { 0% { scale: 1; } 30% { scale: .985; } 100% { scale: 1; } }
 .rail[data-arrive] > * { animation: rail-rise 380ms cubic-bezier(.22, 1, .36, 1) both; }
 @keyframes rail-rise { from { opacity: 0; scale: .55; } 60% { opacity: 1; scale: 1.08; } to { opacity: 1; scale: 1; } }
-@media (prefers-reduced-motion: reduce) { .card .wave, .card .wave-edge { display: none; } .shelf .card[data-thud] { animation: none; } .rail[data-arrive] > * { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .shelf .card[data-thud] { animation: none; } .rail[data-arrive] > * { animation: none; } }
 /* The Lounge's featured page (owner 2026-12-20, final: "라운지를 먼저 첫 경험으로"): full screen at the top, under the header,
    edge to edge; its name at its foot on the picture's own shade. The shelves begin below it. The shield is the same. */
 .strip[data-featured] { padding-top: 0; -webkit-mask-image: none; mask-image: none; }

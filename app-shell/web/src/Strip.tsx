@@ -3,8 +3,9 @@ import type { PageInfo } from './api.js';
 import { cardLook } from './badge.js';
 import { Eye, Fork } from './icons.js';
 import { feel } from './feel.js';
-import { WAVE_MS, reachOf, type Tap } from './wave.js';
-import { BREACH_MS, depthOf, pressOf } from './shield.js';
+import { durationOf, reachOf, type Tap } from './wave.js';
+import { depthOf, pressOf } from './shield.js';
+import { hold, ripple, type Hold } from './membrane.js';
 import { Leaves } from './Leaves.js';
 import type { Turning, Way } from './turning.js';
 
@@ -29,8 +30,8 @@ export const Strip = forwardRef<HTMLDivElement, {
   news: (p: PageInfo) => boolean;
   /** What the Lounge shows while it holds nothing (First.tsx). */
   empty?: ReactNode;
-  /** Broke through the shield: the page in Focus. */
-  onOpen: (id: string, shelf: Shelf['id']) => void;
+  /** Broke through the shield: the page in Focus; `torn`, it comes up from behind the torn membrane (membrane.ts). */
+  onOpen: (id: string, shelf: Shelf['id'], torn?: boolean) => void;
   /** A quick tap (or Enter): the card's rail, beside it on the screen's right edge; a tap says where, so the rail rises in its wave's order. */
   onMenu: (id: string, shelf: Shelf['id'], tap?: Tap) => void;
   /** The Lounge (owner 2026-12-20, final spec): one work full screen at a time, the next one a sideways swipe away, as the earlier Mine. */
@@ -49,12 +50,12 @@ export const Strip = forwardRef<HTMLDivElement, {
   // A remembered card being dragged away: it follows the finger sideways, and past AWAY it goes.
   const drag = useRef<{ el: HTMLElement; id: string; x: number; dx: number } | null>(null);
   // The press under way: one card at a time. Its depth is written straight onto the card (--p), every frame, so nothing waits on React.
-  const press = useRef<{ el: HTMLElement; id: string; shelf: Shelf['id']; t0: number; x: number; y: number; moved: number; frame: number; done: boolean } | null>(null);
+  const press = useRef<{ el: HTMLElement; id: string; shelf: Shelf['id']; t0: number; x: number; y: number; moved: number; frame: number; done: boolean; skin: Hold } | null>(null);
   const still = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches);
   const end = (keep = false): void => {
     const q = press.current; if (!q) return;
     cancelAnimationFrame(q.frame); press.current = null;
-    if (!keep) { q.el.removeAttribute('data-held'); q.el.style.setProperty('--p', '0'); }
+    if (!keep) { q.skin.drop(); q.el.removeAttribute('data-held'); q.el.style.setProperty('--p', '0'); }
   };
   useEffect(() => () => end(), []);
   const down = (e: Press<HTMLButtonElement>, id: string, shelf: Shelf['id']): void => {
@@ -62,18 +63,22 @@ export const Strip = forwardRef<HTMLDivElement, {
     end();
     const el = e.currentTarget, r = el.getBoundingClientRect();
     el.style.setProperty('--sx', `${e.clientX - r.left}px`); el.style.setProperty('--sy', `${e.clientY - r.top}px`); el.style.setProperty('--p', '0');
-    el.removeAttribute('data-broke'); el.setAttribute('data-held', '');
-    const q = { el, id, shelf, t0: e.timeStamp, x: e.clientX, y: e.clientY, moved: 0, frame: 0, done: false };
+    el.setAttribute('data-held', '');
+    const skin = still.current ? { depth: () => undefined, tear: () => undefined, drop: () => undefined } : hold(el, e.clientX - r.left, e.clientY - r.top);
+    const q = { el, id, shelf, t0: e.timeStamp, x: e.clientX, y: e.clientY, moved: 0, frame: 0, done: false, skin };
     press.current = q;
     const t0 = performance.now();
     const tick = (now: number): void => {
       if (press.current !== q) return;
       const ms = now - t0;
-      el.style.setProperty('--p', String(depthOf(ms)));
+      const p = depthOf(ms);
+      el.style.setProperty('--p', String(p)); skin.depth(p);
       if (pressOf(ms, q.moved, false) === 'focus') {
+        // Torn: one heavy beat, the hole opens over the screen, and Focus is under it at once, coming up from behind.
         q.done = true; end(true);
-        el.setAttribute('data-broke', ''); feel('breach');
-        window.setTimeout(() => { el.removeAttribute('data-held'); el.removeAttribute('data-broke'); el.style.setProperty('--p', '0'); onOpen(id, shelf); }, still.current ? 0 : BREACH_MS);
+        feel('breach'); skin.tear();
+        el.removeAttribute('data-held'); el.style.setProperty('--p', '0');
+        onOpen(id, shelf, !still.current);
         return;
       }
       q.frame = requestAnimationFrame(tick);
@@ -101,21 +106,13 @@ export const Strip = forwardRef<HTMLDivElement, {
       window.setTimeout(() => onForget(g.id), still.current ? 0 : 240);
     } else { g.el.style.setProperty('--dx', '0px'); g.el.style.setProperty('--fade', '1'); }
   };
-  /**
-   * The quick tap's pressure wave (wave.ts): a copy of the card's own picture, a little larger about the finger, shows only in
-   * a band that runs out to the far corner, so the picture bends as the band passes; a shade rides its edge; the card gives.
-   */
+  /** The quick tap's ripple (wave.ts, drawn by membrane.ts): from the finger out to the far corner; the card gives a little as it leaves. */
   const wave = (el: HTMLElement, cx: number, cy: number): Tap => {
     const r = el.getBoundingClientRect(), x = cx - r.left, y = cy - r.top, reach = reachOf(x, y, r.width, r.height);
     if (!still.current) {
-      el.querySelectorAll('.wave, .wave-edge').forEach((w) => w.remove());
-      const parts = ['wave', 'wave-edge'].map((c) => {
-        const w = document.createElement('i'); w.className = c; w.setAttribute('aria-hidden', 'true');
-        w.style.setProperty('--wx', `${x}px`); w.style.setProperty('--wy', `${y}px`); w.style.setProperty('--reach', `${Math.ceil(reach)}px`);
-        return w;
-      });
-      el.append(...parts); el.removeAttribute('data-thud'); void el.offsetWidth; el.setAttribute('data-thud', '');
-      window.setTimeout(() => { parts.forEach((w) => w.remove()); el.removeAttribute('data-thud'); }, WAVE_MS + 160);
+      ripple(el, x, y, reach);
+      el.removeAttribute('data-thud'); void el.offsetWidth; el.setAttribute('data-thud', '');
+      window.setTimeout(() => el.removeAttribute('data-thud'), durationOf(reach));
     }
     return { x: cx, y: cy, reach, t0: performance.now() };
   };
