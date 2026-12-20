@@ -48,9 +48,9 @@ describe('how it looks and answers', () => {
     expect(strip).toMatch(/onContextMenu=\{\(e\) => e\.preventDefault\(\)\}/);
     expect(css).toMatch(/\.shelf \.card \{ -webkit-touch-callout: none; user-select: none;/);
   });
-  it('has a key: Enter or Space opens the menu, and the menu\'s first row opens the page', () => {
+  it('has a key: Enter or Space brings up the card\'s rail, and the rail\'s Open opens the page', () => {
     expect(read('Strip.tsx')).toMatch(/onClick=\{\(e\) => \{ if \(e\.detail === 0\) onMenu\(p\.id, s\); \}\}/);
-    expect(read('App.tsx')).toMatch(/setFocused\(\{ line: q\.shelf, id: q\.id \}\); \}\}><span className="row-mark"><FocusMark \/><\/span>Open<\/button>/);
+    expect(read('App.tsx')).toMatch(/onOpen=\{\(\) => \{ const q = pick; setRailUp\(false\); setFocused\(\{ line: q\.shelf, id: q\.id \}\); \}\}/);
   });
   it('honours reduced motion: no sink, no breach, a plain veil that deepens', () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\n  \.shelf \.card, \.shelf \.card\[data-held\] \{ transform: none; transition: none; \}/);

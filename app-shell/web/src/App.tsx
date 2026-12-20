@@ -26,7 +26,8 @@ import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
 import { Pages, type Turner } from './Pages.js';
 import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js';
-import { Close, Fork, Focus as FocusMark, Heart, Publish, Share } from './icons.js';
+import { Close } from './icons.js';
+import { feel } from './feel.js';
 import { Rail } from './Rail.js';
 import { backCloses } from './opener.js';
 import { Comments } from './Comments.js';
@@ -187,9 +188,30 @@ export function App(): JSX.Element {
   // When the person last looked at the Lounge, on this device: a work changed since breathes (looked.ts). Read once, then moved on.
   const [since] = useState(() => lookedOf(localStorage.getItem(LOOKED)));
   useEffect(() => { localStorage.setItem(LOOKED, String(Date.now())); }, []);
-  /** A card tapped quickly in the Lounge (shield.ts): its menu is up, and the rows act on its page. */
+  /** A card tapped quickly (shield.ts): its rail is up beside it (owner 2026-12-20: the see-through rail, not a dark list), and acts on its page. */
   const [pick, setPick] = useState<{ id: string; shelf: Bay['id'] } | null>(null);
-  useEffect(() => { if (!more) setPick(null); }, [more]);
+  const [railUp, setRailUp] = useState(false);
+  useEffect(() => { if (!more && !railUp) setPick(null); }, [more, railUp]);
+  /** A quick tap: the card's rail comes up with three heavy beats (feel.ts), and the same tap again puts it away. */
+  const tapped = (id: string, shelf: Bay['id']): void => {
+    if (railUp && pick?.id === id) { setRailUp(false); return; }
+    setPick({ id, shelf }); setRailUp(true); feel('rail');
+  };
+  // The rail goes away with a touch anywhere but on it or its card, a swipe or scroll along the shelves, Escape, or a turn of the cube.
+  useEffect(() => {
+    if (!railUp) return;
+    const away = (e: Event): void => {
+      const el = e.target as Element | null;
+      if (el?.closest?.('.rail') || (pick && el?.closest?.(`.card[data-page="${pick.id}"]`))) return;
+      setRailUp(false);
+    };
+    const scrolled = (e: Event): void => { if ((e.target as Element | null)?.closest?.('.strip')) setRailUp(false); };
+    const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') setRailUp(false); };
+    addEventListener('pointerdown', away, true); addEventListener('scroll', scrolled, true); addEventListener('keydown', key);
+    return () => { removeEventListener('pointerdown', away, true); removeEventListener('scroll', scrolled, true); removeEventListener('keydown', key); };
+  }, [railUp, pick?.id]);
+  useEffect(() => { if (focused || more) setRailUp(false); }, [focused !== null, more]);
+  useEffect(() => { setRailUp(false); }, [tab]);
   // The Lounge's comments: whether the sheet is up, and each page's count as the person has left it (the feed's count is older).
   const [said, setSaid] = useState(false);
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -527,12 +549,12 @@ export function App(): JSX.Element {
         <div className="cube" style={{ transform: cubeTransform(rest, cubeAngle(drawn)), transition: turning ? `transform ${CUBE_MS}ms var(--ease)` : 'none', '--cube-ms': `${CUBE_MS}ms` } as CSSProperties}>
           {/* The Lounge, first: its featured page full screen, then every page in big cards. A slow press on one breaks through into Focus. */}
           <div className="face" data-face="lounge" data-on={tab === 'lounge' ? '' : undefined} inert={tab !== 'lounge'} style={{ transform: faceTransform(rest, tab === 'lounge', 'lounge') }}>
-            <Strip pager since={since} onMaker={setMaker} featured={featured} shelves={shelves} news={(p) => isNews(p, seen)} onOpen={(id, b) => setFocused({ line: b, id })} onMenu={(id, b) => { setPick({ id, shelf: b }); setMore(true); }}
+            <Strip pager since={since} onMaker={setMaker} featured={featured} shelves={shelves} news={(p) => isNews(p, seen)} onOpen={(id, b) => setFocused({ line: b, id })} onMenu={tapped}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
           {/* Mine: the person's own, reached only by the pill. */}
           <div className="face" data-face="profile" data-on={tab === 'mine' ? '' : undefined} inert={tab !== 'mine'} style={{ transform: faceTransform(rest, tab === 'mine', 'mine') }}>
-            <Strip shelves={mineShelves} onForget={forget} news={(p) => isNews(p, seen)} onOpen={(id, b) => setFocused({ line: b, id })} onMenu={(id, b) => { setPick({ id, shelf: b }); setMore(true); }}
+            <Strip shelves={mineShelves} onForget={forget} news={(p) => isNews(p, seen)} onOpen={(id, b) => setFocused({ line: b, id })} onMenu={tapped}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
         </div>
@@ -552,6 +574,13 @@ export function App(): JSX.Element {
         publish={own && !page.journal ? { on: inLounge, onTap: () => send(page) } : undefined}
         onShare={page.journal ? undefined : () => void share()} onTurn={faces.has(page.id) ? () => setFlip((f) => f + 1) : undefined} turned={pressedOf(faces.get(page.id), spun)}
         onMore={() => setMore(true)} />}
+      {/* A card's rail, outside Focus (owner 2026-12-20: "오른쪽에 투명도 있게 ... 4개"): the same see-through rail, with Open where Turn over stands. */}
+      {!focus && railUp && pick && page && !closed && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))}
+        onFork={on === 'lounge' && forkable('lounge', page.id) ? fork : undefined}
+        publish={own && !page.journal ? { on: inLounge, onTap: () => send(page) } : undefined}
+        onShare={page.journal ? undefined : () => { setRailUp(false); void share(); }}
+        onOpen={() => { const q = pick; setRailUp(false); setFocused({ line: q.shelf, id: q.id }); }}
+        onMore={() => setMore(true)} />}
       <button className="focus-exit tap" type="button" aria-label="Close" data-on={focus ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={() => setFocused(null)}><i><Close /></i></button>
     </div>
     {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" data-sound="none" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
@@ -559,14 +588,6 @@ export function App(): JSX.Element {
     {said && page && <Comments page={page} me={me?.person ? { name: me.person.name, picture: me.person.picture } : null} onClose={() => setSaid(false)} onCount={(n) => setCounts((c) => ({ ...c, [page.id]: n }))} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}
     {maker && <Maker page={maker} onClose={() => setMaker(null)} onOpen={(line, id) => { setMaker(null); setFocused({ line, id }); }} />}
     {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => { setMore(false); setPick(null); }} viaKey={page.id === sharedPage ? sharedKey : null}
-      from={pick && !focus ? 'card' : undefined}
-      head={pick && !focus ? <div className="rows">
-        <button className="row tap" type="button" onClick={() => { const q = pick; setMore(false); setPick(null); setFocused({ line: q.shelf, id: q.id }); }}><span className="row-mark"><FocusMark /></span>Open</button>
-        <button className="row tap" type="button" aria-pressed={has('like')} onClick={() => mark('like', !has('like'))}><span className="row-mark"><Heart on={has('like')} size={20} /></span>{has('like') ? 'Liked' : 'Like'}</button>
-        {on === 'lounge' && forkable('lounge', page.id) && <button className="row tap" type="button" onClick={fork}><span className="row-mark"><Fork size={20} /></span>{forkLabel()}</button>}
-        {own && !page.journal && <button className="row tap" type="button" aria-pressed={inLounge} onClick={() => send(page)}><span className="row-mark"><Publish on={inLounge} size={20} /></span>{inLounge ? 'In the Lounge' : 'Send to the Lounge'}</button>}
-        {!page.journal && <button className="row tap" type="button" onClick={() => { setMore(false); setPick(null); void share(); }}><span className="row-mark"><Share /></span>Share</button>}
-      </div> : undefined}
       onKey={(key) => { const id = page.id; setMine((a) => a.map((x) => (x.id === id ? { ...x, key: key ?? undefined } : x))); }}
       onFavorite={() => mark('favorite', !has('favorite'))} onReport={report}
       onHide={on === 'mine' ? () => { const id = page.id; setMore(false); setMine((a) => a.filter((x) => x.id !== id)); void api.hidePage(id, true);

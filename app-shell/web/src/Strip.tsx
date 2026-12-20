@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useRef, type JSX, type KeyboardEvent as Key, typ
 import type { PageInfo } from './api.js';
 import { cardLook } from './badge.js';
 import { Eye, Fork } from './icons.js';
+import { feel } from './feel.js';
 import { BREACH_MS, depthOf, pressOf } from './shield.js';
 
 /** How far a remembered card is dragged sideways before it is forgotten, in CSS pixels. */
@@ -15,7 +16,7 @@ export type Shelf = { id: 'lounge' | 'uploads' | 'saved' | 'shared' | 'read' | '
  * time, its featured page first, the next a sideways swipe away (pager). Mine, scrolled up and down: the person's uploads,
  * what they saved, what was shared with them, what they read.
  * Nothing here plays: a card is a page's
- * picture (or its colour) and its name. A quick tap opens the card's menu; a slow press breaks through the shield into Focus (shield.ts).
+ * picture (or its colour) and its name. A quick tap brings up the card's rail beside it (App.tsx); a slow press breaks through the shield into Focus (shield.ts).
  */
 export const Strip = forwardRef<HTMLDivElement, {
   shelves: Shelf[];
@@ -27,7 +28,7 @@ export const Strip = forwardRef<HTMLDivElement, {
   empty?: ReactNode;
   /** Broke through the shield: the page in Focus. */
   onOpen: (id: string, shelf: Shelf['id']) => void;
-  /** A quick tap (or Enter): the card's menu. */
+  /** A quick tap (or Enter): the card's rail, beside it on the screen's right edge. */
   onMenu: (id: string, shelf: Shelf['id']) => void;
   /** The Lounge (owner 2026-12-20, final spec): one work full screen at a time, the next one a sideways swipe away, as the earlier Mine. */
   pager?: boolean;
@@ -64,7 +65,7 @@ export const Strip = forwardRef<HTMLDivElement, {
       el.style.setProperty('--p', String(depthOf(ms)));
       if (pressOf(ms, q.moved, false) === 'focus') {
         q.done = true; end(true);
-        el.setAttribute('data-broke', '');
+        el.setAttribute('data-broke', ''); feel('breach');
         window.setTimeout(() => { el.removeAttribute('data-held'); el.removeAttribute('data-broke'); el.style.setProperty('--p', '0'); onOpen(id, shelf); }, still.current ? 0 : BREACH_MS);
         return;
       }
@@ -105,10 +106,10 @@ export const Strip = forwardRef<HTMLDivElement, {
     const lit = news(p);
     const breath = since !== undefined && (p.changed ?? 0) > since;
     return <div key={p.id} className="slot" data-hero={hero ? '' : undefined} data-breath={breath ? '' : undefined}>
-      <button className="card tap" type="button" data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} aria-haspopup="menu" style={cardLook(p)}
+      <button className="card tap" type="button" data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} style={cardLook(p)}
         onPointerDown={(e) => down(e, p.id, s)} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { letGo(); end(); }} onPointerLeave={() => { if (!drag.current) end(); }}
         onContextMenu={(e) => e.preventDefault()}
-        // The keyboard's way in: Enter or Space opens the menu, whose first row opens the page (a press has no key of its own).
+        // The keyboard's way in: Enter or Space brings up the rail, whose Open opens the page (a press has no key of its own).
         onClick={(e) => { if (e.detail === 0) onMenu(p.id, s); }} />
       <span className="card-name">{p.title}</span>
       {pager && p.maker && onMaker && <button className="card-maker tap" type="button" onClick={() => onMaker(p.id)}>@{p.maker.name}</button>}

@@ -1,0 +1,52 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { BEAT_MS, FEELS, patternOf } from '../web/src/feeling.js';
+
+/*
+ * The card's quick tap (owner 2026-12-20, from his iPhone): not the dark list but the see-through rail beside the page, as in
+ * Focus, and a touch of "징 — 징 — 징": longer, spaced, heavy, not a short crisp "찡찡찡".
+ */
+const read = (f: string): string => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
+
+describe('what the hand feels', () => {
+  it('the rail and the breach are three beats with air between them, never a rattle', () => {
+    for (const f of [FEELS.rail, FEELS.breach]) {
+      expect(f.at).toEqual([0, BEAT_MS, BEAT_MS * 2]);
+      expect(BEAT_MS).toBeGreaterThanOrEqual(200);
+      expect(f.ms).toBeGreaterThanOrEqual(60);
+    }
+    expect(FEELS.breach.ms).toBeGreaterThan(FEELS.rail.ms);
+  });
+  it('where a phone holds a pulse, each lasts as asked and the gaps keep the beat', () => {
+    expect(patternOf(FEELS.rail)).toEqual([70, 150, 70, 150, 70]);
+    expect(patternOf(FEELS.breach)).toEqual([90, 130, 90, 130, 90]);
+    expect(patternOf(FEELS.tick)).toEqual([4]);
+  });
+  it('on iPhone a beat is the system switch tick, one per beat, and less motion asked for means none', () => {
+    const f = read('feel.ts');
+    expect(f).toMatch(/setAttribute\('switch', ''\)/);
+    expect(f).toMatch(/f\.at\.map\(\(t\) => \(t === 0 \? \(tick\(\), 0\) : window\.setTimeout\(tick, t\)\)\)/);
+    expect(f).toMatch(/prefers-reduced-motion: reduce/);
+  });
+});
+
+describe('a quick tap on a card brings up its rail', () => {
+  const app = read('App.tsx');
+  it('the tap sets the rail up with its beats, and the same tap again puts it away', () => {
+    expect(app).toMatch(/if \(railUp && pick\?\.id === id\) \{ setRailUp\(false\); return; \}\n    setPick\(\{ id, shelf \}\); setRailUp\(true\); feel\('rail'\);/);
+    expect(app.match(/onMenu=\{tapped\}/g)).toHaveLength(2);
+  });
+  it('it is the Focus rail itself, with Open where Turn over stands, and no dark list of rows', () => {
+    expect(app).toMatch(/\{!focus && railUp && pick && page && !closed && <Rail page=\{page\}/);
+    expect(read('Rail.tsx')).toMatch(/\{onOpen && <button className="tap" type="button" data-bare aria-label="Open" onClick=\{onOpen\}><Focus \/><\/button>\}/);
+    expect(app).not.toMatch(/head=\{pick && !focus/);
+  });
+  it('a touch elsewhere, a swipe along the shelves, Escape, Focus or the pill put it away', () => {
+    expect(app).toMatch(/addEventListener\('pointerdown', away, true\); addEventListener\('scroll', scrolled, true\)/);
+    expect(app).toMatch(/useEffect\(\(\) => \{ if \(focused \|\| more\) setRailUp\(false\); \}/);
+    expect(app).toMatch(/useEffect\(\(\) => \{ setRailUp\(false\); \}, \[tab\]\);/);
+  });
+  it('the shield gives way with its own heavier beats', () => {
+    expect(read('Strip.tsx')).toMatch(/el\.setAttribute\('data-broke', ''\); feel\('breach'\);/);
+  });
+});
