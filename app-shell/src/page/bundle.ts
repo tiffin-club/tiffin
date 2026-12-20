@@ -427,7 +427,7 @@ export async function pagesOf(db: D1Database, personId: string, place = ''): Pro
       WHERE p.made_by = ? AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.take_of IS NULL AND p.origin != 'share')
     WHERE k <= ? AND n <= ? ORDER BY k, made_at DESC LIMIT ?`).bind(personId, personId, place, personId, place, PAGES_A_TIFFIN, TIFFINS_SHOWN, PAGES_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null; lounge_at: number | null; made_at: number; r: number; origin: string }>()).results;
   // Its picture, where it has one, so its card in Mine shows the page (iPhone, 12-13).
-  return rows.sort((a, b) => b.made_at - a.made_at || b.r - a.r).map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.lounge_at ? { lounge: true as const } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}) }));
+  return rows.sort((a, b) => b.made_at - a.made_at || b.r - a.r).map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.lounge_at ? { lounge: true as const } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}), ...(r.origin === 'journal' ? { journal: true as const } : {}) }));
 }
 
 /** The pages people sent to the Lounge, newest sent first, as its feed lists them (a page hidden by its owner is not there). */
