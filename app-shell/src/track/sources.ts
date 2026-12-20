@@ -20,7 +20,12 @@ import { plain } from '../safety/outside.js';
  */
 export const KINDS = ['api', 'feed', 'mcp', 'page'] as const;
 export type Kind = (typeof KINDS)[number];
-export interface Source { kind: Kind; url: string; gives: string[]; pick?: string[]; tool?: string; args?: Record<string, unknown> }
+/**
+ * A pipe (owner 2026-12-20, "모델 없이 API 값을 바로 꽂는 모드"): an api source whose picked values go straight into one page's
+ * data by a mapping agreed at upload (into: page data path -> picked path), so keeping it asks no model. It is the default
+ * for an API-shaped page; the model is kept for what has to be read and written again, like news.
+ */
+export interface Source { kind: Kind; url: string; gives: string[]; pick?: string[]; tool?: string; args?: Record<string, unknown>; into?: Record<string, string>; page?: string }
 /** What the keeper marked of a source the last time it read it. */
 export interface Mark { etag?: string; modified?: string; hash?: string; items?: string[]; robots?: { ok: boolean; at: number } }
 export type Seen = Record<string, Mark>;
@@ -75,7 +80,40 @@ export function sourceOf(raw: unknown): Source | null {
     if (o.pick.some((p) => typeof p !== 'string' || !/^[\w-]+(\.[\w-]+){0,7}$/.test(p))) return null;
     s.pick = o.pick as string[];
   }
+  const p = raw as { into?: unknown; page?: unknown };
+  if (p.into !== undefined || p.page !== undefined) {
+    // A pipe: an api with picks, one page of the tiffin, at most ten fields, each from a path it picks.
+    if (s.kind !== 'api' || !s.pick || typeof p.page !== 'string' || !/^pg_[a-z0-9]{1,40}$/.test(p.page)) return null;
+    if (!p.into || typeof p.into !== 'object' || Array.isArray(p.into)) return null;
+    const into = Object.entries(p.into as Record<string, unknown>);
+    if (into.length < 1 || into.length > 10 || into.some(([k, v]) => !PATH.test(k) || typeof v !== 'string' || !s.pick!.includes(v))) return null;
+    s.into = Object.fromEntries(into) as Record<string, string>;
+    s.page = p.page;
+  }
   return s;
+}
+
+const PATH = /^[\w-]+(\.[\w-]+){0,7}$/;
+
+/**
+ * A pipe's next data for its page: the page's data as it is, with each mapped field set to what the source picked. Null when
+ * nothing moved or what was read is not the picked JSON; a value the source did not give (null) leaves the field as it was.
+ */
+export function pipeInto(data: unknown, text: string, into: Record<string, string>): unknown | null {
+  let picked: Record<string, unknown>;
+  try { picked = JSON.parse(text) as Record<string, unknown>; } catch { return null; }
+  if (!picked || typeof picked !== 'object') return null;
+  const next = JSON.parse(JSON.stringify(data ?? {})) as Record<string, unknown>;
+  let moved = false;
+  for (const [to, from] of Object.entries(into)) {
+    const v = picked[from];
+    if (v === null || v === undefined) continue;
+    const keys = to.split('.'), last = keys.pop()!;
+    let o: Record<string, unknown> = next;
+    for (const k of keys) { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; o = o[k] as Record<string, unknown>; }
+    if (JSON.stringify(o[last]) !== JSON.stringify(v)) { o[last] = v; moved = true; }
+  }
+  return moved ? next : null;
 }
 
 /** A tiffin's sources as agreed, cheapest kind first, or why they break the rules. */

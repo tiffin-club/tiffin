@@ -6,6 +6,7 @@ import { keepTrack } from '../track/track.js';
 import { bearer } from './oauth.js';
 import { pagesIn, patchData, publishPage } from '../page/bundle.js';
 import { align, alignmentOf, tiffinFor, tiffinsOf, type Tiffin } from '../track/align.js';
+import { sourceOf } from '../track/sources.js';
 import { quoted } from '../safety/outside.js';
 import { capture, type CSideEnv } from '../make/capture.js';
 import { watch } from '../make/watch.js';
@@ -42,6 +43,18 @@ const INSTRUCTIONS = 'tiffin keeps the web apps a person\'s agents make, and pas
  * On hold since the upload pivot (2026-12-19, CONTEXT.md): the curator's tracks, its alignment and a store's tiffin. Not
  * listed, so an agent is offered upload and share alone; an app that already calls them is still answered.
  */
+/** Agrees a pipe for a page just published: its tiffin is kept from the API daily, the picked values copied into the page, no model. */
+async function pipeFor(db: D1Database, person: string, page: string, tiffin: string, title: string, k: Record<string, unknown>): Promise<string> {
+  const src = sourceOf({ kind: 'api', url: k.url, gives: k.gives, pick: k.pick, into: k.into, page });
+  if (!src) return '\nNot kept from its API: keep needs a public https url with no key, one to three gives, the picked paths, and into mapping page data paths to picked paths.';
+  const t = await tiffinFor(db, person, { id: tiffin });
+  if ('error' in t) return '\nNot kept from its API: its tiffin was not found.';
+  const was = t.upkeep;
+  const upkeep = was ? { ...was, sources: [...was.sources.filter((s) => s.page !== page && s.url !== src.url), src].slice(-5) } : { grows: 'one', watch: [title.slice(0, 80)], note: 'Kept by a pipe: tiffin copies the picked values of its API into the page, no model.', sources: [src] };
+  const r = await align(db, person, { tiffin, upkeep, cadence: t.cadence ?? 'daily' });
+  return 'error' in r ? `\nNot kept from its API: ${r.error}.` : '\nKept from its API daily, with no model: the picked values go straight into its data.';
+}
+
 const ON_HOLD = new Set(['keep_track', 'my_tracks', 'make_tiffin', 'alignment', 'align']);
 const TOOLS = [
   {
@@ -101,6 +114,13 @@ const TOOLS = [
         first_ms: { type: 'integer', description: 'Milliseconds until the first page you could have published' },
         first_pass: { type: 'boolean', description: 'true when this is the first page you made, false when you improved it after' },
       }, additionalProperties: false },
+      keep: { type: 'object', description: 'Optional, and the way to keep a page whose data comes from a public JSON API with no key (weather, quakes, rates, a picture of the day, a score): tiffin reads the API on the tiffin\'s cadence (daily) and copies the picked values into this page\'s data by the mapping you give, with no model, so it stays alive at no cost. Give the page data in the same shape the mapping fills.',
+        properties: {
+          url: { type: 'string', description: 'The API, a public https address with no key, token or password in it' },
+          gives: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string', maxLength: 60 }, description: 'What it gives, such as "latest quake"' },
+          pick: { type: 'array', minItems: 1, maxItems: 10, items: { type: 'string' }, description: 'The JSON dot paths to read from its answer, such as "features.0.properties.mag"' },
+          into: { type: 'object', description: 'Where each picked value goes in the page\'s data: {"page data dot path": "picked path"}, at most ten', additionalProperties: { type: 'string' } },
+        }, required: ['url', 'gives', 'pick', 'into'], additionalProperties: false },
     }, required: ['title', 'html'], additionalProperties: false },
     // Not open-world: the page stays in tiffin, in the person's own Mine. Assets are only fetched in, once.
     annotations: { title: 'Publish a page to my Mine', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
@@ -341,8 +361,11 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
           const at = { ...env, DB: env.DB!, R2: env.R2 };
           const [out] = name === 'publish_page' ? await publishPage(at, who.person, args, get, by) : await patchData(at, who.person, String(args.id ?? ''), args.data, by);
+          // A pipe (src/track/sources.ts): the page is kept from its API with no model, its tiffin read daily.
+          let piped = '';
+          if (name === 'publish_page' && !('error' in out) && args.keep && typeof args.keep === 'object') piped = await pipeFor(env.DB!, who.person, out.id, out.tiffin, out.title, args.keep as Record<string, unknown>);
           if ('error' in out) return ok(m.id, text([SAID[out.error] ?? out.error, ...(judgedOf(out).repair ? [`fix this one line first: ${judgedOf(out).repair!.line}`] : []), ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`), ...(judgedOf(out).gates ? [gatesLine(judgedOf(out).gates!)] : [])].join('\n'), true));
-          const said = text(`${out.title} is ${name === 'publish_page' ? (out.link ? `in their Mine, listed nowhere else. Its link, for whoever they send it to (it plays signed in or not, until they stop it in tiffin): ${out.link}\nIn tiffin` : 'in their Mine, private: it opens for them alone, in this chat where the app shows tiffin\'s card, and by this link after one sign-in to tiffin where that browser has none') : 'up to date'}: ${out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}${out.cover ? `\ncover: ${out.cover}` : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next page:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '')) as object;
+          const said = text(`${out.title} is ${name === 'publish_page' ? (out.link ? `in their Mine, listed nowhere else. Its link, for whoever they send it to (it plays signed in or not, until they stop it in tiffin): ${out.link}\nIn tiffin` : 'in their Mine, private: it opens for them alone, in this chat where the app shows tiffin\'s card, and by this link after one sign-in to tiffin where that browser has none') : 'up to date'}: ${out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}${out.cover ? `\ncover: ${out.cover}` : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next page:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + piped) as object;
           // The card in the message reads which page it is; never the page itself (src/connector/card.ts).
           return ok(m.id, name === 'publish_page' ? { ...said, structuredContent: { page: out.id, title: out.title } } : said);
         }
