@@ -1,7 +1,7 @@
 import { personOf } from '../account/auth.js';
 import { CADENCES, keyOf, subjectOf, type Cadence } from './track.js';
 import { nextKeep, storedUpkeep, upkeepOf, type Upkeep } from './upkeep.js';
-import { roomForTiffin } from './quota.js';
+import { roomForTiffin, type QuotaEnv } from './quota.js';
 
 /*
  * A tiffin is the curator's board for one of a person's tracks (like a channel, its pages like threads).
@@ -33,7 +33,7 @@ const COLS = 'id, subject, field, cadence, upkeep, kept_by, kept_at';
  * The person's tiffin, by its id or by its subject (found however it is written, or made). Making a page into a
  * subject is not asking for it again, so it is never counted as asked.
  */
-export async function tiffinFor(db: D1Database, personId: string, by: { id?: unknown; subject?: unknown; field?: unknown }): Promise<Tiffin | { error: string }> {
+export async function tiffinFor(db: D1Database, personId: string, by: { id?: unknown; subject?: unknown; field?: unknown }, env: QuotaEnv = {}): Promise<Tiffin | { error: string }> {
   if (typeof by.id === 'string' && by.id) {
     const r = await db.prepare(`SELECT ${COLS} FROM tracks WHERE id = ? AND person_id = ?`).bind(by.id, personId).first<TiffinRow>();
     return r ? tiffinOf(r) : { error: 'NOT_FOUND' };
@@ -41,7 +41,7 @@ export async function tiffinFor(db: D1Database, personId: string, by: { id?: unk
   const subject = subjectOf(by.subject);
   if (!subject) return { error: 'BAD_SUBJECT' };
   const field = typeof by.field === 'string' ? subjectOf(by.field) : null;
-  if (!(await roomForTiffin(db, personId, keyOf(subject)))) return { error: 'TIFFIN_LIMIT' };
+  if (!(await roomForTiffin(db, personId, keyOf(subject), env))) return { error: 'TIFFIN_LIMIT' };
   const now = Date.now();
   await db.prepare('INSERT INTO tracks (id, person_id, key, subject, field, made_at, asked_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (person_id, key) DO NOTHING')
     .bind(newId(), personId, keyOf(subject), subject, field, now, now).run();

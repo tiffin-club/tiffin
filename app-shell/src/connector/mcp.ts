@@ -352,7 +352,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
       case 'tools/call': {
         const name = m.params?.name, args = m.params?.arguments ?? {};
         if (name === 'keep_track') {
-          const [out] = await keepTrack(env.DB!, who.person, args);
+          const [out] = await keepTrack(env.DB!, who.person, args, env);
           if ('error' in out) return ok(m.id, text(SAID[out.error] ?? out.error, true));
           const t = out.track;
           return ok(m.id, text(`tiffin keeps ${t.subject} for this person, ${t.cadence}.${t.asked > 1 ? ` Asked for ${t.asked} times.` : ''}`));

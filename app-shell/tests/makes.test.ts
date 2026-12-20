@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { isTwin } from '../src/gate.js';
 import { makesADay, spendMake } from '../src/store/routes.js';
 import { pagesADay, spendPage } from '../src/page/bundle.js';
-import { spendUpload, uploadsADay } from '../src/track/quota.js';
+import { roomForTiffin, spendUpload, tiffinsADay, uploadsADay } from '../src/track/quota.js';
+import { tiffinFor } from '../src/track/align.js';
 import { d1 } from './d1.js';
 
 /*
@@ -104,5 +105,29 @@ describe('wrangler.toml', () => {
       expect(env(name), name).toContain('PAGES_PER_DAY = "120"');
       expect(env(name), name).toContain('UPLOADS_PER_DAY = "100"');
     }
+  });
+
+  it('opens the day\'s new tiffins on staging and Hermes only: 30, production keeps 10', async () => {
+    // 12-20: content uploaded through the connector to staging stopped at TIFFIN_LIMIT once other sessions had started ten
+    // tiffins that UTC day, though uploads were opened to 100. A twin reads TIFFINS_PER_DAY as it reads UPLOADS_PER_DAY.
+    expect(tiffinsADay({ APP_ORIGIN: PRODUCTION })).toBe(10);
+    expect(tiffinsADay({ APP_ORIGIN: PRODUCTION, TIFFINS_PER_DAY: '30' })).toBe(10);
+    expect(tiffinsADay({ APP_ORIGIN: TWIN, TIFFINS_PER_DAY: '30' })).toBe(30);
+    expect(tiffinsADay({ APP_ORIGIN: TWIN, TIFFINS_PER_DAY: 'abc' })).toBe(10);
+    const room = async (env: Record<string, string>, n: number): Promise<number> => {
+      const { db } = d1(); const out: boolean[] = [];
+      for (let i = 0; i < n; i++) out.push(await roomForTiffin(db, 'p1', 'k' + i, env));
+      return allowed(out);
+    };
+    expect(await room({ APP_ORIGIN: PRODUCTION, TIFFINS_PER_DAY: '30' }, 11)).toBe(10);
+    expect(await room({ APP_ORIGIN: TWIN, TIFFINS_PER_DAY: '30' }, 31)).toBe(30);
+    // The upload's own way in: publish_page names a subject, and the twin's env reaches the count.
+    const { db, raw } = d1();
+    raw.prepare("INSERT INTO people (id, email, name, picture, created_at, agreed_at) VALUES ('p1', 'p1@example.com', 'P', '', 0, 0)").run();
+    for (let i = 0; i < 10; i++) expect('error' in await tiffinFor(db, 'p1', { subject: 'subject ' + i }, { APP_ORIGIN: TWIN, TIFFINS_PER_DAY: '30' })).toBe(false);
+    expect(await tiffinFor(db, 'p1', { subject: 'the eleventh' }, { APP_ORIGIN: TWIN, TIFFINS_PER_DAY: '30' })).not.toHaveProperty('error');
+    expect(await tiffinFor(db, 'p1', { subject: 'in production' }, { APP_ORIGIN: PRODUCTION })).toEqual({ error: 'TIFFIN_LIMIT' });
+    for (const name of ['staging', 'hermes']) expect(env(name), name).toContain('TIFFINS_PER_DAY = "30"');
+    expect(vars.replace(/^\s*#.*$/gm, '')).not.toMatch(/^TIFFINS_PER_DAY\s*=/m);
   });
 });
