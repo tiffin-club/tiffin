@@ -70,8 +70,9 @@ describe('the bridge lets the page keep everything in focus', () => {
 
 describe('the way in and the way out', () => {
   const app = read('../web/src/App.tsx'), css = read('../web/src/styles.css');
-  it('a card on the strip is the way in (owner 2026-12-19): the page comes on stage in Focus, never entering for the person', () => {
-    expect(app).toMatch(/onOpen=\{\(id\) => setFocused\(\{ line: 'strip', id \}\)\}/);
+  it('a card in the Lounge, or a tap on Today\'s page, is the way in: the page comes on stage in Focus, never entering for the person', () => {
+    expect(app).toMatch(/onOpen=\{\(id, b\) => setFocused\(\{ line: b, id \}\)\}/);
+    expect(app).toMatch(/onIn=\{\(\) => setFocused\(\{ line: 'today', id: todayPage\.id \}\)\}/);
     expect(app).not.toMatch(/onPlay=/);
   });
   it('one button back, Escape and the system\'s back lead out, and so does the curtain or the profile laid over it', () => {
@@ -83,7 +84,7 @@ describe('the way in and the way out', () => {
   it('puts the header away, so nothing of it can be touched, and brings ✕ and the rail', () => {
     expect(css).toMatch(/\.app\[data-focus\] \.header \{ opacity: 0; visibility: hidden; pointer-events: none;/);
     expect(css).toMatch(/\.focus-exit\[data-on\] \{ opacity: 1; visibility: visible; pointer-events: auto;/);
-    expect(app).toMatch(/\{focus && page && <Rail page=\{page\}/);
+    expect(app).toMatch(/\{page && !closed && <Rail page=\{page\}/);
   });
 });
 
