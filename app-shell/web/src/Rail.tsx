@@ -1,14 +1,15 @@
-import type { JSX } from 'react';
+import { useLayoutEffect, useRef, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { Bubble, Focus, Fork, Heart, More, Publish, Share, Turn } from './icons.js';
 import { forkLabel } from './fork.js';
+import { arriveMs, type Tap } from './wave.js';
 
 /**
  * Beside the page: like (its count only when there is one), the Lounge's comments, sending the person's own page to the
  * Lounge (or making a Lounge page theirs), share, turning it over, and More. Restored from the rail #723 took away (owner
  * 2026-12-20: "이전의 직관적인 레일"), ported from Campsite's FeedRail; Share now stands where Focus's own button stood.
  */
-export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onShare, onMore, said, onFork, onOpen }: {
+export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onShare, onMore, said, onFork, onOpen, arrive }: {
   page: PageInfo; liked: boolean; onLike: () => void;
   /** The person's own page: sent to the Lounge (on), and the tap that sends it or takes it back (owner 12-13). */ publish?: { on: boolean; onTap: () => void };
   /** Turns the page over: on the rail itself, never only in More. Left out for a page with no back (the bridge's 'face'). */ onTurn?: () => void;
@@ -18,9 +19,20 @@ export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onS
   /** The Lounge's comments: how many, and the tap that opens them. */ said?: { count: number; onOpen: () => void };
   /** A Lounge page made the person's own (fork.ts says where it is offered). */ onFork?: () => void;
   /** A card's rail, outside Focus (a quick tap, owner 2026-12-20): opens its page in Focus, where Turn over would stand. */ onOpen?: () => void;
+  /** The tap whose wave brings the rail up: each icon rises as the wave reaches it (wave.ts). */ arrive?: Tap | null;
 }): JSX.Element {
   const likes = page.likes + (liked ? 1 : 0);
-  return <div className="rail">
+  const ref = useRef<HTMLDivElement>(null);
+  // Before the first paint: each icon waits for the wave to reach it, counted from the tap.
+  useLayoutEffect(() => {
+    const el = ref.current; if (!el || !arrive) return;
+    const gone = performance.now() - arrive.t0;
+    for (const c of Array.from(el.children) as HTMLElement[]) {
+      const b = c.getBoundingClientRect();
+      c.style.animationDelay = `${Math.max(0, arriveMs(arrive, b.left + b.width / 2, b.top + b.height / 2) - gone)}ms`;
+    }
+  }, [arrive]);
+  return <div className="rail" ref={ref} data-arrive={arrive ? '' : undefined}>
     <button className="tap" type="button" aria-label="Like" aria-pressed={liked} onClick={onLike}><Heart on={liked} /></button>
     <span>{likes > 0 ? likes.toLocaleString('en-US') : ''}</span>
     {said && <><button className="tap" type="button" aria-label="Comments" onClick={said.onOpen}><Bubble /></button>

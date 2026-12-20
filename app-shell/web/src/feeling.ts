@@ -14,9 +14,12 @@ export type Feel = { at: readonly number[]; ms: number };
 /** The gap between pulses: long enough that each is felt on its own, as a beat, not a rattle. */
 export const BEAT_MS = 220;
 
-/** The card's rail coming up on a quick tap, and the shield giving way on a slow press: three heavy beats. */
+/**
+ * The card's rail coming up on a quick tap: three heavy beats on its pressure wave (wave.ts): the tap, the wave half way
+ * out, the wave at the edge (owner 2026-12-20). The shield giving way on a slow press: three beats, a little heavier.
+ */
 export const FEELS = {
-  rail: { at: [0, BEAT_MS, BEAT_MS * 2], ms: 70 },
+  rail: { at: [0, 300, 640], ms: 70 },
   breach: { at: [0, BEAT_MS, BEAT_MS * 2], ms: 90 },
   /** The wheel's ratchet: one short click a row. */
   tick: { at: [0], ms: 4 },

@@ -28,6 +28,7 @@ import { Pages, type Turner } from './Pages.js';
 import { TURNING_KEY, WAY_KEY, keptTurning, turningOf, wayOf, type Turning, type Way as TurnWay } from './turning.js';
 import { Close } from './icons.js';
 import { feel } from './feel.js';
+import type { Tap } from './wave.js';
 import { Rail } from './Rail.js';
 import { backCloses } from './opener.js';
 import { Comments } from './Comments.js';
@@ -194,11 +195,13 @@ export function App(): JSX.Element {
   /** A card tapped quickly (shield.ts): its rail is up beside it (owner 2026-12-20: the see-through rail, not a dark list), and acts on its page. */
   const [pick, setPick] = useState<{ id: string; shelf: Bay['id'] } | null>(null);
   const [railUp, setRailUp] = useState(false);
+  /** Where the quick tap was: the rail rises in its wave's order (wave.ts). */
+  const [tap, setTap] = useState<Tap | null>(null);
   useEffect(() => { if (!more && !railUp) setPick(null); }, [more, railUp]);
   /** A quick tap: the card's rail comes up with three heavy beats (feel.ts), and the same tap again puts it away. */
-  const tapped = (id: string, shelf: Bay['id']): void => {
+  const tapped = (id: string, shelf: Bay['id'], at?: Tap): void => {
     if (railUp && pick?.id === id) { setRailUp(false); return; }
-    setPick({ id, shelf }); setRailUp(true); feel('rail');
+    setPick({ id, shelf }); setTap(at ?? null); setRailUp(true); feel('rail');
   };
   // The rail goes away with a touch anywhere but on it or its card, a swipe or scroll along the shelves, Escape, or a turn of the cube.
   useEffect(() => {
@@ -583,7 +586,7 @@ export function App(): JSX.Element {
         publish={own && !page.journal ? { on: inLounge, onTap: () => send(page) } : undefined}
         onShare={page.journal ? undefined : () => { setRailUp(false); void share(); }}
         onOpen={() => { const q = pick; setRailUp(false); setFocused({ line: q.shelf, id: q.id }); }}
-        onMore={() => setMore(true)} />}
+        onMore={() => setMore(true)} arrive={tap} />}
       <button className="focus-exit tap" type="button" aria-label="Close" data-on={focus ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={() => setFocused(null)}><i><Close /></i></button>
     </div>
     {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" data-sound="none" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}

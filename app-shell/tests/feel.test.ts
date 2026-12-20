@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BEAT_MS, FEELS, patternOf } from '../web/src/feeling.js';
+import { WAVE_MS } from '../web/src/wave.js';
 
 /*
  * The card's quick tap (owner 2026-12-20, from his iPhone): not the dark list but the see-through rail beside the page, as in
@@ -9,16 +10,15 @@ import { BEAT_MS, FEELS, patternOf } from '../web/src/feeling.js';
 const read = (f: string): string => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
 
 describe('what the hand feels', () => {
-  it('the rail and the breach are three beats with air between them, never a rattle', () => {
-    for (const f of [FEELS.rail, FEELS.breach]) {
-      expect(f.at).toEqual([0, BEAT_MS, BEAT_MS * 2]);
-      expect(BEAT_MS).toBeGreaterThanOrEqual(200);
-      expect(f.ms).toBeGreaterThanOrEqual(60);
-    }
+  it('the rail lands three beats on its wave (tap, half way, the edge); the breach three a little heavier, never a rattle', () => {
+    expect(FEELS.rail.at).toEqual([0, 300, WAVE_MS]);
+    expect(FEELS.breach.at).toEqual([0, BEAT_MS, BEAT_MS * 2]);
+    expect(BEAT_MS).toBeGreaterThanOrEqual(200);
+    for (const f of [FEELS.rail, FEELS.breach]) expect(f.ms).toBeGreaterThanOrEqual(60);
     expect(FEELS.breach.ms).toBeGreaterThan(FEELS.rail.ms);
   });
   it('where a phone holds a pulse, each lasts as asked and the gaps keep the beat', () => {
-    expect(patternOf(FEELS.rail)).toEqual([70, 150, 70, 150, 70]);
+    expect(patternOf(FEELS.rail)).toEqual([70, 230, 70, 270, 70]);
     expect(patternOf(FEELS.breach)).toEqual([90, 130, 90, 130, 90]);
     expect(patternOf(FEELS.tick)).toEqual([4]);
   });
@@ -33,7 +33,7 @@ describe('what the hand feels', () => {
 describe('a quick tap on a card brings up its rail', () => {
   const app = read('App.tsx');
   it('the tap sets the rail up with its beats, and the same tap again puts it away', () => {
-    expect(app).toMatch(/if \(railUp && pick\?\.id === id\) \{ setRailUp\(false\); return; \}\n    setPick\(\{ id, shelf \}\); setRailUp\(true\); feel\('rail'\);/);
+    expect(app).toMatch(/if \(railUp && pick\?\.id === id\) \{ setRailUp\(false\); return; \}\n    setPick\(\{ id, shelf \}\); setTap\(at \?\? null\); setRailUp\(true\); feel\(.rail.\);/);
     expect(app.match(/onMenu=\{tapped\}/g)).toHaveLength(2);
   });
   it('it is the Focus rail itself, with Open where Turn over stands, and no dark list of rows', () => {
