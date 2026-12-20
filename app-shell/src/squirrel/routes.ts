@@ -3,12 +3,20 @@ import { isDay, seoulDay } from './day.js';
 import { ingestNote, ingestPhoto, ingestVoice, type Fail, type IngestEnv, type Kept } from './ingest.js';
 import { compileDay, inboxOf, itemsIn, itemsOfDay, ITEMS_MAX, submitDraft } from './issues.js';
 import { bearerIngest, ingestTokens } from './tokens.js';
+import { issueAudio } from './audio.js';
+import { command, type CommandEnv } from './commands.js';
+import { eventsAfter } from './events.js';
+import { issueData, issueRow } from './project.js';
 
 /*
  * The squirrel's routes, before the page routes (src/worker.ts). A shortcut or a script carries an ingest token (Bearer);
  * the app carries the person's session. Every answer is no-store, and a refusal carries its code alone, never what was sent.
  */
-export interface SquirrelEnv extends IngestEnv { SQUIRREL_ITEMS_MAX?: string }
+export interface SquirrelEnv extends IngestEnv, CommandEnv {
+  SQUIRREL_ITEMS_MAX?: string;
+  /** Work that goes on after the answer (the Worker's ctx.waitUntil, src/worker.ts); without it, it is awaited first. */
+  WAIT?: (p: Promise<unknown>) => void;
+}
 
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const answer = (k: Kept | Fail): Response => 'error' in k ? json({ error: k.error }, k.status)
@@ -35,9 +43,46 @@ export async function squirrel(request: Request, env: SquirrelEnv): Promise<Resp
   const path = new URL(request.url).pathname;
   const ingest = path.match(/^\/api\/ingest\/(tokens|photo|note|voice)$/);
   const issue = path.match(/^\/api\/issues\/(today|\d{4}-\d{2}-\d{2}|sqi_[a-z0-9]{16})\/(items|draft)$/);
-  if (!ingest && !issue) return null;
+  const own = path.match(/^\/api\/issues\/(sqi_[a-z0-9]{16})(?:\/(command|audio|events))?$/);
+  const paged = path.match(/^\/api\/pages\/(pg_[a-z0-9]{12,32})\/command$/);
+  if (!ingest && !issue && !own && !paged) return null;
   if (!env.DB) return json({ error: 'NOT_HERE' }, 404);
   const db = env.DB;
+  if (own?.[2] === 'audio') return issueAudio(request, { DB: db, R2: env.R2 }, own[1]!);
+  if (own?.[2] === 'events') {
+    const person = await whoOf(request, db, false);
+    if (typeof person !== 'string') return person;
+    const q = new URL(request.url).searchParams;
+    const got = await eventsAfter(db, person, own[1]!, Math.max(0, Number(q.get('after')) || 0), Math.max(0, Number(q.get('wait')) || 0));
+    return got ? json(got) : json({ error: 'NOT_FOUND' }, 404);
+  }
+  if (own && !own[2]) {
+    // The issue as its page draws it, for its owner (the app) or their script.
+    const person = await whoOf(request, db, false);
+    if (typeof person !== 'string') return person;
+    const row = await issueRow(db, own[1]!);
+    return row && row.person_id === person ? json(await issueData(db, env.R2, row)) : json({ error: 'NOT_FOUND' }, 404);
+  }
+  if (own || paged) {
+    // A command is the person's own, from the app: their session, never a token.
+    if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });
+    if (request.headers.get('x-tiffin') !== '1') return json({ ok: false, error: 'FORBIDDEN' }, 403);
+    const p = await personOf(request, db);
+    if (!p) return json({ ok: false, error: 'NOT_OWNER' }, 403);
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!body) return json({ ok: false, error: 'BAD_JSON' }, 400);
+    let issueId = own?.[1] ?? '';
+    if (paged) {
+      // A page's command goes to the issue it shows: the one named, if it is that page's, or the page's newest.
+      const named = typeof body.issueId === 'string' ? body.issueId : null;
+      const r = await db.prepare(`SELECT s.id FROM squirrel_issues s JOIN pages p ON p.id = s.page_id WHERE s.page_id = ? AND p.made_by = ? AND p.lounge_at IS NULL ${named ? 'AND s.id = ?' : ''} ORDER BY s.day DESC LIMIT 1`).bind(...[paged[1]!, p.id, ...(named ? [named] : [])]).first<{ id: string }>();
+      if (!r) return json({ ok: false, error: 'NOT_OWNER' }, 403);
+      issueId = r.id;
+    }
+    const a = await command(env, p.id, issueId, (body.body && typeof body.body === 'object' ? body.body : body));
+    if (a.later) { if (env.WAIT) env.WAIT(a.later); else await a.later; }
+    return json(a.body, a.status);
+  }
   if (ingest?.[1] === 'tokens') return ingestTokens(request, db);
   if (ingest) {
     if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });

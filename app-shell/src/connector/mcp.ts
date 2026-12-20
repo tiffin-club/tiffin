@@ -21,6 +21,7 @@ import { capturedOf, isDay, seoulDay } from '../squirrel/day.js';
 import { keepItem } from '../squirrel/ingest.js';
 import { compileDay, inboxOf, itemsIn, itemsOfDay, submitDraft } from '../squirrel/issues.js';
 import { mostOf, type SquirrelEnv } from '../squirrel/routes.js';
+import { eventsAfter } from '../squirrel/events.js';
 
 /*
  * tiffin's MCP server (Streamable HTTP, answered as plain JSON). An AI app the person connected hands tiffin what the
@@ -258,6 +259,12 @@ const SQUIRREL = [
     annotations: { title: 'Draft the journal', readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   },
   {
+    name: 'squirrel_events',
+    description: 'What the person did to a day\'s issue after a cursor: their corrections, edits, approval, and whether the voice was made. With wait (seconds, at most 25) it holds the answer until something happens. Read it to learn what they changed before you draft again.',
+    inputSchema: { type: 'object', properties: { issue: { type: 'string', description: 'The issue\'s id, sqi_...' }, after: { type: 'integer', minimum: 0 }, wait: { type: 'integer', minimum: 0, maximum: 25 } }, required: ['issue'], additionalProperties: false },
+    annotations: { title: 'Journal events', readOnlyHint: true, openWorldHint: false },
+  },
+  {
     name: 'squirrel_note',
     description: 'Put a short note the person asked you to keep into their journal for the day it was said: at most 4000 characters, in their own words.',
     inputSchema: { type: 'object', properties: { text: { type: 'string' }, capturedAt: { type: 'string', description: 'When they said it, ISO 8601 with its offset; leave out for now' } }, required: ['text'], additionalProperties: false },
@@ -388,6 +395,11 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const lines = await alignmentOf(env.DB!, who.person, t.id);
           return ok(m.id, text([`${t.subject} (${t.id}), ${t.cadence}. Kept: ${keptLine(t)}`,
             ...lines.map((l) => `${new Date(l.at).toISOString().slice(0, 16)}Z ${l.who}${l.page ? ` on ${l.page}` : ''}: "${quoted(l.text, 1000)}"${l.state ? ` where the page stood ${quoted(l.state, 2000)}` : ''}`)].join('\n')));
+        }
+        if (name === 'squirrel_events') {
+          const got = await eventsAfter(env.DB!, who.person, String(args.issue ?? ''), Math.max(0, Number(args.after) || 0), Math.max(0, Number(args.wait) || 0));
+          if (!got) return ok(m.id, text('There is no such issue of this person\'s.', true));
+          return ok(m.id, text(got.events.length ? got.events.map((e) => `${e.n} ${new Date(e.at).toISOString().slice(0, 16)}Z ${e.actor} ${e.op} ${JSON.stringify(e.payload)}`).join('\n') + `\ncursor ${got.cursor}` : `Nothing new after ${got.cursor}.`));
         }
         if (name === 'squirrel_inbox' || name === 'squirrel_draft' || name === 'squirrel_note') {
           const day = args.day === undefined ? seoulDay(Date.now()) : isDay(args.day) ? args.day : null;
