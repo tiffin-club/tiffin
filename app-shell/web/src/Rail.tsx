@@ -13,7 +13,7 @@ export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onS
   /** The person's own page: sent to the Lounge (on), and the tap that sends it or takes it back (owner 12-13). */ publish?: { on: boolean; onTap: () => void };
   /** Turns the page over: on the rail itself, never only in More. Left out for a page with no back (the bridge's 'face'). */ onTurn?: () => void;
   /** The page shows its back. */ turned?: boolean;
-  /** Out of the app with its link: the system's share sheet, or the link copied where there is none (share.ts). */ onShare: () => void;
+  /** Out of the app with its link: the system's share sheet, or the link copied where there is none (share.ts). None for a journal page, which is never shared. */ onShare?: () => void;
   onMore: () => void;
   /** The Lounge's comments: how many, and the tap that opens them. */ said?: { count: number; onOpen: () => void };
   /** A Lounge page made the person's own (fork.ts says where it is offered). */ onFork?: () => void;
@@ -26,7 +26,7 @@ export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onS
       <span>{said.count > 0 ? said.count.toLocaleString('en-US') : ''}</span></>}
     {onFork && <button className="tap" type="button" data-bare aria-label={forkLabel()} title={forkLabel()} onClick={onFork}><Fork /></button>}
     {publish && <button className="tap" type="button" data-bare data-on={publish.on ? '' : undefined} aria-label={publish.on ? 'In the Lounge' : 'Send to the Lounge'} aria-pressed={publish.on} onClick={publish.onTap}><Publish on={publish.on} /></button>}
-    <button className="tap" type="button" data-bare aria-label="Share" onClick={onShare}><Share size={26} /></button>
+    {onShare && <button className="tap" type="button" data-bare aria-label="Share" onClick={onShare}><Share size={26} /></button>}
     {onTurn && <button className="tap" type="button" data-bare data-sound="flip" aria-label="Turn over" aria-pressed={turned} onClick={onTurn}><Turn /></button>}
     <button className="tap" type="button" data-bare aria-label="More" onClick={onMore}><More /></button>
   </div>;

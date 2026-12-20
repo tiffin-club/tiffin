@@ -549,8 +549,8 @@ export function App(): JSX.Element {
       {focus && page && !closed && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))}
         said={commentable ? { count: counts[page.id] ?? page.comments ?? 0, onOpen: () => setSaid(true) } : undefined}
         onFork={on === 'lounge' && forkable('lounge', page.id) ? fork : undefined}
-        publish={own ? { on: inLounge, onTap: () => send(page) } : undefined}
-        onShare={() => void share()} onTurn={faces.has(page.id) ? () => setFlip((f) => f + 1) : undefined} turned={pressedOf(faces.get(page.id), spun)}
+        publish={own && !page.journal ? { on: inLounge, onTap: () => send(page) } : undefined}
+        onShare={page.journal ? undefined : () => void share()} onTurn={faces.has(page.id) ? () => setFlip((f) => f + 1) : undefined} turned={pressedOf(faces.get(page.id), spun)}
         onMore={() => setMore(true)} />}
       <button className="focus-exit tap" type="button" aria-label="Close" data-on={focus ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={() => setFocused(null)}><i><Close /></i></button>
     </div>
@@ -564,8 +564,8 @@ export function App(): JSX.Element {
         <button className="row tap" type="button" onClick={() => { const q = pick; setMore(false); setPick(null); setFocused({ line: q.shelf, id: q.id }); }}><span className="row-mark"><FocusMark /></span>Open</button>
         <button className="row tap" type="button" aria-pressed={has('like')} onClick={() => mark('like', !has('like'))}><span className="row-mark"><Heart on={has('like')} size={20} /></span>{has('like') ? 'Liked' : 'Like'}</button>
         {on === 'lounge' && forkable('lounge', page.id) && <button className="row tap" type="button" onClick={fork}><span className="row-mark"><Fork size={20} /></span>{forkLabel()}</button>}
-        {own && <button className="row tap" type="button" aria-pressed={inLounge} onClick={() => send(page)}><span className="row-mark"><Publish on={inLounge} size={20} /></span>{inLounge ? 'In the Lounge' : 'Send to the Lounge'}</button>}
-        <button className="row tap" type="button" onClick={() => { setMore(false); setPick(null); void share(); }}><span className="row-mark"><Share /></span>Share</button>
+        {own && !page.journal && <button className="row tap" type="button" aria-pressed={inLounge} onClick={() => send(page)}><span className="row-mark"><Publish on={inLounge} size={20} /></span>{inLounge ? 'In the Lounge' : 'Send to the Lounge'}</button>}
+        {!page.journal && <button className="row tap" type="button" onClick={() => { setMore(false); setPick(null); void share(); }}><span className="row-mark"><Share /></span>Share</button>}
       </div> : undefined}
       onKey={(key) => { const id = page.id; setMine((a) => a.map((x) => (x.id === id ? { ...x, key: key ?? undefined } : x))); }}
       onFavorite={() => mark('favorite', !has('favorite'))} onReport={report}
@@ -584,7 +584,8 @@ export function App(): JSX.Element {
       onBack={() => setProfile(false)}
       onOpen={(s) => { setProfile(false); if (s === 'mine') { setTab('mine'); return; } void feed(s).then((ps) => { if (ps[0]) setFocused({ line: ps, id: ps[0].id }); }, () => undefined); }}
       onTiffin={(id) => { setProfile(false); setFocused({ line: 'uploads', id: `t-${id}` }); }}
-      onNewTiffin={() => { setProfile(false); begin('home'); }} onAbout={() => { setProfile(false); begin('about'); }}
+      onNewTiffin={() => { setProfile(false); begin('home'); }}
+      onJournal={(id) => { setProfile(false); wanted.current = id; setLoaded(false); setFresh((f) => f + 1); }} onAbout={() => { setProfile(false); begin('about'); }}
       onChanged={async () => setMe(await api.me())} onPlan={async (b) => { await api.plan(b); setRail(await api.rail()); }}
       onLogout={() => { setProfile(false); void api.out().then(async () => { setMe(await api.me()); notify({ title: 'Signed out' }); }); }}
       onDelete={() => { setProfile(false); void api.wipe().then(async () => { setMe(await api.me()); notify({ title: 'Your data is deleted' }); }, () => notify({ title: 'That did not go through' })); }}

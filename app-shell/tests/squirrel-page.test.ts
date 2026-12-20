@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SHELL_CSP } from '../src/shell.js';
+import { pagesOf } from '../src/page/bundle.js';
 import { BRIDGE_CLIENT } from '../src/play/bridge.gen.js';
 import { AUDIO } from '../web/src/listened.js';
 import { JPEG, seoulAt, world } from './squirrel-world.js';
@@ -25,6 +26,13 @@ describe('the journal page', () => {
       expect([what, r.status, await r.json()]).toEqual([what, 409, { error: 'SQUIRREL_PRIVATE' }]);
     }
     expect((await w.go(`/api/pages/${a.page}/link`, 'POST', { stop: true })).status).toBe(200);
+    // Mine marks it, so the rail and the menu offer no Lounge or Share for it.
+    const mine = (await pagesOf(w.db, w.person)) as { id: string; journal?: true }[];
+    expect(mine.find((x) => x.id === a.page)).toMatchObject({ journal: true });
+    // The first line on an empty journal carries no revision: there is no issue yet.
+    const first = await w.go(`/api/pages/${a.page}/command`, 'POST', { op: 'item.add', body: { op: 'item.add', kind: 'note', text: 'First line.', cid: 'f1' } });
+    expect(await first.json()).toMatchObject({ ok: true, issue: { number: 1, items: [{ number: 1, kind: 'note' }] } });
+    expect(read('../web/src/App.tsx')).toContain('publish={own && !page.journal ?');
   });
   it('takes a line and a photo for today, numbers them, and puts no journal file among the page\'s assets', async () => {
     const w = await world();

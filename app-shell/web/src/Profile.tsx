@@ -46,6 +46,8 @@ export interface ProfileProps {
   /** How the pages turn up and down (turning.ts), and the talk's language for the row's one word. */
   turning: Turning; onTurning: (t: Turning) => void; ko: boolean;
   onBack: () => void; onAbout: () => void; onOpen: (s: Shelf) => void; onTiffin: (id: string) => void; onNewTiffin: () => void;
+  /** The journal's page, made the first time (src/squirrel/page.ts): opened in Focus once the strip has it. */
+  onJournal: (page: string) => void;
   onChanged: () => Promise<void>; onPlan: (b: { use?: boolean; off?: boolean }) => Promise<void>;
   onLogout: () => void; onDelete: () => void; onSay: (title: string) => void;
   /** Signed out: the test person's way in (the talk takes it from there). */
@@ -99,7 +101,7 @@ export function Profile(p: ProfileProps): JSX.Element {
         {person && <section className="pf-sec settings-journal">
           <h2>Journal</h2>
           <div className="pf-group">
-            <Row label="Open journal" onClick={() => void api.journal().then((j) => { if (j.tiffin) p.onTiffin(j.tiffin); }, () => p.onSay('That did not go through'))} />
+            <Row label="Open journal" onClick={() => void api.journal().then((j) => { if (j.page) p.onJournal(j.page); }, () => p.onSay('That did not go through'))} />
             <Row label="Tokens" onClick={() => setPage('journal')} />
           </div>
         </section>}
@@ -252,14 +254,14 @@ function Account({ me, onChanged, onSay }: { me: NonNullable<Me['person']>; onCh
  */
 function Tokens({ onSay }: { onSay: (title: string) => void }): JSX.Element {
   const [list, setList] = useState<{ id: string; name: string; lastSeenAt: number | null }[] | null>(null);
-  const [made, setMade] = useState<{ name: string; token: string } | null>(null);
+  const [made, setMade] = useState<{ id: string; name: string; token: string } | null>(null);
   const [name, setName] = useState('');
   const load = (): void => { void api.ingestTokens().then(setList, () => setList([])); };
   useEffect(load, []);
   const mint = async (): Promise<void> => {
     const r = await api.mintToken(name.trim() || 'Shortcut').catch(() => ({ error: 'OFFLINE' }));
     if ('error' in r) { onSay(r.error === 'TOKEN_LIMIT' ? 'Five tokens is the most' : 'That did not go through'); return; }
-    setMade({ name: r.name, token: r.token }); setName(''); load();
+    setMade({ id: r.id, name: r.name, token: r.token }); setName(''); load();
   };
   return <>
     {made && <div className="pf-group pf-token" aria-live="polite">
@@ -270,7 +272,7 @@ function Tokens({ onSay }: { onSay: (title: string) => void }): JSX.Element {
     <div className="pf-group">
       {(list ?? []).map((t) => <div key={t.id} className="pf-row"><span className="pf-label">{t.name || 'Token'}</span>
         <span className="pf-val">{t.lastSeenAt ? new Date(t.lastSeenAt).toLocaleDateString() : ''}</span>
-        <button className="tap pf-off" type="button" onClick={() => void api.stopToken(t.id).then(load)}>Stop</button></div>)}
+        <button className="tap pf-off" type="button" onClick={() => void api.stopToken(t.id).then(() => { if (made && made.id === t.id) setMade(null); load(); })}>Stop</button></div>)}
       {(list?.length ?? 0) < 5 && <form className="pf-row" onSubmit={(e) => { e.preventDefault(); void mint(); }}>
         <span className="pf-disc pf-plus">{PLUS}</span>
         <input className="pf-input" aria-label="Token name" placeholder="New token" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />

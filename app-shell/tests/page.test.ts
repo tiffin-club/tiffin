@@ -465,7 +465,7 @@ describe('the owner sends a page from Mine to the Lounge', () => {
     const { readFileSync } = await import('node:fs');
     const src = (f: string) => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
     expect(src('App.tsx')).toMatch(/const own = page && on === 'mine' && page\.id\.startsWith\('pg_'\) && !page\.kept;/);
-    expect(src('App.tsx')).toMatch(/publish=\{own \? \{ on: inLounge, onTap: \(\) => send\(page\) \} : undefined\}/);
+    expect(src('App.tsx')).toMatch(/publish=\{own && !page.journal \? \{ on: inLounge, onTap: \(\) => send\(page\) \} : undefined\}/);
     expect(src('Rail.tsx')).toMatch(/\{publish\.on \? 'In the Lounge' : 'Send to the Lounge'\}/);
     expect(src('Rail.tsx')).toMatch(/aria-label="Share" onClick=\{onShare\}><Share size=\{26\} \/><\/button>/);
   });
