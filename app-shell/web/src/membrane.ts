@@ -85,7 +85,12 @@ function ready(): GL | null {
     const at = g.getAttribLocation(p, 'aPos'); g.enableVertexAttribArray(at); g.vertexAttribPointer(at, 2, g.FLOAT, false, 0, 0);
     for (const n of ['uTex', 'uHasTex', 'uTint', 'uSize', 'uCard', 'uFit', 'uTap', 'uSeed', 'uRipple', 'uT', 'uReach', 'uLife', 'uPull', 'uHole', 'uOpen', 'uFade']) loc[n] = g.getUniformLocation(p, n);
     gl = g; prog = p;
-  } catch { broken = true; gl = null; canvas = null; }
+    document.documentElement.dataset.membrane = 'on';
+  } catch (e) {
+    // A phone with no WebGL draws nothing; a shader that does not build is a fault, said where the release's play test reads it.
+    document.documentElement.dataset.membrane = (e as Error).message === 'no webgl' ? 'none' : 'broken';
+    broken = true; gl = null; canvas = null;
+  }
   return gl;
 }
 

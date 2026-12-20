@@ -53,9 +53,10 @@ try {
   await app.locator('.face[data-face="lounge"][data-on] .shelf[data-shelf="featured"] [data-page="first"]').waitFor({ timeout: 8000 }).catch(() => fail('the Lounge does not open on its featured page'));
   await app.locator('.shelf[data-shelf="lounge"] [data-page="ridge"]').waitFor({ state: 'attached' });
   if (await app.locator('iframe').count()) fail('a page plays in the Lounge');
-  // A turn across (the wheel, as a swipe) moves one work along the Lounge, by paper unless chosen otherwise, and never turns the cube to Mine.
+  // The Lounge as magazines (magazine.ts): a turn across (the wheel, as a swipe) moves one chapter along the tiffin, by paper
+  // unless chosen otherwise, and never turns the cube to Mine; a turn down goes on to the next tiffin, and the Lounge has no end.
   {
-    const LS = '.face[data-face="lounge"] .strip[data-pager] .leaves';
+    const LS = '.face[data-face="lounge"] .strip[data-pager] .leaves[data-way="down"] > .leaf[data-rel="0"] .leaves[data-way="across"]';
     const at = () => app.locator(LS).evaluate((s) => Number(s.dataset.at)).catch(() => fail('the Lounge is not a pager'));
     if ((await app.locator(LS).getAttribute('data-turn')) !== 'paper') fail('the Lounge does not turn by paper by default');
     const b = await app.locator(LS).boundingBox(); await app.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
@@ -64,6 +65,10 @@ try {
     if (!(await app.evaluate(() => document.querySelector('.face[data-face="lounge"]').hasAttribute('data-on')))) fail('a turn across turned the cube');
     await app.waitForTimeout(500); await app.mouse.wheel(-b.width, 0); await app.waitForTimeout(1200);
     if ((await at()) !== 0) fail(`a turn back did not come back to the first work (${await at()})`);
+    const DOWN = '.face[data-face="lounge"] .strip[data-pager] .leaves[data-way="down"]';
+    await app.waitForTimeout(500); await app.mouse.wheel(0, b.height); await app.waitForTimeout(1400);
+    if ((await app.locator(DOWN).evaluate((s) => Number(s.dataset.at))) !== 1) fail('a turn down did not go on to the next tiffin: the Lounge ended');
+    await app.waitForTimeout(500); await app.mouse.wheel(0, -b.height); await app.waitForTimeout(1400);
   }
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/0-lounge.png` });
   // The shield (shield.ts): a 120 ms tap gives under the finger and brings up the card's rail; a 700 ms hold breaks through to Focus.
@@ -83,6 +88,8 @@ try {
   await app.keyboard.press('Escape');
   await app.locator('.rail').waitFor({ state: 'detached', timeout: 2000 }).catch(() => fail('Escape did not put the card\'s rail away'));
   await press(app, FIRST, 700);
+  // The surface the press bends and tears is drawn by a shader (membrane.ts): one that does not build is a fault.
+  if ((await app.evaluate(() => document.documentElement.dataset.membrane)) === 'broken') fail('the membrane\'s shader did not build');
   await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 3000 }).catch(() => fail('a slow press did not break through to Focus'));
   const frame = app.frameLocator(ON + 'iframe[title="Low tide, first light"]');
   await frame.locator('h1').waitFor();

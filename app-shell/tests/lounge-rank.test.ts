@@ -86,6 +86,6 @@ describe('Mine shows what is remembered, and a drag forgets it', () => {
     const app = read('../web/src/App.tsx');
     expect(app).toMatch(/\{ id: 'remembered', label: 'Remembered', pages: rememberedOf\(line, sigs, Date\.now\(\)\) \}/);
     expect(app).toMatch(/const forget = \(id: string\): void => \{[\s\S]*?api\.forgetSignal\(id\)/);
-    expect(app).toMatch(/<Strip shelves=\{mineShelves\} onForget=\{forget\}/);
+    expect(app).toMatch(/<Strip shelves=\{mineShelves\} tapOpens onForget=\{forget\}/);
   });
 });
