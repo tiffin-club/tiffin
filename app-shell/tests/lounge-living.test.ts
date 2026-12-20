@@ -39,4 +39,10 @@ describe('the Lounge, living', () => {
     expect(maker).not.toMatch(/made_by:\s*who/);
     expect(maker).toMatch(/lounge_at IS NOT NULL/);
   });
+  it("shows a Lounge page of the person's own as in the Lounge, though it was opened from the Lounge's list", () => {
+    const app = read('../web/src/App.tsx');
+    expect(app).toMatch(/const isIn = \(p: PageInfo\): boolean => sent\[p\.id\] \?\? \(p\.lounge === true \|\| lounge\.some\(\(x\) => x\.id === p\.id\)\);/);
+    expect(app).toMatch(/const inLounge = page \? isIn\(page\) : false;/);
+    expect(app).toMatch(/const to = !isIn\(p\);/);
+  });
 });

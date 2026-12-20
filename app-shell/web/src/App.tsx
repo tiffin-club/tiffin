@@ -428,8 +428,10 @@ export function App(): JSX.Element {
   };
   // The person's own page to the Lounge, or back (owner 12-13): the row turns at once, a refusal turns it back; the Lounge's shelf is asked again.
   const [sent, setSent] = useState<Record<string, boolean>>({});
+  // A page the Lounge itself lists is in the Lounge, though the Lounge's own list carries no mark for it (opened from there or by a link).
+  const isIn = (p: PageInfo): boolean => sent[p.id] ?? (p.lounge === true || lounge.some((x) => x.id === p.id));
   const send = (p: PageInfo): void => {
-    const to = !(sent[p.id] ?? p.lounge === true);
+    const to = !isIn(p);
     setSent((s) => ({ ...s, [p.id]: to }));
     void api.loungePage(p.id, to).then((ok) => { if (!ok) setSent((s) => ({ ...s, [p.id]: !to })); else setFresh((f) => f + 1); });
   };
@@ -475,7 +477,7 @@ export function App(): JSX.Element {
   const pushed = stage === 'pushed' ? `translateY(calc(${bottom}px - var(--safe-top) + 8px))` : 'none';
   const commentable = page && on === 'lounge' && !page.id.startsWith('pg_');
   const own = page && on === 'mine' && page.id.startsWith('pg_') && !page.kept;
-  const inLounge = page ? sent[page.id] ?? page.lounge === true : false;
+  const inLounge = page ? isIn(page) : false;
   return <div className="app" data-focus={focus ? '' : undefined}>
     <div className="scene" data-behind={stage === 'pushed' ? '' : undefined} data-beside={stage === 'beside' ? '' : undefined} inert={stage === 'pushed'} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '220ms' : curtain === 'peek' ? '720ms' : '280ms' }}>
       <div className="stage">
