@@ -3,6 +3,7 @@ import type { PageInfo } from './api.js';
 import { cardLook } from './badge.js';
 import { Eye, Fork } from './icons.js';
 import { feel } from './feel.js';
+import { WAVE_MS, reachOf, type Tap } from './wave.js';
 import { BREACH_MS, depthOf, pressOf } from './shield.js';
 import { Leaves } from './Leaves.js';
 import type { Turning, Way } from './turning.js';
@@ -30,8 +31,8 @@ export const Strip = forwardRef<HTMLDivElement, {
   empty?: ReactNode;
   /** Broke through the shield: the page in Focus. */
   onOpen: (id: string, shelf: Shelf['id']) => void;
-  /** A quick tap (or Enter): the card's rail, beside it on the screen's right edge. */
-  onMenu: (id: string, shelf: Shelf['id']) => void;
+  /** A quick tap (or Enter): the card's rail, beside it on the screen's right edge; a tap says where, so the rail rises in its wave's order. */
+  onMenu: (id: string, shelf: Shelf['id'], tap?: Tap) => void;
   /** The Lounge (owner 2026-12-20, final spec): one work full screen at a time, the next one a sideways swipe away, as the earlier Mine. */
   pager?: boolean;
   /** The Lounge: a work changed since the person last looked breathes once in a while (living pages design: one slow cycle). */
@@ -100,12 +101,30 @@ export const Strip = forwardRef<HTMLDivElement, {
       window.setTimeout(() => onForget(g.id), still.current ? 0 : 240);
     } else { g.el.style.setProperty('--dx', '0px'); g.el.style.setProperty('--fade', '1'); }
   };
+  /**
+   * The quick tap's pressure wave (wave.ts): a copy of the card's own picture, a little larger about the finger, shows only in
+   * a band that runs out to the far corner, so the picture bends as the band passes; a shade rides its edge; the card gives.
+   */
+  const wave = (el: HTMLElement, cx: number, cy: number): Tap => {
+    const r = el.getBoundingClientRect(), x = cx - r.left, y = cy - r.top, reach = reachOf(x, y, r.width, r.height);
+    if (!still.current) {
+      el.querySelectorAll('.wave, .wave-edge').forEach((w) => w.remove());
+      const parts = ['wave', 'wave-edge'].map((c) => {
+        const w = document.createElement('i'); w.className = c; w.setAttribute('aria-hidden', 'true');
+        w.style.setProperty('--wx', `${x}px`); w.style.setProperty('--wy', `${y}px`); w.style.setProperty('--reach', `${Math.ceil(reach)}px`);
+        return w;
+      });
+      el.append(...parts); el.removeAttribute('data-thud'); void el.offsetWidth; el.setAttribute('data-thud', '');
+      window.setTimeout(() => { parts.forEach((w) => w.remove()); el.removeAttribute('data-thud'); }, WAVE_MS + 160);
+    }
+    return { x: cx, y: cy, reach, t0: performance.now() };
+  };
   const up = (e: Press<HTMLButtonElement>): void => {
     if (drag.current) { letGo(); return; }
     const q = press.current; if (!q) return;
     const did = pressOf(e.timeStamp - q.t0, q.moved, true);
     end();
-    if (did === 'menu') onMenu(q.id, q.shelf);
+    if (did === 'menu') onMenu(q.id, q.shelf, wave(q.el, e.clientX, e.clientY));
     else if (did === 'focus' && !q.done) onOpen(q.id, q.shelf);
   };
   const card = (p: PageInfo, s: Shelf['id'], hero = false): JSX.Element => {

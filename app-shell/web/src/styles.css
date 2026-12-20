@@ -1091,6 +1091,24 @@ body[data-player-full] { overflow: hidden; }
 /* The card menu stands at the foot, under the thumb, when it comes from a card rather than the rail's ⋯. */
 .more-menu[data-from='card'] { left: 50%; right: auto; translate: -50% 0; bottom: calc(var(--safe-bottom) + 24px); transform-origin: 50% 100%; }
 .rail button { transition: scale 120ms cubic-bezier(.22, 1, .36, 1); }
+/* The quick tap's pressure wave (wave.ts; owner 2026-12-20: the impact felt far from the finger). A copy of the card's own
+   picture, a little larger about the finger, shows only in a band running out to the far corner, so the picture bends as it
+   passes; a shade rides the band's edge; the whole card gives to about 98% and comes back. Its time and easing are WAVE_MS and
+   WAVE_EASE. */
+@property --wr { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.card .wave, .card .wave-edge { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; --band: 84px; animation: wave-run 640ms cubic-bezier(.33, 1, .68, 1) both; }
+.card .wave { background: inherit; transform-origin: var(--wx) var(--wy); scale: 1.05; filter: brightness(1.14) contrast(1.08);
+  -webkit-mask-image: radial-gradient(circle at var(--wx) var(--wy), transparent calc(var(--wr) - var(--band)), #000 calc(var(--wr) - var(--band) * .4), #000 calc(var(--wr) - 8px), transparent var(--wr));
+  mask-image: radial-gradient(circle at var(--wx) var(--wy), transparent calc(var(--wr) - var(--band)), #000 calc(var(--wr) - var(--band) * .4), #000 calc(var(--wr) - 8px), transparent var(--wr)); }
+.card .wave-edge { background: radial-gradient(circle at var(--wx) var(--wy), transparent calc(var(--wr) - var(--band) - 40px), rgba(0, 0, 0, .32) calc(var(--wr) - var(--band)), rgba(0, 0, 0, 0) calc(var(--wr) - var(--band) * .5), rgba(255, 244, 226, .2) calc(var(--wr) - 3px), transparent var(--wr)); }
+@keyframes wave-run { from { --wr: 0px; opacity: 1; } 78% { opacity: 1; } to { --wr: calc(var(--reach, 900px) + var(--band)); opacity: 0; } }
+.shelf .card[data-thud] { animation: card-thud 640ms cubic-bezier(.33, 1, .68, 1); }
+@keyframes card-thud { 0% { scale: 1; } 32% { scale: .98; } 100% { scale: 1; } }
+/* The rail rises in the wave's order: each icon as the wave reaches it (Rail.tsx sets its delay). */
+.rail[data-arrive] { animation: none; }
+.rail[data-arrive] > * { animation: rail-rise 380ms cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes rail-rise { from { opacity: 0; scale: .55; } 60% { opacity: 1; scale: 1.08; } to { opacity: 1; scale: 1; } }
+@media (prefers-reduced-motion: reduce) { .card .wave, .card .wave-edge { display: none; } .shelf .card[data-thud] { animation: none; } .rail[data-arrive] > * { animation: none; } }
 /* The Lounge's featured page (owner 2026-12-20, final: "라운지를 먼저 첫 경험으로"): full screen at the top, under the header,
    edge to edge; its name at its foot on the picture's own shade. The shelves begin below it. The shield is the same. */
 .strip[data-featured] { padding-top: 0; -webkit-mask-image: none; mask-image: none; }
