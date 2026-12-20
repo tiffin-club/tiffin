@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useRef, type JSX, type PointerEvent as Press, type ReactNode } from 'react';
+import { forwardRef, useEffect, useRef, type JSX, type KeyboardEvent as Key, type PointerEvent as Press, type ReactNode } from 'react';
 import type { PageInfo } from './api.js';
 import { cardLook } from './badge.js';
 import { BREACH_MS, depthOf, pressOf } from './shield.js';
@@ -7,8 +7,9 @@ import { BREACH_MS, depthOf, pressOf } from './shield.js';
 export type Shelf = { id: 'lounge' | 'uploads' | 'saved' | 'read'; label?: string; pages: PageInfo[] };
 
 /**
- * A face of the home, scrolled up and down, every card big (the earlier Mine's). The Lounge (owner 2026-12-20, final): its
- * featured page full screen first, then every page. The Profile: the person's uploads, what they saved, what they read.
+ * A face of the home, every card big (the earlier Mine's). The Lounge (owner 2026-12-20, final): one work full screen at a
+ * time, its featured page first, the next a sideways swipe away (pager). Mine, scrolled up and down: the person's uploads,
+ * what they saved, what was shared with them, what they read.
  * Nothing here plays: a card is a page's
  * picture (or its colour) and its name. A quick tap opens the card's menu; a slow press breaks through the shield into Focus (shield.ts).
  */
@@ -24,7 +25,9 @@ export const Strip = forwardRef<HTMLDivElement, {
   onOpen: (id: string, shelf: Shelf['id']) => void;
   /** A quick tap (or Enter): the card's menu. */
   onMenu: (id: string, shelf: Shelf['id']) => void;
-}>(function Strip({ shelves, featured, news, empty, onOpen, onMenu }, ref): JSX.Element {
+  /** The Lounge (owner 2026-12-20, final spec): one work full screen at a time, the next one a sideways swipe away, as the earlier Mine. */
+  pager?: boolean;
+}>(function Strip({ shelves, featured, news, empty, onOpen, onMenu, pager = false }, ref): JSX.Element {
   // The press under way: one card at a time. Its depth is written straight onto the card (--p), every frame, so nothing waits on React.
   const press = useRef<{ el: HTMLElement; id: string; shelf: Shelf['id']; t0: number; x: number; y: number; moved: number; frame: number; done: boolean } | null>(null);
   const still = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -81,11 +84,17 @@ export const Strip = forwardRef<HTMLDivElement, {
     </div>;
   };
   const shown = shelves.filter((s) => s.pages.length);
-  return <div className="strip" ref={ref} data-featured={featured ? '' : undefined}>
+  // Left and right step one work along the pager, as a swipe does (the keyboard's way along it).
+  const step = (e: Key<HTMLDivElement>): void => {
+    if (!pager || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') || e.ctrlKey || e.metaKey || e.altKey) return;
+    const el = e.currentTarget; e.preventDefault();
+    el.scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * el.clientWidth, behavior: still.current ? 'auto' : 'smooth' });
+  };
+  return <div className="strip" ref={ref} data-featured={featured ? '' : undefined} data-pager={pager ? '' : undefined} onKeyDown={step}>
     {featured && <section className="shelf" aria-label="Featured" data-shelf="featured">{card(featured, 'lounge', true)}</section>}
     {shown.length ? shown.map((s) => <section key={s.id} className="shelf" id={s.id} aria-label={s.label ?? 'Lounge'} data-shelf={s.id}>
       {s.label && <h2 className="shelf-name">{s.label}</h2>}
-      {s.pages.filter((p) => p !== featured).map((p) => card(p, s.id))}
+      {s.pages.filter((p) => p !== featured).map((p) => card(p, s.id, pager))}
     </section>) : empty}
   </div>;
 });

@@ -44,7 +44,7 @@ try {
   await app.addInitScript(() => addEventListener('message', (e) => { if (e.data && e.data.tiffin) window.__seen({ ...e.data, away: document.querySelector('.player-stage iframe[aria-hidden="false"]')?.contentWindow !== e.source }); }));
   await app.goto(BASE + '/');
   // The home (owner 2026-12-20, final): the Lounge first, every time; its featured page (the newest not yet read) full screen
-  // at its top, then big cards; nothing plays. The pill, and only the pill, turns the cube to the Profile.
+  // first, one work full screen at a time and a sideways swipe to the next; nothing plays. The pill, and only the pill, turns the cube to Mine.
   const ON = '.player-stage ';
   const toFace = async (pg, name, face) => {
     await pg.locator('.header').getByRole('button', { name }).click();
@@ -53,6 +53,17 @@ try {
   await app.locator('.face[data-face="lounge"][data-on] .shelf[data-shelf="featured"] [data-page="first"]').waitFor({ timeout: 8000 }).catch(() => fail('the Lounge does not open on its featured page'));
   await app.locator('.shelf[data-shelf="lounge"] [data-page="ridge"]').waitFor();
   if (await app.locator('iframe').count()) fail('a page plays in the Lounge');
+  // A sideways swipe moves one work along the Lounge, and never turns the cube to Mine.
+  {
+    const LS = '.face[data-face="lounge"] .strip[data-pager]';
+    const w = await app.locator(LS).evaluate((s) => s.clientWidth).catch(() => fail('the Lounge is not a pager'));
+    const b = await app.locator(LS).boundingBox(); await app.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await app.mouse.wheel(w, 0); await app.waitForTimeout(600);
+    const went = await app.locator(LS).evaluate((s) => Math.round(s.scrollLeft / s.clientWidth));
+    if (went !== 1) fail(`a sideways swipe did not move one work along the Lounge (${went})`);
+    if (!(await app.evaluate(() => document.querySelector('.face[data-face="lounge"]').hasAttribute('data-on')))) fail('a sideways swipe turned the cube');
+    await app.locator(LS).evaluate((s) => s.scrollTo({ left: 0 })); await app.waitForTimeout(200);
+  }
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/0-lounge.png` });
   // The shield (shield.ts): a 120 ms tap gives under the finger and opens the card's menu; a 700 ms hold breaks through to Focus.
   const press = async (pg, sel, ms) => { const b = await pg.locator(sel).boundingBox(); await pg.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await pg.mouse.down(); await pg.waitForTimeout(ms); await pg.mouse.up(); };
@@ -197,10 +208,10 @@ try {
   await app.reload();
   await bundle.locator('#t').filter({ hasText: 'lakes 5' }).waitFor({ timeout: 8000 });
   if (!made.tiffin?.startsWith('tr_')) fail('the page is in no tiffin: ' + JSON.stringify(made));
-  // Out of Focus, the Profile holds it under Uploads, a big card.
+  // Out of Focus, Mine holds it under Uploads, a big card.
   await app.getByRole('button', { name: 'Close' }).click();
-  await toFace(app, 'Profile', 'profile');
-  await app.locator(`.shelf[data-shelf="uploads"] [data-page="${made.id}"]`).waitFor({ timeout: 3000 }).catch(() => fail('the published page is not under Uploads in the Profile'));
+  await toFace(app, 'Mine', 'profile');
+  await app.locator(`.shelf[data-shelf="uploads"] [data-page="${made.id}"]`).waitFor({ timeout: 3000 }).catch(() => fail('the published page is not under Uploads in Mine'));
 
   // 5. The home-screen app on an iPhone drawn under the status bar (as in Campsite, IMG_1834/1873): iOS reports an 874 pt
   //    screen as 812 and cuts position:fixed there. The shell is laid out at the screen's height, the strip reaches the

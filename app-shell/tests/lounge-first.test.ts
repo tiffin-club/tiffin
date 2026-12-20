@@ -57,7 +57,7 @@ describe('the cube between them', () => {
     expect(faceTransform(true, true, 'mine')).toBe('none');
     expect(afterTab({ tab: 'mine', drawn: 'lounge', turning: false, leaning: false })).toBe('turn');
     const header = read('Header.tsx');
-    expect(header.indexOf(">Lounge</button>")).toBeLessThan(header.indexOf(">Profile</button>"));
+    expect(header.indexOf(">Lounge</button>")).toBeLessThan(header.indexOf(">Mine</button>"));
     expect(read('styles.css')).toMatch(/\.tabs\[data-tab='mine'\] \.thumb \{ transform: translateX\(88px\); \}/);
   });
   it('turns only from the pill: no sweep, overscroll or edge reaches it', () => {
@@ -72,5 +72,13 @@ describe('the cube between them', () => {
     const css = read('styles.css');
     expect(css).toMatch(/\.slot\[data-hero\]::before \{[^}]*linear-gradient\(rgba\(0, 0, 0, \.5\), transparent\)/);
     expect(css).toMatch(/\.slot\[data-hero\]::after \{[^}]*rgba\(0, 0, 0, \.72\)/);
+  });
+  it('shows the Lounge one work at a time, a sideways swipe to the next, and names the other face Mine', () => {
+    expect(read('App.tsx')).toMatch(/<Strip pager featured=\{featured\}/);
+    expect(read('Strip.tsx')).toMatch(/card\(p, s\.id, pager\)/);
+    const css = read('styles.css');
+    expect(css).toMatch(/\.strip\[data-pager\] \{[^}]*scroll-snap-type: x mandatory;[^}]*touch-action: pan-x;/);
+    expect(css).toMatch(/\.strip\[data-pager\] \.slot \{[^}]*flex: 0 0 100%;[^}]*scroll-snap-stop: always;/);
+    expect(read('Header.tsx')).toMatch(/onTab\('mine'\)\}>Mine<\/button>/);
   });
 });
