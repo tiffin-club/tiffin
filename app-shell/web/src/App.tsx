@@ -18,7 +18,7 @@ import { First } from './First.js';
 import { Wheels } from './Wheels.js';
 import { Tones } from './Tones.js';
 import { currentLook } from './look.js';
-import { Agents } from './Agents.js';
+import { Connect } from './Connect.js';
 import { Curtain, type Choice, type CurtainState, type Step, type Turn as Talk } from './Curtain.js';
 import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
@@ -220,8 +220,8 @@ export function App(): JSX.Element {
   }, [me?.person, turns]);
 
   /*
-   * The curtain is the connection screen (owner 2026-12-19, PRODUCT.md "No agent of our own"): signed in, it is every agent the
-   * person can connect, each with whether it is (Agents.tsx). Before that it holds only what an account needs: Google (or the
+   * The curtain is the connection screen (owner 2026-12-19, PRODUCT.md "No agent of our own"): signed in, it is the dial of agents
+   * that turns on its own (Connect.tsx, owner 2026-12-20: the turning picture over the list). Before that it holds only what an account needs: Google (or the
    * test sign-in), the birth date (theirs to skip), the agreement, and in the dark look its tone. Each answer is a tap or a
    * roll, never a form to fill; every step has the way back at the curtain's top left.
    */
@@ -229,7 +229,7 @@ export function App(): JSX.Element {
     const signIn: Choice[] = me?.google ? [{ label: 'Continue with Google', kind: 'solid', icon: 'google', href: googleStart(bring, bring === sharedPage ? sharedKey : null) }]
       : me?.test ? [{ label: 'Continue as a test person', kind: 'solid', go: 'test' }] : [];
     return {
-      hello: { lines: [], choices: signIn, body: <Agents /> },
+      hello: { lines: [], choices: signIn, body: <Connect /> },
       test: { lines: ['One moment.'] },
       born: {
         lines: [WORDS.born],
@@ -242,7 +242,7 @@ export function App(): JSX.Element {
       },
       // Its tone, chosen right after the yes: the curtain the person stands in changes as they tap. The light look has none to choose.
       tone: { lines: ['Which tone for your tiffin?'], body: <Tones />, choices: [{ label: 'Keep this', kind: 'solid', go: 'home' }] },
-      home: { lines: [], body: <Agents /> },
+      home: { lines: [], body: <Connect /> },
     };
   }, [me, bring]);
   // What the person's account runs on is asked once someone is signed in (Profile's plan).

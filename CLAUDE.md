@@ -1,6 +1,6 @@
 # Tiffin (tiffin.club) — agent rules
 
-**tiffin has no agent of its own; it works with yours** (owner, 2026-12-19). A person's own agents make and upload; tiffin keeps, plays and passes on what they make. The curtain is where a person connects those agents (`app-shell/web/src/Agents.tsx`); the in-app maker and the Hermes gateway stay only as ordinary uploaders on their own account.
+**tiffin has no agent of its own; it works with yours** (owner, 2026-12-19). A person's own agents make and upload; tiffin keeps, plays and passes on what they make. The curtain is where a person connects those agents (`app-shell/web/src/Connect.tsx`, a dial of their marks that turns on its own); the in-app maker and the Hermes gateway stay only as ordinary uploaders on their own account.
 
 Product pivot from Campsite (`campsite.ing`) → **tiffin.club**.  
 This repository is the Tiffin brand + edge surface + future app monorepo seed under org `tiffin-club`.

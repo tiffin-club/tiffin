@@ -1024,21 +1024,6 @@ body[data-player-full] { overflow: hidden; }
 .locked-grid span { aspect-ratio: 390 / 844; border-radius: 16px; background-size: cover; background-position: center; }
 .locked-in { position: relative; display: inline-flex; text-decoration: none; align-items: center; gap: 10px; min-height: 48px; padding: 0 22px; border-radius: 999px; font-weight: 600; box-shadow: 0 10px 40px rgba(0, 0, 0, .35); animation: shut-in 420ms var(--ease) both; }
 @media (prefers-reduced-motion: reduce) { .locked-in { animation: none; } }
-/* The connection screen (Agents.tsx): one row per agent; its state is the mark at its end (✓, +, + lit to mend). */
-.agents { list-style: none; margin: 4px 0 8px; padding: 0; width: 100%; display: flex; flex-direction: column; border-radius: 18px; background: var(--raised); overflow: hidden; }
-.agents li + li { box-shadow: inset 0 1px 0 var(--line); }
-.agent { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 0 10px 0 16px; border: 0; background: none; color: var(--t1); font: inherit; font-size: 17px; text-align: left; touch-action: manipulation; }
-.agent.tap:active { background: var(--line); }
-.agent-face { display: grid; place-items: center; width: 28px; color: var(--t1); }
-.agent-face svg { width: 22px; height: 22px; }
-.agent-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-code.agent-name { font: 400 13px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--t3); }
-.agent-mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 18px; color: var(--t3); }
-.agents li[data-state='off'] .agent-mark { background: var(--t1); color: var(--deep); }
-.agents li[data-state='fix'] .agent-mark { background: var(--accent); color: var(--deep); }
-.agents li[data-state='on'] .agent-mark { color: var(--accent); }
-.agents li[data-state='off'] .agent-mark[data-copied], .agents li[data-state='fix'] .agent-mark[data-copied] { background: none; color: var(--accent); }
-.agents li[data-state='address'] .agent-mark[data-copied] { color: var(--accent); }
 
 /* The home is one strip (owner 2026-12-19, Strip.tsx): Mine's cards big, then the Lounge's shelf of small ones. The size of the
    cards is the border between them; no heading names either. The strip scrolls under the header, faded where it passes it. */
