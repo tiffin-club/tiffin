@@ -1100,7 +1100,7 @@ body[data-player-full] { overflow: hidden; }
 .slot[data-hero] .card { height: 100dvh; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
 .slot[data-hero] .card-name { z-index: 2; position: absolute; left: max(20px, env(safe-area-inset-left)); right: 88px; bottom: calc(var(--safe-bottom) + 28px); padding: 0; font-size: 22px; line-height: 28px; font-weight: 700; color: #fff; text-shadow: 0 1px 12px rgba(0, 0, 0, .55); pointer-events: none; }
 /* The Lounge as a pager (owner 2026-12-20, final spec): one work full screen at a time, a sideways swipe to the next; it never turns the cube. */
-.strip[data-pager] { position: relative; overflow: hidden; touch-action: none; padding: 0; -webkit-mask-image: none; mask-image: none; }
+.strip[data-pager] { overflow: hidden; touch-action: none; padding: 0; -webkit-mask-image: none; mask-image: none; }
 /* The Lounge's turn (Leaves.tsx): each work a leaf laid on the last; paper folds its corner over with its print showing through. */
 .leaves { position: absolute; inset: 0; outline: none; touch-action: none; overscroll-behavior: none; }
 .leaf { position: absolute; inset: 0; background: var(--deep); will-change: transform, clip-path; }

@@ -75,6 +75,12 @@ describe('how it is played', () => {
     expect(app).toMatch(/useState<TurnWay>\(\(\) => wayOf\(localStorage\.getItem\(WAY_KEY\)\)\)/);
     expect(app).toMatch(/localStorage\.setItem\(WAY_KEY, v\); setWay\(v\);/);
   });
+  it('the pager fills the face as the strip does: nothing sets its own position, so the leaves have the whole screen', () => {
+    const rule = css.match(/\.strip\[data-pager\] \{[^}]*\}/)?.[0] ?? '';
+    expect(rule).not.toMatch(/position:/);
+    expect(css).toMatch(/\.strip \{ position: absolute; inset: 0;/);
+    expect(css).toMatch(/\.leaves \{ position: absolute; inset: 0;/);
+  });
   it('a neighbour is kept, unseen, so its picture is there when the turn begins', () => {
     expect(leaves).toMatch(/style=\{\{ zIndex: 0, visibility: 'hidden' \}\}/);
   });
