@@ -80,15 +80,19 @@ export function voiceMakerOf(env: VoiceEnv, get: typeof fetch = fetch): VoiceMak
  * The voice the essay is read in: TTS_VOICE_ID where the owner set one, otherwise the account's first default voice by
  * name (Open Decision 3: one voice, set once). Null where the account answers none.
  */
+/** The provider's premade voice its own text-to-speech reference speaks with: the voice when none can be listed. */
+export const PREMADE_VOICE = 'JBFqnCBsd6RMkjVDRZzb';
+
 export async function voiceIdOf(env: VoiceEnv, get: typeof fetch = fetch): Promise<string | null> {
   if (env.TTS_VOICE_ID?.trim()) return env.TTS_VOICE_ID.trim();
   const key = env.ELEVENLABS_API_KEY?.trim();
   if (!key) return null;
   const r = await get(`${API}/v2/voices?voice_type=default&sort=name&sort_direction=asc&page_size=10`, { headers: { 'xi-api-key': key }, signal: AbortSignal.timeout(10_000) }).catch(() => null);
-  if (!r?.ok) return null;
+  // A key made only for speech may not list voices: the provider's own premade voice still speaks for it.
+  if (!r?.ok) return PREMADE_VOICE;
   const b = (await r.json().catch(() => null)) as { voices?: { voice_id?: unknown; name?: unknown }[] } | null;
   const v = (b?.voices ?? []).filter((x) => typeof x.voice_id === 'string').sort((a, z) => String(a.name).localeCompare(String(z.name)))[0];
-  return (v?.voice_id as string | undefined) ?? null;
+  return (v?.voice_id as string | undefined) ?? PREMADE_VOICE;
 }
 
 const month = (now: number): string => new Date(now).toISOString().slice(0, 7);

@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { costLoadOf, spokenOf, trimEssay } from '../src/squirrel/voice.js';
+import { PREMADE_VOICE, costLoadOf, spokenOf, trimEssay, voiceIdOf } from '../src/squirrel/voice.js';
 import { JPEG, photo, seoulAt, world } from './squirrel-world.js';
 
 /*
@@ -148,6 +149,21 @@ describe('a person who writes their own issue', () => {
     const ev = (await (await w.go(`/api/issues/${c.issueId}/events?after=0`)).json()) as { events: { op: string }[]; cursor: string };
     expect(ev.events.map((e) => e.op)).toEqual(['compile', 'triage.set', 'essay.save', 'issue.approve', 'tts.ready']);
     expect(((await (await w.go(`/api/issues/${c.issueId}/events?after=${ev.cursor}`)).json()) as { events: unknown[] }).events).toEqual([]);
+  });
+});
+
+describe('the voice it speaks with', () => {
+  // Staging, 2026-12-20: the owner's key was made for speech, so listing the voices was refused and approving failed silently.
+  it('is the provider\'s premade voice when the key may not list voices, and the one set when there is one', async () => {
+    const no = (async () => new Response('{}', { status: 401 })) as unknown as typeof fetch;
+    expect(await voiceIdOf({ ELEVENLABS_API_KEY: 'k' }, no)).toBe(PREMADE_VOICE);
+    expect(await voiceIdOf({ ELEVENLABS_API_KEY: 'k', TTS_VOICE_ID: 'v_mine' }, no)).toBe('v_mine');
+    expect(await voiceIdOf({}, no)).toBeNull();
+  });
+  it('the journal shows why an ask was refused, beside the estimate, and draws the page again', () => {
+    const page = readFileSync(new URL('../src/squirrel/page.ts', import.meta.url), 'utf8');
+    expect(page).toContain("said = String(e && e.message || e || 'FAILED').slice(0, 40); failed(e);");
+    expect(page).toContain("(said || D.audio.error ?");
   });
 });
 
