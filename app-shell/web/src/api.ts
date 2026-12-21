@@ -4,6 +4,9 @@ import { ownerView, type MadeBy } from './madeby.js';
 import { linkedOf } from './reach.js';
 /** What the app asks the worker for. */
 import { WIN, type Heard } from './talked.js';
+/** One change to a page (src/page/bundle.ts History). */
+export type PageVersion = { version: number; title: string; by: string; via: string; message: string | null; at: number; files: number; current: boolean };
+
 /** src/page/views.ts Details. */
 export interface Details { saved: number; likes: number; comments: number; files: { n: number; bytes: number }; by: { source: string; models: string[] } | null; views?: number; people?: number; byLink?: number; byLounge?: number; link?: { on: boolean; key: string | null } }
 export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; comments?: number; /** Its picture, where it has one (its card shows it). */ cover?: string; /** Mine: its owner sent it to the Lounge. */ lounge?: true; /** The person uploaded it as it is: no curator made it (pages.origin). */ uploaded?: true; /** The person's journal (src/squirrel/page.ts): private, never sent to the Lounge or shared. */ journal?: true; /** When its keeper last changed it (src/page/bundle.ts dayOf); drawn as a day mark (day.ts). */ day?: number; /** Mine: a Lounge page the person made theirs (src/store/fork.ts keepPage), not their own. */ kept?: true; /** The key its shared link carries (src/page/link.ts): in its owner's Mine, or the link it was opened by. */ key?: string; /** A store tiffin's curator, on its pages and its forks' (src/store/curator.ts): first name and picture. */ by?: { name: string; picture: string }; /** Lounge: when it last changed (src/page/bundle.ts loungePages), and who sent it, by the name they go by. */ changed?: number; maker?: { name: string; picture: string }; /** Mine, the person's own pages: how many times others played it and how many made it theirs, its Lounge copy's counted in (src/store/routes.ts). */ views?: number; remixes?: number; /** Mine: when someone else last played the person's own page (src/page/views.ts), so its card lights (strip.ts isNews). */ used?: number; /** Lounge: what it is like, read at upload (src/page/feat.ts); the device orders the Lounge by it (rank.ts). */ feat?: Feat; /** A subject's other takes, oldest first (takes.ts). */ takes?: PageInfo[]; /** Shown as a take: the subject's first page, and which take it is. */ subject?: string; take?: number; /** Its tiffin's id (tracks.id), and when it was made: a tiffin is a magazine and its pages its chapters, in the order made (magazine.ts). */ tr?: string; made?: number }
@@ -182,6 +185,10 @@ export const api = {
     const r = await fetch(`/api/pages/${page}/details${key ? '?k=' + encodeURIComponent(key) : ''}`, { credentials: 'same-origin' }).catch(() => null);
     return r?.ok ? ((await r.json()) as Details) : null;
   },
+  /** Its owner's alone: each change to the page, newest first (src/page/versions.ts). */
+  versions: async (page: string): Promise<PageVersion[]> => { const r = await fetch(`/api/pages/${page}/versions`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { versions: PageVersion[] }).versions : []; },
+  /** Its owner brings an earlier version back, as a new one. */
+  restore: (page: string, version: number): Promise<{ version: number } | null> => post<{ version: number }>(`/api/pages/${page}/restore`, { version }).then((r) => ('version' in r ? r : null)).catch(() => null),
   /** Its owner stops the page's link, or gives a new one: the key of the live link, or null once stopped. */
   link: (page: string, stop: boolean): Promise<{ key: string | null } | null> => post<{ key: string | null }>(`/api/pages/${page}/link`, stop ? { stop: true } : {}).catch(() => null),
   fork: (page: string, key: string | null = null) => post<{ page: string } | { error: string }>('/api/fork', { id: page, ...(key ? { k: key } : {}) }).catch(() => ({ error: 'OFFLINE' })),

@@ -15,7 +15,7 @@ Lineage. Campsite had two ERDs:
 | Store | What |
 |---|---|
 | D1 `DB` (`tiffin`, `tiffin-staging`) | every table below |
-| R2 `R2` (`tiffin`, `tiffin-staging`) | `pages/{id}/index.html`, `pages/{id}/assets/*`, `pages/{id}/data.json`, `pages/{id}/data/{sha256}.json` (each version of a page's data), `photos/*`, `forks/{id}.json` (a Lounge tiffin made someone's own), `runs/{token}/{n}` (what the person attached for a make run, as base64; let go when the run ends) |
+| R2 `R2` (`tiffin`, `tiffin-staging`) | `pages/{id}/index.html`, `pages/{id}/assets/*`, `pages/{id}/data.json`, `pages/{id}/data/{sha256}.json` (each version of a page's data), `vers/{id}/{content id}` (a page's file as it was before a change overwrote it, kept while a version names it), `photos/*`, `forks/{id}.json` (a Lounge tiffin made someone's own), `runs/{token}/{n}` (what the person attached for a make run, as base64; let go when the run ends) |
 | Queue `RUNS` (`tiffin-runs`, `tiffin-runs-staging`) | `{ run }`: one run per message; the run's row is the truth |
 | Cron, every 30 minutes | hands each tiffin due for keeping to the queue as a keep run (`src/keep/keeper.ts`) |
 
@@ -39,6 +39,7 @@ erDiagram
   pages ||--o{ page_seen : "per person"
   pages ||--o{ page_views : "views, once a viewer a day"
   pages ||--o{ page_revisions : "data versions"
+  pages ||--o{ page_versions : "every change, to bring back"
   pages |o--o{ pages : "takes of a subject"
   pages ||--o| page_meta : "what it cost and how fast"
   people ||--o{ marks : "like / favorite / report"
@@ -85,6 +86,7 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `page_views` | `page_id`, `viewer`, `day`, `via`, `at` | a view (src/page/views.ts): the page played two seconds or more, once a viewer a day, never its owner's; `viewer`: a person's id, or `v:` and a signed-out visitor's cookie; `via`: `link` or `lounge`; its owner alone sees them (Details) |
 | `page_seen` | `page_id`, `person_id`, `items`, `at` | what one person last saw of one page: its items then, so what came in since is fresh |
 | `page_revisions` | `id`, `page_id`, `sha`, `by`, `at` | one version of a page's data, by content hash |
+| `page_versions` | `page_id`, `version`, `title`, `subtitle`, `cover`, `color`, `html_sha`, `sent_sha`, `data_sha`, `files`, `by`, `via`, `message`, `at` | one change to a page (src/page/versions.ts): what it named then (its html, sent html, data and each file by content id, `files` as JSON), who made it (`by`, the person or `app:{name}`; `via` mcp, http, app or system) and its line (`message`); a file overwritten by a change is kept at `vers/{id}/{content id}`; bringing one back is a new version; the clock keeps the newest and up to ten from the last 30 days |
 | `alignment` | `id`, `track_id`, `who`, `text`, `page_id`, `state`, `made_at` | a line between the curator and the person about one tiffin |
 | `marks` | `page_id`, `person_id`, `kind`, `at` | a like, favorite or report |
 | `signals` | `person_id`, `page_id`, `read_at`, `used`, `w`, `w_at`, `h`, `left_at`, `done` | a person's own signals on a page (src/marks/signals.ts), one row a person a page, so read and seen follow the person and not the browser: first read, plays of their own page seen, a signed weight as of `w_at` that the device fades, the hour it was last given, when they last left it and whether they stayed to the end; the device works the numbers out, a drag in Mine forgets the weight |
@@ -142,5 +144,5 @@ The app only reads the row (`GET /api/runs/:id`). Closing the app loses nothing,
 ## Backup
 
 - **D1**: Time Travel restores any minute of the last 30 days on Workers Paid, or the last 7 on Free (`wrangler d1 time-travel restore`).
-- **R2**: never overwritten for history. A page's `index.html` is written once, and each version of its data is kept by hash.
+- **R2**: never overwritten for history. A page's file that a change overwrites is kept first at `vers/{id}/` (ten versions, 30 days), and each version of its data is kept by hash.
 - **The drill**: `app-shell/scripts/drill.mjs` checks both on a target. It reads the Time Travel bookmark, then checks that every page row's files are in R2.

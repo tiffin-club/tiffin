@@ -33,7 +33,7 @@ function bucket() {
   const kept = new Map<string, string>();
   const r2 = {
     put: async (k: string, v: unknown) => { kept.set(k, typeof v === 'string' ? v : new TextDecoder().decode(v as Uint8Array)); return {}; },
-    get: async (k: string) => (kept.has(k) ? { text: async () => kept.get(k)! } : null),
+    get: async (k: string) => (kept.has(k) ? { text: async () => kept.get(k)!, arrayBuffer: async () => new TextEncoder().encode(kept.get(k)!).buffer } : null),
     list: async (o: { prefix: string }) => ({ objects: [...kept.keys()].filter((k) => k.startsWith(o.prefix)).map((key) => ({ key })), truncated: false }),
     delete: async (ks: string | string[]) => { for (const k of [ks].flat()) kept.delete(k); },
   };

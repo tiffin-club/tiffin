@@ -28,7 +28,7 @@ function bucket() {
       const m = /bytes=(\d+)-(\d*)/.exec(opt?.range?.get('range') ?? '');
       const offset = m ? Number(m[1]) : 0, end = m && m[2] ? Number(m[2]) + 1 : o.bytes.length;
       const part = o.bytes.slice(offset, end);
-      return { size: o.bytes.length, httpEtag: '"e"', ...(m ? { range: { offset, length: part.length } } : {}), body: new Blob([part]).stream(), text: async () => new TextDecoder().decode(part), httpMetadata: { contentType: o.type } };
+      return { size: o.bytes.length, httpEtag: '"e"', ...(m ? { range: { offset, length: part.length } } : {}), body: new Blob([part]).stream(), text: async () => new TextDecoder().decode(part), arrayBuffer: async () => part.slice().buffer, httpMetadata: { contentType: o.type } };
     },
   };
   return { r2: r2 as unknown as R2Bucket, kept };

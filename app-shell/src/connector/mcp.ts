@@ -7,7 +7,8 @@ import { storeUrl, type Fetch } from '../store/read.js';
 import { makeTiffin, publishTiffin, spendMake, type StoreEnv } from '../store/routes.js';
 import { keepTrack } from '../track/track.js';
 import { bearer } from './oauth.js';
-import { pagesIn, patchData, publishPage, updatePage } from '../page/bundle.js';
+import { historyOf, pagesIn, patchData, publishPage, revertPage, rowOf, updatePage } from '../page/bundle.js';
+import { current, versionOf } from '../page/versions.js';
 import { align, alignmentOf, tiffinFor, tiffinsOf, type Tiffin } from '../track/align.js';
 import { keepOfHtml, pipeInto, readSource, sourceOf } from '../track/sources.js';
 import { quoted } from '../safety/outside.js';
@@ -191,6 +192,25 @@ const TOOLS = [
     annotations: { title: 'Change a page of mine', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     _meta: { 'openai/outputTemplate': CARD_URI, ui: { resourceUri: APP_URI }, 'openai/toolInvocation/invoking': 'Changing the page', 'openai/toolInvocation/invoked': 'Changed' },
   },
+  // P0-2 (2026-12-21): a page's history, read and brought back. A restore is a new version; no version is ever removed by it.
+  {
+    name: 'list_page_versions',
+    description: 'A page\'s history, newest first: each version\'s number, who made it (the person, an app by name, tiffin), how, when, and its line on what changed. Its last ten are kept, none older than 30 days, and always the current one.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The page, pg_...' } }, required: ['id'], additionalProperties: false },
+    annotations: { title: 'My page\'s history', readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: 'get_page_version',
+    description: 'One version of a page, beside the page as it is now: its title, who made it and when, its line on what changed, and which of its files, its html and its data differ from now.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The page, pg_...' }, version: { type: 'integer', minimum: 1 } }, required: ['id', 'version'], additionalProperties: false },
+    annotations: { title: 'A version of my page', readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: 'revert_page',
+    description: 'Bring a page back to one of its versions, under the same link, when the person asks to undo a change. It is kept as a new version, so the one it leaves can be brought back too.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The page, pg_...' }, version: { type: 'integer', minimum: 1, description: 'The version to bring back, from list_page_versions' }, change_description: { type: 'string', maxLength: 200, description: 'Optional: why, in a line the person would read' } }, required: ['id', 'version'], additionalProperties: false },
+    annotations: { title: 'Bring back a version of my page', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+  },
   {
     name: 'start_page_upload',
     description: 'Start an upload of a page\'s html, of one of its files, or of a whole built app as one zip (kind bundle), where one tool call can carry only about 64 KB (claude.ai). Returns an upload_id (up_...) and a put_url. A file in your code sandbox goes to the put_url whole, as it is, never retyped: curl -sS --fail -T <file> \'<put_url>\', which answers its bytes and sha256. Otherwise send it in pieces with append_page_chunk. Then give the id to publish_page: as upload_id for the html or the zip, or as an asset\'s upload_id for a file. An upload is held for a day, for this person alone; the put_url is its key, so give it to nobody.',
@@ -227,7 +247,7 @@ const TOOLS = [
   {
     name: 'set_page_data',
     description: 'Give a page you published new data, without making it again: the page reads it as window.__INITIAL_DATA__ the next time it opens. Use it when what the page is about moves (a score, a price, a forecast).',
-    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The page\'s id, pg_...' }, data: { description: 'Its whole new data' } }, required: ['id', 'data'], additionalProperties: false },
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The page\'s id, pg_...' }, data: { description: 'Its whole new data' }, change_description: { type: 'string', maxLength: 200, description: 'Optional: what changed, in a line the person would read in the page\'s history' } }, required: ['id', 'data'], additionalProperties: false },
     annotations: { title: 'Update a page\'s data', readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   },
   {
@@ -528,6 +548,31 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           if ('error' in r) return ok(m.id, text(SAID[r.error]!, true));
           return ok(m.id, text('id' in r ? `upload_id: ${r.id}\nput_url: ${origin}/mcp/upload/${r.id}?k=${r.key}\nWhere the file is in your code sandbox, send it whole to put_url, as it is, without retyping it: curl -sS --fail -T <file> '<put_url>'. It answers its bytes and sha256: check them against the file. If the sandbox cannot reach ${new URL(origin || 'https://tiffin.club').host}, the person adds that host to the websites Claude\'s code sandbox may reach, in Claude\'s settings; until then send the file with append_page_chunk from index 0. Then give upload_id to publish_page.` : `Kept piece ${String(args.index)}: ${r.parts} piece${r.parts === 1 ? '' : 's'}, ${r.bytes} bytes so far.\npiece ${String(args.index)}: ${r.piece.bytes} bytes, sha256 ${r.piece.sha256}${r.together ? `\npieces 0 to ${r.together.last} together: ${r.together.bytes} bytes, sha256 ${r.together.sha256}` : ''}\nCheck them against what you sent (its text as UTF-8); a piece that differs is sent again at the same index.`));
         }
+        if (name === 'list_page_versions' || name === 'get_page_version' || name === 'revert_page') {
+          if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
+          const at = { ...env, DB: env.DB!, R2: env.R2 };
+          const page = String(args.id ?? ''), n = Number(args.version);
+          const row = await rowOf(at.DB, page);
+          if (!row || row.made_by !== who.person) return ok(m.id, text(SAID[row ? 'NOT_YOURS' : 'NOT_FOUND']!, true));
+          const whoOf = (by: string): string => (by === 'person' ? 'the person' : by === 'tiffin' ? 'tiffin' : by.startsWith('app:') ? by.slice(4) : by);
+          const when = (t: number): string => new Date(t).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+          if (name === 'list_page_versions') {
+            const h = await historyOf(at, row);
+            return ok(m.id, text(h.map((v) => `version ${v.version}${v.current ? ' (now)' : ''}: ${when(v.at)}, by ${whoOf(v.by)} over ${v.via}${v.message ? ` — ${v.message}` : ''}`).join('\n')));
+          }
+          if (name === 'get_page_version') {
+            const [v, now] = [await versionOf(at.DB, page, n), await current(at, row)];
+            if (!v) return ok(m.id, text('That page has no such version: list_page_versions names the ones kept.', true));
+            const names = new Set([...Object.keys(v.files), ...Object.keys(now.files)]);
+            const diff = { added: 0, gone: 0, changed: 0 };
+            for (const f of names) { if (!now.files[f]) diff.gone++; else if (!v.files[f]) diff.added++; else if (now.files[f] !== v.files[f]) diff.changed++; }
+            return ok(m.id, text(`version ${v.version} of ${row.title}${v.version === now.version ? ' (now)' : ''}: "${v.title}", ${when(v.at)}, by ${whoOf(v.by)} over ${v.via}${v.message ? ` — ${v.message}` : ''}\n${Object.keys(v.files).length} files; against now: html ${v.html === now.html ? 'the same' : 'different'}, data ${v.data === now.data ? 'the same' : 'different'}, ${diff.changed} files different, ${diff.gone} files it had that the page no longer has, ${diff.added} files the page has that it did not`));
+          }
+          const note = typeof args.change_description === 'string' ? args.change_description.trim().slice(0, 200) || null : null;
+          const [out] = await revertPage(at, who.person, page, n, by, note);
+          if ('error' in out) return ok(m.id, text(out.error === 'NO_VERSION' ? 'That page has no such version: list_page_versions names the ones kept.' : out.error === 'VERSION_GONE' ? 'That version\'s files are no longer kept.' : SAID[out.error] ?? out.error, true));
+          return ok(m.id, { ...(text(`${out.title} is back to version ${n}, kept as version ${out.version}, under the same link${out.link ? `: ${out.link}` : ''}\nIn tiffin: ${out.appUrl}\nid: ${out.id}`) as object), structuredContent: { page: out.id, title: out.title } });
+        }
         if (name === 'update_page') {
           if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
           // The person reads what changed in the page's history (P0-2); a change with no word on it is not taken.
@@ -541,7 +586,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           await dropUploads(env.R2, who.person, up.used);
           console.log(JSON.stringify({ level: 'info', event: 'page.update', page: out.id, by, files: out.changed?.files ?? 0, data: out.changed?.data ?? false }));
           const c = out.changed;
-          return ok(m.id, { ...(text(`${out.title} is changed under the same link${out.link ? `: ${out.link}` : ''}\nIn tiffin: ${out.appUrl}\nid: ${out.id}\nchanged: the html${c?.files ? `, ${c.files} file${c.files === 1 ? '' : 's'}` : ''}${c?.data ? ', its data' : ''}${c?.title ? ', its title' : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next change:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '')) as object), structuredContent: { page: out.id, title: out.title } });
+          return ok(m.id, { ...(text(`${out.title} is changed under the same link${out.link ? `: ${out.link}` : ''}\nIn tiffin: ${out.appUrl}\nid: ${out.id}\nversion: ${out.version} (list_page_versions; revert_page brings back an earlier one)\nchanged: the html${c?.files ? `, ${c.files} file${c.files === 1 ? '' : 's'}` : ''}${c?.data ? ', its data' : ''}${c?.title ? ', its title' : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next change:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '')) as object), structuredContent: { page: out.id, title: out.title } });
         }
         if (name === 'publish_page' || name === 'set_page_data') {
           if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
@@ -550,7 +595,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const up = name === 'publish_page' ? await fromUploads(env.R2, who.person, args) : { args, used: [] };
           if ('error' in up) return ok(m.id, text(up.missing ? `${SAID[up.error]} ${up.missing.join(', ')}.` : SAID[up.error]!, true));
           const given = up.args;
-          const [out] = name === 'publish_page' ? await publishPage(at, who.person, given, get, by) : await patchData(at, who.person, String(args.id ?? ''), args.data, by);
+          const [out] = name === 'publish_page' ? await publishPage(at, who.person, given, get, by) : await patchData(at, who.person, String(args.id ?? ''), args.data, by, typeof args.change_description === 'string' ? args.change_description.trim().slice(0, 200) || null : null);
           if (!('error' in out)) await dropUploads(env.R2, who.person, up.used);
           // A pipe (src/track/sources.ts): the page is kept from its API with no model, its tiffin read daily.
           let piped = '';
