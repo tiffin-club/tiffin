@@ -59,6 +59,49 @@
     }
   }
 
+  // Pictures and media: a page with no origin is another site to its own files, so a canvas that draws its own picture
+  // is tainted (getImageData, toDataURL and WebGL's texImage2D throw), and Web Audio hears its own sound as silence.
+  // tiffin serves a page's files to anyone (CORS *), so where the page has no origin, its own pictures and media are
+  // asked for in CORS mode, unless the page chose a mode itself. Other addresses are left as the page wrote them.
+  if (String(self.origin) === "null" && typeof HTMLImageElement !== "undefined") {
+    var mine = function(u) {
+      try {
+        return new URL(String(u), document.baseURI).origin === new URL(document.baseURI).origin;
+      } catch (_) {
+        return false;
+      }
+    };
+    var ask = function(el, u) {
+      if (el.getAttribute("crossorigin") === null && mine(u)) el.crossOrigin = "anonymous";
+    };
+    [HTMLImageElement, HTMLMediaElement].forEach(function(K) {
+      var d = Object.getOwnPropertyDescriptor(K.prototype, "src");
+      if (!d || !d.set) return;
+      Object.defineProperty(K.prototype, "src", { configurable: true, enumerable: d.enumerable, get: d.get, set: function(v) {
+        ask(this, v);
+        d.set.call(this, v);
+      } });
+    });
+    var setAttr = Element.prototype.setAttribute;
+    Element.prototype.setAttribute = function(n, v) {
+      if ((this instanceof HTMLImageElement || this instanceof HTMLMediaElement) && String(n).toLowerCase() === "src") ask(this, v);
+      return setAttr.call(this, n, v);
+    };
+    // In the page's own markup: asked again in CORS mode as soon as it is in the document.
+    var seen = function(n) {
+      if (n instanceof HTMLImageElement || n instanceof HTMLMediaElement) {
+        if (n.getAttribute("src") !== null) ask(n, n.getAttribute("src"));
+      } else if (n.querySelectorAll) n.querySelectorAll("img[src],video[src],audio[src]").forEach(function(e) {
+        ask(e, e.getAttribute("src"));
+      });
+    };
+    new MutationObserver(function(ms) {
+      ms.forEach(function(m) {
+        m.addedNodes.forEach(seen);
+      });
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  }
+
   // IndexedDB: a page with no origin may not open a database (a SecurityError, or no answer at all), and idb-keyval,
   // Dexie and idb do not fall back from it. Where the page has no origin, a database is kept in memory for this visit.
   // An opaque origin is new at every load, so a real one would keep nothing longer. Asking indexedDB.open would make one elsewhere.
