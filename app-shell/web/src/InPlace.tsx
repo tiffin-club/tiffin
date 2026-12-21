@@ -17,7 +17,10 @@ export function InPlace({ p, quiet }: { p: PageInfo; quiet: boolean }): JSX.Elem
   const run = liveOf(staged, quiet, still.current);
   const frame = useRef<HTMLIFrameElement>(null);
   const [drawn, setDrawn] = useState(false);
-  useEffect(() => { if (!run) setDrawn(false); }, [run]);
+  // Once it has played on screen it stays shown while held (covered), paused on the frame it was at; the next one, held but
+  // never played, stays its poster until its turn.
+  const [shown, setShown] = useState(false);
+  useEffect(() => { if (!run) { setDrawn(false); setShown(false); } else if (drawn && run === 'live') setShown(true); }, [run, drawn]);
   useEffect(() => { frame.current?.contentWindow?.postMessage({ tiffin: 'pause', on: run !== 'live' }, '*'); }, [run]);
   useEffect(() => {
     if (!run) return;
@@ -46,5 +49,5 @@ export function InPlace({ p, quiet }: { p: PageInfo; quiet: boolean }): JSX.Elem
   if (!run) return null;
   if (!box) return <i ref={anchor} hidden />;
   return <iframe ref={frame} className="card-live" src={playSrc(p.id, p.key, box, versionOf(p))} title="" aria-hidden="true" tabIndex={-1} sandbox="allow-scripts" loading="eager"
-    data-drawn={drawn && run === 'live' ? '' : undefined} onLoad={(e) => e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: run !== 'live' }, '*')} />;
+    data-drawn={drawn && (run === 'live' || shown) ? '' : undefined} onLoad={(e) => e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: run !== 'live' }, '*')} />;
 }
