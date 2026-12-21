@@ -9,6 +9,7 @@
 import { held, hold } from '../account/held.js';
 import { frontOf } from '../make/critic.js';
 import type { CSideEnv } from '../make/capture.js';
+import { TEST_DOMAIN } from '../gate.js';
 
 export interface CoversEnv extends CSideEnv { DB?: D1Database; R2?: R2Bucket }
 export interface Covered { shot: string[]; failed: string[]; left: number; down?: string }
@@ -77,7 +78,9 @@ export async function coverMissing(env: CoversEnv, n = COVERS_PER_TICK, now = Da
   if (!env.CSIDE || !env.DB || !env.R2) return done;
   const db = env.DB, r2 = env.R2;
   let stop = false;
-  const rows = (await db.prepare('SELECT id FROM pages WHERE (cover IS NULL OR cover IN (?, ?)) AND hidden_at IS NULL AND disabled_at IS NULL AND deleted_at IS NULL AND made_at <= ? ORDER BY cover IS NOT NULL, made_at DESC').bind(...OLD_COVERS, now - SETTLED_MS).all<{ id: string }>()).results;
+  // A person's pages before a test person's (TEST_DOMAIN): the release's runs upload the same fixtures many times a day,
+  // and newest first gave them the covers' share before anyone's own pages (staging 12-21: 53 of them ahead of 29).
+  const rows = (await db.prepare("SELECT p.id FROM pages p LEFT JOIN people pe ON pe.id = p.made_by WHERE (p.cover IS NULL OR p.cover IN (?, ?)) AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.made_at <= ? ORDER BY p.cover IS NOT NULL, COALESCE(pe.email LIKE ?, 0), p.made_at DESC").bind(...OLD_COVERS, now - SETTLED_MS, '%@' + TEST_DOMAIN).all<{ id: string }>()).results;
   for (const { id } of rows) {
     if (await held(db, 'cover:' + id, now)) continue;
     if (stop || done.shot.length + done.failed.length >= n) { done.left++; continue; }

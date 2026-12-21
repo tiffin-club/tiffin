@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { d1 } from './d1.js';
 import { COVER_MS, COVER_NAME, coverMissing, GIVE_UP_AFTER, SETTLED_MS } from '../src/page/covers.js';
 import { cardPictures, type Store } from '../src/store/read.js';
+import { TEST_DOMAIN } from '../src/gate.js';
 
 // A shot of a page with something on it, and one of a single colour: a 390×844 JPEG of one colour is under 4 KB
 // (measured on staging 2026-12-21: probe-measure's all-black cover, 2,745 B; the emptiest real page, 4,971 B).
@@ -186,6 +187,17 @@ describe('a kept page with no picture is shot as the look shoots its front', () 
     const env = { DB: w.db, R2: w.r2, CSIDE: e.CSIDE };
     expect(await coverMissing(env, 2, T)).toEqual({ shot: ['pg_0', 'pg_1'], failed: [], left: 3 });
     expect((await coverMissing(env, 2, T)).left).toBe(1);
+  });
+
+  it("a person's pages come before a test person's, however new the test's are (staging 12-21: 53 test fixtures ahead of the owner's 29)", async () => {
+    const w = world(), e = eyes();
+    w.raw.prepare(`INSERT INTO people (id, email, name, picture, created_at) VALUES ('g_test-1', 'probe@${TEST_DOMAIN}', 'Test', '', 1)`).run();
+    w.page('pg_owner', null, T - SETTLED_MS - 100);
+    for (let i = 0; i < 3; i++) {
+      w.page(`pg_test${i}`, null, T - SETTLED_MS - i);
+      w.raw.prepare("UPDATE pages SET made_by = 'g_test-1' WHERE id = ?").run(`pg_test${i}`);
+    }
+    expect((await coverMissing({ DB: w.db, R2: w.r2, CSIDE: e.CSIDE }, 1, T)).shot).toEqual(['pg_owner']);
   });
 
   it('without C-Side nothing is shot', async () => {
