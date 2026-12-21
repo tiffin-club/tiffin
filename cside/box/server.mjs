@@ -30,6 +30,7 @@ import { chromium } from 'playwright-core';
 import { withStub, STUB, allowedHost, ownFile, filesOf } from './page.mjs';
 import { FIND_JS, SCROLL_JS, pickPictures } from './pictures.mjs';
 import { webSettled } from './settle.mjs';
+import { BARE_PLAYER } from './still.mjs';
 
 const PORT = +(process.env.PORT || 8080), T0 = performance.now(), TICK = 100, MAX_BODY = 24_000_000, MAX_LOADS = 8;
 const PRIVATE = /^(localhost|.*\.local|.*\.internal|metadata\.google\.internal)$|^\d+\.\d+\.\d+\.\d+$|^\[|:/i;
@@ -108,6 +109,9 @@ async function stills(page, o) {
   // An advertisement plays first on some clips: wait it out, never longer than a few seconds.
   await page.waitForFunction("!document.querySelector('.ad-showing')", undefined, { timeout: 8000 }).catch(() => undefined);
   await page.evaluate("(function () { var v = document.querySelector('video'); v.muted = true; v.pause(); })()").catch(() => undefined);
+  // The player's own chrome off the picture, and the pointer off the player so none comes back on hover (still.mjs).
+  await page.addStyleTag({ content: BARE_PLAYER }).catch(() => undefined);
+  await page.mouse.move(0, 0).catch(() => undefined);
   const out = [];
   for (const t of at) {
     const seeked = await page.evaluate(`new Promise(function (done) { var v = document.querySelector('video'), to = setTimeout(function () { done(false); }, 6000); v.addEventListener('seeked', function () { clearTimeout(to); requestAnimationFrame(function () { done(true); }); }, { once: true }); v.currentTime = ${t}; })`).catch(() => false);
