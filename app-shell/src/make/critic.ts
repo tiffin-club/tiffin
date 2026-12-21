@@ -176,6 +176,9 @@ export const FRONT_IDLE = `(async function(){var f=document.querySelector('.face
 // The phone plays at PHONE_DPR, so its picture has four times the pixels: a lower last quality keeps it under the cap.
 const SHOOT = { shot: { qualities: [70, 50, 35], maxChars: 500_000 } };
 
+/** The most a look's page may be, in characters: C-Side's box refuses a body over 24 MB (cside/box/server.mjs MAX_BODY). */
+export const LOOK_MAX = 23_000_000;
+
 /** The page as the look plays it: its own files inline (it has no address of its own there), and the meter first. */
 export function forLook(html: string, files: readonly { name: string; base64: string; type?: string }[] = []): string {
   // Each script named for its page line first, so what the look hears thrown says where (src/make/scripts.ts), the

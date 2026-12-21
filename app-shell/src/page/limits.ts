@@ -7,3 +7,10 @@ export const PAGE_HTML_MAX = 10_000_000;
 export const PAGE_ALL_MAX = 30_000_000;
 /** One of a page's files sent with it (bundle.ts), and one file sent in chunks (src/connector/uploads.ts). */
 export const PAGE_ASSET_MAX = 16 * 1024 * 1024;
+/**
+ * How many files a page may carry (owner 12-21: a built app's code-split chunks, sprites, textures and fonts run past 250;
+ * 46 works from claude.ai stopped at 40). A thousand: each is one R2 write when the page is kept (N + 3 writes in all,
+ * far under a Worker's 10,000 subrequests), and the day's spend counts pages, not files. What bounds a page is its bytes,
+ * PAGE_ALL_MAX, unchanged (decision D10).
+ */
+export const PAGE_FILES_MAX = 1000;

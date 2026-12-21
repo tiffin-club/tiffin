@@ -17,11 +17,12 @@ import { withFonts } from '../play/fonts.js';
 import { withSound } from '../play/sound.js';
 import { withWorkers } from '../play/workers.js';
 import { playHeaders, privateHost } from '../play/serve.js';
-import { PAGE_ALL_MAX, PAGE_ASSET_MAX, PAGE_HTML_MAX } from './limits.js';
+import { PAGE_ALL_MAX, PAGE_ASSET_MAX, PAGE_FILES_MAX, PAGE_HTML_MAX } from './limits.js';
 import type { Fetch } from '../store/read.js';
 import { say, tiffinFor } from '../track/align.js';
 import { dataFaults, htmlFaults, shapeFaults, type Fault } from '../track/character.js';
 import { heldBy, inspect, played, playedBy } from '../make/inspect.js';
+import { LOOK_MAX } from '../make/critic.js';
 import { hygiene } from '../make/hygiene.js';
 import { purpose } from '../make/purpose.js';
 import { appealed } from './appeal.js';
@@ -64,7 +65,7 @@ const MAX_DATA = 6 * 1024 * 1024;
 const MAX_ASSET = PAGE_ASSET_MAX;
 /** A file sent on its own (PUT .../assets/<name>), streamed to R2 without being held in memory: a city model, a long clip. */
 const MAX_STREAM = 64 * 1024 * 1024;
-const MAX_ASSETS = 40;
+const MAX_ASSETS = PAGE_FILES_MAX;
 const MAX_STATE = 16 * 1024;
 const MAX_NOTE = 1000;
 /** The day's pages: 40. A twin opens it in wrangler.toml's [env.staging]/[env.hermes] vars (PAGES_PER_DAY, #597); production keeps 40. */
@@ -94,6 +95,12 @@ export function kindOf(name: unknown): string | null {
 }
 
 const key = (id: string, file: string): string => `pages/${id}/${file}`;
+/** Base64 of bytes, 32 KB at a time: one string per byte (Array.from) held hundreds of MB for a 16 MB file. */
+const base64Of = (b: Uint8Array): string => {
+  let s = '';
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+  return btoa(s);
+};
 
 /**
  * A build's root paths made the page's own: a bundler's default (Vite: base '/') writes /assets/x.js into its html and
@@ -226,10 +233,10 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     if (id === undefined) { resolved.push(a); continue; }
     const got = await take(env.R2, personId, id);
     if (!got) return [{ error: 'CAPTURE_GONE' }, 400];
-    resolved.push({ name: (a as { name?: unknown }).name, base64: btoa(Array.from(got.bytes, (c) => String.fromCharCode(c)).join('')) });
+    resolved.push({ name: (a as { name?: unknown }).name, bytes: got.bytes });
   }
   const list = [...resolved, ...lifted.assets];
-  if (list.length > MAX_ASSETS) return [{ error: 'BAD_ASSET' }, 400];
+  if (list.length > MAX_ASSETS) return [{ error: 'TOO_MANY_FILES' }, 400];
   // Names are checked before anything is fetched, and none twice.
   // A path with assets/ first is the same file without it (src/page/paths.ts).
   const sent = list.map((a) => (a && typeof a === 'object' ? (a as { name?: unknown }).name : undefined));
@@ -272,8 +279,11 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   let advice = [...(hold === 'advise' ? gate.map((f) => f.says) : []), ...clean.tell, ...filesClean.tell];
   let unchecked = false, deferred = false, judged: Gates | null = null;
   const look = playedBy(by);
-  if (look) {
-    const files = assets.map((a) => ({ name: a.name, type: a.type, base64: btoa(Array.from(a.bytes, (c) => String.fromCharCode(c)).join('')) }));
+  // Only the files its html names go to the look, inlined there (src/make/critic.ts forLook); the rest it never reaches.
+  const files = look ? assets.filter((a) => html.includes('assets/' + a.name)).map((a) => ({ name: a.name, type: a.type, base64: base64Of(a.bytes) })) : [];
+  // Past what C-Side's box takes in one body it would be refused unseen (413): kept unchecked, without the call.
+  if (look && html.length + files.reduce((n, f) => n + f.base64.length, 0) > LOOK_MAX) { unchecked = true; advice.push('kept without being played first: the html and the files it names are too large for tiffin to play them before keeping them'); }
+  else if (look) {
     const seen = await played(env, personId, html, files);
     if (seen.faults.length && look === 'block') return [{ error: 'CHECK_FAILED', faults: seen.faults, gates: seen.gates, ...(seen.gates.repair ? { repair: { line: seen.gates.repair.line } } : {}) }, 422];
     advice = [...advice, ...seen.faults.map((f) => f.says)];
