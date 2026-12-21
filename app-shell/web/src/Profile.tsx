@@ -47,7 +47,7 @@ export interface ProfileProps {
   autoNext: boolean; onAutoNext: (on: boolean) => void;
   /** How the pages turn up and down (turning.ts), and the talk's language for the row's one word. */
   turning: Turning; onTurning: (t: Turning) => void; ko: boolean;
-  onBack: () => void; onAbout: () => void; onOpen: (s: Shelf) => void; onTiffin: (id: string) => void; onNewTiffin: () => void;
+  onBack: () => void; onOpen: (s: Shelf) => void; onTiffin: (id: string) => void; onNewTiffin: () => void;
   /** The journal's page, made the first time (src/squirrel/page.ts): opened in Focus once the strip has it. */
   onJournal: (page: string) => void;
   onChanged: () => Promise<void>; onPlan: (b: { use?: boolean; off?: boolean }) => Promise<void>;
@@ -136,9 +136,8 @@ export function Profile(p: ProfileProps): JSX.Element {
 
         <section className="pf-sec settings-account">
           <h2>Account &amp; Legal</h2>
-          {person && <div className="pf-group">
-            <Row label="About you" onClick={p.onAbout} />
-            {person.topics.length > 0 && <Row label="Forget what I told" red chevron={false} onClick={() => void api.about([]).then(p.onChanged, () => p.onSay('That did not go through'))} />}
+          {person && person.topics.length > 0 && <div className="pf-group">
+            <Row label="Forget what I told" red chevron={false} onClick={() => void api.about([]).then(p.onChanged, () => p.onSay('That did not go through'))} />
           </div>}
           <div className="pf-group">
             <Row label="Privacy" href="https://tiffin.club/privacy" />

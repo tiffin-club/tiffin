@@ -17,7 +17,7 @@ const html = (signedIn: boolean): string => renderToStaticMarkup(createElement(P
   marks: { like: ['a'], favorite: ['b'], report: [] }, plan: { connected: true, email: 'm@x.co', status: 'ok', active: true },
   hermes: { seats: [{ name: 'MacBook', live: true, working: false }] }, onHermesOff: later, onHermesOn: none,
   autoNext: false, onAutoNext: none,
-  onBack: none, onAbout: none, onOpen: none, onTiffin: none, onNewTiffin: none, onChanged: later, onPlan: later,
+  onBack: none, onOpen: none, onTiffin: none, onNewTiffin: none, onChanged: later, onPlan: later,
   onLogout: none, onDelete: none, onSay: none, onTest: none,
 } as never));
 const at = (out: string, s: string): number => { const i = out.indexOf(s); expect(i, s).toBeGreaterThanOrEqual(0); return i; };
@@ -35,7 +35,8 @@ describe('settings, in four groups', () => {
       [0, ['Hermes', 'ChatGPT', 'AI apps']],
       [1, ['Mine', 'Favorites', 'Liked', 'Play the next one']],
       [2, ['Look &amp; Tone']],
-      [3, ['About you', 'Forget what I told', 'Privacy', 'Terms', 'Remove photo', 'Log out', 'Delete my data']],
+      // About you is gone (P0-1, 12-21): it opened a curtain step that no longer exists.
+      [3, ['Forget what I told', 'Privacy', 'Terms', 'Remove photo', 'Log out', 'Delete my data']],
     ];
     for (const [g, labels] of rows) for (const l of labels) {
       const i = at(out, `>${l}<`);
