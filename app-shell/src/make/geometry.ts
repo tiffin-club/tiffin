@@ -37,16 +37,24 @@
  * - GLASS: a small blurred glass control, the app's own material: the page passes for tiffin. Never kept.
  * - LOW_CONTRAST: words over a picture (allowed) with under 3:1 against what the picture is behind them, where no
  *   layer of its own (a scrim, a card) sits between them and the picture and the words have no shadow or outline.
+
+ *
+ * How the words read, measured for the quiet return (src/make/polish.ts) and never blocking (past the cap of 12):
+ * - WORD_BROKEN: two or more Korean words cut over two lines (원/본), where nothing keeps a word whole.
+ * - TEXT_WALL: TEXT_WALL characters of words or more in one screen.
  */
 
 import { CHROME } from './boundary.js';
+
+/** Characters of words on one screen past which the face reads as a wall of text (TEXT_WALL): 24 labeled pages, 12-21 (too much text: 512 to 635; rated 7/10: 390). */
+export const TEXT_WALL = 480;
 
 /** What the geometry found wrong on one screen. */
 export interface Defect { kind: string; selector: string; px: string; css: string; at: string }
 
 /** The script to run in the page for one face: answers an array of { kind, selector, px, css }. */
 export const GEOMETRY = (face: 'front' | 'back'): string => `(async function(face){
-  var W=innerWidth,H=innerHeight,out=[],keys={};
+  var W=innerWidth,H=innerHeight,out=[],keys={},WALL=${TEXT_WALL};
   var fr=document.querySelector('.face.front'),bk=document.querySelector('.face.back'),other=face==='back'?fr:bk,mine=face==='back'?bk:fr;
   try{await Promise.race([Promise.all(document.getAnimations().filter(function(a){var t=a.effect&&a.effect.getComputedTiming();return t&&isFinite(t.endTime)&&t.endTime<3000}).map(function(a){return a.finished.catch(function(){})})),new Promise(function(r){setTimeout(r,1500)})])}catch(x){}
   function st(e,ks){var s=getComputedStyle(e);return ks.map(function(k){return k+':'+s.getPropertyValue(k)}).join('; ').slice(0,200)}
@@ -74,7 +82,7 @@ export const GEOMETRY = (face: 'front' | 'back'): string => `(async function(fac
     if(!t||!el||/^(SCRIPT|STYLE|NOSCRIPT|TITLE)$/.test(el.tagName)||!live(el))continue;
     var cs=getComputedStyle(el),ca=(cs.color.match(/rgba?\\(([^)]+)\\)/)||[])[1],al=ca&&ca.split(',').length>3?parseFloat(ca.split(',')[3]):1;if(al<.2)continue;
     var rg=document.createRange();rg.selectNodeContents(n);var rs=rg.getClientRects(),any=false;
-    for(var i=0;i<rs.length;i++){var b=rs[i];if(b.width<2||b.height<2)continue;var seen=inter(clipTo(el,b,false,true)||{left:0,top:0,right:0,bottom:0},VIEW);if(!seen)continue;any=true;texts.push({el:el,t:t,b:b,seen:seen,lines:rs.length,cs:cs})}
+    for(var i=0;i<rs.length;i++){var b=rs[i];if(b.width<2||b.height<2)continue;var seen=inter(clipTo(el,b,false,true)||{left:0,top:0,right:0,bottom:0},VIEW);if(!seen)continue;any=true;texts.push({el:el,node:n,t:t,b:b,seen:seen,lines:rs.length,cs:cs})}
     if(!any)continue;
     if(/^[0-9][0-9.,:\\/%+\\u2212-]*[0-9%]$/.test(t)&&rs.length>1&&!moving(el))add('TEXT_CLIPPED',el,t,'number broken over '+rs.length+' lines',st(el,['width','white-space']));
     else if(cs.textOverflow==='ellipsis'&&el.scrollWidth>el.clientWidth+1&&!moving(el))add('TEXT_CLIPPED',el,t,(el.scrollWidth-el.clientWidth)+'px cut at the end',st(el,['overflow','text-overflow','white-space','width']));
@@ -170,4 +178,10 @@ ${CHROME}
     var L=0;for(var k=0;k<d.length;k+=4)L+=lum(d[k],d[k+1],d[k+2]);L/=d.length/4;
     var T=lum(c[0],c[1],c[2]),ratio=(Math.max(L,T)+.05)/(Math.min(L,T)+.05);
     if(ratio<3)add('LOW_CONTRAST',el,x.t,ratio.toFixed(1)+':1 against the picture behind it',st(el,['color','font-size','text-shadow'])+'; img '+st(img,['object-fit','object-position']))});
+  /* how the words read (src/make/polish.ts): Korean words cut over two lines, and how many characters one screen holds; past the cap of 12, as they block nothing */
+  var cut=[],cutAt=null,chars=0,seenN=[];texts.forEach(function(x){var nd=x.node;if(seenN.indexOf(nd)>=0)return;seenN.push(nd);chars+=nd.textContent.replace(/\s+/g,'').length;
+    var re=/[\uac00-\ud7a3]{2,}/g,m;while((m=re.exec(nd.textContent))&&cut.length<40){var r=document.createRange();r.setStart(nd,m.index);r.setEnd(nd,m.index+m[0].length);var tops={},k=0;
+      [].forEach.call(r.getClientRects(),function(q){var y=Math.round(q.top);if(q.width>0&&!tops[y]){tops[y]=1;k++}});if(k>1&&!moving(x.el)){cut.push(m[0]);cutAt=cutAt||x.el}}});
+  if(cut.length>=2)out.push({kind:'WORD_BROKEN',selector:name(cutAt,''),px:cut.length+' Korean words cut over two lines: '+cut.slice(0,3).join(', '),css:st(cutAt,['word-break','overflow-wrap','line-break'])});
+  if(chars>=WALL)out.push({kind:'TEXT_WALL',selector:'body',px:chars+' characters of words on one screen',css:''});
   return out})(${JSON.stringify(face)})`;
