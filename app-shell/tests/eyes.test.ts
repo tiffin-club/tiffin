@@ -49,7 +49,7 @@ describe('the eyes tiffin lends a connected agent', () => {
   it('are listed only where C-Side is set up', async () => {
     expect((await (await world()).call('tools/list')).result.tools!.map((t) => t.name)).not.toContain('look_at_page');
     const w = await world({ CSIDE: cside() });
-    expect((await w.call('tools/list')).result.tools!.map((t) => t.name).slice(-2)).toEqual(['look_at_page', 'watch_video']);
+    expect((await w.call('tools/list')).result.tools!.map((t) => t.name).slice(-3)).toEqual(['look_at_page', 'watch_video', 'preview_page']);
     expect((await (await world()).tool('look_at_page', { url: 'https://f1.example/' })).result).toBeUndefined();
   });
 
