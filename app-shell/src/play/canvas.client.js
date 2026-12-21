@@ -73,12 +73,12 @@
         if (r.type === 'childList') for (var j = 0; j < r.addedNodes.length; j++) if (r.addedNodes[j].nodeType === 1) watch(s, r.addedNodes[j]);
       }
     }).observe(layer, { subtree: true, childList: true, attributes: true, characterData: true });
-    var hit = function (e) { mark(s, e.target); if (e.relatedTarget) mark(s, e.relatedTarget); };
+    var hit = function (e) { mark(s, e.target); if (e.relatedTarget) mark(s, e.relatedTarget); if (e.type !== 'pointerover' && e.type !== 'pointerout') blinkOn(); };
     ['input', 'change', 'focusin', 'focusout', 'pointerover', 'pointerout', 'pointerdown', 'pointerup', 'keydown', 'keyup', 'select', 'load', 'scroll'].forEach(function (t) { add(layer, t, hit, { capture: true, passive: true }); });
     if (W.ResizeObserver) s.ro = new RO(function (en) { gen++; en.forEach(function (e) { mark(s, e.target); }); place(s); });
     if (s.ro) observe.call(s.ro, c);
     forward(s);
-    place(s); watch(s, layer); dirtyAll(s);
+    place(s); watch(s, layer); dirtyAll(s); blinkOn();
     return s;
   }
   function watch(s, el) {
@@ -106,6 +106,24 @@
     for (var i = 0; i < d.length; i++) if (out.indexOf(d[i]) < 0) out.push(d[i]);
     return out;
   }
+  // The caret of a focused field blinks, and natively every blink is a paint of its drawable: a page that waits for paints
+  // goes on by them. Here a blink marks that one element, every 530 ms, only while a field inside a layer holds the focus
+  // of a focused document with a collapsed selection; typing or moving shows it solid again. No field, no timer.
+  var blinkT = 0, blinkOff = false;
+  function caretAt() {
+    var a = D.activeElement;
+    if (!a || !(a.localName === 'textarea' || a.localName === 'input' && /^(text|search|url|tel|email|password|number|)$/.test(a.type || '')) || !D.hasFocus()) return null;
+    try { if (a.selectionStart !== a.selectionEnd) return null; } catch (e) { /* a field without a selection */ }
+    for (var i = 0; i < states.length; i++) if (states[i].layer.contains(a)) return states[i];
+    return null;
+  }
+  function blink() {
+    var s = caretAt();
+    if (!s) { clearInterval(blinkT); blinkT = 0; blinkOff = false; return; }
+    if (D.hidden) return;
+    blinkOff = !blinkOff; mark(s, D.activeElement);
+  }
+  function blinkOn() { blinkOff = false; if (!blinkT && caretAt()) blinkT = setInterval(blink, 530); }
   function dirtyAll(s) { roots(s).forEach(function (r) { s.dirty.add(r); }); gen++; schedule(); }
 
   /** The layer over the canvas: its content box, in the same place, above it. */
@@ -691,7 +709,7 @@
     var caret = null;
     var ss = null, se = null;
     try { ss = el.selectionStart; se = el.selectionEnd; } catch (e) { /* a field without a selection */ }
-    if (focused && !ph && ss === se && ss !== null) {
+    if (focused && !ph && ss === se && ss !== null && !blinkOff) {
       var before = val.slice(0, ss).split('\n'), row = before.length - 1;
       caret = { x: x0 + widthSpaced(before[row], ls), y: y0 + row * lh, c: cs.caretColor && cs.caretColor !== 'auto' ? cs.caretColor : cs.color };
     } else if (focused && !ph && ss !== null && ss !== se && !area) {
@@ -900,6 +918,7 @@
     });
   }).observe(D.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['layoutsubtree', 'content'] });
   if (D.readyState === 'loading') add(D, 'DOMContentLoaded', function () { scan(D.documentElement); }); else scan(D.documentElement);
+  W.addEventListener('focus', blinkOn);
   W.addEventListener('resize', function () { gen++; states.forEach(function (s) { place(s); dirtyAll(s); }); });
   def(CP.requestPaint, 'tiffin', true);
 })();
