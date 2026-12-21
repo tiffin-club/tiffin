@@ -16,6 +16,14 @@ export function ReportRow({ armed, reported, onTap }: { armed: boolean; reported
     aria-label={armed && !reported ? 'Send report' : undefined} onClick={onTap}><span className="row-mark"><Flag /></span>{reported ? 'Reported' : 'Report'}</button>;
 }
 
+/** Delete takes two taps, as Stop link does (P1-19, audit 12-21): the first arms it, the second moves the page to the Trash. */
+export function DeleteRow({ onDelete }: { onDelete: () => void }): JSX.Element {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), ARMED_FOR); return () => clearTimeout(t); }, [armed]);
+  return <button className="row tap" type="button" data-danger="" data-armed={armed ? '' : undefined} aria-label={armed ? 'Move to Trash' : undefined}
+    onClick={() => { if (reportTap(armed) === 'arm') setArmed(true); else { setArmed(false); onDelete(); } }}><span className="row-mark"><Trash /></span>Delete</button>;
+}
+
 const ago = (at: number): string => { const s = (Date.now() - at) / 1000; return s < 60 ? 'now' : s < 3600 ? `${Math.floor(s / 60)}m` : s < 86400 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86400)}d`; };
 const whoOf = (by: string): string => (by === 'person' ? 'You' : by === 'tiffin' ? 'tiffin' : nameOf(by.replace(/^app:/, '')));
 
@@ -157,7 +165,7 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
       {own === null && <div className="rows"><ReportRow armed={false} reported={reported} onTap={report} /></div>}
       {own && (onHide || onDelete) && <div className="rows">
         {onHide && <button className="row tap" type="button" onClick={onHide}><span className="row-mark"><Hide /></span>Hide from Mine</button>}
-        {onDelete && <button className="row tap" type="button" data-danger="" onClick={onDelete}><span className="row-mark"><Trash /></span>Delete</button>}
+        {onDelete && <DeleteRow onDelete={onDelete} />}
       </div>}
       </>}
       </>}
