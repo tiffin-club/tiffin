@@ -4,6 +4,7 @@ import { SCRIPT_HOSTS } from '../play/serve.js';
 import { THREE_ADDONS, THREE_VERSION } from '../play/three.gen.js';
 import { HOSTED_FONTS } from '../play/fonts.js';
 import { PRESETS } from '../play/googlefonts.js';
+import { OPEN_TOOLS, OPEN_TOOLS_LINE } from './tools.js';
 import { KIT_CSS_PATH, KIT_JS_PATH, KIT_NOTE } from '../play/microkit.js';
 
 /*
@@ -15,7 +16,8 @@ import { KIT_CSS_PATH, KIT_JS_PATH, KIT_NOTE } from '../play/microkit.js';
  *   to feed a page from one. The catalog holds no JSON paths, so a keep is offered with its url and gives only; pick and
  *   into are paths in the API's own answer, which the agent reads.
  * - pictures: where real pictures come from (the eyes, where C-Side is bound; an asset's https address).
- * - rendering: what a page can load as it plays, from the constants the server serves it by.
+ * - rendering: what a page can load as it plays, from the constants the server serves it by, and the open tools an agent
+ *   can make one with (src/connector/tools.ts).
  */
 export const KINDS = ['data', 'pictures', '3d', 'motion'] as const;
 export type Kind = (typeof KINDS)[number];
@@ -191,6 +193,7 @@ export interface Capabilities {
     libraries_from: string[]; fonts: { hosted: string[]; google_ready: string[]; google: string };
     kit: { css: string; js: string; note?: string };
     made: typeof MADE;
+    open_tools: typeof OPEN_TOOLS | string;
   };
 }
 
@@ -232,6 +235,7 @@ export function capabilitiesFor(subject: string, kind: Kind | undefined, eyes: b
       fonts: { hosted: HOSTED_FONTS.map((f) => f.family), google_ready: Object.keys(PRESETS), google: 'any other Google Font by its fonts.googleapis.com/css2 link, kept and served by tiffin' },
       kit: { css: KIT_CSS_PATH, js: KIT_JS_PATH, ...(kind ? { note: KIT_NOTE } : {}) },
       made: MADE,
+      open_tools: kind ? OPEN_TOOLS : OPEN_TOOLS_LINE,
     };
   }
   return out;
