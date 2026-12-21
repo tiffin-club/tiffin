@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { gridOf, lastVisit, shelvesOf } from '../web/src/shelves.js';
+import { dotsOf, gridOf, lastVisit, shelvesOf } from '../web/src/shelves.js';
 
 const DAY = 24 * 3600_000;
 
@@ -80,5 +80,14 @@ describe('a shelf of more than twelve', () => {
     expect(tsx).toMatch(/ArrowRight/);
     expect(tsx).toMatch(/Escape/);
     expect(tsx).toMatch(/aria-label="Back to the shelves"/);
+  });
+  // Staging 12-21: the owner's 103 tiffins made 18 pages, and their dots wrapped into three rows that took a row of covers.
+  it('keeps its dots on one line: as many as fit, the page shown among them, sliding as the pages turn', () => {
+    expect(dotsOf(18, 0, 8)).toEqual([0, 8]);
+    expect(dotsOf(18, 9, 8)).toEqual([5, 13]);
+    expect(dotsOf(18, 17, 8)).toEqual([10, 18]);
+    expect(dotsOf(3, 1, 8)).toEqual([0, 3]);
+    expect(read('MineCovers.tsx')).toMatch(/dotsOf\(pages\.length, at, Math\.floor\(size\.w \/ 44\)\)/);
+    expect(read('styles.css')).toMatch(/\.mgrid-dots \{[^}]*flex-wrap: nowrap/);
   });
 });

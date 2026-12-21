@@ -1,6 +1,6 @@
 import { type CSSProperties, type JSX, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Cover, PageInfo } from './api.js';
-import { gridOf, lastVisit, shelvesOf } from './shelves.js';
+import { dotsOf, gridOf, lastVisit, shelvesOf } from './shelves.js';
 import { faceOf } from './badge.js';
 import { Back } from './icons.js';
 
@@ -94,7 +94,7 @@ function Grid({ name, list, onBack }: { name: string; list: Card[]; onBack: () =
       </div>)}
     </div>
     {pages.length > 1 && <nav className="mgrid-dots" aria-label="Pages">
-      {pages.map((_, i) => <button key={i} className="tap" type="button" aria-label={`Page ${i + 1}`} aria-current={i === at ? 'true' : undefined} onClick={() => go(i)}><i /></button>)}
+      {pages.map((_, i) => i).slice(...dotsOf(pages.length, at, Math.floor(size.w / 44))).map((i) => <button key={i} className="tap" type="button" aria-label={`Page ${i + 1}`} aria-current={i === at ? 'true' : undefined} onClick={() => go(i)}><i /></button>)}
     </nav>}
   </section>;
 }
