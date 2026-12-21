@@ -182,6 +182,21 @@ describe('a zip of a built folder', () => {
     expect(said(none)).toMatch(/index\.html/);
   });
 
+  // 12-21: Draw Anything went up as its zip, then again with its four scripts sent beside it by upload_id, and was
+  // refused as a name sent twice. A file sent beside a zip takes the place of the zip's own copy.
+  it('lets a file sent beside a zip take the place of the zip\'s own copy, at any of its paths', async () => {
+    const w = await world();
+    const start = await w.mine('start_page_upload', { kind: 'bundle' });
+    await w.put(said(start).match(/put_url: (\S+)/)![1]!, zip([{ name: 'index.html', bytes: enc(floorPage('<p>Draw</p>')) }, { name: 'js/fonts.js', bytes: enc('var old=1') }, { name: 'js/ui.js', bytes: enc('var ui=1') }]));
+    const one = await w.mine('start_page_upload', { kind: 'asset', name: 'js/fonts.js' });
+    await w.put(said(one).match(/put_url: (\S+)/)![1]!, enc('var fresh=1'));
+    const out = await w.mine('publish_page', { subject: 'Builds', title: 'Zip and one more', upload_id: said(start).match(/up_[0-9a-z]+/)![0], assets: [{ upload_id: said(one).match(/up_[0-9a-z]+/)![0] }, { name: 'assets/js/ui.js', base64: btoa('var ui=2') }] });
+    expect(out.isError, said(out)).toBeUndefined();
+    const id = pageOf(out);
+    expect(dec(new Uint8Array(await (await w.fetchPlay(`/play/${id}/js/fonts.js`)).arrayBuffer()))).toBe('var fresh=1');
+    expect(dec(new Uint8Array(await (await w.fetchPlay(`/play/${id}/js/ui.js`)).arrayBuffer()))).toBe('var ui=2');
+  });
+
   it('tells the agent to send a built folder as one zip', async () => {
     const w = await world();
     const tools = await w.tools();
