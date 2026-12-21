@@ -4,6 +4,26 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-21: a page that shows a phone "open this on a computer" in place of the work is refused
+
+**Why.** Most people open tiffin on an iPhone, where every browser is Safari's engine. Staging "Exploded View", uploaded
+from claude.ai, picked what to show by the user agent (`Unsupported.gate({ computerOnly: true })`). On any phone it
+showed a poster, a recording and "Open this on a computer, in Chrome or Edge 157". The look played phones with a desktop
+Chromium's user agent, so the page showed tiffin the work and was kept, and the owner's iPhone got the card.
+
+**What changes.**
+- The look plays every phone-size screen (the phone, the Duo, the iPad, the smoke and the cover shots) with a plain
+  iPhone Safari user agent (`PHONE_UA`, `app-shell/src/make/critic.ts`). The wide screen stays a desktop.
+- On each face, the phone reads the words on top of its screen, shadow roots included. It does not read what lies under
+  a cover. Words that send the person elsewhere are measured as `ELSEWHERE`: open this on a computer, Chrome or Edge
+  157, not supported on this phone (`ELSEWHERE_SAID`, `app-shell/src/make/geometry.ts`).
+- `ELSEWHERE` is never kept, as GLASS is not, for every maker and for an update as for a new page. The refusal tells the
+  agent where pages play. It must never choose what to show by device, browser name or user agent. It should detect each
+  feature the work uses, and keep a path that plays at 390 by 844 by touch where a feature is missing (`ON_IPHONE`).
+
+**Effect.** Of 26 staging pages replayed with both user agents, only Exploded View changes. 25 answer the same. Pages
+already up are unchanged.
+
 ## 2026-12-21: a report that a child is endangered stops the page at once
 
 **Why.** Such a report only held the page out of the Lounge, and it went on playing by its link until a person decided
