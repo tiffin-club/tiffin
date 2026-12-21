@@ -452,7 +452,7 @@ export function machineFaults(look: Look, frameMs = 11): string[] {
     ...(look.wide && look.wide.span < WIDE_SPAN_MIN ? [`on a wide screen (${WIDE.width} by ${WIDE.height}) the front shows something only from x ${look.wide.from} to x ${look.wide.to}, ${Math.round(look.wide.span * 100)}% of the width, and leaves the rest as bare background: compose the front for the width too (with a media query), setting its pictures, type and moving parts across the screen, not a phone column on one side`] : []),
     ...(look.floor ?? []).flatMap((f) => (FLOOR_SAYS[f.code] ? [FLOOR_SAYS[f.code]!(f.at)] : [])),
     ...(look.defects ?? []).map((d) => `layout defect ${JSON.stringify({ kind: d.kind, selector: d.selector, px: d.px, css: d.css, at: d.at })}`),
-    ...(look.frameMs !== null && look.frameMs > frameMs ? [`the page's own work in a frame is ${look.frameMs} ms at the 95th percentile, over the ${frameMs} ms budget: build geometry, materials and gradients once, never inside a frame`] : []),
+    ...(look.frameMs !== null && look.frameMs > frameMs ? [`advice: the page's own work in a frame is ${look.frameMs} ms at the 95th percentile, over the ${frameMs} ms budget, measured in tiffin's browser without a GPU, so work a phone's GPU does reads slower here: build geometry, materials and gradients once, never inside a frame`] : []),
   ];
 }
 
@@ -467,7 +467,7 @@ export type Refined = ({ html: string; rounds: number; looked: boolean; smoked?:
 const NEVER_KEPT = ['IMG_BROKEN', 'CANVAS_BLANK', 'CANVAS_FLAT', 'GLASS'];
 /** A defect never kept, whatever its size; a canvas under-buffered is fatal only where it is the face's main canvas. */
 export const fatal = (d: Pick<Defect, 'kind' | 'px'>): boolean => NEVER_KEPT.includes(d.kind) || (d.kind === 'CANVAS_SCALE' && d.px.startsWith('main canvas: '));
-export const unkeepable = (look: Look): boolean => look.errors.length > 0 || (look.voids?.length ?? 0) > 0 || (look.defects ?? []).some(fatal);
+export const unkeepable = (look: Look, plays: readonly string[] = []): boolean => look.errors.length > 0 || (look.voids?.length ?? 0) > 0 || (look.defects ?? []).some((d) => fatal(d) && !plays.includes(d.kind));
 
 /**
  * What the 390 by 844 screen never keeps (G5): words or a control off the side, words cut, a page that
@@ -479,7 +479,7 @@ export const screenFault = (d: Defect): boolean => onPhone(d) && (SCREEN.include
 
 /** What each defect that is never kept asks of the builder, as the one line of its repair. */
 const FIX_SAYS: Record<string, string> = {
-  CANVAS_SCALE: 'call renderer.setSize(w, h, false) and renderer.setPixelRatio(Math.min(devicePixelRatio, 2)) once, before the first frame (a 2D canvas: width and height = its box times min(devicePixelRatio, 2))',
+  CANVAS_SCALE: 'set the canvas\'s width and height to its box times min(devicePixelRatio, 2), and again when the box changes (with three.js: renderer.setPixelRatio(Math.min(devicePixelRatio, 2)) and renderer.setSize(w, h, false))',
   CANVAS_FLAT: 'the scene is not drawn: light it, put the camera where the subject is, and draw it in the first frame',
   CANVAS_BLANK: 'nothing reaches the canvas: start the loop that draws it, and check the first frame does not throw',
   GLASS: 'take it out: a small blurred glass control is the app\'s own material, and a page that wears it passes for tiffin; give the control the page\'s own look',
@@ -502,7 +502,8 @@ export function oneLine(look: Look): string | null {
   const thrown = look.errors[0];
   if (thrown) return `the page throws: ${thrown}`.replace(/\s+/g, ' ').slice(0, 240);
   const dead = (look.defects ?? []).find(fatal) ?? (look.smoke ? undefined : (look.defects ?? []).find(screenFault));
-  if (dead) return `layout defect ${JSON.stringify({ kind: dead.kind, selector: dead.selector, px: dead.px, css: dead.css })}; ${FIX_SAYS[dead.kind] ?? ''}`.replace(/\s+/g, ' ').trim().slice(0, 240);
+  // The way out whole, first, then what was measured, cut to what is left (12-21: the fix was cut mid-sentence behind the evidence).
+  if (dead) { const fix = FIX_SAYS[dead.kind]; const seen = `layout defect ${JSON.stringify({ kind: dead.kind, selector: dead.selector, px: dead.px, css: dead.css })}`.replace(/\s+/g, ' '); return fix ? `${fix}; ${seen.slice(0, Math.max(80, 360 - fix.length))}` : seen.slice(0, 240); }
   return machineFaults(look).find((f) => GATE_FAULT.test(f))?.replace(/\s+/g, ' ').slice(0, 240) ?? null;
 }
 

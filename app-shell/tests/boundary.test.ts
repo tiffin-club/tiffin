@@ -27,7 +27,7 @@ describe('every call that makes a page is told where the app ends', () => {
     expect(fatal({ kind: 'CHROME', px: 'a row of 3+ dots, as the app counts pages' })).toBe(false);
     expect(read('../../CONTENT_BOUNDARY.md')).toMatch(/Focus/);
     const d = { kind: 'GLASS', selector: 'button.turn "↻"', px: "a small blurred glass control, the app's own material", css: '', at: 'iPhone 16 front' };
-    expect(oneLine({ frameMs: 4, errors: [], defects: [d] })).toMatch(/^layout defect \{"kind":"GLASS".*\}; take it out: a small blurred glass control is the app's own material/);
+    expect(oneLine({ frameMs: 4, errors: [], defects: [d] })).toMatch(/^take it out: a small blurred glass control is the app's own material.*; layout defect \{"kind":"GLASS"/);
   });
 });
 

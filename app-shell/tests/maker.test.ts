@@ -840,7 +840,7 @@ describe('a page from what the person gives (an album page made elsewhere had no
     expect(builds.map((c) => isPatch(c.body))).toEqual([false, true]);
     const fix = (builds[1]!.body as { messages: { content: string }[] }).messages[0]!.content;
     // Words under the app on the 390 by 844 screen fail G5: the one repair is given that one line, with the way out.
-    expect(fix).toContain('layout defect {"kind":"OFF_SCREEN","selector":"h1 \\"Knitting\\"","px":"40px past the side","css":"position:absolute; left:360px"}; keep it inside the screen');
+    expect(fix).toContain('keep it inside the screen: min-width: 0 on the flex or grid child that holds it, and nothing placed past the side; layout defect {"kind":"OFF_SCREEN","selector":"h1 \\"Knitting\\"","px":"40px past the side","css":"position:absolute; left:360px"}');
     expect(fix).toContain('<h1>Knitting, this winter</h1>');
     // The third look is the publish gate's, which plays every maker's page alike, the house's own too (POLICY_CHANGELOG.md).
     expect(looks).toHaveLength(3);

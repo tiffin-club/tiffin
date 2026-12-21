@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { unkeepable, type Look } from '../src/make/critic.js';
-import { failed, keepable, verdictOf, GATES } from '../src/make/verdict.js';
+import { machineFaults, oneLine, unkeepable, type Look } from '../src/make/critic.js';
+import { failed, keepable, ownKeepable, verdictOf, GATES } from '../src/make/verdict.js';
 
 /*
  * The five gates, judged in one place from what a machine measured (src/make/verdict.ts). These looks are written for
@@ -97,5 +97,27 @@ describe('the five gates are judged in one place', () => {
     for (const x of [d('TEXT_OVERLAP', '80×30px over "caption"'), d('IMG_CROPPED', '40% of the picture'), d('LOW_CONTRAST', '2.1:1'), d('OFF_SCREEN', '8px', 'Duo folded front')])
       expect(verdictOf({ html: HTML, look: look({ defects: [x] }) }).g5, x.kind + ' ' + x.at).toBe('pass');
     expect(verdictOf({ html: HTML, look: look({ smoke: true, defects: [d('OFF_SCREEN', '8px')] }) }).g5).toBe('unchecked');
+  });
+});
+
+describe('a person\'s own page is refused only for what does not play (12-21, Deep Time)', () => {
+  // A canvas drawn at a low resolution and a heavy frame play: they are advice on someone's own page, never why it is refused.
+  const scale = d('CANVAS_SCALE', 'main canvas: 682×1477 of buffer for 390×844 at dpr 2');
+  it('keeps an under-buffered main canvas and a frame over budget, and still refuses a throw or a blank canvas', () => {
+    for (const l of [look({ defects: [scale] }), look({ frameMs: 511.9 }), look({ defects: [scale], frameMs: 511.9 })]) {
+      expect(ownKeepable(verdictOf({ html: HTML, look: l }), l)).toBe(true);
+    }
+    for (const l of [look({ errors: ['boom'] }), look({ defects: [d('CANVAS_BLANK', 'x')] })]) expect(ownKeepable(verdictOf({ html: HTML, look: l }), l)).toBe(false);
+    // The house's own pages are still held to it.
+    expect(keepable(verdictOf({ html: HTML, look: look({ defects: [scale] }) }))).toBe(false);
+  });
+  it('gives the canvas fix whole, for any canvas first, with three.js named as one way', () => {
+    const line = oneLine(look({ defects: [{ ...scale, css: 'width:390px; height:844px; display:block; position:absolute; inset:0; touch-action:none; image-rendering:auto' }] }))!;
+    expect(line).toMatch(/^set the canvas's width and height to its box times min\(devicePixelRatio, 2\)/);
+    expect(line).toContain('renderer.setPixelRatio');
+    expect(line.indexOf('layout defect')).toBeGreaterThan(line.indexOf('renderer.setSize'));
+  });
+  it('says the frame time is advice, measured without a GPU', () => {
+    expect(machineFaults(look({ frameMs: 511.9 })).join('\n')).toMatch(/advice.*without a GPU/);
   });
 });
