@@ -62,7 +62,7 @@ describe('the journal page', () => {
 describe('the app around it', () => {
   it('lets the page command and ask for its voice, plays only the journal\'s own audio route, and allows media from itself', () => {
     expect(read('../src/play/bridge.client.js')).toContain('command: function(op, body) { return ask("command"');
-    expect(BRIDGE_CLIENT).toContain('command:function(t,e){return X("command"');
+    expect(BRIDGE_CLIENT).toMatch(/command:function\(t,e\)\{return [\w$]+\("command"/);
     expect(BRIDGE_CLIENT).toContain('tiffin:"listen"');
     expect(read('../web/src/Pages.tsx')).toMatch(/command: 'POST'/);
     expect(AUDIO.test('/api/issues/sqi_abcdefghijklmnop/audio?v=0123456789abcdef')).toBe(true);

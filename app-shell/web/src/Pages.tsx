@@ -15,6 +15,7 @@ import { pageSound } from './sound/session.js';
 import { layerOf, playedTurning, poseOf, sideOf, wheeler, type Turning } from './turning.js';
 import { NUDGE_MS, drawn, waitStyle } from './ready.js';
 import { backAgain, leftFrom } from './left.js';
+import { liveLoop } from './live.js';
 
 /** The device's own place, rounded to about a kilometre, once the person has asked for the weather where they are. */
 const HERE = 'tiffin.here';
@@ -64,6 +65,16 @@ export type Turner = { key: (s: 1 | -1) => void; to: (i: number) => void };
  */
 export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext, turning = 'push', rail, stow, onTone, focus = false, onPlay, onFace, onSpin, onBeyond, hand, onIn, onOut }: { /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** How the pages turn up and down, as the person chose (turning.ts); sideways tabs slide. */ turning?: Turning; /** A sweep along the screen of an up-and-down tab goes on (+1) or back (-1) along the line of tiffins and tabs; can says whether there is a place to go. */ rail?: Rail; /** Mine's page over its gallery (stow.ts): a sweep to the right folds it into its card, a sweep to the left goes along the rail; up turns to the next page. */ stow?: { drag: (m: Hand) => void; release: (m: Hand) => void }; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void; /** Focus (focus.ts): the page has the whole screen and every drag, key and tap on it is its own, none the app's. */ focus?: boolean; /** A page says it is played with the hands (the bridge's 'play'): its id. */ onPlay?: (id: string) => void; /** A page with a front and a back says which it shows (the bridge's 'face'). */ onFace?: (id: string, back: boolean) => void; /** A turn over starts (true) and has come round (false). */ onSpin?: (on: boolean) => void; /** A turn past the first or last page (Mine, reach.ts crossTo): true where it went on to the tiffin beside; false gives a little and comes back. */ onBeyond?: (step: 1 | -1) => boolean; /** The way the foot turns these pages (Rail.tsx Info): the same turn a key plays. */ hand?: { current: Turner | null }; /** A tap on the page out of Focus, or the second of a double tap (the bridge's 'enter'): go into Focus. */ onIn?: () => void; /** A pull down from the page's top edge in Focus (the bridge's 'down'): come out of it. */ onOut?: () => void }): JSX.Element {
   const frames = useRef<Record<string, HTMLIFrameElement | null>>({});
+  // Live (live.ts): a page that moves with its API is asked for its values only while it is on stage and watched.
+  const lives = useRef<ReturnType<typeof liveLoop> | null>(null);
+  lives.current ??= liveLoop({
+    ask: async (id, key) => {
+      const r = await fetch(`/api/pages/${id}/live${key ? '?k=' + encodeURIComponent(key) : ''}`, { credentials: 'same-origin' }).catch(() => null);
+      return r ? { status: r.status, body: await r.json().catch(() => null) } : null;
+    },
+    send: (id, set, at) => frames.current[id]?.contentWindow?.postMessage({ tiffin: 'data', set, at }, '*'),
+    now: () => Date.now(), later: (fn, ms) => window.setTimeout(fn, ms), cancel: (t) => window.clearTimeout(t),
+  });
   const line = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState(0);
   const [settle, setSettle] = useState(false);
@@ -470,8 +481,14 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
         else refuse(m, e.source as Window, 'OFF_STAGE');
         return;
       }
+      if (m.tiffin === 'live') {
+        const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source);
+        if (id?.startsWith('pg_')) lives.current?.want(id);
+        return;
+      }
       if (e.source !== win()) return;
-      if (m.tiffin === 'touch') { if (m.claimed === true && !focusRef.current) setHard(true); return; }
+      if (m.tiffin === 'touch') { lives.current?.touch(); if (m.claimed === true && !focusRef.current) setHard(true); return; }
+      if (m.tiffin === 'mouse') lives.current?.touch();
       // State A is looked at, State B is played (docs/INTERACTION_SPEC.md §1, owner 12-19): a tap on the page leads in, a pull down from its top edge out.
       if (m.tiffin === 'enter') { if (!focusRef.current && !coveredRef.current) inRef.current?.(); return; }
       if (m.tiffin === 'down') { if (focusRef.current) outRef.current?.(); return; }
@@ -496,6 +513,13 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     return () => removeEventListener('message', on);
   }, [at, pages, autoNext, axis, paper]);
   useEffect(() => () => { clearTimeout(next.current); next.current = 0; }, [at]);
+  // The live page on stage is asked for while the app is seen and nothing covers it (live.ts).
+  useEffect(() => {
+    const tell = (): void => lives.current?.show(current && !covered && !document.hidden ? { id: current.id, ...(current.key ? { key: current.key } : {}) } : null);
+    tell();
+    document.addEventListener('visibilitychange', tell);
+    return () => { document.removeEventListener('visibilitychange', tell); lives.current?.show(null); };
+  }, [current?.id, current?.key, covered]);
 
   useEffect(() => {
     const on = (e: KeyboardEvent): void => {
