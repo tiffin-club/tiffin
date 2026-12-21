@@ -106,10 +106,11 @@ export function previewOf(html: string, files: readonly { name: string }[], ask:
     still: timed.length > 1 && timed.slice(1).every((f) => f.moved === 0),
     ...(Array.isArray(o.asked) ? { asked: o.asked.filter((u): u is string => typeof u === 'string') } : {}),
   };
-  const gates = verdictOf({ html, look }), kept = keepable(gates, look);
-  // Stillness is told by each frame's own share: the gate's line for it names seconds that may not be the ones seen here.
+  // Stillness is told by each frame's own share: the gate's line for it names seconds that may not be the ones seen here,
+  // and it is advice (G3), so whether the page would be kept reads the same without it.
+  const moving = { ...look, still: false }, gates = verdictOf({ html, look: moving }), kept = keepable(gates, look);
   const once = polishOf(html, files, look).map((p) => p.says);
-  const found = [...new Set([...gates.says, ...machineFaults({ ...look, still: false })])];
+  const found = [...new Set([...gates.says, ...machineFaults(moving)])];
   return { frames, untouchable, measured, cut: o.cut === true, refused: kept ? null : found[0] ?? 'it does not play', once, found: kept ? found : found.slice(1) };
 }
 
