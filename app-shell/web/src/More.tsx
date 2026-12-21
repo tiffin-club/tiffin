@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { api, type Details, type PageInfo, type PageVersion } from './api.js';
-import { Close, Copy, Down, Flag, Hide, Info, Star, Trash } from './icons.js';
+import { Close, Copy, Down, Eye, Flag, Hide, Info, Star, Trash } from './icons.js';
 import { madeByLine, nameOf, type MadeBy } from './madeby.js';
 import { ARMED_FOR, REASONS, reportTap, type ReportReason } from './report.js';
 
@@ -17,6 +17,14 @@ export function ReportRow({ armed, reported, onTap }: { armed: boolean; reported
 }
 
 /** Delete takes two taps, as Stop link does (P1-19, audit 12-21): the first arms it, the second moves the page to the Trash. */
+/** Hide from Mine, armed on the first tap like Delete (D3): the Lounge and its link keep it, and it comes back from More. */
+export function HideRow({ onHide }: { onHide: () => void }): JSX.Element {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), ARMED_FOR); return () => clearTimeout(t); }, [armed]);
+  return <button className="row tap" type="button" data-armed={armed ? '' : undefined} aria-label={armed ? 'Hide from Mine now' : 'Hide from Mine'}
+    onClick={() => { if (reportTap(armed) === 'arm') setArmed(true); else { setArmed(false); onHide(); } }}><span className="row-mark"><Hide /></span>Hide from Mine</button>;
+}
+
 export function DeleteRow({ onDelete }: { onDelete: () => void }): JSX.Element {
   const [armed, setArmed] = useState(false);
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), ARMED_FOR); return () => clearTimeout(t); }, [armed]);
@@ -93,10 +101,11 @@ export function DetailsView({ d, onLink, exportFrom, changes, onRestore }: { d: 
   </>;
 }
 
-export function More({ page, favorite, reported, onFavorite, onReport, onClose, onHide, onDelete, viaKey = null, onKey, head, from }: {
+export function More({ page, favorite, reported, onFavorite, onReport, onClose, onHide, onShown, onDelete, viaKey = null, onKey, head, from }: {
   /** From a card in the Lounge (a quick tap through the shield): the card's own rows first (Open, Like, Keep or Send to the Lounge, Share), and the menu stands at the foot, not at a rail. */ head?: ReactNode; from?: 'card';
   page: PageInfo; favorite: boolean; reported: boolean; onFavorite: () => void; /** Sent with the reason picked; the menu closes. */ onReport: (reason: ReportReason) => void; onClose: () => void;
   /** Its owner's alone: hide it out of Mine, or delete it (both with ten seconds to undo). */ onHide?: () => void; onDelete?: () => void;
+  /** A page its owner hid from Mine is back there (D3). */ onShown?: () => void;
   /** The key it was opened by, for its Details; its owner's new key, or none once the link is stopped. */ viaKey?: string | null; onKey?: (key: string | null) => void;
 }): JSX.Element {
   // Details take the menu's place once they are in; until then the menu stays as it is (no waiting screen).
@@ -123,7 +132,7 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
   const relink = (stop: boolean): void => { void api.link(page.id, stop).then((r) => { if (!r) return; onKey?.(r.key); setDetails((d) => (d ? { ...d, link: { on: r.key !== null, key: r.key } } : d)); }); };
   // Whose it is, as the server answers (its owner alone gets `made`; undefined while it is asked). The owner's rows, and the
   // report for anyone else's, wait for that answer, so neither shows and then goes. The server refuses hide and delete to anyone else.
-  const [own, setOwn] = useState<{ made: MadeBy | null } | null | undefined>(undefined);
+  const [own, setOwn] = useState<{ made: MadeBy | null; hidden?: true } | null | undefined>(undefined);
   useEffect(() => { let on = true; void api.ownPage(page.id).then((o) => { if (on) setOwn(o); }); return () => { on = false; }; }, [page.id]);
   // Its owner's changes come with the Details; bringing one back plays it again in the frame it is open in.
   const [changes, setChanges] = useState<PageVersion[] | undefined>(undefined);
@@ -163,8 +172,11 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
         {page.id.startsWith('pg_') && <button className="row tap" type="button" onClick={showDetails}><span className="row-mark"><Info /></span>Details</button>}
       </div>
       {own === null && <div className="rows"><ReportRow armed={false} reported={reported} onTap={report} /></div>}
-      {own && (onHide || onDelete) && <div className="rows">
-        {onHide && <button className="row tap" type="button" onClick={onHide}><span className="row-mark"><Hide /></span>Hide from Mine</button>}
+      {own?.hidden && <div className="rows">
+        <button className="row tap" type="button" onClick={() => { void api.hidePage(page.id, false).then((ok) => { if (ok) { setOwn({ made: own.made }); onShown?.(); } }); }}><span className="row-mark"><Eye /></span>Show in Mine</button>
+      </div>}
+      {own && !own.hidden && (onHide || onDelete) && <div className="rows">
+        {onHide && <HideRow onHide={onHide} />}
         {onDelete && <DeleteRow onDelete={onDelete} />}
       </div>}
       </>}

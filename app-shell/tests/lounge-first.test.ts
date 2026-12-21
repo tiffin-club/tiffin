@@ -68,7 +68,7 @@ describe('the cube between them', () => {
   });
   it("a card's quick-tap menu holds the card's own rows alone, and a light featured page keeps the header readable", () => {
     const more = read('More.tsx');
-    expect(more).toMatch(/\{head\}[\s\S]*?\{from !== 'card' && <>[\s\S]*?Favorite[\s\S]*?Hide from Mine[\s\S]*?Delete/);
+    expect(more).toMatch(/\{head\}[\s\S]*?\{from !== 'card' && <>[\s\S]*?Favorite[\s\S]*?<HideRow[\s\S]*?Delete/);
     const css = read('styles.css');
     expect(css).toMatch(/\.slot\[data-hero\]::before \{[^}]*linear-gradient\(rgba\(0, 0, 0, \.5\), transparent\)/);
     expect(css).toMatch(/\.slot\[data-hero\]::after \{[^}]*rgba\(0, 0, 0, \.72\)/);

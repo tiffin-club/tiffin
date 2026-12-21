@@ -464,9 +464,15 @@ describe('the owner sends a page from Mine to the Lounge', () => {
     expect(await (await go(`/api/pages/${m.id}/lounge`, { method: 'POST', body: { on: true } })).json()).toEqual({ ok: true, lounge: true });
     expect((await feedOf(other, 'lounge'))[0]!.id).toBe(m.id);
     expect((await feedOf(go, 'mine')).find((p) => p.id === m.id)?.lounge).toBe(true);
+    // Hidden from Mine (D3), it leaves Mine alone: the Lounge keeps it, and its owner is told it is hidden.
     await go(`/api/pages/${m.id}/hide`, { method: 'POST', body: {} });
-    expect((await feedOf(other, 'lounge')).map((p) => p.id)).not.toContain(m.id);
+    expect((await feedOf(other, 'lounge')).map((p) => p.id)).toContain(m.id);
+    expect((await feedOf(go, 'mine')).map((p) => p.id)).not.toContain(m.id);
+    expect(((await (await go(`/api/pages/${m.id}`)).json()) as { own?: { hidden?: true } }).own?.hidden).toBe(true);
+    expect(((await (await other(`/api/pages/${m.id}`)).json()) as { own?: unknown }).own).toBeUndefined();
     await go(`/api/pages/${m.id}/hide`, { method: 'POST', body: { hidden: false } });
+    expect((await feedOf(go, 'mine')).map((p) => p.id)).toContain(m.id);
+    expect(((await (await go(`/api/pages/${m.id}`)).json()) as { own?: { hidden?: true } }).own?.hidden).toBeUndefined();
     expect((await go(`/api/pages/${m.id}/lounge`, { method: 'POST', body: { on: false } })).status).toBe(200);
     expect((await feedOf(other, 'lounge')).map((p) => p.id)).not.toContain(m.id);
     expect((await feedOf(go, 'mine')).find((p) => p.id === m.id)?.lounge).toBeUndefined();

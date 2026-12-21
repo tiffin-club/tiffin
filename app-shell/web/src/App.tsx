@@ -635,6 +635,7 @@ export function App(): JSX.Element {
       onFavorite={() => mark('favorite', !has('favorite'))} onReport={report}
       onHide={on === 'mine' ? () => { const id = page.id; setMore(false); setMine((a) => a.filter((x) => x.id !== id)); void api.hidePage(id, true);
         notify({ title: 'Hidden from Mine', line: 'Tap to undo', ms: 10_000, onTap: () => void api.hidePage(id, false).then(() => setFresh((f) => f + 1)) }); } : undefined}
+      onShown={() => { setMore(false); setFresh((f) => f + 1); notify({ title: 'Back in Mine' }); }}
       onDelete={on === 'mine' ? () => {
         // Into the Trash at once (src/page/trash.ts), 30 days to bring it back from Profile → Trash; the toast undoes it now.
         const id = page.id; setMore(false); setMine((a) => a.filter((x) => x.id !== id));
