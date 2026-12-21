@@ -214,3 +214,20 @@ describe('a file sent whole to its put_url', () => {
     expect((await w.mine('publish_page', { subject: 'S', title: 'T', upload_id: idOf(start) })).isError).toBeUndefined();
   });
 });
+
+/*
+ * 12-21: an Explore work uploaded whole (Exploded View) needs a desktop browser's feature, and on the owner's iPhone it
+ * showed only its own "open this on a computer" screen. The C-Side look plays in Chromium, so it cannot see this:
+ * the agent is told before it uploads where tiffin plays.
+ */
+describe('what the agent is told about where a page plays', () => {
+  it('says pages play on phones in Safari, and a work that falls back to "open on a computer" is to be made to play there', async () => {
+    const w = await world();
+    const pub = (await w.list()).find((t) => t.name === 'publish_page') as unknown as { description: string };
+    expect(pub.description).toMatch(/iPhone[^.]*Safari/);
+    expect(pub.description).toMatch(/open (it|this) on a computer/i);
+    expect(pub.description).toContain('loop.mp4');
+    const src = (await import('node:fs')).readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8');
+    expect(src).toMatch(/const INSTRUCTIONS = [^\n]*iPhone[^\n]*Safari/);
+  });
+});
