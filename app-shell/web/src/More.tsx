@@ -56,6 +56,7 @@ export function DetailsView({ d, onLink, exportFrom, changes, onRestore }: { d: 
   return <>
     <div className="facts">{facts.map(([label, n]) => <div className="fact" key={label}><b>{n}</b><span>{label}</span></div>)}</div>
     {d.views !== undefined && <small className="made-by">{d.byLink ?? 0} by link · {d.byLounge ?? 0} from the Lounge</small>}
+    {d.remixedFrom && <small className="made-by">Remixed from {d.remixedFrom.title}</small>}
     <small className="made-by">{d.by ? <span>Uploaded by {nameOf(d.by.source)}{d.by.models.length ? ` · ${d.by.models.join(' + ')}` : ''}</span> : null}{d.by ? ' · ' : ''}<span>{d.files.n} {d.files.n === 1 ? 'file' : 'files'} · {sizeOf(d.files.bytes)}</span></small>
     {d.link && onLink && <div className="rows">
       {d.link.on

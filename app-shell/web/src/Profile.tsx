@@ -9,6 +9,7 @@ import { TurnPicker, turnName, turnWord } from './Turnings.js';
 import type { Turning } from './turning.js';
 import { GoogleG, Heart, Star, Trash as TrashIcon } from './icons.js';
 import { Trash } from './Trash.js';
+import { Templates } from './Templates.js';
 
 /*
  * Settings, as campsite.ing has them ("동물빼고 다 가지고와", everything but the animals), ported from
@@ -17,8 +18,8 @@ import { Trash } from './Trash.js';
  * Signed out, it is the same page with what needs a person left out, and the way in on top: You is a door either way. Every row is real. State is carried by shape (a switch, a filled pill, a dimmed row), not by sentences; every change
  * is saved as it is made, the screen first.
  */
-type Page = 'main' | 'apps' | 'plan' | 'hermes' | 'appearance' | 'tiffins' | 'turn' | 'journal' | 'trash';
-const TITLE: Record<Page, string> = { main: 'Profile', apps: 'AI apps', plan: 'ChatGPT', hermes: 'Hermes', appearance: 'Look & Tone', tiffins: 'Mine', turn: 'Page turn', journal: 'Journal tokens', trash: 'Trash' };
+type Page = 'main' | 'apps' | 'plan' | 'hermes' | 'appearance' | 'tiffins' | 'turn' | 'journal' | 'trash' | 'templates';
+const TITLE: Record<Page, string> = { main: 'Profile', apps: 'AI apps', plan: 'ChatGPT', hermes: 'Hermes', appearance: 'Look & Tone', tiffins: 'Mine', turn: 'Page turn', journal: 'Journal tokens', trash: 'Trash', templates: 'Templates' };
 export type Shelf = 'like' | 'favorite' | 'mine';
 
 const I = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
@@ -115,6 +116,7 @@ export function Profile(p: ProfileProps): JSX.Element {
             <Row icon={<Star size={20} />} label="Favorites" value={p.marks.favorite.length} empty={!p.marks.favorite.length} onClick={() => { if (p.marks.favorite.length) p.onOpen('favorite'); }} />
             <Row icon={<Heart size={20} />} label="Liked" value={p.marks.like.length} empty={!p.marks.like.length} onClick={() => { if (p.marks.like.length) p.onOpen('like'); }} />
             <Row icon={<TrashIcon />} label="Trash" onClick={() => setPage('trash')} />
+            <Row label="Templates" onClick={() => setPage('templates')} />
           </div>
           </>}
           <div className="pf-group">
@@ -172,6 +174,7 @@ export function Profile(p: ProfileProps): JSX.Element {
       </>}
       {page === 'apps' && <Linkup />}
       {page === 'trash' && <Trash onBack={() => void p.onChanged()} />}
+      {page === 'templates' && <Templates onRemixed={p.onJournal} onSay={p.onSay} />}
       {page === 'hermes' && <HermesPage hermes={p.hermes} onOff={p.onHermesOff} link={p.link} onSeated={p.onSeated} />}
       {page === 'plan' && plan && <div className="pf-group">
         <button className="tap pf-row" type="button" role="switch" aria-checked={plan.active !== false} onClick={() => void p.onPlan({ use: plan.active === false })}>

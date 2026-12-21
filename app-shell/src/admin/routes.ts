@@ -1,6 +1,7 @@
 import { personOf } from '../account/auth.js';
 import { beatOf } from '../beat/beat.js';
 import { meterOf } from '../make/meter.js';
+import { setStarter } from '../page/remix.js';
 import { isAdmin, knobsOf, setKnob, type SettingsEnv } from './settings.js';
 import { answerAppeal, answerUploadAppeal, appealsOf, decide, queueOf, uploadAppealsOf } from '../page/report.js';
 import { appealKey } from '../page/appeal.js';
@@ -120,13 +121,14 @@ export async function admin(request: Request, env: AdminEnv & Record<string, unk
       review: { queue, appeals, uploads: uploads.map((u, i) => ({ ...u, sent: sent[i] })) } });
   }
   if (request.method === 'POST') {
-    const b = await request.json().catch(() => null) as { key?: unknown; value?: unknown; act?: unknown; page?: unknown; decision?: unknown; reason?: unknown; outcome?: unknown; sha?: unknown; person?: unknown } | null;
+    const b = await request.json().catch(() => null) as { key?: unknown; value?: unknown; act?: unknown; page?: unknown; decision?: unknown; reason?: unknown; outcome?: unknown; sha?: unknown; person?: unknown; on?: unknown; rank?: unknown } | null;
     // A review act: keep or take down a reported page, answer an appeal, answer an appeal of a refused upload.
     if (b?.act !== undefined) {
       const admins = (env.ADMIN_EMAILS ?? '').split(',').map((x) => x.trim()).filter(Boolean).length;
       const out = b.act === 'decide' ? await decide(env.DB!, b.page, b.decision, b.reason, p.email)
         : b.act === 'appeal' ? await answerAppeal(env.DB!, b.page, b.outcome, p.email, admins)
         : b.act === 'upload' ? await answerUploadAppeal(env.DB!, b.sha, b.person, b.outcome, p.email)
+        : b.act === 'starter' ? await setStarter(env.DB!, b.page, b.on, b.rank)
         : { error: 'BAD_ACT' };
       return json(out, 'error' in out ? 400 : 200);
     }
