@@ -16,3 +16,6 @@ export const thrownOff = (box: { left: number; right: number; width: number }, w
  * or a pull up quick or long enough, by the sheets' numbers (sheet.ts) turned upward. `dy` and `v` are negative going up.
  */
 export const footShrinks = (dy: number, v: number, h: number, moved: boolean): boolean => !moved || released(-dy, -v, h) === 'close';
+/** Two taps on the small window this close together are a double tap (owner 2026-12-21): it turns wide or back. One tap alone waits this long, then grows the curtain back. */
+export const DOUBLE_MS = 260;
+export const isDouble = (last: number, now: number): boolean => now - last < DOUBLE_MS;
