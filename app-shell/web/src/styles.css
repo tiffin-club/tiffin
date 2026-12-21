@@ -639,7 +639,6 @@ a.fix[data-fix='reconnect'] { background: var(--t1); color: var(--deep); }
 .pcurtain[data-mini='true'][data-kind='spotify'], .pcurtain[data-mini='true'][data-kind='apple'], .pcurtain[data-mini='true'][data-kind='soundcloud'] { width: 240px; }
 /* a double tap turns it wide: the phone's width less its margins, held to 480 px on a larger screen */
 .pcurtain[data-mini='true'][data-wide='true'] { width: min(calc(100vw - 24px), 480px); }
-.pcurtain[data-mini='true'] { transition: width 320ms var(--ease); }
 .pcurtain[data-mini='true'] .pc-frame { aspect-ratio: 16 / 9; height: auto; }
 .pcurtain[data-mini='true'][data-kind='spotify'] .pc-frame, .pcurtain[data-mini='true'][data-kind='apple'] .pc-frame, .pcurtain[data-mini='true'][data-kind='soundcloud'] .pc-frame { aspect-ratio: auto; height: 80px; }
 .pc-hit { position: absolute; z-index: 3; inset: 0; width: 100%; height: 100%; background: transparent; touch-action: none; cursor: grab; }
@@ -662,7 +661,7 @@ body[data-player-full] { overflow: hidden; }
 @keyframes pc-turn { from { scale: .6; opacity: 0; } }
 @keyframes pc-turn-side { from { rotate: 0deg; scale: .5; } }
 @media (orientation: landscape) and (max-height: 520px) { .pc-stage { max-width: 46vh; } }
-@media (prefers-reduced-motion: reduce) { .pcurtain, .pcurtain[data-mini='true'] { animation: none; transition: none; } }
+@media (prefers-reduced-motion: reduce) { .pcurtain, .pcurtain[data-mini='true'] { animation: none; } }
 
 /* The products that could lead a tiffin: photos in a row the thumb can run along. */
 .leads { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 4px 20px 8px; touch-action: pan-x; animation: rise 320ms var(--ease) both; }

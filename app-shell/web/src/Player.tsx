@@ -141,6 +141,14 @@ export function Player(): JSX.Element | null {
     const b = el.getBoundingClientRect();
     el.animate?.([{ translate: `${from.x - b.left}px ${from.y - b.top}px` }, { translate: '0 0' }], { duration: 320, easing: 'cubic-bezier(.32, .72, 0, 1)' });
   }, [corner2]);
+  // Turned wide or back, it grows from its corner: a scale from the old width to the new (nothing in its layout is animated).
+  const wasW = useRef(0);
+  useLayoutEffect(() => {
+    const el = curtain.current; if (!el || !mini) { wasW.current = 0; return; }
+    const from = wasW.current, w = el.offsetWidth; wasW.current = w;
+    if (!from || from === w || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    el.animate?.([{ scale: String(from / w) }, { scale: '1' }], { duration: 320, easing: 'cubic-bezier(.32, .72, 0, 1)' });
+  }, [wide, mini]);
   const up_ = Boolean(media) && !mini;
   useEffect(() => (link ? backCloses(() => setLink(null)) : undefined), [link]);
   useEffect(() => (up_ ? backCloses(() => { setFull(false); setMini(true); }) : undefined), [up_]);
