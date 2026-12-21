@@ -4,7 +4,10 @@ import { d1 } from './d1.js';
 import { COVER_MS, COVER_NAME, coverMissing, GIVE_UP_AFTER, SETTLED_MS } from '../src/page/covers.js';
 import { cardPictures, type Store } from '../src/store/read.js';
 
-const JPEG = '/9j/4AAQSkZJRgABAQAAAQABAAD';
+// A shot of a page with something on it, and one of a single colour: a 390×844 JPEG of one colour is under 4 KB
+// (measured on staging 2026-12-21: probe-measure's all-black cover, 2,745 B; the emptiest real page, 4,971 B).
+const JPEG = '/9j/' + 'Q'.repeat(8000);
+const FLAT = '/9j/' + 'A'.repeat(3600);
 const T = 1_800_000_000_000;
 
 function bucket(): R2Bucket & { keys: Map<string, Uint8Array> } {
@@ -18,15 +21,16 @@ function bucket(): R2Bucket & { keys: Map<string, Uint8Array> } {
   } as unknown as R2Bucket & { keys: Map<string, Uint8Array> };
 }
 
-/** C-Side answering the front shot: a JPEG, or nothing for the pages named. */
-function eyes(fails: string[] = []): { CSIDE: Fetcher; asked: { box: string; html: string; files: { name: string; type: string }[] }[] } {
-  const asked: { box: string; html: string; files: { name: string; type: string }[] }[] = [];
+/** C-Side answering the front shots (at 1.5 s, then at 6 s): JPEGs, nothing for the pages named, or the shots given a page. */
+function eyes(fails: string[] = [], shots: Record<string, [string, string]> = {}): { CSIDE: Fetcher; asked: { box: string; html: string; files: { name: string; type: string }[]; steps: unknown[] }[] } {
+  const asked: { box: string; html: string; files: { name: string; type: string }[]; steps: unknown[] }[] = [];
   return {
     asked,
     CSIDE: { fetch: async (_u: string, init: { headers: Record<string, string>; body: string }) => {
-      const body = JSON.parse(init.body) as { files: { name: string; type: string }[]; loads: { html: string }[] }, box = init.headers['x-box']!, html = body.loads[0]!.html;
-      asked.push({ box, html, files: body.files });
-      return Response.json({ outs: [fails.some((f) => html.includes(`>${f}<`)) ? { ok: false } : { ok: true, outputs: [null, JPEG] }] });
+      const body = JSON.parse(init.body) as { files: { name: string; type: string }[]; loads: { html: string; steps: unknown[] }[] }, box = init.headers['x-box']!, html = body.loads[0]!.html;
+      asked.push({ box, html, files: body.files, steps: body.loads[0]!.steps });
+      const own = Object.entries(shots).find(([id]) => html.includes(`>${id}<`))?.[1] ?? [JPEG, JPEG];
+      return Response.json({ outs: [fails.some((f) => html.includes(`>${f}<`)) ? { ok: false } : { ok: true, outputs: [null, own[0], null, own[1]] }] });
     } } as unknown as Fetcher,
   };
 }
@@ -147,6 +151,24 @@ describe('a kept page with no picture is shot as the look shoots its front', () 
     expect(w.cover('pg_bad')).toBeNull();
     expect(await coverMissing(env, 12, T + 60_000)).toEqual({ shot: [], failed: [], left: 0 });
     expect((await coverMissing(env, 12, T + 8 * 24 * 3600_000)).failed).toEqual(['pg_bad']);
+  });
+
+  it('the front is the first screen at 1.5 s, before a page tells its story on in time (KINETIC ZERO\'s 6 s was its back)', async () => {
+    const w = world(), e = eyes([], { pg_flat: [FLAT, JPEG + 'six'] });
+    w.page('pg_old', null); w.page('pg_flat', null, T - SETTLED_MS - 2);
+    await coverMissing({ DB: w.db, R2: w.r2, CSIDE: e.CSIDE }, 12, T);
+    expect(JSON.stringify(e.asked[0]!.steps)).toMatch(/tiffinseek[^\]]*1\.5[\s\S]*"shot"[\s\S]*tiffinseek[^\]]*6[\s\S]*"shot"/);
+    const kept = (id: string) => new TextDecoder().decode(w.r2.keys.get(`pages/${id}/assets/${COVER_NAME}`));
+    expect(kept('pg_old')).toBe(new TextDecoder().decode(Uint8Array.from(atob(JPEG), (c) => c.charCodeAt(0))));
+    // One colour at 1.5 s (a page still starting): the 6 s screen is its cover.
+    expect(kept('pg_flat')).toBe(new TextDecoder().decode(Uint8Array.from(atob(JPEG + 'six'), (c) => c.charCodeAt(0))));
+  });
+
+  it('a shot of one colour is never kept as a cover: it counts as a failed shot', async () => {
+    const w = world(), e = eyes([], { pg_black: [FLAT, FLAT] });
+    w.page('pg_black', null);
+    expect(await coverMissing({ DB: w.db, R2: w.r2, CSIDE: e.CSIDE }, 12, T)).toEqual({ shot: [], failed: ['pg_black'], left: 0 });
+    expect(w.cover('pg_black')).toBeNull();
   });
 
   it('a few a tick, telling how many are left', async () => {
