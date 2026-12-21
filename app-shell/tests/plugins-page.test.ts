@@ -20,7 +20,9 @@ describe('the Claude Code plugin, served by hermes', () => {
     expect(sh).toContain(`ORIGIN="${ORIGIN}"`);
     expect(sh).not.toContain('__TIFFIN_ORIGIN__');
     expect(sh).toMatch(/claude plugin install tiffin@tiffin-hermes/);
-    expect(JSON.parse(await text(claudeFiles({ PLACE: 'hermes' }, ORIGIN, '/claude/tiffin/.mcp.json')))).toEqual({ mcpServers: { tiffin: { type: 'http', url: ORIGIN + '/mcp' } } });
+    // Every MCP request names the plugin's version in a header, so the server can tell an older install the line that updates it (plugin-notice.test.ts).
+    const version = (JSON.parse(readFileSync(new URL('../../plugins/tiffin/.claude-plugin/plugin.json', import.meta.url), 'utf8')) as { version: string }).version;
+    expect(JSON.parse(await text(claudeFiles({ PLACE: 'hermes' }, ORIGIN, '/claude/tiffin/.mcp.json')))).toEqual({ mcpServers: { tiffin: { type: 'http', url: ORIGIN + '/mcp', headers: { 'X-Tiffin-Plugin': version } } } });
     const market = JSON.parse(await text(claudeFiles({ PLACE: 'hermes' }, ORIGIN, '/claude/.claude-plugin/marketplace.json')));
     expect(market).toMatchObject({ name: 'tiffin-hermes', plugins: [{ name: 'tiffin', source: './tiffin' }] });
     expect(claudeFiles({ PLACE: 'hermes' }, ORIGIN, '/claude/../wrangler.toml')).toBeNull();

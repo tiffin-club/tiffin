@@ -47,13 +47,14 @@ import { eventsAfter } from '../squirrel/events.js';
 import { showNewest } from '../squirrel/page.js';
 import { CHUNK_MAX, PARTS_MAX, appendChunk, dropUploads, fromUploads, startUpload, type Finish } from './uploads.js';
 import { PAGE_FILES_MAX } from '../page/limits.js';
+import { pluginNotice } from '../claude/serve.js';
 
 /*
  * tiffin's MCP server (Streamable HTTP, answered as plain JSON). An AI app the person connected hands tiffin what the
  * person keeps coming back to, and tiffin keeps it (that is tiffin's core). Making a tiffin from a store
  * is the add-on. No more than the consent screen promised.
  */
-export interface McpEnv extends StoreEnv, CSideEnv, SquirrelEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string }
+export interface McpEnv extends StoreEnv, CSideEnv, SquirrelEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; /** 'hermes' on hermes.tiffin.club, which alone serves the Claude Code plugin (pluginNotice). */ PLACE?: string }
 
 const VERSION = '2025-06-18';
 /** The one rule on a tiffin's name (subjectOf, src/track/track.ts), told to the app before it names one. */
@@ -611,7 +612,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
     switch (m.method) {
       case 'initialize':
         return ok(m.id, { protocolVersion: m.params?.protocolVersion ?? VERSION, capabilities: { tools: {}, resources: {} }, serverInfo: { name: 'tiffin', title: titleOf(origin), version: '1' },
-          instructions: placeLine(origin) + INSTRUCTIONS });
+          instructions: pluginNotice(env, origin, request) + placeLine(origin) + INSTRUCTIONS });
       case 'ping': return ok(m.id, {});
       case 'tools/list': { const listed = [...TOOLS.filter((t) => !ON_HOLD.has(t.name) && (datasetsOn(env) || !DATASET_TOOLS.includes(t.name))).map((t) => datasetsOn(env) ? t : unDataset(t)), ...SQUIRREL]; return ok(m.id, { tools: env.CSIDE ? [...listed, ...EYES] : listed }); }
       case 'resources/list': { const c = card(origin), a = appCard(origin); return ok(m.id, { resources: [{ uri: c.uri, name: 'tiffin page', mimeType: c.mimeType, _meta: c._meta }, { uri: a.uri, name: 'tiffin page', description: 'The page itself, playing in the message for the person who made it.', mimeType: a.mimeType, _meta: a._meta }] }); }
