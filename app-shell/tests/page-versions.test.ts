@@ -8,7 +8,7 @@ import { d1 } from './d1.js';
 import { floorPage } from './floor.js';
 
 /*
- * P0-2 (Moonwalk adoption, 2026-12-21): every change to a page is a version that its owner, or an agent of theirs, can
+ * Owner 2026-12-21: every change to a page is a version that its owner, or an agent of theirs, can
  * read and bring back. Bringing one back is a new version; none is lost by it. A file is kept apart (vers/) only when it
  * is about to be overwritten, so a page that never changes costs nothing more; the clock keeps ten, none past 30 days.
  */

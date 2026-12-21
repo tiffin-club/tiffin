@@ -3,7 +3,7 @@ import { writeRows } from '../page/datasets.js';
 import { MAX_BODY, pipeInto, readSource, sourceOf, type Fetch, type Mark, type Source } from '../track/sources.js';
 
 /*
- * Hooks (P1-2, Moonwalk adoption 2026-12-21): a public JSON API read into a page's data or a dataset's rows by plain code,
+ * Hooks (owner 2026-12-21): a public JSON API read into a page's data or a dataset's rows by plain code,
  * with no model, the keeper's pipe (src/track/sources.ts) on a person's own schedule or on a call.
  *
  * - schedule: the clock's tick (every 30 minutes) runs the hooks due, at most PER_TICK, each next due every_s later

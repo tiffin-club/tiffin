@@ -1,7 +1,7 @@
 import { VERSIONS_DAYS, VERSIONS_KEPT, VERSIONS_PURGE_PAGES } from './limits.js';
 
 /*
- * A page's versions (P0-2, Moonwalk adoption, owner 2026-12-21). Every change to a page (put up, updated, new data,
+ * A page's versions (owner 2026-12-21). Every change to a page (put up, updated, new data,
  * restored) is a version: who made it, how, a line on what changed, and its files named by content. A page's files live
  * where they always have (pages/{id}/), as the current version has them; the bytes of a file about to be overwritten are
  * kept first, once, at vers/{id}/{content id}. So a page that never changes costs nothing more, and a file the same in ten

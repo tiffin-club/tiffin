@@ -1,4 +1,4 @@
--- Datasets (P1-1, Moonwalk adoption 2026-12-21): a person's named table of rows, outside any page, that several of their
+-- Datasets (owner 2026-12-21): a person's named table of rows, outside any page, that several of their
 -- pages read. Rows are written only by the person's agents (MCP); a page names the datasets it reads (pages.datasets) and
 -- gets them from its first frame, read-only. Of a place, as pages are: staging and Hermes share one D1.
 CREATE TABLE datasets (
