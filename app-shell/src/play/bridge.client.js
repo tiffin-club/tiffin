@@ -304,6 +304,19 @@
   addEventListener("pointerdown", function(e) {
     if (e.pointerType !== "touch") say({ tiffin: "touch" });
   }, true);
+  // A short still press (under 300 ms, within 10 px), finger or mouse: in Focus the app brings its rail and ✕ for it (owner
+  // 12-21: hidden in Focus until a short tap). A drag, a stroke or a long press is not one. The page has had it too.
+  var tx = 0, ty = 0, tt = -1;
+  addEventListener("pointerdown", function(e) {
+    if (e.isPrimary) { tx = e.clientX; ty = e.clientY; tt = e.timeStamp; }
+  }, true);
+  addEventListener("pointerup", function(e) {
+    if (!e.isPrimary || tt < 0) return;
+    var quick = e.timeStamp - tt < 300 && Math.abs(e.clientX - tx) <= 10 && Math.abs(e.clientY - ty) <= 10;
+    tt = -1;
+    if (quick) say({ tiffin: "tap" });
+  }, true);
+  addEventListener("pointercancel", function() { tt = -1; }, true);
   // Esc the work did not use (it calls preventDefault when it closes something of its own): the app's to leave full screen.
   addEventListener("keydown", function(e) {
     if (e.key === "Escape") setTimeout(function() { if (!e.defaultPrevented) say({ tiffin: "escape" }); });

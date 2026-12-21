@@ -9,6 +9,11 @@ import { readFileSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const PORT = 8799, BASE = `http://localhost:${PORT}`;
+/** In Focus the rail and ✕ are away until the page is tapped or the mouse moves over it (owner 12-21): bring them before a press. */
+const reveal = async (p) => {
+  for (let i = 0; i < 12 && await p.evaluate(() => document.querySelector('.app')?.getAttribute('data-chrome') === 'off'); i++) { await p.mouse.move(150 + i * 7, 300); await p.mouse.move(160 + i * 7, 310); await p.waitForTimeout(550); }
+  await p.waitForTimeout(300);
+};
 // The page runtime keeps pages in local D1/R2 and needs a signed-in person: the staging test sign-in (STAGING_PASS).
 execSync('npx wrangler d1 migrations apply DB --local', { cwd: new URL('..', import.meta.url).pathname, stdio: 'ignore' });
 const dev = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'STAGING_PASS:e2e', '--var', `APP_ORIGIN:${BASE}`], { cwd: new URL('..', import.meta.url).pathname, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
@@ -150,6 +155,8 @@ try {
   //     front and plays again; on the front it turns to the back.
   const turned = () => inside.evaluate(() => document.body.classList.contains('turned'));
   const over = async () => { await app.locator('.rail').getByRole('button', { name: 'Turn over' }).click(); await app.waitForTimeout(400); };
+  // In Focus the rail and ✕ are away until a short tap on the page brings them, and go again 3 s later (owner 12-21).
+  await app.waitForFunction(() => document.querySelector('.app').getAttribute('data-chrome') === 'off', null, { timeout: 5000 }).catch(() => fail('the rail stayed over the page in Focus'));
   await frame.locator('.face.back h2').tap();
   await app.waitForTimeout(400);
   if (!(await turned())) fail('a tap on the page turned it');
@@ -179,7 +186,8 @@ try {
   await app.waitForTimeout(500);
   await app.keyboard.press('Control+ArrowLeft');
   await named('ridge').catch(() => fail('Ctrl+← did not go back: ' + app.url()));
-  // ⋯ on the rail opens the short menu: Favorite and Details, none of the rail's own.
+  // ⋯ on the rail opens the short menu: Favorite and Details, none of the rail's own. A tap on the page brings the rail first.
+  await reveal(app);
   await app.locator('.rail').getByRole('button', { name: 'More' }).click();
   if (await app.locator('.more-menu').getByRole('button', { name: /^(Previous|Next|Copy link|Like)$/ }).count()) fail('⋯ still holds what the rail holds');
   await app.keyboard.press('Escape');
@@ -187,6 +195,7 @@ try {
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/3c-next.png` });
 
   // 4. ✕ leads back to the Lounge, where nothing plays, and the address is the home's.
+  await reveal(app);
   await app.getByRole('button', { name: 'Close' }).click();
   await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus') && !document.querySelector('iframe'), null, { timeout: 3000 }).catch(() => fail('✕ did not lead back to the Lounge'));
   await app.waitForTimeout(300);
@@ -233,6 +242,7 @@ try {
   if (!made.tiffin?.startsWith('tr_')) fail('the page is in no tiffin: ' + JSON.stringify(made));
   // Out of Focus, Mine holds its tiffin as a cover (MineCovers.tsx); a tap plays the page the cover shows, no sheet first
   // (mine-open.ts), and the rail's Chapters opens its chapters side by side, the page among them.
+  await reveal(app);
   await app.getByRole('button', { name: 'Close' }).click();
   await toFace(app, 'Mine', 'profile');
   const cover = app.locator('.face[data-face="profile"] .covers .cover', { hasText: 'Banff trip' }).first();
@@ -240,10 +250,12 @@ try {
   await cover.click();
   await app.locator('.player-stage').waitFor({ timeout: 4000 }).catch(() => fail('the cover did not play its page'));
   if (await app.locator('.chapters').count()) fail('the cover opened a sheet before its page');
+  await reveal(app);
   await app.getByRole('button', { name: 'Chapters' }).click();
   await app.locator('.chapters .chapter').first().waitFor({ timeout: 4000 }).catch(() => fail('Chapters did not open the tiffin\'s chapters'));
   if ((await app.locator('.chapters .chapter-title').first().textContent()) !== 'Banff, this week') fail('the cover\'s chapters do not hold the published page');
   await app.locator('.chapters-exit').click();
+  await reveal(app);
   await app.getByRole('button', { name: 'Close' }).first().click();
 
   // 5. The home-screen app on an iPhone drawn under the status bar (as in Campsite, IMG_1834/1873): iOS reports an 874 pt
@@ -274,7 +286,7 @@ try {
   await ph.frameLocator('.player-stage iframe[title="Low tide, first light"]').locator('h1').waitFor(); await ph.waitForTimeout(600);
   const b1 = await band();
   if (b1.bg !== b1.page || b1.bg !== 'rgb(54, 65, 79)') fail('in Focus the band is not the page colour: ' + JSON.stringify(b1));
-  await ph.getByRole('button', { name: 'Close' }).click(); await ph.waitForTimeout(400);
+  await reveal(ph); await ph.getByRole('button', { name: 'Close' }).click(); await ph.waitForTimeout(400);
   await ph.getByRole('button', { name: 'Connect your agents' }).click(); await ph.waitForTimeout(600);
   const b2 = await band();
   if (b2.bg !== 'rgb(25, 25, 27)') fail('under an open curtain the band is not the curtain colour: ' + JSON.stringify(b2));

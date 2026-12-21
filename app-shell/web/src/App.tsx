@@ -49,6 +49,8 @@ import { arrivalOf, FINISH, LIKE, QUICK, orderLounge, rememberedOf, SAVE, signal
 
 /** How long a page plays on stage before it is one view (the server's src/page/views.ts VIEWED_AFTER). */
 export const VIEWED_AFTER = 2000;
+/** How long the rail and ✕ stay in Focus after the tap that brought them (owner 12-21), as a video's controls do. */
+export const CHROME_FOR = 3000;
 
 /** A page shared as /?p={id} opens on that page. Back from Google, the address says how it went; it is read once. */
 const query = new URLSearchParams(location.search);
@@ -442,6 +444,16 @@ export function App(): JSX.Element {
   const page = focused ? (at >= 0 ? pages[at] : undefined) : pick ? line.find((p) => p.id === pick.id) : undefined;
   useEffect(() => { if (focused && at < 0) setFocused(null); }, [focused, at]);
   const focusNow = useRef(false); focusNow.current = focus;
+  // In Focus the page has the screen alone (owner 12-21: "포커스 모드이니만큼 rail이 안보이는게 디폴트"): the rail and ✕ are
+  // away until a short tap on the page (or a mouse over it) brings them, and they go again 3 s later, unless a sheet of
+  // theirs is open. Tab reaches them still (styles.css shows what holds the keyboard's focus); Esc, back and a pull down lead out.
+  const [chrome, setChrome] = useState(false);
+  useEffect(() => { setChrome(false); }, [focus]);
+  useEffect(() => {
+    if (!chrome || more || said || sheetOf) return;
+    const t = setTimeout(() => setChrome(false), CHROME_FOR);
+    return () => clearTimeout(t);
+  }, [chrome, more, said, sheetOf]);
   /** Which shelf the page on stage stands on: Save is the Lounge's, Send to the Lounge and Hide are Mine's. */
   const on: Shelf | null = page ? shelfOf(mine, page.id) : null;
   // The address says which page is in Focus (/?p=…), so a reload opens it again; the strip is '/'.
@@ -570,7 +582,7 @@ export function App(): JSX.Element {
   const commentable = page && on === 'lounge' && !page.id.startsWith('pg_');
   const own = page && on === 'mine' && page.id.startsWith('pg_') && !page.kept;
   const inLounge = page ? isIn(page) : false;
-  return <div className="app" data-focus={focus ? '' : undefined}>
+  return <div className="app" data-focus={focus ? '' : undefined} data-chrome={focus && !chrome && !more && !said && !sheetOf ? 'off' : undefined}>
     <div className="scene" data-behind={stage === 'pushed' ? '' : undefined} data-beside={stage === 'beside' ? '' : undefined} inert={stage === 'pushed'} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '220ms' : curtain === 'peek' ? '720ms' : '280ms' }}>
       <div className="stage">
         <div className="cube" style={{ transform: cubeTransform(rest, cubeAngle(drawn)), transition: turning ? `transform ${CUBE_MS}ms var(--ease)` : 'none', '--cube-ms': `${CUBE_MS}ms` } as CSSProperties}>
@@ -589,12 +601,12 @@ export function App(): JSX.Element {
           <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={stage === 'pushed' || more || said || Boolean(profile)} onFirst={first} flip={flip} autoNext={autoNext} turning={pageTurn} focus
             onFace={(id, b) => setFaces((f) => (f.get(id) === b ? f : new Map(f).set(id, b)))}
             onSpin={(going) => setSpun(going ? faces.get(page.id) === true : null)}
-            onTone={tone} onOut={() => setFocused(null)} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} />
+            onTone={tone} onOut={() => setFocused(null)} onTap={() => setChrome(true)} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} />
         </div>}
         {closed && <Shut why={closed} onLounge={() => { unshut(); setTab('lounge'); }} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}
       </div>
       <Header tab={closed ? 'none' : tab as Tab} onTab={(t) => { if (closed) unshut(); setFocused(null); setTab(t === 'lounge' ? 'lounge' : 'mine'); }} onMark={onMark} me={me} onAgents={() => setCurtain('open')} onPerson={() => setProfile(true)} />
-      {/* Beside the page in Focus, always (owner 2026-12-20: the icon rail, not a long menu): Like, the Lounge, Share, Turn over, ⋯. */}
+      {/* Beside the page in Focus (owner 2026-12-20: the icon rail, not a long menu): Like, the Lounge, Share, Turn over, ⋯; away until a tap (owner 12-21, `chrome`). */}
       {focus && page && !closed && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))}
         said={commentable ? { count: counts[page.id] ?? page.comments ?? 0, onOpen: () => setSaid(true) } : undefined}
         onFork={on === 'lounge' && forkable('lounge', page.id) ? fork : undefined}
