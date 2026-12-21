@@ -76,4 +76,12 @@ describe('the see-it-play skill', () => {
     expect(said.liveliest).toBe(1.6);
     expect(readFileSync(join(dir, 'out', 'words.txt'), 'utf8')).toBe('0.5 s: Tide tables for Busan\n1.6 s: Tide tables for Busan\n3 s: Tide tables for Busan\n');
   }, 90_000);
+  it.skipIf(!hasPlaywright)('shows a page whose clock is sought at the very second asked, held there, and lets it go on for the touch', () => {
+    // 12-21: asked for 2, 5 and 9 s of a tk.scrub page, it shot 4.19, 7.98 and 12.99: sought, then played on while it waited.
+    const dir = mkdtempSync(join(tmpdir(), 'sip-'));
+    writeFileSync(join(dir, 'kit.js'), readFileSync(new URL('../web/public/assets/tiffin-kit.js', import.meta.url)));
+    writeFileSync(join(dir, 'index.html'), '<!doctype html><meta name=viewport content="width=device-width"><body style="margin:0;background:#123;color:#fff;font:60px sans-serif"><b id=x></b><script src="kit.js"></script><script>tk.scrub(20,function(t){x.textContent=t.toFixed(2)})</script></body>');
+    const said = JSON.parse(execFileSync(process.execPath, [script, dir, '--at', '2,5,9', '--out', join(dir, 'out')], { encoding: 'utf8', timeout: 60_000 }).trim().split('\n').pop()!);
+    expect(said.frames.map((f: { words: string }) => f.words)).toEqual(['2.00', '5.00', '9.00']);
+  }, 90_000);
 });

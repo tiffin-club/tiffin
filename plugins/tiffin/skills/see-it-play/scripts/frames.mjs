@@ -47,6 +47,8 @@ const page = await browser.newPage({ viewport: { width: 390, height: 844 }, devi
 const thrown = [], refused = new Set();
 page.on('pageerror', (e) => thrown.push(String(e.message ?? e).slice(0, 240)));
 page.on('console', (m) => { if (m.type() === 'error' && !/net::ERR_(FAILED|BLOCKED)/.test(m.text())) thrown.push(m.text().slice(0, 240)); });
+// Whether the page's clock can be sought: it listens for tiffinseek (tk.scrub, direct-3d's play, or its own).
+await page.addInitScript(() => { const add = EventTarget.prototype.addEventListener; EventTarget.prototype.addEventListener = function (type, ...rest) { if (type === 'tiffinseek') window.__sought = true; return add.call(this ?? window, type, ...rest); }; });
 await page.route('**/*', (r) => {
   const u = new URL(r.request().url());
   if (u.origin === origin || ['data:', 'blob:'].includes(u.protocol) || LIBS.includes(u.host)) return r.continue();
@@ -67,10 +69,11 @@ const seen = () => {
 const t0 = Date.now(), frames = [];
 let last = null;
 for (const t of at) {
-  // A page whose clock runs by tiffinseek (tk.scrub) is told the second; any other is played for real until then.
-  await page.evaluate((s) => dispatchEvent(new CustomEvent('tiffinseek', { detail: { t: s } })), t);
-  const wait = t * 1000 - (Date.now() - t0);
+  // A page whose clock can be sought is given a moment to load, then held at the second; any other is played for real until then.
+  const sought = await page.evaluate(() => window.__sought === true);
+  const wait = (sought ? Math.min(t, 1.5) : t) * 1000 - (Date.now() - t0);
   if (wait > 0) await page.waitForTimeout(wait);
+  if (sought) await page.evaluate((s) => { dispatchEvent(new Event('tiffinhold')); dispatchEvent(new CustomEvent('tiffinseek', { detail: { t: s } })); }, t);
   await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 120)))));
   const file = join(out, `page-${t}s.png`), png = await page.screenshot({ path: file });
   const hash = createHash('sha1').update(png).digest('hex'), words = await page.evaluate(seen);
@@ -78,6 +81,7 @@ for (const t of at) {
   last = hash;
 }
 if (touch) {
+  await page.evaluate((t) => { if (window.__sought) dispatchEvent(new CustomEvent('tiffinresume', { detail: { t } })); }, at.at(-1) ?? 0);
   const box = await page.evaluate(() => { let best = null, area = 0; for (const e of document.querySelectorAll('*')) { const s = getComputedStyle(e), b = e.getBoundingClientRect(); if ((e.tagName === 'CANVAS' || s.touchAction === 'none') && b.width * b.height > area) { area = b.width * b.height; best = { x: b.left + b.width / 2, y: b.top + b.height / 2 }; } } return best; });
   if (box) { await page.mouse.move(box.x, box.y); await page.mouse.down(); await page.mouse.move(box.x + 120, box.y + 40, { steps: 12 }); await page.mouse.up(); await page.waitForTimeout(500); }
   const file = join(out, 'page-touched.png'); await page.screenshot({ path: file });
