@@ -29,6 +29,10 @@ plays sandboxed, so it is built to stand alone.
    `upload_id` and no `html`. Its index.html is the page and every file keeps its path; up to 1000 files, 30 MB in all.
 4. Put what will change (scores, prices, forecasts, lists) in `data`; the page reads it as
    `window.__INITIAL_DATA__` on its first frame. Later, `set_page_data` changes it without making the page again.
+   Data from a public JSON API with no key is kept by `publish_page`'s `keep` (`url`, `gives`, `pick`, `into`). Add
+   `every` (seconds, 30 at least) for a live page: while someone watches it, tiffin reads the API that often, once for
+   everyone watching. Call `tiffin.live(function (data, said) {...})` in the page: it hears each new value (also the
+   `tiffindata` event), and the page changes its shape with it.
 5. In the page, `tiffin.action({key: value})` keeps what the person did (saved, chosen, done) and `tiffin.load()`
    gives it back as `{data, mine}` on the next visit. A place for them to tell you what they want next calls
    `tiffin.feedback(note, state)`; it joins the tiffin's alignment.

@@ -76,7 +76,7 @@ describe('a pipe keeps a page from its API with no model', () => {
     const mcp = readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8');
     expect(mcp).toMatch(/keep: \{ type: 'object', description: 'Optional, and the way to keep a page whose data comes from a public JSON API with no key/);
     expect(mcp).toMatch(/required: \['url', 'gives', 'pick', 'into'\]/);
-    expect(mcp).toMatch(/sourceOf\(\{ kind: 'api', url: k\.url, gives: k\.gives, pick: k\.pick, into: k\.into, page \}\)/);
+    expect(mcp).toMatch(/sourceOf\(\{ kind: 'api', url: k\.url, gives: k\.gives, pick: k\.pick, into: k\.into, page, every: k\.every \}\)/);
   });
   it('can be declared in the page itself, for an agent whose app sends no keep', () => {
     const k = { url: 'https://quakes.example/day.json', gives: ['latest quake'], pick: ['features.0.properties.mag'], into: { mag: 'features.0.properties.mag' } };
