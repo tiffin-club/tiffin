@@ -114,7 +114,7 @@ describe('on the screen', () => {
   });
   it('Focus\'s rail opens the tiffin\'s chapters, the one on stage marked, and a chapter opens along the tiffin', () => {
     const app = read('App.tsx');
-    expect(app).toMatch(/onChapters=\{page\.tr \? \(\) => setSheetOf\(\{ tr: page\.tr!, on: page\.id \}\) : undefined\}/);
+    expect(app).toMatch(/onChapters=\{page\.tr && hasChapters\(chapterCount\(page\.tr, covers, lounge\)\) \? \(\) => setSheetOf\(\{ tr: page\.tr!, on: page\.id \}\) : undefined\}/);
     expect(app).toMatch(/onOpen=\{\(chapters, id\) => \{ setSheetOf\(null\); setFocused\(\{ line: chapters, id \}\); \}\}/);
     expect(read('Rail.tsx')).toMatch(/aria-label="Chapters" onClick=\{onChapters\}/);
     expect(read('ChapterSheet.tsx')).toMatch(/data-on=\{c\.id === on \? '' : undefined\}/);
