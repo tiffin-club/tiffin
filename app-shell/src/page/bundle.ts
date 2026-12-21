@@ -554,7 +554,7 @@ const markupFaults = (data: unknown): Fault[] => stringsOf(data).some((t) => MAR
 
 /** Gives a page new data without making it again. Only its maker may. */
 /** Writers of a page's data that run on the clock, not at someone's word (src/keep/keeper.ts, src/squirrel/project.ts). */
-const SCHEDULED = new Set(['pipe', 'worker', 'tiffin', 'hook']);
+const SCHEDULED = new Set(['pipe', 'worker', 'tiffin']);
 
 export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, data: unknown, by = 'person', note: string | null = null): Promise<[Manifest | { error: string; faults?: Fault[] }, number]> {
   const row = await rowOf(env.DB, id);
@@ -566,7 +566,7 @@ export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
   // New data keeps the shape the page was made for, and its tiffin's character (src/track/character.ts).
   const upkeep = storedUpkeep((await env.DB.prepare('SELECT upkeep FROM tracks WHERE id = ?').bind(row.track_id).first<{ upkeep: string | null }>())?.upkeep ?? null);
   const was = await dataOf(env.R2, id);
-  const faults = [...shapeFaults(was, data ?? null), ...(upkeep?.character ? dataFaults(upkeep.character, data ?? null, upkeep.sources) : []), ...(by === 'hermes' || by === 'hook' || by.startsWith('app:') ? markupFaults(data) : [])];
+  const faults = [...shapeFaults(was, data ?? null), ...(upkeep?.character ? dataFaults(upkeep.character, data ?? null, upkeep.sources) : []), ...(by === 'hermes' || by.startsWith('app:') ? markupFaults(data) : [])];
   if (faults.length) return [{ error: 'CHECK_FAILED', faults }, 422];
   const prev = await current(env, row);
   await env.R2.put(key(id, 'data.json'), json, { httpMetadata: { contentType: 'application/json' } });
