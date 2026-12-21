@@ -23,6 +23,7 @@ import { account, personOf, type AccountEnv } from './account/auth.js';
 import { rails, type TalkEnv } from './model/talk.js';
 import { forgetOld } from './model/lines.js';
 import { stores } from './store/routes.js';
+import { GOOGLE_DIR, googleFontFile } from './play/googlefonts.js';
 import { keepForks } from './store/fork.js';
 import { coverMissing } from './page/covers.js';
 import { connector } from './connector/routes.js';
@@ -122,6 +123,8 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   if (url.pathname.startsWith('/play/')) return new Response('Not found', { status: 404 });
   // The Hermes plugin and its installer (src/hermes/gateway.ts): curl -fsSL <origin>/hermes/install.sh | sh
   if (url.pathname.startsWith('/hermes/')) return hermesFiles(env.APP_ORIGIN ?? url.origin, url.pathname) ?? new Response('Not found', { status: 404 });
+  // Google Fonts tiffin keeps for pages (src/play/googlefonts.ts): from R2, not the build's files.
+  if (url.pathname.startsWith(GOOGLE_DIR)) { const r = (await googleFontFile(env.R2, url.pathname))!; for (const [k, v] of Object.entries(PUBLIC)) r.headers.set(k, v); return r; }
   if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/sounds/') || MARKS.has(url.pathname)) return asset(request, env, url.pathname);
   if (url.pathname !== '/') return Response.redirect(url.origin + '/', 302);
   const shell = await asset(request, env, '/', { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': shellCsp(new URL(request.url).origin), 'referrer-policy': 'no-referrer', 'permissions-policy': SHELL_PERMISSIONS });

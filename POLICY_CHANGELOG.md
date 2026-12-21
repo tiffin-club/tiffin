@@ -4,6 +4,26 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-21: Google Fonts kept by tiffin, files a page reads taken, http links made https
+
+**Why.** Nine Explore works copied to staging through claude.ai on 2026-12-21: every chat took its Google Fonts links
+out by hand (so the page lost its typeface), Universal File Converter and Sportifacts 3D were refused for `.ttf`, `.txt`,
+`.md`, `.csv`, `.pdf` and `.xml` files (data, licence notices, fonts), and Trajectory Lab was refused whole for a credit
+link to `http://medicaldecathlon.com/` (`DEAD_TAP`).
+
+**What changes.**
+- A Google Fonts stylesheet a page links or `@import`s is read once at upload, with its font files, and kept by tiffin
+  (`app-shell/src/play/googlefonts.ts`, R2 `fonts/g/`, served at `/assets/fonts/g/`). The page's `index.html` points there
+  and its preconnects go; `sent.html` keeps it as sent. Fifty families are presets a page may name in `font-family` with
+  no link. A stylesheet Google does not give is taken out and said back as advice. Only `fonts.googleapis.com` and
+  `fonts.gstatic.com` are read.
+- A page may carry `.txt .md .csv .xml .pdf .ttf .otf` as its own files, served sandboxed like the rest
+  (`app-shell/src/page/bundle.ts` `KINDS`). `.txt .md .csv .xml` are read for secrets as scripts are, except a `.txt` or
+  `.csv` that is one block of base64 data.
+- A link to `http://` is made `https://` at upload and said back, never refused (`httpsLinks`).
+
+**Effect.** The gate refuses no page it let through before. Still refused: a link that is not https or http, a page
+that reaches any server as it plays. Pages already up are unchanged.
 ## 2026-12-21: a look put off by the day's budget is played as soon as the day has room
 
 **Why.** A look put off by the day's C-Side budget was played only from the next UTC day. By then, that day's share was

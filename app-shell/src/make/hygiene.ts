@@ -40,10 +40,13 @@ export function hygieneOf(name: string, text: string): { refuse: Fault[]; tell: 
 }
 
 /** The text files of an upload a person could read: scripts, styles, data and drawings; pictures, media and fonts are not read. */
-export const TEXT_KINDS = /\.(?:m?js|css|json|svg|gltf)$/i;
+export const TEXT_KINDS = /\.(?:m?js|css|json|svg|gltf|txt|md|csv|xml)$/i;
+/** A text file that is one block of base64 (a model or a volume carried as .txt): data, not words, so not read for a secret's shape. */
+const BLOB = /^[A-Za-z0-9+/=\r\n]{4096}/;
 
 /** S1 over the html and every text file given: what refuses, and what is told. */
 export function hygiene(html: string, files: readonly { name: string; bytes?: Uint8Array; text?: string }[] = []): { refuse: Fault[]; tell: string[] } {
-  const all = [hygieneOf('the html', html), ...files.filter((f) => TEXT_KINDS.test(f.name)).map((f) => hygieneOf(f.name, f.text ?? new TextDecoder().decode(f.bytes ?? new Uint8Array())))];
+  const all = [hygieneOf('the html', html), ...files.filter((f) => TEXT_KINDS.test(f.name)).map((f) => ({ name: f.name, text: f.text ?? new TextDecoder().decode(f.bytes ?? new Uint8Array()) }))
+    .filter((f) => !/\.(?:txt|csv)$/i.test(f.name) || !BLOB.test(f.text)).map((f) => hygieneOf(f.name, f.text))];
   return { refuse: all.flatMap((a) => a.refuse).slice(0, 6), tell: all.flatMap((a) => a.tell).slice(0, 3) };
 }
