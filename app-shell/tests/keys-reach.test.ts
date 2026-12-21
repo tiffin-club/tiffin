@@ -1,0 +1,25 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { beyondOf } from '../web/src/beyond.js';
+
+// P1-4 (usability audit 12-21): in Focus with the app's window focused, Ctrl+→ did nothing at first and → never did; in the
+// Lounge, → on a one-chapter tiffin nudged and came back; and the Lounge's turn could not be reached by Tab.
+const leaves = readFileSync(new URL('../web/src/Leaves.tsx', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+
+describe('the keys, with no mouse', () => {
+  it('→ past a tiffin\'s last chapter, or on its only one, goes on to the next tiffin; ← before its first, back', () => {
+    expect(beyondOf(1, 0, 1)).toBe(true);
+    expect(beyondOf(-1, 0, 1)).toBe(true);
+    expect(beyondOf(1, 0, 3)).toBe(false);
+    expect(beyondOf(1, 2, 3)).toBe(true);
+    expect(leaves).toMatch(/\(e\.key === 'ArrowRight' \|\| e\.key === 'ArrowLeft'\) && beyondOf\(d, atRef\.current, n\)\) \{ native\.tiffinBeyond = d; return; \}/);
+    expect(leaves).toMatch(/if \(native\.tiffinBeyond\) \{ e\.preventDefault\(\); go\(native\.tiffinBeyond\); return; \}/);
+  });
+  it('the Lounge\'s turn is a Tab stop', () => {
+    expect(leaves).toMatch(/data-at=\{at\} tabIndex=\{0\}/);
+  });
+  it('in Focus, a plain ← → in the app\'s own window turns to the next work, as Ctrl or Cmd with it does', () => {
+    expect(app).toMatch(/if \(\(across\(e\) \|\| !e\.shiftKey && !e\.ctrlKey && !e\.metaKey && !e\.altKey\) && !writing\(e\.target\)\)/);
+  });
+});
