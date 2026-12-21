@@ -12,8 +12,8 @@ const { Profile } = (await import(/* @vite-ignore */ new URL('../web/src/Profile
 const source = readFileSync(new URL('../web/src/Profile.tsx', import.meta.url), 'utf8');
 const none = () => undefined, later = async () => undefined;
 const person = { name: 'Mina', googleName: 'Mina', email: 'm@x.co', picture: 'https://x.co/p.jpg', topics: ['yarn'] };
-const html = (signedIn: boolean): string => renderToStaticMarkup(createElement(Profile as never, {
-  me: { person: signedIn ? person : null, joining: null, age: null, google: true, test: false },
+const html = (signedIn: boolean, agents = true): string => renderToStaticMarkup(createElement(Profile as never, {
+  me: { person: signedIn ? person : null, joining: null, age: null, google: true, test: false, agents },
   marks: { like: ['a'], favorite: ['b'], report: [] }, plan: { connected: true, email: 'm@x.co', status: 'ok', active: true },
   hermes: { seats: [{ name: 'MacBook', live: true, working: false }] }, onHermesOff: later, onHermesOn: none,
   autoNext: false, onAutoNext: none,
@@ -42,6 +42,13 @@ describe('settings, in four groups', () => {
       const i = at(out, `>${l}<`);
       expect(i > bounds[g]! && i < bounds[g + 1]!, `${l} in group ${g}`).toBe(true);
     }
+  });
+  it('on staging, the product without agents, the first group is Your agents, with no Hermes (owner 2026-12-21)', () => {
+    const out = html(true, false);
+    expect(out).toContain('<h2>Your agents</h2>');
+    expect(out).not.toContain('Agent &amp; Gateway');
+    expect(out).not.toContain('>Hermes<');
+    at(out, '>AI apps<');
   });
   it('spreads no tone chips on the profile: Look & Tone opens them, with Light and Dark', () => {
     expect(html(true)).not.toContain('class="tones"');

@@ -34,6 +34,8 @@ export interface Me {
   test: boolean;
   /** The page turn for someone who never chose one, set on /admin. */
   houseTurn?: string;
+  /** hermes.tiffin.club, the agent version: Hermes and what only agents use are shown. */
+  agents?: boolean;
 }
 
 const post = async <T>(path: string, body: unknown = {}): Promise<T> => {
