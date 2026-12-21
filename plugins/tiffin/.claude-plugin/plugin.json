@@ -1,6 +1,6 @@
 {
   "name": "tiffin",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Upload the web apps you make with Claude to tiffin, where one link plays them for anyone: the tiffin MCP server, its make-page skill, and see-it-play to look at a page's frames before it goes up.",
   "author": {
     "name": "tiffin.club"

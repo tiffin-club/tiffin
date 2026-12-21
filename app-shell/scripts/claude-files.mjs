@@ -9,6 +9,8 @@ const skills = (d) => readdirSync(new URL(d, plugins)).sort().flatMap((n) => (st
 const plugin = JSON.parse(read('tiffin/.claude-plugin/plugin.json'));
 const mcp = JSON.parse(read('tiffin/.mcp.json'));
 mcp.mcpServers.tiffin.url = '__TIFFIN_ORIGIN__/mcp';
+// Every MCP request names the version installed, in a header (the url stays the one OAuth signed in to), so the server can tell an older install how to update (src/claude/serve.ts pluginNotice).
+mcp.mcpServers.tiffin.headers = { 'X-Tiffin-Plugin': plugin.version };
 const FILES = {
   'install.sh': read('claude/install.sh'),
   '.claude-plugin/marketplace.json': JSON.stringify({ name: 'tiffin-hermes', owner: { name: 'tiffin.club' }, plugins: [{ name: plugin.name, source: './tiffin', description: plugin.description }] }, null, 2) + '\n',
