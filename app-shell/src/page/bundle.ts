@@ -6,7 +6,7 @@ import { bytesOf, current, keepBefore, record, shaOf, versionOf, versionsOf, via
 import { SHARED, copyIdOf, shareCopy } from './copy.js';
 import { eraseTrashed, trashOf, trashPage, untrashPage } from './trash.js';
 import { hiddenOf } from './chapters.js';
-import { canSee, filesAt, filesKey, filesOpen, linkKey, linkOpens, type LinkEnv } from './link.js';
+import { canSee, filesAt, filesOpen, filesOpenToAll, linkKey, linkOpens, type LinkEnv } from './link.js';
 import { live, type LiveEnv } from './live.js';
 import { detailsOf, view, VISITOR } from './views.js';
 import { sentFiles, zip, zipName } from './export.js';
@@ -903,7 +903,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       const row = (await rowOf(env.DB, id))!;
       const keyed = play[2].match(/^~([A-Za-z0-9_-]{22})\/(.+)$/);
       const file = keyed ? keyed[2]! : play[2];
-      const open = row.lounge_at !== null || (await filesKey(env, id, row.link_gen)) === null;
+      const open = await filesOpenToAll(env, row);
       if (keyed ? !(await filesOpen(env, row, keyed[1]!)) : !open && !(await filesFor(store, row, request, url))) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
       const type = kindOf(file);
       // In ranges where asked: Safari plays a video only from a server that answers them.
