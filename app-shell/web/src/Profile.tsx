@@ -10,6 +10,7 @@ import type { Turning } from './turning.js';
 import { Chapters, GoogleG, Heart, Star, Trash as TrashIcon } from './icons.js';
 import { Trash } from './Trash.js';
 import { Templates } from './Templates.js';
+import { seatName } from './seat.js';
 import { appsLine } from './appsline.js';
 
 /*
@@ -95,7 +96,7 @@ export function Profile(p: ProfileProps): JSX.Element {
         {person && <section className="pf-sec settings-agent">
           <h2>Agent &amp; Gateway</h2>
           <div className="pf-group">
-            <Row icon={<HermesMark size={22} />} label="Hermes" value={p.hermes?.seats.map((s) => s.name).join(' · ') ?? ''} onClick={() => setPage('hermes')} />
+            <Row icon={<HermesMark size={22} />} label="Hermes" value={p.hermes?.seats.map((s) => seatName(s.name)).join(' · ') ?? ''} onClick={() => setPage('hermes')} />
             {plan && <Row label="ChatGPT" value={plan.connected ? (plan.status === 'reconnect' ? 'Reconnect' : plan.email ?? '') : ''} onClick={() => (plan.connected ? setPage('plan') : location.assign('/auth/chatgpt/start'))} />}
             <Row label="AI apps" value={apps ? appsLine(apps) : ''} onClick={() => setPage('apps')} />
           </div>
@@ -199,7 +200,8 @@ export function Profile(p: ProfileProps): JSX.Element {
 function HermesPage({ hermes, onOff, link, onSeated }: { hermes: HermesView | null; onOff: (name: string) => Promise<void>; link?: ProfileProps['link']; onSeated: () => void }): JSX.Element {
   return <>
     {Boolean(hermes?.seats.length) && <div className="pf-group">
-      {hermes!.seats.map((s) => <div key={s.name} className="pf-row"><span className="hm-av"><HermesMark size={36} /><i data-on={s.live || undefined} aria-label={s.live ? 'listening' : 'away'} /></span><span className="pf-label">{s.name}</span>
+      {hermes!.seats.map((s) => <div key={s.name} className="pf-row"><span className="hm-av"><HermesMark size={36} /><i data-on={s.live || undefined} aria-label={s.live ? 'listening' : 'away'} /></span><span className="pf-label">{seatName(s.name)}</span>
+        <span className="pf-val">{s.live ? 'Listening' : 'Away'}</span>
         <button className="tap pf-off" type="button" onClick={() => void onOff(s.name)}>Disconnect</button></div>)}
     </div>}
     <HermesConnect link={link} onSeated={onSeated} />
@@ -282,7 +284,7 @@ function Tokens({ onSay }: { onSay: (title: string) => void }): JSX.Element {
       {(list?.length ?? 0) < 5 && <form className="pf-row" onSubmit={(e) => { e.preventDefault(); void mint(); }}>
         <span className="pf-disc pf-plus">{PLUS}</span>
         <input className="pf-input" aria-label="Token name" placeholder="New token" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
-        <button className="tap" type="submit" aria-label="Make token">{CHECK}</button>
+        <button className="tap pf-make" type="submit">Create token</button>
       </form>}
     </div>
   </>;

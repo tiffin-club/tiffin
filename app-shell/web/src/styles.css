@@ -846,7 +846,7 @@ body[data-player-full] { overflow: hidden; }
 
 /* The camera in the talk, reading a Hermes terminal's QR (Scan.tsx; Campsite's ScanCurtain). */
 .scan { display: flex; justify-content: center; }
-.sc-view { position: relative; width: min(100%, 280px); aspect-ratio: 1; border-radius: 26px; overflow: hidden; background: #050506; }
+.sc-view { position: relative; width: min(100%, 220px); aspect-ratio: 1; border-radius: 26px; overflow: hidden; background: #050506; }
 .sc-view video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; }
 .scan[data-cam='on'] .sc-view video { opacity: 1; }
 .sc-view i { position: absolute; width: 38px; height: 38px; border: 3.5px solid #f8f8fa; transition: border-color .2s, inset .3s cubic-bezier(.3,1.4,.5,1), left .3s cubic-bezier(.3,1.4,.5,1), right .3s cubic-bezier(.3,1.4,.5,1), top .3s cubic-bezier(.3,1.4,.5,1), bottom .3s cubic-bezier(.3,1.4,.5,1); }
@@ -1054,7 +1054,10 @@ body[data-player-full] { overflow: hidden; }
 .hc .cmd { max-width: none; }
 .hc-say { margin: 0; color: var(--t1); font-size: 16px; }
 .hc-letters { display: block; margin-top: 6px; font: 600 28px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .18em; }
-.hc-code input { border: 0; background: transparent; outline: none; font: inherit; letter-spacing: .12em; text-transform: uppercase; }
+.hc-code { display: flex; align-items: center; }
+.hc-code input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font: inherit; letter-spacing: .12em; text-transform: uppercase; }
+.hc-go, .pf-make { flex: none; height: 36px; margin-right: 8px; padding: 0 14px; border-radius: 18px; background: var(--t1); color: var(--on-t1); font-size: 15px; font-weight: 600; }
+.hc-go:disabled { opacity: .38; }
 .hc-wait { display: flex; align-items: center; gap: 12px; }
 /* Until the page on stage has drawn its first frame, its own colour and picture stand there (ready.ts, #513); then they fade off. */
 .pages .wait { position: absolute; inset: 0; z-index: 30; pointer-events: none; background-size: cover; background-position: center; }
