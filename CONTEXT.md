@@ -215,6 +215,12 @@ of the disappointments people are expected to have with a living page: old, shal
 dead tap, an ad that looks like a recommendation.
 _Avoid_: lint error, warning, validation
 
+**Preview**:
+A page played once on a phone in C-Side for the agent that made it, before anything is published (`preview_page`,
+src/page/preview.ts): its frames at the seconds asked, what a real finger did, and whether the Gate would send it back. It
+stands beside the agent's own browser, which comes first, and keeps nothing.
+_Avoid_: draft, dry run
+
 **Gate**:
 The one check every page passes before it is kept, whoever made it: a person, Hermes, a connected app, or tiffin's own
 maker and keeper, with no list of exceptions (src/make/inspect.ts `heldBy`, `playedBy`). The page is played once on phone

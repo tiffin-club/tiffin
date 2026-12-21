@@ -243,6 +243,49 @@ async function bring(a: unknown, get: Fetch): Promise<Got> {
   return bytes.length > MAX_ASSET ? { error: 'ASSET_TOO_BIG' } : { name, type, bytes };
 }
 
+/**
+ * A page as it was sent, made ready as publishing makes it: its inline files taken out, its links https, its Google Fonts
+ * kept, its captures resolved, and every file's path checked before any is fetched. preview_page (src/page/preview.ts)
+ * reads a page through the same door, so what it plays is what would go up.
+ */
+export async function openSent(env: { R2: R2Bucket }, personId: string, b: Record<string, unknown>, get: Fetch): Promise<{ error: string } | { html: string; list: unknown[]; names: (string | null)[]; secure: { html: string; advice: string[] }; fonts: Awaited<ReturnType<typeof withGoogleHome>> }> {
+  if (typeof b.html !== 'string' || b.html.length > PAGE_ALL_MAX * 1.4) return { error: 'BAD_HTML' };
+  const lifted = liftInline(rooted(b.html));
+  // Its Google Fonts are kept by tiffin and its http links made https (owner 12-21): it looks and links as it was made,
+  // and still reaches no server. Said back to its maker; the page as sent is kept for export (sent.html).
+  const secure = httpsLinks(lifted.html), fonts = await withGoogleHome(env.R2, secure.html, get), html = fonts.html;
+  if (!html.trim() || html.length > MAX_HTML) return { error: 'BAD_HTML' };
+  const given = b.assets === undefined ? [] : b.assets;
+  if (!Array.isArray(given)) return { error: 'BAD_ASSET' };
+  // An asset may be a picture a connected agent captured and holds (look_at_page, watch_video): taken in by its id.
+  const resolved: unknown[] = [];
+  for (const a of given) {
+    const id = a && typeof a === 'object' ? (a as { capture?: unknown }).capture : undefined;
+    if (id === undefined) { resolved.push(a); continue; }
+    const got = await take(env.R2, personId, id);
+    if (!got) return { error: 'CAPTURE_GONE' };
+    resolved.push({ name: (a as { name?: unknown }).name, bytes: got.bytes });
+  }
+  const list = [...resolved, ...lifted.assets];
+  if (list.length > MAX_ASSETS) return { error: 'TOO_MANY_FILES' };
+  // Names are checked before anything is fetched, and none twice.
+  // A path with assets/ first is the same file without it (src/page/paths.ts).
+  const sent = list.map((a) => (a && typeof a === 'object' ? (a as { name?: unknown }).name : undefined));
+  if (sent.some((n) => !kindOf(n))) return { error: 'BAD_ASSET' };
+  const names = sent.map(fileOf);
+  if (new Set(names).size !== names.length) return { error: 'BAD_ASSET' };
+  return { html, list, names, secure, fonts };
+}
+
+/** Its files brought in, and the whole within what a page may weigh. */
+export async function bringAll(html: string, list: readonly unknown[], get: Fetch): Promise<{ error: string } | { assets: Asset[] }> {
+  const got = await Promise.all(list.map((a) => bring(a, get)));
+  const bad = got.find((g): g is { error: string } => 'error' in g);
+  if (bad) return bad;
+  const assets = got as Asset[];
+  return html.length + assets.reduce((n, a) => n + a.bytes.length, 0) > PAGE_ALL_MAX ? { error: 'ASSET_TOO_BIG' } : { assets };
+}
+
 /** `lounge_at`: when it, or the page it is a take of (listed with it), went to the Lounge (src/page/link.ts canSee). */
 export interface Row { id: string; track_id: string; made_by: string; title: string; subtitle: string | null; cover: string | null; color: string; updated_at: number; origin?: string; lounge_at: number | null; link_gen?: number }
 /** Where a page came from, as pages.origin keeps it (migrations/0033): a connected app is 'app', whichever app. */
@@ -307,31 +350,9 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // The datasets it reads (P1-1): left as they were when an update does not name them.
   const reads = datasetsOn(env) ? bindingOf(b.datasets) : undefined;
   if (reads && 'error' in reads) return [reads, 400];
-  if (typeof b.html !== 'string' || b.html.length > PAGE_ALL_MAX * 1.4) return [{ error: 'BAD_HTML' }, 400];
-  const lifted = liftInline(rooted(b.html));
-  // Its Google Fonts are kept by tiffin and its http links made https (owner 12-21): it looks and links as it was made,
-  // and still reaches no server. Said back to its maker; the page as sent is kept for export (sent.html).
-  const secure = httpsLinks(lifted.html), fonts = await withGoogleHome(env.R2, secure.html, get), html = fonts.html;
-  if (!html.trim() || html.length > MAX_HTML) return [{ error: 'BAD_HTML' }, 400];
-  const given = b.assets === undefined ? [] : b.assets;
-  if (!Array.isArray(given)) return [{ error: 'BAD_ASSET' }, 400];
-  // An asset may be a picture a connected agent captured and holds (look_at_page, watch_video): taken in by its id.
-  const resolved: unknown[] = [];
-  for (const a of given) {
-    const id = a && typeof a === 'object' ? (a as { capture?: unknown }).capture : undefined;
-    if (id === undefined) { resolved.push(a); continue; }
-    const got = await take(env.R2, personId, id);
-    if (!got) return [{ error: 'CAPTURE_GONE' }, 400];
-    resolved.push({ name: (a as { name?: unknown }).name, bytes: got.bytes });
-  }
-  const list = [...resolved, ...lifted.assets];
-  if (list.length > MAX_ASSETS) return [{ error: 'TOO_MANY_FILES' }, 400];
-  // Names are checked before anything is fetched, and none twice.
-  // A path with assets/ first is the same file without it (src/page/paths.ts).
-  const sent = list.map((a) => (a && typeof a === 'object' ? (a as { name?: unknown }).name : undefined));
-  if (sent.some((n) => !kindOf(n))) return [{ error: 'BAD_ASSET' }, 400];
-  const names = sent.map(fileOf);
-  if (new Set(names).size !== names.length) return [{ error: 'BAD_ASSET' }, 400];
+  const opened = await openSent(env, personId, b, get);
+  if ('error' in opened) return [opened, 400];
+  const { html, list, names, secure, fonts } = opened;
   const cover = b.cover === undefined || b.cover === null ? was?.cover ?? null : fileOf(b.cover) ?? String(b.cover);
   // An update may name a file the page already has as its cover.
   if (cover !== null && !names.includes(cover) && !(was && (cover === was.cover || await env.R2.head(key(was.id, 'assets/' + cover))))) return [{ error: 'BAD_COVER' }, 400];
@@ -351,11 +372,9 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const clean = hygiene(html);
   if (clean.refuse.length) return [{ error: 'CHECK_FAILED', faults: clean.refuse }, 422];
 
-  const got = await Promise.all(list.map((a) => bring(a, get)));
-  const bad = got.find((g): g is { error: string } => 'error' in g);
-  if (bad) return [bad, 400];
-  const assets = got as Asset[];
-  if (html.length + assets.reduce((n, a) => n + a.bytes.length, 0) > PAGE_ALL_MAX) return [{ error: 'ASSET_TOO_BIG' }, 400];
+  const brought = await bringAll(html, list, get);
+  if ('error' in brought) return [brought, 400];
+  const { assets } = brought;
   // And in its own text files (scripts, styles, data), still before the look.
   const filesClean = hygiene('', assets);
   if (filesClean.refuse.length) return [{ error: 'CHECK_FAILED', faults: filesClean.refuse }, 422];
@@ -426,7 +445,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     env.R2.put(key(id, 'data.json'), data, { httpMetadata: { contentType: 'application/json' } }),
   ]);
   // As the maker sent it, where tiffin changed it on the way in, so it is exported as sent (src/page/export.ts).
-  if (html !== b.html) await env.R2.put(key(id, 'sent.html'), b.html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
+  if (html !== b.html) await env.R2.put(key(id, 'sent.html'), String(b.html), { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
   // The html goes last: a page is playable only once everything it names is there.
   await env.R2.put(key(id, 'index.html'), html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
   // What it is like, read once now from its own html (src/page/feat.ts), and what it is about, as its upload said (tags.ts):

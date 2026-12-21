@@ -144,11 +144,13 @@ describe('C-Side\'s meter holds when D1 fails, when calls come at once, and per 
     expect(row(w.raw, 'cside:make')).toBe(30 + SLEEP_S);
   });
 
-  it('every use but making has a share, and together they leave an eighth of the day to making', () => {
+  it('every use but making has a share; the preview draws on the eighth the others leave, with the making, and never on an upload\'s look', () => {
     // The spend rows are shared by staging and Hermes, whose maker draws on the same day: making keeps a floor.
-    const others = Object.entries(SHARES).filter(([k]) => k !== 'make').reduce((s, [, v]) => s + v, 0);
+    const others = Object.entries(SHARES).filter(([k]) => k !== 'make' && k !== 'preview').reduce((s, [, v]) => s + v, 0);
     expect(SHARES.make).toBe(1);
     expect(others).toBeLessThanOrEqual(0.88);
+    expect(others + SHARES.preview).toBeLessThanOrEqual(1 + 1e-9);
+    expect(useOf('preview-g_1')).toBe('preview');
   });
 
   it('gives an upload\'s look most of the day on staging and Hermes, the covers room for every page in Mine, and the keeping no more than it had', () => {
