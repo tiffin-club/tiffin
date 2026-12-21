@@ -13,6 +13,20 @@ export function poolOf(name: string, n = POOL): string {
   return `cside-${(h >>> 0) % n}`;
 }
 
+/**
+ * The box to use for a name: its own while that has seconds left today, else the next of the pool that has. On 12-21 one
+ * box had run 3,824 of its 3,600 s, and everyone whose name fell on it was refused until midnight while the others had
+ * room. With none left, its own, which says so. The day's most is the same: BOX_DAY_S a box, POOL boxes.
+ */
+export async function boxFor(name: string, spent: (box: string) => Promise<boolean>, n = POOL): Promise<string> {
+  const own = poolOf(name, n), first = Number(own.slice('cside-'.length));
+  for (let i = 0; i < n; i++) {
+    const box = `cside-${(first + i) % n}`;
+    if (!(await spent(box))) return box;
+  }
+  return own;
+}
+
 /** The longest one request may hold a box: the app's longest wait (a look on a cold box, 40 s of the app's 150 s budget
  * per round, covers 90 s) and room for a cold start of up to a minute. */
 export const LOAD_MS = 130_000;
