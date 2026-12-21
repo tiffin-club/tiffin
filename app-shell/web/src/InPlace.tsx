@@ -1,7 +1,7 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { Staged } from './Leaves.js';
-import { liveOf, playSrc } from './inplace.js';
+import { liveOf, playSrc, versionOf } from './inplace.js';
 import { boxOf, safeQuery, type Mark } from './safe.js';
 import { deviceInsets } from './stage.js';
 
@@ -45,6 +45,6 @@ export function InPlace({ p, quiet }: { p: PageInfo; quiet: boolean }): JSX.Elem
   }, [run, box]);
   if (!run) return null;
   if (!box) return <i ref={anchor} hidden />;
-  return <iframe ref={frame} className="card-live" src={playSrc(p.id, p.key, box)} title="" aria-hidden="true" tabIndex={-1} sandbox="allow-scripts" loading="eager"
+  return <iframe ref={frame} className="card-live" src={playSrc(p.id, p.key, box, versionOf(p))} title="" aria-hidden="true" tabIndex={-1} sandbox="allow-scripts" loading="eager"
     data-drawn={drawn && run === 'live' ? '' : undefined} onLoad={(e) => e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: run !== 'live' }, '*')} />;
 }
