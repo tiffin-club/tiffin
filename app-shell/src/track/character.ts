@@ -1,3 +1,4 @@
+import { fileOf } from '../page/paths.js';
 import type { Source } from './sources.js';
 import { openingFaults } from '../make/opening.js';
 import { SCRIPT_HOSTS } from '../play/serve.js';
@@ -240,9 +241,13 @@ export function stageFaults(html: string): Fault[] {
   return out;
 }
 
-/** A script source a playing page can load: a library host's, the app's own kit, or the page's own file (its CSP names `assets/`, src/play/serve.ts). */
+/**
+ * A script source a playing page can load: a library host's, the app's own kit, or the page's own file at any path it
+ * names, as it plays (src/page/paths.ts; 12-21: js/fonts.js and a root color.js were refused while they played).
+ */
 function scriptAllowed(src: string): boolean {
-  if (src === KIT_JS_PATH || /^(?:\.\/)?assets\/[a-z0-9][a-z0-9_.-]*\.m?js$/i.test(src) && !src.includes('..')) return true;
+  const own = src.replace(/^\.\//, '').replace(/[?#].*$/, '');
+  if (src === KIT_JS_PATH || /\.m?js$/i.test(own) && fileOf(own)) return true;
   try {
     const u = new URL(src);
     return u.protocol === 'https:' && ((SCRIPT_HOSTS as readonly string[]).includes(u.hostname) || (u.pathname === KIT_JS_PATH && /(^|\.)tiffin\.club$/.test(u.hostname)));
@@ -260,7 +265,7 @@ export function htmlFaults(html: string, character: Character | null): Fault[] {
   // A script from anywhere else never loads when the page plays (src/play/serve.ts): refused here, with where it pointed.
   for (const m of html.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"']*)["']/gi)) {
     const src = m[1]!.trim();
-    if (!scriptAllowed(src)) out.push(fault('NOT_GRANTED', `script[src="${src.slice(0, 60)}"]`, `a page loads scripts only from its own files (assets/), ${SCRIPT_HOSTS.join(', ')} or the kit (${KIT_JS_PATH}); upload this one with the page`));
+    if (!scriptAllowed(src)) out.push(fault('NOT_GRANTED', `script[src="${src.slice(0, 60)}"]`, `a page loads scripts only from its own files (by the path the page names, sent with it), ${SCRIPT_HOSTS.join(', ')} or the kit (${KIT_JS_PATH}); upload this one with the page`));
   }
   const scripts = (html.match(/<script\b[^>]*>[\s\S]*?<\/script>/gi) ?? []).join('\n');
   for (const m of html.matchAll(/\son(?:click|pointerdown|pointerup|touchstart|change|input)\s*=\s*["']\s*([A-Za-z_$][\w$]*)\s*\(/gi)) {

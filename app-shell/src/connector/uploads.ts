@@ -182,7 +182,10 @@ export async function fromUploads(r2: R2Bucket, person: string, args: Record<str
       assets.push(got.bytes ? { ...rest, name: rest.name ?? got.name, bytes: got.bytes } : { ...rest, name: rest.name ?? got.name, base64: got.text });
       used.push(got.id);
     }
-    out.assets = [...unpacked, ...assets];
+    // A file sent beside a zip takes the place of the zip's own copy at the same path (12-21: Draw Anything's scripts
+    // sent again beside its zip were refused as named twice); a name that is no path is left for publishPage to refuse.
+    const sent = new Set(assets.map((a) => fileOf((a as { name?: unknown }).name)).filter(Boolean));
+    out.assets = [...unpacked.filter((a) => !sent.has(fileOf((a as { name?: unknown }).name))), ...assets];
   }
   return { args: out, used, ...(left ? { left } : {}) };
 }

@@ -17,6 +17,19 @@ often spent too, so uploads stayed unchecked for days: 44 pages of 12-20 and 64 
 
 **Effect.** The gate refuses no page it let through before. Pages already up are unchanged, only looked at sooner.
 
+## 2026-12-21: a page's own script is taken at any path it plays at
+
+**Why.** A page's own files play at any path the page names (`js/fonts.js`, `color.js`, `assets/js/app.js`), but the
+static check took a script only at `assets/<name>.js`. A claude.ai copy of Draw Anything (`js/fonts.js`, `js/core.js`,
+`js/ui.js`) was refused three times, and Good Company Color Palettes (a root `color.js`) passed only after its scripts
+were moved by hand (2026-12-21).
+
+**What changes.** `scriptAllowed` (`app-shell/src/track/character.ts`) takes a `.js` or `.mjs` source at any path that
+`fileOf` takes (`app-shell/src/page/paths.ts`), with a leading `./` and a `?` or `#` part ignored. Still refused: `..`,
+a path from the root (`/js/x.js`), a hidden folder, another site, and anything that is not a script.
+
+**Effect.** The gate refuses no page it let through before, for this. Pages already up are unchanged.
+
 ## 2026-12-21: the look finds a page's own files wherever the page asks for them, as tiffin serves them
 
 **Why.** A page's files play at `/play/<id>/<path>` (folder paths, bare names, `assets/<path>`), but the look that
