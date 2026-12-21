@@ -349,7 +349,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // A connected app's word on its own work is kept with the page; the app's own agent is measured from its run (src/page/meta.ts).
   if (by !== 'tiffin') await recordReported(env.DB, id, by, reportedOf(b.meta), now).catch(() => undefined);
   // Kept on the static gate alone (no eyes, or the day's looks spent): said so on its meta, never passed as played.
-  // Past the day's C-Side budget, also when: the keeper's tick plays it the next UTC day (src/page/due.ts).
+  // Past the day's C-Side budget, also when: the clock's tick plays it once the day has room (src/page/due.ts).
   if (unchecked) await env.DB.prepare('UPDATE page_meta SET unchecked = 1, look_due = ? WHERE page_id = ?').bind(deferred ? now : null, id).run().catch(() => undefined);
   // The gates it was kept under, as measured: on its meta, and to the agent that sent it.
   if (judged) await recordGate(env.DB, id, judged).catch(() => undefined);

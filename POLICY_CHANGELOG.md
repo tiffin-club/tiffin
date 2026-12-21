@@ -24,6 +24,18 @@ link to `http://medicaldecathlon.com/` (`DEAD_TAP`).
 
 **Effect.** The gate refuses no page it let through before. Still refused: a link that is not https or http, a page
 that reaches any server as it plays. Pages already up are unchanged.
+## 2026-12-21: a look put off by the day's budget is played as soon as the day has room
+
+**Why.** A look put off by the day's C-Side budget was played only from the next UTC day. By then, that day's share was
+often spent too, so uploads stayed unchecked for days: 44 pages of 12-20 and 64 of 12-21 (2026-12-21).
+
+**What changes.**
+- The clock's tick plays the looks put off as soon as the day's budget has room, on the same day too, oldest first
+  (`app-shell/src/page/due.ts`). A tick plays up to 12, and starts none after 10 minutes.
+- Nothing else changes: the same look, the same gates, kept on the page's meta. The page is not taken down for what that
+  late look finds.
+
+**Effect.** The gate refuses no page it let through before. Pages already up are unchanged, only looked at sooner.
 
 ## 2026-12-21: a page's own script is taken at any path it plays at
 
