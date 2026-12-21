@@ -1,18 +1,20 @@
 import { type CSSProperties, type JSX, type ReactNode, useMemo } from 'react';
 import type { Cover, PageInfo } from './api.js';
-import { shelvesOf } from './shelves.js';
+import { lastVisit, shelvesOf } from './shelves.js';
 import { faceOf } from './badge.js';
 
 /*
  * Mine as the tiffins the person keeps (owner 2026-12-20, plan item 5: "마인 현재 너무 중구난방임 너무 계속 스크롤"), on one
  * screen that never scrolls down: three shelves one above the other (the Mine redesign, C2), each going sideways. New, what
- * came since they last looked; Continue, a tiffin begun and not finished; All, every tiffin, in an order that never moves.
+ * came since their last visit; Continue, a tiffin begun and not finished; All, every other tiffin, in an order that never moves.
  * The shelves are worked out once a visit (shelves.ts). A tap plays the page the cover shows (no sheet first). What others
  * sent by a link stands as one cover of its own, Received, first in All, and plays the latest of them.
  */
 type Card = { key: string; name: string; n: number; seen: number; face: { look: CSSProperties; title?: string }; go: () => void };
 
 const SEGS = 12;
+/** The last visit, read once as the app starts (shelves.ts). */
+const SINCE = lastVisit(localStorage);
 
 export function MineCovers({ covers, received, onCover, onOpen, empty }: {
   covers: Cover[]; received: PageInfo[];
@@ -20,7 +22,7 @@ export function MineCovers({ covers, received, onCover, onOpen, empty }: {
   onOpen: (chapters: PageInfo[], id: string) => void;
   empty?: ReactNode;
 }): JSX.Element {
-  const shelves = useMemo(() => shelvesOf(covers), [covers]);
+  const shelves = useMemo(() => shelvesOf(covers, SINCE), [covers]);
   const card = (c: Cover): Card => ({ key: c.tr, name: c.subject, n: c.count, seen: c.seen, face: faceOf(c, c.subject), go: () => onCover(c) });
   const given: Card[] = received[0] ? [{ key: 'received', name: 'Received', n: received.length, seen: 0, face: faceOf(received[0], 'Received'), go: () => onOpen(received, received[0]!.id) }] : [];
   const rows = ([['New', shelves.fresh.map(card)], ['Continue', shelves.going.map(card)], ['All', [...given, ...shelves.all.map(card)]]] as [string, Card[]][])
