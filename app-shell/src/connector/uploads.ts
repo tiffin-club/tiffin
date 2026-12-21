@@ -5,6 +5,9 @@ import { PAGE_ASSET_MAX, PAGE_HTML_MAX } from '../page/limits.js';
  * or file in one argument: it starts an upload, appends its chunks by index, then publishes by the upload's id. The
  * chunks wait in R2 under tmp/mcp-uploads/{person}/{upload_id}/, for that person only, never listed or served, and go
  * once the page is up. The time is in the id, so an upload left behind is let go when the person starts the next one.
+ * A model cannot hand over a file it holds in its code sandbox, only retype it (claude.ai, 12-21: 46 Explore works, none
+ * uploaded), so an upload also has a put_url: the sandbox sends the file to it whole (curl -T), and it is kept as sent.
+ * The url's key is kept only as its sha256, beside the upload's person, under tmp/mcp-upload-keys/{upload_id}.
  */
 export const UPLOAD_HELD_MS = 24 * 60 * 60 * 1000;
 /** One chunk, in characters: under the ~64 KB a call can carry once wrapped in JSON-RPC. */
@@ -17,6 +20,9 @@ type Meta = { kind: Kind; name: string | null; at: number };
 export type UploadError = { error: 'NO_UPLOAD' | 'BAD_UPLOAD' | 'BAD_CHUNK' | 'UPLOAD_TOO_BIG' | 'UPLOAD_EMPTY' | 'UPLOAD_MISSING' | 'UPLOAD_NOT_HTML' | 'UPLOAD_NOT_ASSET' | 'UPLOAD_AND_HTML'; missing?: number[] };
 
 const ROOT = (person: string): string => `tmp/mcp-uploads/${person.replace(/[^\w-]/g, '')}/`;
+const KEYS = 'tmp/mcp-upload-keys/';
+const hex = async (b: Uint8Array | string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', typeof b === 'string' ? new TextEncoder().encode(b) : b)), (x) => x.toString(16).padStart(2, '0')).join('');
+const fresh = (key: string, now: number): boolean => { const m = ID.exec(key); return !!m && now - parseInt(m[1]!, 36) <= UPLOAD_HELD_MS; };
 const ID = /^up_([0-9a-z]{9})[0-9a-z]{16}$/;
 const PART = /\/part_(\d+)$/;
 const B64 = /^[A-Za-z0-9+/=]+$/;
@@ -44,18 +50,47 @@ async function metaOf(r2: R2Bucket, person: string, id: unknown, now: number): P
 }
 
 /** Starts an upload of a page's html or of one of its files, and gives its id. This person's old uploads are let go first. */
-export async function startUpload(r2: R2Bucket, person: string, a: { kind?: unknown; name?: unknown }, now = Date.now()): Promise<{ id: string } | UploadError> {
+export async function startUpload(r2: R2Bucket, person: string, a: { kind?: unknown; name?: unknown }, now = Date.now()): Promise<{ id: string; key: string } | UploadError> {
   if (a.kind !== 'html' && a.kind !== 'asset') return { error: 'BAD_UPLOAD' };
   if (a.name !== undefined && (typeof a.name !== 'string' || !/^[\w.-]{1,120}$/.test(a.name))) return { error: 'BAD_UPLOAD' };
   const old = (await keys(r2, ROOT(person)).catch(() => [])).filter((o) => {
     const m = ID.exec(o.key.slice(ROOT(person).length).split('/')[0] ?? '');
     return !m || now - parseInt(m[1]!, 36) > UPLOAD_HELD_MS;
   }).map((o) => o.key);
+  // Keys of any person's uploads past their day go too: they open nothing any more.
+  old.push(...(await keys(r2, KEYS).catch(() => [])).filter((o) => !fresh(o.key.slice(KEYS.length), now)).map((o) => o.key));
   for (let i = 0; i < old.length; i += 1000) await r2.delete(old.slice(i, i + 1000)).catch(() => undefined);
   const id = 'up_' + now.toString(36).padStart(9, '0') + Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => (b % 36).toString(36)).join('');
   const meta: Meta = { kind: a.kind, name: typeof a.name === 'string' ? a.name : null, at: now };
+  const key = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
   await r2.put(ROOT(person) + id + '/meta.json', JSON.stringify(meta), { httpMetadata: { contentType: 'application/json' } });
-  return { id };
+  await r2.put(KEYS + id, JSON.stringify({ person, key: await hex(key) }), { httpMetadata: { contentType: 'application/json' } });
+  return { id, key };
+}
+
+/**
+ * The put_url's answer: the whole file as its body, from a code sandbox (curl -T), kept as sent in place of any chunks.
+ * Answers its size and sha256, so the sender can check them against the file it holds.
+ */
+export async function putUpload(request: Request, r2: R2Bucket, id: string, now = Date.now()): Promise<Response> {
+  if (request.method !== 'PUT' && request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'PUT, POST' } });
+  const ptr = ID.test(id) ? await r2.get(KEYS + id) : null;
+  if (!ptr || !fresh(id, now)) return Response.json({ error: 'NO_UPLOAD' }, { status: 404 });
+  const { person, key } = JSON.parse(await ptr.text()) as { person: string; key: string };
+  const given = new URL(request.url).searchParams.get('k') ?? '';
+  if (!given || (await hex(given)) !== key) return Response.json({ error: 'FORBIDDEN' }, { status: 403 });
+  const up = await metaOf(r2, person, id, now);
+  if (!up) return Response.json({ error: 'NO_UPLOAD' }, { status: 404 });
+  const max = up.meta.kind === 'html' ? PAGE_HTML_MAX : PAGE_ASSET_MAX;
+  if (Number(request.headers.get('content-length') ?? 0) > max) return Response.json({ error: 'UPLOAD_TOO_BIG', max }, { status: 413 });
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (bytes.length > max) return Response.json({ error: 'UPLOAD_TOO_BIG', max }, { status: 413 });
+  if (!bytes.length) return Response.json({ error: 'UPLOAD_EMPTY' }, { status: 400 });
+  const prefix = ROOT(person) + id + '/';
+  const parts = (await keys(r2, prefix)).filter((o) => PART.test(o.key)).map((o) => o.key);
+  for (let i = 0; i < parts.length; i += 1000) await r2.delete(parts.slice(i, i + 1000));
+  await r2.put(prefix + 'whole', bytes);
+  return Response.json({ upload_id: id, bytes: bytes.length, sha256: await hex(bytes) });
 }
 
 /**
@@ -81,11 +116,17 @@ export async function appendChunk(r2: R2Bucket, person: string, a: { upload_id?:
 }
 
 /** The whole of an upload, its chunks in order; refused, naming them, when any before the last is missing. */
-async function assemble(r2: R2Bucket, person: string, id: unknown, want: Kind, now: number): Promise<{ id: string; text: string; name: string | null } | UploadError> {
+async function assemble(r2: R2Bucket, person: string, id: unknown, want: Kind, now: number): Promise<{ id: string; text: string; name: string | null; bytes?: Uint8Array } | UploadError> {
   const up = await metaOf(r2, person, id, now);
   if (!up) return { error: 'NO_UPLOAD' };
   if (up.meta.kind !== want) return { error: want === 'html' ? 'UPLOAD_NOT_HTML' : 'UPLOAD_NOT_ASSET' };
   const prefix = ROOT(person) + up.id + '/';
+  // Sent whole to its put_url: as it came.
+  const whole = await r2.get(prefix + 'whole');
+  if (whole) {
+    const bytes = new Uint8Array(await whole.arrayBuffer());
+    return { id: up.id, text: want === 'html' ? new TextDecoder().decode(bytes) : '', name: up.meta.name, bytes };
+  }
   const have = new Set((await keys(r2, prefix)).map((o) => PART.exec(o.key)).filter((m): m is RegExpExecArray => !!m).map((m) => Number(m[1])));
   if (!have.size) return { error: 'UPLOAD_EMPTY' };
   const last = Math.max(...have);
@@ -118,7 +159,8 @@ export async function fromUploads(r2: R2Bucket, person: string, args: Record<str
       const got = await assemble(r2, person, id, 'asset', now);
       if ('error' in got) return got;
       const { upload_id: _, ...rest } = a as Record<string, unknown>;
-      assets.push({ ...rest, name: rest.name ?? got.name, base64: got.text });
+      // Bytes sent whole go in as they are; chunks of base64 are decoded once, by publishPage.
+      assets.push(got.bytes ? { ...rest, name: rest.name ?? got.name, bytes: got.bytes } : { ...rest, name: rest.name ?? got.name, base64: got.text });
       used.push(got.id);
     }
     out.assets = assets;
@@ -130,7 +172,7 @@ export async function fromUploads(r2: R2Bucket, person: string, args: Record<str
 export async function dropUploads(r2: R2Bucket, person: string, ids: readonly string[]): Promise<void> {
   for (const id of ids) {
     if (!ID.test(id)) continue;
-    const ks = (await keys(r2, ROOT(person) + id + '/').catch(() => [])).map((o) => o.key);
+    const ks = [...(await keys(r2, ROOT(person) + id + '/').catch(() => [])).map((o) => o.key), KEYS + id];
     for (let i = 0; i < ks.length; i += 1000) await r2.delete(ks.slice(i, i + 1000)).catch(() => undefined);
   }
 }
