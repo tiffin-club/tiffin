@@ -17,4 +17,7 @@ export function liveOf(staged: number, quiet: boolean, still: boolean): 'live' |
 }
 
 /** The page's address in a card: the same play route Focus opens, so the browser keeps one copy. */
-export const playSrc = (id: string, key?: string): string => `/play/${id}${key ? `?k=${encodeURIComponent(key)}` : ''}`;
+export const playSrc = (id: string, key?: string, safe?: string): string => {
+  const q = [...(safe ? [`tfsafe=${safe}`] : []), ...(key ? [`k=${encodeURIComponent(key)}`] : [])];
+  return `/play/${id}${q.length ? '?' + q.join('&') : ''}`;
+};

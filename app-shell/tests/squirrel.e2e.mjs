@@ -66,7 +66,7 @@ try {
   const journal = await j('/api/squirrel/journal', 'POST', {});
   const pageId = journal.body?.page ?? fail('journal: ' + JSON.stringify(journal));
   await app.goto(BASE + '/?p=' + pageId);
-  const page = app.frameLocator(`iframe[src^="/play/${pageId}?"]`);
+  const page = app.frameLocator(`.player-stage iframe[src^="/play/${pageId}?"]`);
   await page.locator('.nums button').first().waitFor({ timeout: 15000 }).catch(() => fail('the journal page did not draw the issue'));
   await shot(app, 'drafted');
   // Out of focus a tap on a page is the way in and the page hears none of it (docs/INTERACTION_SPEC.md): go in first.

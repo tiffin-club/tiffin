@@ -233,7 +233,7 @@ try {
   let livesAsked = 0;
   await ctx.route(new RegExp('^' + BASE + '/api/pages/' + made.id + '/live'), (r) => { livesAsked++; return r.fulfill({ json: { set: { lakes: 9 }, every: 30, at: 1 } }); });
   await app.goto(BASE + '/?p=' + made.id);
-  const bundle = app.frameLocator(`iframe[src^="/play/${made.id}?"]`);
+  const bundle = app.frameLocator(`.player-stage iframe[src^="/play/${made.id}?"]`);
   await bundle.locator('#v').filter({ hasText: 'live 9 9 9' }).waitFor({ timeout: 15000 }).catch(() => fail('live values did not reach the page'));
   if (livesAsked !== 1) fail('live asked ' + livesAsked + ' times at once');
   await ctx.unroute(new RegExp('^' + BASE + '/api/pages/' + made.id + '/live'));
