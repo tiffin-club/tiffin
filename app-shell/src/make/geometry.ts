@@ -45,7 +45,9 @@
  *
  * What the person is sent to instead of the work (owner 12-21, Exploded View on an iPhone). Never kept:
  * - ELSEWHERE: words on top of the screen (a shadow root's included; the work laid out under a cover is not read) that
- *   send the person elsewhere: open this on a computer, Chrome or Edge 157, not supported on this phone (ELSEWHERE_SAID).
+ *   send the person elsewhere (open this on a computer, desktop only, this device is not supported: ELSEWHERE_SAID), where
+ *   what holds them (a shadow root's host, or their nearest fixed or absolute box) is on top at 12 of 21 points of the
+ *   screen that are not a canvas, picture or clip: a note beside a work that plays is not one.
  *   The look plays a phone as an iPhone (critic.ts PHONE_UA), so a page that chooses by its user agent shows it this.
  */
 
@@ -55,10 +57,11 @@ import { CHROME } from './boundary.js';
 export const TEXT_WALL = 480;
 
 /**
- * Words that send a person elsewhere in place of the work, narrow on purpose: a guide's own "Open Settings on your Mac"
- * or a story about a computer is not one. Read only from what is on top of the screen (GEOMETRY ELSEWHERE).
+ * Words that send a person elsewhere in place of the work, narrow on purpose: a guide's own "Open Settings on your Mac",
+ * "shipped in Chrome 111" or "not yet supported in Safari" is a subject, not one. Read only from what is on top of the
+ * screen, and only where what holds them covers the screen (GEOMETRY ELSEWHERE): a note beside a work that plays is not one.
  */
-export const ELSEWHERE_SAID = /\b(open|view|play|use|run|try|visit|launch|see)\s+(this|it|the\s+(page|site|demo|work|experience|app))\s+(on|from|in)\s+(a|your|the)\s+(computer|desktop|laptop|pc|mac|bigger\s+screen|larger\s+screen)\b|\b(desktop|computer)[- ]only\b|\b(switch|come\s+back)\s+(to|on)\s+(a\s+)?(desktop|computer|laptop)\b|\bin\s+(google\s+)?(chrome|edge|chromium)(\s*(,|or|and)\s*(google\s+)?(chrome|edge|chromium))?\s+\d{2,3}\b|\b(isn'?t|is\s+not|not|aren'?t|are\s+not)\s+(yet\s+)?(supported|available)\s+(on|in|for)\s+(this|your|mobile|phones?|iphones?|ipads?|ios|safari|touch)\b|\bthis\s+(browser|device|phone)\s+(is\s+not|isn'?t)\s+supported\b|\bbest\s+(viewed|experienced|played|enjoyed)\s+on\s+(a\s+|the\s+)?(desktop|computer|laptop|larger\s+screen|bigger\s+screen)\b|(컴퓨터|데스크톱|데스크탑|PC)(에서|로)\s*(열|보|접속|실행|이용)/i;
+export const ELSEWHERE_SAID = /\b(open|view|play|use|run|try|visit|launch)\s+(this|it|the\s+(page|site|demo|work|experience|app))\s+(on|from|in)\s+(a|your|the)\s+(computer|desktop|laptop|pc|mac)\b|\b(desktop|computer)[- ]only\b|\b(switch|come\s+back)\s+(to|on)\s+(a\s+)?(desktop|computer|laptop)\b|\b(isn'?t|is\s+not|not)\s+(yet\s+)?(supported|available)\s+(on|in|for)\s+(this|your)\s+(device|phone|browser|mobile)\b|\b(this|your)\s+(browser|device|phone)\s+(is\s+not|isn'?t)\s+supported\b|(컴퓨터|데스크톱|데스크탑|PC)(에서|로)\s*(열|보|접속|실행|이용)/i;
 
 /** What the geometry found wrong on one screen. */
 export interface Defect { kind: string; selector: string; px: string; css: string; at: string }
@@ -203,5 +206,8 @@ ${CHROME}
     var rt=n.getRootNode(),top=(rt.elementFromPoint?rt:document).elementFromPoint(Math.min(W-1,Math.max(0,(b.left+b.right)/2)),Math.min(H-1,Math.max(0,(b.top+b.bottom)/2))),el=n.parentElement;
     if(top&&(top===el||el.contains(top)||top.contains(el))){at.push([said.length,rt.host||el]);said+=n.textContent.replace(/\\s+/g,' ')+' '}}})(document.body);
   var go=GO.exec(said);if(go){var by=at[0][1];at.forEach(function(a){if(a[0]<=go.index)by=a[1]});
-    out.push({kind:'ELSEWHERE',selector:name(by,''),px:'"'+said.slice(go.index,go.index+110).trim()+'" on top of the screen',css:''})}
+    /* what holds the words: a shadow root's host, or their nearest fixed or absolute box; it must cover the screen */
+    var box=by;if(!by.shadowRoot){box=null;for(var x=by;x&&x!==document.body&&x!==document.documentElement;x=x.parentElement){if(/^(fixed|absolute)$/.test(getComputedStyle(x).position)){box=x;break}}}
+    var held=0;if(box)for(var sy=1;sy<=7;sy++)for(var sx=1;sx<=3;sx++){var hit=document.elementFromPoint(W*sx/4,H*sy/8);if(hit&&(hit===box||box.contains(hit))&&!/^(CANVAS|VIDEO|IMG|SVG|IFRAME|PICTURE)$/i.test(hit.tagName))held++}
+    if(held>=12)out.push({kind:'ELSEWHERE',selector:name(box,''),px:'"'+said.slice(go.index,go.index+110).trim()+'" over the screen',css:''})}
   return out})(${JSON.stringify(face)})`;

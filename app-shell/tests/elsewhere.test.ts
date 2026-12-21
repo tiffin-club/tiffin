@@ -43,6 +43,12 @@ describe.skipIf(!browser)('the phone reads what is on top of its screen (GEOMETR
     const covered = '<!doctype html><html><body style="margin:0"><p style="position:absolute;top:300px">Open this on a computer, in Chrome or Edge 157.</p><div style="position:fixed;inset:0;background:#123;color:#fff;font:40px sans-serif">The work itself</div></body></html>';
     expect(elsewhere(await found(covered, PHONE_UA))).toBeUndefined();
   });
+  it('words of a subject, and a note beside a work that plays, are left alone: it fires only where the message covers the screen', async () => {
+    const tech = '<!doctype html><html><body style="margin:0;font:18px sans-serif"><h1>View Transitions</h1><p>Shipped in Chrome 111 and Edge 111; not yet supported in Safari, and the app is not available for iOS.</p></body></html>';
+    expect(elsewhere(await found(tech, PHONE_UA))).toBeUndefined();
+    const note = '<!doctype html><html><body style="margin:0"><div style="position:fixed;inset:0;background:#000"><canvas id="c" style="width:100%;height:100%;display:block"></canvas><p style="position:absolute;left:16px;bottom:16px;margin:0;color:#fff;font:12px sans-serif">Best viewed on a desktop. Open this on a computer for the full map.</p></div><script>var c=document.getElementById("c");c.width=390;c.height=844;var g=c.getContext("2d");g.fillStyle="#2a6";g.fillRect(40,40,300,600)</script></body></html>';
+    expect(elsewhere(await found(note, PHONE_UA))).toBeUndefined();
+  });
 });
 
 describe('the look plays a phone as an iPhone', () => {

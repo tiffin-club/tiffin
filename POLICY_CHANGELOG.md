@@ -15,8 +15,10 @@ Chromium's user agent, so the page showed tiffin the work and was kept, and the 
 - The look plays every phone-size screen (the phone, the Duo, the iPad, the smoke and the cover shots) with a plain
   iPhone Safari user agent (`PHONE_UA`, `app-shell/src/make/critic.ts`). The wide screen stays a desktop.
 - On each face, the phone reads the words on top of its screen, shadow roots included. It does not read what lies under
-  a cover. Words that send the person elsewhere are measured as `ELSEWHERE`: open this on a computer, Chrome or Edge
-  157, not supported on this phone (`ELSEWHERE_SAID`, `app-shell/src/make/geometry.ts`).
+  a cover. Words that send the person elsewhere are measured as `ELSEWHERE`: open this on a computer, desktop only, this
+  device is not supported (`ELSEWHERE_SAID`, `app-shell/src/make/geometry.ts`). They count only where what holds them
+  covers the screen. A subject's own words ("shipped in Chrome 111", "not yet supported in Safari") are not measured, and
+  neither is a note beside a work that plays.
 - `ELSEWHERE` is never kept, as GLASS is not, for every maker and for an update as for a new page. The refusal tells the
   agent where pages play. It must never choose what to show by device, browser name or user agent. It should detect each
   feature the work uses, and keep a path that plays at 390 by 844 by touch where a feature is missing (`ON_IPHONE`).
