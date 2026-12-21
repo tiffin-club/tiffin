@@ -461,6 +461,7 @@ const SAID: Record<string, string> = {
   BAD_FIELD: 'Give the field in a few words (at most 80 characters).',
   BAD_CADENCE: 'Cadence is daily or weekly.',
   BAD_TITLE: 'Give the page a title of at most 80 characters.',
+  TITLE_TAKEN: 'Another chapter of this tiffin already has this title. Give this page a title of its own, or change that chapter with update_page.',
   BAD_SUBTITLE: 'The subtitle is one line of at most 120 characters.',
   BAD_DATASETS: `datasets is a list of up to ${PAGE_DATASETS} names of the person's datasets, each once (list_datasets).`,
   BAD_HTML: 'Give the whole page as one html document of at most 10 MB (30 MB with its files), once data: pictures in it are taken out into assets (that is done for you).',

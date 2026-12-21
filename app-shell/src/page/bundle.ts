@@ -363,6 +363,10 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const fresh = !was && !takeOf ? await sameUpload(env, personId, by, tiffin.id, title, html, data, assets) : null;
   if (fresh && 'again' in fresh) return [fresh, 200];
   const drop = async (): Promise<void> => { if (fresh) await Promise.resolve().then(() => env.R2.delete(fresh.claim)).catch(() => undefined); };
+  // Chapters of one tiffin are told apart by their titles (owner 12-21): a connected agent's new page, or its rename, that
+  // takes a title another live chapter of the tiffin has is sent back before it is played, for the agent to name it anew.
+  const renamed = !was || title.trim().toLowerCase() !== was.title.trim().toLowerCase();
+  if (by.startsWith('app:') && !takeOf && renamed && await env.DB.prepare("SELECT id FROM pages WHERE track_id = ? AND id != ? AND take_of IS NULL AND lower(trim(title)) = lower(trim(?)) AND deleted_at IS NULL AND disabled_at IS NULL AND origin != ? LIMIT 1").bind(tiffin.id, into ?? '', title, SHARED).first()) return (await drop(), [{ error: 'TITLE_TAKEN' }, 409]);
   // Played on the phone screens as the house's own pages are, with the files it names; what is never kept is sent back.
   let advice = [...secure.advice, ...fonts.advice, ...(hold === 'advise' ? gate.map((f) => f.says) : []), ...clean.tell, ...filesClean.tell];
   let unchecked = false, deferred = false, judged: Gates | null = null, shot = false, card: string | undefined;
