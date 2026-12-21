@@ -30,3 +30,14 @@ export function lastVisit(store: Pick<Storage, 'getItem' | 'setItem'>, now = Dat
   store.setItem(VISIT, String(now));
   return at > 0 ? at : now - FIRST;
 }
+
+/**
+ * A shelf's grid, as many whole cards as fit the box (P1-8): three across on a phone, more on a wide screen, each card
+ * the shelves' shape (a face 0.7 as wide as tall, its name and marks under it), and as many rows as fit whole.
+ */
+export function gridOf(w: number, h: number): { cols: number; rows: number } {
+  const gap = 10, min = w >= 720 ? 160 : 108, under = 30;
+  const cols = Math.max(2, Math.floor((w + gap) / (min + gap)));
+  const card = (w - (cols - 1) * gap) / cols / 0.7 + under;
+  return { cols, rows: Math.max(1, Math.floor((h + gap) / (card + gap))) };
+}

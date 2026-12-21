@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { lastVisit, shelvesOf } from '../web/src/shelves.js';
+import { gridOf, lastVisit, shelvesOf } from '../web/src/shelves.js';
 
 const DAY = 24 * 3600_000;
 
@@ -57,5 +57,28 @@ describe('Mine as New, Continue and All', () => {
     expect(css).toMatch(/\.cover-segs \{[^}]*flex: none;/);
     expect(css).not.toMatch(/\.cover-segs \{[^}]*position: absolute/);
     expect(read('MineCovers.tsx')).toMatch(/<i className="cover-face"[^>]*>[^\n]*<\/i>\s*<span className="cover-tag">[\s\S]*className="cover-segs"/);
+  });
+});
+
+// P1-8 and P2-20 (audit 12-21): All was one row 11,571 px wide that a mouse could not reach the end of, and Mine stopped
+// at 60 tiffins without a word. A shelf shows twelve; a shelf with more opens as a grid of pages, a button a page.
+describe('a shelf of more than twelve', () => {
+  it('shows twelve on the shelf, and its name opens every one of them', () => {
+    const tsx = read('MineCovers.tsx');
+    expect(tsx).toMatch(/list\.slice\(0, SHELF\)/);
+    expect(tsx).toMatch(/const SHELF = 12;/);
+    expect(tsx).toMatch(/list\.length > SHELF/);
+  });
+  it('lays them out as pages of a grid that fits the screen: three across on a phone, more on a wide screen, whole cards only', () => {
+    expect(gridOf(366, 700)).toEqual({ cols: 3, rows: 3 });
+    expect(gridOf(1416, 760)).toEqual({ cols: 8, rows: 2 });
+    expect(gridOf(0, 0)).toEqual({ cols: 2, rows: 1 });
+  });
+  it('turns its pages by a button each, the arrow keys, and Escape goes back to the shelves (a button for every gesture)', () => {
+    const tsx = read('MineCovers.tsx');
+    expect(tsx).toMatch(/aria-label=\{`Page \$\{i \+ 1\}`\}/);
+    expect(tsx).toMatch(/ArrowRight/);
+    expect(tsx).toMatch(/Escape/);
+    expect(tsx).toMatch(/aria-label="Back to the shelves"/);
   });
 });
