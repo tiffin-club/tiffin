@@ -1,7 +1,9 @@
-import { useContext, useEffect, useRef, useState, type JSX } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { Staged } from './Leaves.js';
 import { liveOf, playSrc } from './inplace.js';
+import { boxOf, safeQuery, type Mark } from './safe.js';
+import { deviceInsets } from './stage.js';
 
 /**
  * A Lounge card's page, in place (M1, inplace.ts): under the card's name and over its poster, untouchable (the card keeps
@@ -28,7 +30,21 @@ export function InPlace({ p, quiet }: { p: PageInfo; quiet: boolean }): JSX.Elem
     addEventListener('message', on);
     return () => removeEventListener('message', on);
   }, [run]);
+  // M6 (review 12-21): the page is told the box the card's name, its maker and the header lie over (safe.ts), from its first
+  // frame (?tfsafe=), so a page that keeps its words in the box keeps them clear of the name.
+  const anchor = useRef<HTMLElement>(null);
+  const [box, setBox] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    if (!run || box) return;
+    const slot = anchor.current?.parentElement; if (!slot) return;
+    const at = slot.getBoundingClientRect(), marks: Mark[] = [];
+    const add = (e: Element | null, edge: 'top' | 'bottom'): void => { if (!(e instanceof HTMLElement)) return; const r = e.getBoundingClientRect(); marks.push({ x: r.x - at.x, y: r.y - at.y, w: r.width, h: r.height, edge }); };
+    add(slot.querySelector('.card-name'), 'bottom'); add(slot.querySelector('.card-maker'), 'bottom');
+    document.querySelectorAll('.header > *').forEach((e) => add(e, 'top'));
+    setBox(safeQuery(boxOf(marks, at.width, at.height, deviceInsets())));
+  }, [run, box]);
   if (!run) return null;
-  return <iframe ref={frame} className="card-live" src={playSrc(p.id, p.key)} title="" aria-hidden="true" tabIndex={-1} sandbox="allow-scripts" loading="eager"
+  if (!box) return <i ref={anchor} hidden />;
+  return <iframe ref={frame} className="card-live" src={playSrc(p.id, p.key, box)} title="" aria-hidden="true" tabIndex={-1} sandbox="allow-scripts" loading="eager"
     data-drawn={drawn && run === 'live' ? '' : undefined} onLoad={(e) => e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: run !== 'live' }, '*')} />;
 }

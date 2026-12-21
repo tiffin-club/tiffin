@@ -22,9 +22,16 @@ describe('the Lounge plays in place', () => {
   it('opens the same play route Focus opens', () => {
     expect(playSrc('pg_a')).toBe('/play/pg_a');
     expect(playSrc('pg_a', 'g1.x y')).toBe('/play/pg_a?k=g1.x%20y');
+    // M6: told the box the card's name and the header lie over, from its first frame.
+    expect(playSrc('pg_a', undefined, '56,0,120,0')).toBe('/play/pg_a?tfsafe=56,0,120,0');
+    expect(playSrc('pg_a', 'k1', '56,0,120,0')).toBe('/play/pg_a?tfsafe=56,0,120,0&k=k1');
   });
   const strip = readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
+  it('measures the name, the maker and the header into the page\'s safe box (M6)', () => {
+    expect(strip).toMatch(/add\(slot\.querySelector\('\.card-name'\), 'bottom'\); add\(slot\.querySelector\('\.card-maker'\), 'bottom'\);/);
+    expect(strip).toMatch(/src=\{playSrc\(p\.id, p\.key, box\)\}/);
+  });
   it('leaves every press to the card, mutes it, and shows it once drawn', () => {
     expect(strip).toMatch(/<iframe ref=\{frame\} className="card-live"[^>]*sandbox="allow-scripts"/);
     expect(strip).not.toMatch(/className="card-live"[^>]*allow=/);
