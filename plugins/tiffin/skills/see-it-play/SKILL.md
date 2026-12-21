@@ -1,0 +1,44 @@
+---
+name: see-it-play
+description: Before a page goes up on tiffin, play it in this session's own browser on a phone screen and look at its frames; when it remakes a reference video, break the reference down with rea-video and set its frames beside the page's at the same seconds. Use before publish_page or update_page for any page that moves, draws in 3D, tells its story in time or remakes a clip, and whenever the person says the page does not look like what they meant.
+---
+
+# See it play before it goes up
+
+A page that runs is not yet a page that is good. tiffin's check says only whether it plays. Whether it looks like what
+was meant is for you to see, here, in this session, before you publish. Nothing below leaves this machine or costs
+tiffin anything.
+
+1. **Know the reference.** When the page remakes a video, break it down first, with the clip file the person gave you:
+   install rea-video (`claude plugin marketplace add JuneYaooo/rea-video && claude plugin install rea-video@rea-video`,
+   or ask to install https://github.com/JuneYaooo/rea-video; it needs ffmpeg and Python 3.10+), run it on the clip, and
+   read its `VIDEO.md` level by level: the card, the timeline (one line a shot), then the shots you will remake. Note for
+   each shot its space, material, light, camera move, timing and type. Learn how it is made; never copy its footage,
+   music or people into the page. With only a YouTube link, the tiffin MCP server's `watch_video {url, at}` gives what
+   it says by time and clean stills at the seconds you name.
+2. **Bring real pictures.** A page made in code feels real when it carries real photographs and stills of its subject,
+   like a magazine's. `look_at_page {url}` keeps a page's photographs and `watch_video {url, at}` a clip's stills, each as
+   an id (`cap_...`) to give `publish_page` as an asset. Use them where the subject is real; draw what only code can draw.
+3. **Make the page,** as the make-page skill says.
+4. **Play it and look** with `scripts/frames.mjs`, beside this file (in the plugin,
+   `${CLAUDE_PLUGIN_ROOT}/skills/see-it-play/scripts/frames.mjs`), from the page's folder (a built app: its built folder):
+
+   ```bash
+   node "${CLAUDE_PLUGIN_ROOT}/skills/see-it-play/scripts/frames.mjs" index.html --at 1.5,4,8,12 --out frames
+   node "${CLAUDE_PLUGIN_ROOT}/skills/see-it-play/scripts/frames.mjs" dist --at 2,6,20 --ref clip.mp4 --touch
+   ```
+
+   It plays the page on a 390 by 844 phone screen, as tiffin's sandbox would (only its own files and the library hosts),
+   shoots it at each second, and writes `frames/sheet.png`: each second a column, with `--ref` the reference's frame
+   above the page's at the same second, and with `--touch` the page after a finger drags across it. It prints what the
+   page threw, what tiffin would refuse it to reach, and frames that are one colour or the same as the one before. A page
+   whose clock runs by `tiffinseek` (tk.scrub) is shown each second at once; any other is played for real. It needs
+   Playwright (`npm i -D playwright && npx playwright install chromium`).
+5. **Judge it, then make it again.** Open `sheet.png` and read it as the person will: is the space deep or flat, does the
+   material read as metal, glass or water, does the light come from somewhere, does the camera move, does the type sit
+   where the eye goes, does it read at a phone's size? Against a reference, name each difference at each second. Fix the
+   biggest ones in the page, then play it again. Stop when the frames show what you meant, not when the page runs. If
+   a difference stays because the session lacks a means (a 3D model, a texture, a sound), say which and what would
+   close it.
+6. **Then publish** with `publish_page` (or `update_page` for a page already up), and tell the person what you saw and
+   changed, in a line.
