@@ -17,6 +17,8 @@ const PRODUCTION = 'https://app.tiffin.club';
 /** Where the test sign-in's people live: no real person's address is ever at it. */
 export const TEST_DOMAIN = 'staging.tiffin.club';
 
+/** Whether this is production, app.tiffin.club. */
+export const isProduction = (env: { APP_ORIGIN?: string }): boolean => env.APP_ORIGIN === PRODUCTION;
 /** Whether this is a twin: an origin set at all, and not production's. */
 export const isTwin = (env: GateEnv): boolean => Boolean(env.APP_ORIGIN) && env.APP_ORIGIN !== PRODUCTION;
 
