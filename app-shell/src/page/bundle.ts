@@ -14,6 +14,7 @@ import { freshFor, looked, seenOf, withoutFresh } from './fresh.js';
 import { bake, cookieOf, personOf } from '../account/auth.js';
 import { withBridge } from '../play/bridge.js';
 import { withFonts } from '../play/fonts.js';
+import { withWorkers } from '../play/workers.js';
 import { playHeaders, privateHost } from '../play/serve.js';
 import { PAGE_ALL_MAX, PAGE_ASSET_MAX, PAGE_HTML_MAX } from './limits.js';
 import type { Fetch } from '../store/read.js';
@@ -385,7 +386,7 @@ export async function replaceHtml(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
 
 /**
  * A page as it plays: one three.js for every page, from the app's own files (src/play/three.ts), never scrolling
- * sideways (src/make/safe.ts FLOOR_CSS), its typefaces, its data from the first frame and the bridge. Served to someone
+ * sideways (src/make/safe.ts FLOOR_CSS), its typefaces, its data from the first frame, its workers (src/play/workers.ts) and the bridge. Served to someone
  * who looked before, what came in since is marked fresh for them (src/page/fresh.ts), with the tiffin's own kit in it,
  * whatever the data says (src/make/briefkit.ts). Whoever calls this has already decided the viewer may see it.
  */
@@ -394,7 +395,7 @@ export async function playable(env: { DB: D1Database; R2: R2Bucket }, id: string
   if (!html) return null;
   const kit = briefKitOf((await env.DB.prepare('SELECT t.kit FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ?').bind(id).first<{ kit: string | null }>())?.kit ?? null);
   const data = withKit(viewer ? freshFor(kept, await seenOf(env.DB, id, viewer)) : kept, kit);
-  return { html: withBridge(withInitialData(withFonts(withFloor(pinnedThree(await html.text()))), data, at)), data };
+  return { html: withBridge(withWorkers(withInitialData(withFonts(withFloor(pinnedThree(await html.text()))), data, at))), data };
 }
 
 /** What one person kept on a page (tiffin.action), {} when nothing. */
