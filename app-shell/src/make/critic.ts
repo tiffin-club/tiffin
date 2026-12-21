@@ -53,7 +53,7 @@ export const VIEWPORTS = [
 ] as const;
 export interface Floor { code: string; at: string }
 /** still: the front was the same at 1.5 s and at 6 s; dead: a drag left the screen as it was; voids: where nothing shows that should (VOIDS); wide: the front's spread on a wide screen (SPREAD), null when not measured; defects: GEOMETRY on every screen; ms: how long the browser took. */
-export interface Look { /** Every address the page reached for as it played, let through or not (C-Side's log): G1. Absent where the box keeps no log. */ asked?: string[]; /** Only the smoke played it (smokeAt): what it says is what is never kept, nothing else was measured. */ smoke?: boolean; /** The front at 6 s as the phone shot it (JPEG, base64): the page's picture where it has none. */ front?: string; /** The back as the phone shot it once turned (p4): the other half of the before and after. */ back?: string; frameMs: number | null; errors: string[]; still?: boolean; dead?: boolean; voids?: string[]; floor?: Floor[]; wide?: Spread | null; defects?: Defect[]; ms?: number; /** 1 when only the phone was played (an upload whose phone failed, LookAsk.rest); absent when every screen was. */ screens?: 1 }
+export interface Look { /** Every address the page reached for as it played, let through or not (C-Side's log): G1. Absent where the box keeps no log. */ asked?: string[]; /** Only the smoke played it (smokeAt): what it says is what is never kept, nothing else was measured. */ smoke?: boolean; /** The front at 6 s as the phone shot it (JPEG, base64): the page's picture where it has none. */ front?: string; /** The back as the phone shot it once turned (p4): the other half of the before and after. */ back?: string; /** The card's picture this look shot (coverOf): the page's cover where it has none, so no box is woken again for it. */ card?: string; frameMs: number | null; errors: string[]; still?: boolean; dead?: boolean; voids?: string[]; floor?: Floor[]; wide?: Spread | null; defects?: Defect[]; ms?: number; /** 1 when only the phone was played (an upload whose phone failed, LookAsk.rest); absent when every screen was. */ screens?: 1 }
 /** How much of the wide screen's width what the front shows spans, and from where to where (px). */
 export interface Spread { span: number; from: number; to: number }
 
@@ -296,8 +296,8 @@ function phoneOf(html: string, o: Out | undefined): Look | null {
   const defects = new Map<string, Defect>();
   readDefects(defects, `${VIEWPORTS[0].name} front`, out('front')); readDefects(defects, `${VIEWPORTS[0].name} back`, out('geoback'));
   const jpeg = (n: string): string | undefined => (typeof out(n) === 'string' && (out(n) as string).startsWith('/9j/') ? out(n) as string : undefined);
-  const front = jpeg('p2'), back = jpeg('p4');
-  return { ...(front ? { front } : {}), ...(back ? { back } : {}), ...askedOf(o.asked), frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: heard(html, out('errs'), o.errors), still: same(out('p1'), out('p2')), dead: out('drag') === true && same(out('p2'), out('p3')), voids: Array.isArray(out('voids')) ? (out('voids') as unknown[]).filter((v): v is string => typeof v === 'string').slice(0, 6) : [], floor: floorOf(out('mback'), out('mfront'), out('use'), out('idle')), wide: null, defects: [...defects.values()].slice(0, 12) };
+  const front = jpeg('p2'), back = jpeg('p4'), card = coverOf(out('p1'), out('p2'));
+  return { ...(front ? { front } : {}), ...(back ? { back } : {}), ...(card ? { card } : {}), ...askedOf(o.asked), frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: heard(html, out('errs'), o.errors), still: same(out('p1'), out('p2')), dead: out('drag') === true && same(out('p2'), out('p3')), voids: Array.isArray(out('voids')) ? (out('voids') as unknown[]).filter((v): v is string => typeof v === 'string').slice(0, 6) : [], floor: floorOf(out('mback'), out('mfront'), out('use'), out('idle')), wide: null, defects: [...defects.values()].slice(0, 12) };
 }
 
 /** The phone's look with what the other screens said: the Duo's and the iPad's geometry, the wide screen's spread. */
@@ -366,6 +366,9 @@ const THREE_FRAMES = 'new Promise(function(r){var n=0;(function f(){if(++n>3)ret
  * an all-black shot 2,745 B; the emptiest real page 4,971 B). Never a cover.
  */
 export const FLAT_CHARS = Math.ceil(4096 / 3) * 4;
+/** A card's picture from the first screen at 1.5 s, or at 6 s where that was one colour (a page still starting): a JPEG, never a flat one. */
+export const coverOf = (...shots: unknown[]): string | null =>
+  shots.find((s): s is string => typeof s === 'string' && s.startsWith('/9j/') && s.length >= FLAT_CHARS) ?? null;
 /**
  * The page's front, alone: one load, no measure. A page kept before its look's front became its picture is given one this way
  * (src/page/covers.ts). The first screen at 1.5 s, as sightOf sees the front: at 6 s a page that tells its story in time can
@@ -383,8 +386,7 @@ export async function frontOf(env: CSideEnv, box: string, html: string, files: r
     });
     if (!r.ok) throw new Error(`C-Side ${r.status}: ${(await r.text()).slice(0, 120)}`);
     const o = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[] }[] }).outs?.[0];
-    const shots = o?.ok ? [o.outputs?.[1], o.outputs?.[3]] : [];
-    return shots.find((s): s is string => typeof s === 'string' && s.startsWith('/9j/') && s.length >= FLAT_CHARS) ?? null;
+    return o?.ok ? coverOf(o.outputs?.[1], o.outputs?.[3]) : null;
   } catch (e) { throw e instanceof Error && e.message.startsWith('C-Side') ? e : new Error(`C-Side: ${e instanceof Error ? e.message.slice(0, 120) : 'no answer'}`); }
 }
 

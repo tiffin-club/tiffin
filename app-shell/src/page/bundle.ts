@@ -338,7 +338,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   }
   // Played on the phone screens as the house's own pages are, with the files it names; what is never kept is sent back.
   let advice = [...secure.advice, ...fonts.advice, ...(hold === 'advise' ? gate.map((f) => f.says) : []), ...clean.tell, ...filesClean.tell];
-  let unchecked = false, deferred = false, judged: Gates | null = null;
+  let unchecked = false, deferred = false, judged: Gates | null = null, shot = false, card: string | undefined;
   const look = playedBy(by);
   const files = look ? lookFilesOf(html, assets) : [];
   // Past what C-Side's box takes in one body it would be refused unseen (413): kept unchecked, without the call.
@@ -350,17 +350,22 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     unchecked = !seen.looked;
     deferred = !!seen.deferred;
     judged = seen.gates;
+    shot = seen.looked && !seen.reused; card = seen.card;
   }
   if (by === 'person' && !(await spendUpload(env, personId))) return [{ error: 'UPLOAD_LIMIT' }, 429];
   // An update is checked and played as a new page is, so it spends one of the day's pages too.
   if (!(await spendPage(env, personId))) return [{ error: 'PAGE_LIMIT' }, 429];
   if (was) {
     if (reads) await env.DB.prepare('UPDATE pages SET datasets = ? WHERE id = ?').bind(reads.length ? JSON.stringify(reads) : null, was.id).run();
-    const out = await changed(env, was, { title, subtitle, cover, color, html, sent: b.html as string, assets, data: newData ? data : null, b, by, message: typeof b.change_description === 'string' ? b.change_description.trim().slice(0, 200) || null : null, unchecked, deferred, judged, coverGiven: b.cover !== undefined && b.cover !== null });
+    const out = await changed(env, was, { title, subtitle, cover, color, html, sent: b.html as string, assets, data: newData ? data : null, b, by, message: typeof b.change_description === 'string' ? b.change_description.trim().slice(0, 200) || null : null, unchecked, deferred, judged, coverGiven: b.cover !== undefined && b.cover !== null, shot, card });
     return [{ ...out, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}) }, 200];
   }
 
   const id = newId(), now = Date.now();
+  // The card's picture where the maker gave none: the first screen the check just shot, kept now with the page (critic.ts
+  // coverOf). No box is woken again for it: a page the check shot blank (3D with no GPU) is left to the clock (covers.ts).
+  const pic = cover ?? (card ? COVER_NAME : null);
+  if (pic !== cover) await env.R2.put(key(id, 'assets/' + COVER_NAME), Uint8Array.from(atob(card!), (c) => c.charCodeAt(0)), { httpMetadata: { contentType: 'image/jpeg' } });
   await Promise.all([
     ...assets.map((a) => env.R2.put(key(id, 'assets/' + a.name), a.bytes, { httpMetadata: { contentType: a.type } })),
     env.R2.put(key(id, 'data.json'), data, { httpMetadata: { contentType: 'application/json' } }),
@@ -373,14 +378,14 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // the person's device orders the Lounge by them.
   const about = aboutOf(b, title, tiffin.subject ?? (typeof b.subject === 'string' ? b.subject : null));
   await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, origin, take_of, place, feat, datasets) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, tiffin.id, personId, title, subtitle, cover, color, now, now, originOf(by), takeOf, placeOf(env), JSON.stringify(featOf(html, color, about)), reads?.length ? JSON.stringify(reads) : null).run();
+    .bind(id, tiffin.id, personId, title, subtitle, pic, color, now, now, originOf(by), takeOf, placeOf(env), JSON.stringify(featOf(html, color, about)), reads?.length ? JSON.stringify(reads) : null).run();
   const dataSha = await revise(env, id, data, by, now);
   // Its history begins (P0-2): version 1, the page as it was put up.
-  await record(env.DB, id, { title, subtitle, cover, color, html: await shaOf(html), sent: html !== b.html ? await shaOf(b.html as string) : null, data: dataSha, files: await filesOfAssets(assets), by, via: viaOf(by), message: typeof b.change_description === 'string' ? b.change_description.slice(0, 200) : null }, now);
+  await record(env.DB, id, { title, subtitle, cover: pic, color, html: await shaOf(html), sent: html !== b.html ? await shaOf(b.html as string) : null, data: dataSha, files: await filesOfAssets(assets), by, via: viaOf(by), message: typeof b.change_description === 'string' ? b.change_description.slice(0, 200) : null }, now);
   await kept(env.DB, tiffin.id, by, now);
-  // A page with no picture of its own gets its first screen as its card's picture now, after the answer (covers.ts).
+  // A page no check played (none asked, or the day's looks spent) has its first screen shot now, after the answer (covers.ts).
   const wait = (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT;
-  if (!cover && wait && env.CSIDE) wait(coverNow(env as Parameters<typeof coverNow>[0], id).catch(() => false));
+  if (!pic && !shot && wait && env.CSIDE) wait(coverNow(env as Parameters<typeof coverNow>[0], id).catch(() => false));
   // A connected app's word on its own work is kept with the page; the app's own agent is measured from its run (src/page/meta.ts).
   if (by !== 'tiffin') await recordReported(env.DB, id, by, reportedOf(b.meta), now).catch(() => undefined);
   // Kept on the static gate alone (no eyes, or the day's looks spent): said so on its meta, never passed as played.
@@ -389,7 +394,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // The gates it was kept under, as measured: on its meta, and to the agent that sent it.
   if (judged) await recordGate(env.DB, id, judged).catch(() => undefined);
   const k = await linkKey(env, id);
-  return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover, color, updated_at: now, lounge_at: null }, env.APP_ORIGIN ?? ''), about, ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}), ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}) }, 200];
+  return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover: pic, color, updated_at: now, lounge_at: null }, env.APP_ORIGIN ?? ''), about, ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}), ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}) }, 200];
 }
 
 /** What an update changed, said back to the agent that sent it. */
@@ -400,7 +405,7 @@ export type Changed = { html: true; files: number; data: boolean; title: boolean
  * old html until everything the new one names is there. Files it had and did not send stay. Its Lounge copy keeps what
  * was shared, its data aside (patchData): the owner shares again to bring the copy up to date.
  */
-async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was: Row & { link_gen: number }, u: { title: string; subtitle: string | null; cover: string | null; color: string; html: string; sent: string; assets: Asset[]; data: string | null; b: Record<string, unknown>; by: string; message: string | null; unchecked: boolean; deferred: boolean; judged: Gates | null; coverGiven: boolean }): Promise<Manifest & { changed: Changed; link?: string; version: number }> {
+async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was: Row & { link_gen: number }, u: { title: string; subtitle: string | null; cover: string | null; color: string; html: string; sent: string; assets: Asset[]; data: string | null; b: Record<string, unknown>; by: string; message: string | null; unchecked: boolean; deferred: boolean; judged: Gates | null; coverGiven: boolean; shot?: boolean; card?: string }): Promise<Manifest & { changed: Changed; link?: string; version: number }> {
   const id = was.id, now = Math.max(Date.now(), was.updated_at + 1);
   // What it is now is kept first (P0-2): the bytes of every file this update overwrites, once.
   const prev = await current(env, was);
@@ -417,6 +422,9 @@ async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was:
   if (u.html !== u.sent) await env.R2.put(key(id, 'sent.html'), u.sent, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
   else await env.R2.delete(key(id, 'sent.html'));
   await env.R2.put(key(id, 'index.html'), u.html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
+  // Its first screen changed: a cover tiffin shot is the one the check just shot; a cover the maker chose stays.
+  const ours = !u.coverGiven && (u.cover === null || u.cover === COVER_NAME);
+  if (ours && u.card) { await env.R2.put(key(id, 'assets/' + COVER_NAME), Uint8Array.from(atob(u.card), (c) => c.charCodeAt(0)), { httpMetadata: { contentType: 'image/jpeg' } }); u = { ...u, cover: COVER_NAME }; }
   // What it is about stays as its upload said, unless the update says it again (tags.ts); what the html is like is read again.
   const before = featRead((await env.DB.prepare('SELECT feat FROM pages WHERE id = ?').bind(id).first<{ feat: string | null }>())?.feat ?? null);
   const about = u.b.category !== undefined || u.b.tags !== undefined || u.b.audience !== undefined ? aboutOf(u.b, u.title, null) : before?.cat ? { cat: before.cat, ...(before.tags ? { tags: before.tags } : {}), ...(before.aud ? { aud: before.aud } : {}) } : undefined;
@@ -429,9 +437,9 @@ async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was:
     if (await env.DB.prepare('SELECT 1 FROM pages WHERE id = ? AND origin = ? AND made_by = ?').bind(copy, SHARED, was.made_by).first()) await env.R2.put(key(copy, 'data.json'), u.data, { httpMetadata: { contentType: 'application/json' } });
   }
   await kept(env.DB, was.track_id, u.by, now);
-  // Its first screen changed: a cover tiffin shot is shot again; a cover the maker chose stays.
+  // No check played it (none asked, or the day's looks spent): its first screen is shot now, after the answer.
   const wait = (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT;
-  if (!u.coverGiven && (u.cover === null || u.cover === COVER_NAME) && wait && env.CSIDE) wait(coverNow(env as Parameters<typeof coverNow>[0], id).catch(() => false));
+  if (ours && !u.shot && !u.card && wait && env.CSIDE) wait(coverNow(env as Parameters<typeof coverNow>[0], id).catch(() => false));
   await env.DB.prepare('UPDATE page_meta SET unchecked = ?, look_due = ? WHERE page_id = ?').bind(u.unchecked ? 1 : 0, u.unchecked && u.deferred ? now : null, id).run().catch(() => undefined);
   if (u.judged) await recordGate(env.DB, id, u.judged).catch(() => undefined);
   const k = await linkKey(env, id);

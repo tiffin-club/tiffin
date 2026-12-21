@@ -47,7 +47,7 @@ export const heldBy = (_by: string): Hold => 'advise';
 export const playedBy = (_by: string): Hold => 'block';
 
 /** What `played` found, and how: `deferred` when the day's C-Side budget was spent, `reused` when the same upload was looked at before. */
-export interface Played { faults: Fault[]; looked: boolean; gates: Gates; deferred?: boolean; reused?: boolean }
+export interface Played { faults: Fault[]; looked: boolean; gates: Gates; deferred?: boolean; reused?: boolean; /** The first screen the look shot (critic.ts coverOf); never kept with a reused look. */ card?: string }
 
 /**
  * The page played on the phone screens in C-Side, as the house's own are (no model is asked), and judged by the five
@@ -89,5 +89,5 @@ export async function played(env: CSideEnv & MeterEnv, person: string, html: str
   }
   // A look that played is kept for the next upload of the same files; not the smoke, nor a pass seen on the phone alone.
   if (!look.smoke && !(look.screens === 1 && !out.faults.length)) await keepLook(env.DB, hash, out);
-  return out;
+  return look.card ? { ...out, card: look.card } : out;
 }
