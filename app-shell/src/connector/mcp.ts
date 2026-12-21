@@ -6,7 +6,7 @@ import { FRESH } from '../track/character.js';
 import { storeUrl, type Fetch } from '../store/read.js';
 import { makeTiffin, publishTiffin, spendMake, type StoreEnv } from '../store/routes.js';
 import { keepTrack } from '../track/track.js';
-import { bearer, sameApp, type Scope } from './oauth.js';
+import { bearer, type Scope } from './oauth.js';
 import { historyOf, pagesIn, patchData, publishPage, revertPage, rowOf, updatePage } from '../page/bundle.js';
 import { current, versionOf } from '../page/versions.js';
 import { trashOf, trashPage, untrashPage } from '../page/trash.js';
@@ -216,7 +216,7 @@ const TOOLS = [
   // approval sheet on every fix): each version is kept and revert_page brings one back, as set_page_data's data is.
   {
     name: 'update_page',
-    description: 'Change a page you put up on tiffin, under the same link: when the person asks to fix or change a page of theirs, send its whole html again (or an upload_id) with its id, instead of publishing another page. Its link, comments, views and place in the Lounge stay. It is checked at the same gate as a new page; until it passes, the page keeps playing as it was. Files you send join or replace the page\'s files of the same path; the ones you do not send stay. Title, subtitle, cover, color and data stay as they are unless you send them. Say in change_description, in one line the person would read, what you changed. A page that should keep up with a public JSON API with no key gets keep, or declares it in its head (tiffin-keep), as for publish_page, and is kept from then on.',
+    description: 'Change a page of the person\'s on tiffin, under the same link, whichever app or model made it: when the person asks to fix or change a page of theirs, send its whole html again (or an upload_id) with its id, instead of publishing another page. Its link, comments, views and place in the Lounge stay. It is checked at the same gate as a new page; until it passes, the page keeps playing as it was. Files you send join or replace the page\'s files of the same path; the ones you do not send stay. Title, subtitle, cover, color and data stay as they are unless you send them. Say in change_description, in one line the person would read, what you changed. A page that should keep up with a public JSON API with no key gets keep, or declares it in its head (tiffin-keep), as for publish_page, and is kept from then on.',
     inputSchema: { type: 'object', properties: {
       id: { type: 'string', description: 'The page to change, pg_..., from publish_page or tiffin_pages' },
       change_description: { type: 'string', maxLength: 200, description: 'What you changed, in one line the person would read, such as "Bigger tide chart, Friday added"' },
@@ -311,7 +311,7 @@ const TOOLS = [
   },
   {
     name: 'set_page_data',
-    description: 'Give a page you published new data, without making it again: the page reads it as window.__INITIAL_DATA__ the next time it opens. Use it when what the page is about moves (a score, a price, a forecast).',
+    description: 'Give a page of the person\'s new data, whichever app or model made it, without making it again: the page reads it as window.__INITIAL_DATA__ the next time it opens. Use it when what the page is about moves (a score, a price, a forecast).',
     inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The page\'s id, pg_...' }, data: { description: 'Its whole new data' }, change_description: { type: 'string', maxLength: 200, description: 'Optional: what changed, in a line the person would read in the page\'s history' } }, required: ['id', 'data'], additionalProperties: false },
     annotations: { title: 'Update a page\'s data', readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   },
@@ -574,7 +574,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     if ('error' in out) return (text([SAID[out.error] ?? out.error, ...(judgedOf(out).repair ? [`fix this one line first: ${judgedOf(out).repair!.line}`] : []), ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`), ...(judgedOf(out).gates ? [gatesLine(judgedOf(out).gates!)] : [])].join('\n'), true));
     // The same upload sent again made nothing new (src/page/bundle.ts sameUpload): it is told so, with the link.
     const again = 'again' in out ? (out as { again: 'up' | 'checking' }).again : null;
-    // Which app put it up, so another app let change pages does not change it (A2).
+    // Which app put it up, kept as its origin. Any app the person let change pages may change it (owner 12-21).
     if (app && name === 'publish_page' && !again) await env.DB!.prepare('UPDATE pages SET made_app = ? WHERE id = ? AND made_app IS NULL').bind(app, out.id).run();
     if (again) return { ...(text(again === 'up'
       ? `${out.title} is already up: this is the html and files of a page in their Mine, so nothing new was made. Its link: ${out.link ?? out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}\nTo change it, use update_page with this id.`
@@ -601,12 +601,6 @@ const NEED: Record<string, Scope[]> = {
   list_datasets: ['datasets'], get_dataset: ['datasets'], create_dataset: ['datasets'], write_dataset_rows: ['datasets'], delete_dataset: ['datasets'],
   squirrel_inbox: ['journal'], squirrel_draft: ['journal'], squirrel_events: ['journal'], squirrel_note: ['journal'],
 };
-/** The tools that change one page, by the argument naming it: bound to the app that put it up (A2). */
-const BOUND: Record<string, string> = { update_page: 'id', set_page_data: 'id', revert_page: 'id', page_action: 'page' };
-async function anotherApps(db: D1Database, page: string, app: string): Promise<boolean> {
-  const made = (await db.prepare('SELECT made_app FROM pages WHERE id = ?').bind(page).first<{ made_app: string | null }>())?.made_app;
-  return Boolean(made) && !(await sameApp(db, made!, app));
-}
 const DOES: Record<Scope, string> = { 'pages:create': 'put up pages', 'pages:edit': 'change pages', 'pages:trash': 'move pages to the Trash', datasets: 'keep data for pages', journal: 'read or draft the journal' };
 
 export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Promise<Response> {
@@ -634,9 +628,6 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         // What the person let this app do (A2): a tool outside it is refused, saying what to allow; an upload's then too.
         const then = name === 'start_page_upload' && args.then && typeof args.then === 'object' ? String((args.then as { tool?: unknown }).tool ?? '') : '';
         const short = [String(name), ...(then ? [then] : [])].map((t) => NEED[t]).find((need) => need && !need.some((x) => who.scopes.includes(x)));
-        // A page another app put up is not this app's to change, where the person gave it scopes (A2); a token of before is not bound.
-        const edits = BOUND[String(name)] ? String(args[BOUND[String(name)]!] ?? '') : then === 'update_page' ? String(((args.then as { arguments?: { id?: unknown } }).arguments?.id) ?? '') : '';
-        if (!short && who.bound && edits && (await anotherApps(env.DB!, edits, who.app))) return ok(m.id, text('Another AI app put this page up, and this app may change only the pages it put up and the ones the person made. The person can change it in tiffin, or ask the app that put it up.', true));
         if (short) return ok(m.id, text(`The person did not let this app ${short.map((x) => DOES[x]).join(' or ')} when they connected it. To do it, they disconnect it in tiffin's AI apps and connect it again with that ticked.`, true));
         if (!datasetsOn(env) && DATASET_TOOLS.includes(String(name))) return err(m.id, -32602, 'Unknown tool');
         if (name === 'keep_track') {

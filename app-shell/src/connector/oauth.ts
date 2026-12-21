@@ -172,11 +172,11 @@ export async function token(request: Request, db: D1Database, now = Date.now(), 
 }
 
 /** The person an app's access token stands for, the app, and what it may do; a token another origin gave out is not taken here (A2). */
-export async function bearer(request: Request, db: D1Database, audience: string | null = null): Promise<{ person: string; app: string; scopes: Scope[]; bound: boolean } | null> {
+export async function bearer(request: Request, db: D1Database, audience: string | null = null): Promise<{ person: string; app: string; scopes: Scope[] } | null> {
   const t = (request.headers.get('authorization') ?? '').match(/^Bearer ([A-Za-z0-9_-]{20,100})$/)?.[1];
   if (!t) return null;
   const r = await db.prepare("SELECT t.person_id, t.app_id, t.scope FROM app_tokens t WHERE t.hash = ? AND t.kind = 'access' AND t.expires_at > ? AND (t.audience IS NULL OR ? IS NULL OR t.audience = ?) AND NOT EXISTS (SELECT 1 FROM app_paused p WHERE p.person_id = t.person_id AND p.app_id = t.app_id)").bind(await sha(t), Date.now(), audience, audience).first<{ person_id: string; app_id: string; scope: string | null }>();
-  return r && { person: r.person_id, app: r.app_id, scopes: r.scope === null ? [...SCOPES] : SCOPES.filter((x) => r.scope!.split(' ').includes(x)), bound: r.scope !== null };
+  return r && { person: r.person_id, app: r.app_id, scopes: r.scope === null ? [...SCOPES] : SCOPES.filter((x) => r.scope!.split(' ').includes(x)) };
 }
 
 /** The apps a person has connected, each name once (an app that registers again is the same app), and whether it can still renew its access and is switched on. */
@@ -202,16 +202,4 @@ export async function switchApp(db: D1Database, person: string, name: string, ac
     else await db.batch([db.prepare('DELETE FROM app_tokens WHERE person_id = ? AND app_id = ?').bind(person, id), db.prepare('DELETE FROM app_paused WHERE person_id = ? AND app_id = ?').bind(person, id)]);
   }
   return true;
-}
-
-/**
- * Whether two registrations are one app (A2): the same id, or both returning answers to one https host. An app registers
- * anew often (staging 12-21: 26 registrations each for two apps), and a code only ever goes to a registered address, so
- * a host cannot be borrowed; an address on the person's own machine is anyone's and matches by id alone.
- */
-export async function sameApp(db: D1Database, a: string, b: string): Promise<boolean> {
-  if (a === b) return true;
-  const hosts = async (id: string): Promise<string[]> => ((await appOf(db, id))?.redirects ?? []).flatMap((u) => { try { const x = new URL(u); return x.protocol === 'https:' && !['localhost', '127.0.0.1'].includes(x.hostname) ? [x.host] : []; } catch { return []; } });
-  const [ha, hb] = await Promise.all([hosts(a), hosts(b)]);
-  return ha.some((h) => hb.includes(h));
 }
