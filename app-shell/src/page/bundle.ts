@@ -3,6 +3,7 @@ import { aboutOf, type About } from './tags.js';
 import { coverNow } from './covers.js';
 import { SHARED, copyIdOf, shareCopy } from './copy.js';
 import { canSee, linkKey, type LinkEnv } from './link.js';
+import { live, type LiveEnv } from './live.js';
 import { detailsOf, view, VISITOR } from './views.js';
 import { sentFiles, zip, zipName } from './export.js';
 import { fileOf } from './paths.js';
@@ -52,7 +53,7 @@ import { isTwin } from '../gate.js';
  * - Libraries come from the CDNs every page may use (src/play/serve.ts), never as a page's own files: Pickle's maker
  *   spent minutes checking a 590 KB engine uploaded with one page (owner's screenshots, 12-09).
  */
-export interface PageEnv extends LinkEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; /** Which Worker on a shared D1 this is (wrangler.toml): 'hermes' on hermes.tiffin.club; none elsewhere. */ PLACE?: string; /** A twin's Lounge start, ms (loungeSince). */ LOUNGE_SINCE?: string; CSIDE?: Fetcher; /** A twin's own day's pages, from wrangler.toml's env vars (#597). Production never sets it. */ PAGES_PER_DAY?: string; /** A twin's own day's uploads (UPLOADS_PER_DAY, src/track/quota.ts). Production never sets it. */ UPLOADS_PER_DAY?: string }
+export interface PageEnv extends LinkEnv, Partial<Omit<LiveEnv, 'DB'>> { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; /** Which Worker on a shared D1 this is (wrangler.toml): 'hermes' on hermes.tiffin.club; none elsewhere. */ PLACE?: string; /** A twin's Lounge start, ms (loungeSince). */ LOUNGE_SINCE?: string; CSIDE?: Fetcher; /** A twin's own day's pages, from wrangler.toml's env vars (#597). Production never sets it. */ PAGES_PER_DAY?: string; /** A twin's own day's uploads (UPLOADS_PER_DAY, src/track/quota.ts). Production never sets it. */ UPLOADS_PER_DAY?: string }
 
 /** The card a feed shows before the page is opened. */
 /** `advice`: what the gate found in a page it kept all the same (a connected app's), for its agent to fix on the next page. */
@@ -580,7 +581,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   // A file by assets/<path>, or by its bare path: a page made beside its files (an Explore work's video: 'loop.mp4', 12-21;
   // a built app's img/pic.jpg) names it so, and under <base href="/play/<id>/"> that asks for /play/<id>/<path>.
   const play = path.match(new RegExp(`^/play/(${ID})(?:/(.+))?$`));
-  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|audit|share|link|view|details|export))?)?$`));
+  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|audit|share|link|view|details|export|live))?)?$`));
   const up = path.match(new RegExp(`^/api/pages/(${ID})/assets/(.+)$`));
   if (!play && !api && !up) return null;
   if (!env.DB || !env.R2) return play ? new Response('Not found', { status: 404 }) : json({ error: 'NOT_HERE' }, 404);
@@ -653,6 +654,13 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const track = await env.DB.prepare('SELECT subject FROM tracks WHERE id = ?').bind(row.track_id).first<{ subject: string }>();
     const look = { tiffin: track?.subject ?? row.title, color: row.color, title: row.title, ...(row.origin === 'person' ? { uploaded: true as const } : {}) };
     return json({ ...manifestOf(row, env.APP_ORIGIN ?? url.origin), look, ...(viewer?.id === row.made_by ? { own: look } : {}) });
+  }
+  // Live (src/page/live.ts): a page's moving values, for whoever it plays for, signed in or not.
+  if (id && what === 'live' && method === 'GET') {
+    const row = await rowOf(env.DB, id);
+    const viewer = await personOf(request, env.DB);
+    if (!row || !(await canSee(env, row, viewer?.id ?? null, url.searchParams.get('k')))) return json({ error: 'NOT_FOUND' }, 404);
+    return live({ ...env, DB: env.DB }, request, id, { get });
   }
   // A view, and a page's Details, are for whoever it plays for, signed in or not (src/page/views.ts).
   if (id && ((what === 'view' && method === 'POST') || (what === 'details' && method === 'GET'))) {

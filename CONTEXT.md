@@ -235,6 +235,13 @@ What a page shows that will change (a score, a price, a forecast). It is in the 
 curator can change it without making the page again.
 _Avoid_: state, props, payload
 
+**Live**:
+A pipe that keeps its page's data moving while someone watches (owner 2026-12-21): it names `every`, seconds between
+reads, 30 at the least. The edge reads its API once for everyone watching and keeps the answer `every` seconds; nothing
+is read when nobody watches, and nothing is stored. The page hears each new value and changes with it
+(src/page/live.ts).
+_Avoid_: stream, realtime, push
+
 **Fresh**:
 An item of a page's data that came in since its person last looked. The app marks it for them when it serves the
 page; a page shows it by place, weight or motion, never with a word like "new". Someone who never looked sees nothing

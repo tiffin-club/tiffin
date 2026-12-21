@@ -25,7 +25,7 @@ export type Kind = (typeof KINDS)[number];
  * data by a mapping agreed at upload (into: page data path -> picked path), so keeping it asks no model. It is the default
  * for an API-shaped page; the model is kept for what has to be read and written again, like news.
  */
-export interface Source { kind: Kind; url: string; gives: string[]; pick?: string[]; tool?: string; args?: Record<string, unknown>; into?: Record<string, string>; page?: string }
+export interface Source { kind: Kind; url: string; gives: string[]; pick?: string[]; tool?: string; args?: Record<string, unknown>; into?: Record<string, string>; page?: string; /** A live pipe: seconds between reads while someone watches (src/page/live.ts). */ every?: number }
 /** What the keeper marked of a source the last time it read it. */
 export interface Mark { etag?: string; modified?: string; hash?: string; items?: string[]; robots?: { ok: boolean; at: number } }
 export type Seen = Record<string, Mark>;
@@ -80,7 +80,7 @@ export function sourceOf(raw: unknown): Source | null {
     if (o.pick.some((p) => typeof p !== 'string' || !/^[\w-]+(\.[\w-]+){0,7}$/.test(p))) return null;
     s.pick = o.pick as string[];
   }
-  const p = raw as { into?: unknown; page?: unknown };
+  const p = raw as { into?: unknown; page?: unknown; every?: unknown };
   if (p.into !== undefined || p.page !== undefined) {
     // A pipe: an api with picks, one page of the tiffin, at most ten fields, each from a path it picks.
     if (s.kind !== 'api' || !s.pick || typeof p.page !== 'string' || !/^pg_[a-z0-9]{1,40}$/.test(p.page)) return null;
@@ -90,10 +90,17 @@ export function sourceOf(raw: unknown): Source | null {
     s.into = Object.fromEntries(into) as Record<string, string>;
     s.page = p.page;
   }
+  if (p.every !== undefined) {
+    // Live (CONTEXT.md): only a pipe moves a page while it is watched, and never faster than LIVE_FLOOR seconds.
+    if (!s.into || typeof p.every !== 'number' || !Number.isFinite(p.every)) return null;
+    s.every = Math.min(LIVE_MOST, Math.max(LIVE_FLOOR, Math.round(p.every)));
+  }
   return s;
 }
 
 const PATH = /^[\w-]+(\.[\w-]+){0,7}$/;
+/** A live pipe's reads, in seconds: at least half a minute apart (owner 12-21, no endless backend), at most an hour. */
+export const LIVE_FLOOR = 30, LIVE_MOST = 3600;
 
 /**
  * A pipe's next data for its page: the page's data as it is, with each mapped field set to what the source picked. Null when
