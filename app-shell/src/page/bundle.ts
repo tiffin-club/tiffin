@@ -15,6 +15,7 @@ import { freshFor, looked, seenOf, withoutFresh } from './fresh.js';
 import { bake, cookieOf, personOf } from '../account/auth.js';
 import { withBridge } from '../play/bridge.js';
 import { withFonts } from '../play/fonts.js';
+import { withGoogleHome, withPresets } from '../play/googlefonts.js';
 import { withSound } from '../play/sound.js';
 import { withWorkers } from '../play/workers.js';
 import { playHeaders, privateHost } from '../play/serve.js';
@@ -86,6 +87,10 @@ const KINDS: Readonly<Record<string, string>> = {
   // 3D and what drives it: models, their buffers, compressed textures, environment light and decoders (draco, basis).
   // None runs when opened by itself (the asset route serves every file sandboxed, default-src 'none').
   glb: 'model/gltf-binary', gltf: 'model/gltf+json', bin: 'application/octet-stream', ktx2: 'image/ktx2', hdr: 'image/vnd.radiance', wasm: 'application/wasm',
+  // Read, never run (owner 12-21: Explore works carry their data as .txt, their notices as .md, fonts as .ttf): text,
+  // tables, documents and typefaces a page fetches or links. Served like the rest, sandboxed with default-src 'none'.
+  ttf: 'font/ttf', otf: 'font/otf', txt: 'text/plain; charset=utf-8', md: 'text/markdown; charset=utf-8', csv: 'text/csv; charset=utf-8',
+  xml: 'application/xml', pdf: 'application/pdf',
 };
 const ID = 'pg_[a-z0-9]{12,32}';
 
@@ -119,9 +124,22 @@ export const rooted = (html: string): string => html.replace(/(\s(?:src|href)\s*
 export function lookFilesOf(html: string, assets: readonly { name: string; type: string; bytes: Uint8Array }[]): { name: string; type: string; base64: string }[] {
   const all = assets.map((a) => ({ name: a.name, type: a.type, base64: base64Of(a.bytes) }));
   if (html.length + all.reduce((n, f) => n + f.base64.length, 0) <= LOOK_MAX) return all;
-  const texts = [html, ...assets.filter((a) => /\.(m?js|css|json|html?|svg|txt)$/i.test(a.name)).map((a) => new TextDecoder().decode(a.bytes))];
+  const texts = [html, ...assets.filter((a) => /\.(m?js|css|json|html?|svg|txt|md|csv|xml)$/i.test(a.name)).map((a) => new TextDecoder().decode(a.bytes))];
   return all.filter((f) => texts.some((t) => t.includes(f.name.split('/').pop()!)));
 }
+/**
+ * A link to an http:// address made https:// (owner 12-21: a credit link to http:// refused a whole page). A page leaves
+ * only by https (src/play/bridge.ts), so an http link would do nothing; most sites answer both. Said back to its maker.
+ */
+export function httpsLinks(html: string): { html: string; advice: string[] } {
+  const changed = new Set<string>();
+  const out = html.replace(/(<a\b[^>]*?\bhref\s*=\s*["']?)http:\/\/(?=[a-z0-9])/gi, (all, head: string, at: number) => {
+    changed.add(html.slice(at + head.length, at + head.length + 60).split(/["'\s>]/)[0]!);
+    return head + 'https://';
+  });
+  return { html: out, advice: changed.size ? [`links to http:// were made https:// so they open from tiffin (${[...changed].slice(0, 3).join(', ')}); check each still opens`] : [] };
+}
+
 const newId = (): string => 'pg_' + Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => b.toString(36).padStart(2, '0')).join('');
 const text = (v: unknown, max: number): string | null => {
   if (typeof v !== 'string') return null;
@@ -235,7 +253,10 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const subtitle = b.subtitle === undefined || b.subtitle === null ? null : text(b.subtitle, 120);
   if (b.subtitle !== undefined && b.subtitle !== null && !subtitle) return [{ error: 'BAD_SUBTITLE' }, 400];
   if (typeof b.html !== 'string' || b.html.length > PAGE_ALL_MAX * 1.4) return [{ error: 'BAD_HTML' }, 400];
-  const lifted = liftInline(rooted(b.html)), html = lifted.html;
+  const lifted = liftInline(rooted(b.html));
+  // Its Google Fonts are kept by tiffin and its http links made https (owner 12-21): it looks and links as it was made,
+  // and still reaches no server. Said back to its maker; the page as sent is kept for export (sent.html).
+  const secure = httpsLinks(lifted.html), fonts = await withGoogleHome(env.R2, secure.html, get), html = fonts.html;
   if (!html.trim() || html.length > MAX_HTML) return [{ error: 'BAD_HTML' }, 400];
   const given = b.assets === undefined ? [] : b.assets;
   if (!Array.isArray(given)) return [{ error: 'BAD_ASSET' }, 400];
@@ -289,7 +310,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     if (said !== 'allowed') return [{ error: 'CHECK_FAILED', faults: said === 'sent' || said === 'waiting' ? meant.map((f) => ({ ...f, says: said === 'sent' ? 'appeal received: a person looks at this page before it can go up; send it again unchanged later to see the answer' : 'the appeal is still waiting for a person; send it again unchanged later to see the answer' })) : said === 'upheld' ? meant.map((f) => ({ ...f, says: f.says.replace(/; if this is wrong.*$/, '; a person read the appeal and kept this refusal, which is final') })) : meant }, 422];
   }
   // Played on the phone screens as the house's own pages are, with the files it names; what is never kept is sent back.
-  let advice = [...(hold === 'advise' ? gate.map((f) => f.says) : []), ...clean.tell, ...filesClean.tell];
+  let advice = [...secure.advice, ...fonts.advice, ...(hold === 'advise' ? gate.map((f) => f.says) : []), ...clean.tell, ...filesClean.tell];
   let unchecked = false, deferred = false, judged: Gates | null = null;
   const look = playedBy(by);
   const files = look ? lookFilesOf(html, assets) : [];
@@ -418,7 +439,7 @@ export async function playable(env: { DB: D1Database; R2: R2Bucket }, id: string
   if (!html) return null;
   const kit = briefKitOf((await env.DB.prepare('SELECT t.kit FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ?').bind(id).first<{ kit: string | null }>())?.kit ?? null);
   const data = withKit(viewer ? freshFor(kept, await seenOf(env.DB, id, viewer)) : kept, kit);
-  return { html: withBridge(withSound(withWorkers(withInitialData(withFonts(withFloor(pinnedThree(await html.text()))), data, at)))), data };
+  return { html: withBridge(withSound(withWorkers(withInitialData(withPresets(withFonts(withFloor(pinnedThree(await html.text())))), data, at)))), data };
 }
 
 /** What one person kept on a page (tiffin.action), {} when nothing. */
