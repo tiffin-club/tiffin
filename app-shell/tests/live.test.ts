@@ -21,7 +21,8 @@ function edge(clock: { now: number }) {
   return {
     kept,
     cache: {
-      match: async (k: Request | string) => { const e = kept.get(typeof k === 'string' ? k : k.url); return e && e.until > clock.now ? e.r.clone() : undefined; },
+      // A response out of the Workers cache has immutable headers: the worker setting its own on it throws (1101 on staging, 12-21).
+      match: async (k: Request | string) => { const e = kept.get(typeof k === 'string' ? k : k.url); if (!e || e.until <= clock.now) return undefined; const r = e.r.clone(); r.headers.set = () => { throw new TypeError("Can't modify immutable headers."); }; return r; },
       put: async (k: Request | string, r: Response) => { const age = Number(/max-age=(\d+)/.exec(r.headers.get('cache-control') ?? '')?.[1] ?? 0); kept.set(typeof k === 'string' ? k : k.url, { r: r.clone(), until: clock.now + age * 1000 }); },
     } as unknown as Cache,
   };
@@ -64,7 +65,11 @@ describe('a live pipe', () => {
     expect(first.status).toBe(200);
     expect(await first.json()).toEqual({ set: { iss: { lat: 41.2, lon: -73.9, sun: 'eclipsed' } }, every: 30, at: w.clock.now });
     // A thousand viewers in the same half minute: the API is asked once.
-    for (let i = 0; i < 1000; i++) await live(w.env, ask(w.id), w.id, { get: w.get, cache: e.cache, now: w.clock.now + 20_000 });
+    for (let i = 0; i < 1000; i++) {
+      const hit = await live(w.env, ask(w.id), w.id, { get: w.get, cache: e.cache, now: w.clock.now + 20_000 });
+      // The worker sets its own headers on every answer (src/worker.ts): a hit must take them.
+      expect(() => hit.headers.set('strict-transport-security', 'max-age=1')).not.toThrow();
+    }
     expect(w.asked()).toBe(1);
     // After every seconds the next viewer reads it again, and sees it move.
     w.move(42.0); w.clock.now += 31_000;
