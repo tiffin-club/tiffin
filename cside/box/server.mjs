@@ -4,7 +4,8 @@
  * It runs only Campsite's own code (the page-side strings in worker/agents/siteqa.ts, brandSeen.ts, pages.ts): no
  * model-written script runs here (that was check-sandbox, option B).
  *
- *   POST /load  { page?, loads: [{ html | url, viewport, net, ua?, stub?, settleMs?, settle?: 'words', openMs?, steps: [step] }] }
+ *   POST /load  { page?, files?: [{ name, type, base64 }], loads: [{ html | url, viewport, net, ua?, stub?, settleMs?, settle?: 'words', openMs?, steps: [step] }] }
+ *               files: the page's own, answered under page.mjs OWN (the page sends <base href="OWN">) to every load
  *               every load in its own context, in parallel; one load gives many outputs. A load with neither html nor url
  *               plays the top-level page, so a look sends its page (photos inlined) once, not once per screen:
  *               step = { eval: string } | { seek: number } | { shot: { qualities: number[], maxChars: number } } | { text: number }
@@ -26,7 +27,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import { execFile } from 'node:child_process';
 import { chromium } from 'playwright-core';
-import { withStub, STUB, allowedHost } from './page.mjs';
+import { withStub, STUB, allowedHost, ownFile, filesOf } from './page.mjs';
 import { FIND_JS, SCROLL_JS, pickPictures } from './pictures.mjs';
 import { webSettled } from './settle.mjs';
 
@@ -117,7 +118,7 @@ async function stills(page, o) {
   return out;
 }
 
-async function one(b, l, page0) {
+async function one(b, l, page0, files = new Map()) {
   const t0 = performance.now();
   const { width = 390, height = 844, deviceScaleFactor = 1, isMobile = false, hasTouch = false } = l.viewport ?? {};
   const context = await b.newContext({ viewport: { width, height }, deviceScaleFactor, isMobile, hasTouch, serviceWorkers: 'block', acceptDownloads: false, ...(l.ua ? { userAgent: l.ua } : {}) });
@@ -127,6 +128,9 @@ async function one(b, l, page0) {
   try {
     await context.route('**/*', (r) => {
       const q = r.request(), u = q.url(), type = q.resourceType();
+      // The page's own files, before anything is logged or let out: they are where it plays, not a site it reached for.
+      const own = ownFile(u, files);
+      if (own) return r.fulfill(own);
       let ok = u.startsWith('data:') || u.startsWith('blob:') || u.startsWith('about:');
       if (!ok && asked.size < 30 && ['script', 'fetch', 'xhr', 'websocket'].includes(type)) asked.add(u.slice(0, 300));
       if (!ok && l.net === 'work') { try { ok = ['script', 'stylesheet', 'font'].includes(type) && allowedHost(new URL(u).hostname); } catch { ok = false; } }
@@ -184,8 +188,8 @@ async function one(b, l, page0) {
 async function load(body) {
   const loads = Array.isArray(body?.loads) ? body.loads.slice(0, MAX_LOADS) : [];
   const t0 = performance.now(), b = await getBrowser(), launchMs = Math.round(performance.now() - t0);
-  const page = typeof body?.page === 'string' ? body.page : null;
-  const outs = await Promise.all(loads.map((l) => one(b, l, page)));
+  const page = typeof body?.page === 'string' ? body.page : null, files = filesOf(body?.files);
+  const outs = await Promise.all(loads.map((l) => one(b, l, page, files)));
   return { outs, launchMs, ms: Math.round(performance.now() - t0) };
 }
 
