@@ -68,8 +68,8 @@ async function world() {
 type Manifest = { id: string; tiffin: string; title: string; subtitle: string | null; cover: string | null; appUrl: string; updatedAt: number };
 const BANFF = { subject: 'Banff trip', title: 'Banff, this week', subtitle: 'Lakes, trails and tables', html: HTML, assets: [{ name: 'lake.jpg', url: 'https://img.example/lake.jpg' }], data: { n: 7 }, cover: 'lake.jpg' };
 
-async function published(w: Awaited<ReturnType<typeof world>>, go: Awaited<ReturnType<Awaited<ReturnType<typeof world>>['someone']>>) {
-  const r = await go('/api/pages', { method: 'POST', body: BANFF });
+async function published(w: Awaited<ReturnType<typeof world>>, go: Awaited<ReturnType<Awaited<ReturnType<typeof world>>['someone']>>, title = BANFF.title) {
+  const r = await go('/api/pages', { method: 'POST', body: { ...BANFF, title } });
   expect(r.status).toBe(200);
   return (await r.json()) as Manifest;
 }
@@ -241,7 +241,7 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
   // Spec 12-16: a person's own uploads, twenty a day (the day's forty pages are for all its makers together).
   it('a person uploads twenty pages a day; the twenty-first is refused and nothing of it is kept', async () => {
     const w = await world(), go = await w.someone();
-    for (let i = 0; i < 20; i++) expect((await go('/api/pages', { method: 'POST', body: BANFF })).status).toBe(200);
+    for (let i = 0; i < 20; i++) expect((await go('/api/pages', { method: 'POST', body: { ...BANFF, title: `Banff ${i}` } })).status).toBe(200);
     const before = w.kept.size;
     const r = await go('/api/pages', { method: 'POST', body: BANFF });
     expect([r.status, ((await r.json()) as { error: string }).error]).toEqual([429, 'UPLOAD_LIMIT']);
@@ -345,7 +345,7 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect(await (await go(`/api/pages/${m.id}/meta`)).json()).toMatchObject({ source: 'person', reported: true, models: ['gpt-5'], turns: 6, tokens: { in: 90000, out: 12000 }, listUsd: 0.42, costUsd: null, ms: 63000, firstMs: 21000, enriched: true });
     expect((await other(`/api/pages/${m.id}/meta`)).status).toBe(403);
     // What is not a number or a name is left out, never kept.
-    const odd = (await (await go('/api/pages', { method: 'POST', body: { ...BANFF, meta: { model: '<script>', turns: -3, tokens_in: 'many', ms: 1e12 } } })).json()) as Manifest;
+    const odd = (await (await go('/api/pages', { method: 'POST', body: { ...BANFF, title: 'Banff, again', meta: { model: '<script>', turns: -3, tokens_in: 'many', ms: 1e12 } } })).json()) as Manifest;
     expect(await (await go(`/api/pages/${odd.id}/meta`)).json()).toMatchObject({ models: [], turns: null, tokens: null, ms: null });
   });
 
@@ -501,7 +501,7 @@ describe('the owner hides or deletes a page, and sees how it was made', () => {
   it('deletes a page into the Trash, and erases it whole with its files on Delete forever; nobody else may', async () => {
     const w = await world(), go = await w.someone(), other = await w.someone();
     const m = await published(w, go);
-    const keep = await published(w, go);
+    const keep = await published(w, go, 'Banff, kept');
     expect((await other(`/api/pages/${m.id}`, { method: 'DELETE' })).status).toBe(403);
     expect([...w.kept.keys()].some((k) => k.startsWith(`pages/${m.id}/`))).toBe(true);
     expect((await go(`/api/pages/${m.id}`, { method: 'DELETE' })).status).toBe(200);
