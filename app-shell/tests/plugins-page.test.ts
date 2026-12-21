@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -30,6 +30,16 @@ describe('the Claude Code plugin, served by hermes', () => {
     const sh = await text(claudeFiles({ PLACE: 'hermes' }, ORIGIN, '/claude/install.sh'));
     const listed = sh.match(/for f in ([^;]+);/)![1]!.trim().split(/\s+/);
     for (const f of listed) expect(claudeFiles({ PLACE: 'hermes' }, ORIGIN, '/claude/' + f), f).not.toBeNull();
+  });
+  it('serves and installs every file of plugins/tiffin that Claude Code reads (12-21: see-it-play was left out, 404 on hermes)', async () => {
+    const root = new URL('../../plugins/tiffin/', import.meta.url).pathname;
+    const walk = (d: string): string[] => readdirSync(root + d).flatMap((n) => (statSync(root + d + n).isDirectory() ? walk(d + n + '/') : [d + n]));
+    const sh = await text(claudeFiles({ PLACE: 'hermes' }, ORIGIN, '/claude/install.sh'));
+    const listed = sh.match(/for f in ([^;]+);/)![1]!.trim().split(/\s+/);
+    for (const f of walk('').filter((f) => f !== 'README.md').map((f) => 'tiffin/' + f)) {
+      expect(claudeFiles({ PLACE: 'hermes' }, ORIGIN, '/claude/' + f), f).not.toBeNull();
+      expect(listed, f).toContain(f);
+    }
   });
   it('is built from plugins/ as it is now', async () => {
     // @ts-expect-error a plain script, without types

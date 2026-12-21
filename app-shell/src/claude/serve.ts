@@ -9,6 +9,6 @@ export function claudeFiles(env: { PLACE?: string }, origin: string, path: strin
   const name = path.startsWith('/claude/') ? path.slice('/claude/'.length) : '';
   const text = Object.hasOwn(CLAUDE_FILES, name) ? CLAUDE_FILES[name] : undefined;
   if (text === undefined) return null;
-  const type = name.endsWith('.sh') ? 'text/x-shellscript' : name.endsWith('.md') ? 'text/markdown' : 'application/json';
+  const type = name.endsWith('.sh') ? 'text/x-shellscript' : name.endsWith('.md') ? 'text/markdown' : name.endsWith('.mjs') ? 'text/javascript' : 'application/json';
   return new Response(text.replace(/__TIFFIN_ORIGIN__/g, origin), { headers: { 'content-type': type + '; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff' } });
 }

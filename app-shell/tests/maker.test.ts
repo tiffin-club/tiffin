@@ -1131,7 +1131,8 @@ describe('a page is touched, not only watched', () => {
     expect(PLAYBOOK).toMatch(/never a video file: no mp4, webm or gif is made or shown/);
     const read = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(d + '/' + f).isDirectory() ? read(d + '/' + f) : [d + '/' + f]));
     const here = new URL('..', import.meta.url).pathname;
-    const code = [...read(here + 'src'), ...read(here + 'web/src')].filter((f) => /\.(ts|tsx|js)$/.test(f) && !f.endsWith('bridge.gen.ts'));
+    // src/claude/files.ts is the plugin's text served to a person's own Claude Code (see-it-play reads a reference clip's stills with ffmpeg there); tiffin runs none of it.
+    const code = [...read(here + 'src'), ...read(here + 'web/src')].filter((f) => /\.(ts|tsx|js)$/.test(f) && !f.endsWith('bridge.gen.ts') && !f.endsWith('claude/files.ts'));
     expect(code.filter((f) => /ffmpeg|MediaRecorder|captureStream|mp4-muxer|webm-muxer/i.test(readFileSync(f, 'utf8')))).toEqual([]);
   });
 });
