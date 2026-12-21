@@ -1265,6 +1265,8 @@ body[data-player-full] { overflow: hidden; }
 .maker-works { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 20px 12px; }
 .maker-works .card { aspect-ratio: 3 / 4; border-radius: 16px; }
 .maker-works .card-name { font-size: 13px; line-height: 18px; font-weight: 500; }
+/* A title in its own two lines (titleparts.ts): the name, then what follows its separator, quieter and on one line. */
+.maker-works .card-rest { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--t3); }
 .maker-none { margin: 30vh 0 0; text-align: center; color: var(--t3); }
 
 /* Journal tokens (Profile.tsx Tokens): the new token shown once, in full, to copy. */
