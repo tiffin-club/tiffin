@@ -179,7 +179,7 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
   if (path === '/api/maker' && request.method === 'GET') {
     const id = url.searchParams.get('page') ?? '';
     if (!env.DB || !/^(pg_[a-z0-9]{1,40}|t-[a-z0-9-]{1,48}(\.\d{1,2})?)$/.test(id)) return json({ error: 'NOT_FOUND' }, 404);
-    const m = await makerOf(env.DB, id, placeOf(env), loungeSince(env));
+    const m = await makerOf(env.DB, id, placeOf(env), loungeSince(env), (await personOf(request, env.DB))?.id ?? null);
     return m ? json(m) : json({ error: 'NOT_FOUND' }, 404);
   }
 

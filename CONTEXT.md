@@ -277,6 +277,11 @@ is where it was; a finger to the left goes on to the Lounge; up turns to the nex
 (or a tap on a card) brings a page back out full screen. Another tiffin is picked at the foot.
 _Avoid_: grid, overview, album
 
+**Pin**:
+A maker's choice of up to three of their Lounge works to stand first on their @name page, the latest pin first; a fourth
+lets the oldest go. Only the maker pins, on their own page; everyone sees the pinned works first (`src/page/maker.ts`).
+_Avoid_: feature, highlight, star
+
 **Fork**:
 A Lounge store tiffin a person made their own with one tap on its rail: what the Lounge showed then is kept 1:1 in their
 Mine, front and back, and their agent keeps it up from the store a day apart. The original moving on never changes it

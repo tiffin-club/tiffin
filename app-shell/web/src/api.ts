@@ -87,7 +87,7 @@ export type Made = { tiffin: { id: string; name: string }; leads: Lead[]; pages:
 export type Published = { tiffin: { id: string; name: string }; pages: number; error?: undefined } | { error: string; tiffin?: undefined };
 
 /** A maker's public page (src/page/maker.ts): asked by one of their Lounge works. */
-export interface Maker { name: string; picture: string; pages: { id: string; title: string; color: string; cover?: string }[]; views: number; remixes: number }
+export interface Maker { name: string; picture: string; pages: { id: string; title: string; color: string; cover?: string; pinned?: true }[]; views: number; remixes: number; /** The person asking is this maker: their pins are switches. */ own?: true }
 
 export const api = {
   /** The person's own signals (src/marks/signals.ts): none when signed out or when the server could not be asked. */
@@ -97,6 +97,8 @@ export const api = {
   },
   sendSignals: (list: Sig[]): Promise<boolean> => (list.length ? post<{ ok?: number }>('/api/signals', { signals: list.slice(0, 50) }).then((r) => Boolean(r.ok), () => false) : Promise.resolve(true)),
   forgetSignal: async (page: string | null): Promise<boolean> => (await fetch('/api/signals' + (page ? '?page=' + encodeURIComponent(page) : ''), { method: 'DELETE', credentials: 'same-origin', headers: { 'x-tiffin': '1' } }).catch(() => null))?.ok ?? false,
+  /** The maker pins one of their Lounge works to the top of their @name page, or lets it go (src/page/maker.ts pinOf). */
+  pin: (page: string, on: boolean): Promise<{ ok?: boolean }> => post(`/api/pages/${page}/pin`, { on }),
   maker: async (page: string): Promise<Maker | null> => {
     const r = await fetch(`/api/maker?page=${encodeURIComponent(page)}`, { credentials: 'same-origin' }).catch(() => null);
     return r?.ok ? ((await r.json()) as Maker) : null;

@@ -46,6 +46,7 @@ import { bindingOf, datasetsFor, datasetsOn } from './datasets.js';
 import { remixPage, startersOf } from './remix.js';
 import { dayCap, spendUpload } from '../track/quota.js';
 import { can } from '../authz/judge.js';
+import { pinOf } from './maker.js';
 
 /*
  * The page runtime. A page the curator makes is a bundle: its own index.html, its own files (pictures,
@@ -907,7 +908,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   // A file by assets/<path>, or by its bare path: a page made beside its files (an Explore work's video: 'loop.mp4', 12-21;
   // a built app's img/pic.jpg) names it so, and under <base href="/play/<id>/"> that asks for /play/<id>/<path>.
   const play = path.match(new RegExp(`^/play/(${ID})(?:/(.+))?$`));
-  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|audit|share|link|view|details|export|live|versions|restore|untrash|forever|remix))?)?$`));
+  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|pin|audit|share|link|view|details|export|live|versions|restore|untrash|forever|remix))?)?$`));
   const up = path.match(new RegExp(`^/api/pages/(${ID})/assets/(.+)$`));
   if (!play && !api && !up) return null;
   if (!env.DB || !env.R2) return play ? new Response('Not found', { status: 404 }) : json({ error: 'NOT_HERE' }, 404);
@@ -1110,6 +1111,14 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     if (!v.ok) return json({ error: v.error }, v.status);
     await toLounge(env.DB, id, on);
     return json({ ok: true, lounge: on });
+  }
+  // The maker pins one of their Lounge works to the top of their @name page, or lets it go (src/page/maker.ts); nobody else may.
+  if (what === 'pin' && method === 'POST') {
+    const on = !(plainObject(body) && body.on === false);
+    const v = can({ kind: 'person', person: p.id }, 'pin', row);
+    if (!v.ok) return json({ error: v.error }, v.status);
+    await pinOf(env.DB, p.id, id, on);
+    return json({ ok: true, pinned: on });
   }
   // The owner takes the page out as it was sent, whole (src/page/export.ts); nobody else may.
   if (what === 'export' && method === 'GET') {
