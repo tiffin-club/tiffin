@@ -26,10 +26,11 @@ const FILES_BYTES = 5_000_000;
 /** A page whose shot failed this many times, a day or a week apart, is not tried again by the clock. */
 export const GIVE_UP_AFTER = 2;
 const FOREVER_S = 100 * 365 * 24 * 3600;
-/** The cover's name: shot in the box Focus tells a page (FOCUS_BOX), so its card and its first frame in Focus match (12-20). */
-export const COVER_NAME = 'front-focus.jpg';
-/** The name covers had when they were shot with no box: shot again, a few a tick, in the box. */
-export const OLD_COVER = 'look-front.jpg';
+/** The cover's name: the front at 1.5 s (critic.ts frontOf), shot in the box Focus tells a page (FOCUS_BOX), so its card and its first frame in Focus match (12-20). */
+export const COVER_NAME = 'tiffin-front.jpg';
+/** The names tiffin's covers had before: with no box (look-front), then at 6 s, the back of a page that tells on (front-focus,
+ *  KINETIC ZERO). Shot again, a few a tick. A name an uploader chose is never one of them. */
+export const OLD_COVERS = ['look-front.jpg', 'front-focus.jpg'] as const;
 /**
  * The box Focus tells a page on a phone (web/src/Pages.tsx measure): the island at the top, the rail on the right, the
  * way out at the foot on the left (owner 12-20: "왜 화면이 전채에서 작아지는가": the card and Focus must be the same work).
@@ -76,7 +77,7 @@ export async function coverMissing(env: CoversEnv, n = COVERS_PER_TICK, now = Da
   if (!env.CSIDE || !env.DB || !env.R2) return done;
   const db = env.DB, r2 = env.R2;
   let stop = false;
-  const rows = (await db.prepare('SELECT id FROM pages WHERE (cover IS NULL OR cover = ?) AND hidden_at IS NULL AND disabled_at IS NULL AND made_at <= ? ORDER BY cover IS NOT NULL, made_at DESC').bind(OLD_COVER, now - SETTLED_MS).all<{ id: string }>()).results;
+  const rows = (await db.prepare('SELECT id FROM pages WHERE (cover IS NULL OR cover IN (?, ?)) AND hidden_at IS NULL AND disabled_at IS NULL AND made_at <= ? ORDER BY cover IS NOT NULL, made_at DESC').bind(...OLD_COVERS, now - SETTLED_MS).all<{ id: string }>()).results;
   for (const { id } of rows) {
     if (await held(db, 'cover:' + id, now)) continue;
     if (stop || done.shot.length + done.failed.length >= n) { done.left++; continue; }
@@ -94,7 +95,7 @@ export async function coverMissing(env: CoversEnv, n = COVERS_PER_TICK, now = Da
       stop = true; continue;
     }
     await r2.put(`pages/${id}/assets/${COVER_NAME}`, Uint8Array.from(atob(front), (c) => c.charCodeAt(0)), { httpMetadata: { contentType: 'image/jpeg' } });
-    await db.prepare('UPDATE pages SET cover = ? WHERE id = ? AND (cover IS NULL OR cover = ?)').bind(COVER_NAME, id, OLD_COVER).run();
+    await db.prepare('UPDATE pages SET cover = ? WHERE id = ? AND (cover IS NULL OR cover IN (?, ?))').bind(COVER_NAME, id, ...OLD_COVERS).run();
     done.shot.push(id);
   }
   return done;
