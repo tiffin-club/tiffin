@@ -37,9 +37,9 @@ const TIFFIN = '<span class="disc"><img src="/wordmark.png" alt=""></span>';
 
 export function consentPage(p: { app: string; host: string; who: string; csrf: string }): Response {
   return page('Connect to tiffin', `<div class="pair" aria-hidden="true"><span class="disc">${appMark(p.app)}</span><span class="wire"></span>${TIFFIN}</div>
-<h1>${esc(p.app)} wants to make tiffins for you</h1>
+<h1>${esc(p.app)} wants to upload to your tiffin</h1>
 <p>Answers go back to <b>${esc(p.host)}</b>.</p>
-<ul><li>Keep what you track</li><li>See what you track and the tiffins you made</li><li>Publish pages into your own Mine, seen by no one else unless you share a link, and read what you tell it on them</li><li>Make a tiffin from a store’s address</li><li>Nothing else: it can’t buy, share or delete</li></ul>
+<ul><li>Put web apps it makes into your Mine, seen by no one else until you share a link</li><li>See your tiffins and the pages in them</li><li>Change the data a page of yours shows</li><li>Read and draft your journal</li><li>Switch it off or disconnect it at any time in AI apps</li></ul>
 <p class="who">Signed in as ${esc(p.who)}</p>
 <form method="post" action="/oauth/authorize"><input type="hidden" name="csrf" value="${esc(p.csrf)}">
 <button class="allow" name="decision" value="allow">Allow</button><button class="cancel" name="decision" value="deny">Cancel</button></form>`);

@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { mcp } from '../src/connector/mcp.js';
+import { d1 } from './d1.js';
+
+/*
+ * P0-4 (2026-12-21): what each listed tool may do, as its annotations tell Claude and ChatGPT, is held here, so a tool
+ * that comes to change or end what a person keeps (update, revert, delete) is marked destructive before it ships, and
+ * none drifts. publish_page makes a new page and is not destructive; set_page_data replaces a page's data, the way a page
+ * that keeps up is meant to be fed, and each data it had is kept (page_revisions), so it is not marked either.
+ */
+const ORIGIN = 'https://staging.tiffin.club', TOKEN = 't'.repeat(32);
+const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), (b) => b.toString(16).padStart(2, '0')).join('');
+
+async function listed(cside: boolean): Promise<{ name: string; annotations: Record<string, unknown> }[]> {
+  const { db, raw } = d1();
+  raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p', 'p@x', 'p', '', 0)").run();
+  raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0)").run();
+  raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', 'p', 'c_1', ?)").run(await sha(TOKEN), Date.now() + 60_000);
+  const env = { DB: db, APP_ORIGIN: ORIGIN, ...(cside ? { CSIDE: {} } : {}) };
+  const r = await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + TOKEN, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) }), env as never);
+  return ((await r.json()) as { result: { tools: { name: string; annotations: Record<string, unknown> }[] } }).result.tools;
+}
+
+const R = 'read', A = 'add', D = 'destructive';
+const KIND: Record<string, { k: typeof R | typeof A | typeof D; world: boolean }> = {
+  my_tiffins: { k: R, world: false },
+  publish_page: { k: A, world: false },
+  start_page_upload: { k: A, world: false },
+  append_page_chunk: { k: A, world: false },
+  open_page: { k: R, world: false },
+  page_action: { k: A, world: false },
+  set_page_data: { k: A, world: false },
+  tiffin_pages: { k: R, world: false },
+  page_status: { k: A, world: false },
+  squirrel_inbox: { k: A, world: false },
+  squirrel_draft: { k: A, world: false },
+  squirrel_events: { k: R, world: false },
+  squirrel_note: { k: A, world: false },
+  look_at_page: { k: R, world: true },
+  watch_video: { k: R, world: true },
+};
+
+describe('every listed tool says what it may do', () => {
+  it('lists 13 tools, 15 with the eyes, each held to its kind', async () => {
+    expect((await listed(false)).length).toBe(13);
+    const tools = await listed(true);
+    expect(tools.map((t) => t.name).sort()).toEqual(Object.keys(KIND).sort());
+    for (const t of tools) {
+      const want = KIND[t.name]!;
+      expect([t.name, t.annotations.readOnlyHint]).toEqual([t.name, want.k === R]);
+      expect([t.name, t.annotations.openWorldHint]).toEqual([t.name, want.world]);
+      // A tool that writes says whether it can end or overwrite what a person keeps; a reading one has nothing to say.
+      expect([t.name, t.annotations.destructiveHint]).toEqual([t.name, want.k === R ? undefined : want.k === D]);
+      expect(typeof t.annotations.title).toBe('string');
+    }
+  });
+});

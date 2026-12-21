@@ -53,6 +53,8 @@ export type ToMake = { character: 'tracking' | 'travel'; subject: string };
 export type MakeAsk = { brief: string; into?: string; /** A twist: the page of the person's fork it is made on (src/store/fork.ts). */ from?: string; /** The page the talk stands over: its tiffin's talk is the one the page is made on. */ open?: string; /** That page made again, changed as the person said (↻): the new one takes its place. */ redo?: true } | { keep: ToMake };
 /** What a person has connected, and whether it is switched on (src/connector/connections.ts). */
 export interface Connection { id: string; name: string; on: boolean; fix?: 'connect' | 'reconnect' }
+/** An AI app connected through the MCP address: `linked` while its refresh token lasts, `on` unless the person switched it off, `live` both. */
+export interface AiApp { name: string; live: boolean; on: boolean; linked: boolean }
 export interface Meanwhile { id: string; title: string; tiffin: string; color: string }
 export type Talked = { text: string; rail: 'plan' | 'house'; /** Google asked about, as two labels: connect, and put it off. */ google?: [string, string]; offers?: string[]; unsure?: string; store?: { url: string; name: string }; /** What the talk asked tiffin to make next: a page into a tiffin, or a tiffin kept from now on (tracking, travel). */ make?: MakeAsk; /** A small working screen drawn in the talk, as html (src/model/visual.ts). */ visual?: string; /** Pages of theirs to look at while the page is made (src/model/talk.ts). */ meanwhile?: Meanwhile[]; /** On opening (wake home): the sources that answered, named by the server, and the page offered as a card. */ sources?: string[]; card?: MakeAsk; error?: undefined } | { error: string; sources?: undefined; card?: undefined; text?: undefined; offers?: undefined; unsure?: undefined; store?: undefined; make?: undefined; visual?: undefined; meanwhile?: undefined };
 /** What the making does, as it does it. */
@@ -192,6 +194,11 @@ export const api = {
   rail: async (): Promise<Rail | null> => { const r = await fetch('/api/rail', { credentials: 'same-origin' }); return r.ok ? r.json() as Promise<Rail> : null; },
   connections: async (): Promise<Connection[]> => { const r = await fetch('/api/connections', { credentials: 'same-origin' }); return r.ok ? ((await r.json()) as { connections: Connection[] }).connections : []; },
   switchConnection: (id: string, on: boolean) => post<{ connections: Connection[] }>('/api/connections', { id, on }),
+  /** The AI apps the person connected through tiffin's MCP address (src/connector/oauth.ts connected), each switched on or off. */
+  apps: async (): Promise<AiApp[]> => { const r = await fetch('/api/connectors', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { apps: AiApp[] }).apps : []; },
+  switchApp: (name: string, on: boolean) => post<{ apps: AiApp[] }>('/api/connectors', { name, on }),
+  /** Ends every token the app holds for the person: it must be connected again to act. */
+  dropApp: async (name: string): Promise<{ apps: AiApp[] }> => { const r = await fetch('/api/connectors', { method: 'DELETE', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body: JSON.stringify({ name }) }); if (!r.ok) throw new Error('disconnect ' + r.status); return (await r.json()) as { apps: AiApp[] }; },
   plan: (b: { use?: boolean; off?: boolean }) => post<{ chatgpt: PlanView | null }>('/api/plan', b),
   hermes: async (): Promise<HermesView | null> => { const r = await fetch('/api/hermes', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<HermesView> : null; },
   hermesLines: async (after: number): Promise<{ lines: HermesLine[]; working: boolean; step: string | null; cursor: number }> => (await fetch(`/api/hermes/lines?after=${after}`, { credentials: 'same-origin' })).json() as Promise<{ lines: HermesLine[]; working: boolean; step: string | null; cursor: number }>,

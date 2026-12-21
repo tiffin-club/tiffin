@@ -145,10 +145,11 @@ export async function bearer(request: Request, db: D1Database): Promise<{ person
 }
 
 /** The apps a person has connected, each name once (an app that registers again is the same app), and whether it can still renew its access and is switched on. */
-export async function connected(db: D1Database, person: string): Promise<{ name: string; live: boolean; on: boolean }[]> {
+export async function connected(db: D1Database, person: string): Promise<{ name: string; live: boolean; on: boolean; linked: boolean }[]> {
   const rows = (await db.prepare("SELECT a.name AS name, MAX(CASE WHEN t.kind = 'refresh' AND t.expires_at > ? THEN 1 ELSE 0 END) AS live, MIN(CASE WHEN p.app_id IS NULL THEN 1 ELSE 0 END) AS awake FROM app_tokens t JOIN apps a ON a.id = t.app_id LEFT JOIN app_paused p ON p.person_id = t.person_id AND p.app_id = t.app_id WHERE t.person_id = ? GROUP BY a.name ORDER BY a.name").bind(Date.now(), person).all<{ name: string; live: number; awake: number }>()).results;
-  // Switched off, an app is no longer connected as far as the apps' dial is concerned.
-  return rows.map((r) => ({ name: r.name, live: r.live === 1 && r.awake === 1, on: r.awake === 1 }));
+  // Switched off, an app is no longer connected as far as the apps' dial is concerned; it is still `linked`, so its row in
+  // AI apps stays, with its switch off, until the person disconnects it (Connections.tsx AppRow).
+  return rows.map((r) => ({ name: r.name, live: r.live === 1 && r.awake === 1, on: r.awake === 1, linked: r.live === 1 }));
 }
 
 /**

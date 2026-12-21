@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { connector } from '../src/connector/routes.js';
 import { mcp } from '../src/connector/mcp.js';
+import { token } from '../src/connector/oauth.js';
 import { d1 } from './d1.js';
 
 /*
@@ -21,14 +22,17 @@ async function world() {
   const env = { DB: db, APP_ORIGIN: ORIGIN };
   const asPerson = (who: 'A' | 'B') => (method: string, body: unknown, tiffin = true) => connector(new Request(ORIGIN + '/api/connectors', { method, headers: { cookie: `tf_sess=${(who === 'A' ? 'sA' : 'sB').repeat(16)}`, 'content-type': 'application/json', ...(tiffin ? { 'x-tiffin': '1' } : {}) }, body: JSON.stringify(body) }), env as never).then((r) => r!);
   const call = async (token: string) => (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'my_tiffins', arguments: {} } }) }), env as never)).status;
-  return { A: asPerson('A'), B: asPerson('B'), call, raw };
+  return { A: asPerson('A'), B: asPerson('B'), call, raw, db };
 }
 
 describe('a person\'s switch on an app they connected', () => {
   it('switched off, the app is refused; switched on, it answers again', async () => {
     const w = await world();
     expect(await w.call(TA)).toBe(200);
-    expect((await w.A('POST', { name: 'Claude', on: false })).status).toBe(200);
+    const off = await w.A('POST', { name: 'Claude', on: false });
+    expect(off.status).toBe(200);
+    // Still linked, so its row stays in AI apps with its switch off (P0-4).
+    expect(((await off.json()) as { apps: unknown[] }).apps).toEqual([{ name: 'Claude', live: false, on: false, linked: true }]);
     expect(await w.call(TA)).toBe(401);
     expect((await w.A('POST', { name: 'Claude', on: true })).status).toBe(200);
     expect(await w.call(TA)).toBe(200);
@@ -38,6 +42,9 @@ describe('a person\'s switch on an app they connected', () => {
     expect((await w.A('DELETE', { name: 'Claude' })).status).toBe(200);
     expect(await w.call(TA)).toBe(401);
     expect(w.raw.prepare("SELECT COUNT(*) AS n FROM app_tokens WHERE person_id = 'pA'").get()).toEqual({ n: 0 });
+    // Its 90-day refresh token buys no new pair (P0-4, 2026-12-21).
+    const refreshed = await token(new Request(ORIGIN + '/oauth/token', { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: RA, client_id: 'c_1' }) }), w.db);
+    expect([refreshed.status, ((await refreshed.json()) as { error: string }).error]).toEqual([400, 'invalid_grant']);
     expect(await w.call(TB)).toBe(200);
   });
   it('touches only the caller\'s own connection, needs the app\'s own header, and says when there is nothing to switch', async () => {
