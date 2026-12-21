@@ -591,9 +591,9 @@ export function App(): JSX.Element {
             onSpin={(going) => setSpun(going ? faces.get(page.id) === true : null)}
             onTone={tone} onOut={() => setFocused(null)} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} />
         </div>}
-        {closed && <Shut why={closed} behind={lounge.find((p) => p.id.startsWith('pg_') && p.cover)} onLounge={() => { unshut(); setTab('lounge'); }} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}
+        {closed && <Shut why={closed} onLounge={() => { unshut(); setTab('lounge'); }} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}
       </div>
-      <Header tab={tab as Tab} onTab={(t) => { if (closed) unshut(); setFocused(null); setTab(t === 'lounge' ? 'lounge' : 'mine'); }} onMark={onMark} me={me} onAgents={() => setCurtain('open')} onPerson={() => setProfile(true)} />
+      <Header tab={closed ? 'none' : tab as Tab} onTab={(t) => { if (closed) unshut(); setFocused(null); setTab(t === 'lounge' ? 'lounge' : 'mine'); }} onMark={onMark} me={me} onAgents={() => setCurtain('open')} onPerson={() => setProfile(true)} />
       {/* Beside the page in Focus, always (owner 2026-12-20: the icon rail, not a long menu): Like, the Lounge, Share, Turn over, ⋯. */}
       {focus && page && !closed && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))}
         said={commentable ? { count: counts[page.id] ?? page.comments ?? 0, onOpen: () => setSaid(true) } : undefined}
