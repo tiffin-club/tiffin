@@ -10,7 +10,7 @@ import { bearer } from './oauth.js';
 import { historyOf, pagesIn, patchData, publishPage, revertPage, rowOf, updatePage } from '../page/bundle.js';
 import { current, versionOf } from '../page/versions.js';
 import { trashOf, trashPage, untrashPage } from '../page/trash.js';
-import { createDataset, DATASET_CHARS, DATASET_ROWS, DATASETS_A_PERSON, dropDataset, listDatasets, PAGE_DATASETS, PLAY_CHARS, readDataset, ROW_CHARS, ROWS_A_CALL, writeRows } from '../page/datasets.js';
+import { createDataset, DATASET_CHARS, DATASET_ROWS, DATASETS_A_PERSON, dropDataset, listDatasets, PAGE_DATASETS, PLAY_CHARS, readDataset, ROW_CHARS, ROWS_A_CALL, writeRows, datasetsOn, DATASET_TOOLS } from '../page/datasets.js';
 /** What a dataset tool says when it refuses. */
 const DATA_SAID: Record<string, string> = {
   NO_DATASET: 'The person has no dataset of that name here: list_datasets names theirs.',
@@ -98,6 +98,12 @@ export async function pipeFor(env: Parameters<typeof patchData>[0], person: stri
 }
 
 const ON_HOLD = new Set(['keep_track', 'my_tracks', 'make_tiffin', 'alignment', 'align']);
+/** A tool as listed while datasets are hidden (src/page/datasets.ts datasetsOn): publish_page and update_page name none. */
+const unDataset = <T extends { inputSchema: { properties?: Record<string, unknown> } }>(t: T): T => {
+  if (!t.inputSchema.properties?.datasets) return t;
+  const { datasets: _, ...properties } = t.inputSchema.properties;
+  return { ...t, inputSchema: { ...t.inputSchema, properties } };
+};
 /** What publish_page and update_page both take, described once. */
 const PUBLISH_PROPS = {
   assets: { type: 'array', maxItems: PAGE_FILES_MAX, items: { type: 'object', properties: { name: { type: 'string' }, url: { type: 'string' }, capture: { type: 'string', description: 'An id (cap_...) from look_at_page or watch_video, held for an hour; instead of url or base64' }, upload_id: { type: 'string', description: 'An upload (up_...) of kind asset from start_page_upload, its base64 sent in chunks; instead of url or base64' }, base64: { type: 'string' } }, required: ['name'], additionalProperties: false },
@@ -507,12 +513,13 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         return ok(m.id, { protocolVersion: m.params?.protocolVersion ?? VERSION, capabilities: { tools: {}, resources: {} }, serverInfo: { name: 'tiffin', title: titleOf(origin), version: '1' },
           instructions: placeLine(origin) + INSTRUCTIONS });
       case 'ping': return ok(m.id, {});
-      case 'tools/list': { const listed = [...TOOLS.filter((t) => !ON_HOLD.has(t.name)), ...SQUIRREL]; return ok(m.id, { tools: env.CSIDE ? [...listed, ...EYES] : listed }); }
+      case 'tools/list': { const listed = [...TOOLS.filter((t) => !ON_HOLD.has(t.name) && (datasetsOn(env) || !DATASET_TOOLS.includes(t.name))).map((t) => datasetsOn(env) ? t : unDataset(t)), ...SQUIRREL]; return ok(m.id, { tools: env.CSIDE ? [...listed, ...EYES] : listed }); }
       case 'resources/list': { const c = card(origin), a = appCard(origin); return ok(m.id, { resources: [{ uri: c.uri, name: 'tiffin page', mimeType: c.mimeType, _meta: c._meta }, { uri: a.uri, name: 'tiffin page', description: 'The page itself, playing in the message for the person who made it.', mimeType: a.mimeType, _meta: a._meta }] }); }
       case 'resources/templates/list': return ok(m.id, { resourceTemplates: [] });
       case 'resources/read': return m.params?.uri === CARD_URI ? ok(m.id, { contents: [card(origin)] }) : m.params?.uri === APP_URI ? ok(m.id, { contents: [appCard(origin)] }) : err(m.id, -32002, 'Resource not found');
       case 'tools/call': {
         const name = m.params?.name, args = m.params?.arguments ?? {};
+        if (!datasetsOn(env) && DATASET_TOOLS.includes(String(name))) return err(m.id, -32602, 'Unknown tool');
         if (name === 'keep_track') {
           const [out] = await keepTrack(env.DB!, who.person, args, env);
           if ('error' in out) return ok(m.id, text(SAID[out.error] ?? out.error, true));

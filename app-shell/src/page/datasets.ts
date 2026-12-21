@@ -1,5 +1,14 @@
 import { MARKUP } from './bundle.js';
 
+/**
+ * Datasets are hidden (owner 12-21, the review's item 8: "데이터셋 숨김"): nobody used them on staging. Their tools are not
+ * listed or answered, publish_page takes no `datasets`, and no page is handed window.__TIFFIN_DATASETS__, until a
+ * Worker sets DATASETS = "on" (wrangler.toml). The tables and the code stay, so turning it on brings it all back.
+ */
+export const datasetsOn = (env: object): boolean => (env as { DATASETS?: string }).DATASETS === 'on';
+/** The MCP tools that read and write datasets, hidden while datasets are off. */
+export const DATASET_TOOLS = ['list_datasets', 'get_dataset', 'create_dataset', 'write_dataset_rows', 'delete_dataset'];
+
 /*
  * Datasets (owner 2026-12-21): a person's named table of rows, kept outside any page, that several of
  * their pages read. A page names the datasets it reads (pages.datasets, given with publish_page or update_page) and gets
