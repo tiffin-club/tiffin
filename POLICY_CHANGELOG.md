@@ -4,6 +4,18 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-21: a page's canvas reads its own pictures
+
+**Why.** A page plays with no origin, so its own files are another site's to it. A canvas that drew the page's own
+picture was tainted, and reading it back threw: NOCTURNE No. 04 (getImageData) and SILVER HALIDE (WebGL texImage2D)
+broke on tiffin, and the look refused them on G2 for it (2026-12-21).
+
+**What changes.** Where a page has no origin, its own pictures and media (the same site as its files) are asked for in
+CORS mode, unless the page chose a mode itself (`app-shell/src/play/store.client.js`), on tiffin and in the look. tiffin
+already serves a page's files to anyone. Looks kept before this are not reused (`LOOK_VERSION`).
+
+**Effect.** The gate refuses no page it let through before, for this. Pages already up are unchanged.
+
 ## 2026-12-21: Google Fonts kept by tiffin, files a page reads taken, http links made https
 
 **Why.** Nine Explore works copied to staging through claude.ai on 2026-12-21: every chat took its Google Fonts links
