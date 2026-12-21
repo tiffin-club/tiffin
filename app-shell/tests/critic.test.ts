@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { SPEC } from '../src/page/make.js';
 import { BACK_USE, CSIDE_MS, LOOK_BUDGET_MS, MEASURE, PHONE, REPAIR_MS, SPREAD, VIEWPORTS, VOIDS, WIDE, LOOK_BASE, forLook, lookAt, machineFaults, oneLine, refine, type Look } from '../src/make/critic.js';
 import { GEOMETRY } from '../src/make/geometry.js';
+import { GOOGLE_DIR, withGoogleHome } from '../src/play/googlefonts.js';
 
 /*
  * Stage 3 (the zero-token floor): a page the finger moves is played on four phone screens, its
@@ -92,6 +93,18 @@ describe('the look', () => {
   it('the meter goes in even without a head, and a WebGL canvas is made to keep what it drew', () => {
     expect(forLook('<body>x</body>').startsWith(`<base href="${LOOK_BASE}"><script>`)).toBe(true);
     expect(forLook('<body>x</body>')).toMatch(/preserveDrawingBuffer:true/);
+  });
+  it('a Google Fonts stylesheet tiffin keeps is not asked of the box, which answers only under its base and 404s the rest', async () => {
+    // Seen on staging 2026-12-21: Kudos Garden links Google Fonts; the upload points it at /assets/fonts/g/<name>.css, which
+    // under the look's base resolves outside it, so the box answered 404 and the look refused the page as throwing.
+    const r2 = { head: async () => ({}) } as unknown as R2Bucket;
+    const sent = `<html><head><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&display=swap"><style>@import url("https://fonts.googleapis.com/css2?family=Inter");h1{font-family:'Bricolage Grotesque'}</style></head><body><h1>Thanks</h1></body></html>`;
+    const kept = (await withGoogleHome(r2, sent)).html;
+    expect(kept).toContain(GOOGLE_DIR);
+    const looked = forLook(kept);
+    expect(looked).not.toContain(GOOGLE_DIR);
+    expect(looked).toContain("h1{font-family:'Bricolage Grotesque'}");
+    expect(looked).toContain('<h1>Thanks</h1>');
   });
 });
 
