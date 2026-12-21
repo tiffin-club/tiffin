@@ -91,6 +91,7 @@ staging.tiffin.club → tiffin-staging  → D1_tiffin_stg + R2_tiffin_stg (when 
 4. Prefer reversible choices; report what you chose. Ask the owner only for: production cutover of the Campsite app, paid spend over trivial registrar/dev, irreversible remote deletes, security incidents.
 5. Korean when talking to the owner; English ok in code/commits.
 6. **Do all of it at once.** When several options or fixes do not exclude each other, apply them all in the same run (independent calls together, parallel branches, still one task per PR) instead of asking which comes first. Never end a turn with "which one first?" or "shall I go to the next step?"; when a step fails, fix it and keep going. Ask only when two options truly exclude each other, with your pick and why, or for the exceptions in 4 (owner, 2026-12-21).
+7. **Archive only when nothing is left.** Never ask to archive or close the session while any work remains: an open or unmerged PR, a release not yet checked, a follow-up you found, a before/after not yet shown. Do those first, on your own. Ask about archive once, at the very end, with the before/after, when there is truly nothing left to do (owner, 2026-12-21).
 
 ## Where the model goes
 
