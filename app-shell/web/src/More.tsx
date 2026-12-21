@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type JSX, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { api, type Details, type PageInfo, type PageVersion } from './api.js';
 import { Close, Copy, Down, Flag, Hide, Info, Star, Trash } from './icons.js';
 import { madeByLine, nameOf, type MadeBy } from './madeby.js';
@@ -93,7 +93,25 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
 }): JSX.Element {
   // Details take the menu's place once they are in; until then the menu stays as it is (no waiting screen).
   const [details, setDetails] = useState<Details | null>(null);
-  const showDetails = (): void => { void api.details(page.id, page.key ?? viaKey).then((d) => { if (d) setDetails(d); }); };
+  // Details grow out of the menu (owner 12-21: "디테일은 더 자연스럽게"): the glass keeps its place and is uncovered upward from
+  // the menu's height to its own, while its lines rise in (styles.css), as iOS grows a menu into what it opens.
+  const panel = useRef<HTMLDivElement>(null), was = useRef(0);
+  // Its owner's changes are asked with it, so the panel grows once to its whole height, never twice.
+  const showDetails = (): void => {
+    void Promise.all([api.details(page.id, page.key ?? viaKey), own ? api.versions(page.id) : undefined]).then(([d, v]) => {
+      if (!d) return;
+      was.current = panel.current?.offsetHeight ?? 0;
+      if (v) setChanges(v);
+      setDetails(d);
+    });
+  };
+  useLayoutEffect(() => {
+    const el = panel.current, from = was.current;
+    was.current = 0;
+    if (!details || !el || !from || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const by = el.offsetHeight - from;
+    if (by > 0) el.animate?.([{ clipPath: `inset(${by}px 0 0 0 round 24px)` }, { clipPath: 'inset(0 0 0 0 round 24px)' }], { duration: 320, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+  }, [details]);
   const relink = (stop: boolean): void => { void api.link(page.id, stop).then((r) => { if (!r) return; onKey?.(r.key); setDetails((d) => (d ? { ...d, link: { on: r.key !== null, key: r.key } } : d)); }); };
   // Whose it is, as the server answers (its owner alone gets `made`; undefined while it is asked). The owner's rows, and the
   // report for anyone else's, wait for that answer, so neither shows and then goes. The server refuses hide and delete to anyone else.
@@ -101,7 +119,7 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
   useEffect(() => { let on = true; void api.ownPage(page.id).then((o) => { if (on) setOwn(o); }); return () => { on = false; }; }, [page.id]);
   // Its owner's changes come with the Details; bringing one back plays it again in the frame it is open in.
   const [changes, setChanges] = useState<PageVersion[] | undefined>(undefined);
-  useEffect(() => { if (!details || !own) return; let on = true; void api.versions(page.id).then((v) => { if (on) setChanges(v); }); return () => { on = false; }; }, [details !== null, own, page.id]);
+  useEffect(() => { if (!details || !own || changes) return; let on = true; void api.versions(page.id).then((v) => { if (on) setChanges(v); }); return () => { on = false; }; }, [details !== null, own, page.id]);
   const restore = (version: number): void => { void api.restore(page.id, version).then((r) => {
     // Refused or not, the list is asked again (a refusal lets the chosen row go back).
     void api.versions(page.id).then(setChanges);
@@ -119,7 +137,7 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
   }, [onClose]);
   return <>
     <button className="veil more-veil tap" type="button" aria-label="Close" onClick={onClose} />
-    <div className="more-menu" data-from={from} role="dialog" aria-label={reasons ? `Report ${page.title}` : details ? `${page.title}, details` : page.title}>
+    <div ref={panel} className="more-menu" data-from={from} data-details={details && !reasons ? '' : undefined} role="dialog" aria-label={reasons ? `Report ${page.title}` : details ? `${page.title}, details` : page.title}>
       {reasons ? <>
         <small className="made-by">Report</small>
         <div className="rows reasons">
