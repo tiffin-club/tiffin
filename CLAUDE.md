@@ -44,7 +44,7 @@ Campsite code remains under `ReliOptic/Campsite` / `ReliOptic/campsite-duo` unti
 | `www.tiffin.club` | `tiffin-web` | 301 → apex |
 | `app.tiffin.club` | `tiffin-app` | PWA shell origin (login / SW / play) |
 | `staging.tiffin.club` | `tiffin-staging` | Staging twin slot |
-| `hermes.tiffin.club` | `tiffin-hermes` | Owner's Hermes space on staging data, released with staging |
+| `hermes.tiffin.club` | `tiffin-hermes` | Owner's Hermes space on staging data, released with staging; the agent version, with what is asked for it alone |
 
 Deploy:
 
@@ -55,6 +55,8 @@ cd ../staging-shell && wrangler deploy
 ```
 
 **Staging and Hermes always ship together**: the same commit, on staging's data. A merge to `main` releases both (`.github/workflows/release.yml`); by hand, `cd app-shell && npm run deploy:staging`. Never `wrangler deploy --env staging` alone. Held by `app-shell/tests/release.test.ts`.
+
+**Hermes is the agent version; staging is the product without agents** (owner, 2026-12-21). What goes to staging goes to Hermes; what the owner asks for on Hermes alone stays off staging. It ships in the same commit, switched on only where `env.PLACE === 'hermes'` (`wrangler.toml` `[env.hermes]`), and a test shows it off on staging.
 
 ## Infra / ERD (do not tangle)
 
