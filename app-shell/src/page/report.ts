@@ -59,7 +59,7 @@ export async function reports(request: Request, env: ReportEnv): Promise<Respons
   const person = await personOf(request, db);
   // An upload is reported only where it plays for the reporter, and never by its owner.
   if (page.startsWith('pg_')) {
-    const row = await db.prepare('SELECT id, made_by, lounge_at, link_gen FROM pages WHERE id = ? AND disabled_at IS NULL').bind(page).first<{ id: string; made_by: string; lounge_at: number | null; link_gen: number }>();
+    const row = await db.prepare('SELECT id, made_by, lounge_at, link_gen FROM pages WHERE id = ? AND disabled_at IS NULL AND deleted_at IS NULL').bind(page).first<{ id: string; made_by: string; lounge_at: number | null; link_gen: number }>();
     if (!row || !(await canSee(env, row, person?.id ?? null, typeof b.k === 'string' ? b.k : null))) return json({ error: 'NOT_FOUND' }, 404);
     if (row.made_by === person?.id) return json({ error: 'BAD_REPORT' }, 400);
   }

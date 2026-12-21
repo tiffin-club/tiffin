@@ -72,6 +72,7 @@ describe('views are counted once a person a day, and only its owner sees them', 
     await w.stranger.go(`/api/pages/${w.id}/view`, { method: 'POST', body: {} });
     expect(await details(w.owner.go, `/api/pages/${w.id}/details`)).toMatchObject({ views: 1, byLink: 0, byLounge: 1 });
     await w.owner.go(`/api/pages/${w.id}`, { method: 'DELETE' });
+    await w.owner.go(`/api/pages/${w.id}/forever`, { method: 'DELETE' });
     expect((w.raw.prepare('SELECT COUNT(*) AS n FROM page_views').get() as { n: number }).n).toBe(0);
   });
 });

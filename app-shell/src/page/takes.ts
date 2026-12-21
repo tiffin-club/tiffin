@@ -19,7 +19,7 @@ export function nest<T extends Row>(list: T[], takes: T[]): Nested<T>[] {
 export async function takesOf(db: D1Database, ids: string[]): Promise<{ id: string; take_of: string; title: string; tiffin: string; color: string; likes: number; cover?: string; uploaded?: true }[]> {
   if (!ids.length) return [];
   const pieces = Array.from({ length: Math.ceil(ids.length / 90) }, (_, i) => ids.slice(i * 90, i * 90 + 90));
-  const rows = (await Promise.all(pieces.map(async (part) => (await db.prepare(`SELECT p.id, p.take_of, p.title, t.subject, p.color, p.cover, p.origin FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.take_of IN (${part.map(() => '?').join(',')}) AND p.hidden_at IS NULL AND p.disabled_at IS NULL ORDER BY p.made_at, p.rowid`)
+  const rows = (await Promise.all(pieces.map(async (part) => (await db.prepare(`SELECT p.id, p.take_of, p.title, t.subject, p.color, p.cover, p.origin FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.take_of IN (${part.map(() => '?').join(',')}) AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL ORDER BY p.made_at, p.rowid`)
     .bind(...part).all<{ id: string; take_of: string; title: string; subject: string; color: string; cover: string | null; origin: string }>()).results))).flat();
   return rows.map((r) => ({ id: r.id, take_of: r.take_of, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}) }));
 }

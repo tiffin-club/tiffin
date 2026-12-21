@@ -24,7 +24,7 @@ export const DUE_TICK_MS = 10 * 60_000;
 export async function lookDue(env: DueEnv, n = DUE_PER_TICK, now = Date.now()): Promise<{ looked: string[]; left: number; deferred: boolean }> {
   const out = { looked: [] as string[], left: 0, deferred: false };
   if (!env.DB || !env.R2 || !env.CSIDE) return out;
-  const rows = (await env.DB.prepare('SELECT m.page_id AS id, p.made_by AS person FROM page_meta m JOIN pages p ON p.id = m.page_id WHERE m.look_due IS NOT NULL AND m.look_due <= ? AND p.disabled_at IS NULL ORDER BY m.look_due ASC LIMIT ?')
+  const rows = (await env.DB.prepare('SELECT m.page_id AS id, p.made_by AS person FROM page_meta m JOIN pages p ON p.id = m.page_id WHERE m.look_due IS NOT NULL AND m.look_due <= ? AND p.disabled_at IS NULL AND p.deleted_at IS NULL ORDER BY m.look_due ASC LIMIT ?')
     .bind(now, n + 1).all<{ id: string; person: string }>()).results ?? [];
   out.left = Math.max(0, rows.length - n);
   const until = Date.now() + DUE_TICK_MS;

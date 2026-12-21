@@ -29,6 +29,8 @@ const KIND: Record<string, { k: typeof R | typeof A | typeof D; world: boolean }
   list_page_versions: { k: R, world: false },
   get_page_version: { k: R, world: false },
   revert_page: { k: D, world: false },
+  delete_page: { k: D, world: false },
+  restore_page: { k: A, world: false },
   start_page_upload: { k: A, world: false },
   append_page_chunk: { k: A, world: false },
   open_page: { k: R, world: false },
@@ -45,8 +47,8 @@ const KIND: Record<string, { k: typeof R | typeof A | typeof D; world: boolean }
 };
 
 describe('every listed tool says what it may do', () => {
-  it('lists 17 tools, 19 with the eyes, each held to its kind', async () => {
-    expect((await listed(false)).length).toBe(17);
+  it('lists 19 tools, 21 with the eyes, each held to its kind', async () => {
+    expect((await listed(false)).length).toBe(19);
     const tools = await listed(true);
     expect(tools.map((t) => t.name).sort()).toEqual(Object.keys(KIND).sort());
     for (const t of tools) {

@@ -622,10 +622,10 @@ export function App(): JSX.Element {
       onHide={on === 'mine' ? () => { const id = page.id; setMore(false); setMine((a) => a.filter((x) => x.id !== id)); void api.hidePage(id, true);
         notify({ title: 'Hidden from Mine', line: 'Tap to undo', ms: 10_000, onTap: () => void api.hidePage(id, false).then(() => setFresh((f) => f + 1)) }); } : undefined}
       onDelete={on === 'mine' ? () => {
-        // Gone from Mine at once; deleted for good only after the ten seconds to undo.
+        // Into the Trash at once (src/page/trash.ts), 30 days to bring it back from Profile → Trash; the toast undoes it now.
         const id = page.id; setMore(false); setMine((a) => a.filter((x) => x.id !== id));
-        const t = window.setTimeout(() => void api.deletePage(id), 10_000);
-        notify({ title: 'Deleted', line: 'Tap to undo', ms: 10_000, onTap: () => { clearTimeout(t); setFresh((f) => f + 1); } });
+        const gone = api.deletePage(id);
+        notify({ title: 'Moved to Trash', line: 'Tap to undo', ms: 10_000, onTap: () => void gone.then(() => api.untrash(id)).then(() => setFresh((f) => f + 1)) });
       } : undefined} />}
     {profile && me && <Profile me={me} marks={marks} plan={rail?.chatgpt ?? null} hermes={hermes} onHermesOff={async (name) => { await api.hermesOff(name); setHermes(await api.hermes()); }} start={profile === 'hermes' ? 'hermes' : undefined}
       link={linking} onSeated={async () => { setLinking(null); setHermes(await api.hermes()); }}

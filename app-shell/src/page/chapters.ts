@@ -22,7 +22,7 @@ export async function chaptersOf(db: D1Database, tr: string, personId: string | 
   const own = personId !== null && t.person_id === personId;
   // A maker's Lounge copies (copy.ts) are the same works as their pages: the maker sees each once, the others see the copies.
   const rows = (await db.prepare(`SELECT p.id, p.title, t.subject, t.id AS tr, p.made_at, p.color, p.cover, p.lounge_at, p.feat FROM pages p JOIN tracks t ON t.id = p.track_id
-      WHERE p.track_id = ? AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.take_of IS NULL AND p.id NOT IN (${HELD})
+      WHERE p.track_id = ? AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.take_of IS NULL AND p.id NOT IN (${HELD})
       AND ${own ? 'p.origin != ?' : 'p.lounge_at IS NOT NULL AND ? IS NOT NULL'} ORDER BY p.made_at, p.rowid LIMIT ?`).bind(tr, place, SHARED, CHAPTERS_SHOWN).all<Row>()).results;
   if (!rows.length) return null;
   const saved = personId ? Boolean(await db.prepare('SELECT 1 FROM saved_tiffins WHERE person_id = ? AND track_id = ?').bind(personId, tr).first()) : false;
@@ -38,10 +38,10 @@ export type Cover = { tr: string; id: string; subject: string; own: boolean; cou
 export async function mineTiffins(db: D1Database, personId: string, place = ''): Promise<Cover[]> {
   const rows = (await db.prepare(`SELECT t.id AS tr, t.subject, t.person_id = ?1 AS own, COUNT(*) AS n, MAX(p.made_at) AS latest, MIN(p.made_at) AS began,
       COUNT(s.page_id) AS seen, MAX(CASE WHEN s.page_id IS NULL THEN p.made_at END) AS unseen,
-      (SELECT q.id || char(9) || COALESCE(q.cover, '') || char(9) || q.color || char(9) || q.title FROM pages q WHERE q.track_id = t.id AND q.place = ?2 AND q.hidden_at IS NULL AND q.disabled_at IS NULL AND q.take_of IS NULL
+      (SELECT q.id || char(9) || COALESCE(q.cover, '') || char(9) || q.color || char(9) || q.title FROM pages q WHERE q.track_id = t.id AND q.place = ?2 AND q.hidden_at IS NULL AND q.disabled_at IS NULL AND q.deleted_at IS NULL AND q.take_of IS NULL
         AND (t.person_id = ?1 AND q.origin != ?3 OR t.person_id != ?1 AND q.lounge_at IS NOT NULL) ORDER BY q.made_at DESC, q.rowid DESC LIMIT 1) AS top
     FROM tracks t JOIN pages p ON p.track_id = t.id LEFT JOIN page_seen s ON s.page_id = p.id AND s.person_id = ?1
-    WHERE p.place = ?2 AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.take_of IS NULL
+    WHERE p.place = ?2 AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.take_of IS NULL
       AND ((t.person_id = ?1 AND p.made_by = ?1 AND p.origin != ?3) OR (p.lounge_at IS NOT NULL AND p.id NOT IN (${HELD}) AND (t.id IN (SELECT track_id FROM saved_tiffins WHERE person_id = ?1) OR t.id IN (SELECT q.track_id FROM kept_pages k JOIN pages q ON q.id = k.page_id WHERE k.person_id = ?1))))
     GROUP BY t.id ORDER BY own DESC, latest DESC LIMIT 60`).bind(personId, place, SHARED).all<{ tr: string; subject: string; own: number; n: number; latest: number; began: number; seen: number; unseen: number | null; top: string | null }>()).results;
   return rows.flatMap((r) => {
@@ -54,7 +54,7 @@ export async function mineTiffins(db: D1Database, personId: string, place = ''):
 /** Saves a tiffin to a person's Mine, or lets it go. Only a tiffin with a chapter in the Lounge can be saved. */
 export async function saveTiffin(db: D1Database, personId: string, tr: string, on: boolean, now = Date.now()): Promise<boolean> {
   if (!on) { await db.prepare('DELETE FROM saved_tiffins WHERE person_id = ? AND track_id = ?').bind(personId, tr).run(); return true; }
-  if (!(await db.prepare('SELECT 1 FROM pages WHERE track_id = ? AND lounge_at IS NOT NULL AND hidden_at IS NULL AND disabled_at IS NULL LIMIT 1').bind(tr).first())) return false;
+  if (!(await db.prepare('SELECT 1 FROM pages WHERE track_id = ? AND lounge_at IS NOT NULL AND hidden_at IS NULL AND disabled_at IS NULL AND deleted_at IS NULL LIMIT 1').bind(tr).first())) return false;
   await db.prepare('INSERT INTO saved_tiffins (person_id, track_id, at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(personId, tr, now).run();
   return true;
 }
