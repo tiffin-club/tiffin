@@ -31,6 +31,7 @@ import { capture, type CSideEnv } from '../make/capture.js';
 import { watch } from '../make/watch.js';
 import { hold, spendLook } from '../make/held.js';
 import type { Polish } from '../make/polish.js';
+import { howPeopleRead } from '../make/kept.js';
 import { FONTS_NOTE } from '../play/fonts.js';
 import { metaLine, metasOf } from '../page/meta.js';
 import { KIT_NOTE } from '../play/microkit.js';
@@ -555,7 +556,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     // The quiet return (src/make/polish.ts): between tiffin and the agent, once; the person's chat shows no card for it.
     const back = 'error' in out && out.error === 'POLISH' ? out as { polish?: Polish[]; shots?: string[] } : null;
     if (back?.polish) return { content: [
-      { type: 'text', text: `Not kept yet. Before keeping a new page, tiffin looks at it on a phone and sends it back once to the agent that made it, when it shows something people read as broken or empty. This is a craft check between tiffin and you, not a failure: nothing was kept, counted or shown to the person, and the upload is still yours to send. What it measured:\n${back.polish.map((p) => `- ${p.code}: ${p.says}`).join('\n')}\nMake it again and publish it. If it is meant to be this way, send it again with keep_as_is (one line on why) and it is kept as it is.${back.shots?.length ? '\nThe page as the phone showed it, at 6 s and at its end:' : ''}` },
+      { type: 'text', text: `Not kept yet. Before keeping a new page, tiffin looks at it on a phone and sends it back once to the agent that made it, when it shows something people read as broken or empty. This is a craft check between tiffin and you, not a failure: nothing was kept, counted or shown to the person, and the upload is still yours to send. What the phone saw:\n${back.polish.map((p) => `- ${p.code}: ${p.says}`).join('\n')}\n\nHow people on tiffin read a page, from what they kept and what they left:\n${howPeopleRead()}\n\nThen publish it again. If it is meant to be this way, send it again with keep_as_is (one line on why) and it is kept as it is.${back.shots?.length ? '\nThe page as the phone showed it, at 6 s and at its end:' : ''}` },
       ...(back.shots ?? []).map((data) => ({ type: 'image', data, mimeType: 'image/jpeg' })),
     ] };
     if ('error' in out) return (text([SAID[out.error] ?? out.error, ...(judgedOf(out).repair ? [`fix this one line first: ${judgedOf(out).repair!.line}`] : []), ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`), ...(judgedOf(out).gates ? [gatesLine(judgedOf(out).gates!)] : [])].join('\n'), true));

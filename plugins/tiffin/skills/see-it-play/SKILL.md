@@ -34,11 +34,25 @@ tiffin anything.
    page threw, what tiffin would refuse it to reach, and frames that are one colour or the same as the one before. A page
    whose clock runs by `tiffinseek` (tk.scrub) is shown each second at once; any other is played for real. It needs
    Playwright (`npm i -D playwright && npx playwright install chromium`).
-5. **Judge it, then make it again.** Open `sheet.png` and read it as the person will: is the space deep or flat, does the
-   material read as metal, glass or water, does the light come from somewhere, does the camera move, does the type sit
-   where the eye goes, does it read at a phone's size? Against a reference, name each difference at each second. Fix the
-   biggest ones in the page, then play it again. Stop when the frames show what you meant, not when the page runs. If
-   a difference stays because the session lacks a means (a 3D model, a texture, a sound), say which and what would
-   close it.
+5. **Judge it, then make it again.** Open `sheet.png` and read it as people on tiffin read a page (from what they
+   kept and what they left). Against a reference, name what differs at each second.
+
+   1. The point: in three seconds on a phone, someone can say what this is and why it is worth their time. When they cannot, the page holds too much, not too little.
+   2. One subject, deep: people stay where there is a world to move in, a subject they can turn, open, follow or play. One thing to explore beats five shallow panels.
+   3. Real material: photographs, video, lit 3D and real data read as real; flat vector shapes standing in for the subject read as filler.
+   4. Colour from the subject: neon on black and palettes that fight read as generated; fewer colours, taken from the subject, read as made.
+   5. Density, not volume: a wall of words or screens of scrolling go unread; the one figure or sentence that carries the point stays.
+   6. It answers the hand: a finger or a key changes something at once.
+   7. Motion that means something: motion that shows change, order or cause is kept; motion for its own sake is noise.
+   8. Framed for tiffin: the subject fills its card and is meant to be seen in it.
+   9. Alive without a model: a page fed by a free public API is new every day; data frozen at making ages fast.
+   10. Worth coming back to: a tool or a game someone opens again is the best page.
+   11. Fast: it answers within a frame or two.
+   12. Readable words: words stay whole at line ends (Korean: word-break keep-all), and type is set, not defaulted.
+
+   Change it by taking away first: the extra panel, the decorative shape, the second colour, the paragraph. Then sharpen what is left.
+
+   Play it again, and stop when the frames show what you meant, not when the page runs. If a difference stays because
+   the session lacks a means (a 3D model, a texture, a sound), say which and what would close it.
 6. **Then publish** with `publish_page` (or `update_page` for a page already up), and tell the person what you saw and
    changed, in a line.
