@@ -654,7 +654,8 @@ export function App(): JSX.Element {
       onDelete={() => { setProfile(false); void api.wipe().then(async () => { setMe(await api.me()); notify({ title: 'Your data is deleted' }); }, () => notify({ title: 'That did not go through' })); }}
       onTest={() => { setProfile(false); setTurns([{ step: 'test' }]); setCurtain('open'); void api.testIn().then(async () => { setMe(await api.me()); setTurns([{ step: 'born' }]); }); }}
       onSay={(title) => notify({ title })} />}
-    <Notice note={focus ? null : notes[0] ?? null} onDone={() => setNotes((q) => q.slice(1))} />
+    {/* In Focus too (P1-3, P1-19, audit 12-21): Share's "Link copied" and Delete's undo said nothing there. */}
+    <Notice note={notes[0] ?? null} onDone={() => setNotes((q) => q.slice(1))} />
     <Player />
   </div>;
 }
