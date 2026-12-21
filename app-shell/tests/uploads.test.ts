@@ -52,6 +52,24 @@ describe('a page sent in chunks', () => {
     expect(tools.find((t) => t.name === 'publish_page')!.inputSchema.required).toEqual(['title']);
   });
 
+  it('answers each piece with its own sha256 and the sha256 of all pieces so far, and keeps a newline that ends a piece', async () => {
+    // 12-21: an agent saw a piece ending in a newline come out one byte short, and with only a byte count it could not
+    // tell which piece, or catch a change of the same length. Each answer now names what arrived, so the sender checks it.
+    const w = await world();
+    const hex = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))), (x) => x.toString(16).padStart(2, '0')).join('');
+    const html = floorPage('<main>\n<p>line one</p>\r\n<p>한글 줄</p>\n</main>\n');
+    const at = html.indexOf('\n') + 1, parts = [html.slice(0, at), html.slice(at)];
+    expect(parts[0]!.endsWith('\n')).toBe(true);
+    const up = idOf(await w.mine('start_page_upload', { kind: 'html' }));
+    const first = said(await w.mine('append_page_chunk', { upload_id: up, index: 0, chunk: parts[0] }));
+    expect(first).toContain(`piece 0: ${new TextEncoder().encode(parts[0]!).length} bytes, sha256 ${await hex(parts[0]!)}`);
+    const second = said(await w.mine('append_page_chunk', { upload_id: up, index: 1, chunk: parts[1] }));
+    expect(second).toContain(`pieces 0 to 1 together: ${new TextEncoder().encode(html).length} bytes, sha256 ${await hex(html)}`);
+    const out = await w.mine('publish_page', { subject: 'Newline', title: 'Newline', upload_id: up });
+    const page = said(out).match(/id: (pg_[a-z0-9]+)/)![1]!;
+    expect(new TextDecoder().decode(w.kept.get(`pages/${page}/index.html`))).toContain('<p>line one</p>\r\n<p>한글 줄</p>');
+  });
+
   it('puts together an html of more than 1 MB from many chunks, in any order, and publishes it as one page', async () => {
     const w = await world();
     const html = floorPage('<main>' + '<p>A long and quiet line of the story, set in plain words. 한글도 함께 — 끝.</p>'.repeat(14_000) + '</main>');
