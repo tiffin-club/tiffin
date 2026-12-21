@@ -50,8 +50,11 @@ describe('the curtain\'s foot (owner 2026-12-21: "touching the bottom joint … 
   it('reads the pull from a ref, so a flick let go before the next draw still counts', () => {
     expect(player).not.toMatch(/const up = \(\): void => \{ if \(pull\.current === null\) return;/);
   });
-  it('catches a thumb 44 px tall, past the band into the app\'s top, so the frame and the app below do not take it', () => {
-    expect(css).toMatch(/\.pc-pull \{ height: 44px; margin-bottom: -16px;/);
+  it('catches a thumb 44 px tall, hanging below the video over the app\'s top, so the frame and the app below do not take it', () => {
+    expect(css).toMatch(/\.pc-pull \{ position: absolute; z-index: 1; left: 0; right: 0; top: 100%; height: 44px;/);
+  });
+  it('draws no band of its own: the video\'s edge is the joint, and the app steps down by the video alone (owner 2026-12-21: "because of the bezel")', () => {
+    expect(css).not.toMatch(/\.pc-pull \{[^}]*margin-bottom/);
   });
 });
 
