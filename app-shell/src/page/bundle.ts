@@ -38,7 +38,7 @@ import { take } from '../make/held.js';
 import { briefKitOf, withKit, withoutKit } from '../make/briefkit.js';
 import { metaOf, recordGate, recordReported, reportedOf } from './meta.js';
 import { audit } from './audit.js';
-import { bindingOf, datasetsFor } from './datasets.js';
+import { bindingOf, datasetsFor, datasetsOn } from './datasets.js';
 import { remixPage, startersOf } from './remix.js';
 import { dayCap, spendUpload } from '../track/quota.js';
 
@@ -58,7 +58,7 @@ import { dayCap, spendUpload } from '../track/quota.js';
  * - Libraries come from the CDNs every page may use (src/play/serve.ts), never as a page's own files: Pickle's maker
  *   spent minutes checking a 590 KB engine uploaded with one page (owner's screenshots, 12-09).
  */
-export interface PageEnv extends LinkEnv, Partial<Omit<LiveEnv, 'DB'>> { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; /** Which Worker on a shared D1 this is (wrangler.toml): 'hermes' on hermes.tiffin.club; none elsewhere. */ PLACE?: string; /** A twin's Lounge start, ms (loungeSince). */ LOUNGE_SINCE?: string; CSIDE?: Fetcher; /** A twin's own day's pages, from wrangler.toml's env vars (#597). Production never sets it. */ PAGES_PER_DAY?: string; /** A twin's own day's uploads (UPLOADS_PER_DAY, src/track/quota.ts). Production never sets it. */ UPLOADS_PER_DAY?: string }
+export interface PageEnv extends LinkEnv, Partial<Omit<LiveEnv, 'DB'>> { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; /** Which Worker on a shared D1 this is (wrangler.toml): 'hermes' on hermes.tiffin.club; none elsewhere. */ PLACE?: string; /** A twin's Lounge start, ms (loungeSince). */ LOUNGE_SINCE?: string; CSIDE?: Fetcher; /** A twin's own day's pages, from wrangler.toml's env vars (#597). Production never sets it. */ PAGES_PER_DAY?: string; /** A twin's own day's uploads (UPLOADS_PER_DAY, src/track/quota.ts). Production never sets it. */ UPLOADS_PER_DAY?: string; /** "on" shows datasets (src/page/datasets.ts datasetsOn); hidden otherwise. */ DATASETS?: string }
 
 /** The card a feed shows before the page is opened. */
 /** `advice`: what the gate found in a page it kept all the same (a connected app's), for its agent to fix on the next page. */
@@ -292,7 +292,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const subtitle = b.subtitle === undefined || b.subtitle === null ? was?.subtitle ?? null : text(b.subtitle, 120);
   if (b.subtitle !== undefined && b.subtitle !== null && !subtitle) return [{ error: 'BAD_SUBTITLE' }, 400];
   // The datasets it reads (P1-1): left as they were when an update does not name them.
-  const reads = bindingOf(b.datasets);
+  const reads = datasetsOn(env) ? bindingOf(b.datasets) : undefined;
   if (reads && 'error' in reads) return [reads, 400];
   if (typeof b.html !== 'string' || b.html.length > PAGE_ALL_MAX * 1.4) return [{ error: 'BAD_HTML' }, 400];
   const lifted = liftInline(rooted(b.html));
@@ -627,14 +627,14 @@ export async function replaceHtml(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
  * who looked before, what came in since is marked fresh for them (src/page/fresh.ts), with the tiffin's own kit in it,
  * whatever the data says (src/make/briefkit.ts). Whoever calls this has already decided the viewer may see it.
  */
-export async function playable(env: { DB: D1Database; R2: R2Bucket }, id: string, viewer: string | null, at: string): Promise<{ html: string; data: unknown } | null> {
+export async function playable(env: { DB: D1Database; R2: R2Bucket; DATASETS?: string }, id: string, viewer: string | null, at: string): Promise<{ html: string; data: unknown } | null> {
   const [html, kept] = await Promise.all([env.R2.get(key(id, 'index.html')), dataOf(env.R2, id)]);
   if (!html) return null;
   // One read, as before: its tiffin's kit, and the datasets it names (P1-1), read only when it names any.
   const row = await env.DB.prepare('SELECT t.kit, p.made_by, p.place, p.datasets FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ?').bind(id).first<{ kit: string | null; made_by: string; place: string; datasets: string | null }>();
   const kit = briefKitOf(row?.kit ?? null);
   const data = withKit(viewer ? freshFor(kept, await seenOf(env.DB, id, viewer)) : kept, kit);
-  const named = row?.datasets ? JSON.parse(row.datasets) as string[] : [];
+  const named = row?.datasets && datasetsOn(env) ? JSON.parse(row.datasets) as string[] : [];
   const sets = named.length ? await datasetsFor(env.DB, row!.made_by, row!.place, named, viewer) : undefined;
   return { html: withBridge(withSound(withWorkers(withInitialData(withPresets(withFonts(withFloor(pinnedThree(await html.text())))), data, at, sets)))), data };
 }
@@ -886,7 +886,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     if (!(await canSee(env, row, viewer?.id ?? null, k))) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
     // A page plays inside the app only: opened by itself, it is sent to the app, which opens this page (?p=).
     if (request.headers.get('sec-fetch-dest') === 'document') return new Response(null, { status: 302, headers: { location: `${url.origin}/?p=${id}${k ? `&k=${encodeURIComponent(k)}` : ''}`, vary: 'Sec-Fetch-Dest' } });
-    const shown = await playable({ DB: env.DB, R2: env.R2 }, id, viewer?.id ?? null, await filesAt(env, row));
+    const shown = await playable({ DB: env.DB, R2: env.R2, DATASETS: env.DATASETS }, id, viewer?.id ?? null, await filesAt(env, row));
     if (!shown) return new Response('Not found', { status: 404 });
     const headers = playHeaders(url.origin, { own: `${url.origin}/play/${id}/` });
     headers.set('vary', 'Sec-Fetch-Dest, Cookie');

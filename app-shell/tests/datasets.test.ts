@@ -37,7 +37,7 @@ async function world(extra: object = {}) {
   for (const p of ['p1', 'p2']) raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES (?, ?, ?, '', 0)").run(p, p + '@x', p);
   raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0)").run();
   for (const [t, p] of [[T1, 'p1'], [T2, 'p2']] as const) raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', ?, 'c_1', ?)").run(await sha(t), p, Date.now() + 3_600_000);
-  const env = { DB: db, R2: r2, APP_ORIGIN: ORIGIN, VAULT_SECRET: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))), ...extra };
+  const env = { DB: db, R2: r2, APP_ORIGIN: ORIGIN, DATASETS: 'on', VAULT_SECRET: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))), ...extra };
   let n = 0;
   const as = (token: string) => async (name: string, args: unknown) => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name, arguments: args } }) }), env as never)).json()) as Out).result;
   // What a page is handed as it plays, for this viewer: its datasets, or undefined where it names none.
@@ -51,6 +51,19 @@ async function world(extra: object = {}) {
 const said = (r: Out['result']): string => r.content![0]!.text!;
 const idOf = (r: Out['result']): string => said(r).match(/id: (pg_[a-z0-9]+)/)![1]!;
 const page = (w: Awaited<ReturnType<typeof world>>, by: 'one' | 'two', title: string, datasets?: unknown) => w[by]('publish_page', { subject: 'League', title, html: floorPage(`<p>${title}</p>`), ...(datasets !== undefined ? { datasets } : {}) });
+
+describe('hidden datasets (owner 12-21)', () => {
+  it('answer no tool, take no binding at publish, and hand a page that names them nothing', async () => {
+    const w = await world();
+    await w.one('create_dataset', { name: 'open', visibility: 'link' });
+    await w.one('write_dataset_rows', { name: 'open', rows: { score: 3 } });
+    const id = idOf(await page(w, 'one', 'Bound', ['open']));
+    const off = { ...w.env, DATASETS: undefined };
+    expect((await playable(off, id, 'p1', ''))!.html).not.toContain('__TIFFIN_DATASETS__');
+    const r = await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T1, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'list_datasets', arguments: {} } }) }), off as never)).json() as { error?: { message: string } };
+    expect(r.error?.message).toBe('Unknown tool');
+  });
+});
 
 describe('a person\'s datasets', () => {
   it('are read by every page that names them, the same rows, kept up with no new version of the pages', async () => {
