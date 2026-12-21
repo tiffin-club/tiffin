@@ -61,7 +61,8 @@ try {
   const live = app.locator('.face[data-face="lounge"] .card-live');
   await live.first().waitFor({ state: 'attached', timeout: 8000 }).catch(() => fail('the Lounge card on screen does not play in place'));
   if (await live.first().evaluate((f) => getComputedStyle(f).pointerEvents) !== 'none') fail('the page in place takes the card\'s touches');
-  if (await live.first().getAttribute('allow')) fail('the page in place may make sound');
+  // It may go fullscreen once it is grown into Focus (#907, the same frame goes on), never start sound by itself.
+  if (/autoplay/.test((await live.first().getAttribute('allow')) ?? '')) fail('the page in place may make sound');
   if (await app.locator('.player-stage iframe').count()) fail('a Focus page plays in the Lounge');
   // The Lounge as magazines (magazine.ts): a turn across (the wheel, as a swipe) moves one chapter along the tiffin, by paper
   // unless chosen otherwise, and never turns the cube to Mine; a turn down goes on to the next tiffin, and the Lounge has no end.
