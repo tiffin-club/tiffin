@@ -119,7 +119,7 @@ describe('find_capabilities', () => {
     // Owner 12-21: what a session checked on staging (an animated GLB in three.js; a ManimGX film at the phone's ratio)
     // is told to every connected agent, not only to the plugin's skills.
     const made = capabilitiesFor('a robot that dances', '3d', false).rendering!.made!;
-    expect(made.model_3d).toMatch(/GLTFLoader[\s\S]*AnimationMixer[\s\S]*Box3/);
+    expect(made.model_3d).toMatch(/GLTFLoader[\s\S]*AnimationMixer[\s\S]*Box3[\s\S]*fit again on resize/);
     expect(made.film).toMatch(/1080x1920[\s\S]*muted playsinline/);
     for (const ext of ([] as string[]).concat(made.model_3d.match(/\.(glb|gltf|bin|ktx2|hdr|wasm)\b/g)!, made.film.match(/\.(mp4|webm)\b/g)!)) expect(kindOf('x' + ext), ext).not.toBeNull();
     for (const addon of made.model_3d.match(/three\/addons\/([\w/]+\.js)/g)!) expect(THREE_ADDONS, addon).toContain(addon.replace('three/addons/', ''));
