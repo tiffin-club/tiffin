@@ -9,7 +9,14 @@ import { TEAR_MS, holeAt, pullOf } from './shield.js';
  * - the tear: a ragged hole at the fingertip that opens past the screen's edges, the membrane's pieces thrown outward and
  *   gone, while the work in Focus comes up from behind (App.tsx, the stage's data-torn).
  * A card with no picture is its colour. Where WebGL is missing, nothing is drawn and the card's own give and the beats stay.
+ *
+ * Over a card whose page plays in place (InPlace.tsx, owner 12-21: since #873 the ripple bent the poster under the page and
+ * was not seen), the page's pixels cannot be read: the canvas lies over the page and draws the water's light and shade alone,
+ * from the same slope, at the strength the 12-20 wave had (#758: a shade riding the crests), and the pull's dip and rim.
  */
+
+/** How much light a unit of the ripple's slope casts over a page that plays (the slope peaks near 0.35 at the finger: about 0.25). */
+export const LIT = 0.7;
 
 const VERT = `attribute vec2 aPos; varying vec2 vUv; void main() { vUv = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }`;
 
@@ -18,10 +25,11 @@ export const FRAG = `precision highp float;
 uniform sampler2D uTex; uniform float uHasTex; uniform vec3 uTint;
 uniform vec2 uSize; uniform vec4 uCard; uniform vec4 uFit; uniform vec2 uTap; uniform vec3 uSeed;
 uniform float uRipple; uniform float uT; uniform float uReach; uniform float uLife;
-uniform float uPull; uniform float uHole; uniform float uOpen; uniform float uFade;
+uniform float uPull; uniform float uHole; uniform float uOpen; uniform float uFade; uniform float uOver;
 varying vec2 vUv;
 const float SPEED = ${SPEED.toFixed(1)}; const float LAMBDA = ${LAMBDA.toFixed(1)}; const float WIDEN = ${WIDEN.toFixed(2)};
 const float SHIFT = ${SHIFT.toFixed(1)}; const float CORE = ${CORE.toFixed(1)}; const float FADE = ${WAVE_FADE.toFixed(1)};
+const float LIT = ${LIT.toFixed(2)};
 float wob(float a) { return 0.5 * sin(3.0 * a + uSeed.x) + 0.3 * sin(5.0 * a + uSeed.y) + 0.2 * sin(8.0 * a + uSeed.z); }
 float shiftAt(float r) {
   if (uRipple < 0.5 || uT >= uLife) return 0.0;
@@ -36,6 +44,24 @@ void main() {
   if (px.x < uCard.x || px.y < uCard.y || px.x > uCard.x + uCard.z || px.y > uCard.y + uCard.w) { gl_FragColor = vec4(0.0); return; }
   vec2 d = px - uTap; float r0 = length(d); vec2 dir = r0 > 0.001 ? d / r0 : vec2(0.0); float a = atan(d.y, d.x);
   float r = r0 * (1.0 + 0.035 * wob(a));
+  if (uOver > 0.5) {
+    // Over a page that plays: light where a crest faces the finger, shade where it falls away; the pull's dip and rim; the tear's veil.
+    float lit = -LIT * (shiftAt(r + 1.5) - shiftAt(r - 1.5)) / 3.0;
+    if (uPull > 0.0) {
+      float R = 120.0 + 90.0 * uPull, v = r0 / (R * 0.55), w2 = (r0 - R * 0.9) / (R * 0.35);
+      lit += -0.34 * uPull * exp(-v * v) + 0.14 * uPull * exp(-w2 * w2);
+    }
+    if (uHole > 0.0) {
+      float edge = uHole * (1.0 + 0.16 * wob(a * 1.3 + 1.7) + 0.05 * sin(13.0 * a + uSeed.x * 3.0));
+      if (r0 < edge) { gl_FragColor = vec4(0.0); return; }
+      float near = 1.0 - smoothstep(0.0, 90.0, r0 - edge);
+      float seam = abs(fract(a * 7.0 / 6.2831853 + 0.15 * wob(a * 2.0)) - 0.5);
+      lit = uFade * (0.3 * near * (1.0 - smoothstep(0.0, 0.06, seam)) - 0.4 * (1.0 - 0.6 * near));
+    }
+    float k = clamp(abs(lit), 0.0, 0.6);
+    gl_FragColor = lit > 0.0 ? vec4(k, k, k, k) : vec4(0.0, 0.0, 0.0, k);
+    return;
+  }
   float sh = shiftAt(r);
   vec2 s = px - dir * sh;
   float light = 1.0 + 0.02 * sh / SHIFT;
@@ -83,7 +109,7 @@ function ready(): GL | null {
     g.useProgram(p);
     const b = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, b); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), g.STATIC_DRAW);
     const at = g.getAttribLocation(p, 'aPos'); g.enableVertexAttribArray(at); g.vertexAttribPointer(at, 2, g.FLOAT, false, 0, 0);
-    for (const n of ['uTex', 'uHasTex', 'uTint', 'uSize', 'uCard', 'uFit', 'uTap', 'uSeed', 'uRipple', 'uT', 'uReach', 'uLife', 'uPull', 'uHole', 'uOpen', 'uFade']) loc[n] = g.getUniformLocation(p, n);
+    for (const n of ['uTex', 'uHasTex', 'uTint', 'uSize', 'uCard', 'uFit', 'uTap', 'uSeed', 'uRipple', 'uT', 'uReach', 'uLife', 'uPull', 'uHole', 'uOpen', 'uFade', 'uOver']) loc[n] = g.getUniformLocation(p, n);
     gl = g; prog = p;
     document.documentElement.dataset.membrane = 'on';
   } catch (e) {
@@ -116,7 +142,7 @@ const tintOf = (el: HTMLElement): [number, number, number] => {
 type Scene = {
   card: DOMRect | { x: number; y: number; width: number; height: number }; size: { w: number; h: number }; tap: { x: number; y: number };
   pic: Pic | null; tint: [number, number, number]; seed: [number, number, number];
-  ripple?: { t: number; reach: number; life: number }; pull?: number; hole?: { r: number; open: number; fade: number };
+  ripple?: { t: number; reach: number; life: number }; pull?: number; hole?: { r: number; open: number; fade: number }; over?: boolean;
 };
 function draw(s: Scene): void {
   const g = gl, c = canvas; if (!g || !c || !prog) return;
@@ -138,9 +164,13 @@ function draw(s: Scene): void {
   g.uniform2f(loc.uSize!, s.size.w, s.size.h); g.uniform4f(loc.uCard!, s.card.x, s.card.y, cw, ch); g.uniform4f(loc.uFit!, fit[0]!, fit[1]!, fit[2]!, fit[3]!);
   g.uniform2f(loc.uTap!, s.tap.x, s.tap.y); g.uniform3f(loc.uSeed!, ...s.seed);
   g.uniform1f(loc.uRipple!, s.ripple ? 1 : 0); g.uniform1f(loc.uT!, s.ripple?.t ?? 0); g.uniform1f(loc.uReach!, s.ripple?.reach ?? 1); g.uniform1f(loc.uLife!, s.ripple?.life ?? 1);
+  g.uniform1f(loc.uOver!, s.over ? 1 : 0);
   g.uniform1f(loc.uPull!, s.pull ?? 0); g.uniform1f(loc.uHole!, s.hole?.r ?? 0); g.uniform1f(loc.uOpen!, s.hole?.open ?? 0); g.uniform1f(loc.uFade!, s.hole?.fade ?? 1);
   g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
 }
+
+/** The card's slot when its page plays in place and is drawn: the canvas then lies over the page, and draws light alone. */
+const overOf = (el: HTMLElement): HTMLElement | null => (el.parentElement?.querySelector(':scope > .card-live[data-drawn]') ? el.parentElement : null);
 
 /** What is drawing now: one at a time, a new one ends the last. */
 let live: { stop: () => void } | null = null;
@@ -157,7 +187,7 @@ function lay(on: HTMLElement | null): void {
 export function ripple(el: HTMLElement, x: number, y: number, reach: number): void {
   live?.stop();
   if (!ready()) return;
-  const pic = prime(el), tint = tintOf(el), seed = seedOf(), life = durationOf(reach), t0 = performance.now();
+  const over = overOf(el), pic = over ? null : prime(el), tint = tintOf(el), seed = seedOf(), life = durationOf(reach), t0 = performance.now();
   let frame = 0, on = true;
   const stop = (): void => { on = false; cancelAnimationFrame(frame); if (live === me) { live = null; lay(null); } };
   const me = { stop };
@@ -168,8 +198,8 @@ export function ripple(el: HTMLElement, x: number, y: number, reach: number): vo
     if (t >= life) { stop(); return; }
     if (!pic || pic.ready) {
       const w = el.offsetWidth, h = el.offsetHeight;
-      lay(el);
-      draw({ card: { x: 0, y: 0, width: w, height: h }, size: { w, h }, tap: { x, y }, pic, tint, seed, ripple: { t, reach, life } });
+      lay(over ?? el);
+      draw({ card: { x: 0, y: 0, width: w, height: h }, size: { w, h }, tap: { x, y }, pic, tint, seed, ripple: { t, reach, life }, over: Boolean(over) });
     }
     frame = requestAnimationFrame(tick);
   };
@@ -182,7 +212,7 @@ export function hold(el: HTMLElement, x: number, y: number): Hold {
   const none: Hold = { depth: () => undefined, tear: () => undefined, drop: () => undefined };
   live?.stop();
   if (!ready()) return none;
-  const pic = prime(el), tint = tintOf(el), seed = seedOf();
+  const over = overOf(el), pic = over ? null : prime(el), tint = tintOf(el), seed = seedOf();
   let pull = 0, on = true, frame = 0;
   const stop = (): void => { on = false; cancelAnimationFrame(frame); if (live === me) { live = null; lay(null); } };
   const me = { stop };
@@ -194,8 +224,8 @@ export function hold(el: HTMLElement, x: number, y: number): Hold {
       if (pull <= 0 || (pic && !pic.ready)) { lay(null); return; }
       // Inside the card, which sinks by a transform: its own unscaled box, so the canvas sinks with it.
       const w = el.offsetWidth, h = el.offsetHeight;
-      lay(el);
-      draw({ card: { x: 0, y: 0, width: w, height: h }, size: { w, h }, tap: { x, y }, pic, tint, seed, pull });
+      lay(over ?? el);
+      draw({ card: { x: 0, y: 0, width: w, height: h }, size: { w, h }, tap: { x, y }, pic, tint, seed, pull, over: Boolean(over) });
     },
     tear: () => {
       if (!on || (pic && !pic.ready)) { stop(); return; }
@@ -209,7 +239,7 @@ export function hold(el: HTMLElement, x: number, y: number): Hold {
         if (!on) return;
         const t = now - t0, u = Math.min(1, t / TEAR_MS);
         if (u >= 1) { stop(); return; }
-        draw({ card, size: { w: W, h: H }, tap, pic, tint, seed, pull: from * (1 - u), hole: { r: holeAt(t, reach), open: u, fade: 1 - Math.max(0, (u - 0.35) / 0.65) ** 1.4 } });
+        draw({ card, size: { w: W, h: H }, tap, pic, tint, seed, pull: from * (1 - u), hole: { r: holeAt(t, reach), open: u, fade: 1 - Math.max(0, (u - 0.35) / 0.65) ** 1.4 }, over: Boolean(over) });
         frame = requestAnimationFrame(tick);
       };
       tick(t0);
