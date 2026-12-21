@@ -138,6 +138,25 @@ describe('a page in Mine is its owner\'s; its link is not its key', () => {
     expect((await w.nobody.go(`/play/${w.id}`, { dest: 'iframe' })).status).toBe(404);
   });
 
+  // P0-3 (audit 12-21): signed out on a Lounge page's link, the page's load and action answered 401, with console errors.
+  it('a page anyone may play reads its data signed out, keeps nothing for nobody, and stays shut to a stranger by id alone', async () => {
+    const w = await world();
+    expect((await w.nobody.go(`/api/pages/${w.id}/load`)).status).toBe(404);
+    expect((await w.nobody.go(`/api/pages/${w.id}/action`, { method: 'POST', body: { set: { a: 1 } } })).status).toBe(404);
+    const key = (await linkKey(w.env, w.id))!;
+    const byKey = await w.nobody.go(`/api/pages/${w.id}/load?k=${key}`);
+    expect(byKey.status).toBe(200);
+    expect(((await byKey.json()) as { mine: unknown }).mine).toBeNull();
+    await w.owner.go(`/api/pages/${w.id}/lounge`, { method: 'POST', body: { on: true } });
+    const load = await w.nobody.go(`/api/pages/${w.id}/load`);
+    expect(load.status).toBe(200);
+    expect(((await load.json()) as { mine: unknown }).mine).toBeNull();
+    const act = await w.nobody.go(`/api/pages/${w.id}/action`, { method: 'POST', body: { set: { a: 1 } } });
+    expect(act.status).toBe(200);
+    expect(await act.json()).toEqual({ mine: null, kept: false });
+    expect(w.raw.prepare('SELECT COUNT(*) AS n FROM page_state').get()).toEqual({ n: 0 });
+  });
+
   it('its link tags name it only to whom it plays for', async () => {
     const w = await world();
     const shell = '<html><head></head><body></body></html>';
