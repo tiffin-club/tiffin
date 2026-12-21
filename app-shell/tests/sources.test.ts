@@ -150,3 +150,31 @@ describe('an mcp source: a public MCP server\'s tool, called the same way each t
     expect(await readSource(FLIGHTS as Source, {}, failed.get)).toMatchObject({ text: null, same: false });
   });
 });
+
+describe('a source that answers with a redirect', () => {
+  it('is not followed: the read fails, its body is let go, and only the address given was asked', async () => {
+    const asked: string[] = [], inits: RequestInit[] = [];
+    let cancelled = false;
+    const get = async (url: string, init?: RequestInit): Promise<Response> => {
+      asked.push(url); inits.push(init ?? {});
+      const body = new ReadableStream({ cancel() { cancelled = true; } });
+      return new Response(body, { status: 302, headers: { location: 'http://169.254.169.254/latest/meta-data' } });
+    };
+    const s = sourceOf({ kind: 'api', url: 'https://api.example/now', gives: ['t'], pick: ['t'] })!;
+    const r = await readSource(s, {}, get);
+    expect(r.text).toBeNull();
+    expect(r.same).toBe(false);
+    expect(asked).toEqual(['https://api.example/now']);
+    expect(inits[0]!.redirect).toBe('manual');
+    expect(cancelled).toBe(true);
+  });
+
+  it('an MCP source asks with redirects held too', async () => {
+    const inits: RequestInit[] = [];
+    const get = async (_: string, init?: RequestInit): Promise<Response> => { inits.push(init ?? {}); return new Response(null, { status: 307, headers: { location: 'http://localhost/' } }); };
+    const s = sourceOf({ kind: 'mcp', url: 'https://mcp.flights.example/mcp', gives: ['flight status'], tool: 'flight_status', args: { flight: 'KE17', date: '2026-12-20' }, pick: ['status', 'gate'] } as never)!;
+    expect((await readSource(s, {}, get)).text).toBeNull();
+    expect(inits.length).toBeGreaterThan(0);
+    expect(inits.every((i) => i.redirect === 'manual')).toBe(true);
+  });
+});

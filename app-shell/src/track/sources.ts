@@ -145,8 +145,17 @@ async function hashOf(text: string): Promise<string> {
   return Array.from(d.slice(0, 12), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-const ask = (url: string, get: Fetch, headers: Record<string, string>): Promise<Response | null> =>
-  get(url, { headers: { 'user-agent': USER_AGENT, ...headers }, signal: AbortSignal.timeout(READ_MS) }).catch(() => null);
+/**
+ * A redirect is never followed: an address checked as public could send the keeper anywhere. workerd refuses
+ * the 'error' mode, so it is 'manual', and a 3xx is a failure, its body let go. 304 is not a redirect: it says unchanged.
+ */
+const refuseRedirect = (r: Response | null): Response | null => {
+  if (r && r.status >= 300 && r.status < 400 && r.status !== 304) { void r.body?.cancel().catch(() => undefined); return null; }
+  return r;
+};
+
+const ask = async (url: string, get: Fetch, headers: Record<string, string>): Promise<Response | null> =>
+  refuseRedirect(await get(url, { headers: { 'user-agent': USER_AGENT, ...headers }, redirect: 'manual', signal: AbortSignal.timeout(READ_MS) }).catch(() => null));
 
 const body = async (r: Response): Promise<string> => (await r.text().catch(() => '')).slice(0, MAX_BODY);
 
@@ -272,8 +281,8 @@ export async function readSource(s: Source, mark: Mark = {}, get: Fetch, now = D
 
 /** One JSON-RPC message to an MCP server, over Streamable HTTP; its answer as JSON or as an event stream, or null. */
 async function rpc(url: string, get: Fetch, m: object, session?: string): Promise<{ result?: unknown; session?: string } | null> {
-  const r = await get(url, { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', ...m }), signal: AbortSignal.timeout(READ_MS),
-    headers: { 'user-agent': USER_AGENT, 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'mcp-protocol-version': MCP_VERSION, ...(session ? { 'mcp-session-id': session } : {}) } }).catch(() => null);
+  const r = refuseRedirect(await get(url, { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', ...m }), redirect: 'manual', signal: AbortSignal.timeout(READ_MS),
+    headers: { 'user-agent': USER_AGENT, 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'mcp-protocol-version': MCP_VERSION, ...(session ? { 'mcp-session-id': session } : {}) } }).catch(() => null));
   if (!r?.ok) return null;
   const raw = await body(r), id = r.headers.get('mcp-session-id') ?? session;
   if (!('id' in m)) return { ...(id ? { session: id } : {}) };
