@@ -108,6 +108,29 @@ describe.skipIf(!chromium)('a page drawn into a canvas, where the browser has no
     } finally { await browser.close(); }
   });
 
+  it('a focused field blinks its caret, and every blink is a paint of its drawable, as natively; no field, no paints', async () => {
+    const { browser, page } = await open(WEBKIT, withCanvas(PAGE), SAFARI_RO);
+    try {
+      await page.waitForTimeout(300);
+      const quiet = await page.evaluate('window.log.paints');
+      await page.waitForTimeout(1200);
+      expect(await page.evaluate('window.log.paints')).toBe(quiet);          // nothing changes, nothing paints
+      await page.evaluate("document.getElementById('f').focus()");
+      await page.waitForTimeout(300);
+      const lit = await page.evaluate('window.log.changed.length');
+      await page.waitForTimeout(1700);                                       // three blinks or so
+      const blinks = await page.evaluate(`window.log.changed.slice(${lit})`) as string[][];
+      expect(blinks.length).toBeGreaterThanOrEqual(2);
+      expect(blinks.length).toBeLessThanOrEqual(5);                          // a blink's pace, not a loop
+      expect(blinks.every((c) => c.length === 1 && c[0] === 'card')).toBe(true);
+      await page.evaluate("document.getElementById('f').blur()");
+      await page.waitForTimeout(800);
+      const out = await page.evaluate('window.log.paints');
+      await page.waitForTimeout(1200);
+      expect(await page.evaluate('window.log.paints')).toBe(out);            // blurred, it stops
+    } finally { await browser.close(); }
+  }, 20000);
+
   it('stays out of the way where the browser has it', async () => {
     const { browser, page } = await open({}, withCanvas(PAGE));
     try {
