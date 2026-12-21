@@ -563,7 +563,7 @@ export function App(): JSX.Element {
   const playCover = (c: Cover): void => {
     const p = pageOfCover(c);
     setFocused({ line: [p], id: p.id, mine: true });
-    void chaptersOf(c.tr).then((s) => setFocused((f) => (f?.mine && Array.isArray(f.line) && f.line.length === 1 && f.line[0]!.id === p.id ? { ...f, line: lineWith(p, s?.chapters) } : f)));
+    void chaptersOf(c.tr).then((s) => setFocused((f) => (f?.mine && Array.isArray(f.line) && f.line.length === 1 && f.line[0]!.id === p.id ? { ...f, line: lineWith<PageInfo>(p, s?.chapters) } : f)));
   };
   const beyondMine = (step: 1 | -1): boolean => { const c = coverBeside(covers, page?.tr, step); if (c) playCover(c); return Boolean(c); };
   const pushed = stage === 'pushed' ? `translateY(calc(${bottom}px - var(--safe-top) + 8px))` : 'none';
