@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
 import { createPortal } from 'react-dom';
 import { chaptersOf, saveTiffin, type PageInfo, type Sheet } from './api.js';
-import { cardLook } from './badge.js';
+import { faceOf } from './badge.js';
 import { Close, Ribbon } from './icons.js';
 
 /*
@@ -41,7 +41,7 @@ export function ChapterSheet({ tr, on, onOpen, onClose, given }: {
     </div>
     <div className="chapters-strip" ref={strip}>
       {sheet?.chapters.map((c, i) => <button key={c.id} className="chapter tap" type="button" data-on={c.id === on ? '' : undefined} onClick={() => onOpen(sheet.chapters, c.id)}>
-        <i className="chapter-face" style={cardLook(c)} />
+        {((f) => <i className="chapter-face" style={f.look}>{f.title && <b className="face-title" aria-hidden="true">{f.title}</b>}</i>)(faceOf(c, c.title))}
         <span className="chapter-n">{i + 1} / {sheet.chapters.length}</span>
         <span className="chapter-title">{c.title}</span>
       </button>)}

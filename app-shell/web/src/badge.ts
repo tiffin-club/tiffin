@@ -42,3 +42,11 @@ export function cardLook(p: { color: string; cover?: string }): CSSProperties {
     ? { '--tint': p.color, backgroundImage: `url("${p.cover}")`, backgroundSize: 'cover', backgroundPosition: 'center top' } as CSSProperties
     : { '--tint': p.color } as CSSProperties;
 }
+
+/**
+ * A cover's or a chapter's face: its picture where it has one; else its colour with its title on it, large, in the ink
+ * that reads there (P0-2, audit 12-21: 19 of 60 Mine covers were tiles of one colour, five black, none told apart).
+ */
+export function faceOf(p: { color: string; cover?: string }, title: string): { look: CSSProperties; title?: string } {
+  return p.cover ? { look: { backgroundImage: `url("${p.cover}")` } } : { look: { background: p.color, color: inkOn(p.color) }, title };
+}
