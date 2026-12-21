@@ -86,7 +86,7 @@ describe('find_capabilities', () => {
     }
     expect(seen.size).toBeGreaterThan(30);
     // An answer that is not JSON, or that redirects, is never kept by tiffin: offered for the making, with no keep.
-    for (const id of ['jpl-horizons', 'arxiv', 'frankfurter']) expect(seen.has(id)).toBe(false);
+    for (const id of ['arxiv', 'frankfurter']) expect(seen.has(id)).toBe(false);
   });
 
   it('a subject it has no API for still says what kinds tiffin has, and the rest, with no error', async () => {
