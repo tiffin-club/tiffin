@@ -200,7 +200,8 @@ try {
   //    its own picture, keeps what the person did through the bridge and the app, takes their feedback, and takes new
   //    data without being made again.
   const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
-  const HTML = `<!doctype html><html><head></head><body><h1 id=t></h1><img id=i src="assets/dot.png"><p id=s></p><script>
+  const HTML = `<!doctype html><html><head></head><body><h1 id=t></h1><img id=i src="assets/dot.png"><p id=s></p><p id=v></p><script>
+    tiffin.live(function (d, said) { document.getElementById('v').textContent = 'live ' + d.lakes + ' ' + window.__INITIAL_DATA__.lakes + ' ' + said.set.lakes; });
     document.getElementById('t').textContent = 'lakes ' + window.__INITIAL_DATA__.lakes;
     (async () => { await tiffin.action({ saved: ['Moraine'] }); const l = await tiffin.load(); const f = await tiffin.feedback('quieter lakes', { at: 1 });
       const im = document.getElementById('i'); await im.decode().catch(() => {});
@@ -213,8 +214,15 @@ try {
   }, { html: HTML, png: PNG });
   if (!made?.id) fail('publish: ' + JSON.stringify(made));
   await ctx.unroute(BASE + '/api/feed*'); // the real feed from here: the published page is in it
+  // Live (src/page/live.ts, web/src/live.ts): the page said tiffin.live, so on stage the app asks for its moving values and
+  // the bridge lays them over its data. The answer stands in for a live pipe's.
+  let livesAsked = 0;
+  await ctx.route(new RegExp('^' + BASE + '/api/pages/' + made.id + '/live'), (r) => { livesAsked++; return r.fulfill({ json: { set: { lakes: 9 }, every: 30, at: 1 } }); });
   await app.goto(BASE + '/?p=' + made.id);
   const bundle = app.frameLocator(`iframe[src^="/play/${made.id}?"]`);
+  await bundle.locator('#v').filter({ hasText: 'live 9 9 9' }).waitFor({ timeout: 15000 }).catch(() => fail('live values did not reach the page'));
+  if (livesAsked !== 1) fail('live asked ' + livesAsked + ' times at once');
+  await ctx.unroute(new RegExp('^' + BASE + '/api/pages/' + made.id + '/live'));
   await bundle.locator('#s').filter({ hasText: 'mine' }).waitFor({ timeout: 15000 });
   if ((await bundle.locator('#t').textContent()) !== 'lakes 3') fail('initial data not in the page');
   const ran = JSON.parse(await bundle.locator('#s').textContent());

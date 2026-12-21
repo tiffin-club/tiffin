@@ -887,7 +887,34 @@
   ADD.call(window, "message", function(e) {
     if (e.source === parent && e.data && e.data.tiffin === "pause" && mood) say({ tiffin: "ambience", mood: mood });
   });
+  // Live (src/page/live.ts, web/src/live.ts): tiffin.live(fn) says the page moves with its API. While it is on the stage the
+  // app asks for its moving values and sends {tiffin:'data', set, at}: the bridge lays set over window.__INITIAL_DATA__, then
+  // calls fn(data, {set, at}) and fires 'tiffindata' {data, set, at}, so the page changes its shape with each new value.
+  var hearers = [];
+  function laid(into, set) {
+    for (var k in set) {
+      if (!Object.prototype.hasOwnProperty.call(set, k) || k === "__proto__" || k === "constructor" || k === "prototype") continue;
+      var v = set[k];
+      if (v && typeof v === "object" && !Array.isArray(v) && into[k] && typeof into[k] === "object" && !Array.isArray(into[k])) laid(into[k], v);
+      else into[k] = v;
+    }
+    return into;
+  }
+  ADD.call(window, "message", function(e) {
+    var d = e.data;
+    if (e.source !== parent || !d || d.tiffin !== "data" || !d.set || typeof d.set !== "object" || Array.isArray(d.set)) return;
+    var data = window.__INITIAL_DATA__;
+    if (!data || typeof data !== "object") data = window.__INITIAL_DATA__ = {};
+    laid(data, d.set);
+    var said = { data: data, set: d.set, at: typeof d.at === "number" ? d.at : Date.now() };
+    for (var i = 0; i < hearers.length; i++) { try { hearers[i](data, said); } catch (x) {} }
+    dispatchEvent(new CustomEvent("tiffindata", { detail: said }));
+  });
   window.tiffin = {
+    live: function(fn) {
+      if (typeof fn === "function") hearers.push(fn);
+      say({ tiffin: "live" });
+    },
     sound: function(kind, volume) {
       if (typeof kind === "string") say({ tiffin: "sound", kind: kind.slice(0, 16), volume: typeof volume === "number" ? volume : 1 });
     },

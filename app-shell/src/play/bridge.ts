@@ -30,6 +30,9 @@ import { STORE_CLIENT } from './store.gen.js';
  *   'hold', on         a page that keeps time is held by the app's pause, or goes on.
  *   'play'             the page says it is played with the hands (<meta name="tiffin-mode" content="play">): the app shows its
  *                      Focus button as the way in, and never goes in for the person.
+ *   'live'             the page called tiffin.live(fn): it moves with its API (src/page/live.ts). While it is on the stage
+ *                      the app sends {tiffin:'data', set, at}; set is laid over window.__INITIAL_DATA__, then fn(data, {set, at})
+ *                      and 'tiffindata' {data, set, at}.
  *   'offers'           the page links to https pages: the app may answer {tiffin:'offersof', out, checkout, carts},
  *                      and the bridge takes rows of stores that will not sell out of the page and points the rest at
  *                      their checkout; the page hears 'tiffinoffers'.
