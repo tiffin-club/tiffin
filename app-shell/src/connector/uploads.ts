@@ -105,7 +105,16 @@ export async function putUpload(request: Request, r2: R2Bucket, id: string, now 
  * Keeps one chunk at its index; the same index sent again replaces it. Html is UTF-8 text; a file is base64, cut
  * anywhere. Refused at once when it would carry the upload past what a page's html or one file may be.
  */
-export async function appendChunk(r2: R2Bucket, person: string, a: { upload_id?: unknown; index?: unknown; chunk?: unknown }, now = Date.now()): Promise<{ parts: number; bytes: number } | UploadError> {
+/** The most pieces whose sum an answer reads back and hashes, so one call stays within a Worker's reads. */
+export const TOGETHER_MAX = 200;
+export interface Appended { parts: number; bytes: number; piece: { bytes: number; sha256: string }; together?: { last: number; bytes: number; sha256: string } }
+
+/**
+ * One piece kept, answered with what arrived (12-21: an agent saw a piece ending in a newline come out a byte short, and
+ * a count alone could not say which piece, nor catch a change of the same length): the piece's bytes and sha256, of its
+ * text as received, and while pieces 0 to the last are all here (up to TOGETHER_MAX), their bytes and sha256 together.
+ */
+export async function appendChunk(r2: R2Bucket, person: string, a: { upload_id?: unknown; index?: unknown; chunk?: unknown }, now = Date.now()): Promise<Appended | UploadError> {
   const up = await metaOf(r2, person, a.upload_id, now);
   if (!up) return { error: 'NO_UPLOAD' };
   const i = a.index;
@@ -120,7 +129,17 @@ export async function appendChunk(r2: R2Bucket, person: string, a: { upload_id?:
   // A file's chunks are base64: four characters carry three bytes.
   if ((up.meta.kind === 'html' ? bytes : Math.floor(bytes * 0.75)) > maxOf(up.meta.kind)) return { error: 'UPLOAD_TOO_BIG' };
   await r2.put(`${prefix}part_${i}`, body);
-  return { parts: others.length + 1, bytes };
+  const out: Appended = { parts: others.length + 1, bytes, piece: { bytes: body.byteLength, sha256: await hex(body) } };
+  const have = new Set([i, ...others.map((o) => Number(PART.exec(o.key)?.[1]))]), last = Math.max(...have);
+  if (have.size === last + 1 && have.size <= TOGETHER_MAX) {
+    const all = await Promise.all(Array.from({ length: last + 1 }, (_, k) => (k === i ? Promise.resolve(body) : r2.get(`${prefix}part_${k}`).then(async (o) => (o ? new Uint8Array(await o.arrayBuffer()) : null)))));
+    if (all.every((x): x is Uint8Array => x !== null)) {
+      const joined = new Uint8Array(all.reduce((n, x) => n + x.byteLength, 0));
+      let at = 0; for (const x of all) { joined.set(x, at); at += x.byteLength; }
+      out.together = { last, bytes: joined.byteLength, sha256: await hex(joined) };
+    }
+  }
+  return out;
 }
 
 /** The whole of an upload, its chunks in order; refused, naming them, when any before the last is missing. */
