@@ -32,6 +32,13 @@ HEAR_HOLD_SECONDS = "60"
 # and 20 of a person's own uploads (#597). The three are read on a twin only (src/gate.ts isTwin), so staging's numbers
 # open testing and never someone making tiffins for real.
 
+# Live (src/page/live.ts): one address asks one page's moving values at most 10 times a minute. The app asks every 30 s at the
+# fastest, so 10 leaves room for a few tabs and nothing for a script. Free; counted per Cloudflare location.
+[[ratelimits]]
+name = "LIVE_LIMIT"
+namespace_id = "7301"
+simple = { limit = 10, period = 60 }
+
 [[d1_databases]]
 binding = "DB"
 database_name = "tiffin"
@@ -68,6 +75,11 @@ preview_urls = false
 routes = [{ pattern = "staging.tiffin.club", custom_domain = true }]
 vars = { APP_ORIGIN = "https://staging.tiffin.club", LOUNGE_SINCE = "1797744000000", HOUSE_UNLIMITED = "*", HEAR_DAY_SECONDS = "6000", HEAR_HOLD_SECONDS = "60", CSIDE_DAY_SECONDS = "7200", MAKES_PER_DAY = "100", PAGES_PER_DAY = "120", UPLOADS_PER_DAY = "100", TIFFINS_PER_DAY = "30" }
 triggers = { crons = ["*/30 * * * *"] }
+
+[[env.staging.ratelimits]]
+name = "LIVE_LIMIT"
+namespace_id = "7302"
+simple = { limit = 10, period = 60 }
 
 [[env.staging.d1_databases]]
 binding = "DB"
@@ -108,6 +120,11 @@ routes = [{ pattern = "hermes.tiffin.club", custom_domain = true }]
 vars = { APP_ORIGIN = "https://hermes.tiffin.club", PLACE = "hermes", HOUSE_UNLIMITED = "*", HEAR_DAY_SECONDS = "6000", HEAR_HOLD_SECONDS = "60", CSIDE_DAY_SECONDS = "7200", MAKES_PER_DAY = "100", PAGES_PER_DAY = "120", UPLOADS_PER_DAY = "100", TIFFINS_PER_DAY = "30" }
 # No clock of its own: staging's ticks already keep this data, and a second tick ran every job twice on it (two covers jobs on one C-Side box).
 triggers = { crons = [] }
+
+[[env.hermes.ratelimits]]
+name = "LIVE_LIMIT"
+namespace_id = "7303"
+simple = { limit = 10, period = 60 }
 
 [[env.hermes.d1_databases]]
 binding = "DB"
