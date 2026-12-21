@@ -2,7 +2,7 @@ import { personOf } from '../account/auth.js';
 import type { Fetch } from '../store/read.js';
 import { mcp, type McpEnv } from './mcp.js';
 import { putUpload } from './uploads.js';
-import { authorize, connected, metadata, register, token } from './oauth.js';
+import { authorize, connected, metadata, register, switchApp, token } from './oauth.js';
 
 /*
  * The connector's addresses (the Campsite Studio sheet, the address and the AI apps' dial, belongs in
@@ -16,6 +16,18 @@ export async function connector(request: Request, env: McpEnv, get: Fetch = fetc
   if (path === '/api/connectors' && request.method === 'GET') {
     const p = env.DB ? await personOf(request, env.DB) : null;
     return Response.json({ apps: p ? await connected(env.DB!, p.id) : [] }, { headers: { 'cache-control': 'no-store' } });
+  }
+  // The person's own switch on an app they connected: { name, on } switches it off or on, DELETE { name } disconnects it.
+  if (path === '/api/connectors' && (request.method === 'POST' || request.method === 'DELETE')) {
+    if (request.headers.get('x-tiffin') !== '1') return Response.json({ error: 'FORBIDDEN' }, { status: 403 });
+    const p = env.DB ? await personOf(request, env.DB) : null;
+    if (!p) return Response.json({ error: 'SIGN_IN' }, { status: 401 });
+    const b = (await request.json().catch(() => null)) as { name?: unknown; on?: unknown } | null;
+    const name = typeof b?.name === 'string' ? b.name.slice(0, 200) : '';
+    if (!name || (request.method === 'POST' && typeof b?.on !== 'boolean')) return Response.json({ error: 'BAD_REQUEST' }, { status: 400 });
+    const done = await switchApp(env.DB!, p.id, name, request.method === 'DELETE' ? 'disconnect' : b!.on ? 'on' : 'off');
+    if (!done) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
+    return Response.json({ apps: await connected(env.DB!, p.id) }, { headers: { 'cache-control': 'no-store' } });
   }
   // An upload's put_url: a code sandbox sends a file to it whole, opened by the url's own key (src/connector/uploads.ts).
   const put = path.match(/^\/mcp\/upload\/([^/]+)$/);
