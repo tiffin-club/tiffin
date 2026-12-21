@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { judgeLounge, judgePrivate } from './signed-out.mjs';
+import { judgeCalls, judgeLounge, judgePrivate, SIZES } from './signed-out.mjs';
 
 test('the Lounge signed out: plays, Lounge lit, nothing locked', () => {
   assert.deepEqual(judgeLounge({ shut: null, lit: 'Lounge', playing: true, signIns: 0 }), []);
@@ -21,4 +21,10 @@ test('the release runs the check signed out on a private page that is still ther
   // pg_2n204l3s6u4l4f5k08 was deleted on staging and answered as missing (12-21), so it judged nothing.
   assert.notEqual(id, 'pg_2n204l3s6u4l4f5k08');
   assert.match(wf, /node tools\/iphone\/signed-out\.mjs https:\/\/staging\.tiffin\.club --private "\$PRIVATE" --engine webkit/);
+});
+
+test('P0-3: a Lounge page\'s calls signed out answer no 4xx, at the audit\'s two sizes', () => {
+  assert.deepEqual(judgeCalls([]), []);
+  assert.deepEqual(judgeCalls([{ status: 401, method: 'GET', path: '/api/pages/pg_x/load' }]), ['401 GET /api/pages/pg_x/load']);
+  assert.deepEqual(SIZES.map((s) => [s.width, s.height]), [[390, 844], [1440, 900]]);
 });
