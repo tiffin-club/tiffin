@@ -479,6 +479,11 @@ export type Refined = ({ html: string; rounds: number; looked: boolean; smoked?:
 
 /** What the machine measured that is never kept: a page that throws, an empty canvas or box, a broken picture. */
 const NEVER_KEPT = ['IMG_BROKEN', 'CANVAS_BLANK', 'CANVAS_FLAT', 'GLASS', 'ELSEWHERE'];
+/**
+ * The defect never kept that is said first: a screen that sends the person elsewhere before anything else, since what it
+ * covers (a canvas that never drew under the card, staging 12-21) only follows from it.
+ */
+export const firstFatal = (ds: readonly Defect[] = []): Defect | undefined => ds.find((d) => d.kind === 'ELSEWHERE') ?? ds.find(fatal);
 /** A defect never kept, whatever its size; a canvas under-buffered is fatal only where it is the face's main canvas. */
 export const fatal = (d: Pick<Defect, 'kind' | 'px'>): boolean => NEVER_KEPT.includes(d.kind) || (d.kind === 'CANVAS_SCALE' && d.px.startsWith('main canvas: '));
 export const unkeepable = (look: Look, plays: readonly string[] = []): boolean => look.errors.length > 0 || (look.voids?.length ?? 0) > 0 || (look.defects ?? []).some((d) => fatal(d) && !plays.includes(d.kind));
@@ -516,7 +521,7 @@ const GATE_FAULT = /^(the turn does not show the back|the front still shows|the 
 export function oneLine(look: Look): string | null {
   const thrown = look.errors[0];
   if (thrown) return `the page throws: ${thrown}`.replace(/\s+/g, ' ').slice(0, 240);
-  const dead = (look.defects ?? []).find(fatal) ?? (look.smoke ? undefined : (look.defects ?? []).find(screenFault));
+  const dead = firstFatal(look.defects) ?? (look.smoke ? undefined : (look.defects ?? []).find(screenFault));
   // The way out whole, first, then what was measured, cut to what is left (12-21: the fix was cut mid-sentence behind the evidence).
   if (dead) { const fix = FIX_SAYS[dead.kind]; const seen = `layout defect ${JSON.stringify({ kind: dead.kind, selector: dead.selector, px: dead.px, css: dead.css })}`.replace(/\s+/g, ' '); return fix ? `${fix}; ${seen.slice(0, Math.max(160, 360 - fix.length))}` : seen.slice(0, 240); }
   return machineFaults(look).find((f) => GATE_FAULT.test(f))?.replace(/\s+/g, ' ').slice(0, 240) ?? null;

@@ -83,6 +83,12 @@ describe('a screen that sends the person elsewhere is never kept, and the agent 
     expect(ON_IPHONE).toMatch(/390 by 844.*touch/);
     expect(line).toContain('Open this on a computer');
   });
+  it('comes first, before what it hid: the canvas of the work under the card never drew (staging 12-21: the line was CANVAS_SCALE)', () => {
+    const under: Defect = { kind: 'CANVAS_SCALE', selector: 'canvas#gl', px: 'main canvas: 300×150 of buffer for 980×2121 at dpr 2', css: '', at };
+    const both: Look = { frameMs: 4, errors: [], defects: [under, { ...under, kind: 'CANVAS_BLANK', px: 'nothing was drawn' }, said] };
+    expect(oneLine(both)!.startsWith(ON_IPHONE)).toBe(true);
+    expect(verdictOf({ html: GATED, look: both }).says[0]).toContain('ELSEWHERE');
+  });
   it('publish_page says it in the same words, and its floor names it as refused', async () => {
     const { db, raw } = d1(), T = 'a'.repeat(32);
     raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p1', 'p1@x', 'p1', '', 0)").run();
