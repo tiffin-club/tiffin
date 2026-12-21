@@ -6,7 +6,7 @@ export const nameOf = (source: string): string => NAMES[source.toLowerCase()] ??
 
 export function madeByLine(m: MadeBy): string {
   const who = nameOf(m.source);
-  const when = new Date(m.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const when = new Date(m.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   const usd = m.costUsd ?? m.listUsd;
   return [
     `Made by ${who}`,

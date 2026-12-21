@@ -2,15 +2,19 @@ import { useEffect, useRef, useState, type JSX } from 'react';
 import { Leaves } from './Leaves.js';
 import { CHOICES, WAYS, turningOf, type Turning, type Way } from './turning.js';
 
-/** Each turn's name, shown on its choice (owner 12-13: the name, never a sentence about it). */
-const NAMES: Record<Turning, [string, string]> = { push: ['Push', '밀기'], paper: ['Paper', '종이'], cube: ['Cube', '큐브'], fade: ['Fade', '페이드'] };
-export const turnName = (t: Turning, ko: boolean): string => NAMES[turningOf(t)][ko ? 1 : 0];
+/**
+ * Each turn's name, shown on its choice (owner 12-13: the name, never a sentence about it). The app's own words are English in
+ * every language (P1-1, audit 12-21; CLAUDE.md "UI wording stays English"): only the talk follows the person's language, so
+ * `ko` is kept for callers and no longer changes a word.
+ */
+const NAMES: Record<Turning, string> = { push: 'Push', paper: 'Paper', cube: 'Cube', fade: 'Fade' };
+export const turnName = (t: Turning, _ko?: boolean): string => NAMES[turningOf(t)];
 /** Each way's name. */
-const WAY_NAMES: Record<Way, [string, string]> = { across: ['Across', '양옆'], down: ['Up and down', '위아래'] };
-export const wayName = (w: Way, ko: boolean): string => WAY_NAMES[w][ko ? 1 : 0];
+const WAY_NAMES: Record<Way, string> = { across: 'Across', down: 'Up and down' };
+export const wayName = (w: Way, _ko?: boolean): string => WAY_NAMES[w];
 
 /** The word for the row and its page, in the talk's language. */
-export const turnWord = (ko: boolean): string => (ko ? '넘김' : 'Page turn');
+export const turnWord = (_ko?: boolean): string => 'Page turn';
 
 /**
  * The turn's own page in the settings (owner 12-13: the six tiles moving in the middle of the profile were too much;
@@ -23,7 +27,7 @@ export function TurnPicker({ on, ko, onPick, way = 'across', onWay }: { on: Turn
     <div className="pf-seg turn-names" role="radiogroup" aria-label={turnWord(ko)}>
       {CHOICES.map((t) => <button key={t} className="tap" type="button" role="radio" aria-checked={chosen === t} data-turn={t} onClick={() => onPick(t)}>{turnName(t, ko)}</button>)}
     </div>
-    {onWay && <div className="pf-seg turn-ways" role="radiogroup" aria-label={ko ? '방향' : 'Way'}>
+    {onWay && <div className="pf-seg turn-ways" role="radiogroup" aria-label="Way">
       {WAYS.map((w) => <button key={w} className="tap" type="button" role="radio" aria-checked={way === w} data-way={w} onClick={() => onWay(w)}>{wayName(w, ko)}</button>)}
     </div>}
     <TurnSample kind={chosen} way={way} />

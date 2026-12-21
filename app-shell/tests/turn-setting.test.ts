@@ -67,14 +67,16 @@ describe('the row and its page', () => {
     const html = renderToStaticMarkup(createElement(TurnPicker, { on: 'cube', ko: true, onPick: () => undefined, way: 'down', onWay: () => undefined }));
     expect(html.match(/role="radio"/g)).toHaveLength(5);
     // A cube kept from before is shown as paper, the turn it plays.
-    expect(html).toMatch(/aria-checked="true" data-turn="paper">종이</);
-    expect(html).toMatch(/aria-checked="true" data-way="down">위아래</);
-    expect(html.replace(/<[^>]+>/g, '')).toBe('종이밀기페이드양옆위아래');
+    // P1-1 (audit 12-21): English on a Korean phone too.
+    expect(html).toMatch(/aria-checked="true" data-turn="paper">Paper</);
+    expect(html).toMatch(/aria-checked="true" data-way="down">Up and down</);
+    expect(html.replace(/<[^>]+>/g, '')).toBe('PaperPushFadeAcrossUp and down');
     expect(html).toContain('class="turn-sample"');
     expect(html.match(/class="turn-card"/g)).toHaveLength(2);
   });
-  it('its word and names follow the talk', () => {
-    expect(turnWord(true)).toBe('넘김');
+  it('its word and names are the app\'s English, whatever the talk speaks (P1-1)', () => {
+    expect(turnWord(true)).toBe('Page turn');
+    expect(turnName('paper', true)).toBe('Paper');
     expect(turnWord(false)).toBe('Page turn');
     expect(CHOICES.map((t) => turnName(t, false))).toEqual(['Paper', 'Push', 'Fade']);
   });

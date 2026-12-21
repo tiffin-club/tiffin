@@ -25,15 +25,15 @@ describe('making a Lounge tiffin yours, from the rail', () => {
   });
 
   // Owner 12-11: "내 판 만들기" read awkwardly; in Korean the tap is "내 티핀에 담기".
-  it('is named in the person’s language: 내 티핀에 담기 on a Korean phone', () => {
-    expect(forkLabel('ko-KR')).toBe('내 티핀에 담기');
-    expect(forkLabel('ko')).toBe('내 티핀에 담기');
+  // P1-1 (audit 12-21): the app's own words are English in every language; 내 티핀에 담기 stood on an English rail.
+  it('is named in the app\'s English on any phone', () => {
+    expect(forkLabel('ko-KR')).toBe('Save');
     expect(forkLabel('en-US')).toBe('Save');
   });
 
   it('a refused fork says why under its title, and the way on is the same tap (#566)', () => {
     expect(forkRefused('OFFLINE', 'en')).toBe('No connection. Tap it again.');
-    expect(forkRefused('NOT_FOUND', 'ko-KR')).toBe('이 페이지는 이제 공유되지 않아요.');
+    expect(forkRefused('NOT_FOUND', 'ko-KR')).toBe('This page is no longer shared.');
     expect(forkRefused('INTERNAL', 'en')).toBe('It was not kept. Tap it again.');
     expect(readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8')).toMatch(/notify\(\{ title: 'Not saved', line: `\$\{was\.title\} · \$\{forkRefused\(r\.error\)\}`/);
   });
