@@ -118,7 +118,7 @@ export function Profile(p: ProfileProps): JSX.Element {
             <Row icon={<Star size={20} />} label="Favorites" value={p.marks.favorite.length} empty={!p.marks.favorite.length} onClick={() => { if (p.marks.favorite.length) p.onOpen('favorite'); }} />
             <Row icon={<Heart size={20} />} label="Liked" value={p.marks.like.length} empty={!p.marks.like.length} onClick={() => { if (p.marks.like.length) p.onOpen('like'); }} />
             <Row icon={<TrashIcon />} label="Trash" onClick={() => setPage('trash')} />
-            <Row icon={<Chapters />} label="Templates" onClick={() => setPage('templates')} />
+            {/* Templates' way in is put away (owner 12-21: templates stop growing; review 12-21 decision). The page itself stays. */}
           </div>
           </>}
           <div className="pf-group">
