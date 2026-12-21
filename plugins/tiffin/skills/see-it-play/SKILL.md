@@ -19,6 +19,10 @@ tiffin anything.
 2. **Bring real pictures.** A page made in code feels real when it carries real photographs and stills of its subject,
    like a magazine's. `look_at_page {url}` keeps a page's photographs and `watch_video {url, at}` a clip's stills, each as
    an id (`cap_...`) to give `publish_page` as an asset. Use them where the subject is real; draw what only code can draw.
+   Mathematics, physics or a mechanism in 3D can be a scene made here with ManimGX (`uv tool install --python 3.14
+   manimgx`; its primer is https://manimgx.academa.ai/llms.txt). Render it at the phone's ratio (`manimgx render
+   scene.py Scene -r 1080x1920 --fps 30 -o scene.mp4`), and the page carries it as its own file: muted, inline, its time
+   turned by a finger.
 3. **Make the page,** as the make-page skill says.
 4. **Play it and look** with `scripts/frames.mjs`, beside this file (in the plugin,
    `${CLAUDE_PLUGIN_ROOT}/skills/see-it-play/scripts/frames.mjs`), from the page's folder (a built app: its built folder):
