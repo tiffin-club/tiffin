@@ -1132,7 +1132,9 @@ describe('a page is touched, not only watched', () => {
     const read = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(d + '/' + f).isDirectory() ? read(d + '/' + f) : [d + '/' + f]));
     const here = new URL('..', import.meta.url).pathname;
     // src/claude/files.ts is the plugin's text served to a person's own Claude Code (see-it-play reads a reference clip's stills with ffmpeg there); tiffin runs none of it.
-    const code = [...read(here + 'src'), ...read(here + 'web/src')].filter((f) => /\.(ts|tsx|js)$/.test(f) && !f.endsWith('bridge.gen.ts') && !f.endsWith('claude/files.ts'));
+    const code = [...read(here + 'src'), ...read(here + 'web/src')].filter((f) => /\.(ts|tsx|js)$/.test(f) && !f.endsWith('bridge.gen.ts') && !f.endsWith('claude/files.ts') && !f.endsWith('connector/tools.ts'));
+    // src/connector/tools.ts tells an agent what the open tools in its own session need: a list of facts, which imports, calls and runs nothing.
+    expect(readFileSync(here + 'src/connector/tools.ts', 'utf8')).not.toMatch(/^\s*import\s|\brequire\(|\bfetch\(|=>\s*\{|\bfunction\b|\bnew [A-Z]/m);
     expect(code.filter((f) => /ffmpeg|MediaRecorder|captureStream|mp4-muxer|webm-muxer/i.test(readFileSync(f, 'utf8')))).toEqual([]);
   });
 });

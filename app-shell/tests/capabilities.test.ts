@@ -3,10 +3,11 @@ import { mcp } from '../src/connector/mcp.js';
 import { NOT_KEPT, OFFERED, WORDS, capabilitiesFor } from '../src/connector/capabilities.js';
 import { CATALOG } from '../src/make/catalog.js';
 import { sourceOf } from '../src/track/sources.js';
-import { SCRIPT_HOSTS } from '../src/play/serve.js';
+import { SCRIPT_HOSTS, granted } from '../src/play/serve.js';
 import { THREE_VERSION } from '../src/play/three.js';
 import { THREE_ADDONS } from '../src/play/three.gen.js';
 import { kindOf } from '../src/page/bundle.js';
+import { LIBRARIES, OPEN_TOOLS, SESSION } from '../src/connector/tools.js';
 import { d1 } from './d1.js';
 
 /*
@@ -125,6 +126,36 @@ describe('find_capabilities', () => {
     for (const addon of made.model_3d.match(/three\/addons\/([\w/]+\.js)/g)!) expect(THREE_ADDONS, addon).toContain(addon.replace('three/addons/', ''));
     expect(capabilitiesFor('quakes', 'motion', false).rendering!.made).toEqual(made);
   });
+  it('names open tools as facts: each with a version, a licence and where it is, none it would refuse to play', () => {
+    for (const l of LIBRARIES) {
+      expect(granted(l.module), l.name).toBe(true);
+      expect(l.module, l.name).toMatch(/@\d+\.\d+\.\d+\//);
+      expect(l.license, l.name).not.toBe('');
+    }
+    for (const t of SESSION) {
+      expect(t.repo, t.name).toMatch(/^https:\/\//);
+      for (const k of ['version', 'license', 'get', 'needs', 'gives'] as const) expect(t[k], `${t.name} ${k}`).not.toBe('');
+      // A file it gives is one a page may carry, or the line says how it goes up.
+      for (const ext of t.gives.match(/\.(glb|gltf|hdr|mp4)\b/g) ?? []) expect(kindOf('x' + ext), `${t.name} ${ext}`).not.toBeNull();
+    }
+    // Rive's own files: a .riv is not a kind a page carries, .bin and .wasm are, and its line says so.
+    expect([kindOf('a.riv'), kindOf('a.bin') !== null, kindOf('rive.wasm') !== null]).toEqual([null, true, true]);
+    expect(LIBRARIES.find((l) => l.name === 'Rive')!.note).toMatch(/setWasmUrl.*\.bin/);
+    // Licences that are not the usual are said.
+    const say = JSON.stringify(OPEN_TOOLS);
+    expect(say).toMatch(/not open source/);
+    expect(say).toMatch(/GPL and LGPL parts/);
+    expect(say).toMatch(/AGPL-3\.0/);
+  });
+
+  it('gives the open tools whole to a kind that makes, and in a line otherwise', () => {
+    expect(capabilitiesFor('a moon', 'motion', false).rendering!.open_tools).toEqual(OPEN_TOOLS);
+    expect(capabilitiesFor('a moon', '3d', false).rendering!.open_tools).toEqual(OPEN_TOOLS);
+    const line = capabilitiesFor('a moon', undefined, false).rendering!.open_tools as string;
+    expect(line).toMatch(/kind motion or 3d.*GSAP.*Playwright/);
+    expect(line.length).toBeLessThan(500);
+  });
+
   it('a kind narrows the answer to it', () => {
     const a = capabilitiesFor('a spinning globe', '3d', false);
     expect(a.data).toBeUndefined();

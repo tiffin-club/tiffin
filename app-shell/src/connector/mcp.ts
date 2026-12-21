@@ -161,7 +161,7 @@ const TOOLS = [
   },
   {
     name: 'find_capabilities',
-    description: 'What tiffin can give a page on a subject, from its own lists, with nothing fetched: public APIs with no key that match it (what each gives, a sample address, its licence and whether it is safe to use commercially, and the keep publish_page takes to feed a page from it), where real pictures come from, and what a page can load as it plays (the one three.js build and its addons, the library hosts, the hosted fonts, the optional kit). kind narrows it to one part.',
+    description: 'What tiffin can give a page on a subject, from its own lists, with nothing fetched: public APIs with no key that match it (what each gives, a sample address, its licence and whether it is safe to use commercially, and the keep publish_page takes to feed a page from it), where real pictures come from, and what a page can load as it plays (the one three.js build and its addons, the library hosts, the hosted fonts, the optional kit), with open tools and libraries to make one with, each with its version, licence and what it needs. kind narrows it to one part.',
     inputSchema: { type: 'object', properties: {
       about: { type: 'string', maxLength: 200, description: 'What the page is about or is for, in a few words, such as "Voyager probes in deep space"' },
       kind: { type: 'string', enum: [...CAPABILITY_KINDS], description: 'Optional: data, pictures, or 3d and motion (what a page can load)' },
