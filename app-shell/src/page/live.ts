@@ -34,7 +34,8 @@ export async function live(env: LiveEnv, request: Request, id: string, opts: Opt
   const cache = opts.cache !== undefined ? opts.cache : (globalThis as { caches?: { default?: Cache } }).caches?.default ?? null;
   const key = `${new URL(request.url).origin}/__live/${id}`;
   const hit = await cache?.match(key);
-  if (hit) return hit;
+  // A cached response's headers are immutable, and the worker sets its own on every answer: hand on a copy.
+  if (hit) return new Response(hit.body, hit);
   const row = await env.DB.prepare('SELECT t.upkeep FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ?').bind(id).first<{ upkeep: string | null }>();
   const src = storedUpkeep(row?.upkeep ?? null)?.sources.find((s) => s.page === id && s.every && s.into);
   let out: Response;
