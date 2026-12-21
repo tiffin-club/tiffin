@@ -351,9 +351,15 @@ const askedOf = (v: unknown): { asked?: string[] } => (Array.isArray(v) ? { aske
 const THREE_FRAMES = 'new Promise(function(r){var n=0;(function f(){if(++n>3)return r(n);requestAnimationFrame(f)})()})';
 
 /**
- * The page's front as the look shoots it (the first screen at 6 s, p2), alone: one load, no measure. A page kept
- * before its look's front became its picture is given one this way (src/page/covers.ts). Base64 JPEG, or null when
- * the box played the page and took no picture; a box that did not answer throws, saying why.
+ * A shot under this many base64 characters is one colour: a 390×844 JPEG of one colour is under 4 KB (staging 2026-12-21:
+ * an all-black shot 2,745 B; the emptiest real page 4,971 B). Never a cover.
+ */
+export const FLAT_CHARS = Math.ceil(4096 / 3) * 4;
+/**
+ * The page's front, alone: one load, no measure. A page kept before its look's front became its picture is given one this way
+ * (src/page/covers.ts). The first screen at 1.5 s, as sightOf sees the front: at 6 s a page that tells its story in time can
+ * already show its back (KINETIC ZERO, 12-21). Where the 1.5 s screen is one colour (still starting), the 6 s one. Base64
+ * JPEG, or null when the box took no picture or only pictures of one colour; a box that did not answer throws, saying why.
  */
 export async function frontOf(env: CSideEnv, box: string, html: string, files: readonly { name: string; base64: string; type?: string }[] = [], ms = CSIDE_MS): Promise<string | null> {
   if (!env.CSIDE) return null;
@@ -361,12 +367,13 @@ export async function frontOf(env: CSideEnv, box: string, html: string, files: r
     const r = await env.CSIDE.fetch('https://cside/load', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
-      body: JSON.stringify({ files: sent(files), loads: [{ html: forLook(html), net: 'work', settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: [{ eval: seek(6) }, SHOOT] }] }),
+      body: JSON.stringify({ files: sent(files), loads: [{ html: forLook(html), net: 'work', settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: [{ eval: seek(1.5) }, SHOOT, { eval: seek(6) }, SHOOT] }] }),
       signal: AbortSignal.timeout(ms),
     });
     if (!r.ok) throw new Error(`C-Side ${r.status}: ${(await r.text()).slice(0, 120)}`);
-    const o = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[] }[] }).outs?.[0], shot = o?.ok ? o.outputs?.[1] : null;
-    return typeof shot === 'string' && shot.startsWith('/9j/') ? shot : null;
+    const o = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[] }[] }).outs?.[0];
+    const shots = o?.ok ? [o.outputs?.[1], o.outputs?.[3]] : [];
+    return shots.find((s): s is string => typeof s === 'string' && s.startsWith('/9j/') && s.length >= FLAT_CHARS) ?? null;
   } catch (e) { throw e instanceof Error && e.message.startsWith('C-Side') ? e : new Error(`C-Side: ${e instanceof Error ? e.message.slice(0, 120) : 'no answer'}`); }
 }
 
