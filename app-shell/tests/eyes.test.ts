@@ -110,4 +110,24 @@ describe('the eyes tiffin lends a connected agent', () => {
     expect(r.isError).toBe(true);
     expect(r.content![0]!.text).toContain('Enough pages and clips');
   });
+
+  it('says the day\'s browser time is spent, not that a page has no pictures, and counts no look for it', async () => {
+    const seen: { path: string }[] = [];
+    const w = await world({ CSIDE: cside(seen) });
+    Object.assign(w.env, { CSIDE_DAY_SECONDS: '18000' });
+    const day = new Date().toISOString().slice(0, 10);
+    w.raw.prepare("INSERT INTO spend (key, day, n) VALUES ('cside:eyes', ?, 10692)").run(day);
+    for (const [name, url] of [['look_at_page', 'https://f1.example/'], ['watch_video', `https://youtu.be/${ID}`]] as const) {
+      const r = (await w.tool(name, { url })).result;
+      expect(r.isError).toBe(true);
+      expect(r.content![0]!.text).toMatch(/spent the time.*00:00 UTC/);
+    }
+    expect(seen).toEqual([]);
+    expect(w.raw.prepare("SELECT n FROM spend WHERE key = 'look:p1'").get()).toBeUndefined();
+  });
+
+  it('does not say a clip has no captions when they may only have failed to come', async () => {
+    const w = await world({ CSIDE: { fetch: async () => new Response('', { status: 503 }) } as unknown as Fetcher });
+    expect((await w.tool('watch_video', { url: `https://youtu.be/${ID}` })).result.content![0]!.text).toMatch(/may have none, or they could not be read/);
+  });
 });
