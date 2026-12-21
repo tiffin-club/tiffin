@@ -7,6 +7,7 @@ import { spendLook } from './held.js';
 import { cachedLook, keepLook, lookKey } from './looks.js';
 import { roomFor, type MeterEnv } from './meter.js';
 import type { CSideEnv } from './capture.js';
+import { polishOf, type Polish } from './polish.js';
 
 /*
  * The one gate (owner 2026-12-12: whichever way a page is made, the house's maker, a person's ChatGPT plan, Hermes or a
@@ -47,7 +48,7 @@ export const heldBy = (_by: string): Hold => 'advise';
 export const playedBy = (_by: string): Hold => 'block';
 
 /** What `played` found, and how: `deferred` when the day's C-Side budget was spent, `reused` when the same upload was looked at before. */
-export interface Played { faults: Fault[]; looked: boolean; gates: Gates; deferred?: boolean; reused?: boolean; /** The first screen the look shot (critic.ts coverOf); never kept with a reused look. */ card?: string }
+export interface Played { /** What the look and the text show of slop on a page it let through (src/make/polish.ts), for the quiet return. */ polish?: Polish[]; /** The phone's frames this look shot (JPEG, base64), for the agent; never kept with a look. */ shots?: string[]; faults: Fault[]; looked: boolean; gates: Gates; deferred?: boolean; reused?: boolean; /** The first screen the look shot (critic.ts coverOf); never kept with a reused look. */ card?: string }
 
 /**
  * The page played on the phone screens in C-Side, as the house's own are (no model is asked), and judged by the five
@@ -80,7 +81,7 @@ export async function played(env: CSideEnv & MeterEnv, person: string, html: str
   // The gates decide; the agent is told what each gate said and everything else the look found, so it fixes it in one round.
   // Every page is held to what never plays (verdict.ts ownKeepable), whoever made it; `strict` asks for all five gates.
   let out: Played;
-  if (holds(gates, look)) out = { faults: [], looked: !look.smoke, gates };
+  if (holds(gates, look)) out = { faults: [], looked: !look.smoke, gates, ...(look.smoke ? {} : { polish: polishOf(html, files, look) }) };
   else {
     const found = machineFaults(look), told = [...gates.says.filter((x) => !found.includes(x)), ...found];
     // The one line to fix first, as the house's own repair is given it (src/make/critic.ts oneLine): the agent fixes it and sends again.
@@ -89,5 +90,6 @@ export async function played(env: CSideEnv & MeterEnv, person: string, html: str
   }
   // A look that played is kept for the next upload of the same files; not the smoke, nor a pass seen on the phone alone.
   if (!look.smoke && !(look.screens === 1 && !out.faults.length)) await keepLook(env.DB, hash, out);
-  return look.card ? { ...out, card: look.card } : out;
+  const shots = [look.front, look.back].filter((x): x is string => typeof x === 'string');
+  return { ...out, ...(look.card ? { card: look.card } : {}), ...(shots.length ? { shots } : {}) };
 }

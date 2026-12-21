@@ -1,6 +1,7 @@
 import { bake, cookieOf, personOf } from '../account/auth.js';
 import { canSee, type LinkEnv } from './link.js';
 import { VISITOR } from './views.js';
+import { audit } from '../admin/audit.js';
 
 /*
  * Reporting a page, the review queue and the appeal (docs/UPLOAD_CHECK.md, Reports, review, appeal). Anyone a page plays
@@ -81,6 +82,8 @@ export async function reports(request: Request, env: ReportEnv): Promise<Respons
   if ((await count(db, 'report:' + reporter)) > REPORTS_A_DAY || (ip && (await count(db, 'reportnet:' + (await hash(ip)))) > REPORTS_A_NETWORK)) return json({ error: 'REPORT_LIMIT' }, 429);
   const note = clean(b.note, NOTE_MAX) || null;
   await db.prepare('INSERT INTO page_reports (page_id, reporter, reason, note, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(page, reporter, reason, note, Date.now()).run();
+  // A child's safety stops the page at once (childHeld): that it did is written down (A3), the reporter by their id alone.
+  if (reason === 'child') await audit(db, { actor: 'system', action: 'report.child_held', target: page, after: { reporter } });
   // A signed-in person's report is also their mark, so the menu shows it sent wherever they open the page (src/marks/marks.ts).
   if (person) await db.prepare("INSERT INTO marks (page_id, person_id, kind, at) VALUES (?, ?, 'report', ?) ON CONFLICT DO NOTHING").bind(page, person.id, Date.now()).run();
   const r = json({ ok: true });

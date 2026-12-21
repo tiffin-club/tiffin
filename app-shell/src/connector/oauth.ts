@@ -2,6 +2,7 @@ import { deviceCookie, personOf } from '../account/auth.js';
 import { challengeOf, randomId } from '../account/google.js';
 import { hold, take } from '../account/held.js';
 import { consentPage, signInPage } from './consent.js';
+import { audit } from '../admin/audit.js';
 
 /*
  * OAuth 2.1 for tiffin's MCP server, the shape Campsite's connector proved (worker/mcp/oauth.ts) on D1: public clients
@@ -136,6 +137,7 @@ async function rotate(db: D1Database, presented: string, client: string, now: nu
   if (used && now - used.used_at > GRACE_MS) {
     await db.prepare('DELETE FROM app_tokens WHERE family = ?').bind(used.family).run();
     console.log(JSON.stringify({ level: 'warn', event: 'oauth.refresh_reuse', person: used.person_id, app: used.app_id, family: used.family, after_ms: now - used.used_at }));
+    await audit(db, { actor: 'system', action: 'oauth.refresh_reuse', target: used.person_id, after: { app: used.app_id, family: used.family, after_ms: now - used.used_at } }, now);
   }
   return fail('invalid_grant');
 }
