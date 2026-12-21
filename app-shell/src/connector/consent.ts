@@ -6,10 +6,28 @@ import { MARKS } from './marks.js';
  */
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-/** The asking app's own mark in one ink, when it is one we know; its initial otherwise. */
-function appMark(app: string): string {
-  const d = /claude/i.test(app) ? MARKS.claude : /chatgpt|openai/i.test(app) ? MARKS.openai : /gemini|google/i.test(app) ? MARKS.gemini : /grok|xai/i.test(app) ? MARKS.grok : '';
-  return d ? `<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="${d}"/></svg>` : `<b>${esc(app.slice(0, 1))}</b>`;
+/*
+ * Which mark an app wears is decided by where its answers go, never by the name it registered with (backend review
+ * 12-21, S1: any app could call itself by a known app's name and wear its mark). Only the hosts those apps were seen
+ * returning to on staging are listed, each exactly; an address on the person's own machine is anyone's.
+ */
+const VERIFIED: Record<string, keyof typeof MARKS> = {
+  'claude.ai': 'claude',
+  'chatgpt.com': 'openai',
+  'grok.com': 'grok',
+  'antigravity.google': 'gemini',
+  'oauth-redirect.googleusercontent.com': 'gemini',
+  'oauth-redirect-sandbox.googleusercontent.com': 'gemini',
+  'oauth-redirect-test.googleusercontent.com': 'gemini',
+};
+
+/** The mark of the app this host belongs to, when it is one we know; null otherwise. */
+export const verifiedMark = (host: string): keyof typeof MARKS | null => VERIFIED[host.toLowerCase()] ?? null;
+
+/** The asking app's own mark in one ink, when its host is one we know; its initial otherwise. */
+function appMark(app: string, host: string): string {
+  const m = verifiedMark(host);
+  return m ? `<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="${MARKS[m]}"/></svg>` : `<b>${esc(app.slice(0, 1))}</b>`;
 }
 
 const CSS = `*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f0f10;color:#ededed;font:15px/22px -apple-system,system-ui,sans-serif;padding:24px}
@@ -36,8 +54,11 @@ const page = (title: string, body: string, set: string[] = []): Response => {
 const TIFFIN = '<span class="disc"><img src="/wordmark.png" alt=""></span>';
 
 export function consentPage(p: { app: string; host: string; who: string; csrf: string }): Response {
-  return page('Connect to tiffin', `<div class="pair" aria-hidden="true"><span class="disc">${appMark(p.app)}</span><span class="wire"></span>${TIFFIN}</div>
-<h1>${esc(p.app)} wants to upload to your tiffin</h1>
+  // An app we cannot tell from its host is named by its host, and the name it gave itself is said to be only that.
+  const known = verifiedMark(p.host) !== null;
+  return page('Connect to tiffin', `<div class="pair" aria-hidden="true"><span class="disc">${appMark(p.app, p.host)}</span><span class="wire"></span>${TIFFIN}</div>
+<h1>${esc(known ? p.app : p.host)} wants to upload to your tiffin</h1>${known ? '' : `
+<p class="who">Unverified app · named “${esc(p.app)}” by whoever registered it</p>`}
 <p>Answers go back to <b>${esc(p.host)}</b>.</p>
 <ul><li>Put web apps it makes into your Mine, seen by no one else until you share a link</li><li>See your tiffins and the pages in them</li><li>Change pages of yours and the data they show, under the same link</li><li>Read and draft your journal</li><li>Switch it off or disconnect it at any time in AI apps</li></ul>
 <p class="who">Signed in as ${esc(p.who)}</p>

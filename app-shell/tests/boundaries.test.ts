@@ -15,7 +15,8 @@ describe('one way to a model', () => {
     expect(all.filter(([, code]) => /\.chat\(/.test(code)).map(([p]) => p)).toEqual(['model/ask.ts', 'run/runs.ts']);
   });
   it('a provider\'s address is written only in a rail', () => {
-    const wires = all.filter(([p, code]) => !p.startsWith('model/rails/') && /openrouter\.ai|generativelanguage\.googleapis\.com|api\.anthropic\.com|api\.openai\.com|chatgpt\.com/.test(code));
+    // The consent screen names, as data, the hosts known AI apps' answers go back to (S1, 12-21); it never calls them.
+    const wires = all.filter(([p, code]) => !p.startsWith('model/rails/') && p !== 'connector/consent.ts' && /openrouter\.ai|generativelanguage\.googleapis\.com|api\.anthropic\.com|api\.openai\.com|chatgpt\.com/.test(code));
     expect(wires.map(([p]) => p)).toEqual([]);
   });
 });
