@@ -38,7 +38,8 @@ plays sandboxed, so it is built to stand alone.
 5. In the page, `tiffin.action({key: value})` keeps what the person did (saved, chosen, done) and `tiffin.load()`
    gives it back as `{data, mine}` on the next visit. A place for them to tell you what they want next calls
    `tiffin.feedback(note, state)`; it joins the tiffin's alignment.
-6. Before you publish a page that moves, draws in 3D or remakes a clip, see it play in this session (the see-it-play
+6. A 3D page that tells its story in time, with cuts and a moving camera, has the direct-3d skill.
+   Before you publish a page that moves, draws in 3D or remakes a clip, see it play in this session (the see-it-play
    skill) and make it again until its frames show what you meant.
 7. Call `publish_page` with the tiffin: a subject they already keep goes by its `tiffin` id (from `my_tiffins`);
    `subject` only for a new one. Give `title`, `subtitle`, `html`,

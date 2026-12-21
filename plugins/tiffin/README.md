@@ -1,7 +1,8 @@
 # tiffin plugin
 
 Claude Code (and Cowork) plugin: the tiffin MCP server a `make-page` skill (upload a web app you made to tiffin,
-where one link plays it for anyone) and a `see-it-play` skill (play the page in your own session on a phone screen,
+where one link plays it for anyone), a `direct-3d` skill (shots, lenses and cuts for a 3D page that plays live, and
+answers the hand) and a `see-it-play` skill (play the page in your own session on a phone screen,
 look at its frames beside a reference's, and make it again before it goes up).
 
 Install from this repository:

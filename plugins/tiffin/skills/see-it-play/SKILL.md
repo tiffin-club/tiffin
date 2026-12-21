@@ -38,7 +38,7 @@ tiffin anything.
    page threw, what tiffin would refuse it to reach, and frames that are one colour or the same as the one before. It
    writes `frames/words.txt`, the words on the screen at each second and nothing else, and gives each second the share of
    the screen that changed since the one before (`moved`), naming the `stillest` and the `liveliest`. A page
-   whose clock runs by `tiffinseek` (tk.scrub) is shown each second at once; any other is played for real. It needs
+   whose clock hears `tiffinseek` (tk.scrub, or direct-3d's `play`) is held at each second exactly; any other is played for real. It needs
    Playwright (`npm i -D playwright && npx playwright install chromium`).
 5. **Judge it, then make it again.** Open `sheet.png` and read it as people on tiffin read a page (from what they
    kept and what they left). Against a reference, name what differs at each second.
