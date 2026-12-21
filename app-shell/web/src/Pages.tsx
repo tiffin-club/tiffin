@@ -4,7 +4,7 @@ import { BACK, FRONT, keptBack, keptFront, standFront, turnBack } from './face.j
 import { inTurn, turnOver as turnFrame } from './turn.js';
 import { deviceInsets } from './stage.js';
 import { boxOf, safeQuery, type Mark, type Safe } from './safe.js';
-import { offerOf, onTake, playSrc, take, takenNow, versionOf } from './inplace.js';
+import { offersOf, onTake, playSrc, pressedNow, take, takenNow, versionOf } from './inplace.js';
 import { edgeOf, keyStep, offsetOf, stepOf, sweeper, type Axis } from './swipe.js';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
@@ -199,8 +199,13 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   // held, when Focus closes or turns away from it.
   const takenId = useSyncExternalStore(onTake, takenNow);
   const offeredFor = (id: string): HTMLIFrameElement | undefined => {
-    const el = offerOf<HTMLIFrameElement>(id);
-    return el?.isConnected && el.closest('.face')?.hasAttribute('data-on') ? el : undefined;
+    // The card the press was on: of a page's cards on the face that is on, the one most on screen.
+    // Two cards of a page can stand on the same spot (the featured shelf over the Lounge's): the one pressed is the one taken.
+    const seen = (el: HTMLIFrameElement): number => {
+      const r = el.getBoundingClientRect();
+      return (el.parentElement === pressedNow() ? 1e9 : 0) + Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)) * Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0));
+    };
+    return offersOf<HTMLIFrameElement>(id).filter((el) => el.isConnected && el.closest('.face')?.hasAttribute('data-on')).sort((a, b) => seen(b) - seen(a))[0];
   };
   const holds = (id: string): boolean => takenId === id || (focus && id === current?.id && !frames.current[id] && Boolean(offeredFor(id)));
   /** How the taken frame stands this render: the pose its own frame here would have (a turn's slide, pose, fold), copied onto it. */
@@ -318,10 +323,11 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     const id = current?.id;
     if (!focus || !id || takenNow() === id || frames.current[id]) return;
     const el = offeredFor(id); if (!el) return;
-    frames.current[id] = el; take(id); drewIn(id, el);
+    frames.current[id] = el; take(id, el); drewIn(id, el);
     const w = el.contentWindow;
-    tellSafe(w); w?.postMessage({ tiffin: 'stage', on: true, turns: axis }, '*'); w?.postMessage({ tiffin: 'inside', on: true }, '*');
-    w?.postMessage({ tiffin: 'pause', on: coveredRef.current }, '*'); onFirst();
+    // Let go before it is told it is inside: a page the card held resumes only while it is not inside (the bridge's hold).
+    tellSafe(w); w?.postMessage({ tiffin: 'stage', on: true, turns: axis }, '*'); w?.postMessage({ tiffin: 'pause', on: coveredRef.current }, '*');
+    w?.postMessage({ tiffin: 'inside', on: true }, '*'); onFirst();
   }, [focus, current?.id]);
   // Given back once Focus is on another page and the turn away has settled, or closes: its pose here is taken off.
   const giveBack = (): void => {
