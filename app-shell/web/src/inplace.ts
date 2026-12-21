@@ -39,16 +39,27 @@ export const playSrc = (id: string, key?: string, safe?: string, v?: number): st
  * iframe moved in the DOM loads again, so it stays where it is and is laid over Focus's stage), answers its asks and tells it
  * the stage; Focus closed or turned away, it hands it back to the card, held. One page is taken at a time.
  */
-const offered = new Map<string, unknown>();
-let taken: string | null = null;
+const offered = new Map<string, Set<unknown>>();
+let taken: { id: string; frame: unknown } | null = null;
 const heard = new Set<() => void>();
-/** A card offers its frame (or takes it back with null). */
-export function offer(id: string, frame: unknown): void { if (frame) offered.set(id, frame); else offered.delete(id); }
-/** The frame a card offers for a page, if any. */
-export const offerOf = <T>(id: string): T | undefined => offered.get(id) as T | undefined;
-/** Focus takes a page's frame (its id), or gives it back (null). */
-export function take(id: string | null): void { if (taken === id) return; taken = id; for (const f of heard) f(); }
+/** A card offers its frame for a page; the same page may stand on two cards (a shelf and the featured one), each its own frame. */
+export function offer(id: string, frame: unknown): void { offered.set(id, (offered.get(id) ?? new Set()).add(frame)); }
+/** A card takes its offer back. */
+export function withdraw(id: string, frame: unknown): void { const s = offered.get(id); s?.delete(frame); if (s && !s.size) offered.delete(id); }
+/** The frames cards offer for a page. */
+export const offersOf = <T>(id: string): T[] => [...(offered.get(id) ?? [])] as T[];
+/** Focus takes one frame of a page, or gives it back (null): only that frame is Focus's, never another card's of the same page. */
+export function take(id: string | null, frame?: unknown): void {
+  if ((taken?.id ?? null) === id && (id === null || taken?.frame === frame)) return;
+  taken = id === null ? null : { id, frame }; for (const f of heard) f();
+}
+let lastCard: unknown = null;
+/** The card a person last pressed or chose (its slot): of a page's cards, Focus takes that one's frame. */
+export function pressedOn(slot: unknown): void { lastCard = slot; }
+export const pressedNow = (): unknown => lastCard;
 /** The page whose frame Focus holds now. */
-export const takenNow = (): string | null => taken;
+export const takenNow = (): string | null => taken?.id ?? null;
+/** The frame Focus holds now. */
+export const takenFrame = (): unknown => taken?.frame ?? null;
 /** Hears each take and give back (for useSyncExternalStore). */
 export const onTake = (f: () => void): (() => void) => { heard.add(f); return () => { heard.delete(f); }; };

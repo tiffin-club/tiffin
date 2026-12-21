@@ -65,7 +65,7 @@ describe('how it looks and answers', () => {
     expect(css).toMatch(/\.shelf \.card \{ -webkit-touch-callout: none; user-select: none;/);
   });
   it('has a key: Enter or Space brings up the card\'s rail, and the rail\'s Open opens the page', () => {
-    expect(read('Strip.tsx')).toMatch(/onClick=\{\(e\) => \{ if \(e\.detail === 0\) \{ if \(tapOpens\) onOpen\(p\.id, s\); else onMenu\(p\.id, s\); \} \}\}/);
+    expect(read('Strip.tsx')).toMatch(/onClick=\{\(e\) => \{ if \(e\.detail === 0\) \{ pressedOn\(e\.currentTarget\.parentElement\); if \(tapOpens\) onOpen\(p\.id, s\); else onMenu\(p\.id, s\); \} \}\}/);
     expect(read('App.tsx')).toMatch(/onOpen=\{\(\) => \{ const q = pick; setRailUp\(false\); setFocused\(\{ line: q\.shelf, id: q\.id \}\); \}\}/);
   });
   it('honours reduced motion: no sink, no tear, a plain veil that deepens', () => {

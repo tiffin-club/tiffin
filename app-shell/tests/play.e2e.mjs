@@ -46,11 +46,13 @@ try {
   const seen = [];
   await app.exposeFunction('__seen', (m) => seen.push(m));
   // What each page says, and whether it is said by a page that is not the one on stage (`away`).
-  await app.addInitScript(() => addEventListener('message', (e) => { const inplace = (window.__inplace ??= new WeakSet()); for (const f of document.querySelectorAll('.card-live')) if (f.contentWindow) inplace.add(f.contentWindow); if (e.source && inplace.has(e.source)) return; if (e.data && e.data.tiffin) window.__seen({ ...e.data, away: document.querySelector('.player-stage iframe[aria-hidden="false"]')?.contentWindow !== e.source }); }));
+  await app.addInitScript(() => addEventListener('message', (e) => { const inplace = (window.__inplace ??= new WeakSet()); for (const f of document.querySelectorAll('.card-live')) if (f.contentWindow) inplace.add(f.contentWindow); if (e.source && inplace.has(e.source) && document.querySelector('.card-live[data-focus]')?.contentWindow !== e.source) return; if (e.data && e.data.tiffin) window.__seen({ ...e.data, away: document.querySelector('.player-stage iframe[aria-hidden="false"], .card-live[data-focus]')?.contentWindow !== e.source }); }));
   await app.goto(BASE + '/');
   // The home (owner 2026-12-20, final): the Lounge first, every time; its featured page (the newest not yet read) full screen
   // first, one work full screen at a time and a sideways swipe to the next; nothing plays. The pill, and only the pill, turns the cube to Mine.
   const ON = '.player-stage ';
+  /** The page in Focus: Focus's own frame, or the card's frame grown into Focus, the same page going on (#907). */
+  const FOCUSED = (t) => `.player-stage iframe[title="${t}"], .card-live[data-focus][title="${t}"]`;
   const toFace = async (pg, name, face) => {
     await pg.locator('.header').getByRole('button', { name }).click();
     await pg.waitForFunction((f) => document.querySelector(`.face[data-face="${f}"]`)?.hasAttribute('data-on'), face, { timeout: 4000 }).catch(() => fail(`the pill did not turn to ${name}`));
@@ -61,7 +63,8 @@ try {
   const live = app.locator('.face[data-face="lounge"] .card-live');
   await live.first().waitFor({ state: 'attached', timeout: 8000 }).catch(() => fail('the Lounge card on screen does not play in place'));
   if (await live.first().evaluate((f) => getComputedStyle(f).pointerEvents) !== 'none') fail('the page in place takes the card\'s touches');
-  if (await live.first().getAttribute('allow')) fail('the page in place may make sound');
+  // It may go fullscreen once it is grown into Focus (#907, the same frame goes on), never start sound by itself.
+  if (/autoplay/.test((await live.first().getAttribute('allow')) ?? '')) fail('the page in place may make sound');
   if (await app.locator('.player-stage iframe').count()) fail('a Focus page plays in the Lounge');
   // The Lounge as magazines (magazine.ts): a turn across (the wheel, as a swipe) moves one chapter along the tiffin, by paper
   // unless chosen otherwise, and never turns the cube to Mine; a turn down goes on to the next tiffin, and the Lounge has no end.
@@ -101,7 +104,7 @@ try {
   // The surface the press bends and tears is drawn by a shader (membrane.ts): one that does not build is a fault.
   if ((await app.evaluate(() => document.documentElement.dataset.membrane)) === 'broken') fail('the membrane\'s shader did not build');
   await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 3000 }).catch(() => fail('a slow press did not break through to Focus'));
-  const frame = app.frameLocator(ON + 'iframe[title="Low tide, first light"]');
+  const frame = app.frameLocator(FOCUSED('Low tide, first light'));
   await frame.locator('h1').waitFor();
   if (!new URL(app.url()).search.includes('p=first')) fail('the address does not name the page in Focus: ' + app.url());
 
@@ -111,7 +114,7 @@ try {
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/1-front.png` });
 
   // 2. A page in the sandbox has no origin and cannot reach the web or move the app.
-  const inside = await (await app.locator(ON + 'iframe[title="Low tide, first light"]').elementHandle()).contentFrame();
+  const inside = await (await app.locator(FOCUSED('Low tide, first light')).elementHandle()).contentFrame();
   const probe = await inside.evaluate(async () => {
     const out = { origin: String(self.origin) };
     try { await fetch('https://example.com/'); out.fetch = 'reached'; } catch { out.fetch = 'blocked'; }
@@ -133,11 +136,11 @@ try {
   const told = (await safeBox()).split(' ').map(parseFloat);
   if (!(told[1] >= 44 && told[2] >= 44 && told.every((n) => n >= 0))) fail('the page was not told its safe box: ' + (await safeBox()));
   await inside.evaluate(() => { window.__same = 1; });
-  await app.evaluate(() => document.querySelector('.player-stage iframe[aria-hidden="false"]').contentWindow.postMessage({ tiffin: 'safe', top: 10, right: 20, bottom: 30, left: 40 }, '*'));
+  await app.evaluate(() => document.querySelector('.player-stage iframe[aria-hidden="false"], .card-live[data-focus]').contentWindow.postMessage({ tiffin: 'safe', top: 10, right: 20, bottom: 30, left: 40 }, '*'));
   await app.waitForTimeout(100);
   if ((await safeBox()) !== '10px 20px 30px 40px') fail('the safe box did not change by message: ' + (await safeBox()));
   if (!(await inside.evaluate(() => window.__same === 1))) fail('telling the safe box loaded the page again');
-  await app.evaluate(() => document.querySelector('.player-stage iframe[aria-hidden="false"]').contentWindow.postMessage({ tiffin: 'safe', top: -5, right: 'x', bottom: 30, left: 40 }, '*'));
+  await app.evaluate(() => document.querySelector('.player-stage iframe[aria-hidden="false"], .card-live[data-focus]').contentWindow.postMessage({ tiffin: 'safe', top: -5, right: 'x', bottom: 30, left: 40 }, '*'));
   await app.waitForTimeout(100);
   if ((await safeBox()) !== '10px 20px 30px 40px') fail('a bad safe box was taken: ' + (await safeBox()));
 
@@ -202,7 +205,7 @@ try {
   // 4. ✕ leads back to the Lounge, where nothing plays, and the address is the home's.
   await reveal(app);
   await app.getByRole('button', { name: 'Close' }).click();
-  await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus') && !document.querySelector('.player-stage iframe'), null, { timeout: 3000 }).catch(() => fail('✕ did not lead back to the Lounge'));
+  await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus') && !document.querySelector('.player-stage iframe, .card-live[data-focus]'), null, { timeout: 3000 }).catch(() => fail('✕ did not lead back to the Lounge'));
   await app.waitForTimeout(300);
   if (new URL(app.url()).search) fail('the strip kept a page in its address: ' + app.url());
 
@@ -291,7 +294,7 @@ try {
   const b0 = await band();
   if (b0.h !== 62 || b0.w !== 402 || b0.bg !== b0.page || b0.bg === 'rgb(54, 65, 79)') fail('on the strip the band is not the app\'s ground: ' + JSON.stringify(b0));
   await press(ph, FIRST, 700);
-  await ph.frameLocator('.player-stage iframe[title="Low tide, first light"]').locator('h1').waitFor(); await ph.waitForTimeout(600);
+  await ph.frameLocator(FOCUSED('Low tide, first light')).locator('h1').waitFor(); await ph.waitForTimeout(600);
   const b1 = await band();
   if (b1.bg !== b1.page || b1.bg !== 'rgb(54, 65, 79)') fail('in Focus the band is not the page colour: ' + JSON.stringify(b1));
   await reveal(ph); await ph.getByRole('button', { name: 'Close' }).click(); await ph.waitForTimeout(400);

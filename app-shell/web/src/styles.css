@@ -1224,6 +1224,8 @@ body[data-player-full] { overflow: hidden; }
 .app[data-taken] .player-stage .edge { pointer-events: auto; }
 .card-live[data-focus] { pointer-events: auto; opacity: 1; transition: none; }
 .slot:has(> .card-live[data-focus]) > :not(.card):not(.card-live) { visibility: hidden; }
+/* The card stays above its frame for the Lounge's press; in Focus every touch is the page's (a link in it, a game's tap). */
+.slot:has(> .card-live[data-focus]) > .card, .slot:has(> .card-live[data-focus]) > .card * { pointer-events: none; }
 .slot:has(> .card-live[data-focus])::before, .slot:has(> .card-live[data-focus])::after { content: none; }
 .shelf:has(.card-live[data-focus]) > .chapter-dots { visibility: hidden; }
 .slot[data-hero]::after { content: ''; position: absolute; inset: auto 0 0 0; height: 45%; background: linear-gradient(transparent, rgba(0, 0, 0, .72)); pointer-events: none; }
