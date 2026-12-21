@@ -4,6 +4,7 @@ import { api, type Cover, type HermesView, type Marks, type Me } from './api.js'
 import { inkOn } from './badge.js';
 import { HermesMark } from './HermesMark.js';
 import { HermesConnect } from './HermesConnect.js';
+import { Plugins } from './Plugins.js';
 import { Linkup } from './Linkup.js';
 import { Tones } from './Tones.js';
 import { TurnPicker, turnName, turnWord } from './Turnings.js';
@@ -22,8 +23,8 @@ import { appsLine } from './appsline.js';
  * Signed out, it is the same page with what needs a person left out, and the way in on top: You is a door either way. Every row is real. State is carried by shape (a switch, a filled pill, a dimmed row), not by sentences; every change
  * is saved as it is made, the screen first.
  */
-type Page = 'main' | 'apps' | 'hermes' | 'appearance' | 'tiffins' | 'turn' | 'journal' | 'trash' | 'hidden' | 'templates';
-const TITLE: Record<Page, string> = { main: 'Profile', apps: 'AI apps', hermes: 'Hermes', appearance: 'Look & Tone', tiffins: 'Mine', turn: 'Page turn', journal: 'Journal tokens', trash: 'Trash', hidden: 'Hidden', templates: 'Templates' };
+type Page = 'main' | 'apps' | 'plugins' | 'hermes' | 'appearance' | 'tiffins' | 'turn' | 'journal' | 'trash' | 'hidden' | 'templates';
+const TITLE: Record<Page, string> = { main: 'Profile', apps: 'AI apps', plugins: 'Plugins', hermes: 'Hermes', appearance: 'Look & Tone', tiffins: 'Mine', turn: 'Page turn', journal: 'Journal tokens', trash: 'Trash', hidden: 'Hidden', templates: 'Templates' };
 export type Shelf = 'like' | 'favorite' | 'mine';
 
 const I = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
@@ -102,6 +103,7 @@ export function Profile(p: ProfileProps): JSX.Element {
           <div className="pf-group">
             {p.me.agents && <Row icon={<HermesMark size={22} />} label="Hermes" value={p.hermes?.seats.map((s) => seatName(s.name)).join(' · ') ?? ''} onClick={() => setPage('hermes')} />}
             <Row label="AI apps" value={apps ? appsLine(apps) : ''} onClick={() => setPage('apps')} />
+            {p.me.agents && <Row label="Plugins" onClick={() => setPage('plugins')} />}
           </div>
         </section>}
 
@@ -177,6 +179,7 @@ export function Profile(p: ProfileProps): JSX.Element {
         </div>
       </>}
       {page === 'apps' && <Linkup />}
+      {page === 'plugins' && <Plugins hermes={p.hermes} onHermes={() => setPage('hermes')} />}
       {page === 'trash' && <Trash onBack={() => void p.onChanged()} />}
       {page === 'hidden' && <Hidden onShown={p.onMineChanged} />}
       {page === 'templates' && <Templates onRemixed={p.onJournal} onSay={p.onSay} />}

@@ -1069,6 +1069,15 @@ body[data-player-full] { overflow: hidden; }
 /* Profile → Hermes: connecting one (HermesConnect.tsx), the line, the camera and the four letters in one column. */
 .hc { display: flex; flex-direction: column; gap: 16px; }
 .hc .cmd { max-width: none; }
+/* Profile → Plugins (Plugins.tsx): a row a plugin; Add opens its line under it. */
+.pl-mark { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; background: var(--raised); }
+.pl-mark .hermes-mark { border-radius: 8px; overflow: hidden; }
+.pl .pf-row { min-height: 64px; }
+.pl .pf-make { height: 44px; margin-right: 0; min-width: 64px; border-radius: 22px; }
+.pl-on { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -6px; border-radius: 50%; color: var(--ok); }
+.pl-cmd { padding: 0 12px 12px; }
+.pl-cmd .cmd { max-width: none; animation: rise 240ms var(--ease) both; }
+@media (prefers-reduced-motion: reduce) { .pl-cmd .cmd { animation: none; } }
 .hc-say { margin: 0; color: var(--t1); font-size: 16px; }
 .hc-letters { display: block; margin-top: 6px; font: 600 28px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .18em; }
 .hc-code { display: flex; align-items: center; }
