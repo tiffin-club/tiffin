@@ -128,14 +128,14 @@ describe('C-Side\'s meter holds when D1 fails, when calls come at once, and per 
   });
 
   it('counts each use on its own: the covers\' clock stops at its share and the making still runs', async () => {
-    const w = world('1000');
+    const w = world('10000');
     expect(useOf('covers')).toBe('covers');
     expect(useOf('run_ab12')).toBe('make');
     expect(useOf('look-run_ab12')).toBe('make');
     expect(useOf('make-tr_1-1797000000')).toBe('keep');
     expect(useOf('mcp-g_1')).toBe('eyes');
     expect(useOf('hermes-g_1')).toBe('eyes');
-    const covers = Math.floor(1000 * SHARES.covers);
+    const covers = Math.floor(10000 * SHARES.covers);
     let n = 0;
     while (n < 50) { try { await w.env.CSIDE!.fetch('https://cside/load', head('covers')); n++; } catch { break; } }
     expect(row(w.raw, 'cside:covers')).toBeLessThanOrEqual(covers);
@@ -144,10 +144,23 @@ describe('C-Side\'s meter holds when D1 fails, when calls come at once, and per 
     expect(row(w.raw, 'cside:make')).toBe(30 + SLEEP_S);
   });
 
-  it('every use but making has a share, and together they leave half the day to making', () => {
+  it('every use but making has a share, and together they leave a quarter of the day to making', () => {
+    // The spend rows are shared by staging and Hermes, whose maker draws on the same day: making keeps a floor.
     const others = Object.entries(SHARES).filter(([k]) => k !== 'make').reduce((s, [, v]) => s + v, 0);
     expect(SHARES.make).toBe(1);
-    expect(others).toBeLessThanOrEqual(0.5);
+    expect(others).toBeLessThanOrEqual(0.75);
+  });
+
+  it('gives an upload\'s look most of the day on staging and Hermes, and the covers and keeping no more than they had', () => {
+    const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
+    const days = [...toml.matchAll(/CSIDE_DAY_SECONDS = "(\d+)"/g)].map((m) => Number(m[1]));
+    for (const day of days) {
+      expect(Math.floor(day * SHARES.eyes) / BOX_HOLD_S).toBeGreaterThanOrEqual(75);
+      expect(day * SHARES.covers).toBeLessThanOrEqual(7200 * 0.15);
+      expect(day * SHARES.keep).toBeLessThanOrEqual(7200 * 0.2);
+      // Making's floor is no less than the half of a 7200 s day it had.
+      expect(day * (1 - SHARES.keep - SHARES.covers - SHARES.eyes)).toBeGreaterThanOrEqual(3600);
+    }
   });
 
   it('says so when it stops a call or cannot count: a line a log alert can match, and the day on /admin', async () => {
