@@ -5,6 +5,8 @@ import { CATALOG } from '../src/make/catalog.js';
 import { sourceOf } from '../src/track/sources.js';
 import { SCRIPT_HOSTS } from '../src/play/serve.js';
 import { THREE_VERSION } from '../src/play/three.js';
+import { THREE_ADDONS } from '../src/play/three.gen.js';
+import { kindOf } from '../src/page/bundle.js';
 import { d1 } from './d1.js';
 
 /*
@@ -113,6 +115,16 @@ describe('find_capabilities', () => {
     expect((await call({ about: 'lake louise', kind: 'pictures' }, true)).text).toMatch(/look_at_page[\s\S]*watch_video/);
   });
 
+  it('says how what an agent makes in its own session goes up: a 3D model with its animation, and a film', () => {
+    // Owner 12-21: what a session checked on staging (an animated GLB in three.js; a ManimGX film at the phone's ratio)
+    // is told to every connected agent, not only to the plugin's skills.
+    const made = capabilitiesFor('a robot that dances', '3d', false).rendering!.made!;
+    expect(made.model_3d).toMatch(/GLTFLoader[\s\S]*AnimationMixer[\s\S]*Box3/);
+    expect(made.film).toMatch(/1080x1920[\s\S]*muted playsinline/);
+    for (const ext of ([] as string[]).concat(made.model_3d.match(/\.(glb|gltf|bin|ktx2|hdr|wasm)\b/g)!, made.film.match(/\.(mp4|webm)\b/g)!)) expect(kindOf('x' + ext), ext).not.toBeNull();
+    for (const addon of made.model_3d.match(/three\/addons\/([\w/]+\.js)/g)!) expect(THREE_ADDONS, addon).toContain(addon.replace('three/addons/', ''));
+    expect(capabilitiesFor('quakes', 'motion', false).rendering!.made).toEqual(made);
+  });
   it('a kind narrows the answer to it', () => {
     const a = capabilitiesFor('a spinning globe', '3d', false);
     expect(a.data).toBeUndefined();
