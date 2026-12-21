@@ -65,9 +65,13 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     expect(then).toMatch(/^\/oauth\/authorize\?ask=/);
 
     const consent = await (await browser(then)).text();
-    expect(consent).toContain('Claude wants to make tiffins for you');
-    expect(consent).toContain('Keep what you track');
-    expect(consent).toContain('Publish pages into your own Mine, seen by no one else unless you share a link');
+    // P0-4 (2026-12-21): the screen names what the app's listed tools do, and nothing on hold (tracks, a store's tiffin).
+    expect(consent).toContain('Claude wants to upload to your tiffin');
+    expect(consent).toContain('Put web apps it makes into your Mine, seen by no one else until you share a link');
+    expect(consent).toContain('Change the data a page of yours shows');
+    expect(consent).toContain('Read and draft your journal');
+    expect(consent).toContain('Switch it off or disconnect it at any time in AI apps');
+    expect(consent).not.toMatch(/Keep what you track|store’s address|can’t buy, share or delete/);
     expect(consent).toContain('claude.ai');
     const csrf = consent.match(/name="csrf" value="([^"]+)"/)![1]!;
     const allowed = await browser('/oauth/authorize', { method: 'POST', form: { csrf, decision: 'allow' } });
@@ -176,7 +180,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     expect(w.raw.prepare('SELECT COUNT(*) AS n FROM published').get()).toEqual(published);
 
     // The app shows the person which apps they connected.
-    expect(await (await browser('/api/connectors')).json()).toEqual({ apps: [{ name: 'Claude', live: true, on: true }] });
+    expect(await (await browser('/api/connectors')).json()).toEqual({ apps: [{ name: 'Claude', live: true, on: true, linked: true }] });
 
     // A refresh token works once and is replaced.
     const again = { grant_type: 'refresh_token', refresh_token: t.refresh_token, client_id: reg.client_id };
