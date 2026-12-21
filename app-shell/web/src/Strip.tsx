@@ -7,6 +7,7 @@ import { durationOf, reachOf, type Tap } from './wave.js';
 import { depthOf, pressOf } from './shield.js';
 import { hold, ripple, type Hold } from './membrane.js';
 import { Leaves, type Leaf } from './Leaves.js';
+import { InPlace } from './InPlace.js';
 import type { Magazine } from './magazine.js';
 import { categoryName } from './category.js';
 import type { Turning } from './turning.js';
@@ -46,13 +47,15 @@ export const Strip = forwardRef<HTMLDivElement, {
   onForget?: (id: string) => void;
   /** The pager's turn, as the person chose (turning.ts; owner 2026-12-20: paper by default). */
   turn?: Turning;
+  /** Something covers the Lounge (Focus, the curtain, a sheet): its cards stand as posters (M1, inplace.ts). */
+  quiet?: boolean;
   /** The Lounge's magazines, in the person's order and without an end (magazine.ts). */
   magazines?: Magazine<PageInfo>[];
   /** Mine (owner 2026-12-20): a tap opens the work in Focus at once, with no shield to break. */
   tapOpens?: boolean;
   /** The pager began to turn: what stands over a card goes. */
   onTurn?: () => void;
-}>(function Strip({ shelves, featured, news, empty, onOpen, onMenu, pager = false, since, onMaker, onForget, turn = 'paper', magazines, onTurn, tapOpens = false }, ref): JSX.Element {
+}>(function Strip({ shelves, featured, news, empty, onOpen, onMenu, pager = false, since, onMaker, onForget, turn = 'paper', magazines, onTurn, tapOpens = false, quiet = false }, ref): JSX.Element {
   // A remembered card being dragged away: it follows the finger sideways, and past AWAY it goes.
   const drag = useRef<{ el: HTMLElement; id: string; x: number; dx: number } | null>(null);
   // The press under way: one card at a time. Its depth is written straight onto the card (--p), every frame, so nothing waits on React.
@@ -140,6 +143,7 @@ export const Strip = forwardRef<HTMLDivElement, {
         onContextMenu={(e) => e.preventDefault()}
         // The keyboard's way in: Enter or Space brings up the rail, whose Open opens the page (a press has no key of its own).
         onClick={(e) => { if (e.detail === 0) { if (tapOpens) onOpen(p.id, s); else onMenu(p.id, s); } }} />
+      {pager && hero && <InPlace p={p} quiet={quiet} />}
       <span className="card-name">{hero && categoryName(p.feat?.cat) && <small className="card-cat">{categoryName(p.feat?.cat)}</small>}{p.title}</span>
       {pager && p.maker && onMaker && <button className="card-maker tap" type="button" onClick={() => onMaker(p.id)}>@{p.maker.name}</button>}
       {p.views !== undefined && <span className="card-count" aria-label={`${p.views} views, ${p.remixes ?? 0} remixes`}><Eye />{p.views}<Fork size={14} />{p.remixes ?? 0}</span>}
