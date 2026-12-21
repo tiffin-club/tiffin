@@ -42,10 +42,14 @@ export function ChapterSheet({ tr, on, onOpen, onClose, given }: {
     <div className="chapters-strip" ref={strip}>
       {sheet?.chapters.map((c, i) => <button key={c.id} className="chapter tap" type="button" data-on={c.id === on ? '' : undefined} onClick={() => onOpen(sheet.chapters, c.id)}>
         <i className="chapter-face" style={cardLook(c)} />
-        <span className="chapter-n">{i + 1}</span>
+        <span className="chapter-n">{i + 1} / {sheet.chapters.length}</span>
         <span className="chapter-title">{c.title}</span>
       </button>)}
     </div>
+    {/* P1-6 (audit 12-21): twelve chapters were a 3,800 px strip to drag. Their numbers, in a row: a tap opens that chapter. */}
+    {sheet && sheet.chapters.length > 2 && <nav className="chapters-index" aria-label="Chapters by number">
+      {sheet.chapters.map((c, i) => <button key={c.id} className="tap" type="button" aria-label={`Chapter ${i + 1}, ${c.title}`} aria-current={c.id === on ? 'true' : undefined} onClick={() => onOpen(sheet.chapters, c.id)}>{i + 1}</button>)}
+    </nav>}
     <button className="chapters-exit tap" type="button" aria-label="Close" onClick={onClose}><i><Close /></i></button>
   </div>, document.body);
 }

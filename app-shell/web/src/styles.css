@@ -1234,9 +1234,13 @@ body[data-player-full] { overflow: hidden; }
 .chapters-head { display: flex; align-items: center; gap: 8px; padding: calc(var(--safe-top) + 14px) 16px 0 20px; }
 .chapters-head h2 { flex: 1; margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; color: #fff; }
 .chapters-head button { width: 44px; height: 44px; display: grid; place-items: center; color: #fff; }
-.chapters-strip { display: flex; align-items: center; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 19vw calc(var(--safe-bottom) + 72px); scrollbar-width: none; overscroll-behavior-x: contain; }
+.chapters-strip { display: flex; align-items: center; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 19vw calc(var(--safe-bottom) + 124px); scrollbar-width: none; overscroll-behavior-x: contain; }
 .chapters-strip::-webkit-scrollbar { display: none; }
-.chapter { position: relative; flex: 0 0 auto; width: min(62vw, 320px); scroll-snap-align: center; display: grid; gap: 8px; text-align: left; color: #fff; }
+/* P1-6: the chapters by number, along the foot beside the ✕; a tap opens that one. */
+.chapters-index { position: absolute; left: 64px; right: 16px; bottom: calc(var(--safe-bottom) + 20px); display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.chapters-index button { min-width: 36px; height: 36px; padding: 0 6px; border-radius: 18px; font-size: 14px; font-weight: 600; color: rgba(255, 255, 255, .7); font-variant-numeric: tabular-nums; }
+.chapters-index button[aria-current] { background: #fff; color: #000; }
+.chapter { position: relative; flex: 0 0 auto; width: min(62vw, 320px, calc(100vw - 48px)); scroll-snap-align: center; display: grid; gap: 8px; text-align: left; color: #fff; }
 .chapter-face { display: block; aspect-ratio: 390 / 844; max-height: 62dvh; border-radius: 16px; background-color: var(--deep); background-size: cover; background-position: center top; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
 .chapter[data-on] .chapter-face { box-shadow: 0 0 0 2px #fff; }
 .chapter-n { position: absolute; top: 10px; left: 12px; font-size: 12px; font-weight: 700; color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, .6); font-variant-numeric: tabular-nums; }
