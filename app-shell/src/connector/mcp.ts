@@ -111,7 +111,7 @@ const TOOLS = [
   },
   {
     name: 'my_tiffins',
-    description: 'List the tiffins this person made, newest first, with where to open them.',
+    description: 'List this person\'s tiffins, newest first: each subject with its id (tr_...), to give publish_page as tiffin, and how many pages it holds; then any tiffin made from a store, with where it opens.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { title: 'My tiffins', readOnlyHint: true, openWorldHint: false },
   },
@@ -412,8 +412,11 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           return ok(m.id, text(ts.length ? ts.map((t) => `${t.subject} (${t.id})${t.field ? `, ${t.field}` : ''}: ${t.cadence}, asked for ${t.asked} time${t.asked === 1 ? '' : 's'}, ${t.pages} page${t.pages === 1 ? '' : 's'}, kept: ${keptLine(t)}${t.waiting ? `; waiting for their answer to: "${quoted(t.waiting, 300)}"` : ''}`).join('\n') : 'Nothing kept yet. Hand tiffin what the person keeps coming back to with keep_track.'));
         }
         if (name === 'my_tiffins') {
+          // The tiffins publish_page files into, by the id it asks for (12-21: an agent found only store links here), then a store's.
+          const kept = (await tiffinsOf(env.DB!, who.person)).slice(0, 50).map((t) => `${t.subject} (${t.id}): ${t.pages} page${t.pages === 1 ? '' : 's'}`);
           const rows = (await env.DB!.prepare('SELECT id, name FROM tiffins WHERE made_by = ? ORDER BY made_at DESC LIMIT 20').bind(who.person).all<{ id: string; name: string }>()).results;
-          return ok(m.id, text(rows.length ? rows.map((r) => `${r.name}: ${origin}/?p=t-${r.id}`).join('\n') : 'No tiffins yet. Give make_tiffin a store\'s address.'));
+          const all = [...kept, ...rows.map((r) => `${r.name}: ${origin}/?p=t-${r.id}`)];
+          return ok(m.id, text(all.length ? all.join('\n') : 'No tiffins yet. publish_page with a subject starts one.'));
         }
         if (name === 'make_tiffin') {
           const at = storeUrl(args.url);

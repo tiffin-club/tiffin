@@ -265,3 +265,19 @@ describe('what the agent is told about where a page plays', () => {
     expect(src).toMatch(/const INSTRUCTIONS = [^\n]*iPhone[^\n]*Safari/);
   });
 });
+
+describe('my_tiffins names the tiffins publish_page files into', () => {
+  it('lists each subject with its id (tr_...), and that id puts the next page into the same tiffin', async () => {
+    // 12-21: an agent read my_tiffins for the id publish_page asks for, and found only links to store tiffins.
+    const w = await world();
+    const first = await w.mine('publish_page', { subject: 'Deep Time', title: 'Chapter one', html: floorPage('<main>one</main>') });
+    expect(first.isError).toBeUndefined();
+    const listed = said(await w.mine('my_tiffins', {}));
+    const id = listed.match(/^Deep Time \((tr_[a-z0-9]+)\): 1 page/m)?.[1];
+    expect(id).toBeTruthy();
+    expect((await w.mine('publish_page', { tiffin: id, title: 'Chapter two', html: floorPage('<main>two</main>') })).isError).toBeUndefined();
+    expect(said(await w.mine('my_tiffins', {}))).toMatch(new RegExp(`^Deep Time \\(${id}\\): 2 pages`, 'm'));
+    // Another person's list holds none of it.
+    expect(said(await w.theirs('my_tiffins', {}))).not.toContain(id!);
+  });
+});
