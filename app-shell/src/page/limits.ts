@@ -30,3 +30,7 @@ export const VERSIONS_PURGE_PAGES = 50;
  * work looking and playing as it was, and never by cutting it.
  */
 export const COMPRESS = 'To fit 30 MB, make the files smaller without changing how the work looks or plays: run each .wasm through wasm-opt (-O3, or -Oz) and strip its debug sections (--strip-debug); turn .ttf and .otf into .woff2, or link the Google Fonts family instead (tiffin keeps it); save pictures as .webp or .avif at the same pixel size (quality 85 or more; PNG kept only for pixel art and sharp UI); encode video as H.264 .mp4 at the same frame size with a lower bitrate (a constant quality of about 26); compress 3D models (gltf-transform optimize: Draco or Meshopt and KTX2 textures); minify scripts and styles; load a library (three.js, React, D3 and the like) from cdn.jsdelivr.net, unpkg.com, cdnjs.cloudflare.com or esm.sh instead of sending its copy; carry data as compact binary (.bin) rather than base64 text; and leave out source maps, unused files and duplicates. Never drop a scene, a chapter, a dataset or a feature to fit: if it is still over after these, tell the person which files are largest and stop';
+
+/** A page in the Trash (P0-3) is erased this many days after it was deleted, and the clock erases at most this many a tick. */
+export const TRASH_DAYS = 30;
+export const TRASH_PURGE_PAGES = 50;

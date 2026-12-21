@@ -490,16 +490,20 @@ describe('the owner hides or deletes a page, and sees how it was made', () => {
     expect((await go(`/api/pages/${m.id}/hide`, { method: 'POST', body: { hidden: false } })).status).toBe(200);
     expect(await mine(go)).toContain(m.id);
   });
-  it('deletes a page whole, its files with it; nobody else may', async () => {
+  it('deletes a page into the Trash, and erases it whole with its files on Delete forever; nobody else may', async () => {
     const w = await world(), go = await w.someone(), other = await w.someone();
     const m = await published(w, go);
     const keep = await published(w, go);
     expect((await other(`/api/pages/${m.id}`, { method: 'DELETE' })).status).toBe(403);
     expect([...w.kept.keys()].some((k) => k.startsWith(`pages/${m.id}/`))).toBe(true);
     expect((await go(`/api/pages/${m.id}`, { method: 'DELETE' })).status).toBe(200);
+    // Delete puts it in the Trash (P0-3): dark everywhere, nothing of it touched; Delete forever erases it whole.
+    expect((await go(`/api/pages/${m.id}`)).status).toBe(404);
+    expect([...w.kept.keys()].some((k) => k.startsWith(`pages/${m.id}/`))).toBe(true);
+    expect((await other(`/api/pages/${m.id}/forever`, { method: 'DELETE' })).status).toBe(403);
+    expect((await go(`/api/pages/${m.id}/forever`, { method: 'DELETE' })).status).toBe(200);
     expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages WHERE id = ?').get(m.id)).toEqual({ n: 0 });
     expect([...w.kept.keys()].filter((k) => k.startsWith(`pages/${m.id}/`))).toEqual([]);
-    expect((await go(`/api/pages/${m.id}`)).status).toBe(404);
     // The other page, and its files, stay.
     expect([...w.kept.keys()].some((k) => k.startsWith(`pages/${keep.id}/`))).toBe(true);
     expect(await mine(go)).toContain(keep.id);

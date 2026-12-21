@@ -1,4 +1,5 @@
 import { purgeVersions } from './page/versions.js';
+import { purgeTrash } from './page/trash.js';
 import { lookDue } from './page/due.js';
 import { THREE_DIR } from './play/three.js';
 import { once } from './run/lease.js';
@@ -181,6 +182,8 @@ export default {
     if (db && env.CSIDE && env.R2) ctx.waitUntil(once(db, 'looks-due', () => lookDue(env)).then((d) => { if (d && (d.looked.length || d.deferred)) console.log(JSON.stringify({ event: 'looks_due', looked: d.looked, left: d.left, deferred: d.deferred })); }));
     // A page's versions past ten, or older than 30 days, and the bytes no version names any more (src/page/versions.ts).
     if (db && env.R2) ctx.waitUntil(once(db, 'versions', () => purgeVersions({ DB: db, R2: env.R2! })).then((v) => { if (v?.length) console.log(JSON.stringify({ event: 'versions_purged', pages: v.length, dropped: v.reduce((n, x) => n + x.dropped, 0) })); }));
+    // A page 30 days in the Trash is erased (src/page/trash.ts).
+    if (db && env.R2) ctx.waitUntil(once(db, 'trash', () => purgeTrash({ DB: db, R2: env.R2! })).then((n) => { if (n) console.log(JSON.stringify({ event: 'trash_purged', pages: n })); }));
     if (db && env.RUNS) ctx.waitUntil(once(db, 'keep', () => queueDue(env)).then((sent) => { if (sent?.length) console.log(JSON.stringify({ event: 'keep_queued', runs: sent })); }));
     else if (db) ctx.waitUntil(once(db, 'keep', () => keepDue(env)).then((kept) => { if (kept?.length) console.log(JSON.stringify({ event: 'kept', kept })); }));
   },

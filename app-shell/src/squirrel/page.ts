@@ -13,8 +13,8 @@ export const JOURNAL_SUBJECT = 'Journal';
 
 /** The person's journal page, made the first time it is asked for. */
 export async function journalPage(env: { DB: D1Database; R2?: R2Bucket; PLACE?: string; APP_ORIGIN?: string }, person: string, make: boolean, now = Date.now()): Promise<{ page: string; tiffin: string } | null> {
-  const had = await env.DB.prepare(`SELECT p.id, p.track_id FROM squirrel_issues s JOIN pages p ON p.id = s.page_id WHERE s.person_id = ? AND p.made_by = ? AND p.disabled_at IS NULL ORDER BY s.day DESC LIMIT 1`).bind(person, person).first<{ id: string; track_id: string }>()
-    ?? await env.DB.prepare(`SELECT id, track_id FROM pages WHERE made_by = ? AND origin = 'journal' AND disabled_at IS NULL ORDER BY made_at DESC LIMIT 1`).bind(person).first<{ id: string; track_id: string }>();
+  const had = await env.DB.prepare(`SELECT p.id, p.track_id FROM squirrel_issues s JOIN pages p ON p.id = s.page_id WHERE s.person_id = ? AND p.made_by = ? AND p.disabled_at IS NULL AND p.deleted_at IS NULL ORDER BY s.day DESC LIMIT 1`).bind(person, person).first<{ id: string; track_id: string }>()
+    ?? await env.DB.prepare(`SELECT id, track_id FROM pages WHERE made_by = ? AND origin = 'journal' AND disabled_at IS NULL AND deleted_at IS NULL ORDER BY made_at DESC LIMIT 1`).bind(person).first<{ id: string; track_id: string }>();
   let page = had?.id ?? null, tiffin = had?.track_id ?? null;
   // Opened from Profile, the page takes the journal's html as this release has it.
   if (page && make && env.R2) await env.R2.put(`pages/${page}/index.html`, JOURNAL_HTML, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });

@@ -9,6 +9,7 @@ import { keepTrack } from '../track/track.js';
 import { bearer } from './oauth.js';
 import { historyOf, pagesIn, patchData, publishPage, revertPage, rowOf, updatePage } from '../page/bundle.js';
 import { current, versionOf } from '../page/versions.js';
+import { trashOf, trashPage, untrashPage } from '../page/trash.js';
 import { align, alignmentOf, tiffinFor, tiffinsOf, type Tiffin } from '../track/align.js';
 import { keepOfHtml, pipeInto, readSource, sourceOf } from '../track/sources.js';
 import { quoted } from '../safety/outside.js';
@@ -122,7 +123,7 @@ const TOOLS = [
   },
   {
     name: 'my_tiffins',
-    description: 'List this person\'s tiffins, newest first: each subject with its id (tr_...), to give publish_page as tiffin, and how many pages it holds; then any tiffin made from a store, with where it opens.',
+    description: 'List this person\'s tiffins, newest first: each subject with its id (tr_...), to give publish_page as tiffin, and how many pages it holds; then any tiffin made from a store, with where it opens; then the pages in their Trash, with the day each is erased.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { title: 'My tiffins', readOnlyHint: true, openWorldHint: false },
   },
@@ -210,6 +211,18 @@ const TOOLS = [
     description: 'Bring a page back to one of its versions, under the same link, when the person asks to undo a change. It is kept as a new version, so the one it leaves can be brought back too.',
     inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The page, pg_...' }, version: { type: 'integer', minimum: 1, description: 'The version to bring back, from list_page_versions' }, change_description: { type: 'string', maxLength: 200, description: 'Optional: why, in a line the person would read' } }, required: ['id', 'version'], additionalProperties: false },
     annotations: { title: 'Bring back a version of my page', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'delete_page',
+    description: 'Put one of the person\'s pages in the Trash, when they ask to delete it. For 30 days it plays, lists and shares nowhere, and restore_page brings it back whole under the same link; after that it is erased. Only the person can erase it sooner, in tiffin.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The page, pg_...' } }, required: ['id'], additionalProperties: false },
+    annotations: { title: 'Move my page to the Trash', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'restore_page',
+    description: 'Bring a page of the person\'s back from the Trash, whole and under the same link. my_tiffins lists what is in the Trash.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The page, pg_...' } }, required: ['id'], additionalProperties: false },
+    annotations: { title: 'Bring my page back from the Trash', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
     name: 'start_page_upload',
@@ -465,7 +478,8 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           // The tiffins publish_page files into, by the id it asks for (12-21: an agent found only store links here), then a store's.
           const kept = (await tiffinsOf(env.DB!, who.person)).slice(0, 50).map((t) => `${t.subject} (${t.id}): ${t.pages} page${t.pages === 1 ? '' : 's'}`);
           const rows = (await env.DB!.prepare('SELECT id, name FROM tiffins WHERE made_by = ? ORDER BY made_at DESC LIMIT 20').bind(who.person).all<{ id: string; name: string }>()).results;
-          const all = [...kept, ...rows.map((r) => `${r.name}: ${origin}/?p=t-${r.id}`)];
+          const trash = env.R2 ? (await trashOf({ ...env, DB: env.DB!, R2: env.R2 }, who.person)).slice(0, 50).map((t) => `In the Trash: ${t.title} (${t.id}), erased on ${new Date(t.until).toISOString().slice(0, 10)}; restore_page brings it back`) : [];
+          const all = [...kept, ...rows.map((r) => `${r.name}: ${origin}/?p=t-${r.id}`), ...trash];
           return ok(m.id, text(all.length ? all.join('\n') : 'No tiffins yet. publish_page with a subject starts one.'));
         }
         if (name === 'make_tiffin') {
@@ -527,8 +541,22 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           if ('error' in d) return ok(m.id, text([`Not kept: ${d.error}${d.rev !== undefined ? ` (the issue is at revision ${d.rev})` : ''}.`, ...(d.faults ?? []).map((f) => `${f.code}: ${f.says}`)].join('\n'), true));
           return ok(m.id, text(d.unchanged ? `Issue ${d.issueId} already has this draft (revision ${d.rev}).` : `Drafted ${d.issueId}, revision ${d.rev}: waiting for the person to approve it in tiffin.`));
         }
+        if (name === 'delete_page' || name === 'restore_page') {
+          if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
+          const at = { ...env, DB: env.DB!, R2: env.R2 }, page = String(args.id ?? '');
+          if (name === 'restore_page') {
+            const [out] = await untrashPage(at, who.person, page);
+            if ('error' in out) return ok(m.id, text(out.error === 'NOT_IN_TRASH' ? 'That page is not in the Trash: my_tiffins lists what is.' : SAID[out.error] ?? out.error, true));
+            return ok(m.id, text(`${page} is back from the Trash, under the same link.`));
+          }
+          const [out] = await trashPage(at, who.person, page, by);
+          if ('error' in out) return ok(m.id, text(SAID[out.error] ?? out.error, true));
+          return ok(m.id, text(`${page} is in the Trash: it plays and shares nowhere. restore_page brings it back until ${new Date(out.until).toISOString().slice(0, 10)}; then it is erased.`));
+        }
         if (name === 'page_status') {
           const id = String(args.id ?? '');
+          const binned = await env.DB!.prepare('SELECT deleted_at FROM pages WHERE id = ? AND made_by = ? AND deleted_at IS NOT NULL').bind(id, who.person).first<{ deleted_at: number }>();
+          if (binned) return ok(m.id, text(`${id} is in the Trash since ${at(binned.deleted_at)}: restore_page brings it back.`));
           if (typeof args.appeal === 'string' && args.appeal.trim()) {
             const a = await appealDecision(env.DB!, who.person, id, args.appeal);
             if ('error' in a) return ok(m.id, text(APPEAL_SAID[a.error] ?? a.error, true));

@@ -18,7 +18,7 @@ type Row = { id: string; track_id: string; title: string; subtitle: string | nul
 
 /** Sends (or brings up to date) the owner's page's copy to the Lounge. 404 for a page that is not theirs here, or is a copy. */
 export async function shareCopy(env: CopyEnv, personId: string, id: string, now = Date.now()): Promise<[{ id: string } | { error: string }, number]> {
-  const r = await env.DB.prepare("SELECT id, track_id, title, subtitle, cover, color, feat FROM pages WHERE id = ? AND made_by = ? AND place = ? AND disabled_at IS NULL AND origin != ?")
+  const r = await env.DB.prepare("SELECT id, track_id, title, subtitle, cover, color, feat FROM pages WHERE id = ? AND made_by = ? AND place = ? AND disabled_at IS NULL AND deleted_at IS NULL AND origin != ?")
     .bind(id, personId, env.PLACE ?? '', SHARED).first<Row>();
   if (!r) return [{ error: 'NOT_FOUND' }, 404];
   const to = await copyIdOf(id);
