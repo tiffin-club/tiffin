@@ -12,3 +12,13 @@ test("a private page's link signed out: its own card, no tab lit, nothing behind
   // The screen of 12-21: the Lounge tab lit and the Lounge blurred behind the lock.
   assert.deepEqual(judgePrivate({ shut: 'private', lit: 'Lounge', behind: true, signIns: 1 }), ['the Lounge tab is lit over it', 'a Lounge page shows behind it']);
 });
+
+test('the release runs the check signed out on a private page that is still there', async () => {
+  const { readFileSync } = await import('node:fs');
+  const wf = readFileSync(new URL('../../.github/workflows/release.yml', import.meta.url), 'utf8');
+  const id = wf.match(/PRIVATE: (pg_[a-z0-9]+)/)?.[1];
+  assert.ok(id, 'the step names a private page');
+  // pg_2n204l3s6u4l4f5k08 was deleted on staging and answered as missing (12-21), so it judged nothing.
+  assert.notEqual(id, 'pg_2n204l3s6u4l4f5k08');
+  assert.match(wf, /node tools\/iphone\/signed-out\.mjs https:\/\/staging\.tiffin\.club --private "\$PRIVATE" --engine webkit/);
+});
