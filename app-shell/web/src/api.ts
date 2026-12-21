@@ -176,7 +176,6 @@ export const api = {
   tiffins: async (): Promise<TiffinView[]> => { const r = await fetch('/api/tiffins', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { tiffins: TiffinView[] }).tiffins : []; },
   /** The person's answer to the curator, into that tiffin's alignment. */
   align: (id: string, text: string) => post<{ ok?: boolean; error?: string }>(`/api/tiffins/${id}/align`, { text }).catch(() => ({ error: 'OFFLINE' })),
-  mine: async (): Promise<{ tiffins: { id: string; name: string; pages: number }[] }> => (await fetch('/api/mine', { credentials: 'same-origin' })).json() as Promise<{ tiffins: { id: string; name: string; pages: number }[] }>,
   name: (name: string) => post<{ ok: boolean; name: string }>('/api/name', { name }),
   photo: async (jpeg: Blob): Promise<void> => { const r = await fetch('/api/photo', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'image/jpeg', 'x-tiffin': '1' }, body: jpeg }); if (!r.ok) throw new Error('PHOTO_REFUSED'); },
   removePhoto: () => post<{ ok: boolean }>('/api/photo/remove'),

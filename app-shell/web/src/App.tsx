@@ -692,7 +692,7 @@ export function App(): JSX.Element {
       turning={pageTurn} onTurning={pickTurn} ko={ko}
       onBack={() => setProfile(false)}
       onOpen={(s) => { setProfile(false); if (s === 'mine') { setTab('mine'); return; } void feed(s).then((ps) => { if (ps[0]) setFocused({ line: ps, id: ps[0].id }); }, () => undefined); }}
-      onTiffin={(id) => { setProfile(false); setFocused({ line: 'uploads', id: `t-${id}` }); }}
+      covers={covers} onCover={(c) => { setProfile(false); playCover(c); }}
       onNewTiffin={() => { setProfile(false); begin('home'); }}
       onJournal={(id) => { setProfile(false); wanted.current = id; setLoaded(false); setFresh((f) => f + 1); }}
       onChanged={async () => setMe(await api.me())} onPlan={async (b) => { await api.plan(b); setRail(await api.rail()); }}

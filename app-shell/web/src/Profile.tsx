@@ -1,6 +1,7 @@
 import { useEffect, useState, type JSX, type ReactNode } from 'react';
 import { chooseLook, currentLook, type Look } from './look.js';
-import { api, type HermesView, type Marks, type Me, type PlanView } from './api.js';
+import { api, type Cover, type HermesView, type Marks, type Me, type PlanView } from './api.js';
+import { inkOn } from './badge.js';
 import { HermesMark } from './HermesMark.js';
 import { HermesConnect } from './HermesConnect.js';
 import { Linkup } from './Linkup.js';
@@ -49,7 +50,9 @@ export interface ProfileProps {
   autoNext: boolean; onAutoNext: (on: boolean) => void;
   /** How the pages turn up and down (turning.ts), and the talk's language for the row's one word. */
   turning: Turning; onTurning: (t: Turning) => void; ko: boolean;
-  onBack: () => void; onOpen: (s: Shelf) => void; onTiffin: (id: string) => void; onNewTiffin: () => void;
+  onBack: () => void; onOpen: (s: Shelf) => void; onNewTiffin: () => void;
+  /** Mine's covers, as Mine shows them (P1-9): Profile's Mine counts and lists the same, and a row plays as a cover does. */
+  covers: Cover[]; onCover: (c: Cover) => void;
   /** The journal's page, made the first time (src/squirrel/page.ts): opened in Focus once the strip has it. */
   onJournal: (page: string) => void;
   onChanged: () => Promise<void>; onPlan: (b: { use?: boolean; off?: boolean }) => Promise<void>;
@@ -63,20 +66,19 @@ export function Profile(p: ProfileProps): JSX.Element {
   const [page, setPage] = useState<Page>(p.start ?? 'main');
   const [confirm, setConfirm] = useState(false);
   const [look, setLook] = useState<Look>(currentLook);
-  const [mine, setMine] = useState<{ id: string; name: string; pages: number }[] | null>(null);
   const [apps, setApps] = useState<string[] | null>(null);
   useEffect(() => {
     if (page !== 'main' || !person) return;
     let on = true;
-    void api.mine().then((r) => { if (on) setMine(r.tiffins); }, () => setMine([]));
     void fetch('/api/connectors', { credentials: 'same-origin' }).then((r) => r.json() as Promise<{ apps: { name: string; live: boolean }[] }>)
       .then((c) => { if (on) setApps([...new Set(c.apps.filter((a) => a.live).map((a) => a.name))]); }, () => undefined);
     return () => { on = false; };
   }, [page, person?.email]);
   const back = (): void => (page === 'main' ? p.onBack() : setPage('main'));
   const plan = p.plan;
-  const tiffinRow = (t: { id: string; name: string; pages: number }): JSX.Element => <button key={t.id} className="tap pf-row" type="button" onClick={() => p.onTiffin(t.id)}>
-    <span className="pf-disc">{t.name.slice(0, 1)}</span><span className="pf-label">{t.name}</span><span className="pf-val">{t.pages}</span>{CHEVRON}</button>;
+  const coverRow = (c: Cover): JSX.Element => <button key={c.tr} className="tap pf-row" type="button" onClick={() => p.onCover(c)}>
+    <span className="pf-disc" style={c.cover ? { backgroundImage: `url("${c.cover}")`, backgroundSize: 'cover', backgroundPosition: 'center top' } : { background: c.color, color: inkOn(c.color) }}>{c.cover ? '' : c.subject.slice(0, 1)}</span>
+    <span className="pf-label">{c.subject}</span><span className="pf-val">{c.count}</span>{CHEVRON}</button>;
   const newTiffin = <button className="tap pf-row" type="button" onClick={p.onNewTiffin}><span className="pf-disc pf-plus">{PLUS}</span><span className="pf-label">New tiffin</span></button>;
 
   const title = page === 'turn' ? turnWord(p.ko) : TITLE[page];
@@ -114,7 +116,7 @@ export function Profile(p: ProfileProps): JSX.Element {
           <h2>My Tiffins</h2>
           {person && <>
           <div className="pf-group">
-            <Row icon={MINE} label="Mine" value={mine?.length ?? ''} onClick={() => setPage('tiffins')} />
+            <Row icon={MINE} label="Mine" value={p.covers.length} onClick={() => setPage('tiffins')} />
             <Row icon={<Star size={20} />} label="Favorites" value={p.marks.favorite.length} empty={!p.marks.favorite.length} onClick={() => { if (p.marks.favorite.length) p.onOpen('favorite'); }} />
             <Row icon={<Heart size={20} />} label="Liked" value={p.marks.like.length} empty={!p.marks.like.length} onClick={() => { if (p.marks.like.length) p.onOpen('like'); }} />
             <Row icon={<TrashIcon />} label="Trash" onClick={() => setPage('trash')} />
@@ -166,10 +168,9 @@ export function Profile(p: ProfileProps): JSX.Element {
         <TurnPicker on={p.turning} ko={p.ko} onPick={p.onTurning} />
       </section>}
       {page === 'tiffins' && <>
-        {Boolean(mine?.length) && <div className="pf-group"><Row icon={MINE} label="All pages" onClick={() => p.onOpen('mine')} /></div>}
-        <div className="pf-group" aria-busy={mine === null} aria-label="Tiffins">
-          {(mine ?? []).map(tiffinRow)}
-          {mine === null && <div className="pf-row" aria-hidden="true"><span className="pf-disc ghost" /><span className="pf-line ghost" /></div>}
+        {Boolean(p.covers.length) && <div className="pf-group"><Row icon={MINE} label="All pages" onClick={() => p.onOpen('mine')} /></div>}
+        <div className="pf-group" aria-label="Tiffins">
+          {p.covers.map(coverRow)}
           {newTiffin}
         </div>
       </>}

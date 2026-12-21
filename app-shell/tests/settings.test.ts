@@ -17,7 +17,7 @@ const html = (signedIn: boolean): string => renderToStaticMarkup(createElement(P
   marks: { like: ['a'], favorite: ['b'], report: [] }, plan: { connected: true, email: 'm@x.co', status: 'ok', active: true },
   hermes: { seats: [{ name: 'MacBook', live: true, working: false }] }, onHermesOff: later, onHermesOn: none,
   autoNext: false, onAutoNext: none,
-  onBack: none, onOpen: none, onTiffin: none, onNewTiffin: none, onChanged: later, onPlan: later,
+  onBack: none, onOpen: none, covers: [], onCover: none, onNewTiffin: none, onChanged: later, onPlan: later,
   onLogout: none, onDelete: none, onSay: none, onTest: none,
 } as never));
 const at = (out: string, s: string): number => { const i = out.indexOf(s); expect(i, s).toBeGreaterThanOrEqual(0); return i; };
@@ -51,9 +51,9 @@ describe('settings, in four groups', () => {
   });
   it('lists the tiffins inside Mine, not on the profile: each tiffin, New tiffin, and the way to all pages', () => {
     expect(html(true)).not.toContain('New tiffin');
-    expect(source).toMatch(/label="Mine" value=\{mine\?\.length \?\? ''\} onClick=\{\(\) => setPage\('tiffins'\)\}/);
+    expect(source).toMatch(/label="Mine" value=\{p\.covers\.length\} onClick=\{\(\) => setPage\('tiffins'\)\}/);
     const page = source.slice(source.indexOf("{page === 'tiffins' && <>"), source.indexOf("{page === 'apps'"));
-    for (const s of ['label="All pages" onClick={() => p.onOpen(\'mine\')}', '(mine ?? []).map(tiffinRow)', '{newTiffin}']) expect(page).toContain(s);
+    for (const s of ['label="All pages" onClick={() => p.onOpen(\'mine\')}', 'p.covers.map(coverRow)', '{newTiffin}']) expect(page).toContain(s);
   });
   it('signed out, keeps what needs no one in its group, and nothing of a person', () => {
     const out = html(false);
