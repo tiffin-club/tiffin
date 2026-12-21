@@ -58,6 +58,8 @@ export function HermesConnect({ link, onSeated }: { link?: { link: string; host:
       <Scan onFound={scanned} />
       <form className="pf-group hc-code" onSubmit={(e) => { e.preventDefault(); said(); }}>
         <input className="pf-row" type="text" inputMode="text" autoCapitalize="characters" autoComplete="off" maxLength={8} aria-label="Four letters" placeholder="Four letters" value={letters} onChange={(e) => setLetters(e.target.value)} />
+        {/* P1-13 (audit 12-21): the letters went only by Enter; a phone's keyboard does not always offer one. */}
+        <button className="tap hc-go" type="submit" disabled={letters.trim().length < 4}>Connect</button>
       </form>
     </>}
     {phase.at === 'link' && <>
