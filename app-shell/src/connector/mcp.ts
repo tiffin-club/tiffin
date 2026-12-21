@@ -568,7 +568,7 @@ export const finishWith = (env: McpEnv, get: Fetch = fetch): Finish => async (pe
 export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Promise<Response> {
   const origin = env.APP_ORIGIN ?? '';
   if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });
-  const who = await bearer(request, env.DB!);
+  const who = await bearer(request, env.DB!, origin || null);
   if (!who) return Response.json({ error: 'invalid_token' }, { status: 401, headers: { 'www-authenticate': `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"` } });
   const body = await request.json().catch(() => null) as Rpc | Rpc[] | null;
   // Who keeps a tiffin through this call, stamped on it (src/track/upkeep.ts): the app, by the name it registered.

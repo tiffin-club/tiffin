@@ -41,7 +41,7 @@ export async function connector(request: Request, env: McpEnv, get: Fetch = fetc
   if (path.startsWith('/.well-known/oauth-authorization-server')) return withCors(Response.json(meta.server));
   if (path === '/oauth/register' && request.method === 'POST') return withCors(await register(request, env.DB));
   if (path === '/oauth/authorize' && (request.method === 'GET' || request.method === 'POST')) return authorize(request, env);
-  if (path === '/oauth/token' && request.method === 'POST') return withCors(await token(request, env.DB));
+  if (path === '/oauth/token' && request.method === 'POST') return withCors(await token(request, env.DB, Date.now(), env.APP_ORIGIN ?? null));
   if (path === '/mcp') return withCors(await mcp(request, env, get));
   return new Response('Not found', { status: 404 });
 }
