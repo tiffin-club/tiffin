@@ -553,7 +553,9 @@ export async function placeOfTrack(db: D1Database, trackId: string): Promise<str
 /** The page routes: playing a bundle and its files, and what the app asks about a page. Null for anything else. */
 export async function pages(request: Request, env: PageEnv, get: Fetch = fetch): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname, method = request.method;
-  const play = path.match(new RegExp(`^/play/(${ID})(?:/assets/([^/]+))?$`));
+  // A file by assets/<name>, or by its bare name: a page made beside its files (an Explore work's video: 'loop.mp4', 12-21)
+  // names it so, and under <base href="/play/<id>/"> that asks for /play/<id>/<name>.
+  const play = path.match(new RegExp(`^/play/(${ID})(?:/(?:assets/)?([^/]+))?$`));
   const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|audit|share|link|view|details|export))?)?$`));
   const up = path.match(new RegExp(`^/api/pages/(${ID})/assets/([^/]+)$`));
   if (!play && !api && !up) return null;
@@ -592,7 +594,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     if (request.headers.get('sec-fetch-dest') === 'document') return new Response(null, { status: 302, headers: { location: `${url.origin}/?p=${id}${k ? `&k=${encodeURIComponent(k)}` : ''}`, vary: 'Sec-Fetch-Dest' } });
     const shown = await playable({ DB: env.DB, R2: env.R2 }, id, viewer?.id ?? null, `/play/${id}/`);
     if (!shown) return new Response('Not found', { status: 404 });
-    const headers = playHeaders(url.origin, { own: `${url.origin}/play/${id}/assets/` });
+    const headers = playHeaders(url.origin, { own: `${url.origin}/play/${id}/` });
     headers.set('vary', 'Sec-Fetch-Dest, Cookie');
     headers.set('cache-control', 'no-cache, private');
     return new Response(shown.html, { headers });

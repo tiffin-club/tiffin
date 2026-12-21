@@ -757,7 +757,7 @@ describe('a page from what the person gives (an album page made elsewhere had no
     expect(ok).toMatchObject({ state: 'made' });
     // and it plays showing no picture or sound from the web: only its own files (no tracking pixel, no hotlink)
     const csp = (await s.go(`/play/${ok.page!.id}`, { dest: 'iframe' })).headers.get('content-security-policy')!;
-    for (const d of ['img-src', 'media-src']) expect(csp.split('; ').find((x) => x.startsWith(d))).toMatch(new RegExp(`^${d} data: blob: https://[^ ]+/play/${ok.page!.id}/assets/$`));
+    for (const d of ['img-src', 'media-src']) expect(csp.split('; ').find((x) => x.startsWith(d))).toMatch(new RegExp(`^${d} data: blob: https://[^ ]+/play/${ok.page!.id}/$`));
   });
 
   it('from their photos, the model sees them and the page shows them as its own files', async () => {

@@ -98,7 +98,8 @@ describe('a heavy page plays as it is served', () => {
     const w = await world();
     const m = (await (await w.go('/api/pages', { method: 'POST', json: { subject: 'Knot', title: 'Knot field', html: scene(10), assets: [{ name: 'knot.glb', base64: b64(64) }] } })).json()) as { id: string };
     const csp = (await w.go(`/play/${m.id}`)).headers.get('content-security-policy')!;
-    expect(csp).toMatch(new RegExp(`connect-src blob: data: ${ORIGIN}/play/${m.id}/assets/(;|$)`));
+    expect(csp).toMatch(new RegExp(`connect-src blob: data: ${ORIGIN}/play/${m.id}/(;|$)`));
+    expect(csp).toMatch(new RegExp(`media-src data: blob: ${ORIGIN}/play/${m.id}/(;|$)`));
   });
   it('serves a file in ranges, as a video on a phone asks for it', async () => {
     const w = await world();
@@ -110,6 +111,17 @@ describe('a heavy page plays as it is served', () => {
     expect(part.status).toBe(206);
     expect(part.headers.get('content-range')).toBe('bytes 0-1/1000');
     expect((await part.arrayBuffer()).byteLength).toBe(2);
+  });
+  it('serves a file by its bare name too, as a page made beside its files names it (an Explore work: video: \'loop.mp4\')', async () => {
+    const w = await world();
+    const m = (await (await w.go('/api/pages', { method: 'POST', json: { subject: 'Clip', title: 'Bare', html: scene(10), assets: [{ name: 'loop.mp4', base64: b64(1000) }] } })).json()) as { id: string };
+    // The page plays under <base href="/play/<id>/">, so a bare loop.mp4 asks for /play/<id>/loop.mp4.
+    const bare = await w.go(`/play/${m.id}/loop.mp4`);
+    expect(bare.status).toBe(200);
+    expect((await bare.arrayBuffer()).byteLength).toBe(1000);
+    expect((await w.go(`/play/${m.id}/loop.mp4`, { headers: { range: 'bytes=0-1' } })).status).toBe(206);
+    expect((await w.go(`/play/${m.id}/nothing.mp4`)).status).toBe(404);
+    expect((await w.go(`/play/${m.id}/index.html`)).status).toBe(404);
   });
 });
 
