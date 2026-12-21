@@ -305,6 +305,19 @@ jobs:
             { echo "### Keyboard · $host"; echo '```'; grep -E '^(PASS|FAIL|KEYBOARD-CHECK)|^  - ' "keyboard/$host.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           done
           exit $rc
+      # Signed out on an iPhone (owner 12-21): the Lounge plays, and a private page's link is its own face-down card with no tab lit
+      # and one sign-in. The real bundle and API, no stand-in. PRIVATE is a page kept in a Mine on staging (not in the Lounge).
+      - name: Signed out on staging
+        if: ${{ !cancelled() }}
+        env:
+          PRIVATE: pg_2n204l3s6u4l4f5k08
+        run: |
+          mkdir -p keyboard
+          rc=0
+          node tools/iphone/signed-out.mjs https://staging.tiffin.club --private "$PRIVATE" --engine webkit --out keyboard/signed-out > keyboard/signed-out.txt 2>&1 || rc=1
+          cat keyboard/signed-out.txt
+          { echo "### Signed out · staging"; echo '```'; grep -E '^(PASS|FAIL|SIGNED-OUT-CHECK)|^  - ' keyboard/signed-out.txt || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
         with:

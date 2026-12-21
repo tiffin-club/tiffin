@@ -84,3 +84,21 @@ describe('the address of the page on stage', async () => {
     expect(app).not.toMatch(/addressOf\(page\.id, 'page', page\.key/);
   });
 });
+
+// Owner 12-21 ("이게 로그인하라는 표시로 맞냐"): signed out on a private page's link, the Lounge tab was lit and the Lounge blurred
+// behind the lock, so the Lounge read as locked. The shut stage lights no tab and shows nothing of the Lounge.
+describe('a shut stage is not the Lounge', async () => {
+  const { readFileSync } = await import('node:fs');
+  const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+  const shut = readFileSync(new URL('../web/src/Shut.tsx', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
+  it('lights no tab while it shows', () => {
+    expect(app).toMatch(/<Header tab=\{closed \? 'none' : tab as Tab\} /);
+    expect(css).toMatch(/\.tabs\[data-tab='none'\] \.thumb \{ opacity: 0; \}/);
+  });
+  it('shows no Lounge page behind its card', () => {
+    expect(app).not.toMatch(/<Shut[^>]*behind=/);
+    expect(shut).not.toMatch(/backgroundImage/);
+    expect(css).toMatch(/\.shut-behind \{[^}]*background: none;/);
+  });
+});
