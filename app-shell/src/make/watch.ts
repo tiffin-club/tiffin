@@ -40,7 +40,7 @@ export async function watch(env: CSideEnv, box: string, url: unknown, at: readon
   try {
     const [said, shot] = await Promise.all([
       call('/captions', { ids: [id] }, 45_000).catch(() => null) as Promise<{ clips?: { lang?: string | null; lines?: unknown[] }[] } | null>,
-      seconds.length ? call('/load', { loads: [{ url: `https://www.youtube.com/watch?v=${id}`, net: 'open', settleMs: 3000, viewport: { width: 1280, height: 720 }, steps: [{ frames: { at: seconds } }] }] }, 90_000).catch(() => null) as Promise<{ outs?: { ok?: boolean; outputs?: unknown[] }[] } | null> : Promise.resolve(null),
+      seconds.length ? call('/load', { loads: [{ url: `https://www.youtube.com/watch?v=${id}`, net: 'open', settleMs: 3000, viewport: { width: 1920, height: 1080 }, steps: [{ frames: { at: seconds } }] }] }, 90_000).catch(() => null) as Promise<{ outs?: { ok?: boolean; outputs?: unknown[] }[] } | null> : Promise.resolve(null),
     ]);
     const clip = said?.clips?.[0];
     const lines = (clip?.lines ?? []).filter((l): l is [number, string] => Array.isArray(l) && typeof l[0] === 'number' && typeof l[1] === 'string').map(([t, w]) => [t, w.slice(0, 400)] as [number, string]).slice(0, 400);
