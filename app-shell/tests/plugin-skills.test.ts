@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { READS, TAKE_AWAY } from '../src/make/kept.js';
 import { describe, expect, it } from 'vitest';
 
 /*
@@ -31,6 +32,10 @@ describe('the Claude plugin', () => {
  * tiffin. The script plays a page on a phone screen as tiffin's sandbox would and writes a contact sheet.
  */
 describe('the see-it-play skill', () => {
+  it('judges by the same lines the server gives in the quiet return (src/make/kept.ts), line for line', () => {
+    const skill = readFileSync(new URL('../../plugins/tiffin/skills/see-it-play/SKILL.md', import.meta.url), 'utf8');
+    for (const line of [...READS, TAKE_AWAY]) expect(skill, line).toContain(line);
+  });
   const skill = readFileSync(new URL('skills/see-it-play/SKILL.md', root), 'utf8');
   it('runs its script in the session and names only tools the server lists', () => {
     expect(skill).toMatch(/scripts\/frames\.mjs/);

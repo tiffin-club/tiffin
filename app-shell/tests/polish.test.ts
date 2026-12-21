@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { PHONE, VIEWPORTS } from '../src/make/critic.js';
 import { polishOf } from '../src/make/polish.js';
+import { howPeopleRead } from '../src/make/kept.js';
 import { publishPage } from '../src/page/bundle.js';
 import { d1 } from './d1.js';
 import { floorPage } from './floor.js';
@@ -73,7 +74,10 @@ describe('the quiet return (src/make/polish.ts)', () => {
     const back = await w.call({ title: 'Morning radio', html: POSTER });
     expect(back.isError).toBeUndefined();
     expect(back.content[0]!.text).toMatch(/^Not kept yet\./);
-    expect(back.content[0]!.text).toContain('- POSTER: on the phone it stands still');
+    expect(back.content[0]!.text).toContain('- POSTER: on the phone it stood still');
+    // What people read, then less: the lens and taking away, never a recipe to add (owner 12-21).
+    expect(back.content[0]!.text).toContain(howPeopleRead());
+    expect(back.content[0]!.text).not.toMatch(/let it move|fewer words|Bring the subject in/);
     expect(back.content[0]!.text).toContain('keep_as_is');
     expect(back.content.filter((c) => c.type === 'image').map((c) => c.data)).toEqual([SHOT, SHOT + 'C']);
     expect(w.pages()).toBe(0);
@@ -100,7 +104,7 @@ describe('the quiet return (src/make/polish.ts)', () => {
   it('what the phone measured of the words sends it back too, and says where', async () => {
     const w = await world(MOVING([{ kind: 'WORD_BROKEN', selector: 'p', px: '4 Korean words cut over two lines: 기록이, 산책로가, 하는', css: '' }, { kind: 'TEXT_WALL', selector: 'body', px: '423 characters of words on one screen', css: '' }]));
     const text = (await w.call({ title: 'Daily pieces', html: POSTER })).content[0]!.text!;
-    expect(text).toContain('- TEXT_WALL: one phone screen holds 423 characters of words');
+    expect(text).toContain('- TEXT_WALL: one phone screen held 423 characters of words: a wall of text');
     expect(text).toContain('- WORD_BROKEN: 4 Korean words cut over two lines: 기록이, 산책로가, 하는');
   });
 

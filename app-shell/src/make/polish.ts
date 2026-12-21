@@ -26,9 +26,9 @@ export function polishOf(html: string, files: readonly { name: string }[], look:
   if (!look) return [];
   const out: Polish[] = [];
   const on = (kind: string) => (look.defects ?? []).find((d) => d.kind === kind && onPhone(d));
-  if (look.still && !hasPicture(html, files)) out.push({ code: 'POSTER', says: 'on the phone it stands still and shows no photograph, clip or drawn scene: it reads as a poster of words and boxes. Bring the subject in (real photographs or stills with look_at_page or watch_video), or let it move' });
+  if (look.still && !hasPicture(html, files)) out.push({ code: 'POSTER', says: 'on the phone it stood still and showed no photograph, clip or drawn scene: a poster of words and boxes' });
   const wall = on('TEXT_WALL');
-  if (wall) out.push({ code: 'TEXT_WALL', says: `one phone screen holds ${wall.px.replace(/ on one screen$/, '')}: it reads as a wall of text. Say it in fewer words and let a picture, a motion or a touch carry the rest` });
+  if (wall) out.push({ code: 'TEXT_WALL', says: `one phone screen held ${wall.px.replace(/ on one screen$/, '')}: a wall of text` });
   const cut = on('WORD_BROKEN');
   if (cut) out.push({ code: 'WORD_BROKEN', says: `${cut.px} (at ${cut.selector}): set word-break: keep-all with overflow-wrap: break-word on its text` });
   return out;
