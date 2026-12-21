@@ -74,6 +74,24 @@ describe('a page\'s changes, from its Details', () => {
     expect(html.match(/fill="none"/g)).toHaveLength(2);
   });
 
+  it('fill the row being brought back at once, and hold the rest while it goes', () => {
+    const list = [
+      { version: 2, title: 't', by: 'person', via: 'http', message: null, at: 0, files: 1, current: true },
+      { version: 1, title: 't', by: 'person', via: 'http', message: null, at: 0, files: 1, current: false },
+    ];
+    const html = renderToStaticMarkup(createElement(Changes, { list, onRestore: () => undefined, going: 1 }));
+    expect(html).toMatch(/aria-busy="true"/);
+    expect(html.match(/disabled=""/g)).toHaveLength(2);
+    expect(html).toMatch(/data-current="true"[^>]*aria-label="Version 1: Uploaded/);
+    expect(html.match(/fill="currentColor"/g)).toHaveLength(1);
+  });
+
+  it('keep a long line to two whole lines, nothing of a third showing', () => {
+    const rule = css.match(/\.more-menu \.changes \.change-line \{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toMatch(/-webkit-line-clamp: 2/);
+    expect(rule).not.toMatch(/padding/);
+  });
+
   it('scroll in their own box without carrying the page under them', () => {
     const rule = css.match(/\.more-menu \.changes \{[^}]*\}/)?.[0] ?? '';
     expect(rule).toMatch(/overflow-y: auto/);
