@@ -58,6 +58,12 @@ describe.skipIf(!runnable)('in the box', () => {
     expect(o.seen![0]).toMatchObject({ flat: true });
   }, 30_000);
 
+  it('css gives a shot at the page\'s own pixels while it plays at the phone\'s', async () => {
+    const width = (b64: unknown): number => { const b = Buffer.from(String(b64), 'base64'); let i = 2; while (!(b[i + 1]! >= 0xc0 && b[i + 1]! <= 0xc2)) i += 2 + b.readUInt16BE(i + 2); return b.readUInt16BE(i + 7); };
+    const o = await load({ html: PAGE, viewport: { ...PHONE, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, steps: [{ eval: 'devicePixelRatio' }, { shot: { ...SHOT.shot, css: true } }, SHOT] });
+    expect([o.outputs![0], width(o.outputs![1]), width(o.outputs![2])]).toEqual([2, 390, 780]);
+  }, 30_000);
+
   it('answers as before with neither maxMs nor compare', async () => {
     const o = await load({ html: PAGE, steps: [{ eval: '1+1' }] });
     expect(o.outputs).toEqual([2]);

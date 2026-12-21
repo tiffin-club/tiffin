@@ -8,7 +8,8 @@
  *               files: the page's own, answered under page.mjs OWN (the page sends <base href="OWN">) to every load
  *               every load in its own context, in parallel; one load gives many outputs. A load with neither html nor url
  *               plays the top-level page, so a look sends its page (photos inlined) once, not once per screen:
- *               step = { eval: string } | { seek: number } | { shot: { qualities: number[], maxChars: number } } | { text: number }
+ *               step = { eval: string } | { seek: number } | { shot: { qualities: number[], maxChars: number, css?: true } } | { text: number }
+ *                    css: the shot at the page's own pixels, whatever deviceScaleFactor it plays at
  *                    | { frames: { at: [seconds] } }  stills of a YouTube watch page's player, at those seconds: [{ t, type, b64 }]
  *                    | { touch: { path: [[x, y], ...] | string, ms? } }  a real finger along the path (hand.mjs), one point a tap; a
  *                      string is page code that answers the path. Gives the path touched, or false where there was none
@@ -181,7 +182,7 @@ async function one(b, l, page0, files = new Map()) {
       else if (typeof s.seek === 'number') { await page.evaluate(`dispatchEvent(new CustomEvent('campsiteseek',{detail:{t:${+s.seek}}}))`); await frames(page); await new Promise((r) => setTimeout(r, 150)); await frames(page); outputs.push(true); }
       else if (s.shot) {
         let got = null;
-        for (const q of s.shot.qualities ?? [72]) { const b64 = (await page.screenshot({ type: 'jpeg', quality: q })).toString('base64'); if (b64.length < (s.shot.maxChars ?? 800_000)) { got = b64; break; } }
+        for (const q of s.shot.qualities ?? [72]) { const b64 = (await page.screenshot({ type: 'jpeg', quality: q, ...(s.shot.css ? { scale: 'css' } : {}) })).toString('base64'); if (b64.length < (s.shot.maxChars ?? 800_000)) { got = b64; break; } }
         outputs.push(got);
       } else if (s.frames) {
         outputs.push(await stills(page, s.frames));
