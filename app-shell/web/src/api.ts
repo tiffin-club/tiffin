@@ -7,6 +7,8 @@ import { WIN, type Heard } from './talked.js';
 /** One change to a page (src/page/bundle.ts History). */
 export type PageVersion = { version: number; title: string; by: string; via: string; message: string | null; at: number; files: number; current: boolean };
 
+/** A page hidden from Mine (src/page/chapters.ts hiddenOf), as Profile → Hidden lists it. */
+export type HiddenPage = { id: string; title: string; tiffin: string; color: string; cover?: string };
 /** A page in the Trash (src/page/trash.ts). */
 export type Starter = { id: string; title: string; tiffin: string; color: string; cover?: string };
 export type Trashed = { id: string; title: string; color: string; cover: string | null; deletedAt: number; by: string; until: number };
@@ -111,6 +113,7 @@ export const api = {
   /** The person's Trash; a page brought back from it; one erased now (their own, in the app alone). */
   trash: async (): Promise<Trashed[]> => { const r = await fetch('/api/pages?in=trash', { credentials: 'same-origin' }); if (!r.ok) throw new Error('trash ' + r.status); return ((await r.json()) as { pages: Trashed[] }).pages; },
   untrash: async (id: string): Promise<void> => { await post(`/api/pages/${id}/untrash`, {}); },
+  hidden: async (): Promise<HiddenPage[]> => { const r = await fetch('/api/pages?in=hidden', { credentials: 'same-origin' }); if (!r.ok) throw new Error('hidden ' + r.status); return ((await r.json()) as { pages: HiddenPage[] }).pages; },
   starters: async (): Promise<Starter[]> => { const r = await fetch('/api/pages?in=starters', { credentials: 'same-origin' }); if (!r.ok) throw new Error('starters ' + r.status); return ((await r.json()) as { pages: Starter[] }).pages; },
   remix: async (id: string): Promise<{ id: string; title: string }> => post(`/api/pages/${id}/remix`, {}),
   eraseForever: async (id: string): Promise<void> => { const r = await fetch(`/api/pages/${id}/forever`, { method: 'DELETE', credentials: 'same-origin', headers: { 'x-tiffin': '1' } }); if (!r.ok) throw new Error('forever ' + r.status); },
