@@ -26,7 +26,7 @@ export const PARTS_MAX = 1000;
 
 export type Kind = 'html' | 'asset' | 'bundle';
 /** The call to make once the file arrives: publish_page or update_page, with its arguments but the upload, made as `by`. */
-export type Then = { tool: 'publish_page' | 'update_page'; args: Record<string, unknown>; by: string };
+export type Then = { tool: 'publish_page' | 'update_page'; args: Record<string, unknown>; by: string; app?: string };
 type Meta = { kind: Kind; name: string | null; at: number; then?: Then };
 /** Runs an upload's `then` for its person and says how it went, as the tool call would have. */
 export type Finish = (person: string, then: Then) => Promise<{ ok: boolean; said: string }>;
@@ -65,9 +65,9 @@ async function metaOf(r2: R2Bucket, person: string, id: unknown, now: number): P
 }
 
 /** Starts an upload of a page's html or of one of its files, and gives its id. This person's old uploads are let go first. */
-export async function startUpload(r2: R2Bucket, person: string, a: { kind?: unknown; name?: unknown; then?: unknown }, now = Date.now(), by = 'person'): Promise<{ id: string; key: string } | UploadError> {
+export async function startUpload(r2: R2Bucket, person: string, a: { kind?: unknown; name?: unknown; then?: unknown }, now = Date.now(), by = 'person', app?: string): Promise<{ id: string; key: string } | UploadError> {
   if (a.kind !== 'html' && a.kind !== 'asset' && a.kind !== 'bundle') return { error: 'BAD_UPLOAD' };
-  const then = thenOf(a.then, by);
+  const then = thenOf(a.then, by, app);
   if (then === false) return { error: 'BAD_THEN' };
   // A file's path, folders and all, as a page keeps it (src/page/paths.ts).
   if (a.name !== undefined && !fileOf(a.name)) return { error: 'BAD_UPLOAD' };
@@ -87,11 +87,11 @@ export async function startUpload(r2: R2Bucket, person: string, a: { kind?: unkn
 }
 
 /** `then` as given: none, a call to make, or false where it is neither publish_page nor update_page with arguments. */
-function thenOf(t: unknown, by: string): Then | null | false {
+function thenOf(t: unknown, by: string, app?: string): Then | null | false {
   if (t === undefined) return null;
   const o = t && typeof t === 'object' ? t as { tool?: unknown; arguments?: unknown } : null;
   if (!o || (o.tool !== 'publish_page' && o.tool !== 'update_page') || !o.arguments || typeof o.arguments !== 'object' || Array.isArray(o.arguments)) return false;
-  return { tool: o.tool, args: o.arguments as Record<string, unknown>, by };
+  return { tool: o.tool, args: o.arguments as Record<string, unknown>, by, ...(app ? { app } : {}) };
 }
 
 /** The upload put in the call's arguments: the page itself (html or a zip) as upload_id, a file as one more asset. */

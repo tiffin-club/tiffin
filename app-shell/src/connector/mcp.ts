@@ -6,7 +6,7 @@ import { FRESH } from '../track/character.js';
 import { storeUrl, type Fetch } from '../store/read.js';
 import { makeTiffin, publishTiffin, spendMake, type StoreEnv } from '../store/routes.js';
 import { keepTrack } from '../track/track.js';
-import { bearer, type Scope } from './oauth.js';
+import { bearer, sameApp, type Scope } from './oauth.js';
 import { historyOf, pagesIn, patchData, publishPage, revertPage, rowOf, updatePage } from '../page/bundle.js';
 import { current, versionOf } from '../page/versions.js';
 import { trashOf, trashPage, untrashPage } from '../page/trash.js';
@@ -510,7 +510,7 @@ const text = (t: string, isError = false): unknown => ({ content: [{ type: 'text
  * publish_page, update_page and set_page_data, as the tool call answers them. A put_url whose upload was started with
  * `then` runs the same call once its file arrives (src/connector/uploads.ts), so one approval publishes the page.
  */
-export async function pageCall(env: McpEnv, person: string, by: string, name: string, args: Record<string, unknown>, get: Fetch = fetch): Promise<unknown> {
+export async function pageCall(env: McpEnv, person: string, by: string, name: string, args: Record<string, unknown>, get: Fetch = fetch, app?: string): Promise<unknown> {
   if (name === 'update_page') {
     if (!env.R2) return (text(SAID.NOT_HERE!, true));
     // The person reads what changed in the page's history (P0-2); a change with no word on it is not taken.
@@ -549,6 +549,8 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     if ('error' in out) return (text([SAID[out.error] ?? out.error, ...(judgedOf(out).repair ? [`fix this one line first: ${judgedOf(out).repair!.line}`] : []), ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`), ...(judgedOf(out).gates ? [gatesLine(judgedOf(out).gates!)] : [])].join('\n'), true));
     // The same upload sent again made nothing new (src/page/bundle.ts sameUpload): it is told so, with the link.
     const again = 'again' in out ? (out as { again: 'up' | 'checking' }).again : null;
+    // Which app put it up, so another app let change pages does not change it (A2).
+    if (app && name === 'publish_page' && !again) await env.DB!.prepare('UPDATE pages SET made_app = ? WHERE id = ? AND made_app IS NULL').bind(app, out.id).run();
     if (again) return { ...(text(again === 'up'
       ? `${out.title} is already up: this is the html and files of a page in their Mine, so nothing new was made. Its link: ${out.link ?? out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}\nTo change it, use update_page with this id.`
       : `${out.title} is already being put up: the same html and files arrived a moment ago and tiffin is still playing them on phone screens. Do not send it again. Its link, which plays once it is up: ${out.link ?? out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}\ntiffin_pages lists it once it is up.`) as object), structuredContent: { page: out.id, title: out.title } };
@@ -561,7 +563,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
 
 /** An upload's `then`, run by its put_url (src/connector/routes.ts): the same call, answered to curl as text. */
 export const finishWith = (env: McpEnv, get: Fetch = fetch): Finish => async (person, then) => {
-  const r = await pageCall(env, person, then.by, then.tool, then.args, get) as { content?: { text?: string }[]; isError?: boolean };
+  const r = await pageCall(env, person, then.by, then.tool, then.args, get, then.app) as { content?: { text?: string }[]; isError?: boolean };
   return { ok: !r.isError, said: r.content?.map((c) => c.text ?? '').join('\n') ?? '' };
 };
 
@@ -574,6 +576,12 @@ const NEED: Record<string, Scope[]> = {
   list_datasets: ['datasets'], get_dataset: ['datasets'], create_dataset: ['datasets'], write_dataset_rows: ['datasets'], delete_dataset: ['datasets'],
   squirrel_inbox: ['journal'], squirrel_draft: ['journal'], squirrel_events: ['journal'], squirrel_note: ['journal'],
 };
+/** The tools that change one page, by the argument naming it: bound to the app that put it up (A2). */
+const BOUND: Record<string, string> = { update_page: 'id', set_page_data: 'id', revert_page: 'id', page_action: 'page' };
+async function anotherApps(db: D1Database, page: string, app: string): Promise<boolean> {
+  const made = (await db.prepare('SELECT made_app FROM pages WHERE id = ?').bind(page).first<{ made_app: string | null }>())?.made_app;
+  return Boolean(made) && !(await sameApp(db, made!, app));
+}
 const DOES: Record<Scope, string> = { 'pages:create': 'put up pages', 'pages:edit': 'change pages', 'pages:trash': 'move pages to the Trash', datasets: 'keep data for pages', journal: 'read or draft the journal' };
 
 export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Promise<Response> {
@@ -601,6 +609,9 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         // What the person let this app do (A2): a tool outside it is refused, saying what to allow; an upload's then too.
         const then = name === 'start_page_upload' && args.then && typeof args.then === 'object' ? String((args.then as { tool?: unknown }).tool ?? '') : '';
         const short = [String(name), ...(then ? [then] : [])].map((t) => NEED[t]).find((need) => need && !need.some((x) => who.scopes.includes(x)));
+        // A page another app put up is not this app's to change, where the person gave it scopes (A2); a token of before is not bound.
+        const edits = BOUND[String(name)] ? String(args[BOUND[String(name)]!] ?? '') : then === 'update_page' ? String(((args.then as { arguments?: { id?: unknown } }).arguments?.id) ?? '') : '';
+        if (!short && who.bound && edits && (await anotherApps(env.DB!, edits, who.app))) return ok(m.id, text('Another AI app put this page up, and this app may change only the pages it put up and the ones the person made. The person can change it in tiffin, or ask the app that put it up.', true));
         if (short) return ok(m.id, text(`The person did not let this app ${short.map((x) => DOES[x]).join(' or ')} when they connected it. To do it, they disconnect it in tiffin's AI apps and connect it again with that ticked.`, true));
         if (!datasetsOn(env) && DATASET_TOOLS.includes(String(name))) return err(m.id, -32602, 'Unknown tool');
         if (name === 'keep_track') {
@@ -733,7 +744,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         }
         if (name === 'start_page_upload' || name === 'append_page_chunk') {
           if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
-          const r = name === 'start_page_upload' ? await startUpload(env.R2, who.person, args, Date.now(), by) : await appendChunk(env.R2, who.person, args);
+          const r = name === 'start_page_upload' ? await startUpload(env.R2, who.person, args, Date.now(), by, who.app) : await appendChunk(env.R2, who.person, args);
           if ('error' in r) return ok(m.id, text(SAID[r.error]!, true));
           return ok(m.id, text('id' in r ? `upload_id: ${r.id}\nput_url: ${origin}/mcp/upload/${r.id}?k=${r.key}\nWhere the file is in your code sandbox, send it whole to put_url, as it is, without retyping it: curl -sS --fail -T <file> '<put_url>'. It answers its bytes and sha256: check them against the file. If the sandbox cannot reach ${new URL(origin || 'https://tiffin.club').host}, the person adds that host to the websites Claude\'s code sandbox may reach, in Claude\'s settings; until then send the file with append_page_chunk from index 0. ${args.then ? `When the file arrives, the put_url makes the ${String((args.then as { tool?: unknown }).tool)} call itself, and curl\'s answer says how it went (then.said), with the link: give that to the person.` : 'Then give upload_id to publish_page.'}` : `Kept piece ${String(args.index)}: ${r.parts} piece${r.parts === 1 ? '' : 's'}, ${r.bytes} bytes so far.\npiece ${String(args.index)}: ${r.piece.bytes} bytes, sha256 ${r.piece.sha256}${r.together ? `\npieces 0 to ${r.together.last} together: ${r.together.bytes} bytes, sha256 ${r.together.sha256}` : ''}\nCheck them against what you sent (its text as UTF-8); a piece that differs is sent again at the same index.`));
         }
@@ -762,7 +773,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           if ('error' in out) return ok(m.id, text(out.error === 'NO_VERSION' ? 'That page has no such version: list_page_versions names the ones kept.' : out.error === 'VERSION_GONE' ? 'That version\'s files are no longer kept.' : SAID[out.error] ?? out.error, true));
           return ok(m.id, { ...(text(`${out.title} is back to version ${n}, kept as version ${out.version}, under the same link${out.link ? `: ${out.link}` : `; it plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}`) as object), structuredContent: { page: out.id, title: out.title } });
         }
-        if (name === 'update_page' || name === 'publish_page' || name === 'set_page_data') return ok(m.id, await pageCall(env, who.person, by, name, args, get));
+        if (name === 'update_page' || name === 'publish_page' || name === 'set_page_data') return ok(m.id, await pageCall(env, who.person, by, name, args, get, who.app));
         if ((name === 'look_at_page' || name === 'watch_video') && env.CSIDE && env.R2) {
           if (!(await spendLook(env.DB!, who.person))) return ok(m.id, text(SAID.LOOK_LIMIT!, true));
           const box = 'mcp-' + who.person;
