@@ -1249,6 +1249,11 @@ body[data-player-full] { overflow: hidden; }
 .cover { display: flex; flex-direction: column; gap: 6px; min-height: 0; text-align: left; }
 /* The page's own picture, with nothing of tiffin's laid over it (CONTENT_BOUNDARY): its name and count stand under it. */
 .cover-face { flex: 1; min-height: 0; border-radius: 18px; background-color: var(--deep); background-size: cover; background-position: center top; }
+.cover-face, .chapter-face { overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
+/* P0-2: a face with no picture carries its title, large, in the ink its colour reads in (badge.ts faceOf). */
+.face-title { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; margin: 14px; font-size: 20px; line-height: 1.15; font-weight: 700; font-style: normal; letter-spacing: -0.01em; word-break: keep-all; overflow-wrap: anywhere; }
+.chapter-face .face-title { margin: 20px; font-size: 28px; }
+@media (min-width: 720px) { .cover-face .face-title { font-size: 24px; margin: 18px; } }
 .cover-tag { flex: none; display: flex; align-items: baseline; gap: 6px; padding: 0 4px; }
 .cover-name { flex: 1; min-width: 0; font-size: 14px; line-height: 18px; font-weight: 600; color: var(--t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cover-segs { flex: none; display: flex; gap: 3px; padding: 0 4px; height: 3px; }

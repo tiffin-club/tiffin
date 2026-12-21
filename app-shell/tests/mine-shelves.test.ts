@@ -37,6 +37,6 @@ describe('Mine as New, Continue and All', () => {
     const css = read('styles.css');
     expect(css).toMatch(/\.cover-segs \{[^}]*flex: none;/);
     expect(css).not.toMatch(/\.cover-segs \{[^}]*position: absolute/);
-    expect(read('MineCovers.tsx')).toMatch(/<i className="cover-face"[^>]*\/>\s*<span className="cover-tag">[\s\S]*className="cover-segs"/);
+    expect(read('MineCovers.tsx')).toMatch(/<i className="cover-face"[^>]*>[^\n]*<\/i>\s*<span className="cover-tag">[\s\S]*className="cover-segs"/);
   });
 });
