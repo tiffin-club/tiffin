@@ -2,6 +2,7 @@ import { bake, personOf, SESS } from './auth.js';
 import { randomId } from './google.js';
 import { forgetPages } from '../page/bundle.js';
 import { forgetSquirrel } from '../squirrel/routes.js';
+import { audit } from '../admin/audit.js';
 
 /*
  * A person's profile (settings as campsite.ing has them, all but the animals): the name shown, their
@@ -94,6 +95,8 @@ export async function profile(request: Request, env: ProfileEnv): Promise<Respon
       db.prepare('UPDATE tiffins SET made_by = NULL WHERE made_by = ?').bind(p.id),
       db.prepare('DELETE FROM people WHERE id = ?').bind(p.id),
     ]);
+    // Only that it happened, under the id the person had: nothing of theirs is kept (A3).
+    await audit(db, { actor: p.id, action: 'account.deleted', target: p.id });
     return json({ ok: true }, 200, [bake(SESS, '', 0)]);
   }
   return json({ error: 'NOT_FOUND' }, 404);
