@@ -39,7 +39,7 @@ describe('a quick tap on a card brings up its rail', () => {
   });
   it('it is the Focus rail itself, with Open where Turn over stands, and no dark list of rows', () => {
     expect(app).toMatch(/\{!focus && railUp && pick && page && !closed && <Rail page=\{page\}/);
-    expect(read('Rail.tsx')).toMatch(/\{onOpen && <button className="tap" type="button" data-bare aria-label="Open" onClick=\{onOpen\}><Focus \/><\/button>\}/);
+    expect(read('Rail.tsx')).toMatch(/\{onOpen && <button className="tap" type="button" data-bare aria-label="Open" title="Open" onClick=\{onOpen\}><Focus \/><\/button>\}/);
     expect(app).not.toMatch(/head=\{pick && !focus/);
   });
   it('a touch elsewhere, a swipe along the shelves, Escape, Focus or the pill put it away', () => {
