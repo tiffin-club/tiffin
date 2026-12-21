@@ -3,7 +3,7 @@ import { shownName, shownPicture } from '../account/shown.js';
 import { aboutOf, type About } from './tags.js';
 import { coverNow } from './covers.js';
 import { SHARED, copyIdOf, shareCopy } from './copy.js';
-import { canSee, linkKey, type LinkEnv } from './link.js';
+import { canSee, filesAt, filesKey, filesOpen, linkKey, linkOpens, type LinkEnv } from './link.js';
 import { live, type LiveEnv } from './live.js';
 import { detailsOf, view, VISITOR } from './views.js';
 import { sentFiles, zip, zipName } from './export.js';
@@ -224,7 +224,7 @@ export const originOf = (by: string): string => (by.startsWith('app:') ? 'app' :
 const manifestOf = (r: Row, origin: string): Manifest => ({
   id: r.id, tiffin: r.track_id, title: r.title, subtitle: r.subtitle, cover: r.cover ? `${origin}/play/${r.id}/assets/${r.cover}` : null, appUrl: `${origin}/?p=${r.id}`, updatedAt: r.updated_at,
 });
-const rowOf = (db: D1Database, id: string): Promise<(Row & { link_gen: number }) | null> => db.prepare('SELECT id, track_id, made_by, title, subtitle, cover, color, updated_at, origin, link_gen, COALESCE(lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = pages.take_of)) AS lounge_at FROM pages WHERE id = ? AND disabled_at IS NULL').bind(id).first<Row & { link_gen: number }>();
+export const rowOf = (db: D1Database, id: string): Promise<(Row & { link_gen: number }) | null> => db.prepare('SELECT id, track_id, made_by, title, subtitle, cover, color, updated_at, origin, link_gen, COALESCE(lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = pages.take_of)) AS lounge_at FROM pages WHERE id = ? AND disabled_at IS NULL').bind(id).first<Row & { link_gen: number }>();
 
 /** The most pages a person publishes in a day: the constant, or a twin's own count (1 to 1000); never production's. */
 export const pagesADay = (env: PageEnv): number => {
@@ -601,6 +601,15 @@ export async function placeOfTrack(db: D1Database, trackId: string): Promise<str
   return (await db.prepare('SELECT place FROM pages WHERE track_id = ? ORDER BY made_at DESC, rowid DESC LIMIT 1').bind(trackId).first<{ place: string }>())?.place ?? '';
 }
 
+/** A private page's file asked for by its plain path: by its owner (the app's own cookie, as its covers in Mine are), by its live link's key, or by someone who saved it by that link. */
+async function filesFor(env: PageEnv & { DB: D1Database }, row: { id: string; made_by: string; link_gen: number }, request: Request, url: URL): Promise<boolean> {
+  if (await linkOpens(env, row, url.searchParams.get('k'))) return true;
+  const viewer = await personOf(request, env.DB);
+  if (!viewer) return false;
+  if (viewer.id === row.made_by) return true;
+  return row.link_gen > 0 && !!(await env.DB.prepare('SELECT 1 FROM kept_pages WHERE person_id = ? AND page_id = ? AND gen = ?').bind(viewer.id, row.id, row.link_gen).first());
+}
+
 /** The page routes: playing a bundle and its files, and what the app asks about a page. Null for anything else. */
 export async function pages(request: Request, env: PageEnv, get: Fetch = fetch): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname, method = request.method;
@@ -622,13 +631,21 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     // A page the house took down plays nowhere, and none of its files is served (migrations/0032).
     if (!(await env.DB.prepare('SELECT 1 FROM pages WHERE id = ? AND disabled_at IS NULL').bind(id).first())) return new Response('Not found', { status: 404 });
     if (play[2] !== undefined) {
-      const type = kindOf(play[2]);
+      // A page's files follow the page (src/page/link.ts): a Lounge page's are anyone's; any other page's are its owner's,
+      // its live link's, or asked for under the files key the page plays with. Stopped or never shared, they are not there.
+      const row = (await rowOf(env.DB, id))!;
+      const keyed = play[2].match(/^~([A-Za-z0-9_-]{22})\/(.+)$/);
+      const file = keyed ? keyed[2]! : play[2];
+      const open = row.lounge_at !== null || (await filesKey(env, id, row.link_gen)) === null;
+      if (keyed ? !(await filesOpen(env, row, keyed[1]!)) : !open && !(await filesFor(store, row, request, url))) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
+      const type = kindOf(file);
       // In ranges where asked: Safari plays a video only from a server that answers them.
       const asked = request.headers.has('range');
-      const o = type ? await env.R2.get(key(id, 'assets/' + fileOf(play[2])), asked ? { range: request.headers } : {}) : null;
+      const o = type ? await env.R2.get(key(id, 'assets/' + fileOf(file)), asked ? { range: request.headers } : {}) : null;
       if (!o || !('body' in o)) return new Response('Not found', { status: 404 });
       const headers = new Headers({
-        'content-type': type!, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes',
+        // Kept a year where anyone may have it; a private page's a short while in the asker's own browser, so a stopped link ends soon.
+        'content-type': type!, 'cache-control': open ? 'public, max-age=31536000, immutable' : 'private, max-age=600', 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes',
         // Opened by itself it runs nothing; a sandboxed page (no origin) may still read it as a font or a picture.
         'content-security-policy': "sandbox; default-src 'none'", 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin',
       });
@@ -639,11 +656,11 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       return new Response(o.body, { status: 206, headers });
     }
     // A page in Mine plays for its owner, or by the link its owner shared (src/page/link.ts); one in the Lounge for anyone.
-    const k = url.searchParams.get('k'), viewer = await personOf(request, env.DB);
-    if (!(await canSee(env, (await rowOf(env.DB, id))!, viewer?.id ?? null, k))) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
+    const k = url.searchParams.get('k'), viewer = await personOf(request, env.DB), row = (await rowOf(env.DB, id))!;
+    if (!(await canSee(env, row, viewer?.id ?? null, k))) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
     // A page plays inside the app only: opened by itself, it is sent to the app, which opens this page (?p=).
     if (request.headers.get('sec-fetch-dest') === 'document') return new Response(null, { status: 302, headers: { location: `${url.origin}/?p=${id}${k ? `&k=${encodeURIComponent(k)}` : ''}`, vary: 'Sec-Fetch-Dest' } });
-    const shown = await playable({ DB: env.DB, R2: env.R2 }, id, viewer?.id ?? null, `/play/${id}/`);
+    const shown = await playable({ DB: env.DB, R2: env.R2 }, id, viewer?.id ?? null, await filesAt(env, row));
     if (!shown) return new Response('Not found', { status: 404 });
     const headers = playHeaders(url.origin, { own: `${url.origin}/play/${id}/` });
     headers.set('vary', 'Sec-Fetch-Dest, Cookie');
