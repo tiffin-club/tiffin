@@ -36,7 +36,7 @@ async function world() {
   const list = async () => (await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T1, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/list' }) }), env as never)).json() as Out).result.tools!;
   const req = (url: string, init: RequestInit) => connector(new Request(url, init), env as never).then((r) => r!);
   const put = (url: string, body: Uint8Array) => req(url, { method: 'PUT', body, headers: { 'content-length': String(body.length) } });
-  return { mine: as(T1), theirs: as(T2), list, kept, req, put };
+  return { raw, mine: as(T1), theirs: as(T2), list, kept, req, put };
 }
 
 const said = (r: Out['result']): string => r.content![0]!.text!;
@@ -267,6 +267,16 @@ describe('what the agent is told about where a page plays', () => {
 });
 
 describe('my_tiffins names the tiffins publish_page files into', () => {
+  it('lists every tiffin and every page of one: past fifty, none is left out without a word', async () => {
+    // Owner 12-21: the person kept 121 tiffins, fifty were listed, and an agent took the rest for not theirs.
+    const w = await world();
+    for (let i = 0; i < 120; i++) {
+      w.raw.prepare('INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES (?, ?, ?, ?, 1, 1)').run(`tr_${String(i).padStart(18, '0')}`, 'p1', `k${i}`, `S${i}`);
+      w.raw.prepare("INSERT INTO pages (id, track_id, made_by, title, made_at, updated_at) VALUES (?, 'tr_000000000000000000', ?, 'T', 1, 1)").run(`pg_${String(i).padStart(18, '0')}`, 'p1');
+    }
+    expect(said(await w.mine('my_tiffins', {})).match(/\(tr_/g)).toHaveLength(120);
+    expect(said(await w.mine('tiffin_pages', { tiffin: 'tr_000000000000000000' })).match(/\(pg_/g)).toHaveLength(120);
+  });
   it('lists each subject with its id (tr_...), and that id puts the next page into the same tiffin', async () => {
     // 12-21: an agent read my_tiffins for the id publish_page asks for, and found only links to store tiffins.
     const w = await world();
