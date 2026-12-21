@@ -59,6 +59,8 @@ describe('the look plays a page from its own files, at every path it names them'
   it('a refusal kept before a kept Google Fonts stylesheet was left out of the look is played again, not reused', () => {
     // Kudos Garden was refused as throwing a 404 by the box before #817; the same upload got that refusal back for a day.
     expect(LOOK_VERSION).not.toBe('look-2026-12-21b');
+    // Draw Anything was refused for a ruled canvas read as see-through; that refusal is not reused either.
+    expect(LOOK_VERSION).not.toBe('look-2026-12-21c');
   });
 
   it('a publish sends the look every file the page has, named in its html or not; past what the box takes, the ones its text names', () => {
