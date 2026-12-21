@@ -44,10 +44,24 @@ describe('audit log', () => {
     expect(read('src/admin/routes.ts').match(/await audit\(/g)?.length).toBe(2);
     expect(read('src/connector/oauth.ts')).toMatch(/action: 'oauth\.refresh_reuse'/);
     expect(read('src/account/profile.ts')).toMatch(/action: 'account\.deleted'/);
+    expect(read('src/page/report.ts')).toMatch(/action: 'report\.child_held'/);
   });
   it('is never changed or deleted by any code', () => {
     const walk = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
     const src = new URL('../src', import.meta.url).pathname;
     for (const f of walk(src).filter((x) => x.endsWith('.ts'))) expect(readFileSync(f, 'utf8'), f).not.toMatch(/(DELETE FROM|UPDATE|DROP TABLE)\s+audit_log/i);
+  });
+});
+
+describe('knobs per place', () => {
+  it('keeps hermes knobs apart from staging ones, and hermes starts from what it had', async () => {
+    const { knobKey, tuned, forget } = await import('../src/admin/settings.js');
+    expect(knobKey({ PLACE: 'hermes' }, 'model_top')).toBe('hermes:model_top');
+    expect(knobKey({ PLACE: 'staging' }, 'model_top')).toBe('model_top');
+    const rows = [{ key: 'makes_per_day', value: '5', set_by: 'a', set_at: 1 }, { key: 'hermes:makes_per_day', value: '9', set_by: 'a', set_at: 1 }];
+    const db = { prepare: () => ({ all: async () => ({ results: rows }) }) } as unknown as D1Database;
+    forget(); expect((await tuned({ DB: db, PLACE: 'hermes' }) as Record<string, unknown>).MAKES_PER_DAY).toBe('9');
+    forget(); expect((await tuned({ DB: db, PLACE: 'staging' }) as Record<string, unknown>).MAKES_PER_DAY).toBe('5');
+    expect(read('migrations/0058_audit_log.sql')).toMatch(/INSERT OR IGNORE INTO settings .* SELECT 'hermes:' \|\| key/);
   });
 });

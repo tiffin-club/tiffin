@@ -139,7 +139,7 @@ export async function admin(request: Request, env: AdminEnv & Record<string, unk
       if (!('error' in out)) await audit(env.DB!, { actor: p.email, role: need, action: 'admin.' + String(b.act), target: String(b.page ?? b.sha ?? ''), after: { decision: b.decision, outcome: b.outcome, on: b.on, rank: b.rank, person: b.person }, place });
       return json(out, 'error' in out ? 400 : 200);
     }
-    const out = await setKnob(env.DB!, b?.key, b?.value === undefined ? undefined : b.value, p.email);
+    const out = await setKnob(env.DB!, b?.key, b?.value === undefined ? undefined : b.value, p.email, Date.now(), place);
     if (!('error' in out)) await audit(env.DB!, { actor: p.email, role: need, action: 'admin.knob', target: String(b?.key), before: out.before, after: out.after, place });
     return json(out, 'error' in out ? 400 : 200);
   }

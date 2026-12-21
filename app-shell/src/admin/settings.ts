@@ -38,6 +38,8 @@ export interface SettingsEnv extends GateEnv { DB?: D1Database; ADMIN_EMAILS?: s
 /** What an operator may do (security review 12-21, A3): owner_ops turns knobs and starters, moderator works reports and appeals, support reads. */
 export const ROLES = ['owner_ops', 'moderator', 'support'] as const;
 export type Role = (typeof ROLES)[number];
+/** Hermes and staging share one D1 (A3): each keeps its own knobs, hermes' under its name, so neither overwrites the other. */
+export const knobKey = (env: { PLACE?: string }, key: string): string => (env.PLACE === 'hermes' ? 'hermes:' + key : key);
 type Row = { key: string; value: string; set_by: string; set_at: number };
 
 /** The rows, read at most every 10 s in one Worker; `forget` after a write so this Worker sees it at once. */
@@ -56,7 +58,7 @@ export async function tuned<E extends SettingsEnv>(env: E): Promise<E> {
   const rows = await rowsOf(env.DB);
   if (!rows.length) return env;
   const over: Record<string, string> = {};
-  for (const r of rows) { const k = KNOBS.find((x) => x.key === r.key); const v = k && valueOf(k, r.value); if (k && v) over[k.env] = v; }
+  for (const k of KNOBS) { const r = rows.find((x) => x.key === knobKey(env, k.key)); const v = r && valueOf(k, r.value); if (v) over[k.env] = v; }
   return { ...env, ...over };
 }
 
@@ -81,7 +83,7 @@ export const isAdmin = (env: SettingsEnv, email: string | null | undefined): boo
 export async function knobsOf(env: SettingsEnv & Record<string, unknown>): Promise<unknown[]> {
   const rows = env.DB ? await rowsOf(env.DB) : [];
   return KNOBS.map((k) => {
-    const r = rows.find((x) => x.key === k.key), set = r ? valueOf(k, r.value) : null;
+    const r = rows.find((x) => x.key === knobKey(env, k.key)), set = r ? valueOf(k, r.value) : null;
     const fromEnv = typeof env[k.env] === 'string' ? valueOf(k, env[k.env]) : null;
     const value = set ?? fromEnv ?? String(k.dflt);
     return { ...k, dflt: String(k.dflt), value, from: set !== null ? 'panel' : fromEnv !== null ? 'deploy' : 'code', ...(r ? { setBy: r.set_by, setAt: r.set_at } : {}), ...(k.kind === 'int' && k.twin && !isTwin(env) ? { applies: false } : {}) };
@@ -89,15 +91,16 @@ export async function knobsOf(env: SettingsEnv & Record<string, unknown>): Promi
 }
 
 /** Sets a knob, or takes it back to its deploy or code value (`null`). */
-export async function setKnob(db: D1Database, key: unknown, value: unknown, by: string, now = Date.now()): Promise<{ ok: true; before: string | null; after: string | null } | { error: string }> {
+export async function setKnob(db: D1Database, key: unknown, value: unknown, by: string, now = Date.now(), place = ''): Promise<{ ok: true; before: string | null; after: string | null } | { error: string }> {
   const k = KNOBS.find((x) => x.key === key);
   if (!k) return { error: 'NO_KNOB' };
-  const before = (await db.prepare('SELECT value FROM settings WHERE key = ?').bind(k.key).first<{ value: string }>())?.value ?? null;
-  if (value === null) await db.prepare('DELETE FROM settings WHERE key = ?').bind(k.key).run();
+  const at = knobKey({ PLACE: place }, k.key);
+  const before = (await db.prepare('SELECT value FROM settings WHERE key = ?').bind(at).first<{ value: string }>())?.value ?? null;
+  if (value === null) await db.prepare('DELETE FROM settings WHERE key = ?').bind(at).run();
   else {
     const v = valueOf(k, value);
     if (v === null) return { error: 'BAD_VALUE' };
-    await db.prepare('INSERT INTO settings (key, value, set_by, set_at) VALUES (?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, set_by = excluded.set_by, set_at = excluded.set_at').bind(k.key, v, by, now).run();
+    await db.prepare('INSERT INTO settings (key, value, set_by, set_at) VALUES (?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, set_by = excluded.set_by, set_at = excluded.set_at').bind(at, v, by, now).run();
   }
   forget();
   const after = value === null ? null : valueOf(k, value);
