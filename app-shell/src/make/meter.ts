@@ -25,11 +25,12 @@ export const BOX_HOLD_S = 130 + SLEEP_S;
 export type Use = 'make' | 'keep' | 'covers' | 'eyes';
 /**
  * Each use's most of the day. Making a page (its pictures, references and looks) may take the whole day; the others
- * together take at most three quarters, so whatever they do, a quarter of the day is left to making. Since the upload
- * pivot an upload's look (eyes) is most of the work: on an 18000 s day it has 10800 s, about a hundred looks, while the
- * covers' clock and the keeping keep the seconds they had on a 7200 s day (owner 12-21, "화면 점검은 리밋을 지금 좀 뚫어서").
+ * together leave it at least an eighth. Since the upload pivot an upload's look (eyes) is most of the work: on an
+ * 18000 s day it has 10800 s, about a hundred looks (owner 12-21, "화면 점검은 리밋을 지금 좀 뚫어서"). The covers' clock
+ * has 3600 s, room to shoot every page in Mine with no picture in a day (owner 12-21, "예산 늘려가지고 바로 하라고");
+ * on 1080 s the shots that timed out spent it by early morning and a person's own pages went a week with none.
  */
-export const SHARES: Readonly<Record<Use, number>> = { make: 1, keep: 0.08, covers: 0.06, eyes: 0.6 };
+export const SHARES: Readonly<Record<Use, number>> = { make: 1, keep: 0.08, covers: 0.2, eyes: 0.6 };
 const USES = Object.keys(SHARES) as Use[];
 
 /** The use a call is for, read from the box it names (x-box): the clock's covers, a keeping, an app's or Hermes's eyes, or a make. */
