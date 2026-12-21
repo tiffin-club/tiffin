@@ -4,6 +4,19 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-21: a report that a child is endangered stops the page at once
+
+**Why.** Such a report only held the page out of the Lounge, and it went on playing by its link until a person decided
+(security review 2026-12-21, S10).
+
+**What changes.** One open report of `child` stops the page on every route, for everyone and its owner too: its html
+plays a notice that it is under review, and its files are not served (`app-shell/src/page/report.ts` `childHeld`). Nothing
+of it is deleted. A person's decision to keep it plays it again, and taking it down is as before. The legal report and
+matching against known material are not part of this change.
+
+**Effect.** Applies to every page with such a report from now on, whenever the page was uploaded: it decides whether a
+page plays while it waits for a person, not what the gate refuses.
+
 ## 2026-12-21: a canvas drawn under its box's resolution is advice on someone's own page
 
 **Why.** An agent's own page, Deep Time, was refused because its main canvas was drawn at under its box's resolution on

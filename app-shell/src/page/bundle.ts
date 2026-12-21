@@ -32,7 +32,7 @@ import { LOOK_MAX } from '../make/critic.js';
 import { hygiene } from '../make/hygiene.js';
 import { purpose } from '../make/purpose.js';
 import { appealed } from './appeal.js';
-import { HELD } from './report.js';
+import { childHeld, HELD, UNDER_REVIEW } from './report.js';
 import type { Gates } from '../make/verdict.js';
 import { kept, storedUpkeep } from '../track/upkeep.js';
 import { take } from '../make/held.js';
@@ -897,6 +897,9 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const id = play[1]!;
     // A page the house took down plays nowhere, and none of its files is served (migrations/0032).
     if (!(await env.DB.prepare('SELECT 1 FROM pages WHERE id = ? AND disabled_at IS NULL AND deleted_at IS NULL').bind(id).first())) return new Response('Not found', { status: 404 });
+    // Reported as endangering a child: nothing of it plays for anyone, its owner too, until a person decides (S10).
+    if (await childHeld(env.DB, id)) return play[2] !== undefined ? new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } })
+      : new Response(UNDER_REVIEW, { status: 451, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'" } });
     if (play[2] !== undefined) {
       // A page's files follow the page (src/page/link.ts): a Lounge page's are anyone's; any other page's are its owner's,
       // its live link's, or asked for under the files key the page plays with. Stopped or never shared, they are not there.
