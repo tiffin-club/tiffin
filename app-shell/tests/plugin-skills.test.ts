@@ -43,6 +43,13 @@ describe('the see-it-play skill', () => {
     expect(mcp).toMatch(/Where your session can run a browser \(Playwright\), play the page there yourself before you publish it/);
   });
 
+  it('names ManimGX for a scene in mathematics, physics or 3D, rendered here at the phone\'s ratio and carried as the page\'s own file', () => {
+    // Owner 12-21 (github.com/academa-labs/manimgx): a 7 s portrait scene rendered in 6 s on a CPU, 95 KB, played in a page.
+    expect(skill).toContain('uv tool install --python 3.14\n   manimgx');
+    expect(skill).toMatch(/-r 1080x1920/);
+    expect(skill).toContain('https://manimgx.academa.ai/llms.txt');
+  });
+
   const script = fileURLToPath(new URL('skills/see-it-play/scripts/frames.mjs', root));
   const hasPlaywright = (() => { try { createRequire(join(process.cwd(), 'x.js')).resolve('playwright'); return true; } catch { return false; } })();
   it.skipIf(!hasPlaywright)('plays a page on a phone, shoots it at the seconds asked, and says what tiffin would refuse it to reach', () => {
