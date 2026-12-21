@@ -10,6 +10,7 @@ import type { Turning } from './turning.js';
 import { Chapters, GoogleG, Heart, Star, Trash as TrashIcon } from './icons.js';
 import { Trash } from './Trash.js';
 import { Templates } from './Templates.js';
+import { appsLine } from './appsline.js';
 
 /*
  * Settings, as campsite.ing has them ("동물빼고 다 가지고와", everything but the animals), ported from
@@ -96,7 +97,7 @@ export function Profile(p: ProfileProps): JSX.Element {
           <div className="pf-group">
             <Row icon={<HermesMark size={22} />} label="Hermes" value={p.hermes?.seats.map((s) => s.name).join(' · ') ?? ''} onClick={() => setPage('hermes')} />
             {plan && <Row label="ChatGPT" value={plan.connected ? (plan.status === 'reconnect' ? 'Reconnect' : plan.email ?? '') : ''} onClick={() => (plan.connected ? setPage('plan') : location.assign('/auth/chatgpt/start'))} />}
-            <Row label="AI apps" value={apps?.join(' · ') ?? ''} onClick={() => setPage('apps')} />
+            <Row label="AI apps" value={apps ? appsLine(apps) : ''} onClick={() => setPage('apps')} />
           </div>
         </section>}
 
