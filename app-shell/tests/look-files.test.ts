@@ -67,9 +67,27 @@ describe('the look plays a page from its own files, at every path it names them'
     const asset = (name: string, bytes: number, text = ''): { name: string; type: string; bytes: Uint8Array } => ({ name, type: /\.js$/.test(name) ? 'text/javascript' : 'image/jpeg', bytes: text ? new TextEncoder().encode(text) : new Uint8Array(bytes) });
     const all = [asset('js/app.js', 0, "fetch('sub/data.json'); img.src = 'img/' + n + '.jpg'"), asset('sub/data.json', 10), asset('img/1.jpg', 10)];
     expect(lookFilesOf('<script src="js/app.js"></script>', all).map((f) => f.name)).toEqual(['js/app.js', 'sub/data.json', 'img/1.jpg']);
-    // Too much for one body: the files the html or its text files name stay, the rest are left out.
+    // Too much for one body: the files the html or its text files name go first, then the others, smallest first, while
+    // they fit; what does not fit is left out.
     const big = [...all, asset('video/huge.mp4', 18_000_000)];
-    expect(lookFilesOf('<script src="js/app.js"></script>', big).map((f) => f.name)).toEqual(['js/app.js', 'sub/data.json']);
+    expect(lookFilesOf('<script src="js/app.js"></script>', big).map((f) => f.name)).toEqual(['js/app.js', 'sub/data.json', 'img/1.jpg']);
+  });
+
+  it('past what the box takes, a file whose path the page builds at run time still reaches the look', () => {
+    // Tunnel Tops Sunset (staging 12-21): 270 files, 19.7 MB; its frames are named by 'frames/' + fog + '/sm/' + t + '.jpg'
+    // from a manifest that holds only "t":"0100", so only the manifest was sent, every frame was a 404 in the box, and the
+    // page was refused as throwing, drawing nothing and standing still.
+    const asset = (name: string, bytes: number, text = ''): { name: string; type: string; bytes: Uint8Array } => ({ name, type: /\.json$/.test(name) ? 'application/json' : 'image/jpeg', bytes: text ? new TextEncoder().encode(text) : new Uint8Array(bytes) });
+    const html = "<script>fetch('frames/manifest.json').then(function (r) { return r.json(); }).then(function (m) { img.src = 'frames/medium/sm/' + m.t[0] + '.jpg'; })</script>";
+    const files = [asset('frames/manifest.json', 0, '{"t":["0100"]}'), asset('frames/medium/0100.jpg', 9_000_000), asset('frames/medium/0400.jpg', 9_000_000), asset('frames/medium/sm/0100.jpg', 60_000)];
+    const sent = lookFilesOf(html, files).map((f) => f.name);
+    expect(sent).toContain('frames/manifest.json');
+    expect(sent).toContain('frames/medium/sm/0100.jpg');
+    expect(sent.length).toBeLessThan(files.length);
+  });
+
+  it('a refusal kept while large pages sent the look only the files their text names is played again, not reused', () => {
+    expect(LOOK_VERSION).not.toBe('look-2026-12-21e');
   });
 
   // The real box on this machine's Chrome, where there is one (CHROMIUM_PATH, and playwright-core in cside/box).
