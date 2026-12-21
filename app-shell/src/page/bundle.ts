@@ -2,6 +2,7 @@ import { featOf, featRead, type Feat } from './feat.js';
 import { shownName, shownPicture } from '../account/shown.js';
 import { aboutOf, type About } from './tags.js';
 import { COVER_NAME, coverNow } from './covers.js';
+import { bytesOf, current, keepBefore, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
 import { SHARED, copyIdOf, shareCopy } from './copy.js';
 import { canSee, filesAt, filesKey, filesOpen, linkKey, linkOpens, type LinkEnv } from './link.js';
 import { live, type LiveEnv } from './live.js';
@@ -248,7 +249,7 @@ export async function spendPage(env: Required<Pick<PageEnv, 'DB'>> & PageEnv, pe
  * Publishes a page in one call: checks it, brings its files home, keeps it in R2 and its card in D1. Nothing is kept
  * when any part of it is refused.
  */
-export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch, by = 'person', into?: string): Promise<[(Manifest & { gates?: Gates; changed?: Changed }) | { error: string; faults?: Fault[]; gates?: Gates; repair?: { line: string } }, number]> {
+export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch, by = 'person', into?: string): Promise<[(Manifest & { gates?: Gates; changed?: Changed; version?: number }) | { error: string; faults?: Fault[]; gates?: Gates; repair?: { line: string } }, number]> {
   // An update (P0-1, updatePage below): the page its maker named, changed in place once it passes the same gate.
   const was = into === undefined ? null : await rowOf(env.DB, into);
   if (into !== undefined) {
@@ -348,7 +349,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // An update is checked and played as a new page is, so it spends one of the day's pages too.
   if (!(await spendPage(env, personId))) return [{ error: 'PAGE_LIMIT' }, 429];
   if (was) {
-    const out = await changed(env, was, { title, subtitle, cover, color, html, sent: b.html as string, assets, data: newData ? data : null, b, by, unchecked, deferred, judged, coverGiven: b.cover !== undefined && b.cover !== null });
+    const out = await changed(env, was, { title, subtitle, cover, color, html, sent: b.html as string, assets, data: newData ? data : null, b, by, message: typeof b.change_description === 'string' ? b.change_description.trim().slice(0, 200) || null : null, unchecked, deferred, judged, coverGiven: b.cover !== undefined && b.cover !== null });
     return [{ ...out, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}) }, 200];
   }
 
@@ -366,7 +367,9 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const about = aboutOf(b, title, tiffin.subject ?? (typeof b.subject === 'string' ? b.subject : null));
   await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, origin, take_of, place, feat) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(id, tiffin.id, personId, title, subtitle, cover, color, now, now, originOf(by), takeOf, placeOf(env), JSON.stringify(featOf(html, color, about))).run();
-  await revise(env, id, data, by, now);
+  const dataSha = await revise(env, id, data, by, now);
+  // Its history begins (P0-2): version 1, the page as it was put up.
+  await record(env.DB, id, { title, subtitle, cover, color, html: await shaOf(html), sent: html !== b.html ? await shaOf(b.html as string) : null, data: dataSha, files: await filesOfAssets(assets), by, via: viaOf(by), message: typeof b.change_description === 'string' ? b.change_description.slice(0, 200) : null }, now);
   await kept(env.DB, tiffin.id, by, now);
   // A page with no picture of its own gets its first screen as its card's picture now, after the answer (covers.ts).
   const wait = (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT;
@@ -390,8 +393,16 @@ export type Changed = { html: true; files: number; data: boolean; title: boolean
  * old html until everything the new one names is there. Files it had and did not send stay. Its Lounge copy keeps what
  * was shared, its data aside (patchData): the owner shares again to bring the copy up to date.
  */
-async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was: Row & { link_gen: number }, u: { title: string; subtitle: string | null; cover: string | null; color: string; html: string; sent: string; assets: Asset[]; data: string | null; b: Record<string, unknown>; by: string; unchecked: boolean; deferred: boolean; judged: Gates | null; coverGiven: boolean }): Promise<Manifest & { changed: Changed; link?: string }> {
+async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was: Row & { link_gen: number }, u: { title: string; subtitle: string | null; cover: string | null; color: string; html: string; sent: string; assets: Asset[]; data: string | null; b: Record<string, unknown>; by: string; message: string | null; unchecked: boolean; deferred: boolean; judged: Gates | null; coverGiven: boolean }): Promise<Manifest & { changed: Changed; link?: string; version: number }> {
   const id = was.id, now = Math.max(Date.now(), was.updated_at + 1);
+  // What it is now is kept first (P0-2): the bytes of every file this update overwrites, once.
+  const prev = await current(env, was);
+  const files = await filesOfAssets(u.assets), html = await shaOf(u.html), sent = u.html !== u.sent ? await shaOf(u.sent) : null;
+  await Promise.all([
+    ...Object.entries(files).filter(([n, s]) => prev.files[n] && prev.files[n] !== s).map(([n]) => keepBefore(env.R2, id, 'assets/' + n, prev.files[n])),
+    prev.html !== html ? keepBefore(env.R2, id, 'index.html', prev.html) : null,
+    prev.sent && prev.sent !== sent ? keepBefore(env.R2, id, 'sent.html', prev.sent) : null,
+  ]);
   await Promise.all([
     ...u.assets.map((a) => env.R2.put(key(id, 'assets/' + a.name), a.bytes, { httpMetadata: { contentType: a.type } })),
     ...(u.data !== null ? [env.R2.put(key(id, 'data.json'), u.data, { httpMetadata: { contentType: 'application/json' } })] : []),
@@ -404,8 +415,9 @@ async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was:
   const about = u.b.category !== undefined || u.b.tags !== undefined || u.b.audience !== undefined ? aboutOf(u.b, u.title, null) : before?.cat ? { cat: before.cat, ...(before.tags ? { tags: before.tags } : {}), ...(before.aud ? { aud: before.aud } : {}) } : undefined;
   await env.DB.prepare('UPDATE pages SET title = ?, subtitle = ?, cover = ?, color = ?, updated_at = ?, feat = ? WHERE id = ?')
     .bind(u.title, u.subtitle, u.cover, u.color, now, JSON.stringify(featOf(u.html, u.color, about)), id).run();
+  const dataSha = u.data !== null ? await revise(env, id, u.data, u.by, now) : prev.data;
+  const version = await record(env.DB, id, { title: u.title, subtitle: u.subtitle, cover: u.cover, color: u.color, html, sent, data: dataSha, files: { ...prev.files, ...files }, by: u.by, via: viaOf(u.by), message: u.message }, now);
   if (u.data !== null) {
-    await revise(env, id, u.data, u.by, now);
     const copy = await copyIdOf(id);
     if (await env.DB.prepare('SELECT 1 FROM pages WHERE id = ? AND origin = ? AND made_by = ?').bind(copy, SHARED, was.made_by).first()) await env.R2.put(key(copy, 'data.json'), u.data, { httpMetadata: { contentType: 'application/json' } });
   }
@@ -417,7 +429,7 @@ async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was:
   if (u.judged) await recordGate(env.DB, id, u.judged).catch(() => undefined);
   const k = await linkKey(env, id);
   return { ...manifestOf({ ...was, title: u.title, subtitle: u.subtitle, cover: u.cover, color: u.color, updated_at: now }, env.APP_ORIGIN ?? ''), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}),
-    changed: { html: true, files: u.assets.length, data: u.data !== null, title: u.title !== was.title } };
+    version, changed: { html: true, files: u.assets.length, data: u.data !== null, title: u.title !== was.title } };
 }
 
 /** An agent's fix to a page it put up: the same page, id and link, checked at the same gate as a new one (P0-1). */
@@ -425,15 +437,78 @@ export async function updatePage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pag
   return publishPage(env, personId, b, get, by, id);
 }
 
+/** A page's versions as its owner reads them, newest first; the current one is the first. */
+export type History = { version: number; title: string; by: string; via: string; message: string | null; at: number; files: number; current: boolean }[];
+export async function historyOf(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, row: Row): Promise<History> {
+  await current(env, row);
+  return (await versionsOf(env.DB, row.id)).map((v, i) => ({ version: v.version, title: v.title, by: v.by, via: v.via, message: v.message, at: v.at, files: Object.keys(v.files).length, current: i === 0 }));
+}
+
+/**
+ * Brings a page back to one of its versions (P0-2): as a new version, so the one it leaves can be brought back too. Every
+ * byte it needs is read before anything is written, and what it overwrites is kept first. Only its maker may.
+ */
+export async function revertPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, to: number, by = 'person', note: string | null = null): Promise<[(Manifest & { version: number; link?: string }) | { error: string }, number]> {
+  const row = await rowOf(env.DB, id);
+  if (!row) return [{ error: 'NOT_FOUND' }, 404];
+  if (row.made_by !== personId || row.origin === SHARED) return [{ error: 'NOT_YOURS' }, 403];
+  const now0 = await current(env, row);
+  const v = await versionOf(env.DB, id, to);
+  if (!v) return [{ error: 'NO_VERSION' }, 404];
+  const k = await linkKey(env, id);
+  const answer = (r: Row, version: number): Manifest & { version: number; link?: string } => ({ ...manifestOf(r, env.APP_ORIGIN ?? ''), version, ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}) });
+  if (v.version === now0.version) return [answer(row, v.version), 200];
+  const want: [string, string][] = [
+    ...(v.html !== now0.html ? [['index.html', v.html] as [string, string]] : []),
+    ...(v.sent && v.sent !== now0.sent ? [['sent.html', v.sent] as [string, string]] : []),
+    ...Object.entries(v.files).filter(([n, f]) => now0.files[n] !== f).map(([n, f]) => ['assets/' + n, f] as [string, string]),
+  ];
+  const got: { path: string; bytes: ArrayBuffer; meta: R2HTTPMetadata | undefined }[] = [];
+  for (const [path, f] of want) {
+    const o = await bytesOf(env.R2, id, path, f, now0);
+    if (!o) return [{ error: 'VERSION_GONE' }, 410];
+    got.push({ path, bytes: await o.arrayBuffer(), meta: o.httpMetadata });
+  }
+  const data = v.data && v.data !== now0.data ? await (await env.R2.get(key(id, `data/${v.data}.json`)))?.text() ?? null : null;
+  if (v.data && v.data !== now0.data && data === null) return [{ error: 'VERSION_GONE' }, 410];
+  const named = (path: string): string | null | undefined => (path === 'index.html' ? now0.html : path === 'sent.html' ? now0.sent : now0.files[path.slice(7)]);
+  await Promise.all([...got.map((g) => keepBefore(env.R2, id, g.path, named(g.path))), !v.sent && now0.sent ? keepBefore(env.R2, id, 'sent.html', now0.sent) : null]);
+  await Promise.all(got.filter((g) => g.path !== 'index.html').map((g) => env.R2.put(key(id, g.path), g.bytes, { httpMetadata: g.meta })));
+  if (!v.sent && now0.sent) await env.R2.delete(key(id, 'sent.html'));
+  const now = Math.max(Date.now(), row.updated_at + 1);
+  if (data !== null) {
+    await env.R2.put(key(id, 'data.json'), data, { httpMetadata: { contentType: 'application/json' } });
+    await revise(env, id, data, by, now);
+    const copy = await copyIdOf(id);
+    if (await env.DB.prepare('SELECT 1 FROM pages WHERE id = ? AND origin = ? AND made_by = ?').bind(copy, SHARED, personId).first()) await env.R2.put(key(copy, 'data.json'), data, { httpMetadata: { contentType: 'application/json' } });
+  }
+  const html = got.find((g) => g.path === 'index.html');
+  if (html) await env.R2.put(key(id, 'index.html'), html.bytes, { httpMetadata: html.meta ?? { contentType: 'text/html; charset=utf-8' } });
+  const text = html ? new TextDecoder().decode(html.bytes) : (await (await env.R2.get(key(id, 'index.html')))?.text()) ?? '';
+  const before = featRead((await env.DB.prepare('SELECT feat FROM pages WHERE id = ?').bind(id).first<{ feat: string | null }>())?.feat ?? null);
+  const about = before?.cat ? { cat: before.cat, ...(before.tags ? { tags: before.tags } : {}), ...(before.aud ? { aud: before.aud } : {}) } : undefined;
+  await env.DB.prepare('UPDATE pages SET title = ?, subtitle = ?, cover = ?, color = ?, updated_at = ?, feat = ? WHERE id = ?').bind(v.title, v.subtitle, v.cover, v.color, now, JSON.stringify(featOf(text, v.color, about)), id).run();
+  const version = await record(env.DB, id, { ...v, by, via: viaOf(by), message: note ?? `Back to version ${v.version}` }, now);
+  await kept(env.DB, row.track_id, by, now);
+  return [answer({ ...row, title: v.title, subtitle: v.subtitle, cover: v.cover, color: v.color, updated_at: now }, version), 200];
+}
+
 /**
  * Keeps a version of a page's data by its content hash (pages/{id}/data/{sha}.json, Campsite #205): the keeper changes
  * data while the person is away, and what it was is never lost. The same data twice is one file.
  */
-async function revise(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, id: string, data: string, by: string, now: number): Promise<void> {
-  const sha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(data))), (b) => b.toString(16).padStart(2, '0')).join('');
+async function revise(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, id: string, data: string, by: string, now: number): Promise<string> {
+  const sha = await shaOf(data);
   await env.R2.put(key(id, `data/${sha}.json`), data, { httpMetadata: { contentType: 'application/json' } });
   await env.DB.prepare('INSERT INTO page_revisions (page_id, sha, by, at) VALUES (?, ?, ?, ?)').bind(id, sha, by, now).run();
+  return sha;
 }
+
+/** A page's files by content, as a version names them; tiffin's own cover shot is tiffin's, not the page's. */
+/** A file put to a page after it went up (a large one, one at a time) joins its current version rather than making one. */
+const amend = (db: D1Database, page: string, v: Version, name: string, id: string): Promise<unknown> =>
+  db.prepare('UPDATE page_versions SET files = ? WHERE page_id = ? AND version = ?').bind(JSON.stringify({ ...v.files, [name]: id }), page, v.version).run();
+const filesOfAssets = async (assets: Asset[]): Promise<Files> => Object.fromEntries(await Promise.all(assets.filter((a) => a.name !== COVER_NAME).map(async (a) => [a.name, await shaOf(a.bytes)] as const)));
 
 /** Markup in a data string: the page draws text, so a tag, a handler or a script link in its data is never kept. */
 export const MARKUP = /<(?:script|iframe|img|svg|object|embed|style|link)\b|<\/[a-z][a-z0-9]*\s*>|<[a-z][a-z0-9]*\s[^>]*=[^>]*>|\bjavascript:/i;
@@ -445,7 +520,7 @@ const stringsOf = (v: unknown): string[] => typeof v === 'string' ? [v] : Array.
 const markupFaults = (data: unknown): Fault[] => stringsOf(data).some((t) => MARKUP.test(t)) ? [{ code: 'SHALLOW', at: 'data', says: 'page data is text and numbers: no tags, handlers or script links in its strings; the page draws them' }] : [];
 
 /** Gives a page new data without making it again. Only its maker may. */
-export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, data: unknown, by = 'person'): Promise<[Manifest | { error: string; faults?: Fault[] }, number]> {
+export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, data: unknown, by = 'person', note: string | null = null): Promise<[Manifest | { error: string; faults?: Fault[] }, number]> {
   const row = await rowOf(env.DB, id);
   if (!row) return [{ error: 'NOT_FOUND' }, 404];
   if (row.made_by !== personId) return [{ error: 'NOT_YOURS' }, 403];
@@ -457,6 +532,7 @@ export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
   const was = await dataOf(env.R2, id);
   const faults = [...shapeFaults(was, data ?? null), ...(upkeep?.character ? dataFaults(upkeep.character, data ?? null, upkeep.sources) : []), ...(by === 'hermes' || by.startsWith('app:') ? markupFaults(data) : [])];
   if (faults.length) return [{ error: 'CHECK_FAILED', faults }, 422];
+  const prev = await current(env, row);
   await env.R2.put(key(id, 'data.json'), json, { httpMetadata: { contentType: 'application/json' } });
   const now = Math.max(Date.now(), row.updated_at);
   await env.DB.prepare('UPDATE pages SET updated_at = ? WHERE id = ?').bind(now, id).run();
@@ -466,7 +542,9 @@ export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
     await env.R2.put(key(copy, 'data.json'), json, { httpMetadata: { contentType: 'application/json' } });
     await env.DB.prepare('UPDATE pages SET updated_at = ? WHERE id = ?').bind(now, copy).run();
   }
-  await revise(env, id, json, by, now);
+  const sha = await revise(env, id, json, by, now);
+  // New data is a version of its own (P0-2), unless it is the data the page already has.
+  if (sha !== prev.data) await record(env.DB, id, { ...prev, data: sha, by, via: viaOf(by), message: note ?? 'New data' }, now);
   await kept(env.DB, row.track_id, by, now);
   return [manifestOf({ ...row, updated_at: now }, env.APP_ORIGIN ?? ''), 200];
 }
@@ -486,9 +564,16 @@ export async function replaceHtml(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const got = await Promise.all(assets.map((a) => bring(a, fetch)));
   const bad = got.find((g): g is { error: string } => 'error' in g);
   if (bad) return bad;
+  const prev = await current(env, row), files = await filesOfAssets(got as Asset[]), sha = await shaOf(html);
+  await Promise.all([
+    ...Object.entries(files).filter(([n, f]) => prev.files[n] && prev.files[n] !== f).map(([n]) => keepBefore(env.R2, id, 'assets/' + n, prev.files[n])),
+    prev.html !== sha ? keepBefore(env.R2, id, 'index.html', prev.html) : null,
+    keepBefore(env.R2, id, 'sent.html', prev.sent),
+  ]);
   await Promise.all((got as Asset[]).map((a) => env.R2.put(key(id, 'assets/' + a.name), a.bytes, { httpMetadata: { contentType: a.type } })));
   await env.R2.delete(key(id, 'sent.html'));
   await env.R2.put(key(id, 'index.html'), html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
+  await record(env.DB, id, { ...prev, html: sha, sent: null, files: { ...prev.files, ...files }, by: 'tiffin', via: 'system', message: 'Made better by tiffin' });
   // What it is about stays as its upload said (tags.ts): only what the html is like is read again.
   const was = featRead((await env.DB.prepare('SELECT feat FROM pages WHERE id = ?').bind(id).first<{ feat: string | null }>())?.feat ?? null);
   const about = was?.cat ? { cat: was.cat, ...(was.tags ? { tags: was.tags } : {}), ...(was.aud ? { aud: was.aud } : {}) } : undefined;
@@ -637,6 +722,11 @@ export async function pagesIn(db: D1Database, personId: string, trackId: string,
 /** Every file of one page in R2, its versions of data with them. */
 async function forgetFiles(r2: R2Bucket, id: string): Promise<void> {
   for (let cursor: string | undefined, more = true; more;) {
+    const l = await r2.list({ prefix: `vers/${id}/`, ...(cursor ? { cursor } : {}) });
+    if (l.objects.length) await r2.delete(l.objects.map((o) => o.key));
+    more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
+  }
+  for (let cursor: string | undefined, more = true; more;) {
     const l = await r2.list({ prefix: `pages/${id}/`, ...(cursor ? { cursor } : {}) });
     if (l.objects.length) await r2.delete(l.objects.map((o) => o.key));
     more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
@@ -649,6 +739,7 @@ export async function forgetPages(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, per
   // Who played their pages goes with the pages (src/page/views.ts), and so does every view they made of anyone's.
   await env.DB.batch([
     env.DB.prepare('DELETE FROM page_views WHERE page_id IN (SELECT id FROM pages WHERE made_by = ?) OR viewer = ?').bind(personId, personId),
+    env.DB.prepare('DELETE FROM page_versions WHERE page_id IN (SELECT id FROM pages WHERE made_by = ?)').bind(personId),
     env.DB.prepare('DELETE FROM pages WHERE made_by = ?').bind(personId),
   ]);
   return ids.length;
@@ -679,7 +770,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   // A file by assets/<path>, or by its bare path: a page made beside its files (an Explore work's video: 'loop.mp4', 12-21;
   // a built app's img/pic.jpg) names it so, and under <base href="/play/<id>/"> that asks for /play/<id>/<path>.
   const play = path.match(new RegExp(`^/play/(${ID})(?:/(.+))?$`));
-  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|audit|share|link|view|details|export|live))?)?$`));
+  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|audit|share|link|view|details|export|live|versions|restore))?)?$`));
   const up = path.match(new RegExp(`^/api/pages/(${ID})/assets/(.+)$`));
   if (!play && !api && !up) return null;
   if (!env.DB || !env.R2) return play ? new Response('Not found', { status: 404 }) : json({ error: 'NOT_HERE' }, 404);
@@ -759,13 +850,19 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
         const code = new TextDecoder().decode(bytes), meant = purpose(html, [code]);
         if (meant.length && (await appealed({ DB: env.DB, R2: env.R2 }, p.id, meant[0]!, html + '\n' + code, undefined)) !== 'allowed') return json({ error: 'CHECK_FAILED', faults: meant }, 422);
       }
+      const prev = await current({ DB: env.DB, R2: env.R2 }, row);
+      await keepBefore(env.R2, up[1]!, 'assets/' + file, prev.files[file!]);
       await env.R2.put(key(up[1]!, 'assets/' + file), bytes, { httpMetadata: { contentType: type } });
+      await amend(env.DB, up[1]!, prev, file!, await shaOf(bytes));
       // What the gates judged at upload no longer holds for a page whose script changed: it is marked unchecked and its
       // look is played again as soon as the day's C-Side budget has room (src/page/due.ts).
       if (script) await env.DB.prepare('UPDATE page_meta SET unchecked = 1, look_due = ? WHERE page_id = ?').bind(Date.now(), up[1]!).run();
       return json({ ok: true, url: `${env.APP_ORIGIN ?? url.origin}/play/${up[1]}/assets/${file}` });
     }
-    await env.R2.put(key(up[1]!, 'assets/' + file), request.body, { httpMetadata: { contentType: type } });
+    const prev = await current({ DB: env.DB, R2: env.R2 }, row);
+    await keepBefore(env.R2, up[1]!, 'assets/' + file, prev.files[file!]);
+    const put = await env.R2.put(key(up[1]!, 'assets/' + file), request.body, { httpMetadata: { contentType: type } });
+    await amend(env.DB, up[1]!, prev, file!, put?.etag ? 'e:' + put.etag : 'e:' + Date.now());
     return json({ ok: true, url: `${env.APP_ORIGIN ?? url.origin}/play/${up[1]}/assets/${file}` });
   }
   const id = api![1], what = api![2];
@@ -867,6 +964,17 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     return json({ ok: true, key: await linkKey(env, id, gen) });
   }
   // Share from Mine (src/page/copy.ts): the page's copy goes to the Lounge, and the link names the copy.
+  // Its history (P0-2), its owner's alone: each version, who made it and how, and a line on what changed; and a way back.
+  if (what === 'versions' && method === 'GET') {
+    if (row.made_by !== p.id) return json({ error: 'NOT_YOURS' }, 403);
+    return json({ versions: await historyOf(store, row) });
+  }
+  if (what === 'restore' && method === 'POST') {
+    const n = plainObject(body) && Number.isInteger(body.version) ? body.version as number : 0;
+    if (n < 1) return json({ error: 'BAD_VERSION' }, 400);
+    const [out, status] = await revertPage(store, p.id, id, n, 'person');
+    return json(out, status);
+  }
   if (what === 'share' && method === 'POST') {
     if (row.made_by !== p.id) return json({ error: 'NOT_YOURS' }, 403);
     const [out, status] = await shareCopy(store, p.id, id);
@@ -886,6 +994,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       env.DB.prepare('DELETE FROM marks WHERE page_id = ?').bind(id),
       env.DB.prepare('DELETE FROM comments WHERE page_id = ?').bind(id),
       env.DB.prepare('DELETE FROM page_views WHERE page_id = ?').bind(id),
+      env.DB.prepare('DELETE FROM page_versions WHERE page_id = ?').bind(id),
       env.DB.prepare("DELETE FROM hermes_lines WHERE page_id = ? AND text = ''").bind(id),
       env.DB.prepare('DELETE FROM pages WHERE id = ?').bind(id),
       // A subject's first page gone, its next take stands first and the rest are takes of it (src/page/takes.ts).

@@ -16,6 +16,15 @@ export const PAGE_ASSET_MAX = 16 * 1024 * 1024;
 export const PAGE_FILES_MAX = 1000;
 
 /**
+ * How long a page's versions are kept (P0-2, owner 2026-12-21, decision D2): its last ten, and none older than 30 days,
+ * whichever ends first; its current version always. The clock's tick takes out the rest, and the bytes no version names.
+ */
+export const VERSIONS_KEPT = 10;
+export const VERSIONS_DAYS = 30;
+/** Pages whose old versions one tick takes out, so a tick stays small. */
+export const VERSIONS_PURGE_PAGES = 50;
+
+/**
  * What an agent is told when a page is over PAGE_ALL_MAX (owner 12-21: "30MB 플러스 압축 안내", kept at 30 MB rather
  * than raised, since the Lounge loads a page and both its neighbours on a phone): make it smaller the ways that leave the
  * work looking and playing as it was, and never by cutting it.
