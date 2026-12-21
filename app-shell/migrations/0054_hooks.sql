@@ -1,4 +1,4 @@
--- Hooks (P1-2, Moonwalk adoption 2026-12-21): a public JSON API read with no model into a page's data or a dataset's rows,
+-- Hooks (owner 2026-12-21): a public JSON API read with no model into a page's data or a dataset's rows,
 -- on a schedule (every 30 minutes at the most) or when the hook's secret address is called. The target is a page or a
 -- dataset, never both, and goes with it. What each run did is kept, the last 50 a hook.
 CREATE TABLE hooks (

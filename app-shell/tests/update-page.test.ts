@@ -5,7 +5,7 @@ import { d1 } from './d1.js';
 import { floorPage } from './floor.js';
 
 /*
- * P0-1 (Moonwalk adoption, 2026-12-21): an agent that fixes a page it put up changes that page, under the same id and
+ * Owner 2026-12-21: an agent that fixes a page it put up changes that page, under the same id and
  * the same link, instead of putting up another. Its links, comments, views and place in the Lounge stay. It is checked
  * at the same gate as a new page, only its maker may, and nothing is written until it passes.
  */

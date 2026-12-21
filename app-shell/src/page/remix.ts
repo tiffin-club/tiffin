@@ -3,7 +3,7 @@ import { featRead } from './feat.js';
 import type { Fetch } from '../track/sources.js';
 
 /*
- * Templates (P1-3, Moonwalk adoption 2026-12-21): a page tiffin chose as a starter can be remixed into a person's own
+ * Templates (owner 2026-12-21): a page tiffin chose as a starter can be remixed into a person's own
  * Mine, and their agent changes it from there (update_page). Only the starters someone at tiffin picked (decision D7):
  * no other page, Lounge or not, is copied. The copy is a new upload of the person's, through the same gate and the
  * same day's count as any other, and says where it came from (pages.remixed_from) in its Details.

@@ -8,7 +8,7 @@ import { d1 } from './d1.js';
 import { floorPage } from './floor.js';
 
 /*
- * P1-2 (Moonwalk adoption, 2026-12-21): a hook reads a public JSON API into a page's data or a dataset's rows with no
+ * Owner 2026-12-21: a hook reads a public JSON API into a page's data or a dataset's rows with no
  * model, on a schedule or on a webhook's call. A read that did not change writes nothing; a redirect is a failure and is
  * not followed; a webhook answers only its key; a hook runs in its own place; scheduled writes keep a page's history.
  */

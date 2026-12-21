@@ -8,7 +8,7 @@ import { d1 } from './d1.js';
 import { floorPage } from './floor.js';
 
 /*
- * P1-3 (Moonwalk adoption, 2026-12-21): a template tiffin picked becomes a person's own page with one tap: its html, files
+ * Owner 2026-12-21: a template tiffin picked becomes a person's own page with one tap: its html, files
  * and data copied into a new page of theirs, uploaded through the same gate, saying where it came from. Only a starter:
  * a page in the Lounge that no one at tiffin picked is not copied.
  */

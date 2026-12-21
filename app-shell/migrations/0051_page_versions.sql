@@ -1,4 +1,4 @@
--- A page's versions (P0-2, Moonwalk adoption 2026-12-21): every change an agent or its owner makes to a page is a version
+-- A page's versions (owner 2026-12-21): every change an agent or its owner makes to a page is a version
 -- that can be read and restored. A version names its files by content hash; the bytes of a file that was overwritten are
 -- kept once at vers/{page_id}/{sha256} in R2, apart from pages/{id}/ (not copied to the Lounge, not exported, not counted).
 CREATE TABLE page_versions (

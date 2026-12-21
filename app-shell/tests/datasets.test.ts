@@ -9,7 +9,7 @@ import { d1 } from './d1.js';
 import { floorPage } from './floor.js';
 
 /*
- * P1-1 (Moonwalk adoption, 2026-12-21): a person's datasets, written by their agents, read by several of their pages from
+ * Owner 2026-12-21: a person's datasets, written by their agents, read by several of their pages from
  * the first frame. A page reads its owner's datasets only; a private one only its owner gets; what a write would take past
  * what a page is handed is refused, never cut; a page that names none is served as before.
  */

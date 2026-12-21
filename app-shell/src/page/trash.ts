@@ -3,7 +3,7 @@ import { erasePage, placeOf, type PageEnv } from './bundle.js';
 import { TRASH_DAYS, TRASH_PURGE_PAGES } from './limits.js';
 
 /*
- * A page's Trash (P0-3, Moonwalk adoption 2026-12-21). Deleting a page, by its owner in the app or an agent of theirs,
+ * A page's Trash (owner 2026-12-21). Deleting a page, by its owner in the app or an agent of theirs,
  * puts it in the Trash: it plays, lists and shares nowhere (every reader that leaves out a page taken down leaves out one
  * with deleted_at too), and nothing of it is touched. Bringing it back restores it whole, under the same link (its
  * link_gen is never moved), with its Lounge copy. The clock erases it 30 days on; its owner alone erases it sooner, from

@@ -9,7 +9,7 @@ import { d1 } from './d1.js';
 import { floorPage } from './floor.js';
 
 /*
- * P0-3 (Moonwalk adoption, 2026-12-21): deleting a page puts it in the Trash for 30 days. There it plays, lists and shares
+ * Owner 2026-12-21: deleting a page puts it in the Trash for 30 days. There it plays, lists and shares
  * nowhere, its Lounge copy with it, and nothing of it is touched; brought back, it is whole under the same link. The clock
  * erases it after 30 days. An agent can put a page in the Trash and bring it back, never erase it.
  */

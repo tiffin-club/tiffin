@@ -202,7 +202,7 @@ const TOOLS = [
     // which must be the text/html;profile=mcp-app view (src/connector/card.ts).
     _meta: { 'openai/outputTemplate': CARD_URI, ui: { resourceUri: APP_URI }, 'openai/toolInvocation/invoking': 'Keeping it in your Mine', 'openai/toolInvocation/invoked': 'In your Mine' },
   },
-  // P0-1 (Moonwalk adoption, 2026-12-21): a page fixed in place, under the same id and link. Destructive: its whole html
+  // Owner 2026-12-21: a page fixed in place, under the same id and link. Destructive: its whole html
   // is replaced, so Claude and ChatGPT ask the person first.
   {
     name: 'update_page',
@@ -293,7 +293,7 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The page\'s id, pg_...' }, data: { description: 'Its whole new data' }, change_description: { type: 'string', maxLength: 200, description: 'Optional: what changed, in a line the person would read in the page\'s history' } }, required: ['id', 'data'], additionalProperties: false },
     annotations: { title: 'Update a page\'s data', readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   },
-  // P1-1 (Moonwalk adoption, 2026-12-21): a person's datasets, the rows several of their pages read. Written here only.
+  // Owner 2026-12-21: a person's datasets, the rows several of their pages read. Written here only.
   {
     name: 'list_datasets',
     description: 'The person\'s datasets: named tables of rows, kept outside any page, that their pages read by name. Each with whether it is private (only the person, playing the page, gets it) or link (whoever plays the page gets it), its rows and size.',
@@ -324,7 +324,7 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'The dataset\'s name' } }, required: ['name'], additionalProperties: false },
     annotations: { title: 'Delete my dataset', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   },
-  // P1-2 (Moonwalk adoption, 2026-12-21): hooks, a public JSON API read into a page or a dataset by plain code, no model.
+  // Owner 2026-12-21: hooks, a public JSON API read into a page or a dataset by plain code, no model.
   {
     name: 'create_hook',
     description: `Keep a page's data or a dataset's rows from a public JSON API with no model: tiffin reads the API by plain code and copies the picked values in. kind schedule: every \`every\` seconds (${EVERY_FLOOR} at the least, a day if left out); kind webhook: whenever the address in the answer is called with its key (shown once: give it to the person, never repeat it). A read whose answer did not change writes nothing. url: public https, no key, token or password in it, no redirect. pick: the JSON dot paths read. into: for a page, {page data dot path: picked path}; for a dataset, {row key: picked path}. Give page (its id) or dataset (its name), not both. ${HOOKS_A_PERSON} hooks at most.`,

@@ -1,7 +1,7 @@
 import { MARKUP } from './bundle.js';
 
 /*
- * Datasets (P1-1, Moonwalk adoption 2026-12-21): a person's named table of rows, kept outside any page, that several of
+ * Datasets (owner 2026-12-21): a person's named table of rows, kept outside any page, that several of
  * their pages read. A page names the datasets it reads (pages.datasets, given with publish_page or update_page) and gets
  * them in window.__TIFFIN_DATASETS__ from its first frame, read-only: { name: { row key: value } }.
  *
