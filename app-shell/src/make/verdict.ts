@@ -32,19 +32,21 @@ export interface Gates {
   at: number;
 }
 
-/** Whether the page may be kept: no gate failed (a gate with no eyes is kept, and marked). */
-export const keepable = (g: Gates): boolean => !GATES.some((k) => g[k] === 'fail');
+/** No gate failed: what tiffin's own maker repairs its page toward before it uploads it, as any careful maker may. Never what decides keeping. */
+export const clean = (g: Gates): boolean => !GATES.some((k) => g[k] === 'fail');
 /**
- * Whether a person's own page may be kept (owner 12-16): only what is never kept refuses it, a reach outside (G1), a
- * throw, a canvas that drew nothing or an empty box (critic.ts unkeepable), or a face with nothing at all on it. The
- * house's motion and layout rules (a still front, a sparse screen, G5) are recorded on it, not held to: a plain page of
- * text failed them (tools/smoke/gate.mjs, 12-16), and someone's own page is not made to the house's style.
+ * Whether a page may be kept, whoever made it: a person's upload, tiffin's own maker or Hermes (owner 12-16; one standard,
+ * 12-21, after #825 held the house's own pages to more: "tiffin's own pages pass the same gate as every upload, with no
+ * list of exceptions", CLAUDE.md). Only what is never kept refuses it, a reach outside (G1), a throw, a canvas that drew
+ * nothing or an empty box (critic.ts unkeepable), or a face with nothing at all on it. The motion and layout rules (a
+ * still front, a sparse screen, G5) are recorded on it and said as advice, not held to: a plain page of text failed them
+ * (tools/smoke/gate.mjs, 12-16).
  */
-export const ownKeepable = (g: Gates, look: Look | null): boolean => g.g1 !== 'fail' && g.g2 !== 'fail'
+export const keepable = (g: Gates, look: Look | null): boolean => g.g1 !== 'fail' && g.g2 !== 'fail'
   && !(look && (unkeepable(look, OWN_PLAYS) || (look.defects ?? []).some((d) => d.kind === 'EMPTY_SCREEN' && /^0(\.0+)?% /.test(d.px))));
 /**
- * What plays all the same on someone's own page (12-21, Deep Time refused for it): a main canvas drawn under its box's
- * resolution is soft, not broken. It fails G3 and is said as advice; the house's own pages are still held to it.
+ * What plays all the same (12-21, Deep Time refused for it): a main canvas drawn under its box's resolution is soft, not
+ * broken. It fails G3 and is said as advice, on every page alike.
  */
 const OWN_PLAYS = ['CANVAS_SCALE'];
 /** The gates that failed, for the card and the log: [] when none did. */

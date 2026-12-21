@@ -32,7 +32,7 @@ export async function lookDue(env: DueEnv, n = DUE_PER_TICK, now = Date.now()): 
     if (Date.now() > until) { out.left = rows.length - i; break; }
     const html = await (await env.R2.get(`pages/${r.id}/index.html`))?.text();
     if (!html) { await env.DB.prepare('UPDATE page_meta SET look_due = NULL WHERE page_id = ?').bind(r.id).run(); continue; }
-    const seen = await played(env, r.person, html, await filesOf(env.R2, r.id), false, 'publish-due');
+    const seen = await played(env, r.person, html, await filesOf(env.R2, r.id), 'publish-due');
     // Still past the day's budget: it keeps its place, and so does every page after it.
     if (seen.deferred) { out.deferred = true; break; }
     await recordGate(env.DB, r.id, seen.gates, now).catch(() => undefined);

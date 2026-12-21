@@ -22,7 +22,7 @@ import { MAKE, makeTiffin } from '../make/maker.js';
 import { REFERENCE } from '../make/reference.js';
 import { capture, PAGES_AT_MOST, type CSideEnv, type Picture } from '../make/capture.js';
 import { CRITIC_ROUNDS, LOOK_BUDGET_MS, lookAt, machineFaults, refine, sightOf, smokeAt, unkeepable, type Look, type Shots } from '../make/critic.js';
-import { failed, keepable, verdictOf, type Gates } from '../make/verdict.js';
+import { clean, failed, verdictOf, type Gates } from '../make/verdict.js';
 import { lensFor, lensPart } from '../make/lens.js';
 import { stackPart, stacksFor } from '../make/stacks.js';
 import { soundFor, soundPart, type SoundMaker } from '../make/sound.js';
@@ -218,8 +218,8 @@ async function playAndMend(c: Playing, files: readonly { name: string; base64: s
       tell({ step: 'stage', stage: 'fix', round, of: CRITIC_ROUNDS, found: f.slice(0, 8).map((x) => x.slice(0, 140)) });
       try { return await fix(h, f, round, stop); } catch (e) { if (e instanceof Stopped && stop?.aborted) return null; throw e; }
     },
-    // The five gates decide what is repaired and what is kept (src/make/verdict.ts).
-    fails: (h, l) => !keepable(verdictOf({ html: h, look: l })),
+    // The five gates decide what the maker repairs before it uploads; what is kept is decided at the upload's gate, as for anyone's (src/make/verdict.ts keepable).
+    fails: (h, l) => !clean(verdictOf({ html: h, look: l })),
     until: Date.now() + LOOK_BUDGET_MS,
     ...more,
   });
