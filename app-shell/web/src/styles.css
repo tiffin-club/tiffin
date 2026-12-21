@@ -292,7 +292,8 @@ html[data-posture='medium'] .curtain[data-state='closed'] .talk, html[data-postu
 html[data-posture='medium'] .curtain[data-state='closed'] .curtain-top, html[data-posture='expanded'] .curtain[data-state='closed'] .curtain-top { visibility: hidden; }
 html[data-posture='medium'] .curtain[data-state='closed'] .grip i, html[data-posture='expanded'] .curtain[data-state='closed'] .grip i { background: var(--accent); animation: breathe 2.4s ease-in-out infinite; }
 html[data-posture='medium'] .curtain[data-state='closed'] .peek-hit, html[data-posture='expanded'] .curtain[data-state='closed'] .peek-hit { pointer-events: auto; }
-html[data-posture='medium'] .header [aria-label='Talk to your tiffin agent']:not([data-lit]), html[data-posture='expanded'] .header [aria-label='Talk to your tiffin agent']:not([data-lit]) { display: none; }
+/* P1-10 (audit 12-21): the header's button was renamed Connect your agents and this rule lost it, so the lip's hit lay over it. */
+html[data-posture='medium'] .header [aria-label='Connect your agents']:not([data-lit]), html[data-posture='expanded'] .header [aria-label='Connect your agents']:not([data-lit]) { display: none; }
 .scene[data-beside] { right: var(--panel); }
 .canopy { display: block; width: 100%; height: 28px; transform-origin: 50% 0; transition: transform var(--umbrella) var(--ease); }
 .canopy path { fill: var(--card); }
