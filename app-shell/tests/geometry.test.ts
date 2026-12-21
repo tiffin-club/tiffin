@@ -129,6 +129,10 @@ describe.skipIf(!browser)('the zero-token oracle, in a real browser', { timeout:
     const tiles = '<div style="position:fixed;left:65px;top:300px;width:260px;display:grid;grid-template-columns:repeat(5,1fr);gap:6px">' + '<i style="display:block;height:46px;background:#c8913b"></i>'.repeat(15) + '</div><h2 style="position:fixed;left:40px;top:220px;margin:0;font-size:40px">오늘의 다섯 칸</h2>';
     const under = page(`body{background:linear-gradient(#123,#456)}canvas#scene{position:fixed;inset:0;width:100%;height:100%}`, `<canvas id="scene"></canvas>${tiles}<script>var c=document.getElementById('scene');${fill}var r=g.createLinearGradient(0,0,0,c.height);r.addColorStop(0,'#202a40');r.addColorStop(1,'#26304a');g.fillStyle=r;g.fillRect(0,0,c.width,c.height)</script>`);
     expect(kinds(await found(under, { dpr: 2 }))).not.toContain('CANVAS_FLAT');
+    // Staging 2026-12-21 (Draw Anything, Explore): the main canvas a title is ruled on holds only thin lines. Read at 48 by
+    // 48, nearest pixel, every line fell between the samples and it was refused as see-through; the whole buffer is inked.
+    const ruled = fill + "g.strokeStyle='#7a1f3d';g.lineWidth=1;[100.5,400.5,700.5].forEach(function(y){g.beginPath();g.moveTo(0,y);g.lineTo(c.width,y);g.stroke()})";
+    expect(kinds(await found(main(ruled), { dpr: 2 }))).not.toContain('CANVAS_BLANK');
     // A see-through layer over the scene (dust, a HUD) is a layer, and a small canvas under-buffered is not the page's heart.
     expect(await found(page('canvas{position:fixed;inset:0;width:100%;height:100%}', `<canvas id="scene"></canvas><canvas id="dust" style="width:90%;height:90%"></canvas><canvas id="mini" width="60" height="60" style="position:absolute;left:20px;top:300px;width:120px;height:120px"></canvas><script>var c=document.getElementById('scene');${scene}var m=document.getElementById('mini').getContext('2d');m.fillStyle='#f80';m.fillRect(0,0,30,60);document.getElementById('dust').getContext('2d')</script>`), { dpr: 2 })).toEqual([]);
   });

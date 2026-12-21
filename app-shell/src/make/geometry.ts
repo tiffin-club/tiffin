@@ -20,7 +20,8 @@
  * - IMG_BROKEN: a picture that did not load (naturalWidth 0).
  * - CANVAS_BLANK: an opaque canvas, 2D or WebGL, 120 by 120 or more that is one colour (all black, never drawn), one
  *   with no buffer, or the face's main canvas (its largest, over 40% of the screen) left see-through: nothing was drawn
- *   (staging 2026-12-16: a 3D page whose first frame threw showed only its CSS gradient). Any other see-through canvas
+ *   (staging 2026-12-16: a 3D page whose first frame threw showed only its CSS gradient); see-through is read again at
+ *   the canvas's own pixels before it is said, since a 48 by 48 sample misses thin lines (staging 2026-12-21). Any other see-through canvas
  *   is a layer (grain, dust, a HUD over a scene) and is left alone. A WebGL canvas can be read because the look makes
  *   the page keep its buffer.
  * - CANVAS_SCALE: the main canvas's buffer under nine tenths of its box at the phone's pixel ratio (up to 2): the
@@ -132,11 +133,13 @@ export const GEOMETRY = (face: 'front' | 'back'): string => `(async function(fac
       /* the face's heart, its largest canvas over 40% of the screen: drawn at the phone's pixels, drawn at all, and not one tone */
       var main=e===heart;
       if(main&&(e.width<.9*b.width*dpr||e.height<.9*b.height*dpr))add('CANVAS_SCALE',e,'','main canvas: '+e.width+'×'+e.height+' of buffer for '+Math.round(b.width)+'×'+Math.round(b.height)+' at dpr '+dpr,st(e,['width','height']));
+      /* see-through at 48 by 48 is read once more at its own pixels: thin lines (a title's rules) fall between the samples */
+      var inked=function(e){var f=document.createElement('canvas');f.width=e.width;f.height=e.height;var g=f.getContext('2d',{willReadFrequently:true});try{g.drawImage(e,0,0);var a=g.getImageData(0,0,f.width,f.height).data;for(var i=3;i<a.length;i+=4)if(a[i]>8)return true}catch(x){return true}return false};
       var s=document.createElement('canvas');s.width=s.height=48;var c=s.getContext('2d',{willReadFrequently:true}),d,u=true;c.imageSmoothingEnabled=false;
       try{c.drawImage(e,0,0,48,48);d=c.getImageData(0,0,48,48).data}catch(x){d=null}
       if(d){for(var k=4;k<d.length;k+=4){if(Math.abs(d[k]-d[0])>3||Math.abs(d[k+1]-d[1])>3||Math.abs(d[k+2]-d[2])>3||Math.abs(d[k+3]-d[3])>3){u=false;break}}
         if(u&&d[3]>200){add('CANVAS_BLANK',e,'',Math.round(b.width)+'×'+Math.round(b.height)+'px of rgba('+d[0]+','+d[1]+','+d[2]+','+Math.round(d[3]/255*100)/100+')',st(e,['width','height','display']));return}
-        if(main&&u&&d[3]<=8){add('CANVAS_BLANK',e,'','nothing was drawn: '+Math.round(b.width)+'×'+Math.round(b.height)+'px of a see-through buffer',st(e,['width','height','display']));return}
+        if(main&&u&&d[3]<=8&&!inked(e)){add('CANVAS_BLANK',e,'','nothing was drawn: '+Math.round(b.width)+'×'+Math.round(b.height)+'px of a see-through buffer',st(e,['width','height','display']));return}
         if(main&&!u){var m=0,q=0,vs=[];for(var y=12;y<36;y++)for(var x=12;x<36;x++){var ix=(y*48+x)*4;vs.push(.2126*d[ix]+.7152*d[ix+1]+.0722*d[ix+2])}
           vs.forEach(function(w){m+=w});m/=vs.length;vs.forEach(function(w){q+=(w-m)*(w-m)});q=Math.sqrt(q/vs.length);
           if(q<=6&&!backdrop(e,b))add('CANVAS_FLAT',e,'','the centre is one tone (std '+Math.round(q*10)/10+') over '+Math.round(b.width)+'×'+Math.round(b.height)+'px','')}}}
