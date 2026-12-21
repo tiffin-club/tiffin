@@ -91,6 +91,10 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     expect(pub.description).toMatch(/already keep.*my_tiffins.*its id.*new tiffin only for a new subject/s);
     expect(pub.description).toMatch(/one page keeps up.*set_page_data.*not publish another/s);
     expect(pub.inputSchema.properties.subject!.description).toMatch(/only for a subject they do not keep yet/);
+    // The Mine redesign: a card shows its cover whole, with its name under it, so the cover asked for is a picture taller than wide, with no words on it.
+    expect(pub.inputSchema.properties.cover!.description).toMatch(/taller than wide/);
+    expect(pub.inputSchema.properties.cover!.description).toMatch(/no words/);
+    expect(pub.inputSchema.properties.cover!.description).toMatch(/left out.*first screen/is);
     // The upload pivot (2026-12-19): an app is told plainly what tiffin does, uploading and sharing, in no curator's voice.
     const hello = (await call(rpc('initialize', { protocolVersion: '2025-06-18' }))).result as unknown as { instructions: string };
     expect(hello.instructions).toMatch(/upload it with publish_page/);
