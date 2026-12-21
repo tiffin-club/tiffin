@@ -10,6 +10,7 @@ import { canSee, filesAt, filesOpen, filesOpenToAll, linkKey, linkOpens, type Li
 import { live, type LiveEnv } from './live.js';
 import { detailsOf, view, VISITOR } from './views.js';
 import { sentFiles, zip, zipName } from './export.js';
+import { SOURCE_FILE, sourceHtml } from './source.js';
 import { fileOf } from './paths.js';
 
 const newVisitor = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -128,7 +129,8 @@ const base64Of = (b: Uint8Array): string => {
  * html they become assets/x.js (the page plays under <base href="/play/<id>/">). Paths inside a script or a stylesheet are
  * the build's own: publish_page asks for a relative build (Vite: base './').
  */
-export const rooted = (html: string): string => html.replace(/(\s(?:src|href)\s*=\s*["'])\.?\/assets\//gi, '$1assets/');
+// tiffin's own copy of a Google font (googlefonts.ts GOOGLE_DIR) stays the app's: a page read back and sent again names it.
+export const rooted = (html: string): string => html.replace(/(\s(?:src|href)\s*=\s*["'])\.?\/assets\/(?!fonts\/g\/)/gi, '$1assets/');
 /**
  * The files a page's look is sent (src/make/critic.ts forLook): every file it has, since the look finds each where the
  * page asks for it, from its html or at run time from a script (a fetch, an import, a worker, 'img/' + n + '.jpg').
@@ -179,12 +181,17 @@ const INLINE_EXT: Readonly<Record<string, string>> = { 'image/jpeg': 'jpg', 'ima
  */
 export function liftInline(html: string): { html: string; assets: { name: string; base64: string }[] } {
   const seen = new Map<string, string>(), assets: { name: string; base64: string }[] = [];
+  let n = 0;
   const out = html.replace(/data:([a-z]+\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+?)(?=["')\s>])/gi, (all, type: string, b64: string) => {
     const ext = INLINE_EXT[type.toLowerCase()];
     if (!ext) return all;
     const data = b64.replace(/\s+/g, '');
     let name = seen.get(data);
-    if (!name) { name = `inline-${assets.length + 1}.${ext}`; seen.set(data, name); assets.push({ name, base64: data }); }
+    if (!name) {
+      // Never a name the html already gives a file: a page read back names inline-1.png, and a new picture beside it is another.
+      do name = `inline-${++n}.${ext}`; while (html.includes(name));
+      seen.set(data, name); assets.push({ name, base64: data });
+    }
     return 'assets/' + name;
   });
   return { html: out, assets };
@@ -237,7 +244,7 @@ async function bring(a: unknown, get: Fetch): Promise<Got> {
 }
 
 /** `lounge_at`: when it, or the page it is a take of (listed with it), went to the Lounge (src/page/link.ts canSee). */
-interface Row { id: string; track_id: string; made_by: string; title: string; subtitle: string | null; cover: string | null; color: string; updated_at: number; origin?: string; lounge_at: number | null; link_gen?: number }
+export interface Row { id: string; track_id: string; made_by: string; title: string; subtitle: string | null; cover: string | null; color: string; updated_at: number; origin?: string; lounge_at: number | null; link_gen?: number }
 /** Where a page came from, as pages.origin keeps it (migrations/0033): a connected app is 'app', whichever app. */
 export const originOf = (by: string): string => (by.startsWith('app:') ? 'app' : by);
 const manifestOf = (r: Row, origin: string): Manifest => ({
@@ -933,6 +940,11 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       const file = keyed ? keyed[2]! : play[2];
       const open = await filesOpenToAll(env, row);
       if (keyed ? !(await filesOpen(env, row, keyed[1]!)) : !open && !(await filesFor(store, row, request, url))) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
+      // The page's html as its maker's agent may send it again (source.ts), as text: whoever has this address plays the page.
+      if (file === SOURCE_FILE) {
+        const html = await sourceHtml(env.R2, id);
+        return html === null ? new Response('Not found', { status: 404 }) : new Response(html, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "sandbox; default-src 'none'" } });
+      }
       const type = kindOf(file);
       // In ranges where asked: Safari plays a video only from a server that answers them.
       const asked = request.headers.has('range');
