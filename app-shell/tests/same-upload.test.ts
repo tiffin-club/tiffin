@@ -81,12 +81,14 @@ describe('the same upload sent again', () => {
     const w = world(), env = { DB: w.db, R2: w.R2, CSIDE: box().CSIDE, VAULT_SECRET: SECRET };
     await publishPage(env, 'g_1', up(), fetch, 'app:Claude');
     expect((await publishPage(env, 'g_1', up({ title: 'Glass, chapter 2' }), fetch, 'app:Claude'))[0]).not.toHaveProperty('again');
-    expect((await publishPage(env, 'g_1', up({ html: GOOD.replace('<h1>Glass', '<h1>Glass 2') }), fetch, 'app:Claude'))[0]).not.toHaveProperty('again');
+    // The same title with other html is not the same upload; it is another chapter's title, sent back (chapter-titles.test.ts).
+    expect(await publishPage(env, 'g_1', up({ html: GOOD.replace('<h1>Glass', '<h1>Glass 2') }), fetch, 'app:Claude')).toEqual([{ error: 'TITLE_TAKEN' }, 409]);
+    expect((await publishPage(env, 'g_1', up({ title: 'Glass, chapter 3', html: GOOD.replace('<h1>Glass', '<h1>Glass 2') }), fetch, 'app:Claude'))[0]).not.toHaveProperty('again');
     expect(w.pages()).toBe(3);
     const bad = { DB: w.db, R2: w.R2, CSIDE: box(['ReferenceError: three is not defined']).CSIDE };
     const page = up({ title: 'Kudos', html: GOOD.replace('Glass', 'Kudos') });
     expect((await publishPage(bad, 'g_1', page, fetch, 'app:Claude'))[1]).toBe(422);
-    const [, s] = await publishPage({ ...bad, CSIDE: box().CSIDE }, 'g_1', { ...page, html: page.html.replace('<h1>', '<h1 id="k">') }, fetch, 'app:Claude');
+    const [, s] = await publishPage({ ...bad, CSIDE: box().CSIDE }, 'g_1', { ...page, title: 'Kudos, mended', html: page.html.replace('<h1>', '<h1 id="k">') }, fetch, 'app:Claude');
     expect(s).toBe(200);
     expect((await publishPage(bad, 'g_1', page, fetch, 'app:Claude'))[1]).toBe(422);
   });

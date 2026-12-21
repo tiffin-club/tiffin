@@ -54,13 +54,14 @@ describe('one gate, every maker: where a page is published (POLICY_CHANGELOG.md,
     const R2 = { put: async (k: string, v: unknown) => { kept.set(k, v); return {}; }, get: async () => null, delete: async () => undefined, list: async () => ({ objects: [] }) } as unknown as R2Bucket;
     return { env: { DB: db, R2 }, kept };
   }
-  const page = (html: string) => ({ subject: 'Banff', title: 'Banff', html });
+  // Each maker's chapter has a title of its own (chapter-titles.test.ts).
+  const page = (html: string, title = 'Banff') => ({ subject: 'Banff', title, html });
   const FLAT = '<html><body><p>still</p></body></html>';
 
   it('a still page with no source link is kept for every maker, and its maker is told what the floor found (decision D2)', async () => {
     const { env } = await world();
     for (const by of MAKERS) {
-      const [out, status] = await publishPage(env, 'g_1', page(FLAT), fetch, by);
+      const [out, status] = await publishPage(env, 'g_1', page(FLAT, 'Banff by ' + by), fetch, by);
       expect(status, by).toBe(200);
       expect(out, by).toMatchObject({ advice: expect.arrayContaining([expect.stringMatching(/source/)]) });
     }
@@ -138,7 +139,7 @@ describe('one gate, every maker: where a page is published (POLICY_CHANGELOG.md,
       expect(e.asked, by).toBe(1);
     }
     // With no eyes bound, every maker's page is kept on the static gate alone, and marked unchecked.
-    for (const by of MAKERS) expect((await publishPage(env, 'g_1', page(GOOD), fetch, by))[1], by).toBe(200);
+    for (const by of MAKERS) expect((await publishPage(env, 'g_1', page(GOOD, 'Banff by ' + by), fetch, by))[1], by).toBe(200);
   });
 });
 
