@@ -1,0 +1,226 @@
+import { CATALOG, type CatalogItem, type Category, type License } from '../make/catalog.js';
+import { addressOf } from '../track/sources.js';
+import { SCRIPT_HOSTS } from '../play/serve.js';
+import { THREE_ADDONS, THREE_VERSION } from '../play/three.gen.js';
+import { HOSTED_FONTS } from '../play/fonts.js';
+import { PRESETS } from '../play/googlefonts.js';
+import { KIT_CSS_PATH, KIT_JS_PATH, KIT_NOTE } from '../play/microkit.js';
+
+/*
+ * What tiffin can give a page on a subject (find_capabilities, 2026-12-21): a connected agent asks when it wants, and is
+ * answered from tiffin's own lists by plain code, with no model and no fetch. It says what there is; how to make the page
+ * stays the agent's. Three parts, each its own kind:
+ *
+ * - data: the keyless APIs of the 100-API catalog (docs/open-apis-100) a subject matches, with the keep publish_page takes
+ *   to feed a page from one. The catalog holds no JSON paths, so a keep is offered with its url and gives only; pick and
+ *   into are paths in the API's own answer, which the agent reads.
+ * - pictures: where real pictures come from (the eyes, where C-Side is bound; an asset's https address).
+ * - rendering: what a page can load as it plays, from the constants the server serves it by.
+ */
+export const KINDS = ['data', 'pictures', '3d', 'motion'] as const;
+export type Kind = (typeof KINDS)[number];
+
+/** At most this many APIs come back for a subject. */
+export const MOST = 5;
+
+/**
+ * The sample endpoints tiffin's keeper can never read, as measured on 2026-12-21: its reader takes JSON only and refuses a
+ * redirect (src/track/sources.ts readSource). They are still offered, for reading as a page is made.
+ */
+export const NOT_KEPT: Record<string, string> = {
+  'jpl-horizons': 'its answer is text, not JSON',
+  arxiv: 'its answer is an Atom feed, not JSON',
+  oecd: 'its answer is XML, not JSON',
+  ecb: 'its answer is CSV, not JSON',
+  'qr-server': 'its answer is a PNG picture, not JSON',
+  frankfurter: 'its address redirects, and tiffin follows no redirect',
+  'cover-art-archive': 'its address redirects, and tiffin follows no redirect',
+  ipify: 'it answers with the address of whoever asks, which for a kept page is tiffin\'s',
+};
+
+/** The English words each API is found by, beside its name and sample address (the catalog's own words are Korean). */
+export const WORDS: Record<string, string> = {
+  'met-collection': 'art painting museum artwork artist sculpture masterpiece image',
+  artic: 'art painting museum artwork artist chicago impressionism image',
+  'cleveland-art': 'art painting museum artwork artist image',
+  rijksmuseum: 'art painting museum rembrandt vermeer dutch image',
+  vam: 'design fashion craft furniture poster textile museum vintage image',
+  'nasa-cmr': 'space satellite earth observation climate nasa',
+  'jpl-horizons': 'space spacecraft probe voyager planet moon orbit ephemeris position solar system sky nasa',
+  'jpl-sbdb': 'space asteroid comet orbit meteor nasa',
+  'nasa-exoplanet': 'space exoplanet planet star nasa',
+  'esa-gaia': 'space star galaxy milky way sky astronomy',
+  'usgs-earthquake': 'earthquake quake seismic tremor disaster',
+  'usgs-epqs': 'elevation altitude terrain hiking mountain',
+  'noaa-nws': 'weather forecast storm alert usa',
+  'noaa-coops': 'tide ocean sea coast harbor fishing beach',
+  openalex: 'research paper science academic citation study',
+  crossref: 'research paper doi citation journal',
+  arxiv: 'research paper physics math ai preprint',
+  'semantic-scholar': 'research paper citation',
+  pubmed: 'medicine medical health disease research',
+  gbif: 'species animal plant biodiversity wildlife nature bird',
+  'rcsb-pdb': 'protein molecule structure biology',
+  alphafold: 'protein structure biology gene',
+  uniprot: 'protein gene biology',
+  pubchem: 'chemistry chemical compound molecule',
+  inaturalist: 'species nature wildlife bird plant flower insect',
+  'open-library': 'book novel author reading library',
+  'wikipedia-rest': 'wikipedia encyclopedia history city place person',
+  'mediawiki-action': 'wikipedia encyclopedia article',
+  wikidata: 'fact person city country place',
+  'wikimedia-commons': 'photo picture image',
+  datamuse: 'word rhyme synonym language',
+  'free-dictionary': 'word dictionary definition pronunciation',
+  'google-books': 'book author',
+  'met-norway': 'weather forecast temperature rain wind',
+  nominatim: 'map place address city location',
+  overpass: 'map place cafe park street nearby',
+  osrm: 'route driving cycling walking direction distance travel',
+  photon: 'map place city location',
+  musicbrainz: 'music artist band album song',
+  'cover-art-archive': 'music album cover',
+  'internet-archive': 'archive film movie audio old',
+  wayback: 'website archive web',
+  openverse: 'photo picture image audio',
+  audius: 'music song track',
+  deezer: 'music chart song album artist',
+  'open-food-facts': 'food nutrition barcode ingredient grocery',
+  openfda: 'drug medicine recall health',
+  clinicaltrials: 'clinical trial medicine disease health',
+  rxnorm: 'drug medicine',
+  'sunrise-sunset': 'sunrise sunset daylight sun',
+  'world-bank': 'economy gdp country population',
+  frankfurter: 'currency exchange rate dollar euro won money',
+  imf: 'economy inflation gdp',
+  oecd: 'country statistics',
+  ecb: 'euro exchange rate interest',
+  'us-treasury': 'treasury interest rate debt bond',
+  'sec-edgar': 'company revenue earnings stock',
+  coingecko: 'crypto bitcoin ethereum coin price',
+  pokeapi: 'pokemon game',
+  scryfall: 'magic card game',
+  lichess: 'chess game',
+  'chess-com': 'chess game',
+  'open-trivia': 'trivia quiz question',
+  tvmaze: 'tv show series episode drama',
+  'hacker-news': 'tech startup news',
+  'hn-algolia': 'tech news',
+  'dev-to': 'developer programming',
+  gdelt: 'news world event',
+  mastodon: 'social post hashtag',
+  bluesky: 'social post',
+  huggingface: 'ai model machine learning',
+  github: 'code repository software',
+  'stack-exchange': 'programming question code',
+  npm: 'javascript package',
+  pypi: 'python package',
+  'qr-server': 'qr code',
+  ipify: 'ip address network',
+};
+
+/** An API's name without the Korean in brackets, as gives takes it (one to three, 60 characters each). */
+const shortName = (c: CatalogItem): string => c.name.replace(/\s*\(.*$/, '').trim().slice(0, 60);
+
+/** The catalog an agent is offered: keyless, verified, not non-commercial, with a sample address tiffin's keeper may read. */
+export const OFFERED = CATALOG.filter((c) => c.authType === 'none' && (c.verifiedStatus === 'ok' || c.verifiedStatus === 'rate_limited')
+  && c.license !== 'noncommercial' && c.sampleEndpoint !== null && addressOf(c.sampleEndpoint) !== null);
+
+const stem = (w: string): string => (w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w);
+/** Words that say nothing of a subject, or are in every address. */
+const STOP = new Set(['the', 'and', 'for', 'of', 'in', 'on', 'to', 'with', 'about', 'my', 'page', 'app', 'api', 'apis', 'data', 'json', 'www', 'http', 'https', 'com', 'org', 'v1', 'v2']);
+const tokens = (s: string): string[] => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1 && !STOP.has(w));
+
+/** How well an API matches the subject's words: its own words and name count most, its sample address and description less. */
+function score(c: CatalogItem, words: string[]): number {
+  const own = new Set([...tokens(WORDS[c.id] ?? ''), ...tokens(shortName(c)), ...tokens(c.id)].map(stem));
+  const rest = new Set([...tokens(c.sampleEndpoint ?? ''), ...tokens(c.responseShape)].map(stem));
+  const prose = (c.responseShape + ' ' + c.useCases.join(' ')).toLowerCase();
+  return words.reduce((n, w) => {
+    const s = stem(w);
+    if (own.has(s)) return n + 3;
+    if (rest.has(s)) return n + 2;
+    // A word in another script (Korean, say) is found inside the catalog's own sentences.
+    return /[^\x00-\x7f]/.test(w) && prose.includes(w) ? n + 1 : n;
+  }, 0);
+}
+
+export interface Api {
+  id: string; name: string; category: Category; what: string; sample: string;
+  license: License; commercial_safe: boolean; attribution?: string; status: 'ok' | 'rate_limited';
+  keep: { url: string; gives: string[] } | null; not_kept?: string;
+}
+
+const apiOf = (c: CatalogItem): Api => ({
+  id: c.id, name: shortName(c), category: c.category, what: c.responseShape, sample: c.sampleEndpoint!,
+  license: c.license, commercial_safe: c.commercialSafe, ...(c.attribution ? { attribution: c.attribution } : {}),
+  status: c.verifiedStatus as 'ok' | 'rate_limited',
+  ...(NOT_KEPT[c.id] ? { keep: null, not_kept: NOT_KEPT[c.id] } : { keep: { url: c.sampleEndpoint!, gives: [shortName(c)] } }),
+});
+
+/** The best matches, the safest and surest first among equals. */
+function matched(subject: string, among: readonly CatalogItem[]): CatalogItem[] {
+  const words = tokens(subject);
+  return among.map((c) => ({ c, n: score(c, words) })).filter((x) => x.n > 0)
+    .sort((a, b) => b.n - a.n || Number(b.c.commercialSafe) - Number(a.c.commercialSafe)
+      || Number(a.c.verifiedStatus !== 'ok') - Number(b.c.verifiedStatus !== 'ok')
+      || Number(Boolean(NOT_KEPT[a.c.id])) - Number(Boolean(NOT_KEPT[b.c.id])) || a.c.no - b.c.no)
+    .slice(0, MOST).map((x) => x.c);
+}
+
+/** What every kind of data tiffin knows of, by category, for a subject none matched. */
+const kindsOf = (): Record<string, string[]> => {
+  const out: Record<string, string[]> = {};
+  for (const c of OFFERED) {
+    const some = (out[c.category] ??= []);
+    if (some.length < 4) some.push(`${c.id} (${shortName(c)})`);
+  }
+  return out;
+};
+
+/** The APIs that give pictures (found by the word image or photo), the ones that search any subject first. */
+const ANY_SUBJECT = ['wikimedia-commons', 'openverse'];
+const PICTURE_APIS = OFFERED.filter((c) => /\b(image|photo)\b/.test(WORDS[c.id] ?? ''))
+  .sort((a, b) => Number(ANY_SUBJECT.includes(b.id)) - Number(ANY_SUBJECT.includes(a.id)) || ANY_SUBJECT.indexOf(a.id) - ANY_SUBJECT.indexOf(b.id));
+
+export interface Capabilities {
+  subject: string;
+  data?: { how: string; apis: Api[]; kinds?: Record<string, string[]> };
+  pictures?: { how: string; tools?: Record<string, string>; apis: { id: string; name: string; license: License; commercial_safe: boolean; license_filter?: string; sample: string }[] };
+  rendering?: {
+    three: { version: string; import: string; addons: readonly string[] };
+    libraries_from: string[]; fonts: { hosted: string[]; google_ready: string[]; google: string };
+    kit: { css: string; js: string; note?: string };
+  };
+}
+
+/** What tiffin offers a page on a subject; a kind narrows it to that part. eyes says whether look_at_page and watch_video are listed. */
+export function capabilitiesFor(subject: string, kind: Kind | undefined, eyes: boolean): Capabilities {
+  const s = String(subject ?? '').slice(0, 200);
+  const out: Capabilities = { subject: s };
+  if (!kind || kind === 'data') {
+    const apis = matched(s, OFFERED).map(apiOf);
+    out.data = {
+      how: 'A page reaches no server as it plays. publish_page and update_page take a keep: tiffin reads its url daily (or every N seconds while someone watches, with every) and copies the values at pick, dot paths in the API\'s answer, into the page\'s data by into. Each keep here holds its url and gives; pick and into are paths in its answer, which tiffin does not hold. A keep\'s url is the catalog\'s sample, one example record on that host, not chosen for the subject; the same host with its own path or query is kept the same way. An API with keep null can be read as the page is made, not kept. sample is an address the catalog verified, as it is.',
+      apis,
+      ...(apis.length ? {} : { kinds: kindsOf() }),
+    };
+  }
+  if (!kind || kind === 'pictures') {
+    const found = matched(s, PICTURE_APIS);
+    out.pictures = {
+      how: 'An asset given to publish_page as an https url is fetched once as the page goes up and kept with it.' + (eyes ? ' look_at_page and watch_video keep the pictures they see as ids (cap_...), given to publish_page as an asset\'s capture.' : ''),
+      ...(eyes ? { tools: { look_at_page: 'the photographs a public web page shows, drawn as a person sees it', watch_video: 'a YouTube clip\'s captions by time, and stills at the seconds named' } } : {}),
+      apis: (found.length ? found : PICTURE_APIS.slice(0, MOST)).map((c) => ({ id: c.id, name: shortName(c), license: c.license, commercial_safe: c.commercialSafe, ...(c.licenseFilter ? { license_filter: c.licenseFilter } : {}), sample: c.sampleEndpoint! })),
+    };
+  }
+  if (!kind || kind === '3d' || kind === 'motion') {
+    out.rendering = {
+      three: { version: THREE_VERSION, import: 'import from \'three\' and \'three/addons/<path>\': the server names this one build in an import map, and reads any CDN address of three as it', addons: THREE_ADDONS },
+      libraries_from: [...SCRIPT_HOSTS],
+      fonts: { hosted: HOSTED_FONTS.map((f) => f.family), google_ready: Object.keys(PRESETS), google: 'any other Google Font by its fonts.googleapis.com/css2 link, kept and served by tiffin' },
+      kit: { css: KIT_CSS_PATH, js: KIT_JS_PATH, ...(kind ? { note: KIT_NOTE } : {}) },
+    };
+  }
+  return out;
+}

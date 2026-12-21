@@ -46,6 +46,7 @@ import { mostOf, type SquirrelEnv } from '../squirrel/routes.js';
 import { eventsAfter } from '../squirrel/events.js';
 import { showNewest } from '../squirrel/page.js';
 import { CHUNK_MAX, PARTS_MAX, appendChunk, dropUploads, fromUploads, startUpload, type Finish } from './uploads.js';
+import { KINDS as CAPABILITY_KINDS, capabilitiesFor, type Kind as CapabilityKind } from './capabilities.js';
 import { PAGE_FILES_MAX } from '../page/limits.js';
 import { pluginNotice } from '../claude/serve.js';
 
@@ -69,7 +70,7 @@ const FLOOR = 'It is played once on phone screens before it is kept, and it is r
  * What an app is told tiffin is, once, when it connects (the upload pivot, 2026-12-19): a plain account of uploading and
  * sharing. tiffin runs no curator voice through someone else's agent.
  */
-const INSTRUCTIONS = 'tiffin keeps the web apps a person\'s agents make, and passes them on. When the person asks to put something on tiffin, upload it with publish_page: its whole html and its own files. Where one tool call can carry only about 64 KB (claude.ai), send a larger html or file through an upload: start_page_upload gives an upload_id and a put_url; a file in your code sandbox goes to the put_url whole with curl -T, as it is, never retyped; otherwise send it with append_page_chunk in chunks of 40 to 50 KB. Then publish_page with the upload_id in place of html (or in place of an asset\'s url or base64). From a code sandbox, give start_page_upload then, the publish_page or update_page call and its arguments: the put_url makes that call once the file arrives and answers it, link and all, so the person approves one call, not two. A built app of many files (a Vite or three.js build: chunks, pictures, fonts, models) goes up as one zip of its built folder: start_page_upload with kind bundle, the zip to its put_url, then publish_page with that upload_id; its index.html is the page and every file keeps its path. A tiffin is one subject\'s magazine and each page is its next chapter, full-bleed at a magazine\'s ratio, alive to the touch, with its category, tags and audience. It goes into their Mine, listed nowhere else, and the answer gives its link: whoever has the link plays it, signed in or not, until the person stops the link in tiffin. To change what a page shows later, give it new data with set_page_data. Every page plays sandboxed: it reaches no server, only its own files and the libraries publish_page names. Most people open tiffin on an iPhone, where every browser is Safari\'s engine: a page must play there, at a phone\'s size and by touch. Where your session can run a browser (Playwright), play the page there yourself before you publish it: shoot it on a 390 by 844 screen at a few seconds, look at the frames, against the reference at the same seconds when it remakes one, and make it again until it is what you meant. When the person keeps a daily journal on tiffin, read the day\'s items with squirrel_inbox, decide each and write the draft with squirrel_draft; the person approves it in tiffin.';
+const INSTRUCTIONS = 'tiffin keeps the web apps a person\'s agents make, and passes them on. When the person asks to put something on tiffin, upload it with publish_page: its whole html and its own files. Where one tool call can carry only about 64 KB (claude.ai), send a larger html or file through an upload: start_page_upload gives an upload_id and a put_url; a file in your code sandbox goes to the put_url whole with curl -T, as it is, never retyped; otherwise send it with append_page_chunk in chunks of 40 to 50 KB. Then publish_page with the upload_id in place of html (or in place of an asset\'s url or base64). From a code sandbox, give start_page_upload then, the publish_page or update_page call and its arguments: the put_url makes that call once the file arrives and answers it, link and all, so the person approves one call, not two. A built app of many files (a Vite or three.js build: chunks, pictures, fonts, models) goes up as one zip of its built folder: start_page_upload with kind bundle, the zip to its put_url, then publish_page with that upload_id; its index.html is the page and every file keeps its path. A tiffin is one subject\'s magazine and each page is its next chapter, full-bleed at a magazine\'s ratio, alive to the touch, with its category, tags and audience. It goes into their Mine, listed nowhere else, and the answer gives its link: whoever has the link plays it, signed in or not, until the person stops the link in tiffin. To change what a page shows later, give it new data with set_page_data. Every page plays sandboxed: it reaches no server, only its own files and the libraries publish_page names. Most people open tiffin on an iPhone, where every browser is Safari\'s engine: a page must play there, at a phone\'s size and by touch. Where your session can run a browser (Playwright), play the page there yourself before you publish it: shoot it on a 390 by 844 screen at a few seconds, look at the frames, against the reference at the same seconds when it remakes one, and make it again until it is what you meant. find_capabilities says what tiffin can give a page on its subject: live data it can keep the page fed from, where real pictures come from, and what a page can load. When the person keeps a daily journal on tiffin, read the day\'s items with squirrel_inbox, decide each and write the draft with squirrel_draft; the person approves it in tiffin.';
 /** Where this connector publishes (owner 12-21: three chats stopped, not knowing the connector named "tiffin" was staging). */
 const hostOf = (origin: string): string => { try { return new URL(origin).host; } catch { return 'tiffin'; } };
 const twin = (origin: string): boolean => /^(?:staging|hermes)\./.test(hostOf(origin));
@@ -151,6 +152,15 @@ const TOOLS = [
     description: 'List this person\'s tiffins, newest first: each subject with its id (tr_...), to give publish_page as tiffin, and how many pages it holds; then any tiffin made from a store, with where it opens; then the pages in their Trash, with the day each is erased.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { title: 'My tiffins', readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: 'find_capabilities',
+    description: 'What tiffin can give a page on a subject, from its own lists, with nothing fetched: public APIs with no key that match it (what each gives, a sample address, its licence and whether it is safe to use commercially, and the keep publish_page takes to feed a page from it), where real pictures come from, and what a page can load as it plays (the one three.js build and its addons, the library hosts, the hosted fonts, the optional kit). kind narrows it to one part.',
+    inputSchema: { type: 'object', properties: {
+      about: { type: 'string', maxLength: 200, description: 'What the page is about or is for, in a few words, such as "Voyager probes in deep space"' },
+      kind: { type: 'string', enum: [...CAPABILITY_KINDS], description: 'Optional: data, pictures, or 3d and motion (what a page can load)' },
+    }, required: ['about'], additionalProperties: false },
+    annotations: { title: 'What tiffin can give a page', readOnlyHint: true, openWorldHint: false },
   },
   {
     name: 'publish_page',
@@ -637,6 +647,10 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         if (name === 'my_tracks') {
           const ts = await tiffinsOf(env.DB!, who.person);
           return ok(m.id, text(ts.length ? ts.map((t) => `${t.subject} (${t.id})${t.field ? `, ${t.field}` : ''}: ${t.cadence}, asked for ${t.asked} time${t.asked === 1 ? '' : 's'}, ${t.pages} page${t.pages === 1 ? '' : 's'}, kept: ${keptLine(t)}${t.waiting ? `; waiting for their answer to: "${quoted(t.waiting, 300)}"` : ''}`).join('\n') : 'Nothing kept yet. Hand tiffin what the person keeps coming back to with keep_track.'));
+        }
+        if (name === 'find_capabilities') {
+          const kind = (CAPABILITY_KINDS as readonly string[]).includes(String(args.kind)) ? args.kind as CapabilityKind : undefined;
+          return ok(m.id, text(JSON.stringify(capabilitiesFor(String(args.about ?? ''), kind, Boolean(env.CSIDE)))));
         }
         if (name === 'my_tiffins') {
           // The tiffins publish_page files into, by the id it asks for (12-21: an agent found only store links here), then a store's.
