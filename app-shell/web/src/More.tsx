@@ -23,17 +23,20 @@ const whoOf = (by: string): string => (by === 'person' ? 'You' : by === 'tiffin'
  * A page's changes (P0-2), its owner's alone: newest first, who made each and its line. The one playing is a filled dot, the
  * others a ring; bringing one back takes two taps, as stopping a link does, and is a new change itself, so nothing is lost.
  */
-export function Changes({ list, onRestore }: { list: PageVersion[]; onRestore: (version: number) => void }): JSX.Element {
+export function Changes({ list, onRestore, going: was = null }: { list: PageVersion[]; onRestore: (version: number) => void; /** One being brought back (tests). */ going?: number | null }): JSX.Element {
   const [armed, setArmed] = useState<number | null>(null);
+  // A way back takes a few seconds on the server: the row chosen fills at once, and the list answers when it is in.
+  const [going, setGoing] = useState<number | null>(was);
+  useEffect(() => setGoing(was), [list]);
   useEffect(() => { if (armed === null) return; const t = setTimeout(() => setArmed(null), ARMED_FOR); return () => clearTimeout(t); }, [armed]);
-  return <div className="rows changes">
+  return <div className="rows changes" aria-busy={going !== null || undefined}>
     {list.map((v) => {
       const line = v.message ?? (v.version === 1 ? 'Uploaded' : 'Changed');
-      const on = armed === v.version;
-      return <button key={v.version} className="row tap" type="button" disabled={v.current} data-current={v.current || undefined} data-armed={on ? '' : undefined}
+      const on = armed === v.version, now = going === null ? v.current : going === v.version;
+      return <button key={v.version} className="row tap" type="button" disabled={v.current || going !== null} data-current={now || undefined} data-armed={on ? '' : undefined}
         aria-label={on ? `Bring back version ${v.version}` : `Version ${v.version}: ${line}, by ${whoOf(v.by)}${v.current ? ', playing now' : ''}`}
-        onClick={() => { if (!on) setArmed(v.version); else { setArmed(null); onRestore(v.version); } }}>
-        <span className="row-mark"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><circle cx="12" cy="12" r="7" fill={v.current ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.5" /></svg></span>
+        onClick={() => { if (!on) setArmed(v.version); else { setArmed(null); setGoing(v.version); onRestore(v.version); } }}>
+        <span className="row-mark"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><circle cx="12" cy="12" r="7" fill={now ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.5" /></svg></span>
         <b className="change-line">{line}</b><span>{whoOf(v.by)} · {ago(v.at)}</span>
       </button>;
     })}
@@ -83,8 +86,9 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
   const [changes, setChanges] = useState<PageVersion[] | undefined>(undefined);
   useEffect(() => { if (!details || !own) return; let on = true; void api.versions(page.id).then((v) => { if (on) setChanges(v); }); return () => { on = false; }; }, [details !== null, own, page.id]);
   const restore = (version: number): void => { void api.restore(page.id, version).then((r) => {
-    if (!r) return;
+    // Refused or not, the list is asked again (a refusal lets the chosen row go back).
     void api.versions(page.id).then(setChanges);
+    if (!r) return;
     for (const f of document.querySelectorAll<HTMLIFrameElement>(`iframe[src^="/play/${page.id}?"]`)) f.src = f.src;
   }); };
   // Report opens the reasons in the menu's place; a reason sends it (report.ts REASONS). The list itself sends nothing.
