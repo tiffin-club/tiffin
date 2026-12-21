@@ -31,11 +31,19 @@ tiffin anything.
    It plays the page on a 390 by 844 phone screen, as tiffin's sandbox would (only its own files and the library hosts),
    shoots it at each second, and writes `frames/sheet.png`: each second a column, with `--ref` the reference's frame
    above the page's at the same second, and with `--touch` the page after a finger drags across it. It prints what the
-   page threw, what tiffin would refuse it to reach, and frames that are one colour or the same as the one before. A page
+   page threw, what tiffin would refuse it to reach, and frames that are one colour or the same as the one before. It
+   writes `frames/words.txt`, the words on the screen at each second and nothing else, and gives each second the share of
+   the screen that changed since the one before (`moved`), naming the `stillest` and the `liveliest`. A page
    whose clock runs by `tiffinseek` (tk.scrub) is shown each second at once; any other is played for real. It needs
    Playwright (`npm i -D playwright && npx playwright install chromium`).
 5. **Judge it, then make it again.** Open `sheet.png` and read it as people on tiffin read a page (from what they
    kept and what they left). Against a reference, name what differs at each second.
+
+   Read `words.txt` alone first, without the pictures: from the words only, someone can tell a friend what this page is.
+   Then put another subject's name in place of this one's: a line or a panel that still reads true belongs to any page,
+   not to this one. Set the stillest second beside the liveliest: where the point has landed and nothing new comes, the
+   page runs longer than it needs to; a tool may rest until it is touched. The numbers say where to look, never whether
+   the page is good.
 
    1. The point: in three seconds on a phone, someone can say what this is and why it is worth their time. When they cannot, the page holds too much, not too little.
    2. One subject, deep: people stay where there is a world to move in, a subject they can turn, open, follow or play. One thing to explore beats five shallow panels.

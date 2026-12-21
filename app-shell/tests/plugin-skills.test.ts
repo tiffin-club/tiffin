@@ -54,4 +54,19 @@ describe('the see-it-play skill', () => {
     expect(said.frames.map((f: { at: number; same_as_before: boolean }) => [f.at, f.same_as_before])).toEqual([[0.5, false], [2, false]]);
     expect(existsSync(join(dir, 'out', 'sheet.png'))).toBe(true);
   }, 90_000);
+  it.skipIf(!hasPlaywright)('gives the words on the screen alone, and how much of the screen changed since the second before', () => {
+    // After cinetic-studio's "play the words alone" and its tempo review: the agent reads its words without the picture,
+    // and sets the stillest second beside the liveliest. Both say where to look, never whether the page is good.
+    const dir = mkdtempSync(join(tmpdir(), 'sip-'));
+    writeFileSync(join(dir, 'index.html'), '<!doctype html><meta name=viewport content="width=device-width"><body style="margin:0;background:#123;color:#fff;font:28px sans-serif"><h1>Tide tables for Busan</h1><p style="display:none">hidden words</p><p style="position:absolute;top:2000px">below the fold</p><div id=b style="position:absolute;top:300px;width:120px;height:120px;background:#fc0"></div><script>var s=performance.now();(function f(){var t=Math.min(1,(performance.now()-s)/1000);document.getElementById("b").style.left=(t*240)+"px";if(t<1)requestAnimationFrame(f)})()</script></body>');
+    const said = JSON.parse(execFileSync(process.execPath, [script, dir, '--at', '0.5,1.6,3', '--out', join(dir, 'out')], { encoding: 'utf8', timeout: 60_000 }).trim().split('\n').pop()!);
+    const frames = said.frames as { at: number; words: string; moved: number | null }[];
+    for (const f of frames) expect(f.words).toBe('Tide tables for Busan');
+    expect(frames[0]!.moved).toBeNull();
+    expect(frames[1]!.moved).toBeGreaterThan(0.02);
+    expect(frames[2]!.moved).toBe(0);
+    expect(said.stillest).toBe(3);
+    expect(said.liveliest).toBe(1.6);
+    expect(readFileSync(join(dir, 'out', 'words.txt'), 'utf8')).toBe('0.5 s: Tide tables for Busan\n1.6 s: Tide tables for Busan\n3 s: Tide tables for Busan\n');
+  }, 90_000);
 });
