@@ -13,6 +13,6 @@ describe('the card\'s picture', () => {
   });
   it('is the shot the upload check took, or shot right after upload where no check played it, and older covers are shot again in the box', () => {
     expect(readFileSync(new URL('../src/page/bundle.ts', import.meta.url), 'utf8')).toMatch(/if \(!pic && !shot && wait && env\.CSIDE\) wait\(coverNow\(/);
-    expect(readFileSync(new URL('../src/page/covers.ts', import.meta.url), 'utf8')).toMatch(/WHERE \(cover IS NULL OR cover IN \(\?, \?\)\)/);
+    expect(readFileSync(new URL('../src/page/covers.ts', import.meta.url), 'utf8')).toMatch(/WHERE \(p\.cover IS NULL OR p\.cover IN \(\?, \?\)\)/);
   });
 });
