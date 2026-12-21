@@ -1267,6 +1267,13 @@ body[data-player-full] { overflow: hidden; }
 .maker-works { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 20px 12px; }
 .maker-works .card { aspect-ratio: 3 / 4; border-radius: 16px; }
 .maker-works .card-name { font-size: 13px; line-height: 18px; font-weight: 500; }
+/* A pin (CONTEXT.md Pin): on the maker's own page a 44 px switch at the tile's top right, its disc filled when pinned; on
+   anyone else's page only a pinned tile wears it, still. The disc is tiffin's chrome over the work's cover. */
+.maker-works .slot { position: relative; }
+.maker-pin { position: absolute; top: 0; right: 0; width: 44px; height: 44px; display: grid; place-items: center; color: #fff; }
+.maker-pin > span { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 14px; background: rgba(15, 15, 16, .56); transition: background-color 140ms cubic-bezier(.22, 1, .36, 1), color 140ms cubic-bezier(.22, 1, .36, 1); }
+button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72); }
+.maker-pin[aria-checked='true'] > span, span.maker-pin > span { background: #fff; color: #0f0f10; }
 /* A title in its own two lines (titleparts.ts): the name, then what follows its separator, quieter and on one line. */
 .maker-works .card-rest { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--t3); }
 .maker-none { margin: 30vh 0 0; text-align: center; color: var(--t3); }

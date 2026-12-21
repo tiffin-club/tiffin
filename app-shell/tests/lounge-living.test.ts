@@ -34,7 +34,7 @@ describe('the Lounge, living', () => {
   });
   it("opens a maker's page from their name, asked by the work and not by an id", () => {
     expect(read('../web/src/Strip.tsx')).toMatch(/className="card-maker tap"[^>]*onClick=\{\(\) => onMaker\(p\.id\)\}>@\{p\.maker\.name\}/);
-    expect(read('../src/store/routes.ts')).toMatch(/path === '\/api\/maker'[\s\S]*?makerOf\(env\.DB, id, placeOf\(env\), loungeSince\(env\)\)/);
+    expect(read('../src/store/routes.ts')).toMatch(/path === '\/api\/maker'[\s\S]*?makerOf\(env\.DB, id, placeOf\(env\), loungeSince\(env\), \(await personOf\(request, env\.DB\)\)\?\.id \?\? null\)/);
     const maker = read('../src/page/maker.ts');
     expect(maker).not.toMatch(/made_by:\s*who/);
     expect(maker).toMatch(/lounge_at IS NOT NULL/);
