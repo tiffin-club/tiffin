@@ -44,6 +44,7 @@ import { audit } from './audit.js';
 import { bindingOf, datasetsFor, datasetsOn } from './datasets.js';
 import { remixPage, startersOf } from './remix.js';
 import { dayCap, spendUpload } from '../track/quota.js';
+import { can } from '../authz/judge.js';
 
 /*
  * The page runtime. A page the curator makes is a bundle: its own index.html, its own files (pictures,
@@ -1095,11 +1096,12 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     return json({ ok: true, hidden });
   }
   // A journal page is the person's alone (src/squirrel/page.ts): never sent to the Lounge, linked or shared.
-  if ((what === 'lounge' || what === 'share' || (what === 'link' && !(plainObject(body) && body.stop === true))) && method === 'POST' && row.origin === 'journal') return json({ error: 'SQUIRREL_PRIVATE' }, 409);
+  if ((what === 'share' || (what === 'link' && !(plainObject(body) && body.stop === true))) && method === 'POST' && row.origin === 'journal') return json({ error: 'SQUIRREL_PRIVATE' }, 409);
   // The owner sends a page to the Lounge, or takes it back; nobody else may (owner 12-13: what is published gathers there).
   if (what === 'lounge' && method === 'POST') {
-    if (row.made_by !== p.id) return json({ error: 'NOT_YOURS' }, 403);
     const on = !(plainObject(body) && body.on === false);
+    const v = can({ kind: 'person', person: p.id }, 'lounge', row);
+    if (!v.ok) return json({ error: v.error }, v.status);
     await toLounge(env.DB, id, on);
     return json({ ok: true, lounge: on });
   }
