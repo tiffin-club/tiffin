@@ -95,8 +95,11 @@ export async function placeNamed(name: string, get: Fetch, lang = 'en'): Promise
   // The language the person talks in: the geocoder finds "리스본" only when asked in Korean.
   const language = lang.toLowerCase().slice(0, 2).replace(/[^a-z]/g, '') || 'en';
   const params = new URLSearchParams({ format: 'jsonv2', q: name, limit: '1', addressdetails: '1', 'accept-language': language });
-  const r = await get(`https://nominatim.openstreetmap.org/search?${params}`, { headers: { accept: 'application/json', 'user-agent': WEATHER_UA }, redirect: 'error' }).catch(() => null);
-  const hit = r?.ok ? ((await r.json().catch(() => null)) as { name?: string; display_name?: string; lat?: string; lon?: string; address?: { country?: string; country_code?: string } }[] | null)?.[0] : null;
+  // workerd accepts only 'follow' or 'manual' (it throws on 'error'): ask for 'manual' and refuse a 3xx below, never following it.
+  const r = await get(`https://nominatim.openstreetmap.org/search?${params}`, { headers: { accept: 'application/json', 'user-agent': WEATHER_UA }, redirect: 'manual' }).catch(() => null);
+  const redirected = r !== null && r.status >= 300 && r.status < 400;
+  if (redirected) await r.body?.cancel().catch(() => undefined);
+  const hit = r?.ok && !redirected ? ((await r.json().catch(() => null)) as { name?: string; display_name?: string; lat?: string; lon?: string; address?: { country?: string; country_code?: string } }[] | null)?.[0] : null;
   const lat = Number(hit?.lat), lon = Number(hit?.lon);
   if (!hit || !Number.isFinite(lat) || !Number.isFinite(lon)) return null;
   return { name: hit.name || String(hit.display_name ?? '').split(',')[0] || name, lat, lon, country: hit.address?.country ?? hit.address?.country_code ?? '' };

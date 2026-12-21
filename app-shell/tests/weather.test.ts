@@ -232,6 +232,18 @@ describe('the weather a person sees first', () => {
     expect(await placeFound('Paris', async () => new Response('', { status: 500 }))).toBeNull();
     expect(await placeFound('Paris', async () => { throw new Error('offline'); })).toBeNull();
   });
+  it('asks redirect: manual and never follows a 3xx: a 302 is no answer for the reverse lookup, the search or the forecast', async () => {
+    const seen: (RequestInit | undefined)[] = [];
+    const moved = async (_u: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      seen.push(init);
+      return new Response(null, { status: 302, headers: { location: 'https://evil.example/next' } });
+    };
+    expect(await cityOf(placeOf('KR', '35.18,129.08'), moved)).toBeNull();
+    expect(await placeFound('Paris', moved)).toBeNull();
+    expect(await readWeather(placeOf('KR'), moved)).toBeNull();
+    expect(seen.map((i) => i?.redirect)).toEqual(['manual', 'manual', 'manual']);
+    expect(seen.some((i) => i?.redirect === 'error')).toBe(false);
+  });
   it('has a search on its back that opens the weather of another place, drawn by the page, reaching nothing', async () => {
     const w = (await readWeather(placeOf('KR'), meteo)) as Weather;
     for (const html of [weatherPage(placeOf('KR'), w), weatherPage(placeOf('KR', '37.5,127'), w)]) {
