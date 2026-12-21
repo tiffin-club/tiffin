@@ -1161,16 +1161,22 @@ body[data-player-full] { overflow: hidden; }
 /* Mine as covers (MineCovers.tsx; owner 12-20: "너무 중구난방 … 계속 스크롤"): the tiffins the person keeps, six to a sheet,
    each sheet the screen and the sheets side by side (snap), never a scroll down; each its latest chapter's picture and its name. */
 .covers { position: absolute; inset: 0; overflow: hidden; }
-.covers-sheets { height: 100%; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior: contain; scrollbar-width: none; }
-.covers-sheets::-webkit-scrollbar { display: none; }
-.covers-grid { flex: none; width: 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 10px; padding: calc(var(--safe-top) + 64px) 12px calc(var(--safe-bottom) + 20px); }
-@media (min-width: 720px) { .covers-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 14px; } }
+.mshelves { height: 100%; display: flex; flex-direction: column; gap: 14px; padding: calc(var(--safe-top) + 64px) 0 calc(var(--safe-bottom) + 16px); }
+/* A shelf takes its share of the screen, up to a tall card's height: with one or two left, they stand at the top. */
+.mshelf { flex: 1 1 0; max-height: 330px; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 6px; }
+.mshelf-name { margin: 0; padding: 0 16px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t2); }
+.mshelf-row { display: flex; gap: 10px; min-height: 0; padding: 0 12px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-padding: 0 12px; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; }
+.mshelf-row::-webkit-scrollbar { display: none; }
+.mshelf-row > .cover { flex: none; height: 100%; aspect-ratio: 0.7; scroll-snap-align: start; }
+@media (min-width: 720px) { .mshelves { gap: 18px; } .mshelf-row { gap: 14px; } }
 .cover { display: flex; flex-direction: column; gap: 6px; min-height: 0; text-align: left; }
 /* The page's own picture, with nothing of tiffin's laid over it (CONTENT_BOUNDARY): its name and count stand under it. */
 .cover-face { flex: 1; min-height: 0; border-radius: 18px; background-color: var(--deep); background-size: cover; background-position: center top; }
 .cover-tag { flex: none; display: flex; align-items: baseline; gap: 6px; padding: 0 4px; }
 .cover-name { flex: 1; min-width: 0; font-size: 14px; line-height: 18px; font-weight: 600; color: var(--t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cover-n { flex: none; font-size: 12px; line-height: 18px; color: var(--t3); font-variant-numeric: tabular-nums; }
+.cover-segs { flex: none; display: flex; gap: 3px; padding: 0 4px; height: 3px; }
+.cover-segs i { flex: 1; border-radius: 2px; background: rgb(var(--ink) / .18); }
+.cover-segs i[data-on] { background: rgb(var(--ink) / .72); }
 /* A tiffin's chapters side by side (ChapterSheet.tsx): from Focus's rail and from a cover in Mine, the one on stage marked. */
 .chapters { position: fixed; inset: 0; z-index: 40; display: grid; grid-template-rows: auto 1fr; background: rgba(8, 8, 10, .96); animation: chapters-in 240ms var(--ease) both; }
 @keyframes chapters-in { from { opacity: 0; } }

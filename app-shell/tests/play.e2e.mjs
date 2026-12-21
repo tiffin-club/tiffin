@@ -235,7 +235,7 @@ try {
   // (mine-open.ts), and the rail's Chapters opens its chapters side by side, the page among them.
   await app.getByRole('button', { name: 'Close' }).click();
   await toFace(app, 'Mine', 'profile');
-  const cover = app.locator('.face[data-face="profile"] .covers .cover', { hasText: 'Banff trip' });
+  const cover = app.locator('.face[data-face="profile"] .covers .cover', { hasText: 'Banff trip' }).first();
   await cover.waitFor({ timeout: 4000 }).catch(() => fail('the published page\'s tiffin is not a cover in Mine'));
   await cover.click();
   await app.locator('.player-stage').waitFor({ timeout: 4000 }).catch(() => fail('the cover did not play its page'));
