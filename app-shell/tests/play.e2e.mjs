@@ -46,7 +46,7 @@ try {
   const seen = [];
   await app.exposeFunction('__seen', (m) => seen.push(m));
   // What each page says, and whether it is said by a page that is not the one on stage (`away`).
-  await app.addInitScript(() => addEventListener('message', (e) => { if ([...document.querySelectorAll('.card-live')].some((f) => f.contentWindow === e.source)) return; if (e.data && e.data.tiffin) window.__seen({ ...e.data, away: document.querySelector('.player-stage iframe[aria-hidden="false"]')?.contentWindow !== e.source }); }));
+  await app.addInitScript(() => addEventListener('message', (e) => { const inplace = (window.__inplace ??= new WeakSet()); for (const f of document.querySelectorAll('.card-live')) if (f.contentWindow) inplace.add(f.contentWindow); if (e.source && inplace.has(e.source)) return; if (e.data && e.data.tiffin) window.__seen({ ...e.data, away: document.querySelector('.player-stage iframe[aria-hidden="false"]')?.contentWindow !== e.source }); }));
   await app.goto(BASE + '/');
   // The home (owner 2026-12-20, final): the Lounge first, every time; its featured page (the newest not yet read) full screen
   // first, one work full screen at a time and a sideways swipe to the next; nothing plays. The pill, and only the pill, turns the cube to Mine.
