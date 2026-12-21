@@ -58,6 +58,10 @@ erDiagram
   people ||--o{ saved_tiffins : "saved a tiffin (Mine)"
   people ||--o{ datasets : "rows their pages read"
   datasets ||--o{ dataset_rows : holds
+  people ||--o{ hooks : "an API read with no model"
+  pages |o--o{ hooks : "its data kept"
+  datasets |o--o{ hooks : "its rows kept"
+  hooks ||--o{ hook_runs : "the last 50 runs"
   tiffins ||--o{ handoffs : "sent a person to its store"
   forks ||--o{ handoffs : "the tap came through"
   apps ||--o{ app_tokens : holds
@@ -91,6 +95,8 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `page_versions` | `page_id`, `version`, `title`, `subtitle`, `cover`, `color`, `html_sha`, `sent_sha`, `data_sha`, `files`, `by`, `via`, `message`, `at` | one change to a page (src/page/versions.ts): what it named then (its html, sent html, data and each file by content id, `files` as JSON), who made it (`by`, the person or `app:{name}`; `via` mcp, http, app or system) and its line (`message`); a file overwritten by a change is kept at `vers/{id}/{content id}`; bringing one back is a new version; the clock keeps the newest and up to ten from the last 30 days |
 | `datasets` | `id`, `person_id`, `place`, `name`, `visibility`, `row_count`, `bytes`, `updated_by`, `created_at`, `updated_at` | a person's named table of rows that several of their pages read (src/page/datasets.ts), one name a person a place; written only by their agents (MCP); `visibility` `private` (only the owner, playing the page, gets it) or `link` (whoever plays the page); `row_count` and `bytes` (characters of JSON, at most 250 KB) counted from its rows at each write; 20 a person, 2000 rows each |
 | `dataset_rows` | `dataset_id`, `row_key`, `data_json`, `updated_at` | one row of a dataset, by key: any JSON of text and numbers, at most 64 KB; a write replaces it whole or takes it out, and no earlier row is kept |
+| `hooks` | `id`, `person_id`, `place`, `name`, `kind`, `page_id`, `dataset_id`, `source_url`, `pick_json`, `into_json`, `every_s`, `secret_hash`, `mark_json`, `fails`, `active`, `next_at`, `last_at`, `last_status`, `created_at` | a public JSON API read by plain code, no model, into one page's data or one dataset's rows (src/hook/hooks.ts), never both, and gone with it; `kind` `schedule` (every `every_s`, 1800 at the least, by staging's clock in every place) or `webhook` (`POST /api/hooks/{id}/run` with its key, kept only as `secret_hash`); `mark_json` what was read last (ETag, Last-Modified, hash), so an unchanged answer writes nothing; `active` 0 after five failures in a row, until a run by hand succeeds; ten a person |
+| `hook_runs` | `id`, `hook_id`, `status`, `bytes`, `ms`, `error`, `at` | one run of a hook: `changed`, `unchanged`, `skipped` (its page is in the Trash or taken down) or `failed`, with why; the last 50 a hook are kept |
 | `alignment` | `id`, `track_id`, `who`, `text`, `page_id`, `state`, `made_at` | a line between the curator and the person about one tiffin |
 | `marks` | `page_id`, `person_id`, `kind`, `at` | a like, favorite or report |
 | `signals` | `person_id`, `page_id`, `read_at`, `used`, `w`, `w_at`, `h`, `left_at`, `done` | a person's own signals on a page (src/marks/signals.ts), one row a person a page, so read and seen follow the person and not the browser: first read, plays of their own page seen, a signed weight as of `w_at` that the device fades, the hour it was last given, when they last left it and whether they stayed to the end; the device works the numbers out, a drag in Mine forgets the weight |

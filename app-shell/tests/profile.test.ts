@@ -80,10 +80,12 @@ describe('a person\'s profile', () => {
     // Their datasets, rows and all (P1-1).
     raw.prepare("INSERT INTO datasets (id, person_id, name, created_at, updated_at) VALUES ('ds_a', ?, 'scores', 0, 0)").run(id);
     raw.prepare("INSERT INTO dataset_rows (dataset_id, row_key, data_json, updated_at) VALUES ('ds_a', 'a', '1', 0)").run();
+    raw.prepare("INSERT INTO hooks (id, person_id, name, kind, dataset_id, source_url, pick_json, into_json, created_at) VALUES ('hk_a', ?, 'feed', 'schedule', 'ds_a', 'https://x.org', '[]', '{}', 0)").run(id);
+    raw.prepare("INSERT INTO hook_runs (hook_id, status, at) VALUES ('hk_a', 'changed', 0)").run();
     await go('/api/mark', { page: 'weather', kind: 'like', on: true });
     expect((await go('/api/delete', {})).status).toBe(200);
     expect(await me()).toBeNull();
-    for (const t of ['people', 'sessions', 'marks', 'tracks', 'pages', 'page_state', 'page_seen', 'alignment', 'datasets', 'dataset_rows']) expect((raw.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n).toBe(0);
+    for (const t of ['people', 'sessions', 'marks', 'tracks', 'pages', 'page_state', 'page_seen', 'alignment', 'datasets', 'dataset_rows', 'hooks', 'hook_runs']) expect((raw.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n).toBe(0);
     expect((raw.prepare('SELECT made_by FROM tiffins').get() as { made_by: string | null }).made_by).toBeNull();
     expect(kept.size).toBe(0);
     expect((await go('/api/delete', {})).status).toBe(401);

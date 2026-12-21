@@ -41,6 +41,10 @@ const KIND: Record<string, { k: typeof R | typeof A | typeof D; world: boolean }
   create_dataset: { k: A, world: false },
   write_dataset_rows: { k: D, world: false },
   delete_dataset: { k: D, world: false },
+  create_hook: { k: A, world: true },
+  list_hooks: { k: R, world: false },
+  run_hook: { k: A, world: true },
+  delete_hook: { k: D, world: false },
   tiffin_pages: { k: R, world: false },
   page_status: { k: A, world: false },
   squirrel_inbox: { k: A, world: false },
@@ -52,8 +56,8 @@ const KIND: Record<string, { k: typeof R | typeof A | typeof D; world: boolean }
 };
 
 describe('every listed tool says what it may do', () => {
-  it('lists 24 tools, 26 with the eyes, each held to its kind', async () => {
-    expect((await listed(false)).length).toBe(24);
+  it('lists 28 tools, 30 with the eyes, each held to its kind', async () => {
+    expect((await listed(false)).length).toBe(28);
     const tools = await listed(true);
     expect(tools.map((t) => t.name).sort()).toEqual(Object.keys(KIND).sort());
     for (const t of tools) {

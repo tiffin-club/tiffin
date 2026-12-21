@@ -33,6 +33,8 @@ plays sandboxed, so it is built to stand alone.
    Data several pages show (one league table, one price list) goes in a dataset instead: `create_dataset`, then
    `write_dataset_rows`, and name it in `datasets` when you publish each page; every one reads it, read-only, as
    `window.__TIFFIN_DATASETS__[name]` (rows by key), and one write changes them all.
+   A page or dataset fed from a public JSON API on a schedule (every 30 minutes at the most) or when a webhook is
+   called takes `create_hook`: tiffin reads the API by plain code, with no model, and writes only what changed.
    Data from a public JSON API with no key is kept by `publish_page`'s `keep` (`url`, `gives`, `pick`, `into`). Add
    `every` (seconds, 30 at least) for a live page: while someone watches it, tiffin reads the API that often, once for
    everyone watching. Call `tiffin.live(function (data, said) {...})` in the page: it hears each new value (also the
