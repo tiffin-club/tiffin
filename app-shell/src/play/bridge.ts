@@ -1,4 +1,5 @@
 import { BRIDGE_CLIENT } from './bridge.gen.js';
+import { STORE_CLIENT } from './store.gen.js';
 
 /*
  * A small script (src/play/bridge.client.js) added to every page when it is served. A page plays sandboxed with no
@@ -42,13 +43,25 @@ import { BRIDGE_CLIENT } from './bridge.gen.js';
  * The app may send {tiffin:'flip'}, {tiffin:'stay'}, {tiffin:'seek', t}, {tiffin:'pause', on}, {tiffin:'safe', top, right, bottom, left} (the CSS
  * variables --tf-safe-*) and {tiffin:'inside', on}: in Focus the page keeps every drag, key, wheel and tap, as one that entered itself.
  */
-const BRIDGE = `<script>${BRIDGE_CLIENT}</script>`;
+// The store (src/play/store.client.js) goes first, in a script of its own: a page's first line may reach for localStorage,
+// a cookie or IndexedDB, which its sandbox denies, and the look (src/make/critic.ts forLook) plays it with the same store.
+const STORE = `<script>${STORE_CLIENT}</script>`, BRIDGE = `<script>${BRIDGE_CLIENT}</script>`;
 
-/** Puts the bridge inside <head> (or right after <html>/doctype), never before the doctype, so standards mode holds. */
-export function withBridge(html: string): string {
+/** Puts scripts inside <head> (or right after <html>/doctype), never before the doctype, so standards mode holds. */
+function atHead(html: string, tags: string): string {
   const head = html.match(/<head[^>]*>/i);
-  if (head && head.index !== undefined) { const at = head.index + head[0].length; return html.slice(0, at) + BRIDGE + html.slice(at); }
+  if (head && head.index !== undefined) { const at = head.index + head[0].length; return html.slice(0, at) + tags + html.slice(at); }
   const root = html.match(/<html[^>]*>/i) ?? html.match(/<!doctype[^>]*>/i);
-  if (root && root.index !== undefined) { const at = root.index + root[0].length; return html.slice(0, at) + BRIDGE + html.slice(at); }
-  return BRIDGE + html;
+  if (root && root.index !== undefined) { const at = root.index + root[0].length; return html.slice(0, at) + tags + html.slice(at); }
+  return tags + html;
+}
+
+/** The store and the bridge, as every page tiffin plays gets them. */
+export function withBridge(html: string): string {
+  return atHead(html, STORE + BRIDGE);
+}
+
+/** The store alone: what a page keeps where its sandbox denies it, and nothing of the app. */
+export function withStore(html: string): string {
+  return atHead(html, STORE);
 }

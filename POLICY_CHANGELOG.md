@@ -4,6 +4,17 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-21: a page keeps cookies and IndexedDB for its visit, and the look plays it with the same store
+
+**Why.** A page plays with no origin, where `document.cookie` and `indexedDB.open` throw. A page made elsewhere with
+idb-keyval, Dexie or idb stopped on its first call, in tiffin and in the look that judges it (C-Side, also no origin),
+where it was heard as "the page throws" (probe on hermes, 2026-12-21).
+
+**What changes.** Where the browser denies them, a page gets Web Storage, cookies and IndexedDB kept in memory for the
+visit (`app-shell/src/play/store.client.js`), added before it plays and before the look plays it. Nothing is kept past the
+visit and nothing reaches a server. Where the browser allows them, nothing is touched.
+
+**Effect.** No page is refused by this; a page that threw only because it was denied storage no longer throws in the look.
 ## 2026-12-21: a page's own files may be named with folders
 
 **Why.** A built web app names its files with folders (`img/pic.jpg`, `sub/data.json`, `assets/index-a1.js`). tiffin

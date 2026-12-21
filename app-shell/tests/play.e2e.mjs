@@ -16,8 +16,8 @@ const up = async () => { for (let i = 0; i < 120; i++) { try { if ((await fetch(
 const fail = (m) => { throw new Error(m); };
 // The bridge is checked on fixed pages (tests/fixtures/pages), handed to the app in place of its feed: the app's own
 // first page is the live weather, which a test cannot hold still.
-const { bridgeModule } = await import('../scripts/build-bridge.mjs');
-const BRIDGE = JSON.parse(bridgeModule().match(/= (".*");\n$/)[1]);
+const { bridgeModule, storeModule } = await import('../scripts/build-bridge.mjs');
+const BRIDGE = JSON.parse(bridgeModule().match(/= (".*");\n$/)[1]), STORE = JSON.parse(storeModule().match(/= (".*");\n$/)[1]);
 const FIXTURES = { first: 'Low tide, first light', ridge: 'Ridge line, last light', pour: 'The pour-over, slowly' };
 const SANDBOX = "sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: " + BASE + "; connect-src blob: data:; frame-ancestors " + BASE;
 const fixtures = async (ctx) => {
@@ -28,7 +28,7 @@ const fixtures = async (ctx) => {
     const id = new URL(r.request().url()).pathname.slice(6);
     if (r.request().headers()['sec-fetch-dest'] === 'document') return r.fulfill({ status: 302, headers: { location: BASE + '/' } });
     // Each page waits on a picture, as a store's does: its `load` comes 3 s after it has begun to play.
-    const html = readFileSync(new URL(`./fixtures/pages/${id}.html`, import.meta.url), 'utf8').replace('<head>', () => `<head><script>${BRIDGE}</script>`).replace('</body>', `<img src="${BASE}/slow.png" alt="" hidden></body>`);
+    const html = readFileSync(new URL(`./fixtures/pages/${id}.html`, import.meta.url), 'utf8').replace('<head>', () => `<head><script>${STORE}</script><script>${BRIDGE}</script>`).replace('</body>', `<img src="${BASE}/slow.png" alt="" hidden></body>`);
     return r.fulfill({ body: html, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': SANDBOX } });
   });
 };
@@ -106,11 +106,15 @@ try {
     const out = { origin: String(self.origin) };
     try { await fetch('https://example.com/'); out.fetch = 'reached'; } catch { out.fetch = 'blocked'; }
     try { top.location.href = 'https://example.com/'; out.top = 'tried'; } catch { out.top = 'blocked'; }
+    // What it keeps, its sandbox denies it; the store (src/play/store.client.js) keeps it for the visit.
+    try { document.cookie = 'a=1'; localStorage.setItem('b', '2'); out.kept = document.cookie + ' ' + localStorage.getItem('b'); } catch (e) { out.kept = String(e); }
+    out.idb = await new Promise((ok) => { try { const r = indexedDB.open('e2e', 1); r.onupgradeneeded = () => r.result.createObjectStore('s').put('v', 'k'); r.onsuccess = () => { const g = r.result.transaction('s').objectStore('s').get('k'); g.onsuccess = () => ok(g.result); }; r.onerror = () => ok(String(r.error)); } catch (e) { ok(String(e)); } });
     return out;
   });
   await app.waitForTimeout(300);
   if (probe.origin !== 'null') fail('page has an origin: ' + probe.origin);
   if (probe.fetch !== 'blocked') fail('page reached the web');
+  if (probe.kept !== 'a=1 2' || probe.idb !== 'v') fail('the page could not keep things: ' + probe.kept + ' / ' + probe.idb);
   if (!app.url().startsWith(BASE)) fail('page moved the app to ' + app.url());
 
   // 2a. The page hears its safe box (safe.ts): in its first frame from the address, then by message, and the page is not loaded again.

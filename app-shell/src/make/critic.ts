@@ -4,6 +4,7 @@ import { withKitInline } from '../play/microkit.js';
 import { located, namedScripts } from './scripts.js';
 import { LOOKED, pinnedThree } from '../play/three.js';
 import { withFloor } from './safe.js';
+import { withStore } from '../play/bridge.js';
 
 /*
  * Stage 3 of making a page the finger moves: after it is built, tiffin's browser (C-Side) plays it on
@@ -179,7 +180,8 @@ const SHOOT = { shot: { qualities: [70, 50, 35], maxChars: 500_000 } };
 export function forLook(html: string, files: readonly { name: string; base64: string; type?: string }[] = []): string {
   // Each script named for its page line first, so what the look hears thrown says where (src/make/scripts.ts), the
   // same three.js the page is served with, from jsdelivr (it has no address of its own), and the floor it is served with.
-  let h = withFloor(pinnedThree(withKitInline(namedScripts(html)), LOOKED));
+  // And the store it is played with (src/play/bridge.ts withStore): a page that keeps things is not heard throwing here alone.
+  let h = withStore(withFloor(pinnedThree(withKitInline(namedScripts(html)), LOOKED)));
   for (const f of files) {
     const type = f.type ?? (/\.png$/i.test(f.name) ? 'image/png' : /\.webp$/i.test(f.name) ? 'image/webp' : 'image/jpeg');
     h = h.split('assets/' + f.name).join(`data:${type};base64,${f.base64}`);
