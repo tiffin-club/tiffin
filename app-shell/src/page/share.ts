@@ -16,17 +16,18 @@ export async function sharedShell(html: string, db: D1Database | undefined, id: 
   const r = await db.prepare('SELECT id, made_by, link_gen, COALESCE(lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = pages.take_of)) AS lounge_at, title, subtitle, cover, color FROM pages WHERE id = ? AND place = ? AND disabled_at IS NULL').bind(id, place).first<{ id: string; made_by: string; link_gen: number; lounge_at: number | null; title: string; subtitle: string | null; cover: string | null; color?: string | null }>();
   // Named only to whom the page plays for (src/page/link.ts): the Lounge, its owner, a shared link's key.
   if (!r || !(await sees(r))) return null;
+  // A private page's front is opened by the same key as its link (src/page/link.ts: its files follow the page).
+  const front = r.cover ? `${origin}/play/${id}/assets/${r.cover}${key && r.lounge_at === null ? `?k=${encodeURIComponent(key)}` : ''}` : '';
   const tags: [string, string][] = [
     ['og:site_name', 'tiffin'], ['og:type', 'article'], ['og:title', r.title],
     ...(r.subtitle ? [['og:description', r.subtitle] as [string, string]] : []),
-    ...(r.cover ? [['og:image', `${origin}/play/${id}/assets/${r.cover}`] as [string, string]] : []),
+    ...(r.cover ? [['og:image', front] as [string, string]] : []),
     ['og:url', `${origin}/?p=${id}${key ? `&k=${encodeURIComponent(key)}` : ''}`],
   ];
   const lines = tags.map(([k, v]) => `<meta property="${k}" content="${esc(v)}">`);
   lines.push(`<meta name="twitter:card" content="${r.cover ? 'summary_large_image' : 'summary'}">`);
   // Owner 12-18 (VC Lounge A1): until the page has drawn, the screen holds its front, where the opening mark was (index.html).
   if (r.cover && FILE.test(r.cover)) {
-    const front = `${origin}/play/${id}/assets/${r.cover}`;
     lines.push(`<link rel="preload" as="image" href="${front}">`);
     // The front is a phone's shot: on a wide screen it stands at its own shape in the middle, on the page's colour, not blown up to the width.
     const ground = r.color && /^#[0-9a-f]{3,8}$/i.test(r.color) ? r.color : '#000';

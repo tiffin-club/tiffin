@@ -6,7 +6,11 @@
  * Stop link makes n negative and nothing opens; New link counts n on, so the old link stays shut and a new one opens.
  * A key of before (`<until>.<sig>`, LINK_DAYS long) still opens until its day, while the page is on its first link.
  * A page sent to the Lounge plays for anyone, and so do its takes, listed under it there. Without the secret, no key is given or opens.
- * The page's files (/play/<id>/assets/<name>) stay open by their names: a page plays with no origin and sends no cookie.
+ * The page's files follow the page (owner 12-21, red-team review): a Lounge page's files are open to anyone by their names;
+ * any other page's open only to its owner (the app's own cookie), to a holder of its live link's key (?k=, or a Received
+ * copy saved by that link), or by the files key the page itself plays under. A page plays with no origin and sends no
+ * cookie, so its html is given <base href="/play/<id>/~<files key>/">: the key is signed for the page and its link number,
+ * so Stop link and New link shut the files of the old link with the page. Without the secret, files stay open as before.
  */
 export interface LinkEnv { VAULT_SECRET?: string }
 
@@ -53,4 +57,22 @@ export async function linkOpens(env: LinkEnv, page: { id: string; link_gen: numb
 /** Who may see a page: anyone once it is in the Lounge; its owner; anyone holding the key of the link its owner has not stopped. */
 export async function canSee(env: LinkEnv, row: { id: string; made_by: string; lounge_at: number | null; link_gen: number }, viewer: string | null, key: string | null, now = Date.now()): Promise<boolean> {
   return row.lounge_at !== null || (viewer !== null && viewer === row.made_by) || linkOpens(env, row, key, now);
+}
+
+/** The key a page's files are asked for by while it plays: the page and its link number, signed. Null without the secret. */
+export async function filesKey(env: LinkEnv, id: string, gen: number): Promise<string | null> {
+  const h = await hmacOf(env);
+  return h ? b64url(await crypto.subtle.sign('HMAC', h, enc.encode(`${id}.files.${gen}`))).slice(0, 22) : null;
+}
+
+/** Whether a files key opens this page's files now. */
+export async function filesOpen(env: LinkEnv, page: { id: string; link_gen: number }, key: string): Promise<boolean> {
+  const want = await filesKey(env, page.id, page.link_gen);
+  return want !== null && same(key, want);
+}
+
+/** Where a page plays and asks for its files: its plain path in the Lounge (or without the secret), else under its files key. */
+export async function filesAt(env: LinkEnv, page: { id: string; link_gen: number; lounge_at: number | null }): Promise<string> {
+  const k = page.lounge_at === null ? await filesKey(env, page.id, page.link_gen) : null;
+  return k ? `/play/${page.id}/~${k}/` : `/play/${page.id}/`;
 }

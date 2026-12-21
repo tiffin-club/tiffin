@@ -1,5 +1,6 @@
 import { SCRIPT_HOSTS, playHeaders } from '../play/serve.js';
-import { keepMine, mineOf, ownRow, playable } from '../page/bundle.js';
+import { keepMine, mineOf, ownRow, playable, rowOf } from '../page/bundle.js';
+import { filesAt, type LinkEnv } from '../page/link.js';
 
 /*
  * A private page opened in the chat that made it (owner 12-18: "the agent's private tiffin opens and runs from the
@@ -215,10 +216,12 @@ function withFloorCsp(html: string, origin: string, id: string): string {
 }
 
 /** open_page: the page for the card, to its maker only. Anyone else, and a page that is not there, get the same nothing. */
-export async function openPage(env: { DB: D1Database; R2: R2Bucket }, person: string, id: unknown, origin: string): Promise<{ title: string; html: string; data: unknown; mine: Record<string, unknown> } | null> {
+export async function openPage(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, person: string, id: unknown, origin: string): Promise<{ title: string; html: string; data: unknown; mine: Record<string, unknown> } | null> {
   const row = typeof id === 'string' ? await ownRow(env.DB, id, person) : null;
   if (!row) return null;
-  const played = await playable(env, row.id, person, `${origin}/play/${row.id}/`);
+  // The card's frame sends no cookie, so a private page asks for its files under its files key (src/page/link.ts).
+  const full = await rowOf(env.DB, row.id);
+  const played = await playable(env, row.id, person, origin + (full ? await filesAt(env, full) : `/play/${row.id}/`));
   if (!played) return null;
   return { title: row.title, html: withFloorCsp(played.html, origin, row.id), data: played.data, mine: await mineOf(env.DB, row.id, person) };
 }
