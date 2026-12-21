@@ -7,7 +7,9 @@
 // It writes <out>/page-<t>s.png for each second, <out>/sheet.png (a contact sheet: the page, and with --ref the reference
 // clip's frame at the same second beside it, via ffmpeg) and prints one JSON line: what the page threw, what it reached
 // for that tiffin would refuse (it plays sandboxed: only its own files and the library hosts), and frames that are one
-// colour or the same as the one before. Needs Node 18+ and Playwright (npm i -D playwright && npx playwright install chromium).
+// colour or the same as the one before. It also writes <out>/words.txt, the words a person sees on the screen at each
+// second, read alone, and gives each second the share of the screen that changed since the one before (moved), naming
+// the stillest and the liveliest: they say where to look, never whether the page is good. Needs Node 18+ and Playwright (npm i -D playwright && npx playwright install chromium).
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -51,6 +53,17 @@ await page.route('**/*', (r) => {
   refused.add(u.host); return r.abort();
 });
 await page.goto(`${origin}/${entry}`, { waitUntil: 'load', timeout: 30_000 });
+// The words a person sees now: text that is shown, not hidden or faded out, and inside the phone's screen.
+const seen = () => {
+  const out = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    const text = n.textContent.replace(/\s+/g, ' ').trim(), el = n.parentElement;
+    if (!text || !el || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    const r = document.createRange(); r.selectNodeContents(n);
+    if ([...r.getClientRects()].some((b) => b.width > 0 && b.bottom > 0 && b.right > 0 && b.top < innerHeight && b.left < innerWidth)) out.push(text);
+  }
+  return out.join(' ').slice(0, 1200);
+};
 const t0 = Date.now(), frames = [];
 let last = null;
 for (const t of at) {
@@ -60,8 +73,8 @@ for (const t of at) {
   if (wait > 0) await page.waitForTimeout(wait);
   await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 120)))));
   const file = join(out, `page-${t}s.png`), png = await page.screenshot({ path: file });
-  const hash = createHash('sha1').update(png).digest('hex');
-  frames.push({ at: t, played_s: Math.round((Date.now() - t0) / 100) / 10, file, one_colour: png.length < 12_000, same_as_before: hash === last });
+  const hash = createHash('sha1').update(png).digest('hex'), words = await page.evaluate(seen);
+  frames.push({ at: t, played_s: Math.round((Date.now() - t0) / 100) / 10, file, one_colour: png.length < 12_000, same_as_before: hash === last, words });
   last = hash;
 }
 if (touch) {
@@ -70,6 +83,20 @@ if (touch) {
   const file = join(out, 'page-touched.png'); await page.screenshot({ path: file });
   frames.push({ at: 'after a drag', touched: Boolean(box), file });
 }
+// How much of the screen changed since the second before: each shot drawn small, a pixel counted when a channel moved
+// more than 16 of 255 (grain and dithering are not change).
+const shots = frames.filter((f) => typeof f.at === 'number');
+const cmp = await browser.newPage();
+const moved = await cmp.evaluate(async (urls) => {
+  const px = async (u) => { const i = new Image(); i.src = u; await i.decode(); const c = new OffscreenCanvas(98, 212), g = c.getContext('2d'); g.drawImage(i, 0, 0, 98, 212); return g.getImageData(0, 0, 98, 212).data; };
+  const all = []; for (const u of urls) all.push(await px(u));
+  return all.map((d, k) => { if (!k) return null; const p = all[k - 1]; let n = 0; for (let i = 0; i < d.length; i += 4) if (Math.max(Math.abs(d[i] - p[i]), Math.abs(d[i + 1] - p[i + 1]), Math.abs(d[i + 2] - p[i + 2])) > 16) n++; return Math.round(n / (d.length / 4) * 1000) / 1000; });
+}, shots.map((f) => `data:image/png;base64,${readFileSync(f.file).toString('base64')}`));
+await cmp.close();
+shots.forEach((f, k) => { f.moved = moved[k]; });
+const ranked = shots.filter((f) => f.moved !== null).sort((a, b) => a.moved - b.moved);
+const stillest = ranked[0]?.at ?? null, liveliest = ranked.at(-1)?.at ?? null;
+writeFileSync(join(out, 'words.txt'), shots.map((f) => `${f.at} s: ${f.words}\n`).join(''));
 // The reference clip at the same seconds, where one is given and ffmpeg is here.
 const refs = [];
 if (ref) for (const t of at) {
@@ -83,5 +110,5 @@ const sheet = await browser.newPage({ viewport: { width: 400 * frames.length, he
 await sheet.setContent(`<style>body{margin:0;background:#111;display:flex;gap:10px;padding:10px;font:14px system-ui;color:#ccc}figure{margin:0;width:390px}img{width:390px;display:block;margin-bottom:6px}figcaption{text-align:center}</style>${cols}`);
 await sheet.screenshot({ path: join(out, 'sheet.png'), fullPage: true });
 await browser.close(); server.close();
-writeFileSync(join(out, 'report.json'), JSON.stringify({ thrown, refused: [...refused], frames, refs }, null, 2));
-console.log(JSON.stringify({ sheet: join(out, 'sheet.png'), thrown: thrown.slice(0, 8), would_be_refused_on_tiffin: [...refused], frames: frames.map(({ file, ...f }) => f) }));
+writeFileSync(join(out, 'report.json'), JSON.stringify({ thrown, refused: [...refused], frames, refs, stillest, liveliest }, null, 2));
+console.log(JSON.stringify({ sheet: join(out, 'sheet.png'), words: join(out, 'words.txt'), thrown: thrown.slice(0, 8), would_be_refused_on_tiffin: [...refused], frames: frames.map(({ file, ...f }) => f), stillest, liveliest }));
