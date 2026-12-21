@@ -1,4 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error a plain script the plugin carries, with no types
 import { aim, film } from '../../plugins/tiffin/skills/direct-3d/scripts/shots.js';
@@ -58,6 +62,23 @@ describe('the direct-3d skill\'s lens', () => {
     expect(c.getWorldDirection(new Vector3()).dot(new Vector3(0, 1, 0).sub(c.position).normalize())).toBeCloseTo(1, 5);
     aim(c, { ...still(), roll: 0.2 });
     expect(new Vector3(1, 0, 0).applyQuaternion(c.quaternion).y).toBeCloseTo(Math.sin(0.2), 5);
+  });
+});
+
+describe('the direct-3d skill\'s looks', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'looks-'));
+  const look = (number: number, style: string, tags: string[], signature: string) => writeFileSync(join(dir, `${number}.json`), JSON.stringify({ number, style, recipe: { family: 'F', light: 'Night', camera: 'Locked', tags, signature, form: 'f', surface: 's', optics: 'a second lens', timing: 't', check: 'c', bypass: 'Dry tarmac' } }));
+  look(7, 'Wet streets', ['reflection', 'night'], 'Gold on black asphalt.');
+  look(8, 'Felt theatre', ['wool'], 'A reflection crosses the felt.');
+  look(9, 'Night fog', ['night'], 'A cone of light.');
+  const run = (...a: string[]) => spawnSync(process.execPath, [fileURLToPath(new URL('../../plugins/tiffin/skills/direct-3d/scripts/looks.mjs', import.meta.url)), ...a], { encoding: 'utf8', env: { ...process.env, LOOKS_DIR: dir } });
+  it('finds a look by its material and light, the nearest first', () => {
+    expect(run('find', 'reflections on a wet street').stdout.trim().split('\n').map((l) => l.split(' ')[0])).toEqual(['#7', '#8']);
+    expect(run('find', 'zzz').stdout).toMatch(/nothing like it/);
+  });
+  it('shows what makes one, and what is left without it', () => {
+    expect(run('show', '7').stdout).toMatch(/Optics: a second lens[\s\S]*Without it: Dry tarmac/);
+    expect(run('show', '99').status).toBe(1);
   });
 });
 
