@@ -7,13 +7,15 @@ import { consentPage, signInPage } from './consent.js';
  * OAuth 2.1 for tiffin's MCP server, the shape Campsite's connector proved (worker/mcp/oauth.ts) on D1: public clients
  * only (PKCE S256), dynamic client registration as MCP clients expect. The person signs in to tiffin as always and
  * allows one thing: making tiffins and seeing their own. Tokens are kept only as hashes.
- *   apps        a registered app          app_tokens  access (1 h) and refresh (90 days, rotated)
+ *   apps        a registered app          app_tokens  access (1 h) and refresh (90 days, rotated; a reused one ends its family)
  *   held oreq:  an asking app, 10 min     held ocsrf: the consent form, 10 min     held ocode: a code, 5 min, once
  *   held then:  where a person signing in on the way goes next (src/account/auth.ts)
  */
 export interface ConnectorEnv { DB?: D1Database; APP_ORIGIN?: string }
 export const SCOPE = 'tiffins';
 const ACCESS_S = 3600, REFRESH_S = 90 * 86_400, ASK_S = 600, CODE_S = 300;
+/** A used refresh token is kept this long, to see it come back; a reuse within GRACE_MS is the app's own retry. */
+const USED_KEPT_MS = 7 * 86_400_000, GRACE_MS = 30_000;
 
 interface Ask { app: string; name: string; redirect: string; challenge: string; state: string }
 interface Code { app: string; person: string; redirect: string; challenge: string }
@@ -109,30 +111,44 @@ export async function authorize(request: Request, env: ConnectorEnv): Promise<Re
   return consentPage({ app: ask.name, host: new URL(ask.redirect).host, who: person.email, csrf });
 }
 
-async function issue(db: D1Database, app: string, person: string): Promise<Response> {
-  const access = randomId(32), refresh = randomId(32), now = Date.now();
+async function issue(db: D1Database, app: string, person: string, family: string, now = Date.now()): Promise<Response> {
+  const access = randomId(32), refresh = randomId(32);
   await db.batch([
     db.prepare('DELETE FROM app_tokens WHERE expires_at < ?').bind(now),
-    db.prepare('INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, ?, ?, ?, ?)').bind(await sha(access), 'access', person, app, now + ACCESS_S * 1000),
-    db.prepare('INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, ?, ?, ?, ?)').bind(await sha(refresh), 'refresh', person, app, now + REFRESH_S * 1000),
+    db.prepare('INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at, family) VALUES (?, ?, ?, ?, ?, ?)').bind(await sha(access), 'access', person, app, now + ACCESS_S * 1000, family),
+    db.prepare('INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at, family) VALUES (?, ?, ?, ?, ?, ?)').bind(await sha(refresh), 'refresh', person, app, now + REFRESH_S * 1000, family),
   ]);
   return json({ access_token: access, token_type: 'Bearer', expires_in: ACCESS_S, refresh_token: refresh, scope: SCOPE });
 }
 
-export async function token(request: Request, db: D1Database): Promise<Response> {
+/*
+ * Rotated: a refresh token works once, and the new pair replaces it. The used one is kept, marked, for a week (backend
+ * review 12-21, S2): if it comes back after GRACE_MS, someone else holds a copy, so the whole family is ended, the app's
+ * own tokens with the thief's, and the person connects the app again. Within GRACE_MS it is refused and nothing ends: a
+ * client retrying a refresh whose answer it lost.
+ */
+async function rotate(db: D1Database, presented: string, client: string, now: number): Promise<Response> {
+  const hash = await sha(presented);
+  // A token of before this has no family: it is given one now, with the pair that replaces it.
+  const r = await db.prepare("UPDATE app_tokens SET used_at = ?, expires_at = MIN(expires_at, ?), family = COALESCE(family, ?) WHERE hash = ? AND kind = 'refresh' AND used_at IS NULL AND expires_at > ? RETURNING person_id, app_id, family").bind(now, now + USED_KEPT_MS, 'f_' + randomId(16), hash, now).first<{ person_id: string; app_id: string; family: string }>();
+  if (r) return r.app_id === client ? issue(db, r.app_id, r.person_id, r.family, now) : fail('invalid_grant');
+  const used = await db.prepare("SELECT person_id, app_id, family, used_at FROM app_tokens WHERE hash = ? AND kind = 'refresh' AND used_at IS NOT NULL").bind(hash).first<{ person_id: string; app_id: string; family: string; used_at: number }>();
+  if (used && now - used.used_at > GRACE_MS) {
+    await db.prepare('DELETE FROM app_tokens WHERE family = ?').bind(used.family).run();
+    console.log(JSON.stringify({ level: 'warn', event: 'oauth.refresh_reuse', person: used.person_id, app: used.app_id, family: used.family, after_ms: now - used.used_at }));
+  }
+  return fail('invalid_grant');
+}
+
+export async function token(request: Request, db: D1Database, now = Date.now()): Promise<Response> {
   const f = await request.formData().catch(() => null);
   const get = (k: string): string => String(f?.get(k) ?? '');
   if (get('grant_type') === 'authorization_code') {
     const c = await take<Code>(db, 'ocode:' + get('code'));
     if (!c || c.app !== get('client_id') || c.redirect !== get('redirect_uri') || (await challengeOf(get('code_verifier'))) !== c.challenge) return fail('invalid_grant');
-    return issue(db, c.app, c.person);
+    return issue(db, c.app, c.person, 'f_' + randomId(16), now);
   }
-  if (get('grant_type') === 'refresh_token') {
-    // Rotated: a refresh token works once, and the new pair replaces it.
-    const r = await db.prepare("DELETE FROM app_tokens WHERE hash = ? AND kind = 'refresh' AND expires_at > ? RETURNING person_id, app_id").bind(await sha(get('refresh_token')), Date.now()).first<{ person_id: string; app_id: string }>();
-    if (!r || r.app_id !== get('client_id')) return fail('invalid_grant');
-    return issue(db, r.app_id, r.person_id);
-  }
+  if (get('grant_type') === 'refresh_token') return rotate(db, get('refresh_token'), get('client_id'), now);
   return fail('unsupported_grant_type');
 }
 
@@ -146,7 +162,7 @@ export async function bearer(request: Request, db: D1Database): Promise<{ person
 
 /** The apps a person has connected, each name once (an app that registers again is the same app), and whether it can still renew its access and is switched on. */
 export async function connected(db: D1Database, person: string): Promise<{ name: string; live: boolean; on: boolean; linked: boolean }[]> {
-  const rows = (await db.prepare("SELECT a.name AS name, MAX(CASE WHEN t.kind = 'refresh' AND t.expires_at > ? THEN 1 ELSE 0 END) AS live, MIN(CASE WHEN p.app_id IS NULL THEN 1 ELSE 0 END) AS awake FROM app_tokens t JOIN apps a ON a.id = t.app_id LEFT JOIN app_paused p ON p.person_id = t.person_id AND p.app_id = t.app_id WHERE t.person_id = ? GROUP BY a.name ORDER BY a.name").bind(Date.now(), person).all<{ name: string; live: number; awake: number }>()).results;
+  const rows = (await db.prepare("SELECT a.name AS name, MAX(CASE WHEN t.kind = 'refresh' AND t.used_at IS NULL AND t.expires_at > ? THEN 1 ELSE 0 END) AS live, MIN(CASE WHEN p.app_id IS NULL THEN 1 ELSE 0 END) AS awake FROM app_tokens t JOIN apps a ON a.id = t.app_id LEFT JOIN app_paused p ON p.person_id = t.person_id AND p.app_id = t.app_id WHERE t.person_id = ? GROUP BY a.name ORDER BY a.name").bind(Date.now(), person).all<{ name: string; live: number; awake: number }>()).results;
   // Switched off, an app is no longer connected as far as the apps' dial is concerned; it is still `linked`, so its row in
   // AI apps stays, with its switch off, until the person disconnects it (Connections.tsx AppRow).
   return rows.map((r) => ({ name: r.name, live: r.live === 1 && r.awake === 1, on: r.awake === 1, linked: r.live === 1 }));

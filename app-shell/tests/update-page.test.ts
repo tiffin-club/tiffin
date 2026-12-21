@@ -99,12 +99,12 @@ describe('update_page changes a page under the same id and link', () => {
     expect(dec(w.kept.get(`pages/${copy}/index.html`))).toContain('first');
   });
 
-  it('is listed as a tool that overwrites, and publish_page points to it', async () => {
+  it('is listed as a tool that writes but keeps every version, and publish_page points to it', async () => {
     const w = await world();
     let n = 0;
     const list = ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T1, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/list' }) }), w.env as never)).json()) as Out).result.tools!;
     const up = list.find((t) => t.name === 'update_page')!;
-    expect(up.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false });
+    expect(up.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false });
     expect(up.description).toMatch(/same link/);
     expect(up.description).toMatch(/whole html/);
     expect(list.find((t) => t.name === 'publish_page')!.description).toMatch(/update_page/);

@@ -355,6 +355,11 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     const said = await appealed(env, personId, meant[0]!, html + '\n' + scripts.join('\n'), b.appeal);
     if (said !== 'allowed') return [{ error: 'CHECK_FAILED', faults: said === 'sent' || said === 'waiting' ? meant.map((f) => ({ ...f, says: said === 'sent' ? 'appeal received: a person looks at this page before it can go up; send it again unchanged later to see the answer' : 'the appeal is still waiting for a person; send it again unchanged later to see the answer' })) : said === 'upheld' ? meant.map((f) => ({ ...f, says: f.says.replace(/; if this is wrong.*$/, '; a person read the appeal and kept this refusal, which is final') })) : meant }, 422];
   }
+  // The same upload sent again (same tiffin, title, html and files) makes no second page: an AI app that gave up waiting
+  // for the check sends it again (review 12-21: Glass and Kudos Garden went up twice). It is answered with the page.
+  const fresh = !was && !takeOf ? await sameUpload(env, personId, by, tiffin.id, title, html, data, assets) : null;
+  if (fresh && 'again' in fresh) return [fresh, 200];
+  const drop = async (): Promise<void> => { if (fresh) await Promise.resolve().then(() => env.R2.delete(fresh.claim)).catch(() => undefined); };
   // Played on the phone screens as the house's own pages are, with the files it names; what is never kept is sent back.
   let advice = [...secure.advice, ...fonts.advice, ...(hold === 'advise' ? gate.map((f) => f.says) : []), ...clean.tell, ...filesClean.tell];
   let unchecked = false, deferred = false, judged: Gates | null = null, shot = false, card: string | undefined;
@@ -364,23 +369,23 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (look && html.length + files.reduce((n, f) => n + f.base64.length, 0) > LOOK_MAX) { unchecked = true; advice.push('kept without being played first: the html and the files it names are too large for tiffin to play them before keeping them'); }
   else if (look) {
     const seen = await played(env, personId, html, files);
-    if (seen.faults.length && look === 'block') return [{ error: 'CHECK_FAILED', faults: seen.faults, gates: seen.gates, ...(seen.gates.repair ? { repair: { line: seen.gates.repair.line } } : {}) }, 422];
+    if (seen.faults.length && look === 'block') return (await drop(), [{ error: 'CHECK_FAILED', faults: seen.faults, gates: seen.gates, ...(seen.gates.repair ? { repair: { line: seen.gates.repair.line } } : {}) }, 422]);
     advice = [...advice, ...seen.faults.map((f) => f.says)];
     unchecked = !seen.looked;
     deferred = !!seen.deferred;
     judged = seen.gates;
     shot = seen.looked && !seen.reused; card = seen.card ?? (seen.reused ? await twinCard(env, personId, html) : undefined);
   }
-  if (by === 'person' && !(await spendUpload(env, personId))) return [{ error: 'UPLOAD_LIMIT' }, 429];
+  if (by === 'person' && !(await spendUpload(env, personId))) return (await drop(), [{ error: 'UPLOAD_LIMIT' }, 429]);
   // An update is checked and played as a new page is, so it spends one of the day's pages too.
-  if (!(await spendPage(env, personId))) return [{ error: 'PAGE_LIMIT' }, 429];
+  if (!(await spendPage(env, personId))) return (await drop(), [{ error: 'PAGE_LIMIT' }, 429]);
   if (was) {
     if (reads) await env.DB.prepare('UPDATE pages SET datasets = ? WHERE id = ?').bind(reads.length ? JSON.stringify(reads) : null, was.id).run();
     const out = await changed(env, was, { title, subtitle, cover, color, html, sent: b.html as string, assets, data: newData ? data : null, b, by, message: typeof b.change_description === 'string' ? b.change_description.trim().slice(0, 200) || null : null, unchecked, deferred, judged, coverGiven: b.cover !== undefined && b.cover !== null, shot, card });
     return [{ ...out, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}) }, 200];
   }
 
-  const id = newId(), now = Date.now();
+  const id = fresh?.id ?? newId(), now = Date.now();
   // The card's picture where the maker gave none: the first screen the check just shot, kept now with the page (critic.ts
   // coverOf). No box is woken again for it: a page the check shot blank (3D with no GPU) is left to the clock (covers.ts).
   const pic = cover ?? (card ? COVER_NAME : null);
@@ -415,6 +420,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (unchecked) await env.DB.prepare('UPDATE page_meta SET unchecked = 1, look_due = ? WHERE page_id = ?').bind(deferred ? now : null, id).run().catch(() => undefined);
   // The gates it was kept under, as measured: on its meta, and to the agent that sent it.
   if (judged) await recordGate(env.DB, id, judged).catch(() => undefined);
+  await drop();
   const k = await linkKey(env, id);
   return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover: pic, color, updated_at: now, lounge_at: lounge ? now : null }, env.APP_ORIGIN ?? ''), about, ...(lounge ? { lounge: true } : {}), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}), ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}) }, 200];
 }
@@ -422,6 +428,32 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
 /** Sends a page to the Lounge, or takes it back: the owner's tap in tiffin, or their yes as their AI app uploads it (D1). */
 export async function toLounge(db: D1Database, id: string, on: boolean, now = Date.now()): Promise<void> {
   await db.prepare('UPDATE pages SET lounge_at = ? WHERE id = ?').bind(on ? now : null, id).run();
+}
+
+/** How long an upload being checked holds its content for itself: a check runs up to a few minutes. */
+const CLAIM_MS = 10 * 60_000;
+
+/**
+ * Whether this upload is one already sent (same person and maker, tiffin, title, html, data and files): the page it made, with its link
+ * (`again: 'up'`); the page it is making while its check plays it (`again: 'checking'`); or, for a new one, the id it is
+ * to have and its claim, a key in R2 held while it is checked and dropped once it is kept or refused.
+ */
+async function sameUpload(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, by: string, track: string, title: string, html: string, data: string, assets: Asset[]): Promise<(Manifest & { again: 'up' | 'checking'; link?: string }) | { id: string; claim: string }> {
+  const htmlSha = await shaOf(html), dataSha = await shaOf(data), files = await filesOfAssets(assets);
+  const same = (a: Files, b: Files): boolean => Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, v]) => b[k] === v);
+  const origin = env.APP_ORIGIN ?? '';
+  const linked = async (id: string, gen = 1): Promise<{ link?: string }> => { const k = await linkKey(env, id, gen); return k ? { link: `${origin}/?p=${id}&k=${k}` } : {}; };
+  const up = (await env.DB.prepare(`SELECT p.id, p.track_id, p.made_by, p.title, p.subtitle, p.cover, p.color, p.updated_at, p.lounge_at, p.link_gen, v.files FROM pages p JOIN page_versions v ON v.page_id = p.id
+    AND v.version = (SELECT MAX(version) FROM page_versions WHERE page_id = p.id)
+    WHERE p.made_by = ? AND p.track_id = ? AND p.title = ? AND p.place = ? AND p.deleted_at IS NULL AND p.disabled_at IS NULL AND p.origin != 'share' AND v.html_sha = ? AND v.data_sha = ? AND v.by = ?`)
+    .bind(personId, track, title, placeOf(env), htmlSha, dataSha, by).all<Row & { link_gen: number; files: string }>()).results.find((r) => same(JSON.parse(r.files) as Files, files));
+  if (up) return { ...manifestOf(up, origin), ...(await linked(up.id, up.link_gen)), again: 'up' };
+  const claim = `pending/${personId}/${await shaOf([placeOf(env), by, track, title, htmlSha, dataSha, JSON.stringify(Object.entries(files).sort())].join('\n'))}`;
+  const held = await Promise.resolve().then(() => env.R2.get(claim)).then((o) => (o ? o.json<{ id: string; at: number }>() : null)).catch(() => null);
+  if (held && Date.now() - held.at < CLAIM_MS) return { ...manifestOf({ id: held.id, track_id: track, made_by: personId, title, subtitle: null, cover: null, color: '#121110', updated_at: held.at, lounge_at: null }, origin), ...(await linked(held.id)), again: 'checking' };
+  const id = newId();
+  await env.R2.put(claim, JSON.stringify({ id, at: Date.now() }), { httpMetadata: { contentType: 'application/json' } });
+  return { id, claim };
 }
 
 /** What an update changed, said back to the agent that sent it. */

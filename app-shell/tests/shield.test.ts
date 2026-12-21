@@ -60,7 +60,7 @@ describe('how it looks and answers', () => {
   });
   it('writes the depth every frame and the press is the card\'s own, with no selection or callout', () => {
     const strip = read('Strip.tsx');
-    expect(strip).toMatch(/const p = depthOf\(ms\);\n      el\.style\.setProperty\('--p', String\(p\)\); skin\.depth\(p\);/);
+    expect(strip).toMatch(/const p = depthOf\(ms\);\n      depthOn\(el, p\); skin\.depth\(p\);/);
     expect(strip).toMatch(/onContextMenu=\{\(e\) => e\.preventDefault\(\)\}/);
     expect(css).toMatch(/\.shelf \.card \{ -webkit-touch-callout: none; user-select: none;/);
   });

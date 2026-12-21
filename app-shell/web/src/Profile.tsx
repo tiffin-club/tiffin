@@ -1,6 +1,6 @@
 import { useEffect, useState, type JSX, type ReactNode } from 'react';
 import { chooseLook, currentLook, type Look } from './look.js';
-import { api, type Cover, type HermesView, type Marks, type Me, type PlanView } from './api.js';
+import { api, type Cover, type HermesView, type Marks, type Me } from './api.js';
 import { inkOn } from './badge.js';
 import { HermesMark } from './HermesMark.js';
 import { HermesConnect } from './HermesConnect.js';
@@ -17,13 +17,13 @@ import { appsLine } from './appsline.js';
 
 /*
  * Settings, as campsite.ing has them ("동물빼고 다 가지고와", everything but the animals), ported from
- * Campsite's Profile.tsx: who you are here, what you kept, your tiffins, how the app opens, the AI apps and the plan the
- * agent runs on, then the papers and the way out. One page; AI apps and ChatGPT open inside it and Back returns.
+ * Campsite's Profile.tsx: who you are here, what you kept, your tiffins, how the app opens, the AI apps (and Hermes on
+ * hermes.tiffin.club), then the papers and the way out. One page; each opens inside it and Back returns.
  * Signed out, it is the same page with what needs a person left out, and the way in on top: You is a door either way. Every row is real. State is carried by shape (a switch, a filled pill, a dimmed row), not by sentences; every change
  * is saved as it is made, the screen first.
  */
-type Page = 'main' | 'apps' | 'plan' | 'hermes' | 'appearance' | 'tiffins' | 'turn' | 'journal' | 'trash' | 'hidden' | 'templates';
-const TITLE: Record<Page, string> = { main: 'Profile', apps: 'AI apps', plan: 'ChatGPT', hermes: 'Hermes', appearance: 'Look & Tone', tiffins: 'Mine', turn: 'Page turn', journal: 'Journal tokens', trash: 'Trash', hidden: 'Hidden', templates: 'Templates' };
+type Page = 'main' | 'apps' | 'hermes' | 'appearance' | 'tiffins' | 'turn' | 'journal' | 'trash' | 'hidden' | 'templates';
+const TITLE: Record<Page, string> = { main: 'Profile', apps: 'AI apps', hermes: 'Hermes', appearance: 'Look & Tone', tiffins: 'Mine', turn: 'Page turn', journal: 'Journal tokens', trash: 'Trash', hidden: 'Hidden', templates: 'Templates' };
 export type Shelf = 'like' | 'favorite' | 'mine';
 
 const I = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
@@ -45,7 +45,7 @@ async function squarePhoto(file: File): Promise<Blob> {
 }
 
 export interface ProfileProps {
-  me: Me; marks: Marks; plan: PlanView | null; hermes: HermesView | null; onHermesOff: (name: string) => Promise<void>;
+  me: Me; marks: Marks; hermes: HermesView | null; onHermesOff: (name: string) => Promise<void>;
   /** Opened on Profile → Hermes (a QR the phone's camera opened, or "Hermes" answered in the first talk), with that QR's link. */
   start?: 'hermes'; link?: { link: string; host: string; code: string } | null; onSeated: () => void;
   autoNext: boolean; onAutoNext: (on: boolean) => void;
@@ -58,7 +58,7 @@ export interface ProfileProps {
   onMineChanged: () => void;
   /** The journal's page, made the first time (src/squirrel/page.ts): opened in Focus once the strip has it. */
   onJournal: (page: string) => void;
-  onChanged: () => Promise<void>; onPlan: (b: { use?: boolean; off?: boolean }) => Promise<void>;
+  onChanged: () => Promise<void>;
   onLogout: () => void; onDelete: () => void; onSay: (title: string) => void;
   /** Signed out: the test person's way in (the talk takes it from there). */
   onTest: () => void;
@@ -78,7 +78,6 @@ export function Profile(p: ProfileProps): JSX.Element {
     return () => { on = false; };
   }, [page, person?.email]);
   const back = (): void => (page === 'main' ? p.onBack() : setPage('main'));
-  const plan = p.plan;
   const coverRow = (c: Cover): JSX.Element => <button key={c.tr} className="tap pf-row" type="button" onClick={() => p.onCover(c)}>
     <span className="pf-disc" style={c.cover ? { backgroundImage: `url("${c.cover}")`, backgroundSize: 'cover', backgroundPosition: 'center top' } : { background: c.color, color: inkOn(c.color) }}>{c.cover ? '' : c.subject.slice(0, 1)}</span>
     <span className="pf-label">{c.subject}</span><span className="pf-val">{c.count}</span>{CHEVRON}</button>;
@@ -102,7 +101,6 @@ export function Profile(p: ProfileProps): JSX.Element {
           <h2>{p.me.agents ? 'Agent & Gateway' : 'Your agents'}</h2>
           <div className="pf-group">
             {p.me.agents && <Row icon={<HermesMark size={22} />} label="Hermes" value={p.hermes?.seats.map((s) => seatName(s.name)).join(' · ') ?? ''} onClick={() => setPage('hermes')} />}
-            {plan && <Row label="ChatGPT" value={plan.connected ? (plan.status === 'reconnect' ? 'Reconnect' : plan.email ?? '') : ''} onClick={() => (plan.connected ? setPage('plan') : location.assign('/auth/chatgpt/start'))} />}
             <Row label="AI apps" value={apps ? appsLine(apps) : ''} onClick={() => setPage('apps')} />
           </div>
         </section>}
@@ -183,12 +181,6 @@ export function Profile(p: ProfileProps): JSX.Element {
       {page === 'hidden' && <Hidden onShown={p.onMineChanged} />}
       {page === 'templates' && <Templates onRemixed={p.onJournal} onSay={p.onSay} />}
       {page === 'hermes' && <HermesPage hermes={p.hermes} onOff={p.onHermesOff} link={p.link} onSeated={p.onSeated} />}
-      {page === 'plan' && plan && <div className="pf-group">
-        <button className="tap pf-row" type="button" role="switch" aria-checked={plan.active !== false} onClick={() => void p.onPlan({ use: plan.active === false })}>
-          <span className="pf-label">Run my agent on ChatGPT<small>{plan.email}</small></span><span className="pf-switch" aria-hidden="true"><i /></span></button>
-        {plan.status === 'reconnect' && <Row label="Reconnect" onClick={() => location.assign('/auth/chatgpt/start')} />}
-        <Row label="Disconnect" red chevron={false} onClick={() => void p.onPlan({ off: true }).then(() => setPage('main'))} />
-      </div>}
     </div>
     {confirm && <><button className="tap pf-veil" type="button" aria-label="Cancel" onClick={() => setConfirm(false)} />
       <div className="pf-sheet" role="alertdialog" aria-labelledby="pf-wipe">
