@@ -17,7 +17,7 @@ const html = (signedIn: boolean): string => renderToStaticMarkup(createElement(P
   marks: { like: ['a'], favorite: ['b'], report: [] }, plan: { connected: true, email: 'm@x.co', status: 'ok', active: true },
   hermes: { seats: [{ name: 'MacBook', live: true, working: false }] }, onHermesOff: later, onHermesOn: none,
   autoNext: false, onAutoNext: none,
-  onBack: none, onOpen: none, covers: [], onCover: none, onNewTiffin: none, onChanged: later, onPlan: later,
+  onBack: none, onOpen: none, covers: [], onCover: none, onMineChanged: none, onNewTiffin: none, onChanged: later, onPlan: later,
   onLogout: none, onDelete: none, onSay: none, onTest: none,
 } as never));
 const at = (out: string, s: string): number => { const i = out.indexOf(s); expect(i, s).toBeGreaterThanOrEqual(0); return i; };

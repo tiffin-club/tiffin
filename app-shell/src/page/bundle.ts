@@ -5,6 +5,7 @@ import { COVER_NAME, coverNow } from './covers.js';
 import { bytesOf, current, keepBefore, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
 import { SHARED, copyIdOf, shareCopy } from './copy.js';
 import { eraseTrashed, trashOf, trashPage, untrashPage } from './trash.js';
+import { hiddenOf } from './chapters.js';
 import { canSee, filesAt, filesKey, filesOpen, linkKey, linkOpens, type LinkEnv } from './link.js';
 import { live, type LiveEnv } from './live.js';
 import { detailsOf, view, VISITOR } from './views.js';
@@ -996,6 +997,8 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   // The person's Trash (src/page/trash.ts): listed, brought back, or erased now. Only here, by the app's own cookie: no agent's
   // token reaches Delete forever.
   if (!id && method === 'GET' && url.searchParams.get('in') === 'trash') return json({ pages: await trashOf(store, p.id) });
+  // What the person hid from Mine (D3), for Profile → Hidden to show again.
+  if (!id && method === 'GET' && url.searchParams.get('in') === 'hidden') return json({ pages: await hiddenOf(env.DB, p.id, placeOf(env)) });
   // Templates (src/page/remix.ts): the starters tiffin picked, and one made the person's own.
   if (!id && method === 'GET' && url.searchParams.get('in') === 'starters') return json({ pages: await startersOf(env.DB, placeOf(env)) });
   if (!id) return json({ error: 'NOT_FOUND' }, 404);

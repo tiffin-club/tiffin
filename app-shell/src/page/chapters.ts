@@ -59,3 +59,14 @@ export async function saveTiffin(db: D1Database, personId: string, tr: string, o
   await db.prepare('INSERT INTO saved_tiffins (person_id, track_id, at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(personId, tr, now).run();
   return true;
 }
+
+/** A page its owner hid from Mine (D3), as Profile → Hidden lists it. */
+export type HiddenPage = { id: string; title: string; tiffin: string; color: string; cover?: string };
+
+/** The person's own pages hidden from Mine, the latest hidden first: what Profile → Hidden shows them again from. */
+export async function hiddenOf(db: D1Database, personId: string, place = ''): Promise<HiddenPage[]> {
+  const rows = (await db.prepare(`SELECT p.id, p.title, t.subject, p.color, p.cover FROM pages p JOIN tracks t ON t.id = p.track_id
+    WHERE p.made_by = ? AND p.place = ? AND p.mine_hidden_at IS NOT NULL AND p.deleted_at IS NULL AND p.disabled_at IS NULL AND p.origin != ?
+    ORDER BY p.mine_hidden_at DESC LIMIT 200`).bind(personId, place, SHARED).all<{ id: string; title: string; subject: string; color: string; cover: string | null }>()).results;
+  return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}) }));
+}

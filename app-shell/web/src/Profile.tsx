@@ -8,7 +8,8 @@ import { Linkup } from './Linkup.js';
 import { Tones } from './Tones.js';
 import { TurnPicker, turnName, turnWord } from './Turnings.js';
 import type { Turning } from './turning.js';
-import { Chapters, GoogleG, Heart, Star, Trash as TrashIcon } from './icons.js';
+import { Chapters, GoogleG, Heart, Hide, Star, Trash as TrashIcon } from './icons.js';
+import { Hidden } from './Hidden.js';
 import { Trash } from './Trash.js';
 import { Templates } from './Templates.js';
 import { seatName } from './seat.js';
@@ -21,8 +22,8 @@ import { appsLine } from './appsline.js';
  * Signed out, it is the same page with what needs a person left out, and the way in on top: You is a door either way. Every row is real. State is carried by shape (a switch, a filled pill, a dimmed row), not by sentences; every change
  * is saved as it is made, the screen first.
  */
-type Page = 'main' | 'apps' | 'plan' | 'hermes' | 'appearance' | 'tiffins' | 'turn' | 'journal' | 'trash' | 'templates';
-const TITLE: Record<Page, string> = { main: 'Profile', apps: 'AI apps', plan: 'ChatGPT', hermes: 'Hermes', appearance: 'Look & Tone', tiffins: 'Mine', turn: 'Page turn', journal: 'Journal tokens', trash: 'Trash', templates: 'Templates' };
+type Page = 'main' | 'apps' | 'plan' | 'hermes' | 'appearance' | 'tiffins' | 'turn' | 'journal' | 'trash' | 'hidden' | 'templates';
+const TITLE: Record<Page, string> = { main: 'Profile', apps: 'AI apps', plan: 'ChatGPT', hermes: 'Hermes', appearance: 'Look & Tone', tiffins: 'Mine', turn: 'Page turn', journal: 'Journal tokens', trash: 'Trash', hidden: 'Hidden', templates: 'Templates' };
 export type Shelf = 'like' | 'favorite' | 'mine';
 
 const I = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
@@ -53,6 +54,8 @@ export interface ProfileProps {
   onBack: () => void; onOpen: (s: Shelf) => void; onNewTiffin: () => void;
   /** Mine's covers, as Mine shows them (P1-9): Profile's Mine counts and lists the same, and a row plays as a cover does. */
   covers: Cover[]; onCover: (c: Cover) => void;
+  /** A page shown in Mine again from Profile → Hidden: Mine's covers are fetched again. */
+  onMineChanged: () => void;
   /** The journal's page, made the first time (src/squirrel/page.ts): opened in Focus once the strip has it. */
   onJournal: (page: string) => void;
   onChanged: () => Promise<void>; onPlan: (b: { use?: boolean; off?: boolean }) => Promise<void>;
@@ -120,6 +123,7 @@ export function Profile(p: ProfileProps): JSX.Element {
             <Row icon={<Star size={20} />} label="Favorites" value={p.marks.favorite.length} empty={!p.marks.favorite.length} onClick={() => { if (p.marks.favorite.length) p.onOpen('favorite'); }} />
             <Row icon={<Heart size={20} />} label="Liked" value={p.marks.like.length} empty={!p.marks.like.length} onClick={() => { if (p.marks.like.length) p.onOpen('like'); }} />
             <Row icon={<TrashIcon />} label="Trash" onClick={() => setPage('trash')} />
+            <Row icon={<Hide />} label="Hidden" onClick={() => setPage('hidden')} />
             {/* Templates' way in is put away (owner 12-21: templates stop growing; review 12-21 decision). The page itself stays. */}
           </div>
           </>}
@@ -176,6 +180,7 @@ export function Profile(p: ProfileProps): JSX.Element {
       </>}
       {page === 'apps' && <Linkup />}
       {page === 'trash' && <Trash onBack={() => void p.onChanged()} />}
+      {page === 'hidden' && <Hidden onShown={p.onMineChanged} />}
       {page === 'templates' && <Templates onRemixed={p.onJournal} onSay={p.onSay} />}
       {page === 'hermes' && <HermesPage hermes={p.hermes} onOff={p.onHermesOff} link={p.link} onSeated={p.onSeated} />}
       {page === 'plan' && plan && <div className="pf-group">
