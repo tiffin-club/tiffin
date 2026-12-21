@@ -25,6 +25,7 @@ const R = 'read', A = 'add', D = 'destructive';
 const KIND: Record<string, { k: typeof R | typeof A | typeof D; world: boolean }> = {
   my_tiffins: { k: R, world: false },
   publish_page: { k: A, world: false },
+  update_page: { k: D, world: false },
   start_page_upload: { k: A, world: false },
   append_page_chunk: { k: A, world: false },
   open_page: { k: R, world: false },
@@ -41,8 +42,8 @@ const KIND: Record<string, { k: typeof R | typeof A | typeof D; world: boolean }
 };
 
 describe('every listed tool says what it may do', () => {
-  it('lists 13 tools, 15 with the eyes, each held to its kind', async () => {
-    expect((await listed(false)).length).toBe(13);
+  it('lists 14 tools, 16 with the eyes, each held to its kind', async () => {
+    expect((await listed(false)).length).toBe(14);
     const tools = await listed(true);
     expect(tools.map((t) => t.name).sort()).toEqual(Object.keys(KIND).sort());
     for (const t of tools) {

@@ -1,7 +1,7 @@
 import { featOf, featRead, type Feat } from './feat.js';
 import { shownName, shownPicture } from '../account/shown.js';
 import { aboutOf, type About } from './tags.js';
-import { coverNow } from './covers.js';
+import { COVER_NAME, coverNow } from './covers.js';
 import { SHARED, copyIdOf, shareCopy } from './copy.js';
 import { canSee, filesAt, filesKey, filesOpen, linkKey, linkOpens, type LinkEnv } from './link.js';
 import { live, type LiveEnv } from './live.js';
@@ -238,10 +238,16 @@ export async function spendPage(env: Required<Pick<PageEnv, 'DB'>> & PageEnv, pe
  * Publishes a page in one call: checks it, brings its files home, keeps it in R2 and its card in D1. Nothing is kept
  * when any part of it is refused.
  */
-export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch, by = 'person'): Promise<[(Manifest & { gates?: Gates }) | { error: string; faults?: Fault[]; gates?: Gates; repair?: { line: string } }, number]> {
+export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch, by = 'person', into?: string): Promise<[(Manifest & { gates?: Gates; changed?: Changed }) | { error: string; faults?: Fault[]; gates?: Gates; repair?: { line: string } }, number]> {
+  // An update (P0-1, updatePage below): the page its maker named, changed in place once it passes the same gate.
+  const was = into === undefined ? null : await rowOf(env.DB, into);
+  if (into !== undefined) {
+    if (!was) return [{ error: 'NOT_FOUND' }, 404];
+    if (was.made_by !== personId || was.origin === SHARED) return [{ error: 'NOT_YOURS' }, 403];
+  }
   // A take of a page of their own goes into that page's tiffin, as a take of its first (src/page/takes.ts).
-  let takeOf: string | null = null, takeTrack: string | null = null;
-  if (b.take_of !== undefined && b.take_of !== null) {
+  let takeOf: string | null = null, takeTrack: string | null = was?.track_id ?? null;
+  if (!was && b.take_of !== undefined && b.take_of !== null) {
     const of = typeof b.take_of === 'string' ? await env.DB.prepare('SELECT id, take_of, track_id FROM pages WHERE id = ? AND made_by = ? AND disabled_at IS NULL').bind(b.take_of, personId).first<{ id: string; take_of: string | null; track_id: string }>() : null;
     if (!of) return [{ error: 'BAD_TAKE' }, 400];
     takeOf = of.take_of ?? of.id; takeTrack = of.track_id;
@@ -249,9 +255,9 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // Every page is published into one of the person's tiffins: by its id, or by its subject (found or made).
   const tiffin = await tiffinFor(env.DB, personId, takeTrack ? { id: takeTrack } : b.tiffin !== undefined ? { id: b.tiffin } : { subject: b.subject, field: b.field }, env);
   if ('error' in tiffin) return tiffin.error === 'TIFFIN_LIMIT' ? [tiffin, 429] : [tiffin.error === 'NOT_FOUND' ? { error: 'NO_TIFFIN' } : { error: 'BAD_TIFFIN' }, 400];
-  const title = text(b.title, 80);
+  const title = was && b.title === undefined ? was.title : text(b.title, 80);
   if (!title) return [{ error: 'BAD_TITLE' }, 400];
-  const subtitle = b.subtitle === undefined || b.subtitle === null ? null : text(b.subtitle, 120);
+  const subtitle = b.subtitle === undefined || b.subtitle === null ? was?.subtitle ?? null : text(b.subtitle, 120);
   if (b.subtitle !== undefined && b.subtitle !== null && !subtitle) return [{ error: 'BAD_SUBTITLE' }, 400];
   if (typeof b.html !== 'string' || b.html.length > PAGE_ALL_MAX * 1.4) return [{ error: 'BAD_HTML' }, 400];
   const lifted = liftInline(rooted(b.html));
@@ -278,16 +284,19 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (sent.some((n) => !kindOf(n))) return [{ error: 'BAD_ASSET' }, 400];
   const names = sent.map(fileOf);
   if (new Set(names).size !== names.length) return [{ error: 'BAD_ASSET' }, 400];
-  const cover = b.cover === undefined || b.cover === null ? null : fileOf(b.cover) ?? String(b.cover);
-  if (cover !== null && !names.includes(cover)) return [{ error: 'BAD_COVER' }, 400];
-  const color = typeof b.color === 'string' && /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : '#121110';
-  const data = JSON.stringify(withoutKit(withoutFresh(b.data ?? null)));
+  const cover = b.cover === undefined || b.cover === null ? was?.cover ?? null : fileOf(b.cover) ?? String(b.cover);
+  // An update may name a file the page already has as its cover.
+  if (cover !== null && !names.includes(cover) && !(was && (cover === was.cover || await env.R2.head(key(was.id, 'assets/' + cover))))) return [{ error: 'BAD_COVER' }, 400];
+  const color = typeof b.color === 'string' && /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : was?.color ?? '#121110';
+  // An update sent no data keeps the data the page has.
+  const newData = !was || b.data !== undefined;
+  const data = newData ? JSON.stringify(withoutKit(withoutFresh(b.data ?? null))) : '';
   if (data.length > MAX_DATA) return [{ error: 'BAD_DATA' }, 400];
   // Held to its tiffin's character, whichever agent made it (src/track/character.ts): what fails goes back to fix.
   const character = tiffin.upkeep?.character ?? null;
   // The static floor is advice to every maker alike (src/make/inspect.ts `heldBy`, decision D2): told, never refused.
   const hold = heldBy(by), gate = inspect(html);
-  const faults = [...htmlFaults(html, character), ...(character ? dataFaults(character, b.data ?? null, tiffin.upkeep!.sources) : [])]
+  const faults = [...htmlFaults(html, character), ...(character && newData ? dataFaults(character, b.data ?? null, tiffin.upkeep!.sources) : [])]
     .filter((f, i, all) => all.findIndex((g) => g.code === f.code && g.at === f.at && g.says === f.says) === i);
   if (faults.length) return [{ error: 'CHECK_FAILED', faults }, 422];
   // S1 hygiene, in the html, before any file is fetched or a box is woken (src/make/hygiene.ts): a secret refuses.
@@ -326,7 +335,12 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     judged = seen.gates;
   }
   if (by === 'person' && !(await spendUpload(env, personId))) return [{ error: 'UPLOAD_LIMIT' }, 429];
+  // An update is checked and played as a new page is, so it spends one of the day's pages too.
   if (!(await spendPage(env, personId))) return [{ error: 'PAGE_LIMIT' }, 429];
+  if (was) {
+    const out = await changed(env, was, { title, subtitle, cover, color, html, sent: b.html as string, assets, data: newData ? data : null, b, by, unchecked, deferred, judged, coverGiven: b.cover !== undefined && b.cover !== null });
+    return [{ ...out, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}) }, 200];
+  }
 
   const id = newId(), now = Date.now();
   await Promise.all([
@@ -356,6 +370,49 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (judged) await recordGate(env.DB, id, judged).catch(() => undefined);
   const k = await linkKey(env, id);
   return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover, color, updated_at: now, lounge_at: null }, env.APP_ORIGIN ?? ''), about, ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}), ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}) }, 200];
+}
+
+/** What an update changed, said back to the agent that sent it. */
+export type Changed = { html: true; files: number; data: boolean; title: boolean };
+
+/**
+ * Writes an update that passed the gate (P0-1): its new files first, its data, and its html last, so the page plays its
+ * old html until everything the new one names is there. Files it had and did not send stay. Its Lounge copy keeps what
+ * was shared, its data aside (patchData): the owner shares again to bring the copy up to date.
+ */
+async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was: Row & { link_gen: number }, u: { title: string; subtitle: string | null; cover: string | null; color: string; html: string; sent: string; assets: Asset[]; data: string | null; b: Record<string, unknown>; by: string; unchecked: boolean; deferred: boolean; judged: Gates | null; coverGiven: boolean }): Promise<Manifest & { changed: Changed; link?: string }> {
+  const id = was.id, now = Math.max(Date.now(), was.updated_at + 1);
+  await Promise.all([
+    ...u.assets.map((a) => env.R2.put(key(id, 'assets/' + a.name), a.bytes, { httpMetadata: { contentType: a.type } })),
+    ...(u.data !== null ? [env.R2.put(key(id, 'data.json'), u.data, { httpMetadata: { contentType: 'application/json' } })] : []),
+  ]);
+  if (u.html !== u.sent) await env.R2.put(key(id, 'sent.html'), u.sent, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
+  else await env.R2.delete(key(id, 'sent.html'));
+  await env.R2.put(key(id, 'index.html'), u.html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
+  // What it is about stays as its upload said, unless the update says it again (tags.ts); what the html is like is read again.
+  const before = featRead((await env.DB.prepare('SELECT feat FROM pages WHERE id = ?').bind(id).first<{ feat: string | null }>())?.feat ?? null);
+  const about = u.b.category !== undefined || u.b.tags !== undefined || u.b.audience !== undefined ? aboutOf(u.b, u.title, null) : before?.cat ? { cat: before.cat, ...(before.tags ? { tags: before.tags } : {}), ...(before.aud ? { aud: before.aud } : {}) } : undefined;
+  await env.DB.prepare('UPDATE pages SET title = ?, subtitle = ?, cover = ?, color = ?, updated_at = ?, feat = ? WHERE id = ?')
+    .bind(u.title, u.subtitle, u.cover, u.color, now, JSON.stringify(featOf(u.html, u.color, about)), id).run();
+  if (u.data !== null) {
+    await revise(env, id, u.data, u.by, now);
+    const copy = await copyIdOf(id);
+    if (await env.DB.prepare('SELECT 1 FROM pages WHERE id = ? AND origin = ? AND made_by = ?').bind(copy, SHARED, was.made_by).first()) await env.R2.put(key(copy, 'data.json'), u.data, { httpMetadata: { contentType: 'application/json' } });
+  }
+  await kept(env.DB, was.track_id, u.by, now);
+  // Its first screen changed: a cover tiffin shot is shot again; a cover the maker chose stays.
+  const wait = (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT;
+  if (!u.coverGiven && (u.cover === null || u.cover === COVER_NAME) && wait && env.CSIDE) wait(coverNow(env as Parameters<typeof coverNow>[0], id).catch(() => false));
+  await env.DB.prepare('UPDATE page_meta SET unchecked = ?, look_due = ? WHERE page_id = ?').bind(u.unchecked ? 1 : 0, u.unchecked && u.deferred ? now : null, id).run().catch(() => undefined);
+  if (u.judged) await recordGate(env.DB, id, u.judged).catch(() => undefined);
+  const k = await linkKey(env, id);
+  return { ...manifestOf({ ...was, title: u.title, subtitle: u.subtitle, cover: u.cover, color: u.color, updated_at: now }, env.APP_ORIGIN ?? ''), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}),
+    changed: { html: true, files: u.assets.length, data: u.data !== null, title: u.title !== was.title } };
+}
+
+/** An agent's fix to a page it put up: the same page, id and link, checked at the same gate as a new one (P0-1). */
+export async function updatePage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, b: Record<string, unknown>, get: Fetch = fetch, by = 'person') {
+  return publishPage(env, personId, b, get, by, id);
 }
 
 /**
