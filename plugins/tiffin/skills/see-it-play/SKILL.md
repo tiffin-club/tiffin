@@ -40,6 +40,10 @@ tiffin anything.
    the screen that changed since the one before (`moved`), naming the `stillest` and the `liveliest`. A page
    whose clock runs by `tiffinseek` (tk.scrub) is shown each second at once; any other is played for real. It needs
    Playwright (`npm i -D playwright && npx playwright install chromium`).
+   Where Playwright cannot run here, and once more before it goes up, the tiffin MCP server's `preview_page {html or
+   upload_id, at, touch}` plays the page in tiffin's own browser as tiffin serves it, puts a real finger on it and gives
+   back its frames, what publishing would send it back for, and publishes nothing. tiffin's browser has only so much time
+   a day, so do the looking again and again here.
 5. **Judge it, then make it again.** Open `sheet.png` and read it as people on tiffin read a page (from what they
    kept and what they left). Against a reference, name what differs at each second.
 

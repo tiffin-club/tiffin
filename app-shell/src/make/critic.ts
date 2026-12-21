@@ -88,17 +88,21 @@ export const ERRS = '(window.__tiffinErrs||[])';
 
 const settle = 'new Promise(function(r){requestAnimationFrame(function(){requestAnimationFrame(function(){setTimeout(r,120)})})})';
 const seek = (t: number): string => `(dispatchEvent(new CustomEvent('tiffinseek',{detail:{t:${t}}})), ${settle})`;
-/** A finger drags across the largest thing on the screen that takes touch (a canvas, or what has touch-action none). */
-const DRAG = `(async function(){
+/** The largest thing on the screen that takes touch (a canvas, a range, or what has touch-action none), or null. */
+export const TOUCHABLE = `(function(){
   var best=null,area=0;document.querySelectorAll('canvas,[style*="touch-action"],input[type=range],*').forEach(function(e){
     var s=getComputedStyle(e);if(!(e.tagName==='CANVAS'||s.touchAction==='none'||e.type==='range'))return;
     var b=e.getBoundingClientRect();if(s.visibility==='hidden'||+s.opacity===0||b.width<40||b.height<40)return;
     var a=Math.min(b.width,390)*Math.min(b.height,844);if(a>area){area=a;best=e}});
+  return best})()`;
+/** A finger drags across the largest thing on the screen that takes touch (a canvas, or what has touch-action none). */
+const DRAG = `(async function(){
+  var best=${TOUCHABLE};
   if(!best)return false;var b=best.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height/2;
   function p(t,dx,dy){best.dispatchEvent(new PointerEvent(t,{pointerId:7,pointerType:'touch',isPrimary:true,bubbles:true,cancelable:true,clientX:x+dx,clientY:y+dy,buttons:t==='pointerup'?0:1}))}
   p('pointerdown',0,0);for(var i=1;i<=10;i++){await new Promise(function(r){requestAnimationFrame(r)});p('pointermove',i*14,i*4)}p('pointerup',140,40);
   await new Promise(function(r){setTimeout(r,450)});return true;})()`;
-const FRAMES = `(function(){var v=Object.values(window.__tiffinFrames||{}).slice(10).sort(function(a,b){return a-b});return v.length?v[Math.floor(v.length*.95)]:null})()`;
+export const FRAMES = `(function(){var v=Object.values(window.__tiffinFrames||{}).slice(10).sort(function(a,b){return a-b});return v.length?v[Math.floor(v.length*.95)]:null})()`;
 /*
  * How far across a wide screen the front reaches. What it shows is its words, by their own extent (a range
  * over each text node, not the block that holds it, which runs the full width), and its pictures, drawings and media.
