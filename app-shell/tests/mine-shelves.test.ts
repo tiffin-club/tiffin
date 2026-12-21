@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { shelvesOf } from '../web/src/shelves.js';
+import { lastVisit, shelvesOf } from '../web/src/shelves.js';
+
+const DAY = 24 * 3600_000;
 
 const read = (f: string) => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
 const c = (tr: string, o: { count?: number; seen?: number; fresh?: boolean; latest?: number; began?: number } = {}) => ({ tr, count: 1, seen: 0, fresh: false, latest: 0, began: 0, ...o });
@@ -10,20 +12,37 @@ const c = (tr: string, o: { count?: number; seen?: number; fresh?: boolean; late
  * they started and did not finish; All, every tiffin in an order that never moves.
  */
 describe('Mine as New, Continue and All', () => {
-  it('New is every tiffin whose latest chapter the person has not seen, newest first', () => {
-    const s = shelvesOf([c('a', { fresh: true, latest: 1 }), c('b', { fresh: false, latest: 9 }), c('c', { fresh: true, latest: 5 })]);
+  // P1-7 and P2-18 (audit 12-21): New held 18 and Continue 3, and all 21 came again in All. One tiffin stands on one
+  // shelf, Continue before New before All; New is only what came since the last visit.
+  it('New is a tiffin not yet begun whose latest chapter came since the last visit, newest first', () => {
+    const s = shelvesOf([c('a', { fresh: true, latest: 11 }), c('b', { fresh: false, latest: 19 }), c('c', { fresh: true, latest: 15 }), c('old', { fresh: true, latest: 9 })], 10);
     expect(s.fresh.map((x) => x.tr)).toEqual(['c', 'a']);
   });
-  it('Continue is a tiffin begun and not finished, its latest seen, and none of New', () => {
-    const s = shelvesOf([c('a', { count: 3, seen: 1, latest: 2 }), c('b', { count: 3, seen: 3 }), c('c', { count: 3, seen: 1, fresh: true }), c('d', { count: 4, seen: 2, latest: 7 }), c('e', { count: 2 })]);
-    expect(s.going.map((x) => x.tr)).toEqual(['d', 'a']);
+  it('Continue is a tiffin begun and not finished, a new chapter in it or not, newest first', () => {
+    const s = shelvesOf([c('a', { count: 3, seen: 1, latest: 2 }), c('b', { count: 3, seen: 3 }), c('c', { count: 3, seen: 1, fresh: true, latest: 20 }), c('d', { count: 4, seen: 2, latest: 7 }), c('e', { count: 2 })], 10);
+    expect(s.going.map((x) => x.tr)).toEqual(['c', 'd', 'a']);
   });
-  it('All is every tiffin, by when it began, newest first: what happens in it never moves it', () => {
-    const s = shelvesOf([c('a', { began: 1, latest: 99, fresh: true }), c('b', { began: 3 }), c('c', { began: 2 })]);
-    expect(s.all.map((x) => x.tr)).toEqual(['b', 'c', 'a']);
+  it('All is every other tiffin, by when it began, newest first: what happens in it never moves it', () => {
+    const s = shelvesOf([c('a', { began: 1, latest: 99, fresh: true }), c('b', { began: 3 }), c('c', { began: 2 }), c('d', { began: 4, count: 2, seen: 1 })], 10);
+    expect(s.all.map((x) => x.tr)).toEqual(['b', 'c']);
+  });
+  it('stands each tiffin on one shelf only', () => {
+    const all = Array.from({ length: 40 }, (_, i) => c(`t${i}`, { count: 1 + (i % 4), seen: i % 3, fresh: i % 2 === 0, latest: i, began: i }));
+    const s = shelvesOf(all, 20);
+    const trs = [...s.going, ...s.fresh, ...s.all].map((x) => x.tr);
+    expect(new Set(trs).size).toBe(40);
+    expect(trs).toHaveLength(40);
+  });
+  it('a visit is a launch of the app: the last one is read once, and this one kept for the next', () => {
+    const store = new Map<string, string>([['tiffin.mine.at', '1000']]);
+    const s = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+    expect(lastVisit(s, 5000)).toBe(1000);
+    expect(store.get('tiffin.mine.at')).toBe('5000');
+    // The first visit, with none before it: a week back.
+    expect(lastVisit({ getItem: () => null, setItem: () => {} }, 8 * DAY)).toBe(DAY);
   });
   it('sorts once a visit: the shelves are worked out when the covers come, and a cover played stays where it was until the next visit', () => {
-    expect(read('MineCovers.tsx')).toMatch(/useMemo\(\(\) => shelvesOf\(covers\), \[covers\]\)/);
+    expect(read('MineCovers.tsx')).toMatch(/useMemo\(\(\) => shelvesOf\(covers, SINCE\), \[covers\]\)/);
     expect(read('App.tsx')).toMatch(/void mineTiffins\(\)\.then\(\(c\) => \{ if \(on\) setCovers\(c\); \}\); return \(\) => \{ on = false; \}; \}, \[loaded, tab, sheetOf, me\?\.person\?\.email\]\);/);
   });
   it('lays the shelves one above the other on one screen, each going sideways, and folds a shelf with nothing in it', () => {
