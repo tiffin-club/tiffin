@@ -7,7 +7,7 @@ import { Linkup } from './Linkup.js';
 import { Tones } from './Tones.js';
 import { TurnPicker, turnName, turnWord } from './Turnings.js';
 import type { Turning } from './turning.js';
-import { GoogleG, Heart, Star, Trash as TrashIcon } from './icons.js';
+import { Chapters, GoogleG, Heart, Star, Trash as TrashIcon } from './icons.js';
 import { Trash } from './Trash.js';
 import { Templates } from './Templates.js';
 
@@ -116,7 +116,7 @@ export function Profile(p: ProfileProps): JSX.Element {
             <Row icon={<Star size={20} />} label="Favorites" value={p.marks.favorite.length} empty={!p.marks.favorite.length} onClick={() => { if (p.marks.favorite.length) p.onOpen('favorite'); }} />
             <Row icon={<Heart size={20} />} label="Liked" value={p.marks.like.length} empty={!p.marks.like.length} onClick={() => { if (p.marks.like.length) p.onOpen('like'); }} />
             <Row icon={<TrashIcon />} label="Trash" onClick={() => setPage('trash')} />
-            <Row label="Templates" onClick={() => setPage('templates')} />
+            <Row icon={<Chapters />} label="Templates" onClick={() => setPage('templates')} />
           </div>
           </>}
           <div className="pf-group">
