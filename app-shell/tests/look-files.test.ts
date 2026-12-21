@@ -56,6 +56,11 @@ describe('the look plays a page from its own files, at every path it names them'
     expect(LOOK_VERSION).not.toBe('look-2026-12-19');
   });
 
+  it('a refusal kept before a kept Google Fonts stylesheet was left out of the look is played again, not reused', () => {
+    // Kudos Garden was refused as throwing a 404 by the box before #817; the same upload got that refusal back for a day.
+    expect(LOOK_VERSION).not.toBe('look-2026-12-21b');
+  });
+
   it('a publish sends the look every file the page has, named in its html or not; past what the box takes, the ones its text names', () => {
     const asset = (name: string, bytes: number, text = ''): { name: string; type: string; bytes: Uint8Array } => ({ name, type: /\.js$/.test(name) ? 'text/javascript' : 'image/jpeg', bytes: text ? new TextEncoder().encode(text) : new Uint8Array(bytes) });
     const all = [asset('js/app.js', 0, "fetch('sub/data.json'); img.src = 'img/' + n + '.jpg'"), asset('sub/data.json', 10), asset('img/1.jpg', 10)];
