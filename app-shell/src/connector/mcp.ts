@@ -10,6 +10,20 @@ import { bearer } from './oauth.js';
 import { historyOf, pagesIn, patchData, publishPage, revertPage, rowOf, updatePage } from '../page/bundle.js';
 import { current, versionOf } from '../page/versions.js';
 import { trashOf, trashPage, untrashPage } from '../page/trash.js';
+import { createDataset, DATASET_CHARS, DATASET_ROWS, DATASETS_A_PERSON, dropDataset, listDatasets, PAGE_DATASETS, PLAY_CHARS, readDataset, ROW_CHARS, ROWS_A_CALL, writeRows } from '../page/datasets.js';
+/** What a dataset tool says when it refuses. */
+const DATA_SAID: Record<string, string> = {
+  NO_DATASET: 'The person has no dataset of that name here: list_datasets names theirs.',
+  BAD_NAME: 'A dataset\'s name is lower-case letters, digits, - and _, up to 40, starting with a letter or digit.',
+  BAD_VISIBILITY: 'visibility is private or link.',
+  DATASET_LIMIT: `The person keeps ${DATASETS_A_PERSON} datasets at most: delete_dataset one they no longer use, when they say so.`,
+  BAD_ROWS: `rows is an object of 1 to ${ROWS_A_CALL} row keys (up to 200 characters each), each to a JSON value or null.`,
+  ROW_TOO_BIG: `One row is past ${ROW_CHARS / 1024} KB of JSON: make it smaller. Nothing was written.`,
+  DATASET_FULL: `That would take the dataset past ${DATASET_ROWS} rows. Nothing was written.`,
+  DATASET_TOO_BIG: `That would take the dataset past ${DATASET_CHARS / 1024} KB of JSON, the most a page is handed. Nothing was written: take rows out, or split it into two datasets.`,
+  MARKUP: 'A row holds markup (a tag, a handler or a script link): rows are text and numbers, and the page draws them. Nothing was written.',
+  WRITE_LIMIT: 'Too many writes in a minute: wait a minute and send them again, more rows to a call.',
+};
 import { align, alignmentOf, tiffinFor, tiffinsOf, type Tiffin } from '../track/align.js';
 import { keepOfHtml, pipeInto, readSource, sourceOf } from '../track/sources.js';
 import { quoted } from '../safety/outside.js';
@@ -92,6 +106,8 @@ const PUBLISH_PROPS = {
   category: { type: 'string', enum: Object.keys(CATEGORIES), description: 'The one category it is shown under: ' + Object.entries(CATEGORIES).map(([k, v]) => `${k} (${v})`).join(', ') + '. Pick the closest; tiffin uses it to introduce and recommend the page' },
   tags: { type: 'array', maxItems: TAGS_MAX, items: { type: 'string', maxLength: TAG_LEN }, description: 'A few short tags of your own on what it is about (subject, place, people, kind of work), lower case, such as "f1", "2026 season", "data story". tiffin recommends by them, by plain code' },
   audience: { type: 'array', maxItems: AUDIENCE_MAX, items: { type: 'string', maxLength: TAG_LEN }, description: 'Your own judgement of who it serves best, in a few words each, such as "f1 fans", "seoul commuters", "luxury buyers"' },
+  // P1-1 (2026-12-21): the person's datasets this page reads, by name.
+  datasets: { type: 'array', maxItems: PAGE_DATASETS, items: { type: 'string' }, description: `The person's datasets this page reads, by name (list_datasets): the page gets them read-only in window.__TIFFIN_DATASETS__ from its first frame, as {name: {row key: value}}, kept up as the rows change with no new version of the page. A name the viewer may not have (a private dataset, played by someone other than the person), that does not exist, or past ${PLAY_CHARS / 1024} KB together with the ones before it, arrives as null. On update_page, [] stops reading them; left out, it reads what it did` },
 };
 
 const TOOLS = [
@@ -145,6 +161,7 @@ const TOOLS = [
       category: PUBLISH_PROPS.category,
       tags: PUBLISH_PROPS.tags,
       audience: PUBLISH_PROPS.audience,
+      datasets: PUBLISH_PROPS.datasets,
       appeal: { type: 'string', description: 'Only when a page was refused with PHISHING and the refusal is wrong: one line on what the page is for, at most 500 characters. A person reads it before the page can go up; send the same page again later to see the answer' },
       color: { type: 'string', description: 'Its ground colour while it loads, as #rrggbb' },
       meta: { type: 'object', description: 'Optional: what making this page took, as you measured it. It is kept with the page as your own word, beside what tiffin measures for its own agent, so the two can be compared. Leave out what you do not know.', properties: {
@@ -188,7 +205,7 @@ const TOOLS = [
       subtitle: { type: 'string', description: 'A new line under it, at most 120 characters' },
       cover: PUBLISH_PROPS.cover,
       color: { type: 'string', description: 'Its ground colour while it loads, as #rrggbb' },
-      category: PUBLISH_PROPS.category, tags: PUBLISH_PROPS.tags, audience: PUBLISH_PROPS.audience,
+      category: PUBLISH_PROPS.category, tags: PUBLISH_PROPS.tags, audience: PUBLISH_PROPS.audience, datasets: PUBLISH_PROPS.datasets,
     }, required: ['id', 'change_description'], additionalProperties: false },
     annotations: { title: 'Change a page of mine', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     _meta: { 'openai/outputTemplate': CARD_URI, ui: { resourceUri: APP_URI }, 'openai/toolInvocation/invoking': 'Changing the page', 'openai/toolInvocation/invoked': 'Changed' },
@@ -262,6 +279,37 @@ const TOOLS = [
     description: 'Give a page you published new data, without making it again: the page reads it as window.__INITIAL_DATA__ the next time it opens. Use it when what the page is about moves (a score, a price, a forecast).',
     inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The page\'s id, pg_...' }, data: { description: 'Its whole new data' }, change_description: { type: 'string', maxLength: 200, description: 'Optional: what changed, in a line the person would read in the page\'s history' } }, required: ['id', 'data'], additionalProperties: false },
     annotations: { title: 'Update a page\'s data', readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  },
+  // P1-1 (Moonwalk adoption, 2026-12-21): a person's datasets, the rows several of their pages read. Written here only.
+  {
+    name: 'list_datasets',
+    description: 'The person\'s datasets: named tables of rows, kept outside any page, that their pages read by name. Each with whether it is private (only the person, playing the page, gets it) or link (whoever plays the page gets it), its rows and size.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { title: 'My datasets', readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: 'get_dataset',
+    description: `The rows of one of the person's datasets, by key, ${ROWS_A_CALL} at a time: give after (the last key you have) for the next ones.`,
+    inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'The dataset\'s name' }, after: { type: 'string', description: 'Optional: the rows after this key' } }, required: ['name'], additionalProperties: false },
+    annotations: { title: 'Read my dataset', readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: 'create_dataset',
+    description: `Make a dataset for the person: a named table of rows several of their pages read (publish_page or update_page with datasets). Lower-case letters, digits, - and _, up to 40. private (the default): only the person gets it, playing the page; link: whoever plays the page gets it. Called with a name they already have, it sets its visibility. ${DATASETS_A_PERSON} datasets at most, ${DATASET_ROWS} rows each, ${DATASET_CHARS / 1024} KB of JSON together.`,
+    inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'Its name, such as "league-table"' }, visibility: { type: 'string', enum: ['private', 'link'], description: 'Who gets it with a page: private (the default) or link' } }, required: ['name'], additionalProperties: false },
+    annotations: { title: 'Make a dataset', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'write_dataset_rows',
+    description: `Put rows into one of the person's datasets, by key, all or none: a value (any JSON, text and numbers with no markup) puts that row in place of the one it had; null takes the row out. Up to ${ROWS_A_CALL} rows a call. Every page that reads the dataset shows the new rows the next time it opens. No earlier rows are kept: what you replace is gone.`,
+    inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'The dataset\'s name' }, rows: { type: 'object', description: '{row key: value, or null to take it out}', additionalProperties: true } }, required: ['name', 'rows'], additionalProperties: false },
+    annotations: { title: 'Write rows of my dataset', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'delete_dataset',
+    description: 'Take one of the person\'s datasets away, rows and all, when they ask. A page that reads it gets null from then on. It cannot be brought back.',
+    inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'The dataset\'s name' } }, required: ['name'], additionalProperties: false },
+    annotations: { title: 'Delete my dataset', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   },
   {
     name: 'tiffin_pages',
@@ -392,6 +440,7 @@ const SAID: Record<string, string> = {
   BAD_CADENCE: 'Cadence is daily or weekly.',
   BAD_TITLE: 'Give the page a title of at most 80 characters.',
   BAD_SUBTITLE: 'The subtitle is one line of at most 120 characters.',
+  BAD_DATASETS: `datasets is a list of up to ${PAGE_DATASETS} names of the person's datasets, each once (list_datasets).`,
   BAD_HTML: 'Give the whole page as one html document of at most 10 MB (30 MB with its files), once data: pictures in it are taken out into assets (that is done for you).',
   BAD_DATA: 'The data must be JSON of at most 6 MB.',
   BAD_ASSET: 'Each asset needs a path with one of the extensions listed (folders allowed, such as img/pic.jpg; no .., no leading /, no empty folder), named once, and an https address or base64.',
@@ -552,6 +601,28 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const [out] = await trashPage(at, who.person, page, by);
           if ('error' in out) return ok(m.id, text(SAID[out.error] ?? out.error, true));
           return ok(m.id, text(`${page} is in the Trash: it plays and shares nowhere. restore_page brings it back until ${new Date(out.until).toISOString().slice(0, 10)}; then it is erased.`));
+        }
+        if (name === 'list_datasets' || name === 'get_dataset' || name === 'create_dataset' || name === 'write_dataset_rows' || name === 'delete_dataset') {
+          const at = { ...env, DB: env.DB! };
+          if (name === 'list_datasets') {
+            const l = await listDatasets(at, who.person);
+            return ok(m.id, text(l.length ? l.map((d) => `${d.name} (${d.visibility}): ${d.rows} row${d.rows === 1 ? '' : 's'}, ${Math.ceil(d.chars / 1024)} KB, changed ${new Date(d.updated_at).toISOString().slice(0, 16).replace('T', ' ')} UTC`).join('\n') : 'No datasets yet: create_dataset makes one.'));
+          }
+          if (name === 'get_dataset') {
+            const d = await readDataset(at, who.person, args.name, args.after);
+            if ('error' in d) return ok(m.id, text(DATA_SAID[d.error]!, true));
+            return ok(m.id, text(`${d.name} (${d.visibility}): ${d.rows} row${d.rows === 1 ? '' : 's'}${d.list.length ? '' : ', none after that key'}\n${d.list.map((r) => `${JSON.stringify(r.key)}: ${quoted(JSON.stringify(r.value), 2000)}`).join('\n')}${d.next ? `\nmore after ${JSON.stringify(d.next)}` : ''}`));
+          }
+          if (name === 'create_dataset') {
+            const d = await createDataset(at, who.person, args.name, args.visibility);
+            if ('error' in d) return ok(m.id, text(DATA_SAID[d.error]!, true));
+            return ok(m.id, text(`${d.created ? 'Made' : 'Already there'}: ${d.name}, ${d.visibility}. A page reads it when publish_page or update_page names it in datasets.`));
+          }
+          if (name === 'delete_dataset') return ok(m.id, (await dropDataset(at, who.person, args.name)) ? text(`${String(args.name)} is gone, rows and all.`) : text(DATA_SAID.NO_DATASET!, true));
+          const w = await writeRows(at, who.person, args.name, args.rows, by);
+          if ('error' in w) return ok(m.id, text(DATA_SAID[w.error]!, true));
+          console.log(JSON.stringify({ level: 'info', event: 'dataset.write', by, put: w.put, removed: w.removed }));
+          return ok(m.id, text(`${String(args.name)}: ${w.put} put, ${w.removed} taken out; now ${w.rows} row${w.rows === 1 ? '' : 's'}, ${Math.ceil(w.chars / 1024)} KB.`));
         }
         if (name === 'page_status') {
           const id = String(args.id ?? '');

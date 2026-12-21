@@ -58,7 +58,7 @@ describe('the magazine, as the agent that uploads is told it (owner 2026-12-20)'
     expect(readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8')).toMatch(/'about' in out && out\.about \? `\\n\$\{aboutLine\(out\.about\)\}`/);
   });
   it('carries what a page is about into its Lounge copy, where the Lounge reads it', () => {
-    expect(readFileSync(new URL('../src/page/copy.ts', import.meta.url), 'utf8')).toMatch(/feat = excluded\.feat[\s\S]*SHARED, env\.PLACE \?\? '', r\.feat\)/);
+    expect(readFileSync(new URL('../src/page/copy.ts', import.meta.url), 'utf8')).toMatch(/feat = excluded\.feat[\s\S]*SHARED, env\.PLACE \?\? '', r\.feat[,)]/);
   });
 });
 

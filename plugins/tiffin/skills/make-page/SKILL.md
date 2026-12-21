@@ -30,6 +30,9 @@ plays sandboxed, so it is built to stand alone.
 4. Put what will change (scores, prices, forecasts, lists) in `data`; the page reads it as
    `window.__INITIAL_DATA__` on its first frame. Later, `set_page_data` changes it without making the page again,
    and `update_page` with its id changes the page itself under the same link (say what changed in `change_description`).
+   Data several pages show (one league table, one price list) goes in a dataset instead: `create_dataset`, then
+   `write_dataset_rows`, and name it in `datasets` when you publish each page; every one reads it, read-only, as
+   `window.__TIFFIN_DATASETS__[name]` (rows by key), and one write changes them all.
    Data from a public JSON API with no key is kept by `publish_page`'s `keep` (`url`, `gives`, `pick`, `into`). Add
    `every` (seconds, 30 at least) for a live page: while someone watches it, tiffin reads the API that often, once for
    everyone watching. Call `tiffin.live(function (data, said) {...})` in the page: it hears each new value (also the
