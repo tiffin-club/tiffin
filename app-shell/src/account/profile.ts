@@ -84,6 +84,8 @@ export async function profile(request: Request, env: ProfileEnv): Promise<Respon
       db.prepare('DELETE FROM page_state WHERE person_id = ?').bind(p.id),
       db.prepare('DELETE FROM page_seen WHERE person_id = ?').bind(p.id),
       db.prepare('DELETE FROM pages WHERE made_by = ?').bind(p.id),
+      db.prepare('DELETE FROM dataset_rows WHERE dataset_id IN (SELECT id FROM datasets WHERE person_id = ?)').bind(p.id),
+      db.prepare('DELETE FROM datasets WHERE person_id = ?').bind(p.id),
       db.prepare('DELETE FROM tracks WHERE person_id = ?').bind(p.id),
       ...['marks', 'published', 'plans', 'app_tokens', 'sessions', 'hermes_seats', 'hermes_lines', 'talk_lines', 'signals'].map((t) => db.prepare(`DELETE FROM ${t} WHERE person_id = ?`).bind(p.id)),
       db.prepare("DELETE FROM spend WHERE key LIKE '%:' || ?").bind(p.id),

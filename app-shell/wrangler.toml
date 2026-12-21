@@ -39,6 +39,12 @@ name = "LIVE_LIMIT"
 namespace_id = "7301"
 simple = { limit = 10, period = 60 }
 
+# Datasets (src/page/datasets.ts): one person writes rows at most 30 times a minute. Free; counted per Cloudflare location.
+[[ratelimits]]
+name = "DATASET_LIMIT"
+namespace_id = "7311"
+simple = { limit = 30, period = 60 }
+
 [[d1_databases]]
 binding = "DB"
 database_name = "tiffin"
@@ -80,6 +86,11 @@ triggers = { crons = ["*/30 * * * *"] }
 name = "LIVE_LIMIT"
 namespace_id = "7302"
 simple = { limit = 10, period = 60 }
+
+[[env.staging.ratelimits]]
+name = "DATASET_LIMIT"
+namespace_id = "7312"
+simple = { limit = 30, period = 60 }
 
 [[env.staging.d1_databases]]
 binding = "DB"
@@ -125,6 +136,11 @@ triggers = { crons = [] }
 name = "LIVE_LIMIT"
 namespace_id = "7303"
 simple = { limit = 10, period = 60 }
+
+[[env.hermes.ratelimits]]
+name = "DATASET_LIMIT"
+namespace_id = "7313"
+simple = { limit = 30, period = 60 }
 
 [[env.hermes.d1_databases]]
 binding = "DB"

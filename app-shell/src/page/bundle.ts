@@ -38,6 +38,7 @@ import { take } from '../make/held.js';
 import { briefKitOf, withKit, withoutKit } from '../make/briefkit.js';
 import { metaOf, recordGate, recordReported, reportedOf } from './meta.js';
 import { audit } from './audit.js';
+import { bindingOf, datasetsFor } from './datasets.js';
 import { dayCap, spendUpload } from '../track/quota.js';
 
 /*
@@ -186,8 +187,8 @@ export function liftInline(html: string): { html: string; assets: { name: string
 const scriptJson = (v: unknown): string => JSON.stringify(v ?? null).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, (c) => '\\u' + c.charCodeAt(0).toString(16));
 
 /** The page with its data set before anything of its own runs. */
-export function withInitialData(html: string, data: unknown, at = ''): string {
-  const put = `${at ? `<base href="${at}">` : ''}<script>window.__INITIAL_DATA__=${scriptJson(data)}</script>`;
+export function withInitialData(html: string, data: unknown, at = '', sets?: Record<string, unknown>): string {
+  const put = `${at ? `<base href="${at}">` : ''}<script>window.__INITIAL_DATA__=${scriptJson(data)}${sets ? `;window.__TIFFIN_DATASETS__=${scriptJson(sets)}` : ''}</script>`;
   const head = html.match(/<head\b[^>]*>/i);
   if (head && head.index !== undefined) { const i = head.index + head[0].length; return html.slice(0, i) + put + html.slice(i); }
   const root = html.match(/<html\b[^>]*>/i) ?? html.match(/<!doctype[^>]*>/i);
@@ -271,6 +272,9 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (!title) return [{ error: 'BAD_TITLE' }, 400];
   const subtitle = b.subtitle === undefined || b.subtitle === null ? was?.subtitle ?? null : text(b.subtitle, 120);
   if (b.subtitle !== undefined && b.subtitle !== null && !subtitle) return [{ error: 'BAD_SUBTITLE' }, 400];
+  // The datasets it reads (P1-1): left as they were when an update does not name them.
+  const reads = bindingOf(b.datasets);
+  if (reads && 'error' in reads) return [reads, 400];
   if (typeof b.html !== 'string' || b.html.length > PAGE_ALL_MAX * 1.4) return [{ error: 'BAD_HTML' }, 400];
   const lifted = liftInline(rooted(b.html));
   // Its Google Fonts are kept by tiffin and its http links made https (owner 12-21): it looks and links as it was made,
@@ -350,6 +354,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // An update is checked and played as a new page is, so it spends one of the day's pages too.
   if (!(await spendPage(env, personId))) return [{ error: 'PAGE_LIMIT' }, 429];
   if (was) {
+    if (reads) await env.DB.prepare('UPDATE pages SET datasets = ? WHERE id = ?').bind(reads.length ? JSON.stringify(reads) : null, was.id).run();
     const out = await changed(env, was, { title, subtitle, cover, color, html, sent: b.html as string, assets, data: newData ? data : null, b, by, message: typeof b.change_description === 'string' ? b.change_description.trim().slice(0, 200) || null : null, unchecked, deferred, judged, coverGiven: b.cover !== undefined && b.cover !== null });
     return [{ ...out, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}) }, 200];
   }
@@ -366,8 +371,8 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // What it is like, read once now from its own html (src/page/feat.ts), and what it is about, as its upload said (tags.ts):
   // the person's device orders the Lounge by them.
   const about = aboutOf(b, title, tiffin.subject ?? (typeof b.subject === 'string' ? b.subject : null));
-  await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, origin, take_of, place, feat) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, tiffin.id, personId, title, subtitle, cover, color, now, now, originOf(by), takeOf, placeOf(env), JSON.stringify(featOf(html, color, about))).run();
+  await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, origin, take_of, place, feat, datasets) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, tiffin.id, personId, title, subtitle, cover, color, now, now, originOf(by), takeOf, placeOf(env), JSON.stringify(featOf(html, color, about)), reads?.length ? JSON.stringify(reads) : null).run();
   const dataSha = await revise(env, id, data, by, now);
   // Its history begins (P0-2): version 1, the page as it was put up.
   await record(env.DB, id, { title, subtitle, cover, color, html: await shaOf(html), sent: html !== b.html ? await shaOf(b.html as string) : null, data: dataSha, files: await filesOfAssets(assets), by, via: viaOf(by), message: typeof b.change_description === 'string' ? b.change_description.slice(0, 200) : null }, now);
@@ -597,9 +602,13 @@ export async function replaceHtml(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
 export async function playable(env: { DB: D1Database; R2: R2Bucket }, id: string, viewer: string | null, at: string): Promise<{ html: string; data: unknown } | null> {
   const [html, kept] = await Promise.all([env.R2.get(key(id, 'index.html')), dataOf(env.R2, id)]);
   if (!html) return null;
-  const kit = briefKitOf((await env.DB.prepare('SELECT t.kit FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ?').bind(id).first<{ kit: string | null }>())?.kit ?? null);
+  // One read, as before: its tiffin's kit, and the datasets it names (P1-1), read only when it names any.
+  const row = await env.DB.prepare('SELECT t.kit, p.made_by, p.place, p.datasets FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ?').bind(id).first<{ kit: string | null; made_by: string; place: string; datasets: string | null }>();
+  const kit = briefKitOf(row?.kit ?? null);
   const data = withKit(viewer ? freshFor(kept, await seenOf(env.DB, id, viewer)) : kept, kit);
-  return { html: withBridge(withSound(withWorkers(withInitialData(withPresets(withFonts(withFloor(pinnedThree(await html.text())))), data, at)))), data };
+  const named = row?.datasets ? JSON.parse(row.datasets) as string[] : [];
+  const sets = named.length ? await datasetsFor(env.DB, row!.made_by, row!.place, named, viewer) : undefined;
+  return { html: withBridge(withSound(withWorkers(withInitialData(withPresets(withFonts(withFloor(pinnedThree(await html.text())))), data, at, sets)))), data };
 }
 
 /** What one person kept on a page (tiffin.action), {} when nothing. */
