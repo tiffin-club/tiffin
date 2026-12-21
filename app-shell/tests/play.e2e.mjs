@@ -46,7 +46,7 @@ try {
   const seen = [];
   await app.exposeFunction('__seen', (m) => seen.push(m));
   // What each page says, and whether it is said by a page that is not the one on stage (`away`).
-  await app.addInitScript(() => addEventListener('message', (e) => { if (e.data && e.data.tiffin) window.__seen({ ...e.data, away: document.querySelector('.player-stage iframe[aria-hidden="false"]')?.contentWindow !== e.source }); }));
+  await app.addInitScript(() => addEventListener('message', (e) => { if ([...document.querySelectorAll('.card-live')].some((f) => f.contentWindow === e.source)) return; if (e.data && e.data.tiffin) window.__seen({ ...e.data, away: document.querySelector('.player-stage iframe[aria-hidden="false"]')?.contentWindow !== e.source }); }));
   await app.goto(BASE + '/');
   // The home (owner 2026-12-20, final): the Lounge first, every time; its featured page (the newest not yet read) full screen
   // first, one work full screen at a time and a sideways swipe to the next; nothing plays. The pill, and only the pill, turns the cube to Mine.
@@ -57,7 +57,12 @@ try {
   };
   await app.locator('.face[data-face="lounge"][data-on] .shelf[data-shelf="featured"] [data-page="first"]').waitFor({ timeout: 8000 }).catch(() => fail('the Lounge does not open on its featured page'));
   await app.locator('.shelf[data-shelf="lounge"] [data-page="ridge"]').first().waitFor({ state: 'attached' });
-  if (await app.locator('iframe').count()) fail('a page plays in the Lounge');
+  // M1 (D6, owner 12-21): the card on screen plays its page in place, muted and untouchable; the press stays the card's.
+  const live = app.locator('.face[data-face="lounge"] .card-live');
+  await live.first().waitFor({ state: 'attached', timeout: 8000 }).catch(() => fail('the Lounge card on screen does not play in place'));
+  if (await live.first().evaluate((f) => getComputedStyle(f).pointerEvents) !== 'none') fail('the page in place takes the card\'s touches');
+  if (await live.first().getAttribute('allow')) fail('the page in place may make sound');
+  if (await app.locator('.player-stage iframe').count()) fail('a Focus page plays in the Lounge');
   // The Lounge as magazines (magazine.ts): a turn across (the wheel, as a swipe) moves one chapter along the tiffin, by paper
   // unless chosen otherwise, and never turns the cube to Mine; a turn down goes on to the next tiffin, and the Lounge has no end.
   {
@@ -197,7 +202,7 @@ try {
   // 4. ✕ leads back to the Lounge, where nothing plays, and the address is the home's.
   await reveal(app);
   await app.getByRole('button', { name: 'Close' }).click();
-  await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus') && !document.querySelector('iframe'), null, { timeout: 3000 }).catch(() => fail('✕ did not lead back to the Lounge'));
+  await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus') && !document.querySelector('.player-stage iframe'), null, { timeout: 3000 }).catch(() => fail('✕ did not lead back to the Lounge'));
   await app.waitForTimeout(300);
   if (new URL(app.url()).search) fail('the strip kept a page in its address: ' + app.url());
 

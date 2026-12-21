@@ -1,0 +1,34 @@
+import { useContext, useEffect, useRef, useState, type JSX } from 'react';
+import type { PageInfo } from './api.js';
+import { Staged } from './Leaves.js';
+import { liveOf, playSrc } from './inplace.js';
+
+/**
+ * A Lounge card's page, in place (M1, inplace.ts): under the card's name and over its poster, untouchable (the card keeps
+ * every press: a tap its rail, a slow press Focus), muted (no autoplay allowed), shown once its first frame is drawn. Held
+ * while it waits as the next one; gone, poster only, once it is far or something covers the Lounge. Its asks for data are
+ * refused as off stage, as a neighbour's are in Focus (Pages.tsx).
+ */
+export function InPlace({ p, quiet }: { p: PageInfo; quiet: boolean }): JSX.Element | null {
+  const staged = useContext(Staged);
+  const still = useRef(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const run = liveOf(staged, quiet, still.current);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [drawn, setDrawn] = useState(false);
+  useEffect(() => { if (!run) setDrawn(false); }, [run]);
+  useEffect(() => { frame.current?.contentWindow?.postMessage({ tiffin: 'pause', on: run !== 'live' }, '*'); }, [run]);
+  useEffect(() => {
+    if (!run) return;
+    const on = (e: MessageEvent): void => {
+      const w = frame.current?.contentWindow, m = e.data as { tiffin?: unknown; n?: unknown };
+      if (!w || e.source !== w || !m || typeof m.tiffin !== 'string') return;
+      if (m.tiffin === 'ready') setDrawn(true);
+      else if (m.tiffin === 'ask' && typeof m.n === 'number') w.postMessage({ tiffin: 'answer', n: m.n, ok: false, body: { error: 'OFF_STAGE' } }, '*');
+    };
+    addEventListener('message', on);
+    return () => removeEventListener('message', on);
+  }, [run]);
+  if (!run) return null;
+  return <iframe ref={frame} className="card-live" src={playSrc(p.id, p.key)} title="" aria-hidden="true" tabIndex={-1} sandbox="allow-scripts" loading="eager"
+    data-drawn={drawn && run === 'live' ? '' : undefined} onLoad={(e) => e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: run !== 'live' }, '*')} />;
+}

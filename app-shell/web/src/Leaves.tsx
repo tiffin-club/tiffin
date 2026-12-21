@@ -1,9 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX, type KeyboardEvent as Key, type PointerEvent as Press, type ReactNode, type WheelEvent } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX, type KeyboardEvent as Key, type PointerEvent as Press, type ReactNode, type WheelEvent } from 'react';
 import { clipOf, mirrorOf, rampOf, REACH, settleMs } from './fold.js';
 import { leafPose } from './leaf.js';
 import { SLOP } from './shield.js';
 import { playedTurning, wheeler, type Turning, type Way } from './turning.js';
 import { beyondOf } from './beyond.js';
+import { stagedOf } from './inplace.js';
+
+/** How far the work inside is from the screen (inplace.ts): 0 on it. A card reads it to play in place (Strip.tsx). */
+export const Staged = createContext(0);
 
 /*
  * The Lounge's works, one full screen at a time, turned as the person chose (owner 2026-12-20: paper by default, push or fade
@@ -41,6 +45,7 @@ export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnl
   start?: number;
 }): JSX.Element {
   const box = useRef<HTMLDivElement>(null);
+  const parent = useContext(Staged);
   const [size, setSize] = useState({ w: 390, h: 844 });
   const [at, setAt] = useState(start);
   const [s, setS] = useState(0);
@@ -155,14 +160,15 @@ export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnl
     const leaf = leaves[at + rel]; if (!leaf) continue;
     const pose = leafPose(played, rel, s, way, w, h);
     // A neighbour not in the turn is kept, unseen, so its picture is there the moment the turn begins.
-    if (!pose) { shown.push(<div key={leaf.id} className="leaf" data-rel={rel} aria-hidden="true" inert style={{ zIndex: 0, visibility: 'hidden' }}>{leaf.node}</div>); continue; }
+    const staged = stagedOf(parent, rel, way === 'across' ? 'across' : 'down');
+    if (!pose) { shown.push(<div key={leaf.id} className="leaf" data-rel={rel} aria-hidden="true" inert style={{ zIndex: 0, visibility: 'hidden' }}><Staged.Provider value={staged}>{leaf.node}</Staged.Provider></div>); continue; }
     const f = pose.fold, open = f && f.visible.length ? f : null;
     const lit = open ? { cast: rampOf(w, h, open.m, open.n), flap: rampOf(w, h, open.m, [-open.n[0], -open.n[1]]) } : null;
     // How far the leaf over it has gone: the work beneath is in shade until it is uncovered.
     const depth = played === 'paper' ? (s > 0 ? 1 - s : 1 + s) : 0;
     shown.push(<div key={leaf.id} className="leaf" data-rel={rel} aria-hidden={rel !== 0 || undefined} inert={rel !== 0 || undefined}
       style={{ ...pose.style, clipPath: f ? clipOf(f.visible) : undefined }}>
-      {leaf.node}
+      <Staged.Provider value={staged}>{leaf.node}</Staged.Provider>
       {pose.under && depth > 0 && <i className="leaf-shade" aria-hidden="true" style={{ opacity: Math.round(.55 * depth * 100) / 100 }} />}
     </div>);
     if (open && lit) {
