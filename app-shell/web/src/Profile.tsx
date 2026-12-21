@@ -279,7 +279,7 @@ function Tokens({ onSay }: { onSay: (title: string) => void }): JSX.Element {
     </div>}
     <div className="pf-group">
       {(list ?? []).map((t) => <div key={t.id} className="pf-row"><span className="pf-label">{t.name || 'Token'}</span>
-        <span className="pf-val">{t.lastSeenAt ? new Date(t.lastSeenAt).toLocaleDateString() : ''}</span>
+        <span className="pf-val">{t.lastSeenAt ? new Date(t.lastSeenAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''}</span>
         <button className="tap pf-off" type="button" onClick={() => void api.stopToken(t.id).then(() => { if (made && made.id === t.id) setMade(null); load(); })}>Stop</button></div>)}
       {(list?.length ?? 0) < 5 && <form className="pf-row" onSubmit={(e) => { e.preventDefault(); void mint(); }}>
         <span className="pf-disc pf-plus">{PLUS}</span>

@@ -28,15 +28,14 @@ export function forkAsked(page: { id: string; title: string; tiffin: string }, l
 export const forkAskNow = (waiting: { tiffin: string } | null, tab: string, shown: string | null | undefined, heard: boolean): boolean =>
   Boolean(waiting) && tab === 'mine' && shown === waiting!.tiffin && heard;
 
-/** The fork tap's name: 내 티핀에 담기 on a Korean phone, Make it mine otherwise. */
-export const forkLabel = (lang = typeof navigator === 'undefined' ? 'en' : navigator.language): string => (/^ko/i.test(lang) ? '내 티핀에 담기' : 'Save');
+/** The rail's fork, in the app's own English in every language (P1-1, audit 12-21: "내 티핀에 담기" on an English rail). */
+export const forkLabel = (_lang?: string): string => 'Save';
 
 /** Why a fork was refused, in one line under its title, and the way on: the same tap again (#566). */
-export function forkRefused(code: string, lang = typeof navigator === 'undefined' ? 'en' : navigator.language): string {
-  const ko = /^ko/i.test(lang);
-  if (code === 'OFFLINE') return ko ? '연결이 끊겼어요. 다시 눌러 주세요.' : 'No connection. Tap it again.';
-  if (code === 'NOT_FOUND') return ko ? '이 페이지는 이제 공유되지 않아요.' : 'This page is no longer shared.';
-  return ko ? '담지 못했어요. 다시 눌러 주세요.' : 'It was not kept. Tap it again.';
+export function forkRefused(code: string, _lang?: string): string {
+  if (code === 'OFFLINE') return 'No connection. Tap it again.';
+  if (code === 'NOT_FOUND') return 'This page is no longer shared.';
+  return 'It was not kept. Tap it again.';
 }
 
 /*
