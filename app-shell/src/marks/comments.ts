@@ -1,4 +1,5 @@
 import { personOf } from '../account/auth.js';
+import { shownName, shownPicture } from '../account/shown.js';
 
 /*
  * What people say under a page in the Lounge (migrations/0021_comments.sql). Owner 12-11: Campsite's grammar, a comment,
@@ -21,7 +22,7 @@ async function makerOf(db: D1Database, page: string): Promise<string | null> {
 }
 async function list(db: D1Database, page: string, asker: string | null): Promise<Response> {
   const maker = await makerOf(db, page);
-  const rows = (await db.prepare(`SELECT c.id, c.parent_id, c.text, c.at, c.person_id, p.name, p.picture,
+  const rows = (await db.prepare(`SELECT c.id, c.parent_id, c.text, c.at, c.person_id, ${shownName('p')} AS name, ${shownPicture('p')} AS picture,
       (SELECT COUNT(*) FROM comment_votes v WHERE v.comment_id = c.id AND v.vote = 'up') AS likes,
       (SELECT vote FROM comment_votes v WHERE v.comment_id = c.id AND v.person_id = ?) AS vote, c.hearted,
       (SELECT COUNT(*) FROM comment_reports x WHERE x.comment_id = c.id AND x.person_id = ?) AS reported

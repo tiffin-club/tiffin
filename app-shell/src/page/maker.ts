@@ -1,4 +1,5 @@
 import { HELD } from './report.js';
+import { shownName, shownPicture } from '../account/shown.js';
 
 /**
  * A maker's public page (owner 2026-12-20, final spec: a tap on an author's name opens their @name page): the name and picture
@@ -12,7 +13,7 @@ export async function makerOf(db: D1Database, pageId: string, place = '', since 
     ? await db.prepare('SELECT made_by FROM tiffins WHERE id = ?').bind(pageId.replace(/\.\d+$/, '').slice(2)).first<{ made_by: string | null }>()
     : await db.prepare('SELECT made_by FROM pages WHERE id = ? AND lounge_at IS NOT NULL AND hidden_at IS NULL AND disabled_at IS NULL').bind(pageId).first<{ made_by: string | null }>();
   if (!who?.made_by) return null;
-  const person = await db.prepare('SELECT name, picture FROM people WHERE id = ?').bind(who.made_by).first<{ name: string; picture: string }>();
+  const person = await db.prepare(`SELECT ${shownName('a')} AS name, ${shownPicture('a')} AS picture FROM people a WHERE a.id = ?`).bind(who.made_by).first<{ name: string; picture: string }>();
   if (!person?.name) return null;
   const rows = (await db.prepare(`SELECT id, title, color, cover FROM pages WHERE made_by = ? AND lounge_at IS NOT NULL AND lounge_at >= ? AND place = ? AND hidden_at IS NULL AND disabled_at IS NULL AND take_of IS NULL AND id NOT IN (${HELD}) ORDER BY lounge_at DESC LIMIT 60`)
     .bind(who.made_by, since, place).all<{ id: string; title: string; color: string; cover: string | null }>()).results;
