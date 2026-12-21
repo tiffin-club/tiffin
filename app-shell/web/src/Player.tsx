@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type JSX, type PointerEve
 import { createPortal } from 'react-dom';
 import { outOf, playerSrc, playtimeOf, type Media } from './out.js';
 import { backCloses, OUT } from './opener.js';
-import { cornerOf, thrownOff, type Corner } from './mini.js';
+import { cornerOf, footShrinks, thrownOff, type Corner } from './mini.js';
 
 /*
  * Links out of a page (ported from Campsite next/web/src/Outlink.tsx, as its PRs #96–#353 left it). A page runs
@@ -45,7 +45,8 @@ export function Player(): JSX.Element | null {
   const [drag, setDrag] = useState(0), [move2, setMove2] = useState<{ x: number; y: number } | null>(null);
   const carry = useRef<{ x: number; y: number; moved: boolean } | null>(null), flipFrom = useRef<{ x: number; y: number } | null>(null);
   const [full, setFull] = useState(false), [paused, setPaused] = useState(false), [corner, setCorner] = useState(false);
-  const asker = useRef<Window | null>(null), player = useRef<HTMLIFrameElement | null>(null), pull = useRef<number | null>(null);
+  const asker = useRef<Window | null>(null), player = useRef<HTMLIFrameElement | null>(null);
+  const pull = useRef<{ y: number; dy: number; moved: boolean; pts: [number, number][] } | null>(null);
   const curtain = useRef<HTMLDivElement | null>(null), cornerT = useRef<number | undefined>(undefined);
   const unmuted = useRef(0), rescued = useRef(false);
 
@@ -172,10 +173,23 @@ export function Player(): JSX.Element | null {
     }, ms);
     else if (media.from === 'spotify') for (const ms of [300, 1200]) setTimeout(() => player.current?.contentWindow?.postMessage({ command: 'play' }, 'https://open.spotify.com'), ms);
   };
-  // A pull up on the curtain's foot shrinks it to the small window; a short one does nothing (it has no grip to tap).
-  const down = (e: RPointerEvent): void => { pull.current = e.clientY; (e.currentTarget as Element).setPointerCapture?.(e.pointerId); };
-  const move = (e: RPointerEvent): void => { if (pull.current !== null) setDrag(Math.max(-200, Math.min(0, e.clientY - pull.current))); };
-  const up = (): void => { if (pull.current === null) return; pull.current = null; if (drag < -36) setMini(true); setDrag(0); };
+  // A tap on the curtain's foot, or a pull up on it, shrinks it to the small window. The pull is kept in a ref: a flick let go
+  // before the next draw is still read whole.
+  const down = (e: RPointerEvent): void => { pull.current = { y: e.clientY, dy: 0, moved: false, pts: [[e.timeStamp, e.clientY]] }; (e.currentTarget as Element).setPointerCapture?.(e.pointerId); };
+  const move = (e: RPointerEvent): void => {
+    const p = pull.current; if (!p) return;
+    if (Math.abs(e.clientY - p.y) > 8) p.moved = true;
+    p.dy = Math.max(-200, Math.min(0, e.clientY - p.y)); p.pts.push([e.timeStamp, e.clientY]);
+    while (p.pts.length > 2 && e.timeStamp - p.pts[0]![0] > 100) p.pts.shift();
+    setDrag(p.dy);
+  };
+  const up = (e: RPointerEvent): void => {
+    const p = pull.current; pull.current = null; setDrag(0);
+    if (!p || e.type === 'pointercancel') return;
+    const a = p.pts[0]!, b = p.pts[p.pts.length - 1]!, v = e.timeStamp - b[0] > 160 ? 0 : (b[1] - a[1]) / Math.max(16, b[0] - a[0]);
+    const el = curtain.current;
+    if (footShrinks(p.dy, v, el?.offsetHeight ?? 0, p.moved)) setMini(true);
+  };
   // The small window: carried by the finger, let go near a corner it goes there; thrown off the screen it ends; a tap grows it back.
   const hold = (e: RPointerEvent): void => { carry.current = { x: e.clientX, y: e.clientY, moved: false }; (e.currentTarget as Element).setPointerCapture?.(e.pointerId); };
   const carryOn = (e: RPointerEvent): void => {
