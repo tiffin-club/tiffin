@@ -3,7 +3,7 @@ import { isDay, seoulDay } from './day.js';
 import { ingestNote, ingestPhoto, ingestVoice, type Fail, type IngestEnv, type Kept } from './ingest.js';
 import { compileDay, inboxOf, itemsIn, itemsOfDay, ITEMS_MAX, submitDraft } from './issues.js';
 import { bearerIngest, ingestTokens } from './tokens.js';
-import { issueAudio } from './audio.js';
+import { issueAudio, itemMedia } from './audio.js';
 import { command, type CommandEnv } from './commands.js';
 import { eventsAfter } from './events.js';
 import { issueData, issueRow } from './project.js';
@@ -49,9 +49,11 @@ export async function squirrel(request: Request, env: SquirrelEnv): Promise<Resp
   const own = path.match(/^\/api\/issues\/(sqi_[a-z0-9]{16})(?:\/(command|audio|events))?$/);
   const paged = path.match(/^\/api\/pages\/(pg_[a-z0-9]{12,32})\/command$/);
   const journal = path === '/api/squirrel/journal';
-  if (!ingest && !issue && !own && !paged && !journal) return null;
+  const media = path.match(/^\/api\/squirrel\/items\/(it_[a-z0-9]{16})\/media$/);
+  if (!ingest && !issue && !own && !paged && !journal && !media) return null;
   if (!env.DB) return json({ error: 'NOT_HERE' }, 404);
   const db = env.DB;
+  if (media) return request.method === 'GET' ? itemMedia(request, { DB: db, R2: env.R2 }, media[1]!) : new Response(null, { status: 405, headers: { allow: 'GET' } });
   if (journal) {
     // The person's journal page: where it is, or made now (from Profile, the app).
     const p = await personOf(request, db);
