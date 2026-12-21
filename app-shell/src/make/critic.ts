@@ -6,6 +6,7 @@ import { LOOKED, pinnedThree } from '../play/three.js';
 import { withFloor } from './safe.js';
 import { withStore } from '../play/bridge.js';
 import { withWorkers } from '../play/workers.js';
+import { GOOGLE_DIR } from '../play/googlefonts.js';
 
 /*
  * Stage 3 of making a page the finger moves: after it is built, tiffin's browser (C-Side) plays it on
@@ -194,12 +195,22 @@ const sent = (files: readonly LookFile[]): { name: string; type: string; base64:
   files.map((f) => ({ name: f.name, base64: f.base64, type: f.type ?? (/\.png$/i.test(f.name) ? 'image/png' : /\.webp$/i.test(f.name) ? 'image/webp' : 'image/jpeg') }));
 
 /** The page as the look plays it: under LOOK_BASE, where its own files are (sent beside it), and the meter first. */
+/**
+ * The page without the Google Fonts stylesheets tiffin keeps for it (src/play/googlefonts.ts withGoogleHome): they sit at
+ * /assets/fonts/g/, which under the look's base resolves outside it, where the box answers 404 and the look would hear the
+ * page throw (Kudos Garden, staging 2026-12-21). The look plays it in its fallback typeface, as it does a preset family.
+ */
+const DIR = GOOGLE_DIR.replace(/[/.]/g, '\\$&');
+const KEPT_LINK = new RegExp(`<link\\b[^>]*\\bhref\\s*=\\s*["']?${DIR}[^>]*>`, 'gi');
+const KEPT_IMPORT = new RegExp(`@import\\s+url\\(\\s*["']?${DIR}[^)]*\\)\\s*;?`, 'gi');
+export const withoutKeptFonts = (html: string): string => html.replace(KEPT_LINK, '').replace(KEPT_IMPORT, '');
+
 export function forLook(html: string): string {
   // Each script named for its page line first, so what the look hears thrown says where (src/make/scripts.ts), the
   // same three.js the page is served with, from jsdelivr (it has no address of its own), and the floor it is served with.
   // And the store and the workers it is played with (src/play/bridge.ts withStore, src/play/workers.ts): a page that
   // keeps things or starts a worker on its own file is not heard throwing here alone.
-  const h = withWorkers(withStore(withFloor(pinnedThree(withKitInline(namedScripts(html)), LOOKED))));
+  const h = withWorkers(withStore(withFloor(pinnedThree(withKitInline(namedScripts(withoutKeptFonts(html))), LOOKED))));
   const first = `<base href="${LOOK_BASE}">` + METER, head = h.match(/<head[^>]*>/i);
   return head?.index !== undefined ? h.slice(0, head.index + head[0].length) + first + h.slice(head.index + head[0].length) : first + h;
 }
