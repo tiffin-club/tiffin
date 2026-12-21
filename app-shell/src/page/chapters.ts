@@ -30,21 +30,24 @@ export async function chaptersOf(db: D1Database, tr: string, personId: string | 
 }
 
 /** A tiffin's cover in Mine: its latest chapter (`id`, the page a tap plays) and its picture, how many chapters it has, and whether it is the person's own. */
-export type Cover = { tr: string; id: string; subject: string; own: boolean; count: number; latest: number; cover?: string; color: string; title: string };
+export type Cover = { tr: string; id: string; subject: string; own: boolean; count: number; latest: number; cover?: string; color: string; title: string;
+  /** How many of its chapters the person has seen (page_seen), whether its latest is still new to them, and when its first chapter came: Mine's shelves (web/src/shelves.ts). */
+  seen: number; fresh: boolean; began: number };
 
 /** The tiffins in a person's Mine: their own (with any page), then those they saved, latest chapter first. */
 export async function mineTiffins(db: D1Database, personId: string, place = ''): Promise<Cover[]> {
-  const rows = (await db.prepare(`SELECT t.id AS tr, t.subject, t.person_id = ?1 AS own, COUNT(*) AS n, MAX(p.made_at) AS latest,
+  const rows = (await db.prepare(`SELECT t.id AS tr, t.subject, t.person_id = ?1 AS own, COUNT(*) AS n, MAX(p.made_at) AS latest, MIN(p.made_at) AS began,
+      COUNT(s.page_id) AS seen, MAX(CASE WHEN s.page_id IS NULL THEN p.made_at END) AS unseen,
       (SELECT q.id || char(9) || COALESCE(q.cover, '') || char(9) || q.color || char(9) || q.title FROM pages q WHERE q.track_id = t.id AND q.place = ?2 AND q.hidden_at IS NULL AND q.disabled_at IS NULL AND q.take_of IS NULL
         AND (t.person_id = ?1 AND q.origin != ?3 OR t.person_id != ?1 AND q.lounge_at IS NOT NULL) ORDER BY q.made_at DESC, q.rowid DESC LIMIT 1) AS top
-    FROM tracks t JOIN pages p ON p.track_id = t.id
+    FROM tracks t JOIN pages p ON p.track_id = t.id LEFT JOIN page_seen s ON s.page_id = p.id AND s.person_id = ?1
     WHERE p.place = ?2 AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.take_of IS NULL
       AND ((t.person_id = ?1 AND p.made_by = ?1 AND p.origin != ?3) OR (p.lounge_at IS NOT NULL AND p.id NOT IN (${HELD}) AND (t.id IN (SELECT track_id FROM saved_tiffins WHERE person_id = ?1) OR t.id IN (SELECT q.track_id FROM kept_pages k JOIN pages q ON q.id = k.page_id WHERE k.person_id = ?1))))
-    GROUP BY t.id ORDER BY own DESC, latest DESC LIMIT 60`).bind(personId, place, SHARED).all<{ tr: string; subject: string; own: number; n: number; latest: number; top: string | null }>()).results;
+    GROUP BY t.id ORDER BY own DESC, latest DESC LIMIT 60`).bind(personId, place, SHARED).all<{ tr: string; subject: string; own: number; n: number; latest: number; began: number; seen: number; unseen: number | null; top: string | null }>()).results;
   return rows.flatMap((r) => {
     const [id, cover, color, title] = (r.top ?? '').split('\t');
     if (!id) return [];
-    return [{ tr: r.tr, id, subject: r.subject, own: Boolean(r.own), count: r.n, latest: r.latest, ...(cover ? { cover: `/play/${id}/assets/${cover}` } : {}), color: color || '#111', title: title ?? r.subject }];
+    return [{ tr: r.tr, id, subject: r.subject, own: Boolean(r.own), count: r.n, latest: r.latest, ...(cover ? { cover: `/play/${id}/assets/${cover}` } : {}), color: color || '#111', title: title ?? r.subject, seen: r.seen, fresh: r.unseen === r.latest, began: r.began }];
   });
 }
 

@@ -85,6 +85,21 @@ describe('Mine\'s tiffins', () => {
     const forged = await stores(new Request(`https://staging.tiffin.club/api/tiffins/${f1.tiffin}/save`, { method: 'POST' }), w.env, []);
     expect(forged!.status).toBe(403);
   });
+
+  it('each cover says how many of its chapters the person has seen, whether its latest is new to them, and when it began', async () => {
+    const w = await world();
+    const one = await publish(w, { subject: 'Tides', title: 'One' });
+    await publish(w, { subject: 'Tides', title: 'Two' });
+    const cover = async () => ((await (await w.go('/api/mine/tiffins')).json()) as { tiffins: { seen: number; fresh: boolean; began: number; count: number }[] }).tiffins[0]!;
+    expect(await cover()).toMatchObject({ count: 2, seen: 0, fresh: true });
+    await w.go(`/api/pages/${one.id}/seen`, { method: 'POST' });
+    expect(await cover()).toMatchObject({ seen: 1, fresh: true });
+    const two = (w.raw.prepare("SELECT id FROM pages WHERE title = 'Two'").get() as { id: string }).id;
+    await w.go(`/api/pages/${two}/seen`, { method: 'POST' });
+    const c = await cover();
+    expect(c).toMatchObject({ seen: 2, fresh: false });
+    expect(c.began).toBe((w.raw.prepare("SELECT made_at FROM pages WHERE title = 'One'").get() as { made_at: number }).made_at);
+  });
 });
 
 describe('on the screen', () => {
