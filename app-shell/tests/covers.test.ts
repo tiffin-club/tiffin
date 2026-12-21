@@ -19,13 +19,13 @@ function bucket(): R2Bucket & { keys: Map<string, Uint8Array> } {
 }
 
 /** C-Side answering the front shot: a JPEG, or nothing for the pages named. */
-function eyes(fails: string[] = []): { CSIDE: Fetcher; asked: { box: string; html: string }[] } {
-  const asked: { box: string; html: string }[] = [];
+function eyes(fails: string[] = []): { CSIDE: Fetcher; asked: { box: string; html: string; files: { name: string; type: string }[] }[] } {
+  const asked: { box: string; html: string; files: { name: string; type: string }[] }[] = [];
   return {
     asked,
     CSIDE: { fetch: async (_u: string, init: { headers: Record<string, string>; body: string }) => {
-      const box = init.headers['x-box']!, html = (JSON.parse(init.body) as { loads: { html: string }[] }).loads[0]!.html;
-      asked.push({ box, html });
+      const body = JSON.parse(init.body) as { files: { name: string; type: string }[]; loads: { html: string }[] }, box = init.headers['x-box']!, html = body.loads[0]!.html;
+      asked.push({ box, html, files: body.files });
       return Response.json({ outs: [fails.some((f) => html.includes(`>${f}<`)) ? { ok: false } : { ok: true, outputs: [null, JPEG] }] });
     } } as unknown as Fetcher,
   };
@@ -54,8 +54,8 @@ describe('a kept page with no picture is shot as the look shoots its front', () 
     expect(w.r2.keys.has(`pages/pg_old/assets/${COVER_NAME}`)).toBe(true);
     expect(w.cover('pg_has')).toBe('web-1.jpg');
     expect(w.cover('pg_hidden')).toBeNull();
-    // Played with its own files inline, as the look plays it.
-    expect(e.asked[0]!.html).toContain('data:image/png;base64,');
+    // Played with its own files beside it, as the look plays it.
+    expect(e.asked[0]!.files.some((f) => f.type === 'image/png')).toBe(true);
     // One box for them all: a box's name picks its container.
     expect(e.asked[0]!.box).toBe('covers');
     expect(await coverMissing(env, 12, T)).toEqual({ shot: [], failed: [], left: 0 });

@@ -4,6 +4,25 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-21: the look finds a page's own files wherever the page asks for them, as tiffin serves them
+
+**Why.** A page's files play at `/play/<id>/<path>` (folder paths, bare names, `assets/<path>`), but the look that
+judges a page put a file in only where its html wrote `assets/<name>`. A page that names `img/pic.jpg`, or whose script
+fetches `sub/data.json`, played on tiffin and looked broken in the gate, where it could be refused or judged on a broken
+render (2026-12-21).
+
+**What changes.**
+- The look sends a page with its files beside it, under one address that C-Side answers from those files, at every path
+  the page plays them at (`cside/box/page.mjs` `OWN`, `app-shell/src/make/critic.ts` `forLook`). That covers the html, a
+  script's fetch or import, a worker and a style's `url()`. A file it does not have is a 404, as on tiffin, and nothing
+  under that address leaves the box.
+- The look starts a page's workers the way tiffin serves them (`app-shell/src/play/workers.ts`).
+- Every file of a page goes to the look, not only those its html names. Past the box's 23 MB, the files its html or
+  its text files name go instead.
+- Looks kept before this are not reused (`LOOK_VERSION`).
+
+**Effect.** The gate refuses no page it let through before, for this. Pages already up are unchanged.
+
 ## 2026-12-21: a page carries up to 1000 files, and a built app goes up as one zip
 
 **Why.** 46 works sent from claude.ai stopped at a cap of 40 files a page; a built web app (a Vite or three.js build)

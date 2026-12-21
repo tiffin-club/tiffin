@@ -5,6 +5,7 @@ import { located, namedScripts } from './scripts.js';
 import { LOOKED, pinnedThree } from '../play/three.js';
 import { withFloor } from './safe.js';
 import { withStore } from '../play/bridge.js';
+import { withWorkers } from '../play/workers.js';
 
 /*
  * Stage 3 of making a page the finger moves: after it is built, tiffin's browser (C-Side) plays it on
@@ -179,18 +180,28 @@ const SHOOT = { shot: { qualities: [70, 50, 35], maxChars: 500_000 } };
 /** The most a look's page may be, in characters: C-Side's box refuses a body over 24 MB (cside/box/server.mjs MAX_BODY). */
 export const LOOK_MAX = 23_000_000;
 
-/** The page as the look plays it: its own files inline (it has no address of its own there), and the meter first. */
-export function forLook(html: string, files: readonly { name: string; base64: string; type?: string }[] = []): string {
+/**
+ * Where the look's page finds its own files: C-Side answers every request under it from the files sent beside the page
+ * (cside/box/page.mjs OWN), at every path the page plays them at when served (/play/<id>/<path>, src/page/paths.ts), so a
+ * folder path, a bare name, a script's fetch or import, a worker and a style's url() all find them, as on tiffin. Its
+ * host never resolves: nothing under it leaves the box.
+ */
+export const LOOK_BASE = 'https://look.tiffin.invalid/play/look/';
+
+type LookFile = { name: string; base64: string; type?: string };
+/** The files as the box takes them, beside the page: each by its path and type. */
+const sent = (files: readonly LookFile[]): { name: string; type: string; base64: string }[] =>
+  files.map((f) => ({ name: f.name, base64: f.base64, type: f.type ?? (/\.png$/i.test(f.name) ? 'image/png' : /\.webp$/i.test(f.name) ? 'image/webp' : 'image/jpeg') }));
+
+/** The page as the look plays it: under LOOK_BASE, where its own files are (sent beside it), and the meter first. */
+export function forLook(html: string): string {
   // Each script named for its page line first, so what the look hears thrown says where (src/make/scripts.ts), the
   // same three.js the page is served with, from jsdelivr (it has no address of its own), and the floor it is served with.
-  // And the store it is played with (src/play/bridge.ts withStore): a page that keeps things is not heard throwing here alone.
-  let h = withStore(withFloor(pinnedThree(withKitInline(namedScripts(html)), LOOKED)));
-  for (const f of files) {
-    const type = f.type ?? (/\.png$/i.test(f.name) ? 'image/png' : /\.webp$/i.test(f.name) ? 'image/webp' : 'image/jpeg');
-    h = h.split('assets/' + f.name).join(`data:${type};base64,${f.base64}`);
-  }
-  const head = h.match(/<head[^>]*>/i);
-  return head?.index !== undefined ? h.slice(0, head.index + head[0].length) + METER + h.slice(head.index + head[0].length) : METER + h;
+  // And the store and the workers it is played with (src/play/bridge.ts withStore, src/play/workers.ts): a page that
+  // keeps things or starts a worker on its own file is not heard throwing here alone.
+  const h = withWorkers(withStore(withFloor(pinnedThree(withKitInline(namedScripts(html)), LOOKED))));
+  const first = `<base href="${LOOK_BASE}">` + METER, head = h.match(/<head[^>]*>/i);
+  return head?.index !== undefined ? h.slice(0, head.index + head[0].length) + first + h.slice(head.index + head[0].length) : first + h;
 }
 
 /** The first screen's whole look, in order, each step by its name (so an answer is found by name, not by place). */
@@ -232,14 +243,14 @@ export interface LookAsk { rest?: (phone: Look) => boolean }
  */
 export async function lookAt(env: CSideEnv, box: string, html: string, files: readonly { name: string; base64: string; type?: string }[] = [], ask: LookAsk = {}): Promise<Look | null> {
   if (!env.CSIDE) return null;
-  const t0 = Date.now(), page = forLook(html, files);
+  const t0 = Date.now(), page = forLook(html), own = sent(files);
   const call = async (loads: Record<string, unknown>[]): Promise<Out[] | null | 'down'> => {
     const r = await env.CSIDE!.fetch('https://cside/load', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
-      // The page, its photos inlined, goes once and the box plays it on every screen: five copies of a page with a few
+      // The page and its files go once and the box plays it on every screen: five copies of a page with a few
       // photos passed the box's body limit, and the look was refused unseen (C-Side 413, 2026-12-17).
-      body: JSON.stringify({ page, loads }),
+      body: JSON.stringify({ page, files: own, loads }),
       signal: AbortSignal.timeout(CSIDE_MS),
     });
     if (!r.ok) { await down('page.look.down', box, r); return 'down'; }
@@ -323,7 +334,7 @@ export async function smokeAt(env: CSideEnv, box: string, html: string, files: r
     const r = await env.CSIDE.fetch('https://cside/load', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
-      body: JSON.stringify({ page: forLook(html, files), loads: [{ net: 'work', settleMs: 1500, viewport: { ...SHOT, deviceScaleFactor: PHONE_DPR, isMobile: true, hasTouch: true }, steps: [{ eval: THREE_FRAMES }, { eval: ERRS }, { eval: GEOMETRY('front') }] }] }),
+      body: JSON.stringify({ page: forLook(html), files: sent(files), loads: [{ net: 'work', settleMs: 1500, viewport: { ...SHOT, deviceScaleFactor: PHONE_DPR, isMobile: true, hasTouch: true }, steps: [{ eval: THREE_FRAMES }, { eval: ERRS }, { eval: GEOMETRY('front') }] }] }),
       signal: AbortSignal.timeout(SMOKE_MS),
     });
     if (!r.ok) return await down('page.smoke.down', box, r);
@@ -350,7 +361,7 @@ export async function frontOf(env: CSideEnv, box: string, html: string, files: r
     const r = await env.CSIDE.fetch('https://cside/load', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
-      body: JSON.stringify({ loads: [{ html: forLook(html, files), net: 'work', settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: [{ eval: seek(6) }, SHOOT] }] }),
+      body: JSON.stringify({ files: sent(files), loads: [{ html: forLook(html), net: 'work', settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: [{ eval: seek(6) }, SHOOT] }] }),
       signal: AbortSignal.timeout(ms),
     });
     if (!r.ok) throw new Error(`C-Side ${r.status}: ${(await r.text()).slice(0, 120)}`);
@@ -371,7 +382,7 @@ export async function sightOf(env: CSideEnv, box: string, html: string, files: r
     const r = await env.CSIDE.fetch('https://cside/load', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
-      body: JSON.stringify({ page: forLook(html, files), loads: [{ net: 'work', settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: [{ eval: seek(1.5) }, SHOOT, { eval: seek(6) }, SHOOT, { eval: back }, SHOOT] }] }),
+      body: JSON.stringify({ page: forLook(html), files: sent(files), loads: [{ net: 'work', settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: [{ eval: seek(1.5) }, SHOOT, { eval: seek(6) }, SHOOT, { eval: back }, SHOOT] }] }),
       signal: AbortSignal.timeout(CSIDE_MS),
     });
     if (!r.ok) { await down('page.look.down', box, r); return []; }
