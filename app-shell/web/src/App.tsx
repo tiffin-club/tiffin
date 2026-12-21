@@ -28,6 +28,7 @@ import { Pages, type Turner } from './Pages.js';
 import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js';
 import { endless, lineOfMagazines, magazinesOf } from './magazine.js';
 import { MineCovers } from './MineCovers.js';
+import { chapterCount, hasChapters } from './chaptercount.js';
 import { coverBeside, lineWith, pageOfCover } from './mine-open.js';
 import { ChapterSheet } from './ChapterSheet.js';
 import { Close } from './icons.js';
@@ -612,7 +613,7 @@ export function App(): JSX.Element {
         onFork={on === 'lounge' && forkable('lounge', page.id) ? fork : undefined}
         publish={own && !page.journal ? { on: inLounge, onTap: () => send(page) } : undefined}
         onShare={page.journal ? undefined : () => void share()} onTurn={faces.has(page.id) ? () => setFlip((f) => f + 1) : undefined} turned={pressedOf(faces.get(page.id), spun)}
-        onChapters={page.tr ? () => setSheetOf({ tr: page.tr!, on: page.id }) : undefined}
+        onChapters={page.tr && hasChapters(chapterCount(page.tr, covers, lounge)) ? () => setSheetOf({ tr: page.tr!, on: page.id }) : undefined}
         onMore={() => setMore(true)} />}
       {focus && sheetOf && <ChapterSheet tr={sheetOf.tr} on={sheetOf.on} onClose={() => setSheetOf(null)} onOpen={(chapters, id) => { setSheetOf(null); setFocused({ line: chapters, id }); }} />}
       {/* A card's rail, outside Focus (owner 2026-12-20: "오른쪽에 투명도 있게 ... 4개"): the same see-through rail, with Open where Turn over stands. */}

@@ -240,6 +240,9 @@ try {
   await app.reload();
   await bundle.locator('#t').filter({ hasText: 'lakes 5' }).waitFor({ timeout: 8000 });
   if (!made.tiffin?.startsWith('tr_')) fail('the page is in no tiffin: ' + JSON.stringify(made));
+  // A second chapter in the same tiffin: the rail's Chapters stands only where there is another chapter to go to (P1-5).
+  const next = await app.evaluate(async (tr) => (await fetch('/api/pages', { method: 'POST', headers: { 'x-tiffin': '1' }, body: JSON.stringify({ title: 'Banff, next week', html: '<!doctype html><html><body><h1>Next week</h1></body></html>', tiffin: tr }) })).json().catch(() => null), made.tiffin);
+  if (!next?.id) fail('second chapter: ' + JSON.stringify(next));
   // Out of Focus, Mine holds its tiffin as a cover (MineCovers.tsx); a tap plays the page the cover shows, no sheet first
   // (mine-open.ts), and the rail's Chapters opens its chapters side by side, the page among them.
   await reveal(app);
