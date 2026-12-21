@@ -9,17 +9,22 @@ export const UPLOADS_PER_DAY = 20, TIFFINS_PER_DAY = 10;
 
 export interface QuotaEnv { APP_ORIGIN?: string; /** A twin's own day's uploads, from wrangler.toml's env vars. Production never sets it. */ UPLOADS_PER_DAY?: string; /** A twin's own day's new tiffins, the same way (12-20). */ TIFFINS_PER_DAY?: string }
 
-/** The most pages a person uploads themself in a day: the constant, or a twin's own count (1 to 1000); never production's. */
-export const uploadsADay = (env: QuotaEnv): number => {
-  const n = Number(env.UPLOADS_PER_DAY);
-  return isTwin(env) && Number.isInteger(n) && n >= 1 && n <= 1000 ? n : UPLOADS_PER_DAY;
+/**
+ * A person's day's cap: production's constant; on a twin its own count (1 to 1000), or none where it says `off` (owner
+ * 12-21: the caps are production's barrier against abuse, and on a twin they stopped the development). Never production's.
+ */
+export const dayCap = (env: { APP_ORIGIN?: string }, said: string | undefined, dflt: number): number => {
+  if (!isTwin(env)) return dflt;
+  if (said === 'off') return Infinity;
+  const n = Number(said);
+  return Number.isInteger(n) && n >= 1 && n <= 1000 ? n : dflt;
 };
 
-/** The most new tiffins a person starts in a day: the constant, or a twin's own count (1 to 1000); never production's. */
-export const tiffinsADay = (env: QuotaEnv): number => {
-  const n = Number(env.TIFFINS_PER_DAY);
-  return isTwin(env) && Number.isInteger(n) && n >= 1 && n <= 1000 ? n : TIFFINS_PER_DAY;
-};
+/** The most pages a person uploads themself in a day. */
+export const uploadsADay = (env: QuotaEnv): number => dayCap(env, env.UPLOADS_PER_DAY, UPLOADS_PER_DAY);
+
+/** The most new tiffins a person starts in a day. */
+export const tiffinsADay = (env: QuotaEnv): number => dayCap(env, env.TIFFINS_PER_DAY, TIFFINS_PER_DAY);
 
 const count = async (db: D1Database, key: string): Promise<number> =>
   (await db.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind(key, new Date().toISOString().slice(0, 10)).first<{ n: number }>())?.n ?? 0;

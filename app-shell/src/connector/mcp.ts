@@ -322,7 +322,7 @@ const SAID: Record<string, string> = {
   STORE_UNREACHABLE: 'The store did not answer. Try again in a little while.',
   NO_PRODUCTS: 'No products were found on that store\'s pages. tiffin reads stores that describe their products (schema.org Product).',
   MAKE_LIMIT: 'Enough tiffins made for today. Try again tomorrow.',
-  TIFFIN_LIMIT: 'Ten new tiffins a day is the most for this person. Publish into one they have (my_tracks), or start it tomorrow.',
+  TIFFIN_LIMIT: 'This person has started as many new tiffins as a day allows. Publish into one they have (my_tracks), or start it tomorrow.',
   BAD_PAGES: 'A tiffin is published with one to six product pages.',
   BAD_SUBJECT: 'Give what the person tracks in a few words (at most 80 characters). ' + NAMED,
   BAD_FIELD: 'Give the field in a few words (at most 80 characters).',

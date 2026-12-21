@@ -82,6 +82,28 @@ describe('the day a make and a page come out of', () => {
   });
 });
 
+describe('a twin that says off', () => {
+  // Owner 12-21: "The staging should be allowed to upload it as much as it wants." A person's day's caps are an abuse
+  // barrier for production; on a twin they stopped the development (TIFFIN_LIMIT on staging at the 31st Explore copy).
+  it('has no day\'s cap on a person\'s uploads, new tiffins or pages; production never reads it', async () => {
+    for (const o of [TWIN, HERMES]) {
+      expect(uploadsADay({ APP_ORIGIN: o, UPLOADS_PER_DAY: 'off' })).toBe(Infinity);
+      expect(tiffinsADay({ APP_ORIGIN: o, TIFFINS_PER_DAY: 'off' })).toBe(Infinity);
+      expect(pagesADay({ APP_ORIGIN: o, PAGES_PER_DAY: 'off' })).toBe(Infinity);
+    }
+    expect(uploadsADay({ APP_ORIGIN: PRODUCTION, UPLOADS_PER_DAY: 'off' })).toBe(20);
+    expect(tiffinsADay({ APP_ORIGIN: PRODUCTION, TIFFINS_PER_DAY: 'off' })).toBe(10);
+    expect(pagesADay({ APP_ORIGIN: PRODUCTION, PAGES_PER_DAY: 'off' })).toBe(40);
+    expect(allowed(await spent(spendUpload, { APP_ORIGIN: TWIN, UPLOADS_PER_DAY: 'off' }, 'p1', 300))).toBe(300);
+    expect(allowed(await spent(spendPage, { APP_ORIGIN: HERMES, PAGES_PER_DAY: 'off' }, 'p1', 300))).toBe(300);
+    const { db } = d1(); const out: boolean[] = [];
+    for (let i = 0; i < 200; i++) out.push(await roomForTiffin(db, 'p1', 'k' + i, { APP_ORIGIN: TWIN, TIFFINS_PER_DAY: 'off' }));
+    expect(allowed(out)).toBe(200);
+    // Making spends the house's model money, and keeps its count.
+    expect(makesADay({ APP_ORIGIN: TWIN, MAKES_PER_DAY: 'off' })).toBe(12);
+  });
+});
+
 describe('wrangler.toml', () => {
   const root = new URL('../../', import.meta.url);
   const toml = readFileSync(new URL('app-shell/wrangler.toml', root), 'utf8');
@@ -94,7 +116,7 @@ describe('wrangler.toml', () => {
     return next < 0 ? toml.slice(from) : toml.slice(from, from + 1 + next);
   };
 
-  it('opens the day on staging and Hermes only: 100 makes, 120 pages, 100 uploads', () => {
+  it('opens the day on staging and Hermes only: 100 makes, and no day\'s cap on pages or uploads', () => {
     // The comment above production's vars names all three, to say they are never set there; what matters is no assignment.
     const set = vars.replace(/^\s*#.*$/gm, '');
     expect(set).not.toMatch(/^MAKES_PER_DAY\s*=/m);
@@ -102,8 +124,8 @@ describe('wrangler.toml', () => {
     expect(set).not.toMatch(/^UPLOADS_PER_DAY\s*=/m);
     for (const name of ['staging', 'hermes']) {
       expect(env(name), name).toContain('MAKES_PER_DAY = "100"');
-      expect(env(name), name).toContain('PAGES_PER_DAY = "120"');
-      expect(env(name), name).toContain('UPLOADS_PER_DAY = "100"');
+      expect(env(name), name).toContain('PAGES_PER_DAY = "off"');
+      expect(env(name), name).toContain('UPLOADS_PER_DAY = "off"');
     }
   });
 
@@ -127,7 +149,7 @@ describe('wrangler.toml', () => {
     for (let i = 0; i < 10; i++) expect('error' in await tiffinFor(db, 'p1', { subject: 'subject ' + i }, { APP_ORIGIN: TWIN, TIFFINS_PER_DAY: '30' })).toBe(false);
     expect(await tiffinFor(db, 'p1', { subject: 'the eleventh' }, { APP_ORIGIN: TWIN, TIFFINS_PER_DAY: '30' })).not.toHaveProperty('error');
     expect(await tiffinFor(db, 'p1', { subject: 'in production' }, { APP_ORIGIN: PRODUCTION })).toEqual({ error: 'TIFFIN_LIMIT' });
-    for (const name of ['staging', 'hermes']) expect(env(name), name).toContain('TIFFINS_PER_DAY = "30"');
+    for (const name of ['staging', 'hermes']) expect(env(name), name).toContain('TIFFINS_PER_DAY = "off"');
     expect(vars.replace(/^\s*#.*$/gm, '')).not.toMatch(/^TIFFINS_PER_DAY\s*=/m);
   });
 });
