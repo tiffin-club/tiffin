@@ -1,6 +1,6 @@
 import { played } from '../make/inspect.js';
 import type { MeterEnv } from '../make/meter.js';
-import { filesOf } from './covers.js';
+import { COVER_NAME, filesOf } from './covers.js';
 import { recordGate } from './meta.js';
 
 /*
@@ -38,6 +38,11 @@ export async function lookDue(env: DueEnv, n = DUE_PER_TICK, now = Date.now()): 
     await recordGate(env.DB, r.id, seen.gates, now).catch(() => undefined);
     await env.DB.prepare('UPDATE page_meta SET look_due = NULL, unchecked = ? WHERE page_id = ?').bind(seen.looked ? null : 1, r.id).run();
     if (seen.looked) out.looked.push(r.id);
+    // Put off for the budget, it had no cover shot either: the first screen this look shot is its cover, where it has none.
+    if (seen.card && !(await env.DB.prepare('SELECT cover FROM pages WHERE id = ?').bind(r.id).first<{ cover: string | null }>())?.cover) {
+      await env.R2.put(`pages/${r.id}/assets/${COVER_NAME}`, Uint8Array.from(atob(seen.card), (c) => c.charCodeAt(0)), { httpMetadata: { contentType: 'image/jpeg' } });
+      await env.DB.prepare('UPDATE pages SET cover = ? WHERE id = ? AND cover IS NULL').bind(COVER_NAME, r.id).run();
+    }
   }
   return out;
 }
