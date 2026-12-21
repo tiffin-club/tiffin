@@ -9,6 +9,7 @@ import { talkFor, WORDS, stepOr } from './who.js';
 import { shareLink } from './share.js';
 import { FRONT_MS, SPLASH_MS, splash } from './splash.js';
 import { POSTER, posterOf } from './poster.js';
+import { quietFor, staleOf } from './release.js';
 import { pressedOf } from './turn.js';
 import { backOf, startOver, talksKorean } from './talked.js';
 import { api, chaptersOf, type Cover, type HermesView, feed, mineTiffins, type Marks, type Me, type PageInfo, type Rail as Rails } from './api.js';
@@ -407,6 +408,16 @@ export function App(): JSX.Element {
     return () => lift.current?.cancel();
   }, []);
   const first = useCallback(() => lift.current?.now(), []);
+  // A new release while the app stood open (P2-24): coming back to it, it loads the new one, where nothing of theirs is open (release.ts).
+  const opened = useRef<string | null>(null), calm = useRef(true);
+  calm.current = quietFor({ focus, curtain, profile: Boolean(profile), sheet: more || said || sheetOf !== null });
+  useEffect(() => {
+    const read = (): Promise<string | null> => fetch('/api/health', { cache: 'no-store' }).then((r) => r.json() as Promise<{ release?: string | null }>).then((b) => b.release ?? null, () => null);
+    void read().then((r) => { opened.current = r; });
+    const back = (): void => { if (document.visibilityState !== 'visible') return; void read().then((r) => { if (staleOf(opened.current, r) && calm.current) location.reload(); }); };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, []);
   // The Lounge's first card is kept on the device: the next cold start opens on it where the logo stood (poster.ts, M2).
   useEffect(() => { if (!featured) return; const k = posterOf(featured); if (k) localStorage.setItem(POSTER, k); else localStorage.removeItem(POSTER); }, [featured?.id, featured?.cover]);
   // A shut stage has no page to wait for: the mark leaves as soon as it says why.
