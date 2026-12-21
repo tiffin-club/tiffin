@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { mcp } from '../src/connector/mcp.js';
+import { finishWith, mcp } from '../src/connector/mcp.js';
 import { PHONE, VIEWPORTS } from '../src/make/critic.js';
 import { polishOf } from '../src/make/polish.js';
 import { howPeopleRead } from '../src/make/kept.js';
@@ -85,6 +85,18 @@ describe('the quiet return (src/make/polish.ts)', () => {
     const kept = await w.call({ title: 'Morning radio', html: POSTER.replace('</body>', '<!-- again --></body>') });
     expect(kept.isError).toBeUndefined();
     expect(kept.content[0]!.text).toMatch(/pg_[a-z0-9]+/);
+    expect(w.pages()).toBe(1);
+  });
+
+  it('an upload whose then is sent back tells curl the page is not up, and where to see it', async () => {
+    const w = await world(STILL());
+    const env = w.env as never;
+    const got = await finishWith(env)('p1', { tool: 'publish_page', args: { subject: 'Habits', title: 'Morning radio', html: POSTER }, by: 'app:Claude' } as never);
+    expect(got.ok).toBe(false);
+    expect(got.said).toMatch(/^Not kept yet\.[\s\S]*at its end: Those pictures are not in this answer: preview_page with the same upload_id/);
+    expect(w.pages()).toBe(0);
+    // Sent again, it is up.
+    expect((await finishWith(env)('p1', { tool: 'publish_page', args: { subject: 'Habits', title: 'Morning radio', html: POSTER }, by: 'app:Claude' } as never)).ok).toBe(true);
     expect(w.pages()).toBe(1);
   });
 

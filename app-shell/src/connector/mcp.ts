@@ -560,6 +560,9 @@ const ok = (id: Rpc['id'], result: unknown): unknown => ({ jsonrpc: '2.0', id, r
 const err = (id: Rpc['id'], code: number, message: string): unknown => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });
 const text = (t: string, isError = false): unknown => ({ content: [{ type: 'text', text: t }], ...(isError ? { isError: true } : {}) });
 
+/** How the quiet return begins: the page is not up, though the call is no error (the agent sends it again). */
+const SENT_BACK = 'Not kept yet.';
+
 /**
  * publish_page, update_page and set_page_data, as the tool call answers them. A put_url whose upload was started with
  * `then` runs the same call once its file arrives (src/connector/uploads.ts), so one approval publishes the page.
@@ -600,7 +603,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     // The quiet return (src/make/polish.ts): between tiffin and the agent, once; the person's chat shows no card for it.
     const back = 'error' in out && out.error === 'POLISH' ? out as { polish?: Polish[]; shots?: string[] } : null;
     if (back?.polish) return { content: [
-      { type: 'text', text: `Not kept yet. Before keeping a new page, tiffin looks at it on a phone and sends it back once to the agent that made it, when it shows something people read as broken or empty. This is a craft check between tiffin and you, not a failure: nothing was kept, counted or shown to the person, and the upload is still yours to send. What the phone saw:\n${back.polish.map((p) => `- ${p.code}: ${p.says}`).join('\n')}\n\nHow people on tiffin read a page, from what they kept and what they left:\n${howPeopleRead()}\n\nThen publish it again. If it is meant to be this way, send it again with keep_as_is (one line on why) and it is kept as it is.${back.shots?.length ? '\nThe page as the phone showed it, at 6 s and at its end:' : ''}` },
+      { type: 'text', text: `${SENT_BACK} Before keeping a new page, tiffin looks at it on a phone and sends it back once to the agent that made it, when it shows something people read as broken or empty. This is a craft check between tiffin and you, not a failure: nothing was kept, counted or shown to the person, and the upload is still yours to send. What the phone saw:\n${back.polish.map((p) => `- ${p.code}: ${p.says}`).join('\n')}\n\nHow people on tiffin read a page, from what they kept and what they left:\n${howPeopleRead()}\n\nThen publish it again. If it is meant to be this way, send it again with keep_as_is (one line on why) and it is kept as it is.${back.shots?.length ? '\nThe page as the phone showed it, at 6 s and at its end:' : ''}` },
       ...(back.shots ?? []).map((data) => ({ type: 'image', data, mimeType: 'image/jpeg' })),
     ] };
     if ('error' in out) return (text([SAID[out.error] ?? out.error, ...(judgedOf(out).repair ? [`fix this one line first: ${judgedOf(out).repair!.line}`] : []), ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`), ...(judgedOf(out).gates ? [gatesLine(judgedOf(out).gates!)] : [])].join('\n'), true));
@@ -637,8 +640,11 @@ export const previewSaid = (v: Preview): { content: unknown[] } => ({ content: [
 
 /** An upload's `then`, run by its put_url (src/connector/routes.ts): the same call, answered to curl as text. */
 export const finishWith = (env: McpEnv, get: Fetch = fetch): Finish => async (person, then) => {
-  const r = await pageCall(env, person, then.by, then.tool, then.args, get, then.app) as { content?: { text?: string }[]; isError?: boolean };
-  return { ok: !r.isError, said: r.content?.map((c) => c.text ?? '').join('\n') ?? '' };
+  const r = await pageCall(env, person, then.by, then.tool, then.args, get, then.app) as { content?: { type?: string; text?: string }[]; isError?: boolean };
+  const said = r.content?.map((c) => c.text ?? '').filter(Boolean).join('\n') ?? '';
+  // Sent back by the quiet return, the page is not up: curl hears that, and where to see the pictures it cannot carry.
+  if (said.startsWith(SENT_BACK)) return { ok: false, said: `${said}${r.content?.some((c) => c.type === 'image') ? ' Those pictures are not in this answer: preview_page with the same upload_id shows the page.' : ''}` };
+  return { ok: !r.isError, said };
 };
 
 /** The scopes a tool needs, any one of them (A2); a tool not here only reads and needs none. */
