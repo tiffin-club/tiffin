@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
+import { connector } from '../src/connector/routes.js';
 import { CHUNK_MAX, UPLOAD_HELD_MS } from '../src/connector/uploads.js';
 import { d1 } from './d1.js';
 import { floorPage } from './floor.js';
@@ -33,7 +34,9 @@ async function world() {
   let n = 0;
   const as = (token: string) => async (name: string, args: unknown) => (await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name, arguments: args } }) }), env as never)).json() as Out).result;
   const list = async () => (await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T1, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/list' }) }), env as never)).json() as Out).result.tools!;
-  return { mine: as(T1), theirs: as(T2), list, kept };
+  const req = (url: string, init: RequestInit) => connector(new Request(url, init), env as never).then((r) => r!);
+  const put = (url: string, body: Uint8Array) => req(url, { method: 'PUT', body, headers: { 'content-length': String(body.length) } });
+  return { mine: as(T1), theirs: as(T2), list, kept, req, put };
 }
 
 const said = (r: Out['result']): string => r.content![0]!.text!;
@@ -65,7 +68,7 @@ describe('a page sent in chunks', () => {
     expect(new TextDecoder().decode(w.kept.get(`pages/${page}/index.html`))).toContain('한글도 함께');
     expect([...w.kept.get(`pages/${page}/index.html`)!].length).toBeGreaterThan(1_000_000);
     // The chunks are let go once the page is up.
-    expect([...w.kept.keys()].filter((k) => k.startsWith('tmp/mcp-uploads/'))).toEqual([]);
+    expect([...w.kept.keys()].filter((k) => k.startsWith('tmp/mcp-upload'))).toEqual([]);
   });
 
   it('takes an asset by its upload, its base64 cut anywhere', async () => {
@@ -84,7 +87,7 @@ describe('a page sent in chunks', () => {
     expect(out.isError).toBeUndefined();
     const page = said(out).match(/id: (pg_[a-z0-9]+)/)![1]!;
     expect(w.kept.get(`pages/${page}/assets/lake.jpg`)).toEqual(bytes);
-    expect([...w.kept.keys()].filter((k) => k.startsWith('tmp/mcp-uploads/'))).toEqual([]);
+    expect([...w.kept.keys()].filter((k) => k.startsWith('tmp/mcp-upload'))).toEqual([]);
   });
 
   it('is for the person who started it alone', async () => {
@@ -113,7 +116,7 @@ describe('a page sent in chunks', () => {
     expect(missing.isError).toBe(true);
     expect(said(missing)).toContain('1, 3, 4');
     // Nothing was let go: the missing chunks can still be sent.
-    expect([...w.kept.keys()].filter((k) => k.includes(holes)).length).toBe(4);
+    expect([...w.kept.keys()].filter((k) => k.startsWith('tmp/mcp-uploads/') && k.includes(holes)).length).toBe(4);
   });
 
   it('refuses a chunk too large, a bad index, an upload past its limit, the wrong kind, and html given twice', async () => {
@@ -148,5 +151,66 @@ describe('a page sent in chunks', () => {
     await w.mine('start_page_upload', { kind: 'html' });
     expect([...w.kept.keys()].filter((k) => k.includes(old))).toEqual([]);
     expect((await w.mine('append_page_chunk', { upload_id: old, index: 1, chunk: 'x' })).isError).toBe(true);
+  });
+});
+
+/*
+ * A file sent whole from a code sandbox (claude.ai's): start_page_upload gives a put_url the sandbox sends the file to
+ * with curl, so the bytes never pass through the model, and publish_page takes the upload as before.
+ */
+describe('a file sent whole to its put_url', () => {
+  const putOf = (r: Out['result']): string => said(r).match(/put_url: (\S+)/)![1]!;
+  const sha256 = async (b: Uint8Array): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), (x) => x.toString(16).padStart(2, '0')).join('');
+
+  it('takes an html of more than 1 MB as it is, answers its sha256, and publish_page uses it', async () => {
+    const w = await world();
+    const html = floorPage('<main>' + '<p>Sent from a sandbox, byte for byte. 한글 — 끝.</p>'.repeat(25_000) + '</main>');
+    const bytes = new TextEncoder().encode(html);
+    expect(bytes.length).toBeGreaterThan(1_000_000);
+    const start = await w.mine('start_page_upload', { kind: 'html' });
+    const up = idOf(start), url = putOf(start);
+    expect(url).toMatch(new RegExp(`^${ORIGIN}/mcp/upload/${up}\\?k=[A-Za-z0-9_-]{32,}$`));
+    expect(said(start)).toContain('curl');
+    const r = await w.put(url, bytes);
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ upload_id: up, bytes: bytes.length, sha256: await sha256(bytes) });
+    const out = await w.mine('publish_page', { subject: 'Sandbox', title: 'Sent whole', upload_id: up });
+    expect(out.isError).toBeUndefined();
+    const page = said(out).match(/id: (pg_[a-z0-9]+)/)![1]!;
+    expect(new TextDecoder().decode(w.kept.get(`pages/${page}/index.html`))).toContain('한글 — 끝.');
+    expect([...w.kept.keys()].filter((k) => k.startsWith('tmp/mcp-upload'))).toEqual([]);
+    // Spent: the address opens nothing once the page is up.
+    expect((await w.put(url, bytes)).status).toBe(404);
+  });
+
+  it('takes a file as its raw bytes, kept byte for byte', async () => {
+    const w = await world();
+    const bytes = new Uint8Array(2_000_000);
+    bytes.set([0xff, 0xd8, 0xff, 0xe0]);
+    for (let i = 4; i < bytes.length; i++) bytes[i] = (i * 31) % 251;
+    const start = await w.mine('start_page_upload', { kind: 'asset', name: 'lake.jpg' });
+    expect((await w.put(putOf(start), bytes)).status).toBe(200);
+    const out = await w.mine('publish_page', { subject: 'Lakes', title: 'Lake', html: floorPage('<img src="assets/lake.jpg">'), assets: [{ name: 'lake.jpg', upload_id: idOf(start) }], cover: 'lake.jpg' });
+    expect(out.isError).toBeUndefined();
+    const page = said(out).match(/id: (pg_[a-z0-9]+)/)![1]!;
+    // Compared by digest: a deep compare of 2 MB is what took the time.
+    expect(await sha256(w.kept.get(`pages/${page}/assets/lake.jpg`)!)).toBe(await sha256(bytes));
+  });
+
+  it('opens only with its own key, for its own upload, within its size, and only to PUT or POST', async () => {
+    const w = await world();
+    const start = await w.mine('start_page_upload', { kind: 'html' });
+    const url = new URL(putOf(start)), body = new TextEncoder().encode(floorPage());
+    expect((await w.put(url.origin + url.pathname, body)).status).toBe(403);
+    expect((await w.put(url.origin + url.pathname + '?k=' + 'x'.repeat(43), body)).status).toBe(403);
+    const other = new URL(putOf(await w.theirs('start_page_upload', { kind: 'html' })));
+    expect((await w.put(url.origin + other.pathname + url.search, body)).status).toBe(403);
+    expect((await w.put(url.origin + '/mcp/upload/up_nothing' + url.search, body)).status).toBe(404);
+    expect((await w.put(url.href, new Uint8Array(10_000_001))).status).toBe(413);
+    expect((await w.put(url.href, new Uint8Array(0))).status).toBe(400);
+    expect((await w.req(url.href, { method: 'GET' })).status).toBe(405);
+    expect((await w.req(url.href, { method: 'POST', body })).status).toBe(200);
+    // Sent whole, it takes the place of any chunks sent before.
+    expect((await w.mine('publish_page', { subject: 'S', title: 'T', upload_id: idOf(start) })).isError).toBeUndefined();
   });
 });

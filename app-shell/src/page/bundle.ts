@@ -149,10 +149,12 @@ const FETCHER = 'tiffin.club-asset-fetch/1.0 (+https://tiffin.club)';
 
 /** One of the page's files, read from where the maker found it, or taken as given. */
 async function bring(a: unknown, get: Fetch): Promise<Got> {
-  const o = (a && typeof a === 'object' ? a : {}) as { name?: unknown; url?: unknown; base64?: unknown };
+  const o = (a && typeof a === 'object' ? a : {}) as { name?: unknown; url?: unknown; base64?: unknown; bytes?: unknown };
   const type = kindOf(o.name);
   if (!type) return { error: 'BAD_ASSET' };
   const name = String(o.name);
+  // Bytes a connected app sent whole to its upload's put_url (src/connector/uploads.ts); JSON can never carry these.
+  if (o.bytes instanceof Uint8Array) return o.bytes.length > MAX_ASSET ? { error: 'ASSET_TOO_BIG' } : { name, type, bytes: o.bytes };
   if (typeof o.base64 === 'string') {
     let bytes: Uint8Array;
     try { bytes = Uint8Array.from(atob(o.base64), (c) => c.charCodeAt(0)); } catch { return { error: 'BAD_ASSET' }; }

@@ -1,6 +1,7 @@
 import { personOf } from '../account/auth.js';
 import type { Fetch } from '../store/read.js';
 import { mcp, type McpEnv } from './mcp.js';
+import { putUpload } from './uploads.js';
 import { authorize, connected, metadata, register, token } from './oauth.js';
 
 /*
@@ -16,6 +17,9 @@ export async function connector(request: Request, env: McpEnv, get: Fetch = fetc
     const p = env.DB ? await personOf(request, env.DB) : null;
     return Response.json({ apps: p ? await connected(env.DB!, p.id) : [] }, { headers: { 'cache-control': 'no-store' } });
   }
+  // An upload's put_url: a code sandbox sends a file to it whole, opened by the url's own key (src/connector/uploads.ts).
+  const put = path.match(/^\/mcp\/upload\/([^/]+)$/);
+  if (put) return env.R2 ? putUpload(request, env.R2, put[1]!) : new Response('Not found', { status: 404 });
   const ours = path === '/mcp' || path.startsWith('/oauth/') || /^\/\.well-known\/oauth-(protected-resource|authorization-server)(\/mcp)?$/.test(path);
   if (!ours) return null;
   if (!env.DB) return new Response('Not found', { status: 404 });
