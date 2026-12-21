@@ -6,7 +6,8 @@ import { VISITOR } from './views.js';
  * Reporting a page, the review queue and the appeal (docs/UPLOAD_CHECK.md, Reports, review, appeal). Anyone a page plays
  * for reports it with a reason, signed in or not, once a page, a few a day. Reports land in one queue in /admin, worked
  * by people: keep the page, or take it down (pages.disabled_at) with a reason. Until someone decides, a page with three
- * open reports, or any report that a child is endangered, is held out of the Lounge and plays by its link alone. Its
+ * open reports is held out of the Lounge and plays by its link alone; one with a report that a child is endangered plays
+ * nowhere (childHeld). Its
  * owner reads the decision and appeals once, through their agent (page_status); another person reads the appeal where
  * /admin has one. A change to what is refused or taken down is written in POLICY_CHANGELOG.md.
  */
@@ -35,6 +36,17 @@ const PAGE = /^(?:weather|[tf]-[a-z0-9-]{1,48}(?:\.[1-9]\d?)?|pg_[a-z0-9]{12,32}
 const OPEN = 'r.at > COALESCE((SELECT MAX(d.at) FROM page_decisions d WHERE d.page_id = r.page_id), 0)';
 /** SQL for `p.id NOT IN (...)`: pages held out of the Lounge while their reports wait for a person. */
 export const HELD = `SELECT r.page_id FROM page_reports r WHERE ${OPEN} GROUP BY r.page_id HAVING COUNT(*) >= ${HELD_AT} OR SUM(r.reason = 'child') > 0`;
+
+/**
+ * A page someone reported as endangering a child stops playing at once, everywhere and for everyone, its owner too, until
+ * a person decides (review 12-21, S10). Nothing of it is deleted: a decision to keep it plays it again. The legal report
+ * and matching against known material are not here: they wait on the owner's legal review.
+ */
+export async function childHeld(db: D1Database, page: string): Promise<boolean> {
+  return Boolean(await db.prepare(`SELECT 1 FROM page_reports r WHERE r.page_id = ? AND r.reason = 'child' AND ${OPEN}`).bind(page).first());
+}
+/** What plays in its place: tiffin's own words, nothing of the page. */
+export const UNDER_REVIEW = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Under review</title></head><body style="margin:0;height:100dvh;display:grid;place-items:center;background:#111;color:#ddd;font:16px/1.4 system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box"><p>This page is under review and does not play for now.</p></body></html>';
 
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const day = (): string => new Date().toISOString().slice(0, 10);

@@ -10,9 +10,12 @@
  * any other page's open only to its owner (the app's own cookie), to a holder of its live link's key (?k=, or a Received
  * copy saved by that link), or by the files key the page itself plays under. A page plays with no origin and sends no
  * cookie, so its html is given <base href="/play/<id>/~<files key>/">: the key is signed for the page and its link number,
- * so Stop link and New link shut the files of the old link with the page. Without the secret, files stay open as before.
+ * so Stop link and New link shut the files of the old link with the page. Without the secret, a twin's files stay open as
+ * before; production's private pages' files are shut, and /api/health says SECRET_MISSING (review 12-21, S3).
  */
-export interface LinkEnv { VAULT_SECRET?: string }
+import { isProduction } from '../gate.js';
+
+export interface LinkEnv { VAULT_SECRET?: string; APP_ORIGIN?: string }
 
 /** How long a key of before (`<until>.<sig>`) was given for; no key is given so any more. */
 export const LINK_DAYS = 30;
@@ -69,6 +72,15 @@ export async function filesKey(env: LinkEnv, id: string, gen: number): Promise<s
 export async function filesOpen(env: LinkEnv, page: { id: string; link_gen: number }, key: string): Promise<boolean> {
   const want = await filesKey(env, page.id, page.link_gen);
   return want !== null && same(key, want);
+}
+
+/** Production with no secret it can use: nothing private may open by a name alone (S3). */
+export const secretMissing = async (env: LinkEnv): Promise<boolean> => isProduction(env) && !(await hmacOf(env));
+
+/** Whether a page's files open to anyone by their names: a Lounge page's; without the secret, a twin's as before, never production's. */
+export async function filesOpenToAll(env: LinkEnv, page: { id: string; link_gen: number; lounge_at: number | null }): Promise<boolean> {
+  if (page.lounge_at !== null) return true;
+  return (await filesKey(env, page.id, page.link_gen)) === null && !isProduction(env);
 }
 
 /** Where a page plays and asks for its files: its plain path in the Lounge (or without the secret), else under its files key. */
