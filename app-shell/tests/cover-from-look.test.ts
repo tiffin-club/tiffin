@@ -70,6 +70,18 @@ describe("an upload's cover is the first screen its check shot", () => {
     expect(cover(w, (out as { id: string }).id)).toBeNull();
     expect(b.boxes.filter((x) => x === 'covers')).toEqual([]);
   });
+  it('the same upload sent again reuses its check and its picture: its cover too, with no look and no box woken', async () => {
+    const w = world(), b = box(PIC('Q'), PIC('R'));
+    const env = { DB: w.db, R2: w.R2, CSIDE: b.CSIDE, WAIT: w.WAIT } as never;
+    await publishPage(env, 'g_1', { subject: 'Banff', title: 'Banff', html: GOOD }, fetch, 'person');
+    const asked = b.boxes.length;
+    const [again] = await publishPage(env, 'g_1', { subject: 'Lake', title: 'Lake', html: GOOD }, fetch, 'person');
+    await Promise.all(w.waits);
+    const id = (again as { id: string }).id;
+    expect(b.boxes.length).toBe(asked);
+    expect(cover(w, id)).toBe(COVER_NAME);
+    expect(w.kept.get(`pages/${id}/assets/${COVER_NAME}`)).toEqual(bytes(PIC('Q')));
+  });
   it('a cover its maker chose stays', async () => {
     const w = world(), b = box(PIC('Q'), PIC('R'));
     const [out] = await publishPage({ DB: w.db, R2: w.R2, CSIDE: b.CSIDE, WAIT: w.WAIT } as never, 'g_1', { subject: 'Banff', title: 'Banff', html: GOOD, assets: [{ name: 'mine.png', base64: 'iVBORw0KGgo=' }], cover: 'mine.png' }, fetch, 'person');

@@ -249,6 +249,24 @@ export async function spendPage(env: Required<Pick<PageEnv, 'DB'>> & PageEnv, pe
 }
 
 /**
+ * A look reused (the same html and files sent again, src/make/looks.ts) keeps no picture: the cover tiffin shot of the
+ * same person's latest page with this very html is the picture, as base64. Twenty of their pages at most are read.
+ */
+async function twinCard(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, personId: string, html: string): Promise<string | undefined> {
+  const rows = (await env.DB.prepare('SELECT id FROM pages WHERE made_by = ? AND cover = ? AND hidden_at IS NULL ORDER BY made_at DESC LIMIT 20').bind(personId, COVER_NAME).all<{ id: string }>()).results ?? [];
+  for (const { id } of rows) {
+    if ((await (await env.R2.get(key(id, 'index.html')))?.text()) !== html) continue;
+    const pic = await env.R2.get(key(id, 'assets/' + COVER_NAME));
+    if (!pic) return undefined;
+    const b = new Uint8Array(await pic.arrayBuffer());
+    let s = '';
+    for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+  return undefined;
+}
+
+/**
  * Publishes a page in one call: checks it, brings its files home, keeps it in R2 and its card in D1. Nothing is kept
  * when any part of it is refused.
  */
@@ -350,7 +368,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     unchecked = !seen.looked;
     deferred = !!seen.deferred;
     judged = seen.gates;
-    shot = seen.looked && !seen.reused; card = seen.card;
+    shot = seen.looked && !seen.reused; card = seen.card ?? (seen.reused ? await twinCard(env, personId, html) : undefined);
   }
   if (by === 'person' && !(await spendUpload(env, personId))) return [{ error: 'UPLOAD_LIMIT' }, 429];
   // An update is checked and played as a new page is, so it spends one of the day's pages too.
