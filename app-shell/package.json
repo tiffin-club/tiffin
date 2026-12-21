@@ -15,6 +15,7 @@
     "e2e:turning": "vite build && node tests/turning.e2e.mjs",
     "e2e:face": "vite build && node tests/face.e2e.mjs",
     "e2e:keyboard": "vite build && node tests/keyboard.e2e.mjs",
+    "e2e:squirrel": "vite build && node tests/squirrel.e2e.mjs",
     "dev": "vite build && wrangler dev --port 8787",
     "deploy": "vite build && wrangler deploy",
     "deploy:staging": "vite build && wrangler deploy --env staging --var RELEASE:$(git rev-parse HEAD) && wrangler deploy --env hermes --var RELEASE:$(git rev-parse HEAD)",
