@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { pages } from '../src/page/bundle.js';
 import { PHONE } from '../src/make/critic.js';
 import { d1 } from './d1.js';
+import { audit } from '../src/page/audit.js';
 
 /*
  * A kept page judged again by the five gates (spec M12): its owner asks, the page is played as it is kept, and its meta
@@ -54,5 +55,27 @@ describe('a kept page judged again by the five gates', () => {
     expect(await r!.json()).toEqual({ error: 'NO_EYES' });
     const row = w.raw.prepare("SELECT gate FROM page_meta WHERE page_id = 'pg_aaaaaaaaaaaa1'").get() as { gate: string };
     expect(JSON.parse(row.gate).g3).toBe('fail');
+  });
+});
+
+/*
+ * A kept page judged again (src/page/audit.ts) is played with every file it has, as the publish look plays it
+ * (tests/look-files.test.ts): its data, scripts, video and pictures at their paths, not only its pictures.
+ */
+describe('the owner\'s audit look', () => {
+  it('sends every file a page has, by its path and type, not only its pictures', async () => {
+    const { db } = d1(), keys = new Map<string, { bytes: Uint8Array; type?: string }>();
+    const put = (k: string, s: string, type?: string): void => { keys.set(k, { bytes: new TextEncoder().encode(s), ...(type ? { type } : {}) }); };
+    put('pages/pg_x/index.html', '<html><head></head><body><script src="js/app.js"></script></body></html>');
+    put('pages/pg_x/assets/js/app.js', "fetch('sub/data.json')", 'text/javascript');
+    put('pages/pg_x/assets/sub/data.json', '{"a":1}', 'application/json');
+    put('pages/pg_x/assets/loop.mp4', 'mp4', 'video/mp4');
+    put('pages/pg_x/assets/img/pic.jpg', 'jpg', 'image/jpeg');
+    const obj = (k: string) => { const v = keys.get(k)!; return { key: k, size: v.bytes.length, text: async () => new TextDecoder().decode(v.bytes), arrayBuffer: async () => v.bytes.buffer, httpMetadata: v.type ? { contentType: v.type } : {} }; };
+    const R2 = { get: async (k: string) => (keys.has(k) ? obj(k) : null), list: async ({ prefix }: { prefix: string }) => ({ objects: [...keys.keys()].filter((k) => k.startsWith(prefix)).map(obj) }) } as unknown as R2Bucket;
+    let sent: { name: string; type: string }[] = [];
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => { sent = (JSON.parse(String(init.body)) as { files: { name: string; type: string }[] }).files; return Response.json({ outs: [] }); } } as unknown as Fetcher;
+    await audit({ DB: db, R2, CSIDE }, 'g_1', 'pg_x');
+    expect(sent.map((f) => [f.name, f.type]).sort()).toEqual([['img/pic.jpg', 'image/jpeg'], ['js/app.js', 'text/javascript'], ['loop.mp4', 'video/mp4'], ['sub/data.json', 'application/json']]);
   });
 });
