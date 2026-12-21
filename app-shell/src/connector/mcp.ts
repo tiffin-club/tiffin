@@ -203,7 +203,7 @@ const TOOLS = [
   // approval sheet on every fix): each version is kept and revert_page brings one back, as set_page_data's data is.
   {
     name: 'update_page',
-    description: 'Change a page you put up on tiffin, under the same link: when the person asks to fix or change a page of theirs, send its whole html again (or an upload_id) with its id, instead of publishing another page. Its link, comments, views and place in the Lounge stay. It is checked at the same gate as a new page; until it passes, the page keeps playing as it was. Files you send join or replace the page\'s files of the same path; the ones you do not send stay. Title, subtitle, cover, color and data stay as they are unless you send them. Say in change_description, in one line the person would read, what you changed.',
+    description: 'Change a page you put up on tiffin, under the same link: when the person asks to fix or change a page of theirs, send its whole html again (or an upload_id) with its id, instead of publishing another page. Its link, comments, views and place in the Lounge stay. It is checked at the same gate as a new page; until it passes, the page keeps playing as it was. Files you send join or replace the page\'s files of the same path; the ones you do not send stay. Title, subtitle, cover, color and data stay as they are unless you send them. Say in change_description, in one line the person would read, what you changed. A page that should keep up with a public JSON API with no key gets keep, or declares it in its head (tiffin-keep), as for publish_page, and is kept from then on.',
     inputSchema: { type: 'object', properties: {
       id: { type: 'string', description: 'The page to change, pg_..., from publish_page or tiffin_pages' },
       change_description: { type: 'string', maxLength: 200, description: 'What you changed, in one line the person would read, such as "Bigger tide chart, Friday added"' },
@@ -211,6 +211,14 @@ const TOOLS = [
       upload_id: { type: 'string', description: 'Instead of html: an upload (up_...) from start_page_upload, of kind html or bundle, as for publish_page' },
       assets: PUBLISH_PROPS.assets,
       data: { description: 'Its new data, any JSON; left out, the page keeps its data' },
+      keep: { type: 'object', description: 'Optional, and the way to keep a page whose data comes from a public JSON API with no key (weather, quakes, rates, a picture of the day, a score): tiffin reads the API on the tiffin\'s cadence (daily) and copies the picked values into this page\'s data by the mapping you give, with no model, so it stays alive at no cost. Give the page data in the same shape the mapping fills. Where this argument cannot be sent, the same object can be declared in the page\'s head as <script type=\"application/json\" id=\"tiffin-keep\">{...}</script>.',
+        properties: {
+          url: { type: 'string', description: 'The API, a public https address with no key, token or password in it' },
+          gives: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string', maxLength: 60 }, description: 'What it gives, such as "latest quake"' },
+          pick: { type: 'array', minItems: 1, maxItems: 10, items: { type: 'string' }, description: 'The JSON dot paths to read from its answer, such as "features.0.properties.mag"' },
+          into: { type: 'object', description: 'Where each picked value goes in the page\'s data: {"page data dot path": "picked path"}, at most ten', additionalProperties: { type: 'string' } },
+          every: { type: 'integer', minimum: 30, maximum: 3600, description: 'Optional, for a live page: seconds between reads while someone watches it (30 at least). tiffin reads the API once for everyone watching, and the page hears each new value with tiffin.live(fn) as fn(data, {set, at}). Leave it out for a page kept daily' },
+        }, required: ['url', 'gives', 'pick', 'into'], additionalProperties: false },
       title: { type: 'string', description: 'A new title, at most 80 characters' },
       subtitle: { type: 'string', description: 'A new line under it, at most 120 characters' },
       cover: PUBLISH_PROPS.cover,
@@ -524,7 +532,10 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     await dropUploads(env.R2, person, up.used);
     console.log(JSON.stringify({ level: 'info', event: 'page.update', page: out.id, by, files: out.changed?.files ?? 0, data: out.changed?.data ?? false }));
     const c = out.changed;
-    return ({ ...(text(`${out.title} is changed under the same link${out.link ? `: ${out.link}` : `; it plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}\nversion: ${out.version} (list_page_versions; revert_page brings back an earlier one)\nchanged: the html${c?.files ? `, ${c.files} file${c.files === 1 ? '' : 's'}` : ''}${c?.data ? ', its data' : ''}${c?.title ? ', its title' : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next change:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '')) as object), structuredContent: { page: out.id, title: out.title } });
+    // A page changed to keep up from an API keeps up from now on, as one published so does (12-21: Brent crude, put up with no keep, stopped).
+    const keep = up.args.keep && typeof up.args.keep === 'object' ? up.args.keep as Record<string, unknown> : typeof up.args.html === 'string' ? keepOfHtml(up.args.html) : null;
+    const piped = keep ? await pipeFor(at, person, out.id, out.tiffin, out.title, keep, get) : '';
+    return ({ ...(text(`${out.title} is changed under the same link${out.link ? `: ${out.link}` : `; it plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}\nversion: ${out.version} (list_page_versions; revert_page brings back an earlier one)\nchanged: the html${c?.files ? `, ${c.files} file${c.files === 1 ? '' : 's'}` : ''}${c?.data ? ', its data' : ''}${c?.title ? ', its title' : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next change:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + piped) as object), structuredContent: { page: out.id, title: out.title } });
   }
   if (name === 'publish_page' || name === 'set_page_data') {
     if (!env.R2) return (text(SAID.NOT_HERE!, true));
