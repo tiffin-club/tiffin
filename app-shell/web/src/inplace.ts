@@ -32,3 +32,23 @@ export const playSrc = (id: string, key?: string, safe?: string, v?: number): st
   const q = [...(safe ? [`tfsafe=${safe}`] : []), ...(v ? [`v=${v}`] : []), ...(key ? [`k=${encodeURIComponent(key)}`] : [])];
   return `/play/${id}${q.length ? '?' + q.join('&') : ''}`;
 };
+
+/*
+ * Focus goes on with the page in place (owner 12-21: a slow press into Focus loaded the page again from its start). A card's
+ * page that has played on screen is offered by its id; Focus, opening on that page, takes the same frame as it stands (an
+ * iframe moved in the DOM loads again, so it stays where it is and is laid over Focus's stage), answers its asks and tells it
+ * the stage; Focus closed or turned away, it hands it back to the card, held. One page is taken at a time.
+ */
+const offered = new Map<string, unknown>();
+let taken: string | null = null;
+const heard = new Set<() => void>();
+/** A card offers its frame (or takes it back with null). */
+export function offer(id: string, frame: unknown): void { if (frame) offered.set(id, frame); else offered.delete(id); }
+/** The frame a card offers for a page, if any. */
+export const offerOf = <T>(id: string): T | undefined => offered.get(id) as T | undefined;
+/** Focus takes a page's frame (its id), or gives it back (null). */
+export function take(id: string | null): void { if (taken === id) return; taken = id; for (const f of heard) f(); }
+/** The page whose frame Focus holds now. */
+export const takenNow = (): string | null => taken;
+/** Hears each take and give back (for useSyncExternalStore). */
+export const onTake = (f: () => void): (() => void) => { heard.add(f); return () => { heard.delete(f); }; };
