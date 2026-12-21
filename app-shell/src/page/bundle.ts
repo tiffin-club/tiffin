@@ -559,7 +559,8 @@ export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
   // still kept by hash in page_revisions.
   if (sha !== prev.data && !SCHEDULED.has(by)) await record(env.DB, id, { ...prev, data: sha, by, via: viaOf(by), message: note ?? 'New data' }, now);
   await kept(env.DB, row.track_id, by, now);
-  return [manifestOf({ ...row, updated_at: now }, env.APP_ORIGIN ?? ''), 200];
+  const k = await linkKey(env, id, row.link_gen);
+  return [{ ...manifestOf({ ...row, updated_at: now }, env.APP_ORIGIN ?? ''), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}) }, 200];
 }
 
 /**

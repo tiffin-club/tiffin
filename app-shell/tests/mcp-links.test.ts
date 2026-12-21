@@ -61,6 +61,9 @@ describe('the links the connector gives', () => {
     const changed = await w.said('update_page', { id, html: floorPage('<p>Strata, again</p>'), change_description: 'Says again' });
     expect(links(changed).length, changed).toBeGreaterThan(0);
     for (const l of links(changed)) expect(await w.playsSignedOut(l)).toBe(true);
+    const fed = await w.said('set_page_data', { id, data: { era: 'Cambrian' } });
+    expect(links(fed).length, fed).toBeGreaterThan(0);
+    for (const l of links(fed)) expect(await w.playsSignedOut(l)).toBe(true);
     const back = await w.said('revert_page', { id, version: 1 });
     expect(links(back).length).toBeGreaterThan(0);
     for (const l of links(back)) expect(await w.playsSignedOut(l)).toBe(true);
