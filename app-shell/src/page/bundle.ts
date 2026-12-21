@@ -975,6 +975,13 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   const writes = method !== 'GET';
   if (writes && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
   const p = await personOf(request, env.DB);
+  // P0-3 (audit 12-21): a page anyone may play (the Lounge, a live link's key) reads its data signed out too; 5 of the 8 Lounge
+  // pages answered 401 to a signed-out visitor's load and action. Nothing is kept for nobody: the page hears that and goes on.
+  if (!p && id && (what === 'load' && method === 'GET' || what === 'action' && method === 'POST')) {
+    const row = await rowOf(env.DB, id);
+    if (!row || !(await canSee(env, row, null, url.searchParams.get('k')))) return json({ error: 'NOT_FOUND' }, 404);
+    return what === 'load' ? json({ data: await dataOf(env.R2, id), mine: null }) : json({ mine: null, kept: false });
+  }
   if (!p) return json({ error: 'SIGN_IN' }, 401);
   const body = writes ? await request.json().catch(() => undefined) : undefined;
 

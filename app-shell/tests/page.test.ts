@@ -377,11 +377,13 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
   it('asks a person to sign in before it keeps anything of theirs', async () => {
     const w = await world(), go = await w.someone();
     const m = await published(w, go);
-    for (const path of ['/api/pages', `/api/pages/${m.id}/action`, `/api/pages/${m.id}/feedback`]) {
+    for (const path of ['/api/pages', `/api/pages/${m.id}/feedback`]) {
       const r = await pages(new Request(ORIGIN + path, { method: 'POST', headers: { 'x-tiffin': '1' }, body: '{}' }), w.env, w.net.get);
       expect(r?.status).toBe(401);
     }
-    expect((await pages(new Request(ORIGIN + `/api/pages/${m.id}/load`), w.env, w.net.get))?.status).toBe(401);
+    // P0-3 (12-21): load and action answer by whether the page plays for nobody; this one is its maker's, so neither is there.
+    expect((await pages(new Request(ORIGIN + `/api/pages/${m.id}/action`, { method: 'POST', headers: { 'x-tiffin': '1' }, body: '{}' }), w.env, w.net.get))?.status).toBe(404);
+    expect((await pages(new Request(ORIGIN + `/api/pages/${m.id}/load`), w.env, w.net.get))?.status).toBe(404);
   });
 });
 
