@@ -1,4 +1,4 @@
-import { fatal, machineFaults, screenFault, unkeepable, VIEWPORTS, type Look } from './critic.js';
+import { firstFatal, machineFaults, screenFault, unkeepable, VIEWPORTS, type Look } from './critic.js';
 import { externalImports, scriptFaults } from './scripts.js';
 import { bareThree } from '../play/three.js';
 import { granted, SCRIPT_HOSTS } from '../play/serve.js';
@@ -86,7 +86,7 @@ function boot(html: string, look: Look | null): [Verdict, string?] {
 /** G3: what the phone saw drawn. The smoke measures only what is never kept, so it can fail this gate, never pass it. */
 function pixels(html: string, look: Look | null): [Verdict, string?] {
   if (!look) return ['unchecked'];
-  const dead = (look.defects ?? []).find(fatal);
+  const dead = firstFatal(look.defects);
   if (dead) return ['fail', machineFaults({ frameMs: null, errors: [], defects: [dead] })[0]];
   if (look.voids?.length) return ['fail', machineFaults({ frameMs: null, errors: [], voids: look.voids.slice(0, 1) })[0]];
   if (look.smoke) return ['unchecked'];

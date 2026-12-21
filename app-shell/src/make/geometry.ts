@@ -42,12 +42,26 @@
  * How the words read, measured for the quiet return (src/make/polish.ts) and never blocking (past the cap of 12):
  * - WORD_BROKEN: two or more Korean words cut over two lines (원/본), where nothing keeps a word whole.
  * - TEXT_WALL: TEXT_WALL characters of words or more in one screen.
+ *
+ * What the person is sent to instead of the work (owner 12-21, Exploded View on an iPhone). Never kept:
+ * - ELSEWHERE: words on top of the screen (a shadow root's included; the work laid out under a cover is not read) that
+ *   send the person elsewhere (open this on a computer, desktop only, this device is not supported: ELSEWHERE_SAID), where
+ *   what holds them (a shadow root's host, or their nearest fixed or absolute box) is on top at 12 of 21 points of the
+ *   screen that are not a canvas, picture or clip: a note beside a work that plays is not one.
+ *   The look plays a phone as an iPhone (critic.ts PHONE_UA), so a page that chooses by its user agent shows it this.
  */
 
 import { CHROME } from './boundary.js';
 
 /** Characters of words on one screen past which the face reads as a wall of text (TEXT_WALL): 24 labeled pages, 12-21 (too much text: 512 to 635; rated 7/10: 390). */
 export const TEXT_WALL = 480;
+
+/**
+ * Words that send a person elsewhere in place of the work, narrow on purpose: a guide's own "Open Settings on your Mac",
+ * "shipped in Chrome 111" or "not yet supported in Safari" is a subject, not one. Read only from what is on top of the
+ * screen, and only where what holds them covers the screen (GEOMETRY ELSEWHERE): a note beside a work that plays is not one.
+ */
+export const ELSEWHERE_SAID = /\b(open|view|play|use|run|try|visit|launch)\s+(this|it|the\s+(page|site|demo|work|experience|app))\s+(on|from|in)\s+(a|your|the)\s+(computer|desktop|laptop|pc|mac)\b|\b(desktop|computer)[- ]only\b|\b(switch|come\s+back)\s+(to|on)\s+(a\s+)?(desktop|computer|laptop)\b|\b(isn'?t|is\s+not|not)\s+(yet\s+)?(supported|available)\s+(on|in|for)\s+(this|your)\s+(device|phone|browser|mobile)\b|\b(this|your)\s+(browser|device|phone)\s+(is\s+not|isn'?t)\s+supported\b|(컴퓨터|데스크톱|데스크탑|PC)(에서|로)\s*(열|보|접속|실행|이용)/i;
 
 /** What the geometry found wrong on one screen. */
 export interface Defect { kind: string; selector: string; px: string; css: string; at: string }
@@ -184,4 +198,16 @@ ${CHROME}
       [].forEach.call(r.getClientRects(),function(q){var y=Math.round(q.top);if(q.width>0&&!tops[y]){tops[y]=1;k++}});if(k>1&&!moving(x.el)){cut.push(m[0]);cutAt=cutAt||x.el}}});
   if(cut.length>=2)out.push({kind:'WORD_BROKEN',selector:name(cutAt,''),px:cut.length+' Korean words cut over two lines: '+cut.slice(0,3).join(', '),css:st(cutAt,['word-break','overflow-wrap','line-break'])});
   if(chars>=WALL)out.push({kind:'TEXT_WALL',selector:'body',px:chars+' characters of words on one screen',css:''});
+  /* words on top of the screen that send the person elsewhere (ELSEWHERE_SAID), a shadow root's too; never what lies under a cover */
+  var GO=${ELSEWHERE_SAID.toString()},said='',at=[];
+  (function walk(root){var tw=document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT),n;while((n=tw.nextNode())){
+    if(n.nodeType===1){if(n.shadowRoot)walk(n.shadowRoot);continue}if(!n.textContent.trim()||!n.parentElement)continue;
+    var r=document.createRange();r.selectNodeContents(n);var b=r.getBoundingClientRect();if(b.width<1||b.height<1||b.bottom<=0||b.top>=H||b.right<=0||b.left>=W)continue;
+    var rt=n.getRootNode(),top=(rt.elementFromPoint?rt:document).elementFromPoint(Math.min(W-1,Math.max(0,(b.left+b.right)/2)),Math.min(H-1,Math.max(0,(b.top+b.bottom)/2))),el=n.parentElement;
+    if(top&&(top===el||el.contains(top)||top.contains(el))){at.push([said.length,rt.host||el]);said+=n.textContent.replace(/\\s+/g,' ')+' '}}})(document.body);
+  var go=GO.exec(said);if(go){var by=at[0][1];at.forEach(function(a){if(a[0]<=go.index)by=a[1]});
+    /* what holds the words: a shadow root's host, or their nearest fixed or absolute box; it must cover the screen */
+    var box=by;if(!by.shadowRoot){box=null;for(var x=by;x&&x!==document.body&&x!==document.documentElement;x=x.parentElement){if(/^(fixed|absolute)$/.test(getComputedStyle(x).position)){box=x;break}}}
+    var held=0;if(box)for(var sy=1;sy<=7;sy++)for(var sx=1;sx<=3;sx++){var hit=document.elementFromPoint(W*sx/4,H*sy/8);if(hit&&(hit===box||box.contains(hit))&&!/^(CANVAS|VIDEO|IMG|SVG|IFRAME|PICTURE)$/i.test(hit.tagName))held++}
+    if(held>=12)out.push({kind:'ELSEWHERE',selector:name(box,''),px:'"'+said.slice(go.index,go.index+110).trim()+'" over the screen',css:''})}
   return out})(${JSON.stringify(face)})`;
