@@ -171,6 +171,15 @@ describe('a kept page with no picture is shot as the look shoots its front', () 
     expect(w.cover('pg_black')).toBeNull();
   });
 
+  it("covers tiffin shot before the front rule are shot once more, and a cover its uploader named stays", async () => {
+    const w = world(), e = eyes();
+    w.page('pg_six', 'front-focus.jpg'); w.page('pg_nobox', 'look-front.jpg'); w.page('pg_theirs', 'front.jpg'); w.page('pg_done', COVER_NAME);
+    const env = { DB: w.db, R2: w.r2, CSIDE: e.CSIDE };
+    expect((await coverMissing(env, 12, T)).shot.sort()).toEqual(['pg_nobox', 'pg_six']);
+    expect([w.cover('pg_six'), w.cover('pg_nobox'), w.cover('pg_theirs'), w.cover('pg_done')]).toEqual([COVER_NAME, COVER_NAME, 'front.jpg', COVER_NAME]);
+    expect((await coverMissing(env, 12, T)).shot).toEqual([]);
+  });
+
   it('a few a tick, telling how many are left', async () => {
     const w = world(), e = eyes();
     for (let i = 0; i < 5; i++) w.page(`pg_${i}`, null, T - SETTLED_MS - i);

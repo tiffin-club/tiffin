@@ -13,6 +13,6 @@ describe('the card\'s picture', () => {
   });
   it('is shot right after upload, not on the next tick, and older covers are shot again in the box', () => {
     expect(readFileSync(new URL('../src/page/bundle.ts', import.meta.url), 'utf8')).toMatch(/if \(!cover && wait && env\.CSIDE\) wait\(coverNow\(/);
-    expect(readFileSync(new URL('../src/page/covers.ts', import.meta.url), 'utf8')).toMatch(/WHERE \(cover IS NULL OR cover = \?\)/);
+    expect(readFileSync(new URL('../src/page/covers.ts', import.meta.url), 'utf8')).toMatch(/WHERE \(cover IS NULL OR cover IN \(\?, \?\)\)/);
   });
 });
