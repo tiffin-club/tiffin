@@ -682,8 +682,8 @@ export async function pagesOf(db: D1Database, personId: string, place = ''): Pro
       SELECT p.id, p.title, t.subject, p.color, p.cover, p.lounge_at, p.made_at, p.rowid AS r, p.origin,
         ROW_NUMBER() OVER (PARTITION BY p.track_id ORDER BY p.made_at DESC, p.rowid DESC) AS k,
         DENSE_RANK() OVER (ORDER BY t.last DESC, t.id) AS n
-      FROM pages p JOIN (SELECT t.id, t.subject, MAX(q.made_at) AS last FROM tracks t JOIN pages q ON q.track_id = t.id WHERE t.person_id = ? AND q.made_by = ? AND q.place = ? AND q.hidden_at IS NULL AND q.disabled_at IS NULL AND q.deleted_at IS NULL AND q.origin != 'share' GROUP BY t.id) t ON t.id = p.track_id
-      WHERE p.made_by = ? AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.take_of IS NULL AND p.origin != 'share')
+      FROM pages p JOIN (SELECT t.id, t.subject, MAX(q.made_at) AS last FROM tracks t JOIN pages q ON q.track_id = t.id WHERE t.person_id = ? AND q.made_by = ? AND q.place = ? AND q.hidden_at IS NULL AND q.mine_hidden_at IS NULL AND q.disabled_at IS NULL AND q.deleted_at IS NULL AND q.origin != 'share' GROUP BY t.id) t ON t.id = p.track_id
+      WHERE p.made_by = ? AND p.place = ? AND p.hidden_at IS NULL AND p.mine_hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.take_of IS NULL AND p.origin != 'share')
     WHERE k <= ? AND n <= ? ORDER BY k, made_at DESC LIMIT ?`).bind(personId, personId, place, personId, place, PAGES_A_TIFFIN, TIFFINS_SHOWN, PAGES_SHOWN).all<{ id: string; title: string; subject: string; color: string; cover: string | null; lounge_at: number | null; made_at: number; r: number; origin: string }>()).results;
   // Its picture, where it has one, so its card in Mine shows the page (iPhone, 12-13).
   return rows.sort((a, b) => b.made_at - a.made_at || b.r - a.r).map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.lounge_at ? { lounge: true as const } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}), ...(r.origin === 'journal' ? { journal: true as const } : {}) }));
@@ -951,7 +951,9 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     // Its tiffin's id goes with it, so a page opened by a shared link offers its chapters too (audit 2, P2-5); the chapters
     // list shows someone else only those sent to the Lounge (src/page/chapters.ts).
     const look = { tiffin: track?.subject ?? row.title, tr: row.track_id, color: row.color, title: row.title, ...(row.origin === 'person' ? { uploaded: true as const } : {}) };
-    return json({ ...manifestOf(row, env.APP_ORIGIN ?? url.origin), look, ...(viewer?.id === row.made_by ? { own: look } : {}) });
+    // Its owner is told too when they hid it from Mine (or an older hide took it out), so More offers it back.
+    const out = viewer?.id === row.made_by ? await env.DB.prepare('SELECT 1 FROM pages WHERE id = ? AND (mine_hidden_at IS NOT NULL OR hidden_at IS NOT NULL)').bind(id).first() : null;
+    return json({ ...manifestOf(row, env.APP_ORIGIN ?? url.origin), look, ...(viewer?.id === row.made_by ? { own: out ? { ...look, hidden: true } : look } : {}) });
   }
   // Live (src/page/live.ts): a page's moving values, for whoever it plays for, signed in or not.
   if (id && what === 'live' && method === 'GET') {
@@ -1024,8 +1026,9 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   // The owner hides a page out of Mine, or shows it again; nobody else may.
   if (what === 'hide' && method === 'POST') {
     if (row.made_by !== p.id) return json({ error: 'NOT_YOURS' }, 403);
+    // Out of Mine alone (D3): the Lounge and its link keep it. Shown again, it comes back whole, even from an older hide that took it out of everywhere.
     const hidden = !(plainObject(body) && body.hidden === false);
-    await env.DB.prepare('UPDATE pages SET hidden_at = ? WHERE id = ?').bind(hidden ? Date.now() : null, id).run();
+    await env.DB.prepare(hidden ? 'UPDATE pages SET mine_hidden_at = ? WHERE id = ?' : 'UPDATE pages SET mine_hidden_at = NULL, hidden_at = NULL WHERE id = ?').bind(...(hidden ? [Date.now(), id] : [id])).run();
     return json({ ok: true, hidden });
   }
   // A journal page is the person's alone (src/squirrel/page.ts): never sent to the Lounge, linked or shared.

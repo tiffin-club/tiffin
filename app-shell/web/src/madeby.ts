@@ -22,7 +22,9 @@ export function madeByLine(m: MadeBy): string {
  * Whether More shows its owner's rows, and how the page was made: only when the page itself says it is the person's
  * (`own`, told to its maker alone), never because the meta was not found (review 12-13).
  */
-export function ownerView(page: { ok: boolean; own?: unknown }, meta: { ok: boolean; status: number; body?: MadeBy } | null): { made: MadeBy | null } | null {
+export function ownerView(page: { ok: boolean; own?: unknown }, meta: { ok: boolean; status: number; body?: MadeBy } | null): { made: MadeBy | null; hidden?: true } | null {
   if (!page.ok || !page.own) return null;
-  return { made: meta?.ok && meta.body ? meta.body : null };
+  // Hidden from Mine (D3): More offers it back.
+  const hidden = typeof page.own === 'object' && (page.own as { hidden?: unknown }).hidden === true;
+  return { made: meta?.ok && meta.body ? meta.body : null, ...(hidden ? { hidden: true as const } : {}) };
 }

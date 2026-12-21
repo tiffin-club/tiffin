@@ -449,8 +449,9 @@ export function App(): JSX.Element {
   // In Focus the page has the screen alone (owner 12-21: "포커스 모드이니만큼 rail이 안보이는게 디폴트"): the rail and ✕ are
   // away until a short tap on the page (or a mouse over it) brings them, and they go again 3 s later, unless a sheet of
   // theirs is open. Tab reaches them still (styles.css shows what holds the keyboard's focus); Esc, back and a pull down lead out.
+  // Entering Focus shows them first, for those 3 s (audit 2, P1-8): a link's first visitor sees the way out and the rail once.
   const [chrome, setChrome] = useState(false);
-  useEffect(() => { setChrome(false); }, [focus]);
+  useEffect(() => { setChrome(focus); }, [focus]);
   useEffect(() => {
     if (!chrome || more || said || sheetOf) return;
     const t = setTimeout(() => setChrome(false), CHROME_FOR);
@@ -500,8 +501,8 @@ export function App(): JSX.Element {
   // The curtain or the profile laid over Focus ends it; More and the comments are the page's own and keep it.
   useEffect(() => { if (curtain !== 'closed' || profile) setFocused(null); }, [curtain, profile]);
   // Escape (the page's own, which the bridge hands up, or the keyboard's) and the system's back lead out of it.
-  // A sheet over it (More, the comments) hears Escape first and closes itself; Focus stays.
-  const sheet = useRef(false); sheet.current = more || said;
+  // A sheet over it (More, the comments, the chapters) hears Escape first and closes itself; Focus stays.
+  const sheet = useRef(false); sheet.current = more || said || sheetOf !== null;
   useEffect(() => {
     if (!focus) return;
     const esc = (e: KeyboardEvent): void => { if (e.key === 'Escape' && !sheet.current) { e.stopImmediatePropagation(); setFocused(null); } };
@@ -635,6 +636,7 @@ export function App(): JSX.Element {
       onFavorite={() => mark('favorite', !has('favorite'))} onReport={report}
       onHide={on === 'mine' ? () => { const id = page.id; setMore(false); setMine((a) => a.filter((x) => x.id !== id)); void api.hidePage(id, true);
         notify({ title: 'Hidden from Mine', line: 'Tap to undo', ms: 10_000, onTap: () => void api.hidePage(id, false).then(() => setFresh((f) => f + 1)) }); } : undefined}
+      onShown={() => { setMore(false); setFresh((f) => f + 1); notify({ title: 'Back in Mine' }); }}
       onDelete={on === 'mine' ? () => {
         // Into the Trash at once (src/page/trash.ts), 30 days to bring it back from Profile → Trash; the toast undoes it now.
         const id = page.id; setMore(false); setMine((a) => a.filter((x) => x.id !== id));
