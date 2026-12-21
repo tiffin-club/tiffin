@@ -137,29 +137,31 @@ describe('C-Side\'s meter holds when D1 fails, when calls come at once, and per 
     expect(useOf('hermes-g_1')).toBe('eyes');
     const covers = Math.floor(10000 * SHARES.covers);
     let n = 0;
-    while (n < 50) { try { await w.env.CSIDE!.fetch('https://cside/load', head('covers')); n++; } catch { break; } }
+    while (n < 500) { try { await w.env.CSIDE!.fetch('https://cside/load', head('covers')); n++; } catch { break; } }
     expect(row(w.raw, 'cside:covers')).toBeLessThanOrEqual(covers);
     await expect(w.env.CSIDE!.fetch('https://cside/load', head('covers'))).rejects.toThrow(/C-Side limit: covers/);
     await w.env.CSIDE!.fetch('https://cside/load', head('run_1'));
     expect(row(w.raw, 'cside:make')).toBe(30 + SLEEP_S);
   });
 
-  it('every use but making has a share, and together they leave a quarter of the day to making', () => {
+  it('every use but making has a share, and together they leave an eighth of the day to making', () => {
     // The spend rows are shared by staging and Hermes, whose maker draws on the same day: making keeps a floor.
     const others = Object.entries(SHARES).filter(([k]) => k !== 'make').reduce((s, [, v]) => s + v, 0);
     expect(SHARES.make).toBe(1);
-    expect(others).toBeLessThanOrEqual(0.75);
+    expect(others).toBeLessThanOrEqual(0.88);
   });
 
-  it('gives an upload\'s look most of the day on staging and Hermes, and the covers and keeping no more than they had', () => {
+  it('gives an upload\'s look most of the day on staging and Hermes, the covers room for every page in Mine, and the keeping no more than it had', () => {
     const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
     const days = [...toml.matchAll(/CSIDE_DAY_SECONDS = "(\d+)"/g)].map((m) => Number(m[1]));
     for (const day of days) {
       expect(Math.floor(day * SHARES.eyes) / BOX_HOLD_S).toBeGreaterThanOrEqual(75);
-      expect(day * SHARES.covers).toBeLessThanOrEqual(7200 * 0.15);
+      // The covers' clock: at least 3600 s a day, and no more than a fifth of it (owner 12-21).
+      expect(day * SHARES.covers).toBeGreaterThanOrEqual(3600);
+      expect(SHARES.covers).toBeLessThanOrEqual(0.2);
       expect(day * SHARES.keep).toBeLessThanOrEqual(7200 * 0.2);
-      // Making's floor is no less than the half of a 7200 s day it had.
-      expect(day * (1 - SHARES.keep - SHARES.covers - SHARES.eyes)).toBeGreaterThanOrEqual(3600);
+      // Making's floor: since the upload pivot tiffin's own maker is one uploader among many.
+      expect(day * (1 - SHARES.keep - SHARES.covers - SHARES.eyes)).toBeGreaterThanOrEqual(2000);
     }
   });
 

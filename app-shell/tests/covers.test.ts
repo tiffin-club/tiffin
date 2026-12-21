@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { d1 } from './d1.js';
-import { COVER_MS, COVER_NAME, coverMissing, GIVE_UP_AFTER, SETTLED_MS } from '../src/page/covers.js';
+import { COVER_MS, COVER_NAME, coverMissing, COVERS_PER_TICK, GIVE_UP_AFTER, SETTLED_MS } from '../src/page/covers.js';
 import { cardPictures, type Store } from '../src/store/read.js';
 import { TEST_DOMAIN } from '../src/gate.js';
 
@@ -234,5 +234,14 @@ describe("a store tiffin's cards show the store's own photos", () => {
     expect(routes).toMatch(/const stores = mine \? await Promise\.all\(rows\.map\(\(r\) => storeOf\(env, r\)/);
     expect(routes).toMatch(/pagesOf\(r, stores\[i\]\)/);
     expect(fork).toMatch(/cardPictures\(copies\[k\]!\.s, d\.pieces\)/);
+  });
+});
+
+describe('the covers clock', () => {
+  it('shoots a whole Mine of pages with no picture in one tick, not a day of ticks (owner 12-21)', () => {
+    // Staging 12-21: one person's Mine had 30 pages with no picture, and the clock shot 12 a tick.
+    expect(COVERS_PER_TICK).toBeGreaterThanOrEqual(30);
+    // A tick still ends inside the lease that keeps two ticks from running at once (src/run/lease.ts): 30 s a page at most.
+    expect(COVERS_PER_TICK * 30_000).toBeLessThanOrEqual(15 * 60_000);
   });
 });
