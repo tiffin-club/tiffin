@@ -12,8 +12,10 @@ function moduleOf(name, constant) {
 /** The worker module for the source as it stands. */
 export function bridgeModule() { return moduleOf('bridge', 'BRIDGE_CLIENT'); }
 export function storeModule() { return moduleOf('store', 'STORE_CLIENT'); }
+/** HTML-in-Canvas where the browser lacks it (src/play/canvas.client.js → canvas.gen.ts, tests/canvas-html.test.ts). */
+export function canvasModule() { return moduleOf('canvas', 'CANVAS_CLIENT'); }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  writeFileSync(at('bridge.gen.ts'), bridgeModule()); writeFileSync(at('store.gen.ts'), storeModule());
-  console.log('src/play/bridge.gen.ts and store.gen.ts written');
+  writeFileSync(at('bridge.gen.ts'), bridgeModule()); writeFileSync(at('store.gen.ts'), storeModule()); writeFileSync(at('canvas.gen.ts'), canvasModule());
+  console.log('src/play/bridge.gen.ts, store.gen.ts and canvas.gen.ts written');
 }
