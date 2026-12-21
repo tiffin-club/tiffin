@@ -75,7 +75,7 @@ describe('the cube between them', () => {
     expect(css).toMatch(/\.slot\[data-hero\] \.card-name \{ z-index: 2;/);
   });
   it('shows the Lounge one work at a time, turned to the next as the person chose, and names the other face Mine', () => {
-    expect(read('App.tsx')).toMatch(/<Strip pager quiet=\{[^}]*\} turn=\{pageTurn\} magazines=\{endlessMags\} onTurn=\{\(\) => setRailUp\(false\)\} since=\{since\} onMaker=\{setMaker\} featured=\{featured\}/);
+    expect(read('App.tsx')).toMatch(/<Strip key=\{home\} pager quiet=\{[^}]*\} turn=\{pageTurn\} magazines=\{endlessMags\} onTurn=\{\(\) => setRailUp\(false\)\} since=\{since\} onMaker=\{setMaker\} featured=\{featured\}/);
     expect(read('Strip.tsx')).toMatch(/<Leaves turn=\{turn\} way="down" axisOnly onMove=\{onTurn\}/);
     expect(read('Strip.tsx')).toMatch(/card\(p, 'lounge', true\)/);
     const css = read('styles.css');
