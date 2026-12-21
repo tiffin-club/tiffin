@@ -10,10 +10,14 @@ export function stagedOf(parent: number, rel: number, way: 'down' | 'across'): n
   return parent + (rel === 1 && way === 'down' ? 1 : 2);
 }
 
-/** What a card runs: its page playing, its page loaded and held, or its poster alone (covered by Focus or a sheet, or reduced motion). */
+/**
+ * What a card runs: its page playing, its page loaded and held, or its poster alone (far, or reduced motion). Covered (Focus,
+ * a sheet, the curtain, Mine) the card on screen and the next are held where they are, never sent back to the poster: the
+ * scene stays as it stood and goes on when uncovered (owner 12-21: a sheet over the Lounge made it jump to the poster).
+ */
 export function liveOf(staged: number, quiet: boolean, still: boolean): 'live' | 'held' | null {
-  if (quiet || still) return null;
-  return staged === 0 ? 'live' : staged === 1 ? 'held' : null;
+  if (still || staged > 1) return null;
+  return staged === 0 && !quiet ? 'live' : 'held';
 }
 
 /** Which version of a page an address names: when it last changed (the Lounge's `changed`, else Mine's `day`). */
