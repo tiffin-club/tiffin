@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { judgeCalls, judgeLounge, judgePrivate, SIZES } from './signed-out.mjs';
 
 test('the Lounge signed out: plays, Lounge lit, nothing locked', () => {
@@ -27,4 +28,9 @@ test('P0-3: a Lounge page\'s calls signed out answer no 4xx, at the audit\'s two
   assert.deepEqual(judgeCalls([]), []);
   assert.deepEqual(judgeCalls([{ status: 401, method: 'GET', path: '/api/pages/pg_x/load' }]), ['401 GET /api/pages/pg_x/load']);
   assert.deepEqual(SIZES.map((s) => [s.width, s.height]), [[390, 844], [1440, 900]]);
+});
+
+test('the Lounge pages count only their own calls, not the private link\'s deliberate 403', () => {
+  const src = readFileSync(new URL('./signed-out.mjs', import.meta.url), 'utf8');
+  assert.match(src, /bad\.length = 0;\n\s*const feed = await/);
 });
