@@ -171,7 +171,7 @@ export function App(): JSX.Element {
     const paint = (): void => paintTop(document, (b) => getComputedStyle(b).backgroundColor);
     const o = new MutationObserver(paint);
     o.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
-    o.observe(document.body, { attributes: true, attributeFilter: ['data-curtain', 'data-player-open', 'data-profile'] });
+    o.observe(document.body, { attributes: true, attributeFilter: ['data-curtain', 'data-player-open', 'data-profile', 'data-maker'] });
     paint();
     return () => o.disconnect();
   }, []);
@@ -212,6 +212,7 @@ export function App(): JSX.Element {
   const [more, setMore] = useState(false);
   // A maker's page (Maker.tsx), asked by the work whose name was tapped.
   const [maker, setMaker] = useState<string | null>(null);
+  useEffect(() => { document.body.toggleAttribute('data-maker', Boolean(maker)); }, [maker]);
   // When the person last looked at the Lounge, on this device: a work changed since breathes (looked.ts). Read once, then moved on.
   const [since] = useState(() => lookedOf(localStorage.getItem(LOOKED)));
   useEffect(() => { localStorage.setItem(LOOKED, String(Date.now())); }, []);

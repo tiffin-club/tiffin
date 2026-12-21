@@ -51,6 +51,12 @@ describe('the band under the profile', () => {
     expect(css).toMatch(/body\[data-profile\] \{ background: var\(--deep\); \}/);
     expect(readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8')).toMatch(/toggleAttribute\('data-profile', Boolean\(profile\)\)/);
   });
+  it("carries a maker's page's deep colour too (owner 12-21, IMG_2690: a black band over the @name page)", () => {
+    expect(css).toMatch(/body\[data-maker\] \{ background: var\(--deep\); \}/);
+    const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+    expect(app).toMatch(/toggleAttribute\('data-maker', Boolean\(maker\)\)/);
+    expect(app).toMatch(/attributeFilter: \[[^\]]*'data-maker'/);
+  });
 });
 
 /*
