@@ -41,3 +41,10 @@ export function gridOf(w: number, h: number): { cols: number; rows: number } {
   const card = (w - (cols - 1) * gap) / cols / 0.7 + under;
   return { cols, rows: Math.max(1, Math.floor((h + gap) / (card + gap))) };
 }
+
+/** The page dots shown, [from, to): as many as fit one line, the page at among them, kept near the middle as pages turn. */
+export function dotsOf(n: number, at: number, fit: number): [number, number] {
+  const k = Math.max(1, Math.min(n, fit));
+  const from = Math.max(0, Math.min(n - k, at - Math.floor(k / 2)));
+  return [from, from + k];
+}
