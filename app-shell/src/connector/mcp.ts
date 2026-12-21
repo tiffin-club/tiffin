@@ -631,7 +631,7 @@ const frameLine = (f: Frame): string => {
 /** What a preview says, each picture under its line. */
 export const previewSaid = (v: Preview): { content: unknown[] } => ({ content: [
   { type: 'text', text: ['Seen on one phone screen, as tiffin plays it. Nothing was published or kept.',
-    v.refused ? `publish_page would send it back: ${v.refused}` : v.measured ? 'Nothing here that publish_page sends a page back for.' : 'Not measured: the time ran out first, so whether publish_page would keep it is not known.',
+    v.refused ? `publish_page would send it back: ${v.refused}` : v.once.length ? `publish_page sends a new page back once for this, and keeps it when it is sent again, or the first time with keep_as_is: ${v.once.join('; ')}` : v.measured ? 'Nothing here that publish_page sends a page back for.' : 'Not measured: the time ran out first, so whether publish_page would keep it is not known.',
     ...(v.cut ? ['The time ran out before everything asked was seen; what follows is what was.'] : []),
     ...(v.untouchable ? ['Nothing on the screen takes a drag (no canvas, range or touch-action: none), so none was made; name a path in touch to tap or drag somewhere.'] : []),
     ...(v.found.length ? ['Also measured:', ...v.found.map((f) => '- ' + f)] : [])].join('\n') },

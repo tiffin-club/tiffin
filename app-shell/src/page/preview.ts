@@ -29,7 +29,7 @@ export const AT_MOST = 6, TOUCHES_MOST = 4, PLAY_MOST = 20;
 
 type Path = [number, number][];
 export interface Frame { /** The second asked, or the finger's path; `drag` where tiffin chose it. */ at?: number; touch?: Path; /** The second the page was at, by its own clock where it can be sought. */ played: number | null; sought: boolean; words: string; moved: number | null; flat: boolean; shot: string }
-export interface Preview { frames: Frame[]; /** A finger found nothing that takes touch. */ untouchable: boolean; /** The one line publishing would send it back with; null where it found none. */ refused: string | null; /** False where the box ran out of time before it measured the page. */ measured: boolean; found: string[]; cut: boolean }
+export interface Preview { frames: Frame[]; /** A finger found nothing that takes touch. */ untouchable: boolean; /** The one line publishing would send it back with; null where it found none. */ refused: string | null; /** What publishing sends a new page back once for (src/make/polish.ts). */ once: string[]; /** False where the box ran out of time before it measured the page. */ measured: boolean; found: string[]; cut: boolean }
 export type PreviewError = { error: string; faults?: { code: string; at: string; says: string }[] };
 
 /** What the agent asked to see, read strictly; null for anything it cannot be. Left out: 1.5 s and 6 s, and one drag. */
@@ -106,9 +106,12 @@ export function previewOf(html: string, files: readonly { name: string }[], ask:
     still: timed.length > 1 && timed.slice(1).every((f) => f.moved === 0),
     ...(Array.isArray(o.asked) ? { asked: o.asked.filter((u): u is string => typeof u === 'string') } : {}),
   };
-  const gates = verdictOf({ html, look }), kept = keepable(gates, look);
-  const found = [...new Set([...gates.says, ...machineFaults(look), ...polishOf(html, files, look).map((p) => p.says)])];
-  return { frames, untouchable, measured, cut: o.cut === true, refused: kept ? null : found[0] ?? 'it does not play', found: kept ? found : found.slice(1) };
+  // Stillness is told by each frame's own share: the gate's line for it names seconds that may not be the ones seen here,
+  // and it is advice (G3), so whether the page would be kept reads the same without it.
+  const moving = { ...look, still: false }, gates = verdictOf({ html, look: moving }), kept = keepable(gates, look);
+  const once = polishOf(html, files, look).map((p) => p.says);
+  const found = [...new Set([...gates.says, ...machineFaults(moving)])];
+  return { frames, untouchable, measured, cut: o.cut === true, refused: kept ? null : found[0] ?? 'it does not play', once, found: kept ? found : found.slice(1) };
 }
 
 /** Plays a page as it was sent, publishes nothing, and says what was seen. */

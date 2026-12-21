@@ -82,6 +82,17 @@ describe('preview_page', () => {
     expect(text(await w.call({ html: HTML }))).toMatch(/publish_page would send it back: .*x is not defined/);
   });
 
+  it('tells a page that stood still by the seconds it was seen at, and that publishing sends it back once', async () => {
+    const still = (b: Sent): Response => { const steps = b.loads[0]!.steps;
+      return Response.json({ outs: [{ ok: true, outputs: steps.map((s) => { const e = String(s.eval ?? ''); return s.shot ? JPG : s.touch ? false : e.includes('tiffinseek') ? [2, false] : e.includes('checkVisibility') ? 'x' : []; }), seen: steps.filter((s) => s.shot).map((_, i) => ({ moved: i ? 0 : null, flat: false })) }] }); };
+    const poster = text(await (await world(still)).call({ html: HTML, at: [2, 4] }));
+    expect(poster).toMatch(/sends a new page back once for this[^\n]*keep_as_is: on the phone it stood still/);
+    expect(poster).not.toMatch(/Nothing here that publish_page/);
+    const drawn = text(await (await world(still)).call({ html: HTML.replace('<p>', '<canvas></canvas><p>'), at: [2, 4] }));
+    expect(drawn).toMatch(/Nothing here that publish_page/);
+    for (const said of [poster, drawn]) { expect(said).toMatch(/: 0% of the screen changed/); expect(said).not.toMatch(/6 s|make it a motion piece/); }
+  });
+
   it('wakes no box for a page whose text alone is refused', async () => {
     const w = await world(answers());
     const r = await w.call({ html: HTML.replace('</body>', '<script>let = ;</script></body>') });
