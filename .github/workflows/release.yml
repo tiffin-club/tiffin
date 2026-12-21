@@ -306,11 +306,12 @@ jobs:
           done
           exit $rc
       # Signed out on an iPhone (owner 12-21): the Lounge plays, and a private page's link is its own face-down card with no tab lit
-      # and one sign-in. The real bundle and API, no stand-in. PRIVATE is a page kept in a Mine on staging (not in the Lounge).
+      # and one sign-in. The real bundle and API, no stand-in. PRIVATE is a page kept in a Mine on staging, not in the Lounge (Living
+      # Cutaways, staging check copy); the first one chosen had been deleted and answered as missing.
       - name: Signed out on staging
         if: ${{ !cancelled() }}
         env:
-          PRIVATE: pg_2n204l3s6u4l4f5k08
+          PRIVATE: pg_606b30667115366j18
         run: |
           mkdir -p keyboard
           rc=0
