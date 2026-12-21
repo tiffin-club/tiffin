@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { cornerOf, thrownOff } from '../web/src/mini.js';
+import { cornerOf, footShrinks, thrownOff } from '../web/src/mini.js';
 
 /*
  * The player as an app in the app (owner 2026-12-20: "유튜브 누르면 바로 재생되어야함 … 커튼 꽉차게 베젤없게 핸들 필요없음 …
@@ -24,12 +24,34 @@ describe('the small window', () => {
   });
   it('a tap grows it back; a pull up on the curtain\'s foot shrinks it; Escape and the system\'s back shrink it too', () => {
     expect(player).toMatch(/if \(!c\.moved\) \{ setMove2\(null\); setMini\(false\); return; \}/);
-    expect(player).toMatch(/if \(drag < -36\) setMini\(true\);/);
+    expect(player).toMatch(/if \(footShrinks\(p\.dy, v, el\?\.offsetHeight \?\? 0, p\.moved\)\) setMini\(true\);/);
     expect(player).toMatch(/backCloses\(\(\) => \{ setFull\(false\); setMini\(true\); \}\)/);
   });
   it('keeps playing as it shrinks: the one frame stays, only its box changes', () => {
     expect(player.match(/<iframe /g)).toHaveLength(1);
     expect(css).toMatch(/\.pcurtain\[data-mini='true'\] \{ left: auto; right: 12px; top: calc\(var\(--safe-top\) \+ 64px\); width: 176px;/);
+  });
+});
+
+describe('the curtain\'s foot (owner 2026-12-21: "touching the bottom joint … now it is not working")', () => {
+  it('a tap on it shrinks the curtain', () => {
+    expect(footShrinks(0, 0, 255, false)).toBe(true);
+  });
+  it('a quick flick up shrinks it, however short', () => {
+    expect(footShrinks(-20, -0.8, 255, true)).toBe(true);
+  });
+  it('a slow pull up shrinks it once past a quarter of the curtain, and not before', () => {
+    expect(footShrinks(-70, -0.1, 255, true)).toBe(true);
+    expect(footShrinks(-30, -0.1, 255, true)).toBe(false);
+  });
+  it('a pull down leaves it', () => {
+    expect(footShrinks(0, 0.9, 255, true)).toBe(false);
+  });
+  it('reads the pull from a ref, so a flick let go before the next draw still counts', () => {
+    expect(player).not.toMatch(/const up = \(\): void => \{ if \(pull\.current === null\) return;/);
+  });
+  it('catches a thumb 44 px tall, past the band into the app\'s top, so the frame and the app below do not take it', () => {
+    expect(css).toMatch(/\.pc-pull \{ height: 44px; margin-bottom: -16px;/);
   });
 });
 
