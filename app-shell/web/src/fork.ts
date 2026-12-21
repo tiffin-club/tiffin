@@ -51,5 +51,18 @@ export function bringing(search: string): string | null {
   const q = new URLSearchParams(search), p = q.get('p');
   return q.get('mine') === '1' && p && bringable(p) ? p : null;
 }
+/*
+ * P1-17 (audit 12-21, M3): Like tapped signed out asks one thing, a sign-in, in a small sheet; the sign-in comes back to the
+ * page with `&like=1`, and the like is kept once they land (as `&mine=1` keeps a save).
+ */
+/** Where the sign-in sends the person back to like the page. */
+export const likeBack = (id: string, key: string | null = null): string => `/?p=${id}&like=1${key ? `&k=${encodeURIComponent(key)}` : ''}`;
+/** The page an address asks to like, or null. */
+export function liking(search: string): string | null {
+  const q = new URLSearchParams(search), p = q.get('p');
+  return q.get('like') === '1' && p && /^pg_[a-z0-9]{12,32}$/.test(p) ? p : null;
+}
+/** Google's start, going back to a page to like it. */
+export const googleLike = (id: string, key: string | null = null): string => '/auth/google/start?then=' + encodeURIComponent(likeBack(id, key));
 /** Google's start, going back to a page to make it theirs when one is asked for. */
 export const googleStart = (bring: string | null, key: string | null = null): string => '/auth/google/start' + (bring ? '?then=' + encodeURIComponent(bringBack(bring, key)) : '');

@@ -13,7 +13,8 @@ import { pressedOf } from './turn.js';
 import { backOf, startOver, talksKorean } from './talked.js';
 import { api, chaptersOf, type Cover, type HermesView, feed, mineTiffins, type Marks, type Me, type PageInfo, type Rail as Rails } from './api.js';
 import { More } from './More.js';
-import { bringable, bringBack, bringing, forkLabel, forkRefused, forkable, googleStart } from './fork.js';
+import { bringable, bringBack, bringing, forkLabel, forkRefused, forkable, googleLike, googleStart, likeBack, liking } from './fork.js';
+import { LikeSignIn } from './LikeSignIn.js';
 import { Profile } from './Profile.js';
 import { Agree } from './Join.js';
 import { bornSaid } from './onboard.js';
@@ -60,6 +61,8 @@ const query = new URLSearchParams(location.search);
 const sharedPage = query.get('p');
 /** A Lounge page to make theirs, asked for before signing in (fork.ts bringing): done once they land signed in. */
 const broughtIn = bringing(location.search);
+/** A page to like, asked for before signing in (fork.ts liking, P1-17): liked once they land signed in. */
+const likedIn = liking(location.search);
 /** The key a shared link carries (src/page/link.ts): a page in someone's Mine plays only by it. */
 const sharedKey = /^[0-9a-z]{1,12}\.[A-Za-z0-9_-]{43}$/.test(query.get('k') ?? '') ? query.get('k') : null;
 /** A link that names a page is asked about at once, before any feed: that page plays first, or the stage says why it does not (arrive.ts). */
@@ -182,6 +185,8 @@ export function App(): JSX.Element {
   const [me, setMe] = useState<Me | null>(null);
   /** A page whose Save was tapped signed out: the sign-in goes back to it (fork.ts googleStart). */
   const [bring, setBring] = useState<string | null>(null);
+  /** Like tapped signed out: the page to like once signed in (LikeSignIn.tsx). */
+  const [likeFor, setLikeFor] = useState<string | null>(null);
   // Signed in, the turn kept on the account is the one shown, on this device too (turning.ts keptTurning).
   useEffect(() => {
     // The house's default (/admin) is shown where neither the account nor this device chose one, and never kept as a choice.
@@ -541,7 +546,7 @@ export function App(): JSX.Element {
   // Marking needs an account: someone not signed in is brought to the curtain, where signing in is.
   const mark = (kind: keyof Marks, yes: boolean): void => {
     if (!page) return;
-    if (!me?.person) { setMore(false); begin('hello'); return; }
+    if (!me?.person) { setMore(false); if (kind === 'like' && yes && page.id.startsWith('pg_')) setLikeFor(page.id); else begin('hello'); return; }
     const id = page.id, put = (y: boolean) => setMarks((m) => ({ ...m, [kind]: y ? [...m[kind].filter((x) => x !== id), id] : m[kind].filter((x) => x !== id) }));
     put(yes);
     if (kind === 'like' && yes) signal(id, LIKE);
@@ -567,6 +572,14 @@ export function App(): JSX.Element {
       signal(was.id, SAVE); setMore(false); wanted.current = r.page; setLoaded(false); setFresh((f) => f + 1);
     });
   };
+  // Back from signing in to like a page (P1-17): the like is kept now, on the page they asked for.
+  const likedBack = useRef(false);
+  useEffect(() => {
+    if (!likedIn || likedBack.current || !me?.person) return;
+    likedBack.current = true;
+    setMarks((m) => ({ ...m, like: [...m.like.filter((x) => x !== likedIn), likedIn] })); signal(likedIn, LIKE);
+    void api.mark(likedIn, 'like', true).catch(() => setMarks((m) => ({ ...m, like: m.like.filter((x) => x !== likedIn) })));
+  }, [me?.person?.email]);
   // Back from signing in on the way to make a Lounge page theirs: it is made theirs now, and opens in Focus.
   const brought = useRef(false);
   useEffect(() => {
@@ -623,6 +636,9 @@ export function App(): JSX.Element {
         onMore={() => setMore(true)} />}
       {/* Where the page stands in its tiffin, along the top, with the rail (audit 2): a tap opens another chapter. */}
       {focus && page && !closed && page.tr && hasChapters(chapterCount(page.tr, covers, lounge)) && <ChapterBar tr={page.tr} on={page.id} onOpen={(chapters, id) => setFocused({ line: chapters, id })} />}
+      {likeFor && <LikeSignIn google={me?.google ? googleLike(likeFor, likeFor === sharedPage ? sharedKey : null) : undefined}
+        onTest={me?.test ? () => { const to = likeBack(likeFor, likeFor === sharedPage ? sharedKey : null); setLikeFor(null); void api.testIn(to).then(() => location.assign(to)); } : undefined}
+        onClose={() => setLikeFor(null)} />}
       {focus && sheetOf && <ChapterSheet tr={sheetOf.tr} on={sheetOf.on} onClose={() => setSheetOf(null)} onOpen={(chapters, id) => { setSheetOf(null); setFocused({ line: chapters, id }); }} />}
       {/* A card's rail, outside Focus (owner 2026-12-20: "오른쪽에 투명도 있게 ... 4개"): the same see-through rail, with Open where Turn over stands. */}
       {!focus && railUp && pick && page && !closed && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))}

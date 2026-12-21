@@ -60,7 +60,7 @@ const thenOf = async (db: D1Database, device: string): Promise<string | null> =>
  * the link it was opened by (src/page/link.ts), so a page sent by its link is saved by that link.
  */
 const THEN_S = 900;
-const PAGE_THEN = /^\/\?p=(?:pg_[a-z0-9]{12,32}|t-[a-z0-9-]{1,48}(?:\.[1-9]\d?)?)(?:&mine=1)?(?:&k=[0-9a-z]{1,12}\.[A-Za-z0-9_-]{43})?$/;
+const PAGE_THEN = /^\/\?p=(?:pg_[a-z0-9]{12,32}|t-[a-z0-9-]{1,48}(?:\.[1-9]\d?)?)(?:&mine=1|&like=1)?(?:&k=[0-9a-z]{1,12}\.[A-Za-z0-9_-]{43})?$/;
 const holdThen = async (db: D1Database, device: string, then: string | null): Promise<void> => {
   if (then && PAGE_THEN.test(then)) await hold(db, 'then:' + device, then, THEN_S);
 };
