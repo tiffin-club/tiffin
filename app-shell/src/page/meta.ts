@@ -123,7 +123,8 @@ export async function metaOf(db: D1Database, personId: string, page: string): Pr
 /** The meta of several of a person's pages at once, by page id. */
 export async function metasOf(db: D1Database, personId: string, pages: readonly string[]): Promise<Map<string, PageMeta>> {
   if (!pages.length) return new Map();
-  const rows = (await db.prepare(`SELECT m.*, m.page_id AS pid FROM page_meta m JOIN pages p ON p.id = m.page_id WHERE p.made_by = ? AND m.page_id IN (${pages.map(() => '?').join(', ')})`).bind(personId, ...pages).all<Stored & { pid: string }>()).results;
+  // As one value: D1 binds a hundred at most.
+  const rows = (await db.prepare(`SELECT m.*, m.page_id AS pid FROM page_meta m JOIN pages p ON p.id = m.page_id WHERE p.made_by = ? AND m.page_id IN (SELECT value FROM json_each(?))`).bind(personId, JSON.stringify(pages)).all<Stored & { pid: string }>()).results;
   return new Map(rows.map((r) => [r.pid, fromRow(r.pid, r)]));
 }
 

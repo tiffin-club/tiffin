@@ -654,7 +654,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         }
         if (name === 'my_tiffins') {
           // The tiffins publish_page files into, by the id it asks for (12-21: an agent found only store links here), then a store's.
-          const kept = (await tiffinsOf(env.DB!, who.person)).slice(0, 50).map((t) => `${t.subject} (${t.id}): ${t.pages} page${t.pages === 1 ? '' : 's'}`);
+          const kept = (await tiffinsOf(env.DB!, who.person)).map((t) => `${t.subject} (${t.id}): ${t.pages} page${t.pages === 1 ? '' : 's'}`);
           const rows = (await env.DB!.prepare('SELECT id, name FROM tiffins WHERE made_by = ? ORDER BY made_at DESC LIMIT 20').bind(who.person).all<{ id: string; name: string }>()).results;
           const trash = env.R2 ? (await trashOf({ ...env, DB: env.DB!, R2: env.R2 }, who.person)).slice(0, 50).map((t) => `In the Trash: ${t.title} (${t.id}), erased on ${new Date(t.until).toISOString().slice(0, 10)}; restore_page brings it back`) : [];
           const all = [...kept, ...rows.map((r) => `${r.name}: ${origin}/?p=t-${r.id}`), ...trash];
@@ -684,7 +684,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const t = by.id ? await tiffinFor(env.DB!, who.person, by) : (await tiffinsOf(env.DB!, who.person)).find((x) => x.subject.toLowerCase() === String(by.subject ?? '').trim().toLowerCase()) ?? { error: 'NOT_FOUND' };
           if ('error' in t) return ok(m.id, text(SAID.NO_TIFFIN!, true));
           if (name === 'tiffin_pages') {
-            const ps = await pagesIn(env.DB!, who.person, t.id, origin, env);
+            const ps = await pagesIn(env.DB!, who.person, t.id, origin, env, 1000);
             const metas = await metasOf(env.DB!, who.person, ps.map((p) => p.id));
             return ok(m.id, text(ps.length ? ps.map((p) => `${p.title} (${p.id}), data ${new Date(p.updatedAt).toISOString().slice(0, 16)}Z: ${p.link ?? p.appUrl}${p.stopped ? ' (its link is stopped: it plays for them alone, signed in)' : ''}${p.about ? `\n  ${aboutLine(p.about)}` : ''}${metas.has(p.id) ? `\n  made: ${metaLine(metas.get(p.id)!)}` : ''}`).join('\n') : `No pages in ${t.subject} yet.`));
           }

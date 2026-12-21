@@ -828,8 +828,8 @@ export async function openedPage(env: PageEnv, personId: string, id: unknown): P
 
 /** The pages of one of the person's tiffins, newest first: what the agent looks at before adding one or updating one. */
 /** A person's pages in one tiffin, newest first; given the secret, each with its live shared link (none once stopped). */
-export async function pagesIn(db: D1Database, personId: string, trackId: string, origin: string, links?: LinkEnv): Promise<(Manifest & { stopped?: true })[]> {
-  const rows = (await db.prepare('SELECT id, track_id, made_by, title, subtitle, cover, color, updated_at, feat, link_gen FROM pages WHERE track_id = ? AND made_by = ? AND disabled_at IS NULL AND deleted_at IS NULL AND origin != \'share\' ORDER BY made_at DESC, rowid DESC LIMIT 50').bind(trackId, personId).all<Row & { feat: string | null; link_gen: number }>()).results;
+export async function pagesIn(db: D1Database, personId: string, trackId: string, origin: string, links?: LinkEnv, most = 50): Promise<(Manifest & { stopped?: true })[]> {
+  const rows = (await db.prepare('SELECT id, track_id, made_by, title, subtitle, cover, color, updated_at, feat, link_gen FROM pages WHERE track_id = ? AND made_by = ? AND disabled_at IS NULL AND deleted_at IS NULL AND origin != \'share\' ORDER BY made_at DESC, rowid DESC LIMIT ?').bind(trackId, personId, most).all<Row & { feat: string | null; link_gen: number }>()).results;
   return Promise.all(rows.map(async (r) => {
     const f = featRead(r.feat), k = links ? await linkKey(links, r.id, r.link_gen) : null;
     return { ...manifestOf(r, origin), ...(f?.cat ? { about: { cat: f.cat, ...(f.tags ? { tags: f.tags } : {}), ...(f.aud ? { aud: f.aud } : {}) } } : {}), ...(k ? { link: `${origin}/?p=${r.id}&k=${k}` } : links && r.link_gen < 1 ? { stopped: true as const } : {}) };
