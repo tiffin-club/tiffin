@@ -35,7 +35,11 @@ export function Connect(): JSX.Element {
   const [said, setSaid] = useState<{ id: string; text: string } | null>(null);
   const timer = useRef(0);
   const say = (id: string, text: string): void => { setSaid({ id, text }); clearTimeout(timer.current); timer.current = window.setTimeout(() => setSaid(null), 2400); };
-  const copy = (id: string, text: string, done: string): void => { void navigator.clipboard?.writeText(text).then(() => say(id, done), () => undefined); };
+  // P1-10 (audit 12-21): a copy the browser refused said nothing; it says so now, and the address stays on screen to select.
+  const copy = (id: string, text: string, done: string): void => {
+    if (!navigator.clipboard) { say(id === 'url' ? 'url-no' : id, 'Not copied'); return; }
+    void navigator.clipboard.writeText(text).then(() => say(id, done), () => say(id === 'url' ? 'url-no' : id, 'Not copied'));
+  };
   // Which apps this person connected, read again whenever they come back from an app.
   const [apps, setApps] = useState<{ name: string; live: boolean }[]>([]);
   // An app that is live now and was not at the last reading has just been connected: the talk is told, so the agent speaks first (App.tsx).
@@ -80,7 +84,7 @@ function Dial({ count, item, label, go }: { count: number; item: (i: number) => 
   const swept = useRef(0), pos = useRef(0), vel = useRef(0), target = useRef<number | null>(null), drag = useRef<{ x: number; t: number; moved: number } | null>(null);
   const [armed, setArmed] = useState<number | null>(null);
   const armedRef = useRef<number | null>(null); armedRef.current = armed;
-  const idle = useRef(0);
+  const idle = useRef(0), near = useRef(false);
   const W = count * STEP;
   useEffect(() => {
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -91,7 +95,8 @@ function Dial({ count, item, label, go }: { count: number; item: (i: number) => 
         if (target.current !== null) {
           const d = target.current - pos.current; pos.current += d * Math.min(1, dt / 90); if (Math.abs(d) < .3) { pos.current = target.current; target.current = null; }
         } else if (Math.abs(vel.current) > .02) { pos.current += vel.current * dt; vel.current *= Math.pow(.94, dt / 16); }
-        else if (armedRef.current === null && !still) pos.current += dt * .028;
+        // P1-10: it holds still under a mouse or the keyboard's focus, so an app can be taken without chasing it.
+        else if (armedRef.current === null && !near.current && !still) pos.current += dt * .028;
       }
       const w = ((pos.current % W) + W) % W;
       if (track.current) track.current.style.transform = `translate3d(${-(W + w)}px,0,0)`;
@@ -118,6 +123,8 @@ function Dial({ count, item, label, go }: { count: number; item: (i: number) => 
   };
   useEffect(() => () => clearTimeout(idle.current), []);
   return <div className="mcp-row" ref={ring} data-armed={armed !== null || undefined}
+    onPointerEnter={(e) => { if (e.pointerType === 'mouse') near.current = true; }} onPointerLeave={() => { near.current = false; }}
+    onFocus={() => { near.current = true; }} onBlur={() => { near.current = false; }}
     onPointerDown={(e) => { drag.current = { x: e.clientX, t: performance.now(), moved: 0 }; target.current = null; vel.current = 0; }}
     onPointerMove={(e) => { const d = drag.current; if (!d) return; const dx = e.clientX - d.x, now = performance.now(); pos.current -= dx; vel.current = -dx / Math.max(8, now - d.t); d.moved += Math.abs(dx); d.x = e.clientX; d.t = now; if (d.moved > 6 && armed !== null) setArmed(null); }}
     onPointerUp={() => { const d = drag.current; drag.current = null; swept.current = d?.moved ?? 0; if (d && d.moved <= 6) vel.current = 0; }}
