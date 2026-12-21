@@ -38,10 +38,10 @@ export type Cover = { tr: string; id: string; subject: string; own: boolean; cou
 export async function mineTiffins(db: D1Database, personId: string, place = ''): Promise<Cover[]> {
   const rows = (await db.prepare(`SELECT t.id AS tr, t.subject, t.person_id = ?1 AS own, COUNT(*) AS n, MAX(p.made_at) AS latest, MIN(p.made_at) AS began,
       COUNT(s.page_id) AS seen, MAX(CASE WHEN s.page_id IS NULL THEN p.made_at END) AS unseen,
-      (SELECT q.id || char(9) || COALESCE(q.cover, '') || char(9) || q.color || char(9) || q.title FROM pages q WHERE q.track_id = t.id AND q.place = ?2 AND q.hidden_at IS NULL AND q.disabled_at IS NULL AND q.deleted_at IS NULL AND q.take_of IS NULL
+      (SELECT q.id || char(9) || COALESCE(q.cover, '') || char(9) || q.color || char(9) || q.title FROM pages q WHERE q.track_id = t.id AND q.place = ?2 AND q.hidden_at IS NULL AND (q.mine_hidden_at IS NULL OR t.person_id != ?1) AND q.disabled_at IS NULL AND q.deleted_at IS NULL AND q.take_of IS NULL
         AND (t.person_id = ?1 AND q.origin != ?3 OR t.person_id != ?1 AND q.lounge_at IS NOT NULL) ORDER BY q.made_at DESC, q.rowid DESC LIMIT 1) AS top
     FROM tracks t JOIN pages p ON p.track_id = t.id LEFT JOIN page_seen s ON s.page_id = p.id AND s.person_id = ?1
-    WHERE p.place = ?2 AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.take_of IS NULL
+    WHERE p.place = ?2 AND p.hidden_at IS NULL AND (p.mine_hidden_at IS NULL OR t.person_id != ?1) AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.take_of IS NULL
       AND ((t.person_id = ?1 AND p.made_by = ?1 AND p.origin != ?3) OR (p.lounge_at IS NOT NULL AND p.id NOT IN (${HELD}) AND (t.id IN (SELECT track_id FROM saved_tiffins WHERE person_id = ?1) OR t.id IN (SELECT q.track_id FROM kept_pages k JOIN pages q ON q.id = k.page_id WHERE k.person_id = ?1))))
     GROUP BY t.id ORDER BY own DESC, latest DESC LIMIT 60`).bind(personId, place, SHARED).all<{ tr: string; subject: string; own: number; n: number; latest: number; began: number; seen: number; unseen: number | null; top: string | null }>()).results;
   return rows.flatMap((r) => {

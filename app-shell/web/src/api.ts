@@ -99,7 +99,7 @@ export const api = {
   },
   /** A page of the person's own that no feed brought (an address naming an older one): where it belongs, or null. */
   /** Whether the person made this page, and how it was made: the server answers its owner alone (403 to anyone else). */
-  ownPage: async (id: string): Promise<{ made: MadeBy | null } | null> => {
+  ownPage: async (id: string): Promise<{ made: MadeBy | null; hidden?: true } | null> => {
     const r = await fetch(`/api/pages/${id}`, { credentials: 'same-origin' }).catch(() => null);
     const page = { ok: Boolean(r?.ok), own: r?.ok ? ((await r.json().catch(() => ({}))) as { own?: unknown }).own : undefined };
     if (!page.own) return null;
