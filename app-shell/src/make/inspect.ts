@@ -1,7 +1,7 @@
 import { faceFaults, motionFaults, stageFaults, type Fault } from '../track/character.js';
 import { gateFaults } from './gate.js';
 import { lookAt, machineFaults, oneLine, smokeAt, type Look } from './critic.js';
-import { keepable, ownKeepable, verdictOf, type Gates } from './verdict.js';
+import { keepable, verdictOf, type Gates } from './verdict.js';
 import { orderFaults, type Spec } from './order.js';
 import { spendLook } from './held.js';
 import { cachedLook, keepLook, lookKey } from './looks.js';
@@ -64,22 +64,22 @@ export interface Played { /** What the look and the text show of slop on a page 
  *    day (src/page/due.ts), and nothing is refused for the budget;
  * 4. the phone is played first, alone, and the other screens only when it plays (src/make/critic.ts LookAsk).
  */
-export async function played(env: CSideEnv & MeterEnv, person: string, html: string, files: readonly { name: string; base64: string; type?: string }[], strict = false, box = 'publish-' + person): Promise<Played> {
+export async function played(env: CSideEnv & MeterEnv, person: string, html: string, files: readonly { name: string; base64: string; type?: string }[], box = 'publish-' + person): Promise<Played> {
   const unlooked = verdictOf({ html, look: null });
   if (!env.CSIDE) return { faults: [], looked: false, gates: unlooked };
   if (unlooked.g1 === 'fail' || unlooked.g2 === 'fail') return { faults: unlooked.says.map((says): Fault => ({ code: 'LOOK', at: 'phone', says })), looked: false, gates: unlooked };
-  const hash = await lookKey(html, files, strict);
+  const hash = await lookKey(html, files);
   const before = await cachedLook(env.DB, hash);
   if (before) return { ...before, reused: true };
   if (!(await roomFor(env, box))) return { faults: [], looked: false, gates: unlooked, deferred: true };
   if (env.DB && !(await spendLook(env.DB, person))) return { faults: [], looked: false, gates: unlooked };
-  const holds = (g: Gates, look: Look | null): boolean => (strict ? keepable(g) : ownKeepable(g, look));
+  const holds = keepable;
   // Where the whole look did not answer, the smoke plays it once for what is never kept (src/make/critic.ts smokeAt).
   const look: Look | null = await lookAt(env, box, html, files, { rest: (phone) => holds(verdictOf({ html, look: phone }), phone) }) ?? await smokeAt(env, box, html, files);
   const gates = verdictOf({ html, look });
   if (!look) return { faults: [], looked: false, gates };
   // The gates decide; the agent is told what each gate said and everything else the look found, so it fixes it in one round.
-  // Every page is held to what never plays (verdict.ts ownKeepable), whoever made it; `strict` asks for all five gates.
+  // Every page is held to what never plays (verdict.ts keepable), whoever made it, and to nothing more.
   let out: Played;
   if (holds(gates, look)) out = { faults: [], looked: !look.smoke, gates, ...(look.smoke ? {} : { polish: polishOf(html, files, look) }) };
   else {

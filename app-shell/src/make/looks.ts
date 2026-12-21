@@ -17,8 +17,9 @@ export interface Looked { faults: Fault[]; looked: boolean; gates: Gates }
 const hex = (b: ArrayBuffer): string => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('');
 
 /** The upload's hash: the version, the html and each file by name and bytes, in name order. */
-export async function lookKey(html: string, files: readonly { name: string; base64: string }[], strict = false): Promise<string> {
-  const parts = [LOOK_VERSION, strict ? 'strict' : 'own', html, ...[...files].sort((a, b) => a.name.localeCompare(b.name)).flatMap((f) => [f.name, f.base64])];
+export async function lookKey(html: string, files: readonly { name: string; base64: string }[]): Promise<string> {
+  // 'own' stays in the key, so the looks kept before one standard (12-21) are found again.
+  const parts = [LOOK_VERSION, 'own', html, ...[...files].sort((a, b) => a.name.localeCompare(b.name)).flatMap((f) => [f.name, f.base64])];
   return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(parts.join('\u0000'))));
 }
 
