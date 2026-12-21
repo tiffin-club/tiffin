@@ -39,7 +39,7 @@ import { floorOf, VOICE } from '../model/persona.js';
  * The phone the talk is on cannot scan a QR, so the four letters, said in the talk, approve it too (POST /api/hermes/code).
  * The app's side, signed in: /api/hermes (seats), /api/hermes/lines, /api/hermes/say, /api/hermes/link/:id, /api/hermes/off.
  */
-export interface GatewayEnv extends CSideEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string }
+export interface GatewayEnv extends CSideEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; /** 'hermes' on hermes.tiffin.club; the app's Hermes routes answer only there. */ PLACE?: string }
 
 const LINK_TTL_S = 600;
 const CODE_TRIES_PER_DAY = 10;
@@ -339,6 +339,9 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
   }
 
   // —— The app's side: the person, signed in ——
+  // Hermes is the agent version's (owner 2026-12-21): staging, the product without agents, shows no Hermes. The machine's
+  // side above stays, so a Hermes already paired keeps uploading on its own account.
+  if (env.PLACE !== 'hermes') return json({ error: 'NOT_HERE' }, 404);
   if (m === 'POST' && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
   const p = await personOf(request, db);
   if (!p) return json({ error: 'SIGN_IN' }, 401);

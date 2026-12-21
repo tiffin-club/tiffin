@@ -34,7 +34,7 @@ async function world() {
   /** C-Side, as the page it is told to open shows pictures: one box, the answer it gives for every load. */
   const eyes = { pictures: [] as { src: string; alt: string; w: number; h: number; type: string; b64: string }[], opened: [] as string[], steps: [] as unknown[] };
   const CSIDE = { fetch: async (_u: string, init: { body: string }) => { const loads = (JSON.parse(init.body) as { loads: { url: string; steps: unknown[] }[] }).loads; eyes.steps.push(...loads.map((l) => l.steps)); eyes.opened.push(...loads.map((l) => l.url)); return Response.json({ outs: loads.map((l) => ({ ok: true, url: l.url, outputs: [eyes.pictures] })) }); } };
-  const env = { DB: db, R2, CSIDE, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' };
+  const env = { DB: db, R2, CSIDE, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase', PLACE: 'hermes' };
   const jar = new Map<string, string>();
   const send = async (path: string, init: { method?: string; body?: unknown; bearer?: string; app?: boolean; html?: string; title?: string; win?: string; tiffin?: string } = {}): Promise<Response> => {
     const headers = new Headers();

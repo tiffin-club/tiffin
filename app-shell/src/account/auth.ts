@@ -11,7 +11,7 @@ import { TEST_DOMAIN, testLoginOn } from '../gate.js';
  * A sign-in's token lives only in its HttpOnly cookie; the database keeps its SHA-256. On staging, behind the gate, a
  * test sign-in stands in for Google so the whole way in can be walked without a Google account.
  */
-export interface AccountEnv { DB?: D1Database; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string; APP_ORIGIN?: string; STAGING_PASS?: string; TEST_KEY?: string; /** The page turn for someone who never chose one, from /admin (src/admin/settings.ts). */ HOUSE_TURN?: string }
+export interface AccountEnv { DB?: D1Database; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string; APP_ORIGIN?: string; STAGING_PASS?: string; TEST_KEY?: string; /** The page turn for someone who never chose one, from /admin (src/admin/settings.ts). */ HOUSE_TURN?: string; /** 'hermes' on hermes.tiffin.club, the agent version (wrangler.toml); none on staging. */ PLACE?: string }
 /** `name` is the one shown (their own, else Google's); `googleName` is Google's; `picture` is '' when none is shown. */
 export interface Person { id: string; email: string; name: string; googleName: string; picture: string; topics: string[] }
 
@@ -108,6 +108,8 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
         turn: (await db.prepare('SELECT turn FROM people WHERE id = ?').bind(person.id).first<{ turn: string | null }>())?.turn ?? null },
       joining: joining && { name: joining.name, email: joining.email },
       age: await ageOf(db, device), google: googleOn(env), test: testLoginOn(env), ...(env.HOUSE_TURN ? { houseTurn: env.HOUSE_TURN } : {}),
+      // The agent version (owner 2026-12-21): Hermes and what only agents use are shown where this is true.
+      ...(env.PLACE === 'hermes' ? { agents: true } : {}),
     }, 200, minted);
   }
 

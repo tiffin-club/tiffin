@@ -99,9 +99,9 @@ export function Profile(p: ProfileProps): JSX.Element {
           </div>}
 
         {person && <section className="pf-sec settings-agent">
-          <h2>Agent &amp; Gateway</h2>
+          <h2>{p.me.agents ? 'Agent & Gateway' : 'Your agents'}</h2>
           <div className="pf-group">
-            <Row icon={<HermesMark size={22} />} label="Hermes" value={p.hermes?.seats.map((s) => seatName(s.name)).join(' · ') ?? ''} onClick={() => setPage('hermes')} />
+            {p.me.agents && <Row icon={<HermesMark size={22} />} label="Hermes" value={p.hermes?.seats.map((s) => seatName(s.name)).join(' · ') ?? ''} onClick={() => setPage('hermes')} />}
             {plan && <Row label="ChatGPT" value={plan.connected ? (plan.status === 'reconnect' ? 'Reconnect' : plan.email ?? '') : ''} onClick={() => (plan.connected ? setPage('plan') : location.assign('/auth/chatgpt/start'))} />}
             <Row label="AI apps" value={apps ? appsLine(apps) : ''} onClick={() => setPage('apps')} />
           </div>
