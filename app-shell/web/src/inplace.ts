@@ -10,14 +10,45 @@ export function stagedOf(parent: number, rel: number, way: 'down' | 'across'): n
   return parent + (rel === 1 && way === 'down' ? 1 : 2);
 }
 
-/** What a card runs: its page playing, its page loaded and held, or its poster alone (covered by Focus or a sheet, or reduced motion). */
+/**
+ * What a card runs: its page playing, its page loaded and held, or its poster alone (far, or reduced motion). Covered (Focus,
+ * a sheet, the curtain, Mine) the card on screen and the next are held where they are, never sent back to the poster: the
+ * scene stays as it stood and goes on when uncovered (owner 12-21: a sheet over the Lounge made it jump to the poster).
+ */
 export function liveOf(staged: number, quiet: boolean, still: boolean): 'live' | 'held' | null {
-  if (quiet || still) return null;
-  return staged === 0 ? 'live' : staged === 1 ? 'held' : null;
+  if (still || staged > 1) return null;
+  return staged === 0 && !quiet ? 'live' : 'held';
 }
 
-/** The page's address in a card: the same play route Focus opens, so the browser keeps one copy. */
-export const playSrc = (id: string, key?: string, safe?: string): string => {
-  const q = [...(safe ? [`tfsafe=${safe}`] : []), ...(key ? [`k=${encodeURIComponent(key)}`] : [])];
+/** Which version of a page an address names: when it last changed (the Lounge's `changed`, else Mine's `day`). */
+export const versionOf = (p: { changed?: number; day?: number }): number | undefined => p.changed ?? p.day;
+
+/**
+ * The page's address in a card: the same play route Focus opens, so the browser keeps one copy. It names the page's
+ * version, so a page changed under the same link is a new address and a phone never plays its copy of the old one
+ * (owner 12-21: Focus showed an iPhone the old page).
+ */
+export const playSrc = (id: string, key?: string, safe?: string, v?: number): string => {
+  const q = [...(safe ? [`tfsafe=${safe}`] : []), ...(v ? [`v=${v}`] : []), ...(key ? [`k=${encodeURIComponent(key)}`] : [])];
   return `/play/${id}${q.length ? '?' + q.join('&') : ''}`;
 };
+
+/*
+ * Focus goes on with the page in place (owner 12-21: a slow press into Focus loaded the page again from its start). A card's
+ * page that has played on screen is offered by its id; Focus, opening on that page, takes the same frame as it stands (an
+ * iframe moved in the DOM loads again, so it stays where it is and is laid over Focus's stage), answers its asks and tells it
+ * the stage; Focus closed or turned away, it hands it back to the card, held. One page is taken at a time.
+ */
+const offered = new Map<string, unknown>();
+let taken: string | null = null;
+const heard = new Set<() => void>();
+/** A card offers its frame (or takes it back with null). */
+export function offer(id: string, frame: unknown): void { if (frame) offered.set(id, frame); else offered.delete(id); }
+/** The frame a card offers for a page, if any. */
+export const offerOf = <T>(id: string): T | undefined => offered.get(id) as T | undefined;
+/** Focus takes a page's frame (its id), or gives it back (null). */
+export function take(id: string | null): void { if (taken === id) return; taken = id; for (const f of heard) f(); }
+/** The page whose frame Focus holds now. */
+export const takenNow = (): string | null => taken;
+/** Hears each take and give back (for useSyncExternalStore). */
+export const onTake = (f: () => void): (() => void) => { heard.add(f); return () => { heard.delete(f); }; };

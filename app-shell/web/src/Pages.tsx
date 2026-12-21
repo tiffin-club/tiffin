@@ -4,8 +4,9 @@ import { BACK, FRONT, keptBack, keptFront, standFront, turnBack } from './face.j
 import { inTurn, turnOver as turnFrame } from './turn.js';
 import { deviceInsets } from './stage.js';
 import { boxOf, safeQuery, type Mark, type Safe } from './safe.js';
+import { offerOf, onTake, playSrc, take, takenNow, versionOf } from './inplace.js';
 import { edgeOf, keyStep, offsetOf, stepOf, sweeper, type Axis } from './swipe.js';
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { clipOf, foldOf, rampOf, REACH, settleMs } from './fold.js';
 import { useAcross, type Rail } from './across.js';
@@ -192,6 +193,18 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   const outRef = useRef(onOut); outRef.current = onOut;
   const tapRef = useRef(onTap); tapRef.current = onTap;
   const current = pages[at];
+  // Focus goes on with the page in place (inplace.ts, owner 12-21): opening on a Lounge card's page that has played, Focus takes
+  // that same frame as it stands, instead of loading the page again from its start. It stays where it is in the Lounge, laid
+  // over this stage (styles.css `[data-focus]`), is answered and told the stage as a frame of this stage is, and is given back,
+  // held, when Focus closes or turns away from it.
+  const takenId = useSyncExternalStore(onTake, takenNow);
+  const offeredFor = (id: string): HTMLIFrameElement | undefined => {
+    const el = offerOf<HTMLIFrameElement>(id);
+    return el?.isConnected && el.closest('.face')?.hasAttribute('data-on') ? el : undefined;
+  };
+  const holds = (id: string): boolean => takenId === id || (focus && id === current?.id && !frames.current[id] && Boolean(offeredFor(id)));
+  /** How the taken frame stands this render: the pose its own frame here would have (a turn's slide, pose, fold), copied onto it. */
+  const takenLook = useRef<CSSProperties | null>(null);
   /** The frame each page said it drew its first frame in (the bridge's 'ready'): until then the stage keeps its colour (ready.ts). */
   // Keyed by the frame element, not its window: WebKit's window of a sandboxed frame is not the same object at each read
   // (the staging iPhone check, 12-15, kept the colour over a drawn page), while the element is, until the frame is made again.
@@ -296,9 +309,36 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   }, [focus, size.w, size.h]);
   /** The address each loaded page was given when it was loaded, kept while it is: a page loads told the box of the mode it lands in. */
   const srcs = useRef<Record<string, string>>({});
-  const srcOf = (p: PageInfo): string => (srcs.current[p.id] ??= `/play/${p.id}?tfsafe=${now}${p.id === 'weather' && here ? `&at=${here}` : ''}${p.key ? `&k=${encodeURIComponent(p.key)}` : ''}`);
+  const withAt = (src: string, at: string | null | undefined): string => (at ? `${src}${src.includes('?') ? '&' : '?'}at=${at}` : src);
+  const srcOf = (p: PageInfo): string => (srcs.current[p.id] ??= withAt(playSrc(p.id, p.key, now, versionOf(p)), p.id === 'weather' ? here : null));
   const tellSafe = (w: Window | null | undefined): void => { if (safe) w?.postMessage({ tiffin: 'safe', ...safe }, '*'); };
   useEffect(() => { for (const f of Object.values(frames.current)) tellSafe(f?.contentWindow); }, [now]);
+  // The page in place, taken as Focus opens on it: drawn already, on stage, inside Focus, playing unless covered.
+  useLayoutEffect(() => {
+    const id = current?.id;
+    if (!focus || !id || takenNow() === id || frames.current[id]) return;
+    const el = offeredFor(id); if (!el) return;
+    frames.current[id] = el; take(id); drewIn(id, el);
+    const w = el.contentWindow;
+    tellSafe(w); w?.postMessage({ tiffin: 'stage', on: true, turns: axis }, '*'); w?.postMessage({ tiffin: 'inside', on: true }, '*');
+    w?.postMessage({ tiffin: 'pause', on: coveredRef.current }, '*'); onFirst();
+  }, [focus, current?.id]);
+  // Given back once Focus is on another page and the turn away has settled, or closes: its pose here is taken off.
+  const giveBack = (): void => {
+    const id = takenNow(); if (!id) return;
+    const el = frames.current[id];
+    if (el) { delete frames.current[id]; for (const k of ['transform', 'transformOrigin', 'opacity', 'visibility', 'clipPath', 'zIndex'] as const) el.style[k] = ''; }
+    takenLook.current = null; take(null);
+  };
+  useLayoutEffect(() => { const id = takenNow(); if (id && !(focus && (id === current?.id || id === pair))) giveBack(); }, [focus, current?.id, pair]);
+  useEffect(() => giveBack, []);
+  // Every render, the taken frame stands as its own frame here would: still, or sliding, posed or folded through a turn.
+  useLayoutEffect(() => {
+    const id = takenNow(), el = id ? frames.current[id] : undefined, look = takenLook.current;
+    if (!el || !look) return;
+    el.style.transform = String(look.transform ?? ''); el.style.transformOrigin = String(look.transformOrigin ?? ''); el.style.clipPath = String(look.clipPath ?? '');
+    el.style.opacity = look.opacity === undefined ? '' : String(look.opacity); el.style.visibility = String(look.visibility ?? '');
+  });
 
   useEffect(() => { if (flip && !coveredRef.current && timed.current) turnOver(); }, [flip]);
   /** The page on stage claimed a touch (the bridge's 'touch', claimed): it keeps its drags, so the app keeps a thin edge on each side to turn it (#569). */
@@ -333,7 +373,8 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     timed.current = current ? backs.current.has(current.id) : false;
     if (line.current) line.current.style.transform = 'scaleX(0)';
     for (const p of pages) if (p.id !== current?.id) frames.current[p.id]?.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*');
-    tell({ tiffin: 'seek', t: 0 });
+    // A page comes on from its start, but the page in place taken into Focus goes on from where it was.
+    if (!current || takenNow() !== current.id) tell({ tiffin: 'seek', t: 0 });
   }, [at]);
   // On stage, the page is asked to say it drew; a frame that has not drawn by NUDGE_MS is moved half a pixel and back, so
   // the browser paints it with no tap (#513), and asked once more.
@@ -568,15 +609,17 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       // Up and down, every turn is a pose of the page at its place, the finger's drag included (turning.ts); sideways tabs slide.
       const pose = posed && !folds ? poseOf(played, i - at + drag / (ext || 1), h, rest) : null;
       const side = cube ? sideOf(still.current ? i - at : i - at + drag / (w || 1), w, still.current) : null;
+      const look: CSSProperties = folds ? { zIndex: z, clipPath: f ? clipOf(f.visible) : undefined, background: p.color || undefined }
+            : pose ? { transform: pose.transform, opacity: pose.opacity, visibility: pose.opacity ? undefined : 'hidden', zIndex: layerOf(i - at), pointerEvents: i === at ? undefined : 'none', background: p.color || undefined }
+            : side ? { transform: side.transform, transformOrigin: side.origin, visibility: side.hidden ? 'hidden' : undefined, pointerEvents: i === at ? undefined : 'none', background: p.color || undefined }
+            : { transform: `translate${axis.toUpperCase()}(calc(${(i - at) * 100}% + ${drag}px))`, background: p.color || undefined };
+      if (holds(p.id)) takenLook.current = look;
       return <Fragment key={p.id}>
-        <iframe ref={(el) => { if (el) frames.current[p.id] = el; else { delete frames.current[p.id]; window.setTimeout(() => { if (!frames.current[p.id]) { settleAsks(p.id, 'LEFT'); delete srcs.current[p.id]; } }); } }} src={srcOf(p)} title={p.title}
+        {holds(p.id) ? null : <iframe ref={(el) => { if (el) frames.current[p.id] = el; else { delete frames.current[p.id]; window.setTimeout(() => { if (!frames.current[p.id]) { settleAsks(p.id, 'LEFT'); delete srcs.current[p.id]; } }); } }} src={srcOf(p)} title={p.title}
           sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at && !covered ? 0 : -1} aria-hidden={i !== at || covered}
           // A page that comes in covered is held from its first frame, like a neighbour: the hold told before it loaded was not heard.
           onLoad={(e) => { tellSafe(e.currentTarget.contentWindow); e.currentTarget.contentWindow?.postMessage({ tiffin: 'stage', on: p.id === current?.id, turns: axis }, '*'); if (focusRef.current && p.id === current?.id) e.currentTarget.contentWindow?.postMessage({ tiffin: 'inside', on: true }, '*'); if (p.id === current?.id) onFirst(); const el = e.currentTarget; window.setTimeout(() => drewIn(p.id, el), 1500); if (p.id !== current?.id || coveredRef.current) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
-          style={folds ? { zIndex: z, clipPath: f ? clipOf(f.visible) : undefined, background: p.color || undefined }
-            : pose ? { transform: pose.transform, opacity: pose.opacity, visibility: pose.opacity ? undefined : 'hidden', zIndex: layerOf(i - at), pointerEvents: i === at ? undefined : 'none', background: p.color || undefined }
-            : side ? { transform: side.transform, transformOrigin: side.origin, visibility: side.hidden ? 'hidden' : undefined, pointerEvents: i === at ? undefined : 'none', background: p.color || undefined }
-            : { transform: `translate${axis.toUpperCase()}(calc(${(i - at) * 100}% + ${drag}px))`, background: p.color || undefined }} />
+          style={look} />}
         {pose && played === 'cube' && <div className="dim" aria-hidden="true" style={{ transform: pose.transform, opacity: pose.dim, zIndex: layerOf(i - at) }} />}
         {f && lit && <>
           <div className="cast" aria-hidden="true" style={{ zIndex: z - 1, clipPath: clipOf(f.revealed), opacity: Math.sin(Math.PI * s) ** .6, background: `linear-gradient(${lit.cast.deg}deg, rgba(0,0,0,.6) ${lit.cast.from}px, rgba(0,0,0,.22) ${lit.cast.from + 60}px, rgba(0,0,0,0) ${lit.cast.from + 220}px)` }} />
@@ -588,7 +631,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       </Fragment>;
     })}
     {(focus ? pages.length > 1 : hard) && !covered && (['left', 'right'] as const).map((side) => <Edge key={side} side={side} onHand={(m) => gestureRef.current(m, true)} />)}
-    {safe && [pages[at - 1], pages[at + 1]].map((p) => p && p.id !== pair && <link key={p.id} rel="prefetch" href={`/play/${p.id}?tfsafe=${now}`} />)}
+    {safe && [pages[at - 1], pages[at + 1]].map((p) => p && p.id !== pair && <link key={p.id} rel="prefetch" href={playSrc(p.id, undefined, now, versionOf(p))} />)}
     {current && <div className="wait" aria-hidden="true" data-gone={drawn(drew, current.id, frames.current[current.id]) ? '' : undefined} style={waitStyle(current)} />}
     <div className="line" ref={line} />
   </div>;

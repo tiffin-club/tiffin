@@ -50,7 +50,7 @@ describe('the box the app tells a page', () => {
   });
   it('is told to each page as it loads, in the mode it lands in, and again whenever it changes, never by a new address', () => {
     const pages = read('../web/src/Pages.tsx');
-    expect(pages).toMatch(/srcs\.current\[p\.id\] \?\?= `\/play\/\$\{p\.id\}\?tfsafe=\$\{now\}/);
+    expect(pages).toMatch(/srcs\.current\[p\.id\] \?\?= withAt\(playSrc\(p\.id, p\.key, now, versionOf\(p\)\)/);
     // No frame is made before the box is measured: the first frame never starts from 0,0,0,0 on a page laid over.
     expect(pages).toMatch(/\{safe && pages\.map\(/);
     expect(pages).toMatch(/tellSafe\(e\.currentTarget\.contentWindow\)/);

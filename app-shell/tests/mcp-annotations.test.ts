@@ -4,9 +4,10 @@ import { d1 } from './d1.js';
 
 /*
  * P0-4 (2026-12-21): what each listed tool may do, as its annotations tell Claude and ChatGPT, is held here, so a tool
- * that comes to change or end what a person keeps (update, revert, delete) is marked destructive before it ships, and
- * none drifts. publish_page makes a new page and is not destructive; set_page_data replaces a page's data, the way a page
- * that keeps up is meant to be fed, and each data it had is kept (page_revisions), so it is not marked either.
+ * that comes to end or bring back over what a person keeps (revert, delete) is marked destructive before it ships, and
+ * none drifts. publish_page makes a new page and is not destructive; set_page_data replaces a page's data and each data it
+ * had is kept (page_revisions), and update_page replaces a page and each version is kept (revert_page brings it back), so
+ * neither is marked (owner 12-21: the approval sheet on every fix).
  */
 const ORIGIN = 'https://staging.tiffin.club', TOKEN = 't'.repeat(32);
 const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -25,7 +26,7 @@ const R = 'read', A = 'add', D = 'destructive';
 const KIND: Record<string, { k: typeof R | typeof A | typeof D; world: boolean }> = {
   my_tiffins: { k: R, world: false },
   publish_page: { k: A, world: false },
-  update_page: { k: D, world: false },
+  update_page: { k: A, world: false },
   list_page_versions: { k: R, world: false },
   get_page_version: { k: R, world: false },
   revert_page: { k: D, world: false },
