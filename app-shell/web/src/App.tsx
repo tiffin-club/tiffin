@@ -10,7 +10,7 @@ import { shareLink } from './share.js';
 import { FRONT_MS, SPLASH_MS, splash } from './splash.js';
 import { pressedOf } from './turn.js';
 import { backOf, startOver, talksKorean } from './talked.js';
-import { api, type Cover, type HermesView, feed, mineTiffins, type Marks, type Me, type PageInfo, type Rail as Rails } from './api.js';
+import { api, chaptersOf, type Cover, type HermesView, feed, mineTiffins, type Marks, type Me, type PageInfo, type Rail as Rails } from './api.js';
 import { More } from './More.js';
 import { bringable, bringBack, bringing, forkLabel, forkRefused, forkable, googleStart } from './fork.js';
 import { Profile } from './Profile.js';
@@ -28,6 +28,7 @@ import { Pages, type Turner } from './Pages.js';
 import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js';
 import { endless, lineOfMagazines, magazinesOf } from './magazine.js';
 import { MineCovers } from './MineCovers.js';
+import { coverBeside, lineWith, pageOfCover } from './mine-open.js';
 import { ChapterSheet } from './ChapterSheet.js';
 import { Close } from './icons.js';
 import { feel } from './feel.js';
@@ -91,7 +92,8 @@ const TALKED = 'tiffin.talked', NEXT = 'tiffin.next';
 
 /** What Focus plays: a shelf of the Lounge's or the Profile's faces, or one of the settings' (Liked, Favorites); and which page. */
 /** The line Focus goes along and the page on stage; `torn`, it came up from behind the shield's torn membrane (membrane.ts). */
-type Focused = { line: Bay['id'] | PageInfo[]; id: string; torn?: boolean };
+/** `mine`: opened from a cover in Mine; a turn past the tiffin's end goes on to the cover beside it (mine-open.ts). */
+type Focused = { line: Bay['id'] | PageInfo[]; id: string; torn?: boolean; mine?: true };
 
 export function App(): JSX.Element {
   // The home (owner 2026-12-20, final): the Lounge first, every time, its featured page full screen then big cards; the person's
@@ -557,6 +559,13 @@ export function App(): JSX.Element {
   const stage = stageOf(curtain, panel);
   /** The mark: out of Focus, and to the strip's top. */
   const onMark = (): void => { setFocused(null); setTab('lounge'); };
+  // A cover plays the page it shows at once; its chapters join the line when they come, the page on stage among them.
+  const playCover = (c: Cover): void => {
+    const p = pageOfCover(c);
+    setFocused({ line: [p], id: p.id, mine: true });
+    void chaptersOf(c.tr).then((s) => setFocused((f) => (f?.mine && Array.isArray(f.line) && f.line.length === 1 && f.line[0]!.id === p.id ? { ...f, line: lineWith(p, s?.chapters) } : f)));
+  };
+  const beyondMine = (step: 1 | -1): boolean => { const c = coverBeside(covers, page?.tr, step); if (c) playCover(c); return Boolean(c); };
   const pushed = stage === 'pushed' ? `translateY(calc(${bottom}px - var(--safe-top) + 8px))` : 'none';
   const commentable = page && on === 'lounge' && !page.id.startsWith('pg_');
   const own = page && on === 'mine' && page.id.startsWith('pg_') && !page.kept;
@@ -572,7 +581,7 @@ export function App(): JSX.Element {
           </div>
           {/* Mine: the person's own, reached only by the pill. */}
           <div className="face" data-face="profile" data-on={tab === 'mine' ? '' : undefined} inert={tab !== 'mine'} style={{ transform: faceTransform(rest, tab === 'mine', 'mine') }}>
-            <MineCovers covers={covers} received={mine.filter((p) => p.kept && p.key)} onOpen={(chapters, id) => setFocused({ line: chapters, id })}
+            <MineCovers covers={covers} received={mine.filter((p) => p.kept && p.key)} onCover={playCover} onOpen={(chapters, id) => setFocused({ line: chapters, id })}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
         </div>
@@ -580,7 +589,7 @@ export function App(): JSX.Element {
           <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={stage === 'pushed' || more || said || Boolean(profile)} onFirst={first} flip={flip} autoNext={autoNext} turning={pageTurn} focus
             onFace={(id, b) => setFaces((f) => (f.get(id) === b ? f : new Map(f).set(id, b)))}
             onSpin={(going) => setSpun(going ? faces.get(page.id) === true : null)}
-            onTone={tone} onOut={() => setFocused(null)} hand={turner} />
+            onTone={tone} onOut={() => setFocused(null)} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} />
         </div>}
         {closed && <Shut why={closed} behind={lounge.find((p) => p.id.startsWith('pg_') && p.cover)} onLounge={() => { unshut(); setTab('lounge'); }} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}
       </div>
