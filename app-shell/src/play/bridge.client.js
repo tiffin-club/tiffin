@@ -53,39 +53,7 @@
     dispatchEvent(new CustomEvent("tiffincalm", { detail: { on: on } }));
   }
 
-  // Web Storage: the play origin's sandbox gives a work no origin, so touching localStorage throws and a page made
-  // elsewhere stops on its first line. It gets a store of the same shape that keeps what it holds for this visit.
-  ["localStorage", "sessionStorage"].forEach(function(n) {
-    try {
-      window[n].length;
-    } catch (_) {
-      var m = /* @__PURE__ */ new Map();
-      try {
-        Object.defineProperty(window, n, { configurable: true, value: {
-          getItem: function(k) {
-            return m.has(String(k)) ? m.get(String(k)) : null;
-          },
-          setItem: function(k, v) {
-            m.set(String(k), String(v));
-          },
-          removeItem: function(k) {
-            m.delete(String(k));
-          },
-          clear: function() {
-            m.clear();
-          },
-          key: function(i) {
-            var k = Array.from(m.keys())[i];
-            return k === void 0 ? null : k;
-          },
-          get length() {
-            return m.size;
-          }
-        } });
-      } catch (_2) {
-      }
-    }
-  });
+  // What a page keeps (Web Storage, cookies, IndexedDB) where its sandbox denies it: src/play/store.client.js, added before this.
 
   // Drag: a clearly sideways drag (the page turn) or vertical drag (the next tiffin) that scrolled nothing, on an element
   // the work does not claim, is the app's. Sideways drags carry dx, vertical ones dy.
