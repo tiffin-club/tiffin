@@ -55,6 +55,8 @@ import { arrivalOf, FINISH, LIKE, QUICK, orderLounge, rememberedOf, SAVE, signal
 export const VIEWED_AFTER = 2000;
 /** How long the rail and ✕ stay in Focus after the tap that brought them (owner 12-21), as a video's controls do. */
 export const CHROME_FOR = 3000;
+/** How long Share stands as a check once the link went (P1-3). */
+export const SHARED_MS = 1600;
 
 /** A page shared as /?p={id} opens on that page. Back from Google, the address says how it went; it is read once. */
 const query = new URLSearchParams(location.search);
@@ -527,10 +529,13 @@ export function App(): JSX.Element {
     if (!showing) { r.style.removeProperty('--tone'); r.removeAttribute('data-light-page'); }
     else if (page?.color) tone(page.color);
   }, [showing, page?.id]);
+  const [shared, setShared] = useState<string | null>(null);
   const share = async (): Promise<void> => {
     if (!page) return;
     const url = linkOf(location.origin, page);
     const done = await shareLink(navigator, { title: page.title, url });
+    // The rail says it went by shape (P1-3): Share turns into a check for a moment.
+    if (done === 'copied' || done === 'shared') { const id = page.id; setShared(id); window.setTimeout(() => setShared((x) => (x === id ? null : x)), SHARED_MS); }
     if (done === 'copied') notify({ title: 'Link copied', line: page.title, color: page.color });
     else if (done === 'failed') notify({ title: 'Link not copied', line: url, color: page.color });
   };
@@ -632,7 +637,7 @@ export function App(): JSX.Element {
         said={commentable ? { count: counts[page.id] ?? page.comments ?? 0, onOpen: () => setSaid(true) } : undefined}
         onFork={on === 'lounge' && forkable('lounge', page.id) ? fork : undefined}
         publish={own && !page.journal ? { on: inLounge, onTap: () => send(page) } : undefined}
-        onShare={page.journal ? undefined : () => void share()} onTurn={faces.has(page.id) ? () => setFlip((f) => f + 1) : undefined} turned={pressedOf(faces.get(page.id), spun)}
+        onShare={page.journal ? undefined : () => void share()} shared={shared === page.id} onTurn={faces.has(page.id) ? () => setFlip((f) => f + 1) : undefined} turned={pressedOf(faces.get(page.id), spun)}
         onChapters={page.tr && hasChapters(chapterCount(page.tr, covers, lounge)) ? () => setSheetOf({ tr: page.tr!, on: page.id }) : undefined}
         onMore={() => setMore(true)} />}
       {/* Where the page stands in its tiffin, along the top, with the rail (audit 2): a tap opens another chapter. */}
@@ -645,7 +650,7 @@ export function App(): JSX.Element {
       {!focus && railUp && pick && page && !closed && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))}
         onFork={on === 'lounge' && forkable('lounge', page.id) ? fork : undefined}
         publish={own && !page.journal ? { on: inLounge, onTap: () => send(page) } : undefined}
-        onShare={page.journal ? undefined : () => { setRailUp(false); void share(); }}
+        onShare={page.journal ? undefined : () => { void share().then(() => window.setTimeout(() => setRailUp(false), SHARED_MS)); }} shared={shared === page.id}
         onOpen={() => { const q = pick; setRailUp(false); setFocused({ line: q.shelf, id: q.id }); }}
         onMore={() => setMore(true)} arrive={tap} />}
       <button className="focus-exit tap" type="button" aria-label="Close" data-on={focus ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={() => setFocused(null)}><i><Close /></i></button>

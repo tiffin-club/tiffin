@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type JSX } from 'react';
 import type { PageInfo } from './api.js';
-import { Bubble, Chapters, Focus, Fork, Heart, More, Publish, Share, Turn } from './icons.js';
+import { Bubble, Chapters, Check, Focus, Fork, Heart, More, Publish, Share, Turn } from './icons.js';
 import { forkLabel } from './fork.js';
 import { arriveMs, type Tap } from './wave.js';
 
@@ -9,12 +9,13 @@ import { arriveMs, type Tap } from './wave.js';
  * Lounge (or making a Lounge page theirs), share, turning it over, and More. Restored from the rail #723 took away (owner
  * 2026-12-20: "이전의 직관적인 레일"), ported from Campsite's FeedRail; Share now stands where Focus's own button stood.
  */
-export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onShare, onMore, said, onFork, onOpen, onChapters, arrive }: {
+export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onShare, shared = false, onMore, said, onFork, onOpen, onChapters, arrive }: {
   page: PageInfo; liked: boolean; onLike: () => void;
   /** The person's own page: sent to the Lounge (on), and the tap that sends it or takes it back (owner 12-13). */ publish?: { on: boolean; onTap: () => void };
   /** Turns the page over: on the rail itself, never only in More. Left out for a page with no back (the bridge's 'face'). */ onTurn?: () => void;
   /** The page shows its back. */ turned?: boolean;
   /** Out of the app with its link: the system's share sheet, or the link copied where there is none (share.ts). None for a journal page, which is never shared. */ onShare?: () => void;
+  /** The link went (shared or copied): Share turns into a check for a moment (P1-3, by shape). */ shared?: boolean;
   onMore: () => void;
   /** The Lounge's comments: how many, and the tap that opens them. */ said?: { count: number; onOpen: () => void };
   /** A Lounge page made the person's own (fork.ts says where it is offered). */ onFork?: () => void;
@@ -41,7 +42,7 @@ export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onS
       <span>{said.count > 0 ? said.count.toLocaleString('en-US') : ''}</span></>}
     {onFork && <button className="tap" type="button" data-bare aria-label={forkLabel()} title={forkLabel()} onClick={onFork}><Fork /></button>}
     {publish && <button className="tap" type="button" data-bare data-on={publish.on ? '' : undefined} aria-label={publish.on ? 'In the Lounge' : 'Send to the Lounge'} title={publish.on ? 'In the Lounge' : 'Send to the Lounge'} aria-pressed={publish.on} onClick={publish.onTap}><Publish on={publish.on} /></button>}
-    {onShare && <button className="tap" type="button" data-bare aria-label="Share" title="Share" onClick={onShare}><Share size={26} /></button>}
+    {onShare && <button className="tap" type="button" data-bare data-done={shared ? '' : undefined} aria-label="Share" title="Share" onClick={onShare}>{shared ? <Check /> : <Share size={26} />}</button>}
     {onChapters && <button className="tap" type="button" data-bare aria-label="Chapters" title="Chapters" onClick={onChapters}><Chapters /></button>}
     {onOpen && <button className="tap" type="button" data-bare aria-label="Open" title="Open" onClick={onOpen}><Focus /></button>}
     {onTurn && <button className="tap" type="button" data-bare data-sound="flip" aria-label="Turn over" title="Turn over" aria-pressed={turned} onClick={onTurn}><Turn /></button>}
