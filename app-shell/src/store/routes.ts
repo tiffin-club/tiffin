@@ -4,7 +4,7 @@ import { chaptersOf, mineTiffins, saveTiffin } from '../page/chapters.js';
 import { goOf, handoff } from './go.js';
 import { curatorOf, type By } from './curator.js';
 import { personOf } from '../account/auth.js';
-import { makerOf } from '../page/maker.js';
+import { followedOf, followOf, makerOf } from '../page/maker.js';
 import { loungePages, loungeSince, pagesOf as ownPages, placeOf } from '../page/bundle.js';
 import { nest, takesOf } from '../page/takes.js';
 import { linkKey, type LinkEnv } from '../page/link.js';
@@ -182,6 +182,17 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     const m = await makerOf(env.DB, id, placeOf(env), loungeSince(env), (await personOf(request, env.DB))?.id ?? null);
     return m ? json(m) : json({ error: 'NOT_FOUND' }, 404);
   }
+  // Following a maker, asked by one of their works (src/page/maker.ts followOf): their page counts it, the Lounge brings them first.
+  if (path === '/api/maker/follow' && request.method === 'POST' && env.DB) {
+    if (request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
+    const p = await personOf(request, env.DB);
+    if (!p) return json({ error: 'SIGN_IN' }, 401);
+    const b = await request.json().catch(() => null) as { page?: unknown; on?: unknown } | null;
+    const id = typeof b?.page === 'string' ? b.page : '';
+    if (!/^(pg_[a-z0-9]{1,40}|t-[a-z0-9-]{1,48}(\.\d{1,2})?)$/.test(id)) return json({ error: 'NOT_FOUND' }, 404);
+    const r = await followOf(env.DB, p.id, id, b?.on !== false);
+    return r === 'ok' ? json({ ok: true, following: b?.on !== false }) : json({ error: r }, r === 'SELF' ? 409 : 404);
+  }
 
   // A tiffin as a magazine (src/page/chapters.ts): its chapters for the sheet Focus and Mine open on it; Mine's covers; saving one.
   const tiffinAt = /^\/api\/tiffins\/(tr_[A-Za-z0-9]+)\/(chapters|save)$/.exec(path);
@@ -253,7 +264,9 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
       .bind(...part).all<{ page_id: string; n: number }>()).results))).flat().reduce((m, r) => { const id = copies.get(r.page_id) ?? r.page_id; return m.set(id, (m.get(id) ?? 0) + r.n); }, new Map<string, number>());
     const [views, remixes] = own.length ? await Promise.all([tally('page_views'), tally('kept_pages')]) : [new Map<string, number>(), new Map<string, number>()];
     const owned = new Set(own);
-    return json({ pages: pages.map((x) => ({ ...counted(x), ...(used.has(x.id) ? { used: used.get(x.id) } : {}), ...(owned.has(x.id) ? { views: views.get(x.id) ?? 0, remixes: remixes.get(x.id) ?? 0 } : {}), ...(x.takes ? { takes: x.takes.map(counted) } : {}) })) });
+    // The Lounge brings a followed maker's works first (web/src/magazine.ts followedFirst): marked for the follower alone.
+    const followed = !mine && !marked && asker ? await followedOf(env.DB, asker.id, pages.map((x) => x.id)) : new Set<string>();
+    return json({ pages: pages.map((x) => ({ ...counted(x), ...(followed.has(x.id) ? { followed: true } : {}), ...(used.has(x.id) ? { used: used.get(x.id) } : {}), ...(owned.has(x.id) ? { views: views.get(x.id) ?? 0, remixes: remixes.get(x.id) ?? 0 } : {}), ...(x.takes ? { takes: x.takes.map(counted) } : {}) })) });
   }
 
   const play = path.match(/^\/play\/t-([a-z0-9-]{1,48})(?:\.([1-9]\d?))?$/);
