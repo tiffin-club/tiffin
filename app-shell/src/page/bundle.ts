@@ -67,6 +67,10 @@ const MAX_ASSET = PAGE_ASSET_MAX;
 /** A file sent on its own (PUT .../assets/<name>), streamed to R2 without being held in memory: a city model, a long clip. */
 const MAX_STREAM = 64 * 1024 * 1024;
 const MAX_ASSETS = PAGE_FILES_MAX;
+/** A text file sent on its own is read whole to be checked: its scripts and styles, past this, are refused. */
+const MAX_TEXT_PUT = 16 * 1024 * 1024;
+/** The kinds read as text, and so checked as one sent with the page is (S1 hygiene, and S3 purpose for scripts). */
+const TEXT_KINDS: ReadonlySet<string> = new Set(['text/javascript', 'text/css', 'image/svg+xml', 'application/json', 'model/gltf+json']);
 const MAX_STATE = 16 * 1024;
 const MAX_NOTE = 1000;
 /** The day's pages: 40. A twin opens it in wrangler.toml's [env.staging]/[env.hermes] vars (PAGES_PER_DAY, #597); production keeps 40. */
@@ -638,6 +642,27 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     if (size > MAX_STREAM) return json({ error: 'ASSET_TOO_BIG' }, 413);
     const have = await env.R2.list({ prefix: key(up[1]!, 'assets/') });
     if (have.objects.length >= MAX_ASSETS && !have.objects.some((o) => o.key === key(up[1]!, 'assets/' + file))) return json({ error: 'BAD_ASSET' }, 400);
+    // A file a page reads as text (a script, a style, its data) is held to the same S1 hygiene and S3 purpose as one sent
+    // with the page, so a page that passed its upload cannot be turned into a fake sign-in afterwards (red-team 12-21).
+    // Pictures, sound, video and models stream through: none of them runs.
+    if (TEXT_KINDS.has(type)) {
+      if (size > MAX_TEXT_PUT) return json({ error: 'ASSET_TOO_BIG' }, 413);
+      const bytes = new Uint8Array(await request.arrayBuffer());
+      if (bytes.length > MAX_TEXT_PUT) return json({ error: 'ASSET_TOO_BIG' }, 413);
+      const clean = hygiene('', [{ name: file!, bytes }]);
+      if (clean.refuse.length) return json({ error: 'CHECK_FAILED', faults: clean.refuse }, 422);
+      const script = /\.m?js$/i.test(file!);
+      if (script) {
+        const html = (await (await env.R2.get(key(up[1]!, 'index.html')))?.text()) ?? '';
+        const code = new TextDecoder().decode(bytes), meant = purpose(html, [code]);
+        if (meant.length && (await appealed({ DB: env.DB, R2: env.R2 }, p.id, meant[0]!, html + '\n' + code, undefined)) !== 'allowed') return json({ error: 'CHECK_FAILED', faults: meant }, 422);
+      }
+      await env.R2.put(key(up[1]!, 'assets/' + file), bytes, { httpMetadata: { contentType: type } });
+      // What the gates judged at upload no longer holds for a page whose script changed: it is marked unchecked and its
+      // look is played again as soon as the day's C-Side budget has room (src/page/due.ts).
+      if (script) await env.DB.prepare('UPDATE page_meta SET unchecked = 1, look_due = ? WHERE page_id = ?').bind(Date.now(), up[1]!).run();
+      return json({ ok: true, url: `${env.APP_ORIGIN ?? url.origin}/play/${up[1]}/assets/${file}` });
+    }
     await env.R2.put(key(up[1]!, 'assets/' + file), request.body, { httpMetadata: { contentType: type } });
     return json({ ok: true, url: `${env.APP_ORIGIN ?? url.origin}/play/${up[1]}/assets/${file}` });
   }
