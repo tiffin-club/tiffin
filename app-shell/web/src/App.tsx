@@ -686,7 +686,7 @@ export function App(): JSX.Element {
         const gone = api.deletePage(id);
         notify({ title: 'Moved to Trash', line: 'Tap to undo', ms: 10_000, onTap: () => void gone.then(() => api.untrash(id)).then(() => setFresh((f) => f + 1)) });
       } : undefined} />}
-    {profile && me && <Profile me={me} marks={marks} plan={rail?.chatgpt ?? null} hermes={hermes} onHermesOff={async (name) => { await api.hermesOff(name); setHermes(await api.hermes()); }} start={profile === 'hermes' ? 'hermes' : undefined}
+    {profile && me && <Profile me={me} marks={marks} hermes={hermes} onHermesOff={async (name) => { await api.hermesOff(name); setHermes(await api.hermes()); }} start={profile === 'hermes' ? 'hermes' : undefined}
       link={linking} onSeated={async () => { setLinking(null); setHermes(await api.hermes()); }}
       autoNext={autoNext} onAutoNext={(yes) => { localStorage.setItem(NEXT, yes ? '1' : '0'); setAutoNext(yes); }}
       turning={pageTurn} onTurning={pickTurn} ko={ko}
@@ -695,7 +695,7 @@ export function App(): JSX.Element {
       covers={covers} onCover={(c) => { setProfile(false); playCover(c); }} onMineChanged={() => void mineTiffins().then(setCovers)}
       onNewTiffin={() => { setProfile(false); begin('home'); }}
       onJournal={(id) => { setProfile(false); wanted.current = id; setLoaded(false); setFresh((f) => f + 1); }}
-      onChanged={async () => setMe(await api.me())} onPlan={async (b) => { await api.plan(b); setRail(await api.rail()); }}
+      onChanged={async () => setMe(await api.me())}
       onLogout={() => { setProfile(false); void api.out().then(async () => { setMe(await api.me()); notify({ title: 'Signed out' }); }); }}
       onDelete={() => { setProfile(false); void api.wipe().then(async () => { setMe(await api.me()); notify({ title: 'Your data is deleted' }); }, () => notify({ title: 'That did not go through' })); }}
       onTest={() => { setProfile(false); setTurns([{ step: 'test' }]); setCurtain('open'); void api.testIn().then(async () => { setMe(await api.me()); setTurns([{ step: 'born' }]); }); }}

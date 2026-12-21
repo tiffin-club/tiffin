@@ -14,10 +14,10 @@ const none = () => undefined, later = async () => undefined;
 const person = { name: 'Mina', googleName: 'Mina', email: 'm@x.co', picture: 'https://x.co/p.jpg', topics: ['yarn'] };
 const html = (signedIn: boolean, agents = true): string => renderToStaticMarkup(createElement(Profile as never, {
   me: { person: signedIn ? person : null, joining: null, age: null, google: true, test: false, agents },
-  marks: { like: ['a'], favorite: ['b'], report: [] }, plan: { connected: true, email: 'm@x.co', status: 'ok', active: true },
+  marks: { like: ['a'], favorite: ['b'], report: [] },
   hermes: { seats: [{ name: 'MacBook', live: true, working: false }] }, onHermesOff: later, onHermesOn: none,
   autoNext: false, onAutoNext: none,
-  onBack: none, onOpen: none, covers: [], onCover: none, onMineChanged: none, onNewTiffin: none, onChanged: later, onPlan: later,
+  onBack: none, onOpen: none, covers: [], onCover: none, onMineChanged: none, onNewTiffin: none, onChanged: later,
   onLogout: none, onDelete: none, onSay: none, onTest: none,
 } as never));
 const at = (out: string, s: string): number => { const i = out.indexOf(s); expect(i, s).toBeGreaterThanOrEqual(0); return i; };
@@ -32,7 +32,7 @@ describe('settings, in four groups', () => {
     const out = html(true);
     const bounds = ['Agent &amp; Gateway', 'My Tiffins', 'Appearance', 'Account &amp; Legal'].map((g) => at(out, `<h2>${g}</h2>`)).concat(out.length);
     const rows: [number, string[]][] = [
-      [0, ['Hermes', 'ChatGPT', 'AI apps']],
+      [0, ['Hermes', 'AI apps']],
       [1, ['Mine', 'Favorites', 'Liked', 'Play the next one']],
       [2, ['Look &amp; Tone']],
       // About you is gone (P0-1, 12-21): it opened a curtain step that no longer exists.
@@ -49,6 +49,11 @@ describe('settings, in four groups', () => {
     expect(out).not.toContain('Agent &amp; Gateway');
     expect(out).not.toContain('>Hermes<');
     at(out, '>AI apps<');
+  });
+  it('has no ChatGPT plan: running tiffin\'s own agent on a person\'s plan is not a row (agents.ts), and no host sets it up', () => {
+    expect(html(true)).not.toContain('>ChatGPT<');
+    expect(source).not.toContain('Run my agent on ChatGPT');
+    expect(source).not.toContain("'plan'");
   });
   it('spreads no tone chips on the profile: Look & Tone opens them, with Light and Dark', () => {
     expect(html(true)).not.toContain('class="tones"');
