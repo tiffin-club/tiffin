@@ -1,4 +1,4 @@
-import { PAGE_ALL_MAX, PAGE_ASSET_MAX, PAGE_HTML_MAX } from '../page/limits.js';
+import { COMPRESS, PAGE_ALL_MAX, PAGE_ASSET_MAX, PAGE_HTML_MAX } from '../page/limits.js';
 import { fileOf } from '../page/paths.js';
 import { kindOf } from '../page/bundle.js';
 import { unpack } from '../page/unzip.js';
@@ -90,9 +90,9 @@ export async function putUpload(request: Request, r2: R2Bucket, id: string, now 
   const up = await metaOf(r2, person, id, now);
   if (!up) return Response.json({ error: 'NO_UPLOAD' }, { status: 404 });
   const max = maxOf(up.meta.kind);
-  if (Number(request.headers.get('content-length') ?? 0) > max) return Response.json({ error: 'UPLOAD_TOO_BIG', max }, { status: 413 });
+  if (Number(request.headers.get('content-length') ?? 0) > max) return Response.json({ error: 'UPLOAD_TOO_BIG', max, fix: COMPRESS }, { status: 413 });
   const bytes = new Uint8Array(await request.arrayBuffer());
-  if (bytes.length > max) return Response.json({ error: 'UPLOAD_TOO_BIG', max }, { status: 413 });
+  if (bytes.length > max) return Response.json({ error: 'UPLOAD_TOO_BIG', max, fix: COMPRESS }, { status: 413 });
   if (!bytes.length) return Response.json({ error: 'UPLOAD_EMPTY' }, { status: 400 });
   const prefix = ROOT(person) + id + '/';
   const parts = (await keys(r2, prefix)).filter((o) => PART.test(o.key)).map((o) => o.key);
