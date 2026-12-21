@@ -85,8 +85,23 @@ describe('C-Side boxes cannot run away (issue #546: 82 requests kept the boxes u
     const boxes = new Set(names.map((n) => poolOf(n)));
     expect([...boxes].sort()).toEqual(['cside-0', 'cside-1', 'cside-2']);
     expect(poolOf('look-run_9')).toBe(poolOf('look-run_9'));
-    expect(at('src/index.ts')).toMatch(/getContainer\(env\.CSIDE, poolOf\(name\)\)/);
+    expect(at('src/index.ts')).toMatch(/boxFor\(name, .*spent\(\)\)/);
     expect(at('wrangler.toml')).toMatch(/^max_instances = 3$/m);
+  });
+
+  it('sends a name past a box that has run its seconds today to the next that has not, and raises no cap', async () => {
+    const { boxFor, poolOf, BOX_DAY_S, POOL } = await import('../../cside/src/pool.js');
+    const own = poolOf('preview-p1'), dry = new Set([own]);
+    expect(await boxFor('preview-p1', async () => false)).toBe(own);
+    const next = await boxFor('preview-p1', async (b) => dry.has(b));
+    expect(next).not.toBe(own);
+    dry.add(next);
+    const last = await boxFor('preview-p1', async (b) => dry.has(b));
+    expect(dry.has(last)).toBe(false);
+    // All three dry: its own, which refuses.
+    expect(await boxFor('preview-p1', async () => true)).toBe(own);
+    expect([BOX_DAY_S, POOL]).toEqual([3600, 3]);
+    expect(at('src/index.ts')).toMatch(/if \(ran >= BOX_DAY_S\) return/);
   });
 
   it('kills a box whose load times out or throws, unless another load is still on it', async () => {

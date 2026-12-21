@@ -145,7 +145,11 @@ export async function previewPage(env: MeterEnv & { DB: D1Database; R2: R2Bucket
       console.log(JSON.stringify({ level: 'info', event: 'page.preview', ms: Date.now() - t0, frames: seen?.frames.length ?? 0, cut: seen?.cut ?? null, refused: Boolean(seen?.refused) }));
       if (seen) return seen;
       why = o?.error ?? 'no picture';
-    } else why = `${r.status} ${(await r.text()).slice(0, 160)}`;
+    } else {
+      why = `${r.status} ${(await r.text()).slice(0, 160)}`;
+      // Every box has run its seconds for the day (cside/src/index.ts): spent, not slow to answer.
+      if (why.includes('C-Side box budget')) { console.log(JSON.stringify({ level: 'info', event: 'page.preview.spent', why })); return { error: 'EYES_SPENT' }; }
+    }
   } catch (e) { why = e instanceof Error ? e.message.slice(0, 160) : 'no answer'; }
   console.error(JSON.stringify({ level: 'warn', event: 'page.preview.down', ms: Date.now() - t0, why }));
   return { error: 'PREVIEW_DOWN' };

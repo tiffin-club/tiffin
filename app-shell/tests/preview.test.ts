@@ -104,6 +104,8 @@ describe('preview_page', () => {
   it('never tells a page unseen as fine: a box that is down, a spent day', async () => {
     const down = await (await world(() => new Response('no', { status: 503 }))).call({ html: HTML });
     expect([down.isError, text(down)]).toEqual([true, expect.stringMatching(/was not seen.*says nothing about the page.*Playwright/s)]);
+    const dry = await (await world(() => Response.json({ error: 'C-Side box budget: ran 3824 of 3600 s today' }, { status: 503 }))).call({ html: HTML });
+    expect([dry.isError, text(dry)]).toEqual([true, expect.stringMatching(/00:00 UTC/)]);
     const w = await world(answers(), '100');
     const spent = await w.call({ html: HTML });
     expect([spent.isError, text(spent)]).toEqual([true, expect.stringMatching(/00:00 UTC.*Playwright/s)]);
