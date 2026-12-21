@@ -4,6 +4,19 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-21: a page's own files may be named with folders
+
+**Why.** A built web app names its files with folders (`img/pic.jpg`, `sub/data.json`, `assets/index-a1.js`). tiffin
+refused such a name (`BAD_ASSET`) or, sent flat, the page asked for a path that answered 404, so an upload did not play
+as it did where it was made.
+
+**What changes.** An asset is named by its path beside the html: up to eight parts and 200 characters, each part
+letters, digits, `_`, `.` and `-` (none starting with a dot), no `..`, no leading `/`, no empty part, no backslash or
+`%`, the last part ending in an extension the page may carry (`app-shell/src/page/paths.ts`). A leading `assets/` is the
+same file without it. It is kept under the page and played at `/play/<id>/<path>` and `/play/<id>/assets/<path>`.
+
+**Effect.** Nothing that went up before is changed; an upload that was refused for a folder in a name now goes in.
+
 ## 2026-12-20: anyone can report a page with a reason; people review reports and take pages down; owners appeal once
 
 **Why.** A page could be reported only by someone signed in, with no reason, and nothing read the reports. Taking a page

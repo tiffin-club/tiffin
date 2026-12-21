@@ -58,7 +58,7 @@ export async function filesOf(r2: R2Bucket, id: string): Promise<{ name: string;
   for (const o of listed) {
     if ((bytes += Math.ceil(o.size / 3) * 4) > FILES_BYTES) break;
     const got = await r2.get(o.key);
-    if (got) out.push({ name: o.key.split('/').pop()!, base64: b64(new Uint8Array(await got.arrayBuffer())), ...(got.httpMetadata?.contentType ? { type: got.httpMetadata.contentType } : {}) });
+    if (got) out.push({ name: o.key.slice(`pages/${id}/assets/`.length), base64: b64(new Uint8Array(await got.arrayBuffer())), ...(got.httpMetadata?.contentType ? { type: got.httpMetadata.contentType } : {}) });
   }
   return out;
 }
