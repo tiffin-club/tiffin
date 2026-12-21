@@ -407,7 +407,8 @@ export function App(): JSX.Element {
   useEffect(() => {
     const on = (e: KeyboardEvent): void => {
       // In Focus the keys are the page's: Escape only leads out of it (the focus listener below), and Ctrl or Cmd with ← → turns to the next work.
-      if (focusNow.current) { if (across(e) && !writing(e.target)) { const s = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (s) { e.preventDefault(); turner.current?.key(s); } } return; }
+      // P1-4 (audit 12-21): with the app's own window focused (the rail, or nothing), the page hears no key, so a plain ← → is the app's too.
+      if (focusNow.current) { if ((across(e) || !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) && !writing(e.target)) { const s = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (s) { e.preventDefault(); turner.current?.key(s); } } return; }
       const did = keyDoes({ key: e.key, mod: e.ctrlKey || e.metaKey || e.altKey, editing: writing(e.target), talk: inTalk(e.target), line: false }, curtain, panel, matchMedia('(hover: hover) and (pointer: fine)').matches);
       if (did === 'fold') setCurtain('closed');
       else if (did === 'open') { e.preventDefault(); setCurtain('open'); }
@@ -654,7 +655,8 @@ export function App(): JSX.Element {
       onDelete={() => { setProfile(false); void api.wipe().then(async () => { setMe(await api.me()); notify({ title: 'Your data is deleted' }); }, () => notify({ title: 'That did not go through' })); }}
       onTest={() => { setProfile(false); setTurns([{ step: 'test' }]); setCurtain('open'); void api.testIn().then(async () => { setMe(await api.me()); setTurns([{ step: 'born' }]); }); }}
       onSay={(title) => notify({ title })} />}
-    <Notice note={focus ? null : notes[0] ?? null} onDone={() => setNotes((q) => q.slice(1))} />
+    {/* In Focus too (P1-3, P1-19, audit 12-21): Share's "Link copied" and Delete's undo said nothing there. */}
+    <Notice note={notes[0] ?? null} onDone={() => setNotes((q) => q.slice(1))} />
     <Player />
   </div>;
 }

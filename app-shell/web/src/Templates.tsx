@@ -1,5 +1,6 @@
 import { useEffect, useState, type JSX } from 'react';
 import { api, type Starter } from './api.js';
+import { initialOf } from './initial.js';
 
 /*
  * Templates (P1-3, 2026-12-21): the starters tiffin picked (src/page/remix.ts), each one a tap from being the person's own
@@ -17,7 +18,7 @@ export function Templates({ onRemixed, onSay }: { /** The copy is in Mine: open 
   };
   return <ul className="conns templates" aria-busy={list === null || going !== null} aria-label="Templates">
     {(list ?? []).map((s) => <li key={s.id} data-going={going === s.id || undefined}>
-      <span className="conn-face" aria-hidden="true">{s.cover ? <img className="trash-swatch" src={s.cover} alt="" /> : <i className="trash-swatch" style={{ background: s.color }} />}</span>
+      <span className="conn-face" aria-hidden="true">{s.cover ? <img className="trash-swatch" src={s.cover} alt="" /> : <i className="trash-swatch tpl-type" style={{ background: s.color }}>{initialOf(s.title)}</i>}</span>
       <span className="conn-name">{s.title}<small>{s.tiffin}</small></span>
       <button className="tap drop" type="button" disabled={going !== null} aria-label={`Remix ${s.title} into Mine`} onClick={() => remix(s)}>{going === s.id ? 'Remixing' : 'Remix'}</button>
     </li>)}

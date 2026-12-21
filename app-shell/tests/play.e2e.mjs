@@ -254,7 +254,7 @@ try {
   await app.locator('.player-stage').waitFor({ timeout: 4000 }).catch(() => fail('the cover did not play its page'));
   if (await app.locator('.chapters').count()) fail('the cover opened a sheet before its page');
   await reveal(app);
-  await app.getByRole('button', { name: 'Chapters' }).click();
+  await app.getByRole('button', { name: 'Chapters', exact: true }).click();
   await app.locator('.chapters .chapter').first().waitFor({ timeout: 4000 }).catch(() => fail('Chapters did not open the tiffin\'s chapters'));
   if ((await app.locator('.chapters .chapter-title').first().textContent()) !== 'Banff, this week') fail('the cover\'s chapters do not hold the published page');
   await app.locator('.chapters-exit').click();
