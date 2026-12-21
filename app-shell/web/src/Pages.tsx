@@ -25,6 +25,14 @@ const NEXT_AFTER = 4000;
 const SETTLE_MS = 360;
 /** A drag the app stops hearing from this long (no move, no 'holding') is put back where it began (#570). */
 export const LOST_MS = 450;
+/**
+ * P0-4 (audit 12-21): a drag the bridge kept saying 'holding' on, every 100 ms, with no move and no release (seen once after
+ * Share's system sheet), left the stage a page's width aside for a minute and more. 'holding' keeps a drag only this long
+ * after its last move; then it is put back as if lost.
+ */
+export const STILL_MAX = 2500;
+/** Whether a 'holding' still keeps a drag that last moved at `moved`. */
+export const keepsHolding = (now: number, moved: number): boolean => now - moved < STILL_MAX;
 /** How long a key, wheel or dot waits for the page it goes to to draw before it turns anyway (#570). */
 export const MOUNT_WAIT = 150;
 
@@ -403,14 +411,23 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     for (const a of q) { clearTimeout(a.t); if (how === 'answer') void answer(id, a.m, a.to); else refuse(a.m, a.to, 'LEFT'); }
   };
   /** A drag the bridge began and then went quiet on (no move, no 'holding', no release) is put back after LOST_MS (#570). */
-  const lost = useRef(0), along = useRef<'dx' | 'dy'>('dy');
+  const lost = useRef(0), along = useRef<'dx' | 'dy'>('dy'), movedAt = useRef(0);
   const watch = (m?: Said): void => {
     clearTimeout(lost.current); lost.current = 0;
     if (m && m.tiffin !== 'drag') return;
-    if (m) along.current = typeof m.dx === 'number' ? 'dx' : 'dy';
+    if (m) { along.current = typeof m.dx === 'number' ? 'dx' : 'dy'; movedAt.current = performance.now(); }
     lost.current = window.setTimeout(() => { lost.current = 0; gestureRef.current({ tiffin: 'release', [along.current]: 0, v: 0, cancel: true }); }, LOST_MS);
   };
   useEffect(() => () => clearTimeout(lost.current), []);
+  /** A drag under way is put back at once when a sheet covers the stage or the page is hidden (P0-4). */
+  const putBack = (): void => { if (!lost.current) return; clearTimeout(lost.current); lost.current = 0; gestureRef.current({ tiffin: 'release', [along.current]: 0, v: 0, cancel: true }); };
+  useEffect(() => { if (covered) putBack(); }, [covered]);
+  // Not on the window's blur: a touch in the page's frame takes the focus from the app's window while the drag goes on.
+  useEffect(() => {
+    const away = (): void => { if (document.hidden) putBack(); };
+    document.addEventListener('visibilitychange', away);
+    return () => document.removeEventListener('visibilitychange', away);
+  }, []);
   /** When each page last sent its own frame away and was put back (left.ts). */
   const leftLog = useRef(new Map<string, number[]>());
   /** Where each page last said it was: one that holds and says the same time again is not told twice. */
@@ -494,7 +511,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       // State A is looked at, State B is played (docs/INTERACTION_SPEC.md §1, owner 12-19): a tap on the page leads in, a pull down from its top edge out.
       if (m.tiffin === 'enter') { if (!focusRef.current && !coveredRef.current) inRef.current?.(); return; }
       if (m.tiffin === 'down') { if (focusRef.current) outRef.current?.(); return; }
-      if (m.tiffin === 'holding') { if (lost.current) watch(); return; }
+      if (m.tiffin === 'holding') { if (lost.current && keepsHolding(performance.now(), movedAt.current)) watch(); return; }
       if (m.tiffin === 'sound' || m.tiffin === 'ambience') { heardFromPage(m); return; }
       if (m.tiffin === 'audio') { if (e.source === win()) pageSound(true); return; }
       const w = innerWidth;
