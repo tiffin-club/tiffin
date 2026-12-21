@@ -288,10 +288,12 @@ export function App(): JSX.Element {
     return () => clearTimeout(t);
   }, [sigs, me?.person?.email]);
   const [loaded, setLoaded] = useState(false);
+  // The feeds wait for who is here (P1-12, audit 12-21): asked before, they were asked again once /api/me answered.
+  const [asked, setAsked] = useState(false);
   useEffect(() => {
-    if (!landed) return;
+    if (!landed || !asked) return;
     let on = true;
-    void Promise.all([feed('mine').catch(() => null), feed('lounge').catch(() => null), me?.person ? api.signals() : Promise.resolve(null)]).then(([m, l, g]) => {
+    void Promise.all([me?.person ? feed('mine').catch(() => null) : Promise.resolve([]), feed('lounge').catch(() => null), me?.person ? api.signals() : Promise.resolve(null)]).then(([m, l, g]) => {
       if (!on) return;
       let mine_ = sigsOf(localStorage.getItem(SIGS));
       if (g) {
@@ -310,7 +312,7 @@ export function App(): JSX.Element {
       setMine(stand(m ?? [], true)); setLounge(stand(ordered, false)); setLoaded(true);
     });
     return () => { on = false; };
-  }, [landed, fresh, me?.person?.email]);
+  }, [landed, fresh, asked, me?.person?.email]);
   useEffect(() => { if (!focus) setSheetOf(null); }, [focus]);
   // Mine's covers come again each time Mine is turned to, and once the pages have loaded (a save from the sheet shows there).
   useEffect(() => { if (!loaded) return; let on = true; void mineTiffins().then((c) => { if (on) setCovers(c); }); return () => { on = false; }; }, [loaded, tab, sheetOf, me?.person?.email]);
@@ -393,7 +395,7 @@ export function App(): JSX.Element {
       if (arrival.ok && m.person) notify({ title: 'Signed in', line: m.person.email });
       if (arrival.chatgpt && m.person) notify(CHATGPT[arrival.chatgpt] ?? { title: 'ChatGPT did not connect' });
       if (arrival.google && m.person) { notify(GOOGLE[arrival.google] ?? { title: 'Google did not connect' }); begin('home'); }
-    }).catch(() => undefined);
+    }).catch(() => undefined).finally(() => setAsked(true));
   }, []);
 
   // The mark leaves once the strip or the first page is in, or 2.5 s after the shell is drawn (splash.ts, #487).
