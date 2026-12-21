@@ -28,6 +28,8 @@ import type { Fetch } from '../store/read.js';
 import { say, tiffinFor } from '../track/align.js';
 import { dataFaults, htmlFaults, shapeFaults, type Fault } from '../track/character.js';
 import { heldBy, inspect, played, playedBy } from '../make/inspect.js';
+import { POLISH_S, type Polish } from '../make/polish.js';
+import { held, hold as holdFor } from '../account/held.js';
 import { LOOK_MAX } from '../make/critic.js';
 import { hygiene } from '../make/hygiene.js';
 import { purpose } from '../make/purpose.js';
@@ -271,7 +273,7 @@ async function twinCard(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, personId: str
  * Publishes a page in one call: checks it, brings its files home, keeps it in R2 and its card in D1. Nothing is kept
  * when any part of it is refused.
  */
-export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch, by = 'person', into?: string): Promise<[(Manifest & { gates?: Gates; changed?: Changed; version?: number }) | { error: string; faults?: Fault[]; gates?: Gates; repair?: { line: string } }, number]> {
+export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch, by = 'person', into?: string): Promise<[(Manifest & { gates?: Gates; changed?: Changed; version?: number }) | { error: string; faults?: Fault[]; gates?: Gates; repair?: { line: string }; polish?: Polish[]; shots?: string[] }, number]> {
   // An update (P0-1, updatePage below): the page its maker named, changed in place once it passes the same gate.
   const was = into === undefined ? null : await rowOf(env.DB, into);
   if (into !== undefined) {
@@ -363,6 +365,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // Played on the phone screens as the house's own pages are, with the files it names; what is never kept is sent back.
   let advice = [...secure.advice, ...fonts.advice, ...(hold === 'advise' ? gate.map((f) => f.says) : []), ...clean.tell, ...filesClean.tell];
   let unchecked = false, deferred = false, judged: Gates | null = null, shot = false, card: string | undefined;
+  let polished: Polish[] | null = null, polishShots: string[] | undefined;
   const look = playedBy(by);
   const files = look ? lookFilesOf(html, assets) : [];
   // Past what C-Side's box takes in one body it would be refused unseen (413): kept unchecked, without the call.
@@ -374,7 +377,21 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     unchecked = !seen.looked;
     deferred = !!seen.deferred;
     judged = seen.gates;
+    if (seen.polish) polished = seen.polish;
+    polishShots = seen.shots;
     shot = seen.looked && !seen.reused; card = seen.card ?? (seen.reused ? await twinCard(env, personId, html) : undefined);
+  }
+  // The quiet return (src/make/polish.ts, owner 12-21): a connected agent's new page that shows slop goes back to that
+  // agent once, with its frames and what the phone measured, before anything is kept or counted; with no look, never.
+  // The same title in the same tiffin sent again within a day, or sent with keep_as_is, is kept as it is, with advice.
+  const polish = polished ?? [];
+  if (!was && by.startsWith('app:') && polish.length) {
+    const once = 'polish:' + personId + ':' + (await shaOf(tiffin.id + '\n' + title)).slice(0, 32);
+    if (b.keep_as_is === undefined && !(await held(env.DB, once))) {
+      await holdFor(env.DB, once, 1, POLISH_S);
+      return (await drop(), [{ error: 'POLISH', polish, ...(polishShots?.length ? { shots: polishShots } : {}) }, 200]);
+    }
+    advice = [...advice, ...polish.map((p) => p.says)];
   }
   if (by === 'person' && !(await spendUpload(env, personId))) return (await drop(), [{ error: 'UPLOAD_LIMIT' }, 429]);
   // An update is checked and played as a new page is, so it spends one of the day's pages too.

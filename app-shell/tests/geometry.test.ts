@@ -176,6 +176,17 @@ describe.skipIf(!browser)('the zero-token oracle, in a real browser', { timeout:
     expect(kinds(await found(faces('<h1 style="position:absolute;left:200px;top:300px;font-size:60px;white-space:nowrap;margin:0">Espresso extraction</h1>')))).toEqual(['OFF_SCREEN']);
   });
 
+  it('WORD_BROKEN and TEXT_WALL: Korean words cut over two lines, and a screen of words, are measured; keep-all and a few lines are not', async () => {
+    const korean = '방문자가 화면을 넘기지 않습니다 그래서 패턴을 다시 고칩니다 기록이 산책로가 되는 하루를 모읍니다 '.repeat(2);
+    const prose = (css: string) => page(`p{position:absolute;left:24px;top:120px;width:200px;font-size:22px;line-height:30px;margin:0;${css}}`, `<p>${korean}</p>`, '', true);
+    const cut = (await found(prose(''))).find((d) => d.kind === 'WORD_BROKEN');
+    expect(cut).toMatchObject({ selector: 'p', px: expect.stringMatching(/^\d+ Korean words cut over two lines: /), css: expect.stringContaining('word-break:normal') });
+    expect(kinds(await found(prose('word-break:keep-all')))).not.toContain('WORD_BROKEN');
+    const words = (n: number) => page('p{margin:0 16px;font-size:13px;line-height:17px}', `<p>${'The words go on. '.repeat(n)}</p>`, '', true);
+    expect((await found(words(40))).find((d) => d.kind === 'TEXT_WALL')).toMatchObject({ px: expect.stringMatching(/^\d{3} characters of words on one screen$/) });
+    expect(kinds(await found(words(12)))).not.toContain('TEXT_WALL');
+  });
+
   it('names at most a dozen, each once', async () => {
     const rows = Array.from({ length: 30 }, (_, i) => `<button style="position:absolute;left:${10 + (i % 3) * 5}px;top:${i % 5}px">B${i}</button>`).join('');
     const d = await found(page('', rows));

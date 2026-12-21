@@ -4,6 +4,28 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-21: a connected agent's slop is sent back to it once, quietly
+
+**Why.** Pages that play but read as slop went up through MCP: a still poster of words and boxes, a screen that is a
+wall of text, Korean words cut in half at the line's end. tiffin passes on what agents make, and slop filling it is the
+experience people leave with. The gate refuses only what does not play (D2), so these were kept. The owner labeled 24
+staging pages (2026-12-21) and asked that such a page go back to the agent that made it, between tiffin and the agent,
+without the person seeing it, and without limiting what an agent may make.
+
+**What changes.**
+- The phone's look measures two more things on each face, as advice that never refuses: two or more Korean words cut
+  over two lines (`WORD_BROKEN`), and 480 characters of words or more on one screen (`TEXT_WALL`)
+  (`app-shell/src/make/geometry.ts`).
+- A connected agent's new page (`by` `app:*`) that the phone saw as a still poster with no photograph, clip or drawn
+  scene, or that shows `TEXT_WALL` or `WORD_BROKEN` on the phone, is answered with what was measured and the phone's
+  frames, and nothing is kept, counted or shown (`app-shell/src/make/polish.ts`, `app-shell/src/page/bundle.ts`). It is
+  not an error. The same title in the same tiffin sent again within a day, or sent with `keep_as_is`, is kept as it is,
+  with what was found as advice.
+- Nothing is sent back for a person's own upload, for an update, for Hermes, or where the phone did not look.
+
+**Effect.** No page is refused for this. Of the 24 labeled pages, 4 are sent back once, all labeled slop or not welcome;
+none rated 5/10 or better is. Pages already up are unchanged.
+
 ## 2026-12-21: a canvas drawn under its box's resolution is advice on someone's own page
 
 **Why.** An agent's own page, Deep Time, was refused because its main canvas was drawn at under its box's resolution on

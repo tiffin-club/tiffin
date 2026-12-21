@@ -30,6 +30,7 @@ import { quoted } from '../safety/outside.js';
 import { capture, type CSideEnv } from '../make/capture.js';
 import { watch } from '../make/watch.js';
 import { hold, spendLook } from '../make/held.js';
+import type { Polish } from '../make/polish.js';
 import { FONTS_NOTE } from '../play/fonts.js';
 import { metaLine, metasOf } from '../page/meta.js';
 import { KIT_NOTE } from '../play/microkit.js';
@@ -170,6 +171,7 @@ const TOOLS = [
       tags: PUBLISH_PROPS.tags,
       audience: PUBLISH_PROPS.audience,
       datasets: PUBLISH_PROPS.datasets,
+      keep_as_is: { type: 'string', maxLength: 200, description: 'Only after tiffin sent this page back to you once: one line on why it is meant to be this way; it is then kept as it is' },
       appeal: { type: 'string', description: 'Only when a page was refused with PHISHING and the refusal is wrong: one line on what the page is for, at most 500 characters. A person reads it before the page can go up; send the same page again later to see the answer' },
       color: { type: 'string', description: 'Its ground colour while it loads, as #rrggbb' },
       meta: { type: 'object', description: 'Optional: what making this page took, as you measured it. It is kept with the page as your own word, beside what tiffin measures for its own agent, so the two can be compared. Leave out what you do not know.', properties: {
@@ -538,6 +540,12 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     // The keep comes as publish_page's own argument, or, where the agent's app lists none, declared in the page's head (keepOfHtml).
     const keep = name === 'publish_page' ? (given.keep && typeof given.keep === 'object' ? given.keep as Record<string, unknown> : typeof given.html === 'string' ? keepOfHtml(given.html) : null) : null;
     if (keep && !('error' in out)) piped = await pipeFor(at, person, out.id, out.tiffin, out.title, keep, get);
+    // The quiet return (src/make/polish.ts): between tiffin and the agent, once; the person's chat shows no card for it.
+    const back = 'error' in out && out.error === 'POLISH' ? out as { polish?: Polish[]; shots?: string[] } : null;
+    if (back?.polish) return { content: [
+      { type: 'text', text: `Not kept yet. Before keeping a new page, tiffin looks at it on a phone and sends it back once to the agent that made it, when it shows something people read as broken or empty. This is a craft check between tiffin and you, not a failure: nothing was kept, counted or shown to the person, and the upload is still yours to send. What it measured:\n${back.polish.map((p) => `- ${p.code}: ${p.says}`).join('\n')}\nMake it again and publish it. If it is meant to be this way, send it again with keep_as_is (one line on why) and it is kept as it is.${back.shots?.length ? '\nThe page as the phone showed it, at 6 s and at its end:' : ''}` },
+      ...(back.shots ?? []).map((data) => ({ type: 'image', data, mimeType: 'image/jpeg' })),
+    ] };
     if ('error' in out) return (text([SAID[out.error] ?? out.error, ...(judgedOf(out).repair ? [`fix this one line first: ${judgedOf(out).repair!.line}`] : []), ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`), ...(judgedOf(out).gates ? [gatesLine(judgedOf(out).gates!)] : [])].join('\n'), true));
     // The same upload sent again made nothing new (src/page/bundle.ts sameUpload): it is told so, with the link.
     const again = 'again' in out ? (out as { again: 'up' | 'checking' }).again : null;
