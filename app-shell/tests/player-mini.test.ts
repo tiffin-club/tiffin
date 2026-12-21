@@ -67,7 +67,11 @@ describe('the curtain\'s foot (owner 2026-12-21: "touching the bottom joint … 
     expect(player).not.toMatch(/const up = \(\): void => \{ if \(pull\.current === null\) return;/);
   });
   it('catches a thumb 44 px tall, hanging below the video over the app\'s top, so the frame and the app below do not take it', () => {
-    expect(css).toMatch(/\.pc-pull \{ position: absolute; z-index: 1; left: 0; right: 0; top: 100%; height: 44px;/);
+    expect(css).toMatch(/\.pc-pull \{ position: absolute; z-index: 1; left: 0; right: 0; top: 100%; height: min\(44px, calc\(var\(--safe-top\) \+ 4px\)\);/);
+  });
+  it('ends where the header begins, so the header\'s buttons under the video stay the header\'s on a screen with a short top', () => {
+    // the header stands `--safe-top + 4px` below the scene's top, which the curtain steps down to the video's edge
+    expect(css).toMatch(/\.header \{ position: absolute; z-index: 10; left: 12px; right: 12px; top: calc\(var\(--safe-top\) \+ 4px\);/);
   });
   it('draws no band of its own: the video\'s edge is the joint, and the app steps down by the video alone (owner 2026-12-21: "because of the bezel")', () => {
     expect(css).not.toMatch(/\.pc-pull \{[^}]*margin-bottom/);
