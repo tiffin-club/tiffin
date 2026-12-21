@@ -583,9 +583,14 @@ a.fix[data-fix='reconnect'] { background: var(--t1); color: var(--deep); }
 .drop:focus-visible { outline: 2px solid var(--t1); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .switch, .switch i, .conn-face, .conn-name, .drop { transition: none; } }
 /* The Trash (Trash.tsx): an AI app's row, a page's colour for its face and the days it has left under its title. */
-.trash .conn-name small { display: block; color: var(--t3); font-size: 12px; }
+.trash .conn-name small, .templates .conn-name small { display: block; color: var(--t3); font-size: 12px; }
 .trash-swatch { display: block; width: 22px; height: 22px; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--line); }
 .trash li[data-asking] .drop { min-width: 140px; margin-right: 0; background: var(--red); color: var(--on-red); }
+/* Templates (Templates.tsx): Remix is a word, in a ring; the row taken fills while its copy is made, and the others wait. */
+.templates .drop { margin-right: 0; box-shadow: inset 0 0 0 1px var(--line); color: var(--t1); }
+.templates li[data-going] .drop { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.templates .drop:disabled:not(li[data-going] .drop) { opacity: 0.4; }
+.templates .trash-swatch { width: 32px; height: 40px; object-fit: cover; }
 
 /* The player curtain (Player.tsx, from Campsite's): it comes down from the top and the app steps down under it. */
 .out { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 16px; }

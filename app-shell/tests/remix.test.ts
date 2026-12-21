@@ -1,0 +1,92 @@
+import { createHash } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { mcp } from '../src/connector/mcp.js';
+import { pages } from '../src/page/bundle.js';
+import { copyIdOf, shareCopy } from '../src/page/copy.js';
+import { setStarter, STARTERS_SHOWN } from '../src/page/remix.js';
+import { d1 } from './d1.js';
+import { floorPage } from './floor.js';
+
+/*
+ * P1-3 (Moonwalk adoption, 2026-12-21): a template tiffin picked becomes a person's own page with one tap: its html, files
+ * and data copied into a new page of theirs, uploaded through the same gate, saying where it came from. Only a starter:
+ * a page in the Lounge that no one at tiffin picked is not copied.
+ */
+const ORIGIN = 'https://staging.tiffin.club', T1 = 'a'.repeat(32);
+const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), (b) => b.toString(16).padStart(2, '0')).join('');
+const enc = (s: string): Uint8Array => new TextEncoder().encode(s);
+const dec = (b: Uint8Array | undefined): string => new TextDecoder().decode(b);
+const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7]).toString('base64');
+
+function bucket() {
+  const kept = new Map<string, Uint8Array>();
+  const etag = (k: string): string => createHash('md5').update(kept.get(k)!).digest('hex');
+  const r2 = {
+    put: async (k: string, v: unknown) => { kept.set(k, v instanceof Uint8Array ? new Uint8Array(v) : v instanceof ArrayBuffer ? new Uint8Array(v) : enc(String(v))); return { etag: etag(k) }; },
+    get: async (k: string) => { const o = kept.get(k); return o ? { size: o.byteLength, etag: etag(k), httpMetadata: {}, arrayBuffer: async () => o.slice().buffer, text: async () => dec(o), json: async () => JSON.parse(dec(o)), body: new Blob([o]).stream() } : null; },
+    head: async (k: string) => (kept.has(k) ? { size: kept.get(k)!.byteLength } : null),
+    list: async (o: { prefix: string }) => ({ objects: [...kept.keys()].filter((k) => k.startsWith(o.prefix)).map((key) => ({ key, size: kept.get(key)!.byteLength, etag: etag(key) })), truncated: false }),
+    delete: async (ks: string | string[]) => { for (const k of [ks].flat()) kept.delete(k); },
+  } as unknown as R2Bucket;
+  return { kept, r2 };
+}
+
+type Out = { result: { content?: { type: string; text?: string }[]; isError?: boolean } };
+async function world() {
+  const { db, raw } = d1(), { r2, kept } = bucket();
+  for (const p of ['p1', 'p2']) raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES (?, ?, ?, '', 0)").run(p, p + '@x', p);
+  raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0)").run();
+  raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', 'p1', 'c_1', ?)").run(await sha(T1), Date.now() + 3_600_000);
+  raw.prepare('INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, ?, ?)').run(createHash('sha256').update('tok2tok2tok2tok2').digest('hex'), 'p2', Date.now() + 3_600_000);
+  const env = { DB: db, R2: r2, APP_ORIGIN: ORIGIN, VAULT_SECRET: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))) };
+  let n = 0;
+  const one = async (name: string, args: unknown) => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T1, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name, arguments: args } }) }), env as never)).json()) as Out).result;
+  // The other person, in the app.
+  const two = async (path: string, method = 'GET') => { const r = (await pages(new Request(ORIGIN + path, { method, headers: { cookie: 'tf_sess=tok2tok2tok2tok2', 'x-tiffin': '1', 'content-type': 'application/json' }, ...(method === 'POST' ? { body: '{}' } : {}) }), env as never))!; return { status: r.status, body: await r.json() as Record<string, unknown> }; };
+  return { one, two, raw, env, kept };
+}
+const said = (r: Out['result']): string => r.content![0]!.text!;
+const idOf = (r: Out['result']): string => said(r).match(/id: (pg_[a-z0-9]+)/)![1]!;
+
+describe('a template', () => {
+  it('is copied whole into the person\'s own Mine, saying where it came from, and only when tiffin picked it', async () => {
+    const w = await world();
+    const src = idOf(await w.one('publish_page', { subject: 'Tides', title: 'Tide clock', html: floorPage('<p>tide</p><img src="moon.png" alt="">'), assets: [{ name: 'moon.png', base64: png }], data: { high: '06:10' }, category: 'science' }));
+    // In the Lounge, but not picked: it is not copied.
+    await shareCopy(w.env, 'p1', src);
+    const lounge = await copyIdOf(src);
+    expect((await w.two(`/api/pages/${lounge}/remix`, 'POST')).status).toBe(404);
+    expect((await w.two('/api/pages?in=starters')).body).toEqual({ pages: [] });
+    expect(await setStarter(w.env.DB, lounge, true)).toEqual({ ok: true });
+    expect((await w.two('/api/pages?in=starters')).body.pages).toEqual([{ id: lounge, title: 'Tide clock', tiffin: 'Tides', color: expect.any(String) }]);
+
+    const r = await w.two(`/api/pages/${lounge}/remix`, 'POST');
+    expect([r.status, r.body.title]).toEqual([200, 'Tide clock']);
+    const mine = r.body.id as string;
+    expect(mine).not.toBe(lounge);
+    const row = w.raw.prepare('SELECT made_by, remixed_from, origin, lounge_at FROM pages WHERE id = ?').get(mine);
+    expect(row).toEqual({ made_by: 'p2', remixed_from: lounge, origin: 'person', lounge_at: null });
+    expect(dec(w.kept.get(`pages/${mine}/assets/moon.png`))).toBe(dec(w.kept.get(`pages/${lounge}/assets/moon.png`)));
+    expect(JSON.parse(dec(w.kept.get(`pages/${mine}/data.json`)))).toEqual({ high: '06:10' });
+    expect(dec(w.kept.get(`pages/${mine}/index.html`))).toContain('<p>tide</p>');
+    // Its history starts with where it came from, uploaded by the person; the template is as it was.
+    expect(w.raw.prepare('SELECT version, by, message FROM page_versions WHERE page_id = ?').all(mine)).toEqual([{ version: 1, by: 'person', message: 'Remixed from Tide clock' }]);
+    expect(w.raw.prepare('SELECT made_by FROM pages WHERE id = ?').get(lounge)).toEqual({ made_by: 'p1' });
+    // Its Details say so, to anyone.
+    const k = (await w.two(`/api/pages/${mine}/details`)).body;
+    expect(k.remixedFrom).toEqual({ id: lounge, title: 'Tide clock' });
+  });
+
+  it('is listed while it is up, in the order picked, at most eight, and goes when its page goes', async () => {
+    const w = await world();
+    const ids: string[] = [];
+    for (let i = 0; i < STARTERS_SHOWN + 2; i++) { const id = idOf(await w.one('publish_page', { subject: 'Many', title: `T${i}`, html: floorPage(`<p>${i}</p>`) })); ids.push(id); await setStarter(w.env.DB, id, true, 100 - i); }
+    const listed = ((await w.two('/api/pages?in=starters')).body.pages as { title: string }[]).map((p) => p.title);
+    expect(listed).toEqual(['T9', 'T8', 'T7', 'T6', 'T5', 'T4', 'T3', 'T2']);
+    await w.one('delete_page', { id: ids[9] });
+    expect(((await w.two('/api/pages?in=starters')).body.pages as { title: string }[])[0]!.title).toBe('T8');
+    expect((await w.two(`/api/pages/${ids[9]}/remix`, 'POST')).status).toBe(404);
+    await setStarter(w.env.DB, ids[8], false);
+    expect(((await w.two('/api/pages?in=starters')).body.pages as { title: string }[]).map((p) => p.title)).not.toContain('T8');
+  });
+});
