@@ -1,4 +1,9 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 /*
@@ -19,4 +24,29 @@ describe('the Claude plugin', () => {
     for (const f of ['.claude-plugin/plugin.json', 'README.md']) expect(readFileSync(new URL(f, root), 'utf8')).not.toMatch(/curator|keep-track|make-tiffin/);
     expect(readFileSync(new URL('../../.claude-plugin/marketplace.json', import.meta.url), 'utf8')).not.toMatch(/curator/);
   });
+});
+
+/*
+ * see-it-play (owner 12-21): an agent sees its own page play in its own session, before it publishes, at no cost to
+ * tiffin. The script plays a page on a phone screen as tiffin's sandbox would and writes a contact sheet.
+ */
+describe('the see-it-play skill', () => {
+  const skill = readFileSync(new URL('skills/see-it-play/SKILL.md', root), 'utf8');
+  it('runs its script in the session and names only tools the server lists', () => {
+    expect(skill).toMatch(/scripts\/frames\.mjs/);
+    for (const t of skill.matchAll(/`([a-z]+_[a-z_]+)[ `]/g)) expect(mcp, t[1]).toMatch(new RegExp(`name: '${t[1]}'`));
+    expect(mcp).toMatch(/Where your session can run a browser \(Playwright\), play the page there yourself before you publish it/);
+  });
+
+  const script = fileURLToPath(new URL('skills/see-it-play/scripts/frames.mjs', root));
+  const hasPlaywright = (() => { try { createRequire(join(process.cwd(), 'x.js')).resolve('playwright'); return true; } catch { return false; } })();
+  it.skipIf(!hasPlaywright)('plays a page on a phone, shoots it at the seconds asked, and says what tiffin would refuse it to reach', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sip-'));
+    writeFileSync(join(dir, 'index.html'), '<!doctype html><body style="margin:0;background:#123"><div id=t style="color:#fff;font:60px sans-serif">x</div><img src="https://example.com/x.png"><script>var s=performance.now();(function f(){document.getElementById("t").textContent=((performance.now()-s)/1000).toFixed(1);requestAnimationFrame(f)})()</script></body>');
+    const said = JSON.parse(execFileSync(process.execPath, [script, dir, '--at', '0.5,2', '--out', join(dir, 'out')], { encoding: 'utf8', timeout: 60_000 }).trim().split('\n').pop()!);
+    expect(said.would_be_refused_on_tiffin).toEqual(['example.com']);
+    expect(said.thrown).toEqual([]);
+    expect(said.frames.map((f: { at: number; same_as_before: boolean }) => [f.at, f.same_as_before])).toEqual([[0.5, false], [2, false]]);
+    expect(existsSync(join(dir, 'out', 'sheet.png'))).toBe(true);
+  }, 90_000);
 });

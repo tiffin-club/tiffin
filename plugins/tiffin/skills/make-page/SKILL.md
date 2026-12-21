@@ -37,13 +37,15 @@ plays sandboxed, so it is built to stand alone.
 5. In the page, `tiffin.action({key: value})` keeps what the person did (saved, chosen, done) and `tiffin.load()`
    gives it back as `{data, mine}` on the next visit. A place for them to tell you what they want next calls
    `tiffin.feedback(note, state)`; it joins the tiffin's alignment.
-6. Call `publish_page` with the tiffin: a subject they already keep goes by its `tiffin` id (from `my_tiffins`);
+6. Before you publish a page that moves, draws in 3D or remakes a clip, see it play in this session (the see-it-play
+   skill) and make it again until its frames show what you meant.
+7. Call `publish_page` with the tiffin: a subject they already keep goes by its `tiffin` id (from `my_tiffins`);
    `subject` only for a new one. Give `title`, `subtitle`, `html`,
    `assets`, `data` and the `cover` asset (a picture taller than wide, with no words on it), and say what it is about: one `category` (the closest of the twelve), a few
    `tags` of your own and the `audience` it serves best. A tiffin is one subject's magazine and each page is its next
    chapter, in the order you publish them. A page is shared on its own. Give them the link it returns, in one line.
 
-7. Adding to a tiffin: read `tiffin_pages` first and go on from its last page. Add a page, or `set_page_data` when only
+8. Adding to a tiffin: read `tiffin_pages` first and go on from its last page. Add a page, or `set_page_data` when only
    the data moved. A page whose data comes from a public JSON API with no key is kept with `keep` on `publish_page`:
    tiffin copies the picked values into its data daily, with no model. No key, token or password in any address.
    Every page keeps its data's shape when `set_page_data` changes it, and every tap in it does something. Every page,
