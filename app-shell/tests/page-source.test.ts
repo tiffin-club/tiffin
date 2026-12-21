@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import { mcp } from '../src/connector/mcp.js';
+import { liftInline, pages, rooted } from '../src/page/bundle.js';
+import { PIECE } from '../src/page/source.js';
+import { d1 } from './d1.js';
+import { floorPage } from './floor.js';
+
+/*
+ * Owner 2026-12-21: a page in the person's account can be changed by any app they let, whichever app or model made it, so
+ * it can be read too: get_page_source gives its html as update_page takes it back, its files and its data.
+ */
+const ORIGIN = 'https://staging.tiffin.club', GPT = 'g'.repeat(32), CLAUDE = 'c'.repeat(32), OTHER = 'o'.repeat(32), JOURNAL = 'j'.repeat(32);
+const SECRET = Buffer.alloc(32, 7).toString('base64');
+const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), (b) => b.toString(16).padStart(2, '0')).join('');
+const png = (n: number): string => Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, n]).toString('base64');
+
+async function world() {
+  const { db, raw } = d1(), kept = new Map<string, Uint8Array>();
+  const r2 = {
+    put: async (k: string, v: unknown) => { kept.set(k, v instanceof Uint8Array ? v : v instanceof ArrayBuffer ? new Uint8Array(v) : new TextEncoder().encode(String(v))); return { etag: k }; },
+    get: async (k: string) => { const o = kept.get(k); return o ? { size: o.length, etag: k, httpMetadata: {}, body: new Blob([o.slice()]).stream(), text: async () => new TextDecoder().decode(o), json: async () => JSON.parse(new TextDecoder().decode(o)), arrayBuffer: async () => o.slice().buffer } : null; },
+    head: async (k: string) => (kept.has(k) ? {} : null),
+    list: async (o: { prefix: string }) => ({ objects: [...kept.keys()].filter((k) => k.startsWith(o.prefix)).map((key) => ({ key, size: kept.get(key)!.length, etag: key })), truncated: false }),
+    delete: async (ks: string | string[]) => { for (const k of [ks].flat()) kept.delete(k); },
+  };
+  for (const p of ['pA', 'pB']) raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES (?, ?, ?, '', 0)").run(p, p + '@x', p);
+  for (const [id, name] of [['c_gpt', 'ChatGPT'], ['c_claude', 'Claude']] as const) raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES (?, ?, '[]', 0)").run(id, name);
+  for (const [t, p, app, scope] of [[GPT, 'pA', 'c_gpt', 'pages:create'], [CLAUDE, 'pA', 'c_claude', 'pages:edit'], [OTHER, 'pB', 'c_claude', null], [JOURNAL, 'pA', 'c_claude', 'journal']] as const) raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at, scope) VALUES (?, 'access', ?, ?, ?, ?)").run(await sha(t), p, app, Date.now() + 3_600_000, scope);
+  const env = { DB: db, R2: r2, APP_ORIGIN: ORIGIN, VAULT_SECRET: SECRET };
+  const call = async (token: string, name: string, args: Record<string, unknown>) => {
+    const r = await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), env as never);
+    const out = ((await r.json()) as { result: { content: { text: string }[]; isError?: boolean } }).result;
+    return { head: out.content[0]!.text, body: out.content[1]?.text ?? '', bad: Boolean(out.isError) };
+  };
+  const made = async (html: string, more: Record<string, unknown> = {}): Promise<string> => (await call(GPT, 'publish_page', { subject: 'Tides', title: 'Low tide', html, ...more })).head.match(/id: (pg_[a-z0-9]+)/)![1]!;
+  return { raw, kept, env, call, made };
+}
+
+describe('get_page_source', () => {
+  it('reads a private page another app made: its html, files and data', async () => {
+    const w = await world(), html = floorPage('<p>made by ChatGPT</p><script src="app.js"></script>');
+    const id = await w.made(html, { assets: [{ name: 'app.js', base64: Buffer.from('let a = 1').toString('base64') }, { name: 'a.png', base64: png(1) }], data: { tide: 1 } });
+    const r = await w.call(CLAUDE, 'get_page_source', { id });
+    expect(r.bad).toBe(false);
+    expect(r.body).toBe(html);
+    expect(r.head).toMatch(/app\.js, 9 bytes: https/);
+    expect((await w.call(CLAUDE, 'get_page_source', { id, file: 'app.js' })).body).toBe('let a = 1');
+    expect((await w.call(CLAUDE, 'get_page_source', { id, file: 'data' })).body).toBe('{"tide":1}');
+    expect((await w.call(CLAUDE, 'get_page_source', { id, file: 'a.png' })).head).toMatch(/not text.*a\.png/);
+    expect((await w.call(CLAUDE, 'get_page_source', { id, file: '../index.html' })).bad).toBe(true);
+  });
+
+  it('gives html that goes round: sent back changed, its pictures and data stay, and a new picture takes none of their names', async () => {
+    const w = await world();
+    const id = await w.made(floorPage(`<img src="data:image/png;base64,${png(1)}">`), { data: { tide: 1 } });
+    const { body } = await w.call(CLAUDE, 'get_page_source', { id });
+    expect(body).toContain('assets/inline-1.png');
+    expect(body).not.toContain('base64');
+    const up = await w.call(CLAUDE, 'update_page', { id, html: body.replace('<img', `<img src="data:image/png;base64,${png(2)}"><img`), change_description: 'One more' });
+    expect(up.bad).toBe(false);
+    expect(w.kept.get(`pages/${id}/assets/inline-1.png`)![8]).toBe(1);
+    expect(w.kept.get(`pages/${id}/assets/inline-2.png`)![8]).toBe(2);
+    expect(new TextDecoder().decode(w.kept.get(`pages/${id}/data.json`))).toBe('{"tide":1}');
+    // Read again, it is the same html the page plays.
+    expect((await w.call(CLAUDE, 'get_page_source', { id })).body).toBe(new TextDecoder().decode(w.kept.get(`pages/${id}/index.html`)));
+  });
+
+  it('gives a long html in pieces that join whole, no character split', async () => {
+    const w = await world(), html = floorPage('<p>' + '🌊'.repeat(PIECE) + '</p>');
+    const id = await w.made(html);
+    let all = '', at: number | undefined = 0;
+    while (at !== undefined) {
+      const r = await w.call(CLAUDE, 'get_page_source', { id, offset: at });
+      expect(r.body.length).toBeLessThanOrEqual(PIECE);
+      expect(r.body).not.toMatch(/[\ud800-\udbff]$/);
+      all += r.body;
+      const next = r.head.match(/call again with offset (\d+)/)?.[1];
+      at = next ? Number(next) : undefined;
+    }
+    expect(all).toBe(html);
+    expect((await w.call(CLAUDE, 'get_page_source', { id, offset: 99_999_999 })).bad).toBe(true);
+  });
+
+  it('serves the html whole at source_url, and nowhere without its key', async () => {
+    const w = await world(), html = floorPage('<p>whole</p>'), id = await w.made(html);
+    const url = (await w.call(CLAUDE, 'get_page_source', { id })).head.match(/source_url: (\S+)/)![1]!;
+    const r = (await pages(new Request(url), w.env as never))!;
+    expect(r.headers.get('content-type')).toMatch(/^text\/plain/);
+    expect(await r.text()).toBe(html);
+    expect((await pages(new Request(`${ORIGIN}/play/${id}/source.html`), w.env as never))!.status).toBe(404);
+  });
+
+  it('is refused for another person\'s page, and for a journal page without the journal', async () => {
+    const w = await world(), id = await w.made(floorPage('<p>mine</p>'));
+    expect((await w.call(OTHER, 'get_page_source', { id })).bad).toBe(true);
+    w.raw.prepare("UPDATE pages SET origin = 'journal' WHERE id = ?").run(id);
+    expect((await w.call(CLAUDE, 'get_page_source', { id })).head).toMatch(/did not let this app read or draft the journal/);
+    expect((await w.call(JOURNAL, 'get_page_source', { id })).bad).toBe(false);
+  });
+
+  it('keeps tiffin\'s own font address when a page that names it is sent again', () => {
+    expect(rooted('<link href="/assets/fonts/g/inter.css"><script src="/assets/x.js">')).toBe('<link href="/assets/fonts/g/inter.css"><script src="assets/x.js">');
+    expect(liftInline(`<img src="data:image/png;base64,${png(1)}">`).assets[0]!.name).toBe('inline-1.png');
+  });
+});
