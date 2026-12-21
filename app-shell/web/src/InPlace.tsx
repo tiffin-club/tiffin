@@ -1,7 +1,7 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { Staged } from './Leaves.js';
-import { liveOf, playSrc } from './inplace.js';
+import { liveOf, playSrc, versionOf } from './inplace.js';
 import { boxOf, safeQuery, type Mark } from './safe.js';
 import { deviceInsets } from './stage.js';
 
@@ -17,7 +17,10 @@ export function InPlace({ p, quiet }: { p: PageInfo; quiet: boolean }): JSX.Elem
   const run = liveOf(staged, quiet, still.current);
   const frame = useRef<HTMLIFrameElement>(null);
   const [drawn, setDrawn] = useState(false);
-  useEffect(() => { if (!run) setDrawn(false); }, [run]);
+  // Once it has played on screen it stays shown while held (covered), paused on the frame it was at; the next one, held but
+  // never played, stays its poster until its turn.
+  const [shown, setShown] = useState(false);
+  useEffect(() => { if (!run) { setDrawn(false); setShown(false); } else if (drawn && run === 'live') setShown(true); }, [run, drawn]);
   useEffect(() => { frame.current?.contentWindow?.postMessage({ tiffin: 'pause', on: run !== 'live' }, '*'); }, [run]);
   useEffect(() => {
     if (!run) return;
@@ -45,6 +48,6 @@ export function InPlace({ p, quiet }: { p: PageInfo; quiet: boolean }): JSX.Elem
   }, [run, box]);
   if (!run) return null;
   if (!box) return <i ref={anchor} hidden />;
-  return <iframe ref={frame} className="card-live" src={playSrc(p.id, p.key, box)} title="" aria-hidden="true" tabIndex={-1} sandbox="allow-scripts" loading="eager"
-    data-drawn={drawn && run === 'live' ? '' : undefined} onLoad={(e) => e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: run !== 'live' }, '*')} />;
+  return <iframe ref={frame} className="card-live" src={playSrc(p.id, p.key, box, versionOf(p))} title="" aria-hidden="true" tabIndex={-1} sandbox="allow-scripts" loading="eager"
+    data-drawn={drawn && (run === 'live' || shown) ? '' : undefined} onLoad={(e) => e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: run !== 'live' }, '*')} />;
 }

@@ -17,7 +17,7 @@ const none = () => undefined, later = async () => undefined;
 type Me = Record<string, unknown>;
 const props = (me: Me): Record<string, unknown> => ({
   me: { person: null, joining: null, age: null, google: true, test: false, ...me },
-  marks: { like: [], favorite: [], report: [] }, plan: null, hermes: null, onHermesOff: later, onHermesOn: none,
+  marks: { like: [], favorite: [], report: [] }, hermes: null, onHermesOff: later, onHermesOn: none,
   autoNext: false, onAutoNext: none,
   onBack: none, onOpen: none, covers: [], onCover: none, onMineChanged: none, onNewTiffin: none, onChanged: later, onPlan: later,
   onLogout: none, onDelete: none, onSay: none, onTest: none,

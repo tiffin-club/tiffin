@@ -10,14 +10,25 @@ export function stagedOf(parent: number, rel: number, way: 'down' | 'across'): n
   return parent + (rel === 1 && way === 'down' ? 1 : 2);
 }
 
-/** What a card runs: its page playing, its page loaded and held, or its poster alone (covered by Focus or a sheet, or reduced motion). */
+/**
+ * What a card runs: its page playing, its page loaded and held, or its poster alone (far, or reduced motion). Covered (Focus,
+ * a sheet, the curtain, Mine) the card on screen and the next are held where they are, never sent back to the poster: the
+ * scene stays as it stood and goes on when uncovered (owner 12-21: a sheet over the Lounge made it jump to the poster).
+ */
 export function liveOf(staged: number, quiet: boolean, still: boolean): 'live' | 'held' | null {
-  if (quiet || still) return null;
-  return staged === 0 ? 'live' : staged === 1 ? 'held' : null;
+  if (still || staged > 1) return null;
+  return staged === 0 && !quiet ? 'live' : 'held';
 }
 
-/** The page's address in a card: the same play route Focus opens, so the browser keeps one copy. */
-export const playSrc = (id: string, key?: string, safe?: string): string => {
-  const q = [...(safe ? [`tfsafe=${safe}`] : []), ...(key ? [`k=${encodeURIComponent(key)}`] : [])];
+/** Which version of a page an address names: when it last changed (the Lounge's `changed`, else Mine's `day`). */
+export const versionOf = (p: { changed?: number; day?: number }): number | undefined => p.changed ?? p.day;
+
+/**
+ * The page's address in a card: the same play route Focus opens, so the browser keeps one copy. It names the page's
+ * version, so a page changed under the same link is a new address and a phone never plays its copy of the old one
+ * (owner 12-21: Focus showed an iPhone the old page).
+ */
+export const playSrc = (id: string, key?: string, safe?: string, v?: number): string => {
+  const q = [...(safe ? [`tfsafe=${safe}`] : []), ...(v ? [`v=${v}`] : []), ...(key ? [`k=${encodeURIComponent(key)}`] : [])];
   return `/play/${id}${q.length ? '?' + q.join('&') : ''}`;
 };

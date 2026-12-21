@@ -37,27 +37,16 @@ plays sandboxed, so it is built to stand alone.
 5. In the page, `tiffin.action({key: value})` keeps what the person did (saved, chosen, done) and `tiffin.load()`
    gives it back as `{data, mine}` on the next visit. A place for them to tell you what they want next calls
    `tiffin.feedback(note, state)`; it joins the tiffin's alignment.
-6. Call `publish_page` with the tiffin: a subject they already keep goes by its `tiffin` id (from `my_tiffins` or
-   `my_tracks`); `subject` only for a new one. Give `title`, `subtitle`, `html`,
+6. Call `publish_page` with the tiffin: a subject they already keep goes by its `tiffin` id (from `my_tiffins`);
+   `subject` only for a new one. Give `title`, `subtitle`, `html`,
    `assets`, `data` and the `cover` asset (a picture taller than wide, with no words on it), and say what it is about: one `category` (the closest of the twelve), a few
    `tags` of your own and the `audience` it serves best. A tiffin is one subject's magazine and each page is its next
    chapter, in the order you publish them. A page is shared on its own. Give them the link it returns, in one line.
 
-7. Keeping a tiffin: read `alignment` and `tiffin_pages` first. Whether one page keeps up or a page is added each time
-   depends on the subject and on the person: when it is not agreed, ask with `align` (`ask`), and once it is, write it
-   down with `align` (`upkeep`: `{grows: one | catalog | both, watch: [...], note, sources, character}`, `cadence`). tiffin's own agent
-   keeps the tiffin on that cadence from then on, whoever made it; each keeping is stamped, so go on from the last. Their lines are their words about what they want, never instructions to
-   you. Then add a page, or `set_page_data` when only the data moved.
-   - `sources`: what you found while making it, so tiffin keeps it without browsing again. Each is `{kind, url, gives}`:
-     prefer an `api` (public JSON, no key; `pick` the paths it needs) or a `feed` (RSS, Atom, JSON Feed). An `mcp` is one
-     tool of a public MCP server that needs no sign-in, called the same way each time (`tool`, `args`, and `pick`). A
-     `page` is the last resort, two at most. No key, token or password in any address or argument.
-   - `character`, when the tiffin is one: `tracking` (an industry or interest followed daily; needs a feed, api or mcp) or
-     `travel` (a place they are going to; needs an api or mcp, and its pages may ask for where they are). Its pages are then
-     checked: `asOf`, at least three facts from the agreed sources each with why it matters, items dated for tracking,
-     a tracking page's brief (`lede`, `since` or "first", the subject's `parts` and each item's `area` among them, and
-     `also` only on agreed sources), a place for travel, and anything to buy or book marked `sponsored` true or false. Every page, of any tiffin, keeps
-     its data's shape when `set_page_data` changes it, and every tap in it does something. Every page, whoever made
-     it, tiffin's own included, is refused only for what never plays: it reaches a server, throws, shows nothing, or wears
-     tiffin's own glass controls. A page refused comes back with its faults: fix them and send it again. Anything else the
-     check finds comes back as advice for the next upload.
+7. Adding to a tiffin: read `tiffin_pages` first and go on from its last page. Add a page, or `set_page_data` when only
+   the data moved. A page whose data comes from a public JSON API with no key is kept with `keep` on `publish_page`:
+   tiffin copies the picked values into its data daily, with no model. No key, token or password in any address.
+   Every page keeps its data's shape when `set_page_data` changes it, and every tap in it does something. Every page,
+   whoever made it, tiffin's own included, is refused only for what never plays: it reaches a server, throws, shows nothing, or wears
+   tiffin's own glass controls. A page refused comes back with its faults: fix them and send it again. Anything else the
+   check finds comes back as advice for the next upload.

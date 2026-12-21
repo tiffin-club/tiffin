@@ -25,6 +25,12 @@ export type Shelf = { id: 'lounge' | 'uploads' | 'saved' | 'shared' | 'read' | '
  * Nothing here plays: a card is a page's
  * picture (or its colour) and its name. A quick tap brings up the card's rail beside it (App.tsx); a slow press breaks through the shield into Focus (shield.ts).
  */
+/**
+ * The press's depth (--p), on the card and on its slot: the page that plays in place over the card (InPlace.tsx) and the
+ * membrane's canvas over it sink with the card (styles.css), as the poster did before #873.
+ */
+const depthOn = (el: HTMLElement, p: number): void => { el.style.setProperty('--p', String(p)); el.parentElement?.style.setProperty('--p', String(p)); };
+
 export const Strip = forwardRef<HTMLDivElement, {
   shelves: Shelf[];
   /** The Lounge's featured page: the first not yet read, full screen at the top, under the header. */
@@ -59,34 +65,34 @@ export const Strip = forwardRef<HTMLDivElement, {
   // A remembered card being dragged away: it follows the finger sideways, and past AWAY it goes.
   const drag = useRef<{ el: HTMLElement; id: string; x: number; dx: number } | null>(null);
   // The press under way: one card at a time. Its depth is written straight onto the card (--p), every frame, so nothing waits on React.
-  const press = useRef<{ el: HTMLElement; id: string; shelf: Shelf['id']; t0: number; x: number; y: number; moved: number; frame: number; done: boolean; skin: Hold } | null>(null);
+  const press = useRef<{ el: HTMLElement; pid: number; id: string; shelf: Shelf['id']; t0: number; x: number; y: number; moved: number; frame: number; done: boolean; skin: Hold } | null>(null);
   const still = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches);
   const end = (keep = false): void => {
     const q = press.current; if (!q) return;
     cancelAnimationFrame(q.frame); press.current = null;
-    if (!keep) { q.skin.drop(); q.el.removeAttribute('data-held'); q.el.style.setProperty('--p', '0'); }
+    if (!keep) { q.skin.drop(); q.el.removeAttribute('data-held'); depthOn(q.el, 0); }
   };
   useEffect(() => () => end(), []);
   const down = (e: Press<HTMLButtonElement>, id: string, shelf: Shelf['id']): void => {
     if (e.button !== 0 || !e.isPrimary) return;
     end();
     const el = e.currentTarget, r = el.getBoundingClientRect();
-    el.style.setProperty('--sx', `${e.clientX - r.left}px`); el.style.setProperty('--sy', `${e.clientY - r.top}px`); el.style.setProperty('--p', '0');
+    el.style.setProperty('--sx', `${e.clientX - r.left}px`); el.style.setProperty('--sy', `${e.clientY - r.top}px`); depthOn(el, 0);
     el.setAttribute('data-held', '');
     const skin = still.current || tapOpens ? { depth: () => undefined, tear: () => undefined, drop: () => undefined } : hold(el, e.clientX - r.left, e.clientY - r.top);
-    const q = { el, id, shelf, t0: e.timeStamp, x: e.clientX, y: e.clientY, moved: 0, frame: 0, done: false, skin };
+    const q = { el, pid: e.pointerId, id, shelf, t0: e.timeStamp, x: e.clientX, y: e.clientY, moved: 0, frame: 0, done: false, skin };
     press.current = q;
     const t0 = performance.now();
     const tick = (now: number): void => {
       if (press.current !== q) return;
       const ms = now - t0;
       const p = depthOf(ms);
-      el.style.setProperty('--p', String(p)); skin.depth(p);
+      depthOn(el, p); skin.depth(p);
       if (pressOf(ms, q.moved, false) === 'focus') {
         // Torn: one heavy beat, the hole opens over the screen, and Focus is under it at once, coming up from behind.
         q.done = true; end(true);
         feel('breach'); skin.tear();
-        el.removeAttribute('data-held'); el.style.setProperty('--p', '0');
+        el.removeAttribute('data-held'); depthOn(el, 0);
         onOpen(id, shelf, !still.current);
         return;
       }
@@ -139,8 +145,11 @@ export const Strip = forwardRef<HTMLDivElement, {
     const breath = since !== undefined && (p.changed ?? 0) > since;
     return <div key={p.id} className="slot" data-hero={hero ? '' : undefined} data-breath={breath ? '' : undefined}>
       <button className="card tap" type="button" data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} style={cardLook(p)}
-        onPointerDown={(e) => down(e, p.id, s)} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { letGo(); end(); }} onPointerLeave={() => { if (!drag.current) end(); }}
+        onPointerDown={(e) => down(e, p.id, s)} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { letGo(); end(); }} onPointerLeave={(e) => { if (!drag.current && e.pointerId === press.current?.pid && e.pointerType !== 'touch') end(); }}
         onContextMenu={(e) => e.preventDefault()}
+        // A finger's press ends by its move or its lift, never by a leave, and only the pressing pointer's own leave counts: when
+        // the page playing over the card (InPlace.tsx) changes what lies under the point, the browser moves another pointer's
+        // hover off the card while the finger stays, and the press into Focus broke there (owner 12-21).
         // The keyboard's way in: Enter or Space brings up the rail, whose Open opens the page (a press has no key of its own).
         onClick={(e) => { if (e.detail === 0) { if (tapOpens) onOpen(p.id, s); else onMenu(p.id, s); } }} />
       {pager && hero && <InPlace p={p} quiet={quiet} />}

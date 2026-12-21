@@ -13,6 +13,10 @@ import { unpack } from '../page/unzip.js';
  * The url's key is kept only as its sha256, beside the upload's person, under tmp/mcp-upload-keys/{upload_id}.
  * A built app with hundreds of files goes as one upload of kind bundle: a zip of its built folder, unpacked here with its
  * paths (src/page/unzip.ts), so it costs one upload and one call to publish, not one of each per file.
+ * An upload may also carry `then`: the publish_page or update_page call to make once its file arrives. The put_url runs
+ * it and answers what that call would have, so a page goes up on one approval in the app, not two (owner 12-21: the
+ * approval sheet asked again for update_page after start_page_upload), and its link comes back to curl, which does not
+ * give up at the app's 60 s.
  */
 export const UPLOAD_HELD_MS = 24 * 60 * 60 * 1000;
 /** One chunk, in characters: under the ~64 KB a call can carry once wrapped in JSON-RPC. */
@@ -21,8 +25,12 @@ export const CHUNK_MAX = 64 * 1024;
 export const PARTS_MAX = 1000;
 
 export type Kind = 'html' | 'asset' | 'bundle';
-type Meta = { kind: Kind; name: string | null; at: number };
-export type UploadError = { error: 'NO_UPLOAD' | 'BAD_UPLOAD' | 'BAD_CHUNK' | 'UPLOAD_TOO_BIG' | 'UPLOAD_EMPTY' | 'UPLOAD_MISSING' | 'UPLOAD_NOT_HTML' | 'UPLOAD_NOT_ASSET' | 'UPLOAD_AND_HTML' | 'BAD_BUNDLE'; missing?: number[] };
+/** The call to make once the file arrives: publish_page or update_page, with its arguments but the upload, made as `by`. */
+export type Then = { tool: 'publish_page' | 'update_page'; args: Record<string, unknown>; by: string };
+type Meta = { kind: Kind; name: string | null; at: number; then?: Then };
+/** Runs an upload's `then` for its person and says how it went, as the tool call would have. */
+export type Finish = (person: string, then: Then) => Promise<{ ok: boolean; said: string }>;
+export type UploadError = { error: 'NO_UPLOAD' | 'BAD_UPLOAD' | 'BAD_CHUNK' | 'UPLOAD_TOO_BIG' | 'UPLOAD_EMPTY' | 'UPLOAD_MISSING' | 'UPLOAD_NOT_HTML' | 'UPLOAD_NOT_ASSET' | 'UPLOAD_AND_HTML' | 'BAD_BUNDLE' | 'BAD_THEN'; missing?: number[] };
 
 const ROOT = (person: string): string => `tmp/mcp-uploads/${person.replace(/[^\w-]/g, '')}/`;
 const KEYS = 'tmp/mcp-upload-keys/';
@@ -57,8 +65,10 @@ async function metaOf(r2: R2Bucket, person: string, id: unknown, now: number): P
 }
 
 /** Starts an upload of a page's html or of one of its files, and gives its id. This person's old uploads are let go first. */
-export async function startUpload(r2: R2Bucket, person: string, a: { kind?: unknown; name?: unknown }, now = Date.now()): Promise<{ id: string; key: string } | UploadError> {
+export async function startUpload(r2: R2Bucket, person: string, a: { kind?: unknown; name?: unknown; then?: unknown }, now = Date.now(), by = 'person'): Promise<{ id: string; key: string } | UploadError> {
   if (a.kind !== 'html' && a.kind !== 'asset' && a.kind !== 'bundle') return { error: 'BAD_UPLOAD' };
+  const then = thenOf(a.then, by);
+  if (then === false) return { error: 'BAD_THEN' };
   // A file's path, folders and all, as a page keeps it (src/page/paths.ts).
   if (a.name !== undefined && !fileOf(a.name)) return { error: 'BAD_UPLOAD' };
   const old = (await keys(r2, ROOT(person)).catch(() => [])).filter((o) => {
@@ -69,18 +79,34 @@ export async function startUpload(r2: R2Bucket, person: string, a: { kind?: unkn
   old.push(...(await keys(r2, KEYS).catch(() => [])).filter((o) => !fresh(o.key.slice(KEYS.length), now)).map((o) => o.key));
   for (let i = 0; i < old.length; i += 1000) await r2.delete(old.slice(i, i + 1000)).catch(() => undefined);
   const id = 'up_' + now.toString(36).padStart(9, '0') + Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => (b % 36).toString(36)).join('');
-  const meta: Meta = { kind: a.kind, name: typeof a.name === 'string' ? a.name : null, at: now };
+  const meta: Meta = { kind: a.kind, name: typeof a.name === 'string' ? a.name : null, at: now, ...(then ? { then } : {}) };
   const key = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
   await r2.put(ROOT(person) + id + '/meta.json', JSON.stringify(meta), { httpMetadata: { contentType: 'application/json' } });
   await r2.put(KEYS + id, JSON.stringify({ person, key: await hex(key) }), { httpMetadata: { contentType: 'application/json' } });
   return { id, key };
 }
 
+/** `then` as given: none, a call to make, or false where it is neither publish_page nor update_page with arguments. */
+function thenOf(t: unknown, by: string): Then | null | false {
+  if (t === undefined) return null;
+  const o = t && typeof t === 'object' ? t as { tool?: unknown; arguments?: unknown } : null;
+  if (!o || (o.tool !== 'publish_page' && o.tool !== 'update_page') || !o.arguments || typeof o.arguments !== 'object' || Array.isArray(o.arguments)) return false;
+  return { tool: o.tool, args: o.arguments as Record<string, unknown>, by };
+}
+
+/** The upload put in the call's arguments: the page itself (html or a zip) as upload_id, a file as one more asset. */
+function withUpload(then: Then, id: string, kind: Kind, name: string | null): Record<string, unknown> {
+  if (kind !== 'asset') return { ...then.args, upload_id: id };
+  const assets = Array.isArray(then.args.assets) ? then.args.assets : [];
+  return { ...then.args, assets: [...assets, { name: name ?? undefined, upload_id: id }] };
+}
+
 /**
  * The put_url's answer: the whole file as its body, from a code sandbox (curl -T), kept as sent in place of any chunks.
- * Answers its size and sha256, so the sender can check them against the file it holds.
+ * Answers its size and sha256, so the sender can check them against the file it holds, and where the upload carries
+ * `then`, how that call went. A call refused keeps the upload, so the agent can fix the page and call again with it.
  */
-export async function putUpload(request: Request, r2: R2Bucket, id: string, now = Date.now()): Promise<Response> {
+export async function putUpload(request: Request, r2: R2Bucket, id: string, now = Date.now(), finish?: Finish): Promise<Response> {
   if (request.method !== 'PUT' && request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'PUT, POST' } });
   const ptr = ID.test(id) ? await r2.get(KEYS + id) : null;
   if (!ptr || !fresh(id, now)) return Response.json({ error: 'NO_UPLOAD' }, { status: 404 });
@@ -98,7 +124,9 @@ export async function putUpload(request: Request, r2: R2Bucket, id: string, now 
   const parts = (await keys(r2, prefix)).filter((o) => PART.test(o.key)).map((o) => o.key);
   for (let i = 0; i < parts.length; i += 1000) await r2.delete(parts.slice(i, i + 1000));
   await r2.put(prefix + 'whole', bytes);
-  return Response.json({ upload_id: id, bytes: bytes.length, sha256: await hex(bytes) });
+  const got = { upload_id: id, bytes: bytes.length, sha256: await hex(bytes) };
+  if (!up.meta.then || !finish) return Response.json(got);
+  return Response.json({ ...got, then: { tool: up.meta.then.tool, ...(await finish(person, { ...up.meta.then, args: withUpload(up.meta.then, id, up.meta.kind, up.meta.name) })) } });
 }
 
 /**

@@ -14,8 +14,9 @@ import { TEST_DOMAIN } from '../gate.js';
 export interface CoversEnv extends CSideEnv { DB?: D1Database; R2?: R2Bucket }
 export interface Covered { shot: string[]; failed: string[]; left: number; down?: string }
 
-/** Pages shot in one tick, one after another in one box (the box's name picks its container): each one load, a few seconds. */
-export const COVERS_PER_TICK = 12;
+/** Pages shot in one tick, one after another in one box (the box's name picks its container): each one load, a few seconds.
+ *  Thirty: a person's whole Mine of pages with no picture in one tick, not a day of ticks (owner 12-21, "1시간 이내로 다 찍어"). */
+export const COVERS_PER_TICK = 30;
 /** A page is shot once it has stood this long: a make still running gives it its own look's front first. */
 export const SETTLED_MS = 5 * 60_000;
 /** A page whose shot failed waits this long before it is tried again. */

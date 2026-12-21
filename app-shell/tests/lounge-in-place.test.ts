@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { liveOf, playSrc, stagedOf } from '../web/src/inplace.js';
+import { liveOf, playSrc, stagedOf, versionOf } from '../web/src/inplace.js';
 
 // M1 (review 12-21, D6): the Lounge plays the card on screen in place; the next tiffin down waits loaded; the rest are posters.
 describe('the Lounge plays in place', () => {
@@ -16,7 +16,10 @@ describe('the Lounge plays in place', () => {
     expect(liveOf(0, false, false)).toBe('live');
     expect(liveOf(1, false, false)).toBe('held');
     expect(liveOf(2, false, false)).toBeNull();
-    expect(liveOf(0, true, false)).toBeNull();
+    // Covered (Focus, a sheet, the curtain, Mine): held where it stands, never sent back to its poster (owner 12-21).
+    expect(liveOf(0, true, false)).toBe('held');
+    expect(liveOf(1, true, false)).toBe('held');
+    expect(liveOf(2, true, false)).toBeNull();
     expect(liveOf(0, false, true)).toBeNull();
   });
   it('opens the same play route Focus opens', () => {
@@ -26,16 +29,39 @@ describe('the Lounge plays in place', () => {
     expect(playSrc('pg_a', undefined, '56,0,120,0')).toBe('/play/pg_a?tfsafe=56,0,120,0');
     expect(playSrc('pg_a', 'k1', '56,0,120,0')).toBe('/play/pg_a?tfsafe=56,0,120,0&k=k1');
   });
+  // A page changed under the same link (update_page) gets a new address, so a phone never plays the copy it kept of the
+  // old one: Focus opened the same address before and after, and an iPhone showed the old page there (owner 12-21).
+  it('names the page\'s version in its address, in the card, in Focus and in the prefetch', () => {
+    expect(playSrc('pg_a', undefined, '56,0,120,0', 1797860000000)).toBe('/play/pg_a?tfsafe=56,0,120,0&v=1797860000000');
+    expect(playSrc('pg_a', 'k1', undefined, 7)).toBe('/play/pg_a?v=7&k=k1');
+    expect(versionOf({ changed: 9, day: 3 })).toBe(9);
+    expect(versionOf({ day: 3 })).toBe(3);
+    expect(versionOf({})).toBeUndefined();
+    const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
+    expect(strip).toMatch(/src=\{playSrc\(p\.id, p\.key, box, versionOf\(p\)\)\}/);
+    expect(pages).toMatch(/playSrc\(p\.id, p\.key, now, versionOf\(p\)\)/);
+    expect(pages).toMatch(/rel="prefetch" href=\{playSrc\(p\.id, undefined, now, versionOf\(p\)\)\}/);
+    expect(pages).not.toMatch(/`\/play\/\$\{p\.id\}\?tfsafe=/);
+  });
   const strip = readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
   it('measures the name, the maker and the header into the page\'s safe box (M6)', () => {
     expect(strip).toMatch(/add\(slot\.querySelector\('\.card-name'\), 'bottom'\); add\(slot\.querySelector\('\.card-maker'\), 'bottom'\);/);
-    expect(strip).toMatch(/src=\{playSrc\(p\.id, p\.key, box\)\}/);
+    expect(strip).toMatch(/src=\{playSrc\(p\.id, p\.key, box, versionOf\(p\)\)\}/);
   });
   it('leaves every press to the card, mutes it, and shows it once drawn', () => {
     expect(strip).toMatch(/<iframe ref=\{frame\} className="card-live"[^>]*sandbox="allow-scripts"/);
     expect(strip).not.toMatch(/className="card-live"[^>]*allow=/);
     expect(css).toMatch(/\.card-live \{[^}]*pointer-events: none; opacity: 0;/);
     expect(css).toMatch(/\.card-live\[data-drawn\] \{ opacity: 1; \}/);
+  });
+});
+
+describe('a card covered by a sheet', () => {
+  const src = readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'utf8');
+  it('pauses on the frame it was at and stays shown, so the scene does not jump to its poster', () => {
+    expect(src).toMatch(/postMessage\(\{ tiffin: 'pause', on: run !== 'live' \}, '\*'\)/);
+    expect(src).toMatch(/data-drawn=\{drawn && \(run === 'live' \|\| shown\) \? '' : undefined\}/);
+    expect(src).toMatch(/else if \(drawn && run === 'live'\) setShown\(true\);/);
   });
 });
