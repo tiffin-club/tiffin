@@ -20,6 +20,7 @@ import { STORE_CLIENT } from './store.gen.js';
  *                      The page's words cannot be selected or called out, on the stage or in focus; fields can.
  *   'touch'            the person touched the page; 'mouse' a mouse moved over it (at most twice a second).
  *                      A touch carries `claimed`: it began on what the page claims, so the app keeps a thin edge of the stage to turn it.
+ *   'tap'              a short still press (under 300 ms, within 10 px), finger or mouse; in Focus the app brings its rail and ✕.
  *   'enter'            a tap on the page out of Focus: the way in. Out of Focus no press, tap or stroke reaches the page (its
  *                      own scrolling stays), and for a moment after Focus begins no press does (the second tap of a double tap).
  *   'down'             in Focus, a pull down that began at the page's top edge: the way out. The page has had it too.

@@ -201,6 +201,11 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .focus-exit i svg { width: 18px; height: 18px; }
 :root[data-light-page] .focus-exit i { color: #1c1c1e; }
 .focus-exit[data-on] { opacity: 1; visibility: visible; pointer-events: auto; scale: 1; transition-delay: 160ms, 160ms, 0s; }
+/* In Focus the rail and ✕ are away until a short tap on the page (App.tsx `chrome`, owner 12-21). They stay where they are,
+   only clear and untouchable, so a tap there is the page's; what holds the keyboard's focus shows, so Tab still reaches them. */
+.app[data-chrome='off'] .rail, .app[data-chrome='off'] .focus-exit[data-on] { opacity: 0; pointer-events: none; transition: opacity 240ms var(--ease); transition-delay: 0s; }
+.app[data-chrome='off'] .rail:focus-within, .app[data-chrome='off'] .focus-exit[data-on]:focus-visible { opacity: 1; pointer-events: auto; }
+.app[data-focus]:not([data-chrome='off']) .rail { transition: opacity 160ms var(--ease); }
 @keyframes playing { 0% { scale: 1; } 35% { scale: 1.18; } 100% { scale: 1; } }
 /* The foot, one line of 44 over the page (spec 12-16 ④: the page runs under the whole screen; the app's marks float over it).
    The line of pages (#569): a sweep along it, the arrows at its ends and each dot turn the page the way a key does (Rail.tsx
@@ -499,7 +504,7 @@ html[data-posture='medium'] .curtain:not([data-state='open']) .grip, html[data-p
   .curtain[data-state='peek'] .grip i, .grip .hint svg { animation: none; }
   .curtain, .app, .scene, .curtain-body, .pf-group, .face { transition: none; }
   .brolly .turn, .brolly i { animation: none; }
-  .focus-exit, .app[data-focus] .header { transition: none; }
+  .focus-exit, .app[data-focus] .header, .app[data-focus] .rail { transition: none; }
   .brolly { animation: writing 1200ms var(--ease) infinite both; }
 }
 

@@ -30,6 +30,11 @@ const browser = await chromium.launch();
 try {
   await up();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true });
+  /** The mouse over the page brings the rail and ✕ in focus (the bridge's 'mouse'), as a short tap does. */
+  const reveal = async () => {
+    for (let i = 0; i < 12 && await app.evaluate(() => document.querySelector('.app')?.getAttribute('data-chrome') === 'off'); i++) { await app.mouse.move(150 + i * 7, 300); await app.mouse.move(160 + i * 7, 310); await app.waitForTimeout(550); }
+    await app.waitForTimeout(300);
+  };
   await fixtures(ctx);
   const app = await ctx.newPage();
   await app.goto(BASE + '/');
@@ -65,6 +70,9 @@ try {
   if (!(await focused())) fail('a tap on the page did not take the person into focus');
   if (!(growing > 0 && growing < headBottom)) fail(`the card did not grow from its place: ${growing} on the way from ${headBottom} to 0`);
   if ((await inside.evaluate(() => document.getElementById('n').textContent)) !== n0) fail('the tap that led in reached the game');
+  // In focus the rail and ✕ are away until the page is tapped or the mouse moves over it (owner 12-21).
+  if (!(await app.evaluate(() => document.querySelector('.app').getAttribute('data-chrome') === 'off'))) fail('the rail and ✕ stood over the page in focus before a tap');
+  await reveal();
   await app.locator('.focus-exit').click();
   await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 2000 }).catch(() => fail('the close did not lead out'));
   await app.waitForTimeout(500);
@@ -73,7 +81,9 @@ try {
 
   // 2. In focus: the header, rail, name and tiffins are gone and the page has the whole screen.
   await app.locator(ON + '.rail [aria-label="Focus"]').click();
-  await app.waitForFunction(() => document.querySelector('.focus-exit').hasAttribute('data-on') && getComputedStyle(document.querySelector('.focus-exit')).opacity === '1', null, { timeout: 3000 });
+  await app.waitForFunction(() => document.querySelector('.focus-exit').hasAttribute('data-on'), null, { timeout: 3000 });
+  await reveal();
+  await app.waitForFunction(() => getComputedStyle(document.querySelector('.focus-exit')).opacity === '1', null, { timeout: 3000 });
   await app.waitForTimeout(400);
   const gone = await app.evaluate(() => ['.header', '.rail', '.info', '.tiffins'].map((q) => { const e = document.querySelector('.face[data-on] ' + q) ?? document.querySelector(q); return e ? getComputedStyle(e).visibility : 'none'; }));
   if (gone.some((v) => v !== 'hidden' && v !== 'none')) fail('the chrome is still there in focus: ' + gone);
@@ -128,6 +138,7 @@ try {
 
   // 4. The close leads out, and the page goes back into its card; Escape and the system's back lead out too. The page is told
   //    its edges again, and the same drag turns it.
+  await reveal();
   await app.locator('.focus-exit').click();
   await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 2000 });
   await app.waitForTimeout(400);
