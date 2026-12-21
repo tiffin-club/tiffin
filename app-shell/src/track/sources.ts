@@ -147,7 +147,7 @@ async function hashOf(text: string): Promise<string> {
 
 /**
  * A redirect is never followed: an address checked as public could send the keeper anywhere. workerd refuses
- * redirect: 'error', so it is 'manual', and a 3xx is a failure, its body let go. 304 is not a redirect: it says unchanged.
+ * the 'error' mode, so it is 'manual', and a 3xx is a failure, its body let go. 304 is not a redirect: it says unchanged.
  */
 const refuseRedirect = (r: Response | null): Response | null => {
   if (r && r.status >= 300 && r.status < 400 && r.status !== 304) { void r.body?.cancel().catch(() => undefined); return null; }
