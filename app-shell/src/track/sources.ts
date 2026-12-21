@@ -77,7 +77,7 @@ export function sourceOf(raw: unknown): Source | null {
   } else if (o.tool !== undefined || o.args !== undefined) return null;
   if (o.pick !== undefined) {
     if ((s.kind !== 'api' && s.kind !== 'mcp') || !Array.isArray(o.pick) || o.pick.length < 1 || o.pick.length > 10) return null;
-    if (o.pick.some((p) => typeof p !== 'string' || !/^[\w-]+(\.[\w-]+){0,7}$/.test(p))) return null;
+    if (o.pick.some((p) => typeof p !== 'string' || !PICK.test(p))) return null;
     s.pick = o.pick as string[];
   }
   const p = raw as { into?: unknown; page?: unknown; every?: unknown };
@@ -99,6 +99,16 @@ export function sourceOf(raw: unknown): Source | null {
 }
 
 const PATH = /^[\w-]+(\.[\w-]+){0,7}$/;
+/**
+ * What a source picks: a dot path, or a value inside text (owner 12-21: an ephemeris service answers its table as text within
+ * JSON, and nothing could be kept from it): `path~marker~n`, the n-th word after the first place the text says marker.
+ * Words are parted by spaces, commas, semicolons, tabs, bars and quotes. Never an expression of the agent's own to run.
+ * Where the whole answer is text, not JSON, its path is `body`.
+ */
+const PICK = /^[\w-]+(\.[\w-]+){0,7}(~[^~\u0000-\u001f]{1,60}~[1-9]\d{0,3})?$/;
+/** The day in an address, in UTC: {today}, {today+1}, {today-30}, for an API that is asked by date. */
+const DAY = /(?:\{|%7B)today([+-]\d{1,3})?(?:\}|%7D)/gi;
+export const dated = (url: string, now: number): string => url.replace(DAY, (_, d?: string) => new Date(now + Number(d ?? 0) * 86_400_000).toISOString().slice(0, 10));
 /** A live pipe's reads, in seconds: at least half a minute apart (owner 12-21, no endless backend), at most an hour. */
 export const LIVE_FLOOR = 30, LIVE_MOST = 3600;
 
@@ -187,9 +197,15 @@ export function robotsAllow(robots: string, path: string): boolean {
   return best.allow;
 }
 
-/** The value at a dot path of a JSON value (numbers index arrays). */
-function at(v: unknown, path: string): unknown {
-  return path.split('.').reduce<unknown>((o, k) => (o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined), v);
+/** What a pick names in an answer (PICK): the value at its dot path (numbers index arrays), or a word of the text there, a number as a number. */
+function at(v: unknown, pick: string): unknown {
+  const [path, marker, n] = pick.split('~') as [string, string?, string?];
+  const found = path.split('.').reduce<unknown>((o, k) => (o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined), v);
+  if (marker === undefined) return found;
+  const i = typeof found === 'string' ? found.indexOf(marker) : -1;
+  if (i < 0) return undefined;
+  const word = (found as string).slice(i + marker.length).split(/[\s,;|"]+/, Number(n) + 1).filter(Boolean)[Number(n) - 1];
+  return word !== undefined && /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(word) ? Number(word) : word;
 }
 
 const decode = (s: string): string => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
@@ -234,21 +250,24 @@ const words = (html: string): string => decode(html.replace(/<(script|style|nosc
  */
 export async function readSource(s: Source, mark: Mark = {}, get: Fetch, now = Date.now()): Promise<Read> {
   const none = (m: Mark = mark): Read => ({ source: s, text: null, same: false, mark: m });
-  if (!addressOf(s.url)) return none();
+  const url = addressOf(dated(s.url, now));
+  if (!url) return none();
   let next: Mark = { ...mark };
   if (s.kind === 'page') {
     if (!next.robots || now - next.robots.at > ROBOTS_MS) {
-      const u = new URL(s.url), r = await ask(`${u.origin}/robots.txt`, get, { accept: 'text/plain' });
+      const u = new URL(url), r = await ask(`${u.origin}/robots.txt`, get, { accept: 'text/plain' });
       next.robots = { ok: r?.ok ? robotsAllow(await body(r), u.pathname + u.search) : true, at: now };
     }
     if (!next.robots.ok) return none(next);
   }
   if (s.kind === 'mcp') return readTool(s, next, get);
   const cond: Record<string, string> = {};
-  if (mark.etag) cond['if-none-match'] = mark.etag;
-  if (mark.modified) cond['if-modified-since'] = mark.modified;
+  // A dated address is another one each day: what the last one said of itself does not hold for it.
+  const still = url === s.url;
+  if (still && mark.etag) cond['if-none-match'] = mark.etag;
+  if (still && mark.modified) cond['if-modified-since'] = mark.modified;
   const accept = s.kind === 'api' ? 'application/json' : s.kind === 'feed' ? 'application/rss+xml,application/atom+xml,application/feed+json,application/xml;q=0.9' : 'text/html';
-  const r = await ask(s.url, get, { accept, ...cond });
+  const r = await ask(url, get, { accept, ...cond });
   if (r?.status === 304) return { source: s, text: null, same: true, mark: next };
   if (!r?.ok) return none(next);
   const etag = r.headers.get('etag'), modified = r.headers.get('last-modified');
@@ -264,7 +283,10 @@ export async function readSource(s: Source, mark: Mark = {}, get: Fetch, now = D
     text = fresh.map((i) => `${i.at ? i.at + ' ' : ''}${i.title}${i.link ? ' <' + i.link + '>' : ''}`).join('\n');
   } else if (s.kind === 'api') {
     let v: unknown;
-    try { v = JSON.parse(raw); } catch { return none(next); }
+    try { v = JSON.parse(raw); } catch {
+      if (!s.pick?.every((p) => p.startsWith('body~'))) return none(next);
+      v = { body: raw };
+    }
     text = JSON.stringify(s.pick ? Object.fromEntries(s.pick.map((p) => [p, at(v, p) ?? null])) : v);
   } else {
     text = words(raw);

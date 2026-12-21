@@ -88,7 +88,7 @@ export const placeLine = (origin: string): string => twin(origin)
 export async function pipeFor(env: Parameters<typeof patchData>[0], person: string, page: string, tiffin: string, title: string, k: Record<string, unknown>, get: Fetch = fetch): Promise<string> {
   const db = env.DB;
   const src = sourceOf({ kind: 'api', url: k.url, gives: k.gives, pick: k.pick, into: k.into, page, every: k.every });
-  if (!src) return '\nNot kept from its API: keep needs a public https url with no key, one to three gives, the picked paths, and into mapping page data paths to picked paths.';
+  if (!src) return '\nNot kept from its API: keep needs a public https url with no key, one to three gives, the picked paths (a dot path, or path~marker~n for a word in text), and into mapping page data paths to picked paths.';
   const t = await tiffinFor(db, person, { id: tiffin });
   if ('error' in t) return '\nNot kept from its API: its tiffin was not found.';
   const was = t.upkeep;
@@ -199,9 +199,9 @@ const TOOLS = [
       }, additionalProperties: false },
       keep: { type: 'object', description: 'Optional, and the way to keep a page whose data comes from a public JSON API with no key (weather, quakes, rates, a picture of the day, a score): tiffin reads the API on the tiffin\'s cadence (daily) and copies the picked values into this page\'s data by the mapping you give, with no model, so it stays alive at no cost. Give the page data in the same shape the mapping fills. Where this argument cannot be sent, the same object can be declared in the page\'s head as <script type=\"application/json\" id=\"tiffin-keep\">{...}</script>.',
         properties: {
-          url: { type: 'string', description: 'The API, a public https address with no key, token or password in it' },
+          url: { type: 'string', description: 'The API, a public https address with no key, token or password in it. One asked by date takes {today}, {today+1} or {today-30} (UTC, yyyy-mm-dd) where the date goes' },
           gives: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string', maxLength: 60 }, description: 'What it gives, such as "latest quake"' },
-          pick: { type: 'array', minItems: 1, maxItems: 10, items: { type: 'string' }, description: 'The JSON dot paths to read from its answer, such as "features.0.properties.mag"' },
+          pick: { type: 'array', minItems: 1, maxItems: 10, items: { type: 'string' }, description: 'What to read from its answer: JSON dot paths, such as "features.0.properties.mag". A value inside text is path~marker~n, the n-th word after marker, such as "result~$$SOE~3"; where the whole answer is text and not JSON, the path is body' },
           into: { type: 'object', description: 'Where each picked value goes in the page\'s data: {"page data dot path": "picked path"}, at most ten', additionalProperties: { type: 'string' } },
           every: { type: 'integer', minimum: 30, maximum: 3600, description: 'Optional, for a live page: seconds between reads while someone watches it (30 at least). tiffin reads the API once for everyone watching, and the page hears each new value with tiffin.live(fn) as fn(data, {set, at}). Leave it out for a page kept daily' },
         }, required: ['url', 'gives', 'pick', 'into'], additionalProperties: false },
@@ -227,9 +227,9 @@ const TOOLS = [
       data: { description: 'Its new data, any JSON; left out, the page keeps its data' },
       keep: { type: 'object', description: 'Optional, and the way to keep a page whose data comes from a public JSON API with no key (weather, quakes, rates, a picture of the day, a score): tiffin reads the API on the tiffin\'s cadence (daily) and copies the picked values into this page\'s data by the mapping you give, with no model, so it stays alive at no cost. Give the page data in the same shape the mapping fills. Where this argument cannot be sent, the same object can be declared in the page\'s head as <script type=\"application/json\" id=\"tiffin-keep\">{...}</script>.',
         properties: {
-          url: { type: 'string', description: 'The API, a public https address with no key, token or password in it' },
+          url: { type: 'string', description: 'The API, a public https address with no key, token or password in it. One asked by date takes {today}, {today+1} or {today-30} (UTC, yyyy-mm-dd) where the date goes' },
           gives: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string', maxLength: 60 }, description: 'What it gives, such as "latest quake"' },
-          pick: { type: 'array', minItems: 1, maxItems: 10, items: { type: 'string' }, description: 'The JSON dot paths to read from its answer, such as "features.0.properties.mag"' },
+          pick: { type: 'array', minItems: 1, maxItems: 10, items: { type: 'string' }, description: 'What to read from its answer: JSON dot paths, such as "features.0.properties.mag". A value inside text is path~marker~n, the n-th word after marker, such as "result~$$SOE~3"; where the whole answer is text and not JSON, the path is body' },
           into: { type: 'object', description: 'Where each picked value goes in the page\'s data: {"page data dot path": "picked path"}, at most ten', additionalProperties: { type: 'string' } },
           every: { type: 'integer', minimum: 30, maximum: 3600, description: 'Optional, for a live page: seconds between reads while someone watches it (30 at least). tiffin reads the API once for everyone watching, and the page hears each new value with tiffin.live(fn) as fn(data, {set, at}). Leave it out for a page kept daily' },
         }, required: ['url', 'gives', 'pick', 'into'], additionalProperties: false },

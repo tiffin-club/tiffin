@@ -24,11 +24,10 @@ export type Kind = (typeof KINDS)[number];
 export const MOST = 5;
 
 /**
- * The sample endpoints tiffin's keeper can never read, as measured on 2026-12-21: its reader takes JSON only and refuses a
- * redirect (src/track/sources.ts readSource). They are still offered, for reading as a page is made.
+ * The sample endpoints tiffin's keeper can never read, as measured on 2026-12-21: its reader takes JSON, or a word
+ * found in text by the marker before it, and refuses a redirect (src/track/sources.ts readSource). They are still offered, for reading as a page is made.
  */
 export const NOT_KEPT: Record<string, string> = {
-  'jpl-horizons': 'its answer is text, not JSON',
   arxiv: 'its answer is an Atom feed, not JSON',
   oecd: 'its answer is XML, not JSON',
   ecb: 'its answer is CSV, not JSON',
@@ -213,7 +212,7 @@ export function capabilitiesFor(subject: string, kind: Kind | undefined, eyes: b
   if (!kind || kind === 'data') {
     const apis = matched(s, OFFERED).map(apiOf);
     out.data = {
-      how: 'A page reaches no server as it plays. publish_page and update_page take a keep: tiffin reads its url daily (or every N seconds while someone watches, with every) and copies the values at pick, dot paths in the API\'s answer, into the page\'s data by into. Each keep here holds its url and gives; pick and into are paths in its answer, which tiffin does not hold. A keep\'s url is the catalog\'s sample, one example record on that host, not chosen for the subject; the same host with its own path or query is kept the same way. An API with keep null can be read as the page is made, not kept. sample is an address the catalog verified, as it is.',
+      how: 'A page reaches no server as it plays. publish_page and update_page take a keep: tiffin reads its url daily (or every N seconds while someone watches, with every) and copies the values at pick, dot paths in the API\'s answer (or path~marker~n for the n-th word after marker in text), into the page\'s data by into; its url may carry {today}. Each keep here holds its url and gives; pick and into are paths in its answer, which tiffin does not hold. A keep\'s url is the catalog\'s sample, one example record on that host, not chosen for the subject; the same host with its own path or query is kept the same way. An API with keep null can be read as the page is made, not kept. sample is an address the catalog verified, as it is.',
       apis,
       ...(apis.length ? {} : { kinds: kindsOf() }),
     };
