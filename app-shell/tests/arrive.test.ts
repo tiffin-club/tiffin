@@ -36,7 +36,7 @@ describe('the app on a link that names a page', async () => {
   const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
   it('asks for no feed until the link is answered', () => {
     expect(app).toMatch(/const arriving = namesPage\(sharedPage\) \? arrive\(sharedPage, sharedKey\) : null;/);
-    expect(app.match(/if \(!landed\) return;/g)?.length).toBe(1);
+    expect(app.match(/if \(!landed \|\| !asked\) return;/g)?.length).toBe(1);
   });
   it('mounts no page while the stage is shut, and keeps the address it came by', () => {
     expect(app).toMatch(/\{focused && page && !closed && <div className="player-stage" data-torn=/);
