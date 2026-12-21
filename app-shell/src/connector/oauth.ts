@@ -150,3 +150,20 @@ export async function connected(db: D1Database, person: string): Promise<{ name:
   // Switched off, an app is no longer connected as far as the apps' dial is concerned.
   return rows.map((r) => ({ name: r.name, live: r.live === 1 && r.awake === 1, on: r.awake === 1 }));
 }
+
+/**
+ * A person switches a connected app off or on, or disconnects it (red-team review 12-21: until now nothing wrote
+ * app_paused, and an app's 90-day refresh token could only be ended by deleting the account). An app is named as the
+ * person sees it, by its name, which may cover several registrations of the same app; only their own tokens are touched.
+ * Switched off, its access is refused at once (bearer) and kept; disconnected, every token it holds for them is deleted.
+ */
+export async function switchApp(db: D1Database, person: string, name: string, act: 'off' | 'on' | 'disconnect'): Promise<boolean> {
+  const ids = ((await db.prepare('SELECT DISTINCT t.app_id AS id FROM app_tokens t JOIN apps a ON a.id = t.app_id WHERE t.person_id = ? AND a.name = ?').bind(person, name).all<{ id: string }>()).results ?? []).map((r) => r.id);
+  if (!ids.length) return false;
+  for (const id of ids) {
+    if (act === 'on') await db.prepare('DELETE FROM app_paused WHERE person_id = ? AND app_id = ?').bind(person, id).run();
+    else if (act === 'off') await db.prepare('INSERT OR IGNORE INTO app_paused (person_id, app_id) VALUES (?, ?)').bind(person, id).run();
+    else await db.batch([db.prepare('DELETE FROM app_tokens WHERE person_id = ? AND app_id = ?').bind(person, id), db.prepare('DELETE FROM app_paused WHERE person_id = ? AND app_id = ?').bind(person, id)]);
+  }
+  return true;
+}
