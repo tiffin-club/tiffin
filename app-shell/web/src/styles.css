@@ -1171,6 +1171,9 @@ body[data-player-full] { overflow: hidden; }
 .strip[data-pager] .slot { height: 100%; }
 .strip[data-pager] .card { touch-action: none; }
 /* A tiffin's chapters (magazine.ts): where this one stands among them, as dots at the foot, the way card news shows it. */
+/* P1-4: the Lounge's turn takes the keys once Tab reaches it, and shows it. */
+.leaves:focus { outline: none; }
+.leaves:focus-visible { outline: 2px solid rgba(255, 255, 255, .7); outline-offset: -4px; }
 .chapter-dots { position: absolute; z-index: 3; left: 50%; translate: -50% 0; bottom: calc(var(--safe-bottom) + 10px); display: flex; gap: 5px; pointer-events: none; }
 .chapter-dots i { width: 5px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .38); }
 .chapter-dots i[data-on] { width: 16px; background: rgba(255, 255, 255, .92); }

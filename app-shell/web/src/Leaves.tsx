@@ -3,6 +3,7 @@ import { clipOf, mirrorOf, rampOf, REACH, settleMs } from './fold.js';
 import { leafPose } from './leaf.js';
 import { SLOP } from './shield.js';
 import { playedTurning, wheeler, type Turning, type Way } from './turning.js';
+import { beyondOf } from './beyond.js';
 
 /*
  * The Lounge's works, one full screen at a time, turned as the person chose (owner 2026-12-20: paper by default, push or fade
@@ -134,7 +135,12 @@ export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnl
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp' ? -1 : 0;
     if (!d) return;
+    const native = e.nativeEvent as KeyboardEvent & { tiffinBeyond?: 1 | -1 };
+    // P1-4 (audit 12-21): → on a one-chapter tiffin gave a nudge and came back. A turn inside a work that has no chapter that
+    // way hands the key to the turn around it: past the last chapter, → goes on to the next tiffin.
+    if (axisOnly && way === 'across' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && beyondOf(d, atRef.current, n)) { native.tiffinBeyond = d; return; }
     if (axisOnly && (way === 'across') !== (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+      if (native.tiffinBeyond) { e.preventDefault(); go(native.tiffinBeyond); return; }
       // The other way's key: the turn inside the work on stage takes it, once (it marks it taken, so it does not come back here).
       if (e.nativeEvent.defaultPrevented) return;
       const inner = box.current?.querySelector<HTMLElement>(':scope > .leaf[data-rel="0"] .leaves');
@@ -168,7 +174,8 @@ export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnl
       </div>);
     }
   }
-  return <div className="leaves" ref={box} data-turn={played} data-way={way} data-at={at} tabIndex={-1}
+  // tabIndex 0 (P1-4): the Lounge is reached by Tab, and shows where the keys go.
+  return <div className="leaves" ref={box} data-turn={played} data-way={way} data-at={at} tabIndex={0}
     onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onWheel={onWheel} onKeyDown={key}>
     {shown}
   </div>;

@@ -36,7 +36,7 @@ describe('Focus turns to the next work as a cube', () => {
   // Owner 2026-12-20: Previous and Next left the menu (the sweep and the keys turn); the key stays (INTERACTION_SPEC §5: a button or a key).
   it('has a key for the same turn', () => {
     const app = read('App.tsx');
-    expect(app).toMatch(/if \(across\(e\) && !writing\(e\.target\)\) \{ const s = e\.key === 'ArrowRight' \? 1 : e\.key === 'ArrowLeft' \? -1 : 0; if \(s\) \{ e\.preventDefault\(\); turner\.current\?\.key\(s\); \} \}/);
+    expect(app).toMatch(/if \(\(across\(e\) \|\| !e\.shiftKey && !e\.ctrlKey && !e\.metaKey && !e\.altKey\) && !writing\(e\.target\)\) \{ const s = e\.key === 'ArrowRight' \? 1 : e\.key === 'ArrowLeft' \? -1 : 0; if \(s\) \{ e\.preventDefault\(\); turner\.current\?\.key\(s\); \} \}/);
     expect(app).toMatch(/hand=\{turner\}/);
     expect(app).not.toMatch(/>Previous<\/button>|>Next<\/button>/);
     // The bridge hands Ctrl or Cmd with ← → up in Focus too, before it keeps every other key for the page.
