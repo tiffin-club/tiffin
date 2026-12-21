@@ -26,7 +26,7 @@ function world() {
   const env = { DB: db, R2: r2, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' };
   const jar = new Map<string, string>();
   const ask = async (req: Request): Promise<Response> => (await account(req, env as never)) ?? (await connector(req, env, get))!;
-  const browser = async (path: string, init: { method?: string; json?: unknown; form?: Record<string, string> } = {}): Promise<Response> => {
+  const browser = async (path: string, init: { method?: string; json?: unknown; form?: Record<string, string> | string[][] } = {}): Promise<Response> => {
     const headers = new Headers({ cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') });
     if (init.json !== undefined) headers.set('x-tiffin', '1');
     const body = init.form ? new URLSearchParams(init.form) : init.json !== undefined ? JSON.stringify(init.json) : undefined;
@@ -43,6 +43,9 @@ function world() {
 }
 
 const rpc = (method: string, params?: unknown, id = 1) => ({ jsonrpc: '2.0', id, method, ...(params ? { params } : {}) });
+
+/** What a browser sends of the consent form's ticked boxes, as they stand. */
+const ticked = (html: string): string[][] => [...html.matchAll(/name="scope" value="([^"]+)" checked/g)].map((m) => ['scope', m[1]!]);
 
 describe('tiffin as an MCP server an AI app connects to', () => {
   it('describes itself where MCP clients look', async () => {
@@ -74,7 +77,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     expect(consent).not.toMatch(/Keep what you track|store’s address|can’t buy, share or delete/);
     expect(consent).toContain('claude.ai');
     const csrf = consent.match(/name="csrf" value="([^"]+)"/)![1]!;
-    const allowed = await browser('/oauth/authorize', { method: 'POST', form: { csrf, decision: 'allow' } });
+    const allowed = await browser('/oauth/authorize', { method: 'POST', form: [['csrf', csrf], ['decision', 'allow'], ...ticked(consent)] });
     const back = new URL(allowed.headers.get('location')!);
     expect(back.origin + back.pathname).toBe(BACK);
     expect(back.searchParams.get('state')).toBe('s1');
@@ -212,8 +215,8 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     await browser('/auth/test', { method: 'POST', json: {} });
     await browser('/api/age', { method: 'POST', json: { year: 1990 } });
     await browser('/api/join', { method: 'POST', json: {} });
-    const csrf = (await (await browser('/oauth/authorize?' + q)).text()).match(/name="csrf" value="([^"]+)"/)![1]!;
-    const code = new URL((await browser('/oauth/authorize', { method: 'POST', form: { csrf, decision: 'allow' } })).headers.get('location')!).searchParams.get('code')!;
+    const page = await (await browser('/oauth/authorize?' + q)).text(), csrf = page.match(/name="csrf" value="([^"]+)"/)![1]!;
+    const code = new URL((await browser('/oauth/authorize', { method: 'POST', form: [['csrf', csrf], ['decision', 'allow'], ...ticked(page)] })).headers.get('location')!).searchParams.get('code')!;
     const t = await (await app('/oauth/token', { form: { grant_type: 'authorization_code', code, client_id: reg.client_id, redirect_uri: BACK, code_verifier: VERIFIER } })).json() as { access_token: string };
     const told = async (name: string, a: Record<string, unknown>) => ((await (await app('/mcp', { json: rpc('tools/call', { name, arguments: a }), token: t.access_token })).json()) as { result: { content: { text: string }[] } }).result.content[0]!.text;
     await told('keep_track', { subject: 'AI chips' });

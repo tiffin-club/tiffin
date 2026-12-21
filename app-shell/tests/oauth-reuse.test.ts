@@ -33,7 +33,7 @@ describe('a refresh token used twice', () => {
     const w = world();
     const a = await first(w);
     const b = await (await w.refresh(a.refresh_token, T0 + 60_000)).json() as { access_token: string; refresh_token: string };
-    expect(await w.asks(b.access_token)).toEqual({ person: 'p1', app: 'c1' });
+    expect(await w.asks(b.access_token)).toMatchObject({ person: 'p1', app: 'c1' });
 
     // The stolen one comes back an hour later: refused, and the family is gone, the thief's and the app's alike.
     const again = await w.refresh(a.refresh_token, T0 + 3_600_000);
@@ -49,7 +49,7 @@ describe('a refresh token used twice', () => {
     const a = await first(w);
     const b = await (await w.refresh(a.refresh_token, T0 + 60_000)).json() as { access_token: string };
     expect((await w.refresh(a.refresh_token, T0 + 65_000)).status).toBe(400);
-    expect(await w.asks(b.access_token)).toEqual({ person: 'p1', app: 'c1' });
+    expect(await w.asks(b.access_token)).toMatchObject({ person: 'p1', app: 'c1' });
   });
 
   it('does not count a used refresh token as a live connection', async () => {

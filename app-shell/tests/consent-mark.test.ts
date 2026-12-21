@@ -6,7 +6,7 @@ import { MARKS } from '../src/connector/marks.js';
  * Backend review 12-21, S1: the consent screen chose an AI app's mark by the name whoever registered the app typed, so
  * any app could wear a known app's mark. A mark is shown only where the app's answers go back to that app's own host.
  */
-const shown = async (app: string, host: string): Promise<string> => (await consentPage({ app, host, who: 'a@b.c', csrf: 'x' }).text());
+const shown = async (app: string, host: string): Promise<string> => (await consentPage({ app, host, who: 'a@b.c', csrf: 'x', scopes: [] }).text());
 const MARK = /<svg viewBox="0 0 24 24"/;
 
 describe('the consent screen names an app by where its answers go', () => {

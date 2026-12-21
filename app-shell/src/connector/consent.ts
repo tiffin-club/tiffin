@@ -35,7 +35,9 @@ main{width:100%;max-width:360px;display:flex;flex-direction:column;gap:16px}
 .pair{display:flex;align-items:center;gap:12px;margin-bottom:8px}.disc{width:56px;height:56px;border-radius:28px;display:grid;place-items:center;background:#19191b;box-shadow:inset 0 0 0 1px rgba(237,237,237,.08);color:#ededed}
 .disc img{width:32px;height:auto}.wire{width:40px;height:2px;border-radius:1px;background:rgba(237,237,237,.16)}
 h1{margin:0;font-size:24px;line-height:32px;font-weight:500;letter-spacing:-.01em}p{margin:0;color:#a1a1a6}
-ul{margin:0;padding:16px 16px 16px 36px;border-radius:16px;background:#19191b;color:#ededed}li+li{margin-top:8px}
+fieldset{margin:0 0 8px;padding:8px 16px 16px;border:0;border-radius:16px;background:#19191b}legend{float:left;width:100%;padding:8px 0 4px;color:#a1a1a6;font-size:13px}
+label{display:flex;gap:12px;align-items:center;min-height:44px;color:#ededed;cursor:pointer}label input{width:22px;height:22px;flex:none;margin:0;accent-color:#ededed}.always{margin-top:8px;font-size:13px;line-height:20px;color:#85858b}
+input:focus-visible{outline:2px solid #ededed;outline-offset:2px}
 .who{font-size:13px;line-height:20px;color:#85858b}form{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 button,a.go{height:48px;border-radius:24px;border:0;font:500 16px system-ui;width:100%;display:grid;place-items:center;text-decoration:none;cursor:pointer;transition:transform 140ms cubic-bezier(.22,1,.36,1)}
 button:active,a.go:active{transform:scale(.98)}.allow,a.go{background:#ededed;color:#0f0f10}.cancel{background:transparent;color:#a1a1a6}
@@ -53,16 +55,26 @@ const page = (title: string, body: string, set: string[] = []): Response => {
 
 const TIFFIN = '<span class="disc"><img src="/wordmark.png" alt=""></span>';
 
-export function consentPage(p: { app: string; host: string; who: string; csrf: string }): Response {
+/** Each thing an app may be let do, as the person reads it on the consent screen (A2); each can be left unticked. */
+const CAN: Record<string, string> = {
+  'pages:create': 'Put web apps it makes into your Mine, seen by no one else until you share a link',
+  'pages:edit': 'Change pages of yours and the data they show, under the same link',
+  'pages:trash': 'Move pages of yours to the Trash, and bring them back',
+  datasets: 'Keep data for your pages and change it',
+  journal: 'Read and draft your journal',
+};
+
+export function consentPage(p: { app: string; host: string; who: string; csrf: string; scopes: readonly string[] }): Response {
   // An app we cannot tell from its host is named by its host, and the name it gave itself is said to be only that.
   const known = verifiedMark(p.host) !== null;
   return page('Connect to tiffin', `<div class="pair" aria-hidden="true"><span class="disc">${appMark(p.app, p.host)}</span><span class="wire"></span>${TIFFIN}</div>
 <h1>${esc(known ? p.app : p.host)} wants to upload to your tiffin</h1>${known ? '' : `
 <p class="who">Unverified app · named “${esc(p.app)}” by whoever registered it</p>`}
 <p>Answers go back to <b>${esc(p.host)}</b>.</p>
-<ul><li>Put web apps it makes into your Mine, seen by no one else until you share a link</li><li>See your tiffins and the pages in them</li><li>Change pages of yours and the data they show, under the same link</li><li>Read and draft your journal</li><li>Switch it off or disconnect it at any time in AI apps</li></ul>
 <p class="who">Signed in as ${esc(p.who)}</p>
 <form method="post" action="/oauth/authorize"><input type="hidden" name="csrf" value="${esc(p.csrf)}">
+<fieldset><legend>It may</legend>${p.scopes.filter((x) => CAN[x]).map((x) => `<label><input type="checkbox" name="scope" value="${esc(x)}" checked><span>${esc(CAN[x]!)}</span></label>`).join('')}
+<p class="always">It always sees your tiffins and the pages in them. Switch it off or disconnect it at any time in AI apps.</p></fieldset>
 <button class="allow" name="decision" value="allow">Allow</button><button class="cancel" name="decision" value="deny">Cancel</button></form>`);
 }
 

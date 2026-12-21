@@ -6,7 +6,7 @@ import { FRESH } from '../track/character.js';
 import { storeUrl, type Fetch } from '../store/read.js';
 import { makeTiffin, publishTiffin, spendMake, type StoreEnv } from '../store/routes.js';
 import { keepTrack } from '../track/track.js';
-import { bearer } from './oauth.js';
+import { bearer, type Scope } from './oauth.js';
 import { historyOf, pagesIn, patchData, publishPage, revertPage, rowOf, updatePage } from '../page/bundle.js';
 import { current, versionOf } from '../page/versions.js';
 import { trashOf, trashPage, untrashPage } from '../page/trash.js';
@@ -565,6 +565,17 @@ export const finishWith = (env: McpEnv, get: Fetch = fetch): Finish => async (pe
   return { ok: !r.isError, said: r.content?.map((c) => c.text ?? '').join('\n') ?? '' };
 };
 
+/** The scopes a tool needs, any one of them (A2); a tool not here only reads and needs none. */
+const NEED: Record<string, Scope[]> = {
+  publish_page: ['pages:create'], make_tiffin: ['pages:create'], keep_track: ['pages:create'],
+  start_page_upload: ['pages:create', 'pages:edit'], append_page_chunk: ['pages:create', 'pages:edit'],
+  update_page: ['pages:edit'], set_page_data: ['pages:edit'], revert_page: ['pages:edit'], page_action: ['pages:edit'], align: ['pages:edit'],
+  delete_page: ['pages:trash'], restore_page: ['pages:trash'],
+  list_datasets: ['datasets'], get_dataset: ['datasets'], create_dataset: ['datasets'], write_dataset_rows: ['datasets'], delete_dataset: ['datasets'],
+  squirrel_inbox: ['journal'], squirrel_draft: ['journal'], squirrel_events: ['journal'], squirrel_note: ['journal'],
+};
+const DOES: Record<Scope, string> = { 'pages:create': 'put up pages', 'pages:edit': 'change pages', 'pages:trash': 'move pages to the Trash', datasets: 'keep data for pages', journal: 'read or draft the journal' };
+
 export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Promise<Response> {
   const origin = env.APP_ORIGIN ?? '';
   if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });
@@ -587,6 +598,10 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
       case 'resources/read': return m.params?.uri === CARD_URI ? ok(m.id, { contents: [card(origin)] }) : m.params?.uri === APP_URI ? ok(m.id, { contents: [appCard(origin)] }) : err(m.id, -32002, 'Resource not found');
       case 'tools/call': {
         const name = m.params?.name, args = m.params?.arguments ?? {};
+        // What the person let this app do (A2): a tool outside it is refused, saying what to allow; an upload's then too.
+        const then = name === 'start_page_upload' && args.then && typeof args.then === 'object' ? String((args.then as { tool?: unknown }).tool ?? '') : '';
+        const short = [String(name), ...(then ? [then] : [])].map((t) => NEED[t]).find((need) => need && !need.some((x) => who.scopes.includes(x)));
+        if (short) return ok(m.id, text(`The person did not let this app ${short.map((x) => DOES[x]).join(' or ')} when they connected it. To do it, they disconnect it in tiffin's AI apps and connect it again with that ticked.`, true));
         if (!datasetsOn(env) && DATASET_TOOLS.includes(String(name))) return err(m.id, -32602, 'Unknown tool');
         if (name === 'keep_track') {
           const [out] = await keepTrack(env.DB!, who.person, args, env);
