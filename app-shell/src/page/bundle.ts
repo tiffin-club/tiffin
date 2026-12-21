@@ -14,6 +14,7 @@ import { freshFor, looked, seenOf, withoutFresh } from './fresh.js';
 import { bake, cookieOf, personOf } from '../account/auth.js';
 import { withBridge } from '../play/bridge.js';
 import { withFonts } from '../play/fonts.js';
+import { withSound } from '../play/sound.js';
 import { withWorkers } from '../play/workers.js';
 import { playHeaders, privateHost } from '../play/serve.js';
 import { PAGE_ALL_MAX, PAGE_ASSET_MAX, PAGE_HTML_MAX } from './limits.js';
@@ -395,7 +396,7 @@ export async function playable(env: { DB: D1Database; R2: R2Bucket }, id: string
   if (!html) return null;
   const kit = briefKitOf((await env.DB.prepare('SELECT t.kit FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ?').bind(id).first<{ kit: string | null }>())?.kit ?? null);
   const data = withKit(viewer ? freshFor(kept, await seenOf(env.DB, id, viewer)) : kept, kit);
-  return { html: withBridge(withWorkers(withInitialData(withFonts(withFloor(pinnedThree(await html.text()))), data, at))), data };
+  return { html: withBridge(withSound(withWorkers(withInitialData(withFonts(withFloor(pinnedThree(await html.text()))), data, at)))), data };
 }
 
 /** What one person kept on a page (tiffin.action), {} when nothing. */
