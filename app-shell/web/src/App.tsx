@@ -28,7 +28,7 @@ import { Pages, type Turner } from './Pages.js';
 import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js';
 import { endless, lineOfMagazines, magazinesOf } from './magazine.js';
 import { MineCovers } from './MineCovers.js';
-import { chapterCount, hasChapters } from './chaptercount.js';
+import { chapterCount, hasChapters, ownsTiffin } from './chaptercount.js';
 import { coverBeside, lineWith, pageOfCover } from './mine-open.js';
 import { ChapterSheet } from './ChapterSheet.js';
 import { Close } from './icons.js';
@@ -457,7 +457,7 @@ export function App(): JSX.Element {
     return () => clearTimeout(t);
   }, [chrome, more, said, sheetOf]);
   /** Which shelf the page on stage stands on: Save is the Lounge's, Send to the Lounge and Hide are Mine's. */
-  const on: Shelf | null = page ? shelfOf(mine, page.id) : null;
+  const on: Shelf | null = page ? (page.id.startsWith('pg_') && ownsTiffin(page.tr, covers) ? 'mine' : shelfOf(mine, page.id)) : null;
   // The address says which page is in Focus (/?p=…), so a reload opens it again; the strip is '/'.
   useEffect(() => {
     if (!loaded || closed) return;
