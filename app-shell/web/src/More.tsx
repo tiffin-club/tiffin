@@ -1,6 +1,6 @@
-import { Fragment, useEffect, useState, type JSX, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { api, type Details, type PageInfo, type PageVersion } from './api.js';
-import { Copy, Down, Flag, Hide, Info, Star, Trash } from './icons.js';
+import { Close, Copy, Down, Flag, Hide, Info, Star, Trash } from './icons.js';
 import { madeByLine, nameOf, type MadeBy } from './madeby.js';
 import { ARMED_FOR, REASONS, reportTap, type ReportReason } from './report.js';
 
@@ -45,6 +45,16 @@ export function Changes({ list, onRestore, going: was = null }: { list: PageVers
 
 const sizeOf = (b: number): string => (b < 1024 ? `${b} B` : b < 1048576 ? `${Math.round(b / 1024)} KB` : `${(b / 1048576).toFixed(1)} MB`);
 
+const many = (n: number, one: string, more: string): string => `${n} ${n === 1 ? one : more}`;
+/** A page's counts as one line ("12 views · 9 people · 4 likes"), none at nought; its owner with no view yet reads "No views yet". */
+export function countLine(d: Pick<Details, 'views' | 'people' | 'saved' | 'likes' | 'comments'>): string {
+  const parts = [
+    d.views ? many(d.views, 'view', 'views') : '', d.views && d.people ? many(d.people, 'person', 'people') : '',
+    d.likes ? many(d.likes, 'like', 'likes') : '', d.saved ? `${d.saved} saved` : '', d.comments ? many(d.comments, 'comment', 'comments') : '',
+  ].filter(Boolean);
+  return parts.length ? parts.join(' · ') : d.views !== undefined ? 'No views yet' : '';
+}
+
 /**
  * A page's Details (the upload pivot, D6), in the menu's own place: its numbers in a row of figures, who uploaded it and
  * its files; its owner alone sees views and people, and stops or renews its link (a stop takes two taps, as a report does).
@@ -52,20 +62,26 @@ const sizeOf = (b: number): string => (b < 1024 ? `${b} B` : b < 1048576 ? `${Ma
 export function DetailsView({ d, onLink, exportFrom, changes, onRestore }: { d: Details; onLink?: (stop: boolean) => void; /** Its owner's: where the page is taken out as it was sent (src/page/export.ts). */ exportFrom?: string; /** Its owner's: its changes, and a way back to one. */ changes?: PageVersion[]; onRestore?: (version: number) => void }): JSX.Element {
   const [armed, setArmed] = useState(false);
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), ARMED_FOR); return () => clearTimeout(t); }, [armed]);
-  const facts: [string, number][] = [...(d.views !== undefined ? [['Views', d.views], ['People', d.people ?? 0]] as [string, number][] : []), ['Saved', d.saved], ['Likes', d.likes], ['Comments', d.comments]];
+  // Owner 12-21 ("숫자 자체가 sucks"): no row of figures. The counts are one line of words, and a count of nothing is left out.
+  const counts = countLine(d);
+  // Owner 12-21 ("너무 혼잡하고 세련되지 않아", iOS glass): the figures in one row, what is known of the page in one quiet
+  // block, its changes, then what can be done with its link, and stopping it last and alone, as iOS keeps a destructive row.
+  const stop = d.link && onLink ? (d.link.on
+    ? <button className="row tap" type="button" data-danger="" data-armed={armed ? '' : undefined} aria-label={armed ? 'Stop link for good' : undefined} onClick={() => { if (reportTap(armed) === 'arm') setArmed(true); else { setArmed(false); onLink(true); } }}><span className="row-mark"><Hide /></span>Stop link</button>
+    : <span className="row" data-done="">Link stopped</span>) : null;
   return <>
-    <div className="facts">{facts.map(([label, n]) => <div className="fact" key={label}><b>{n}</b><span>{label}</span></div>)}</div>
-    {d.views !== undefined && <small className="made-by">{d.byLink ?? 0} by link · {d.byLounge ?? 0} from the Lounge</small>}
-    {d.remixedFrom && <small className="made-by">Remixed from {d.remixedFrom.title}</small>}
-    <small className="made-by">{d.by ? <span>Uploaded by {nameOf(d.by.source)}{d.by.models.length ? ` · ${d.by.models.join(' + ')}` : ''}</span> : null}{d.by ? ' · ' : ''}<span>{d.files.n} {d.files.n === 1 ? 'file' : 'files'} · {sizeOf(d.files.bytes)}</span></small>
-    {d.link && onLink && <div className="rows">
-      {d.link.on
-        ? <button className="row tap" type="button" data-danger="" data-armed={armed ? '' : undefined} aria-label={armed ? 'Stop link for good' : undefined} onClick={() => { if (reportTap(armed) === 'arm') setArmed(true); else { setArmed(false); onLink(true); } }}><span className="row-mark"><Hide /></span>Stop link</button>
-        : <span className="row" data-done="">Link stopped</span>}
-      <button className="row tap" type="button" onClick={() => onLink(false)}><span className="row-mark"><Copy /></span>New link</button>
+    <div className="about">
+      {counts && <p className="counts">{counts}</p>}
+      {(d.views ?? 0) > 0 && <small className="made-by">{d.byLink ?? 0} by link · {d.byLounge ?? 0} from the Lounge</small>}
+      {d.remixedFrom && <small className="made-by">Remixed from {d.remixedFrom.title}</small>}
+      <small className="made-by">{d.by ? <span>Uploaded by {nameOf(d.by.source)}{d.by.models.length ? ` · ${d.by.models.join(' + ')}` : ''}</span> : null}{d.by ? ' · ' : ''}<span>{d.files.n} {d.files.n === 1 ? 'file' : 'files'} · {sizeOf(d.files.bytes)}</span></small>
+    </div>
+    {changes && changes.length > 0 && onRestore && <><b className="more-sec">Changes</b><Changes list={changes} onRestore={onRestore} /></>}
+    {((d.link && onLink) || exportFrom) && <div className="rows">
+      {d.link && onLink && <button className="row tap" type="button" onClick={() => onLink(false)}><span className="row-mark"><Copy /></span>New link</button>}
+      {exportFrom && <a className="row tap" href={exportFrom} download><span className="row-mark"><Down /></span>Export as sent</a>}
     </div>}
-    {changes && changes.length > 0 && onRestore && <Changes list={changes} onRestore={onRestore} />}
-    {exportFrom && <div className="rows"><a className="row tap" href={exportFrom} download><span className="row-mark"><Down /></span>Export as sent</a></div>}
+    {stop && <div className="rows">{stop}</div>}
   </>;
 }
 
@@ -77,7 +93,25 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
 }): JSX.Element {
   // Details take the menu's place once they are in; until then the menu stays as it is (no waiting screen).
   const [details, setDetails] = useState<Details | null>(null);
-  const showDetails = (): void => { void api.details(page.id, page.key ?? viaKey).then((d) => { if (d) setDetails(d); }); };
+  // Details grow out of the menu (owner 12-21: "디테일은 더 자연스럽게"): the glass keeps its place and is uncovered upward from
+  // the menu's height to its own, while its lines rise in (styles.css), as iOS grows a menu into what it opens.
+  const panel = useRef<HTMLDivElement>(null), was = useRef(0);
+  // Its owner's changes are asked with it, so the panel grows once to its whole height, never twice.
+  const showDetails = (): void => {
+    void Promise.all([api.details(page.id, page.key ?? viaKey), own ? api.versions(page.id) : undefined]).then(([d, v]) => {
+      if (!d) return;
+      was.current = panel.current?.offsetHeight ?? 0;
+      if (v) setChanges(v);
+      setDetails(d);
+    });
+  };
+  useLayoutEffect(() => {
+    const el = panel.current, from = was.current;
+    was.current = 0;
+    if (!details || !el || !from || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const by = el.offsetHeight - from;
+    if (by > 0) el.animate?.([{ clipPath: `inset(${by}px 0 0 0 round 24px)` }, { clipPath: 'inset(0 0 0 0 round 24px)' }], { duration: 320, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+  }, [details]);
   const relink = (stop: boolean): void => { void api.link(page.id, stop).then((r) => { if (!r) return; onKey?.(r.key); setDetails((d) => (d ? { ...d, link: { on: r.key !== null, key: r.key } } : d)); }); };
   // Whose it is, as the server answers (its owner alone gets `made`; undefined while it is asked). The owner's rows, and the
   // report for anyone else's, wait for that answer, so neither shows and then goes. The server refuses hide and delete to anyone else.
@@ -85,7 +119,7 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
   useEffect(() => { let on = true; void api.ownPage(page.id).then((o) => { if (on) setOwn(o); }); return () => { on = false; }; }, [page.id]);
   // Its owner's changes come with the Details; bringing one back plays it again in the frame it is open in.
   const [changes, setChanges] = useState<PageVersion[] | undefined>(undefined);
-  useEffect(() => { if (!details || !own) return; let on = true; void api.versions(page.id).then((v) => { if (on) setChanges(v); }); return () => { on = false; }; }, [details !== null, own, page.id]);
+  useEffect(() => { if (!details || !own || changes) return; let on = true; void api.versions(page.id).then((v) => { if (on) setChanges(v); }); return () => { on = false; }; }, [details !== null, own, page.id]);
   const restore = (version: number): void => { void api.restore(page.id, version).then((r) => {
     // Refused or not, the list is asked again (a refusal lets the chosen row go back).
     void api.versions(page.id).then(setChanges);
@@ -103,13 +137,16 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
   }, [onClose]);
   return <>
     <button className="veil more-veil tap" type="button" aria-label="Close" onClick={onClose} />
-    <div className="more-menu" data-from={from} role="dialog" aria-label={reasons ? `Report ${page.title}` : details ? `${page.title}, details` : page.title}>
+    <div ref={panel} className="more-menu" data-from={from} data-details={details && !reasons ? '' : undefined} role="dialog" aria-label={reasons ? `Report ${page.title}` : details ? `${page.title}, details` : page.title}>
       {reasons ? <>
         <small className="made-by">Report</small>
         <div className="rows reasons">
           {REASONS.map(([k, label]) => <button key={k} className="row tap" type="button" onClick={() => { onReport(k); onClose(); }}>{label}</button>)}
         </div>
-      </> : details ? <DetailsView d={details} onLink={own ? relink : undefined} exportFrom={own ? `/api/pages/${page.id}/export` : undefined} changes={own ? changes : undefined} onRestore={own ? restore : undefined} /> : <>
+      </> : details ? <>
+        {/* Details as YouTube's description (owner 12-21): the page named once at the head, with its own ✕. */}
+        <div className="more-head"><b>{page.title}</b><button className="tap" type="button" aria-label="Close details" onClick={onClose}><Close /></button></div>
+        <DetailsView d={details} onLink={own ? relink : undefined} exportFrom={own ? `/api/pages/${page.id}/export` : undefined} changes={own ? changes : undefined} onRestore={own ? restore : undefined} /></> : <>
       {own?.made && <small className="made-by">{madeByLine(own.made).split(' · ').map((w, i) => <Fragment key={i}>{i ? ' · ' : ''}<span>{w}</span></Fragment>)}</small>}
       {head}
       {/* From a card the menu is the card's four rows alone; Favorite, Details, Hide and Delete stay behind the rail's ⋯ in Focus. */}
