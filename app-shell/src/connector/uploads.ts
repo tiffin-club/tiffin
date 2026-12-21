@@ -1,4 +1,5 @@
 import { PAGE_ASSET_MAX, PAGE_HTML_MAX } from '../page/limits.js';
+import { fileOf } from '../page/paths.js';
 
 /*
  * A page sent in pieces. An app whose tool calls are capped near 64 KB (claude.ai) cannot give publish_page a large html
@@ -52,7 +53,8 @@ async function metaOf(r2: R2Bucket, person: string, id: unknown, now: number): P
 /** Starts an upload of a page's html or of one of its files, and gives its id. This person's old uploads are let go first. */
 export async function startUpload(r2: R2Bucket, person: string, a: { kind?: unknown; name?: unknown }, now = Date.now()): Promise<{ id: string; key: string } | UploadError> {
   if (a.kind !== 'html' && a.kind !== 'asset') return { error: 'BAD_UPLOAD' };
-  if (a.name !== undefined && (typeof a.name !== 'string' || !/^[\w.-]{1,120}$/.test(a.name))) return { error: 'BAD_UPLOAD' };
+  // A file's path, folders and all, as a page keeps it (src/page/paths.ts).
+  if (a.name !== undefined && !fileOf(a.name)) return { error: 'BAD_UPLOAD' };
   const old = (await keys(r2, ROOT(person)).catch(() => [])).filter((o) => {
     const m = ID.exec(o.key.slice(ROOT(person).length).split('/')[0] ?? '');
     return !m || now - parseInt(m[1]!, 36) > UPLOAD_HELD_MS;

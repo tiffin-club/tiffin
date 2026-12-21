@@ -197,6 +197,19 @@ describe('a file sent whole to its put_url', () => {
     expect(await sha256(w.kept.get(`pages/${page}/assets/lake.jpg`)!)).toBe(await sha256(bytes));
   });
 
+  it('takes a file named by its folder path, and refuses one that climbs out', async () => {
+    const w = await world();
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 9, 9]);
+    const start = await w.mine('start_page_upload', { kind: 'asset', name: 'img/lake.jpg' });
+    expect(start.isError).toBeUndefined();
+    expect((await w.put(putOf(start), bytes)).status).toBe(200);
+    const out = await w.mine('publish_page', { subject: 'Lakes', title: 'Lake', html: floorPage('<img src="img/lake.jpg">'), assets: [{ upload_id: idOf(start) }], cover: 'img/lake.jpg' });
+    expect(out.isError).toBeUndefined();
+    const page = said(out).match(/id: (pg_[a-z0-9]+)/)![1]!;
+    expect(w.kept.get(`pages/${page}/assets/img/lake.jpg`)).toEqual(bytes);
+    for (const name of ['../lake.jpg', '/lake.jpg', 'img//lake.jpg', 'img\\lake.jpg']) expect((await w.mine('start_page_upload', { kind: 'asset', name })).isError, name).toBe(true);
+  });
+
   it('opens only with its own key, for its own upload, within its size, and only to PUT or POST', async () => {
     const w = await world();
     const start = await w.mine('start_page_upload', { kind: 'html' });
@@ -227,6 +240,9 @@ describe('what the agent is told about where a page plays', () => {
     expect(pub.description).toMatch(/iPhone[^.]*Safari/);
     expect(pub.description).toMatch(/open (it|this) on a computer/i);
     expect(pub.description).toContain('loop.mp4');
+    // A built app's files go by their paths, folders and all (probe 12-21): nothing tells the agent to flatten them.
+    expect(JSON.stringify(await w.list())).not.toMatch(/no folders|flat,|plain file name/);
+    expect(pub.description).toMatch(/img\/pic\.jpg/);
     const src = (await import('node:fs')).readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8');
     expect(src).toMatch(/const INSTRUCTIONS = [^\n]*iPhone[^\n]*Safari/);
   });

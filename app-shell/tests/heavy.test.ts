@@ -125,6 +125,66 @@ describe('a heavy page plays as it is served', () => {
   });
 });
 
+describe('a page\'s own files at folder paths, as a built web app names them (probe 12-21: sub/data.json, img/pic.jpg gave 404)', () => {
+  const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64');
+  const publish = (w: Awaited<ReturnType<typeof world>>, assets: unknown[], more: Record<string, unknown> = {}) =>
+    w.go('/api/pages', { method: 'POST', json: { subject: 'Built', title: 'Folders', html: scene(10), assets, ...more } });
+
+  it('keeps each file under the page at its own path, and serves it there, by assets/ too', async () => {
+    const w = await world();
+    const r = await publish(w, [{ name: 'img/pic.jpg', base64: jpg }, { name: 'sub/data.json', base64: btoa('{"ok":"folder"}') }, { name: 'models/a/b.glb', base64: b64(64) }], { cover: 'img/pic.jpg' });
+    expect(r.status).toBe(200);
+    const m = (await r.json()) as { id: string; cover: string };
+    expect(w.kept.has(`pages/${m.id}/assets/img/pic.jpg`)).toBe(true);
+    expect(m.cover).toBe(`${ORIGIN}/play/${m.id}/assets/img/pic.jpg`);
+    const pic = await w.go(`/play/${m.id}/img/pic.jpg`);
+    expect(pic.status).toBe(200);
+    expect(pic.headers.get('content-type')).toBe('image/jpeg');
+    const data = await w.go(`/play/${m.id}/sub/data.json`);
+    expect(data.headers.get('content-type')).toBe('application/json');
+    expect(await data.json()).toEqual({ ok: 'folder' });
+    expect((await w.go(`/play/${m.id}/assets/sub/data.json`)).status).toBe(200);
+    expect((await w.go(`/play/${m.id}/models/a/b.glb`)).headers.get('content-type')).toBe('model/gltf-binary');
+    expect((await w.go(`/play/${m.id}/img/nothing.jpg`)).status).toBe(404);
+  });
+
+  it('takes a build\'s assets/ folder as the page\'s own: assets/index.js plays at /play/<id>/assets/index.js', async () => {
+    const w = await world();
+    const m = (await (await publish(w, [{ name: 'assets/index-a1.js', base64: btoa('import "./chunk-b2.js"') }, { name: 'assets/chunk-b2.js', base64: btoa('1') }, { name: 'assets/img/x.png', base64: b64(8) }])).json()) as { id: string };
+    expect((await w.go(`/play/${m.id}/assets/index-a1.js`)).status).toBe(200);
+    expect((await w.go(`/play/${m.id}/assets/chunk-b2.js`)).status).toBe(200);
+    expect((await w.go(`/play/${m.id}/assets/img/x.png`)).status).toBe(200);
+    // The same file sent twice, once with assets/ and once without, is one name sent twice.
+    expect((await publish(w, [{ name: 'assets/x.js', base64: btoa('1') }, { name: 'x.js', base64: btoa('1') }])).status).toBe(400);
+  });
+
+  it('takes a large file on its own at a folder path', async () => {
+    const w = await world();
+    const m = (await (await publish(w, [])).json()) as { id: string };
+    const r = await w.go(`/api/pages/${m.id}/assets/clips/long.mp4`, { method: 'PUT', body: new Uint8Array(1000), headers: { 'content-length': '1000' } });
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as { url: string }).url).toBe(`${ORIGIN}/play/${m.id}/assets/clips/long.mp4`);
+    expect((await w.go(`/play/${m.id}/clips/long.mp4`)).status).toBe(200);
+    expect((await w.go(`/api/pages/${m.id}/assets/clips%2F..%2Fx.mp4`, { method: 'PUT', body: new Uint8Array(10), headers: { 'content-length': '10' } })).status).not.toBe(200);
+  });
+
+  it('refuses a path that climbs, starts at the root, has an empty or hidden part, a backslash, no extension, or runs too deep or long', async () => {
+    const w = await world();
+    for (const name of ['../x.js', 'a/../b.js', '/x.js', 'a//b.js', './a.js', '.git/config.js', 'a\\b.js', 'img/', 'img/pic', 'a%2Fb.js', 'a/b c.js', 'img/pic.html', 'a/b/c/d/e/f/g/h/i.js', ['b', 'c', 'd', 'e'].map((c) => c.repeat(60)).join('/') + '/x.js']) {
+      expect(kindOf(name), name).toBeNull();
+      expect((await publish(w, [{ name, base64: btoa('1') }])).status, name).toBe(400);
+    }
+    expect(kindOf('a/b/c/d/e/f/g/h.js')).toBe('text/javascript');
+    expect(kindOf('_astro/index.css')).toBe('text/css');
+  });
+
+  it('serves nothing but the page\'s own files: never its html, its data or a path that climbs out', async () => {
+    const w = await world();
+    const m = (await (await publish(w, [{ name: 'img/pic.jpg', base64: jpg }])).json()) as { id: string };
+    for (const p of ['data.json', 'index.html', 'assets/../data.json', 'img/..%2F..%2Fdata.json', 'img%2Fpic.jpg', 'img//pic.jpg', 'data/x.json']) expect((await w.go(`/play/${m.id}/${p}`)).status, p).toBe(404);
+  });
+});
+
 type Page = { setContent(h: string): Promise<void>; evaluate(s: string): Promise<unknown>; waitForTimeout(ms: number): Promise<void>; close(): Promise<void> };
 const chromium = (() => { try { return (createRequire(import.meta.url)('playwright') as { chromium: { launch(o?: unknown): Promise<unknown> } }).chromium; } catch { return null; } })();
 const browser = chromium ? await (chromium.launch({ args: ['--no-sandbox'] }) as Promise<{ newPage(o: unknown): Promise<Page>; close(): Promise<void> }>).catch(() => null) : null;

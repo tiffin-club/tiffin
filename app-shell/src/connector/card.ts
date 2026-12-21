@@ -205,7 +205,8 @@ export function appCard(origin: string): { uri: string; mimeType: string; text: 
 
 /** The play floor (src/play/serve.ts), written into the page itself: a frame from the card has no headers of its own. */
 function withFloorCsp(html: string, origin: string, id: string): string {
-  const csp = playHeaders(origin, { own: `${origin}/play/${id}/assets/` }).get('content-security-policy')!
+  // Its files by every path it may name them (/play/<id>/assets/x.js, loop.mp4, img/pic.jpg), as the app serves it.
+  const csp = playHeaders(origin, { own: `${origin}/play/${id}/` }).get('content-security-policy')!
     .split('; ').filter((d) => !/^(sandbox|frame-ancestors)\b/.test(d)).join('; ');
   const put = `<meta http-equiv="Content-Security-Policy" content="${csp.replace(/"/g, '&quot;')}">`;
   const head = html.match(/<head\b[^>]*>/i);
