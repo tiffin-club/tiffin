@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
-import { forgetPages } from '../src/page/bundle.js';
+import { forgetPages, patchData } from '../src/page/bundle.js';
 import { shareCopy, copyIdOf } from '../src/page/copy.js';
 import { purgeVersions } from '../src/page/versions.js';
 import { d1 } from './d1.js';
@@ -106,6 +106,15 @@ describe('a page\'s versions', () => {
     expect(list).toMatch(/Friday tide/);
     await w.one('revert_page', { id, version: 1 });
     expect(JSON.parse(dec(w.kept.get(`pages/${id}/data.json`)))).toEqual({ tide: 1 });
+  });
+
+  it('keeps a person\'s versions through any number of scheduled refills of its data', async () => {
+    const w = await world();
+    const id = await threeVersions(w);
+    for (let i = 0; i < 20; i++) expect('error' in (await patchData({ ...w.env }, 'p1', id, { tide: i }, i % 2 ? 'pipe' : 'worker'))[0]).toBe(false);
+    expect(said(await w.one('list_page_versions', { id })).split('\n')).toHaveLength(3);
+    await w.one('revert_page', { id, version: 2 });
+    expect(w.html(id)).toContain('second');
   });
 
   it('gives a page older than its history a first version from what it holds, so the first change can be undone', async () => {

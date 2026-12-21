@@ -521,6 +521,9 @@ const stringsOf = (v: unknown): string[] => typeof v === 'string' ? [v] : Array.
 const markupFaults = (data: unknown): Fault[] => stringsOf(data).some((t) => MARKUP.test(t)) ? [{ code: 'SHALLOW', at: 'data', says: 'page data is text and numbers: no tags, handlers or script links in its strings; the page draws them' }] : [];
 
 /** Gives a page new data without making it again. Only its maker may. */
+/** Writers of a page's data that run on the clock, not at someone's word (src/keep/keeper.ts, src/squirrel/project.ts). */
+const SCHEDULED = new Set(['pipe', 'worker', 'tiffin']);
+
 export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, data: unknown, by = 'person', note: string | null = null): Promise<[Manifest | { error: string; faults?: Fault[] }, number]> {
   const row = await rowOf(env.DB, id);
   if (!row) return [{ error: 'NOT_FOUND' }, 404];
@@ -545,7 +548,10 @@ export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
   }
   const sha = await revise(env, id, json, by, now);
   // New data is a version of its own (P0-2), unless it is the data the page already has.
-  if (sha !== prev.data) await record(env.DB, id, { ...prev, data: sha, by, via: viaOf(by), message: note ?? 'New data' }, now);
+  // A change by the person or an agent of theirs is a version; a scheduled refill (the keeper's pipe, the journal's worker,
+  // tiffin's own scrub) is not, or a page refilled every tick would push its real versions out of the ten kept. Its data is
+  // still kept by hash in page_revisions.
+  if (sha !== prev.data && !SCHEDULED.has(by)) await record(env.DB, id, { ...prev, data: sha, by, via: viaOf(by), message: note ?? 'New data' }, now);
   await kept(env.DB, row.track_id, by, now);
   return [manifestOf({ ...row, updated_at: now }, env.APP_ORIGIN ?? ''), 200];
 }
