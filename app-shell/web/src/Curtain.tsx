@@ -195,7 +195,8 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
 
   return <div className="curtain" ref={whole} data-state={state} data-full={full ? '' : undefined} data-first={first ? '' : undefined} data-held={pull ? '' : undefined} aria-hidden={state === 'closed' && !docked}
     style={pull ? { '--lift': `${pull.lift}px`, '--grow': `${pull.grow}px` } as CSSProperties : undefined}>
-    <div className="curtain-body" ref={body} role="dialog" aria-label="Connect your agents">
+    {/* Closed, its talk is out of reach of the keyboard and screen readers too (audit 2 P2-2): only the way to open it stays. */}
+    <div className="curtain-body" ref={body} role="dialog" aria-label="Connect your agents" aria-hidden={state === 'closed' || undefined} inert={state === 'closed' || undefined}>
       <div className="col curtain-top">
         {/* One way to close (owner spec 12-13): the grip. The top keeps only the way back a step. */}
         {backOf(turns) === 'step' ? <button className="round tap" type="button" aria-label="Back" onClick={onBack}><Back /></button> : <span className="spacer" />}
