@@ -93,13 +93,18 @@ describe.skipIf(!chromium)('a page drawn into a canvas, where the browser has no
       expect(log.d2.slice(0, 3)).toEqual([255, 0, 0]);       // and in the 2D canvas
       expect(log.d2knob.slice(0, 3)).toEqual([0, 0, 255]);
       expect(log.ro).toBe('ok');                             // the device-pixel box falls back to the content box
+      // As natively, unsized it covers its CSS size in the canvas's own pixels: a canvas of twice the pixels, twice as wide.
+      expect(await page.evaluate(`(() => { const c = document.getElementById('c'); c.width = innerWidth * 2; c.height = innerHeight * 2; const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height);
+        x.drawElementImage(document.getElementById('knob'), 0, 0); return [x.getImageData(150, 40, 1, 1).data[2], x.getImageData(170, 40, 1, 1).data[2]]; })()`)).toEqual([255, 0]);
       // The knob was moved to (40, 300): the pointer finds it there, and the canvas hears the press with the knob as target.
       expect(await page.evaluate('document.elementFromPoint(60, 310).id')).toBe('knob');
       await page.mouse.click(60, 310);
       expect(await page.evaluate('window.log.targets')).toEqual(['knob']);
       // A change inside a drawable paints it again, and names it.
+      await page.waitForTimeout(300);
+      const before = await page.evaluate('window.log.changed.length');
       await page.evaluate("document.querySelector('#card b').textContent = 'again'");
-      await page.waitForFunction('window.log.changed.some(function (c) { return c.length === 1 && c[0] === "card"; })', null, { timeout: 3000 });
+      await page.waitForFunction(`window.log.changed.slice(${before}).some(function (c) { return c.length === 1 && c[0] === "card"; })`, null, { timeout: 3000 });
     } finally { await browser.close(); }
   });
 

@@ -259,14 +259,16 @@
       return this.texSubImage2D(a[0], a[1] || 0, a[2] || 0, a[3] || 0, i >= 6 ? a[4] : this.RGBA, i >= 6 ? a[5] : this.UNSIGNED_BYTE, cv);
     });
   });
+  // As natively: without a size the element is drawn at its CSS size in the canvas's own pixels (canvas.width over its CSS
+  // width), through the context's transform; the picture is made at the pixels it will cover.
   function draw2d(el, a) {
+    var cv0 = this.canvas, gx = cv0 && cv0.clientWidth ? cv0.width / cv0.clientWidth : 1, gy = cv0 && cv0.clientHeight ? cv0.height / cv0.clientHeight : gx;
     var t = this.getTransform ? this.getTransform() : { a: 1, b: 0, c: 0, d: 1 }, k = Math.max(Math.hypot(t.a, t.b), Math.hypot(t.c, t.d)) || 1;
-    var cw = el.offsetWidth, ch = el.offsetHeight, cv;
-    if (a.length >= 9) { cv = render(el, cw * k, ch * k); this.drawImage(cv, a[1] * k, a[2] * k, a[3] * k, a[4] * k, a[5], a[6], a[7], a[8]); return new DOMMatrix([a[7] / a[3], 0, 0, a[8] / a[4], a[5] - a[1] * a[7] / a[3], a[6] - a[2] * a[8] / a[4]]); }
+    var cw = el.offsetWidth * gx, ch = el.offsetHeight * gy, cv;
+    if (a.length >= 9) { cv = render(el, cw * k, ch * k); this.drawImage(cv, a[1] * k, a[2] * k, a[3] * k, a[4] * k, a[5], a[6], a[7], a[8]); return; }
     var dw = a.length >= 5 ? a[3] : cw, dh = a.length >= 5 ? a[4] : ch;
     cv = render(el, dw * k, dh * k);
     this.drawImage(cv, a[1] || 0, a[2] || 0, dw, dh);
-    return new DOMMatrix([dw / cw, 0, 0, dh / ch, a[1] || 0, a[2] || 0]);
   }
   def(D2, 'drawElementImage', function () { return draw2d.call(this, arguments[0], arguments); });
   def(D2, 'drawElement', function () { return draw2d.call(this, arguments[0], arguments); });
