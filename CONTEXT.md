@@ -28,6 +28,11 @@ scripts, styles, models). It goes into the person's Mine, private, and the call 
 under the same page gives it a new version under the same link.
 _Avoid_: deploy, publish (for this act), post
 
+**Bundle**:
+A built app sent as one zip of its built folder (an upload of kind bundle): its index.html is the page, and every other
+file is one of the page's files, by its path. Up to 1000 files, 30 MB in all.
+_Avoid_: archive, package
+
 **Chapter**:
 One page of a tiffin, in the order its pages were uploaded: a tiffin is one subject's magazine, and its pages are its
 chapters, which keep coming. In the Lounge, across turns a tiffin's chapters and up and down turns to the next tiffin.

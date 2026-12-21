@@ -4,6 +4,23 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-21: a page carries up to 1000 files, and a built app goes up as one zip
+
+**Why.** 46 works sent from claude.ai stopped at a cap of 40 files a page; a built web app (a Vite or three.js build)
+carries hundreds: code-split chunks, sprites, textures, fonts. One tool call carries about 64 KB, so sending them one
+by one was hundreds of calls.
+
+**What changes.**
+- A page carries up to 1000 files (`PAGE_FILES_MAX`, `app-shell/src/page/limits.ts`); past that it is refused with
+  `TOO_MANY_FILES`. Sizes are unchanged: 10 MB of html, 16 MB a file, 30 MB in all.
+- An upload of kind `bundle` is a zip of the built folder, unpacked on tiffin (`app-shell/src/page/unzip.ts`). Its
+  index.html is the page and its files keep their paths. A file of a kind a page does not carry (a source map, a
+  favicon) is left out and named in the answer, not refused.
+- A page whose html and the files it names are too large for the look's box (over 23 MB) is kept unchecked, told so,
+  instead of being sent to a box that refuses it unseen.
+
+**Effect.** No page that was kept before is refused by this; pages already up are unchanged.
+
 ## 2026-12-21: a page keeps cookies and IndexedDB for its visit, and the look plays it with the same store
 
 **Why.** A page plays with no origin, where `document.cookie` and `indexedDB.open` throw. A page made elsewhere with
