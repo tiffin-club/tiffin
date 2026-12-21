@@ -2,7 +2,8 @@ import { personOf } from '../account/auth.js';
 import { beatOf } from '../beat/beat.js';
 import { meterOf } from '../make/meter.js';
 import { setStarter } from '../page/remix.js';
-import { isAdmin, knobsOf, setKnob, type SettingsEnv } from './settings.js';
+import { knobsOf, rolesOf, setKnob, type Role, type SettingsEnv } from './settings.js';
+import { audit } from './audit.js';
 import { answerAppeal, answerUploadAppeal, appealsOf, decide, queueOf, uploadAppealsOf } from '../page/report.js';
 import { appealKey } from '../page/appeal.js';
 
@@ -106,7 +107,8 @@ export async function admin(request: Request, env: AdminEnv & Record<string, unk
   const path = new URL(request.url).pathname;
   if (path !== '/admin' && path !== '/admin/app.js' && path !== '/api/admin') return null;
   const p = env.DB ? await personOf(request, env.DB) : null;
-  if (!p || !isAdmin(env, p.email)) return NOT_HERE();
+  const roles = p ? rolesOf(env, p.email) : [];
+  if (!p || !roles.length) return NOT_HERE();
   if (path === '/admin') return new Response(PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': CSP, 'referrer-policy': 'no-referrer' } });
   if (path === '/admin/app.js') return new Response(APP, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' } });
   if (request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
@@ -117,12 +119,16 @@ export async function admin(request: Request, env: AdminEnv & Record<string, unk
     // The review queue (src/page/report.ts): reported pages, take-down appeals and appeals of refused uploads, worked by people.
     const [queue, appeals, uploads] = await Promise.all([queueOf(env.DB!), appealsOf(env.DB!), uploadAppealsOf(env.DB!)]);
     const sent = await Promise.all(uploads.map(async (u) => ((await env.R2?.get(appealKey(u.sha)))?.text() ?? Promise.resolve('')).then((t) => t.slice(0, 4000)).catch(() => '')));
-    return json({ knobs: await knobsOf(env), cside, beat: await beatOf(env.DB!), release: env.RELEASE ?? null,
+    return json({ roles, knobs: await knobsOf(env), cside, beat: await beatOf(env.DB!), release: env.RELEASE ?? null,
       review: { queue, appeals, uploads: uploads.map((u, i) => ({ ...u, sent: sent[i] })) } });
   }
   if (request.method === 'POST') {
     const b = await request.json().catch(() => null) as { key?: unknown; value?: unknown; act?: unknown; page?: unknown; decision?: unknown; reason?: unknown; outcome?: unknown; sha?: unknown; person?: unknown; on?: unknown; rank?: unknown } | null;
     // A review act: keep or take down a reported page, answer an appeal, answer an appeal of a refused upload.
+    // Who may do what (A3): knobs and starters are the owner's, review is a moderator's; support reads only. Each act is audited.
+    const need: Role = b?.act === 'decide' || b?.act === 'appeal' || b?.act === 'upload' ? 'moderator' : 'owner_ops';
+    if (!roles.includes(need)) return json({ error: 'ROLE', need }, 403);
+    const place = env.PLACE ?? '';
     if (b?.act !== undefined) {
       const admins = (env.ADMIN_EMAILS ?? '').split(',').map((x) => x.trim()).filter(Boolean).length;
       const out = b.act === 'decide' ? await decide(env.DB!, b.page, b.decision, b.reason, p.email)
@@ -130,9 +136,11 @@ export async function admin(request: Request, env: AdminEnv & Record<string, unk
         : b.act === 'upload' ? await answerUploadAppeal(env.DB!, b.sha, b.person, b.outcome, p.email)
         : b.act === 'starter' ? await setStarter(env.DB!, b.page, b.on, b.rank)
         : { error: 'BAD_ACT' };
+      if (!('error' in out)) await audit(env.DB!, { actor: p.email, role: need, action: 'admin.' + String(b.act), target: String(b.page ?? b.sha ?? ''), after: { decision: b.decision, outcome: b.outcome, on: b.on, rank: b.rank, person: b.person }, place });
       return json(out, 'error' in out ? 400 : 200);
     }
     const out = await setKnob(env.DB!, b?.key, b?.value === undefined ? undefined : b.value, p.email);
+    if (!('error' in out)) await audit(env.DB!, { actor: p.email, role: need, action: 'admin.knob', target: String(b?.key), before: out.before, after: out.after, place });
     return json(out, 'error' in out ? 400 : 200);
   }
   return json({ error: 'METHOD' }, 405);

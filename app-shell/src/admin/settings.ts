@@ -34,7 +34,10 @@ export function valueOf(k: Knob, v: unknown): string | null {
   return Number.isInteger(n) && n >= k.min && n <= k.max ? String(n) : null;
 }
 
-export interface SettingsEnv extends GateEnv { DB?: D1Database; ADMIN_EMAILS?: string }
+export interface SettingsEnv extends GateEnv { DB?: D1Database; ADMIN_EMAILS?: string; /** 'address:role, …' (A3), a Worker secret set by hand. */ ADMIN_ROLES?: string; PLACE?: string }
+/** What an operator may do (security review 12-21, A3): owner_ops turns knobs and starters, moderator works reports and appeals, support reads. */
+export const ROLES = ['owner_ops', 'moderator', 'support'] as const;
+export type Role = (typeof ROLES)[number];
 type Row = { key: string; value: string; set_by: string; set_at: number };
 
 /** The rows, read at most every 10 s in one Worker; `forget` after a write so this Worker sees it at once. */
@@ -58,16 +61,21 @@ export async function tuned<E extends SettingsEnv>(env: E): Promise<E> {
 }
 
 /**
- * Who may open /admin: an address in ADMIN_EMAILS (comma-separated, set on the Worker by hand and never in git, as
- * HOUSE_UNLIMITED is), and on a twin a test person too (the test sign-in already needs the twin's key), so a session can
- * check the panel on staging. Nobody else; the panel answers 404 to them, as if it were not there.
+ * What a person may do on /admin (A3): ADMIN_EMAILS, as before, every role; ADMIN_ROLES names a role an address has
+ * ('address:role', comma-separated; both set on the Worker by hand and never in git, as HOUSE_UNLIMITED is); on a twin a
+ * test person every role (the test sign-in already needs the twin's key), so a session can check the panel on staging.
+ * Nobody else: none, and the panel answers 404 to them, as if it were not there.
  */
-export function isAdmin(env: SettingsEnv, email: string | null | undefined): boolean {
-  const e = (email ?? '').toLowerCase();
-  if (!e) return false;
-  if ((env.ADMIN_EMAILS ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean).includes(e)) return true;
-  return isTwin(env) && e.endsWith('@' + TEST_DOMAIN);
+export function rolesOf(env: SettingsEnv, email: string | null | undefined): Role[] {
+  const e = (email ?? '').trim().toLowerCase();
+  if (!e) return [];
+  if ((env.ADMIN_EMAILS ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean).includes(e)) return [...ROLES];
+  const named = (env.ADMIN_ROLES ?? '').split(',').map((x) => x.trim().toLowerCase()).map((x) => [x.slice(0, x.lastIndexOf(':')), x.slice(x.lastIndexOf(':') + 1)] as const)
+    .filter(([who, role]) => who === e && (ROLES as readonly string[]).includes(role)).map(([, role]) => role as Role);
+  if (named.length) return [...new Set(named)];
+  return isTwin(env) && e.endsWith('@' + TEST_DOMAIN) ? [...ROLES] : [];
 }
+export const isAdmin = (env: SettingsEnv, email: string | null | undefined): boolean => rolesOf(env, email).length > 0;
 
 /** Each knob as the panel shows it: its value now, where it comes from, and who set it. */
 export async function knobsOf(env: SettingsEnv & Record<string, unknown>): Promise<unknown[]> {
@@ -81,9 +89,10 @@ export async function knobsOf(env: SettingsEnv & Record<string, unknown>): Promi
 }
 
 /** Sets a knob, or takes it back to its deploy or code value (`null`). */
-export async function setKnob(db: D1Database, key: unknown, value: unknown, by: string, now = Date.now()): Promise<{ ok: true } | { error: string }> {
+export async function setKnob(db: D1Database, key: unknown, value: unknown, by: string, now = Date.now()): Promise<{ ok: true; before: string | null; after: string | null } | { error: string }> {
   const k = KNOBS.find((x) => x.key === key);
   if (!k) return { error: 'NO_KNOB' };
+  const before = (await db.prepare('SELECT value FROM settings WHERE key = ?').bind(k.key).first<{ value: string }>())?.value ?? null;
   if (value === null) await db.prepare('DELETE FROM settings WHERE key = ?').bind(k.key).run();
   else {
     const v = valueOf(k, value);
@@ -91,6 +100,7 @@ export async function setKnob(db: D1Database, key: unknown, value: unknown, by: 
     await db.prepare('INSERT INTO settings (key, value, set_by, set_at) VALUES (?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, set_by = excluded.set_by, set_at = excluded.set_at').bind(k.key, v, by, now).run();
   }
   forget();
-  console.log(JSON.stringify({ level: 'info', event: 'admin.set', key: k.key, value: value === null ? null : valueOf(k, value), by }));
-  return { ok: true };
+  const after = value === null ? null : valueOf(k, value);
+  console.log(JSON.stringify({ level: 'info', event: 'admin.set', key: k.key, value: after, by }));
+  return { ok: true, before, after };
 }
