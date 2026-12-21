@@ -34,7 +34,7 @@ tiffin anything.
 
    It plays the page on a 390 by 844 phone screen, as tiffin's sandbox would (only its own files and the library hosts),
    shoots it at each second, and writes `frames/sheet.png`: each second a column, with `--ref` the reference's frame
-   above the page's at the same second, and with `--touch` the page after a finger drags across it. It prints what the
+   above the page's at the same second, and with `--touch` the page while a finger drags across it and after it lets go. It prints what the
    page threw, what tiffin would refuse it to reach, and frames that are one colour or the same as the one before. It
    writes `frames/words.txt`, the words on the screen at each second and nothing else, and gives each second the share of
    the screen that changed since the one before (`moved`), naming the `stillest` and the `liveliest`. A page

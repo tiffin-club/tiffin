@@ -81,9 +81,14 @@ for (const t of at) {
   last = hash;
 }
 if (touch) {
-  await page.evaluate((t) => { if (window.__sought) dispatchEvent(new CustomEvent('tiffinresume', { detail: { t } })); }, at.at(-1) ?? 0);
   const box = await page.evaluate(() => { let best = null, area = 0; for (const e of document.querySelectorAll('*')) { const s = getComputedStyle(e), b = e.getBoundingClientRect(); if ((e.tagName === 'CANVAS' || s.touchAction === 'none') && b.width * b.height > area) { area = b.width * b.height; best = { x: b.left + b.width / 2, y: b.top + b.height / 2 }; } } return best; });
-  if (box) { await page.mouse.move(box.x, box.y); await page.mouse.down(); await page.mouse.move(box.x + 120, box.y + 40, { steps: 12 }); await page.mouse.up(); await page.waitForTimeout(500); }
+  if (box) { await page.mouse.move(box.x, box.y); await page.mouse.down(); await page.mouse.move(box.x + 120, box.y + 40, { steps: 12 }); await page.waitForTimeout(500); }
+  // Shot with the finger still down, at the last second asked, then again once it is let go and the page goes on.
+  const under = join(out, 'page-touching.png'); await page.screenshot({ path: under });
+  frames.push({ at: 'finger down', touched: Boolean(box), file: under });
+  if (box) await page.mouse.up();
+  await page.evaluate((t) => { if (window.__sought) dispatchEvent(new CustomEvent('tiffinresume', { detail: { t } })); }, at.at(-1) ?? 0);
+  if (box) await page.waitForTimeout(500);
   const file = join(out, 'page-touched.png'); await page.screenshot({ path: file });
   frames.push({ at: 'after a drag', touched: Boolean(box), file });
 }

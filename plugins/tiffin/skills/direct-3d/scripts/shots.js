@@ -58,7 +58,11 @@ export function hand(el, { yaw = 0.9, pitch = 0.35 } = {}) {
   el.addEventListener('pointerdown', (e) => { from = [e.clientX, e.clientY]; el.setPointerCapture(e.pointerId); });
   el.addEventListener('pointermove', (e) => { if (from) to((from[0] - e.clientX) / 160, (e.clientY - from[1]) / 160); });
   for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, () => { from = null; to(0, 0); });
-  addEventListener('keydown', (e) => { const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (k) { to(...k); e.preventDefault(); } });
+  // Arrows with Ctrl or Cmd, and any arrow while the page is only looked at (data-tf-stage), are tiffin's: they turn the page.
+  addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || document.documentElement.hasAttribute('data-tf-stage')) return;
+    const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (k) { to(...k); e.preventDefault(); }
+  });
   addEventListener('keyup', (e) => { if (e.key.startsWith('Arrow')) to(0, 0); });
   return () => {
     const t = performance.now(), k = 1 - Math.exp(-(t - last) / 110); last = t;

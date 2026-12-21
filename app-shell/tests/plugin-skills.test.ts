@@ -76,12 +76,30 @@ describe('the see-it-play skill', () => {
     expect(said.liveliest).toBe(1.6);
     expect(readFileSync(join(dir, 'out', 'words.txt'), 'utf8')).toBe('0.5 s: Tide tables for Busan\n1.6 s: Tide tables for Busan\n3 s: Tide tables for Busan\n');
   }, 90_000);
-  it.skipIf(!hasPlaywright)('shows a page whose clock is sought at the very second asked, held there, and lets it go on for the touch', () => {
+  it.skipIf(!hasPlaywright)('shows a page whose clock is sought at the very second asked, and held there', () => {
     // 12-21: asked for 2, 5 and 9 s of a tk.scrub page, it shot 4.19, 7.98 and 12.99: sought, then played on while it waited.
     const dir = mkdtempSync(join(tmpdir(), 'sip-'));
     writeFileSync(join(dir, 'kit.js'), readFileSync(new URL('../web/public/assets/tiffin-kit.js', import.meta.url)));
     writeFileSync(join(dir, 'index.html'), '<!doctype html><meta name=viewport content="width=device-width"><body style="margin:0;background:#123;color:#fff;font:60px sans-serif"><b id=x></b><script src="kit.js"></script><script>tk.scrub(20,function(t){x.textContent=t.toFixed(2)})</script></body>');
     const said = JSON.parse(execFileSync(process.execPath, [script, dir, '--at', '2,5,9', '--out', join(dir, 'out')], { encoding: 'utf8', timeout: 60_000 }).trim().split('\n').pop()!);
     expect(said.frames.map((f: { words: string }) => f.words)).toEqual(['2.00', '5.00', '9.00']);
+  }, 90_000);
+  it.skipIf(!hasPlaywright)('shoots the page under the finger, where direct-3d\'s hand swings the camera, and leaves tiffin its own arrows', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sip-'));
+    writeFileSync(join(dir, 'shots.js'), readFileSync(new URL('skills/direct-3d/scripts/shots.js', root)));
+    // The bar is as far from the left as the camera is swung; the words say whether an arrow was kept from tiffin.
+    writeFileSync(join(dir, 'index.html'), `<!doctype html><meta name=viewport content="width=device-width"><body style="margin:0;background:#123;color:#fff;font:30px sans-serif"><canvas id=c style="display:block;width:100%;height:80vh"></canvas><b id=x></b><script type=module>
+      import { hand, play } from './shots.js';
+      const swing = hand(c), kept = (o) => !dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', cancelable: true, ...o }));
+      const said = [kept({}), kept({ ctrlKey: true })]; document.documentElement.setAttribute('data-tf-stage', ''); said.push(kept({})); document.documentElement.removeAttribute('data-tf-stage');
+      dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowLeft' })); x.textContent = said.join(' ');
+      const g = c.getContext('2d'); play(4, () => { const [yaw] = swing(); g.clearRect(0, 0, 300, 150); g.fillStyle = '#fc0'; g.fillRect(140 + yaw * 100, 0, 20, 150); });
+    </script></body>`);
+    const said = JSON.parse(execFileSync(process.execPath, [script, dir, '--at', '3', '--touch', '--out', join(dir, 'out')], { encoding: 'utf8', timeout: 60_000 }).trim().split('\n').pop()!);
+    expect(said.thrown).toEqual([]);
+    expect(said.frames[0].words).toBe('true false false');
+    expect(said.frames.map((f: { at: number | string }) => f.at)).toEqual([3, 'finger down', 'after a drag']);
+    const shot = (n: string) => readFileSync(join(dir, 'out', n));
+    expect(shot('page-touching.png').equals(shot('page-3s.png'))).toBe(false);
   }, 90_000);
 });
