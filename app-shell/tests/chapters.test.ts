@@ -116,7 +116,7 @@ describe('on the screen', () => {
     const app = read('App.tsx');
     expect(app).toMatch(/onChapters=\{page\.tr && hasChapters\(chapterCount\(page\.tr, covers, lounge\)\) \? \(\) => setSheetOf\(\{ tr: page\.tr!, on: page\.id \}\) : undefined\}/);
     expect(app).toMatch(/onOpen=\{\(chapters, id\) => \{ setSheetOf\(null\); setFocused\(\{ line: chapters, id \}\); \}\}/);
-    expect(read('Rail.tsx')).toMatch(/aria-label="Chapters" onClick=\{onChapters\}/);
+    expect(read('Rail.tsx')).toMatch(/aria-label="Chapters" title="Chapters" onClick=\{onChapters\}/);
     expect(read('ChapterSheet.tsx')).toMatch(/data-on=\{c\.id === on \? '' : undefined\}/);
   });
   it('someone else\'s tiffin can be saved to Mine from its chapters; the ribbon fills once it is', () => {

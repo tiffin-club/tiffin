@@ -33,17 +33,18 @@ export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onS
       c.style.animationDelay = `${Math.max(0, arriveMs(arrive, b.left + b.width / 2, b.top + b.height / 2) - gone)}ms`;
     }
   }, [arrive]);
+  // P1-16 (audit 12-21): every icon is named on hover too, by the same words a screen reader hears.
   return <div className="rail" ref={ref} data-arrive={arrive ? '' : undefined}>
-    <button className="tap" type="button" aria-label="Like" aria-pressed={liked} onClick={onLike}><Heart on={liked} /></button>
+    <button className="tap" type="button" aria-label="Like" title="Like" aria-pressed={liked} onClick={onLike}><Heart on={liked} /></button>
     <span>{likes > 0 ? likes.toLocaleString('en-US') : ''}</span>
-    {said && <><button className="tap" type="button" aria-label="Comments" onClick={said.onOpen}><Bubble /></button>
+    {said && <><button className="tap" type="button" aria-label="Comments" title="Comments" onClick={said.onOpen}><Bubble /></button>
       <span>{said.count > 0 ? said.count.toLocaleString('en-US') : ''}</span></>}
     {onFork && <button className="tap" type="button" data-bare aria-label={forkLabel()} title={forkLabel()} onClick={onFork}><Fork /></button>}
-    {publish && <button className="tap" type="button" data-bare data-on={publish.on ? '' : undefined} aria-label={publish.on ? 'In the Lounge' : 'Send to the Lounge'} aria-pressed={publish.on} onClick={publish.onTap}><Publish on={publish.on} /></button>}
-    {onShare && <button className="tap" type="button" data-bare aria-label="Share" onClick={onShare}><Share size={26} /></button>}
-    {onChapters && <button className="tap" type="button" data-bare aria-label="Chapters" onClick={onChapters}><Chapters /></button>}
-    {onOpen && <button className="tap" type="button" data-bare aria-label="Open" onClick={onOpen}><Focus /></button>}
-    {onTurn && <button className="tap" type="button" data-bare data-sound="flip" aria-label="Turn over" aria-pressed={turned} onClick={onTurn}><Turn /></button>}
-    <button className="tap" type="button" data-bare aria-label="More" onClick={onMore}><More /></button>
+    {publish && <button className="tap" type="button" data-bare data-on={publish.on ? '' : undefined} aria-label={publish.on ? 'In the Lounge' : 'Send to the Lounge'} title={publish.on ? 'In the Lounge' : 'Send to the Lounge'} aria-pressed={publish.on} onClick={publish.onTap}><Publish on={publish.on} /></button>}
+    {onShare && <button className="tap" type="button" data-bare aria-label="Share" title="Share" onClick={onShare}><Share size={26} /></button>}
+    {onChapters && <button className="tap" type="button" data-bare aria-label="Chapters" title="Chapters" onClick={onChapters}><Chapters /></button>}
+    {onOpen && <button className="tap" type="button" data-bare aria-label="Open" title="Open" onClick={onOpen}><Focus /></button>}
+    {onTurn && <button className="tap" type="button" data-bare data-sound="flip" aria-label="Turn over" title="Turn over" aria-pressed={turned} onClick={onTurn}><Turn /></button>}
+    <button className="tap" type="button" data-bare aria-label="More" title="More" onClick={onMore}><More /></button>
   </div>;
 }
