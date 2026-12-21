@@ -223,15 +223,20 @@ try {
   await app.reload();
   await bundle.locator('#t').filter({ hasText: 'lakes 5' }).waitFor({ timeout: 8000 });
   if (!made.tiffin?.startsWith('tr_')) fail('the page is in no tiffin: ' + JSON.stringify(made));
-  // Out of Focus, Mine holds its tiffin as a cover (MineCovers.tsx); the cover opens its chapters side by side, the page among them.
+  // Out of Focus, Mine holds its tiffin as a cover (MineCovers.tsx); a tap plays the page the cover shows, no sheet first
+  // (mine-open.ts), and the rail's Chapters opens its chapters side by side, the page among them.
   await app.getByRole('button', { name: 'Close' }).click();
   await toFace(app, 'Mine', 'profile');
   const cover = app.locator('.face[data-face="profile"] .covers .cover', { hasText: 'Banff trip' });
   await cover.waitFor({ timeout: 4000 }).catch(() => fail('the published page\'s tiffin is not a cover in Mine'));
   await cover.click();
-  await app.locator('.chapters .chapter').first().waitFor({ timeout: 4000 }).catch(() => fail('the cover did not open its chapters'));
+  await app.locator('.player-stage').waitFor({ timeout: 4000 }).catch(() => fail('the cover did not play its page'));
+  if (await app.locator('.chapters').count()) fail('the cover opened a sheet before its page');
+  await app.getByRole('button', { name: 'Chapters' }).click();
+  await app.locator('.chapters .chapter').first().waitFor({ timeout: 4000 }).catch(() => fail('Chapters did not open the tiffin\'s chapters'));
   if ((await app.locator('.chapters .chapter-title').first().textContent()) !== 'Banff, this week') fail('the cover\'s chapters do not hold the published page');
   await app.locator('.chapters-exit').click();
+  await app.getByRole('button', { name: 'Close' }).first().click();
 
   // 5. The home-screen app on an iPhone drawn under the status bar (as in Campsite, IMG_1834/1873): iOS reports an 874 pt
   //    screen as 812 and cuts position:fixed there. The shell is laid out at the screen's height, the strip reaches the

@@ -77,6 +77,8 @@ describe('Mine\'s tiffins', () => {
     expect((await w.go(`/api/tiffins/${f1.tiffin}/save`, { method: 'POST' })).status).toBe(200);
     const list = ((await (await w.go('/api/mine/tiffins')).json()) as { tiffins: { subject: string; own: boolean; count: number }[] }).tiffins;
     expect(list.map((t) => [t.subject, t.own, t.count])).toEqual([['Seoul benefits', true, 1], ['F1 2026', false, 1]]);
+    // Each cover names the chapter it shows, so a tap plays that page at once (no sheet first).
+    expect((list as unknown as { id: string }[])[1]!.id).toBe(f1.id);
     expect(((await (await w.go(`/api/tiffins/${f1.tiffin}/chapters`)).json()) as Sheet).tiffin.saved).toBe(true);
     await w.go(`/api/tiffins/${f1.tiffin}/save`, { method: 'DELETE' });
     expect(((await (await w.go('/api/mine/tiffins')).json()) as { tiffins: unknown[] }).tiffins).toHaveLength(1);
@@ -87,10 +89,13 @@ describe('Mine\'s tiffins', () => {
 
 describe('on the screen', () => {
   const read = (f: string): string => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
-  it('Mine is the person\'s tiffins as covers on one screen, a tap opening its chapters side by side', () => {
+  it('Mine is the person\'s tiffins as covers on one screen; a tap plays the page the cover shows, with no sheet first', () => {
     const app = read('App.tsx');
-    expect(app).toMatch(/<MineCovers covers=\{covers\} received=\{mine\.filter\(\(p\) => p\.kept && p\.key\)\} onOpen=\{\(chapters, id\) => setFocused\(\{ line: chapters, id \}\)\}/);
-    expect(read('MineCovers.tsx')).toMatch(/\{open && <ChapterSheet tr=\{open\.tr\}/);
+    expect(app).toMatch(/<MineCovers covers=\{covers\} received=\{mine\.filter\(\(p\) => p\.kept && p\.key\)\} onCover=\{playCover\} onOpen=\{\(chapters, id\) => setFocused\(\{ line: chapters, id \}\)\}/);
+    expect(read('MineCovers.tsx')).not.toMatch(/ChapterSheet/);
+  });
+  it('Focus opened from Mine goes on past a tiffin\'s last chapter to the next cover', () => {
+    expect(read('App.tsx')).toMatch(/onBeyond=\{focused\.mine \? beyondMine : undefined\}/);
   });
   it('Focus\'s rail opens the tiffin\'s chapters, the one on stage marked, and a chapter opens along the tiffin', () => {
     const app = read('App.tsx');

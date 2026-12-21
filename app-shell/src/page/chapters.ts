@@ -29,8 +29,8 @@ export async function chaptersOf(db: D1Database, tr: string, personId: string | 
   return { tiffin: { id: t.id, subject: t.subject, own, saved }, chapters: rows.map(out) };
 }
 
-/** A tiffin's cover in Mine: its latest chapter's picture, how many chapters it has, and whether it is the person's own. */
-export type Cover = { tr: string; subject: string; own: boolean; count: number; latest: number; cover?: string; color: string; title: string };
+/** A tiffin's cover in Mine: its latest chapter (`id`, the page a tap plays) and its picture, how many chapters it has, and whether it is the person's own. */
+export type Cover = { tr: string; id: string; subject: string; own: boolean; count: number; latest: number; cover?: string; color: string; title: string };
 
 /** The tiffins in a person's Mine: their own (with any page), then those they saved, latest chapter first. */
 export async function mineTiffins(db: D1Database, personId: string, place = ''): Promise<Cover[]> {
@@ -44,7 +44,7 @@ export async function mineTiffins(db: D1Database, personId: string, place = ''):
   return rows.flatMap((r) => {
     const [id, cover, color, title] = (r.top ?? '').split('\t');
     if (!id) return [];
-    return [{ tr: r.tr, subject: r.subject, own: Boolean(r.own), count: r.n, latest: r.latest, ...(cover ? { cover: `/play/${id}/assets/${cover}` } : {}), color: color || '#111', title: title ?? r.subject }];
+    return [{ tr: r.tr, id, subject: r.subject, own: Boolean(r.own), count: r.n, latest: r.latest, ...(cover ? { cover: `/play/${id}/assets/${cover}` } : {}), color: color || '#111', title: title ?? r.subject }];
   });
 }
 
