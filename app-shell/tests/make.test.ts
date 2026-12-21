@@ -309,9 +309,15 @@ describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a firs
     expect(w.shared.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
   });
 
-  it('finds a place named in the person\'s language, and reads tiffin\'s own feed again when it did not answer once', async () => {
-    expect((await placeNamed('리스본', async (u) => { web.asked.push(u); return Response.json([{ name: '리스본', lat: '38.72', lon: '-9.15', address: { country: '포르투갈' } }]); }, 'ko-KR'))!.lat).toBe(38.72);
+  it('finds a place named in the person\'s language, with a manual redirect that refuses a 302, and reads tiffin\'s own feed again when it did not answer once', async () => {
+    const inits: (RequestInit | undefined)[] = [];
+    const geo = async (u: RequestInfo | URL, init?: RequestInit): Promise<Response> => { web.asked.push(String(u)); inits.push(init); return Response.json([{ name: '리스본', lat: '38.72', lon: '-9.15', address: { country: '포르투갈' } }]); };
+    expect((await placeNamed('리스본', geo, 'ko-KR'))!.lat).toBe(38.72);
     expect(web.asked.at(-1)).toContain('accept-language=ko');
+    expect(inits.at(-1)?.redirect).toBe('manual');
+    expect(inits.at(-1)?.redirect).not.toBe('error'); // workerd throws on redirect: 'error'
+    // Under redirect: 'manual' a 302 is returned rather than thrown: placeNamed refuses it and never follows.
+    expect(await placeNamed('리스본', async () => new Response(null, { status: 302, headers: { location: 'https://evil.example/next' } }), 'ko-KR')).toBeNull();
     let busy = 1;
     const flaky = async (u: string): Promise<Response> => (u.startsWith('https://news.google.com/') && busy-- > 0 ? new Response('', { status: 503 }) : web.get(u));
     const s = await findSources('tracking', 'AI chip supply chain', null, model({ sources: [] }, []).rails, flaky, 'ko');

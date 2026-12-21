@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CATALOG, CATALOG_META, type CatalogItem } from '../src/make/catalog.js';
 import {
@@ -82,13 +84,14 @@ describe('the guard on what a tool request may reach', () => {
     return { seen, get: async (u, init) => { seen.push({ url: String(u), init }); return Response.json(body, { status }); } };
   };
 
-  it('asks only https on an allowed, public host, with GET, no redirects, the fixed UA and an edge cache TTL', async () => {
+  it('asks only https on an allowed, public host, with GET, a manual redirect that is refused, the fixed UA and an edge cache TTL', async () => {
     const { get, seen } = asked();
     const r = await probe().read('hi', { get });
     expect(r).toMatchObject({ tool: 'probe', text: 'fine', host: 'api.example.org' });
     const init = seen[0]!.init!;
     expect(init.method).toBe('GET');
-    expect(init.redirect).toBe('error');
+    expect(init.redirect).toBe('manual');
+    expect(init.redirect).not.toBe('error'); // Cloudflare Workers (workerd) throws on redirect: 'error'
     expect(init.headers).toMatchObject({ accept: 'application/json', 'user-agent': UA });
     expect((init as { cf?: unknown }).cf).toEqual({ cacheEverything: true, cacheTtlByStatus: { '200-299': 86_400, '400-599': 0 } });
     expect(init.signal).toBeInstanceOf(AbortSignal);
@@ -116,8 +119,12 @@ describe('the guard on what a tool request may reach', () => {
     expect(new URL(seen[0]!.url).searchParams.get('q')).toBe('https://evil.example/x?y=1');
   });
 
-  it('treats a refusal, a redirect that throws, a network error, HTML, a big body, and a timeout as no answer', async () => {
+  it('treats a refusal, a 302 redirect, a redirect that throws, a network error, HTML, a big body, and a timeout as no answer', async () => {
     for (const status of [403, 429, 500, 503]) expect(await guardedGet(probe(), 'https://api.example.org/x', { get: asked({ ok: 'x' }, status).get })).toBeNull();
+    // workerd returns a 302 under redirect: 'manual' rather than throwing: guardedGet refuses it and never follows.
+    const moved = async () => new Response(null, { status: 302, headers: { location: 'https://evil.example/next' } });
+    expect(await guardedGet(probe(), 'https://api.example.org/x', { get: moved })).toBeNull();
+    expect(await probe().read('hi', { get: moved })).toBeNull();
     expect(await guardedGet(probe(), 'https://api.example.org/x', { get: async () => { throw new TypeError('redirect'); } })).toBeNull();
     expect(await probe().read('hi', { get: async () => new Response('<html>no</html>', { status: 200, headers: { 'content-type': 'text/html' } }) })).toBeNull();
     expect(await guardedGet(probe(), 'https://api.example.org/x', { get: async () => new Response('{"ok":"x"}', { headers: { 'content-type': 'application/json', 'content-length': String(MAX_BYTES + 1) } }) })).toBeNull();
@@ -128,6 +135,13 @@ describe('the guard on what a tool request may reach', () => {
     expect(await executeTool({ tool: 'not-a-tool', q: 'hi' })).toBeNull();
     expect(await executeTool({ tool: 'weather', q: '   ' })).toBeNull();
     expect(await executeTool({ tool: 'openverse', q: 'cat' })).toBeNull();
+  });
+
+  it('never asks fetch for redirect: error — workerd accepts only follow or manual', () => {
+    const SRC = new URL('../src/', import.meta.url).pathname;
+    const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? files(p) : /\.[cm]?[jt]sx?$/.test(f) ? [p] : []; });
+    const offenders = files(SRC).filter((p) => /redirect\s*:\s*['"]error['"]/.test(readFileSync(p, 'utf8')));
+    expect(offenders).toEqual([]);
   });
 });
 
