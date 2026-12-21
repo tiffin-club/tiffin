@@ -137,7 +137,7 @@ describe('what a machine sees is said by the machine', () => {
     expect(machineFaults(look())).toEqual([]);
     expect(machineFaults(look({ errors: ['THREE is not defined'], frameMs: 14.2 }))).toEqual([
       'the page throws: THREE is not defined',
-      expect.stringMatching(/^the page's own work in a frame is 14.2 ms at the 95th percentile, over the 11 ms budget/),
+      expect.stringMatching(/^advice: the page's own work in a frame is 14.2 ms at the 95th percentile, over the 11 ms budget, measured in tiffin's browser without a GPU/),
     ]);
   });
 });
@@ -454,8 +454,8 @@ describe('one line back to the builder, one repair, and the screen before and af
     expect(thrown).toMatch(/^the page throws: TypeError: Cannot set properties of undefined/);
     expect(thrown.length).toBeLessThanOrEqual(240);
     expect(thrown).not.toMatch(/\n/);
-    expect(oneLine(look({ defects: [defect, blank] }))).toMatch(/^layout defect \{"kind":"CANVAS_BLANK".*nothing reaches the canvas/);
-    expect(oneLine(look({ defects: [defect] }))).toMatch(/^layout defect \{"kind":"OFF_SCREEN".*\}; keep it inside the screen/);
+    expect(oneLine(look({ defects: [defect, blank] }))).toMatch(/^nothing reaches the canvas.*; layout defect \{"kind":"CANVAS_BLANK"/);
+    expect(oneLine(look({ defects: [defect] }))).toMatch(/^keep it inside the screen.*; layout defect \{"kind":"OFF_SCREEN"/);
     expect(oneLine(look({ frameMs: 40 }))).toBeNull();
   });
   it('a gate that fails gets exactly one line, one build, and one look after it: passing, it is kept', async () => {

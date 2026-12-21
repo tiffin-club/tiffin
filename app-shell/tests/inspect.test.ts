@@ -105,7 +105,7 @@ describe('one gate, every maker: where a page is published (POLICY_CHANGELOG.md,
     expect(status).toBe(422);
     expect(bad).toMatchObject({ gates: { g2: 'pass', g3: 'fail', says: [expect.stringContaining('CANVAS_BLANK')] } });
     // One line to fix first, as the house's repair is given it.
-    expect(bad).toMatchObject({ repair: { line: expect.stringMatching(/^layout defect \{"kind":"CANVAS_BLANK".*nothing reaches the canvas/) } });
+    expect(bad).toMatchObject({ repair: { line: expect.stringMatching(/^nothing reaches the canvas.*; layout defect \{"kind":"CANVAS_BLANK"/) } });
   });
 
   it('a page that reached a site as it played is sent back with G1, naming the host', async () => {

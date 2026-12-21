@@ -4,6 +4,23 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-21: a canvas drawn under its box's resolution is advice on someone's own page
+
+**Why.** An agent's own page, Deep Time, was refused because its main canvas was drawn at under its box's resolution on
+the phone (CANVAS_SCALE). A soft canvas plays: refusing it broke the promise that only what does not play is refused.
+The same answer listed the frame time with the reasons, though it never refuses, and cut the canvas fix mid-sentence
+(2026-12-21).
+
+**What changes.**
+- On a person's own page, an under-buffered main canvas fails G3 and is said as advice; it no longer refuses the page
+  (`app-shell/src/make/verdict.ts` `ownKeepable`). The house's own pages are still held to it.
+- The frame time says it is advice, measured in tiffin's browser without a GPU (`app-shell/src/make/critic.ts`).
+- The one line to fix gives the way out whole, first, then what was measured. The canvas fix reads for any canvas, with
+  three.js as one way.
+- Looks kept before this are not reused (`LOOK_VERSION`).
+
+**Effect.** The gate refuses no page it let through before. Pages already up are unchanged.
+
 ## 2026-12-21: a page's canvas reads its own pictures
 
 **Why.** A page plays with no origin, so its own files are another site's to it. A canvas that drew the page's own

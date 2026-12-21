@@ -41,7 +41,12 @@ export const keepable = (g: Gates): boolean => !GATES.some((k) => g[k] === 'fail
  * text failed them (tools/smoke/gate.mjs, 12-16), and someone's own page is not made to the house's style.
  */
 export const ownKeepable = (g: Gates, look: Look | null): boolean => g.g1 !== 'fail' && g.g2 !== 'fail'
-  && !(look && (unkeepable(look) || (look.defects ?? []).some((d) => d.kind === 'EMPTY_SCREEN' && /^0(\.0+)?% /.test(d.px))));
+  && !(look && (unkeepable(look, OWN_PLAYS) || (look.defects ?? []).some((d) => d.kind === 'EMPTY_SCREEN' && /^0(\.0+)?% /.test(d.px))));
+/**
+ * What plays all the same on someone's own page (12-21, Deep Time refused for it): a main canvas drawn under its box's
+ * resolution is soft, not broken. It fails G3 and is said as advice; the house's own pages are still held to it.
+ */
+const OWN_PLAYS = ['CANVAS_SCALE'];
 /** The gates that failed, for the card and the log: [] when none did. */
 export const failed = (g: Gates): Gate[] => GATES.filter((k) => g[k] === 'fail');
 
