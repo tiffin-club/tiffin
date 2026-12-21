@@ -39,6 +39,7 @@ import { profile } from './account/profile.js';
 import { countryOf } from './account/age.js';
 import { cityOf, placeFound, placeOf, readWeather, weatherPage } from './weather/weather.js';
 import { gateway, hermesFiles } from './hermes/gateway.js';
+import { claudeFiles } from './claude/serve.js';
 import { hear, type HearEnv } from './hear/hear.js';
 import { admin } from './admin/routes.js';
 import { tuned } from './admin/settings.js';
@@ -125,6 +126,8 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   if (url.pathname.startsWith('/play/')) return new Response('Not found', { status: 404 });
   // The Hermes plugin and its installer (src/hermes/gateway.ts): curl -fsSL <origin>/hermes/install.sh | sh
   if (url.pathname.startsWith('/hermes/')) return hermesFiles(env.APP_ORIGIN ?? url.origin, url.pathname) ?? new Response('Not found', { status: 404 });
+  // The Claude Code plugin and its installer, on hermes alone (src/claude/serve.ts): curl -fsSL <origin>/claude/install.sh | sh
+  if (url.pathname.startsWith('/claude/')) return claudeFiles(env, env.APP_ORIGIN ?? url.origin, url.pathname) ?? new Response('Not found', { status: 404 });
   // Google Fonts tiffin keeps for pages (src/play/googlefonts.ts): from R2, not the build's files.
   if (url.pathname.startsWith(GOOGLE_DIR)) { const r = (await googleFontFile(env.R2, url.pathname))!; for (const [k, v] of Object.entries(PUBLIC)) r.headers.set(k, v); return r; }
   if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/sounds/') || MARKS.has(url.pathname)) return asset(request, env, url.pathname);

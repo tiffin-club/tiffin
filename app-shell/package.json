@@ -20,7 +20,8 @@
     "deploy": "vite build && wrangler deploy",
     "deploy:staging": "vite build && wrangler deploy --env staging --var RELEASE:$(git rev-parse HEAD) && wrangler deploy --env hermes --var RELEASE:$(git rev-parse HEAD)",
     "build": "vite build",
-    "hermes": "node scripts/hermes-files.mjs"
+    "hermes": "node scripts/hermes-files.mjs",
+    "claude": "node scripts/claude-files.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261010.1",

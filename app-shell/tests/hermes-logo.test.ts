@@ -20,7 +20,7 @@ describe('Hermes Agent’s picture', () => {
   });
   it('sits in the card of the line to run, round, with the copy tap in the card and no tile under the buttons', () => {
     const cur = src('HermesConnect.tsx'), css = src('styles.css');
-    expect(cur).toMatch(/<HermesMark size=\{32\} \/>\s*<code>\{text\}<\/code>\s*<button className="cmd-copy/);
+    expect(cur).toMatch(/\{mark \?\? <HermesMark size=\{32\} \/>\}\s*<code>\{text\}<\/code>\s*<button className="cmd-copy/);
     expect(css).toMatch(/\.cmd \.hermes-mark \{[^}]*border-radius: 9999px; overflow: hidden/);
     expect(css).toMatch(/:root:not\(\[data-look='light'\]\) \.cmd \.hermes-mark \{ filter: invert\(1\); \}/);
   });
