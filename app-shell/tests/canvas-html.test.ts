@@ -60,7 +60,7 @@ c.addEventListener('paint', function (e) {
   var px = new Uint8Array(4); gl.readPixels(100, 5, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); log.gl = Array.from(px);
   var ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height);
   ctx.drawElementImage(card, 300, 0); ctx.drawElementImage(knob, 300, 200);
-  log.d2 = Array.from(ctx.getImageData(310, 50, 1, 1).data); log.d2knob = Array.from(ctx.getImageData(340, 220, 1, 1).data);
+  log.d2 = Array.from(ctx.getImageData(310, 50, 1, 1).data); log.d2knob = Array.from(ctx.getImageData(306, 206, 1, 1).data);
 });
 c.addEventListener('pointerdown', function (e) { log.targets.push(e.target.id || e.target.tagName); }, true);
 try { new ResizeObserver(function () {}).observe(c, { box: 'device-pixel-content-box' }); log.ro = 'ok'; } catch (e) { log.ro = String(e); }
