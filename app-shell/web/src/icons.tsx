@@ -62,6 +62,8 @@ export const Turn = (): JSX.Element => <I><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8
 export const Works = (): JSX.Element => <I size={14}><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></I>;
 /** A pinned work (Maker.tsx): filled when pinned. */
 export const Pin = ({ on }: { on?: boolean }): JSX.Element => <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" {...P} fill={on ? 'currentColor' : 'none'}><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3zM12 14v6" /></svg>;
+/** A maker's followers, counted (Maker.tsx). */
+export const Followers = (): JSX.Element => <I size={14}><circle cx="9" cy="9" r="3.2" /><path d="M3.5 19c1-3 3-4.5 5.5-4.5s4.5 1.5 5.5 4.5M15.5 6.5a3 3 0 0 1 0 5.6M17.5 14.8c1.5.6 2.5 2 3 4.2" /></I>;
 export const Eye = (): JSX.Element => <I size={14}><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="3" /></I>;
 export const Hide = (): JSX.Element => <I><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a16 16 0 0 1-2.6 3.2M6.6 6.6C4.3 8.1 3 12 3 12s4 6 9 6a8.9 8.9 0 0 0 4.4-1.2M9.9 9.9a3 3 0 0 0 4.2 4.2" /></I>;
 export const Flag = (): JSX.Element => <I><path d="M5 21V4m0 0h11l-2 4 2 4H5" /></I>;

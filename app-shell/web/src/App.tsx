@@ -30,7 +30,7 @@ import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
 import { Pages, type Turner } from './Pages.js';
 import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js';
-import { endless, lineOfMagazines, magazinesOf } from './magazine.js';
+import { endless, lineOfMagazines, followedFirst, magazinesOf } from './magazine.js';
 import { MineCovers } from './MineCovers.js';
 import { chapterCount, hasChapters, ownsTiffin } from './chaptercount.js';
 import { coverBeside, lineWith, pageOfCover } from './mine-open.js';
@@ -327,7 +327,8 @@ export function App(): JSX.Element {
   const featured = useMemo(() => arrivalOf(lounge, sigsThen.current, readThen.current, Date.now())?.page ?? featuredOf(lounge, readThen.current), [lounge]);
   // The Lounge as magazines (magazine.ts, owner 12-20): each tiffin's chapters together, the prepared work's tiffin first,
   // without an end; Focus goes along the first round, a tiffin's chapters in turn.
-  const magazines = useMemo(() => magazinesOf(lounge, readThen.current, featured?.id), [lounge, featured]);
+  // A followed maker's unread works come next (CONTEXT.md Follow).
+  const magazines = useMemo(() => followedFirst(magazinesOf(lounge, readThen.current, featured?.id), readThen.current, featured?.id), [lounge, featured]);
   const endlessMags = useMemo(() => endless(magazines), [magazines]);
   const shelves = useMemo<Bay[]>(() => [{ id: 'lounge', pages: lineOfMagazines(magazines) }], [magazines]);
   const mineShelves = useMemo<Bay[]>(() => [{ id: 'uploads', label: 'Uploads', pages: mine.filter((p) => !p.kept) }, { id: 'saved', label: 'Saved', pages: mine.filter((p) => p.kept && !p.key) }, { id: 'shared', label: 'Shared with you', pages: mine.filter((p) => p.kept && p.key) }, { id: 'read', label: 'Read', pages: archiveOf(line, read) }, { id: 'remembered', label: 'Remembered', pages: rememberedOf(line, sigs, Date.now()) }], [mine, line, read, sigs]);
@@ -677,7 +678,7 @@ export function App(): JSX.Element {
     {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" data-sound="none" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
     <Curtain ko={ko} first={firstVisit} docked={panel > 0} state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom} />
     {said && page && <Comments page={page} me={me?.person ? { name: me.person.name, picture: me.person.picture } : null} onClose={() => setSaid(false)} onCount={(n) => setCounts((c) => ({ ...c, [page.id]: n }))} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}
-    {maker && <Maker page={maker} onClose={() => setMaker(null)} onOpen={(line, id) => { setMaker(null); setFocused({ line, id }); }} />}
+    {maker && <Maker page={maker} signIn={me?.person ? null : me?.google ? '/auth/google/start' : undefined} onClose={() => setMaker(null)} onOpen={(line, id) => { setMaker(null); setFocused({ line, id }); }} />}
     {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => { setMore(false); setPick(null); }} viaKey={page.id === sharedPage ? sharedKey : null}
       onKey={(key) => { const id = page.id; setMine((a) => a.map((x) => (x.id === id ? { ...x, key: key ?? undefined } : x))); }}
       onFavorite={() => mark('favorite', !has('favorite'))} onReport={report}

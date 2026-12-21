@@ -282,6 +282,12 @@ A maker's choice of up to three of their Lounge works to stand first on their @n
 lets the oldest go. Only the maker pins, on their own page; everyone sees the pinned works first (`src/page/maker.ts`).
 _Avoid_: feature, highlight, star
 
+**Follow**:
+A person's choice to see a maker's works first: a tap on Follow on the maker's @name page, asked by one of their works so
+no account id leaves the server. The page counts who follows; the Lounge brings a followed maker's unread works first,
+after the one prepared for the person. Nobody follows themself (`src/page/maker.ts`).
+_Avoid_: subscribe, friend
+
 **Fork**:
 A Lounge store tiffin a person made their own with one tap on its rail: what the Lounge showed then is kept 1:1 in their
 Mine, front and back, and their agent keeps it up from the store a day apart. The original moving on never changes it

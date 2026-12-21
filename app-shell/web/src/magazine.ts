@@ -35,6 +35,17 @@ export function magazinesOf<P extends Chapter>(order: P[], read: Record<string, 
   return mags;
 }
 
+/**
+ * A followed maker's unread works first (CONTEXT.md Follow): a magazine holding an unread work the feed marked followed moves
+ * up, behind the one prepared for the person (lead); the rest keep their order.
+ */
+export function followedFirst<P extends Chapter & { followed?: true }>(mags: Magazine<P>[], read: Record<string, number> = {}, lead?: string): Magazine<P>[] {
+  const led = lead ? mags.filter((m) => m.chapters.some((c) => c.id === lead)) : [];
+  const rest = mags.filter((m) => !led.includes(m));
+  const fresh = (m: Magazine<P>): boolean => m.chapters.some((c) => c.followed && !read[c.id]);
+  return [...led, ...rest.filter(fresh), ...rest.filter((m) => !fresh(m))];
+}
+
 /** What a magazine is about, to keep the next one different: its category where its upload said one, else how it looks. */
 const kindOf = (m: Magazine): string => { const f = m.chapters[0]?.feat; return f?.cat ?? f?.kind ?? ''; };
 
