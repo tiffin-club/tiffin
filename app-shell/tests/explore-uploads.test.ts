@@ -173,3 +173,12 @@ describe('the connector says where it publishes', () => {
     expect(titleOf('https://app.tiffin.club')).toBe('tiffin');
   });
 });
+
+describe('over 30 MB an agent is told how to make it smaller, never to cut it (owner 12-21: 30 MB with compression guidance)', () => {
+  it('names the lossless ways and forbids dropping content', async () => {
+    const { COMPRESS, PAGE_ALL_MAX } = await import('../src/page/limits.js');
+    expect(PAGE_ALL_MAX).toBe(30_000_000);
+    for (const w of ['wasm-opt', '.woff2', '.webp', 'gltf-transform', 'cdn.jsdelivr.net', 'source maps']) expect(COMPRESS).toContain(w);
+    expect(COMPRESS).toMatch(/Never drop a scene/);
+  });
+});
