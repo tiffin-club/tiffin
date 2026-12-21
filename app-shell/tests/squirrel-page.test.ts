@@ -29,6 +29,8 @@ describe('the journal page', () => {
     // Mine marks it, so the rail and the menu offer no Lounge or Share for it.
     const mine = (await pagesOf(w.db, w.person)) as { id: string; journal?: true }[];
     expect(mine.find((x) => x.id === a.page)).toMatchObject({ journal: true });
+    // Each of Mine's pages carries its tiffin's id, so Focus offers its chapters (after captures 12-21: a page of one's own opened by its link had none).
+    expect((mine.find((x) => x.id === a.page) as { tr?: string } | undefined)?.tr).toMatch(/^tr_/);
     // The first line on an empty journal carries no revision: there is no issue yet.
     const first = await w.go(`/api/pages/${a.page}/command`, 'POST', { op: 'item.add', body: { op: 'item.add', kind: 'note', text: 'First line.', cid: 'f1' } });
     expect(await first.json()).toMatchObject({ ok: true, issue: { number: 1, items: [{ number: 1, kind: 'note' }] } });
