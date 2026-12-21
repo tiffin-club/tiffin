@@ -21,8 +21,7 @@ export function MineCovers({ covers, received, onCover, onOpen, empty }: {
       {sheetsOf(all).map((sheet, i) => <div key={i} className="covers-grid">
         {sheet.map((c) => <button key={c.key} className="cover tap" type="button" aria-label={`${c.name}, ${c.n} ${c.n === 1 ? 'chapter' : 'chapters'}`} onClick={c.go}>
           <i className="cover-face" style={c.look} />
-          <span className="cover-name">{c.name}</span>
-          {c.n > 1 && <span className="cover-n" aria-hidden="true">{c.n}</span>}
+          <span className="cover-tag"><span className="cover-name">{c.name}</span>{c.n > 1 && <span className="cover-n" aria-hidden="true">{c.n}</span>}</span>
         </button>)}
       </div>)}
     </div> : empty}
