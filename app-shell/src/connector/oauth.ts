@@ -111,12 +111,12 @@ export async function authorize(request: Request, env: ConnectorEnv): Promise<Re
   return consentPage({ app: ask.name, host: new URL(ask.redirect).host, who: person.email, csrf });
 }
 
-async function issue(db: D1Database, app: string, person: string, family: string, now = Date.now()): Promise<Response> {
+async function issue(db: D1Database, app: string, person: string, family: string, now = Date.now(), audience: string | null = null): Promise<Response> {
   const access = randomId(32), refresh = randomId(32);
   await db.batch([
     db.prepare('DELETE FROM app_tokens WHERE expires_at < ?').bind(now),
-    db.prepare('INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at, family) VALUES (?, ?, ?, ?, ?, ?)').bind(await sha(access), 'access', person, app, now + ACCESS_S * 1000, family),
-    db.prepare('INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at, family) VALUES (?, ?, ?, ?, ?, ?)').bind(await sha(refresh), 'refresh', person, app, now + REFRESH_S * 1000, family),
+    db.prepare('INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at, family, audience) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(await sha(access), 'access', person, app, now + ACCESS_S * 1000, family, audience),
+    db.prepare('INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at, family, audience) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(await sha(refresh), 'refresh', person, app, now + REFRESH_S * 1000, family, audience),
   ]);
   return json({ access_token: access, token_type: 'Bearer', expires_in: ACCESS_S, refresh_token: refresh, scope: SCOPE });
 }
@@ -127,12 +127,12 @@ async function issue(db: D1Database, app: string, person: string, family: string
  * own tokens with the thief's, and the person connects the app again. Within GRACE_MS it is refused and nothing ends: a
  * client retrying a refresh whose answer it lost.
  */
-async function rotate(db: D1Database, presented: string, client: string, now: number): Promise<Response> {
+async function rotate(db: D1Database, presented: string, client: string, now: number, audience: string | null): Promise<Response> {
   const hash = await sha(presented);
   // A token of before this has no family: it is given one now, with the pair that replaces it.
-  const r = await db.prepare("UPDATE app_tokens SET used_at = ?, expires_at = MIN(expires_at, ?), family = COALESCE(family, ?) WHERE hash = ? AND kind = 'refresh' AND used_at IS NULL AND expires_at > ? RETURNING person_id, app_id, family").bind(now, now + USED_KEPT_MS, 'f_' + randomId(16), hash, now).first<{ person_id: string; app_id: string; family: string }>();
-  if (r) return r.app_id === client ? issue(db, r.app_id, r.person_id, r.family, now) : fail('invalid_grant');
-  const used = await db.prepare("SELECT person_id, app_id, family, used_at FROM app_tokens WHERE hash = ? AND kind = 'refresh' AND used_at IS NOT NULL").bind(hash).first<{ person_id: string; app_id: string; family: string; used_at: number }>();
+  const r = await db.prepare("UPDATE app_tokens SET used_at = ?, expires_at = MIN(expires_at, ?), family = COALESCE(family, ?) WHERE hash = ? AND kind = 'refresh' AND used_at IS NULL AND expires_at > ? AND (audience IS NULL OR ? IS NULL OR audience = ?) RETURNING person_id, app_id, family").bind(now, now + USED_KEPT_MS, 'f_' + randomId(16), hash, now, audience, audience).first<{ person_id: string; app_id: string; family: string }>();
+  if (r) return r.app_id === client ? issue(db, r.app_id, r.person_id, r.family, now, audience) : fail('invalid_grant');
+  const used = await db.prepare("SELECT person_id, app_id, family, used_at FROM app_tokens WHERE hash = ? AND kind = 'refresh' AND used_at IS NOT NULL AND (audience IS NULL OR ? IS NULL OR audience = ?)").bind(hash, audience, audience).first<{ person_id: string; app_id: string; family: string; used_at: number }>();
   if (used && now - used.used_at > GRACE_MS) {
     await db.prepare('DELETE FROM app_tokens WHERE family = ?').bind(used.family).run();
     console.log(JSON.stringify({ level: 'warn', event: 'oauth.refresh_reuse', person: used.person_id, app: used.app_id, family: used.family, after_ms: now - used.used_at }));
@@ -140,23 +140,24 @@ async function rotate(db: D1Database, presented: string, client: string, now: nu
   return fail('invalid_grant');
 }
 
-export async function token(request: Request, db: D1Database, now = Date.now()): Promise<Response> {
+/** The token endpoint, at `audience` (the origin it serves): the pair it gives is taken by that origin alone (A2). */
+export async function token(request: Request, db: D1Database, now = Date.now(), audience: string | null = null): Promise<Response> {
   const f = await request.formData().catch(() => null);
   const get = (k: string): string => String(f?.get(k) ?? '');
   if (get('grant_type') === 'authorization_code') {
     const c = await take<Code>(db, 'ocode:' + get('code'));
     if (!c || c.app !== get('client_id') || c.redirect !== get('redirect_uri') || (await challengeOf(get('code_verifier'))) !== c.challenge) return fail('invalid_grant');
-    return issue(db, c.app, c.person, 'f_' + randomId(16), now);
+    return issue(db, c.app, c.person, 'f_' + randomId(16), now, audience);
   }
-  if (get('grant_type') === 'refresh_token') return rotate(db, get('refresh_token'), get('client_id'), now);
+  if (get('grant_type') === 'refresh_token') return rotate(db, get('refresh_token'), get('client_id'), now, audience);
   return fail('unsupported_grant_type');
 }
 
-/** The person an app's access token stands for, and the app. */
-export async function bearer(request: Request, db: D1Database): Promise<{ person: string; app: string } | null> {
+/** The person an app's access token stands for, and the app; a token another origin gave out is not taken here (A2). */
+export async function bearer(request: Request, db: D1Database, audience: string | null = null): Promise<{ person: string; app: string } | null> {
   const t = (request.headers.get('authorization') ?? '').match(/^Bearer ([A-Za-z0-9_-]{20,100})$/)?.[1];
   if (!t) return null;
-  const r = await db.prepare("SELECT t.person_id, t.app_id FROM app_tokens t WHERE t.hash = ? AND t.kind = 'access' AND t.expires_at > ? AND NOT EXISTS (SELECT 1 FROM app_paused p WHERE p.person_id = t.person_id AND p.app_id = t.app_id)").bind(await sha(t), Date.now()).first<{ person_id: string; app_id: string }>();
+  const r = await db.prepare("SELECT t.person_id, t.app_id FROM app_tokens t WHERE t.hash = ? AND t.kind = 'access' AND t.expires_at > ? AND (t.audience IS NULL OR ? IS NULL OR t.audience = ?) AND NOT EXISTS (SELECT 1 FROM app_paused p WHERE p.person_id = t.person_id AND p.app_id = t.app_id)").bind(await sha(t), Date.now(), audience, audience).first<{ person_id: string; app_id: string }>();
   return r && { person: r.person_id, app: r.app_id };
 }
 
