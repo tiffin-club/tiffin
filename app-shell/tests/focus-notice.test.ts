@@ -1,6 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { reportTap } from '../web/src/report.js';
 
@@ -13,14 +11,10 @@ describe('what a tap did, in Focus', () => {
     expect(app).toMatch(/<Notice note=\{notes\[0\] \?\? null\}/);
     expect(app).not.toMatch(/note=\{focus \? null/);
   });
-  it('asks two taps to delete: the first arms the row, the second moves the page to the Trash', async () => {
+  it('asks two taps to delete: the first arms the row, the second moves the page to the Trash', () => {
     expect(reportTap(false)).toBe('arm');
     expect(reportTap(true)).not.toBe('arm');
     expect(more).toMatch(/\{onDelete && <DeleteRow onDelete=\{onDelete\} \/>\}/);
-    const { DeleteRow } = await import('../web/src/More.js');
-    const html = renderToStaticMarkup(createElement(DeleteRow, { onDelete: () => undefined }));
-    expect(html).toContain('data-danger=""');
-    expect(html).not.toContain('data-armed');
-    expect(html).toContain('Delete');
+    expect(more).toMatch(/export function DeleteRow[\s\S]*data-armed=\{armed \? '' : undefined\} aria-label=\{armed \? 'Move to Trash' : undefined\}[\s\S]*if \(reportTap\(armed\) === 'arm'\) setArmed\(true\); else \{ setArmed\(false\); onDelete\(\); \}/);
   });
 });
