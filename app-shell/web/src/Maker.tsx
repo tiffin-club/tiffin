@@ -2,6 +2,7 @@ import { useEffect, useState, type JSX } from 'react';
 import { api, type Maker as Made, type PageInfo } from './api.js';
 import { cardLook } from './badge.js';
 import { Close, Eye, Fork, Works } from './icons.js';
+import { titleParts } from './titleparts.js';
 
 /**
  * A maker's public page, @name (owner 2026-12-20, final spec): opened by a tap on the name under one of their Lounge works.
@@ -32,7 +33,7 @@ export function Maker({ page, onOpen, onClose }: { page: string; onOpen: (pages:
     {m === null ? <p className="maker-none">This maker's page is not open.</p> : m && <div className="maker-works">
       {line.map((p) => <div key={p.id} className="slot">
         <button className="card tap" type="button" data-page={p.id} aria-label={p.title} style={cardLook(p)} onClick={() => onOpen(line, p.id)} />
-        <span className="card-name">{p.title}</span>
+        {((t) => <span className="card-name">{t.name}{t.rest && <span className="card-rest">{t.rest}</span>}</span>)(titleParts(p.title))}
       </div>)}
     </div>}
   </div>;
