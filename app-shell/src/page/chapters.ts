@@ -34,7 +34,8 @@ export type Cover = { tr: string; id: string; subject: string; own: boolean; cou
   /** How many of its chapters the person has seen (page_seen), whether its latest is still new to them, and when its first chapter came: Mine's shelves (web/src/shelves.ts). */
   seen: number; fresh: boolean; began: number };
 
-/** The tiffins in a person's Mine: their own (with any page), then those they saved, latest chapter first. */
+/** The tiffins in a person's Mine: their own (with any page), then those they saved, latest chapter first. All of them
+ * (P2-20, audit 12-21: Mine stopped at 60 without a word); 1000 only bounds a runaway account. */
 export async function mineTiffins(db: D1Database, personId: string, place = ''): Promise<Cover[]> {
   const rows = (await db.prepare(`SELECT t.id AS tr, t.subject, t.person_id = ?1 AS own, COUNT(*) AS n, MAX(p.made_at) AS latest, MIN(p.made_at) AS began,
       COUNT(s.page_id) AS seen, MAX(CASE WHEN s.page_id IS NULL THEN p.made_at END) AS unseen,
@@ -43,7 +44,7 @@ export async function mineTiffins(db: D1Database, personId: string, place = ''):
     FROM tracks t JOIN pages p ON p.track_id = t.id LEFT JOIN page_seen s ON s.page_id = p.id AND s.person_id = ?1
     WHERE p.place = ?2 AND p.hidden_at IS NULL AND (p.mine_hidden_at IS NULL OR t.person_id != ?1) AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.take_of IS NULL
       AND ((t.person_id = ?1 AND p.made_by = ?1 AND p.origin != ?3) OR (p.lounge_at IS NOT NULL AND p.id NOT IN (${HELD}) AND (t.id IN (SELECT track_id FROM saved_tiffins WHERE person_id = ?1) OR t.id IN (SELECT q.track_id FROM kept_pages k JOIN pages q ON q.id = k.page_id WHERE k.person_id = ?1))))
-    GROUP BY t.id ORDER BY own DESC, latest DESC LIMIT 60`).bind(personId, place, SHARED).all<{ tr: string; subject: string; own: number; n: number; latest: number; began: number; seen: number; unseen: number | null; top: string | null }>()).results;
+    GROUP BY t.id ORDER BY own DESC, latest DESC LIMIT 1000`).bind(personId, place, SHARED).all<{ tr: string; subject: string; own: number; n: number; latest: number; began: number; seen: number; unseen: number | null; top: string | null }>()).results;
   return rows.flatMap((r) => {
     const [id, cover, color, title] = (r.top ?? '').split('\t');
     if (!id) return [];

@@ -5,6 +5,7 @@ import { marks } from '../src/marks/marks.js';
 import { pages, publishPage } from '../src/page/bundle.js';
 import { stores } from '../src/store/routes.js';
 import { d1 } from './d1.js';
+import { mineTiffins } from '../src/page/chapters.js';
 
 /*
  * A tiffin as a magazine (owner 2026-12-20, plan items 3 and 5): its chapters first to latest, for the sheet Focus and Mine
@@ -121,5 +122,17 @@ describe('on the screen', () => {
   });
   it('someone else\'s tiffin can be saved to Mine from its chapters; the ribbon fills once it is', () => {
     expect(read('ChapterSheet.tsx')).toMatch(/\{sheet && !sheet\.tiffin\.own && !given && <button className="tap" type="button" aria-label=\{saved \? 'Saved to Mine' : 'Save to Mine'\}/);
+  });
+});
+
+describe("Mine's count", () => {
+  it('holds every tiffin of the person, not the first 60 (P2-20, audit 12-21: Mine stopped at 60 without a word)', async () => {
+    const { db, raw } = d1();
+    raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('g_1', 'a@x.example', 'A', '', 1)").run();
+    for (let i = 0; i < 75; i++) {
+      raw.prepare('INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES (?, ?, ?, ?, 1, 1)').run(`tr_${i}`, 'g_1', `k${i}`, `T${i}`);
+      raw.prepare('INSERT INTO pages (id, track_id, made_by, title, made_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)').run(`pg_${i}`, `tr_${i}`, 'g_1', `P${i}`, i + 1, i + 1);
+    }
+    expect(await mineTiffins(db, 'g_1')).toHaveLength(75);
   });
 });
