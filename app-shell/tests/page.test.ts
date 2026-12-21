@@ -483,7 +483,7 @@ describe('the owner sends a page from Mine to the Lounge', () => {
     expect(src('App.tsx')).toMatch(/const own = page && on === 'mine' && page\.id\.startsWith\('pg_'\) && !page\.kept;/);
     expect(src('App.tsx')).toMatch(/publish=\{own && !page.journal \? \{ on: inLounge, onTap: \(\) => send\(page\) \} : undefined\}/);
     expect(src('Rail.tsx')).toMatch(/\{publish\.on \? 'In the Lounge' : 'Send to the Lounge'\}/);
-    expect(src('Rail.tsx')).toMatch(/aria-label="Share" title="Share" onClick=\{onShare\}><Share size=\{26\} \/><\/button>/);
+    expect(src('Rail.tsx')).toMatch(/aria-label="Share" title="Share" onClick=\{onShare\}>\{shared \? <Check \/> : <Share size=\{26\} \/>\}<\/button>/);
   });
 });
 
