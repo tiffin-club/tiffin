@@ -14,7 +14,7 @@ const noop = (): void => undefined;
  * Owner 12-13 (screenshots of More over a page): a sheet across the whole foot, naming the page again, is too much; then the
  * menu left a wide gap at the right. More opens a small menu at the ⋯, as iOS opens a button's menu, in groups of rows.
  */
-describe('More is a menu at its button, not a sheet over the foot', () => {
+describe('More is a glass sheet at the foot, as YouTube\'s (owner 12-21)', () => {
   const html = renderToStaticMarkup(createElement(More, { page, favorite: false, reported: false, onFavorite: noop, onReport: noop, onClose: noop, onHide: noop, onDelete: noop }));
   it('carries only its rows: no grip, no second title', () => {
     expect(html).toMatch(/class="more-menu"/);
@@ -23,13 +23,17 @@ describe('More is a menu at its button, not a sheet over the foot', () => {
     // Like, the Lounge, Share and Turn over are the rail's (owner 2026-12-20); the menu keeps the rest.
     expect(html).not.toMatch(/Copy link|>Share<|>Like<|Previous|Next/);
   });
-  it('stands over the ⋯ at the rail\'s own edge, and grows out of it', () => {
+  // Owner 12-21 (YouTube's sheet, "pseudo transparent glassy apple native"): the menu floats at the foot, 8px in from
+  // the screen's edges, as iOS glass over the dimmed page; the rail steps back while it is up.
+  it('floats at the foot as glass, the page dimmed under it and the rail stepped back', () => {
     const rule = css.match(/\.more-menu \{[^}]*\}/)?.[0] ?? '';
-    expect(rule).toMatch(/right: 12px;/);
-    expect(rule).toMatch(/bottom: calc\(var\(--safe-bottom\) \+ 24px \+ 48px \+ 8px\)/);
-    expect(rule).toMatch(/transform-origin: calc\(100% - 24px\) 100%/);
-    expect(css).not.toMatch(/\.more-veil \{[^}]*background: rgba/);
+    expect(rule).toMatch(/left: 8px; right: 8px; bottom: calc\(var\(--safe-bottom\) \+ 8px\)/);
+    expect(rule).toMatch(/backdrop-filter: blur\(40px\) saturate\(1\.8\)/);
+    expect(rule).toMatch(/background: var\(--menu-glass\)/);
+    expect(css).toMatch(/@supports not \(\(-webkit-backdrop-filter: blur\(1px\)\) or \(backdrop-filter: blur\(1px\)\)\) \{ \.more-menu \{ background: var\(--raised\); \} \}/);
+    expect(css).toMatch(/:root:has\(\.more-menu\) \.rail, :root:has\(\.more-menu\) \.focus-exit \{ opacity: 0; pointer-events: none; \}/);
   });
+
 });
 
 describe('what More offers depends on whose page it is', () => {
@@ -54,8 +58,10 @@ describe('how the owner\'s page was made reads whole', () => {
 });
 
 describe('the groups meet on the same hairline as the rows (owner 12-13: no black band under a group)', () => {
-  it('a group after a group is parted by one line, not a band', () => {
-    expect(css).toMatch(/\.more-menu \.rows \+ \.rows \{ box-shadow: inset 0 1px 0 var\(--line\); \}/);
+  it('a group after a group is parted by one hairline inset to the words, not a band; rows inside a group are not ruled', () => {
+    expect(css).toMatch(/\.more-menu \.rows \+ \.rows::before, \.more-menu \.about \+ \.rows::before \{ content: ''; position: absolute; top: 0; left: 60px; right: 0; height: 1px; background: var\(--line\); \}/);
+    expect(css).toMatch(/\.more-menu \.row \+ \.row \{ box-shadow: none; \}/);
     expect(css).not.toMatch(/\.more-menu \.rows \+ \.rows \{[^}]*border-top: 8px/);
   });
+
 });

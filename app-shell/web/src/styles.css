@@ -48,7 +48,7 @@
 }
 :root[data-look='light'] .curtain-top img { filter: invert(1); }
 :root[data-look='light'] .switch::after, :root[data-look='light'] .pf-switch i { box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
-:root[data-look='light'] .more-menu, :root[data-look='light'] .pf-sheet, :root[data-look='light'] .out-link { box-shadow: 0 8px 32px rgba(0, 0, 0, .16); }
+:root[data-look='light'] .pf-sheet, :root[data-look='light'] .out-link { box-shadow: 0 8px 32px rgba(0, 0, 0, .16); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 /* A control answers a tap at once, with no wait for a double tap (docs/INTERACTION_SPEC.md §2); a rule of its own that sets
    touch-action (a rail that pans, a strip that takes every touch) still wins, this one weighs nothing. */
@@ -686,27 +686,46 @@ body[data-player-full] { overflow: hidden; }
 .making.meanwhile .swatch { width: 32px; height: 42px; border-radius: 8px; }
 /* A sheet from the foot (the page's More): a column with room on both sides, rows sized to it. */
 .veil { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .4); animation: fade 240ms var(--ease); }
-.more-veil { background: transparent; animation: none; }
 /* More: a menu grown out of the ⋯, the rail's last button (48px, 16px under it, the rail 12px in and 76px up), as iOS opens a
    button's menu (owner 12-13): it stands just over the ⋯, at the rail's own edge, and grows up out of it. Groups of rows, apart. */
-.more-menu { position: fixed; z-index: 41; right: 12px; bottom: calc(var(--safe-bottom) + 24px + 48px + 8px); width: 248px; max-width: calc(100% - 24px); display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; background: var(--raised); box-shadow: 0 8px 32px rgba(0, 0, 0, .32); transform-origin: calc(100% - 24px) 100%; animation: menu-in 260ms var(--ease) both; }
-.more-menu .rows { max-width: none; border-radius: 0; }
-.more-menu .rows + .rows { box-shadow: inset 0 1px 0 var(--line); }
-@keyframes menu-in { from { transform: scale(.4); opacity: 0; } }
+.more-menu { position: fixed; z-index: 41; left: 8px; right: 8px; bottom: calc(var(--safe-bottom) + 8px); max-width: 480px; margin: 0 auto; max-height: calc(100dvh - var(--safe-bottom) - 64px); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; padding: 6px 0; border-radius: 28px; background: var(--menu-glass); -webkit-backdrop-filter: blur(40px) saturate(1.8); backdrop-filter: blur(40px) saturate(1.8); box-shadow: var(--menu-edge); transform-origin: 50% 100%; animation: menu-in 280ms var(--ease) both; }
+/* More is YouTube's sheet drawn as iOS glass (owner 12-21, "youtube benchmark but pseudo transparent glassy apple native"):
+   it floats 8px in from the screen's edges, the page dimmed and blurred through it, a hairline rim and a neutral shadow, no
+   colour. Its tint is the app's own raised surface, so the rows keep their contrast on a white, black or lemon page; without a
+   backdrop filter it is that surface, whole. Rows carry a leading mark and no rule; a group is parted by one inset hairline. */
+:root { --menu-glass: color-mix(in srgb, var(--raised) 78%, transparent); --menu-edge: inset 0 0 0 .5px rgba(255, 255, 255, .14), inset 0 1px 0 rgba(255, 255, 255, .1), 0 24px 64px rgba(0, 0, 0, .36); }
+:root[data-look='light'] { --menu-glass: color-mix(in srgb, #fbfbfd 80%, transparent); --menu-edge: inset 0 0 0 .5px rgba(60, 60, 67, .16), inset 0 1px 0 rgba(255, 255, 255, .9), 0 24px 64px rgba(0, 0, 0, .18); }
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) { .more-menu { background: var(--raised); } }
+.more-menu .rows { flex: none; max-width: none; border-radius: 0; background: transparent; }
+.more-menu .rows + .rows, .more-menu .about + .rows { position: relative; margin-top: 4px; padding-top: 4px; }
+.more-menu .rows + .rows::before, .more-menu .about + .rows::before { content: ''; position: absolute; top: 0; left: 60px; right: 0; height: 1px; background: var(--line); }
+.more-menu .row + .row { box-shadow: none; }
+.more-menu .row:hover { background: rgb(var(--ink) / .06); }
+.more-veil { background: rgba(0, 0, 0, .24); animation: fade 240ms var(--ease); }
+/* While the sheet is up it is the only chrome: the rail and the ✕ step back, so nothing of them reads through the glass. */
+:root:has(.more-menu) .rail, :root:has(.more-menu) .focus-exit { opacity: 0; pointer-events: none; }
+/* Details' head: the page's title once, and its ✕ (44px), as YouTube's description opens. */
+.more-head { display: flex; align-items: center; gap: 8px; padding: 0 6px 0 20px; }
+.more-head b { flex: 1; min-width: 0; color: var(--t1); font-size: 17px; line-height: 22px; font-weight: 600; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.more-head button { flex: none; width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; color: var(--t2); }
+.more-head button:hover { background: rgb(var(--ink) / .06); }
+.more-sec { padding: 8px 20px 0; color: var(--t1); font-size: 15px; font-weight: 600; }
+@keyframes menu-in { from { transform: translateY(24px); opacity: 0; } }
 @keyframes sheet-up { from { transform: translate(-50%, 24px); opacity: 0; } }
 .sheet-grip { align-self: center; width: 36px; height: 4px; border-radius: 2px; background: var(--track); }
-.more-menu .made-by { padding: 10px 16px; color: var(--t3); font-size: 12px; box-shadow: inset 0 -1px 0 var(--line); }
+.more-menu .made-by { padding: 8px 20px 4px; color: var(--t3); font-size: 13px; }
 .more-menu .made-by span { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
-/* Details (More.tsx DetailsView): a page's numbers as figures in a row, aligned by their digits. */
-.more-menu .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); padding: 12px 8px; box-shadow: inset 0 -1px 0 var(--line); }
-.more-menu .fact { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; }
-.more-menu .fact b { color: var(--t1); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.more-menu .fact span { color: var(--t3); font-size: 12px; }
+/* Details (More.tsx DetailsView): a page's numbers as figures in one row, aligned by their digits (owner 12-21: five figures
+   in a 3 + 2 grid left a hole); what is known of the page under them in one quiet block, no rule between its lines. */
+.more-menu .about { display: flex; flex-direction: column; gap: 2px; padding: 4px 20px 12px; }
+.more-menu .about .counts { margin: 0 0 2px; color: var(--t1); font-size: 15px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.more-menu .about .made-by { padding: 0; box-shadow: none; font-size: 13px; line-height: 18px; color: var(--t2); }
+.more-menu .about .made-by { color: var(--t3); }
 .more-menu .row[data-danger] .row-mark { color: inherit; }
 .more-menu .row[data-copied] .row-mark { color: var(--ok); animation: copied 320ms var(--ease) both; }
 @keyframes copied { 0% { scale: .4; opacity: 0; } 60% { scale: 1.15; opacity: 1; } 100% { scale: 1; } }
 .row-mark { display: grid; place-items: center; width: 24px; margin-right: 4px; color: var(--t2); }
-.more-menu .row { justify-content: flex-start; width: 100%; min-height: 44px; }
+.more-menu .row { justify-content: flex-start; width: 100%; min-height: 44px; padding: 0 20px; font-size: 15px; }
 .row[data-done] { opacity: .42; }
 .more-menu .changes { max-height: min(40vh, 260px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
 .more-menu .changes .row { justify-content: flex-start; }
@@ -1107,7 +1126,6 @@ body[data-player-full] { overflow: hidden; }
   .membrane { display: none; }
 }
 /* The card menu stands at the foot, under the thumb, when it comes from a card rather than the rail's ⋯. */
-.more-menu[data-from='card'] { left: 50%; right: auto; translate: -50% 0; bottom: calc(var(--safe-bottom) + 24px); transform-origin: 50% 100%; }
 .rail button { transition: scale 120ms cubic-bezier(.22, 1, .36, 1); }
 /* The quick tap's ripple (wave.ts; owner 2026-12-20: "너무 방사형이고 빠르다", far from the finger felt more than seen): drawn by
    membrane.ts as the work's own picture bent along the water's slope, no rim and no shade; the whole card gives a little

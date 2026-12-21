@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState, type JSX, type ReactNode } from 'react';
 import { api, type Details, type PageInfo, type PageVersion } from './api.js';
-import { Copy, Down, Flag, Hide, Info, Star, Trash } from './icons.js';
+import { Close, Copy, Down, Flag, Hide, Info, Star, Trash } from './icons.js';
 import { madeByLine, nameOf, type MadeBy } from './madeby.js';
 import { ARMED_FOR, REASONS, reportTap, type ReportReason } from './report.js';
 
@@ -45,6 +45,16 @@ export function Changes({ list, onRestore, going: was = null }: { list: PageVers
 
 const sizeOf = (b: number): string => (b < 1024 ? `${b} B` : b < 1048576 ? `${Math.round(b / 1024)} KB` : `${(b / 1048576).toFixed(1)} MB`);
 
+const many = (n: number, one: string, more: string): string => `${n} ${n === 1 ? one : more}`;
+/** A page's counts as one line ("12 views · 9 people · 4 likes"), none at nought; its owner with no view yet reads "No views yet". */
+export function countLine(d: Pick<Details, 'views' | 'people' | 'saved' | 'likes' | 'comments'>): string {
+  const parts = [
+    d.views ? many(d.views, 'view', 'views') : '', d.views && d.people ? many(d.people, 'person', 'people') : '',
+    d.likes ? many(d.likes, 'like', 'likes') : '', d.saved ? `${d.saved} saved` : '', d.comments ? many(d.comments, 'comment', 'comments') : '',
+  ].filter(Boolean);
+  return parts.length ? parts.join(' · ') : d.views !== undefined ? 'No views yet' : '';
+}
+
 /**
  * A page's Details (the upload pivot, D6), in the menu's own place: its numbers in a row of figures, who uploaded it and
  * its files; its owner alone sees views and people, and stops or renews its link (a stop takes two taps, as a report does).
@@ -52,20 +62,26 @@ const sizeOf = (b: number): string => (b < 1024 ? `${b} B` : b < 1048576 ? `${Ma
 export function DetailsView({ d, onLink, exportFrom, changes, onRestore }: { d: Details; onLink?: (stop: boolean) => void; /** Its owner's: where the page is taken out as it was sent (src/page/export.ts). */ exportFrom?: string; /** Its owner's: its changes, and a way back to one. */ changes?: PageVersion[]; onRestore?: (version: number) => void }): JSX.Element {
   const [armed, setArmed] = useState(false);
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), ARMED_FOR); return () => clearTimeout(t); }, [armed]);
-  const facts: [string, number][] = [...(d.views !== undefined ? [['Views', d.views], ['People', d.people ?? 0]] as [string, number][] : []), ['Saved', d.saved], ['Likes', d.likes], ['Comments', d.comments]];
+  // Owner 12-21 ("숫자 자체가 sucks"): no row of figures. The counts are one line of words, and a count of nothing is left out.
+  const counts = countLine(d);
+  // Owner 12-21 ("너무 혼잡하고 세련되지 않아", iOS glass): the figures in one row, what is known of the page in one quiet
+  // block, its changes, then what can be done with its link, and stopping it last and alone, as iOS keeps a destructive row.
+  const stop = d.link && onLink ? (d.link.on
+    ? <button className="row tap" type="button" data-danger="" data-armed={armed ? '' : undefined} aria-label={armed ? 'Stop link for good' : undefined} onClick={() => { if (reportTap(armed) === 'arm') setArmed(true); else { setArmed(false); onLink(true); } }}><span className="row-mark"><Hide /></span>Stop link</button>
+    : <span className="row" data-done="">Link stopped</span>) : null;
   return <>
-    <div className="facts">{facts.map(([label, n]) => <div className="fact" key={label}><b>{n}</b><span>{label}</span></div>)}</div>
-    {d.views !== undefined && <small className="made-by">{d.byLink ?? 0} by link · {d.byLounge ?? 0} from the Lounge</small>}
-    {d.remixedFrom && <small className="made-by">Remixed from {d.remixedFrom.title}</small>}
-    <small className="made-by">{d.by ? <span>Uploaded by {nameOf(d.by.source)}{d.by.models.length ? ` · ${d.by.models.join(' + ')}` : ''}</span> : null}{d.by ? ' · ' : ''}<span>{d.files.n} {d.files.n === 1 ? 'file' : 'files'} · {sizeOf(d.files.bytes)}</span></small>
-    {d.link && onLink && <div className="rows">
-      {d.link.on
-        ? <button className="row tap" type="button" data-danger="" data-armed={armed ? '' : undefined} aria-label={armed ? 'Stop link for good' : undefined} onClick={() => { if (reportTap(armed) === 'arm') setArmed(true); else { setArmed(false); onLink(true); } }}><span className="row-mark"><Hide /></span>Stop link</button>
-        : <span className="row" data-done="">Link stopped</span>}
-      <button className="row tap" type="button" onClick={() => onLink(false)}><span className="row-mark"><Copy /></span>New link</button>
+    <div className="about">
+      {counts && <p className="counts">{counts}</p>}
+      {(d.views ?? 0) > 0 && <small className="made-by">{d.byLink ?? 0} by link · {d.byLounge ?? 0} from the Lounge</small>}
+      {d.remixedFrom && <small className="made-by">Remixed from {d.remixedFrom.title}</small>}
+      <small className="made-by">{d.by ? <span>Uploaded by {nameOf(d.by.source)}{d.by.models.length ? ` · ${d.by.models.join(' + ')}` : ''}</span> : null}{d.by ? ' · ' : ''}<span>{d.files.n} {d.files.n === 1 ? 'file' : 'files'} · {sizeOf(d.files.bytes)}</span></small>
+    </div>
+    {changes && changes.length > 0 && onRestore && <><b className="more-sec">Changes</b><Changes list={changes} onRestore={onRestore} /></>}
+    {((d.link && onLink) || exportFrom) && <div className="rows">
+      {d.link && onLink && <button className="row tap" type="button" onClick={() => onLink(false)}><span className="row-mark"><Copy /></span>New link</button>}
+      {exportFrom && <a className="row tap" href={exportFrom} download><span className="row-mark"><Down /></span>Export as sent</a>}
     </div>}
-    {changes && changes.length > 0 && onRestore && <Changes list={changes} onRestore={onRestore} />}
-    {exportFrom && <div className="rows"><a className="row tap" href={exportFrom} download><span className="row-mark"><Down /></span>Export as sent</a></div>}
+    {stop && <div className="rows">{stop}</div>}
   </>;
 }
 
@@ -109,7 +125,10 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
         <div className="rows reasons">
           {REASONS.map(([k, label]) => <button key={k} className="row tap" type="button" onClick={() => { onReport(k); onClose(); }}>{label}</button>)}
         </div>
-      </> : details ? <DetailsView d={details} onLink={own ? relink : undefined} exportFrom={own ? `/api/pages/${page.id}/export` : undefined} changes={own ? changes : undefined} onRestore={own ? restore : undefined} /> : <>
+      </> : details ? <>
+        {/* Details as YouTube's description (owner 12-21): the page named once at the head, with its own ✕. */}
+        <div className="more-head"><b>{page.title}</b><button className="tap" type="button" aria-label="Close details" onClick={onClose}><Close /></button></div>
+        <DetailsView d={details} onLink={own ? relink : undefined} exportFrom={own ? `/api/pages/${page.id}/export` : undefined} changes={own ? changes : undefined} onRestore={own ? restore : undefined} /></> : <>
       {own?.made && <small className="made-by">{madeByLine(own.made).split(' · ').map((w, i) => <Fragment key={i}>{i ? ' · ' : ''}<span>{w}</span></Fragment>)}</small>}
       {head}
       {/* From a card the menu is the card's four rows alone; Favorite, Details, Hide and Delete stay behind the rail's ⋯ in Focus. */}
