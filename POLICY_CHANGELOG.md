@@ -4,6 +4,19 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-21: a look put off by the day's budget is played as soon as the day has room
+
+**Why.** A look put off by the day's C-Side budget was played only from the next UTC day. By then, that day's share was
+often spent too, so uploads stayed unchecked for days: 44 pages of 12-20 and 64 of 12-21 (2026-12-21).
+
+**What changes.**
+- The clock's tick plays the looks put off as soon as the day's budget has room, on the same day too, oldest first
+  (`app-shell/src/page/due.ts`). A tick plays up to 12, and starts none after 10 minutes.
+- Nothing else changes: the same look, the same gates, kept on the page's meta. The page is not taken down for what that
+  late look finds.
+
+**Effect.** The gate refuses no page it let through before. Pages already up are unchanged, only looked at sooner.
+
 ## 2026-12-21: the look finds a page's own files wherever the page asks for them, as tiffin serves them
 
 **Why.** A page's files play at `/play/<id>/<path>` (folder paths, bare names, `assets/<path>`), but the look that
