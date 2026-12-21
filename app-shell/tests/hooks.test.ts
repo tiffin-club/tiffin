@@ -55,7 +55,7 @@ async function world(place = '') {
   let n = 0;
   const one = async (name: string, args: unknown) => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T1, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name, arguments: args } }) }), env as never, a.get as never)).json()) as Out).result;
   const data = (id: string): unknown => JSON.parse(dec(kept.get(`pages/${id}/data.json`)) || 'null');
-  const hook = (name: string): Hook => raw.prepare('SELECT * FROM hooks WHERE name = ?').get(name) as Hook;
+  const hook = (name: string): Hook => raw.prepare('SELECT * FROM hooks WHERE name = ?').get(name) as unknown as Hook;
   return { one, raw, env, a, data, hook, kept };
 }
 const said = (r: Out['result']): string => r.content![0]!.text!;
