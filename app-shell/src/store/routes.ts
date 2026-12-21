@@ -1,4 +1,5 @@
 import { fillFeats } from '../page/feat.js';
+import { shownName, shownPicture } from '../account/shown.js';
 import { chaptersOf, mineTiffins, saveTiffin } from '../page/chapters.js';
 import { goOf, handoff } from './go.js';
 import { curatorOf, type By } from './curator.js';
@@ -39,7 +40,7 @@ type Index = Pick<Store, 'host' | 'mark'> & { at: string; pieces?: string[]; /**
  * Page ids: t-{tiffin} for the cover, t-{tiffin}.{n} for the n-th product page.
  */
 /** The curator's name and picture beside a store tiffin's row (curator.ts). */
-const BY = 'c.name AS by_name, c.picture AS by_picture', BY_JOIN = 'LEFT JOIN people c ON c.id = t.made_by';
+const BY = `${shownName('c')} AS by_name, ${shownPicture('c')} AS by_picture`, BY_JOIN = 'LEFT JOIN people c ON c.id = t.made_by';
 const pagesOf = (r: Row, store?: Store | null): PageInfo[] => {
   const s = JSON.parse(r.data) as Index & { kit?: { color?: string } };
   const pieces = s.pieces ?? [];

@@ -1,4 +1,5 @@
 import { linkKey, linkOpens, type LinkEnv } from '../page/link.js';
+import { shownName, shownPicture } from '../account/shown.js';
 import { goOf } from './go.js';
 import { curatorOf, type By } from './curator.js';
 import { personOf } from '../account/auth.js';
@@ -109,7 +110,7 @@ export async function keptPagesOf(env: ForkEnv, personId: string): Promise<PageI
 /** The person's copies as Mine lists them: each one's cover, then its pages, the newest copy first. */
 export async function forkPagesOf(env: ForkEnv, personId: string): Promise<PageInfo[]> {
   // Each fork carries the mark of the curator who published the store tiffin it was made from (curator.ts).
-  const rows = (await env.DB!.prepare('SELECT f.id, f.name, f.data, c.name AS by_name, c.picture AS by_picture FROM forks f LEFT JOIN tiffins t ON t.id = f.tiffin_id LEFT JOIN people c ON c.id = t.made_by WHERE f.person_id = ? ORDER BY f.made_at DESC, f.rowid DESC LIMIT 6').bind(personId).all<Row & { by_name: string | null; by_picture: string | null }>()).results;
+  const rows = (await env.DB!.prepare(`SELECT f.id, f.name, f.data, ${shownName('c')} AS by_name, ${shownPicture('c')} AS by_picture FROM forks f LEFT JOIN tiffins t ON t.id = f.tiffin_id LEFT JOIN people c ON c.id = t.made_by WHERE f.person_id = ? ORDER BY f.made_at DESC, f.rowid DESC LIMIT 6`).bind(personId).all<Row & { by_name: string | null; by_picture: string | null }>()).results;
   const copies = await Promise.all(rows.map((r) => copyOf(env, r.data).catch(() => null)));
   return rows.flatMap((r, k) => {
     const d = JSON.parse(r.data) as Kept, color = ('kit' in d ? d.kit?.color : d.color) ?? '';
