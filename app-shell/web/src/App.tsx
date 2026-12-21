@@ -5,7 +5,7 @@ import { archiveOf, featuredOf, READ, readOf, type Read } from './read.js';
 import { usePosture, useViewportHeal } from './viewport.js';
 import { across, inTalk, keyDoes, stageOf, writing } from './posture.js';
 import { isLight, isSolid, paintTop, tintsTop } from './top.js';
-import { talkFor, WORDS } from './who.js';
+import { talkFor, WORDS, stepOr } from './who.js';
 import { shareLink } from './share.js';
 import { FRONT_MS, SPLASH_MS, splash } from './splash.js';
 import { pressedOf } from './turn.js';
@@ -326,7 +326,7 @@ export function App(): JSX.Element {
 
   // Where the curtain goes forward: the answer shown (if any), then the next step.
   const advance = (answer: string | undefined, go: string): void => setTurns((t) => [...t.map((x, i) => (i === t.length - 1 ? { ...x, answer } : x)), { step: go }]);
-  const begin = (step: string, open = true): void => { setTurns((t) => startOver(t, { step })); if (open) setCurtain('open'); };
+  const begin = (step: string, open = true): void => { setTurns((t) => startOver(t, { step: stepOr(step, (x) => x in steps, Boolean(me?.person)) })); if (open) setCurtain('open'); };
   // Signed out (or never in), the curtain does not stay on a step for a person: it goes back to the start, where Google is.
   useEffect(() => {
     if (!me) return;
@@ -432,7 +432,7 @@ export function App(): JSX.Element {
   // Folding after the curtain's steps ended starts them over next time it opens.
   useEffect(() => {
     const now = turns[turns.length - 1]?.step ?? '';
-    if (curtain === 'closed' && (steps[now]?.foldAfter || now === 'young')) setTurns((t) => startOver(t, { step: me?.person ? 'home' : 'hello' }));
+    if (curtain === 'closed' && (!steps[now] || steps[now]?.foldAfter || now === 'young')) setTurns((t) => startOver(t, { step: me?.person ? 'home' : 'hello' }));
   }, [curtain]);
 
   // The line Focus goes along, and the page on stage. A page gone from it (hidden, deleted) leads out of Focus.
@@ -647,7 +647,7 @@ export function App(): JSX.Element {
       onOpen={(s) => { setProfile(false); if (s === 'mine') { setTab('mine'); return; } void feed(s).then((ps) => { if (ps[0]) setFocused({ line: ps, id: ps[0].id }); }, () => undefined); }}
       onTiffin={(id) => { setProfile(false); setFocused({ line: 'uploads', id: `t-${id}` }); }}
       onNewTiffin={() => { setProfile(false); begin('home'); }}
-      onJournal={(id) => { setProfile(false); wanted.current = id; setLoaded(false); setFresh((f) => f + 1); }} onAbout={() => { setProfile(false); begin('about'); }}
+      onJournal={(id) => { setProfile(false); wanted.current = id; setLoaded(false); setFresh((f) => f + 1); }}
       onChanged={async () => setMe(await api.me())} onPlan={async (b) => { await api.plan(b); setRail(await api.rail()); }}
       onLogout={() => { setProfile(false); void api.out().then(async () => { setMe(await api.me()); notify({ title: 'Signed out' }); }); }}
       onDelete={() => { setProfile(false); void api.wipe().then(async () => { setMe(await api.me()); notify({ title: 'Your data is deleted' }); }, () => notify({ title: 'That did not go through' })); }}

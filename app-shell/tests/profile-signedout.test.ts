@@ -19,7 +19,7 @@ const props = (me: Me): Record<string, unknown> => ({
   me: { person: null, joining: null, age: null, google: true, test: false, ...me },
   marks: { like: [], favorite: [], report: [] }, plan: null, hermes: null, onHermesOff: later, onHermesOn: none,
   autoNext: false, onAutoNext: none,
-  onBack: none, onAbout: none, onOpen: none, onTiffin: none, onNewTiffin: none, onChanged: later, onPlan: later,
+  onBack: none, onOpen: none, onTiffin: none, onNewTiffin: none, onChanged: later, onPlan: later,
   onLogout: none, onDelete: none, onSay: none, onTest: none,
 });
 const html = (me: Me): string => renderToStaticMarkup(createElement(Profile as never, props(me) as never));
