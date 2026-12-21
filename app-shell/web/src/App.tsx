@@ -393,7 +393,7 @@ export function App(): JSX.Element {
       setMe(m);
       if (arrival.young || m.age === 'no' && m.joining === null && arrival.join) { begin('young'); return; }
       if ((arrival.join || m.joining) && !m.person) { begin(m.age === 'ok' ? 'agree' : 'born'); return; }
-      if (arrival.error) { notify({ title: 'Google sign-in did not finish' }); begin('hello', false); return; }
+      if (arrival.error) { notify({ title: arrival.error === 'NOT_INVITED' ? 'This test space is open to invited people only' : 'Google sign-in did not finish' }); begin('hello', false); return; }
       if (m.person) begin('home', false);
       if (arrival.ok && m.person) notify({ title: 'Signed in', line: m.person.email });
       if (arrival.chatgpt && m.person) notify(CHATGPT[arrival.chatgpt] ?? { title: 'ChatGPT did not connect' });
