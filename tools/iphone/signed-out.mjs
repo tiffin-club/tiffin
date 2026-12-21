@@ -79,6 +79,8 @@ async function main(argv) {
     await page.locator('.tabs button', { hasText: 'Lounge' }).click(); await settle(); await shot('private-link-then-lounge');
     say(`the Lounge tab from a private page's link (${size.name})`, judgeLounge(await read(page)));
     // Every Lounge page by its link, as the audit opened them (P0-3).
+    // Only these calls count: the private link above answers 403 on purpose (NOT_PUBLIC), and that is the card it shows.
+    bad.length = 0;
     const feed = await (await ctx.request.get(base + '/api/feed?tab=lounge')).json().catch(() => ({ pages: [] }));
     const ids = [...new Set((feed.pages ?? []).map((p) => p.id).filter((x) => /^pg_/.test(x)))];
     for (const [i, pid] of ids.entries()) {
