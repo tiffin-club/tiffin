@@ -69,6 +69,8 @@ describe('a schedule hook', () => {
     const w = await world();
     const id = idOf(await page(w));
     expect(said(await w.one('create_hook', { name: 'weather', kind: 'schedule', url: API, pick: ['temp', 'wind'], into: { temp: 'temp', 'now.wind': 'wind' }, page: id, every: 1800 }))).toMatch(/^Made hook weather: reads api\.example\.org every 30 minutes/);
+    // Before its first run it says so, and when it runs next, with no time it never had.
+    expect(said(await w.one('list_hooks', {}))).toMatch(/into page pg_[a-z0-9]+; not run yet, next /);
     const versions = said(await w.one('list_page_versions', { id }));
     const t0 = Date.now();
     expect(await runDue(w.env, w.a.get, t0)).toEqual([{ id: w.hook('weather').id, status: 'changed' }]);

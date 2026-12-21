@@ -683,7 +683,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           }
           if (name === 'list_hooks') {
             const l = await hooksOf(at.DB, who.person, place);
-            return ok(m.id, text(l.length ? l.map((h) => `${h.name} (${h.kind}${h.every_s ? `, every ${Math.round(h.every_s / 60)} min` : ''}${h.active ? '' : ', paused after failing: run_hook takes it up again'}): ${new URL(h.source_url).host} into ${h.page_id ? 'page ' : 'dataset '}${h.target}; last ${h.last_status ?? 'not run yet'} at ${when(h.last_at)}${h.kind === 'schedule' && h.active ? `, next ${when(h.next_at)}` : ''}`).join('\n') : 'No hooks yet: create_hook makes one.'));
+            return ok(m.id, text(l.length ? l.map((h) => `${h.name} (${h.kind}${h.every_s ? `, every ${Math.round(h.every_s / 60)} min` : ''}${h.active ? '' : ', paused after failing: run_hook takes it up again'}): ${new URL(h.source_url).host} into ${h.page_id ? 'page ' : 'dataset '}${h.target}; ${h.last_at ? `last ${h.last_status} at ${when(h.last_at)}` : 'not run yet'}${h.kind === 'schedule' && h.active ? `, next ${when(h.next_at)}` : ''}`).join('\n') : 'No hooks yet: create_hook makes one.'));
           }
           const h = await hookNamed(at.DB, who.person, place, args.name);
           if (!h) return ok(m.id, text(HOOK_SAID.NO_HOOK!, true));
