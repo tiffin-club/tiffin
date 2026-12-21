@@ -195,8 +195,8 @@ const TOOLS = [
     // which must be the text/html;profile=mcp-app view (src/connector/card.ts).
     _meta: { 'openai/outputTemplate': CARD_URI, ui: { resourceUri: APP_URI }, 'openai/toolInvocation/invoking': 'Keeping it in your Mine', 'openai/toolInvocation/invoked': 'In your Mine' },
   },
-  // Owner 2026-12-21: a page fixed in place, under the same id and link. Destructive: its whole html
-  // is replaced, so Claude and ChatGPT ask the person first.
+  // Owner 2026-12-21: a page fixed in place, under the same id and link. Not destructive (owner 12-21, after the
+  // approval sheet on every fix): each version is kept and revert_page brings one back, as set_page_data's data is.
   {
     name: 'update_page',
     description: 'Change a page you put up on tiffin, under the same link: when the person asks to fix or change a page of theirs, send its whole html again (or an upload_id) with its id, instead of publishing another page. Its link, comments, views and place in the Lounge stay. It is checked at the same gate as a new page; until it passes, the page keeps playing as it was. Files you send join or replace the page\'s files of the same path; the ones you do not send stay. Title, subtitle, cover, color and data stay as they are unless you send them. Say in change_description, in one line the person would read, what you changed.',
@@ -213,7 +213,7 @@ const TOOLS = [
       color: { type: 'string', description: 'Its ground colour while it loads, as #rrggbb' },
       category: PUBLISH_PROPS.category, tags: PUBLISH_PROPS.tags, audience: PUBLISH_PROPS.audience, datasets: PUBLISH_PROPS.datasets,
     }, required: ['id', 'change_description'], additionalProperties: false },
-    annotations: { title: 'Change a page of mine', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    annotations: { title: 'Change a page of mine', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     _meta: { 'openai/outputTemplate': CARD_URI, ui: { resourceUri: APP_URI }, 'openai/toolInvocation/invoking': 'Changing the page', 'openai/toolInvocation/invoked': 'Changed' },
   },
   // P0-2 (2026-12-21): a page's history, read and brought back. A restore is a new version; no version is ever removed by it.
