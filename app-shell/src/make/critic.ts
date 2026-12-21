@@ -6,6 +6,7 @@ import { LOOKED, pinnedThree } from '../play/three.js';
 import { withFloor } from './safe.js';
 import { withStore } from '../play/bridge.js';
 import { withWorkers } from '../play/workers.js';
+import { withCanvas } from '../play/canvas.js';
 import { GOOGLE_DIR } from '../play/googlefonts.js';
 
 /*
@@ -115,7 +116,8 @@ export const SPREAD = `(function(){var W=innerWidth,H=innerHeight,lo=W,hi=0;
  * and under nine tenths of the screen, painted in one flat fill or a border, holding no words, no picture, no drawing,
  * and nothing painted inside it (a band drawn of painted parts is a drawing, not a void), and not see-through (a
  * translucent slab is a shade laid over something, as a carousel dims its far cards; so is a fill seen through by its own
- * alpha or its blend mode, as the colour grade the stage's rules lay over every front, staging 12-17). A picture that did not load and a
+ * alpha or its blend mode, as the colour grade the stage's rules lay over every front, staging 12-17), and not inside a box
+ * no one sees (opacity 0: the HTML-in-Canvas polyfill lays a canvas's children there, unseen, to be hit, 12-21). A picture that did not load and a
  * canvas that never drew are GEOMETRY's (src/make/geometry.ts).
  * Each is named as the builder can find it: tag, id or first class, size and place. At most six.
  */
@@ -128,6 +130,7 @@ export const VOIDS = `(function(){var out=[],W=innerWidth,H=innerHeight;
     var s=getComputedStyle(e);if(s.display==='none'||s.visibility==='hidden'||parseFloat(s.opacity)<1||s.mixBlendMode!=='normal'||/rgba\\([^)]*,\\s*0?\\.\\d+\\)/.test(s.backgroundColor))return;
     function painted(x){var t=getComputedStyle(x);return !/rgba\\(0, 0, 0, 0\\)|transparent/.test(t.backgroundColor)||parseFloat(t.borderTopWidth)>0||parseFloat(t.borderLeftWidth)>0||t.backgroundImage!=='none'}
     if(!painted(e)||s.backgroundImage!=='none'||(e.textContent||'').trim()||e.querySelector(FULL))return;
+    for(var up=e.parentElement;up;up=up.parentElement){if(parseFloat(getComputedStyle(up).opacity)===0)return}
     var inner=e.querySelectorAll('*');for(var i=0;i<inner.length;i++){if(painted(inner[i]))return}
     if(boxes.some(function(b){return b.contains(e)||e.contains(b)}))return;boxes.push(e);out.push('an empty box'+at(e))});
   return out.slice(0,6)})()`;
@@ -222,7 +225,9 @@ export function forLook(html: string): string {
   // same three.js the page is served with, from jsdelivr (it has no address of its own), and the floor it is served with.
   // And the store and the workers it is played with (src/play/bridge.ts withStore, src/play/workers.ts): a page that
   // keeps things or starts a worker on its own file is not heard throwing here alone.
-  const h = withWorkers(withStore(withFloor(pinnedThree(withKitInline(namedScripts(withoutKeptFonts(html))), LOOKED))));
+  // And the HTML-in-Canvas polyfill where the page names the API, where /play puts it (src/play/canvas.ts withCanvas): the
+  // look plays as an iPhone in a box with none of it, so without it a page an iPhone plays was refused for a blank canvas.
+  const h = withWorkers(withStore(withCanvas(withFloor(pinnedThree(withKitInline(namedScripts(withoutKeptFonts(html))), LOOKED)))));
   const first = `<base href="${LOOK_BASE}">` + METER, head = h.match(/<head[^>]*>/i);
   return head?.index !== undefined ? h.slice(0, head.index + head[0].length) + first + h.slice(head.index + head[0].length) : first + h;
 }
