@@ -14,12 +14,25 @@ import { audit } from '../admin/audit.js';
  */
 export interface ConnectorEnv { DB?: D1Database; APP_ORIGIN?: string }
 export const SCOPE = 'tiffins';
+/**
+ * What an app may do (security review 12-21, A2), each allowed or not on the consent screen. Reading the person's tiffins
+ * and pages needs none of them. `tiffins`, the one scope there was, is all five: an app that asks for it, or for nothing,
+ * is offered all five, and a token of before holds all five.
+ */
+export const SCOPES = ['pages:create', 'pages:edit', 'pages:trash', 'datasets', 'journal'] as const;
+export type Scope = (typeof SCOPES)[number];
+/** The scopes an app asked for, by the `scope` it sent. */
+export function asked(scope: string | null): Scope[] {
+  const said = (scope ?? '').split(/\s+/).filter(Boolean);
+  const known = SCOPES.filter((x) => said.includes(x));
+  return said.includes(SCOPE) || !known.length ? [...SCOPES] : known;
+}
 const ACCESS_S = 3600, REFRESH_S = 90 * 86_400, ASK_S = 600, CODE_S = 300;
 /** A used refresh token is kept this long, to see it come back; a reuse within GRACE_MS is the app's own retry. */
 const USED_KEPT_MS = 7 * 86_400_000, GRACE_MS = 30_000;
 
-interface Ask { app: string; name: string; redirect: string; challenge: string; state: string }
-interface Code { app: string; person: string; redirect: string; challenge: string }
+interface Ask { app: string; name: string; redirect: string; challenge: string; state: string; scopes?: Scope[] }
+interface Code { app: string; person: string; redirect: string; challenge: string; scopes?: Scope[] }
 
 const sha = async (s: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))), (b) => b.toString(16).padStart(2, '0')).join('');
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
@@ -39,11 +52,11 @@ const goodRedirect = (u: unknown): u is string => {
 export function metadata(env: ConnectorEnv): { resource: Record<string, unknown>; server: Record<string, unknown> } {
   const o = env.APP_ORIGIN ?? '';
   return {
-    resource: { resource: o + '/mcp', authorization_servers: [o], scopes_supported: [SCOPE], bearer_methods_supported: ['header'] },
+    resource: { resource: o + '/mcp', authorization_servers: [o], scopes_supported: [SCOPE, ...SCOPES], bearer_methods_supported: ['header'] },
     server: {
       issuer: o, authorization_endpoint: o + '/oauth/authorize', token_endpoint: o + '/oauth/token', registration_endpoint: o + '/oauth/register',
       response_types_supported: ['code'], grant_types_supported: ['authorization_code', 'refresh_token'], code_challenge_methods_supported: ['S256'],
-      token_endpoint_auth_methods_supported: ['none'], scopes_supported: [SCOPE],
+      token_endpoint_auth_methods_supported: ['none'], scopes_supported: [SCOPE, ...SCOPES],
     },
   };
 }
@@ -81,7 +94,10 @@ export async function authorize(request: Request, env: ConnectorEnv): Promise<Re
     if (a.state) back.searchParams.set('state', a.state);
     if (form?.get('decision') !== 'allow') { back.searchParams.set('error', 'access_denied'); return to(back.toString()); }
     const code = randomId(32);
-    await hold(db, 'ocode:' + code, { app: a.app, person: c.person, redirect: a.redirect, challenge: a.challenge } satisfies Code, CODE_S);
+    // Only what it asked for and the person left ticked (A2).
+    const given = form?.getAll('scope').map(String) ?? [];
+    const scopes = (a.scopes ?? [...SCOPES]).filter((x) => given.includes(x));
+    await hold(db, 'ocode:' + code, { app: a.app, person: c.person, redirect: a.redirect, challenge: a.challenge, scopes } satisfies Code, CODE_S);
     back.searchParams.set('code', code);
     return to(back.toString());
   }
@@ -95,7 +111,7 @@ export async function authorize(request: Request, env: ConnectorEnv): Promise<Re
     if (!app || !app.redirects.includes(redirect)) return fail('invalid_client');
     const challenge = q.get('code_challenge') ?? '';
     if (q.get('response_type') !== 'code' || q.get('code_challenge_method') !== 'S256' || !/^[A-Za-z0-9_-]{43,128}$/.test(challenge)) return fail('invalid_request');
-    ask = { app: app.id, name: app.name, redirect, challenge, state: (q.get('state') ?? '').slice(0, 4096) };
+    ask = { app: app.id, name: app.name, redirect, challenge, state: (q.get('state') ?? '').slice(0, 4096), scopes: asked(q.get('scope')) };
     askId = randomId(24);
   }
   if (!ask) return fail('invalid_request');
@@ -109,17 +125,17 @@ export async function authorize(request: Request, env: ConnectorEnv): Promise<Re
   }
   const csrf = randomId(24);
   await hold(db, 'ocsrf:' + csrf, { ask: askId, person: person.id }, ASK_S);
-  return consentPage({ app: ask.name, host: new URL(ask.redirect).host, who: person.email, csrf });
+  return consentPage({ app: ask.name, host: new URL(ask.redirect).host, who: person.email, csrf, scopes: ask.scopes ?? [...SCOPES] });
 }
 
-async function issue(db: D1Database, app: string, person: string, family: string, now = Date.now(), audience: string | null = null): Promise<Response> {
+async function issue(db: D1Database, app: string, person: string, family: string, now = Date.now(), audience: string | null = null, scope: string | null = null): Promise<Response> {
   const access = randomId(32), refresh = randomId(32);
   await db.batch([
     db.prepare('DELETE FROM app_tokens WHERE expires_at < ?').bind(now),
-    db.prepare('INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at, family, audience) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(await sha(access), 'access', person, app, now + ACCESS_S * 1000, family, audience),
-    db.prepare('INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at, family, audience) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(await sha(refresh), 'refresh', person, app, now + REFRESH_S * 1000, family, audience),
+    db.prepare('INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at, family, audience, scope) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(await sha(access), 'access', person, app, now + ACCESS_S * 1000, family, audience, scope),
+    db.prepare('INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at, family, audience, scope) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(await sha(refresh), 'refresh', person, app, now + REFRESH_S * 1000, family, audience, scope),
   ]);
-  return json({ access_token: access, token_type: 'Bearer', expires_in: ACCESS_S, refresh_token: refresh, scope: SCOPE });
+  return json({ access_token: access, token_type: 'Bearer', expires_in: ACCESS_S, refresh_token: refresh, scope: scope ?? SCOPE });
 }
 
 /*
@@ -131,8 +147,8 @@ async function issue(db: D1Database, app: string, person: string, family: string
 async function rotate(db: D1Database, presented: string, client: string, now: number, audience: string | null): Promise<Response> {
   const hash = await sha(presented);
   // A token of before this has no family: it is given one now, with the pair that replaces it.
-  const r = await db.prepare("UPDATE app_tokens SET used_at = ?, expires_at = MIN(expires_at, ?), family = COALESCE(family, ?) WHERE hash = ? AND kind = 'refresh' AND used_at IS NULL AND expires_at > ? AND (audience IS NULL OR ? IS NULL OR audience = ?) RETURNING person_id, app_id, family").bind(now, now + USED_KEPT_MS, 'f_' + randomId(16), hash, now, audience, audience).first<{ person_id: string; app_id: string; family: string }>();
-  if (r) return r.app_id === client ? issue(db, r.app_id, r.person_id, r.family, now, audience) : fail('invalid_grant');
+  const r = await db.prepare("UPDATE app_tokens SET used_at = ?, expires_at = MIN(expires_at, ?), family = COALESCE(family, ?) WHERE hash = ? AND kind = 'refresh' AND used_at IS NULL AND expires_at > ? AND (audience IS NULL OR ? IS NULL OR audience = ?) RETURNING person_id, app_id, family, scope").bind(now, now + USED_KEPT_MS, 'f_' + randomId(16), hash, now, audience, audience).first<{ person_id: string; app_id: string; family: string; scope: string | null }>();
+  if (r) return r.app_id === client ? issue(db, r.app_id, r.person_id, r.family, now, audience, r.scope) : fail('invalid_grant');
   const used = await db.prepare("SELECT person_id, app_id, family, used_at FROM app_tokens WHERE hash = ? AND kind = 'refresh' AND used_at IS NOT NULL AND (audience IS NULL OR ? IS NULL OR audience = ?)").bind(hash, audience, audience).first<{ person_id: string; app_id: string; family: string; used_at: number }>();
   if (used && now - used.used_at > GRACE_MS) {
     await db.prepare('DELETE FROM app_tokens WHERE family = ?').bind(used.family).run();
@@ -149,18 +165,18 @@ export async function token(request: Request, db: D1Database, now = Date.now(), 
   if (get('grant_type') === 'authorization_code') {
     const c = await take<Code>(db, 'ocode:' + get('code'));
     if (!c || c.app !== get('client_id') || c.redirect !== get('redirect_uri') || (await challengeOf(get('code_verifier'))) !== c.challenge) return fail('invalid_grant');
-    return issue(db, c.app, c.person, 'f_' + randomId(16), now, audience);
+    return issue(db, c.app, c.person, 'f_' + randomId(16), now, audience, (c.scopes ?? [...SCOPES]).join(' '));
   }
   if (get('grant_type') === 'refresh_token') return rotate(db, get('refresh_token'), get('client_id'), now, audience);
   return fail('unsupported_grant_type');
 }
 
-/** The person an app's access token stands for, and the app; a token another origin gave out is not taken here (A2). */
-export async function bearer(request: Request, db: D1Database, audience: string | null = null): Promise<{ person: string; app: string } | null> {
+/** The person an app's access token stands for, the app, and what it may do; a token another origin gave out is not taken here (A2). */
+export async function bearer(request: Request, db: D1Database, audience: string | null = null): Promise<{ person: string; app: string; scopes: Scope[] } | null> {
   const t = (request.headers.get('authorization') ?? '').match(/^Bearer ([A-Za-z0-9_-]{20,100})$/)?.[1];
   if (!t) return null;
-  const r = await db.prepare("SELECT t.person_id, t.app_id FROM app_tokens t WHERE t.hash = ? AND t.kind = 'access' AND t.expires_at > ? AND (t.audience IS NULL OR ? IS NULL OR t.audience = ?) AND NOT EXISTS (SELECT 1 FROM app_paused p WHERE p.person_id = t.person_id AND p.app_id = t.app_id)").bind(await sha(t), Date.now(), audience, audience).first<{ person_id: string; app_id: string }>();
-  return r && { person: r.person_id, app: r.app_id };
+  const r = await db.prepare("SELECT t.person_id, t.app_id, t.scope FROM app_tokens t WHERE t.hash = ? AND t.kind = 'access' AND t.expires_at > ? AND (t.audience IS NULL OR ? IS NULL OR t.audience = ?) AND NOT EXISTS (SELECT 1 FROM app_paused p WHERE p.person_id = t.person_id AND p.app_id = t.app_id)").bind(await sha(t), Date.now(), audience, audience).first<{ person_id: string; app_id: string; scope: string | null }>();
+  return r && { person: r.person_id, app: r.app_id, scopes: r.scope === null ? [...SCOPES] : SCOPES.filter((x) => r.scope!.split(' ').includes(x)) };
 }
 
 /** The apps a person has connected, each name once (an app that registers again is the same app), and whether it can still renew its access and is switched on. */

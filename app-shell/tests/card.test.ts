@@ -34,7 +34,7 @@ function world() {
   /** A person who signs in to tiffin once and connects ChatGPT: their connection's token. */
   const connected = async (): Promise<string> => {
     const jar = new Map<string, string>();
-    const browser = async (path: string, init: { method?: string; json?: unknown; form?: Record<string, string> } = {}): Promise<Response> => {
+    const browser = async (path: string, init: { method?: string; json?: unknown; form?: Record<string, string> | string[][] } = {}): Promise<Response> => {
       const headers = new Headers({ cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') });
       if (init.json !== undefined) headers.set('x-tiffin', '1');
       const body = init.form ? new URLSearchParams(init.form) : init.json !== undefined ? JSON.stringify(init.json) : undefined;
@@ -48,8 +48,10 @@ function world() {
     await browser('/auth/test', { method: 'POST', json: {} });
     await browser('/api/age', { method: 'POST', json: { year: 1990 } });
     await browser('/api/join', { method: 'POST', json: {} });
-    const csrf = (await (await browser('/oauth/authorize?' + q)).text()).match(/name="csrf" value="([^"]+)"/)![1]!;
-    const code = new URL((await browser('/oauth/authorize', { method: 'POST', form: { csrf, decision: 'allow' } })).headers.get('location')!).searchParams.get('code')!;
+    const page = await (await browser('/oauth/authorize?' + q)).text(), csrf = page.match(/name="csrf" value="([^"]+)"/)![1]!;
+    // A browser sends the ticked boxes, all of them as the page stands (A2).
+    const ticked = [...page.matchAll(/name="scope" value="([^"]+)" checked/g)].map((m) => ['scope', m[1]!]);
+    const code = new URL((await browser('/oauth/authorize', { method: 'POST', form: [['csrf', csrf], ['decision', 'allow'], ...ticked] })).headers.get('location')!).searchParams.get('code')!;
     return ((await (await app('/oauth/token', { form: { grant_type: 'authorization_code', code, client_id: reg.client_id, redirect_uri: BACK, code_verifier: VERIFIER } })).json()) as { access_token: string }).access_token;
   };
   type Answer = { result?: Record<string, unknown> & { content?: { text: string }[]; isError?: boolean; structuredContent?: Record<string, unknown> }; error?: unknown };
