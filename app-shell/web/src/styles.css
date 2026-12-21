@@ -629,8 +629,9 @@ a.fix[data-fix='reconnect'] { background: var(--t1); color: var(--deep); }
 .pc-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .pc-out { display: grid; place-items: center; height: 72px; background: var(--raised); color: var(--t1); font-weight: 500; text-decoration: none; }
 /* The curtain's foot: a pull up there shrinks it; nothing is drawn. */
-/* no band: the video's edge is the joint, and the catch hangs below it over the app's top, so a thumb on the joint lands on it */
-.pc-pull { position: absolute; z-index: 1; left: 0; right: 0; top: 100%; height: 44px; touch-action: none; cursor: grab; }
+/* no band: the video's edge is the joint, and the catch hangs below it over the app's top, so a thumb on the joint lands on it;
+   it ends where the header begins (`.header` top), 44 px on an iPhone with a notch or island, shorter on one without */
+.pc-pull { position: absolute; z-index: 1; left: 0; right: 0; top: 100%; height: min(44px, calc(var(--safe-top) + 4px)); touch-action: none; cursor: grab; }
 /* The small window: in a corner, clear of the header and the rail; a tap grows it back, a carry moves it, a throw ends it. */
 .pcurtain[data-mini='true'] { left: auto; right: 12px; top: calc(var(--safe-top) + 64px); width: 176px; padding: 0; border-radius: 14px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .08); transform-origin: 100% 0; animation: pc-shrink 380ms var(--ease) both; }
 .pcurtain[data-mini='true'][data-corner='tl'] { right: auto; left: 12px; transform-origin: 0 0; }
