@@ -10,20 +10,7 @@ import { bearer } from './oauth.js';
 import { historyOf, pagesIn, patchData, publishPage, revertPage, rowOf, updatePage } from '../page/bundle.js';
 import { current, versionOf } from '../page/versions.js';
 import { trashOf, trashPage, untrashPage } from '../page/trash.js';
-import { createHook, EVERY_FLOOR, EVERY_MOST, hookNamed, hooksOf, HOOKS_A_PERSON, runHook } from '../hook/hooks.js';
 import { createDataset, DATASET_CHARS, DATASET_ROWS, DATASETS_A_PERSON, dropDataset, listDatasets, PAGE_DATASETS, PLAY_CHARS, readDataset, ROW_CHARS, ROWS_A_CALL, writeRows } from '../page/datasets.js';
-/** What a hook tool says when it refuses. */
-const HOOK_SAID: Record<string, string> = {
-  NO_HOOK: 'The person has no hook of that name here: list_hooks names theirs.',
-  BAD_NAME: 'A hook\'s name is lower-case letters, digits, - and _, up to 40.',
-  BAD_KIND: 'kind is schedule or webhook.',
-  BAD_SOURCE: 'url is a public https address with no key, token or password in it, and pick one to ten JSON dot paths.',
-  BAD_TARGET: 'Give page (an id of the person\'s page that is up) or dataset (a name of theirs, list_datasets), one of them.',
-  BAD_INTO: 'into maps one to ten targets to picked paths: page data dot paths for a page, row keys (letters, digits, - and _) for a dataset; each value one of pick.',
-  BAD_EVERY: `every is ${EVERY_FLOOR} to ${EVERY_MOST} seconds.`,
-  HOOK_LIMIT: `The person keeps ${HOOKS_A_PERSON} hooks at most: delete_hook one they no longer use, when they say so.`,
-  HOOK_EXISTS: 'The person already has a hook of that name: give another, or delete_hook it first when they say so.',
-};
 /** What a dataset tool says when it refuses. */
 const DATA_SAID: Record<string, string> = {
   NO_DATASET: 'The person has no dataset of that name here: list_datasets names theirs.',
@@ -323,40 +310,6 @@ const TOOLS = [
     description: 'Take one of the person\'s datasets away, rows and all, when they ask. A page that reads it gets null from then on. It cannot be brought back.',
     inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'The dataset\'s name' } }, required: ['name'], additionalProperties: false },
     annotations: { title: 'Delete my dataset', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-  },
-  // Owner 2026-12-21: hooks, a public JSON API read into a page or a dataset by plain code, no model.
-  {
-    name: 'create_hook',
-    description: `Keep a page's data or a dataset's rows from a public JSON API with no model: tiffin reads the API by plain code and copies the picked values in. kind schedule: every \`every\` seconds (${EVERY_FLOOR} at the least, a day if left out); kind webhook: whenever the address in the answer is called with its key (shown once: give it to the person, never repeat it). A read whose answer did not change writes nothing. url: public https, no key, token or password in it, no redirect. pick: the JSON dot paths read. into: for a page, {page data dot path: picked path}; for a dataset, {row key: picked path}. Give page (its id) or dataset (its name), not both. ${HOOKS_A_PERSON} hooks at most.`,
-    inputSchema: { type: 'object', properties: {
-      name: { type: 'string', description: 'Its name, lower-case letters, digits, - and _' },
-      kind: { type: 'string', enum: ['schedule', 'webhook'] },
-      url: { type: 'string', description: 'The API, a public https address with no key, token or password in it' },
-      pick: { type: 'array', minItems: 1, maxItems: 10, items: { type: 'string' }, description: 'The JSON dot paths to read, such as "current.temperature_2m"' },
-      into: { type: 'object', additionalProperties: { type: 'string' }, description: 'Where each picked path goes: {page data path or row key: picked path}, at most ten' },
-      page: { type: 'string', description: 'A page of the person\'s, pg_...' },
-      dataset: { type: 'string', description: 'Or a dataset of the person\'s, by name' },
-      every: { type: 'integer', minimum: EVERY_FLOOR, maximum: EVERY_MOST, description: 'For schedule: seconds between reads' },
-    }, required: ['name', 'kind', 'url', 'pick', 'into'], additionalProperties: false },
-    annotations: { title: 'Keep a page or dataset from an API', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-  },
-  {
-    name: 'list_hooks',
-    description: 'The person\'s hooks: each one\'s source, target, when it runs, and how its last runs went. A hook that failed five times in a row is paused until run_hook succeeds.',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    annotations: { title: 'My hooks', readOnlyHint: true, openWorldHint: false },
-  },
-  {
-    name: 'run_hook',
-    description: 'Run one of the person\'s hooks now: tiffin reads its API and writes what changed. Answers whether it changed, not what the API said.',
-    inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'The hook\'s name' } }, required: ['name'], additionalProperties: false },
-    annotations: { title: 'Run my hook now', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-  },
-  {
-    name: 'delete_hook',
-    description: 'Stop one of the person\'s hooks for good: it reads nothing more, and its webhook address stops answering. What it wrote stays.',
-    inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'The hook\'s name' } }, required: ['name'], additionalProperties: false },
-    annotations: { title: 'Delete my hook', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   },
   {
     name: 'tiffin_pages',
@@ -670,29 +623,6 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           if ('error' in w) return ok(m.id, text(DATA_SAID[w.error]!, true));
           console.log(JSON.stringify({ level: 'info', event: 'dataset.write', by, put: w.put, removed: w.removed }));
           return ok(m.id, text(`${String(args.name)}: ${w.put} put, ${w.removed} taken out; now ${w.rows} row${w.rows === 1 ? '' : 's'}, ${Math.ceil(w.chars / 1024)} KB.`));
-        }
-        if (name === 'create_hook' || name === 'list_hooks' || name === 'run_hook' || name === 'delete_hook') {
-          if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
-          const at = { ...env, DB: env.DB!, R2: env.R2 }, place = at.PLACE ?? '';
-          const when = (t: number | null): string => (t ? new Date(t).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'never');
-          if (name === 'create_hook') {
-            const c = await createHook(at, who.person, args);
-            if ('error' in c) return ok(m.id, text(HOOK_SAID[c.error]!, true));
-            const h = c.hook;
-            return ok(m.id, text(`Made hook ${h.name}: ${h.kind === 'schedule' ? `reads ${new URL(h.source_url).host} every ${Math.round(h.every_s! / 60)} minutes, the first time at the clock's next turn (or run_hook now)` : `reads ${new URL(h.source_url).host} each time this is called:\nPOST ${origin}/api/hooks/${h.id}/run\nwith the header x-tiffin-hook-key: ${c.key}\nThe key is shown this once: give it to the person to keep, and do not repeat it.`}`));
-          }
-          if (name === 'list_hooks') {
-            const l = await hooksOf(at.DB, who.person, place);
-            return ok(m.id, text(l.length ? l.map((h) => `${h.name} (${h.kind}${h.every_s ? `, every ${Math.round(h.every_s / 60)} min` : ''}${h.active ? '' : ', paused after failing: run_hook takes it up again'}): ${new URL(h.source_url).host} into ${h.page_id ? 'page ' : 'dataset '}${h.target}; ${h.last_at ? `last ${h.last_status} at ${when(h.last_at)}` : 'not run yet'}${h.kind === 'schedule' && h.active ? `, next ${when(h.next_at)}` : ''}`).join('\n') : 'No hooks yet: create_hook makes one.'));
-          }
-          const h = await hookNamed(at.DB, who.person, place, args.name);
-          if (!h) return ok(m.id, text(HOOK_SAID.NO_HOOK!, true));
-          if (name === 'delete_hook') {
-            await at.DB.prepare('DELETE FROM hooks WHERE id = ?').bind(h.id).run();
-            return ok(m.id, text(`Hook ${h.name} is stopped for good. What it wrote stays.`));
-          }
-          const r = await runHook(at, h, get);
-          return ok(m.id, text(`${h.name}: ${r.status}${r.wrote ? `, ${r.wrote} value${r.wrote === 1 ? '' : 's'} written` : ''}${r.error ? ` (${r.error})` : ''}.`, r.status === 'failed'));
         }
         if (name === 'page_status') {
           const id = String(args.id ?? '');

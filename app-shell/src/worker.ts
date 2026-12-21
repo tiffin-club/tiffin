@@ -1,6 +1,5 @@
 import { purgeVersions } from './page/versions.js';
 import { purgeTrash } from './page/trash.js';
-import { hookRoute, runDue } from './hook/hooks.js';
 import { lookDue } from './page/due.js';
 import { THREE_DIR } from './play/three.js';
 import { once } from './run/lease.js';
@@ -89,8 +88,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     return Response.json({ ok: beat ? beat.ok : true, release: env.RELEASE ?? null }, { headers: { 'cache-control': 'no-store', ...PUBLIC } });
   }
   if (url.pathname === '/manifest.webmanifest') return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=300', ...PUBLIC } });
-  // A webhook (src/hook/hooks.ts) is called by a machine with its key: first, so no guard of a person's request answers it.
-  const answered = (await hookRoute(request, env as never)) ?? (await admin(request, env as never)) ?? (await account(request, env)) ?? (await rails(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await making(request, env)) ?? (await marks(request, env)) ?? (await signals(request, env)) ?? (await squirrel(request, env)) ?? (await reports(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await gateway(request, env)) ?? (await hear(request, env)) ?? (await youtube(request));
+  const answered = (await admin(request, env as never)) ?? (await account(request, env)) ?? (await rails(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await making(request, env)) ?? (await marks(request, env)) ?? (await signals(request, env)) ?? (await squirrel(request, env)) ?? (await reports(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await gateway(request, env)) ?? (await hear(request, env)) ?? (await youtube(request));
   if (answered) {
     for (const [k, v] of Object.entries(PUBLIC)) answered.headers.set(k, v);
     return answered;
@@ -186,8 +184,6 @@ export default {
     if (db && env.R2) ctx.waitUntil(once(db, 'versions', () => purgeVersions({ DB: db, R2: env.R2! })).then((v) => { if (v?.length) console.log(JSON.stringify({ event: 'versions_purged', pages: v.length, dropped: v.reduce((n, x) => n + x.dropped, 0) })); }));
     // A page 30 days in the Trash is erased (src/page/trash.ts).
     if (db && env.R2) ctx.waitUntil(once(db, 'trash', () => purgeTrash({ DB: db, R2: env.R2! })).then((n) => { if (n) console.log(JSON.stringify({ event: 'trash_purged', pages: n })); }));
-    // Hooks (src/hook/hooks.ts): the public APIs people agreed, read with no model, in every place.
-    if (db && env.R2) ctx.waitUntil(once(db, 'hooks', () => runDue({ ...env, DB: db, R2: env.R2! })).then((r) => { if (r?.length) console.log(JSON.stringify({ event: 'hooks_ran', ran: r.length, changed: r.filter((x) => x.status === 'changed').length, failed: r.filter((x) => x.status === 'failed').length })); }));
     if (db && env.RUNS) ctx.waitUntil(once(db, 'keep', () => queueDue(env)).then((sent) => { if (sent?.length) console.log(JSON.stringify({ event: 'keep_queued', runs: sent })); }));
     else if (db) ctx.waitUntil(once(db, 'keep', () => keepDue(env)).then((kept) => { if (kept?.length) console.log(JSON.stringify({ event: 'kept', kept })); }));
   },
