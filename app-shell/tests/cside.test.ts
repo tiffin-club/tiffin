@@ -63,7 +63,7 @@ describe('C-Side, the box that reads a site as it is drawn', () => {
     const src = at('box/server.mjs');
     // Logged before the route decides, so what the work net aborts is in the log too; data:, blob: and about: are the page's own.
     expect(src).toMatch(/let ok = u\.startsWith\('data:'\)[^\n]*\n\s*if \(!ok && asked\.size < 30 && \['script', 'fetch', 'xhr', 'websocket'\]\.includes\(type\)\) asked\.add\(u\.slice\(0, 300\)\);/);
-    expect(src).toMatch(/return \{ ok: true, [^}]*errors, asked: \[\.\.\.asked\] \};/);
+    expect(src).toMatch(/return \{ ok: true, [^}]*errors, asked: \[\.\.\.asked\][,\s]/);
     expect(src).toMatch(/return \{ ok: false, [^}]*errors, asked: \[\.\.\.asked\] \};/);
   });
 

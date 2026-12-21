@@ -13,6 +13,7 @@ is not used.
 - **Box API:** `box/server.mjs` (as in Campsite): `/load` takes `{page?, files?, loads:[{url|html, viewport, net, steps}]}`. `files` are a page's own
   (`{name, type, base64}`), answered under `box/page.mjs` `OWN`, where the page's `<base href>` points, at every path it
   plays at when served (`/play/<id>/<path>`).
+- **Hand:** a `/load` step `{touch: {path}}` puts a real finger on the page through the browser's own input (`box/hand.mjs`): one point is a tap, more a drag. A load with `maxMs` gives back what it did by then (`cut`), and with `compare` says of each shot how much of the screen changed since the one before (`seen`).
 - **Deploy:** `.github/workflows/cside.yml` on changes here, staging only. Needs Docker, and a Cloudflare token with
   Containers edit besides Workers Scripts edit.
 - **Checks:** `app-shell/tests/cside.test.ts` (no address of its own, script hosts in step, nothing secret in).
