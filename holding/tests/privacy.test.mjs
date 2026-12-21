@@ -37,3 +37,9 @@ test('has a Korean section, the privacy contact and the date', async () => {
   assert.match(html, /mailto:ckiwon7@gmail\.com/);
   assert.match(text(html), /Last updated: 2026-12-10/);
 });
+
+test('a deleted page waits 30 days in the Trash, said in both languages', async () => {
+  const t = text(await page());
+  assert.match(t, /A page you delete waits 30 days in Trash/);
+  assert.match(t, /삭제한 페이지는 프로필의 휴지통에서 30일 동안/);
+});
