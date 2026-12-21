@@ -109,6 +109,18 @@ const base64Of = (b: Uint8Array): string => {
  * the build's own: publish_page asks for a relative build (Vite: base './').
  */
 export const rooted = (html: string): string => html.replace(/(\s(?:src|href)\s*=\s*["'])\.?\/assets\//gi, '$1assets/');
+/**
+ * The files a page's look is sent (src/make/critic.ts forLook): every file it has, since the look finds each where the
+ * page asks for it, from its html or at run time from a script (a fetch, an import, a worker, 'img/' + n + '.jpg').
+ * Past what C-Side's box takes in one body (LOOK_MAX), only the files the html or its text files name; if those are still
+ * too many, the publish keeps the page unchecked.
+ */
+export function lookFilesOf(html: string, assets: readonly { name: string; type: string; bytes: Uint8Array }[]): { name: string; type: string; base64: string }[] {
+  const all = assets.map((a) => ({ name: a.name, type: a.type, base64: base64Of(a.bytes) }));
+  if (html.length + all.reduce((n, f) => n + f.base64.length, 0) <= LOOK_MAX) return all;
+  const texts = [html, ...assets.filter((a) => /\.(m?js|css|json|html?|svg|txt)$/i.test(a.name)).map((a) => new TextDecoder().decode(a.bytes))];
+  return all.filter((f) => texts.some((t) => t.includes(f.name.split('/').pop()!)));
+}
 const newId = (): string => 'pg_' + Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => b.toString(36).padStart(2, '0')).join('');
 const text = (v: unknown, max: number): string | null => {
   if (typeof v !== 'string') return null;
@@ -279,8 +291,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   let advice = [...(hold === 'advise' ? gate.map((f) => f.says) : []), ...clean.tell, ...filesClean.tell];
   let unchecked = false, deferred = false, judged: Gates | null = null;
   const look = playedBy(by);
-  // Only the files its html names go to the look, inlined there (src/make/critic.ts forLook); the rest it never reaches.
-  const files = look ? assets.filter((a) => html.includes('assets/' + a.name)).map((a) => ({ name: a.name, type: a.type, base64: base64Of(a.bytes) })) : [];
+  const files = look ? lookFilesOf(html, assets) : [];
   // Past what C-Side's box takes in one body it would be refused unseen (413): kept unchecked, without the call.
   if (look && html.length + files.reduce((n, f) => n + f.base64.length, 0) > LOOK_MAX) { unchecked = true; advice.push('kept without being played first: the html and the files it names are too large for tiffin to play them before keeping them'); }
   else if (look) {

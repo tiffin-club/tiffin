@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import { SPEC } from '../src/page/make.js';
-import { BACK_USE, CSIDE_MS, LOOK_BUDGET_MS, MEASURE, PHONE, REPAIR_MS, SPREAD, VIEWPORTS, VOIDS, WIDE, forLook, lookAt, machineFaults, oneLine, refine, type Look } from '../src/make/critic.js';
+import { BACK_USE, CSIDE_MS, LOOK_BUDGET_MS, MEASURE, PHONE, REPAIR_MS, SPREAD, VIEWPORTS, VOIDS, WIDE, LOOK_BASE, forLook, lookAt, machineFaults, oneLine, refine, type Look } from '../src/make/critic.js';
 import { GEOMETRY } from '../src/make/geometry.js';
 
 /*
@@ -31,8 +31,8 @@ describe('the screens it plays', () => {
 });
 
 describe('the look', () => {
-  it('plays the page with its own files inline and the meter first, on the phones, the upright iPad and a wide screen, at once', async () => {
-    const sent: { body: { page?: string; loads: { html?: string; net: string; viewport: { width: number; height: number }; steps: Record<string, unknown>[] }[] }; box: string }[] = [];
+  it('plays the page with its own files beside it and the meter first, on the phones, the upright iPad and a wide screen, at once', async () => {
+    const sent: { body: { page?: string; files?: unknown[]; loads: { html?: string; net: string; viewport: { width: number; height: number }; steps: Record<string, unknown>[] }[] }; box: string }[] = [];
     const CSIDE = fake([{ ok: true, outputs: phone({ ...same, p1: 'S1', p2: 'S2', frames: 6.24 }), errors: ['boom'] }], (body, box) => sent.push({ body, box }));
     const got = await lookAt({ CSIDE }, 'look-run_1', '<!doctype html><html><head><title>x</title></head><body><img src="assets/web-1.jpg"></body></html>', [{ name: 'web-1.jpg', base64: 'QUJD' }]);
     const loads = sent[0]!.body.loads;
@@ -41,7 +41,8 @@ describe('the look', () => {
     expect(loads[0]!.net).toBe('work');
     // The page goes once, beside the loads, and no load carries a copy of it.
     const page = sent[0]!.body.page!;
-    expect(page).toContain('src="data:image/jpeg;base64,QUJD"');
+    expect(page).toContain('src="assets/web-1.jpg"');
+    expect(sent[0]!.body.files).toEqual([{ name: 'web-1.jpg', type: 'image/jpeg', base64: 'QUJD' }]);
     expect(page.indexOf('__tiffinFrames')).toBeLessThan(page.indexOf('<title>'));
     expect(loads.every((l) => l.html === undefined)).toBe(true);
     expect(loads[0]!.steps.filter((s) => s.shot)).toHaveLength(4);
@@ -67,15 +68,13 @@ describe('the look', () => {
     const photo = 'A'.repeat(Math.ceil(400_000 / 3) * 4);
     const files = Array.from({ length: 8 }, (_, i) => ({ name: `p${i}.jpg`, base64: photo }));
     const html = `<!doctype html><html><body>${files.map((f) => `<img src="assets/${f.name}">`).join('')}</body></html>`;
-    let size = 0, body: { page?: string; loads: { html?: string }[] } | undefined;
+    let size = 0, body: { page?: string; files?: unknown[]; loads: { html?: string }[] } | undefined;
     const CSIDE = { fetch: async (_u: string, init: RequestInit) => { size = String(init.body).length; body = JSON.parse(String(init.body)); return Response.json({ outs: [{ ok: true, outputs: phone(same) }] }); } } as unknown as Fetcher;
     expect(await lookAt({ CSIDE }, 'b', html, files)).not.toBeNull();
-    expect(body!.page!.split('data:image/jpeg;base64,')).toHaveLength(9);
+    expect(body!.files).toHaveLength(8);
     expect(body!.loads.every((l) => l.html === undefined)).toBe(true);
     expect(size).toBeGreaterThan(8 * photo.length);
     expect(size).toBeLessThan(24_000_000);
-    // The same page sent once a screen, as before, would have been five times over.
-    expect(5 * body!.page!.length).toBeGreaterThan(size * 4);
   });
   it('logs a box that refuses the look, with its status and why, before the look is given up', async () => {
     const logged: string[] = [], was = console.error;
@@ -91,7 +90,7 @@ describe('the look', () => {
     expect(lines[1]).toMatchObject({ level: 'warn', event: 'page.look.down', box: 'look-run_2', status: 0, why: expect.stringMatching(/timeout/) });
   });
   it('the meter goes in even without a head, and a WebGL canvas is made to keep what it drew', () => {
-    expect(forLook('<body>x</body>').startsWith('<script>')).toBe(true);
+    expect(forLook('<body>x</body>').startsWith(`<base href="${LOOK_BASE}"><script>`)).toBe(true);
     expect(forLook('<body>x</body>')).toMatch(/preserveDrawingBuffer:true/);
   });
 });
