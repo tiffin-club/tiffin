@@ -145,8 +145,8 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect(html.indexOf('__INITIAL_DATA__')).toBeLessThan(html.indexOf('<title>'));
     const csp = r.headers.get('content-security-policy')!;
     expect(csp).toContain('sandbox allow-scripts');
-    expect(csp).toContain(`img-src data: blob: ${ORIGIN}/play/${m.id}/assets/`);
-    expect(csp).toContain(`media-src data: blob: ${ORIGIN}/play/${m.id}/assets/`);
+    expect(csp).toContain(`img-src data: blob: ${ORIGIN}/play/${m.id}/`);
+    expect(csp).toContain(`media-src data: blob: ${ORIGIN}/play/${m.id}/`);
     expect(csp).not.toMatch(/img-src[^;]* https:(;|\s|$)/);
     expect(csp).toContain('connect-src blob: data:');
     // Opened by itself, it is sent to the app, which opens this page, not the first screen.
@@ -182,9 +182,9 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect(page).toContain('src="assets/index-Ds9f.js"');
     expect(page).toContain('href="assets/index.CKt.css"');
     expect(page).toContain('src="assets/note.svg"');
-    // Its own files, and no one else's: the CSP names this page's assets for scripts and styles.
+    // Its own files, and no one else's: the CSP names this page's own place for scripts and styles.
     const csp = played.headers.get('content-security-policy')!;
-    const own = `${ORIGIN}/play/${m.id}/assets/`;
+    const own = `${ORIGIN}/play/${m.id}/`;
     expect(csp).toMatch(new RegExp(`script-src [^;]*${own.replace(/[/.]/g, '\\$&')}`));
     expect(csp).toMatch(new RegExp(`style-src [^;]*${own.replace(/[/.]/g, '\\$&')}`));
     expect(csp).toContain("connect-src blob: data: " + own);

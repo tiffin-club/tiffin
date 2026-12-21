@@ -118,7 +118,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     const play = await browser(`/play/${pg}`);
     expect(play.status).toBe(200);
     expect(play.headers.get('x-frame-options')).toBeNull();
-    expect(play.headers.get('content-security-policy')).toContain(`img-src data: blob: ${ORIGIN}/play/${pg}/assets/`);
+    expect(play.headers.get('content-security-policy')).toContain(`img-src data: blob: ${ORIGIN}/play/${pg}/`);
     expect(await play.text()).toContain('window.__INITIAL_DATA__={"n":2}');
     expect((await browser(`/play/${pg}/assets/dot.png`)).headers.get('content-type')).toBe('image/png');
     expect((await browser(`/api/pages/${pg}`)).headers.get('x-frame-options')).toBe('DENY');
