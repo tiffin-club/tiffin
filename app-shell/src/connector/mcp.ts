@@ -32,6 +32,7 @@ import { capture, type CSideEnv } from '../make/capture.js';
 import { watch } from '../make/watch.js';
 import { hold, spendLook } from '../make/held.js';
 import type { Polish } from '../make/polish.js';
+import { roomFor } from '../make/meter.js';
 import { howPeopleRead } from '../make/kept.js';
 import { ON_IPHONE, SHOT } from '../make/critic.js';
 import { AT_MOST, PLAY_MOST, TOUCHES_MOST, previewPage, type Frame, type Preview } from '../page/preview.js';
@@ -524,6 +525,7 @@ const SAID: Record<string, string> = {
   PREVIEW_TOO_BIG: 'The html and its files are too large for tiffin\'s browser to play at once. ' + COMPRESS + ', or play it in a browser of your own (Playwright).',
   PREVIEW_DOWN: 'The page was not seen: tiffin\'s browser did not answer in time. This says nothing about the page. Play it in a browser of your own (Playwright) where you have one, or call this again with fewer seconds.',
   EYES_SPENT: 'Not seen: tiffin\'s browser has spent the time it has for this today; it starts again at 00:00 UTC. This says nothing about the page. A browser of your own (Playwright) can play it now, and publish_page still takes it.',
+  LOOK_SPENT: 'Not opened: tiffin\'s browser has spent the time it has for this today; it starts again at 00:00 UTC. This says nothing about the address, and it is not counted as a look. A browser of your own (Playwright) can open it now, and a picture\'s https address goes to publish_page as an asset.',
   LOOK_LIMIT: 'Enough pages and clips looked at for today. Try again tomorrow.',
   NO_UPLOAD: 'There is no upload of this person\'s by that id (an upload is held for a day, for the person who started it). Start it again with start_page_upload.',
   BAD_UPLOAD: 'Give kind, html, asset or bundle, and for an asset its path, such as lake.jpg or img/lake.jpg.',
@@ -863,22 +865,24 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           return ok(m.id, previewSaid(v));
         }
         if ((name === 'look_at_page' || name === 'watch_video') && env.CSIDE && env.R2) {
-          if (!(await spendLook(env.DB!, who.person))) return ok(m.id, text(SAID.LOOK_LIMIT!, true));
           const box = 'mcp-' + who.person;
+          // A day with no browser time left is said as that, never as a page with no pictures (12-21: three pages were).
+          if (!(await roomFor(env, box))) return ok(m.id, text(SAID.LOOK_SPENT!, true));
+          if (!(await spendLook(env.DB!, who.person))) return ok(m.id, text(SAID.LOOK_LIMIT!, true));
           const list = (pics: { name?: string; alt?: string; t?: number; base64: string; type: string; w?: number; h?: number; from?: string }[], ids: string[]): unknown[] => pics.flatMap((p, i) => [
             { type: 'text', text: `${ids[i]}: ${p.t !== undefined ? 'still at ' + clock(p.t) : `"${quoted(p.alt || 'no caption', 160)}"`}${p.w ? ` (${p.w}x${p.h})` : ''}${p.from ? `, from ${new URL(p.from).hostname}` : ''}` },
             ...(p.base64.length * 0.75 <= SMALL ? [{ type: 'image', data: p.base64, mimeType: p.type }] : []),
           ]);
           if (name === 'look_at_page') {
             const pics = await capture(env, box, [String(args.url ?? '')]);
-            if (!pics.length) return ok(m.id, text('No photographs could be kept from that page. It may not show any, or may not be open to a browser.', true));
+            if (!pics.length) return ok(m.id, text('No photographs could be kept from that page. It may not show any, may not be open to a browser, or tiffin\'s browser may not have answered in time.', true));
             const ids = await hold(env.R2, who.person, pics);
             return ok(m.id, { content: [{ type: 'text', text: `${pics.length} photograph${pics.length === 1 ? '' : 's'} kept from the page. Give an id to publish_page as an asset to use it.` }, ...list(pics, ids)] });
           }
           const w = await watch(env, box, args.url, Array.isArray(args.at) ? args.at.map(Number) : []);
           if (!w) return ok(m.id, text(SAID.BAD_LOOK!, true));
           const ids = await hold(env.R2, who.person, w.stills);
-          const said = w.lines.length ? w.lines.map(([t, line]) => `[${clock(t)}] "${quoted(line, 400)}"`).join('\n') : 'The clip has no captions to read.';
+          const said = w.lines.length ? w.lines.map(([t, line]) => `[${clock(t)}] "${quoted(line, 400)}"`).join('\n') : 'No captions came back: the clip may have none, or they could not be read this time.';
           return ok(m.id, { content: [{ type: 'text', text: `What the clip says${w.lang ? ` (${w.lang})` : ''}:\n${said}${Array.isArray(args.at) && args.at.length && !w.stills.length ? '\nNo stills could be taken: the player did not give a picture.' : ''}` }, ...list(w.stills.map((s) => ({ ...s })), ids)] });
         }
         return err(m.id, -32602, 'Unknown tool');
