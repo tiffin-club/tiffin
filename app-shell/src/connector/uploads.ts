@@ -1,4 +1,7 @@
-import { PAGE_ASSET_MAX, PAGE_HTML_MAX } from '../page/limits.js';
+import { PAGE_ALL_MAX, PAGE_ASSET_MAX, PAGE_HTML_MAX } from '../page/limits.js';
+import { fileOf } from '../page/paths.js';
+import { kindOf } from '../page/bundle.js';
+import { unpack } from '../page/unzip.js';
 
 /*
  * A page sent in pieces. An app whose tool calls are capped near 64 KB (claude.ai) cannot give publish_page a large html
@@ -8,6 +11,8 @@ import { PAGE_ASSET_MAX, PAGE_HTML_MAX } from '../page/limits.js';
  * A model cannot hand over a file it holds in its code sandbox, only retype it (claude.ai, 12-21: 46 Explore works, none
  * uploaded), so an upload also has a put_url: the sandbox sends the file to it whole (curl -T), and it is kept as sent.
  * The url's key is kept only as its sha256, beside the upload's person, under tmp/mcp-upload-keys/{upload_id}.
+ * A built app with hundreds of files goes as one upload of kind bundle: a zip of its built folder, unpacked here with its
+ * paths (src/page/unzip.ts), so it costs one upload and one call to publish, not one of each per file.
  */
 export const UPLOAD_HELD_MS = 24 * 60 * 60 * 1000;
 /** One chunk, in characters: under the ~64 KB a call can carry once wrapped in JSON-RPC. */
@@ -15,9 +20,9 @@ export const CHUNK_MAX = 64 * 1024;
 /** Indexes 0..999: one upload is read whole in one R2 list. */
 export const PARTS_MAX = 1000;
 
-export type Kind = 'html' | 'asset';
+export type Kind = 'html' | 'asset' | 'bundle';
 type Meta = { kind: Kind; name: string | null; at: number };
-export type UploadError = { error: 'NO_UPLOAD' | 'BAD_UPLOAD' | 'BAD_CHUNK' | 'UPLOAD_TOO_BIG' | 'UPLOAD_EMPTY' | 'UPLOAD_MISSING' | 'UPLOAD_NOT_HTML' | 'UPLOAD_NOT_ASSET' | 'UPLOAD_AND_HTML'; missing?: number[] };
+export type UploadError = { error: 'NO_UPLOAD' | 'BAD_UPLOAD' | 'BAD_CHUNK' | 'UPLOAD_TOO_BIG' | 'UPLOAD_EMPTY' | 'UPLOAD_MISSING' | 'UPLOAD_NOT_HTML' | 'UPLOAD_NOT_ASSET' | 'UPLOAD_AND_HTML' | 'BAD_BUNDLE'; missing?: number[] };
 
 const ROOT = (person: string): string => `tmp/mcp-uploads/${person.replace(/[^\w-]/g, '')}/`;
 const KEYS = 'tmp/mcp-upload-keys/';
@@ -27,6 +32,8 @@ const ID = /^up_([0-9a-z]{9})[0-9a-z]{16}$/;
 const PART = /\/part_(\d+)$/;
 const B64 = /^[A-Za-z0-9+/=]+$/;
 const enc = new TextEncoder();
+/** The most one upload may hold: a page's html, one of its files, or the whole of a page as a zip. */
+const maxOf = (k: Kind): number => (k === 'html' ? PAGE_HTML_MAX : k === 'bundle' ? PAGE_ALL_MAX : PAGE_ASSET_MAX);
 
 /** Every key under a prefix, page after page. */
 async function keys(r2: R2Bucket, prefix: string): Promise<{ key: string; size: number }[]> {
@@ -51,8 +58,9 @@ async function metaOf(r2: R2Bucket, person: string, id: unknown, now: number): P
 
 /** Starts an upload of a page's html or of one of its files, and gives its id. This person's old uploads are let go first. */
 export async function startUpload(r2: R2Bucket, person: string, a: { kind?: unknown; name?: unknown }, now = Date.now()): Promise<{ id: string; key: string } | UploadError> {
-  if (a.kind !== 'html' && a.kind !== 'asset') return { error: 'BAD_UPLOAD' };
-  if (a.name !== undefined && (typeof a.name !== 'string' || !/^[\w.-]{1,120}$/.test(a.name))) return { error: 'BAD_UPLOAD' };
+  if (a.kind !== 'html' && a.kind !== 'asset' && a.kind !== 'bundle') return { error: 'BAD_UPLOAD' };
+  // A file's path, folders and all, as a page keeps it (src/page/paths.ts).
+  if (a.name !== undefined && !fileOf(a.name)) return { error: 'BAD_UPLOAD' };
   const old = (await keys(r2, ROOT(person)).catch(() => [])).filter((o) => {
     const m = ID.exec(o.key.slice(ROOT(person).length).split('/')[0] ?? '');
     return !m || now - parseInt(m[1]!, 36) > UPLOAD_HELD_MS;
@@ -81,7 +89,7 @@ export async function putUpload(request: Request, r2: R2Bucket, id: string, now 
   if (!given || (await hex(given)) !== key) return Response.json({ error: 'FORBIDDEN' }, { status: 403 });
   const up = await metaOf(r2, person, id, now);
   if (!up) return Response.json({ error: 'NO_UPLOAD' }, { status: 404 });
-  const max = up.meta.kind === 'html' ? PAGE_HTML_MAX : PAGE_ASSET_MAX;
+  const max = maxOf(up.meta.kind);
   if (Number(request.headers.get('content-length') ?? 0) > max) return Response.json({ error: 'UPLOAD_TOO_BIG', max }, { status: 413 });
   const bytes = new Uint8Array(await request.arrayBuffer());
   if (bytes.length > max) return Response.json({ error: 'UPLOAD_TOO_BIG', max }, { status: 413 });
@@ -103,29 +111,30 @@ export async function appendChunk(r2: R2Bucket, person: string, a: { upload_id?:
   const i = a.index;
   if (typeof i !== 'number' || !Number.isInteger(i) || i < 0 || i >= PARTS_MAX) return { error: 'BAD_CHUNK' };
   if (typeof a.chunk !== 'string' || !a.chunk || a.chunk.length > CHUNK_MAX) return { error: 'BAD_CHUNK' };
-  const chunk = up.meta.kind === 'asset' ? a.chunk.replace(/\s+/g, '') : a.chunk;
-  if (up.meta.kind === 'asset' && !B64.test(chunk)) return { error: 'BAD_CHUNK' };
+  const chunk = up.meta.kind !== 'html' ? a.chunk.replace(/\s+/g, '') : a.chunk;
+  if (up.meta.kind !== 'html' && !B64.test(chunk)) return { error: 'BAD_CHUNK' };
   const body = enc.encode(chunk);
   const prefix = ROOT(person) + up.id + '/';
   const others = (await keys(r2, prefix)).filter((o) => PART.test(o.key) && o.key !== `${prefix}part_${i}`);
   const bytes = others.reduce((n, o) => n + o.size, 0) + body.byteLength;
   // A file's chunks are base64: four characters carry three bytes.
-  if (up.meta.kind === 'html' ? bytes > PAGE_HTML_MAX : Math.floor(bytes * 0.75) > PAGE_ASSET_MAX) return { error: 'UPLOAD_TOO_BIG' };
+  if ((up.meta.kind === 'html' ? bytes : Math.floor(bytes * 0.75)) > maxOf(up.meta.kind)) return { error: 'UPLOAD_TOO_BIG' };
   await r2.put(`${prefix}part_${i}`, body);
   return { parts: others.length + 1, bytes };
 }
 
 /** The whole of an upload, its chunks in order; refused, naming them, when any before the last is missing. */
-async function assemble(r2: R2Bucket, person: string, id: unknown, want: Kind, now: number): Promise<{ id: string; text: string; name: string | null; bytes?: Uint8Array } | UploadError> {
+async function assemble(r2: R2Bucket, person: string, id: unknown, want: Kind, now: number): Promise<{ id: string; text: string; name: string | null; bytes?: Uint8Array; kind: Kind } | UploadError> {
   const up = await metaOf(r2, person, id, now);
   if (!up) return { error: 'NO_UPLOAD' };
-  if (up.meta.kind !== want) return { error: want === 'html' ? 'UPLOAD_NOT_HTML' : 'UPLOAD_NOT_ASSET' };
+  // The page's own upload_id takes its html, or the whole page as a zip.
+  if (up.meta.kind !== want && !(want === 'html' && up.meta.kind === 'bundle')) return { error: want === 'html' ? 'UPLOAD_NOT_HTML' : 'UPLOAD_NOT_ASSET' };
   const prefix = ROOT(person) + up.id + '/';
   // Sent whole to its put_url: as it came.
   const whole = await r2.get(prefix + 'whole');
   if (whole) {
     const bytes = new Uint8Array(await whole.arrayBuffer());
-    return { id: up.id, text: want === 'html' ? new TextDecoder().decode(bytes) : '', name: up.meta.name, bytes };
+    return { id: up.id, text: up.meta.kind === 'html' ? new TextDecoder().decode(bytes) : '', name: up.meta.name, bytes, kind: up.meta.kind };
   }
   const have = new Set((await keys(r2, prefix)).map((o) => PART.exec(o.key)).filter((m): m is RegExpExecArray => !!m).map((m) => Number(m[1])));
   if (!have.size) return { error: 'UPLOAD_EMPTY' };
@@ -134,21 +143,31 @@ async function assemble(r2: R2Bucket, person: string, id: unknown, want: Kind, n
   if (missing.length) return { error: 'UPLOAD_MISSING', missing };
   const parts = await Promise.all(Array.from({ length: last + 1 }, (_, i) => r2.get(`${prefix}part_${i}`).then((o) => (o ? o.text() : null))));
   if (parts.some((p) => p === null)) return { error: 'UPLOAD_MISSING', missing: parts.flatMap((p, i) => (p === null ? [i] : [])) };
-  return { id: up.id, text: parts.join(''), name: up.meta.name };
+  const text = parts.join('');
+  if (up.meta.kind !== 'bundle') return { id: up.id, text, name: up.meta.name, kind: up.meta.kind };
+  try { return { id: up.id, text: '', name: up.meta.name, bytes: Uint8Array.from(atob(text), (c) => c.charCodeAt(0)), kind: 'bundle' }; } catch { return { error: 'BAD_BUNDLE' }; }
 }
 
 /**
  * publish_page's arguments with every upload put together: upload_id becomes html, and an asset's upload_id becomes its
  * base64. Gives the uploads it used, to let go of once the page is up. Arguments with no upload come back as they were.
  */
-export async function fromUploads(r2: R2Bucket, person: string, args: Record<string, unknown>, now = Date.now()): Promise<{ args: Record<string, unknown>; used: string[] } | UploadError> {
+export async function fromUploads(r2: R2Bucket, person: string, args: Record<string, unknown>, now = Date.now()): Promise<{ args: Record<string, unknown>; used: string[]; left?: string[] } | UploadError> {
   const used: string[] = [];
   const out = { ...args };
+  let left: string[] | undefined, unpacked: unknown[] = [];
   if (args.upload_id !== undefined) {
     if (args.html !== undefined) return { error: 'UPLOAD_AND_HTML' };
     const got = await assemble(r2, person, args.upload_id, 'html', now);
     if ('error' in got) return got;
-    out.html = got.text; used.push(got.id);
+    if (got.kind === 'bundle') {
+      // A built folder as one zip: its index.html is the page, and its files go in beside any assets sent with it.
+      const page = await unpack(got.bytes!, PAGE_ALL_MAX, kindOf);
+      if ('error' in page) return page;
+      out.html = page.html; unpacked = page.assets; left = page.left;
+      if (args.assets === undefined) out.assets = unpacked;
+    } else out.html = got.text;
+    used.push(got.id);
     delete out.upload_id;
   }
   if (Array.isArray(args.assets)) {
@@ -163,9 +182,9 @@ export async function fromUploads(r2: R2Bucket, person: string, args: Record<str
       assets.push(got.bytes ? { ...rest, name: rest.name ?? got.name, bytes: got.bytes } : { ...rest, name: rest.name ?? got.name, base64: got.text });
       used.push(got.id);
     }
-    out.assets = assets;
+    out.assets = [...unpacked, ...assets];
   }
-  return { args: out, used };
+  return { args: out, used, ...(left ? { left } : {}) };
 }
 
 /** Lets go of uploads once what they carried is kept. */

@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { SCRIPT_HOSTS } from '../src/play/serve.js';
 import { seeWords } from '../src/make/see.js';
@@ -130,7 +132,7 @@ describe('C-Side boxes cannot run away (issue #546: 82 requests kept the boxes u
     const src = at('box/server.mjs');
     expect(src).toMatch(/MAX_BODY = 24_000_000/);
     expect(src).toContain("send(413, { error: 'body too large', max: MAX_BODY })");
-    expect(src).toMatch(/const page = typeof body\?\.page === 'string' \? body\.page : null;\n\s*const outs = await Promise\.all\(loads\.map\(\(l\) => one\(b, l, page\)\)\);/);
+    expect(src).toMatch(/const page = typeof body\?\.page === 'string' \? body\.page : null, files = filesOf\(body\?\.files\);\n\s*const outs = await Promise\.all\(loads\.map\(\(l\) => one\(b, l, page, files\)\)\);/);
     expect(src).toMatch(/const html = typeof l\.html === 'string' \? l\.html : typeof l\.url === 'string' \? null : page0;/);
     expect(src).toContain("else throw new Error('html or a public https url')");
   });
@@ -206,4 +208,58 @@ describe('the last nets: a box stops without the library, and runs at most its d
     expect(src).toMatch(/override async onStart\(\)/);
     expect(src).toMatch(/override async onStop\(\)/);
   });
+});
+
+
+/*
+ * A look's page finds its own files where it plays (probe 12-21: a page naming img/pic.jpg or sub/data.json, or fetching
+ * them from a script, played on tiffin but looked broken in the gate, which put a file in only where the html wrote
+ * assets/<name>). The app sends the files beside the page, under <base href="OWN">, and the box answers every request there.
+ */
+describe('C-Side answers a look\'s page from its own files, wherever the page names them', () => {
+  const fixture = (f: string): Buffer => readFileSync(new URL('./fixtures/look/' + f, import.meta.url));
+  const sent = [
+    { name: 'img/pic.jpg', type: 'image/jpeg', base64: fixture('pic.jpg').toString('base64') },
+    { name: 'loop.mp4', type: 'video/mp4', base64: fixture('loop.mp4').toString('base64') },
+    { name: 'sub/data.json', type: 'application/json', base64: fixture('data.json').toString('base64') },
+    { name: 'js/mod.js', type: 'text/javascript', base64: fixture('mod.js').toString('base64') },
+    { name: 'css/look.css', type: 'text/css', base64: fixture('look.css').toString('base64') },
+  ];
+
+  it('serves a file at its folder path, its bare name and assets/<path>, a miss as 404, and no other host', async () => {
+    const { OWN, ownFile, filesOf } = await import('../../cside/box/page.mjs');
+    const files = filesOf(sent);
+    for (const p of ['img/pic.jpg', 'loop.mp4', 'sub/data.json', 'assets/sub/data.json', 'img/pic.jpg?from=js', 'loop.mp4#t=1']) {
+      expect(ownFile(OWN + p, files), p).toMatchObject({ status: 200, headers: { 'access-control-allow-origin': '*' } });
+    }
+    expect(ownFile(OWN + 'sub/data.json', files)).toMatchObject({ contentType: 'application/json' });
+    expect(Buffer.from(ownFile(OWN + 'loop.mp4', files)!.body as Uint8Array).equals(fixture('loop.mp4'))).toBe(true);
+    // Served pages answer a miss, a climb out and a path outside the page with 404, never the network.
+    for (const p of [OWN + 'nothing.json', OWN + '../look/loop.mp4', OWN.replace('/play/look/', '/img/pic.jpg'), OWN]) expect(ownFile(p, files)?.status, p).toBe(404);
+    expect(ownFile('https://cdn.jsdelivr.net/npm/x.js', files)).toBeNull();
+    expect(ownFile('data:text/plain,x', files)).toBeNull();
+  });
+
+  it('answers them in the route, before the address is logged as one the page reached for (G1)', () => {
+    const src = at('box/server.mjs');
+    expect(src).toMatch(/const own = ownFile\(u, files\);\n\s*if \(own\) return r\.fulfill\(own\);\n\s*let ok = u\.startsWith\('data:'\)/);
+  });
+
+  // The box itself, on this machine's Chrome, where there is one (CHROMIUM_PATH, and playwright-core in cside/box).
+  const chrome = process.env.CHROMIUM_PATH ?? '/usr/bin/google-chrome';
+  const runnable = existsSync(chrome) && existsSync(new URL('../../cside/box/node_modules/playwright-core', import.meta.url));
+  it.skipIf(!runnable)('plays a page that names img/pic.jpg, loop.mp4 and sub/data.json and fetches from a script: every file is found', async () => {
+    const { OWN } = await import('../../cside/box/page.mjs');
+    const port = 18000 + Math.floor(Math.random() * 2000);
+    const box = spawn(process.execPath, [fileURLToPath(new URL('../../cside/box/server.mjs', import.meta.url))], { env: { ...process.env, PORT: String(port), CHROMIUM_PATH: chrome }, stdio: 'ignore' });
+    try {
+      for (let i = 0; i < 50; i++) { try { if ((await fetch(`http://127.0.0.1:${port}/`)).ok) break; } catch { /* starting */ } await new Promise((r) => setTimeout(r, 100)); }
+      const page = fixture('page.html').toString().replace('<head>', `<head><base href="${OWN}">`);
+      const r = await fetch(`http://127.0.0.1:${port}/load`, { method: 'POST', body: JSON.stringify({ page, files: sent, loads: [{ net: 'work', settleMs: 1500, steps: [{ eval: 'window.done' }] }] }) });
+      const out = ((await r.json()) as { outs: { ok: boolean; outputs: unknown[]; asked: string[]; error?: string }[] }).outs[0]!;
+      expect(out.error).toBeUndefined();
+      expect(out.outputs[0]).toEqual({ img: true, video: true, json: 'hello from sub', assetsPath: true, miss: 404, jsImage: true, module: 'module ok', cssUrl: true });
+      expect(out.asked).toEqual([]);
+    } finally { box.kill(); }
+  }, 30_000);
 });

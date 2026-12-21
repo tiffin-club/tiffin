@@ -5,6 +5,7 @@ import { SHARED, copyIdOf, shareCopy } from './copy.js';
 import { canSee, linkKey, type LinkEnv } from './link.js';
 import { detailsOf, view, VISITOR } from './views.js';
 import { sentFiles, zip, zipName } from './export.js';
+import { fileOf } from './paths.js';
 
 const newVisitor = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 import { pinnedThree } from '../play/three.js';
@@ -13,12 +14,15 @@ import { freshFor, looked, seenOf, withoutFresh } from './fresh.js';
 import { bake, cookieOf, personOf } from '../account/auth.js';
 import { withBridge } from '../play/bridge.js';
 import { withFonts } from '../play/fonts.js';
+import { withSound } from '../play/sound.js';
+import { withWorkers } from '../play/workers.js';
 import { playHeaders, privateHost } from '../play/serve.js';
-import { PAGE_ALL_MAX, PAGE_ASSET_MAX, PAGE_HTML_MAX } from './limits.js';
+import { PAGE_ALL_MAX, PAGE_ASSET_MAX, PAGE_FILES_MAX, PAGE_HTML_MAX } from './limits.js';
 import type { Fetch } from '../store/read.js';
 import { say, tiffinFor } from '../track/align.js';
 import { dataFaults, htmlFaults, shapeFaults, type Fault } from '../track/character.js';
 import { heldBy, inspect, played, playedBy } from '../make/inspect.js';
+import { LOOK_MAX } from '../make/critic.js';
 import { hygiene } from '../make/hygiene.js';
 import { purpose } from '../make/purpose.js';
 import { appealed } from './appeal.js';
@@ -61,7 +65,7 @@ const MAX_DATA = 6 * 1024 * 1024;
 const MAX_ASSET = PAGE_ASSET_MAX;
 /** A file sent on its own (PUT .../assets/<name>), streamed to R2 without being held in memory: a city model, a long clip. */
 const MAX_STREAM = 64 * 1024 * 1024;
-const MAX_ASSETS = 40;
+const MAX_ASSETS = PAGE_FILES_MAX;
 const MAX_STATE = 16 * 1024;
 const MAX_NOTE = 1000;
 /** The day's pages: 40. A twin opens it in wrangler.toml's [env.staging]/[env.hermes] vars (PAGES_PER_DAY, #597); production keeps 40. */
@@ -82,18 +86,21 @@ const KINDS: Readonly<Record<string, string>> = {
   // None runs when opened by itself (the asset route serves every file sandboxed, default-src 'none').
   glb: 'model/gltf-binary', gltf: 'model/gltf+json', bin: 'application/octet-stream', ktx2: 'image/ktx2', hdr: 'image/vnd.radiance', wasm: 'application/wasm',
 };
-/** A file's own name: no folder, at most 60 characters; a built chunk's dots (vendor.abc.js) are allowed, never two in a row. */
-const NAME = /^(?!.*\.\.)[a-z0-9][a-z0-9_.-]{0,55}\.([a-z0-9]{2,5})$/i;
 const ID = 'pg_[a-z0-9]{12,32}';
 
-/** The type an asset name is served with, or null when a page may not carry it. */
+/** The type an asset's path (src/page/paths.ts) is served with, by its last part's extension, or null when a page may not carry it. */
 export function kindOf(name: unknown): string | null {
-  if (typeof name !== 'string') return null;
-  const m = NAME.exec(name);
-  return m ? KINDS[m[1]!.toLowerCase()] ?? null : null;
+  const f = fileOf(name);
+  return f ? KINDS[f.slice(f.lastIndexOf('.') + 1).toLowerCase()] ?? null : null;
 }
 
 const key = (id: string, file: string): string => `pages/${id}/${file}`;
+/** Base64 of bytes, 32 KB at a time: one string per byte (Array.from) held hundreds of MB for a 16 MB file. */
+const base64Of = (b: Uint8Array): string => {
+  let s = '';
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+  return btoa(s);
+};
 
 /**
  * A build's root paths made the page's own: a bundler's default (Vite: base '/') writes /assets/x.js into its html and
@@ -152,7 +159,7 @@ async function bring(a: unknown, get: Fetch): Promise<Got> {
   const o = (a && typeof a === 'object' ? a : {}) as { name?: unknown; url?: unknown; base64?: unknown; bytes?: unknown };
   const type = kindOf(o.name);
   if (!type) return { error: 'BAD_ASSET' };
-  const name = String(o.name);
+  const name = fileOf(o.name)!;
   // Bytes a connected app sent whole to its upload's put_url (src/connector/uploads.ts); JSON can never carry these.
   if (o.bytes instanceof Uint8Array) return o.bytes.length > MAX_ASSET ? { error: 'ASSET_TOO_BIG' } : { name, type, bytes: o.bytes };
   if (typeof o.base64 === 'string') {
@@ -226,14 +233,17 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     if (id === undefined) { resolved.push(a); continue; }
     const got = await take(env.R2, personId, id);
     if (!got) return [{ error: 'CAPTURE_GONE' }, 400];
-    resolved.push({ name: (a as { name?: unknown }).name, base64: btoa(Array.from(got.bytes, (c) => String.fromCharCode(c)).join('')) });
+    resolved.push({ name: (a as { name?: unknown }).name, bytes: got.bytes });
   }
   const list = [...resolved, ...lifted.assets];
-  if (list.length > MAX_ASSETS) return [{ error: 'BAD_ASSET' }, 400];
+  if (list.length > MAX_ASSETS) return [{ error: 'TOO_MANY_FILES' }, 400];
   // Names are checked before anything is fetched, and none twice.
-  const names = list.map((a) => (a && typeof a === 'object' ? (a as { name?: unknown }).name : undefined));
-  if (names.some((n) => !kindOf(n)) || new Set(names).size !== names.length) return [{ error: 'BAD_ASSET' }, 400];
-  const cover = b.cover === undefined || b.cover === null ? null : String(b.cover);
+  // A path with assets/ first is the same file without it (src/page/paths.ts).
+  const sent = list.map((a) => (a && typeof a === 'object' ? (a as { name?: unknown }).name : undefined));
+  if (sent.some((n) => !kindOf(n))) return [{ error: 'BAD_ASSET' }, 400];
+  const names = sent.map(fileOf);
+  if (new Set(names).size !== names.length) return [{ error: 'BAD_ASSET' }, 400];
+  const cover = b.cover === undefined || b.cover === null ? null : fileOf(b.cover) ?? String(b.cover);
   if (cover !== null && !names.includes(cover)) return [{ error: 'BAD_COVER' }, 400];
   const color = typeof b.color === 'string' && /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : '#121110';
   const data = JSON.stringify(withoutKit(withoutFresh(b.data ?? null)));
@@ -269,8 +279,11 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   let advice = [...(hold === 'advise' ? gate.map((f) => f.says) : []), ...clean.tell, ...filesClean.tell];
   let unchecked = false, deferred = false, judged: Gates | null = null;
   const look = playedBy(by);
-  if (look) {
-    const files = assets.map((a) => ({ name: a.name, type: a.type, base64: btoa(Array.from(a.bytes, (c) => String.fromCharCode(c)).join('')) }));
+  // Only the files its html names go to the look, inlined there (src/make/critic.ts forLook); the rest it never reaches.
+  const files = look ? assets.filter((a) => html.includes('assets/' + a.name)).map((a) => ({ name: a.name, type: a.type, base64: base64Of(a.bytes) })) : [];
+  // Past what C-Side's box takes in one body it would be refused unseen (413): kept unchecked, without the call.
+  if (look && html.length + files.reduce((n, f) => n + f.base64.length, 0) > LOOK_MAX) { unchecked = true; advice.push('kept without being played first: the html and the files it names are too large for tiffin to play them before keeping them'); }
+  else if (look) {
     const seen = await played(env, personId, html, files);
     if (seen.faults.length && look === 'block') return [{ error: 'CHECK_FAILED', faults: seen.faults, gates: seen.gates, ...(seen.gates.repair ? { repair: { line: seen.gates.repair.line } } : {}) }, 422];
     advice = [...advice, ...seen.faults.map((f) => f.says)];
@@ -384,7 +397,7 @@ export async function replaceHtml(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
 
 /**
  * A page as it plays: one three.js for every page, from the app's own files (src/play/three.ts), never scrolling
- * sideways (src/make/safe.ts FLOOR_CSS), its typefaces, its data from the first frame and the bridge. Served to someone
+ * sideways (src/make/safe.ts FLOOR_CSS), its typefaces, its data from the first frame, its workers (src/play/workers.ts) and the bridge. Served to someone
  * who looked before, what came in since is marked fresh for them (src/page/fresh.ts), with the tiffin's own kit in it,
  * whatever the data says (src/make/briefkit.ts). Whoever calls this has already decided the viewer may see it.
  */
@@ -393,7 +406,7 @@ export async function playable(env: { DB: D1Database; R2: R2Bucket }, id: string
   if (!html) return null;
   const kit = briefKitOf((await env.DB.prepare('SELECT t.kit FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ?').bind(id).first<{ kit: string | null }>())?.kit ?? null);
   const data = withKit(viewer ? freshFor(kept, await seenOf(env.DB, id, viewer)) : kept, kit);
-  return { html: withBridge(withInitialData(withFonts(withFloor(pinnedThree(await html.text()))), data, at)), data };
+  return { html: withBridge(withSound(withWorkers(withInitialData(withFonts(withFloor(pinnedThree(await html.text()))), data, at)))), data };
 }
 
 /** What one person kept on a page (tiffin.action), {} when nothing. */
@@ -553,11 +566,11 @@ export async function placeOfTrack(db: D1Database, trackId: string): Promise<str
 /** The page routes: playing a bundle and its files, and what the app asks about a page. Null for anything else. */
 export async function pages(request: Request, env: PageEnv, get: Fetch = fetch): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname, method = request.method;
-  // A file by assets/<name>, or by its bare name: a page made beside its files (an Explore work's video: 'loop.mp4', 12-21)
-  // names it so, and under <base href="/play/<id>/"> that asks for /play/<id>/<name>.
-  const play = path.match(new RegExp(`^/play/(${ID})(?:/(?:assets/)?([^/]+))?$`));
+  // A file by assets/<path>, or by its bare path: a page made beside its files (an Explore work's video: 'loop.mp4', 12-21;
+  // a built app's img/pic.jpg) names it so, and under <base href="/play/<id>/"> that asks for /play/<id>/<path>.
+  const play = path.match(new RegExp(`^/play/(${ID})(?:/(.+))?$`));
   const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|audit|share|link|view|details|export))?)?$`));
-  const up = path.match(new RegExp(`^/api/pages/(${ID})/assets/([^/]+)$`));
+  const up = path.match(new RegExp(`^/api/pages/(${ID})/assets/(.+)$`));
   if (!play && !api && !up) return null;
   if (!env.DB || !env.R2) return play ? new Response('Not found', { status: 404 }) : json({ error: 'NOT_HERE' }, 404);
   const store = { ...env, DB: env.DB, R2: env.R2 };
@@ -574,7 +587,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       const type = kindOf(play[2]);
       // In ranges where asked: Safari plays a video only from a server that answers them.
       const asked = request.headers.has('range');
-      const o = type ? await env.R2.get(key(id, 'assets/' + play[2]), asked ? { range: request.headers } : {}) : null;
+      const o = type ? await env.R2.get(key(id, 'assets/' + fileOf(play[2])), asked ? { range: request.headers } : {}) : null;
       if (!o || !('body' in o)) return new Response('Not found', { status: 404 });
       const headers = new Headers({
         'content-type': type!, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes',
@@ -607,14 +620,14 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     if (!p) return json({ error: 'SIGN_IN' }, 401);
     const row = await rowOf(env.DB, up[1]!);
     if (!row || row.made_by !== p.id) return json({ error: 'NOT_FOUND' }, 404);
-    const type = kindOf(up[2]), size = Number(request.headers.get('content-length') ?? 0);
+    const type = kindOf(up[2]), file = fileOf(up[2]), size = Number(request.headers.get('content-length') ?? 0);
     if (!type) return json({ error: 'BAD_ASSET' }, 400);
     if (!request.body || !(size > 0)) return json({ error: 'BAD_ASSET' }, 400);
     if (size > MAX_STREAM) return json({ error: 'ASSET_TOO_BIG' }, 413);
     const have = await env.R2.list({ prefix: key(up[1]!, 'assets/') });
-    if (have.objects.length >= MAX_ASSETS && !have.objects.some((o) => o.key === key(up[1]!, 'assets/' + up[2]))) return json({ error: 'BAD_ASSET' }, 400);
-    await env.R2.put(key(up[1]!, 'assets/' + up[2]), request.body, { httpMetadata: { contentType: type } });
-    return json({ ok: true, url: `${env.APP_ORIGIN ?? url.origin}/play/${up[1]}/assets/${up[2]}` });
+    if (have.objects.length >= MAX_ASSETS && !have.objects.some((o) => o.key === key(up[1]!, 'assets/' + file))) return json({ error: 'BAD_ASSET' }, 400);
+    await env.R2.put(key(up[1]!, 'assets/' + file), request.body, { httpMetadata: { contentType: type } });
+    return json({ ok: true, url: `${env.APP_ORIGIN ?? url.origin}/play/${up[1]}/assets/${file}` });
   }
   const id = api![1], what = api![2];
   if (id && !what && method === 'GET') {
