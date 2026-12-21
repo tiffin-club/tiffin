@@ -37,7 +37,9 @@ describe('in Focus the rail and ✕ are away until that tap', () => {
   const css = read('../web/src/styles.css');
   it('marks the app chrome-off in Focus unless a tap brought it or a sheet of the rail is open', () => {
     expect(app).toMatch(/data-chrome=\{focus && !chrome && !more && !said && !sheetOf \? 'off' : undefined\}/);
-    expect(app).toMatch(/useEffect\(\(\) => \{ setChrome\(false\); \}, \[focus\]\);/);
+    // Entering Focus shows them first; the 3 s timer takes them away (audit 2, P1-8).
+    expect(app).toMatch(/useEffect\(\(\) => \{ setChrome\(focus\); \}, \[focus\]\);/);
+    expect(app).toMatch(/if \(!chrome \|\| more \|\| said \|\| sheetOf\) return;\s*const t = setTimeout\(\(\) => setChrome\(false\), CHROME_FOR\);/);
     expect(app).toMatch(/onTap=\{\(\) => setChrome\(true\)\}/);
     expect(app).toMatch(/export const CHROME_FOR = 3000;/);
   });

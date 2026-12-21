@@ -449,8 +449,9 @@ export function App(): JSX.Element {
   // In Focus the page has the screen alone (owner 12-21: "포커스 모드이니만큼 rail이 안보이는게 디폴트"): the rail and ✕ are
   // away until a short tap on the page (or a mouse over it) brings them, and they go again 3 s later, unless a sheet of
   // theirs is open. Tab reaches them still (styles.css shows what holds the keyboard's focus); Esc, back and a pull down lead out.
+  // Entering Focus shows them first, for those 3 s (audit 2, P1-8): a link's first visitor sees the way out and the rail once.
   const [chrome, setChrome] = useState(false);
-  useEffect(() => { setChrome(false); }, [focus]);
+  useEffect(() => { setChrome(focus); }, [focus]);
   useEffect(() => {
     if (!chrome || more || said || sheetOf) return;
     const t = setTimeout(() => setChrome(false), CHROME_FOR);
