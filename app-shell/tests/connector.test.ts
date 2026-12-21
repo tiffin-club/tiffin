@@ -68,7 +68,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     // P0-4 (2026-12-21): the screen names what the app's listed tools do, and nothing on hold (tracks, a store's tiffin).
     expect(consent).toContain('Claude wants to upload to your tiffin');
     expect(consent).toContain('Put web apps it makes into your Mine, seen by no one else until you share a link');
-    expect(consent).toContain('Change the data a page of yours shows');
+    expect(consent).toContain('Change pages of yours and the data they show, under the same link');
     expect(consent).toContain('Read and draft your journal');
     expect(consent).toContain('Switch it off or disconnect it at any time in AI apps');
     expect(consent).not.toMatch(/Keep what you track|store’s address|can’t buy, share or delete/);
@@ -88,7 +88,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
 
     const call = async (body: unknown) => (await app('/mcp', { json: body, token: t.access_token })).json() as Promise<{ result: { tools?: { name: string }[]; content?: { text: string }[]; isError?: boolean } }>;
     // The upload pivot: an agent is offered upload and share alone; the curator's tracks, alignment and a store's tiffin are on hold, not listed.
-    expect((await call(rpc('tools/list'))).result.tools!.map((x) => x.name)).toEqual(['my_tiffins', 'publish_page', 'start_page_upload', 'append_page_chunk', 'open_page', 'page_action', 'set_page_data', 'tiffin_pages', 'page_status', 'squirrel_inbox', 'squirrel_draft', 'squirrel_events', 'squirrel_note']);
+    expect((await call(rpc('tools/list'))).result.tools!.map((x) => x.name)).toEqual(['my_tiffins', 'publish_page', 'update_page', 'start_page_upload', 'append_page_chunk', 'open_page', 'page_action', 'set_page_data', 'tiffin_pages', 'page_status', 'squirrel_inbox', 'squirrel_draft', 'squirrel_events', 'squirrel_note']);
     // Owner 12-15: a subject they already keep grows in its own tiffin, and a page that keeps up is updated, not made again.
     const listed = (await call(rpc('tools/list'))).result.tools as unknown as { name: string; description: string; inputSchema: { properties: Record<string, { description: string }> } }[];
     const pub = listed.find((x) => x.name === 'publish_page')!;

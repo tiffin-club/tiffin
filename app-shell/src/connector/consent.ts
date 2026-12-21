@@ -39,7 +39,7 @@ export function consentPage(p: { app: string; host: string; who: string; csrf: s
   return page('Connect to tiffin', `<div class="pair" aria-hidden="true"><span class="disc">${appMark(p.app)}</span><span class="wire"></span>${TIFFIN}</div>
 <h1>${esc(p.app)} wants to upload to your tiffin</h1>
 <p>Answers go back to <b>${esc(p.host)}</b>.</p>
-<ul><li>Put web apps it makes into your Mine, seen by no one else until you share a link</li><li>See your tiffins and the pages in them</li><li>Change the data a page of yours shows</li><li>Read and draft your journal</li><li>Switch it off or disconnect it at any time in AI apps</li></ul>
+<ul><li>Put web apps it makes into your Mine, seen by no one else until you share a link</li><li>See your tiffins and the pages in them</li><li>Change pages of yours and the data they show, under the same link</li><li>Read and draft your journal</li><li>Switch it off or disconnect it at any time in AI apps</li></ul>
 <p class="who">Signed in as ${esc(p.who)}</p>
 <form method="post" action="/oauth/authorize"><input type="hidden" name="csrf" value="${esc(p.csrf)}">
 <button class="allow" name="decision" value="allow">Allow</button><button class="cancel" name="decision" value="deny">Cancel</button></form>`);

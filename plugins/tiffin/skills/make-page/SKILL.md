@@ -1,6 +1,6 @@
 ---
 name: make-page
-description: Put a web app the person made with you on tiffin with the tiffin MCP server's publish_page tool, and keep it current with set_page_data. Use when the person says "put this on tiffin", asks to upload or share something you built as html (a game, a tool, a story, a 3D scene), or when a page of theirs should show something new.
+description: Put a web app the person made with you on tiffin with the tiffin MCP server's publish_page tool, keep it current with set_page_data, and fix it in place with update_page. Use when the person says "put this on tiffin", asks to upload or share something you built as html (a game, a tool, a story, a 3D scene), or when a page of theirs should show something new.
 ---
 
 # Put a page on tiffin
@@ -28,7 +28,8 @@ plays sandboxed, so it is built to stand alone.
    (`cd dist && zip -qr ../site.zip . && curl -sS --fail -T ../site.zip '<put_url>'`), then `publish_page` with that
    `upload_id` and no `html`. Its index.html is the page and every file keeps its path; up to 1000 files, 30 MB in all.
 4. Put what will change (scores, prices, forecasts, lists) in `data`; the page reads it as
-   `window.__INITIAL_DATA__` on its first frame. Later, `set_page_data` changes it without making the page again.
+   `window.__INITIAL_DATA__` on its first frame. Later, `set_page_data` changes it without making the page again,
+   and `update_page` with its id changes the page itself under the same link (say what changed in `change_description`).
    Data from a public JSON API with no key is kept by `publish_page`'s `keep` (`url`, `gives`, `pick`, `into`). Add
    `every` (seconds, 30 at least) for a live page: while someone watches it, tiffin reads the API that often, once for
    everyone watching. Call `tiffin.live(function (data, said) {...})` in the page: it hears each new value (also the
