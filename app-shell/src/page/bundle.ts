@@ -122,14 +122,24 @@ export const rooted = (html: string): string => html.replace(/(\s(?:src|href)\s*
 /**
  * The files a page's look is sent (src/make/critic.ts forLook): every file it has, since the look finds each where the
  * page asks for it, from its html or at run time from a script (a fetch, an import, a worker, 'img/' + n + '.jpg').
- * Past what C-Side's box takes in one body (LOOK_MAX), only the files the html or its text files name; if those are still
- * too many, the publish keeps the page unchecked.
+ * Past what C-Side's box takes in one body (LOOK_MAX), the files the html or its text files name go first, then the
+ * others, smallest first, while they fit: a path a script builds at run time ('frames/' + fog + '/' + t + '.jpg') is named
+ * nowhere, and its file would be a 404 in the box (Tunnel Tops Sunset, staging 12-21). If the named ones are still too
+ * many, the publish keeps the page unchecked.
  */
 export function lookFilesOf(html: string, assets: readonly { name: string; type: string; bytes: Uint8Array }[]): { name: string; type: string; base64: string }[] {
   const all = assets.map((a) => ({ name: a.name, type: a.type, base64: base64Of(a.bytes) }));
-  if (html.length + all.reduce((n, f) => n + f.base64.length, 0) <= LOOK_MAX) return all;
+  let room = LOOK_MAX - html.length - all.reduce((n, f) => n + f.base64.length, 0);
+  if (room >= 0) return all;
   const texts = [html, ...assets.filter((a) => /\.(m?js|css|json|html?|svg|txt|md|csv|xml)$/i.test(a.name)).map((a) => new TextDecoder().decode(a.bytes))];
-  return all.filter((f) => texts.some((t) => t.includes(f.name.split('/').pop()!)));
+  const named = all.filter((f) => texts.some((t) => t.includes(f.name.split('/').pop()!)));
+  room = LOOK_MAX - html.length - named.reduce((n, f) => n + f.base64.length, 0);
+  const keep = new Set(named);
+  for (const f of all.filter((f) => !keep.has(f)).sort((a, b) => a.base64.length - b.base64.length)) {
+    if (f.base64.length > room) break;
+    keep.add(f); room -= f.base64.length;
+  }
+  return all.filter((f) => keep.has(f));
 }
 /**
  * A link to an http:// address made https:// (owner 12-21: a credit link to http:// refused a whole page). A page leaves
