@@ -434,7 +434,7 @@ async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was:
   if (!u.coverGiven && (u.cover === null || u.cover === COVER_NAME) && wait && env.CSIDE) wait(coverNow(env as Parameters<typeof coverNow>[0], id).catch(() => false));
   await env.DB.prepare('UPDATE page_meta SET unchecked = ?, look_due = ? WHERE page_id = ?').bind(u.unchecked ? 1 : 0, u.unchecked && u.deferred ? now : null, id).run().catch(() => undefined);
   if (u.judged) await recordGate(env.DB, id, u.judged).catch(() => undefined);
-  const k = await linkKey(env, id);
+  const k = await linkKey(env, id, was.link_gen);
   return { ...manifestOf({ ...was, title: u.title, subtitle: u.subtitle, cover: u.cover, color: u.color, updated_at: now }, env.APP_ORIGIN ?? ''), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}),
     version, changed: { html: true, files: u.assets.length, data: u.data !== null, title: u.title !== was.title } };
 }
@@ -462,7 +462,7 @@ export async function revertPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pag
   const now0 = await current(env, row);
   const v = await versionOf(env.DB, id, to);
   if (!v) return [{ error: 'NO_VERSION' }, 404];
-  const k = await linkKey(env, id);
+  const k = await linkKey(env, id, row.link_gen);
   const answer = (r: Row, version: number): Manifest & { version: number; link?: string } => ({ ...manifestOf(r, env.APP_ORIGIN ?? ''), version, ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}) });
   if (v.version === now0.version) return [answer(row, v.version), 200];
   const want: [string, string][] = [
@@ -727,9 +727,13 @@ export async function openedPage(env: PageEnv, personId: string, id: unknown): P
 }
 
 /** The pages of one of the person's tiffins, newest first: what the agent looks at before adding one or updating one. */
-export async function pagesIn(db: D1Database, personId: string, trackId: string, origin: string): Promise<Manifest[]> {
-  const rows = (await db.prepare('SELECT id, track_id, made_by, title, subtitle, cover, color, updated_at, feat FROM pages WHERE track_id = ? AND made_by = ? AND disabled_at IS NULL AND deleted_at IS NULL AND origin != \'share\' ORDER BY made_at DESC, rowid DESC LIMIT 50').bind(trackId, personId).all<Row & { feat: string | null }>()).results;
-  return rows.map((r) => { const f = featRead(r.feat); return { ...manifestOf(r, origin), ...(f?.cat ? { about: { cat: f.cat, ...(f.tags ? { tags: f.tags } : {}), ...(f.aud ? { aud: f.aud } : {}) } } : {}) }; });
+/** A person's pages in one tiffin, newest first; given the secret, each with its live shared link (none once stopped). */
+export async function pagesIn(db: D1Database, personId: string, trackId: string, origin: string, links?: LinkEnv): Promise<(Manifest & { stopped?: true })[]> {
+  const rows = (await db.prepare('SELECT id, track_id, made_by, title, subtitle, cover, color, updated_at, feat, link_gen FROM pages WHERE track_id = ? AND made_by = ? AND disabled_at IS NULL AND deleted_at IS NULL AND origin != \'share\' ORDER BY made_at DESC, rowid DESC LIMIT 50').bind(trackId, personId).all<Row & { feat: string | null; link_gen: number }>()).results;
+  return Promise.all(rows.map(async (r) => {
+    const f = featRead(r.feat), k = links ? await linkKey(links, r.id, r.link_gen) : null;
+    return { ...manifestOf(r, origin), ...(f?.cat ? { about: { cat: f.cat, ...(f.tags ? { tags: f.tags } : {}), ...(f.aud ? { aud: f.aud } : {}) } } : {}), ...(k ? { link: `${origin}/?p=${r.id}&k=${k}` } : links && r.link_gen < 1 ? { stopped: true as const } : {}) };
+  }));
 }
 
 /**

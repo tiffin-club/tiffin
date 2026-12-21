@@ -602,9 +602,9 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const t = by.id ? await tiffinFor(env.DB!, who.person, by) : (await tiffinsOf(env.DB!, who.person)).find((x) => x.subject.toLowerCase() === String(by.subject ?? '').trim().toLowerCase()) ?? { error: 'NOT_FOUND' };
           if ('error' in t) return ok(m.id, text(SAID.NO_TIFFIN!, true));
           if (name === 'tiffin_pages') {
-            const ps = await pagesIn(env.DB!, who.person, t.id, origin);
+            const ps = await pagesIn(env.DB!, who.person, t.id, origin, env);
             const metas = await metasOf(env.DB!, who.person, ps.map((p) => p.id));
-            return ok(m.id, text(ps.length ? ps.map((p) => `${p.title} (${p.id}), data ${new Date(p.updatedAt).toISOString().slice(0, 16)}Z: ${p.appUrl}${p.about ? `\n  ${aboutLine(p.about)}` : ''}${metas.has(p.id) ? `\n  made: ${metaLine(metas.get(p.id)!)}` : ''}`).join('\n') : `No pages in ${t.subject} yet.`));
+            return ok(m.id, text(ps.length ? ps.map((p) => `${p.title} (${p.id}), data ${new Date(p.updatedAt).toISOString().slice(0, 16)}Z: ${p.link ?? p.appUrl}${p.stopped ? ' (its link is stopped: it plays for them alone, signed in)' : ''}${p.about ? `\n  ${aboutLine(p.about)}` : ''}${metas.has(p.id) ? `\n  made: ${metaLine(metas.get(p.id)!)}` : ''}`).join('\n') : `No pages in ${t.subject} yet.`));
           }
           const lines = await alignmentOf(env.DB!, who.person, t.id);
           return ok(m.id, text([`${t.subject} (${t.id}), ${t.cadence}. Kept: ${keptLine(t)}`,
@@ -740,7 +740,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const note = typeof args.change_description === 'string' ? args.change_description.trim().slice(0, 200) || null : null;
           const [out] = await revertPage(at, who.person, page, n, by, note);
           if ('error' in out) return ok(m.id, text(out.error === 'NO_VERSION' ? 'That page has no such version: list_page_versions names the ones kept.' : out.error === 'VERSION_GONE' ? 'That version\'s files are no longer kept.' : SAID[out.error] ?? out.error, true));
-          return ok(m.id, { ...(text(`${out.title} is back to version ${n}, kept as version ${out.version}, under the same link${out.link ? `: ${out.link}` : ''}\nIn tiffin: ${out.appUrl}\nid: ${out.id}`) as object), structuredContent: { page: out.id, title: out.title } });
+          return ok(m.id, { ...(text(`${out.title} is back to version ${n}, kept as version ${out.version}, under the same link${out.link ? `: ${out.link}` : `; it plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}`) as object), structuredContent: { page: out.id, title: out.title } });
         }
         if (name === 'update_page') {
           if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
@@ -755,7 +755,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           await dropUploads(env.R2, who.person, up.used);
           console.log(JSON.stringify({ level: 'info', event: 'page.update', page: out.id, by, files: out.changed?.files ?? 0, data: out.changed?.data ?? false }));
           const c = out.changed;
-          return ok(m.id, { ...(text(`${out.title} is changed under the same link${out.link ? `: ${out.link}` : ''}\nIn tiffin: ${out.appUrl}\nid: ${out.id}\nversion: ${out.version} (list_page_versions; revert_page brings back an earlier one)\nchanged: the html${c?.files ? `, ${c.files} file${c.files === 1 ? '' : 's'}` : ''}${c?.data ? ', its data' : ''}${c?.title ? ', its title' : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next change:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '')) as object), structuredContent: { page: out.id, title: out.title } });
+          return ok(m.id, { ...(text(`${out.title} is changed under the same link${out.link ? `: ${out.link}` : `; it plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}\nversion: ${out.version} (list_page_versions; revert_page brings back an earlier one)\nchanged: the html${c?.files ? `, ${c.files} file${c.files === 1 ? '' : 's'}` : ''}${c?.data ? ', its data' : ''}${c?.title ? ', its title' : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next change:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '')) as object), structuredContent: { page: out.id, title: out.title } });
         }
         if (name === 'publish_page' || name === 'set_page_data') {
           if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
@@ -772,7 +772,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const keep = name === 'publish_page' ? (given.keep && typeof given.keep === 'object' ? given.keep as Record<string, unknown> : typeof given.html === 'string' ? keepOfHtml(given.html) : null) : null;
           if (keep && !('error' in out)) piped = await pipeFor(at, who.person, out.id, out.tiffin, out.title, keep, get);
           if ('error' in out) return ok(m.id, text([SAID[out.error] ?? out.error, ...(judgedOf(out).repair ? [`fix this one line first: ${judgedOf(out).repair!.line}`] : []), ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`), ...(judgedOf(out).gates ? [gatesLine(judgedOf(out).gates!)] : [])].join('\n'), true));
-          const said = text(`${out.title} is ${name === 'publish_page' ? (out.link ? `in their Mine, listed nowhere else. Its link, for whoever they send it to (it plays signed in or not, until they stop it in tiffin): ${out.link}\nIn tiffin` : 'in their Mine, private: it opens for them alone, in this chat where the app shows tiffin\'s card, and by this link after one sign-in to tiffin where that browser has none') : 'up to date'}: ${out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}${out.cover ? `\ncover: ${out.cover}` : ''}${'about' in out && out.about ? `\n${aboutLine(out.about)}` : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next page:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (up.left?.length ? `\nLeft out of the zip, of kinds a page does not carry: ${up.left.slice(0, 20).join(', ')}${up.left.length > 20 ? ` and ${up.left.length - 20} more` : ''}.` : '') + piped) as object;
+          const said = text(`${out.title} is ${name === 'publish_page' ? (out.link ? `in their Mine, listed nowhere else. Its link, for whoever they send it to (it plays signed in or not, until they stop it in tiffin): ${out.link}` : `in their Mine, private: it opens for them alone, in this chat where the app shows tiffin\'s card, and by this link after one sign-in to tiffin where that browser has none: ${out.appUrl}`) : `up to date: ${out.link ?? out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}${out.cover ? `\ncover: ${out.cover}` : ''}${'about' in out && out.about ? `\n${aboutLine(out.about)}` : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next page:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (up.left?.length ? `\nLeft out of the zip, of kinds a page does not carry: ${up.left.slice(0, 20).join(', ')}${up.left.length > 20 ? ` and ${up.left.length - 20} more` : ''}.` : '') + piped) as object;
           // The card in the message reads which page it is; never the page itself (src/connector/card.ts).
           return ok(m.id, name === 'publish_page' ? { ...said, structuredContent: { page: out.id, title: out.title } } : said);
         }
