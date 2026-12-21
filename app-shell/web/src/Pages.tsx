@@ -11,6 +11,7 @@ import { clipOf, foldOf, rampOf, REACH, settleMs } from './fold.js';
 import { useAcross, type Rail } from './across.js';
 import { gripOf, inPage, type Grip, type Hand } from './stow.js';
 import { heardFromPage, setMood } from './sound/air.js';
+import { pageSound } from './sound/session.js';
 import { layerOf, playedTurning, poseOf, sideOf, wheeler, type Turning } from './turning.js';
 import { NUDGE_MS, drawn, waitStyle } from './ready.js';
 import { backAgain, leftFrom } from './left.js';
@@ -178,7 +179,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   const drewRef = useRef(drew); drewRef.current = drew;
   const drewIn = (id: string, el: HTMLIFrameElement | null | undefined): void => { if (el) setDrew((d) => (d.get(id) === el ? d : new Map(d).set(id, el))); };
   // The air a page asked for lasts while it is on stage; the next page starts from the tone's own.
-  useEffect(() => () => setMood(null), [current?.id]);
+  useEffect(() => () => { setMood(null); pageSound(false); }, [current?.id]);
   const win = (): Window | null => (current ? frames.current[current.id]?.contentWindow ?? null : null);
   const tell = (m: object): void => { win()?.postMessage(m, '*'); };
   // Front to back and back again, as one turn in depth (turn.ts); a page with no front and back has nothing to turn.
@@ -476,6 +477,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       if (m.tiffin === 'down') { if (focusRef.current) outRef.current?.(); return; }
       if (m.tiffin === 'holding') { if (lost.current) watch(); return; }
       if (m.tiffin === 'sound' || m.tiffin === 'ambience') { heardFromPage(m); return; }
+      if (m.tiffin === 'audio') { if (e.source === win()) pageSound(true); return; }
       const w = innerWidth;
       if (focusRef.current && (m.tiffin === 'drag' || m.tiffin === 'release')) return;
       if (m.tiffin === 'tone' && typeof m.c === 'string' && /^rgba?\([\d.,\s]+\)$/.test(m.c)) { onTone?.(m.c); return; }
