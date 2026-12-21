@@ -36,8 +36,7 @@ import { take } from '../make/held.js';
 import { briefKitOf, withKit, withoutKit } from '../make/briefkit.js';
 import { metaOf, recordGate, recordReported, reportedOf } from './meta.js';
 import { audit } from './audit.js';
-import { spendUpload } from '../track/quota.js';
-import { isTwin } from '../gate.js';
+import { dayCap, spendUpload } from '../track/quota.js';
 
 /*
  * The page runtime. A page the curator makes is a bundle: its own index.html, its own files (pictures,
@@ -226,11 +225,8 @@ const manifestOf = (r: Row, origin: string): Manifest => ({
 });
 export const rowOf = (db: D1Database, id: string): Promise<(Row & { link_gen: number }) | null> => db.prepare('SELECT id, track_id, made_by, title, subtitle, cover, color, updated_at, origin, link_gen, COALESCE(lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = pages.take_of)) AS lounge_at FROM pages WHERE id = ? AND disabled_at IS NULL').bind(id).first<Row & { link_gen: number }>();
 
-/** The most pages a person publishes in a day: the constant, or a twin's own count (1 to 1000); never production's. */
-export const pagesADay = (env: PageEnv): number => {
-  const n = Number(env.PAGES_PER_DAY);
-  return isTwin(env) && Number.isInteger(n) && n >= 1 && n <= 1000 ? n : PAGES_PER_DAY;
-};
+/** The most pages a person publishes in a day: the constant, or a twin's own count or `off` (dayCap); never production's. */
+export const pagesADay = (env: PageEnv): number => dayCap(env, env.PAGES_PER_DAY, PAGES_PER_DAY);
 
 /** Counts one page against the person's day; false once the day's pages are spent. */
 export async function spendPage(env: Required<Pick<PageEnv, 'DB'>> & PageEnv, personId: string): Promise<boolean> {
