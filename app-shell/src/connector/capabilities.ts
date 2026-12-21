@@ -191,8 +191,20 @@ export interface Capabilities {
     three: { version: string; import: string; addons: readonly string[] };
     libraries_from: string[]; fonts: { hosted: string[]; google_ready: string[]; google: string };
     kit: { css: string; js: string; note?: string };
+    made: typeof MADE;
   };
 }
+
+/**
+ * How what an agent makes in its own session goes up and plays (owner 12-21: tell every connected agent how to use it,
+ * not only the plugin's skills). Each line was played on staging on 12-21: an animated GLB in three.js (RobotExpressive,
+ * CC0), and a ManimGX film at the phone's ratio. tiffin runs no generator: the agent's own tools make, tiffin keeps and plays.
+ */
+const MADE = {
+  how: 'What you make in your own session goes up as the page\'s own files, each by its path beside index.html (16 MB each, 30 MB together; a larger file goes to start_page_upload\'s put_url whole, up to 64 MB). tiffin runs no generator of its own: a model, a film or a sound made by a tool in your session is one more file of the page.',
+  model_3d: 'A 3D model with its animation goes as .glb (or .gltf with its .bin; .ktx2 textures, .hdr light and the draco or basis decoders as .wasm go too). Load it with GLTFLoader from three/addons/loaders/GLTFLoader.js; its clips play through THREE.AnimationMixer, one clipAction a clip, crossfaded with fadeIn and fadeOut, and mixer.update(delta) each frame. A model comes at any scale and origin: once it loads, fit the camera and the controls\' target to its bounds (new THREE.Box3().setFromObject(model)). A model made by a generator, from a picture or from words, carries that generator\'s licence for what it makes: some allow research only.',
+  film: 'A film rendered in your session (ManimGX, Blender or any renderer) goes as .mp4 (H.264) or .webm, rendered at the phone\'s ratio (1080x1920), and plays as <video muted playsinline autoplay loop>. A finger can set its currentTime, and the tiffinseek event (detail.t, in seconds) says the second to show.',
+} as const;
 
 /** What tiffin offers a page on a subject; a kind narrows it to that part. eyes says whether look_at_page and watch_video are listed. */
 export function capabilitiesFor(subject: string, kind: Kind | undefined, eyes: boolean): Capabilities {
@@ -220,6 +232,7 @@ export function capabilitiesFor(subject: string, kind: Kind | undefined, eyes: b
       libraries_from: [...SCRIPT_HOSTS],
       fonts: { hosted: HOSTED_FONTS.map((f) => f.family), google_ready: Object.keys(PRESETS), google: 'any other Google Font by its fonts.googleapis.com/css2 link, kept and served by tiffin' },
       kit: { css: KIT_CSS_PATH, js: KIT_JS_PATH, ...(kind ? { note: KIT_NOTE } : {}) },
+      made: MADE,
     };
   }
   return out;
