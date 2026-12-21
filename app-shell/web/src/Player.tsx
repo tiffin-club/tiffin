@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type JSX, type PointerEve
 import { createPortal } from 'react-dom';
 import { outOf, playerSrc, playtimeOf, type Media } from './out.js';
 import { backCloses, OUT } from './opener.js';
-import { cornerOf, footShrinks, thrownOff, type Corner } from './mini.js';
+import { cornerOf, DOUBLE_MS, footShrinks, isDouble, thrownOff, type Corner } from './mini.js';
 
 /*
  * Links out of a page (ported from Campsite next/web/src/Outlink.tsx, as its PRs #96–#353 left it). A page runs
@@ -41,7 +41,8 @@ export function Player(): JSX.Element | null {
   const [media, setMedia] = useState<Media | null>(null);
   const [link, setLink] = useState<string | null>(null);
   // mini: the small window floating over the app; corner: where it stands; move: the finger carrying it, in pixels.
-  const [mini, setMini] = useState(false), [corner2, setCorner2] = useState<Corner>('tr');
+  const [mini, setMini] = useState(false), [corner2, setCorner2] = useState<Corner>('tr'), [wide, setWide] = useState(false);
+  const lastTap = useRef(0), tapT = useRef<number | undefined>(undefined);
   const [drag, setDrag] = useState(0), [move2, setMove2] = useState<{ x: number; y: number } | null>(null);
   const carry = useRef<{ x: number; y: number; moved: boolean } | null>(null), flipFrom = useRef<{ x: number; y: number } | null>(null);
   const [full, setFull] = useState(false), [paused, setPaused] = useState(false), [corner, setCorner] = useState(false);
@@ -78,7 +79,8 @@ export function Player(): JSX.Element | null {
     }, 0); };
     addEventListener('blur', touched); return () => removeEventListener('blur', touched);
   }, [media]);
-  useEffect(() => { if (!media) { setFull(false); setPaused(false); } rescued.current = false; unmuted.current = 0; }, [media]);
+  useEffect(() => { if (!media) { setFull(false); setPaused(false); setWide(false); } rescued.current = false; unmuted.current = 0; }, [media]);
+  useEffect(() => () => clearTimeout(tapT.current), []);
   useEffect(() => { document.body.toggleAttribute('data-player-full', full); }, [full]);
   useEffect(() => {
     // Where an address goes, whoever asked: a page's frame (which then hears the player's time) or the app (src/opener.ts).
@@ -190,7 +192,8 @@ export function Player(): JSX.Element | null {
     const el = curtain.current;
     if (footShrinks(p.dy, v, el?.offsetHeight ?? 0, p.moved)) setMini(true);
   };
-  // The small window: carried by the finger, let go near a corner it goes there; thrown off the screen it ends; a tap grows it back.
+  // The small window: carried by the finger, let go near a corner it goes there; thrown off the screen it ends; a tap grows it back;
+  // a double tap turns it wide (the phone's width) or back.
   const hold = (e: RPointerEvent): void => { carry.current = { x: e.clientX, y: e.clientY, moved: false }; (e.currentTarget as Element).setPointerCapture?.(e.pointerId); };
   const carryOn = (e: RPointerEvent): void => {
     const c = carry.current; if (!c) return;
@@ -200,7 +203,13 @@ export function Player(): JSX.Element | null {
   };
   const letGo = (): void => {
     const c = carry.current; carry.current = null; if (!c) return;
-    if (!c.moved) { setMove2(null); setMini(false); return; }
+    if (!c.moved) {
+      setMove2(null); const now = Date.now();
+      if (isDouble(lastTap.current, now)) { clearTimeout(tapT.current); lastTap.current = 0; setWide((w) => !w); return; }
+      lastTap.current = now; clearTimeout(tapT.current);
+      tapT.current = window.setTimeout(() => { lastTap.current = 0; setMini(false); }, DOUBLE_MS);
+      return;
+    }
     const box = curtain.current?.getBoundingClientRect(); setMove2(null);
     if (!box) return;
     const W = innerWidth, H = innerHeight, cx = box.left + box.width / 2, cy = box.top + box.height / 2;
@@ -210,7 +219,7 @@ export function Player(): JSX.Element | null {
     setCorner2(cornerOf(cx, cy, W, H));
   };
   return <>{sheet}{createPortal(<>
-    <div className="pcurtain" role="region" aria-label={`${name} player`} data-kind={media.kind === 'video' ? 'video' : media.from} data-mini={mini} data-corner={corner2} data-full={full} ref={curtain}
+    <div className="pcurtain" role="region" aria-label={`${name} player`} data-kind={media.kind === 'video' ? 'video' : media.from} data-mini={mini} data-wide={wide} data-corner={corner2} data-full={full} ref={curtain}
       style={drag ? { translate: `0 ${drag}px`, transition: 'none' } : move2 ? { translate: `${move2.x}px ${move2.y}px`, transition: 'none' } : undefined}>
       <div className="pc-stage">
         {shown && <div className="pc-frame" style={media.kind === 'audio' && media.h ? { height: media.h } : undefined}>
@@ -224,7 +233,7 @@ export function Player(): JSX.Element | null {
       </div>
       {!mini && !full && <div className="pc-pull" aria-hidden="true" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />}
       {mini && <button className="pc-hit" type="button" aria-label={`Show the ${name} player`} onPointerDown={hold} onPointerMove={carryOn} onPointerUp={letGo} onPointerCancel={letGo}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setMini(false); }} />}
+        aria-keyshortcuts="W" onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setMini(false); else if (e.key === 'w' || e.key === 'W') setWide((w) => !w); }} />}
     </div>
   </>, document.body)}</>;
 }

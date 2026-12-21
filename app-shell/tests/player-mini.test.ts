@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { cornerOf, footShrinks, thrownOff } from '../web/src/mini.js';
+import { cornerOf, DOUBLE_MS, footShrinks, isDouble, thrownOff } from '../web/src/mini.js';
 
 /*
  * The player as an app in the app (owner 2026-12-20: "유튜브 누르면 바로 재생되어야함 … 커튼 꽉차게 베젤없게 핸들 필요없음 …
@@ -23,13 +23,29 @@ describe('the small window', () => {
     expect(thrownOff({ left: 250, right: 426, width: 176 }, 390)).toBe(false);
   });
   it('a tap grows it back; a pull up on the curtain\'s foot shrinks it; Escape and the system\'s back shrink it too', () => {
-    expect(player).toMatch(/if \(!c\.moved\) \{ setMove2\(null\); setMini\(false\); return; \}/);
+    expect(player).toMatch(/tapT\.current = window\.setTimeout\(\(\) => \{ lastTap\.current = 0; setMini\(false\); \}, DOUBLE_MS\);/);
     expect(player).toMatch(/if \(footShrinks\(p\.dy, v, el\?\.offsetHeight \?\? 0, p\.moved\)\) setMini\(true\);/);
     expect(player).toMatch(/backCloses\(\(\) => \{ setFull\(false\); setMini\(true\); \}\)/);
   });
   it('keeps playing as it shrinks: the one frame stays, only its box changes', () => {
     expect(player.match(/<iframe /g)).toHaveLength(1);
     expect(css).toMatch(/\.pcurtain\[data-mini='true'\] \{ left: auto; right: 12px; top: calc\(var\(--safe-top\) \+ 64px\); width: 176px;/);
+  });
+});
+
+describe('a double tap on the small window (owner 2026-12-21: "double click … extend in the width … in the phone it can be maximum")', () => {
+  it('is two taps within DOUBLE_MS; one tap alone grows the curtain back once that has passed', () => {
+    expect(isDouble(1000, 1000 + DOUBLE_MS - 1)).toBe(true);
+    expect(isDouble(1000, 1000 + DOUBLE_MS)).toBe(false);
+    expect(isDouble(0, 5000)).toBe(false);
+    expect(DOUBLE_MS).toBeLessThanOrEqual(300);
+  });
+  it('turns it wide and back: the phone\'s width less its margins, held to 480 px on a larger screen', () => {
+    expect(player).toMatch(/if \(isDouble\(lastTap\.current, now\)\) \{ clearTimeout\(tapT\.current\); lastTap\.current = 0; setWide\(\(w\) => !w\); return; \}/);
+    expect(css).toMatch(/\.pcurtain\[data-mini='true'\]\[data-wide='true'\] \{ width: min\(calc\(100vw - 24px\), 480px\); \}/);
+  });
+  it('has a key too: W turns it wide and back', () => {
+    expect(player).toMatch(/e\.key === 'w' \|\| e\.key === 'W'\) setWide\(\(w\) => !w\)/);
   });
 });
 
