@@ -1069,6 +1069,15 @@ body[data-player-full] { overflow: hidden; }
 /* Profile → Hermes: connecting one (HermesConnect.tsx), the line, the camera and the four letters in one column. */
 .hc { display: flex; flex-direction: column; gap: 16px; }
 .hc .cmd { max-width: none; }
+/* Profile → Plugins (Plugins.tsx): a row a plugin; Add opens its line under it. */
+.pl-mark { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; background: var(--raised); }
+.pl-mark .hermes-mark { border-radius: 8px; overflow: hidden; }
+.pl .pf-row { min-height: 64px; }
+.pl .pf-make { height: 44px; margin-right: 0; min-width: 64px; border-radius: 22px; }
+.pl-on { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -6px; border-radius: 50%; color: var(--ok); }
+.pl-cmd { padding: 0 12px 12px; }
+.pl-cmd .cmd { max-width: none; animation: rise 240ms var(--ease) both; }
+@media (prefers-reduced-motion: reduce) { .pl-cmd .cmd { animation: none; } }
 .hc-say { margin: 0; color: var(--t1); font-size: 16px; }
 .hc-letters { display: block; margin-top: 6px; font: 600 28px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .18em; }
 .hc-code { display: flex; align-items: center; }
@@ -1215,6 +1224,8 @@ body[data-player-full] { overflow: hidden; }
 .app[data-taken] .player-stage .edge { pointer-events: auto; }
 .card-live[data-focus] { pointer-events: auto; opacity: 1; transition: none; }
 .slot:has(> .card-live[data-focus]) > :not(.card):not(.card-live) { visibility: hidden; }
+/* The card stays above its frame for the Lounge's press; in Focus every touch is the page's (a link in it, a game's tap). */
+.slot:has(> .card-live[data-focus]) > .card, .slot:has(> .card-live[data-focus]) > .card * { pointer-events: none; }
 .slot:has(> .card-live[data-focus])::before, .slot:has(> .card-live[data-focus])::after { content: none; }
 .shelf:has(.card-live[data-focus]) > .chapter-dots { visibility: hidden; }
 .slot[data-hero]::after { content: ''; position: absolute; inset: auto 0 0 0; height: 45%; background: linear-gradient(transparent, rgba(0, 0, 0, .72)); pointer-events: none; }

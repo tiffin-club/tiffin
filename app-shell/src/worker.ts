@@ -19,7 +19,7 @@ import { playHeaders } from './play/serve.js';
 import { visualFrame } from './model/visual.js';
 import { shellCsp, SHELL_PERMISSIONS } from './shell.js';
 import { sharedShell } from './page/share.js';
-import { canSee } from './page/link.js';
+import { canSee, secretMissing } from './page/link.js';
 import { twin, type GateEnv } from './gate.js';
 import { account, personOf, type AccountEnv } from './account/auth.js';
 import { rails, type TalkEnv } from './model/talk.js';
@@ -39,6 +39,7 @@ import { profile } from './account/profile.js';
 import { countryOf } from './account/age.js';
 import { cityOf, placeFound, placeOf, readWeather, weatherPage } from './weather/weather.js';
 import { gateway, hermesFiles } from './hermes/gateway.js';
+import { claudeFiles } from './claude/serve.js';
 import { hear, type HearEnv } from './hear/hear.js';
 import { admin } from './admin/routes.js';
 import { tuned } from './admin/settings.js';
@@ -84,8 +85,9 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   // Always 200 with the release (the release workflows read it), and ok: whether the system beat lately (src/beat/beat.ts).
   // It answers anyone, so how it beat and the C-Side day are the admin's (src/admin/routes.ts).
   if (url.pathname === '/api/health') {
-    const beat = env.DB ? await beatOf(env.DB) : null;
-    return Response.json({ ok: beat ? beat.ok : true, release: env.RELEASE ?? null }, { headers: { 'cache-control': 'no-store', ...PUBLIC } });
+    // Production without VAULT_SECRET is not ok, and says so: the release does not promote onto it (S3, release.yml).
+    const beat = env.DB ? await beatOf(env.DB) : null, missing = await secretMissing(env);
+    return Response.json({ ok: !missing && (beat ? beat.ok : true), ...(missing ? { code: 'SECRET_MISSING' } : {}), release: env.RELEASE ?? null }, { headers: { 'cache-control': 'no-store', ...PUBLIC } });
   }
   if (url.pathname === '/manifest.webmanifest') return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=300', ...PUBLIC } });
   const answered = (await admin(request, env as never)) ?? (await account(request, env)) ?? (await rails(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await making(request, env)) ?? (await marks(request, env)) ?? (await signals(request, env)) ?? (await squirrel(request, env)) ?? (await reports(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await gateway(request, env)) ?? (await hear(request, env)) ?? (await youtube(request));
@@ -125,6 +127,8 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   if (url.pathname.startsWith('/play/')) return new Response('Not found', { status: 404 });
   // The Hermes plugin and its installer (src/hermes/gateway.ts): curl -fsSL <origin>/hermes/install.sh | sh
   if (url.pathname.startsWith('/hermes/')) return hermesFiles(env.APP_ORIGIN ?? url.origin, url.pathname) ?? new Response('Not found', { status: 404 });
+  // The Claude Code plugin and its installer, on hermes alone (src/claude/serve.ts): curl -fsSL <origin>/claude/install.sh | sh
+  if (url.pathname.startsWith('/claude/')) return claudeFiles(env, env.APP_ORIGIN ?? url.origin, url.pathname) ?? new Response('Not found', { status: 404 });
   // Google Fonts tiffin keeps for pages (src/play/googlefonts.ts): from R2, not the build's files.
   if (url.pathname.startsWith(GOOGLE_DIR)) { const r = (await googleFontFile(env.R2, url.pathname))!; for (const [k, v] of Object.entries(PUBLIC)) r.headers.set(k, v); return r; }
   if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/sounds/') || MARKS.has(url.pathname)) return asset(request, env, url.pathname);

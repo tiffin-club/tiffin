@@ -1,7 +1,7 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { Staged } from './Leaves.js';
-import { liveOf, offer, onTake, playSrc, takenNow, versionOf } from './inplace.js';
+import { liveOf, offer, onTake, playSrc, takenFrame, versionOf, withdraw } from './inplace.js';
 import { boxOf, safeQuery, type Mark } from './safe.js';
 import { deviceInsets } from './stage.js';
 
@@ -23,16 +23,18 @@ export function InPlace({ p, quiet }: { p: PageInfo; quiet: boolean }): JSX.Elem
   const [shown, setShown] = useState(false);
   useEffect(() => { if (!run) { setDrawn(false); setShown(false); } else if (drawn && run === 'live') setShown(true); }, [run, drawn]);
   // Taken into Focus (Pages.tsx): Focus pauses and answers it then; given back, it is held or plays as the card is.
-  const mine = useSyncExternalStore(onTake, takenNow) === p.id;
-  useEffect(() => { offer(p.id, run && shown ? frame.current : null); return () => offer(p.id, null); }, [p.id, run, shown]);
-  useEffect(() => { if (!mine) frame.current?.contentWindow?.postMessage({ tiffin: 'pause', on: run !== 'live' }, '*'); }, [run, mine]);
+  const held = useSyncExternalStore(onTake, takenFrame), mine = held !== null && held === frame.current;
+  useEffect(() => { const f = run && shown ? frame.current : null; if (!f) return; offer(p.id, f); return () => withdraw(p.id, f); }, [p.id, run, shown]);
+  // Read as the effect runs, not as the card was drawn: Focus takes the frame in its layout effect, in the same commit that
+  // quiets this card, and a pause sent after that would hold the page Focus just set playing.
+  useEffect(() => { if (takenFrame() !== frame.current) frame.current?.contentWindow?.postMessage({ tiffin: 'pause', on: run !== 'live' }, '*'); }, [run, mine]);
   useEffect(() => {
     if (!run) return;
     const on = (e: MessageEvent): void => {
       const w = frame.current?.contentWindow, m = e.data as { tiffin?: unknown; n?: unknown };
       if (!w || e.source !== w || !m || typeof m.tiffin !== 'string') return;
       if (m.tiffin === 'ready') setDrawn(true);
-      else if (m.tiffin === 'ask' && takenNow() !== p.id && typeof m.n === 'number') w.postMessage({ tiffin: 'answer', n: m.n, ok: false, body: { error: 'OFF_STAGE' } }, '*');
+      else if (m.tiffin === 'ask' && takenFrame() !== frame.current && typeof m.n === 'number') w.postMessage({ tiffin: 'answer', n: m.n, ok: false, body: { error: 'OFF_STAGE' } }, '*');
     };
     addEventListener('message', on);
     return () => removeEventListener('message', on);
@@ -53,5 +55,5 @@ export function InPlace({ p, quiet }: { p: PageInfo; quiet: boolean }): JSX.Elem
   if (!run) return null;
   if (!box) return <i ref={anchor} hidden />;
   return <iframe ref={frame} className="card-live" src={playSrc(p.id, p.key, box, versionOf(p))} title={mine ? p.title : ''} aria-hidden={mine ? undefined : 'true'} tabIndex={mine ? 0 : -1} sandbox="allow-scripts allow-pointer-lock" allow="fullscreen" loading="eager"
-    data-drawn={drawn && (run === 'live' || shown) ? '' : undefined} data-focus={mine ? '' : undefined} onLoad={(e) => { if (!mine) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: run !== 'live' }, '*'); }} />;
+    data-drawn={drawn && (run === 'live' || shown) ? '' : undefined} data-focus={mine ? '' : undefined} onLoad={(e) => { if (takenFrame() !== e.currentTarget) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: run !== 'live' }, '*'); }} />;
 }
