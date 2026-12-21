@@ -8,6 +8,7 @@ import { isLight, isSolid, paintTop, tintsTop } from './top.js';
 import { talkFor, WORDS, stepOr } from './who.js';
 import { shareLink } from './share.js';
 import { FRONT_MS, SPLASH_MS, splash } from './splash.js';
+import { POSTER, posterOf } from './poster.js';
 import { pressedOf } from './turn.js';
 import { backOf, startOver, talksKorean } from './talked.js';
 import { api, chaptersOf, type Cover, type HermesView, feed, mineTiffins, type Marks, type Me, type PageInfo, type Rail as Rails } from './api.js';
@@ -401,6 +402,8 @@ export function App(): JSX.Element {
     return () => lift.current?.cancel();
   }, []);
   const first = useCallback(() => lift.current?.now(), []);
+  // The Lounge's first card is kept on the device: the next cold start opens on it where the logo stood (poster.ts, M2).
+  useEffect(() => { if (!featured) return; const k = posterOf(featured); if (k) localStorage.setItem(POSTER, k); else localStorage.removeItem(POSTER); }, [featured?.id, featured?.cover]);
   // A shut stage has no page to wait for: the mark leaves as soon as it says why.
   useEffect(() => { if (closed) lift.current?.now(); }, [closed]);
   const open = curtain === 'open';
