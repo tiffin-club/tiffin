@@ -948,7 +948,9 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     // Whoever it plays for (its owner, a shared link's key, the Lounge) is told how it stands on the stage (`look`, owner 12-13:
     // a copied link opened by someone else landed on another page). Whose it is, `own`, is told its maker alone.
     const track = await env.DB.prepare('SELECT subject FROM tracks WHERE id = ?').bind(row.track_id).first<{ subject: string }>();
-    const look = { tiffin: track?.subject ?? row.title, color: row.color, title: row.title, ...(row.origin === 'person' ? { uploaded: true as const } : {}) };
+    // Its tiffin's id goes with it, so a page opened by a shared link offers its chapters too (audit 2, P2-5); the chapters
+    // list shows someone else only those sent to the Lounge (src/page/chapters.ts).
+    const look = { tiffin: track?.subject ?? row.title, tr: row.track_id, color: row.color, title: row.title, ...(row.origin === 'person' ? { uploaded: true as const } : {}) };
     // Its owner is told too when they hid it from Mine (or an older hide took it out), so More offers it back.
     const out = viewer?.id === row.made_by ? await env.DB.prepare('SELECT 1 FROM pages WHERE id = ? AND (mine_hidden_at IS NOT NULL OR hidden_at IS NOT NULL)').bind(id).first() : null;
     return json({ ...manifestOf(row, env.APP_ORIGIN ?? url.origin), look, ...(viewer?.id === row.made_by ? { own: out ? { ...look, hidden: true } : look } : {}) });
