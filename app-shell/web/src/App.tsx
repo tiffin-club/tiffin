@@ -31,6 +31,7 @@ import { MineCovers } from './MineCovers.js';
 import { chapterCount, hasChapters, ownsTiffin } from './chaptercount.js';
 import { coverBeside, lineWith, pageOfCover } from './mine-open.js';
 import { ChapterSheet } from './ChapterSheet.js';
+import { ChapterBar } from './ChapterBar.js';
 import { Close } from './icons.js';
 import { feel } from './feel.js';
 import type { Tap } from './wave.js';
@@ -616,6 +617,8 @@ export function App(): JSX.Element {
         onShare={page.journal ? undefined : () => void share()} onTurn={faces.has(page.id) ? () => setFlip((f) => f + 1) : undefined} turned={pressedOf(faces.get(page.id), spun)}
         onChapters={page.tr && hasChapters(chapterCount(page.tr, covers, lounge)) ? () => setSheetOf({ tr: page.tr!, on: page.id }) : undefined}
         onMore={() => setMore(true)} />}
+      {/* Where the page stands in its tiffin, along the top, with the rail (audit 2): a tap opens another chapter. */}
+      {focus && page && !closed && page.tr && hasChapters(chapterCount(page.tr, covers, lounge)) && <ChapterBar tr={page.tr} on={page.id} onOpen={(chapters, id) => setFocused({ line: chapters, id })} />}
       {focus && sheetOf && <ChapterSheet tr={sheetOf.tr} on={sheetOf.on} onClose={() => setSheetOf(null)} onOpen={(chapters, id) => { setSheetOf(null); setFocused({ line: chapters, id }); }} />}
       {/* A card's rail, outside Focus (owner 2026-12-20: "오른쪽에 투명도 있게 ... 4개"): the same see-through rail, with Open where Turn over stands. */}
       {!focus && railUp && pick && page && !closed && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))}

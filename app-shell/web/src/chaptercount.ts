@@ -17,3 +17,11 @@ export const hasChapters = (n: number): boolean => n > 1;
  * person's Mine holds as their own is theirs, whichever chapter it is.
  */
 export const ownsTiffin = (tr: string | undefined, covers: readonly { tr: string; own: boolean }[]): boolean => Boolean(tr) && covers.some((c) => c.tr === tr && c.own);
+
+/**
+ * Where the page on stage stands in its tiffin (audit 2, Focus paging): the bar at the top of Focus marks it by shape, one
+ * segment a chapter, those before it read. -1 where the page is not among them.
+ */
+export function barOf(chapters: readonly { id: string }[], on: string): { at: number; n: number } {
+  return { at: chapters.findIndex((c) => c.id === on), n: chapters.length };
+}
