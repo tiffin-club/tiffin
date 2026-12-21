@@ -16,7 +16,10 @@ describe('the Lounge plays in place', () => {
     expect(liveOf(0, false, false)).toBe('live');
     expect(liveOf(1, false, false)).toBe('held');
     expect(liveOf(2, false, false)).toBeNull();
-    expect(liveOf(0, true, false)).toBeNull();
+    // Covered (Focus, a sheet, the curtain, Mine): held where it stands, never sent back to its poster (owner 12-21).
+    expect(liveOf(0, true, false)).toBe('held');
+    expect(liveOf(1, true, false)).toBe('held');
+    expect(liveOf(2, true, false)).toBeNull();
     expect(liveOf(0, false, true)).toBeNull();
   });
   it('opens the same play route Focus opens', () => {
@@ -51,5 +54,14 @@ describe('the Lounge plays in place', () => {
     expect(strip).not.toMatch(/className="card-live"[^>]*allow=/);
     expect(css).toMatch(/\.card-live \{[^}]*pointer-events: none; opacity: 0;/);
     expect(css).toMatch(/\.card-live\[data-drawn\] \{ opacity: 1; \}/);
+  });
+});
+
+describe('a card covered by a sheet', () => {
+  const src = readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'utf8');
+  it('pauses on the frame it was at and stays shown, so the scene does not jump to its poster', () => {
+    expect(src).toMatch(/postMessage\(\{ tiffin: 'pause', on: run !== 'live' \}, '\*'\)/);
+    expect(src).toMatch(/data-drawn=\{drawn && \(run === 'live' \|\| shown\) \? '' : undefined\}/);
+    expect(src).toMatch(/else if \(drawn && run === 'live'\) setShown\(true\);/);
   });
 });
