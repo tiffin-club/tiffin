@@ -16,7 +16,6 @@ const fail = (m) => { throw new Error(m); };
 const KNOWN = {
   LOUNGE_CANCEL: 'the Lounge takes a cancelled finger for one let go (Leaves.tsx onPointerCancel={up})',
   KEYS_LEFT: 'the card\'s page keeps the keyboard after Focus turns away from it, and what it hands up is dropped (Pages.tsx, e.source !== win()): Ctrl+arrows and Escape are dead',
-  STAGE_MARK: 'a page back in its card is never told it left Focus (Pages.tsx giveBack), so it plays on as if in Focus, held or not',
 };
 const knownFault = (id, broke, m) => { if (!broke) fail(`${id} is mended: make its check a plain one and take it off KNOWN`); console.log(`KNOWN FAULT ${id}: ${m}. ${KNOWN[id]}`); };
 const { bridgeModule } = await import('../scripts/build-bridge.mjs');
@@ -100,6 +99,7 @@ try {
     await one('after the turn');
     if ((await loaded()).join() !== 'A long read') bad('after the turn this is loaded: ' + (await loaded()));
     await app.waitForTimeout(BACK[turn]);
+    if (await runs(playing)) bad('the page turned away from plays on behind Focus');
 
     // 2. A finger taken away mid-drag (touchcancel) is put back, never turned, whichever way it went.
     const still = await pose();
@@ -165,7 +165,7 @@ try {
     if (inside) bad('in Focus the words were selected: ' + inside.slice(0, 30));
     await leave();
     if (await words.evaluate(() => getSelection().toString())) bad('out of Focus the selection stays');
-    knownFault('STAGE_MARK', !(await marked()), at + 'out of Focus the page is not on the stage again');
+    if (!(await marked())) bad('out of Focus the page is not on the stage again');
 
     // 6. A finger taken away mid-drag on the Lounge is put back too, never turned.
     await pull([320, 422], [80, 422]);
