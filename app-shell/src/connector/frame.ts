@@ -1,6 +1,6 @@
 import { BOUNDARY } from '../make/boundary.js';
 import { ON_IPHONE } from '../make/critic.js';
-import { READS, TAKE_AWAY } from '../make/kept.js';
+import { EMPTY, READS, TAKE_AWAY } from '../make/kept.js';
 import { FORMAT, LINKS } from '../make/magazine.js';
 import { PLAY } from '../make/safe.js';
 import { SOUND_NOTE } from '../sound/catalog.js';
@@ -31,7 +31,7 @@ const IN_THE_PAGE = {
 export const FRAME = {
   yours: BEST,
   holds: { plays: FLOOR, phone: ON_IPHONE, card: FORMAT, app: BOUNDARY, links: LINKS },
-  how_people_read: { lines: READS, change: TAKE_AWAY },
+  how_people_read: { lines: READS, change: TAKE_AWAY, empty: EMPTY },
   in_the_page: IN_THE_PAGE,
 } as const;
 /** The same in a line, where the whole answer was asked for. */

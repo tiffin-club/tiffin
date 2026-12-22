@@ -3,7 +3,7 @@ import { capabilitiesFor } from '../src/connector/capabilities.js';
 import { BEST, FLOOR, FRAME } from '../src/connector/frame.js';
 import { mcp } from '../src/connector/mcp.js';
 import { BOUNDARY } from '../src/make/boundary.js';
-import { READS, TAKE_AWAY } from '../src/make/kept.js';
+import { EMPTY, READS, TAKE_AWAY, howPeopleRead } from '../src/make/kept.js';
 import { FORMAT, LINKS } from '../src/make/magazine.js';
 import { PLAY } from '../src/make/safe.js';
 import { SOUND_NOTE } from '../src/sound/catalog.js';
@@ -59,9 +59,16 @@ describe('find_capabilities, kind frame', () => {
     expect(frame).toBe(FRAME);
     expect([reading, rendering]).toEqual([undefined, undefined]);
     expect(FRAME.holds).toMatchObject({ plays: FLOOR, card: FORMAT, app: BOUNDARY, links: LINKS });
-    expect(FRAME.how_people_read).toEqual({ lines: READS, change: TAKE_AWAY });
+    expect(FRAME.how_people_read).toEqual({ lines: READS, change: TAKE_AWAY, empty: EMPTY });
     expect(FRAME.in_the_page).toMatchObject({ played: PLAY, sound: SOUND_NOTE });
     for (const c of ['__INITIAL_DATA__', 'tiffin.live(', 'tiffin.action(', 'tiffin.load()']) expect(JSON.stringify(FRAME.in_the_page)).toContain(c);
+  });
+  it('says how to empty a screen as things to do, with no style name an agent would draw as a theme (owner 12-22)', () => {
+    expect(EMPTY).toHaveLength(7);
+    for (const line of EMPTY) expect(howPeopleRead()).toContain(line);
+    expect(EMPTY.join(' ')).not.toMatch(/kanso|y[uū]gen|fukinsei|shibui|shizen|seijaku|datsuzoku|wabi|zen\b|japan/i);
+    // Advice only: none of it is in what the gate holds a page to.
+    for (const line of EMPTY) expect(JSON.stringify(FRAME.holds)).not.toContain(line);
   });
   it('is a line where the whole answer was asked for', () => {
     expect(capabilitiesFor('a page', undefined, false).frame).toMatch(/kind frame/);

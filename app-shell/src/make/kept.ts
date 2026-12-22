@@ -25,5 +25,19 @@ export const READS: readonly string[] = [
 /** What it asks of a change: less, and sharper. */
 export const TAKE_AWAY = 'Change it by taking away first: the extra panel, the decorative shape, the second colour, the sentence that says nothing. The facts and their sources stay. Then sharpen what is left.';
 
-/** The lines as one block of text, numbered. */
-export const howPeopleRead = (): string => READS.map((l, i) => `${i + 1}. ${l}`).join('\n') + '\n' + TAKE_AWAY;
+/*
+ * How to empty a screen that looks full (owner 2026-12-22). Seven things to do, each a behaviour and none a style, so an
+ * agent does not read a theme into them. Advice beside TAKE_AWAY, never a check: nothing here refuses a page.
+ */
+export const EMPTY: readonly string[] = [
+  'Remove what has no job: a badge, a divider, an ornament or a label that nothing misses when it is gone.',
+  'On the first screen, one line of words under the title at most. Cut words about how to use the page or what is coming; a fact worth keeping moves to the screen it belongs to.',
+  'Make one thing on a screen clearly the largest. An even grid of equal boxes is for things that are equal.',
+  'Spend the accent colour on the one thing to press. Colour that carries the subject or its data stays; nothing else borrows the accent.',
+  'Part things with space before a border, a box, a shadow or a side stripe; where space already parts them, take the line away.',
+  'Show a thing when it is wanted, on the next screen or at a touch, not all at once. Never by making someone wait: a touch answers at once and no entrance holds back reading.',
+  'Keep the familiar ways to move and touch, and make one thing new. When everything is new, nothing is.',
+];
+
+/** The lines as one block of text, numbered, then what to take away and how to empty a screen. */
+export const howPeopleRead = (): string => READS.map((l, i) => `${i + 1}. ${l}`).join('\n') + '\n' + TAKE_AWAY + '\nWhere a screen still feels full:\n' + EMPTY.map((l) => `- ${l}`).join('\n');
