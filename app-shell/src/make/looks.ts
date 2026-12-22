@@ -1,5 +1,6 @@
 import type { Fault } from '../track/character.js';
 import type { Gates } from './verdict.js';
+import type { Devices } from './devices.js';
 
 /*
  * Never the same look twice (docs/UPLOAD_CHECK.md, least cost): what a look found is kept against a hash of the html,
@@ -9,10 +10,10 @@ import type { Gates } from './verdict.js';
  * slow that once is played again tomorrow; a kept page's look, 30 days. Bump LOOK_VERSION whenever what the look
  * measures or what the gates decide changes, so no result kept under the old rule is reused.
  */
-export const LOOK_VERSION = 'look-2026-12-22-lined';
+export const LOOK_VERSION = 'look-2026-12-22-devices';
 export const KEPT_MS = 30 * 24 * 3600_000, REFUSED_MS = 24 * 3600_000;
 
-export interface Looked { faults: Fault[]; looked: boolean; gates: Gates }
+export interface Looked { faults: Fault[]; looked: boolean; gates: Gates; devices?: Devices }
 
 const hex = (b: ArrayBuffer): string => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('');
 

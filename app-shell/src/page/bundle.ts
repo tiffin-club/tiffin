@@ -39,6 +39,7 @@ import { purpose } from '../make/purpose.js';
 import { appealed } from './appeal.js';
 import { childHeld, HELD, UNDER_REVIEW } from './report.js';
 import type { Gates } from '../make/verdict.js';
+import { devicesOf, type Devices } from '../make/devices.js';
 import { kept, storedUpkeep } from '../track/upkeep.js';
 import { take } from '../make/held.js';
 import { briefKitOf, withKit, withoutKit } from '../make/briefkit.js';
@@ -70,7 +71,7 @@ export interface PageEnv extends LinkEnv, Partial<Omit<LiveEnv, 'DB'>> { DB?: D1
 
 /** The card a feed shows before the page is opened. */
 /** `advice`: what the gate found in a page it kept all the same (a connected app's), for its agent to fix on the next page. */
-export interface Manifest { /** What it is about, as kept at upload (tags.ts). */ about?: About; id: string; tiffin: string; title: string; subtitle: string | null; cover: string | null; appUrl: string; updatedAt: number; advice?: string[]; /** Its shared link, for whoever it is sent to (src/page/link.ts); none without the secret. */ link?: string }
+export interface Manifest { /** What it is about, as kept at upload (tags.ts). */ about?: About; id: string; tiffin: string; title: string; subtitle: string | null; cover: string | null; appUrl: string; updatedAt: number; advice?: string[]; /** Where it has problems on phone, tablet and web, for the agent that sent it alone (src/make/devices.ts). */ devices?: Devices; /** Its shared link, for whoever it is sent to (src/page/link.ts); none without the secret. */ link?: string }
 
 // A single rich scene (three.js, shaders, an inline field of data) runs to several megabytes (QA #514 item 6: 2.6 MB refused at 2).
 const MAX_HTML = PAGE_HTML_MAX;
@@ -431,15 +432,16 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (by.startsWith('app:') && !takeOf && renamed && await env.DB.prepare("SELECT id FROM pages WHERE track_id = ? AND id != ? AND take_of IS NULL AND lower(trim(title)) = lower(trim(?)) AND deleted_at IS NULL AND disabled_at IS NULL AND origin != ? LIMIT 1").bind(tiffin.id, into ?? '', title, SHARED).first()) return (await drop(), [{ error: 'TITLE_TAKEN' }, 409]);
   // Played on the phone screens as the house's own pages are, with the files it names; what is never kept is sent back.
   let advice = [...secure.advice, ...fonts.advice, ...(hold === 'advise' ? gate.map((f) => f.says) : []), ...clean.tell, ...filesClean.tell, ...(along.left.length ? [`these files of the page it is a take of did not come along, past what one page holds: ${along.left.slice(0, 10).join(', ')}`] : [])];
-  let unchecked = false, deferred = false, judged: Gates | null = null, shot = false, card: string | undefined;
+  let unchecked = false, deferred = false, judged: Gates | null = null, shot = false, card: string | undefined, devices: Devices | undefined;
   let polished: Polish[] | null = null, polishShots: string[] | undefined;
   const look = playedBy(by);
   const files = look ? lookFilesOf(html, assets) : [];
   // Past what C-Side's box takes in one body it would be refused unseen (413): kept unchecked, without the call.
-  if (look && html.length + files.reduce((n, f) => n + f.base64.length, 0) > LOOK_MAX) { unchecked = true; advice.push('kept without being played first: the html and the files it names are too large for tiffin to play them before keeping them'); }
+  if (look && html.length + files.reduce((n, f) => n + f.base64.length, 0) > LOOK_MAX) { unchecked = true; devices = devicesOf(null); advice.push('kept without being played first: the html and the files it names are too large for tiffin to play them before keeping them'); }
   else if (look) {
     const seen = await played(env, personId, html, files);
-    if (seen.faults.length && look === 'block') return (await drop(), [{ error: 'CHECK_FAILED', faults: seen.faults, gates: seen.gates, ...(seen.gates.repair ? { repair: { line: seen.gates.repair.line } } : {}) }, 422]);
+    if (seen.faults.length && look === 'block') return (await drop(), [{ error: 'CHECK_FAILED', faults: seen.faults, gates: seen.gates, ...(seen.gates.repair ? { repair: { line: seen.gates.repair.line } } : {}), ...(seen.devices ? { devices: seen.devices } : {}) }, 422]);
+    devices = seen.devices;
     advice = [...advice, ...seen.faults.map((f) => f.says)];
     unchecked = !seen.looked;
     deferred = !!seen.deferred;
@@ -456,7 +458,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     const once = 'polish:' + personId + ':' + (await shaOf(tiffin.id + '\n' + title)).slice(0, 32);
     if (b.keep_as_is === undefined && !(await held(env.DB, once))) {
       await holdFor(env.DB, once, 1, POLISH_S);
-      return (await drop(), [{ error: 'POLISH', polish, ...(polishShots?.length ? { shots: polishShots } : {}) }, 200]);
+      return (await drop(), [{ error: 'POLISH', polish, ...(polishShots?.length ? { shots: polishShots } : {}), ...(devices ? { devices } : {}) }, 200]);
     }
     advice = [...advice, ...polish.map((p) => p.says)];
   }
@@ -466,7 +468,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (was) {
     if (reads) await env.DB.prepare('UPDATE pages SET datasets = ? WHERE id = ?').bind(reads.length ? JSON.stringify(reads) : null, was.id).run();
     const out = await changed(env, was, { title, subtitle, cover, color, html, sent: b.html as string, assets, data: newData ? data : null, b, by, message: typeof b.change_description === 'string' ? b.change_description.trim().slice(0, 200) || null : null, unchecked, deferred, judged, coverGiven: b.cover !== undefined && b.cover !== null, shot, card });
-    return [{ ...out, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}) }, 200];
+    return [{ ...out, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}) }, 200];
   }
 
   const id = fresh?.id ?? newId(), now = Date.now();
@@ -506,7 +508,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (judged) await recordGate(env.DB, id, judged).catch(() => undefined);
   await drop();
   const k = await linkKey(env, id);
-  return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover: pic, color, updated_at: now, lounge_at: lounge ? now : null }, env.APP_ORIGIN ?? ''), about, ...(lounge ? { lounge: true } : {}), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}), ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}) }, 200];
+  return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover: pic, color, updated_at: now, lounge_at: lounge ? now : null }, env.APP_ORIGIN ?? ''), about, ...(lounge ? { lounge: true } : {}), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}), ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}) }, 200];
 }
 
 /** Sends a page to the Lounge, or takes it back: the owner's tap in tiffin, or their yes as their AI app uploads it (D1). */

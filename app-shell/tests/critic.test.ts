@@ -271,7 +271,8 @@ describe('the front fills a wide screen', () => {
     const got = await lookAt({ CSIDE }, 'b', '<html></html>');
     expect(WIDE).toEqual({ width: 1440, height: 900 });
     expect(sent[0]!.loads[5]!.viewport).toMatchObject(WIDE);
-    expect(sent[0]!.loads[5]!.steps.at(-1)).toEqual({ eval: SPREAD });
+    expect(sent[0]!.loads[5]!.steps[1]).toEqual({ eval: SPREAD });
+    expect(sent[0]!.loads[5]!.steps.at(-1)).toEqual({ eval: GEOMETRY('front') });
     expect(got).toMatchObject({ wide: { span: 0.31, from: 24, to: 470 } });
   });
   it('a wide look that did not answer is no fault', async () => {
