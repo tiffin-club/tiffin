@@ -331,8 +331,8 @@ _Avoid_: diary app, feed, inbox (for the whole)
 
 **Comment**:
 What a person says under a page in the Lounge, in YouTube's grammar: a comment, its replies folded under it, a thumb up
-or down, a report, and for the maker of the page's tiffin a heart. It goes to everyone, unlike Feedback, which goes to
-the curator.
+or down, a report, and for the maker of the page a heart. An uploaded work is talked about while it is in the Lounge. It
+goes to everyone, unlike Feedback, which goes to the curator.
 _Avoid_: review, post, message
 
 ### Stores and brands (an add-on)

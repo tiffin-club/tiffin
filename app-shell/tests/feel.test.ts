@@ -44,7 +44,7 @@ describe('a quick tap on a card brings up its rail', () => {
   });
   it('a touch elsewhere, a swipe along the shelves, Escape, Focus or the pill put it away', () => {
     expect(app).toMatch(/addEventListener\('pointerdown', away, true\); addEventListener\('scroll', scrolled, true\)/);
-    expect(app).toMatch(/useEffect\(\(\) => \{ if \(focused \|\| more\) setRailUp\(false\); \}/);
+    expect(app).toMatch(/useEffect\(\(\) => \{ if \(focused \|\| more \|\| said\) setRailUp\(false\); \}/);
     expect(app).toMatch(/useEffect\(\(\) => \{ setRailUp\(false\); \}, \[tab\]\);/);
   });
   it('the shield tears with its own heavy beat, as the hole opens', () => {
