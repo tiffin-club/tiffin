@@ -3,6 +3,7 @@ import { personOf } from '../account/auth.js';
 import { randomId } from '../account/google.js';
 import { drop, held, hold, take } from '../account/held.js';
 import { publishPage } from '../page/bundle.js';
+import { placeOf } from '../page/place.js';
 import { inspect } from '../make/inspect.js';
 import { STAGE } from '../make/stage.js';
 import { PLAY, ROW } from '../make/safe.js';
@@ -292,7 +293,7 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
       await stepIs(db, person, null);
       // The tiffin it answers in (X-Tiffin, as each message named it): one of the person's own, else Home.
       const asked = (request.headers.get('x-tiffin') ?? '').trim();
-      const room = asked && asked !== 'home' ? await db.prepare('SELECT id, subject FROM tracks WHERE id = ? AND person_id = ?').bind(asked, person).first<{ id: string; subject: string }>() : null;
+      const room = asked && asked !== 'home' ? await db.prepare('SELECT id, subject FROM tracks WHERE id = ? AND person_id = ? AND place = ?').bind(asked, person, placeOf(env)).first<{ id: string; subject: string }>() : null;
       if (text !== null) {
         // An adapter installed before X-Tiffin names no tiffin: its answer goes where the person last asked, not to Home.
         // One whose X-Tiffin is there but empty names none either.

@@ -12,7 +12,7 @@ import { SOUND_NOTE } from '../sound/catalog.js';
 import type { Part } from '../safety/outside.js';
 import { noNewSites, plain } from '../safety/outside.js';
 import { spendMake } from '../store/routes.js';
-import { keyOf, subjectOf } from '../track/track.js';
+import { subjectOf, trackKey } from '../track/track.js';
 import { CHARACTERS, type Character } from '../track/character.js';
 import { STAGE } from '../make/stage.js';
 import { PLAY, ROW } from '../make/safe.js';
@@ -36,8 +36,9 @@ import { languageOf } from '../market/packs.js';
 import { readings } from '../make/tools.js';
 import { VISUAL_WAYS } from '../model/visual.js';
 import { recentVisual, roomOf } from '../model/lines.js';
-import { askStop, end, metered, openRun, recentRuns, rulesOf, runOf, send, showing, stopWatch, teller, viewOf, type Row, type RunsEnv, type Step } from '../run/runs.js';
+import { askStop, end, makeLock, metered, openRun, recentRuns, rulesOf, runOf, send, showing, stopWatch, teller, viewOf, type Row, type RunsEnv, type Step } from '../run/runs.js';
 import { publishPage, pagesIn, replaceHtml, type PageEnv } from './bundle.js';
+import { placeOf } from './place.js';
 import { kitIn, type TiffinKit } from './kit.js';
 import { recordGate, recordRun } from './meta.js';
 
@@ -273,9 +274,9 @@ async function keepAsked(env: MakeEnv, run: Row, rails: Rails, tell: (s: Step) =
 /** The tiffin a page goes in: one of the person's, matched however its name is written, or a new one by that name. */
 interface Place { id: string | null; subject: string; kit: TiffinKit | null; stance: string | null; pages: string[] }
 async function placeFor(env: MakeEnv, personId: string, subject: string): Promise<Place> {
-  const t = await env.DB!.prepare('SELECT id, subject, kit, stance FROM tracks WHERE person_id = ? AND key = ?').bind(personId, keyOf(subject)).first<{ id: string; subject: string; kit: string | null; stance: string | null }>();
+  const t = await env.DB!.prepare('SELECT id, subject, kit, stance FROM tracks WHERE person_id = ? AND key = ?').bind(personId, trackKey(placeOf(env), subject)).first<{ id: string; subject: string; kit: string | null; stance: string | null }>();
   if (!t) return { id: null, subject, kit: null, stance: null, pages: [] };
-  return { id: t.id, subject: t.subject, kit: t.kit ? JSON.parse(t.kit) as TiffinKit : null, stance: t.stance, pages: (await pagesIn(env.DB!, personId, t.id, '')).map((p) => p.title) };
+  return { id: t.id, subject: t.subject, kit: t.kit ? JSON.parse(t.kit) as TiffinKit : null, stance: t.stance, pages: (await pagesIn(env.DB!, personId, t.id, placeOf(env), '')).map((p) => p.title) };
 }
 
 /**
@@ -709,7 +710,7 @@ const REDO_HTML = 60_000;
 /** The person's own page, to be made again: its tiffin and its html; null for any other. */
 async function redoOf(env: MakeEnv, person: string, id: unknown): Promise<{ id: string; track: string; subject: string; html: string } | null> {
   if (typeof id !== 'string' || !/^pg_[a-z0-9]{12,32}$/.test(id) || !env.DB || !env.R2) return null;
-  const r = await env.DB.prepare('SELECT p.track_id, t.subject FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ? AND p.made_by = ? AND p.hidden_at IS NULL').bind(id, person).first<{ track_id: string; subject: string }>();
+  const r = await env.DB.prepare('SELECT p.track_id, t.subject FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ? AND p.made_by = ? AND p.place = ? AND p.hidden_at IS NULL').bind(id, person, placeOf(env)).first<{ track_id: string; subject: string }>();
   const html = r ? await (await env.R2.get(`pages/${id}/index.html`))?.text() : null;
   return r && html ? { id, track: r.track_id, subject: r.subject, html: html.slice(0, REDO_HTML) } : null;
 }
@@ -727,7 +728,7 @@ const lastSaid = (body: unknown): string => {
  */
 async function again(env: MakeEnv, person: string, runId: string, origin: string): Promise<Response> {
   const r = await runOf(env.DB!, runId);
-  if (!r || r.person_id !== person || r.kind !== 'make') return json({ error: 'NOT_FOUND' }, 404);
+  if (!r || r.person_id !== person || r.place !== placeOf(env) || r.kind !== 'make') return json({ error: 'NOT_FOUND' }, 404);
   if (r.state === 'making' || r.state === 'made') return json({ error: 'NOT_FAILED' }, 409);
   const { files: _gone, ...asked } = JSON.parse(r.asked) as MakeAsk;
   return begin(env, person, asked, [], origin);
@@ -746,12 +747,12 @@ export async function making(request: Request, env: MakeEnv): Promise<Response |
 
   if (one) {
     if (one[2] === '/again' && request.method === 'POST') return again(env, p.id, one[1]!, origin);
-    if (one[2] === '/stop' && request.method === 'POST') await askStop(env.DB, p.id, one[1]!);
+    if (one[2] === '/stop' && request.method === 'POST') await askStop(env.DB, p.id, one[1]!, placeOf(env));
     else if (one[2] || request.method !== 'GET') return json({ error: 'NOT_FOUND' }, 404);
     const r = await runOf(env.DB, one[1]!);
-    return r && r.person_id === p.id ? json(await viewOf(env.DB, r, origin)) : json({ error: 'NOT_FOUND' }, 404);
+    return r && r.person_id === p.id && r.place === placeOf(env) ? json(await viewOf(env.DB, r, origin)) : json({ error: 'NOT_FOUND' }, 404);
   }
-  if (request.method === 'GET') return json({ runs: await Promise.all((await recentRuns(env.DB, p.id)).map((r) => viewOf(env.DB!, r, origin))) });
+  if (request.method === 'GET') return json({ runs: await Promise.all((await recentRuns(env.DB, p.id, placeOf(env))).map((r) => viewOf(env.DB!, r, origin))) });
   if (request.method !== 'POST') return json({ error: 'NOT_FOUND' }, 404);
 
   const body = await request.json().catch(() => null) as { brief?: unknown; into?: unknown; from?: unknown; open?: unknown; redo?: unknown; keep?: { character?: unknown; subject?: unknown } } | null;
@@ -788,7 +789,7 @@ export async function making(request: Request, env: MakeEnv): Promise<Response |
 /** Opens the run for an ask and hands it to the queue: the run making it, or why not. */
 async function begin(env: MakeEnv, person: string, asked: MakeAsk, kept: Held[], origin: string): Promise<Response> {
   const db = env.DB!;
-  const { row, fresh } = await openRun(db, { person, kind: 'make', lock: 'make:' + person, asked, rules: await rulesOf(asked.keep ? MAKE : PLAYBOOK), release: env.RELEASE ?? null });
+  const { row, fresh } = await openRun(db, { person, kind: 'make', lock: makeLock(person, placeOf(env)), asked, rules: await rulesOf(asked.keep ? MAKE : PLAYBOOK), release: env.RELEASE ?? null, place: placeOf(env) });
   // A second tap on the same ask is the run already making it; another ask waits until it ends.
   if (!fresh) await letGo(env.R2!, kept);
   if (!fresh) return (JSON.parse(row.asked) as MakeAsk).brief === asked.brief ? json(await viewOf(db, row, origin), 202) : json({ error: 'MAKING', run: row.id }, 409);

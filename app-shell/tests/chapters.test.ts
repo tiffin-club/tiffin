@@ -149,7 +149,7 @@ describe('a tiffin of several in Mine', () => {
     raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('g_1', 'a@x.example', 'A', '', 1)").run();
     raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES ('tr_1', 'g_1', 'k', 'Long', 1, 1)").run();
     for (let i = 1; i <= 75; i++) raw.prepare('INSERT INTO pages (id, track_id, made_by, title, made_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)').run(`pg_${i}`, 'tr_1', 'g_1', `P${i}`, i, i);
-    expect((await chaptersOf(db, 'tr_1', 'g_1'))!.chapters).toHaveLength(75);
+    expect((await chaptersOf(db, 'tr_1', 'g_1', ''))!.chapters).toHaveLength(75);
   });
 });
 

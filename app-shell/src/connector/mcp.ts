@@ -8,6 +8,7 @@ import { makeTiffin, publishTiffin, spendMake, type StoreEnv } from '../store/ro
 import { keepTrack } from '../track/track.js';
 import { bearer, type Scope } from './oauth.js';
 import { historyOf, pagesIn, patchData, publishPage, revertPage, rowOf, updatePage } from '../page/bundle.js';
+import { ANY_PLACE, elsewhere, placeOf } from '../page/place.js';
 import { current, versionOf } from '../page/versions.js';
 import { DATA, sourceOf as pageSource } from '../page/source.js';
 import { trashOf, trashPage, untrashPage } from '../page/trash.js';
@@ -106,11 +107,11 @@ export async function pipeFor(env: Parameters<typeof patchData>[0], person: stri
   const db = env.DB;
   const src = sourceOf({ kind: 'api', url: k.url, gives: k.gives, pick: k.pick, into: k.into, page, every: k.every });
   if (!src) return '\nNot kept from its API: keep needs a public https url with no key, one to three gives, the picked paths (a dot path, or path~marker~n for a word in text), and into mapping page data paths to picked paths.';
-  const t = await tiffinFor(db, person, { id: tiffin });
+  const t = await tiffinFor(db, person, { id: tiffin }, ANY_PLACE);
   if ('error' in t) return '\nNot kept from its API: its tiffin was not found.';
   const was = t.upkeep;
   const upkeep = was ? { ...was, sources: [...was.sources.filter((s) => s.page !== page && s.url !== src.url), src].slice(-5) } : { grows: 'one', watch: [title.slice(0, 80)], note: 'Kept by a pipe: tiffin copies the picked values of its API into the page, no model.', sources: [src] };
-  const r = await align(db, person, { tiffin, upkeep, cadence: t.cadence ?? 'daily' });
+  const r = await align(db, person, { tiffin, upkeep, cadence: t.cadence ?? 'daily' }, ANY_PLACE);
   if ('error' in r) return `\nNot kept from its API: ${r.error}.`;
   // The first values land now, so the page opens on what the API says today and not on the data it was sent with.
   const read = await readSource(src, {}, get).catch(() => null);
@@ -587,11 +588,23 @@ function lacksOf(then: unknown): string[] {
 /** How the quiet return begins: the page is not up, though the call is no error (the agent sends it again). */
 const SENT_BACK = 'Not kept yet.';
 
+/** The argument that names a page, of every tool that acts on one page. */
+const PAGE_ARG: Record<string, string> = {
+  update_page: 'id', set_page_data: 'id', list_page_versions: 'id', get_page_version: 'id', revert_page: 'id', get_page_source: 'id',
+  delete_page: 'id', restore_page: 'id', page_status: 'id', open_page: 'page', page_action: 'page',
+};
+/** A tool's arguments as this place reads them: a page made in the other place (src/page/place.ts) is named as nothing, so each tool answers as it does for an id that never was. */
+async function inPlace(env: McpEnv, name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const arg = PAGE_ARG[name];
+  return arg && await elsewhere(env.DB!, args[arg], placeOf(env)) ? { ...args, [arg]: '' } : args;
+}
+
 /**
  * publish_page, update_page and set_page_data, as the tool call answers them. A put_url whose upload was started with
  * `then` runs the same call once its file arrives (src/connector/uploads.ts), so one approval publishes the page.
  */
-export async function pageCall(env: McpEnv, person: string, by: string, name: string, args: Record<string, unknown>, get: Fetch = fetch, app?: string): Promise<unknown> {
+export async function pageCall(env: McpEnv, person: string, by: string, name: string, asked: Record<string, unknown>, get: Fetch = fetch, app?: string): Promise<unknown> {
+  const args = await inPlace(env, name, asked);
   if (name === 'update_page') {
     if (!env.R2) return (text(SAID.NOT_HERE!, true));
     // The person reads what changed in the page's history (P0-2); a change with no word on it is not taken.
@@ -701,7 +714,7 @@ const BY_PAGE = '\n\nFor an app whose tool list has no get_page_source or take_o
 /** A page of the person's read back (src/page/source.ts). old: asked through tiffin_pages, so what to send next is said in its one argument. */
 async function readBack(env: McpEnv, who: { person: string; scopes: Scope[] }, origin: string, id: string, file: string | undefined, offset: number, old = false): Promise<unknown> {
   if (!env.R2) return text(SAID.NOT_HERE!, true);
-  const row = await rowOf(env.DB!, id);
+  const row = await rowOf(env.DB!, id, placeOf(env));
   if (!row || row.made_by !== who.person) return text(SAID[row ? 'NOT_YOURS' : 'NOT_FOUND']!, true);
   // A journal page is read only by an app the person let read the journal, as the journal itself is.
   if (row.origin === 'journal' && !who.scopes.includes('journal')) return text(`The person did not let this app ${DOES.journal} when they connected it.`, true);
@@ -737,20 +750,20 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
       case 'resources/templates/list': return ok(m.id, { resourceTemplates: [] });
       case 'resources/read': return m.params?.uri === CARD_URI ? ok(m.id, { contents: [card(origin)] }) : m.params?.uri === APP_URI ? ok(m.id, { contents: [appCard(origin)] }) : err(m.id, -32002, 'Resource not found');
       case 'tools/call': {
-        const name = m.params?.name, args = m.params?.arguments ?? {};
+        const name = m.params?.name, args = await inPlace(env, String(name), m.params?.arguments ?? {});
         // What the person let this app do (A2): a tool outside it is refused, saying what to allow; an upload's then too.
         const then = name === 'start_page_upload' && args.then && typeof args.then === 'object' ? String((args.then as { tool?: unknown }).tool ?? '') : '';
         const short = [String(name), ...(then ? [then] : [])].map((t) => NEED[t]).find((need) => need && !need.some((x) => who.scopes.includes(x)));
         if (short) return ok(m.id, text(`The person did not let this app ${short.map((x) => DOES[x]).join(' or ')} when they connected it. To do it, they disconnect it in tiffin's AI apps and connect it again with that ticked.`, true));
         if (!datasetsOn(env) && DATASET_TOOLS.includes(String(name))) return err(m.id, -32602, 'Unknown tool');
         if (name === 'keep_track') {
-          const [out] = await keepTrack(env.DB!, who.person, args, env);
+          const [out] = await keepTrack(env.DB!, who.person, args, placeOf(env), env);
           if ('error' in out) return ok(m.id, text(SAID[out.error] ?? out.error, true));
           const t = out.track;
           return ok(m.id, text(`tiffin keeps ${t.subject} for this person, ${t.cadence}.${t.asked > 1 ? ` Asked for ${t.asked} times.` : ''}`));
         }
         if (name === 'my_tracks') {
-          const ts = await tiffinsOf(env.DB!, who.person);
+          const ts = await tiffinsOf(env.DB!, who.person, placeOf(env));
           return ok(m.id, text(ts.length ? ts.map((t) => `${t.subject} (${t.id})${t.field ? `, ${t.field}` : ''}: ${t.cadence}, asked for ${t.asked} time${t.asked === 1 ? '' : 's'}, ${t.pages} page${t.pages === 1 ? '' : 's'}, kept: ${keptLine(t)}${t.waiting ? `; waiting for their answer to: "${quoted(t.waiting, 300)}"` : ''}`).join('\n') : 'Nothing kept yet. Hand tiffin what the person keeps coming back to with keep_track.'));
         }
         if (name === 'find_capabilities') {
@@ -759,7 +772,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         }
         if (name === 'my_tiffins') {
           // The tiffins publish_page files into, by the id it asks for (12-21: an agent found only store links here), then a store's.
-          const kept = (await tiffinsOf(env.DB!, who.person)).map((t) => `${t.subject} (${t.id}): ${t.pages} page${t.pages === 1 ? '' : 's'}`);
+          const kept = (await tiffinsOf(env.DB!, who.person, placeOf(env))).map((t) => `${t.subject} (${t.id}): ${t.pages} page${t.pages === 1 ? '' : 's'}`);
           const rows = (await env.DB!.prepare('SELECT id, name FROM tiffins WHERE made_by = ? ORDER BY made_at DESC LIMIT 20').bind(who.person).all<{ id: string; name: string }>()).results;
           const trash = env.R2 ? (await trashOf({ ...env, DB: env.DB!, R2: env.R2 }, who.person)).slice(0, 50).map((t) => `In the Trash: ${t.title} (${t.id}), erased on ${new Date(t.until).toISOString().slice(0, 10)}; restore_page brings it back`) : [];
           const all = [...kept, ...rows.map((r) => `${r.name}: ${origin}/?p=t-${r.id}`), ...trash];
@@ -783,15 +796,15 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         if (name === 'tiffin_pages' || name === 'alignment' || name === 'align') {
           const by = typeof args.tiffin === 'string' && /^tr_/.test(args.tiffin) ? { id: args.tiffin } : { subject: args.tiffin };
           if (name === 'align') {
-            const t = await align(env.DB!, who.person, { ...(by.id ? { tiffin: by.id } : { subject: by.subject }), ask: args.ask, upkeep: args.upkeep, cadence: args.cadence });
+            const t = await align(env.DB!, who.person, { ...(by.id ? { tiffin: by.id } : { subject: by.subject }), ask: args.ask, upkeep: args.upkeep, cadence: args.cadence }, placeOf(env));
             if ('error' in t) return ok(m.id, text([SAID[t.error] ?? t.error, (t as { why?: string }).why].filter(Boolean).join(' '), true));
             return ok(m.id, text(`${t.subject} (${t.id}): ${args.ask ? 'asked; they answer in tiffin. ' : ''}${t.cadence}, kept: ${keptLine(t)}`));
           }
           // Reading never makes a tiffin.
-          const t = by.id ? await tiffinFor(env.DB!, who.person, by) : (await tiffinsOf(env.DB!, who.person)).find((x) => x.subject.toLowerCase() === String(by.subject ?? '').trim().toLowerCase()) ?? { error: 'NOT_FOUND' };
+          const t = by.id ? await tiffinFor(env.DB!, who.person, by, placeOf(env)) : (await tiffinsOf(env.DB!, who.person, placeOf(env))).find((x) => x.subject.toLowerCase() === String(by.subject ?? '').trim().toLowerCase()) ?? { error: 'NOT_FOUND' };
           if ('error' in t) return ok(m.id, text(SAID.NO_TIFFIN!, true));
           if (name === 'tiffin_pages') {
-            const ps = await pagesIn(env.DB!, who.person, t.id, origin, env, 1000);
+            const ps = await pagesIn(env.DB!, who.person, t.id, placeOf(env), origin, env, 1000);
             const metas = await metasOf(env.DB!, who.person, ps.map((p) => p.id));
             return ok(m.id, text(ps.length ? ps.map((p) => `${p.title} (${p.id}), data ${new Date(p.updatedAt).toISOString().slice(0, 16)}Z: ${p.link ?? p.appUrl}${p.stopped ? ' (its link is stopped: it plays for them alone, signed in)' : ''}${p.about ? `\n  ${aboutLine(p.about)}` : ''}${metas.has(p.id) ? `\n  made: ${metaLine(metas.get(p.id)!)}` : ''}`).join('\n') + BY_PAGE : `No pages in ${t.subject} yet.`));
           }
@@ -873,7 +886,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           return ok(m.id, text(st.up ? `${id} is up.` : `${id} was taken down on ${at(st.at)} for ${st.rule} (${st.reason}). ${st.appeal === 'none' ? 'It can be appealed once: call page_status again with appeal, the person\'s own line on why it should come back.' : st.appeal === 'waiting' ? 'The appeal is waiting for a person at tiffin.' : st.appeal === 'restored' ? 'The appeal was granted and the page is back.' : 'The appeal was read and the take-down kept; this is final.'}`));
         }
         if (name === 'open_page' || name === 'page_action') {
-          const at = env.R2 ? await (name === 'open_page' ? openPage({ DB: env.DB!, R2: env.R2, VAULT_SECRET: env.VAULT_SECRET }, who.person, args.page, origin) : pageAction(env.DB!, who.person, args.page, args.set)) : null;
+          const at = env.R2 ? await (name === 'open_page' ? openPage({ DB: env.DB!, R2: env.R2, VAULT_SECRET: env.VAULT_SECRET }, who.person, args.page, origin, placeOf(env)) : pageAction(env.DB!, who.person, args.page, args.set, placeOf(env))) : null;
           if (!at) return ok(m.id, text('Only the person who made this page can open it.', true));
           return ok(m.id, { content: [{ type: 'text', text: name === 'open_page' ? 'Opened.' : 'Kept.' }], structuredContent: at });
         }
@@ -890,7 +903,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
           const at = { ...env, DB: env.DB!, R2: env.R2 };
           const page = String(args.id ?? ''), n = Number(args.version);
-          const row = await rowOf(at.DB, page);
+          const row = await rowOf(at.DB, page, placeOf(env));
           if (!row || row.made_by !== who.person) return ok(m.id, text(SAID[row ? 'NOT_YOURS' : 'NOT_FOUND']!, true));
           const whoOf = (by: string): string => (by === 'person' ? 'the person' : by === 'tiffin' ? 'tiffin' : by.startsWith('app:') ? by.slice(4) : by);
           const when = (t: number): string => new Date(t).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';

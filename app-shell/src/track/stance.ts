@@ -24,7 +24,7 @@ export async function giveStance(db: D1Database, trackId: string, expert: string
 export const expertPart = (stance: string | null): Part[] => (stance ? [{ name: 'expert', text: stance }] : []);
 
 /** The stances of a person's tiffins, for the talk: "subject: expert", one per line, only where one is set. */
-export async function stancesOf(db: D1Database, personId: string): Promise<Part[]> {
-  const rows = (await db.prepare('SELECT subject, stance FROM tracks WHERE person_id = ? AND stance IS NOT NULL ORDER BY asked_at DESC LIMIT 20').bind(personId).all<{ subject: string; stance: string }>()).results;
+export async function stancesOf(db: D1Database, personId: string, place: string): Promise<Part[]> {
+  const rows = (await db.prepare('SELECT subject, stance FROM tracks WHERE person_id = ? AND place = ? AND stance IS NOT NULL ORDER BY asked_at DESC LIMIT 20').bind(personId, place).all<{ subject: string; stance: string }>()).results;
   return rows.length ? [{ name: 'stances', text: rows.map((r) => `${r.subject}: ${r.stance}`).join('\n') }] : [];
 }

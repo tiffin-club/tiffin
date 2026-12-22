@@ -205,7 +205,7 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     if (tiffinAt[2] === 'save' && (request.method === 'POST' || request.method === 'DELETE')) {
       if (request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
       if (!p) return json({ error: 'SIGN_IN' }, 401);
-      return (await saveTiffin(env.DB, p.id, tr, request.method === 'POST')) ? json({ ok: true }) : json({ error: 'NOT_FOUND' }, 404);
+      return (await saveTiffin(env.DB, p.id, tr, request.method === 'POST', placeOf(env))) ? json({ ok: true }) : json({ error: 'NOT_FOUND' }, 404);
     }
   }
   if (path === '/api/mine/tiffins' && request.method === 'GET' && env.DB) {
