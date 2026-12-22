@@ -33,6 +33,6 @@ describe('the prepared arrival', () => {
     expect(orderLounge([...two, { id: 'light2', feat: dark(false) }], s, { light: NOW }, 23, NOW)[0]!.id).toBe('light2');
   });
   it('is chosen once a load, from the signals as they stood then', () => {
-    expect(read('../web/src/App.tsx')).toMatch(/const featured = useMemo\(\(\) => arrivalOf\(lounge, sigsThen\.current, readThen\.current, Date\.now\(\)\)\?\.page \?\? featuredOf\(lounge, readThen\.current\), \[lounge\]\)/);
+    expect(read('../web/src/App.tsx')).toMatch(/const featured = useMemo\(\(\) => lounge\.find\(\(p\) => p\.id === held\.current\) \?\? arrivalOf\(lounge, sigsThen\.current, readThen\.current, Date\.now\(\)\)\?\.page \?\? featuredOf\(lounge, readThen\.current\), \[lounge\]\)/);
   });
 });
