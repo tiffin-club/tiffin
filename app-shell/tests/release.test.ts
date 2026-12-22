@@ -76,68 +76,101 @@ describe('a PR is checked as the release checks it', () => {
   });
 });
 
+/** One job of the release, by its key; '' when there is none. */
+const jobOf = (name: string): string => release.match(new RegExp(`^  ${name}:\\n([\\s\\S]*?)(?=^  [#\\w]|(?![\\s\\S]))`, 'm'))?.[1] ?? '';
+/** One step of a job, by its name, to where the next step (or its comment) begins. */
+const stepOf = (job: string, name: string): string => {
+  const at = job.indexOf(`- name: ${name}\n`);
+  return at < 0 ? '' : job.slice(at).split(/\n {6}[-#] /)[0]!;
+};
+const PHONE_JOBS = ['iphone', 'iphone-webkit', 'keyboard', 'signed-out'];
+
 describe('a staging release is looked at on every iPhone class', () => {
   // Owner 12-10: the sessions kept ending with "check it on your phone". The release checks, and shows the screens.
-  const at = release.indexOf('\n  iphone:');
-  const job = at < 0 ? '' : release.slice(at);
+  const job = jobOf('iphone'), webkit = jobOf('iphone-webkit');
 
   it('runs after the release job, for staging only, on main', () => {
-    expect(at).toBeGreaterThan(0);
-    expect(job).toMatch(/needs: release/);
-    expect(job).toMatch(/inputs\.target == 'staging'/);
-    expect(job).toMatch(/github\.ref == 'refs\/heads\/main'/);
+    for (const name of PHONE_JOBS) {
+      expect(jobOf(name), name).toMatch(/needs: release/);
+      expect(jobOf(name), name).toMatch(/inputs\.target == 'staging'/);
+      expect(jobOf(name), name).toMatch(/github\.ref == 'refs\/heads\/main'/);
+    }
   });
 
   it('opens staging with PWA Stage on every screen class, light and dark', () => {
     expect(job).toMatch(/repository: ReliOptic\/pwa-stage/);
-    expect(job).toContain('--device all');
-    expect(job).toContain('https://staging.tiffin.club');
-    expect(job).toContain('for mode in light dark');
-    expect(job).toContain('--appearance "$mode"');
+    expect(job).toContain('mode: [light, dark]');
+    expect(job).toContain('screens: [classes, duo]');
+    const body = stepOf(job, 'Staging on every iPhone class');
+    expect(body).toContain('npm run pwa:check --silent -- https://staging.tiffin.club --device all --appearance "$mode"');
+    expect(body).toMatch(/if: matrix\.screens == 'classes'/);
   });
 
-  it('looks again in WebKit, and a failed Chromium pass does not skip it', () => {
-    const step = job.indexOf('- name: Staging in WebKit');
-    expect(step).toBeGreaterThan(job.indexOf('- name: Staging on every iPhone class'));
-    const body = job.slice(step, job.indexOf('- uses:', step));
+  it('looks again in WebKit, on its own runner: a failed Chromium pass does not skip it', () => {
+    const body = stepOf(webkit, 'Staging in WebKit');
     expect(body).toContain('npm run pwa:webkit');
     expect(body).toContain('--device all');
-    expect(body).toMatch(/if: \$\{\{ !cancelled\(\) \}\}/);
+    expect(body).toContain('for mode in light dark');
+    expect(webkit).toContain('blank.mjs iphone/webkit-light iphone/webkit-dark iphone/duo-webkit-light iphone/duo-webkit-dark');
   });
 
   it('also opens the iPhone Duo, cover and inner, in both engines (`all` is one phone per class and leaves it out)', () => {
-    const duo = '--device iphone-duo-folded,iphone-duo-unfolded';
-    for (const [name, run, out] of [['Staging on iPhone Duo', 'npm run pwa:check', 'iphone/duo-$mode'], ['Staging on iPhone Duo in WebKit', 'npm run pwa:webkit', 'iphone/duo-webkit-$mode']] as const) {
-      const step = job.indexOf(`- name: ${name}\n`);
-      expect(step, name).toBeGreaterThan(0);
-      const body = job.slice(step, job.indexOf('\n      - ', step + 10));
-      expect(body).toContain(run);
-      expect(body).toContain(duo);
+    for (const [where, name, run, out] of [[job, 'Staging on iPhone Duo', 'npm run pwa:check', 'iphone/duo-$mode'], [webkit, 'Staging on iPhone Duo in WebKit', 'npm run pwa:webkit', 'iphone/duo-webkit-$mode']] as const) {
+      const body = stepOf(where, name);
+      expect(body, name).toContain(run);
+      expect(body).toContain('--device iphone-duo-folded,iphone-duo-unfolded');
       expect(body).toContain(out);
-      expect(body).toContain('for mode in light dark');
-      expect(body).toMatch(/if: \$\{\{ !cancelled\(\) \}\}/);
+      expect(body).toMatch(/if: \$\{\{ !cancelled\(\)/);
     }
+    expect(stepOf(job, 'Staging on iPhone Duo')).toMatch(/matrix\.screens == 'duo'/);
   });
 
   it('opens the iPhone Duo inner display stood upright too, 669x951 (owner 12-11: many people hold it that way)', () => {
-    const step = job.indexOf('- name: Staging on iPhone Duo, stood upright\n');
-    expect(step).toBeGreaterThan(0);
-    const body = job.slice(step, job.indexOf('\n      - ', step + 10));
+    const body = stepOf(job, 'Staging on iPhone Duo, stood upright');
     expect(body).toContain('npm run pwa:check');
     expect(body).toContain('--device iphone-duo-unfolded --orientation landscape');
     expect(body).toContain('iphone/duo-upright-$mode');
-    expect(body).toContain('for mode in light dark');
-    expect(body).toMatch(/if: \$\{\{ !cancelled\(\) \}\}/);
+    expect(body).toMatch(/if: \$\{\{ !cancelled\(\) && matrix\.screens == 'duo' \}\}/);
   });
 
   it('keeps the screens and the report even when a check fails', () => {
-    const upload = job.slice(job.indexOf('actions/upload-artifact'));
-    expect(upload).toMatch(/if: always\(\)/);
-    expect(upload).toMatch(/path: iphone/);
+    for (const name of PHONE_JOBS) expect(jobOf(name).slice(jobOf(name).indexOf('actions/upload-artifact')), name).toMatch(/if: always\(\)/);
+    // Artifact names are one per runner: two runners that upload the same name fail (upload-artifact v4).
+    expect(job).toContain('name: iphone-screens-${{ matrix.screens }}-${{ matrix.mode }}');
   });
 
   it('is not an npm step of the release gate, which the PR must repeat', () => {
-    expect(job).not.toMatch(/^\s+- run: npm /m);
+    for (const name of PHONE_JOBS) expect(jobOf(name), name).not.toMatch(/^\s+- run: npm /m);
+  });
+});
+
+/*
+ * 2026-12-22: `iphone` was red or cut off on release after release and no merge was at fault. The Lounge's first page draws 3D, a runner has
+ * no GPU, and a phone then takes 40 to 60 s: all of them one after another passed 20 minutes, and a read past 8 s was called a dead page.
+ * Apart from that, WebKit's libraries came from apt at 20 KB/s and spent the 20 minutes by themselves.
+ */
+describe('the phone checks finish on a runner with no GPU, and still fail what is broken', () => {
+  it('no phone job waits for another, and one that fails does not stop the rest', () => {
+    for (const name of PHONE_JOBS) {
+      expect(jobOf(name), name).toMatch(/^    needs: release$/m);
+      expect(jobOf(name), name).toMatch(/^    timeout-minutes: 20$/m);
+      expect(jobOf(name), name).not.toMatch(/continue-on-error/);
+    }
+    expect(jobOf('iphone')).toMatch(/fail-fast: false/);
+  });
+
+  it('WebKit comes in Playwright\'s own image, never by apt, and every job runs the Playwright that image is for', () => {
+    expect(release).not.toMatch(/install[^\n]*webkit/);
+    const images = PHONE_JOBS.map((n) => jobOf(n).match(/^    container: mcr\.microsoft\.com\/playwright:v([\d.]+)-noble$/m)?.[1]);
+    expect(images[0]).toBeUndefined();
+    expect(new Set(images.slice(1)).size).toBe(1);
+    expect(images[1]).toBeDefined();
+    for (const name of ['keyboard', 'signed-out']) expect(jobOf(name), name).toContain(`playwright-core@${images[1]}`);
+  });
+
+  it('PWA Stage is run at a named commit, the same in both engines', () => {
+    expect(release).toMatch(/^  PWA_STAGE_REF: [0-9a-f]{40}$/m);
+    for (const name of ['iphone', 'iphone-webkit']) expect(jobOf(name), name).toContain('ref: ${{ env.PWA_STAGE_REF }}');
   });
 });
 
