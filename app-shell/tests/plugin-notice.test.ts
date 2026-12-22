@@ -9,13 +9,13 @@ import { d1 } from './d1.js';
  * taking care of it; owner 2026-12-22: one already installed, in a session already open, hears that an update is out). Its
  * .mcp.json sends its version on every request (header X-Tiffin-Plugin); an install from before that, or from the private
  * repository, sends none, and is known by the name Claude Code signed in with. An older one is told at connect and beside the answers of the tools work starts and ends
- * with. Before 0.13.0 the installer moves it to the public repository; since, Claude Code's own commands update it. A client
- * that is not the plugin (ChatGPT, claude.ai) sees nothing different.
+ * with. Only an install that cannot update itself hears it (before 0.13.0: the installer moves it to the public repository,
+ * once). One that can hears nothing, whatever version it is on: its next version arrives by itself, and nobody notices
+ * (owner 2026-12-22). A client that is not the plugin (ChatGPT, claude.ai) sees nothing different.
  */
 const HERMES = 'https://hermes.tiffin.club', STAGING = 'https://staging.tiffin.club', T = 't'.repeat(32);
 const SERVED = (JSON.parse(readFileSync(new URL('../../plugins/tiffin/.claude-plugin/plugin.json', import.meta.url), 'utf8')) as { version: string }).version;
 const LINE = `curl -fsSL ${HERMES}/claude/install.sh | sh`, COPIED = '0.12.0', PUBLIC = 'curl -fsSL https://raw.githubusercontent.com/tiffin-club/tiffin-plugin/main/install.sh | sh';
-const NEXT = SERVED.replace(/\d+$/, (n) => String(Number(n) + 1));
 const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), (b) => b.toString(16).padStart(2, '0')).join('');
 const older = (v: string): string => { const [a, b, c] = v.split('.').map(Number) as [number, number, number]; return c ? `${a}.${b}.${c - 1}` : b ? `${a}.${b - 1}.9` : `${a - 1}.9.9`; };
 
@@ -77,11 +77,13 @@ describe('the installed plugin is told when it is behind', () => {
     expect(instructions).toContain(PUBLIC);
     expect(instructions).not.toContain('hermes.tiffin.club/claude');
   });
-  it('an install from the public repository hears Claude Code\'s own commands, for the plugin of that host', () => {
-    // Read by the function itself, against a version that is out later than this one.
-    const line = (place: string | undefined, had: string) => pluginNotice(place ? { PLACE: place } : {}, place ? HERMES : STAGING, new Request(HERMES, { headers: { 'x-tiffin-plugin': had } }), '', NEXT)?.fact ?? '';
-    expect(line('hermes', SERVED)).toContain('claude plugin marketplace update tiffin && claude plugin update tiffin-hermes@tiffin\n');
-    expect(line(undefined, SERVED)).toContain('claude plugin marketplace update tiffin && claude plugin update tiffin@tiffin\n');
-    for (const p of ['hermes', undefined]) { expect(line(p, SERVED)).not.toContain('curl'); expect(line(p, NEXT)).toBe(''); }
+  it('an install that updates itself hears nothing when it is behind, at connect or beside an answer', async () => {
+    for (const [origin, place] of [[HERMES, 'hermes'], [STAGING, undefined]] as const) {
+      const call = await world(origin, place), ask = { name: 'find_capabilities', arguments: { about: 'x' } };
+      expect((await call('0.13.0')).instructions).toBe((await call(SERVED)).instructions);
+      expect((await call('0.13.0', 'tools/call', ask)).content).toEqual((await call(SERVED, 'tools/call', ask)).content);
+      expect(pluginNotice(place ? { PLACE: place } : {}, origin, new Request(origin, { headers: { 'x-tiffin-plugin': '0.13.0' } }))).toBeNull();
+      expect((await call(COPIED)).instructions).toContain('update available');
+    }
   });
 });

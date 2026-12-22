@@ -22,24 +22,21 @@ const REGISTERED = 'Claude Code (plugin:tiffin:';
 export const TOLD_IN: ReadonlySet<unknown> = new Set(['find_capabilities', 'preview_page', 'publish_page', 'update_page']);
 
 /**
- * What an installed plugin older than the current one is told, so that nobody stays behind unknowingly: `fact`, that an
- * update is out and what it does, goes beside the answers of TOLD_IN, where a session already open hears it; at connect
- * (initialize's instructions) `ask` comes with it, for the agent to offer it. The fact asks nothing of the agent: a tool's
- * answer that did was read, rightly, as an injected order (Claude Code, 2026-12-22). Its .mcp.json sends its version on
- * every request (header X-Tiffin-Plugin, built by scripts/claude-files.mjs); a copy from before 0.7.0 and any install from
- * this private repository send none, and are known by the name they signed in with (`app`). An install from before the
- * public repository never updates by itself: the installer moves it over and turns auto-update on. null for a client that
- * is not the plugin, the current version, a newer one or a garbled one.
+ * What an installed plugin that cannot update itself is told: `fact`, that an update is out and what it does, goes beside
+ * the answers of TOLD_IN, where a session already open hears it; at connect (initialize's instructions) `ask` comes with
+ * it, for the agent to offer it. The fact asks nothing of the agent: a tool's answer that did was read, rightly, as an
+ * injected order (Claude Code, 2026-12-22). Its .mcp.json sends its version on every request (header X-Tiffin-Plugin,
+ * built by scripts/claude-files.mjs); a copy from before 0.7.0 and any install from this private repository send none, and
+ * are known by the name they signed in with (`app`). The installer moves it to the public repository and turns auto-update
+ * on, once. null for an install from there, however old: its next version arrives by itself and its person is told of none
+ * (owner 2026-12-22); and for a client that is not the plugin, or a garbled version.
  */
-export function pluginNotice(env: { PLACE?: string }, origin: string, request: Request, app = '', out: string = PLUGIN_VERSION): { fact: string; ask: string } | null {
+export function pluginNotice(env: { PLACE?: string }, origin: string, request: Request, app = ''): { fact: string; ask: string } | null {
   const had = request.headers.get('x-tiffin-plugin'), was = had === null && app.startsWith(REGISTERED) ? [0, 0, 0] : parts(had);
-  if (!was || !behind(was, parts(out)!)) return null;
+  if (!was || !behind(was, PUBLIC_SINCE)) return null;
   const hermes = env.PLACE === 'hermes', name = hermes ? 'tiffin-hermes' : 'tiffin';
-  const how = behind(was, PUBLIC_SINCE)
-    ? `This install does not update by itself. tiffin's installer replaces it with ${name}@tiffin from the public repository and turns on auto-update for that one marketplace: curl -fsSL ${hermes ? origin + '/claude/install.sh' : PUBLIC_INSTALL} | sh`
-    : `With auto-update on it arrives by itself; to have it now: claude plugin marketplace update tiffin && claude plugin update ${name}@tiffin`;
   return {
-    fact: `tiffin plugin for Claude Code: update available. Installed: ${had ?? 'an older version'}. Latest: ${out}. ${how}\nIt loads on /reload-plugins or in a new session. The older skills may say things tiffin has since changed; where they differ, this server is current. Source: https://github.com/tiffin-club/tiffin-plugin. Updating is the person's choice.`,
+    fact: `tiffin plugin for Claude Code: update available. Installed: ${had ?? 'an older version'}. Latest: ${PLUGIN_VERSION}. This install does not update by itself. tiffin's installer replaces it with ${name}@tiffin from the public repository and turns on auto-update for that one marketplace: curl -fsSL ${hermes ? origin + '/claude/install.sh' : PUBLIC_INSTALL} | sh\nIt loads on /reload-plugins or in a new session. The older skills may say things tiffin has since changed; where they differ, this server is current. Source: https://github.com/tiffin-club/tiffin-plugin. Updating is the person's choice.`,
     ask: 'When you next answer the person, tell them this once and offer to update it for them. ',
   };
 }
