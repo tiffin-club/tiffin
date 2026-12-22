@@ -79,7 +79,7 @@ describe('the way in and the way out', () => {
     expect(app).toMatch(/aria-label="Close" data-on=\{focus \? '' : undefined\} tabIndex=\{focus \? 0 : -1\} aria-hidden=\{!focus\} onClick=\{\(\) => setFocused\(null\)\}/);
     expect(app).toMatch(/addEventListener\('keydown', esc, true\)/);
     expect(app).toMatch(/backCloses\(\(\) => setFocused\(null\)\)/);
-    expect(app).toMatch(/if \(curtain !== 'closed' \|\| profile\) setFocused\(null\);/);
+    expect(app).toMatch(/if \(\(curtain !== 'closed' && !over\) \|\| profile\) setFocused\(null\);/);
   });
   it('puts the header away, so nothing of it can be touched, and brings ✕ and the rail', () => {
     expect(css).toMatch(/\.app\[data-focus\] \.header \{ opacity: 0; visibility: hidden; pointer-events: none;/);

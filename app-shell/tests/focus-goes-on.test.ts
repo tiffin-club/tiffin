@@ -55,7 +55,7 @@ describe('a page in place, offered and taken', () => {
 
 describe('Focus on a page it took', () => {
   it('loads no frame of its own for it, and counts the taken one as its own', () => {
-    expect(pages).toMatch(/\{holds\(p\.id\) \? null : <iframe/);
+    expect(pages).toMatch(/\{holds\(p\.id\) && swap\?\.id !== p\.id \? null : <iframe/);
     expect(pages).toMatch(/frames\.current\[id\] = el; take\(id, el\); drewIn\(id, el\);/);
     expect(pages).toMatch(/el\.isConnected && el\.closest\('\.face'\)\?\.hasAttribute\('data-on'\)/);
   });

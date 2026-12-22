@@ -74,7 +74,7 @@ const upper = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
  * them, else the names its line carries. Never only that something did.
  */
 const DATA = /^(?:데이터 수정|자동 갱신|데이터 되돌림)(?: — (.*))?$/;
-const PLAIN: [RegExp, string][] = [[/^처음 올라감(?: — .*)?$/, 'Uploaded'], [/^(?:내용 수정(?: — 판 \d+)?|변경)$/, 'Changed'], [/^판 (\d+)로 되돌림$/, 'Back to version $1'], [/^tiffin이 다듬음$/, 'Made better by tiffin']];
+const PLAIN: [RegExp, string][] = [[/^처음 올라감(?: — .*)?$/, 'Uploaded'], [/^(?:내용 수정(?: — 판 \d+)?|변경)$/, 'Changed'], [/^판 (\d+)로 되돌림$/, 'Back as it was'], [/^tiffin이 다듬음$/, 'Made better by tiffin']];
 export function sayOf(line: string, moved?: readonly Moved[] | null): string {
   const data = DATA.exec(line);
   if (data) {

@@ -62,7 +62,7 @@ describe('the line of a change', () => {
   it('stands as it was said', () => {
     expect(sayOf('High water moved to 18:42')).toBe('High water moved to 18:42');
     expect(sayOf('자동 갱신을 저녁 6시로 옮김')).toBe('자동 갱신을 저녁 6시로 옮김');
-    expect([LINES.publish('Harbor tide'), LINES.update(3), LINES.update(null), LINES.back(2), LINES.system].map((l) => sayOf(l))).toEqual(['Uploaded', 'Changed', 'Changed', 'Back to version 2', 'Made better by tiffin']);
+    expect([LINES.publish('Harbor tide'), LINES.update(3), LINES.update(null), LINES.back(2), LINES.system].map((l) => sayOf(l))).toEqual(['Uploaded', 'Changed', 'Changed', 'Back as it was', 'Made better by tiffin']);
   });
   // Owner 2026-12-22: "New data" twelve times over said nothing of what had changed.
   it('says what in the page changed where nobody described it: the values, from and to', () => {

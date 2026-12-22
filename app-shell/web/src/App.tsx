@@ -32,6 +32,7 @@ import { Pages, type Turner } from './Pages.js';
 import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js';
 import { endless, lineOfMagazines, followedFirst, magazinesOf } from './magazine.js';
 import { Living } from './Living.js';
+import { StageTalk } from './StageTalk.js';
 import { useLiving } from './useLiving.js';
 import { MineCovers, SINCE } from './MineCovers.js';
 import { shelvesOf } from './shelves.js';
@@ -111,6 +112,9 @@ const TALKED = 'tiffin.talked';
  *  way it came in by, and what was on stage then: the turn straight back is to that. `coming`: its chapters are on their way. */
 type Focused = { line: Bay['id'] | PageInfo[]; id: string; torn?: boolean; mine?: boolean; living?: boolean; from?: { step: 1 | -1; was: Focused }; coming?: boolean };
 
+/** The curtain over a page in Focus has one step, never the talk before it. */
+const OVER: Talk[] = [{ step: 'over' }];
+
 export function App(): JSX.Element {
   // The home (owner 2026-12-20, final): the Lounge first, every time, its featured page full screen then big cards; the person's
   // own in their Profile, the cube's other face (cube.ts). Both feeds loaded at once.
@@ -175,6 +179,8 @@ export function App(): JSX.Element {
   // Open, and on which page: 'hermes' is Profile → Hermes, where a Hermes is connected.
   const [profile, setProfile] = useState<boolean | 'hermes'>(false);
   const [curtain, setCurtain] = useState<CurtainState>('closed');
+  /** It came down over the page in Focus, to change it; anything else that opens it is about connecting. */
+  const [over, setOver] = useState(false), mayTalkNow = useRef(false);
   useViewportHeal();
   const panel = usePosture();
   // The browser's bar follows body's colour (top.ts): repainted when html's --tone, a curtain, the player or the profile changes it.
@@ -370,7 +376,7 @@ export function App(): JSX.Element {
 
   // Where the curtain goes forward: the answer shown (if any), then the next step.
   const advance = (answer: string | undefined, go: string): void => setTurns((t) => [...t.map((x, i) => (i === t.length - 1 ? { ...x, answer } : x)), { step: go }]);
-  const begin = (step: string, open = true): void => { setTurns((t) => startOver(t, { step: stepOr(step, (x) => x in steps, Boolean(me?.person)) })); if (open) setCurtain('open'); };
+  const begin = (step: string, open = true): void => { setTurns((t) => startOver(t, { step: stepOr(step, (x) => x in steps, Boolean(me?.person)) })); setOver(false); if (open) setCurtain('open'); };
   /** Joined: the curtain did what it opened for, so it goes and the work they came from is there; connecting an agent is the header's own button. */
   const joined = (): void => { begin('home', false); setCurtain('closed'); };
   // Signed out (or never in), the curtain does not stay on a step for a person: it goes back to the start, where Google is.
@@ -473,7 +479,7 @@ export function App(): JSX.Element {
     const on = (e: KeyboardEvent): void => {
       // In Focus the keys are the page's: Escape only leads out of it (the focus listener below), and Ctrl or Cmd with ← → turns to the next work.
       // P1-4 (audit 12-21): with the app's own window focused (the rail, or nothing), the page hears no key, so a plain ← → is the app's too.
-      if (focusNow.current) { if ((across(e) || !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) && !writing(e.target)) { const s = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (s) { e.preventDefault(); turner.current?.key(s); } } return; }
+      if (focusNow.current) { if (e.key === '/' && mayTalkNow.current && !writing(e.target)) { e.preventDefault(); setOver(true); setCurtain('open'); return; } if ((across(e) || !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) && !writing(e.target)) { const s = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (s) { e.preventDefault(); turner.current?.key(s); } } return; }
       if (e.key === 'Escape' && curtain === 'closed' && shut.current()) return;
       const did = keyDoes({ key: e.key, mod: e.ctrlKey || e.metaKey || e.altKey, editing: writing(e.target), talk: inTalk(e.target), line: false }, curtain, panel, matchMedia('(hover: hover) and (pointer: fine)').matches);
       if (did === 'fold') setCurtain('closed');
@@ -592,8 +598,16 @@ export function App(): JSX.Element {
   const forget = (id: string): void => { setSigs((g) => (g[id] ? { ...g, [id]: { ...g[id]!, w: 0, w_at: null, h: null } } : g)); if (me?.person) void api.forgetSignal(id); };
   // Opened, the person's page has its plays seen: its card is no longer lit.
   useEffect(() => { if (page?.used) setSeen((s) => sawUsed(s, page)); }, [page?.id]);
+  /** The person's own page in Focus, where the place has agents: Hermes can be asked to change it. */
+  const mayTalk = Boolean(agents && focus && page?.id.startsWith('pg_') && !page.journal && mine.some((p) => p.id === page.id && !p.kept));
+  const talking = over && curtain === 'open', talkNow = useRef(false); talkNow.current = talking;
+  mayTalkNow.current = mayTalk;
+  const talkOver = (): void => { setOver(true); setCurtain('open'); };
   // The curtain or the profile laid over Focus ends it; More and the comments are the page's own and keep it.
-  useEffect(() => { if (curtain !== 'closed' || profile) setFocused(null); }, [curtain, profile]);
+  // Over the person's own page, where the place has agents, it comes down to talk with Hermes about that page (StageTalk.tsx): Focus stays, playing.
+  useEffect(() => { if ((curtain !== 'closed' && !over) || profile) setFocused(null); }, [curtain, profile, over]);
+  useEffect(() => { if (talking && !mayTalk) setCurtain('closed'); }, [talking, mayTalk]);
+  useEffect(() => { if (talking) return backCloses(() => setCurtain('closed')); }, [talking]);
   // Escape (the page's own, which the bridge hands up, or the keyboard's) and the system's back lead out of it.
   // A sheet over it (More, the comments, the chapters) hears Escape first and closes itself; Focus stays.
   const sheet = useRef(false); sheet.current = more || said || sheetOf;
@@ -602,6 +616,7 @@ export function App(): JSX.Element {
     const esc = (e: KeyboardEvent): void => {
       if (e.key === 'Escape' && !sheet.current) {
         e.stopImmediatePropagation();
+        if (talkNow.current) { setCurtain('closed'); return; }
         // From within the column beside it, it shuts the column; from anywhere else it leads out of Focus.
         if ((e.target as Element | null)?.closest?.('.comments')) setColumn(false); else setFocused(null);
       }
@@ -657,6 +672,11 @@ export function App(): JSX.Element {
         void (trash ? api.untrash(p.id) : api.loungePage(p.id, true).then(() => (hidden ? api.hidePage(p.id, true) : true))).then(() => { if (!trash) setSent((s) => ({ ...s, [p.id]: true })); again(); });
       } });
     });
+  };
+  /** The page on stage changed under the curtain: it comes in over the one playing, and every list that holds it names its new version. */
+  const freshOn = (id: string, v: number): void => {
+    const now = (a: PageInfo[]): PageInfo[] => a.map((p) => (p.id === id ? { ...p, changed: v } : p));
+    turner.current?.fresh(id, v, () => { setMine(now); setLounge(now); setFocused((f) => (f && typeof f.line !== 'string' ? { ...f, line: now(f.line) } : f)); void living.again(id); });
   };
   /** A page kept in Living, or let go: the row says it at once, a refusal is said. */
   const keepIn = (p: PageInfo, on: boolean): void => { void living.keep(p.id, on, p.key ?? (p.id === sharedPage ? sharedKey : null)).then((ok) => { if (!ok) notify({ title: 'That did not go through' }); }); };
@@ -748,7 +768,8 @@ export function App(): JSX.Element {
   // The tiffin a turn would lead into is asked for as its way shows, so the turn does not wait.
   const ahead = ([1, -1] as const).map((s) => { const to = pages[at + s] ? null : past(s); return to && 'cover' in to ? to.cover.tr : ''; }).join(' ');
   useEffect(() => { for (const tr of ahead.split(' ')) if (tr) void chaptersIn(tr); }, [ahead]);
-  const pushed = stage === 'pushed' ? `translateY(calc(${bottom}px - var(--safe-top) + 8px))` : 'none';
+  // Over a page in Focus, the page stands whole under the curtain's lip, its own top in sight.
+  const pushed = stage === 'pushed' ? `translateY(calc(${bottom}px${talking ? '' : ' - var(--safe-top)'} + 12px))` : 'none';
   const own = page && on === 'mine' && page.id.startsWith('pg_') && !page.kept;
   const inLounge = page ? isIn(page) : false;
   // What people say is under every page the Lounge shows, the person's own among them (src/marks/comments.ts `open`).
@@ -765,7 +786,7 @@ export function App(): JSX.Element {
   const countNow = (id: string, n: number): void => setCounts((c) => ({ ...c, [id]: n }));
   const asMe = me?.person ? { name: me.person.name, picture: me.person.picture } : null;
   return <div className="app" data-focus={focus ? '' : undefined} data-taken={taken ? '' : undefined} data-chrome={focus && !chrome && !more && !said && !sheetOf ? 'off' : undefined}>
-    <div className="scene" data-behind={stage === 'pushed' ? '' : undefined} data-beside={stage === 'beside' || beside ? '' : undefined} inert={stage === 'pushed'} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '220ms' : curtain === 'peek' ? '720ms' : '280ms' }}>
+    <div className="scene" data-behind={stage === 'pushed' && !talking ? '' : undefined} data-under={stage === 'pushed' && talking ? '' : undefined} data-beside={stage === 'beside' || beside ? '' : undefined} inert={stage === 'pushed'} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '220ms' : curtain === 'peek' ? '720ms' : '280ms' }}>
       <div className="stage">
         {/* In Focus the feed behind it is out of reach: Tab and screen readers stay on the page and its rail (audit 2 P2-3). */}
         <div className="cube" inert={(focus && !taken) || undefined} style={{ transform: cubeTransform(rest, cubeAngle(drawn)), transition: turning ? `transform ${CUBE_MS}ms var(--ease)` : 'none', '--cube-ms': `${CUBE_MS}ms` } as CSSProperties}>
@@ -785,14 +806,14 @@ export function App(): JSX.Element {
           </div>
         </div>
         {focused && page && !closed && <div className="player-stage" data-torn={focused.torn ? '' : undefined}>
-          <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={stage === 'pushed' || more || said || Boolean(profile)} onFirst={first} flip={flip} turning={pageTurn} focus
+          <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={(stage === 'pushed' && !talking) || more || said || Boolean(profile)} onFirst={first} flip={flip} turning={pageTurn} focus
             onFace={(id, b) => setFaces((f) => (f.get(id) === b ? f : new Map(f).set(id, b)))}
             onSpin={(going) => setSpun(going ? faces.get(page.id) === true : null)}
             onTone={tone} onOut={() => setFocused(null)} onTap={() => setChrome(true)} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} />
         </div>}
         {closed && <Shut why={closed} onLounge={() => { unshut(); setTab('lounge'); }} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}
       </div>
-      <Header tab={closed ? 'none' : tab as Tab} living={lives} onTab={(t) => { if (closed) unshut(); setFocused(null); setTab(t === 'lounge' || t === 'living' ? t : 'mine'); }} onMark={onMark} me={me} say={about && !focused ? sayOf(about) : undefined} onAgents={() => setCurtain('open')} onPerson={() => setProfile(true)} />
+      <Header tab={closed ? 'none' : tab as Tab} living={lives} onTab={(t) => { if (closed) unshut(); setFocused(null); setTab(t === 'lounge' || t === 'living' ? t : 'mine'); }} onMark={onMark} me={me} say={about && !focused ? sayOf(about) : undefined} onAgents={() => { setOver(false); setCurtain('open'); }} onPerson={() => setProfile(true)} />
       {/* Beside the page in Focus (owner 2026-12-20: the icon rail, not a long menu): Like, the Lounge, Share, Turn over, ⋯; away until a tap (owner 12-21, `chrome`). */}
       {focus && page && !closed && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))}
         said={talk}
@@ -800,6 +821,7 @@ export function App(): JSX.Element {
         publish={own && !page.journal ? { on: inLounge, onTap: () => send(page) } : undefined}
         onShare={page.journal ? undefined : () => void share()} shared={shared === page.id} onTurn={faces.has(page.id) ? () => setFlip((f) => f + 1) : undefined} turned={pressedOf(faces.get(page.id), spun)}
         onChapters={hasChapters(many) ? () => setSheetOf(true) : undefined}
+        onTalk={mayTalk ? talkOver : undefined}
         onMore={() => setMore(true)} />}
       {/* Where the page stands in its tiffin and the ways on from it, at the foot, with the rail (Place.tsx). */}
       {focus && page && !closed && (ways.prev || ways.next || hasChapters(many)) && <Place page={page} {...ways} onTurn={(step) => turner.current?.key(step)} onAll={hasChapters(many) || along.length > 1 ? () => setSheetOf(true) : undefined}
@@ -819,7 +841,8 @@ export function App(): JSX.Element {
       <button className="focus-exit tap" type="button" aria-label="Close" data-on={focus ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={() => setFocused(null)}><i><Close /></i></button>
     </div>
     {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" data-sound="none" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
-    <Curtain ko={ko} first={firstVisit} docked={panel > 0} state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom} />
+    <Curtain ko={ko} first={firstVisit && !over} docked={panel > 0} state={curtain} steps={over && page ? { over: { lines: [], body: <StageTalk page={page} hermes={hermes} onFresh={freshOn} onConnect={() => setProfile('hermes')} onFail={() => notify({ title: 'That did not go through' })}
+        onOpen={(p) => { setCurtain('closed'); setFresh((f) => f + 1); setFocused({ line: [p], id: p.id }); }} /> } } : steps} turns={over && page ? OVER : turns} over={over && page ? page.title : undefined} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom} />
     {said && page && <Comments page={page} me={asMe} onClose={() => setSaid(false)} onCount={(n) => countNow(page.id, n)} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}
     {beside && about && <Comments key={about.id} docked write={column === 'write'} page={about} me={asMe} onClose={() => setColumn(false)} onCount={(n) => countNow(about.id, n)} onNeedSignIn={() => begin('hello')} />}
     {maker && <Maker page={maker} signIn={me?.person ? null : me?.google ? '/auth/google/start' : undefined} onClose={() => setMaker(null)} onOpen={(line, id) => { setMaker(null); setFocused({ line, id }); }} />}

@@ -1447,3 +1447,41 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
   .lv-rest { max-height: 100%; align-self: stretch; }
 }
 @media (prefers-reduced-motion: reduce) { .lv-page { transition: none; } }
+
+/* The new version of the page on stage comes in over the one playing, once it has drawn (Pages.tsx `freshen`). */
+.pages iframe[data-coming] { transition: opacity 320ms var(--ease); }
+.pages iframe[data-coming=''] { opacity: 0 !important; }
+/* The curtain over a page playing in Focus (StageTalk.tsx): the page goes on under it, undimmed, with nothing else on it. */
+.scene[data-under] :is(.rail, .place, .focus-exit) { opacity: 0; pointer-events: none; }
+.curtain-top b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st { display: flex; flex-direction: column; gap: 16px; padding: 0 8px; }
+.st-how { margin: -12px 0 4px; text-align: center; font-size: 14px; line-height: 20px; color: var(--t2); overflow-wrap: anywhere; }
+/* A question set back, what came of it under it: columns of a page, not bubbles. */
+.st-talk { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.st-talk li { display: flex; align-items: flex-start; gap: 4px; animation: st-in 240ms var(--ease) both; }
+.st-talk li + li { margin-top: 4px; }
+.st-talk li + li:is([data-is='ask'], [data-why]) { margin-top: 20px; }
+.st-talk p { flex: 1; min-width: 0; margin: 0; font-size: 16px; line-height: 24px; color: var(--t1); overflow-wrap: anywhere; }
+.st-talk [data-is='ask'] p, .st-talk [data-is='doing'] p { font-size: 15px; line-height: 20px; color: var(--t2); }
+.st-talk b { display: block; font-size: 20px; line-height: 24px; font-weight: 500; text-wrap: pretty; font-variant-numeric: tabular-nums; }
+.st-talk [data-is='change']:not([data-now]) b { font-size: 16px; font-weight: 400; color: var(--t2); }
+.st-talk p span { font-size: 13px; line-height: 20px; color: var(--t3); font-variant-numeric: tabular-nums; }
+.st-talk [data-is='doing'] { align-items: center; gap: 8px; min-height: 44px; }
+.st-act { flex: none; min-width: 44px; height: 44px; margin: -8px 0; padding: 0 8px; font-size: 15px; font-weight: 500; color: var(--t1); border-radius: 8px; touch-action: manipulation; }
+.st-act:last-child { margin-right: -8px; }
+.st-act:disabled { opacity: .4; }
+@media (hover: hover) { .st-act:hover, .st-next button:hover { background: var(--hover); } }
+.st-next { display: flex; flex-wrap: wrap; gap: 0 8px; margin: -8px -8px; }
+.st-next button { min-height: 44px; padding: 0 8px; font-size: 15px; line-height: 20px; color: var(--t1); text-align: left; border-radius: 8px; touch-action: manipulation; }
+.st-ask { position: sticky; bottom: 0; z-index: 1; box-sizing: border-box; width: 100%; height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 4px 0 12px; border-radius: 12px; background: var(--raised); color: var(--t1); text-align: left; }
+.st-ask:focus-within { box-shadow: inset 0 0 0 1px var(--t3); }
+.st-ask input { flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; outline: 0; background: none; font-size: 16px; }
+.st-ask input::placeholder { color: var(--t3); }
+.st-ask span { font-size: 16px; font-weight: 500; }
+.st-ask .hermes-mark { flex: none; }
+.st-ask button { flex: none; width: 44px; height: 44px; display: grid; place-items: center; }
+.st-ask button i { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; background: var(--t1); color: var(--on-t1); }
+@keyframes st-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .st-talk li { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pages iframe[data-coming] { transition: none; } }
+

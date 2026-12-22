@@ -2,11 +2,14 @@ import type { Feat } from './rank.js';
 import type { Sig } from './signals.js';
 import { ownerView, type MadeBy } from './madeby.js';
 import { linkedOf } from './reach.js';
-import type { LivingAnswer } from './living.js';
+import type { LivingAnswer, Moved } from './living.js';
+import type { Kept } from './stage-talk.js';
 /** What the app asks the worker for. */
 import { WIN, type Heard } from './talked.js';
+/** One change to a page as it was told, version or not (src/page/changes.ts ChangeRow). */
+export type PageChange = { id: number; at: number; by: string; via: 'publish' | 'update' | 'data' | 'pipe' | 'restore' | 'system'; version: number | null; data_sha: string | null; line: string };
 /** One change to a page (src/page/bundle.ts History). */
-export type PageVersion = { version: number; title: string; by: string; via: string; message: string | null; at: number; files: number; current: boolean };
+export type PageVersion = { /** The change that made it (src/page/changes.ts); none from before changes were kept. */ change_id?: number | null; version: number; title: string; by: string; via: string; message: string | null; at: number; files: number; current: boolean };
 
 /** A page hidden from Mine (src/page/chapters.ts hiddenOf), as Profile → Hidden lists it. */
 export type HiddenPage = { id: string; title: string; tiffin: string; color: string; cover?: string };
@@ -212,6 +215,12 @@ export const api = {
   seen: (page: string): Promise<unknown> => post(`/api/pages/${page}/seen`).catch(() => undefined),
   /** Its owner's alone: each change to the page, newest first (src/page/versions.ts). */
   versions: async (page: string): Promise<PageVersion[]> => { const r = await fetch(`/api/pages/${page}/versions`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { versions: PageVersion[] }).versions : []; },
+  /** Its owner's alone: every change with its line, newest first, a pipe's refills among them (src/page/changes.ts). */
+  changes: async (page: string, after = 0): Promise<PageChange[] | null> => { const r = await fetch(`/api/pages/${page}/changes?after=${after}&limit=50`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { changes: PageChange[] }).changes : null; },
+  /** Its owner brings an earlier change back, a version whole or its data alone: a change itself, so nothing is lost. */
+  /** How the person's own page is kept (src/page/maintainer.ts); null where it is not theirs or was not told. */
+  keptAs: async (page: string): Promise<Kept | null> => { const r = await fetch(`/api/pages/${page}/maintainer`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? (await r.json()) as Kept : null; },
+  bringBack: (page: string, to: { version: number } | { data_sha: string }): Promise<boolean> => post<{ error?: string }>(`/api/pages/${page}/restore`, to).then((r) => !r.error, () => false),
   /** Its owner brings an earlier version back, as a new one. */
   restore: (page: string, version: number): Promise<{ version: number } | null> => post<{ version: number }>(`/api/pages/${page}/restore`, { version }).then((r) => ('version' in r ? r : null)).catch(() => null),
   /** Its owner stops the page's link, or gives a new one: the key of the live link, or null once stopped. */
