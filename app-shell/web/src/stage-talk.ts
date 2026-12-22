@@ -51,10 +51,10 @@ export function talkOf(lines: readonly Line[], page: string, changes: readonly C
     ...here.filter((l) => l.at >= from).flatMap((l): Beat[] => (l.who === 'me' ? [{ key: 'l' + l.n, at: l.at, is: 'ask', text: l.text }]
       : l.text || l.page ? [{ key: 'l' + l.n, at: l.at, is: 'words', text: l.text, next: l.next ?? [], made: l.page && l.page.id !== page ? l.page : null }] : [])),
     // What an agent did to the page stands where it was asked; of all the rest, only what plays now.
-    ...changes.flatMap((c, i): Beat[] => (i === 0 || (own(c.by) && c.at >= from) ? [{ key: 'c' + c.id, at: c.at, is: 'change', text: wordsOf(c, i, changes), by: c.by, why: i === 0 && !own(c.by) && c.via !== 'restore', now: i === 0, way: i === 0 ? back : wayTo(c) }] : [])),
+    ...changes.flatMap((c, i): Beat[] => (i === 0 || (own(c.by) && c.at >= from) ? [{ key: 'c' + c.id, at: c.at, is: 'change', text: wordsOf(c, i, changes), by: c.by, why: i === 0 && !own(c.by) && c.via !== 'restore', now: i === 0, way: i === 0 ? back : c.via === 'restore' ? null : wayTo(c) }] : [])),
   ];
   beats.sort((a, b) => a.at - b.at || a.key.localeCompare(b.key));
-  // One way to one place: after an undo, the line that was undone brings it back; else what plays is what is undone.
+  // One way to one place: a change that only brought another back leads nowhere of its own; after an undo, the line that was undone brings it back; else what plays is what is undone.
   const same = (a: Way | null, b: Way | null): boolean => JSON.stringify(a) === JSON.stringify(b), last = beats.find((b) => b.is === 'change' && b.now);
   return beats.map((b) => {
     if (b.is !== 'change' || !b.way || last?.is !== 'change') return b;

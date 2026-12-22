@@ -825,7 +825,7 @@ export function App(): JSX.Element {
         onMore={() => setMore(true)} />}
       {/* Where the page stands in its tiffin and the ways on from it, at the foot, with the rail (Place.tsx). */}
       {focus && page && !closed && (ways.prev || ways.next || hasChapters(many)) && <Place page={page} {...ways} onTurn={(step) => turner.current?.key(step)} onAll={hasChapters(many) || along.length > 1 ? () => setSheetOf(true) : undefined}
-        {...(whole && whole.tiffin.id === page.tr ? barOf(whole.chapters, page.id) : { at: -1, n: many })} line={focused?.living ? living.items?.find((i) => i.id === page.id)?.changelog_line : undefined} />}
+        {...(whole && whole.tiffin.id === page.tr ? barOf(whole.chapters, page.id) : { at: -1, n: many })} line={focused?.living ? living.items?.find((i) => i.id === page.id)?.short : undefined} />}
       {likeFor && <LikeSignIn google={me?.google ? googleLike(likeFor, likeFor === sharedPage ? sharedKey : null) : undefined}
         onTest={me?.test ? () => { const to = likeBack(likeFor, likeFor === sharedPage ? sharedKey : null); setLikeFor(null); void api.testIn(to).then(() => location.assign(to)); } : undefined}
         onClose={() => setLikeFor(null)} />}

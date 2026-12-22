@@ -30,6 +30,11 @@ describe('the talk over a page', () => {
     expect(talk([line(2, 'me', 'Night, please')], [undone, did, change(2), change(1)]).slice(1)).toMatchObject([{ text: 'Night blue sky', now: false, way: { version: 3 } }, { text: '“Night blue sky” undone', why: false, now: true, way: null }]);
     expect(talk([], [change(5, { via: 'restore', line: LINES.back(1) }), change(4), change(3), change(1)])[0]).toMatchObject({ text: 'Back to “line 1”' });
   });
+  it('leads to one look by one way: what Hermes brought back, since passed, is not offered beside the change it brought back', () => {
+    const night = change(3, { by: 'hermes', line: 'Night blue sky' }), again = change(5, { by: 'hermes', via: 'restore', line: LINES.back(3) });
+    const beats = talk([line(2, 'me', 'Night, please'), line(4, 'me', 'Bring the night back')], [refill(6), again, change(4, { via: 'restore', line: LINES.back(1) }), night, change(1)]);
+    expect(beats.filter((b) => b.is === 'change').map((b) => [b.text, b.way !== null])).toEqual([['Night blue sky', true], ['Back to “Night blue sky”', false], ['Price 6 → 7', true]]);
+  });
   it('offers no way back that could only fail', () => {
     expect(talk([], [change(2), change(1)], versions(2))[0]).toMatchObject({ way: null });
     expect(talk([], [change(3)], versions(3, 2))[0]).toMatchObject({ way: { version: 2 } });

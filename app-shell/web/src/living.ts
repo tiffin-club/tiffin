@@ -8,7 +8,7 @@
 export interface LivingItem {
   id: string; title: string; tr: string; tiffin: string; color: string; cover?: string | null;
   kind: 'pin' | 'subscribe'; at: number; muted: boolean;
-  updated_at: number; changed_at: number | null; change_id: number | null; changelog_line: string; /** The values its last change moved, where it was one of its data. */ moved?: Moved[] | null; version: number | null;
+  updated_at: number; changed_at: number | null; change_id: number | null; changelog_line: string; /** The same in the room of the place at Focus's foot: one value, whole, and never two cut short. */ short?: string; /** The values its last change moved, where it was one of its data. */ moved?: Moved[] | null; version: number | null;
   unread: boolean; unread_changes: number; /** The page's address, with its key where only a link opens it. */ link?: string | null;
 }
 export interface LivingAnswer { at: number; cursor: number | null; items: LivingItem[]; removed: { id: string; removed_at: number }[] }
@@ -75,10 +75,15 @@ const upper = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
  */
 const DATA = /^(?:데이터 수정|자동 갱신|데이터 되돌림)(?: — (.*))?$/;
 const PLAIN: [RegExp, string][] = [[/^처음 올라감(?: — .*)?$/, 'Uploaded'], [/^(?:내용 수정(?: — 판 \d+)?|변경)$/, 'Changed'], [/^판 (\d+)로 되돌림$/, 'Back as it was'], [/^tiffin이 다듬음$/, 'Made better by tiffin']];
+/** An item as the screen says it, once: one kept from before is said already, and a new one comes from the server without `short`. */
+export const saidOf = (i: LivingItem): LivingItem => (i.short !== undefined ? i : { ...i, changelog_line: sayOf(i.changelog_line, i.moved), short: sayOf(i.changelog_line, i.moved?.slice(0, 1)) });
+
+/** The room of a phone's line: as many values as stand in it whole, from the first. */
+const ROOM = 40;
 export function sayOf(line: string, moved?: readonly Moved[] | null): string {
   const data = DATA.exec(line);
   if (data) {
-    if (moved?.length) return upper(moved.map(step).join(', '));
+    if (moved?.length) return upper(moved.map(step).reduce((all, s) => (all.length + s.length + 2 > ROOM ? all : `${all}, ${s}`)));
     const keys = [...new Set((data[1] ?? '').split(', ').map(named).filter(Boolean))];
     return keys.length ? `${upper(keys.join(', '))} changed` : line.startsWith('데이터 되돌림') ? 'Data brought back' : 'Same page, new data';
   }
