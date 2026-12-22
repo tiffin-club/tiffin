@@ -8,47 +8,59 @@ import { featRead, type Feat } from './feat.js';
 import { SHARED } from './copy.js';
 
 /** A chapter as the app lists it (web/src/api.ts PageInfo). */
-export type ChapterOut = { id: string; title: string; tiffin: string; tr: string; made: number; color: string; likes: number; cover?: string; lounge?: true; feat?: Feat };
-type Row = { id: string; title: string; subject: string; tr: string; made_at: number; color: string; cover: string | null; lounge_at: number | null; feat: string | null };
-const out = (r: Row): ChapterOut => ({ id: r.id, title: r.title, tiffin: r.subject, tr: r.tr, made: r.made_at, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.lounge_at ? { lounge: true as const } : {}), ...(featRead(r.feat) ? { feat: featRead(r.feat)! } : {}) });
+export type ChapterOut = { id: string; title: string; tiffin: string; tr: string; made: number; color: string; likes: number; cover?: string; lounge?: true; feat?: Feat; /** The person asking has looked at it (page_seen). */ seen?: true };
+type Row = { id: string; title: string; subject: string; tr: string; made_at: number; color: string; cover: string | null; lounge_at: number | null; feat: string | null; seen: number | null };
+const out = (r: Row): ChapterOut => ({ id: r.id, title: r.title, tiffin: r.subject, tr: r.tr, made: r.made_at, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.lounge_at ? { lounge: true as const } : {}), ...(featRead(r.feat) ? { feat: featRead(r.feat)! } : {}), ...(r.seen ? { seen: true as const } : {}) });
 
-/** Most chapters a sheet lists. */
-export const CHAPTERS_SHOWN = 60;
+/** Only bounds a runaway tiffin: at 60 the latest chapters of a longer one were left out while its cover counted them. */
+export const CHAPTERS_SHOWN = 1000;
 
-/** A tiffin's chapters, first to latest: all its maker's own for its maker, else those in the Lounge. Null for none to show. */
+/** A tiffin's chapters, first to latest: all its maker's own for its maker but those they hid from Mine, as Mine counts them
+ *  (mineTiffins); for anyone else those in the Lounge. Null for none to show. */
 export async function chaptersOf(db: D1Database, tr: string, personId: string | null, place = ''): Promise<{ tiffin: { id: string; subject: string; own: boolean; saved: boolean }; chapters: ChapterOut[] } | null> {
   const t = await db.prepare('SELECT id, subject, person_id FROM tracks WHERE id = ?').bind(tr).first<{ id: string; subject: string; person_id: string }>();
   if (!t) return null;
   const own = personId !== null && t.person_id === personId;
   // A maker's Lounge copies (copy.ts) are the same works as their pages: the maker sees each once, the others see the copies.
-  const rows = (await db.prepare(`SELECT p.id, p.title, t.subject, t.id AS tr, p.made_at, p.color, p.cover, p.lounge_at, p.feat FROM pages p JOIN tracks t ON t.id = p.track_id
-      WHERE p.track_id = ? AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.take_of IS NULL AND p.id NOT IN (${HELD})
-      AND ${own ? 'p.origin != ?' : 'p.lounge_at IS NOT NULL AND ? IS NOT NULL'} ORDER BY p.made_at, p.rowid LIMIT ?`).bind(tr, place, SHARED, CHAPTERS_SHOWN).all<Row>()).results;
+  const rows = (await db.prepare(`SELECT p.id, p.title, t.subject, t.id AS tr, p.made_at, p.color, p.cover, p.lounge_at, p.feat, (SELECT 1 FROM page_seen s WHERE s.page_id = p.id AND s.person_id = ?) AS seen FROM pages p JOIN tracks t ON t.id = p.track_id
+      WHERE p.track_id = ? AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.take_of IS NULL
+      AND ${own ? 'p.origin != ? AND p.mine_hidden_at IS NULL' : `p.lounge_at IS NOT NULL AND ? IS NOT NULL AND p.id NOT IN (${HELD})`} ORDER BY p.made_at, p.rowid LIMIT ?`).bind(personId, tr, place, SHARED, CHAPTERS_SHOWN).all<Row>()).results;
   if (!rows.length) return null;
   const saved = personId ? Boolean(await db.prepare('SELECT 1 FROM saved_tiffins WHERE person_id = ? AND track_id = ?').bind(personId, tr).first()) : false;
   return { tiffin: { id: t.id, subject: t.subject, own, saved }, chapters: rows.map(out) };
 }
 
-/** A tiffin's cover in Mine: its latest chapter (`id`, the page a tap plays) and its picture, how many chapters it has, and whether it is the person's own. */
-export type Cover = { tr: string; id: string; subject: string; own: boolean; count: number; latest: number; cover?: string; color: string; title: string;
+/** One chapter as a cover shows it. */
+type Face = { id: string; title: string; color: string; cover?: string };
+
+/** A tiffin's cover in Mine. Its own face (`id`, `title`, `color`, `cover`) is the chapter to go on from: the one the person
+ *  looked at last, or the first where they have looked at none; `at` is where that one stands, from 1. */
+export type Cover = Face & { tr: string; subject: string; own: boolean; count: number; latest: number; at: number;
+  /** Its latest chapters, newest first: what a tiffin of several shows before it is laid out (web/src/MineCovers.tsx). */
+  faces: Face[];
   /** How many of its chapters the person has seen (page_seen), whether its latest is still new to them, and when its first chapter came: Mine's shelves (web/src/shelves.ts). */
   seen: number; fresh: boolean; began: number };
 
+/** Most chapters a cover's mosaic shows. */
+const FACES = 4;
+
 /** The tiffins in a person's Mine: their own (with any page), then those they saved, latest chapter first. All of them
- * (P2-20, audit 12-21: Mine stopped at 60 without a word); 1000 only bounds a runaway account. */
+ * (P2-20, audit 12-21: Mine stopped at 60 without a word); 10,000 chapters only bounds a runaway account. */
 export async function mineTiffins(db: D1Database, personId: string, place = ''): Promise<Cover[]> {
-  const rows = (await db.prepare(`SELECT t.id AS tr, t.subject, t.person_id = ?1 AS own, COUNT(*) AS n, MAX(p.made_at) AS latest, MIN(p.made_at) AS began,
-      COUNT(s.page_id) AS seen, MAX(CASE WHEN s.page_id IS NULL THEN p.made_at END) AS unseen,
-      (SELECT q.id || char(9) || COALESCE(q.cover, '') || char(9) || q.color || char(9) || q.title FROM pages q WHERE q.track_id = t.id AND q.place = ?2 AND q.hidden_at IS NULL AND (q.mine_hidden_at IS NULL OR t.person_id != ?1) AND q.disabled_at IS NULL AND q.deleted_at IS NULL AND q.take_of IS NULL
-        AND (t.person_id = ?1 AND q.origin != ?3 OR t.person_id != ?1 AND q.lounge_at IS NOT NULL) ORDER BY q.made_at DESC, q.rowid DESC LIMIT 1) AS top
+  const rows = (await db.prepare(`SELECT t.id AS tr, t.subject, t.person_id = ?1 AS own, p.id, p.title, p.color, p.cover, p.made_at, s.at AS seen_at
     FROM tracks t JOIN pages p ON p.track_id = t.id LEFT JOIN page_seen s ON s.page_id = p.id AND s.person_id = ?1
     WHERE p.place = ?2 AND p.hidden_at IS NULL AND (p.mine_hidden_at IS NULL OR t.person_id != ?1) AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.take_of IS NULL
       AND ((t.person_id = ?1 AND p.made_by = ?1 AND p.origin != ?3) OR (p.lounge_at IS NOT NULL AND p.id NOT IN (${HELD}) AND (t.id IN (SELECT track_id FROM saved_tiffins WHERE person_id = ?1) OR t.id IN (SELECT q.track_id FROM kept_pages k JOIN pages q ON q.id = k.page_id WHERE k.person_id = ?1))))
-    GROUP BY t.id ORDER BY own DESC, latest DESC LIMIT 1000`).bind(personId, place, SHARED).all<{ tr: string; subject: string; own: number; n: number; latest: number; began: number; seen: number; unseen: number | null; top: string | null }>()).results;
-  return rows.flatMap((r) => {
-    const [id, cover, color, title] = (r.top ?? '').split('\t');
-    if (!id) return [];
-    return [{ tr: r.tr, id, subject: r.subject, own: Boolean(r.own), count: r.n, latest: r.latest, ...(cover ? { cover: `/play/${id}/assets/${cover}` } : {}), color: color || '#111', title: title ?? r.subject, seen: r.seen, fresh: r.unseen === r.latest, began: r.began }];
+    ORDER BY own DESC, p.made_at DESC, p.rowid DESC LIMIT 10000`).bind(personId, place, SHARED).all<{ tr: string; subject: string; own: number; id: string; title: string; color: string | null; cover: string | null; made_at: number; seen_at: number | null }>()).results;
+  // Latest first within a tiffin, and the tiffins in the order of their latest: the Map keeps it.
+  const by = new Map<string, typeof rows>();
+  for (const r of rows) by.get(r.tr)?.push(r) ?? by.set(r.tr, [r]);
+  const face = (r: (typeof rows)[number]): Face => ({ id: r.id, title: r.title, color: r.color || '#111', ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}) });
+  return [...by.values()].map((all) => {
+    const top = all[0]!, first = all[all.length - 1]!;
+    const on = all.reduce((a, b) => ((b.seen_at ?? 0) > (a.seen_at ?? 0) ? b : a), first);
+    return { ...face(on), tr: top.tr, subject: top.subject, own: Boolean(top.own), count: all.length, latest: top.made_at, at: all.length - all.indexOf(on),
+      faces: all.slice(0, FACES).map(face), seen: all.filter((r) => r.seen_at !== null).length, fresh: top.seen_at === null, began: first.made_at };
   });
 }
 

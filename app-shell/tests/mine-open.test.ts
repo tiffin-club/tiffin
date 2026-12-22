@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { coverBeside, lineWith, pageOfCover } from '../web/src/mine-open.js';
+import { coverBeside, leftOn, lineWith, pageOfCover } from '../web/src/mine-open.js';
 
 /*
  * A cover in Mine plays at once (the Mine redesign, C2, floor defects 1 and 6): a tap opens the page the cover shows, before
  * its tiffin's chapters arrive, and a turn past a tiffin's end goes on to the cover beside it.
  */
-const cover = (tr: string, id: string) => ({ tr, id, subject: tr.toUpperCase(), own: true, count: 3, latest: 1, color: '#123', title: `${tr} latest`, cover: `/play/${id}/assets/c.jpg` });
+const cover = (tr: string, id: string) => ({ tr, id, subject: tr.toUpperCase(), own: true, count: 3, at: 3, latest: 1, color: '#123', title: `${tr} latest`, cover: `/play/${id}/assets/c.jpg` });
 
 describe('a cover in Mine', () => {
   it('is its page in hand: it plays before the chapters come', () => {
@@ -26,5 +26,17 @@ describe('a cover in Mine', () => {
     expect(coverBeside(covers, 'a', -1)).toBeNull();
     expect(coverBeside(covers, 'zz', 1)).toBeNull();
     expect(coverBeside(covers, undefined, 1)).toBeNull();
+  });
+  it('is gone on with from the page last on stage, said by a line that is the whole tiffin', () => {
+    const covers = [cover('a', 'pg_a3'), cover('b', 'pg_b3')];
+    const line = ['pg_a1', 'pg_a2', 'pg_a3'].map((id) => ({ id, title: id, tiffin: 'A', tr: 'a', color: '#fff', likes: 0 }));
+    const [a, b] = leftOn(covers, line, 'pg_a2');
+    expect(a).toMatchObject({ tr: 'a', id: 'pg_a2', title: 'pg_a2', at: 2, count: 3 });
+    expect(a).not.toHaveProperty('cover');
+    expect(b).toBe(covers[1]);
+    // A line of the Lounge's holds only some of them, and the page already named changes nothing.
+    expect(leftOn(covers, line.slice(0, 2), 'pg_a2')).toBe(covers);
+    expect(leftOn(covers, line, 'pg_a3')).toBe(covers);
+    expect(leftOn(covers, line, 'pg_zz')).toBe(covers);
   });
 });

@@ -30,6 +30,9 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    then every page in big cards as they scroll. Nothing there plays.
 2. **Go to their own.** Only the header's Lounge/Profile pill turns the cube to the Profile (their uploads, what they saved,
    what they read); no sweep or overscroll does.
+   In Mine a card shows what a tap does (12-22): one picture plays that chapter; several lay the tiffin's chapters out in
+   Mine's place. Back, Escape or the system back leads to the shelves, where they were; closing a chapter leads to the tiffin
+   laid out, that chapter marked.
 3. **Open a page.** A slow press on a card, in the Lounge or the Profile, that breaks through its shield (about 600 ms; a quick tap opens the card's menu instead): the page takes the whole screen, in Focus.
 4. **Use it.** The header is gone; every tap, drag, pinch and key is the page's. `✕` stays at the top right, and the rail
    beside the page (owner 2026-12-20): Like, Comments, Save or Send to the Lounge, Share, Turn over, and `⋯`, which keeps
