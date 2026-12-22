@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Business Mandarin, Shenzhen</title>
+<style>
+:root {
+  --ground: #ece5d8; --paper: #faf6ee; --ink: #1f1b16; --ink2: #5e554a; --ink3: #6b6156; --hair: rgb(31 27 22 / .1); --mark: #b83d19;
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --serif: ui-serif, 'New York', 'Iowan Old Style', Georgia, 'Songti SC', 'Noto Serif CJK SC', serif;
+  --han: 'Songti SC', 'STSong', 'Noto Serif SC', 'Noto Serif CJK SC', 'SimSun', serif;
+  --sans: ui-sans-serif, -apple-system, 'SF Pro Text', system-ui, 'Segoe UI', sans-serif;
+  --st: max(12px, env(safe-area-inset-top)); --sb: max(16px, env(safe-area-inset-bottom));
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ground); color: var(--ink); font: 15px/20px var(--sans); overscroll-behavior: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; touch-action: manipulation; }
+button:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: 4px; }
+.press { transition: transform 140ms var(--ease), opacity 140ms var(--ease), background-color 160ms var(--ease), color 160ms var(--ease); }
+.press:active { transform: scale(.98); opacity: .8; }
+
+/* The app: its header, its two places, and what stands over a page in Focus. */
+#top { position: fixed; z-index: 2; inset: 0 0 auto; height: calc(var(--st) + 56px); padding: var(--st) 24px 0; display: flex; align-items: center; gap: 24px; }
+#top img { height: 24px; width: auto; filter: brightness(0) opacity(.88); }
+#tabs { display: flex; gap: 20px; }
+#tabs button { height: 44px; color: var(--ink3); transition: color 160ms var(--ease), opacity 400ms var(--ease); }
+#tabs button[aria-current] { color: var(--ink); }
+#tabs button[hidden] { display: none; }
+#day { margin-left: auto; color: var(--ink2); }
+@media (hover: hover) { #tabs button:hover, #ctx button:hover, .row:hover { color: var(--mark); } }
+
+/* The page: laid out once at the screen's own size, and drawn smaller where the app shows it in a frame. */
+#stage { position: fixed; z-index: 1; left: 0; top: 0; width: 100vw; height: 100dvh; overflow: hidden; background: var(--paper); transform-origin: 0 0; transition: transform 480ms var(--ease), clip-path 480ms var(--ease); }
+#stage.still { transition: none; }
+.scene { position: absolute; inset: 0 0 auto; overflow: hidden; transition: opacity 420ms var(--ease); }
+.scene > svg { display: block; width: 100%; height: 100%; }
+.scene .up { transition: transform 700ms var(--ease); }
+.scene.off { opacity: 0; }
+.scene.off .up { transform: translateY(120px); }
+#ridge { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#dot { fill: var(--mark); stroke: var(--paper); stroke-width: 2; transition: opacity 180ms var(--ease); }
+#say, #reply { position: absolute; transition: opacity 260ms var(--ease); }
+.cells { display: flex; }
+.cell { width: var(--cw); flex: none; text-align: center; transition: opacity 180ms var(--ease), color 180ms var(--ease); position: relative; }
+.cell b { display: block; font: 400 var(--hs)/1.2 var(--han); }
+.cell i { display: block; font: 400 13px/20px var(--sans); color: var(--ink2); }
+.cell[data-held] b, .cell[data-held] i, .row em { color: var(--mark); font-style: normal; }
+.playing .cell { opacity: .32; } .playing .cell[data-on] { opacity: 1; }
+#say p, #reply p { margin: 0; font: 400 18px/24px var(--serif); }
+#say p { margin-top: 12px; }
+#reply { color: var(--rk, var(--ink)); text-align: right; } #reply .cells { justify-content: flex-end; }
+#reply .cell b { font-size: 22px; line-height: 28px; } #reply p { font-size: 15px; line-height: 20px; }
+#rows { margin-top: 20px; transition: opacity 200ms var(--ease); }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 48px; box-shadow: 0 -1px 0 var(--hair); transition: color 160ms var(--ease); }
+.row b { flex: none; font: 400 18px/24px var(--han); } .row span { font-size: 14px; color: var(--ink2); text-align: right; text-wrap: balance; }
+.away { opacity: 0; pointer-events: none; }
+
+#hit { position: fixed; z-index: 2; border-radius: 16px; }
+.face { position: fixed; z-index: 2; transition: opacity 280ms var(--ease); }
+.face[inert] { opacity: 0; pointer-events: none; }
+#lounge { left: 24px; right: 24px; bottom: calc(var(--sb) + 8px); }
+h1, #lead b { margin: 0; display: block; font: 400 24px/32px var(--serif); }
+#lounge p { margin: 4px 0 0; color: var(--ink2); }
+#living { left: 24px; right: 24px; bottom: var(--sb); }
+#lead { width: 100%; padding: 4px 0 12px; }
+#lead span { display: block; text-wrap: balance; margin-top: 4px; font: 400 16px/24px var(--serif); color: var(--ink2); }
+#lead em { font-style: normal; white-space: nowrap; }
+#lead:not([data-fresh]) b { color: var(--ink2); }
+#past button { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 48px; box-shadow: 0 -1px 0 var(--hair); color: var(--ink2); }
+#past time { flex: none; width: 80px; color: var(--ink3); }
+
+#focus { inset: 0; pointer-events: none; }
+#focus > * { position: absolute; pointer-events: auto; }
+#focus[inert] > * { pointer-events: none; }
+.ctl { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; background: var(--paper); color: var(--ink); }
+.ctl svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.ctl[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+#shut { top: calc(var(--st) + 4px); right: 16px; } #both { top: calc(var(--st) + 4px); right: 68px; }
+#make, #ctx { bottom: var(--sb); left: 24px; right: 24px; height: 48px; transition: opacity 300ms var(--ease), transform 140ms var(--ease), background-color 300ms var(--ease), color 300ms var(--ease); }
+#make { text-align: center; border-radius: 10px; font-weight: 500; background: var(--ground); }
+#make[data-ripe] { background: var(--ink); color: var(--paper); }
+#ctx { display: flex; justify-content: space-between; gap: 12px; }
+#ctx button { height: 48px; font: 400 18px/24px var(--serif); transition: color 160ms var(--ease); }
+#ctx span { display: inline-block; box-shadow: 0 1px 0 rgb(31 27 22 / .4); }
+#night { position: fixed; z-index: 5; inset: 0; background: #12110f; opacity: 0; pointer-events: none; transition: opacity 520ms var(--ease); }
+#night.on { opacity: .9; pointer-events: auto; }
+.rise { animation: rise 420ms var(--ease); } @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+
+@media (min-width: 900px) and (min-height: 560px) {
+  #top { padding-left: 32px; padding-right: 32px; }
+  #lounge { left: 32px; right: 32px; display: flex; align-items: baseline; justify-content: space-between; }
+  #living { left: auto; right: 32px; width: 320px; bottom: auto; top: calc(var(--st) + 64px); }
+  h1, #lead b { font-size: 32px; line-height: 40px; }
+  #lead { padding: 0 0 32px; }
+  #shut { right: 32px; } #both { right: 84px; }
+  #make, #ctx { left: 50%; right: auto; width: 360px; margin-left: -180px; }
+  #say { text-align: center; } #say .cells { justify-content: center; }
+  .cell i { font-size: 15px; } #say p { font-size: 20px; line-height: 28px; }
+  #rows { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; }
+}
+.short #rows { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; }
+@media (max-width: 360px) { #ctx button { font-size: 16px; } }
+@media (max-height: 740px) { #rows { margin-top: 8px; } #say p { margin-top: 4px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before { transition-duration: 1ms !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header id="top"><img alt="tiffin" src="data:image/png;base64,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"><nav id="tabs"><button data-tab="living" hidden>Living</button><button data-tab="lounge">Lounge</button></nav><time id="day"></time></header>
+<main id="stage" aria-label="Business Mandarin, Shenzhen">
+  <svg id="ridge" aria-hidden="true"><path id="far"/><path id="near" fill="#faf6ee"/><path id="edge" fill="none" stroke="#1f1b16" stroke-width="1.5"/><circle id="dot" r="7"/></svg>
+  <div id="reply" lang="zh"></div>
+  <div id="say"><div id="phrase"></div><div id="rows"></div></div>
+</main>
+<button id="hit" aria-label="Open Business Mandarin, Shenzhen"></button>
+<section id="lounge" class="face"><h1>Business Mandarin, Shenzhen</h1><p>Nanshan Studio</p></section>
+<section id="living" class="face" inert><button id="lead" class="press"></button><div id="past"></div></section>
+<section id="focus" class="face" inert>
+  <button id="both" class="ctl press" aria-label="See the original" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3" y="8" width="13" height="13" rx="2"/><path d="M8 4.5A1.5 1.5 0 0 1 9.5 3H19a2 2 0 0 1 2 2v9.5a1.5 1.5 0 0 1-1.5 1.5"/></svg></button>
+  <button id="shut" class="ctl press" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <button id="make" class="press">Make my edition</button>
+  <div id="ctx"><button data-k="place" class="press" aria-label="Change where"></button><button data-k="level" class="press" aria-label="Change how much"></button></div>
+</section>
+<div id="night"></div>
+<script>
+'use strict';
+/*
+ * A stand-alone prototype: every line below was written by hand beforehand. Nothing here was made by a model, and nothing is stored.
+ * Skeleton (the creator's): one scene, three phrases, and a line that bends to their tones. Context (the person's): where, how much, and what they still hold.
+ */
+
+/* ---- what is said: [characters, one syllable each, English], and the other side's answer ---- */
+const P = {
+  meet: { few: ['很高兴认识您', 'hěn gāo xìng rèn shi nín', 'A pleasure to meet you'], ans: ['我也很高兴', 'wǒ yě hěn gāo xìng', 'The pleasure is mine'] },
+  card: { few: ['这是我的名片', 'zhè shì wǒ de míng piàn', 'This is my card'], ans: ['谢谢，请坐', 'xiè xie qǐng zuò', 'Thank you, please sit'] },
+  care: { few: ['请多关照', 'qǐng duō guān zhào', 'I look forward to working with you'], ans: ['彼此彼此', 'bǐ cǐ bǐ cǐ', 'Likewise'] },
+  see: { few: ['我来看样品', 'wǒ lái kàn yàng pǐn', 'I am here to see the samples'], all: ['我今天来看样品', 'wǒ jīn tiān lái kàn yàng pǐn', 'I am here today to see the samples'], ans: ['样品在这边', 'yàng pǐn zài zhè biān', 'The samples are over here'] },
+  lead: { few: ['交期多久', 'jiāo qī duō jiǔ', 'How long is the lead time?'], all: ['最快交期是多久', 'zuì kuài jiāo qī shì duō jiǔ', 'What is the fastest lead time?'], ans: ['最快三周', 'zuì kuài sān zhōu', 'Three weeks at the fastest'] },
+  fast: { few: ['可以再快吗', 'kě yǐ zài kuài ma', 'Can it be faster?'], all: ['能不能提前一周', 'néng bù néng tí qián yì zhōu', 'Could it come a week earlier?'], ans: ['我问一下', 'wǒ wèn yí xià', 'Let me ask'] },
+  this: { few: ['这个可以', 'zhè ge kě yǐ', 'This one works'], all: ['这个颜色可以', 'zhè ge yán sè kě yǐ', 'This colour works'], ans: ['好，就这个', 'hǎo jiù zhè ge', 'Good, this one then'] },
+  thin: { few: ['再薄一点', 'zài báo yì diǎn', 'A little thinner'], all: ['能再薄一点吗', 'néng zài báo yì diǎn ma', 'Could it be a little thinner?'], ans: ['没问题', 'méi wèn tí', 'No problem'] },
+  ship: { few: ['什么时候发货', 'shén me shí hou fā huò', 'When does it ship?'], all: ['这批货什么时候发', 'zhè pī huò shén me shí hou fā', 'When does this batch ship?'], ans: ['周五发货', 'zhōu wǔ fā huò', 'It ships on Friday'] },
+  snap: { few: ['请发照片给我', 'qǐng fā zhào piàn gěi wǒ', 'Please send me photos'], all: ['发货前请发照片', 'fā huò qián qǐng fā zhào piàn', 'Please send photos before it ships'], ans: ['好的，马上发', 'hǎo de mǎ shàng fā', 'Sure, right away'] },
+  thank: { few: ['谢谢您的邀请', 'xiè xie nín de yāo qǐng', 'Thank you for inviting me'], all: ['非常感谢您的邀请', 'fēi cháng gǎn xiè nín de yāo qǐng', 'Thank you very much for inviting me'], ans: ['别客气，请坐', 'bié kè qi qǐng zuò', 'Not at all, please sit'] },
+  toast: { few: ['我敬您一杯', 'wǒ jìng nín yì bēi', 'A toast to you'], all: ['我以茶代酒敬您', 'wǒ yǐ chá dài jiǔ jìng nín', 'I toast you with tea instead of wine'], ans: ['干杯', 'gān bēi', 'Cheers'] },
+  well: { few: ['合作愉快', 'hé zuò yú kuài', 'To working well together'], all: ['祝我们合作愉快', 'zhù wǒ men hé zuò yú kuài', 'Here is to working well together'], ans: ['合作愉快', 'hé zuò yú kuài', 'To working well together'] },
+  good: { few: ['这个很好吃', 'zhè ge hěn hǎo chī', 'This is delicious'], all: ['这道菜很好吃', 'zhè dào cài hěn hǎo chī', 'This dish is delicious'], ans: ['多吃一点', 'duō chī yì diǎn', 'Have a little more'] },
+  mild: { few: ['不要太辣', 'bú yào tài là', 'Not too spicy'], all: ['可以不要太辣吗', 'kě yǐ bú yào tài là ma', 'Could it be not too spicy?'], ans: ['好，微辣', 'hǎo wēi là', 'All right, mild'] },
+  bill: { few: ['我来买单', 'wǒ lái mǎi dān', 'Let me get the bill'], all: ['今天让我来买单', 'jīn tiān ràng wǒ lái mǎi dān', 'Let me get the bill today'], ans: ['下次您来', 'xià cì nín lái', 'Next time is yours'] },
+  next: { few: ['下次我请您', 'xià cì wǒ qǐng nín', 'Next time is on me'], all: ['下次我请您吃饭', 'xià cì wǒ qǐng nín chī fàn', 'Dinner is on me next time'], ans: ['一言为定', 'yì yán wéi dìng', 'It is a deal'] },
+};
+const DAYS = [null, 'Monday', 'Tuesday', 'Wednesday'], LAST = 3, ANSWERS_FROM = 3;
+const OWN = {
+  floor: [null, { scene: 'floor', say: ['see', 'lead', 'fast'], line: 'First questions on the floor' }, { scene: 'parts', say: ['this', 'thin', 'see'], line: 'The samples are on the table' }, { scene: 'port', say: ['ship', 'snap', 'lead'], line: 'The other side answers now' }],
+  table: [null, { scene: 'table', say: ['thank', 'toast', 'well'], line: 'First words at the table' }, { scene: 'dish', say: ['good', 'mild', 'thank'], line: 'The dishes have come' }, { scene: 'late', say: ['bill', 'next', 'well'], line: 'The other side answers now' }],
+};
+const ORIGIN = { scene: 'bay', say: ['meet', 'card', 'care'] };
+const WHERE = { floor: 'On the factory floor', table: 'At the dinner table' }, MUCH = { few: 'in first words', all: 'in full sentences' };
+
+/* ---- the pictures: 1600 by 800, what matters between x 440 and 1160 and below y 300 ---- */
+const r = (x, y, w, h, c, q = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${q}" fill="${c}"/>`;
+const c = (x, y, q, f) => `<circle cx="${x}" cy="${y}" r="${q}" fill="${f}"/>`;
+const p = (d, f) => `<path d="${d}" fill="${f}"/>`;
+const l = (d, s, w = 4) => `<path d="${d}" fill="none" stroke="${s}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const times = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
+const lantern = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})">${l('M0-80V-44', '#e2b45c', 3)}<ellipse rx="52" ry="42" fill="#c9512a"/>${l('M-22-37Q-34 0-22 37M0-42V42M22-37Q34 0 22 37', '#a33c1b', 3)}${r(-20, -48, 40, 8, '#e2b45c', 2)}${r(-20, 40, 40, 8, '#e2b45c', 2)}${l('M0 48V84', '#e2b45c', 3)}</g>`;
+const plug = (x, y, q, a, b, d) => c(x, y, q, a) + c(x, y, q * .82, b) + c(x, y, q * .66, a) + c(x, y, q * .11, d) + times(6, (i) => c(x + Math.cos(i * Math.PI / 3) * q * .38, y + Math.sin(i * Math.PI / 3) * q * .38, q * .11, d)) + r(x - q * .1, y - q * .84, q * .2, q * .16, a);
+const S = {
+  bay: { sky: '#efd6b8', far: '#d9b592', ink: '#1f1b16', art: () => c(944, 452, 104, '#c9512a')
+    + `<g class="up">${p('M0 660Q220 520 420 610T800 580T1180 600T1600 540V900H0Z', '#dcb794')}`
+    + r(452, 600, 60, 300, '#a9836a') + r(520, 548, 44, 352, '#8d6b58') + r(1096, 586, 56, 314, '#a9836a') + r(1160, 540, 40, 360, '#8d6b58') + r(300, 570, 70, 330, '#a9836a') + r(1290, 600, 84, 300, '#a9836a')
+    + p('M588 900V500Q588 428 632 420Q676 428 676 500V900Z', '#4d7473') + times(5, (i) => l(`M${602 + i * 15} 520V900`, '#6d918d', 3))
+    + p('M744 900V424L764 372L784 268L804 372L824 424V900Z', '#1f3a40') + times(4, (i) => l(`M${759 + i * 17} 440V900`, '#3f6166', 3)) + l('M784 268V196', '#1f3a40', 4)
+    + r(700, 640, 36, 260, '#b98a62') + r(852, 600, 72, 300, '#2f5054') + times(6, (i) => r(864, 620 + i * 28, 48, 8, '#e9c79f')) + l('M872 600V520M904 600V500', '#2f5054', 5)
+    + r(948, 648, 88, 252, '#b98a62') + times(4, (i) => r(960, 668 + i * 28, 64, 8, '#8d6b58')) + p('M1048 900V580L1088 548V900Z', '#1f3a40')
+    + r(388, 640, 48, 260, '#1f3a40') + r(200, 620, 60, 280, '#4d7473') + r(1220, 640, 56, 260, '#1f3a40') + r(1410, 590, 60, 310, '#4d7473') + '</g>' },
+  floor: { sky: '#cbd6cc', far: '#a9bdb1', ink: '#1f1b16', art: () => times(6, (i) => p(`M${-20 + i * 280} 380V232L${260 + i * 280} 380Z`, '#7f998f') + p(`M${-4 + i * 280} 366V264L${188 + i * 280} 366Z`, '#f2ead6')) + r(0, 380, 1600, 12, '#5f7a70')
+    + `<g class="up">` + times(3, (i) => l(`M${560 + i * 240} 392V${456}`, '#2c443e', 4) + p(`M${512 + i * 240} 504Q${512 + i * 240} 452 ${560 + i * 240} 452T${608 + i * 240} 504Z`, i === 1 ? '#c9512a' : '#2c443e'))
+    + r(452, 560, 12, 340, '#5f7a70') + r(684, 560, 12, 340, '#5f7a70') + r(452, 620, 244, 10, '#5f7a70') + r(452, 716, 244, 10, '#5f7a70')
+    + r(472, 564, 64, 56, '#d39a3c') + r(544, 580, 52, 40, '#f2ead6') + r(604, 556, 72, 64, '#8a4a2c') + r(472, 660, 84, 56, '#f2ead6') + r(564, 644, 56, 72, '#c9512a') + r(628, 668, 52, 48, '#d39a3c')
+    + r(784, 640, 392, 260, '#2c443e', 8) + r(784, 584, 128, 76, '#2c443e', 8) + r(1040, 540, 104, 120, '#3f5d55', 8) + c(1092, 592, 30, '#f2ead6') + l('M1092 592L1108 576', '#c9512a', 5) + r(808, 604, 80, 32, '#f2ead6', 4)
+    + r(928, 600, 96, 24, '#d39a3c') + l('M976 540V600', '#5f7a70', 16) + times(4, (i) => c(824 + i * 40, 692, 9, i === 2 ? '#c9512a' : '#7f998f'))
+    + r(180, 600, 200, 300, '#7f998f', 8) + r(1260, 560, 180, 340, '#7f998f', 8) + '</g>' },
+  parts: { sky: '#e3b655', far: '#cf9c3c', ink: '#1f1b16', art: () => r(0, 330, 1600, 10, '#8a4a2c')
+    + times(13, (i) => l(`M${104 + i * 116} 336V360`, '#8a4a2c', 3) + r(68 + i * 116, 360, 72, 104, ['#f7ecd2', '#c9512a', '#2f5054', '#8a4a2c', '#f0d8a0'][i % 5], 4) + c(104 + i * 116, 376, 5, '#e3b655'))
+    + `<g class="up">` + plug(620, 640, 116, '#1f3a40', '#c9c0a8', '#e3b655') + plug(836, 680, 84, '#8a4a2c', '#f7ecd2', '#f7ecd2')
+    + r(960, 520, 28, 380, '#f7ecd2') + times(12, (i) => l(`M960 ${548 + i * 24}H${i % 3 ? 970 : 978}`, '#1f3a40', 2)) + p('M960 520H1108V548L1000 556V900H988V520Z', '#1f3a40') + r(944, 628, 60, 72, '#1f3a40', 4) + p('M1004 640H1108L1096 664H1004Z', '#1f3a40')
+    + r(1040, 700, 104, 200, '#c9512a', 6) + r(1056, 716, 72, 12, '#f7ecd2') + r(440, 716, 68, 184, '#f7ecd2', 6) + plug(300, 690, 90, '#8a4a2c', '#f7ecd2', '#f7ecd2') + plug(1310, 670, 100, '#1f3a40', '#c9c0a8', '#e3b655') + '</g>' },
+  port: { sky: '#a9c4c8', far: '#84a5ab', ink: '#1f1b16', art: () => p('M0 700Q260 600 520 660T980 630T1600 660V900H0Z', '#8fb0b3') + c(596, 420, 46, '#f3e6cb')
+    + `<g class="up">` + [[676, 1], [1000, .82]].map(([x, s]) => `<g transform="translate(${x} 900) scale(${s})">${l('M0 0V-420M108 0V-420M0-160H108M0-160L108-20M0-420H108', '#b83d19', 14)}${l('M-190-420H270', '#b83d19', 18)}${l('M40-540L-180-424M40-540L250-424M40-540V-420M76-420L40-540', '#b83d19', 6)}${r(-60, -406, 56, 26, '#1f3a40', 3)}${l('M-44-380V-300M-20-380V-300', '#1f3a40', 3)}${r(-76, -300, 88, 40, '#e2b45c')}</g>`).join('')
+    + times(3, (row) => times(16 - row * 2, (i) => r(20 + i * 98 + row * 98, 752 - row * 46, 94, 42, ['#1f3a40', '#e2b45c', '#f3e6cb', '#8a3426', '#4d7473'][(i * 3 + row * 2) % 5]))) + r(0, 798, 1600, 100, '#1f3a40') + '</g>' },
+  table: { sky: '#74291f', far: '#93402f', ink: '#fff6e6', art: () => times(5, (i) => `<g transform="translate(${40 + i * 320} 300)">${r(0, 0, 240, 600, '#8b382b', 4)}${l('M24 24H216V500H24ZM72 24V160H24M168 24V160H216M72 160H168M72 92H168M120 92V160M72 160V300H168V160M24 230H72M168 230H216', '#b1604a', 6)}</g>`)
+    + `<g class="up">` + l('M800 0V330', '#e2b45c', 4) + p('M664 436Q672 328 800 328T936 436Z', '#f3e2c0') + r(664, 432, 272, 10, '#e2b45c')
+    + p('M676 700Q676 584 800 584T924 700Q924 800 800 900Q676 800 676 700Z', '#a7bfae') + p('M724 602Q800 548 876 602Z', '#89a693') + c(800, 556, 14, '#89a693') + l('M684 660Q600 648 604 716Q608 776 690 760', '#a7bfae', 18) + p('M912 700Q972 690 988 610L1022 616Q1012 748 916 780Z', '#a7bfae') + l('M720 672Q800 720 880 672', '#d5e0d2', 5)
+    + '<g transform="translate(0 -48)">' + [500, 1072].map((x) => p(`M${x} 696H${x + 96}Q${x + 92} 776 ${x + 64} 900H${x + 32}Q${x + 4} 776 ${x} 696Z`, '#f3e2c0') + r(x + 6, 696, 84, 14, '#b06a2e', 4)).join('') + '</g></g>' },
+  dish: { sky: '#264338', far: '#3b5c4e', ink: '#fbf3df', art: () => c(800, 560, 262, '#d9dfbf') + l('M612 760Q668 560 640 330M700 800Q724 600 760 420', '#5d7d5b', 10)
+    + [[640, 420, -40], [652, 500, 30], [650, 380, 40], [716, 560, -50], [736, 500, 24], [630, 600, -30], [756, 430, 44]].map(([x, y, a]) => `<path transform="translate(${x} ${y}) rotate(${a})" d="M0 0Q50-22 108 0Q50 20 0 0Z" fill="#41664b"/>`).join('')
+    + `<g class="up">` + '<g transform="translate(0 -64)">' + p('M560 716Q800 776 1040 716Q1000 860 800 880Q600 860 560 716Z', '#fbf3df') + p('M620 700Q720 610 880 668Q924 690 968 644L996 640Q972 690 996 744L968 738Q924 704 880 720Q720 772 620 700Z', '#c9512a') + c(672, 692, 8, '#fbf3df') + l('M720 664Q740 692 720 724M768 660Q788 692 768 732M816 662Q834 692 816 728', '#e2895f', 5) + '</g>'
+    + p('M1060 660H1200Q1192 780 1130 900Q1068 780 1060 660Z', '#e2b45c') + c(1096, 650, 24, '#7f9f62') + c(1136, 640, 28, '#5d7d5b') + c(1170, 652, 20, '#7f9f62') + p('M430 684H540Q536 780 485 900Q434 780 430 684Z', '#a7bfae') + p('M180 660H340Q330 780 260 900Q190 780 180 660Z', '#e2b45c') + '</g>' },
+  late: { sky: '#1f2a44', far: '#36456a', ink: '#fbf3df', art: () => c(652, 400, 62, '#f3e2c0')
+    + `<g class="up">` + [[470, 560, 84], [566, 620, 60], [640, 520, 92], [748, 600, 72], [836, 470, 64], [912, 580, 96], [1022, 540, 70], [1104, 630, 90], [250, 580, 90], [350, 520, 80], [1240, 560, 100], [1370, 600, 80], [120, 600, 90], [1480, 540, 80]].map(([x, y, w], n) => r(x, y, w, 900 - y, n % 2 ? '#2f3d61' : '#141c30') + times(7, (i) => times(3, (j) => ((i * 5 + j * 3 + n * 7) % 4 ? '' : r(x + 14 + j * (w - 28) / 3, y + 22 + i * 36, 10, 14, '#e2b45c'))))).join('') + '</g>'
+    + l('M0 300Q400 400 800 330T1600 300', '#e2b45c', 3) + lantern(500, 442) + lantern(800, 420, 1.24) + lantern(1100, 440) + lantern(200, 430) + lantern(1400, 420) },
+};
+
+/* ---- what the app holds ---- */
+const st = { tab: 'lounge', pose: 'lounge', day: 1, at: 1, own: null, view: 'origin', back: {}, held: {}, seen: {}, order: [], ripe: false };
+const $ = (id) => document.getElementById(id), calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const formOf = (id) => (st.view === 'mine' && st.own.level === 'all' && P[id].all) || P[id].few;
+/** The day as the person's edition has it: what they still held the evening before comes first, the scene's own after it. */
+const ownDay = (d) => { const o = OWN[st.own.place][d], back = st.back[d] || []; return { ...o, back, say: [...new Set([...back, ...o.say])].slice(0, 3) }; };
+const now = () => (st.view === 'mine' ? ownDay(st.at) : ORIGIN);
+const answers = () => (st.view === 'mine' ? st.at : st.day) >= ANSWERS_FROM;
+const lineOf = (d) => { const o = ownDay(d), b = o.back[0]; const back = b && P[b].few[0]; return d === 1 || !back ? o.line : `${o.line}, and <em lang="zh">${back}</em> is back`; };
+
+/* ---- the line: the ground's own edge, bent to the tones ---- */
+const ACC = ['', 'āēīōūǖ', 'áéíóúǘ', 'ǎěǐǒǔǚ', 'àèìòùǜ'];
+const toneOf = (s) => Math.max(0, ACC.findIndex((a, i) => i && [...s].some((ch) => a.includes(ch))));
+function tones(py) {
+  const t = py.split(' ').map(toneOf);
+  for (let i = t.length - 2; i >= 0; i--) if (t[i] === 3 && t[i + 1] === 3) t[i] = 2; // two thirds together: the first is said rising
+  return t.map((k, i) => (u) => (k === 1 ? 5 : k === 2 ? 2.6 + 2.4 * u : k === 4 ? 5 - 4.2 * u : k === 3 ? (i === t.length - 1 ? (u < .45 ? 2 - 2.6 * u : .83 + 5 * (u - .45)) : 1.8 - 1.4 * u) : t[i - 1] === 3 ? 3.4 : 1.8));
+}
+const STEP = 4; let W = 0, H = 0, wide = false, apart = false, base = 0, base2 = 0, amp = 0;
+function bend(py, left, cw, a) {
+  const f = tones(py), n = f.length, N = Math.ceil(W / STEP) + 1, k = Math.max(1, Math.round(cw * .15 / STEP));
+  const at = (x) => { const q = (x - left) / cw, i = Math.floor(q); if (i < 0) return f[0](0) * Math.exp(q * 2.2); if (i >= n) return f[n - 1](1) * Math.exp((n - q) * 2.2); return f[i](Math.min(1, Math.max(0, (q - i - .1) / .8))); };
+  let v = Array.from({ length: N }, (_, i) => at(i * STEP) * a / 5);
+  for (let pass = 0; pass < 3; pass++) v = v.map((_, i) => { let s = 0, m = 0; for (let j = -k; j <= k; j++) { const y = v[i + j]; if (y !== undefined) { s += y; m++; } } return s / m; });
+  return v;
+}
+let near = [], far = [], farUp = 0, morph = 0;
+const lift = (v, x) => { const q = Math.min(v.length - 1.001, Math.max(0, x / STEP)), i = Math.floor(q); return v.length ? v[i] + ((v[i + 1] ?? v[i]) - v[i]) * (q - i) : 0; };
+const path = (v, b, down) => 'M' + v.map((y, i) => `${i * STEP} ${(b - y).toFixed(1)}`).join('L') + (down ? `V${H}H0Z` : '');
+function draw() {
+  $('near').setAttribute('d', path(near, base, true)); $('edge').setAttribute('d', path(near, base));
+  $('far').setAttribute('d', farUp > .001 ? path(far, base - farUp * (base - base2), true) : '');
+}
+function bendTo(a, b, up, still) {
+  cancelAnimationFrame(morph);
+  const a0 = a.map((_, i) => near[i] ?? 0), b0 = b.map((_, i) => far[i] ?? 0), u0 = farUp, t0 = performance.now();
+  const step = (t) => { const q = still || calm() ? 1 : Math.min(1, (t - t0) / 560), e = 1 - (1 - q) ** 4; near = a.map((y, i) => a0[i] + (y - a0[i]) * e); far = b.map((y, i) => b0[i] + (y - b0[i]) * e); farUp = u0 + (up - u0) * e; draw(); if (!run) rest(); if (q < 1) morph = requestAnimationFrame(step); };
+  step(t0);
+}
+
+/* ---- the page ---- */
+let geo = {}, shown = '', run = 0, voice = null;
+const cells = (f) => { const py = f[1].split(' '); let i = 0, out = []; for (const ch of f[0]) if (ch !== '，') out.push([ch, py[i++]]); return out; };
+const el = (html) => { const t = document.createElement('template'); t.innerHTML = html; return t.content.firstElementChild; };
+function words() {
+  const id = st.order[0], f = formOf(id), cs = cells(f), a = P[id].ans, ac = cells(a), room = wide ? Math.min(760, W - 96) : W - 48;
+  const cw = Math.min(wide ? 96 : 56, room / cs.length), left = wide ? (W - cw * cs.length) / 2 : 24, rw = wide ? 48 : 40, rl = W - (apart ? 56 : wide ? (W - room) / 2 : 24) - rw * ac.length;
+  geo = { cw, left, n: cs.length, rw, rl, rn: ac.length };
+  const say = $('say'); say.style.cssText = `left:${wide ? (W - room) / 2 : 24}px;width:${room}px;top:${base + (H < 740 ? 8 : 20)}px;--cw:${cw}px;--hs:${Math.min(wide && H > 640 ? 64 : 42, cw * .84)}px`;
+  $('phrase').innerHTML = `<div class="cells" lang="zh">${cs.map(([ch, py], i) => `<button class="cell press" data-i="${i}" ${st.view === 'mine' && (st.held[id] || {})[ch] ? 'data-held' : ''} aria-label="${ch} ${py}"><b>${ch}</b><i>${py}</i></button>`).join('')}</div><p>${f[2]}</p>`;
+  $('rows').innerHTML = st.order.slice(1).map((k, i) => { const g = formOf(k); return `<button class="row press" data-to="${i + 1}"><b lang="zh">${[...g[0]].map((ch) => (st.view === 'mine' && (st.held[k] || {})[ch] ? `<em>${ch}</em>` : ch)).join('')}</b><span>${g[2]}</span></button>`; }).join('');
+  const re = $('reply'); re.classList.toggle('away', !answers()); re.style.cssText = `top:${base2 + 4}px;right:${W - rl - rw * ac.length}px;--cw:${rw}px;--rk:${S[now().scene].ink}`;
+  re.innerHTML = answers() ? `<div class="cells">${ac.map(([ch], i) => `<span class="cell" data-i="${i}"><b>${ch}</b></span>`).join('')}</div><p lang="en">${a[2]}</p>` : '';
+}
+function show({ still = false, fresh = false } = {}) {
+  const n = now(), key = `${st.view}${st.at}${st.own && st.view === 'mine' ? st.own.place : ''}${answers()}`;
+  if (fresh || key !== shown) { hush(); st.order = [...n.say]; }
+  shown = key;
+  const up = answers() ? 1 : 0, bottom = (up ? base2 : base) + 2, was = [...document.querySelectorAll('.scene')], top = was.find((s) => !s.classList.contains('off'));
+  if (!top || top.dataset.scene !== n.scene) {
+    const s = el(`<div class="scene${top && !still ? ' off' : ''}" data-scene="${n.scene}" style="height:${bottom}px;background:${S[n.scene].sky}"><svg viewBox="0 0 1600 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${S[n.scene].art()}</svg></div>`);
+    $('ridge').before(s);
+    if (top && !still) { s.getBoundingClientRect(); s.classList.remove('off'); setTimeout(() => was.forEach((x) => x.remove()), 460); } else was.forEach((x) => x.remove());
+  } else top.style.height = bottom + 'px';
+  if (up) $('far').setAttribute('fill', S[n.scene].far);
+  words();
+  const id = st.order[0];
+  bendTo(bend(formOf(id)[1], geo.left, geo.cw, amp), up ? bend(P[id].ans[1], geo.rl, geo.rw, amp * .5) : near.map(() => 0), up, still);
+  fits();
+}
+
+/* ---- heard ---- */
+const canSay = 'speechSynthesis' in window;
+function speak(text, rate = .75) {
+  if (!canSay) return;
+  voice ||= speechSynthesis.getVoices().find((v) => /^zh[-_]CN/i.test(v.lang)) || null; if (!voice) return;
+  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.voice = voice; u.lang = 'zh-CN'; u.rate = rate; speechSynthesis.speak(u);
+}
+const dot = (x, y) => { $('dot').setAttribute('cx', x.toFixed(1)); $('dot').setAttribute('cy', (y - 7).toFixed(1)); };
+const rest = () => { const x = geo.left + geo.cw * .5; dot(x, base - lift(near, x)); };
+function hush() { cancelAnimationFrame(run); run = 0; if (canSay) speechSynthesis.cancel(); for (const e of ['say', 'reply']) $(e).querySelector('.cells')?.classList.remove('playing'); }
+/** The dot rides the line, and the syllable under it stands out; from the day the other side answers, their line after it. */
+function hear() {
+  hush(); const id = st.order[0]; speak(formOf(id)[0]);
+  const ride = (box, left, cw, n, y, done) => {
+    const t0 = performance.now(), ms = n * 440, all = [...box.querySelectorAll('.cell')]; box.querySelector('.cells').classList.add('playing');
+    const step = (t) => { const q = Math.min(1, (t - t0) / ms), x = left + q * n * cw, i = Math.min(n - 1, Math.floor(q * n)); all.forEach((c, j) => c.toggleAttribute('data-on', j === i)); if (!calm()) dot(x, y(x)); if (q < 1) run = requestAnimationFrame(step); else { box.querySelector('.cells').classList.remove('playing'); done(); } };
+    run = requestAnimationFrame(step);
+  };
+  ride($('phrase'), geo.left, geo.cw, geo.n, (x) => base - lift(near, x), () => {
+    if (!answers()) { run = 0; return; }
+    speak(P[id].ans[0], .85); ride($('reply'), geo.rl, geo.rw, geo.rn, (x) => base2 - lift(far, x), () => { run = 0; rest(); });
+  });
+}
+
+/* ---- the app around it ---- */
+let frame = null;
+function fits() {
+  const rows = $('rows'), end = $('say').offsetTop + $('say').offsetHeight;
+  rows.classList.toggle('away', st.pose !== 'focus' && !!frame && end > frame.h / frame.s - 8);
+}
+function pose(still = false) {
+  const s = $('stage'), top = $('top').offsetHeight + 8; s.classList.toggle('still', still);
+  if (st.pose === 'focus') { frame = null; s.style.transform = 'none'; s.style.clipPath = 'inset(0px 0px 0px 0px round 0px)'; }
+  else {
+    const m = wide ? 32 : 16, x = m, w = W - 2 * m - (wide && st.pose === 'living' ? 352 : 0), k = w / W;
+    const foot = st.pose === 'lounge' ? $('lounge').offsetHeight + 40 : wide ? 32 : $('living').offsetHeight + 28;
+    const h = Math.min(H * k, H - top - foot), up = Math.max(0, base + $('phrase').offsetHeight + 40 - h / k); frame = { s: k, h: h + up * k };
+    s.style.transform = `translate(${x}px, ${top - up * k}px) scale(${k})`; s.style.clipPath = `inset(${up}px 0px ${Math.max(0, H - h / k - up)}px 0px round ${16 / k}px)`;
+    $('hit').style.cssText = `left:${x}px;top:${top}px;width:${w}px;height:${h}px`;
+  }
+  s.inert = st.pose !== 'focus'; $('hit').hidden = st.pose === 'focus';
+  for (const f of ['lounge', 'living', 'focus']) $(f).inert = st.pose !== f;
+  $('top').inert = st.pose === 'focus'; $('top').style.zIndex = st.pose === 'focus' ? 0 : 2;
+  fits();
+}
+function chrome() {
+  const mine = st.view === 'mine', today = st.at === st.day, inFocus = st.pose === 'focus';
+  document.querySelectorAll('#tabs button').forEach((b) => { if (b.dataset.tab === 'living') b.hidden = !st.own; b.toggleAttribute('aria-current', b.dataset.tab === st.tab); });
+  $('day').textContent = DAYS[st.day];
+  const fromOwn = st.tab === 'living';
+  $('both').hidden = !fromOwn; $('both').style.display = fromOwn ? '' : 'none'; $('both').setAttribute('aria-pressed', String(fromOwn && !mine)); $('both').setAttribute('aria-label', mine ? 'See the original' : 'Back to my edition');
+  $('make').classList.toggle('away', fromOwn || mine); $('make').inert = fromOwn || mine; $('make').textContent = st.own ? 'Open my edition' : 'Make my edition'; $('make').toggleAttribute('data-ripe', st.ripe || !!st.own);
+  $('ctx').classList.toggle('away', !mine || !today); $('ctx').inert = !inFocus || !mine || !today;
+  if (!st.own) return;
+  for (const [k, w] of [['place', WHERE], ['level', MUCH]]) { const b = document.querySelector(`#ctx [data-k=${k}]`), t = w[st.own[k]]; if (b.textContent !== t) b.innerHTML = `<span class="rise">${t}</span>`; b.setAttribute('aria-label', t); }
+  $('lead').innerHTML = `<b>Business Mandarin, Shenzhen</b><span>${lineOf(st.day)}</span>`; $('lead').toggleAttribute('data-fresh', !st.seen[st.day]);
+  $('past').innerHTML = Array.from({ length: st.day - 1 }, (_, i) => st.day - 1 - i).map((d) => `<button class="press" data-day="${d}"><time>${DAYS[d]}</time><span>${ownDay(d).line}</span></button>`).join('');
+}
+function all(o = {}) { chrome(); show(o); pose(o.still); }
+
+let dusk = 0;
+function open(d = st.day) {
+  clearTimeout(dusk); st.pose = 'focus'; if (st.tab === 'living') { st.view = 'mine'; st.at = d; } else st.view = 'origin';
+  all(); setTimeout(() => { if (st.pose === 'focus' && !run) hear(); }, calm() ? 0 : 640); $('shut').focus({ preventScroll: true });
+}
+function close() {
+  if (st.pose !== 'focus') return;
+  hush(); const wasMine = st.view === 'mine' || st.tab === 'living', today = st.at === st.day;
+  if (wasMine) { st.tab = 'living'; st.view = 'mine'; if (today) st.seen[st.day] = true; st.at = st.day; }
+  st.pose = st.tab; all(); $('hit').focus({ preventScroll: true });
+  if (wasMine && today && st.day < LAST) dusk = setTimeout(morning, 1300);
+}
+/** A night goes by: what is still held is carried into the next day's page, which is on the shelf when they look. */
+function morning() {
+  if (st.pose === 'focus') return;
+  $('night').classList.add('on');
+  setTimeout(() => {
+    const had = Object.keys(st.held).filter((id) => Object.keys(st.held[id]).length); st.day += 1; st.back[st.day] = had.slice(-2).reverse();
+    st.at = st.day; if (st.tab === 'living') st.view = 'mine'; all({ still: true }); setTimeout(() => $('night').classList.remove('on'), 260);
+  }, calm() ? 30 : 560);
+}
+
+$('hit').onclick = () => open(); $('shut').onclick = close; $('lead').onclick = () => open();
+$('past').onclick = (e) => { const b = e.target.closest('[data-day]'); if (b) open(Number(b.dataset.day)); };
+$('tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (!b || b.dataset.tab === st.tab) return; clearTimeout(dusk); st.tab = st.pose = b.dataset.tab; st.view = st.tab === 'living' ? 'mine' : 'origin'; st.at = st.day; all({ still: true }); };
+$('make').onclick = () => { st.own ||= { place: 'floor', level: 'few' }; st.tab = 'living'; st.view = 'mine'; st.at = st.day; hush(); chrome(); show(); document.querySelector('#ctx button').focus({ preventScroll: true }); };
+$('both').onclick = () => { st.view = st.view === 'mine' ? 'origin' : 'mine'; hush(); chrome(); show(); };
+$('ctx').onclick = (e) => { const k = e.target.closest('[data-k]')?.dataset.k; if (!k) return; hush(); if (k === 'place') st.own.place = st.own.place === 'floor' ? 'table' : 'floor'; else st.own.level = st.own.level === 'few' ? 'all' : 'few'; chrome(); show(); };
+$('phrase').onclick = (e) => {
+  const b = e.target.closest('.cell'); if (!b) return hear();
+  const id = st.order[0], ch = b.querySelector('b').textContent; if (!st.ripe) { st.ripe = true; chrome(); }
+  // In the person's own edition a syllable they tap stays marked until they tap it again, and what stays marked comes back.
+  if (st.view === 'mine' && st.at === st.day) { const h = (st.held[id] ||= {}); if (h[ch]) delete h[ch]; else h[ch] = 1; b.toggleAttribute('data-held', !!h[ch]); }
+  hush(); speak(ch, .6); const x = geo.left + geo.cw * (Number(b.dataset.i) + .5); dot(x, base - lift(near, x));
+};
+const turn = (i) => { hush(); [st.order[0], st.order[i]] = [st.order[i], st.order[0]]; if (!st.ripe) { st.ripe = true; chrome(); } show(); hear(); };
+$('rows').onclick = (e) => { const b = e.target.closest('[data-to]'); if (b) { turn(Number(b.dataset.to)); $('phrase').querySelector('.cell').focus({ preventScroll: true }); } };
+addEventListener('keydown', (e) => { if (st.pose !== 'focus') return; if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') turn(1); else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') turn(2); });
+let pull = null;
+$('stage').addEventListener('pointerdown', (e) => { pull = e.clientY < 64 ? e.clientY : null; }); addEventListener('pointerup', (e) => { if (pull !== null && e.clientY - pull > 80) close(); pull = null; });
+function size() {
+  W = innerWidth; H = innerHeight; const short = H < 560; wide = W >= 900 && !short; amp = short ? 40 : wide ? Math.min(96, H * .11) : 60;
+  apart = W >= 1200 || (short && W >= 700); document.body.classList.toggle('short', short);
+  base = Math.round(H * (wide ? (H < 740 ? .5 : .58) : H < 740 ? .43 : .53)); if (short) base = Math.round(H * .38); base2 = Math.round(base - (apart ? (short ? 56 : 88) : amp + 60)); near = []; far = [];
+}
+addEventListener('resize', () => { size(); all({ still: true }); });
+if (canSay) speechSynthesis.getVoices();
+size(); all({ still: true });
+</script>
+</body>
+</html>
