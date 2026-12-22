@@ -133,6 +133,14 @@ describe.skipIf(!browser)('the zero-token oracle, in a real browser', { timeout:
     // 48, nearest pixel, every line fell between the samples and it was refused as see-through; the whole buffer is inked.
     const ruled = fill + "g.strokeStyle='#7a1f3d';g.lineWidth=1;[100.5,400.5,700.5].forEach(function(y){g.beginPath();g.moveTo(0,y);g.lineTo(c.width,y);g.stroke()})";
     expect(kinds(await found(main(ruled), { dpr: 2 }))).not.toContain('CANVAS_BLANK');
+    // Staging 2026-12-22 (a subway-line chart, a tone trainer, a timeline): dark ground, the work in lines a few pixels wide.
+    // On the tablet's 820 by 1180 the 48 by 48 nearest samples fell between the lines, and three updates that play were refused
+    // as one tone, or as one colour: what is one tone at 48 by 48 is read again at the canvas's own pixels.
+    const lines = fill + "g.fillStyle='#0d1013';g.fillRect(0,0,c.width,c.height);g.lineWidth=4;g.strokeStyle='#3aa9e0';for(var k=14;k<34;k+=3){var y=Math.round(k*c.height/48)+.5,x=Math.round(k*c.width/48)+.5;g.beginPath();g.moveTo(0,y);g.lineTo(c.width,y);g.moveTo(x,0);g.lineTo(x,c.height);g.stroke()}";
+    expect(kinds(await found(main(lines), { dpr: 2, w: 820, h: 1180 })).filter((k) => /^CANVAS_(FLAT|BLANK)$/.test(k))).toEqual([]);
+    expect(kinds(await found(main(lines + "g.fillStyle='#c8913b';g.fillRect(0,0,90,90)"), { dpr: 2, w: 820, h: 1180 })).filter((k) => /^CANVAS_(FLAT|BLANK)$/.test(k))).toEqual([]);
+    expect(kinds(await found(main(fill + "g.fillStyle='#0d1013';g.fillRect(0,0,c.width,c.height)"), { dpr: 2, w: 820, h: 1180 }))).toContain('CANVAS_BLANK');
+    expect(kinds(flat)).toEqual(['CANVAS_FLAT']);
     // A see-through layer over the scene (dust, a HUD) is a layer, and a small canvas under-buffered is not the page's heart.
     expect(await found(page('canvas{position:fixed;inset:0;width:100%;height:100%}', `<canvas id="scene"></canvas><canvas id="dust" style="width:90%;height:90%"></canvas><canvas id="mini" width="60" height="60" style="position:absolute;left:20px;top:300px;width:120px;height:120px"></canvas><script>var c=document.getElementById('scene');${scene}var m=document.getElementById('mini').getContext('2d');m.fillStyle='#f80';m.fillRect(0,0,30,60);document.getElementById('dust').getContext('2d')</script>`), { dpr: 2 })).toEqual([]);
   });
