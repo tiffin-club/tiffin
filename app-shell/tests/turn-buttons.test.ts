@@ -23,4 +23,9 @@ describe('the Lounge turned with a mouse', () => {
     expect(css).toMatch(/\.turns button \{ width: 44px; height: 44px;/);
     expect(css).toMatch(/\.app\[data-focus\] \.turns \{ display: none; \}/);
   });
+  it('step to the left of the work\'s rail while it is up, clear of it by 16 px', () => {
+    const rail = 48 + 16; // the rail's width and its place from the edge (`.rail`), the pill 16 px from the edge itself
+    expect(css).toMatch(/@media \(min-width: 720px\) \{ \.rail \{ right: 16px;/);
+    expect(css).toMatch(new RegExp(`\\.app:has\\(\\.rail\\) \\.turns\\[data-way='down'\\] \\{ translate: -${rail}px -50%; \\}`));
+  });
 });
