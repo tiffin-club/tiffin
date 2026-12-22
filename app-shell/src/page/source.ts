@@ -14,6 +14,11 @@ import { kindOf, liftInline, rooted, type Row } from './bundle.js';
 export const PIECE = 40_000;
 /** The name `file` takes for the page's data: no file of a page can have it, as a file has an extension. */
 export const DATA = 'data';
+/**
+ * The name `file` takes for the page's shared link, which no list carries (owner 12-22: a chat that saw every page's key
+ * in a list gave up checking for a page it had already sent). No file of a page can have it either.
+ */
+export const LINK = 'link';
 
 type Env = LinkEnv & { DB: D1Database; R2: R2Bucket };
 export interface Source {
