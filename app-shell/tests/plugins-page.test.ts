@@ -72,11 +72,11 @@ describe('the Claude Code plugin, served by hermes for the public repository', (
 
 /** The installer run for real, with a stand-in `claude` that writes down what it was asked, on a home of its own. */
 describe('the installer', () => {
-  const run = async (which: 'hermes' | 'public', settings: object) => {
+  const run = async (which: 'hermes' | 'public', settings: object, listed = '') => {
     const home = mkdtempSync(join(tmpdir(), 'inst-')), bin = join(home, 'bin'), log = join(home, 'log');
     mkdirSync(bin); mkdirSync(join(home, '.claude'));
     writeFileSync(join(home, '.claude/settings.json'), JSON.stringify(settings));
-    writeFileSync(join(bin, 'claude'), `#!/bin/sh\necho "$*" >> "${log}"\n`, { mode: 0o755 });
+    writeFileSync(join(bin, 'claude'), `#!/bin/sh\ncase "$*" in *list) printf '%s\\n' '${listed}'; exit;; esac\necho "$*" >> "${log}"\n`, { mode: 0o755 });
     writeFileSync(join(home, 'install.sh'), which === 'hermes' ? await claudeFiles(HERMES, '/claude/install.sh')!.text() : (await tree()).files['install.sh']!);
     const { CLAUDE_CONFIG_DIR: _, ...env } = process.env;
     const said = execFileSync('sh', [join(home, 'install.sh')], { encoding: 'utf8', env: { ...env, HOME: home, PATH: `${bin}:${process.env.PATH}` } });
@@ -88,6 +88,15 @@ describe('the installer', () => {
       const { asked } = await run(which, { extraKnownMarketplaces: { tiffin: { source } } });
       expect(asked).toEqual([`plugin marketplace add ${PUBLIC}`, 'plugin marketplace update tiffin', `plugin install ${name}@tiffin`, `plugin update ${name}@tiffin`, 'plugin uninstall tiffin@tiffin-hermes', 'plugin marketplace remove tiffin-hermes']);
     }
+  });
+  it('gives the marketplace named tiffin to the public repository where the private one held it, and keeps the plugin that came from it', async () => {
+    const held = (url: string) => `  > tiffin@tiffin\n    Source: Git (${url})`, rest = ['plugin uninstall tiffin@tiffin-hermes', 'plugin marketplace remove tiffin-hermes'];
+    const add = [`plugin marketplace add ${PUBLIC}`, 'plugin marketplace update tiffin'], put = (n: string) => [`plugin install ${n}@tiffin`, `plugin update ${n}@tiffin`];
+    for (const url of ['https://github.com/tiffin-club/tiffin.git', 'tiffin-club/tiffin']) {
+      expect((await run('public', {}, held(url))).asked).toEqual(['plugin marketplace remove tiffin', ...add, ...put('tiffin'), ...rest]);
+      expect((await run('hermes', {}, held(url))).asked).toEqual(['plugin marketplace remove tiffin', ...add, ...put('tiffin-hermes'), 'plugin install tiffin@tiffin', ...rest]);
+    }
+    expect((await run('public', {}, held(PUBLIC))).asked).toEqual([...add, ...put('tiffin'), ...rest]);
   });
   it('turns on auto-update for tiffin alone, says so, and changes no other setting', async () => {
     const other = { model: 'opus', permissions: { allow: ['Bash(ls:*)'] }, extraKnownMarketplaces: { theirs: { source: { source: 'github', repo: 'a/b' } } } };
