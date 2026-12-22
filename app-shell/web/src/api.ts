@@ -220,7 +220,7 @@ export const api = {
   /** Its owner brings an earlier change back, a version whole or its data alone: a change itself, so nothing is lost. */
   /** How the person's own page is kept (src/page/maintainer.ts); null where it is not theirs or was not told. */
   keptAs: async (page: string): Promise<Kept | null> => { const r = await fetch(`/api/pages/${page}/maintainer`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? (await r.json()) as Kept : null; },
-  bringBack: (page: string, to: { version: number } | { data_sha: string }): Promise<boolean> => post<{ error?: string }>(`/api/pages/${page}/restore`, to).then((r) => !r.error, () => false),
+  bringBack: (page: string, to: { version: number } | { data_sha: string }): Promise<number | null> => post<{ error?: string; updatedAt?: number }>(`/api/pages/${page}/restore`, to).then((r) => (r.error ? null : r.updatedAt ?? Date.now()), () => null),
   /** Its owner brings an earlier version back, as a new one. */
   restore: (page: string, version: number): Promise<{ version: number } | null> => post<{ version: number }>(`/api/pages/${page}/restore`, { version }).then((r) => ('version' in r ? r : null)).catch(() => null),
   /** Its owner stops the page's link, or gives a new one: the key of the live link, or null once stopped. */

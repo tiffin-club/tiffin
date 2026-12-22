@@ -670,14 +670,16 @@ export async function historyOf(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, row: 
 
 /**
  * Brings a page back to one of its versions (P0-2): as a new version, so the one it leaves can be brought back too. Every
- * byte it needs is read before anything is written, and what it overwrites is kept first. Only its maker may.
+ * byte it needs is read before anything is written, and what it overwrites is kept first. Only its maker may. A person
+ * waits on this with their finger on Undo, and the database can be an ocean away: what does not wait on another goes together.
  */
 export async function revertPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, to: number, by = 'person', note: string | null = null): Promise<[(Manifest & { version: number; change_id?: number; link?: string }) | { error: string }, number]> {
   const row = await rowOf(env.DB, id, ANY_PLACE);
   if (!row) return [{ error: 'NOT_FOUND' }, 404];
   if (row.made_by !== personId || row.origin === SHARED) return [{ error: 'NOT_YOURS' }, 403];
-  const now0 = await current(env, row);
-  const v = await versionOf(env.DB, id, to);
+  const [now0, found, had] = await Promise.all([current(env, row), versionOf(env.DB, id, to), env.DB.prepare('SELECT feat FROM pages WHERE id = ?').bind(id).first<{ feat: string | null }>()]);
+  // A page from before its history has its first version kept just now, by `current`.
+  const v = found ?? (now0.version === to ? now0 : null);
   if (!v) return [{ error: 'NO_VERSION' }, 404];
   const k = await linkKey(env, id, row.link_gen);
   const answer = (r: Row, version: number): Manifest & { version: number; link?: string } => ({ ...manifestOf(r, env.APP_ORIGIN ?? ''), version, ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}) });
@@ -687,32 +689,37 @@ export async function revertPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pag
     ...(v.sent && v.sent !== now0.sent ? [['sent.html', v.sent] as [string, string]] : []),
     ...Object.entries(v.files).filter(([n, f]) => now0.files[n] !== f).map(([n, f]) => ['assets/' + n, f] as [string, string]),
   ];
-  const got: { path: string; bytes: ArrayBuffer; meta: R2HTTPMetadata | undefined }[] = [];
-  for (const [path, f] of want) {
-    const o = await bytesOf(env.R2, id, path, f, now0);
-    if (!o) return [{ error: 'VERSION_GONE' }, 410];
-    got.push({ path, bytes: await o.arrayBuffer(), meta: o.httpMetadata });
-  }
-  const data = v.data && v.data !== now0.data ? await (await env.R2.get(key(id, `data/${v.data}.json`)))?.text() ?? null : null;
+  const textAt = async (path: string): Promise<string | null> => (await (await env.R2.get(key(id, path)))?.text()) ?? null;
+  const [read, data, stays] = await Promise.all([
+    Promise.all(want.map(async ([path, f]) => { const o = await bytesOf(env.R2, id, path, f, now0); return o && { path, bytes: await o.arrayBuffer(), meta: o.httpMetadata }; })),
+    v.data && v.data !== now0.data ? textAt(`data/${v.data}.json`) : null,
+    v.html === now0.html ? textAt('index.html') : null,
+  ]);
+  const got = read.filter((g) => g !== null);
+  if (got.length < want.length) return [{ error: 'VERSION_GONE' }, 410];
   if (v.data && v.data !== now0.data && data === null) return [{ error: 'VERSION_GONE' }, 410];
   const named = (path: string): string | null | undefined => (path === 'index.html' ? now0.html : path === 'sent.html' ? now0.sent : now0.files[path.slice(7)]);
   await Promise.all([...got.map((g) => keepBefore(env.R2, id, g.path, named(g.path))), !v.sent && now0.sent ? keepBefore(env.R2, id, 'sent.html', now0.sent) : null]);
-  await Promise.all(got.filter((g) => g.path !== 'index.html').map((g) => env.R2.put(key(id, g.path), g.bytes, { httpMetadata: g.meta })));
-  if (!v.sent && now0.sent) await env.R2.delete(key(id, 'sent.html'));
   const now = Math.max(Date.now(), row.updated_at + 1);
-  if (data !== null) {
-    await env.R2.put(key(id, 'data.json'), data, { httpMetadata: { contentType: 'application/json' } });
-    await revise(env, id, data, by, now);
-    await copyTakes(env, personId, id, data, { at: now, by, via: 'restore', line: LINES.dataBack, dataSha: v.data });
-  }
+  await Promise.all([
+    ...got.filter((g) => g.path !== 'index.html').map((g) => env.R2.put(key(id, g.path), g.bytes, { httpMetadata: g.meta })),
+    !v.sent && now0.sent ? env.R2.delete(key(id, 'sent.html')) : null,
+    ...(data === null ? [] : [
+      env.R2.put(key(id, 'data.json'), data, { httpMetadata: { contentType: 'application/json' } }),
+      revise(env, id, data, by, now),
+      copyTakes(env, personId, id, data, { at: now, by, via: 'restore', line: LINES.dataBack, dataSha: v.data }),
+    ]),
+  ]);
   const html = got.find((g) => g.path === 'index.html');
   if (html) await env.R2.put(key(id, 'index.html'), html.bytes, { httpMetadata: html.meta ?? { contentType: 'text/html; charset=utf-8' } });
-  const text = html ? new TextDecoder().decode(html.bytes) : (await (await env.R2.get(key(id, 'index.html')))?.text()) ?? '';
-  const before = featRead((await env.DB.prepare('SELECT feat FROM pages WHERE id = ?').bind(id).first<{ feat: string | null }>())?.feat ?? null);
+  const text = html ? new TextDecoder().decode(html.bytes) : stays ?? '';
+  const before = featRead(had?.feat ?? null);
   const about = before?.cat ? { cat: before.cat, ...(before.tags ? { tags: before.tags } : {}), ...(before.aud ? { aud: before.aud } : {}) } : undefined;
   await env.DB.prepare('UPDATE pages SET title = ?, subtitle = ?, cover = ?, color = ?, updated_at = ?, feat = ? WHERE id = ?').bind(v.title, v.subtitle, v.cover, v.color, now, JSON.stringify(featOf(text, v.color, about)), id).run();
-  const { version, change } = await record(env.DB, id, { ...v, by, via: viaOf(by), message: note ?? `Back to version ${v.version}` }, now, { via: 'restore', line: note ?? LINES.back(v.version), dataSha: data !== null ? v.data : null });
-  await kept(env.DB, row.track_id, by, now);
+  const [{ version, change }] = await Promise.all([
+    record(env.DB, id, { ...v, by, via: viaOf(by), message: note ?? `Back to version ${v.version}` }, now, { via: 'restore', line: note ?? LINES.back(v.version), dataSha: data !== null ? v.data : null }),
+    kept(env.DB, row.track_id, by, now),
+  ]);
   return [{ ...answer({ ...row, title: v.title, subtitle: v.subtitle, cover: v.cover, color: v.color, updated_at: now }, version), ...(change ? { change_id: change } : {}) }, 200];
 }
 
@@ -788,22 +795,29 @@ export async function restoreData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (!row) return [{ error: 'NOT_FOUND' }, 404];
   if (row.made_by !== personId || row.origin === SHARED) return [{ error: 'NOT_YOURS' }, 403];
   if (!/^[0-9a-f]{64}$/.test(sha)) return [{ error: 'BAD_VERSION' }, 400];
-  const its = await env.DB.prepare('SELECT 1 FROM page_revisions WHERE page_id = ?1 AND sha = ?2 UNION ALL SELECT 1 FROM page_changes WHERE page_id = ?1 AND data_sha = ?2 LIMIT 1').bind(id, sha).first();
-  const json = its ? await (await env.R2.get(key(id, `data/${sha}.json`)))?.text() ?? null : null;
-  if (json === null) return [{ error: 'VERSION_GONE' }, 410];
+  const textAt = async (path: string): Promise<string | null> => (await (await env.R2.get(key(id, path)))?.text()) ?? null;
+  const [its, json, stands, prev] = await Promise.all([
+    env.DB.prepare('SELECT 1 FROM page_revisions WHERE page_id = ?1 AND sha = ?2 UNION ALL SELECT 1 FROM page_changes WHERE page_id = ?1 AND data_sha = ?2 LIMIT 1').bind(id, sha).first(),
+    textAt(`data/${sha}.json`), textAt('data.json'), current(env, row),
+  ]);
+  if (!its || json === null) return [{ error: 'VERSION_GONE' }, 410];
   const k = await linkKey(env, id, row.link_gen);
   const answer = (at: number, change: number | null): Manifest & { data_sha: string; change_id?: number; link?: string } => ({ ...manifestOf({ ...row, updated_at: at }, env.APP_ORIGIN ?? ''), data_sha: sha, ...(change ? { change_id: change } : {}), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}) });
-  const was = await (await env.R2.get(key(id, 'data.json')))?.text() ?? 'null';
+  const was = stands ?? 'null';
   if (was === json) return [answer(row.updated_at, null), 200];
-  const prev = await current(env, row), now = Math.max(Date.now(), row.updated_at + 1);
-  await env.R2.put(key(id, 'data.json'), json, { httpMetadata: { contentType: 'application/json' } });
-  await env.DB.prepare('UPDATE pages SET updated_at = ? WHERE id = ?').bind(now, id).run();
-  await revise(env, id, json, by, now);
+  const now = Math.max(Date.now(), row.updated_at + 1);
   const change = { via: 'restore' as const, line: note ?? LINES.dataBack, dataSha: sha, keys: keysOf(JSON.parse(was), JSON.parse(json)), moved: movedOf(JSON.parse(was), JSON.parse(json)) };
+  await Promise.all([
+    env.R2.put(key(id, 'data.json'), json, { httpMetadata: { contentType: 'application/json' } }),
+    revise(env, id, json, by, now),
+    copyTakes(env, personId, id, json, { ...change, line: LINES.dataBack, at: now, by }),
+  ]);
+  await env.DB.prepare('UPDATE pages SET updated_at = ? WHERE id = ?').bind(now, id).run();
   // As new data is (patchData): a version, unless it is the data its newest version already names.
-  const made = sha !== prev.data ? (await record(env.DB, id, { ...prev, data: sha, by, via: viaOf(by), message: note ?? 'Data brought back' }, now, change)).change : await noted(env.DB, id, { ...change, at: now, by });
-  await copyTakes(env, personId, id, json, { ...change, line: LINES.dataBack, at: now, by });
-  await kept(env.DB, row.track_id, by, now);
+  const [made] = await Promise.all([
+    sha !== prev.data ? record(env.DB, id, { ...prev, data: sha, by, via: viaOf(by), message: note ?? 'Data brought back' }, now, change).then((r) => r.change) : noted(env.DB, id, { ...change, at: now, by }),
+    kept(env.DB, row.track_id, by, now),
+  ]);
   return [answer(now, made), 200];
 }
 

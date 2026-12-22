@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LINES } from '../src/page/changes.js';
-import { howOf, talkOf, TALK_MS, waitingOn } from '../web/src/stage-talk.js';
+import { howOf, talkOf, TALK_MS, waitingOn, withBack } from '../web/src/stage-talk.js';
 
 /*
  * The curtain over a page playing in Focus: a few words with Hermes about this page, not the list of its versions (owner
@@ -23,6 +23,16 @@ describe('the talk over a page', () => {
     const beats = talk([line(3, 'me', 'Make it dusk'), line(4, 'hermes', 'Dusk it is')], [refill(6), change(5, { by: 'hermes', line: 'Dusk light' }), change(2), change(1)]);
     expect(beats.map((b) => [b.is, b.text])).toEqual([['ask', 'Make it dusk'], ['words', 'Dusk it is'], ['change', 'Dusk light'], ['change', 'Price 6 → 7']]);
     expect(beats.map((b) => b.is === 'change' && [b.now, b.way])).toEqual([false, false, [false, null], [true, { version: 5 }]]);
+  });
+  it('says an undo as the finger lifts, in the words and under the key it keeps once the server has done it', () => {
+    const did = change(3, { by: 'hermes', line: 'Night blue sky' }), was = [did, change(2), change(1)], done = change(9, { via: 'restore', line: LINES.back(2) });
+    const at = (c: Change[]) => talk([line(2, 'me', 'Night, please')], c, versions(1, 2, 3)).map((b) => [b.key, b.is === 'change' && b.text, b.is === 'change' && b.way]);
+    expect(at(withBack(was, { version: 2 }, 900))).toEqual(at([done, ...was]));
+    expect(withBack(was, { data_sha: 's1' }, 0)[0]).toMatchObject({ line: LINES.dataBack, at: did.at + 1 });
+    expect(read('StageTalk.tsx')).toMatch(/if \(at === null\) \{ setGoing\(null\); onFail\(\); return; \}/);
+  });
+  it('is read as the page comes to Focus, so the curtain comes down with its words on it', () => {
+    expect(read('App.tsx')).toMatch(/if \(mayTalk && page && hermes\) readAhead\(page\.id, hermes\.seats\.length > 0\);/);
   });
   it('undoes what plays by the change before it, and says which change was taken away', () => {
     const did = change(3, { by: 'hermes', line: 'Night blue sky' }), undone = change(4, { via: 'restore', line: LINES.back(2) });

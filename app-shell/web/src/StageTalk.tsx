@@ -6,10 +6,19 @@ import { HermesMark } from './HermesMark.js';
 import { Up } from './icons.js';
 import { ago } from './living.js';
 import { nameOf } from './madeby.js';
-import { howOf, talkOf, waitingOn, type Beat, type Kept } from './stage-talk.js';
+import { howOf, talkOf, waitingOn, withBack, type Beat, type Kept, type Way } from './stage-talk.js';
 
 /** How often the page's changes and Hermes's words are asked for: while something is asked of it, and while nothing is. */
 const SOON = 2000, IDLE = 10_000;
+/** What the talk stands on, read together. */
+type Past = { id: string; changes: PageChange[]; versions: PageVersion[]; kept: Kept | null };
+type Told = Awaited<ReturnType<typeof api.hermesLines>> | null;
+const toldFrom = (seated: boolean, after: number): Promise<Told> => (seated ? api.hermesLines(after).catch(() => null) : Promise.resolve(null));
+const pastOf = async (id: string): Promise<Past | null> => { const [changes, versions, kept] = await Promise.all([api.changes(id), api.versions(id), api.keptAs(id)]); return changes && { id, changes, versions, kept }; };
+/** Read as the page comes to Focus, so the curtain comes down with its words on it. */
+const AHEAD_MS = 60_000;
+let ahead: { id: string; seated: boolean; at: number; got: Promise<[Past | null, Told]> } | null = null;
+export const readAhead = (id: string, seated: boolean): void => { ahead = { id, seated, at: Date.now(), got: Promise.all([pastOf(id), toldFrom(seated, 0)]) }; };
 const whoOf = (by: string): string => (by === 'person' ? 'You' : by === 'tiffin' || by === 'pipe' || by === 'worker' ? 'tiffin' : nameOf(by.replace(/^app:/, '')));
 
 /*
@@ -23,19 +32,21 @@ export function StageTalk({ page, hermes, onFresh, onConnect, onOpen, onFail }: 
   onConnect: () => void; /** A page Hermes made beside this one. */ onOpen: (p: PageInfo) => void; onFail: () => void;
 }): JSX.Element {
   const id = page.id, seated = Boolean(hermes?.seats.length);
-  const [past, setPast] = useState<{ id: string; changes: PageChange[]; versions: PageVersion[]; kept: Kept | null } | null>(null);
+  const [past, setPast] = useState<Past | null>(null);
   const [lines, setLines] = useState<HermesLine[]>([]);
   const [step, setStep] = useState<{ working: boolean; step: string | null }>({ working: false, step: null });
-  const [going, setGoing] = useState<string | null>(null);
+  const [going, setGoing] = useState<{ way: Way; at: number } | null>(null);
   const [text, setText] = useState(''), [sending, setSending] = useState<string | null>(null);
-  const known = useRef<number | null>(null), cursor = useRef(0), sign = useRef(0);
+  const known = useRef<number | null>(null), cursor = useRef(0), sign = useRef(0), shown = useRef(0);
   const list = past?.id === id ? past : null;
-  const said = list ? talkOf(lines, id, list.changes, list.versions) : [];
+  const said = list ? talkOf(lines, id, going ? withBack(list.changes, going.way, going.at) : list.changes, list.versions) : [];
   const beats: Beat[] = sending !== null ? [...said, { key: 'sending', at: Date.now(), is: 'ask', text: sending }] : said;
   const asked = waitingOn(beats);
 
   const look = async (): Promise<void> => {
-    const [changes, told] = await Promise.all([api.changes(id), seated ? api.hermesLines(cursor.current).catch(() => null) : null]);
+    const first = known.current === null, early = first && ahead?.id === id && ahead.seated === seated && Date.now() - ahead.at < AHEAD_MS ? ahead.got : null;
+    ahead = null;
+    const [past, told] = await (early ?? Promise.all([first ? pastOf(id) : api.changes(id).then((changes) => changes && { id, changes, versions: null, kept: null }), toldFrom(seated, cursor.current)]));
     if (told) {
       cursor.current = told.cursor;
       // The last sign of it: at work now, or its last line, which may be from before the curtain came down.
@@ -43,11 +54,14 @@ export function StageTalk({ page, hermes, onFresh, onConnect, onOpen, onFail }: 
       setStep({ working: told.working, step: told.step });
       if (told.lines.length) { setLines((l) => [...l, ...told.lines.filter((x) => !l.some((y) => y.n === x.n))]); setSending(null); }
     }
-    if (!changes) return;
-    const top = changes[0]?.id ?? 0, moved = known.current !== null && top > known.current;
-    if (known.current === null || moved) { const [versions, kept] = await Promise.all([api.versions(id), api.keptAs(id)]); setPast({ id, changes, versions, kept }); setGoing(null); }
-    if (moved) onFresh(id, changes[0]!.at);
+    if (!past) return;
+    const { changes } = past, top = changes[0]?.id ?? 0, moved = known.current !== null && top > known.current;
+    if (moved && changes[0]!.at > shown.current) onFresh(id, shown.current = changes[0]!.at);
+    if (past.versions) setPast(past);
+    else if (moved) { const [versions, kept] = await Promise.all([api.versions(id), api.keptAs(id)]); setPast({ id, changes, versions, kept }); setGoing(null); }
     known.current = top;
+    // What was read ahead may be a minute old.
+    if (early) void now.current();
   };
   const now = useRef(look); now.current = look;
   useEffect(() => { known.current = null; setGoing(null); setSending(null); void now.current(); }, [id]);
@@ -65,8 +79,8 @@ export function StageTalk({ page, hermes, onFresh, onConnect, onOpen, onFail }: 
   };
   const back = (b: Beat): void => {
     if (b.is !== 'change' || !b.way || going) return;
-    setGoing(b.key);
-    void api.bringBack(id, b.way).then((ok) => { if (ok) void now.current(); else { setGoing(null); onFail(); } });
+    setGoing({ way: b.way, at: Date.now() });
+    void api.bringBack(id, b.way).then((at) => { if (at === null) { setGoing(null); onFail(); return; } if (at > shown.current) onFresh(id, shown.current = at); void now.current().finally(() => setGoing(null)); });
   };
   const quiet = asked !== null && hasGoneQuiet(sign.current || asked.at, step.working);
   const doing = quiet ? 'Hermes isn’t answering just now' : doingOf(step.step) ?? (step.working ? 'Hermes is on it' : 'Sent to Hermes');
