@@ -12,8 +12,9 @@ import { deviceInsets } from './stage.js';
  * are refused as off stage, as a neighbour's are in Focus (Pages.tsx). Once it has played on screen it is offered to Focus,
  * which takes this same frame over (inplace.ts `take`): then Focus answers it, and it goes on where it was.
  */
-export function InPlace({ p, quiet, wait = false, onDrawn }: { p: PageInfo; quiet: boolean; /** The next one loads only once the work on screen has drawn (opened.ts): together, each came in later. */ wait?: boolean; onDrawn?: () => void }): JSX.Element | null {
+export function InPlace({ p, quiet, wait = false, onDrawn, onStage }: { p: PageInfo; quiet: boolean; /** This work is the one on stage: the comments beside it are its own (App.tsx). */ onStage?: (id: string) => void; /** The next one loads only once the work on screen has drawn (opened.ts): together, each came in later. */ wait?: boolean; onDrawn?: () => void }): JSX.Element | null {
   const staged = useContext(Staged);
+  useEffect(() => { if (staged === 0) onStage?.(p.id); }, [staged, p.id]);
   const still = useRef(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const run = wait && staged > 0 ? null : liveOf(staged, quiet, still.current);
   const frame = useRef<HTMLIFrameElement>(null);

@@ -19,7 +19,7 @@ describe('a new release while the app stood open', () => {
   });
   it('checks when the person comes back to the app, and the shell stays no-cache', () => {
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-    expect(app).toMatch(/if \(staleOf\(opened\.current, r\) && calm\.current\) location\.reload\(\);/);
+    expect(app).toMatch(/if \(staleOf\(opened\.current, r\) && calm\.current && !drafting\(\)\) location\.reload\(\);/);
     expect(app).toMatch(/document\.addEventListener\('visibilitychange', back\)/);
     const worker = readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8');
     expect(worker).toMatch(/asset\(request, env, '\/', \{ 'content-type': 'text\/html; charset=utf-8', 'cache-control': 'no-cache'/);
