@@ -33,6 +33,24 @@ tiffin is a gateway for a person's own Hermes Agent (`app-shell/src/hermes/gatew
   custom domain, which `wrangler deploy --env hermes` attaches.
 - After changing the plugin: `cd app-shell && npm run hermes` (the worker serves `src/hermes/files.ts`).
 
+## The twins, one with the other
+
+`staging.tiffin.club` and `hermes.tiffin.club` share one D1 and one R2, and a Google account is the same person on both.
+
+- **What each may touch.** A row made on Hermes has `place = 'hermes'`; staging's is `''`. A page, a tiffin or a run of the
+  other place answers `NOT_FOUND`, in the app, by MCP and to a Hermes seat (`app-shell/src/page/place.ts`). Staging's
+  clock alone keeps both; Hermes has no cron. Migrations run on staging only.
+- **Sessions are each host's own.** `tf_sess` never has a `Domain`: a cookie of `tiffin.club` would go to production and
+  the marketing home too. To take a person across, `POST /api/auth/handoff {"to":"https://hermes.tiffin.club"}` answers a
+  URL good once, for 60 seconds, on that host alone, which signs them in there (`app-shell/src/account/auth.ts`).
+- **MCP tokens are each host's own** too: one given out by staging is refused on Hermes, and the other way.
+- **`TWIN_SIBLINGS`** (`wrangler.toml`, `[env.staging]` and `[env.hermes]` alone, never production's `[vars]`) names the
+  origins a person may be handed to and whose app may read `/api/` with their session
+  (`app-shell/src/page/twin-cors.ts`). The origin is matched whole; `*` and `null` are never answered with credentials.
+- **Google sign-in on Hermes** needs `https://hermes.tiffin.club/auth/google/callback` among the OAuth client's
+  Authorized redirect URIs (`docs/GOOGLE-OAUTH.md`). It is set by hand in Google Cloud; no code or release can check it.
+  Missing, Google answers `redirect_uri_mismatch`.
+
 ## Data plane
 
 - Holding/marketing: no app D1
