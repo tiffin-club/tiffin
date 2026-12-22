@@ -529,7 +529,7 @@ describe('the owner hides or deletes a page, and sees how it was made', () => {
     const at = Date.UTC(2026, 11, 13, 9, 5);
     expect(madeByLine({ source: 'app', models: ['claude-opus-5-5'], costUsd: 0.0123, listUsd: 0.0123, ms: 42000, reported: false, at })).not.toMatch(/claude|opus|gpt|gemini/i);
     expect(madeByLine({ source: 'app', models: [], costUsd: 0.0123, listUsd: 0.0123, ms: 42000, reported: false, at })).toMatch(/^Made by tiffin · .* · 42 s · \$0\.012 measured$/);
-    expect(madeByLine({ source: 'chatgpt', models: ['gpt-5'], costUsd: null, listUsd: 0.42, ms: 63000, reported: true, at })).toMatch(/^Made by ChatGPT · gpt-5 · .* · 63 s · \$0\.42 as ChatGPT reported$/);
+    expect(madeByLine({ source: 'chatgpt', models: ['gpt-5'], costUsd: null, listUsd: 0.42, ms: 63000, reported: true, at })).toMatch(/^Made by ChatGPT · GPT-5 · .* · 63 s · \$0\.42 as ChatGPT reported$/);
     expect(madeByLine({ source: 'hermes', models: [], costUsd: null, listUsd: null, ms: null, reported: true, at })).toMatch(/^Made by Hermes · [^·]+$/);
   });
 });

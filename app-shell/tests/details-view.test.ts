@@ -6,13 +6,14 @@ import { DetailsView } from '../web/src/More.js';
 /* A page's Details (the upload pivot, D6): its owner sees views, people and the link; anyone else neither. */
 describe('Details', () => {
   it('shows the owner views, people and the link; anyone else neither', async () => {
-    const base = { saved: 3, likes: 4, comments: 1, files: { n: 5, bytes: 18_432 }, by: { source: 'Claude Code', models: ['claude-x'] } };
+    const base = { saved: 3, likes: 4, comments: 1, files: { n: 5, bytes: 18_432 }, by: { source: 'Claude Code', models: ['claude-opus-5-6'] } };
     const owner = renderToStaticMarkup(createElement(DetailsView, { d: { ...base, views: 12, people: 9, byLink: 10, byLounge: 2, link: { on: true, key: 'g1.x' } }, onLink: () => undefined, exportFrom: '/api/pages/pg_x/export' }));
     // The counts are one line of words, not a row of figures (owner 12-21).
     expect(owner).toContain('<p class="counts">12 views · 9 people · 4 likes · 3 saved · 1 comment</p>');
     expect(owner).not.toMatch(/class="facts?"/);
     expect(owner).toContain('10 by link · 2 from the Lounge');
-    expect(owner).toContain('Uploaded by Claude Code · claude-x');
+    expect(owner).toContain('Made with <span>Claude Opus 5.6</span>');
+    expect(owner).toContain('Uploaded by Claude Code');
     expect(owner).toContain('5 files · 18 KB');
     // Stopping the link is last and alone, as iOS keeps a destructive row (owner 12-21).
     expect(owner).toMatch(/New link.*<a class="row tap" href="\/api\/pages\/pg_x\/export" download="">.*Export as sent<\/a>.*Stop link/);
@@ -34,5 +35,19 @@ describe('Details of a remix', () => {
     const d = { saved: 0, likes: 0, comments: 0, files: { n: 1, bytes: 900 }, by: null, remixedFrom: { id: 'pg_s', title: 'Tide clock' } };
     expect(renderToStaticMarkup(createElement(DetailsView, { d }))).toContain('<small class="made-by">Remixed from Tide clock</small>');
     expect(renderToStaticMarkup(createElement(DetailsView, { d: { ...d, remixedFrom: undefined } }))).not.toContain('Remixed');
+  });
+});
+
+/* Made with (owner 2026-12-22, CONTEXT.md): the model an agent named, by its provider's name, on a line of its own. */
+describe('Details of what a page was made with', () => {
+  const view = (by: { source: string; models: string[] } | null): string => renderToStaticMarkup(createElement(DetailsView, { d: { saved: 0, likes: 0, comments: 0, files: { n: 1, bytes: 900 }, by } }));
+  it('names the model above who uploaded the page', () => {
+    expect(view({ source: 'Claude', models: ['claude-opus-5-6'] })).toMatch(/<small class="made-by">Made with <span>Claude Opus 5\.6<\/span><\/small><small class="made-by"><span>Uploaded by Claude<\/span>/);
+  });
+  it('breaks a line between two models, never inside a name', () => {
+    expect(view({ source: 'Claude', models: ['claude-opus-5-6', 'gpt-5.2-codex'] })).toContain('Made with <span>Claude Opus 5.6</span> + <span>GPT-5.2-Codex</span></small>');
+  });
+  it('has no such line where no agent named one: no guess from the app, and no word that it is unknown', () => {
+    for (const by of [{ source: 'ChatGPT', models: [] }, { source: 'Claude', models: ['Claude'] }, null]) expect(view(by)).not.toMatch(/Made with|unknown/i);
   });
 });
