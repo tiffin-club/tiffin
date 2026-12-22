@@ -278,6 +278,9 @@ _Avoid_: Discover, explore
 **Mine**:
 The tab of the pages that are this person's: **Shared** (what they put up) and **Received** (what others shared and
 they saved). A tiffin there is a folder of pages on one subject, never a new unit.
+A card shows what a tap on it does: one picture plays that chapter; several are a tiffin of several, which a tap **lays out**:
+all its chapters, first to latest, in Mine's place, the one left off marked. **Continue** shows the chapter left off (the one
+looked at last, never the newest one made) and plays it; its name lays the tiffin out.
 _Avoid_: On demand, my feed
 
 **Gallery**:

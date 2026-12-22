@@ -31,15 +31,21 @@ export function lastVisit(store: Pick<Storage, 'getItem' | 'setItem'>, now = Dat
   return at > 0 ? at : now - FIRST;
 }
 
+const GAP = 10;
+/** How tall a grid's card is at `cols` across: a face 0.7 as wide as tall, and what stands under it. */
+export const cardOf = (w: number, cols: number, under: number): number => (w - (cols - 1) * GAP) / cols / 0.7 + under;
+
 /**
- * A shelf's grid, as many whole cards as fit the box (P1-8): three across on a phone, more on a wide screen, each card
- * the shelves' shape (a face 0.7 as wide as tall, its name and marks under it), and as many rows as fit whole.
+ * A grid, as many whole cards as fit the box (P1-8): three across on a phone, more on a wide screen, each card the
+ * shelves' shape (a face 0.7 as wide as tall, what stands under it `under` px), and as many rows as fit whole. Where all
+ * `n` of them fit in fewer across, they stand larger.
  */
-export function gridOf(w: number, h: number): { cols: number; rows: number } {
-  const gap = 10, min = w >= 720 ? 160 : 108, under = 30;
-  const cols = Math.max(2, Math.floor((w + gap) / (min + gap)));
-  const card = (w - (cols - 1) * gap) / cols / 0.7 + under;
-  return { cols, rows: Math.max(1, Math.floor((h + gap) / (card + gap))) };
+export function gridOf(w: number, h: number, n = Infinity, under = 30): { cols: number; rows: number } {
+  const min = w >= 720 ? 160 : 108;
+  const most = Math.max(2, Math.floor((w + GAP) / (min + GAP)));
+  const fit = (cols: number): number => Math.floor((h + GAP) / (cardOf(w, cols, under) + GAP));
+  for (let cols = 2; cols < most; cols++) if (cols * fit(cols) >= n) return { cols, rows: fit(cols) };
+  return { cols: most, rows: Math.max(1, fit(most)) };
 }
 
 /** The page dots shown, [from, to): as many as fit one line, the page at among them, kept near the middle as pages turn. */

@@ -33,7 +33,7 @@ import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js'
 import { endless, lineOfMagazines, followedFirst, magazinesOf } from './magazine.js';
 import { MineCovers } from './MineCovers.js';
 import { chapterCount, hasChapters, ownsTiffin } from './chaptercount.js';
-import { coverBeside, lineWith, pageOfCover } from './mine-open.js';
+import { coverBeside, leftOn, lineWith, pageOfCover } from './mine-open.js';
 import { ChapterSheet } from './ChapterSheet.js';
 import { ChapterBar } from './ChapterBar.js';
 import { Close } from './icons.js';
@@ -105,7 +105,7 @@ const TALKED = 'tiffin.talked', NEXT = 'tiffin.next';
 /** What Focus plays: a shelf of the Lounge's or the Profile's faces, or one of the settings' (Liked, Favorites); and which page. */
 /** The line Focus goes along and the page on stage; `torn`, it came up from behind the shield's torn membrane (membrane.ts). */
 /** `mine`: opened from a cover in Mine; a turn past the tiffin's end goes on to the cover beside it (mine-open.ts). */
-type Focused = { line: Bay['id'] | PageInfo[]; id: string; torn?: boolean; mine?: true };
+type Focused = { line: Bay['id'] | PageInfo[]; id: string; torn?: boolean; mine?: boolean };
 
 export function App(): JSX.Element {
   // The home (owner 2026-12-20, final): the Lounge first, every time, its featured page full screen then big cards; the person's
@@ -503,6 +503,13 @@ export function App(): JSX.Element {
   const page = focused ? (at >= 0 ? pages[at] : undefined) : pick ? line.find((p) => p.id === pick.id) : undefined;
   useEffect(() => { if (focused && at < 0) setFocused(null); }, [focused, at]);
   const focusNow = useRef(false); focusNow.current = focus;
+  // What was on stage this visit, and where each tiffin was left: Mine shows both the moment Focus closes, unasked.
+  const [looked, setLooked] = useState<ReadonlySet<string>>(() => new Set());
+  useEffect(() => {
+    const id = focused && page?.id; if (!id) return;
+    setLooked((s) => (s.has(id) ? s : new Set(s).add(id)));
+    setCovers((c) => leftOn(c, pages, id));
+  }, [focused !== null, page?.id, pages.length]);
   // In Focus the page has the screen alone (owner 12-21: "포커스 모드이니만큼 rail이 안보이는게 디폴트"): the rail and ✕ are
   // away until a short tap on the page (or a mouse over it) brings them, and they go again 3 s later, unless a sheet of
   // theirs is open. Tab reaches them still (styles.css shows what holds the keyboard's focus); Esc, back and a pull down lead out.
@@ -706,7 +713,7 @@ export function App(): JSX.Element {
           </div>
           {/* Mine: the person's own, reached only by the pill. */}
           <div className="face" data-face="profile" data-on={tab === 'mine' ? '' : undefined} inert={tab !== 'mine'} style={{ transform: faceTransform(rest, tab === 'mine', 'mine') }}>
-            <MineCovers covers={covers} received={mine.filter((p) => p.kept && p.key)} onCover={playCover} onOpen={(chapters, id) => setFocused({ line: chapters, id })}
+            <MineCovers covers={covers} received={mine.filter((p) => p.kept && p.key)} looked={looked} awake={tab === 'mine' && !focused} here={tab === 'mine'} onCover={playCover} onOpen={(chapters, id, mine) => setFocused({ line: chapters, id, mine })}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
         </div>

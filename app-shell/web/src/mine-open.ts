@@ -1,7 +1,7 @@
 
 /*
- * A cover in Mine plays at once (the Mine redesign, C2; floor defects 1 and 6): a tap opens the page the cover shows, before
- * its tiffin's chapters arrive, and a turn past a tiffin's end goes on to the cover beside it. Its own shapes, not api.ts's:
+ * Playing from Mine (the Mine redesign, C2; floor defects 1 and 6): a tiffin gone on with plays the page it was left on,
+ * before its chapters arrive, and a turn past a tiffin's end goes on to the cover beside it. Its own shapes, not api.ts's:
  * the worker's tsc reads this through its test and has no DOM fetch.
  */
 type Cover = { tr: string; id: string; subject: string; title: string; color: string; cover?: string };
@@ -12,6 +12,17 @@ export const pageOfCover = (c: Cover): Page => ({ id: c.id, title: c.title, tiff
 
 /** The tiffin's chapters once they come, with the page on stage among them; else the page alone. */
 export const lineWith = <P extends { id: string }>(page: P, chapters: P[] | undefined): P[] => (chapters?.some((c) => c.id === page.id) ? chapters : [page]);
+
+/**
+ * The covers once a page has been on stage: its tiffin is gone on with from there, in hand before the server is asked again
+ * (Continue named the page before it). Only a line that is the whole tiffin says where the page stands.
+ */
+export function leftOn<C extends Cover & { at: number; count: number }>(covers: C[], line: readonly Page[], id: string): C[] {
+  const i = line.findIndex((p) => p.id === id), p = line[i], c = p?.tr && covers.find((x) => x.tr === p.tr);
+  if (!p || !c || c.id === id || line.length !== c.count) return covers;
+  const { cover: _, ...rest } = c;
+  return covers.map((x) => (x === c ? { ...rest, id, title: p.title, color: p.color, at: i + 1, ...(p.cover ? { cover: p.cover } : {}) } as C : x));
+}
 
 /** The cover beside a tiffin along Mine (1: the next, -1: the one before); none past either end. */
 export function coverBeside<C extends { tr: string }>(covers: C[], tr: string | undefined, step: 1 | -1): C | null {
