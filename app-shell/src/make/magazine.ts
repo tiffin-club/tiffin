@@ -16,8 +16,8 @@ export const REPORTED = 'A magazine is read as well as played. A chapter on a su
 /** The chapter's frame on every screen. */
 export const FORMAT = 'A chapter fills the whole card it is given, edge to edge, at a magazine\'s ratio, on a phone, a tablet and the web alike (it reads its box from the viewport and the --tf-safe-* insets), with no margin or frame of its own around it. Everything on it is touched, played or acted on: a part moves under a finger, a picture opens, a clip plays, a number answers. A card that only stands still is a poster, not a chapter.';
 
-/** The bar a chapter is held to. */
-export const QUALITY = 'Make your artifact alive: real photographs and video of the subject (as assets, or captured with look_at_page and watch_video), depth in layers that move apart, media that plays, motion that carries the story, and the finish of an edited magazine spread. Type set with care, never a page of plain text or stock shapes.';
+/** The bar a chapter is held to: what a reader finds, never the technique that gives it (owner 2026-12-22). */
+export const QUALITY = 'Make your artifact alive: the subject itself is there, real and seen close, in whatever form shows it best, and it answers the person. Real photographs and video of it go up as assets, or are captured with look_at_page and watch_video. It has the finish of an edited magazine: type set with care, never a page of plain text or stock shapes.';
 
 /** How a chapter links out to buy, apply, book or watch. */
 export const LINKS = 'A link out is a plain <a href="https://..."> (or window.open): when the person taps it, it leaves through the app, which plays a YouTube, Spotify, Apple Music or SoundCloud link at once in its own player and opens any other link, to buy, apply or book, in its own browser. Link to the clip or the shop page itself; never embed a player frame (it cannot load) and never send the page away by setting location.';

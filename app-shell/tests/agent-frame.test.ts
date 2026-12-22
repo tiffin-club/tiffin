@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import { capabilitiesFor } from '../src/connector/capabilities.js';
+import { BEST, FLOOR, FRAME } from '../src/connector/frame.js';
+import { mcp } from '../src/connector/mcp.js';
+import { BOUNDARY } from '../src/make/boundary.js';
+import { READS, TAKE_AWAY } from '../src/make/kept.js';
+import { FORMAT, LINKS } from '../src/make/magazine.js';
+import { PLAY } from '../src/make/safe.js';
+import { SOUND_NOTE } from '../src/sound/catalog.js';
+import { d1 } from './d1.js';
+
+/*
+ * What a connected agent is told of its own part and of tiffin's (owner 2026-12-22: models keep getting better, so what
+ * tiffin says asks for the best one can do now and holds the shape, the quality and what is safe, never the method).
+ * Claude Code cuts a server's instructions, and a tool's description loaded upfront, at 4,096 characters
+ * (code.claude.com/docs/en/mcp, "Tool search for MCP server authors"): what refuses a page is said before that.
+ */
+const CUT = 4096;
+const T = 't'.repeat(32);
+const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), (b) => b.toString(16).padStart(2, '0')).join('');
+async function said(origin: string, place: string | undefined, method: string, headers: Record<string, string> = {}): Promise<Record<string, unknown>> {
+  const { db, raw } = d1();
+  raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('pA', 'a@x', 'A', '', 0)").run();
+  raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude Code', '[]', 0)").run();
+  raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at, family, audience) VALUES (?, 'access', 'pA', 'c_1', ?, 'f_1', ?)").run(await sha(T), Date.now() + 3_600_000, origin);
+  const env = { DB: db, APP_ORIGIN: origin, CSIDE: {}, ...(place ? { PLACE: place } : {}) } as never;
+  const r = await mcp(new Request(origin + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json', ...headers }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: {} }) }), env);
+  return ((await r.json()) as { result: Record<string, unknown> }).result;
+}
+
+describe('the agent is asked for its best of today, and told only the frame', () => {
+  it('at connect, near the start, on staging and on hermes, whole within what Claude Code reads', async () => {
+    for (const [origin, place, headers] of [['https://staging.tiffin.club', undefined, {}], ['https://hermes.tiffin.club', 'hermes', { 'x-tiffin-plugin': '0.1.0' }]] as const) {
+      const text = (await said(origin, place, 'initialize', headers)).instructions as string;
+      expect(text).toContain(BEST);
+      expect(text.indexOf(BEST)).toBeLessThan(CUT / 4);
+      expect(text).toMatch(/find_capabilities with kind frame/);
+      expect(text.length, origin).toBeLessThan(CUT);
+    }
+  });
+  it('in publish_page, with what refuses a page and where the app ends, before the cut', async () => {
+    const tools = (await said('https://staging.tiffin.club', undefined, 'tools/list')).tools as { name: string; description: string }[];
+    const text = tools.find((t) => t.name === 'publish_page')!.description;
+    for (const line of [BEST, FLOOR, BOUNDARY]) {
+      expect(text.split(line)).toHaveLength(2);
+      expect(text.indexOf(line) + line.length).toBeLessThan(CUT);
+    }
+  });
+  it('names no technique, tool or library: those are find_capabilities\' facts, for the agent to choose from', () => {
+    expect(BEST).toMatch(/best work you are capable of today/);
+    expect(BEST).toMatch(/nothing named here is a ceiling/);
+    expect(BEST).not.toMatch(/three|canvas|webgl|css|layer|gradient|scroll|playwright|\bmust\b|\bnever\b/i);
+  });
+});
+
+describe('find_capabilities, kind frame', () => {
+  it('gives what tiffin holds a page to from the very lines the gate, the tools and the quiet return use', () => {
+    const { frame, reading, rendering } = capabilitiesFor('a page', 'frame', false);
+    expect(frame).toBe(FRAME);
+    expect([reading, rendering]).toEqual([undefined, undefined]);
+    expect(FRAME.holds).toMatchObject({ plays: FLOOR, card: FORMAT, app: BOUNDARY, links: LINKS });
+    expect(FRAME.how_people_read).toEqual({ lines: READS, change: TAKE_AWAY });
+    expect(FRAME.in_the_page).toMatchObject({ played: PLAY, sound: SOUND_NOTE });
+    for (const c of ['__INITIAL_DATA__', 'tiffin.live(', 'tiffin.action(', 'tiffin.load()']) expect(JSON.stringify(FRAME.in_the_page)).toContain(c);
+  });
+  it('is a line where the whole answer was asked for', () => {
+    expect(capabilitiesFor('a page', undefined, false).frame).toMatch(/kind frame/);
+  });
+});

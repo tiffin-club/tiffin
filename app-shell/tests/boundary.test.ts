@@ -18,7 +18,7 @@ const read = (p: string): string => readFileSync(new URL(p, import.meta.url), 'u
 describe('every call that makes a page is told where the app ends', () => {
   it('the in-app maker, Hermes, the connector\'s publish_page and the plugin skill', () => {
     for (const text of [PLAYBOOK, MAKE, GUIDE]) expect(text).toContain(BOUNDARY);
-    expect(read('../src/connector/mcp.ts')).toMatch(/name: 'publish_page',\n.*\+ BOUNDARY,/);
+    expect(read('../src/connector/mcp.ts')).toMatch(/name: 'publish_page',\n.*\+ BOUNDARY \+/);
     expect(read('../../plugins/tiffin/skills/make-page/SKILL.md')).toMatch(/content inside the tiffin app, never the app/);
     expect(read('../../CONTENT_BOUNDARY.md')).toContain('src/make/boundary.ts');
   });
