@@ -573,14 +573,15 @@ export function App(): JSX.Element {
     const undo = backCloses(() => setFocused(null));
     return () => { removeEventListener('keydown', esc, true); undo(); };
   }, [focus]);
-  // The faces stand on the app's own ground (styles.css, data-floor); the page in Focus gives the band its colour.
+  // Mine stands on the app's own ground (styles.css, data-floor), and so does a Lounge with no work yet; a work on stage is
+  // behind the header, under its shade. The page in Focus gives the band its colour.
   const showing = focus;
   useEffect(() => {
     const r = document.documentElement;
-    r.toggleAttribute('data-floor', !showing);
+    r.toggleAttribute('data-floor', !showing && !(tab === 'lounge' && stand));
     if (!showing) { r.style.removeProperty('--tone'); r.removeAttribute('data-light-page'); }
     else if (page?.color) tone(page.color);
-  }, [showing, page?.id]);
+  }, [showing, page?.id, tab, stand]);
   const [shared, setShared] = useState<string | null>(null);
   const share = async (): Promise<void> => {
     if (!page) return;
