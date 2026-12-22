@@ -8,7 +8,8 @@ import { floorPage } from './floor.js';
 /*
  * Every page link the connector gives plays for whoever has it, signed in or not (owner 12-21: a link an agent handed
  * on opened only to a lock and Sign in). Since a private page's files follow its key (#811/#812), a link without the
- * key plays for its owner alone; so the connector gives the page's live keyed link wherever it names a page.
+ * key plays for its owner alone; so wherever the connector gives a page's address it gives the live keyed link. A list
+ * gives none (owner 12-22): the link is asked for one page at a time.
  */
 const ORIGIN = 'https://staging.tiffin.club', T = 'a'.repeat(32);
 const VAULT_SECRET = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)));
@@ -45,16 +46,23 @@ async function world() {
 const links = (t: string): string[] => t.match(/https:\/\/\S+\?p=pg_\S+/g) ?? [];
 
 describe('the links the connector gives', () => {
-  it('play signed out wherever a page is named: on publish, in tiffin_pages, on update and revert, after New link', async () => {
+  it('play signed out: on publish, on update and revert, when asked for, after New link', async () => {
     const w = await world();
     const made = await w.said('publish_page', { subject: 'Deep Time', title: 'Strata', html: floorPage('<p>Strata</p>') });
     const id = made.match(/id: (pg_[a-z0-9]+)/)![1]!;
     expect(links(made).length).toBeGreaterThan(0);
     for (const l of links(made)) expect(await w.playsSignedOut(l)).toBe(true);
 
+    // A list names its pages and carries no key; a page's link is asked for one page at a time, by either tool.
     const listed = await w.said('tiffin_pages', { tiffin: 'Deep Time' });
-    expect(links(listed)).toHaveLength(1);
-    expect(await w.playsSignedOut(links(listed)[0]!)).toBe(true);
+    expect(listed).toContain(id);
+    expect(listed).not.toMatch(/&k=|https:/);
+    expect(await w.said('my_tiffins', {})).not.toContain('&k=');
+    for (const [tool, args] of [['get_page_source', { id, file: 'link' }], ['tiffin_pages', { tiffin: `${id} link` }]] as const) {
+      const asked = links(await w.said(tool, args));
+      expect(asked).toHaveLength(1);
+      expect(await w.playsSignedOut(asked[0]!)).toBe(true);
+    }
 
     // New link in tiffin: the old key is shut, and what the connector gives next is the new one.
     w.raw.prepare('UPDATE pages SET link_gen = 2 WHERE id = ?').run(id);
@@ -67,7 +75,7 @@ describe('the links the connector gives', () => {
     const back = await w.said('revert_page', { id, version: 1 });
     expect(links(back).length).toBeGreaterThan(0);
     for (const l of links(back)) expect(await w.playsSignedOut(l)).toBe(true);
-    for (const l of links(await w.said('tiffin_pages', { tiffin: 'Deep Time' }))) expect(await w.playsSignedOut(l)).toBe(true);
+    for (const l of links(await w.said('get_page_source', { id, file: 'link' }))) expect(await w.playsSignedOut(l)).toBe(true);
   });
 
   it('give none for a private upload: it plays for its owner alone, updated or not, and takes no Lounge or take', async () => {
@@ -95,5 +103,8 @@ describe('the links the connector gives', () => {
     const listed = await w.said('tiffin_pages', { tiffin: 'Deep Time' });
     expect(listed).not.toContain('&k=');
     expect(listed).toContain('its link is stopped');
+    const asked = await w.said('get_page_source', { id, file: 'link' });
+    expect(asked).toContain('has no link');
+    expect(asked).not.toContain('&k=');
   });
 });
