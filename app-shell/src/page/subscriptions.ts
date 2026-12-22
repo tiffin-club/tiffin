@@ -45,7 +45,7 @@ export async function seenNow(db: D1Database, person: string, id: string, now = 
 }
 
 type Row = { id: string; kind: string; at: number; key_gen: number | null; seen_change_id: number; muted: number; title: string; color: string; cover: string | null; updated_at: number; link_gen: number; made_by: string; lounge_at: number | null; tr: string; tiffin: string;
-  change_id: number | null; changed_at: number | null; changelog_line: string | null; version: number | null; unread_changes: number; m_mode: string | null; m_state: string | null; m_next: number | null };
+  change_id: number | null; changed_at: number | null; changelog_line: string | null; moved: string | null; version: number | null; unread_changes: number; m_mode: string | null; m_state: string | null; m_next: number | null };
 
 /** The person's fixed pages: all of them, or (`delta`) only those changed after a change id or since a time. */
 export async function shelfOf(env: On, person: string, q: { since: number | null; after: number | null; limit: number; delta: boolean }, now = Date.now()): Promise<object> {
@@ -54,10 +54,10 @@ export async function shelfOf(env: On, person: string, q: { since: number | null
   const only = !some ? '' : byChange ? 'AND l.change_id > ?4' : 'AND (p.updated_at >= ?4 OR l.changed_at >= ?4)';
   const order = !some ? '(m.muted = 0 AND l.change_id IS NOT NULL AND l.change_id > m.seen_change_id) DESC, m.muted, p.updated_at DESC' : byChange ? 'l.change_id' : 'p.updated_at';
   const rows = (await env.DB.prepare(`WITH mine AS (SELECT page_id, kind, at, key_gen, seen_change_id, muted FROM page_subscriptions WHERE person_id = ?1 AND place = ?2 AND active = 1),
-    latest AS (SELECT c.page_id, c.id AS change_id, c.at AS changed_at, c.line, c.version FROM page_changes c JOIN (SELECT page_id, MAX(id) AS mid FROM page_changes WHERE page_id IN (SELECT page_id FROM mine) GROUP BY page_id) n ON n.mid = c.id),
+    latest AS (SELECT c.page_id, c.id AS change_id, c.at AS changed_at, c.line, c.moved, c.version FROM page_changes c JOIN (SELECT page_id, MAX(id) AS mid FROM page_changes WHERE page_id IN (SELECT page_id FROM mine) GROUP BY page_id) n ON n.mid = c.id),
     pages_ AS (SELECT p.*, COALESCE(p.lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = p.take_of)) AS open_at FROM pages p WHERE p.id IN (SELECT page_id FROM mine))
     SELECT m.page_id AS id, m.kind, m.at, m.key_gen, m.seen_change_id, m.muted, p.title, p.color, p.cover, p.updated_at, p.link_gen, p.made_by, p.open_at AS lounge_at, p.track_id AS tr, t.subject AS tiffin,
-      l.change_id, l.changed_at, l.line AS changelog_line, l.version, (SELECT COUNT(*) FROM page_changes x WHERE x.page_id = m.page_id AND x.id > m.seen_change_id) AS unread_changes,
+      l.change_id, l.changed_at, l.line AS changelog_line, l.moved, l.version, (SELECT COUNT(*) FROM page_changes x WHERE x.page_id = m.page_id AND x.id > m.seen_change_id) AS unread_changes,
       pm.mode AS m_mode, pm.state AS m_state, pm.next_at AS m_next
     FROM mine m JOIN pages_ p ON p.id = m.page_id AND p.place = ?2 JOIN tracks t ON t.id = p.track_id LEFT JOIN latest l ON l.page_id = m.page_id LEFT JOIN page_maintainers pm ON pm.page_id = m.page_id AND p.made_by = ?1
     WHERE p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.hidden_at IS NULL AND (p.made_by = ?1 OR p.open_at IS NOT NULL OR (m.key_gen = p.link_gen AND p.link_gen > 0)) ${only}
@@ -70,7 +70,7 @@ export async function shelfOf(env: On, person: string, q: { since: number | null
     // Its link: the plain one in the Lounge; else with the live link's key, for its owner and for whoever fixed it by that key.
     const key = r.lounge_at === null ? await linkKey(env, r.id, r.link_gen) : null, unread = !r.muted && (r.change_id ?? 0) > r.seen_change_id;
     return { id: r.id, title: r.title, tr: r.tr, tiffin: r.tiffin, color: r.color, cover: r.cover ? `/play/${r.id}/assets/${r.cover}${key && r.made_by !== person ? `?k=${key}` : ''}` : null,
-      kind: r.kind, at: r.at, muted: !!r.muted, updated_at: r.updated_at, changed_at: r.changed_at, change_id: r.change_id, changelog_line: r.changelog_line ?? '', version: r.version,
+      kind: r.kind, at: r.at, muted: !!r.muted, updated_at: r.updated_at, changed_at: r.changed_at, change_id: r.change_id, changelog_line: r.changelog_line ?? '', moved: r.moved ? JSON.parse(r.moved) as unknown : null, version: r.version,
       unread, unread_changes: r.unread_changes, link: `${origin}/?p=${r.id}${key ? `&k=${key}` : ''}`, maintainer: r.m_mode ? { mode: r.m_mode, state: r.m_state, next_at: r.m_next } : null };
   }));
   if (some) items.sort((a, b) => Number(b.unread) - Number(a.unread) || Number(a.muted) - Number(b.muted) || b.updated_at - a.updated_at);
