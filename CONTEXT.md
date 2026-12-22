@@ -256,6 +256,11 @@ data, a pipe's refill, brought back, made better by tiffin). A version can be br
 change and no version, and its data alone can be brought back by its hash (src/page/changes.ts).
 _Avoid_: log, event, activity
 
+**Subscription**:
+A page a person fixed to look at again, theirs or anyone's they may see: what last changed in it, in one line, when, and
+whether they have looked since (src/page/subscriptions.ts). It moves nothing into Mine and tells its maker nothing.
+_Avoid_: shelf (the Lounge's and Mine's rows are shelves), follow (that is of a maker), pin (a maker's own three)
+
 **Live**:
 A pipe that keeps its page's data moving while someone watches (owner 2026-12-21): it names `every`, seconds between
 reads, 30 at the least. The edge reads its API once for everyone watching and keeps the answer `every` seconds; an API

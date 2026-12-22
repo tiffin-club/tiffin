@@ -5,6 +5,7 @@ import { COVER_NAME, coverNow, shotByTiffin } from './covers.js';
 import { bytesOf, current, keepBefore, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
 import { CHANGES_PER_READ, LINES, changeOfVersions, changesOf, keysOf, noted } from './changes.js';
 import { SHARED, copyIdOf, copyTakes, shareCopy } from './copy.js';
+import { seenNow, subscribe } from './subscriptions.js';
 import { eraseTrashed, trashOf, trashPage, untrashPage } from './trash.js';
 import { hiddenOf } from './chapters.js';
 import { canSee, filesAt, filesOpen, filesOpenToAll, linkKey, linkOpens, type LinkEnv } from './link.js';
@@ -1008,7 +1009,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   // A file by assets/<path>, or by its bare path: a page made beside its files (an Explore work's video: 'loop.mp4', 12-21;
   // a built app's img/pic.jpg) names it so, and under <base href="/play/<id>/"> that asks for /play/<id>/<path>.
   const play = path.match(new RegExp(`^/play/(${ID})(?:/(.+))?$`));
-  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|pin|audit|share|link|view|details|export|live|versions|changes|restore|untrash|forever|remix))?)?$`));
+  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|pin|audit|share|link|view|details|export|live|versions|changes|subscription|restore|untrash|forever|remix))?)?$`));
   const up = path.match(new RegExp(`^/api/pages/(${ID})/assets/(.+)$`));
   if (!play && !api && !up) return null;
   if (!env.DB || !env.R2) return play ? new Response('Not found', { status: 404 }) : json({ error: 'NOT_HERE' }, 404);
@@ -1180,6 +1181,8 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   if (what === 'remix' && method === 'POST') { const [out, status] = await remixPage(store, p.id, id, get); return json(out, status); }
   if (what === 'untrash' && method === 'POST') { const [out, status] = await untrashPage(store, p.id, id); return json(out, status); }
   if (what === 'forever' && method === 'DELETE') { const [out, status] = await eraseTrashed(store, p.id, id); return json(out, status); }
+  // The person fixes a page to look at again, or lets go of it (src/page/subscriptions.ts): anyone it plays for may.
+  if (what === 'subscription' && method === 'POST') { const [out, status] = await subscribe({ ...env, DB: env.DB }, p.id, id, plainObject(body) ? body : {}); return json(out, status); }
   if (what === 'data' && method === 'PATCH') { const [out, status] = await patchData(store, p.id, id, body); return json(out, status); }
   const row = await rowOf(env.DB, id, here);
   if (!row) return json({ error: 'NOT_FOUND' }, 404);
@@ -1270,7 +1273,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   }
   // Delete puts the page in the Trash for 30 days, its link and Lounge copy dark until it is brought back.
   if (!what && method === 'DELETE') { const [out, status] = await trashPage(store, p.id, id, 'person'); return json(out, status); }
-  if (what === 'seen' && method === 'POST') { await looked(env.DB, id, p.id, await dataOf(env.R2, id)); return json({ ok: true }); }
+  if (what === 'seen' && method === 'POST') { await looked(env.DB, id, p.id, await dataOf(env.R2, id)); await seenNow(env.DB, p.id, id); return json({ ok: true }); }
   if (what === 'action' && method === 'POST') {
     const out = await keepMine(env.DB, id, p.id, plainObject(body) ? body.set : undefined);
     return json(out, 'error' in out ? (out.error === 'BAD_ACTION' ? 400 : 413) : 200);
