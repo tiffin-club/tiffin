@@ -513,7 +513,7 @@ export const SAID: Record<string, string> = {
   BAD_FIELD: 'Give the field in a few words (at most 80 characters).',
   BAD_CADENCE: 'Cadence is daily or weekly.',
   BAD_TITLE: 'Give the page a title of at most 80 characters.',
-  TITLE_TAKEN: 'Another chapter of this tiffin already has this title. Give this page a title of its own, or change that chapter with update_page.',
+  TITLE_TAKEN: 'Another chapter of this tiffin already has this title. Give this page a title of its own, or change that chapter with update_page (or publish_page with "pg_... update: what changed" as tiffin).',
   BAD_SUBTITLE: 'The subtitle is one line of at most 120 characters.',
   BAD_DATASETS: `datasets is a list of up to ${PAGE_DATASETS} names of the person's datasets, each once (list_datasets).`,
   BAD_HTML: 'Give the whole page as one html document of at most 10 MB (30 MB with its files), once data: pictures in it are taken out into assets (that is done for you).',
@@ -636,7 +636,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     // Which app put it up, kept as its origin. Any app the person let change pages may change it (owner 12-21).
     if (app && name === 'publish_page' && !again) await env.DB!.prepare('UPDATE pages SET made_app = ? WHERE id = ? AND made_app IS NULL').bind(app, out.id).run();
     if (again) return { ...(text(again === 'up'
-      ? `${out.title} is already up: this is the html and files of a page in their Mine, so nothing new was made. Its link: ${out.link ?? out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}\nTo change it, use update_page with this id.`
+      ? `${out.title} is already up: this is the html and files of a page in their Mine, so nothing new was made. Its link: ${out.link ?? out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}\nTo change it, use update_page with this id, or publish_page with "${out.id} update: what changed" as tiffin.`
       : `${out.title} is already being put up: the same html and files arrived a moment ago and tiffin is still playing them on phone screens. Do not send it again. Its link, which plays once it is up: ${out.link ?? out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}\ntiffin_pages lists it once it is up.`) as object), structuredContent: { page: out.id, title: out.title } };
     const said = text(`${out.title} is ${name === 'publish_page' ? (out.link ? `${'lounge' in out && out.lounge ? 'in their Mine and in the Lounge, where everyone in tiffin can see and play it' : 'in their Mine, listed nowhere else'}. Its link, for whoever they send it to (it plays signed in or not, until they stop it in tiffin): ${out.link}` : `in their Mine, private: it opens for them alone, in this chat where the app shows tiffin\'s card, and by this link after one sign-in to tiffin where that browser has none: ${out.appUrl}`) : `up to date: ${out.link ?? out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}${out.cover ? `\ncover: ${out.cover}` : ''}${'about' in out && out.about ? `\n${aboutLine(out.about)}` : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next page:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (up.left?.length ? `\nLeft out of the zip, of kinds a page does not carry: ${up.left.slice(0, 20).join(', ')}${up.left.length > 20 ? ` and ${up.left.length - 20} more` : ''}.` : '') + piped) as object;
     // The card in the message reads which page it is; never the page itself (src/connector/card.ts).
@@ -695,8 +695,18 @@ export function pageAsked(v: unknown): { id: string; file?: string; offset: numb
   const [, id, file, offset] = /^\s*(pg_[a-z0-9]+)(?:\s+(\S.*?))??(?:\s+(\d+))?\s*$/i.exec(typeof v === 'string' ? v : '') ?? [];
   return id ? { id, ...(file ? { file } : {}), offset: Number(offset ?? 0) } : null;
 }
+/**
+ * And update_page (owner 2026-12-22: a new score for 40 works, each on its own link): publish_page with "pg_1 update: what
+ * changed" as tiffin is that call. Read before the scopes are, so it needs what update_page needs; null for any other call.
+ */
+export function updateAsked(name: unknown, args: Record<string, unknown>, app: string): Record<string, unknown> | null {
+  const [, id, what] = name === 'publish_page' && typeof args.tiffin === 'string' ? /^\s*(pg_[a-z0-9]+)\s+update(?![\w-])[\s:,.–—-]*(.*)$/is.exec(args.tiffin) ?? [] : [];
+  if (!id) return null;
+  const { tiffin: _t, subject: _s, take_of: _o, lounge: _l, ...rest } = args;
+  return { ...rest, id, change_description: what?.trim() || `Changed from ${app}` };
+}
 /** Said beside the person's tiffins and pages, where an app with an old list looks first: a fact, asking nothing. */
-const BY_PAGE = '\n\nFor an app whose tool list has no get_page_source or take_of: tiffin_pages with a page\'s id, pg_..., as tiffin reads that page, its html, files and data; publish_page with a page\'s id as tiffin puts up another take of that page, private, beside it.';
+const BY_PAGE = '\n\nFor an app whose tool list has no get_page_source, update_page or take_of: tiffin_pages with a page\'s id, pg_..., as tiffin reads that page, its html, files and data; publish_page with a page\'s id as tiffin puts up another take of that page, private, beside it; publish_page with "pg_... update: what changed" as tiffin changes that page itself as update_page does, under the same link: its title as sent, the files and data not sent kept.';
 
 /** A page of the person's read back (src/page/source.ts). old: asked through tiffin_pages, so what to send next is said in its one argument. */
 async function readBack(env: McpEnv, who: { person: string; scopes: Scope[] }, origin: string, id: string, file: string | undefined, offset: number, old = false): Promise<unknown> {
@@ -737,7 +747,14 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
       case 'resources/templates/list': return ok(m.id, { resourceTemplates: [] });
       case 'resources/read': return m.params?.uri === CARD_URI ? ok(m.id, { contents: [card(origin)] }) : m.params?.uri === APP_URI ? ok(m.id, { contents: [appCard(origin)] }) : err(m.id, -32002, 'Resource not found');
       case 'tools/call': {
-        const name = m.params?.name, args = m.params?.arguments ?? {};
+        let name = m.params?.name, args = m.params?.arguments ?? {};
+        // A page changed through publish_page, by an app whose list has no update_page, is update_page from here on; an upload's then too.
+        const change = updateAsked(name, args, app);
+        if (change) { name = 'update_page'; args = change; }
+        if (name === 'start_page_upload' && args.then && typeof args.then === 'object') {
+          const t = args.then as { tool?: unknown; arguments?: unknown }, later = t.arguments && typeof t.arguments === 'object' ? updateAsked(t.tool, t.arguments as Record<string, unknown>, app) : null;
+          if (later) args = { ...args, then: { tool: 'update_page', arguments: later } };
+        }
         // What the person let this app do (A2): a tool outside it is refused, saying what to allow; an upload's then too.
         const then = name === 'start_page_upload' && args.then && typeof args.then === 'object' ? String((args.then as { tool?: unknown }).tool ?? '') : '';
         const short = [String(name), ...(then ? [then] : [])].map((t) => NEED[t]).find((need) => need && !need.some((x) => who.scopes.includes(x)));

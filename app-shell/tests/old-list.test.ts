@@ -135,13 +135,13 @@ describe('a page changed in place from an old list', () => {
   it('keeps its id, its link, its data and the files not sent; the file sent takes the place of the old', async () => {
     const w = await world();
     const first = await w.call('publish_page', { subject: 'Tides', title: 'Low tide', html, ...scored }, EDITS), id = idOf(first);
-    const out = await w.call('publish_page', { tiffin: `${id} update: A new score`, title: 'Low tide', html, assets: [{ name: 'audio/score.json', base64: b64('"the second"') }] }, EDITS);
+    const out = await w.call('publish_page', { tiffin: `${id} update: 새 음원, A new score`, title: 'Low tide', html, assets: [{ name: 'audio/score.json', base64: b64('"the second"') }] }, EDITS);
     expect(out.bad).toBe(false);
     expect([idOf(out), linkOf(out)]).toEqual([id, linkOf(first)]);
     expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 1 });
     expect([w.file(id, 'audio/score.json'), w.file(id, 'audio/tap.json')]).toEqual(['"the second"', '"a tap"']);
     expect((await w.call('tiffin_pages', { tiffin: `${id} data` }, EDITS)).body).toBe('{"bpm":96}');
-    expect(w.raw.prepare('SELECT message FROM page_versions WHERE page_id = ? ORDER BY version DESC LIMIT 1').get(id)).toEqual({ message: 'A new score' });
+    expect(w.raw.prepare('SELECT message FROM page_versions WHERE page_id = ? ORDER BY version DESC LIMIT 1').get(id)).toEqual({ message: '새 음원, A new score' });
     expect(w.raw.prepare('SELECT lounge_at FROM pages WHERE id = ?').get(id)).toEqual({ lounge_at: null });
   });
 
