@@ -204,7 +204,7 @@ describe('find_capabilities', () => {
     for (const n of ['TRELLIS.2', 'TripoSG', 'Hunyuan3D 2.1', 'Stable Fast 3D', 'ActionMeshV2']) expect(by(n).needs, n).toMatch(/Hugging Face token/);
     expect(by('Blender').ran).toBe(true);
     // A splat renderer, and the splat files it reads go up as the page's own.
-    expect(LIBRARIES.find((l) => l.name === 'Spark')!.note).toMatch(/import map[\s\S]*SparkRenderer/);
+    expect(LIBRARIES.find((l) => l.name === 'GaussianSplats3D')!.note).toMatch(/three\.js tiffin serves[\s\S]*sharedMemoryForWorkers: false[\s\S]*SceneFormat/);
     const splats = capabilitiesFor('a room', '3d', false).rendering!.made!.splats;
     for (const ext of splats.match(/\.(ply|spz|splat)\b/g)!) expect(kindOf('x' + ext), ext).not.toBeNull();
   });

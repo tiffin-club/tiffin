@@ -103,7 +103,7 @@ const KINDS: Readonly<Record<string, string>> = {
   // 3D and what drives it: models, their buffers, compressed textures, environment light and decoders (draco, basis).
   // None runs when opened by itself (the asset route serves every file sandboxed, default-src 'none').
   glb: 'model/gltf-binary', gltf: 'model/gltf+json', bin: 'application/octet-stream', ktx2: 'image/ktx2', hdr: 'image/vnd.radiance', wasm: 'application/wasm',
-  // A scene captured as Gaussian splats (owner 12-22): data a renderer such as Spark reads, never run.
+  // A scene captured as Gaussian splats (owner 12-22): data a splat renderer reads, never run.
   ply: 'application/octet-stream', spz: 'application/octet-stream', splat: 'application/octet-stream',
   // Read, never run (owner 12-21: Explore works carry their data as .txt, their notices as .md, fonts as .ttf): text,
   // tables, documents and typefaces a page fetches or links. Served like the rest, sandboxed with default-src 'none'.
