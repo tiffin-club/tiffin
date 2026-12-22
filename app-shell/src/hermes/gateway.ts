@@ -314,7 +314,8 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
       await stepIs(db, person, 'read');
       const got = await sourceOf({ ...env, DB: db, R2: env.R2 }, page, origin, url.searchParams.get('file') ?? undefined, Number(url.searchParams.get('offset') ?? 0));
       if ('error' in got) return json(got, got.error === 'BAD_OFFSET' ? 400 : 404, CORS);
-      return json({ ...(await stands(db, page)), what: got.what, text: got.text, from: got.from, to: got.to, of: got.of, files: got.files.map((f) => f.path), more: got.more }, 200, CORS);
+      // Every file is named (page/source.ts); `more` stays for the Hermes agents that read it.
+      return json({ ...(await stands(db, page)), what: got.what, text: got.text, from: got.from, to: got.to, of: got.of, files: got.files.map((f) => f.path), more: 0 }, 200, CORS);
     }
     if (path === '/api/channel/page' && m === 'POST') {
       const b = await body<{ id?: unknown; version?: unknown; data_sha?: unknown }>(), page = await ownPage(env, person, String(b.id ?? ''));

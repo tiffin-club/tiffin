@@ -43,11 +43,22 @@ describe('get_page_source', () => {
     const r = await w.call(CLAUDE, 'get_page_source', { id });
     expect(r.bad).toBe(false);
     expect(r.body).toBe(html);
-    expect(r.head).toMatch(/app\.js, 9 bytes: https/);
+    expect(r.head).toMatch(/app\.js, 9 bytes/);
+    const under = r.head.match(/files_url: (\S+)/)![1]!;
+    expect((await w.call(CLAUDE, 'get_page_source', { id, file: 'a.png' })).head).toContain(`${under}a.png`);
     expect((await w.call(CLAUDE, 'get_page_source', { id, file: 'app.js' })).body).toBe('let a = 1');
     expect((await w.call(CLAUDE, 'get_page_source', { id, file: 'data' })).body).toBe('{"tide":1}');
     expect((await w.call(CLAUDE, 'get_page_source', { id, file: 'a.png' })).head).toMatch(/not text.*a\.png/);
     expect((await w.call(CLAUDE, 'get_page_source', { id, file: '../index.html' })).bad).toBe(true);
+  });
+
+  it('names every file of a page of hundreds, so it can be taken whole', async () => {
+    // 12-22: Living Cutaways has 248 files and 200 were named; the zip made from them lacked its pictures and was refused.
+    const w = await world();
+    const id = await w.made(floorPage('<p>many</p>'), { assets: Array.from({ length: 248 }, (_, i) => ({ name: `thumbs/${i}.png`, base64: png(i % 250) })) });
+    const { head } = await w.call(CLAUDE, 'get_page_source', { id });
+    for (let i = 0; i < 248; i++) expect(head).toContain(`  thumbs/${i}.png, 9 bytes`);
+    expect(head).toMatch(/files \(248, all of them\)/);
   });
 
   it('gives html that goes round: sent back changed, its pictures and data stay, and a new picture takes none of their names', async () => {
