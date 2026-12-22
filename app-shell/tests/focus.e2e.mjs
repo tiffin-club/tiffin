@@ -16,7 +16,8 @@ const fail = (m) => { throw new Error(m); };
 /** A fault of the app's own, found by a check here and reported, that a change to a script cannot mend. Its check is asked whole each time
  * and said aloud; once the app is mended the script fails here, until the check is a plain `fail` again and its line is gone. */
 const KNOWN = {
-  PRESS_AGAIN: 'a page back in its card is never told it left Focus (Pages.tsx giveBack), so its guard over the press that leads in works once only',
+  PRESS_AGAIN: 'a page back in its card is never told it left Focus (Pages.tsx giveBack), so its guard over the press that leads in is armed on the first way in only',
+  LONG_PRESS: 'the guard over the press that leads in lasts 450 ms from Focus (bridge.client.js SECOND), not until the finger lifts',
 };
 const knownFault = (id, broke, m) => { if (!broke) fail(`${id} is mended: make its check a plain one and take it off KNOWN`); console.log(`KNOWN FAULT ${id}: ${m}. ${KNOWN[id]}`); };
 const { bridgeModule } = await import('../scripts/build-bridge.mjs');
@@ -45,8 +46,8 @@ const hand = async (ctx, p) => {
   const focused = () => p.evaluate(() => document.querySelector('.app').hasAttribute('data-focus'));
   const chrome = () => p.evaluate(() => (document.querySelector('.app').getAttribute('data-chrome') === 'off' ? 'off' : 'on'));
   /** The slow press on the card that breaks through its shield (shield.ts), the finger lifted after it has. */
-  const press = async (x, y, at = '') => {
-    await touch('touchStart', x, y); await p.waitForTimeout(700); await touch('touchEnd');
+  const press = async (x, y, at = '', ms = 700) => {
+    await touch('touchStart', x, y); await p.waitForTimeout(ms); await touch('touchEnd');
     await p.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 2000 }).catch(() => fail(`${at}a slow press on the card did not break through into Focus`));
   };
   const chromeOff = (at = '') => p.waitForFunction(() => document.querySelector('.app').getAttribute('data-chrome') === 'off', null, { timeout: 5000 }).catch(() => fail(`${at}the rail and ✕ stayed over the page in Focus`));
@@ -107,7 +108,7 @@ try {
   await app.keyboard.press('Escape');
   await open.waitFor({ state: 'detached', timeout: 2000 }).catch(() => fail('Escape did not put the card\'s rail away'));
   if (await heard()) fail(`the game heard ${await heard()} of the touches that were the card's`);
-  // A slow press is the way in, and the game hears none of it, nor of the finger's lift after it broke through; the page goes on, not loaded again (#907).
+  // A slow press is the way in, and the game hears none of it, nor of the finger's lift soon after it broke through (a later lift: LONG_PRESS, 4); the page goes on, not loaded again (#907).
   await press(...mid);
   await app.waitForTimeout(500);
   if (await heard()) fail(`the press that led in reached the game (${await heard()})`);
@@ -202,6 +203,13 @@ try {
   await app.waitForFunction((q) => document.querySelector(q)?.dataset.page === 'pg_first', LEAF + '.card', { timeout: 4000 }).catch(() => fail('out of focus a sideways drag did not go on to the next chapter'));
   if (await focused() || (await pagerAt()) !== 0) fail('a drag along the Lounge did more than turn it');
   await app.locator(LIVE + '[data-drawn]').waitFor({ timeout: 5000 });
+  // A finger that stays down a while after it broke through is still the press that led in, the first time in on this page.
+  const next = await (await app.locator(LIVE).elementHandle()).contentFrame();
+  await next.evaluate(() => { window.__clicks = 0; addEventListener('click', () => { window.__clicks++; }, true); });
+  await press(...mid, '', 1200); await app.waitForTimeout(500);
+  knownFault('LONG_PRESS', (await next.evaluate(() => window.__clicks)) > 0, 'the lift of a press held 1.2 s clicked the page it led into');
+  await app.keyboard.press('Escape');
+  await isOut('Escape', 'pg_first');
   // Open on the card's rail is the slow press's button (spec §2: every gesture has one). Escape leads out too.
   await tap(...mid); await open.click({ timeout: 3000 });
   await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 2000 }).catch(() => fail('Open on the card\'s rail did not lead into Focus'));
