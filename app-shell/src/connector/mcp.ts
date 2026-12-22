@@ -171,7 +171,7 @@ const TOOLS = [
     name: 'publish_page',
     description: 'Put a web app on tiffin for this person: when they say "put this on tiffin" (or upload it, keep it, share it), call this once with its whole html and its own files. To change a page already up, use update_page with its id: it keeps the link. It goes into their Mine, private, and the answer says where it opens. File it by subject, a few words on what it is; a subject they already keep has its tiffin, so read my_tiffins first and give that tiffin by its id, and make a new tiffin only for a new subject. Where one page keeps up with something that moves, change that page with set_page_data and do not publish another. ' + BEST + ' ' + FLOOR + ' ' + BOUNDARY + ' A page whose data comes from a public JSON API with no key stays alive with no model: give keep, or declare it in the page\'s head as <script type="application/json" id="tiffin-keep">{"url", "gives" (one to three), "pick" (the paths read), "into" (page data path: picked path), "every" (optional)}</script>, and tiffin copies the picked values into its data daily. With every (seconds, 30 at least) the page is live: while someone watches it, tiffin reads the API that often, once for everyone watching, and the page hears each new value with tiffin.live(function (data, said) {...}) (and the tiffindata event) and changes its shape with it. Any web app is welcome: a reported story, a game, a tool, a 3D scene, with or without motion. Give its html whole; its files (scripts, styles, pictures, clips, fonts, models) as assets, an https address tiffin fetches once, now, or base64, each named by its path beside index.html, folders and all (lake.jpg, img/pic.jpg, assets/index-a1.js), and referenced in the html by that path, relative (img/pic.jpg, or assets/lake.jpg). A built app goes up as built: its index.html as html and every other file of the build as an asset by its path, built with relative paths (Vite base: \'./\'); a file plays at the same path it had where it was made, so loop.mp4 and sub/data.json load as written. Many files go best as one zip of its built folder (cd dist && zip -qr ../site.zip . , or python3 -c "import shutil; shutil.make_archive(\'site\', \'zip\', \'dist\')"), sent with start_page_upload kind bundle to its put_url, then this call with that upload_id and no html: its index.html is the page, every other file keeps its path, and a file of a kind not listed (a source map, a favicon) is left out and named. Up to ' + PAGE_FILES_MAX + ' files, 30 MB in all: over that, make it smaller as the refusal says, without changing how it looks or plays. ' + ON_IPHONE + ' Sound starts from the person\'s first tap. It plays sandboxed: it cannot reach any server or any file that is not one of its assets; libraries load from cdn.jsdelivr.net, unpkg.com, cdnjs.cloudflare.com or esm.sh. Fonts: ' + FONTS_NOTE + '. ' + GOOGLE_FONTS_NOTE + '. A link to an http:// address is made https:// for you. Its data, notices and documents (.txt .md .csv .xml .pdf) go up as they are. ' + KIT_NOTE + '. Where one tool call can carry only about 64 KB (claude.ai), send a larger html or file through an upload: start_page_upload gives an upload_id and a put_url; a file in your code sandbox goes to the put_url whole (curl -T), never retyped; otherwise append_page_chunk with chunks of 40 to 50 KB; then this call with upload_id in place of html, or an asset with upload_id in place of url or base64; or, from a code sandbox, give this call\'s arguments to start_page_upload as then, and the put_url makes it once the file arrives. Its data is in window.__INITIAL_DATA__ from the first frame and can change later with set_page_data. In the page, tiffin.load() gives {data, mine} and tiffin.action({key: value}) keeps what the person did. The answer gives its link: give it to the person to keep or send on; whoever opens it plays the page, signed in or not, until the person stops the link in tiffin. It is listed nowhere (not in the Lounge) unless they say yes to the Lounge as it goes up (lounge) or send it there later in tiffin. In an app that shows tiffin\'s card, it plays in the message that answers this call. Each call makes a new page, but the same upload sent again (same tiffin, title, html, data and files) makes none and answers with the page it made, so a call that timed out can be sent again for its link. Pictures written into the html as data: addresses are taken out into assets for you. Returns the page\'s card and where to open it. ' + CHAPTER + ' ' + FRESH,
     inputSchema: { type: 'object', properties: {
-      tiffin: { type: 'string', description: 'The tiffin it goes into, by id (tr_...); or give subject' },
+      tiffin: { type: 'string', description: 'The tiffin it goes into, by id (tr_...); or give subject. A page\'s id (pg_...) here is take_of' },
       // D1 (owner 12-21): the Lounge stays opt-in; the app asks as it uploads.
       lounge: { type: 'boolean', description: 'true sends it to the Lounge too, where everyone in tiffin can see and play it. Ask the person first whether it goes to the Lounge, and send true only on their yes; left out or false, it stays in their Mine, private, and they can send it later in tiffin.' },
       take_of: { type: 'string', description: 'Optional: a page of theirs (pg_...) this page is another take of, on the same subject (another year, another angle, another form). It goes into that page\'s tiffin, and the person sees it by sweeping that page sideways. Give tiffin or subject only when it is not a take' },
@@ -657,6 +657,37 @@ const NEED: Record<string, Scope[]> = {
 };
 const DOES: Record<Scope, string> = { 'pages:create': 'put up pages', 'pages:edit': 'change pages', 'pages:trash': 'move pages to the Trash', datasets: 'keep data for pages', journal: 'read or draft the journal' };
 
+/**
+ * A page's id where a tiffin's is asked for (owner 2026-12-22). ChatGPT keeps the tool list it read as it connected until
+ * its person presses Refresh, and can send no tool and no argument that list lacks. tiffin has been a plain string of
+ * tiffin_pages and publish_page since 2026-12-13, so what a later tool does with a page is reached through it: tiffin_pages
+ * reads the page as get_page_source does, and publish_page puts up a take of it (bundle.ts). A read stays behind a tool
+ * marked as reading and a write behind one marked as writing, so the app asks its person as it should.
+ * "pg_1", "pg_1 40000" (from there on), "pg_1 app.js", "pg_1 app.js 40000", "pg_1 data".
+ */
+export function pageAsked(v: unknown): { id: string; file?: string; offset: number } | null {
+  const [, id, file, offset] = /^\s*(pg_[a-z0-9]+)(?:\s+(\S.*?))??(?:\s+(\d+))?\s*$/i.exec(typeof v === 'string' ? v : '') ?? [];
+  return id ? { id, ...(file ? { file } : {}), offset: Number(offset ?? 0) } : null;
+}
+/** Said beside the person's tiffins and pages, where an app with an old list looks first: a fact, asking nothing. */
+const BY_PAGE = '\n\nFor an app whose tool list has no get_page_source or take_of: tiffin_pages with a page\'s id, pg_..., as tiffin reads that page, its html, files and data; publish_page with a page\'s id as tiffin puts up another take of that page, private, beside it.';
+
+/** A page of the person's read back (src/page/source.ts). old: asked through tiffin_pages, so what to send next is said in its one argument. */
+async function readBack(env: McpEnv, who: { person: string; scopes: Scope[] }, origin: string, id: string, file: string | undefined, offset: number, old = false): Promise<unknown> {
+  if (!env.R2) return text(SAID.NOT_HERE!, true);
+  const row = await rowOf(env.DB!, id);
+  if (!row || row.made_by !== who.person) return text(SAID[row ? 'NOT_YOURS' : 'NOT_FOUND']!, true);
+  // A journal page is read only by an app the person let read the journal, as the journal itself is.
+  if (row.origin === 'journal' && !who.scopes.includes('journal')) return text(`The person did not let this app ${DOES.journal} when they connected it.`, true);
+  const s = await pageSource({ ...env, DB: env.DB!, R2: env.R2 }, row, origin, file, offset);
+  if ('error' in s) return text(s.error === 'NO_FILE' ? 'The page has no file of that path: call this without file to see its files.' : s.error === 'NOT_TEXT' ? `That file is not text. It is at ${s.url}` : s.error === 'BAD_OFFSET' ? 'offset is past the end: start again from 0.' : SAID.NOT_FOUND!, true);
+  const next = old ? `tiffin "${row.id}${file ? ` ${file}` : ''} ${s.to}"` : `offset ${s.to}`;
+  const head = [`${s.title} (${row.id}), ${s.what}: characters ${s.from} to ${s.to} of ${s.of}${s.to < s.of ? `; call again with ${next} for the next` : ', the end'}`,
+    ...(file || s.from ? [] : [`source_url: ${s.url} (its html whole; the address carries a key, so give it to nobody)`, `data: ${s.dataChars} characters${s.dataChars > 4 ? `, read with ${old ? `tiffin "${row.id} ${DATA}"` : `file "${DATA}"`}` : ''}`,
+      s.files.length ? `files, which stay on the page unless update_page replaces them${old ? `; one of text is read with tiffin "${row.id} <path>"` : ''}:\n${s.files.map((f) => `  ${f.path}, ${f.bytes} bytes: ${f.url}`).join('\n')}${s.more ? `\n  and ${s.more} more` : ''}` : 'files: none'])].join('\n');
+  return { content: [{ type: 'text', text: head }, { type: 'text', text: s.text }] };
+}
+
 export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Promise<Response> {
   const origin = env.APP_ORIGIN ?? '';
   if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });
@@ -706,7 +737,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const rows = (await env.DB!.prepare('SELECT id, name FROM tiffins WHERE made_by = ? ORDER BY made_at DESC LIMIT 20').bind(who.person).all<{ id: string; name: string }>()).results;
           const trash = env.R2 ? (await trashOf({ ...env, DB: env.DB!, R2: env.R2 }, who.person)).slice(0, 50).map((t) => `In the Trash: ${t.title} (${t.id}), erased on ${new Date(t.until).toISOString().slice(0, 10)}; restore_page brings it back`) : [];
           const all = [...kept, ...rows.map((r) => `${r.name}: ${origin}/?p=t-${r.id}`), ...trash];
-          return ok(m.id, text(all.length ? all.join('\n') : 'No tiffins yet. publish_page with a subject starts one.'));
+          return ok(m.id, text(all.length ? all.join('\n') + BY_PAGE : 'No tiffins yet. publish_page with a subject starts one.'));
         }
         if (name === 'make_tiffin') {
           const at = storeUrl(args.url);
@@ -721,6 +752,8 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           if ('error' in out) return ok(m.id, text(SAID[out.error] ?? out.error, true));
           return ok(m.id, text(`${made.tiffin.name} is ready in tiffin, ${out.pages} product page${out.pages === 1 ? '' : 's'} led by ${lead}: ${origin}/?p=t-${made.tiffin.id}\nProducts that could lead: ${made.leads.map((l) => l.name).join('; ')}`));
         }
+        const asked = name === 'tiffin_pages' ? pageAsked(args.tiffin) : null;
+        if (asked) return ok(m.id, await readBack(env, who, origin, asked.id, asked.file, asked.offset, true));
         if (name === 'tiffin_pages' || name === 'alignment' || name === 'align') {
           const by = typeof args.tiffin === 'string' && /^tr_/.test(args.tiffin) ? { id: args.tiffin } : { subject: args.tiffin };
           if (name === 'align') {
@@ -734,7 +767,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           if (name === 'tiffin_pages') {
             const ps = await pagesIn(env.DB!, who.person, t.id, origin, env, 1000);
             const metas = await metasOf(env.DB!, who.person, ps.map((p) => p.id));
-            return ok(m.id, text(ps.length ? ps.map((p) => `${p.title} (${p.id}), data ${new Date(p.updatedAt).toISOString().slice(0, 16)}Z: ${p.link ?? p.appUrl}${p.stopped ? ' (its link is stopped: it plays for them alone, signed in)' : ''}${p.about ? `\n  ${aboutLine(p.about)}` : ''}${metas.has(p.id) ? `\n  made: ${metaLine(metas.get(p.id)!)}` : ''}`).join('\n') : `No pages in ${t.subject} yet.`));
+            return ok(m.id, text(ps.length ? ps.map((p) => `${p.title} (${p.id}), data ${new Date(p.updatedAt).toISOString().slice(0, 16)}Z: ${p.link ?? p.appUrl}${p.stopped ? ' (its link is stopped: it plays for them alone, signed in)' : ''}${p.about ? `\n  ${aboutLine(p.about)}` : ''}${metas.has(p.id) ? `\n  made: ${metaLine(metas.get(p.id)!)}` : ''}`).join('\n') + BY_PAGE : `No pages in ${t.subject} yet.`));
           }
           const lines = await alignmentOf(env.DB!, who.person, t.id);
           return ok(m.id, text([`${t.subject} (${t.id}), ${t.cadence}. Kept: ${keptLine(t)}`,
@@ -824,19 +857,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           if ('error' in r) return ok(m.id, text(SAID[r.error]!, true));
           return ok(m.id, text('id' in r ? `upload_id: ${r.id}\nput_url: ${origin}/mcp/upload/${r.id}?k=${r.key}\nWhere the file is in your code sandbox, send it whole to put_url, as it is, without retyping it: curl -sS --fail -T <file> '<put_url>'. It answers its bytes and sha256: check them against the file. If the sandbox cannot reach ${new URL(origin || 'https://tiffin.club').host}, the person adds that host to the websites Claude\'s code sandbox may reach, in Claude\'s settings; until then send the file with append_page_chunk from index 0. ${args.then ? `When the file arrives, the put_url makes the ${String((args.then as { tool?: unknown }).tool)} call itself, and curl\'s answer says how it went (then.said), with the link: give that to the person.` : 'Then give upload_id to publish_page.'}` : `Kept piece ${String(args.index)}: ${r.parts} piece${r.parts === 1 ? '' : 's'}, ${r.bytes} bytes so far.\npiece ${String(args.index)}: ${r.piece.bytes} bytes, sha256 ${r.piece.sha256}${r.together ? `\npieces 0 to ${r.together.last} together: ${r.together.bytes} bytes, sha256 ${r.together.sha256}` : ''}\nCheck them against what you sent (its text as UTF-8); a piece that differs is sent again at the same index.`));
         }
-        if (name === 'get_page_source') {
-          if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
-          const row = await rowOf(env.DB!, String(args.id ?? ''));
-          if (!row || row.made_by !== who.person) return ok(m.id, text(SAID[row ? 'NOT_YOURS' : 'NOT_FOUND']!, true));
-          // A journal page is read only by an app the person let read the journal, as the journal itself is.
-          if (row.origin === 'journal' && !who.scopes.includes('journal')) return ok(m.id, text(`The person did not let this app ${DOES.journal} when they connected it.`, true));
-          const s = await pageSource({ ...env, DB: env.DB!, R2: env.R2 }, row, origin, typeof args.file === 'string' && args.file ? args.file : undefined, args.offset === undefined ? 0 : Number(args.offset));
-          if ('error' in s) return ok(m.id, text(s.error === 'NO_FILE' ? 'The page has no file of that path: call this without file to see its files.' : s.error === 'NOT_TEXT' ? `That file is not text. It is at ${s.url}` : s.error === 'BAD_OFFSET' ? 'offset is past the end: start again from 0.' : SAID.NOT_FOUND!, true));
-          const head = [`${s.title} (${row.id}), ${s.what}: characters ${s.from} to ${s.to} of ${s.of}${s.to < s.of ? `; call again with offset ${s.to} for the next` : ', the end'}`,
-            ...(args.file || s.from ? [] : [`source_url: ${s.url} (its html whole; the address carries a key, so give it to nobody)`, `data: ${s.dataChars} characters${s.dataChars > 4 ? `, read with file "${DATA}"` : ''}`,
-              s.files.length ? `files, which stay on the page unless update_page replaces them:\n${s.files.map((f) => `  ${f.path}, ${f.bytes} bytes: ${f.url}`).join('\n')}${s.more ? `\n  and ${s.more} more` : ''}` : 'files: none'])].join('\n');
-          return ok(m.id, { content: [{ type: 'text', text: head }, { type: 'text', text: s.text }] });
-        }
+        if (name === 'get_page_source') return ok(m.id, await readBack(env, who, origin, String(args.id ?? ''), typeof args.file === 'string' && args.file ? args.file : undefined, args.offset === undefined ? 0 : Number(args.offset)));
         if (name === 'list_page_versions' || name === 'get_page_version' || name === 'revert_page') {
           if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
           const at = { ...env, DB: env.DB!, R2: env.R2 };
