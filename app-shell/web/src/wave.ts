@@ -64,3 +64,9 @@ export type Tap = { x: number; y: number; reach: number; t0: number };
 /** How long after the tap the first crest reaches a point (ms): one speed, so distance over SPEED, never past the ripple's end. */
 export const arriveMs = (tap: Pick<Tap, 'x' | 'y' | 'reach'>, x: number, y: number): number =>
   Math.round(Math.min(durationOf(tap.reach), (Math.hypot(x - tap.x, y - tap.y) / SPEED) * 1000));
+
+/** Where a picture lies in its card, as styles.css lays it: filling it from the top, or whole in its middle on a wide screen (the rest its tint). */
+export function fitOf(cw: number, ch: number, iw: number, ih: number, whole: boolean): [number, number, number, number] {
+  const k = whole ? Math.min(cw / iw, ch / ih) : Math.max(cw / iw, ch / ih);
+  return [(cw - iw * k) / 2, whole ? (ch - ih * k) / 2 : 0, iw * k, ih * k];
+}
