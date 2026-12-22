@@ -8,6 +8,7 @@ import { THREE_VERSION } from '../src/play/three.js';
 import { THREE_ADDONS } from '../src/play/three.gen.js';
 import { kindOf } from '../src/page/bundle.js';
 import { LIBRARIES, OPEN_TOOLS, SESSION } from '../src/connector/tools.js';
+import { INSTRUMENTS, SOUNDS } from '../src/connector/sounds.js';
 import { d1 } from './d1.js';
 
 /*
@@ -114,6 +115,26 @@ describe('find_capabilities', () => {
   it('names the eyes only where they are listed', async () => {
     expect((await call({ about: 'lake louise', kind: 'pictures' })).text).not.toMatch(/look_at_page|watch_video/);
     expect((await call({ about: 'lake louise', kind: 'pictures' }, true)).text).toMatch(/look_at_page[\s\S]*watch_video/);
+  });
+
+  it('says where recorded sound comes from, by kind sound, and in a line otherwise (2026-12-22: no Lounge page played a recording)', async () => {
+    const { text } = await call({ about: 'a night city that plays music', kind: 'sound' });
+    const a = JSON.parse(text) as ReturnType<typeof capabilitiesFor>;
+    expect(a.sound).toEqual(JSON.parse(JSON.stringify(SOUNDS)));
+    expect([a.data, a.pictures, a.rendering]).toEqual([undefined, undefined, undefined]);
+    const line = capabilitiesFor('a night city that plays music', undefined, false).sound as string;
+    expect(line).toMatch(/kind sound/);
+    expect(line.length).toBeLessThan(500);
+    // Every file it names is one publish_page takes by its address, as a kind of sound a page carries.
+    const files = [...INSTRUMENTS.map((x) => x.sample), SOUNDS.places.sample];
+    for (const u of files) {
+      expect(new URL(u).href, u).toBe(u);
+      expect(new URL(u).protocol).toBe('https:');
+      expect(kindOf('a.' + u.split('.').pop()), u).toMatch(/^audio\/(mp4|mpeg)$/);
+    }
+    // Each source says its licence; an instrument's note list is beside it, with # written as an address takes it.
+    for (const x of [SOUNDS.instruments, SOUNDS.places, SOUNDS.search]) expect(x.license).not.toBe('');
+    for (const x of INSTRUMENTS) expect(x.sfz, x.name).toMatch(/^https:[^#]+\.sfz$/);
   });
 
   it('says how what an agent makes in its own session goes up: a 3D model with its animation, and a film', () => {
