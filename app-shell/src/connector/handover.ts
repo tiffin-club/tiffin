@@ -9,7 +9,7 @@ export const HANDOVER = 'A work that already exists (a claude.ai artifact, or an
   + '1. Take the person\'s own copy. An artifact of someone else\'s often cannot be read file by file: ask the person to open it and press Copy (Remix), and take that copy by its link. '
   + '2. List its files, then read every one of them to your sandbox\'s disk, not into the talk: Claude\'s artifact tools list with list_files, and read_file with paths (up to 32 files, 4 MB a call) gives them as files, to copy each to its own path. Check their number and sizes against the list; a list can end in "more". '
   + '3. Keep every path as it is: no moving, renaming or rewriting. Zip the folder with index.html at its top: cd work && zip -qr ../work.zip . '
-  + '4. Call this with kind bundle and then: publish_page with subject and title. Send the zip to the put_url. '
+  + '4. Call start_page_upload with kind bundle and then: publish_page with subject and title. Send the zip to the put_url. '
   + 'If a file cannot be read, say which and stop: never leave it out or make it up. Over 30 MB, make the files smaller without changing how it looks or plays, and tell the person which. '
   + 'If the page is sent back, change only what the refusal names, in your copy and not in the original, zip it again and send it to the same put_url, which makes the same call again with nothing more to approve; tell the person what you changed. '
   + 'It arrives in their Mine, listed nowhere; the Lounge is a separate yes of theirs. '

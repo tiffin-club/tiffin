@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SAID, mcp } from '../src/connector/mcp.js';
+import { HANDOVER } from '../src/connector/handover.js';
 import { connector } from '../src/connector/routes.js';
 import { d1 } from './d1.js';
 import { floorPage } from './floor.js';
@@ -40,7 +41,7 @@ describe('a work handed over from a chat', () => {
     expect(said).toMatch(/press Copy/);
     expect(said).toMatch(/every one of them to your sandbox's disk/);
     expect(said).toMatch(/Keep every path as it is/);
-    expect(said).toMatch(/kind bundle and then: publish_page/);
+    expect(said).toMatch(/start_page_upload with kind bundle and then: publish_page/);
     expect(said).toMatch(/read_file with paths/);
     expect(said).toMatch(/never leave it out/);
     expect(said).toMatch(/Over 30 MB, make the files smaller/);
@@ -67,6 +68,13 @@ describe('a work handed over from a chat', () => {
     const w = await world();
     for (const where of [{ subject: 'Rooms' }, { tiffin: 'tr_abc' }, { take_of: 'pg_abcdefghijkl' }]) expect((await w.start({ kind: 'bundle', then: { tool: 'publish_page', arguments: { title: 'Lit Room', ...where } } })).bad).toBe(false);
     expect((await w.start({ kind: 'bundle', then: { tool: 'update_page', arguments: { id: 'pg_abcdefghijkl', change_description: 'Loads again' } } })).bad).toBe(false);
+  });
+
+  it('tells an app holding an old tool list too: the answer carries the way, for a page and not for one file of it', async () => {
+    // 12-22: with the way live on staging, an app connected before still read the old description; an answer is always today's.
+    const w = await world();
+    for (const kind of ['bundle', 'html']) expect((await w.start({ kind })).said).toContain(HANDOVER);
+    expect((await w.start({ kind: 'asset', name: 'a.png' })).said).not.toContain(HANDOVER);
   });
 
   it('says how long the answer takes and to look before sending again', async () => {
