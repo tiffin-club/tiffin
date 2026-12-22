@@ -8,13 +8,11 @@
 try { var t = localStorage.getItem('tiffin.tone'); if (t) document.documentElement.dataset.tone = t; } catch (e) {}
 /* A link that names a page (/?p=pg_…) opens on that page with no mark before it (owner 12-18, VC Lounge A1): index.html hides #opening. */
 if (/[?&]p=pg_[a-z0-9]{12,32}(?:&|$)/.test(location.search)) document.documentElement.dataset.arrive = 'page';
-/* The Lounge's last first card where the logo stood (src/poster.ts, M2): its picture under #opening before the first paint.
-   Not for a link to a page, which has its own front. The same checks as readPoster. */
+/* The colour of the work the Lounge opens on, where the mark stood (src/opened.ts). Not for a link to a page, which has its own front. */
 try {
-  var pv = JSON.parse(localStorage.getItem('tiffin.poster') || 'null');
-  if (pv && document.documentElement.dataset.arrive !== 'page' && typeof pv.img === 'string' && /^\/play\/pg_[a-z0-9]{12,32}\/assets\/[A-Za-z0-9._\-/]{1,200}$/.test(pv.img) && pv.img.indexOf('..') < 0 && typeof pv.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(pv.color)) {
-    document.documentElement.style.setProperty('--poster', 'url("' + pv.img + '")');
-    document.documentElement.style.setProperty('--poster-tint', pv.color);
-    document.documentElement.dataset.poster = '';
+  var g = localStorage.getItem('tiffin.ground');
+  if (g && localStorage.getItem('tiffin.lounge') && document.documentElement.dataset.arrive !== 'page' && /^#[0-9a-fA-F]{6}$/.test(g)) {
+    document.documentElement.style.setProperty('--ground', g);
+    document.documentElement.dataset.ground = '';
   }
 } catch (e) {}

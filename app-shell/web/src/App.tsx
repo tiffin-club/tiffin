@@ -9,7 +9,7 @@ import { isLight, isSolid, paintTop, tintsTop } from './top.js';
 import { talkFor, WORDS, stepOr } from './who.js';
 import { shareLink } from './share.js';
 import { FRONT_MS, SPLASH_MS, splash } from './splash.js';
-import { POSTER, posterOf } from './poster.js';
+import { GROUND, groundOf, keepOf, keptOf, LOUNGE, openOn } from './opened.js';
 import { quietFor, staleOf } from './release.js';
 import { pressedOf } from './turn.js';
 import { backOf, startOver, talksKorean } from './talked.js';
@@ -51,7 +51,7 @@ import { LOOKED, lookedOf } from './looked.js';
 import { Player } from './Player.js';
 import { isNews, lineOf, sawUsed, SEEN, seenOf, shelfOf, type Shelf } from './strip.js';
 import { foldSigs, readOfSigs, seenOfSigs, SIGS, sigsOf, sigsOfDevice, unsent, type Sigs } from './signals.js';
-import { arrivalOf, FINISH, LIKE, QUICK, orderLounge, rememberedOf, SAVE, signalAfter, stayOf } from './rank.js';
+import { arrivalOf, FINISH, LIKE, QUICK, rememberedOf, SAVE, signalAfter, stayOf } from './rank.js';
 
 /** How long a page plays on stage before it is one view (the server's src/page/views.ts VIEWED_AFTER). */
 export const VIEWED_AFTER = 2000;
@@ -111,7 +111,8 @@ export function App(): JSX.Element {
   // The home (owner 2026-12-20, final): the Lounge first, every time, its featured page full screen then big cards; the person's
   // own in their Profile, the cube's other face (cube.ts). Both feeds loaded at once.
   const [mine, setMine] = useState<PageInfo[]>([]);
-  const [lounge, setLounge] = useState<PageInfo[]>([]);
+  // The Lounge as it last came stands at the first draw (opened.ts), but for a link to a page, which plays first (arrive.ts).
+  const [lounge, setLounge] = useState<PageInfo[]>(() => (arriving ? [] : openOn(keptOf<PageInfo>(localStorage.getItem(LOUNGE)), sigsOf(localStorage.getItem(SIGS)), readOf(localStorage.getItem(READ)), Date.now()).order));
   // Mine's tiffins, as covers (src/page/chapters.ts): the person's own and the ones they saved.
   const [covers, setCovers] = useState<Cover[]>([]);
   // A tiffin's chapters side by side, opened from Focus's rail (ChapterSheet.tsx).
@@ -158,7 +159,11 @@ export function App(): JSX.Element {
   const [sigs, setSigs] = useState<Sigs>(() => sigsOf(localStorage.getItem(SIGS)));
   const served = useRef<Sigs | null>(null);
   /** The signals as they stood when the Lounge was last loaded: its order and first work are worked out from these, once. */
-  const sigsThen = useRef<Sigs>({});
+  const sigsThen = useRef<Sigs>(sigs);
+  /** The work the kept Lounge opened on: the feed's first answer comes in under it (opened.ts). */
+  const held = useRef<string | null>(null);
+  /** Until the first turn, the work on screen comes up from its own colour, not from its picture (styles.css data-opening). */
+  const [opening, setOpening] = useState(true);
   useEffect(() => { localStorage.setItem(SIGS, JSON.stringify(sigs)); }, [sigs]);
   useEffect(() => { setSigs((g) => foldSigs(g, Object.values(sigsOfDevice(read, seen)))); }, [read, seen]);
   // Open, and on which page: 'hermes' is Profile → Hermes, where a Hermes is connected.
@@ -292,6 +297,8 @@ export function App(): JSX.Element {
     return () => clearTimeout(t);
   }, [sigs, me?.person?.email]);
   const [loaded, setLoaded] = useState(false);
+  /** The feed has answered once; the first work on screen now. */
+  const answered = useRef(false), featuredNow = useRef<string | undefined>(undefined);
   // The feeds wait for who is here (P1-12, audit 12-21): asked before, they were asked again once /api/me answered.
   const [asked, setAsked] = useState(false);
   useEffect(() => {
@@ -311,9 +318,11 @@ export function App(): JSX.Element {
       const n = named.current, stand = (ps: PageInfo[], own: boolean): PageInfo[] => (n && n.own === own && !ps.some((p) => p.id === n.page.id) ? [n.page, ...ps] : ps);
       readThen.current = readOf(localStorage.getItem(READ));
       // The Lounge in this person's own order, worked out here once a load (rank.ts), so it never reshuffles under them.
-      const now = Date.now(), ordered = orderLounge(l ?? [], mine_, readThen.current, new Date(now).getHours(), now);
+      const now = Date.now(), ordered = l && openOn(l, mine_, readThen.current, now).order;
+      held.current = answered.current ? null : featuredNow.current ?? null; answered.current = true;
+      if (l) localStorage.setItem(LOUNGE, keepOf(l));
       sigsThen.current = mine_;
-      setMine(stand(m ?? [], true)); setLounge(stand(ordered, false)); setLoaded(true);
+      setMine(stand(m ?? [], true)); setLounge((was) => stand(ordered ?? was, false)); setLoaded(true);
     });
     return () => { on = false; };
   }, [landed, fresh, asked, me?.person?.email]);
@@ -324,7 +333,8 @@ export function App(): JSX.Element {
   // The Lounge: its featured page (the first not yet read), then all of it in big cards. The Profile: what the person uploaded,
   // what they saved from the Lounge, and what they have read.
   // The first work, prepared for them (rank.ts arrivalOf): the one they left unfinished within 45 minutes, else their best fit now.
-  const featured = useMemo(() => arrivalOf(lounge, sigsThen.current, readThen.current, Date.now())?.page ?? featuredOf(lounge, readThen.current), [lounge]);
+  const featured = useMemo(() => lounge.find((p) => p.id === held.current) ?? arrivalOf(lounge, sigsThen.current, readThen.current, Date.now())?.page ?? featuredOf(lounge, readThen.current), [lounge]);
+  featuredNow.current = featured?.id;
   // The Lounge as magazines (magazine.ts, owner 12-20): each tiffin's chapters together, the prepared work's tiffin first,
   // without an end; Focus goes along the first round, a tiffin's chapters in turn.
   // A followed maker's unread works come next (CONTEXT.md Follow).
@@ -414,6 +424,8 @@ export function App(): JSX.Element {
       // Gone from the page, not left over the top edge as an opaque full-screen box at opacity 0.
       window.setTimeout(() => mark?.remove(), 400);
     }, fronted() ? FRONT_MS : SPLASH_MS);
+    // The kept Lounge is drawn already: nothing to wait for.
+    if (lounge.length) lift.current.now();
     return () => lift.current?.cancel();
   }, []);
   const first = useCallback(() => lift.current?.now(), []);
@@ -427,8 +439,8 @@ export function App(): JSX.Element {
     document.addEventListener('visibilitychange', back);
     return () => document.removeEventListener('visibilitychange', back);
   }, []);
-  // The Lounge's first card is kept on the device: the next cold start opens on it where the logo stood (poster.ts, M2).
-  useEffect(() => { if (!featured) return; const k = posterOf(featured); if (k) localStorage.setItem(POSTER, k); else localStorage.removeItem(POSTER); }, [featured?.id, featured?.cover]);
+  // The colour the next opening stands on: of the work it will open on, what was read since counted in (opened.ts).
+  useEffect(() => { if (!lounge.length) return; const g = groundOf(openOn(lounge, sigs, read, Date.now()).first); if (g) localStorage.setItem(GROUND, g); else localStorage.removeItem(GROUND); }, [lounge, sigs, read]);
   // A shut stage has no page to wait for: the mark leaves as soon as it says why.
   useEffect(() => { if (closed) lift.current?.now(); }, [closed]);
   const open = curtain === 'open';
@@ -615,7 +627,7 @@ export function App(): JSX.Element {
   /** The mark: out of Focus, and to the strip's top. */
   // The logo leads home: to the Lounge, and on the Lounge back to its first card (P2-17, audit 2), as a feed's logo goes to the top.
   const [home, setHome] = useState(0);
-  const onMark = (): void => { if (tab === 'lounge' && !focused) setHome((h) => h + 1); setFocused(null); setTab('lounge'); };
+  const onMark = (): void => { if (tab === 'lounge' && !focused) { setHome((h) => h + 1); setOpening(false); } setFocused(null); setTab('lounge'); };
   // A cover plays the page it shows at once; its chapters join the line when they come, the page on stage among them.
   const playCover = (c: Cover): void => {
     const p = pageOfCover(c);
@@ -634,7 +646,7 @@ export function App(): JSX.Element {
         <div className="cube" inert={(focus && !taken) || undefined} style={{ transform: cubeTransform(rest, cubeAngle(drawn)), transition: turning ? `transform ${CUBE_MS}ms var(--ease)` : 'none', '--cube-ms': `${CUBE_MS}ms` } as CSSProperties}>
           {/* The Lounge, first: its featured page full screen, then every page in big cards. A slow press on one breaks through into Focus. */}
           <div className="face" data-face="lounge" data-on={tab === 'lounge' ? '' : undefined} inert={tab !== 'lounge'} style={{ transform: faceTransform(rest, tab === 'lounge', 'lounge') }}>
-            <Strip key={home} pager quiet={focus || curtain !== 'closed' || Boolean(profile) || more || said || tab !== 'lounge'} turn={pageTurn} magazines={endlessMags} onTurn={() => setRailUp(false)} since={since} onMaker={setMaker} featured={featured} shelves={shelves} news={(p) => isNews(p, seen)} onOpen={(id, b, torn) => setFocused({ line: b, id, torn })} onMenu={tapped}
+            <Strip key={home} pager opening={opening} quiet={focus || curtain !== 'closed' || Boolean(profile) || more || said || tab !== 'lounge'} turn={pageTurn} magazines={endlessMags} onTurn={() => { setRailUp(false); setOpening(false); }} since={since} onMaker={setMaker} featured={featured} shelves={shelves} news={(p) => isNews(p, seen)} onOpen={(id, b, torn) => setFocused({ line: b, id, torn })} onMenu={tapped}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
           {/* Mine: the person's own, reached only by the pill. */}

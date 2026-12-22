@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useRef, type JSX, type PointerEvent as Press, type ReactNode } from 'react';
+import { forwardRef, useEffect, useRef, useState, type CSSProperties, type JSX, type PointerEvent as Press, type ReactNode } from 'react';
 import type { PageInfo } from './api.js';
 import { cardLook } from './badge.js';
 import { Eye, Fork } from './icons.js';
@@ -56,13 +56,18 @@ export const Strip = forwardRef<HTMLDivElement, {
   turn?: Turning;
   /** Something covers the Lounge (Focus, the curtain, a sheet): its cards stand as posters (M1, inplace.ts). */
   quiet?: boolean;
+  /** The app has just opened: the work on screen comes up from its own colour, not from its picture (opened.ts). */
+  opening?: boolean;
   /** The Lounge's magazines, in the person's order and without an end (magazine.ts). */
   magazines?: Magazine<PageInfo>[];
   /** Mine (owner 2026-12-20): a tap opens the work in Focus at once, with no shield to break. */
   tapOpens?: boolean;
   /** The pager began to turn: what stands over a card goes. */
   onTurn?: () => void;
-}>(function Strip({ shelves, featured, news, empty, onOpen, onMenu, pager = false, since, onMaker, onForget, turn = 'paper', magazines, onTurn, tapOpens = false, quiet = false }, ref): JSX.Element {
+}>(function Strip({ shelves, featured, news, empty, onOpen, onMenu, pager = false, since, onMaker, onForget, turn = 'paper', magazines, onTurn, tapOpens = false, quiet = false, opening = false }, ref): JSX.Element {
+  // Opening, the work on screen loads alone until it has drawn, or the 4 s its picture waits have gone by (styles.css card-late).
+  const [firstUp, setFirstUp] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setFirstUp(true), 4000); return () => clearTimeout(t); }, []);
   // A remembered card being dragged away: it follows the finger sideways, and past AWAY it goes.
   const drag = useRef<{ el: HTMLElement; id: string; x: number; dx: number } | null>(null);
   // The press under way: one card at a time. Its depth is written straight onto the card (--p), every frame, so nothing waits on React.
@@ -144,7 +149,7 @@ export const Strip = forwardRef<HTMLDivElement, {
   const card = (p: PageInfo, s: Shelf['id'], hero = false): JSX.Element => {
     const lit = news(p);
     const breath = since !== undefined && (p.changed ?? 0) > since;
-    return <div key={p.id} className="slot" data-hero={hero ? '' : undefined} data-breath={breath ? '' : undefined}>
+    return <div key={p.id} className="slot" data-hero={hero ? '' : undefined} data-breath={breath ? '' : undefined} style={pager ? { '--tint': p.color } as CSSProperties : undefined}>
       <button className="card tap" type="button" tabIndex={quiet ? -1 : undefined} data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} style={cardLook(p)}
         onPointerDown={(e) => { pressedOn(e.currentTarget.parentElement); down(e, p.id, s); }} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { letGo(); end(); }} onPointerLeave={(e) => { if (!drag.current && e.pointerId === press.current?.pid && e.pointerType !== 'touch') end(); }}
         onContextMenu={(e) => e.preventDefault()}
@@ -153,7 +158,7 @@ export const Strip = forwardRef<HTMLDivElement, {
         // hover off the card while the finger stays, and the press into Focus broke there (owner 12-21).
         // The keyboard's way in: Enter or Space brings up the rail, whose Open opens the page (a press has no key of its own).
         onClick={(e) => { if (e.detail === 0) { pressedOn(e.currentTarget.parentElement); if (tapOpens) onOpen(p.id, s); else onMenu(p.id, s); } }} />
-      {pager && hero && <InPlace p={p} quiet={quiet} />}
+      {pager && hero && <InPlace p={p} quiet={quiet} wait={opening && !firstUp} onDrawn={() => setFirstUp(true)} />}
       <span className="card-name">{hero && categoryName(p.feat?.cat) && <small className="card-cat">{categoryName(p.feat?.cat)}</small>}{p.title}</span>
       {pager && p.maker && onMaker && <button className="card-maker tap" type="button" tabIndex={quiet ? -1 : undefined} onClick={() => onMaker(p.id)}>@{p.maker.name}</button>}
       {p.views !== undefined && <span className="card-count" aria-label={`${p.views} views, ${p.remixes ?? 0} remixes`}><Eye />{p.views}<Fork size={14} />{p.remixes ?? 0}</span>}
@@ -168,7 +173,7 @@ export const Strip = forwardRef<HTMLDivElement, {
       {card(p, 'lounge', true)}
       {m.chapters.length > 1 && <span className="chapter-dots" aria-label={`Chapter ${j + 1} of ${m.chapters.length}`}>{m.chapters.map((c, k) => <i key={c.id} data-on={k === j ? '' : undefined} />)}</span>}
     </section> });
-    return <div className="strip" ref={ref} data-featured={featured ? '' : undefined} data-pager="">
+    return <div className="strip" ref={ref} data-featured={featured ? '' : undefined} data-pager="" data-opening={opening ? '' : undefined}>
       {mags.length ? <Leaves turn={turn} way="down" axisOnly onMove={onTurn} leaves={mags.map((m, i) => ({ id: m.key, look: cardLook(m.chapters[m.at] ?? m.chapters[0]!),
         node: <Leaves turn={turn} way="across" axisOnly onMove={onTurn} start={m.at} leaves={m.chapters.map((p, j) => chapter(m, p, j, i === 0))} /> }))} />
         : empty}
