@@ -141,6 +141,10 @@ describe('find_capabilities', () => {
     // Rive's own files: a .riv is not a kind a page carries, .bin and .wasm are, and its line says so.
     expect([kindOf('a.riv'), kindOf('a.bin') !== null, kindOf('rive.wasm') !== null]).toEqual([null, true, true]);
     expect(LIBRARIES.find((l) => l.name === 'Rive')!.note).toMatch(/setWasmUrl.*\.bin/);
+    // An effect exported as a module goes up as one of the page's own files, and its line says which three.js it met.
+    const vfx = SESSION.find((t) => t.name === 'Eteru ThreeJS VFX')!;
+    expect(kindOf('fx/swell.mjs')).not.toBeNull();
+    expect(`${vfx.gives} ${vfx.get} ${vfx.note}`).toMatch(/\.mjs[\s\S]*threejs-module[\s\S]*three\.js tiffin serves/);
     // Licences that are not the usual are said.
     const say = JSON.stringify(OPEN_TOOLS);
     expect(say).toMatch(/not open source/);
