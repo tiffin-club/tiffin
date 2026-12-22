@@ -6,6 +6,7 @@ import { bytesOf, current, keepBefore, record, shaOf, versionOf, versionsOf, via
 import { CHANGES_PER_READ, LINES, changeOfVersions, changesOf, keysOf, noted } from './changes.js';
 import { SHARED, copyIdOf, copyTakes, shareCopy } from './copy.js';
 import { seenNow, subscribe } from './subscriptions.js';
+import { policy, rewritten } from './maintainer.js';
 import { eraseTrashed, trashOf, trashPage, untrashPage } from './trash.js';
 import { hiddenOf } from './chapters.js';
 import { canSee, filesAt, filesOpen, filesOpenToAll, linkKey, linkOpens, type LinkEnv } from './link.js';
@@ -592,6 +593,8 @@ async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was:
   const dataSha = u.data !== null ? await revise(env, id, u.data, u.by, now) : prev.data;
   const { version } = await record(env.DB, id, { title: u.title, subtitle: u.subtitle, cover: u.cover, color: u.color, html, sent, data: dataSha, files: { ...prev.files, ...files }, by: u.by, via: viaOf(u.by), message: u.message }, now, { via: 'update', line: u.message ?? LINES.update(prev.version + 1), dataSha: u.data !== null ? dataSha : null });
   if (u.data !== null) await copyTakes(env, was.made_by, id, u.data, { at: now, by: u.by, via: 'data', line: LINES.data([]), dataSha });
+  // Whoever changed it has answered the wake that asked for it, if one did (src/page/maintainer.ts).
+  await rewritten(env.DB, id, u.by);
   await kept(env.DB, was.track_id, u.by, now);
   // No check played it (none asked, or the day's looks spent): its first screen is shot now, after the answer.
   const wait = (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT;
@@ -1009,7 +1012,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   // A file by assets/<path>, or by its bare path: a page made beside its files (an Explore work's video: 'loop.mp4', 12-21;
   // a built app's img/pic.jpg) names it so, and under <base href="/play/<id>/"> that asks for /play/<id>/<path>.
   const play = path.match(new RegExp(`^/play/(${ID})(?:/(.+))?$`));
-  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|pin|audit|share|link|view|details|export|live|versions|changes|subscription|restore|untrash|forever|remix))?)?$`));
+  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|pin|audit|share|link|view|details|export|live|versions|changes|subscription|maintainer(?:\/trigger)?|restore|untrash|forever|remix))?)?$`));
   const up = path.match(new RegExp(`^/api/pages/(${ID})/assets/(.+)$`));
   if (!play && !api && !up) return null;
   if (!env.DB || !env.R2) return play ? new Response('Not found', { status: 404 }) : json({ error: 'NOT_HERE' }, 404);
@@ -1250,6 +1253,12 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   if (what === 'versions' && method === 'GET') {
     if (row.made_by !== p.id) return json({ error: 'NOT_YOURS' }, 403);
     return json({ versions: await historyOf(store, row) });
+  }
+  // How it is kept alive in place, its owner's alone (src/page/maintainer.ts).
+  if (what === 'maintainer' || what === 'maintainer/trigger') {
+    if (row.made_by !== p.id || row.origin === SHARED) return json({ error: 'NOT_YOURS' }, 403);
+    const [out, status] = await policy(store, p.id, row, what, method, plainObject(body) ? body : {}, get);
+    return json(out, status);
   }
   // Every change, with its line (changes.ts): newer than `after`, newest first.
   if (what === 'changes' && method === 'GET') {
