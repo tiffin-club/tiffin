@@ -49,6 +49,7 @@ Open: https://console.cloud.google.com/auth/overview?project=<GCP_PROJECT_ID>
      - Redirect URIs:
        - `https://app.tiffin.club/auth/google/callback`
        - `https://staging.tiffin.club/auth/google/callback`
+       - `https://hermes.tiffin.club/auth/google/callback` (Hermes signs in at its own address; `redirect_uri_mismatch` until it is added)
    - **Tiffin Agent (Workspace MCP)** optional later — AI-agent option ON, same redirects when MCP lands
 
 3. **Scopes (phase 1 SSO only)**  

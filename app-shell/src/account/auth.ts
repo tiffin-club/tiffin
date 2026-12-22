@@ -1,7 +1,8 @@
 import { countryOf, oldEnough, type Born } from './age.js';
 import { AuthFailure, authorizeUrl, challengeOf, exchangeCode, randomId, verifyIdToken, type GoogleClaims } from './google.js';
 import { drop, held, hold, take } from './held.js';
-import { isTwin, TEST_DOMAIN, testLoginOn } from '../gate.js';
+import { audit } from '../admin/audit.js';
+import { isTwin, siblingsOf, TEST_DOMAIN, testLoginOn } from '../gate.js';
 
 /*
  * How a person comes in, ported from Campsite (worker/auth.ts, age.ts, about.ts; owner 12-07) onto D1:
@@ -10,6 +11,8 @@ import { isTwin, TEST_DOMAIN, testLoginOn } from '../gate.js';
  *   signed in. Someone too young is not asked again for a year, and nothing of them is kept.
  * A sign-in's token lives only in its HttpOnly cookie; the database keeps its SHA-256. On staging, behind the gate, a
  * test sign-in stands in for Google so the whole way in can be walked without a Google account.
+ * One twin hands a person on to the other with a code good once, for a minute, on that origin alone: the session cookie
+ * stays each host's own, for a cookie of tiffin.club's would reach production too (owner 2026-12-22).
  */
 export interface AccountEnv { DB?: D1Database; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string; APP_ORIGIN?: string; STAGING_PASS?: string; TEST_KEY?: string; /** The page turn for someone who never chose one, from /admin (src/admin/settings.ts). */ HOUSE_TURN?: string; /** 'hermes' on hermes.tiffin.club, the agent version (wrangler.toml); none on staging. */ PLACE?: string; /** Who may sign in to a twin with Google: addresses, comma-separated, a Worker secret set by hand (review 12-21, C1). Empty: anyone, as before. */ TWIN_PEOPLE?: string }
 /** `name` is the one shown (their own, else Google's); `googleName` is Google's; `picture` is '' when none is shown. */
@@ -85,12 +88,15 @@ async function signIn(db: D1Database, personId: string, now = Date.now()): Promi
 
 type Age = 'ok' | 'no' | null;
 const ageOf = async (db: D1Database, device: string): Promise<Age> => (await held<Age>(db, 'age:' + device)) ?? null;
+/** A person handed from one twin to the other; its code is kept only as its SHA-256. */
+interface Handoff { person: string; from: string; to: string }
+const HANDOFF_S = 60, HANDOFFS_A_MINUTE = 10;
 interface Pending { verifier: string; nonce: string; device: string }
 
 /** Answers the sign-in and account routes; null for anything else. */
 export async function account(request: Request, env: AccountEnv): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname;
-  if (!/^\/(auth\/(google\/(start|callback)|test|logout)|api\/(me|age|join|about))$/.test(path)) return null;
+  if (!/^\/(auth\/(google\/(start|callback)|test|logout|handoff)|api\/(me|age|join|about|auth\/handoff))$/.test(path)) return null;
   const db = env.DB;
   if (!db) return json({ error: 'NOT_HERE' }, 404);
   // A write must come from the app itself: a custom header a form on another site cannot send.
@@ -187,6 +193,29 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
     // Telling topics is the opt-in to pages shaped by them: told, it is on; told nothing, it is off.
     await db.prepare('UPDATE people SET about = ?, personal = ? WHERE id = ?').bind(JSON.stringify({ topics }), topics.length ? 1 : 0, person.id).run();
     return json({ ok: true, topics });
+  }
+
+  if (path === '/api/auth/handoff' && request.method === 'POST' && isTwin(env)) {
+    const person = await personOf(request, db);
+    if (!person) return json({ error: 'SIGN_IN' }, 401);
+    const to = ((await request.json().catch(() => null)) as { to?: unknown } | null)?.to;
+    if (typeof to !== 'string' || !siblingsOf(env).includes(to)) return json({ error: 'NOT_SIBLING' }, 403);
+    if (!twinLets(env, person.email)) return json({ error: 'NOT_INVITED' }, 403);
+    const now = new Date().toISOString();
+    const n = (await db.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind(`xauth:${person.id}:${now.slice(11, 16)}`, now.slice(0, 10)).first<{ n: number }>())?.n ?? 0;
+    if (n > HANDOFFS_A_MINUTE) return json({ error: 'TOO_MANY' }, 429);
+    const code = randomId(24);
+    await hold(db, 'xauth:' + await hash(code), { person: person.id, from: env.APP_ORIGIN!, to } satisfies Handoff, HANDOFF_S);
+    await audit(db, { actor: person.id, action: 'auth.handoff', target: to, place: env.APP_ORIGIN! });
+    return json({ url: `${to}/auth/handoff?code=${code}`, expires_in: HANDOFF_S });
+  }
+  if (path === '/auth/handoff' && request.method === 'GET' && isTwin(env)) {
+    // Only where a person is brought by a twin: a link on some other site, made with its maker's own code, signs nobody in as them.
+    if (request.headers.get('sec-fetch-site') === 'cross-site') return back(env, 'auth_error=HANDOFF');
+    const rec = await take<Handoff>(db, 'xauth:' + await hash(url.searchParams.get('code') ?? ''));
+    const known = rec && rec.to === env.APP_ORIGIN ? await db.prepare('SELECT id, email FROM people WHERE id = ?').bind(rec.person).first<{ id: string; email: string }>() : null;
+    if (!known || !twinLets(env, known.email)) return back(env, 'auth_error=HANDOFF');
+    return back(env, 'auth=ok', [await signIn(db, known.id)]);
   }
 
   if (path === '/auth/logout' && request.method === 'POST') {

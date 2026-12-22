@@ -1,4 +1,5 @@
 import { subscriptions } from './page/subscriptions.js';
+import { preflight, twinCors } from './page/twin-cors.js';
 import { maintainDue, maintainers } from './page/maintainer.js';
 import { purgeVersions } from './page/versions.js';
 import { purgeTrash } from './page/trash.js';
@@ -168,7 +169,7 @@ export default {
     env = metered(await tuned(env));
     // What goes on after the answer, such as making an approved essay's voice (src/squirrel/commands.ts).
     if (ctx) env = { ...env, WAIT: (p: Promise<unknown>) => ctx.waitUntil(p) };
-    return twin(await handle(request, env), env);
+    return twin(twinCors(request, env, preflight(request, env) ?? await handle(request, env)), env);
   },
   /**
    * The keeper's tick (wrangler.toml triggers): tiffin's own agent keeps the tiffins due (src/keep/keeper.ts). With
